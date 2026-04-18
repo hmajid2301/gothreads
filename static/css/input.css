@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+@source "../../internal/transport/http/views/**/*_templ.go";
+
+[x-cloak] {
+  display: none !important;
+}
+
+/* ============================================================================
+   GOTHREADS — "Ocean Breeze"
+   Deep navy-blue primary on cool white. Amber accent for warmth.
+   Trustworthy, clean, cozy-but-modern.
+   ============================================================================ */
+
+@theme {
+  --color-primary: #3B6B8A;
+  --color-primary-hover: #2A5070;
+  --color-primary-light: #C4DDE8;
+  --color-primary-medium: #5A8AA8;
+  --color-primary-active: #1E4058;
+
+  --color-accent: #E8A040;
+  --color-accent-dark: #B87820;
+  --color-accent-light: #FBE4B8;
+
+  --color-canvas: #F0F6FA;
+  --color-surface: #DCE8F0;
+  --color-card: #FFFFFF;
+  --color-mantle: #DCE8F0;
+  --color-text: #1A2C38;
+  --color-text-secondary: #3B5068;
+  --color-muted: #6A7E8A;
+  --color-border: #C4D4E0;
+  --color-border-strong: #98B4C8;
+
+  --color-surface-primary: rgba(59, 107, 138, 0.08);
+  --color-surface-primary-md: rgba(59, 107, 138, 0.15);
+  --color-surface-primary-lg: rgba(59, 107, 138, 0.22);
+  --color-border-subtle: rgba(59, 107, 138, 0.12);
+  --color-border-subtle-hover: rgba(59, 107, 138, 0.22);
+
+  --color-cat-tops: #FCDCE0;
+  --color-cat-tops-text: #A84060;
+  --color-cat-bottoms: #C4DDE8;
+  --color-cat-bottoms-text: #2A5070;
+  --color-cat-shoes: #F5E4C9;
+  --color-cat-shoes-text: #6E4A1E;
+  --color-cat-outerwear: #CFF0E3;
+  --color-cat-outerwear-text: #2A6E4E;
+  --color-cat-accessories: #FBE4B8;
+  --color-cat-accessories-text: #8A5A10;
+  --color-cat-dresses: #E4D8F0;
+  --color-cat-dresses-text: #5E3A80;
+
+  --color-wear-fresh: #2A6E4E;
+  --color-wear-due: #B87820;
+  --color-wear-overdue: #C05040;
+
+  --color-success: #2A6E4E;
+  --color-error: #C05040;
+  --color-error-hover: #D05A4A;
+  --color-warning: #B87820;
+  --color-info: #3B6B8A;
+
+  --shadow-card: 0 1px 3px rgba(26, 44, 56, 0.06);
+  --shadow-card-hover: 0 4px 14px rgba(26, 44, 56, 0.12);
+  --shadow-raised: 0 8px 20px rgba(26, 44, 56, 0.10);
+
+  --color-btn-text: #FFFFFF;
+  --color-btn-bg: rgba(59, 107, 138, 0.85);
+  --color-btn-bg-hover: rgba(42, 80, 112, 0.9);
+  --color-btn-shadow: #1E4058;
+  --shadow-btn: 0 6px 0 var(--color-btn-shadow);
+  --shadow-btn-hover: 0 8px 0 var(--color-btn-shadow);
+  --shadow-btn-active: 0 2px 0 var(--color-btn-shadow);
+
+  --color-btn-accent-shadow: #8A5A10;
+  --shadow-btn-accent: 0 6px 0 var(--color-btn-accent-shadow);
+  --shadow-btn-accent-hover: 0 8px 0 var(--color-btn-accent-shadow);
+  --shadow-btn-accent-active: 0 2px 0 var(--color-btn-accent-shadow);
+
+  --shadow-fab: 0 6px 0 var(--color-btn-shadow), 0 8px 20px rgba(59, 107, 138, 0.3);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+[data-theme="light"] {
+  --color-background: var(--color-canvas);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --color-primary: #70A8C8;
+  --color-primary-hover: #88BCD8;
+  --color-primary-light: rgba(112, 168, 200, 0.15);
+  --color-primary-medium: #70A8C8;
+  --color-primary-active: #88BCD8;
+
+  --color-accent: #F0B860;
+  --color-accent-dark: #F0B860;
+  --color-accent-light: rgba(240, 184, 96, 0.15);
+
+  --color-canvas: #0E1A22;
+  --color-surface: #162830;
+  --color-card: #1E3440;
+  --color-mantle: #162830;
+  --color-text: #E8F0F4;
+  --color-text-secondary: #A0BCC8;
+  --color-muted: #80A0B0;
+  --color-border: #284048;
+  --color-border-strong: #3A5868;
+
+  --color-surface-primary: rgba(112, 168, 200, 0.08);
+  --color-surface-primary-md: rgba(112, 168, 200, 0.15);
+  --color-border-subtle: rgba(112, 168, 200, 0.10);
+  --color-border-subtle-hover: rgba(112, 168, 200, 0.20);
+
+  --color-cat-tops: #3A1828;
+  --color-cat-tops-text: #F0A8C0;
+  --color-cat-bottoms: #142838;
+  --color-cat-bottoms-text: #88BCD8;
+  --color-cat-shoes: #2E2018;
+  --color-cat-shoes-text: #E0C4A0;
+  --color-cat-outerwear: #142E22;
+  --color-cat-outerwear-text: #90D0B0;
+  --color-cat-accessories: #2E2410;
+  --color-cat-accessories-text: #F0C880;
+  --color-cat-dresses: #241838;
+  --color-cat-dresses-text: #C8B0E0;
+
+  --color-success: #70C0A0;
+  --color-error: #E08070;
+  --color-error-hover: #E89888;
+  --color-warning: #F0B860;
+  --color-info: #70A8C8;
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-card-hover: 0 4px 14px rgba(0, 0, 0, 0.4);
+  --shadow-raised: 0 8px 20px rgba(0, 0, 0, 0.4);
+
+  --color-btn-text: #0E1A22;
+  --color-btn-bg: rgba(112, 168, 200, 0.6);
+  --color-btn-bg-hover: rgba(136, 188, 216, 0.75);
+  --color-btn-shadow: #0E3048;
+
+  color-scheme: dark;
+}
+
+.htmx-indicator {
+  display: none;
+}
+.htmx-request .htmx-indicator {
+  display: inline-block;
+}
+.htmx-request.htmx-indicator {
+  display: inline-block;
+}
+button.htmx-request {
+  pointer-events: none;
+}

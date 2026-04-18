@@ -1,0 +1,57 @@
+package components
+
+// EmptyState — big friendly empty state for "no items yet", "no outfits yet", etc.
+// Matches lettucego's pattern: centered card, big emoji, muted explainer, CTA.
+//
+// Usage:
+//   @components.EmptyState("👗", "No items yet", "Upload your first piece to get started.") {
+//     @components.ButtonPrimary("Upload Item", uploadAttrs)
+//   }
+templ EmptyState(icon, title, description string) {
+	<div class="flex flex-col justify-center items-center py-16 px-6 text-center rounded-3xl border-2 border-dashed border-border-strong bg-card shadow-card">
+		<div class="mb-4 text-7xl drop-shadow-sm">{ icon }</div>
+		<h3 class="mb-2 text-xl font-semibold text-text">{ title }</h3>
+		<p class="mb-6 max-w-sm text-sm text-muted">{ description }</p>
+		<div class="flex flex-wrap gap-3 justify-center">
+			{ children... }
+		</div>
+	</div>
+}
+
+// SectionLabel — the small uppercase label above content sections.
+// Same pattern lettucego uses for "TODAY'S TASKS", etc.
+templ SectionLabel(label string) {
+	<h2 class="mb-3 text-xs font-bold tracking-wider uppercase text-muted">{ label }</h2>
+}
+
+// PageHeader — standard page title block with optional subtitle and actions.
+//
+// Usage:
+//   @components.PageHeader("My Wardrobe", "42 items, worn 158 times") {
+//     @components.ButtonPrimary("+ Add Item", addAttrs)
+//   }
+templ PageHeader(title, subtitle string) {
+	<header class="flex flex-wrap gap-4 justify-between items-start mb-8">
+		<div>
+			<h1 class="text-3xl font-bold md:text-4xl text-text">{ title }</h1>
+			if subtitle != "" {
+				<p class="mt-2 text-sm text-muted">{ subtitle }</p>
+			}
+		</div>
+		<div class="flex flex-wrap gap-2">
+			{ children... }
+		</div>
+	</header>
+}
+
+// StatCard — one tile in a dashboard stats grid.
+// Usage: in a grid `grid grid-cols-2 md:grid-cols-4 gap-3`.
+templ StatCard(label, value, hint string) {
+	<div class="p-5 rounded-2xl border-2 transition-all duration-200 hover:-translate-y-1 border-border bg-card shadow-card hover:shadow-card-hover hover:border-primary-light">
+		<p class="text-xs font-semibold tracking-widest uppercase text-muted">{ label }</p>
+		<p class="mt-1.5 text-3xl font-bold text-primary-dark">{ value }</p>
+		if hint != "" {
+			<p class="mt-1 text-xs text-muted">{ hint }</p>
+		}
+	</div>
+}

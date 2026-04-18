@@ -1,0 +1,142 @@
+package layouts
+
+templ Base(title string, activePage string) {
+	<!DOCTYPE html>
+	<html lang="en" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }" :data-theme="dark ? 'dark' : 'light'" x-effect="localStorage.setItem('theme', dark ? 'dark' : 'light')">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>{ title } - Go Threads</title>
+			<meta name="theme-color" content="#3B6B8A"/>
+			<link rel="stylesheet" href="/static/css/output.css"/>
+			<script>
+				(function(){
+					var t = localStorage.getItem('theme') || 'auto';
+					if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches)) {
+						document.documentElement.dataset.theme = 'dark';
+					}
+				})();
+			</script>
+		</head>
+		<body hx-boost="true" hx-ext="json-enc" class="min-h-screen font-sans antialiased bg-canvas text-text">
+			// ──── Desktop top nav ────
+			<header class="hidden fixed top-0 right-0 left-0 z-40 items-center px-6 h-14 border-b md:flex bg-card border-border shadow-card">
+				// Logo with thread emoji
+				<a href="/" class="flex gap-2 items-center mr-8">
+					<span class="flex justify-center items-center w-8 h-8 text-sm font-bold text-white rounded-lg bg-primary">G</span>
+					<span class="text-lg font-bold text-text">Go Threads</span>
+				</a>
+				// Nav links — active gets a pill background
+				<nav class="flex gap-1 items-center">
+					@navLink("/", "home", activePage, "Home")
+					@navLink("/wardrobe", "wardrobe", activePage, "Wardrobe")
+					@navLink("/outfits", "outfits", activePage, "Outfits")
+					@navLink("/calendar", "calendar", activePage, "Calendar")
+				</nav>
+				<div class="flex-1"></div>
+				// Right side actions
+				<div class="flex gap-2 items-center">
+					<button @click="dark = !dark" class="flex justify-center items-center w-9 h-9 rounded-xl transition-colors cursor-pointer text-muted hover:text-text hover:bg-surface" title="Toggle theme">
+						<span x-text="dark ? '☀️' : '🌙'"></span>
+					</button>
+					<a href="/settings" class="flex justify-center items-center w-9 h-9 rounded-xl transition-colors cursor-pointer text-muted hover:text-text hover:bg-surface" title="Settings">
+						Settings
+					</a>
+					<a href="/logout" class="ml-2 text-xs transition-colors text-muted hover:text-text">Logout</a>
+				</div>
+			</header>
+			// ──── Main content ────
+			<main class="py-6 px-4 pb-24 mx-auto max-w-6xl md:pt-20 md:pb-8">
+				{ children... }
+			</main>
+			// ──── Mobile bottom nav — active item gets a pill bubble ────
+			<nav class="flex fixed right-0 bottom-0 left-0 z-40 justify-around items-end px-2 pt-2 pb-3 border-t md:hidden bg-card border-border">
+				@mobileNavItem("/", "home", activePage, "Home")
+				@mobileNavItem("/wardrobe", "wardrobe", activePage, "Wardrobe")
+				@mobileNavItem("/outfits", "outfits", activePage, "Outfits")
+				@mobileNavItem("/settings", "settings", activePage, "Settings")
+			</nav>
+			// ──── Toast container ────
+			<div
+				x-data="toastComponent()"
+				@add-toast.window="addToast($event.detail.message, $event.detail.type)"
+				class="flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4"
+			>
+				<template x-for="toast in toasts" :key="toast.id">
+					<div
+						x-show="toast.show"
+						x-transition
+						class="flex gap-3 items-start py-3 px-4 max-w-sm rounded-xl border-l-4 pointer-events-auto bg-card shadow-raised"
+						:class="{ 'border-l-green-500': toast.type === 'success', 'border-l-red-500': toast.type === 'error', 'border-l-blue-500': toast.type === 'info' }"
+					>
+						<div class="flex-1 text-sm" x-text="toast.message"></div>
+						<button @click="toast.show = false" class="flex-shrink-0 cursor-pointer text-muted hover:text-text">&times;</button>
+					</div>
+				</template>
+			</div>
+			<script src="/static/js/htmx.min.js"></script>
+			<script src="/static/js/json-enc.js"></script>
+			<script defer src="/static/js/alpine.min.js"></script>
+			<script>
+				function toastComponent() {
+					return {
+						toasts: [],
+						toastId: 0,
+						addToast(message, type) {
+							if (!type) type = 'info';
+							this.toastId++;
+							var id = this.toastId;
+							var toast = { id: id, message: message, type: type, show: true };
+							this.toasts.push(toast);
+							var self = this;
+							setTimeout(function() {
+								var t = self.toasts.find(function(t) { return t.id === id; });
+								if (t) t.show = false;
+								setTimeout(function() {
+									self.toasts = self.toasts.filter(function(t) { return t.id !== id; });
+								}, 300);
+							}, 5000);
+						}
+					};
+				}
+			</script>
+		</body>
+	</html>
+}
+
+// Desktop nav link — active gets a tinted pill background
+templ navLink(href, page, activePage, label string) {
+	<a
+		href={ templ.SafeURL(href) }
+		class={
+			"flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-150",
+			templ.KV("bg-primary/10 text-primary", page == activePage),
+			templ.KV("text-muted hover:text-text hover:bg-surface", page != activePage),
+		}
+	>
+		<span>{ label }</span>
+	</a>
+}
+
+// Mobile nav — active item gets a coloured pill that lifts above the bar
+templ mobileNavItem(href, page, activePage, label string) {
+	<a
+		href={ templ.SafeURL(href) }
+		class={
+			"flex flex-col items-center gap-0.5 text-[0.65rem] transition-all duration-200 cursor-pointer",
+			templ.KV("text-primary -translate-y-1", page == activePage),
+			templ.KV("text-muted", page != activePage),
+		}
+	>
+		<span
+			class={
+				"flex items-center justify-center w-10 h-10 rounded-2xl text-lg transition-all duration-200",
+				templ.KV("bg-primary/15 shadow-sm scale-110", page == activePage),
+				templ.KV("", page != activePage),
+			}
+		>
+			{ label }
+		</span>
+		<span class={ templ.KV("font-semibold", page == activePage) }>{ label }</span>
+	</a>
+}

@@ -1,0 +1,77 @@
+package components
+
+// Input = text input with soft inset shadow and focused primary-glow.
+// Generous padding, rounded-xl (not pill — rectangles feel more tactile for text entry).
+//
+// Usage:
+//   @components.InputField("name", "Name", "Blue Denim Jeans", true)
+//   @components.TextArea("description", "Description", descVal)
+//   @components.Select("category", "Category", categories, selectedCat)
+templ InputField(name, label, value string, required bool) {
+	<div class="mb-4">
+		@FieldLabel(label, false)
+		<input
+			type="text"
+			name={ name }
+			id={ name }
+			value={ value }
+			required?={ required }
+			class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+		/>
+	</div>
+}
+
+// InputFieldAI — same as InputField but shows the AI badge next to the label
+// and a tiny tint highlight when the value was auto-filled.
+templ InputFieldAI(name, label, value string, aiDetected bool) {
+	<div class="mb-4">
+		@FieldLabel(label, aiDetected)
+		<input
+			type="text"
+			name={ name }
+			id={ name }
+			value={ value }
+			class={
+				"w-full rounded-xl border bg-card px-3.5 py-2.5 text-sm text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] transition-all duration-150 ease-out placeholder:text-muted focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary-light",
+				templ.KV("border-accent/40 bg-accent-light/30", aiDetected && value != ""),
+				templ.KV("border-border-strong", !(aiDetected && value != "")),
+			}
+		/>
+	</div>
+}
+
+templ TextArea(name, label, value string) {
+	<div class="mb-4">
+		@FieldLabel(label, false)
+		<textarea
+			name={ name }
+			id={ name }
+			rows="3"
+			class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+		>{ value }</textarea>
+	</div>
+}
+
+templ Select(name, label string, options []string, selected string) {
+	<div class="mb-4">
+		@FieldLabel(label, false)
+		<select
+			name={ name }
+			id={ name }
+			class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+		>
+			for _, opt := range options {
+				<option value={ opt } selected?={ opt == selected }>{ opt }</option>
+			}
+		</select>
+	</div>
+}
+
+templ FieldLabel(label string, aiDetected bool) {
+	<label class="flex gap-2 items-center mb-1.5 text-sm font-medium text-text">
+		<span>{ label }</span>
+		if aiDetected {
+			@AIBadge()
+		}
+	</label>
+}

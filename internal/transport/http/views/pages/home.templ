@@ -1,0 +1,52 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+templ Home(itemCount int) {
+	@layouts.Base("Home", "home") {
+		// ──── Greeting ────
+		<div class="mb-6">
+			<h1 class="text-3xl font-bold text-text">Good morning! 👋</h1>
+			<p class="mt-1 text-muted">What are you wearing today?</p>
+		</div>
+		// ──── Stats grid ────
+		<div class="grid grid-cols-2 gap-3 mb-6 md:grid-cols-4">
+			@components.StatCard("Total Items", fmt.Sprintf("%d", itemCount), "")
+			@components.StatCard("Outfits", "0", "")
+			@components.StatCard("Cost / Wear", "$0", "")
+			@components.StatCard("This Month", "0", "wears logged")
+		</div>
+		// ──── Quick actions ────
+		@components.SectionLabel("Quick Actions")
+		<div class="grid grid-cols-1 gap-3 mb-6 md:grid-cols-3">
+			@quickAction("/wardrobe", "bg-primary/10 text-primary", "📷", "Upload Item", "Snap a photo or paste URL")
+			@quickAction("/outfits", "bg-accent-light text-accent-dark", "✨", "AI Suggest Outfit", "Get styled by AI")
+			@quickAction("/calendar", "bg-cat-outerwear text-cat-outerwear-text", "📅", "Calendar", "Plan your week")
+		</div>
+		// ──── Recent items placeholder ────
+		@components.SectionLabel("Recent Items")
+		<div class="p-8 text-center rounded-2xl border-2 border-dashed border-border bg-card shadow-card">
+			<p class="text-sm text-muted">Upload your first item to see it here.</p>
+		</div>
+	}
+}
+
+templ quickAction(href, iconClasses, icon, title, subtitle string) {
+	<a
+		href={ templ.SafeURL(href) }
+		class="flex gap-4 items-center p-4 rounded-2xl border-2 transition-all duration-200 cursor-pointer hover:-translate-y-1 border-border bg-card shadow-card group hover:shadow-card-hover hover:border-primary-light"
+	>
+		<div class={ "flex justify-center items-center w-12 h-12 text-xl rounded-xl transition-transform duration-200 group-hover:scale-110", iconClasses }>
+			{ icon }
+		</div>
+		<div>
+			<p class="text-sm font-semibold transition-colors text-text group-hover:text-primary">{ title }</p>
+			<p class="text-xs text-muted">{ subtitle }</p>
+		</div>
+	</a>
+}

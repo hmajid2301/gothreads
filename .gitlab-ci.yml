@@ -1,0 +1,203 @@
+stages:
+  - pre
+  - deps
+  - test
+  - build
+  - release
+
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+
+image: nixos/nix
+
+default:
+  interruptible: true
+
+variables:
+  IMAGE_TAG: v0.1.0
+  GOTHREADS_CI_IMAGE: $CI_REGISTRY_IMAGE/ci:$IMAGE_TAG
+
+.task:
+  stage: test
+  image: $GOTHREADS_CI_IMAGE
+  variables:
+    GOPATH: $CI_PROJECT_DIR/.go
+    CGO_ENABLED: "0"
+  cache:
+    paths:
+      - ${GOPATH}/pkg/mod
+    policy: pull
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+  before_script:
+    - mkdir -p /tmp coverage
+
+.test:
+  extends:
+    - .task
+  services:
+    - name: docker:dind
+      alias: docker
+  variables:
+    GOTESTSUM_JUNITFILE: "report.xml"
+    XDG_DATA_HOME: "/tmp/"
+    GOTEST_EXTRA_ARGS: '-args -test.gocoverdir=$CI_PROJECT_DIR/coverage -test.parallel 10'
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: 1
+    DOCKER_CERT_PATH: /certs/client
+    DOCKER_DRIVER: overlay2
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+  before_script:
+    - mkdir -p /tmp $CI_PROJECT_DIR/coverage
+  artifacts:
+    paths:
+      - coverage
+    reports:
+      junit: report.xml
+
+.docker:
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: 1
+    DOCKER_CERT_PATH: /certs/client
+    DOCKER_DRIVER: overlay2
+    IMMUTABLE: "true"
+  services:
+    - name: docker:dind
+      alias: docker
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+  before_script:
+    - nix-env -iA nixpkgs.docker nixpkgs.go-task nixpkgs.cacert
+    - mkdir -p /etc/nix
+    - |
+      cat >> /etc/nix/nix.conf << EOF
+      experimental-features = nix-command flakes
+      extra-platforms = x86_64-linux i686-linux
+      system-features = benchmark big-parallel nixos-test i686
+      substituters = https://cache.nixos.org/
+      trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+      EOF
+
+publish:docker:ci:
+  stage: pre
+  variables:
+    IMAGE: $GOTHREADS_CI_IMAGE
+    FLAKE_TARGET: container-ci
+    LOCAL_IMAGE: gothreads-dev
+    IMMUTABLE: true
+  rules:
+    - if: $CI_COMMIT_MESSAGE =~ /UPDATE_IMAGE_TAG/
+      when: on_success
+  extends:
+    - .docker
+  script:
+    - task docker:publish
+
+download:dependency:
+  extends:
+    - .task
+  stage: deps
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - go.mod
+        - go.sum
+  script:
+    - go mod download
+  cache:
+    policy: pull-push
+
+lint:
+  extends:
+    - .task
+  script:
+    - task lint
+
+generate:
+  extends:
+    - .task
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - task generate
+    # TODO: output.css differs between local and CI tailwindcss, figure out why
+    - git diff --exit-code -- ':!static/css/output.css'
+
+tests:unit:
+  extends:
+    - .test
+  script:
+    - task unit:tests -- ${GOTEST_EXTRA_ARGS}
+
+tests:integration:
+  extends:
+    - .test
+  variables:
+    GOTHREADS_DB_DATABASE_URL: "postgres://postgres:postgres@docker:5432/gothreads?sslmode=disable"
+  script:
+    - docker compose up -d postgres migrate
+    - sleep 5
+    - task integration:tests -- ${GOTEST_EXTRA_ARGS}
+
+test:e2e:
+  extends:
+    - .test
+  variables:
+    GOTHREADS_SERVER_PORT: "8081"
+    GOTHREADS_SERVER_HOST: "0.0.0.0"
+    GOTHREADS_PLAYWRIGHT_URL: "http://localhost:8081"
+    GOTHREADS_PLAYWRIGHT_HEADLESS: "true"
+    GOTHREADS_DB_DATABASE_URL: "postgres://postgres:postgres@docker:5432/gothreads?sslmode=disable"
+    GOTHREADS_OAUTH_ISSUER_URL: "http://docker:8090/default"
+    GOTHREADS_ENVIRONMENT: test
+  script:
+    - docker compose up -d postgres migrate mock-oauth2
+    - sleep 5
+    - task e2e:test
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+    paths:
+      - coverage
+      - tests/e2e/videos
+
+combine:coverage:
+  stage: build
+  extends:
+    - .task
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+  needs:
+    - tests:unit
+    - tests:integration
+    - test:e2e
+  script:
+    - task coverage
+    - gocover-cobertura < coverage/combined.out > coverage.xml || touch coverage.xml
+    - echo ""
+    - echo "GitLab CI Coverage:"
+    - go tool cover -func=coverage/combined.out | tail -1
+  coverage: /total:\s+\(statements\)\s+(\d+\.\d+)%/
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+    paths:
+      - coverage/

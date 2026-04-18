@@ -1,0 +1,9 @@
+all: false
+filename: "{{ .InterfaceName | snakecase }}.go"
+dir: "{{ .InterfaceDir }}/mocks"
+pkgname: "mocks"
+packages:
+  gothreads/internal/service:
+    interfaces:
+      UserStore:
+      ItemStore:

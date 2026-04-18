@@ -1,0 +1,205 @@
+version: "3"
+
+tasks:
+  dev:
+    desc: Start the app in dev mode with live-reloading
+    cmds:
+      - docker compose --profile monitoring up -d
+      - defer: docker compose --profile monitoring down
+      - echo "Waiting for database to be ready..."
+      - sleep 3
+      - concurrently "air -c .air.toml" "task watch"
+
+  watch:
+    desc: Watch and rebuild templ and tailwindcss
+    cmds:
+      - templ generate -watch &
+      - tailwindcss -i ./static/css/input.css -o ./static/css/output.css --watch
+
+  build:
+    desc: Build the binary
+    cmds:
+      - templ generate
+      - tailwindcss -i ./static/css/input.css -o ./static/css/output.css --minify
+      - go build -tags dev -o ./tmp/main .
+
+  run:
+    desc: Run the binary
+    cmds:
+      - ./tmp/main
+
+  migrate:create:
+    desc: Create a new migration file
+    cmds:
+      - goose -dir internal/store/db/sqlc/migrations create {{.CLI_ARGS}} sql
+
+  migrate:up:
+    desc: Run database migrations
+    cmds:
+      - goose -dir internal/store/db/sqlc/migrations postgres "$GOTHREADS_DB_DATABASE_URL" up
+
+  migrate:down:
+    desc: Rollback database migrations
+    cmds:
+      - goose -dir internal/store/db/sqlc/migrations postgres "$GOTHREADS_DB_DATABASE_URL" down
+
+  migrate:reset:
+    desc: Reset database (down to zero then up)
+    cmds:
+      - goose -dir internal/store/db/sqlc/migrations postgres "$GOTHREADS_DB_DATABASE_URL" reset
+
+  sqlc:
+    desc: Generate type-safe SQL code
+    cmds:
+      - sqlc generate
+
+  lint:
+    desc: Run linter
+    cmds:
+      - golangci-lint run --fix ./...
+
+  format:
+    desc: Runs the formatter
+    cmds:
+      - golangci-lint run --fix ./...
+      - templ fmt internal/transport/http/views
+      - rustywind internal/transport/http/views/ --write
+
+  generate:
+    desc: Generates all the code needed for the project i.e. sqlc, templ, tailwindcss & mockery
+    cmds:
+      - templ generate
+      - tailwindcss -i ./static/css/input.css -o ./static/css/output.css --minify
+      - mockery
+      - sqlc generate
+      - gomod2nix generate
+      - task: format
+
+  unit:tests:
+    desc: Run all unit tests
+    cmds:
+      - mkdir -p coverage
+      - gotestsum --format testname --hide-summary=skipped -- -coverprofile coverage/unit.out -cover -covermode=atomic -skip '^TestIntegration' $(go list ./... | grep -v "tests/") {{.CLI_ARGS}}
+
+  integration:tests:
+    desc: Run all integration tests
+    cmds:
+      - mkdir -p coverage
+      - gotestsum --format testname --hide-summary=skipped -- -coverprofile coverage/integration.out -cover -covermode=atomic -run ^TestIntegration ./internal/... {{.CLI_ARGS}}
+
+  e2e:test:
+    desc: Run all E2E tests
+    env:
+      GOTHREADS_PLAYWRIGHT_URL: http://localhost:8081
+      GOTHREADS_SERVER_PORT: "8081"
+      GOTHREADS_DB_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/gothreads?sslmode=disable"
+      GOTHREADS_OAUTH_ISSUER_URL: http://localhost:8090/default
+      GOTHREADS_ENVIRONMENT: test
+    cmds:
+      - |
+        GOTHREADS_SERVER_PORT=8081 concurrently \
+          --names "SERVER,TESTS" \
+          --success first \
+          --kill-others \
+          "GOTHREADS_SERVER_PORT=8081 go run -tags dev main.go" \
+          "until curl -sSf http://localhost:8081/health >/dev/null; do sleep 2; done && \
+           gotestsum --format testname --hide-summary=skipped --packages='./tests/e2e' -- \
+             -timeout 120s {{.CLI_ARGS}}"
+
+  coverage:
+    desc: Combine and show coverage from all test types
+    cmds:
+      - mkdir -p coverage
+      - touch coverage/unit.out coverage/integration.out
+      - |
+        echo "mode: atomic" > coverage/combined.out
+        for file in coverage/unit.out coverage/integration.out; do
+          if [ -f "$file" ] && [ -s "$file" ]; then
+            echo "Adding coverage from $file"
+            tail -n +2 "$file" >> coverage/combined.out 2>/dev/null || true
+          else
+            echo "Skipping empty or missing file: $file"
+          fi
+        done
+      - echo ""
+      - echo "=== COMBINED COVERAGE ==="
+      - go tool cover -func=coverage/combined.out | tail -5
+      - go tool cover -html=coverage/combined.out -o coverage/coverage.html
+      - echo "Coverage report generated at coverage/coverage.html"
+
+  nix:build:
+    desc: Build with Nix
+    cmds:
+      - nix build
+
+  nix:container:
+    desc: Build container with Nix
+    cmds:
+      - nix build .#container
+      - docker load < result
+
+  docker:build:
+    desc: Build the Docker image
+    env:
+      LOCAL_IMAGE: gothreads
+      FLAKE_TARGET: container
+    cmds:
+      - nix build .#${FLAKE_TARGET}
+      - docker load < result
+
+  docker:publish:
+    desc: Build and publish the Docker image
+    env:
+      LOCAL_IMAGE: gothreads
+      FLAKE_TARGET: container
+      IMMUTABLE: "true"
+    cmds:
+      - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+      - |
+        set +e
+        if [ "$IMMUTABLE" = "true" ]; then
+          if docker pull "$IMAGE" > /dev/null 2>&1; then
+            echo "Image with tag $IMAGE_TAG already exists. Failing the pipeline."
+            exit 1
+          fi
+        fi
+        set -e
+      - task: docker:build
+      - docker image tag $LOCAL_IMAGE:latest $IMAGE
+      - docker push $IMAGE
+
+  docker:build:ci:
+    desc: Build the CI Docker image
+    env:
+      LOCAL_IMAGE: gothreads-dev
+      FLAKE_TARGET: container-ci
+    cmds:
+      - nix build .#${FLAKE_TARGET}
+      - docker load < result
+
+  docker:publish:ci:
+    desc: Build and publish the CI Docker image
+    env:
+      LOCAL_IMAGE: gothreads-dev
+      FLAKE_TARGET: container-ci
+      IMMUTABLE: "true"
+    cmds:
+      - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+      - |
+        set +e
+        if [ "$IMMUTABLE" = "true" ]; then
+          if docker pull "$IMAGE" > /dev/null 2>&1; then
+            echo "Image with tag $IMAGE_TAG already exists. Failing the pipeline."
+            exit 1
+          fi
+        fi
+        set -e
+      - task: docker:build:ci
+      - docker image tag $LOCAL_IMAGE:latest $IMAGE
+      - docker push $IMAGE
+
+  clean:
+    desc: Clean build artifacts
+    cmds:
+      - rm -rf tmp/ result result-* coverage/
+      - docker compose down -v

@@ -1,0 +1,123 @@
+package http
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/go-pkgz/routegroup"
+
+	"gothreads/internal/config"
+	"gothreads/internal/transport/http/handlers"
+	"gothreads/internal/transport/http/middleware"
+)
+
+type Handlers struct {
+	Item     *handlers.ItemHandler
+	Wardrobe *handlers.WardrobeHandler
+	Auth     *handlers.AuthHandler
+}
+
+type BuildInfo struct {
+	Version string
+	Commit  string
+	Date    string
+}
+
+type Server struct {
+	logger         *slog.Logger
+	server         *http.Server
+	handlers       Handlers
+	config         config.Server
+	authMiddleware *middleware.AuthMiddleware
+	build          BuildInfo
+}
+
+func NewServer(
+	logger *slog.Logger,
+	hdlrs Handlers,
+	conf config.Server,
+	authMiddleware *middleware.AuthMiddleware,
+	build BuildInfo,
+) *Server {
+	s := &Server{
+		logger:         logger,
+		handlers:       hdlrs,
+		config:         conf,
+		authMiddleware: authMiddleware,
+		build:          build,
+	}
+
+	mux := http.NewServeMux()
+	router := s.setupRoutes(mux)
+
+	handler := s.wrapWithReload(router)
+
+	s.server = &http.Server{
+		Addr:         fmt.Sprintf("%s:%d", conf.Host, conf.Port),
+		Handler:      handler,
+		ReadTimeout:  5 * time.Second,
+		WriteTimeout: 10 * time.Second,
+		IdleTimeout:  60 * time.Second,
+	}
+
+	return s
+}
+
+func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
+	loggingMW := middleware.NewLoggingMiddleware(s.logger)
+	recoveryMW := middleware.NewRecoveryMiddleware(s.logger)
+
+	router := routegroup.New(mux)
+	router.Use(middleware.NoCacheMiddleware)
+
+	s.serveStaticFiles(router)
+	s.registerDebugRoutes(mux)
+
+	router.HandleFunc("GET /health", s.handleHealth)
+	router.HandleFunc("GET /login", s.handlers.Auth.ShowLogin)
+	router.HandleFunc("GET /auth/login", s.handlers.Auth.Login)
+	router.HandleFunc("GET /callback", s.handlers.Auth.Callback)
+	router.HandleFunc("GET /logout", s.handlers.Auth.Logout)
+
+	authed := router.Group()
+	authed.Use(s.authMiddleware.Middleware)
+
+	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
+	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)
+
+	// Items
+	authed.HandleFunc("GET /items", s.handlers.Item.ListItems)
+	authed.HandleFunc("GET /items/new", s.handlers.Item.ShowNewItem)
+	authed.HandleFunc("POST /items", s.handlers.Item.CreateOrUpload)
+	authed.HandleFunc("GET /items/{id}", s.handlers.Item.GetItem)
+	authed.HandleFunc("PUT /items/{id}", s.handlers.Item.UpdateItem)
+	authed.HandleFunc("DELETE /items/{id}", s.handlers.Item.DeleteItem)
+
+	return recoveryMW.Middleware(loggingMW.Middleware(router))
+}
+
+func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	if err := json.NewEncoder(w).Encode(map[string]string{
+		"status":  "ok",
+		"version": s.build.Version,
+		"commit":  s.build.Commit,
+		"date":    s.build.Date,
+	}); err != nil {
+		s.logger.Error("failed to encode health response", "error", err)
+	}
+}
+
+func (s *Server) Serve(ctx context.Context, _ http.Handler) error {
+	return s.server.ListenAndServe()
+}
+
+func (s *Server) Shutdown(ctx context.Context) error {
+	s.logger.InfoContext(ctx, "shutting down server")
+	return s.server.Shutdown(ctx)
+}

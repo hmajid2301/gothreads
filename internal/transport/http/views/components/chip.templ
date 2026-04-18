@@ -1,0 +1,106 @@
+package components
+
+// Chip = tag pill. Used for categories, filters, selected items, colors.
+// Variants map to the category swatches in input.css.
+//
+// Usage:
+//   @components.Chip("Casual")
+//   @components.ChipCategory("Tops")
+//   @components.AIBadge()   // the little sparkle for AI-detected fields
+//   @components.WearBadge(3, 5)  // "3/5 wears" — colors shift as you approach laundry
+templ Chip(label string) {
+	<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-medium rounded-full border border-border bg-surface text-text">
+		{ label }
+	</span>
+}
+
+templ ChipPrimary(label string) {
+	<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-primary-light text-primary-dark">
+		{ label }
+	</span>
+}
+
+templ ChipAccent(label string) {
+	<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-accent-light text-accent-dark">
+		{ label }
+	</span>
+}
+
+// ChipCategory colours the pill with the mood-pastel for each clothing type.
+// Soft pastel background + matching dark text (AA contrast).
+// Uses bg-cat-* and text-cat-*-text utilities generated from input.css tokens.
+templ ChipCategory(category string) {
+	<span
+		class={ "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold", categoryChipClasses(category) }
+	>
+		{ category }
+	</span>
+}
+
+func categoryChipClasses(category string) string {
+	switch category {
+	case "Tops":
+		return "bg-cat-tops text-cat-tops-text"
+	case "Bottoms":
+		return "bg-cat-bottoms text-cat-bottoms-text"
+	case "Shoes":
+		return "bg-cat-shoes text-cat-shoes-text"
+	case "Outerwear":
+		return "bg-cat-outerwear text-cat-outerwear-text"
+	case "Accessories":
+		return "bg-cat-accessories text-cat-accessories-text"
+	case "Dresses":
+		return "bg-cat-dresses text-cat-dresses-text"
+	default:
+		return "bg-surface text-muted"
+	}
+}
+
+// AIBadge — the little sparkle indicator for AI-detected fields.
+// Used next to form labels when the value came from Ollama analysis.
+templ AIBadge() {
+	<span class="inline-flex gap-1 items-center py-0.5 px-2 font-semibold tracking-wide uppercase rounded-full bg-accent-light text-[0.6875rem] text-accent-dark">
+		<span>✨</span>
+		<span>AI</span>
+	</span>
+}
+
+// WearBadge — colored chip showing wear_count / max_wears.
+// Fresh (green) when <50%, due (ochre) 50-90%, overdue (red) at 100%+.
+templ WearBadge(count, max int) {
+	if count >= max {
+		<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-wear-overdue/10 text-wear-overdue">
+			🧺 Laundry time · { countFmt(count) }/{ countFmt(max) }
+		</span>
+	} else if count*10 >= max*5 {
+		<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-wear-due/10 text-wear-due">
+			{ countFmt(count) }/{ countFmt(max) } wears
+		</span>
+	} else {
+		<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-wear-fresh/10 text-wear-fresh">
+			{ countFmt(count) }/{ countFmt(max) } wears
+		</span>
+	}
+}
+
+func countFmt(n int) string {
+	if n < 0 {
+		n = 0
+	}
+	return fmtInt(n)
+}
+
+// Tiny int→string without pulling in fmt for a hot path.
+func fmtInt(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var out [20]byte
+	i := len(out)
+	for n > 0 {
+		i--
+		out[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(out[i:])
+}

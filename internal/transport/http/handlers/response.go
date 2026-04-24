@@ -8,9 +8,10 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
-func ErrorWithToast(w http.ResponseWriter, _ int, message string) {
+func ErrorWithToast(w http.ResponseWriter, statusCode int, message string) {
 	w.Header().Set("Content-Type", "text/html")
 	w.Header().Set("HX-Trigger", fmt.Sprintf(`{"add-toast": {"message": %q, "type": "error"}}`, message))
+	w.WriteHeader(statusCode)
 	_, _ = fmt.Fprintf(w, `<div class="p-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm">%s</div>`, message)
 }
 

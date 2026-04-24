@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"gothreads/internal/ai"
@@ -218,6 +219,9 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 func (s *ItemService) GetItem(ctx context.Context, itemID, userID uuid.UUID) (Item, error) {
 	item, err := s.store.GetItem(ctx, itemID, userID)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Item{}, ErrItemNotFound
+		}
 		return Item{}, fmt.Errorf("failed to get item: %w", err)
 	}
 
@@ -253,6 +257,9 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID, userID uuid.UUID, 
 
 	item, err := s.store.UpdateItem(ctx, params)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Item{}, ErrItemNotFound
+		}
 		return Item{}, fmt.Errorf("failed to update item: %w", err)
 	}
 

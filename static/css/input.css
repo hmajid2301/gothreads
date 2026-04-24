@@ -150,10 +150,10 @@
   display: none;
 }
 .htmx-request .htmx-indicator {
-  display: inline-block;
+  display: block;
 }
 .htmx-request.htmx-indicator {
-  display: inline-block;
+  display: block;
 }
 button.htmx-request {
   pointer-events: none;

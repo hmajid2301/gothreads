@@ -61,7 +61,7 @@ func beforeAll() error {
 	}
 
 	if webappURL == "" {
-		webappURL = "http://localhost:8567"
+		webappURL = "http://localhost:9090"
 	}
 
 	browser, err = browserType.Launch()

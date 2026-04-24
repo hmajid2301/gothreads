@@ -7,7 +7,6 @@ tasks:
       - docker compose --profile monitoring up -d
       - defer: docker compose --profile monitoring down
       - echo "Waiting for database to be ready..."
-      - sleep 3
       - concurrently "air -c .air.toml" "task watch"
 
   watch:

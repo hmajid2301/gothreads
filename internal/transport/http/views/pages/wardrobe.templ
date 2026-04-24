@@ -87,11 +87,14 @@ templ Wardrobe(items []service.Item) {
 					</div>
 					// Single form with image + details
 					<form
-						hx-post="/items"
+						hx-post="/items/upload"
 						hx-encoding="multipart/form-data"
-						hx-target="body"
+						hx-target="#upload-modal-result"
+						hx-swap="innerHTML"
+						hx-indicator="#upload-modal-spinner"
+						hx-ext="ignore:json-enc"
+						hx-on::response-error="window.dispatchEvent(new CustomEvent('add-toast', {detail: {message: 'Upload failed. Please try again.', type: 'error'}}))"
 						class="p-5"
-						@htmx:after-request="if ($event.detail.successful) { showUpload = false; htmx.ajax('GET', '/wardrobe', {target:'body', swap:'beforeend'}).then(() => window.scrollTo(0,0)); }"
 					>
 						// Image upload area - larger
 						<div class="mb-6">
@@ -119,7 +122,7 @@ templ Wardrobe(items []service.Item) {
 								<div x-show="!selectedImage" class="flex flex-col justify-center items-center w-full h-full">
 									<p class="mb-2 text-4xl">📸</p>
 									<p class="text-sm font-medium text-text">Tap to add photo</p>
-									<p class="mt-1 text-xs text-muted">JPG, PNG, WebP up to 10MB</p>
+									<p class="mt-1 text-xs text-muted">AI will auto-detect name, category, color &amp; brand</p>
 								</div>
 								// Hover overlay to change photo
 								<div class="flex absolute inset-0 justify-center items-center opacity-0 transition-opacity group-hover:opacity-100 bg-black/40">
@@ -127,39 +130,17 @@ templ Wardrobe(items []service.Item) {
 								</div>
 							</div>
 						</div>
-						// Form fields
-						<div class="grid grid-cols-2 gap-4">
-							<div class="col-span-2">
-								<label class="block mb-1.5 text-xs font-medium text-muted">Name</label>
-								<input type="text" name="name" placeholder="Blue Cotton T-Shirt" class="py-2.5 px-3 w-full text-sm rounded-xl border border-border bg-surface text-text"/>
-							</div>
-							<div>
-								<label class="block mb-1.5 text-xs font-medium text-muted">Category</label>
-								<select name="category" class="py-2.5 px-3 w-full text-sm rounded-xl border border-border bg-surface text-text">
-									<option value="Tops">Tops</option>
-									<option value="Bottoms">Bottoms</option>
-									<option value="Shoes">Shoes</option>
-									<option value="Outerwear">Outerwear</option>
-									<option value="Accessories">Accessories</option>
-									<option value="Dresses">Dresses</option>
-								</select>
-							</div>
-							<div>
-								<label class="block mb-1.5 text-xs font-medium text-muted">Brand</label>
-								<input type="text" name="brand" placeholder="e.g. Uniqlo" class="py-2.5 px-3 w-full text-sm rounded-xl border border-border bg-surface text-text"/>
-							</div>
-							<div>
-								<label class="block mb-1.5 text-xs font-medium text-muted">Color</label>
-								<input type="text" name="color" placeholder="Blue" class="py-2.5 px-3 w-full text-sm rounded-xl border border-border bg-surface text-text"/>
-							</div>
-							<div>
-								<label class="block mb-1.5 text-xs font-medium text-muted">Size</label>
-								<input type="text" name="size" placeholder="M" class="py-2.5 px-3 w-full text-sm rounded-xl border border-border bg-surface text-text"/>
-							</div>
+						<div id="upload-modal-spinner" class="py-4 text-center htmx-indicator">
+							<svg class="inline w-5 h-5 animate-spin text-primary" viewBox="0 0 24 24" fill="none">
+								<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+								<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+							</svg>
+							<p class="mt-1 text-sm text-muted">Uploading &amp; analyzing...</p>
 						</div>
+						<div id="upload-modal-result"></div>
 						<div class="flex gap-3 mt-6">
 							<button type="submit" class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
-								Save to Wardrobe
+								Upload &amp; Analyze
 							</button>
 							<button type="button" @click="showUpload = false" class="py-3 px-5 text-sm font-medium rounded-full border cursor-pointer text-muted border-border hover:bg-surface">
 								Cancel

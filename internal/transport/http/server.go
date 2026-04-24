@@ -11,6 +11,7 @@ import (
 	"github.com/go-pkgz/routegroup"
 
 	"gothreads/internal/config"
+	"gothreads/internal/storage"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
 )
@@ -33,6 +34,7 @@ type Server struct {
 	handlers       Handlers
 	config         config.Server
 	authMiddleware *middleware.AuthMiddleware
+	s3Client       *storage.S3Client
 	build          BuildInfo
 }
 
@@ -41,6 +43,7 @@ func NewServer(
 	hdlrs Handlers,
 	conf config.Server,
 	authMiddleware *middleware.AuthMiddleware,
+	s3Client *storage.S3Client,
 	build BuildInfo,
 ) *Server {
 	s := &Server{
@@ -48,6 +51,7 @@ func NewServer(
 		handlers:       hdlrs,
 		config:         conf,
 		authMiddleware: authMiddleware,
+		s3Client:       s3Client,
 		build:          build,
 	}
 
@@ -59,8 +63,8 @@ func NewServer(
 	s.server = &http.Server{
 		Addr:         fmt.Sprintf("%s:%d", conf.Host, conf.Port),
 		Handler:      handler,
-		ReadTimeout:  5 * time.Second,
-		WriteTimeout: 10 * time.Second,
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 120 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 
@@ -83,21 +87,47 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	router.HandleFunc("GET /callback", s.handlers.Auth.Callback)
 	router.HandleFunc("GET /logout", s.handlers.Auth.Logout)
 
+	router.HandleFunc("GET /images/{key...}", s.handleImageProxy)
+
 	authed := router.Group()
 	authed.Use(s.authMiddleware.Middleware)
 
 	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
 	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)
 
-	// Items
 	authed.HandleFunc("GET /items", s.handlers.Item.ListItems)
 	authed.HandleFunc("GET /items/new", s.handlers.Item.ShowNewItem)
-	authed.HandleFunc("POST /items", s.handlers.Item.CreateOrUpload)
+	authed.HandleFunc("POST /items", s.handlers.Item.CreateItem)
+	authed.HandleFunc("POST /items/upload", s.handlers.Item.UploadAndAnalyze)
+	authed.HandleFunc("POST /items/manual", s.handlers.Item.UploadManual)
 	authed.HandleFunc("GET /items/{id}", s.handlers.Item.GetItem)
 	authed.HandleFunc("PUT /items/{id}", s.handlers.Item.UpdateItem)
 	authed.HandleFunc("DELETE /items/{id}", s.handlers.Item.DeleteItem)
 
 	return recoveryMW.Middleware(loggingMW.Middleware(router))
+}
+
+func (s *Server) handleImageProxy(w http.ResponseWriter, r *http.Request) {
+	key := r.PathValue("key")
+	if key == "" {
+		http.NotFound(w, r)
+		return
+	}
+
+	data, contentType, err := s.s3Client.GetImage(r.Context(), key)
+	if err != nil {
+		s.logger.WarnContext(r.Context(), "image not found", slog.String("key", key), slog.Any("error", err))
+		http.NotFound(w, r)
+		return
+	}
+
+	if contentType != "" {
+		w.Header().Set("Content-Type", contentType)
+	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {

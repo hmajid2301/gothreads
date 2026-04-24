@@ -13,6 +13,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 
+	"gothreads/internal/ai"
 	"gothreads/internal/config"
 	"gothreads/internal/database"
 	"gothreads/internal/service"
@@ -66,13 +67,20 @@ func mainLogic() error {
 	itemStore := store.NewItemStore(queries)
 	userStore := store.NewUserStore(queries)
 
-	itemService := service.NewItemService(itemStore)
-	authService := service.NewAuthService(userStore)
-
 	s3Client, err := storage.NewS3Client(conf.S3, logger)
 	if err != nil {
 		return fmt.Errorf("failed to create S3 client: %w", err)
 	}
+
+	if err := s3Client.EnsureBucket(ctx); err != nil {
+		return fmt.Errorf("failed to ensure S3 bucket: %w", err)
+	}
+
+	ollamaClient := ai.NewOllamaClient(conf.Ollama.BaseURL, conf.Ollama.VisionModel, conf.Ollama.TextModel, logger)
+	rembgClient := ai.NewRembgClient(conf.Rembg.URL)
+
+	itemService := service.NewItemService(itemStore, s3Client, rembgClient, ollamaClient)
+	authService := service.NewAuthService(userStore)
 
 	oidcProvider, err := oidc.NewProvider(ctx, conf.OAuth.IssuerURL)
 	if err != nil {
@@ -92,19 +100,20 @@ func mainLogic() error {
 	})
 
 	authMiddleware := middleware.NewAuthMiddleware(middleware.AuthMiddlewareConfig{
-		Logger:       logger,
-		OIDCVerifier: oidcProvider.Verifier(oidcConfig),
-		UserLookup:   userStore,
-		UserUpsert:   authService,
+		Logger:         logger,
+		OIDCVerifier:   oidcProvider.Verifier(oidcConfig),
+		UserLookup:     userStore,
+		UserUpsert:     authService,
+		TokenRefresher: authHandler,
 	})
 
 	httpHandlers := httptransport.Handlers{
 		Auth:     authHandler,
 		Item:     handlers.NewItemHandler(logger, itemService),
-		Wardrobe: handlers.NewWardrobeHandler(logger, itemService, s3Client),
+		Wardrobe: handlers.NewWardrobeHandler(logger, itemService),
 	}
 
-	server := httptransport.NewServer(logger, httpHandlers, conf.Server, authMiddleware, httptransport.BuildInfo{
+	server := httptransport.NewServer(logger, httpHandlers, conf.Server, authMiddleware, s3Client, httptransport.BuildInfo{
 		Version: version,
 		Commit:  commit,
 		Date:    date,

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -130,4 +131,206 @@ func TestIntegrationItemHandler_ListItems(t *testing.T) {
 	err = json.Unmarshal(w.Body.Bytes(), &response)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, len(response), 1)
+}
+
+func TestIntegrationItemHandler_GetItem(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, itemService, teardown := setupHandlerTest(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewItemHandler(logger, itemService)
+
+	ctx := context.Background()
+	userID := createUser(t, pool)
+
+	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
+		item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{
+			Name:     "Green Hoodie",
+			Category: "Outerwear",
+		})
+		require.NoError(t, err)
+
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/items/%s", item.ID.String()), nil)
+		req.SetPathValue("id", item.ID.String())
+		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		w := httptest.NewRecorder()
+
+		handler.GetItem(w, req)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Body.String(), "Green Hoodie")
+	})
+
+	t.Run("invalid_uuid", func(t *testing.T) {
+		t.Parallel()
+
+		req := httptest.NewRequest(http.MethodGet, "/api/items/not-a-uuid", nil)
+		req.SetPathValue("id", "not-a-uuid")
+		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		w := httptest.NewRecorder()
+
+		handler.GetItem(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
+
+	t.Run("not_found", func(t *testing.T) {
+		t.Parallel()
+
+		randomID := uuid.Must(uuid.NewV7())
+
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/items/%s", randomID.String()), nil)
+		req.SetPathValue("id", randomID.String())
+		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		w := httptest.NewRecorder()
+
+		handler.GetItem(w, req)
+
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+}
+
+func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, itemService, teardown := setupHandlerTest(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewItemHandler(logger, itemService)
+
+	ctx := context.Background()
+	userID := createUser(t, pool)
+
+	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
+		item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{
+			Name:     "Original Item",
+			Category: "Tops",
+		})
+		require.NoError(t, err)
+
+		body, err := json.Marshal(map[string]any{
+			"name":        "Updated Name",
+			"description": "Updated description",
+			"category":    "Bottoms",
+		})
+		require.NoError(t, err)
+
+		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/items/%s", item.ID.String()), bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.SetPathValue("id", item.ID.String())
+		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		w := httptest.NewRecorder()
+
+		handler.UpdateItem(w, req)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+
+		var response map[string]interface{}
+		err = json.Unmarshal(w.Body.Bytes(), &response)
+		require.NoError(t, err)
+		assert.Equal(t, "Updated Name", response["name"])
+		assert.Equal(t, "Updated description", response["description"])
+		assert.Equal(t, "Bottoms", response["category"])
+	})
+
+	t.Run("invalid_uuid", func(t *testing.T) {
+		t.Parallel()
+
+		body, err := json.Marshal(map[string]any{
+			"name":     "Updated",
+			"category": "Tops",
+		})
+		require.NoError(t, err)
+
+		req := httptest.NewRequest(http.MethodPut, "/api/items/not-a-uuid", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.SetPathValue("id", "not-a-uuid")
+		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		w := httptest.NewRecorder()
+
+		handler.UpdateItem(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
+
+	t.Run("validation_error", func(t *testing.T) {
+		t.Parallel()
+
+		item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{
+			Name:     "Test Item",
+			Category: "Tops",
+		})
+		require.NoError(t, err)
+
+		body, err := json.Marshal(map[string]any{
+			"name":     "Updated",
+			"category": "InvalidCategory",
+		})
+		require.NoError(t, err)
+
+		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/items/%s", item.ID.String()), bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.SetPathValue("id", item.ID.String())
+		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		w := httptest.NewRecorder()
+
+		handler.UpdateItem(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
+}
+
+func TestIntegrationItemHandler_DeleteItem(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, itemService, teardown := setupHandlerTest(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewItemHandler(logger, itemService)
+
+	ctx := context.Background()
+	userID := createUser(t, pool)
+
+	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
+		item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{
+			Name:     "Item To Delete",
+			Category: "Shoes",
+		})
+		require.NoError(t, err)
+
+		req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/items/%s", item.ID.String()), nil)
+		req.SetPathValue("id", item.ID.String())
+		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		w := httptest.NewRecorder()
+
+		handler.DeleteItem(w, req)
+
+		assert.Equal(t, http.StatusNoContent, w.Code)
+
+		items, err := itemService.ListItems(ctx, userID)
+		require.NoError(t, err)
+		for _, i := range items {
+			assert.NotEqual(t, item.ID, i.ID)
+		}
+	})
+
+	t.Run("invalid_uuid", func(t *testing.T) {
+		t.Parallel()
+
+		req := httptest.NewRequest(http.MethodDelete, "/api/items/not-a-uuid", nil)
+		req.SetPathValue("id", "not-a-uuid")
+		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		w := httptest.NewRecorder()
+
+		handler.DeleteItem(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
 }

@@ -17,7 +17,10 @@ import (
 func newTestItemService(t *testing.T) (*service.ItemService, *mocks.MockItemStore) {
 	t.Helper()
 	store := mocks.NewMockItemStore(t)
-	return service.NewItemService(store), store
+	photos := mocks.NewMockPhotoUploader(t)
+	rembg := mocks.NewMockBgRemover(t)
+	analyzer := mocks.NewMockImageDescriber(t)
+	return service.NewItemService(store, photos, rembg, analyzer), store
 }
 
 func TestItemService_CreateItem(t *testing.T) {

@@ -1,9 +1,13 @@
 package pages
 
 import (
+	"gothreads/internal/ai"
+	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
+
+var categories = []string{"Tops", "Bottoms", "Shoes", "Outerwear", "Accessories", "Dresses"}
 
 templ NewItem() {
 	@layouts.Base("New Item", "wardrobe") {
@@ -12,10 +16,14 @@ templ NewItem() {
 			<p class="mt-0.5 text-sm text-muted">Upload a photo and let AI tag it for you</p>
 		</div>
 		<form
-			hx-post="/items"
+			id="upload-form"
+			hx-post="/items/upload"
 			hx-encoding="multipart/form-data"
-			hx-target="#save-result"
+			hx-target="#upload-result"
 			hx-swap="innerHTML"
+			hx-indicator="#upload-spinner"
+			hx-ext="ignore:json-enc"
+			hx-on::after-request="this.reset()"
 			class="p-6 rounded-xl border bg-card border-border"
 			style="box-shadow: var(--shadow-card);"
 		>
@@ -28,21 +36,123 @@ templ NewItem() {
 					required
 					class="block w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-white file:cursor-pointer"
 				/>
-				<p class="mt-2 text-xs text-muted">JPG, PNG, WebP up to 10MB</p>
+				<p class="mt-2 text-xs text-muted">JPG, PNG, WebP up to 10MB. AI will auto-detect name, category, color &amp; brand.</p>
 			</div>
 			<div class="flex gap-3">
 				<button type="submit" class="py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary" style="box-shadow: var(--shadow-btn);">
-					Save to Wardrobe
+					Upload &amp; Analyze
 				</button>
 				<a href="/wardrobe" class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
 					Cancel
 				</a>
 			</div>
 		</form>
-		<div id="save-result" class="mt-4"></div>
+		<div id="upload-spinner" class="py-6 text-center htmx-indicator">
+			<svg class="inline w-6 h-6 animate-spin text-primary" viewBox="0 0 24 24" fill="none">
+				<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+				<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+			</svg>
+			<p class="mt-2 text-sm text-muted">Uploading &amp; analyzing your item...</p>
+		</div>
+		<div id="upload-result" class="mt-4"></div>
 	}
 }
 
-templ NewItemUploaded(filename string) {
-	@components.SuccessCard("Item Added!", filename+" saved to your wardrobe", "✓")
+templ NewItemUploaded(item service.Item, analysis ai.AnalyzeResult) {
+	@components.Card() {
+		<div class="flex gap-3 items-center mb-4">
+			<div class="flex justify-center items-center w-10 h-10 text-lg text-green-700 bg-green-100 rounded-xl">✓</div>
+			<div>
+				<p class="font-semibold text-text">Item Added!</p>
+				<p class="text-sm text-muted">{ item.Name } saved to your wardrobe</p>
+			</div>
+		</div>
+		<div class="flex gap-3">
+			<a href={ "/items/" + item.ID.String() } class="py-2 px-4 text-sm font-medium rounded-xl border cursor-pointer text-primary border-primary/30 hover:bg-primary/5">
+				Edit details
+			</a>
+			<a href="/wardrobe" class="py-2 px-4 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
+				View Wardrobe
+			</a>
+			<a href="/items/new" class="py-2 px-4 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
+				Add Another
+			</a>
+		</div>
+	}
+}
+
+templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
+	@components.Card() {
+		<div class="flex gap-3 items-center mb-4">
+			<div class="flex justify-center items-center w-10 h-10 text-lg text-green-700 bg-green-100 rounded-xl">✓</div>
+			<div>
+				<p class="font-semibold text-text">Item Added!</p>
+				<p class="text-sm text-muted">{ item.Name } saved to your wardrobe</p>
+			</div>
+		</div>
+		<div class="grid gap-6 md:grid-cols-3">
+			if item.ImageURL != "" {
+				<div>
+					<img
+						src={ item.ImageURL }
+						alt={ item.Name }
+						class="w-full rounded-xl bg-surface"
+					/>
+				</div>
+			}
+			<div class="md:col-span-2">
+				<form hx-put={ "/items/" + item.ID.String() } hx-target="#upload-result" hx-swap="innerHTML">
+					<div class="grid grid-cols-2 gap-4">
+						<div class="col-span-2">
+							@components.InputFieldAI("name", "Name", item.Name, analysis.Name != "")
+						</div>
+						<div class="col-span-2">
+							@components.FieldLabel("Description", analysis.Description != "")
+							<textarea
+								name="description"
+								rows="2"
+								class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+							>{ analysis.Description }</textarea>
+						</div>
+						<div>
+							@components.FieldLabel("Category", analysis.Category != "")
+							<select
+								name="category"
+								class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+							>
+								for _, cat := range categories {
+									<option value={ cat } selected?={ cat == item.Category }>{ cat }</option>
+								}
+							</select>
+						</div>
+						<div>
+							@components.InputFieldAI("brand", "Brand", item.Brand, analysis.Brand != "")
+						</div>
+						<div>
+							@components.InputFieldAI("color", "Color", item.Color, analysis.Color != "")
+						</div>
+						<div>
+							@components.InputField("size", "Size", item.Size, false)
+						</div>
+					</div>
+					if len(analysis.Tags) > 0 {
+						<div class="flex flex-wrap gap-2 mt-4">
+							<span class="text-xs font-medium text-muted">AI Tags:</span>
+							for _, tag := range analysis.Tags {
+								@components.ChipAccent(tag)
+							}
+						</div>
+					}
+					<div class="flex gap-3 mt-6">
+						<button type="submit" class="py-2.5 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
+							Update Item
+						</button>
+						<a href="/wardrobe" class="py-2.5 px-5 text-sm font-medium rounded-full border cursor-pointer text-muted border-border hover:bg-surface">
+							View Wardrobe
+						</a>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
 }

@@ -15,15 +15,18 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/ai"
+	"gothreads/internal/config"
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
+	"gothreads/internal/storage"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers"
 )
 
-func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *store.ItemStore, func()) {
+func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.ItemService, func()) {
 	t.Helper()
 
 	pool := gothreadstest.NewDB(t)
@@ -32,9 +35,21 @@ func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *store.ItemSto
 	queries := db.New(pool)
 	itemStore := store.NewItemStore(queries)
 
-	return pool, logger, itemStore, func() {
+	conf, err := config.LoadConfig(t.Context())
+	require.NoError(t, err)
+
+	s3Client, err := storage.NewS3Client(conf.S3, logger)
+	require.NoError(t, err)
+
+	ollamaClient := ai.NewOllamaClient("http://localhost:11434", "llama3.2-vision", "llama3.2", logger)
+	rembgClient := ai.NewRembgClient("http://localhost:5001")
+	itemService := service.NewItemService(itemStore, s3Client, rembgClient, ollamaClient)
+
+	teardown := func() {
 		pool.Close()
 	}
+
+	return pool, logger, itemService, teardown
 }
 
 func createUser(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
@@ -52,10 +67,9 @@ func createUser(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
 func TestIntegrationItemHandler_CreateItem(t *testing.T) {
 	t.Parallel()
 
-	pool, logger, itemStore, teardown := setupHandlerTest(t)
+	pool, logger, itemService, teardown := setupHandlerTest(t)
 	t.Cleanup(teardown)
 
-	itemService := service.NewItemService(itemStore)
 	handler := handlers.NewItemHandler(logger, itemService)
 
 	ctx := context.Background()
@@ -90,10 +104,9 @@ func TestIntegrationItemHandler_CreateItem(t *testing.T) {
 func TestIntegrationItemHandler_ListItems(t *testing.T) {
 	t.Parallel()
 
-	pool, logger, itemStore, teardown := setupHandlerTest(t)
+	pool, logger, itemService, teardown := setupHandlerTest(t)
 	t.Cleanup(teardown)
 
-	itemService := service.NewItemService(itemStore)
 	handler := handlers.NewItemHandler(logger, itemService)
 
 	ctx := context.Background()

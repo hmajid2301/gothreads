@@ -25,25 +25,28 @@ type TokenRefresher interface {
 }
 
 type AuthMiddleware struct {
-	logger     *slog.Logger
-	verifier   *oidc.IDTokenVerifier
-	userLookup UserLookup
-	userUpsert UserUpsert
+	logger         *slog.Logger
+	verifier       *oidc.IDTokenVerifier
+	userLookup     UserLookup
+	userUpsert     UserUpsert
+	tokenRefresher TokenRefresher
 }
 
 type AuthMiddlewareConfig struct {
-	Logger       *slog.Logger
-	OIDCVerifier *oidc.IDTokenVerifier
-	UserLookup   UserLookup
-	UserUpsert   UserUpsert
+	Logger         *slog.Logger
+	OIDCVerifier   *oidc.IDTokenVerifier
+	UserLookup     UserLookup
+	UserUpsert     UserUpsert
+	TokenRefresher TokenRefresher
 }
 
 func NewAuthMiddleware(config AuthMiddlewareConfig) *AuthMiddleware {
 	return &AuthMiddleware{
-		logger:     config.Logger,
-		verifier:   config.OIDCVerifier,
-		userLookup: config.UserLookup,
-		userUpsert: config.UserUpsert,
+		logger:         config.Logger,
+		verifier:       config.OIDCVerifier,
+		userLookup:     config.UserLookup,
+		userUpsert:     config.UserUpsert,
+		tokenRefresher: config.TokenRefresher,
 	}
 }
 
@@ -59,13 +62,18 @@ func (m *AuthMiddleware) Middleware(next http.Handler) http.Handler {
 
 		idToken, err := m.verifier.Verify(r.Context(), tokenStr)
 		if err != nil {
-			authRedirect(w, r)
-			return
-		}
-
-		if err := idToken.Claims(&claims); err != nil {
-			http.Error(w, "invalid token claims", http.StatusUnauthorized)
-			return
+			m.logger.DebugContext(r.Context(), "token verification failed", slog.Any("error", err))
+			refreshed, refreshClaims := m.tryRefresh(w, r)
+			if !refreshed {
+				authRedirect(w, r)
+				return
+			}
+			claims = refreshClaims
+		} else {
+			if err := idToken.Claims(&claims); err != nil {
+				http.Error(w, "invalid token claims", http.StatusUnauthorized)
+				return
+			}
 		}
 
 		user, ok := m.resolveUser(w, r, claims)
@@ -121,6 +129,50 @@ func (m *AuthMiddleware) extractToken(r *http.Request) string {
 	return ""
 }
 
+func (m *AuthMiddleware) tryRefresh(w http.ResponseWriter, r *http.Request) (bool, map[string]any) {
+	if m.tokenRefresher == nil {
+		return false, nil
+	}
+
+	refreshCookie, err := r.Cookie("refresh_token")
+	if err != nil || refreshCookie.Value == "" {
+		return false, nil
+	}
+
+	newAccess, newRefresh, err := m.tokenRefresher.RefreshToken(r.Context(), refreshCookie.Value)
+	if err != nil {
+		m.logger.DebugContext(r.Context(), "token refresh failed", slog.Any("error", err))
+		return false, nil
+	}
+
+	secure := isSecureRequest(r)
+	http.SetCookie(w, &http.Cookie{
+		Name: "access_token", Value: newAccess, Path: "/",
+		HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode, MaxAge: 604800,
+	})
+	if newRefresh != "" {
+		http.SetCookie(w, &http.Cookie{
+			Name: "refresh_token", Value: newRefresh, Path: "/",
+			HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode, MaxAge: 2592000,
+		})
+	}
+
+	idToken, err := m.verifier.Verify(r.Context(), newAccess)
+	if err != nil {
+		m.logger.DebugContext(r.Context(), "refreshed token verification failed", slog.Any("error", err))
+		return false, nil
+	}
+
+	claims := make(map[string]any)
+	if err := idToken.Claims(&claims); err != nil {
+		m.logger.DebugContext(r.Context(), "refreshed token claims failed", slog.Any("error", err))
+		return false, nil
+	}
+
+	m.logger.DebugContext(r.Context(), "token refreshed successfully")
+	return true, claims
+}
+
 func authRedirect(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("HX-Request") == "true" {
 		w.Header().Set("HX-Redirect", "/login")
@@ -128,4 +180,8 @@ func authRedirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/login", http.StatusFound)
+}
+
+func isSecureRequest(r *http.Request) bool {
+	return r.TLS != nil || (!strings.HasPrefix(r.Host, "localhost:") && !strings.HasPrefix(r.Host, "127.0.0.1:"))
 }

@@ -2,12 +2,16 @@ package service
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"gothreads/internal/ai"
+	"gothreads/internal/imageprocessing"
 	"gothreads/internal/store/db"
 )
 
@@ -25,12 +29,33 @@ type ItemStore interface {
 	DeleteItem(ctx context.Context, itemID, userID uuid.UUID) error
 }
 
-type ItemService struct {
-	store ItemStore
+type PhotoUploader interface {
+	UploadImage(ctx context.Context, userID uuid.UUID, data []byte, key string, contentType string) error
+	DeleteImage(ctx context.Context, key string) error
 }
 
-func NewItemService(store ItemStore) *ItemService {
-	return &ItemService{store: store}
+type BgRemover interface {
+	RemoveBackground(ctx context.Context, imageData []byte) ([]byte, error)
+}
+
+type ImageDescriber interface {
+	AnalyzeImage(ctx context.Context, imageBase64 string) (ai.AnalyzeResult, error)
+}
+
+type ItemService struct {
+	store    ItemStore
+	photos   PhotoUploader
+	rembg    BgRemover
+	analyzer ImageDescriber
+}
+
+func NewItemService(store ItemStore, photos PhotoUploader, rembg BgRemover, analyzer ImageDescriber) *ItemService {
+	return &ItemService{
+		store:    store,
+		photos:   photos,
+		rembg:    rembg,
+		analyzer: analyzer,
+	}
 }
 
 type Item struct {
@@ -65,11 +90,109 @@ type UpdateItemInput struct {
 	ImageURL    string `json:"image_url" validate:"omitempty,url"`
 }
 
-func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
-	if input.Name == "" {
-		return Item{}, ErrInvalidItem
+type UploadAndAnalyzeResult struct {
+	Item     Item
+	Analysis ai.AnalyzeResult
+}
+
+func (s *ItemService) UploadAndAnalyze(ctx context.Context, userID uuid.UUID, imageData []byte) (UploadAndAnalyzeResult, error) {
+	orientedBytes, err := imageprocessing.ProcessImage(imageData)
+	if err != nil {
+		return UploadAndAnalyzeResult{}, fmt.Errorf("process image: %w", err)
 	}
-	if input.Category == "" {
+
+	placeholder, err := s.CreateItem(ctx, userID, CreateItemInput{
+		Name:     "Uploading...",
+		Category: "Tops",
+	})
+	if err != nil {
+		return UploadAndAnalyzeResult{}, fmt.Errorf("create placeholder: %w", err)
+	}
+
+	detectedCT := http.DetectContentType(orientedBytes[:min(512, len(orientedBytes))])
+	ext := extensionFromContentType(detectedCT)
+	s3Key := fmt.Sprintf("items/%s/%s%s", userID.String(), placeholder.ID.String(), ext)
+
+	if err := s.photos.UploadImage(ctx, userID, orientedBytes, s3Key, detectedCT); err != nil {
+		_ = s.DeleteItem(context.Background(), placeholder.ID, userID)
+		return UploadAndAnalyzeResult{}, fmt.Errorf("upload image: %w", err)
+	}
+
+	bestKey := s.uploadCleanImage(ctx, userID, orientedBytes, s3Key, placeholder.ID)
+
+	base64Img := base64.StdEncoding.EncodeToString(orientedBytes)
+	analysis, _ := s.analyzer.AnalyzeImage(ctx, base64Img)
+
+	imageURL := fmt.Sprintf("/images/%s", bestKey)
+
+	item, err := s.UpdateItem(ctx, placeholder.ID, userID, UpdateItemInput{
+		Name:        firstNonEmpty(analysis.Name, "Untitled"),
+		Description: analysis.Description,
+		Category:    firstNonEmpty(analysis.Category, "Tops"),
+		Brand:       analysis.Brand,
+		Color:       analysis.Color,
+		ImageURL:    imageURL,
+	})
+	if err != nil {
+		return UploadAndAnalyzeResult{}, fmt.Errorf("update item with analysis: %w", err)
+	}
+
+	return UploadAndAnalyzeResult{Item: item, Analysis: analysis}, nil
+}
+
+type UploadManualInput struct {
+	Name        string
+	Description string
+	Category    string
+	Brand       string
+	Color       string
+	Size        string
+	ImageData   []byte
+}
+
+func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input UploadManualInput) (Item, error) {
+	orientedBytes, err := imageprocessing.ProcessImage(input.ImageData)
+	if err != nil {
+		orientedBytes = input.ImageData
+	}
+
+	placeholder, err := s.CreateItem(ctx, userID, CreateItemInput{
+		Name:     input.Name,
+		Category: input.Category,
+	})
+	if err != nil {
+		return Item{}, fmt.Errorf("create item: %w", err)
+	}
+
+	var imageURL string
+	detectedCT := http.DetectContentType(orientedBytes[:min(512, len(orientedBytes))])
+	ext := extensionFromContentType(detectedCT)
+	s3Key := fmt.Sprintf("items/%s/%s%s", userID.String(), placeholder.ID.String(), ext)
+
+	if uploadErr := s.photos.UploadImage(ctx, userID, orientedBytes, s3Key, detectedCT); uploadErr != nil {
+		imageURL = ""
+	} else {
+		imageURL = fmt.Sprintf("/images/%s", s3Key)
+	}
+
+	item, err := s.UpdateItem(ctx, placeholder.ID, userID, UpdateItemInput{
+		Name:        input.Name,
+		Description: input.Description,
+		Category:    input.Category,
+		Brand:       input.Brand,
+		Color:       input.Color,
+		Size:        input.Size,
+		ImageURL:    imageURL,
+	})
+	if err != nil {
+		return Item{}, fmt.Errorf("update item: %w", err)
+	}
+
+	return item, nil
+}
+
+func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
+	if input.Name == "" || input.Category == "" {
 		return Item{}, ErrInvalidItem
 	}
 
@@ -157,4 +280,44 @@ func toItem(item db.Item) Item {
 		Size:        item.Size.String,
 		ImageURL:    item.ImageUrl.String,
 	}
+}
+
+func extensionFromContentType(ct string) string {
+	switch ct {
+	case "image/jpeg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ".bin"
+	}
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func (s *ItemService) uploadCleanImage(ctx context.Context, userID uuid.UUID, rawBytes []byte, rawKey string, itemID uuid.UUID) string {
+	cleanBytes, err := s.rembg.RemoveBackground(ctx, rawBytes)
+	if err != nil {
+		return rawKey
+	}
+
+	cleanKey := fmt.Sprintf("items/%s/%s.png", userID.String(), itemID.String())
+	if err := s.photos.UploadImage(ctx, userID, cleanBytes, cleanKey, "image/png"); err != nil {
+		return rawKey
+	}
+
+	if rawKey != cleanKey {
+		_ = s.photos.DeleteImage(ctx, rawKey)
+	}
+
+	return cleanKey
 }

@@ -7,3 +7,6 @@ packages:
     interfaces:
       UserStore:
       ItemStore:
+      PhotoUploader:
+      BgRemover:
+      ImageDescriber:

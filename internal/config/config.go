@@ -16,15 +16,17 @@ type Config struct {
 	App    App      `env:", prefix=GOTHREADS_"`
 	OAuth  OAuth    `env:", prefix=GOTHREADS_OAUTH_"`
 	S3     S3       `env:", prefix=GOTHREADS_S3_"`
+	Ollama Ollama   `env:", prefix=GOTHREADS_OLLAMA_"`
+	Rembg  Rembg    `env:", prefix=GOTHREADS_REMBG_"`
 }
 
 type Database struct {
-	URI string `env:"DATABASE_URL, default=postgres://postgres:postgres@localhost:5432/gothreads?sslmode=disable"`
+	URI string `env:"DATABASE_URL, default=postgres://postgres:postgres@localhost:5434/gothreads?sslmode=disable"`
 }
 
 type Server struct {
 	Host string `env:"HOST, default=0.0.0.0"`
-	Port int    `env:"PORT, default=8567"`
+	Port int    `env:"PORT, default=9090"`
 }
 
 type App struct {
@@ -34,7 +36,7 @@ type App struct {
 
 type OAuth struct {
 	IssuerURL    string `env:"ISSUER_URL, default=http://localhost:8090/default"`
-	ClientID     string `env:"CLIENT_ID, default=debugger"`
+	ClientID     string `env:"CLIENT_ID, default=default"`
 	ClientSecret string `env:"CLIENT_SECRET, default=secret"`
 	Provider     string `env:"PROVIDER, default=authentik"`
 }
@@ -44,9 +46,18 @@ type S3 struct {
 	AccessKey string `env:"ACCESS_KEY, default=admin"`
 	SecretKey string `env:"SECRET_KEY, default=admin123"`
 	Bucket    string `env:"BUCKET, default=gothreads"`
-	UseSSL    bool   `env:"USE_SSL, default=false"`
 	PublicURL string `env:"PUBLIC_URL, default=http://localhost:8333"`
 	Region    string `env:"REGION, default=us-east-1"`
+}
+
+type Ollama struct {
+	BaseURL     string `env:"BASE_URL, default=http://localhost:11434"`
+	VisionModel string `env:"VISION_MODEL, default=qwen3-vl:8b"`
+	TextModel   string `env:"TEXT_MODEL, default=llama3.2"`
+}
+
+type Rembg struct {
+	URL string `env:"URL, default=http://localhost:5001"`
 }
 
 func LoadConfig(ctx context.Context) (*Config, error) {

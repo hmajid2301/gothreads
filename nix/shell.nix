@@ -17,7 +17,10 @@ let
   goEnv = mkGoEnv { pwd = ../.; };
 in
 pkgs.mkShell {
-  packages = devShellPackages ++ [ goEnv gomod2nix ];
+  packages = devShellPackages ++ [
+    goEnv
+    gomod2nix
+  ];
 
   shellHook = ''
     # Playwright configuration
@@ -37,24 +40,18 @@ pkgs.mkShell {
     export GOTHREADS_LOG_LEVEL=debug
     export GOTHREADS_ENVIRONMENT=development
     export GOTHREADS_SERVER_HOST=0.0.0.0
-    export GOTHREADS_SERVER_PORT=8567
-    export GOTHREADS_DB_DATABASE_URL="postgres://postgres:postgres@localhost:5432/gothreads?sslmode=disable"
+    export GOTHREADS_SERVER_PORT=9090
+    export GOTHREADS_DB_DATABASE_URL="postgres://postgres:postgres@localhost:5434/gothreads?sslmode=disable"
 
     # OAuth configuration
     export GOTHREADS_OAUTH_ISSUER_URL=http://localhost:8090/default
     export GOTHREADS_OAUTH_CLIENT_ID=default
     export GOTHREADS_OAUTH_CLIENT_SECRET=secret
 
-    # S3/Storage configuration
-    export GOTHREADS_S3_ENDPOINT=http://localhost:8333
-    export GOTHREADS_S3_ACCESS_KEY=admin
-    export GOTHREADS_S3_SECRET_KEY=admin123
-    export GOTHREADS_S3_BUCKET=gothreads
-    export GOTHREADS_S3_PUBLIC_URL=http://localhost:8333
-    export GOTHREADS_S3_REGION=us-east-1
-
-    # Other services
-    export OLLAMA_URL=http://localhost:11434
-    export REMBG_URL=http://localhost:5000
+    # AI services
+    export GOTHREADS_OLLAMA_BASE_URL=http://localhost:11434
+    export GOTHREADS_OLLAMA_VISION_MODEL=qwen3-vl:8b
+    export GOTHREADS_OLLAMA_TEXT_MODEL=llama3.2
+    export GOTHREADS_REMBG_URL=http://localhost:5001
   '';
 }

@@ -145,10 +145,12 @@ tests:integration:
   extends:
     - .test
   variables:
-    GOTHREADS_DB_DATABASE_URL: "postgres://postgres:postgres@docker:5432/gothreads?sslmode=disable"
+    GOTHREADS_DB_DATABASE_URL: "postgres://postgres:postgres@docker:5434/gothreads?sslmode=disable"
+    GOTHREADS_S3_ENDPOINT: "http://docker:8333"
+    GOTHREADS_S3_PUBLIC_URL: "http://docker:8333"
   script:
-    - docker compose up -d postgres migrate
-    - sleep 5
+    - docker compose up -d --wait postgres seaweedfs
+    - docker compose up migrate
     - task integration:tests -- ${GOTEST_EXTRA_ARGS}
 
 test:e2e:
@@ -159,12 +161,14 @@ test:e2e:
     GOTHREADS_SERVER_HOST: "0.0.0.0"
     GOTHREADS_PLAYWRIGHT_URL: "http://localhost:8081"
     GOTHREADS_PLAYWRIGHT_HEADLESS: "true"
-    GOTHREADS_DB_DATABASE_URL: "postgres://postgres:postgres@docker:5432/gothreads?sslmode=disable"
+    GOTHREADS_DB_DATABASE_URL: "postgres://postgres:postgres@docker:5434/gothreads?sslmode=disable"
     GOTHREADS_OAUTH_ISSUER_URL: "http://docker:8090/default"
+    GOTHREADS_S3_ENDPOINT: "http://docker:8333"
+    GOTHREADS_S3_PUBLIC_URL: "http://docker:8333"
     GOTHREADS_ENVIRONMENT: test
   script:
-    - docker compose up -d postgres migrate mock-oauth2
-    - sleep 5
+    - docker compose up -d --wait postgres seaweedfs mock-oauth2
+    - docker compose up migrate
     - task e2e:test
   artifacts:
     when: always

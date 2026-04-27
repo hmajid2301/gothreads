@@ -32,21 +32,19 @@ services:
 
   seaweedfs:
     image: chrislusf/seaweedfs:latest
-    command: "server -s3 -master.dir=/data/master -dir=/data/volume -s3.config=/etc/seaweedfs/s3.json"
+    command: "server -s3 -dir=/data -s3.config=/etc/seaweedfs/s3.json"
     ports:
       - "8333:8333"
       - "9333:9333"
-      - "19333:19333"
     volumes:
       - seaweedfs-data:/data
       - ./docker/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
-    entrypoint: ["/bin/sh", "-c", "mkdir -p /data/master /data/volume && exec /usr/bin/weed server -s3 -master.dir=/data/master -dir=/data/volume -s3.config=/etc/seaweedfs/s3.json"]
     healthcheck:
-      test: ["CMD", "curl", "-sf", "http://localhost:9333/cluster/status"]
-      interval: 3s
-      timeout: 5s
-      retries: 30
-      start_period: 20s
+      test: ["CMD", "curl", "-f", "http://localhost:9333/cluster/status"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
 
   rembg:
     image: danielgatis/rembg:latest

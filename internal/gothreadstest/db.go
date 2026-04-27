@@ -3,7 +3,7 @@ package gothreadstest
 import (
 	"context"
 	"database/sql"
-	"net/url"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -25,6 +25,8 @@ var templateMu sync.Mutex
 func NewDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
+	setTestEnvDefaults()
+
 	templateMu.Lock()
 	defer templateMu.Unlock()
 
@@ -44,12 +46,14 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("migrations directory not found: %s", migrationsPath)
 	}
 
+	setTestEnvDefaults()
+
 	conf, err := config.LoadConfig(t.Context())
 	if err != nil {
 		t.Fatalf("failed to load config: %v", err)
 	}
 
-	cfg := pgTestDBConfigFromURI(t, conf.DB.URI)
+	cfg := pgTestDBConfig(t, conf.DB)
 
 	sqlDB := pgtestdb.New(t, cfg, goosemigrator.New(migrationsPath))
 
@@ -72,39 +76,16 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-func pgTestDBConfigFromURI(t *testing.T, dbURI string) pgtestdb.Config {
+func pgTestDBConfig(t *testing.T, db config.Database) pgtestdb.Config {
 	t.Helper()
-
-	u, err := url.Parse(dbURI)
-	if err != nil {
-		t.Fatalf("failed to parse database URI: %v", err)
-	}
-
-	host := u.Hostname()
-	if host == "" {
-		host = "localhost"
-	}
-
-	port := u.Port()
-	if port == "" {
-		port = "5432"
-	}
-
-	user := "postgres"
-	if u.User != nil {
-		user = u.User.Username()
-	}
-
-	password, _ := u.User.Password()
-
 	return pgtestdb.Config{
 		DriverName: "pgx",
-		User:       user,
-		Password:   password,
-		Host:       host,
-		Port:       port,
+		User:       db.User,
+		Password:   db.Password,
+		Host:       db.Host,
+		Port:       fmt.Sprintf("%d", db.Port),
 		Database:   "postgres",
-		Options:    "sslmode=disable",
+		Options:    fmt.Sprintf("sslmode=%s", db.SSLMode),
 	}
 }
 
@@ -115,6 +96,34 @@ func buildConnectionURL(db *sql.DB, cfg pgtestdb.Config) string {
 	}
 
 	return "postgres://" + cfg.User + ":" + cfg.Password + "@" + cfg.Host + ":" + cfg.Port + "/" + dbName + "?sslmode=disable"
+}
+
+func setTestEnvDefaults() {
+	defaults := map[string]string{
+		"GOTHREADS_DB_HOST":           "localhost",
+		"GOTHREADS_DB_PORT":           "5434",
+		"GOTHREADS_DB_USER":           "postgres",
+		"GOTHREADS_DB_PASSWORD":       "postgres",
+		"GOTHREADS_DB_NAME":           "gothreads",
+		"GOTHREADS_DB_SSL_MODE":       "disable",
+		"GOTHREADS_OAUTH_ISSUER_URL":  "http://localhost:8090/default",
+		"GOTHREADS_OAUTH_CLIENT_ID":   "default",
+		"GOTHREADS_OAUTH_CLIENT_SECRET": "secret",
+		"GOTHREADS_OAUTH_PROVIDER":    "authentik",
+		"GOTHREADS_S3_ENDPOINT":       "http://localhost:8333",
+		"GOTHREADS_S3_ACCESS_KEY":     "admin",
+		"GOTHREADS_S3_SECRET_KEY":     "admin123",
+		"GOTHREADS_S3_PUBLIC_URL":     "http://localhost:8333",
+		"GOTHREADS_OLLAMA_BASE_URL":   "http://localhost:11434",
+		"GOTHREADS_OLLAMA_VISION_MODEL": "test",
+		"GOTHREADS_OLLAMA_TEXT_MODEL":  "test",
+		"GOTHREADS_REMBG_URL":         "http://localhost:5001",
+	}
+	for k, v := range defaults {
+		if os.Getenv(k) == "" {
+			_ = os.Setenv(k, v)
+		}
+	}
 }
 
 func findProjectRoot(t *testing.T) string {

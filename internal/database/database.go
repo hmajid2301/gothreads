@@ -2,7 +2,6 @@ package database
 
 import (
 	"context"
-	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -12,13 +11,8 @@ type DB struct {
 	*pgxpool.Pool
 }
 
-func New(ctx context.Context) (*DB, error) {
-	connString := os.Getenv("GOTHREADS_DB_DATABASE_URL")
-	if connString == "" {
-		connString = "postgres://postgres:postgres@localhost:5432/gothreads?sslmode=disable"
-	}
-
-	config, err := pgxpool.ParseConfig(connString)
+func New(ctx context.Context, dsn string) (*DB, error) {
+	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, err
 	}

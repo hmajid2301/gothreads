@@ -1,8 +1,9 @@
 package handlers_test
 
-import (
+	import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -11,6 +12,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 
+	"gothreads/internal/imageprocessing"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers"
@@ -72,8 +75,8 @@ func TestCreateItem(t *testing.T) {
 		wantToast  bool
 	}{
 		{
-			name: "success",
-			body: `{"name":"Blue Shirt","category":"Tops","brand":"Uniqlo"}`,
+			name:       "returns 201 with created item",
+			body:       `{"name":"Blue Shirt","category":"Tops","brand":"Uniqlo"}`,
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("CreateItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{
 					ID:       uuid.Must(uuid.NewV7()),
@@ -87,26 +90,40 @@ func TestCreateItem(t *testing.T) {
 			wantInBody: "Blue Shirt",
 		},
 		{
-			name:       "invalid json",
+			name:       "returns 400 when body is malformed JSON",
 			body:       `{invalid`,
 			setupMock:  func(svc *mocks.MockItemService) {},
 			wantStatus: http.StatusBadRequest,
 			wantToast:  true,
 		},
 		{
-			name:       "validation error empty name",
+			name:       "returns 400 when required fields are missing",
 			body:       `{"name":"","category":"Tops"}`,
 			setupMock:  func(svc *mocks.MockItemService) {},
 			wantStatus: http.StatusBadRequest,
 			wantToast:  true,
 		},
 		{
-			name: "service error",
+			name: "returns 500 when service fails",
 			body: `{"name":"Blue Shirt","category":"Tops"}`,
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("CreateItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
+		},
+		{
+			name:       "returns 400 when name exceeds max length",
+			body:       fmt.Sprintf(`{"name":"%s","category":"Tops"}`, strings.Repeat("a", 256)),
+			setupMock:  func(svc *mocks.MockItemService) {},
+			wantStatus: http.StatusBadRequest,
+			wantToast:  true,
+		},
+		{
+			name:       "returns 400 when image_url is invalid",
+			body:       `{"name":"Test Shirt","category":"Tops","image_url":"not-a-url"}`,
+			setupMock:  func(svc *mocks.MockItemService) {},
+			wantStatus: http.StatusBadRequest,
+			wantToast:  true,
 		},
 	}
 
@@ -149,7 +166,7 @@ func TestGetItem(t *testing.T) {
 		wantToast  bool
 	}{
 		{
-			name:   "success",
+			name:   "returns 200 with item detail page",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{
@@ -163,14 +180,14 @@ func TestGetItem(t *testing.T) {
 			wantInBody: "Test Shirt",
 		},
 		{
-			name:       "invalid uuid",
+			name:       "returns 400 when path ID is not a UUID",
 			pathID:     "not-a-uuid",
 			setupMock:  func(svc *mocks.MockItemService) {},
 			wantStatus: http.StatusBadRequest,
 			wantToast:  true,
 		},
 		{
-			name:   "not found",
+			name:   "returns 404 when item does not exist",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, service.ErrItemNotFound)
@@ -179,7 +196,7 @@ func TestGetItem(t *testing.T) {
 			wantToast:  true,
 		},
 		{
-			name:   "service error",
+			name:   "returns 500 when service fails",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, assert.AnError)
@@ -225,7 +242,7 @@ func TestListItems(t *testing.T) {
 		wantInBody string
 	}{
 		{
-			name: "success",
+			name: "returns 200 with items as JSON",
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("ListItems", mock.Anything, mock.Anything).Return([]service.Item{
 					{ID: uuid.Must(uuid.NewV7()), UserID: userID, Name: "Shirt 1", Category: "Tops"},
@@ -236,7 +253,7 @@ func TestListItems(t *testing.T) {
 			wantInBody: "Shirt 1",
 		},
 		{
-			name: "empty list",
+			name: "returns 200 with empty array when no items",
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("ListItems", mock.Anything, mock.Anything).Return([]service.Item{}, nil)
 			},
@@ -244,7 +261,7 @@ func TestListItems(t *testing.T) {
 			wantInBody: "[]",
 		},
 		{
-			name: "service error",
+			name: "returns 500 when service fails",
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("ListItems", mock.Anything, mock.Anything).Return(nil, assert.AnError)
 			},
@@ -275,101 +292,120 @@ func TestListItems(t *testing.T) {
 func TestUpdateItem(t *testing.T) {
 	t.Parallel()
 
-	userID := uuid.Must(uuid.NewV7())
-	itemID := uuid.Must(uuid.NewV7())
+	t.Run("redirects to item detail with success toast", func(t *testing.T) {
+		t.Parallel()
 
-	tests := []struct {
-		name       string
-		pathID     string
-		body       string
-		setupMock  func(*mocks.MockItemService)
-		wantStatus int
-		wantInBody string
-		wantToast  bool
-	}{
-		{
-			name:   "success",
-			pathID: itemID.String(),
-			body:   `{"name":"Updated Shirt","category":"Bottoms"}`,
-			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("UpdateItem", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(service.Item{
-					ID:       itemID,
-					UserID:   userID,
-					Name:     "Updated Shirt",
-					Category: "Bottoms",
-				}, nil)
-			},
-			wantStatus: http.StatusOK,
-			wantInBody: "Updated Shirt",
-		},
-		{
-			name:       "invalid uuid",
-			pathID:     "not-a-uuid",
-			body:       `{"name":"Shirt","category":"Tops"}`,
-			setupMock:  func(svc *mocks.MockItemService) {},
-			wantStatus: http.StatusBadRequest,
-			wantToast:  true,
-		},
-		{
-			name:       "invalid json",
-			pathID:     itemID.String(),
-			body:       `{invalid`,
-			setupMock:  func(svc *mocks.MockItemService) {},
-			wantStatus: http.StatusBadRequest,
-			wantToast:  true,
-		},
-		{
-			name:       "validation error bad category",
-			pathID:     itemID.String(),
-			body:       `{"name":"Shirt","category":"InvalidCategory"}`,
-			setupMock:  func(svc *mocks.MockItemService) {},
-			wantStatus: http.StatusBadRequest,
-			wantToast:  true,
-		},
-		{
-			name:   "not found",
-			pathID: itemID.String(),
-			body:   `{"name":"Shirt","category":"Tops"}`,
-			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("UpdateItem", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, service.ErrItemNotFound)
-			},
-			wantStatus: http.StatusNotFound,
-			wantToast:  true,
-		},
-		{
-			name:   "service error",
-			pathID: itemID.String(),
-			body:   `{"name":"Shirt","category":"Tops"}`,
-			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("UpdateItem", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, assert.AnError)
-			},
-			wantStatus: http.StatusInternalServerError,
-		},
-	}
+		userID := uuid.Must(uuid.NewV7())
+		itemID := uuid.Must(uuid.NewV7())
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
+		handler, svc := setupMockTest(t)
+		svc.On("UpdateItem", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(service.Item{
+			ID:       itemID,
+			UserID:   userID,
+			Name:     "Updated Shirt",
+			Category: "Bottoms",
+		}, nil)
 
-			handler, svc := setupMockTest(t)
-			tt.setupMock(svc)
+		form := url.Values{}
+		form.Set("name", "Updated Shirt")
+		form.Set("category", "Bottoms")
+		req := authedRequest(http.MethodPut, "/items/{id}", strings.NewReader(form.Encode()), userID)
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetPathValue("id", itemID.String())
+		w := httptest.NewRecorder()
 
-			req := authedRequest(http.MethodPut, "/items/{id}", strings.NewReader(tt.body), userID)
-			req.Header.Set("Content-Type", "application/json")
-			req.SetPathValue("id", tt.pathID)
-			w := httptest.NewRecorder()
+		handler.UpdateItem(w, req)
 
-			handler.UpdateItem(w, req)
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Header().Get("HX-Location"), itemID.String())
+		hxTrigger := w.Header().Get("HX-Trigger")
+		assert.Contains(t, hxTrigger, "add-toast")
+		assert.Contains(t, hxTrigger, "success")
+	})
 
-			assert.Equal(t, tt.wantStatus, w.Code)
-			if tt.wantInBody != "" {
-				assert.Contains(t, w.Body.String(), tt.wantInBody)
-			}
-			if tt.wantToast {
-				assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
-			}
-		})
-	}
+	t.Run("returns 400 when path ID is not a UUID", func(t *testing.T) {
+		t.Parallel()
+
+		handler, _ := setupMockTest(t)
+
+		form := url.Values{}
+		form.Set("name", "Shirt")
+		form.Set("category", "Tops")
+		req := authedRequest(http.MethodPut, "/items/{id}", strings.NewReader(form.Encode()), uuid.Must(uuid.NewV7()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetPathValue("id", "not-a-uuid")
+		w := httptest.NewRecorder()
+
+		handler.UpdateItem(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+	})
+
+	t.Run("returns 400 when category is invalid", func(t *testing.T) {
+		t.Parallel()
+
+		itemID := uuid.Must(uuid.NewV7())
+		handler, _ := setupMockTest(t)
+
+		form := url.Values{}
+		form.Set("name", "Shirt")
+		form.Set("category", "InvalidCategory")
+		req := authedRequest(http.MethodPut, "/items/{id}", strings.NewReader(form.Encode()), uuid.Must(uuid.NewV7()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetPathValue("id", itemID.String())
+		w := httptest.NewRecorder()
+
+		handler.UpdateItem(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+	})
+
+	t.Run("returns 404 when item does not exist", func(t *testing.T) {
+		t.Parallel()
+
+		userID := uuid.Must(uuid.NewV7())
+		itemID := uuid.Must(uuid.NewV7())
+
+		handler, svc := setupMockTest(t)
+		svc.On("UpdateItem", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, service.ErrItemNotFound)
+
+		form := url.Values{}
+		form.Set("name", "Shirt")
+		form.Set("category", "Tops")
+		req := authedRequest(http.MethodPut, "/items/{id}", strings.NewReader(form.Encode()), userID)
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetPathValue("id", itemID.String())
+		w := httptest.NewRecorder()
+
+		handler.UpdateItem(w, req)
+
+		assert.Equal(t, http.StatusNotFound, w.Code)
+		assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+	})
+
+	t.Run("returns 500 when service fails", func(t *testing.T) {
+		t.Parallel()
+
+		userID := uuid.Must(uuid.NewV7())
+		itemID := uuid.Must(uuid.NewV7())
+
+		handler, svc := setupMockTest(t)
+		svc.On("UpdateItem", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, assert.AnError)
+
+		form := url.Values{}
+		form.Set("name", "Shirt")
+		form.Set("category", "Tops")
+		req := authedRequest(http.MethodPut, "/items/{id}", strings.NewReader(form.Encode()), userID)
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetPathValue("id", itemID.String())
+		w := httptest.NewRecorder()
+
+		handler.UpdateItem(w, req)
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+	})
 }
 
 func TestDeleteItem(t *testing.T) {
@@ -386,7 +422,7 @@ func TestDeleteItem(t *testing.T) {
 		wantToast  bool
 	}{
 		{
-			name:   "success",
+			name:   "returns 204 on successful delete",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("DeleteItem", mock.Anything, mock.Anything, mock.Anything).Return(nil)
@@ -394,14 +430,14 @@ func TestDeleteItem(t *testing.T) {
 			wantStatus: http.StatusNoContent,
 		},
 		{
-			name:       "invalid uuid",
+			name:       "returns 400 when path ID is not a UUID",
 			pathID:     "not-a-uuid",
 			setupMock:  func(svc *mocks.MockItemService) {},
 			wantStatus: http.StatusBadRequest,
 			wantToast:  true,
 		},
 		{
-			name:   "not found",
+			name:   "returns 404 when item does not exist",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("DeleteItem", mock.Anything, mock.Anything, mock.Anything).Return(service.ErrItemNotFound)
@@ -410,7 +446,7 @@ func TestDeleteItem(t *testing.T) {
 			wantToast:  true,
 		},
 		{
-			name:   "service error",
+			name:   "returns 500 when service fails",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("DeleteItem", mock.Anything, mock.Anything, mock.Anything).Return(assert.AnError)
@@ -452,11 +488,10 @@ func TestUploadAndAnalyze(t *testing.T) {
 		setupMock      func(*mocks.MockItemService)
 		wantStatus     int
 		wantRedirectID string
-		wantInBody     string
-		wantToast      bool
+		wantToastMsg   string
 	}{
 		{
-			name: "success",
+			name: "redirects to edit page with AI source",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
 				writer := multipart.NewWriter(&buf)
@@ -481,7 +516,7 @@ func TestUploadAndAnalyze(t *testing.T) {
 			wantRedirectID: itemID.String(),
 		},
 		{
-			name: "no image file",
+			name: "returns 400 when no image is provided",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
 				writer := multipart.NewWriter(&buf)
@@ -490,12 +525,12 @@ func TestUploadAndAnalyze(t *testing.T) {
 				req.Header.Set("Content-Type", writer.FormDataContentType())
 				return req
 			},
-			setupMock:  func(svc *mocks.MockItemService) {},
-			wantStatus: http.StatusBadRequest,
-			wantToast:  true,
+			setupMock:    func(svc *mocks.MockItemService) {},
+			wantStatus:   http.StatusBadRequest,
+			wantToastMsg: "No image provided",
 		},
 		{
-			name: "file too small",
+			name: "returns 400 when image is too small to validate",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
 				writer := multipart.NewWriter(&buf)
@@ -506,12 +541,12 @@ func TestUploadAndAnalyze(t *testing.T) {
 				req.Header.Set("Content-Type", writer.FormDataContentType())
 				return req
 			},
-			setupMock:  func(svc *mocks.MockItemService) {},
-			wantStatus: http.StatusBadRequest,
-			wantInBody: "too small",
+			setupMock:    func(svc *mocks.MockItemService) {},
+			wantStatus:   http.StatusBadRequest,
+			wantToastMsg: "too small",
 		},
 		{
-			name: "service error",
+			name: "returns 500 when service fails",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
 				writer := multipart.NewWriter(&buf)
@@ -525,7 +560,42 @@ func TestUploadAndAnalyze(t *testing.T) {
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("UploadAndAnalyze", mock.Anything, mock.Anything, mock.Anything).Return(service.UploadAndAnalyzeResult{}, assert.AnError)
 			},
-			wantStatus: http.StatusInternalServerError,
+			wantStatus:   http.StatusInternalServerError,
+			wantToastMsg: "Upload failed",
+		},
+		{
+			name: "returns 413 when file is larger than 15MB",
+			buildReq: func() *http.Request {
+				largeData := make([]byte, imageprocessing.MaxImageSize+1)
+				var buf bytes.Buffer
+				writer := multipart.NewWriter(&buf)
+				part, _ := writer.CreateFormFile("image", "large.png")
+				_, _ = part.Write(largeData)
+				_ = writer.Close()
+				req := authedRequest(http.MethodPost, "/items/upload", &buf, userID)
+				req.Header.Set("Content-Type", writer.FormDataContentType())
+				return req
+			},
+			setupMock:    func(svc *mocks.MockItemService) {},
+			wantStatus:   http.StatusRequestEntityTooLarge,
+			wantToastMsg: "File larger than 15MB",
+		},
+		{
+			name: "returns 400 when image type is not allowed",
+			buildReq: func() *http.Request {
+				invalidData := make([]byte, 600)
+				var buf bytes.Buffer
+				writer := multipart.NewWriter(&buf)
+				part, _ := writer.CreateFormFile("image", "test.dat")
+				_, _ = part.Write(invalidData)
+				_ = writer.Close()
+				req := authedRequest(http.MethodPost, "/items/upload", &buf, userID)
+				req.Header.Set("Content-Type", writer.FormDataContentType())
+				return req
+			},
+			setupMock:    func(svc *mocks.MockItemService) {},
+			wantStatus:   http.StatusBadRequest,
+			wantToastMsg: "Only JPEG, PNG, WEBP allowed",
 		},
 	}
 
@@ -543,13 +613,10 @@ func TestUploadAndAnalyze(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			if tt.wantRedirectID != "" {
-				assert.Contains(t, w.Header().Get("HX-Redirect"), tt.wantRedirectID)
+				assert.Contains(t, w.Header().Get("HX-Location"), tt.wantRedirectID)
 			}
-			if tt.wantInBody != "" {
-				assert.Contains(t, w.Body.String(), tt.wantInBody)
-			}
-			if tt.wantToast {
-				assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+			if tt.wantToastMsg != "" {
+				assert.Contains(t, w.Header().Get("HX-Trigger"), tt.wantToastMsg)
 			}
 		})
 	}
@@ -561,15 +628,15 @@ func TestUploadManual(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
-		name       string
-		buildReq   func() *http.Request
-		setupMock  func(*mocks.MockItemService)
-		wantStatus int
-		wantInBody string
-		wantToast  bool
+		name         string
+		buildReq     func() *http.Request
+		setupMock    func(*mocks.MockItemService)
+		wantStatus   int
+		wantInBody   string
+		wantToastMsg string
 	}{
 		{
-			name: "success",
+			name: "returns 200 with created item",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
 				writer := multipart.NewWriter(&buf)
@@ -594,7 +661,7 @@ func TestUploadManual(t *testing.T) {
 			wantInBody: "Blue Shirt",
 		},
 		{
-			name: "missing name",
+			name: "returns 400 when name is missing",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
 				writer := multipart.NewWriter(&buf)
@@ -606,12 +673,12 @@ func TestUploadManual(t *testing.T) {
 				req.Header.Set("Content-Type", writer.FormDataContentType())
 				return req
 			},
-			setupMock:  func(svc *mocks.MockItemService) {},
-			wantStatus: http.StatusBadRequest,
-			wantToast:  true,
+			setupMock:    func(svc *mocks.MockItemService) {},
+			wantStatus:   http.StatusBadRequest,
+			wantToastMsg: "Name and category are required",
 		},
 		{
-			name: "missing image",
+			name: "returns 400 when image is missing",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
 				writer := multipart.NewWriter(&buf)
@@ -622,12 +689,12 @@ func TestUploadManual(t *testing.T) {
 				req.Header.Set("Content-Type", writer.FormDataContentType())
 				return req
 			},
-			setupMock:  func(svc *mocks.MockItemService) {},
-			wantStatus: http.StatusBadRequest,
-			wantInBody: "Photo is required",
+			setupMock:    func(svc *mocks.MockItemService) {},
+			wantStatus:   http.StatusBadRequest,
+			wantToastMsg: "Photo is required",
 		},
 		{
-			name: "service error",
+			name: "returns 500 when service fails",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
 				writer := multipart.NewWriter(&buf)
@@ -643,7 +710,19 @@ func TestUploadManual(t *testing.T) {
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("UploadManual", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, assert.AnError)
 			},
-			wantStatus: http.StatusInternalServerError,
+			wantStatus:   http.StatusInternalServerError,
+			wantToastMsg: "Failed to create item",
+		},
+		{
+			name: "returns 413 when multipart form fails to parse",
+			buildReq: func() *http.Request {
+				req := authedRequest(http.MethodPost, "/items/upload/manual", strings.NewReader(""), userID)
+				req.Header.Set("Content-Type", "multipart/form-data")
+				return req
+			},
+			setupMock:    func(svc *mocks.MockItemService) {},
+			wantStatus:   http.StatusRequestEntityTooLarge,
+			wantToastMsg: "File too large",
 		},
 	}
 
@@ -658,6 +737,121 @@ func TestUploadManual(t *testing.T) {
 			w := httptest.NewRecorder()
 
 			handler.UploadManual(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.wantInBody != "" {
+				assert.Contains(t, w.Body.String(), tt.wantInBody)
+			}
+			if tt.wantToastMsg != "" {
+				assert.Contains(t, w.Header().Get("HX-Trigger"), tt.wantToastMsg)
+			}
+		})
+	}
+}
+
+func TestShowNewItem(t *testing.T) {
+	t.Parallel()
+
+	t.Run("returns 200 with new item page", func(t *testing.T) {
+		t.Parallel()
+
+		handler, _ := setupMockTest(t)
+		userID := uuid.Must(uuid.NewV7())
+		req := authedRequest(http.MethodGet, "/items/new", nil, userID)
+		w := httptest.NewRecorder()
+
+		handler.ShowNewItem(w, req)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+	})
+}
+
+func TestEditItem(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name       string
+		pathID     string
+		query      string
+		setupMock  func(*mocks.MockItemService)
+		wantStatus int
+		wantInBody string
+		wantToast  bool
+	}{
+		{
+			name:   "returns 200 with edit page and AI source",
+			pathID: itemID.String(),
+			query:  "source=ai",
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{
+					ID:       itemID,
+					UserID:   userID,
+					Name:     "Test Shirt",
+					Category: "Tops",
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Test Shirt",
+		},
+		{
+			name:   "returns 200 with edit page without AI source",
+			pathID: itemID.String(),
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{
+					ID:       itemID,
+					UserID:   userID,
+					Name:     "Test Shirt",
+					Category: "Tops",
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Test Shirt",
+		},
+		{
+			name:       "returns 400 when path ID is not a UUID",
+			pathID:     "not-a-uuid",
+			setupMock:  func(svc *mocks.MockItemService) {},
+			wantStatus: http.StatusBadRequest,
+			wantToast:  true,
+		},
+		{
+			name:   "returns 404 when item does not exist",
+			pathID: itemID.String(),
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, service.ErrItemNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantToast:  true,
+		},
+		{
+			name:   "returns 500 when service fails",
+			pathID: itemID.String(),
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantToast:  true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			tt.setupMock(svc)
+
+			req := authedRequest(http.MethodGet, "/items/{id}/edit", nil, userID)
+			req.SetPathValue("id", tt.pathID)
+			if tt.query != "" {
+				req.URL.RawQuery = tt.query
+			}
+			w := httptest.NewRecorder()
+
+			handler.EditItem(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			if tt.wantInBody != "" {

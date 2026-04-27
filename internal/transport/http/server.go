@@ -101,6 +101,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/upload", s.handlers.Item.UploadAndAnalyze)
 	authed.HandleFunc("POST /items/manual", s.handlers.Item.UploadManual)
 	authed.HandleFunc("GET /items/{id}", s.handlers.Item.GetItem)
+	authed.HandleFunc("GET /items/{id}/edit", s.handlers.Item.EditItem)
 	authed.HandleFunc("PUT /items/{id}", s.handlers.Item.UpdateItem)
 	authed.HandleFunc("DELETE /items/{id}", s.handlers.Item.DeleteItem)
 

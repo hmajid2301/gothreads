@@ -425,14 +425,14 @@
   .inline-flex {
     display: inline-flex;
   }
-  .table {
-    display: table;
-  }
   .aspect-\[3\/4\] {
     aspect-ratio: 3/4;
   }
   .aspect-\[4\/3\] {
     aspect-ratio: 4/3;
+  }
+  .h-3 {
+    height: calc(var(--spacing) * 3);
   }
   .h-5 {
     height: calc(var(--spacing) * 5);
@@ -463,6 +463,9 @@
   }
   .min-h-screen {
     min-height: 100vh;
+  }
+  .w-3 {
+    width: calc(var(--spacing) * 3);
   }
   .w-5 {
     width: calc(var(--spacing) * 5);
@@ -502,9 +505,6 @@
   }
   .flex-shrink-0 {
     flex-shrink: 0;
-  }
-  .grow {
-    flex-grow: 1;
   }
   .-translate-y-1 {
     --tw-translate-y: calc(var(--spacing) * -1);
@@ -702,6 +702,12 @@
     background-color: color-mix(in srgb, #FBE4B8 30%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-accent-light) 30%, transparent);
+    }
+  }
+  .bg-accent\/10 {
+    background-color: color-mix(in srgb, #E8A040 10%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-accent) 10%, transparent);
     }
   }
   .bg-black\/40 {
@@ -976,6 +982,9 @@
   }
   .text-\[var\(--color-success\)\] {
     color: var(--color-success);
+  }
+  .text-accent {
+    color: var(--color-accent);
   }
   .text-accent-dark {
     color: var(--color-accent-dark);

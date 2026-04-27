@@ -57,7 +57,7 @@ func mainLogic() error {
 
 	logger.InfoContext(ctx, "starting gothreads", "version", version, "commit", commit, "host", conf.Server.Host, "port", conf.Server.Port)
 
-	pool, err := database.New(ctx)
+	pool, err := database.New(ctx, conf.DB.DSN())
 	if err != nil {
 		return fmt.Errorf("failed to connect to database: %w", err)
 	}
@@ -73,7 +73,7 @@ func mainLogic() error {
 	}
 
 	if err := s3Client.EnsureBucket(ctx); err != nil {
-		return fmt.Errorf("failed to ensure S3 bucket: %w", err)
+		logger.Warn("failed to ensure S3 bucket exists", slog.Any("error", err))
 	}
 
 	ollamaClient := ai.NewOllamaClient(conf.Ollama.BaseURL, conf.Ollama.VisionModel, conf.Ollama.TextModel, logger)

@@ -1,5 +1,9 @@
 version: "3"
 
+vars:
+  GOOSE_DBSTRING:
+    sh: echo "host=${GOTHREADS_DB_HOST} port=${GOTHREADS_DB_PORT} user=${GOTHREADS_DB_USER} password=${GOTHREADS_DB_PASSWORD} dbname=${GOTHREADS_DB_NAME} sslmode=${GOTHREADS_DB_SSL_MODE}"
+
 tasks:
   dev:
     desc: Start the app in dev mode with live-reloading
@@ -34,18 +38,21 @@ tasks:
 
   migrate:up:
     desc: Run database migrations
+    dotenv: ['.env']
     cmds:
-      - goose -dir internal/store/db/sqlc/migrations postgres "$GOTHREADS_DB_DATABASE_URL" up
+      - goose -dir internal/store/db/sqlc/migrations postgres "{{.GOOSE_DBSTRING}}" up
 
   migrate:down:
     desc: Rollback database migrations
+    dotenv: ['.env']
     cmds:
-      - goose -dir internal/store/db/sqlc/migrations postgres "$GOTHREADS_DB_DATABASE_URL" down
+      - goose -dir internal/store/db/sqlc/migrations postgres "{{.GOOSE_DBSTRING}}" down
 
   migrate:reset:
     desc: Reset database (down to zero then up)
+    dotenv: ['.env']
     cmds:
-      - goose -dir internal/store/db/sqlc/migrations postgres "$GOTHREADS_DB_DATABASE_URL" reset
+      - goose -dir internal/store/db/sqlc/migrations postgres "{{.GOOSE_DBSTRING}}" reset
 
   sqlc:
     desc: Generate type-safe SQL code
@@ -82,18 +89,17 @@ tasks:
 
   integration:tests:
     desc: Run all integration tests
+    dotenv: ['.env']
     cmds:
       - mkdir -p coverage
       - gotestsum --format testname --hide-summary=skipped -- -coverprofile coverage/integration.out -cover -covermode=atomic -run ^TestIntegration ./internal/... {{.CLI_ARGS}}
 
   e2e:test:
     desc: Run all E2E tests
+    dotenv: ['.env']
     env:
       GOTHREADS_PLAYWRIGHT_URL: http://localhost:8081
       GOTHREADS_SERVER_PORT: "8081"
-      GOTHREADS_DB_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/gothreads?sslmode=disable"
-      GOTHREADS_OAUTH_ISSUER_URL: http://localhost:8090/default
-      GOTHREADS_ENVIRONMENT: test
     cmds:
       - |
         GOTHREADS_SERVER_PORT=8081 concurrently \

@@ -21,7 +21,28 @@ type Config struct {
 }
 
 type Database struct {
-	URI string `env:"DATABASE_URL, default=postgres://postgres:postgres@localhost:5434/gothreads?sslmode=disable"`
+	Host     string `env:"HOST, required"`
+	Port     int    `env:"PORT"`
+	User     string `env:"USER, required"`
+	Password string `env:"PASSWORD"`
+	Name     string `env:"NAME, default=gothreads"`
+	SSLMode  string `env:"SSL_MODE, default=true"`
+}
+
+func (d Database) DSN() string {
+	parts := []string{
+		fmt.Sprintf("host=%s", d.Host),
+		fmt.Sprintf("user=%s", d.User),
+		fmt.Sprintf("dbname=%s", d.Name),
+		fmt.Sprintf("sslmode=%s", d.SSLMode),
+	}
+	if d.Port != 0 {
+		parts = append(parts, fmt.Sprintf("port=%d", d.Port))
+	}
+	if d.Password != "" {
+		parts = append(parts, fmt.Sprintf("password=%s", d.Password))
+	}
+	return strings.Join(parts, " ")
 }
 
 type Server struct {
@@ -35,29 +56,29 @@ type App struct {
 }
 
 type OAuth struct {
-	IssuerURL    string `env:"ISSUER_URL, default=http://localhost:8090/default"`
-	ClientID     string `env:"CLIENT_ID, default=default"`
-	ClientSecret string `env:"CLIENT_SECRET, default=secret"`
-	Provider     string `env:"PROVIDER, default=authentik"`
+	IssuerURL    string `env:"ISSUER_URL, required"`
+	ClientID     string `env:"CLIENT_ID, required"`
+	ClientSecret string `env:"CLIENT_SECRET, required"`
+	Provider     string `env:"PROVIDER, required"`
 }
 
 type S3 struct {
-	Endpoint  string `env:"ENDPOINT, default=http://localhost:8333"`
-	AccessKey string `env:"ACCESS_KEY, default=admin"`
-	SecretKey string `env:"SECRET_KEY, default=admin123"`
+	Endpoint  string `env:"ENDPOINT, required"`
+	AccessKey string `env:"ACCESS_KEY, required"`
+	SecretKey string `env:"SECRET_KEY, required"`
 	Bucket    string `env:"BUCKET, default=gothreads"`
-	PublicURL string `env:"PUBLIC_URL, default=http://localhost:8333"`
+	PublicURL string `env:"PUBLIC_URL, required"`
 	Region    string `env:"REGION, default=us-east-1"`
 }
 
 type Ollama struct {
-	BaseURL     string `env:"BASE_URL, default=http://localhost:11434"`
-	VisionModel string `env:"VISION_MODEL, default=qwen3-vl:8b"`
-	TextModel   string `env:"TEXT_MODEL, default=llama3.2"`
+	BaseURL     string `env:"BASE_URL, required"`
+	VisionModel string `env:"VISION_MODEL, required"`
+	TextModel   string `env:"TEXT_MODEL, required"`
 }
 
 type Rembg struct {
-	URL string `env:"URL, default=http://localhost:5001"`
+	URL string `env:"URL, required"`
 }
 
 func LoadConfig(ctx context.Context) (*Config, error) {

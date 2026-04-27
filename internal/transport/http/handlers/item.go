@@ -166,10 +166,13 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input service.UpdateItemInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		ErrorWithToast(w, http.StatusBadRequest, "Invalid request")
-		return
-	}
+	input.Name = r.FormValue("name")
+	input.Description = r.FormValue("description")
+	input.Category = r.FormValue("category")
+	input.Brand = r.FormValue("brand")
+	input.Color = r.FormValue("color")
+	input.Size = r.FormValue("size")
+	input.ImageURL = r.FormValue("image_url")
 
 	if err := h.validate.Struct(input); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
@@ -191,10 +194,9 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(item); err != nil {
-		h.logger.ErrorContext(ctx, "failed to encode response", slog.Any("error", err))
-	}
+	w.Header().Set("HX-Location", fmt.Sprintf("/items/%s", item.ID.String()))
+	SuccessWithToast(w, fmt.Sprintf("%s updated!", item.Name))
+	w.WriteHeader(http.StatusOK)
 }
 
 func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
@@ -238,8 +240,7 @@ func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s", result.Item.ID.String()))
-	SuccessWithToast(w, fmt.Sprintf("%s added to wardrobe!", result.Item.Name))
+	w.Header().Set("HX-Location", fmt.Sprintf("/items/%s/edit?source=ai", result.Item.ID.String()))
 	w.WriteHeader(http.StatusOK)
 }
 

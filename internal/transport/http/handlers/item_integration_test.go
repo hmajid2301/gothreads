@@ -8,7 +8,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -144,7 +146,7 @@ func TestIntegrationItemHandler_GetItem(t *testing.T) {
 	ctx := context.Background()
 	userID := createUser(t, pool)
 
-	t.Run("success", func(t *testing.T) {
+	t.Run("renders item detail page", func(t *testing.T) {
 		t.Parallel()
 
 		item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{
@@ -164,7 +166,7 @@ func TestIntegrationItemHandler_GetItem(t *testing.T) {
 		assert.Contains(t, w.Body.String(), "Green Hoodie")
 	})
 
-	t.Run("invalid_uuid", func(t *testing.T) {
+	t.Run("returns 400 when path ID is not a UUID", func(t *testing.T) {
 		t.Parallel()
 
 		req := httptest.NewRequest(http.MethodGet, "/api/items/not-a-uuid", nil)
@@ -177,7 +179,7 @@ func TestIntegrationItemHandler_GetItem(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
-	t.Run("not_found", func(t *testing.T) {
+	t.Run("returns 404 when item belongs to another user", func(t *testing.T) {
 		t.Parallel()
 
 		randomID := uuid.Must(uuid.NewV7())
@@ -204,7 +206,7 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 	ctx := context.Background()
 	userID := createUser(t, pool)
 
-	t.Run("success", func(t *testing.T) {
+	t.Run("redirects to item detail with success toast", func(t *testing.T) {
 		t.Parallel()
 
 		item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{
@@ -213,15 +215,13 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		body, err := json.Marshal(map[string]any{
-			"name":        "Updated Name",
-			"description": "Updated description",
-			"category":    "Bottoms",
-		})
-		require.NoError(t, err)
+		form := url.Values{}
+		form.Set("name", "Updated Name")
+		form.Set("description", "Updated description")
+		form.Set("category", "Bottoms")
 
-		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/items/%s", item.ID.String()), bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
+		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/items/%s", item.ID.String()), strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.SetPathValue("id", item.ID.String())
 		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
 		w := httptest.NewRecorder()
@@ -229,26 +229,20 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 		handler.UpdateItem(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
-
-		var response map[string]interface{}
-		err = json.Unmarshal(w.Body.Bytes(), &response)
-		require.NoError(t, err)
-		assert.Equal(t, "Updated Name", response["name"])
-		assert.Equal(t, "Updated description", response["description"])
-		assert.Equal(t, "Bottoms", response["category"])
+		assert.Contains(t, w.Header().Get("HX-Location"), item.ID.String())
+		assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+		assert.Contains(t, w.Header().Get("HX-Trigger"), "success")
 	})
 
-	t.Run("invalid_uuid", func(t *testing.T) {
+	t.Run("returns 400 when path ID is not a UUID", func(t *testing.T) {
 		t.Parallel()
 
-		body, err := json.Marshal(map[string]any{
-			"name":     "Updated",
-			"category": "Tops",
-		})
-		require.NoError(t, err)
+		form := url.Values{}
+		form.Set("name", "Updated")
+		form.Set("category", "Tops")
 
-		req := httptest.NewRequest(http.MethodPut, "/api/items/not-a-uuid", bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
+		req := httptest.NewRequest(http.MethodPut, "/api/items/not-a-uuid", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.SetPathValue("id", "not-a-uuid")
 		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
 		w := httptest.NewRecorder()
@@ -258,7 +252,7 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
-	t.Run("validation_error", func(t *testing.T) {
+	t.Run("returns 400 when category is invalid", func(t *testing.T) {
 		t.Parallel()
 
 		item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{
@@ -267,14 +261,12 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		body, err := json.Marshal(map[string]any{
-			"name":     "Updated",
-			"category": "InvalidCategory",
-		})
-		require.NoError(t, err)
+		form := url.Values{}
+		form.Set("name", "Updated")
+		form.Set("category", "InvalidCategory")
 
-		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/items/%s", item.ID.String()), bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
+		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/items/%s", item.ID.String()), strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.SetPathValue("id", item.ID.String())
 		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
 		w := httptest.NewRecorder()
@@ -296,7 +288,7 @@ func TestIntegrationItemHandler_DeleteItem(t *testing.T) {
 	ctx := context.Background()
 	userID := createUser(t, pool)
 
-	t.Run("success", func(t *testing.T) {
+	t.Run("removes item and returns 204", func(t *testing.T) {
 		t.Parallel()
 
 		item, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{
@@ -321,7 +313,7 @@ func TestIntegrationItemHandler_DeleteItem(t *testing.T) {
 		}
 	})
 
-	t.Run("invalid_uuid", func(t *testing.T) {
+	t.Run("returns 400 when path ID is not a UUID", func(t *testing.T) {
 		t.Parallel()
 
 		req := httptest.NewRequest(http.MethodDelete, "/api/items/not-a-uuid", nil)

@@ -1,0 +1,90 @@
+package pages
+
+import (
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+templ EditItem(item service.Item, aiSource bool) {
+	@layouts.Base("Edit Item", "wardrobe") {
+		<div class="flex flex-col gap-6">
+			<div class="flex gap-4 items-center">
+				<a href={ "/items/" + item.ID.String() } class="flex justify-center items-center w-10 h-10 rounded-xl border border-border bg-card text-text hover:bg-surface">
+					←
+				</a>
+				<h1 class="text-2xl font-bold text-text">Edit Item</h1>
+				if aiSource {
+					<span class="flex gap-1.5 items-center py-1 px-3 text-xs font-medium rounded-full bg-accent/10 text-accent">
+						<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
+						AI analysed
+					</span>
+				}
+			</div>
+			<div class="grid gap-6 md:grid-cols-2">
+				<div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+					if item.ImageURL != "" {
+						<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-full aspect-[3/4]"/>
+					} else {
+						<div class="flex flex-col justify-center items-center w-full aspect-[3/4] bg-surface">
+							<span class="text-6xl text-muted">{ categoryEmoji(item.Category) }</span>
+							<p class="mt-2 text-sm text-muted">No photo</p>
+						</div>
+					}
+				</div>
+				<div class="flex flex-col gap-4">
+					@components.Card() {
+						<form
+							hx-put={ "/items/" + item.ID.String() }
+							hx-target="body"
+							hx-swap="none"
+							hx-ext="ignore:json-enc"
+						>
+							<div class="grid grid-cols-2 gap-4">
+								<div class="col-span-2">
+									@components.InputFieldAI("name", "Name", item.Name, aiSource && item.Name != "")
+								</div>
+								<div class="col-span-2">
+									@components.FieldLabel("Description", aiSource && item.Description != "")
+									<textarea
+										name="description"
+										rows="2"
+										class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+									>{ item.Description }</textarea>
+								</div>
+								<div>
+									@components.FieldLabel("Category", aiSource && item.Category != "")
+									<select
+										name="category"
+										class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+									>
+										for _, cat := range categories {
+											<option value={ cat } selected?={ cat == item.Category }>{ cat }</option>
+										}
+									</select>
+								</div>
+								<div>
+									@components.InputFieldAI("brand", "Brand", item.Brand, aiSource && item.Brand != "")
+								</div>
+								<div>
+									@components.InputFieldAI("color", "Color", item.Color, aiSource && item.Color != "")
+								</div>
+								<div>
+									@components.InputField("size", "Size", item.Size, false)
+								</div>
+							</div>
+							<div class="flex gap-3 mt-6">
+								<button type="submit" class="py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
+									Update Item
+								</button>
+								<a href={ "/items/" + item.ID.String() } class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
+									Cancel
+								</a>
+							</div>
+						</form>
+					}
+				</div>
+			</div>
+		</div>
+	}
+}

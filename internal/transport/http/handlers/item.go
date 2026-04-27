@@ -111,6 +111,32 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.ItemDetail(item)).ServeHTTP(w, r)
 }
 
+func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	itemIDStr := r.PathValue("id")
+	itemID, err := uuid.FromString(itemIDStr)
+	if err != nil {
+		ErrorWithToast(w, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	item, err := h.service.GetItem(ctx, itemID, user.UserID)
+	if err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			ErrorWithToast(w, http.StatusNotFound, "Item not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to get item", slog.Any("error", err))
+		ErrorWithToast(w, http.StatusInternalServerError, "Failed to get item")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html")
+	templ.Handler(pages.EditItem(item, r.URL.Query().Get("source") == "ai")).ServeHTTP(w, r)
+}
+
 func (h *ItemHandler) ListItems(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)

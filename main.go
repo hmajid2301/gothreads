@@ -13,13 +13,12 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 
-	"gothreads/internal/ai"
 	"gothreads/internal/config"
-	"gothreads/internal/database"
 	"gothreads/internal/service"
-	"gothreads/internal/storage"
+	"gothreads/internal/service/ai"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
+	"gothreads/internal/store/s3"
 	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
@@ -57,17 +56,17 @@ func mainLogic() error {
 
 	logger.InfoContext(ctx, "starting gothreads", "version", version, "commit", commit, "host", conf.Server.Host, "port", conf.Server.Port)
 
-	pool, err := database.New(ctx, conf.DB.DSN())
+	pool, err := db.NewPool(ctx, conf.DB.DSN(), logger)
 	if err != nil {
 		return fmt.Errorf("failed to connect to database: %w", err)
 	}
 	defer pool.Close()
 
-	queries := db.New(pool.Pool)
+	queries := db.New(pool)
 	itemStore := store.NewItemStore(queries)
 	userStore := store.NewUserStore(queries)
 
-	s3Client, err := storage.NewS3Client(conf.S3, logger)
+	s3Client, err := s3.NewS3Client(conf.S3, logger)
 	if err != nil {
 		return fmt.Errorf("failed to create S3 client: %w", err)
 	}
@@ -79,7 +78,7 @@ func mainLogic() error {
 	ollamaClient := ai.NewOllamaClient(conf.Ollama.BaseURL, conf.Ollama.VisionModel, conf.Ollama.TextModel, logger)
 	rembgClient := ai.NewRembgClient(conf.Rembg.URL)
 
-	itemService := service.NewItemService(itemStore, s3Client, rembgClient, ollamaClient)
+	itemService := service.NewItemService(itemStore, s3Client, rembgClient, ollamaClient, ollamaClient)
 	authService := service.NewAuthService(userStore)
 
 	oidcProvider, err := oidc.NewProvider(ctx, conf.OAuth.IssuerURL)

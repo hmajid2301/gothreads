@@ -77,6 +77,31 @@ func stripCodeFences(s string) string {
 	return strings.TrimSpace(s)
 }
 
+func parseStyleMatchResult(response string) StyleMatchResult {
+	cleaned := stripCodeFences(response)
+
+	start := strings.Index(cleaned, "{")
+	end := strings.LastIndex(cleaned, "}")
+	if start == -1 || end == -1 || end < start {
+		return StyleMatchResult{MatchingItems: []MatchedItem{}}
+	}
+
+	jsonStr := cleaned[start : end+1]
+
+	var raw struct {
+		MatchingItems []MatchedItem `json:"matching_items"`
+	}
+	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
+		return StyleMatchResult{MatchingItems: []MatchedItem{}}
+	}
+
+	if raw.MatchingItems == nil {
+		raw.MatchingItems = []MatchedItem{}
+	}
+
+	return StyleMatchResult{MatchingItems: raw.MatchingItems}
+}
+
 func defaultAnalyzeResult() AnalyzeResult {
 	return AnalyzeResult{
 		Name:        "",

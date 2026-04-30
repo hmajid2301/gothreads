@@ -1,0 +1,154 @@
+package s3_test
+
+import (
+	"bytes"
+	"context"
+	"image"
+	"image/png"
+	"io"
+	"log/slog"
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/config"
+	"gothreads/internal/gothreadstest"
+	"gothreads/internal/store/s3"
+)
+
+func newTestS3Client(t *testing.T) *s3.S3Client {
+	t.Helper()
+	gothreadstest.SetTestEnvDefaults()
+
+	conf, err := config.LoadConfig(t.Context())
+	require.NoError(t, err)
+
+	logger := slog.New(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{Level: slog.LevelError}))
+	client, err := s3.NewS3Client(conf.S3, logger)
+	require.NoError(t, err)
+	require.NoError(t, client.EnsureBucket(t.Context()))
+
+	return client
+}
+
+func mustCreateTestPNG(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 10, 10))
+	require.NoError(t, png.Encode(&buf, img))
+	return buf.Bytes()
+}
+
+func TestIntegrationS3Client_UploadImage(t *testing.T) {
+	t.Parallel()
+
+	t.Run("uploads and retrieves image", func(t *testing.T) {
+		t.Parallel()
+
+		client := newTestS3Client(t)
+		ctx := context.Background()
+		userID := uuid.Must(uuid.NewV7())
+
+		key := s3.GenerateItemKey(userID, "test.png")
+		data := mustCreateTestPNG(t)
+
+		err := client.UploadImage(ctx, userID, data, key, "image/png")
+		require.NoError(t, err)
+
+		gotData, gotCT, err := client.GetImage(ctx, key)
+		require.NoError(t, err)
+		assert.Equal(t, data, gotData)
+		assert.Equal(t, "image/png", gotCT)
+	})
+
+	t.Run("overwrites existing key", func(t *testing.T) {
+		t.Parallel()
+
+		client := newTestS3Client(t)
+		ctx := context.Background()
+		userID := uuid.Must(uuid.NewV7())
+
+		key := s3.GenerateItemKey(userID, "overwrite.png")
+
+		err := client.UploadImage(ctx, userID, []byte("first"), key, "image/png")
+		require.NoError(t, err)
+
+		err = client.UploadImage(ctx, userID, []byte("second"), key, "image/png")
+		require.NoError(t, err)
+
+		gotData, _, err := client.GetImage(ctx, key)
+		require.NoError(t, err)
+		assert.Equal(t, []byte("second"), gotData)
+	})
+}
+
+func TestIntegrationS3Client_DeleteImage(t *testing.T) {
+	t.Parallel()
+
+	t.Run("deletes uploaded image", func(t *testing.T) {
+		t.Parallel()
+
+		client := newTestS3Client(t)
+		ctx := context.Background()
+		userID := uuid.Must(uuid.NewV7())
+
+		key := s3.GenerateItemKey(userID, "delete.png")
+		err := client.UploadImage(ctx, userID, mustCreateTestPNG(t), key, "image/png")
+		require.NoError(t, err)
+
+		err = client.DeleteImage(ctx, key)
+		require.NoError(t, err)
+
+		_, _, err = client.GetImage(ctx, key)
+		assert.Error(t, err)
+	})
+
+	t.Run("does not fail when deleting non-existent key", func(t *testing.T) {
+		t.Parallel()
+
+		client := newTestS3Client(t)
+		ctx := context.Background()
+
+		err := client.DeleteImage(ctx, "nonexistent/key.png")
+		assert.NoError(t, err)
+	})
+}
+
+func TestIntegrationS3Client_EnsureBucket(t *testing.T) {
+	t.Parallel()
+
+	t.Run("succeeds when bucket already exists", func(t *testing.T) {
+		t.Parallel()
+
+		client := newTestS3Client(t)
+
+		err := client.EnsureBucket(context.Background())
+		assert.NoError(t, err)
+	})
+}
+
+func TestGenerateItemKey(t *testing.T) {
+	t.Parallel()
+
+	t.Run("generates key with user ID prefix", func(t *testing.T) {
+		t.Parallel()
+
+		userID := uuid.Must(uuid.NewV7())
+		key := s3.GenerateItemKey(userID, "shirt.png")
+
+		assert.Contains(t, key, "items/"+userID.String())
+		assert.Contains(t, key, "shirt.png")
+	})
+
+	t.Run("generates unique keys", func(t *testing.T) {
+		t.Parallel()
+
+		userID := uuid.Must(uuid.NewV7())
+		key1 := s3.GenerateItemKey(userID, "a.png")
+		key2 := s3.GenerateItemKey(userID, "a.png")
+
+		assert.NotEqual(t, key1, key2)
+	})
+}

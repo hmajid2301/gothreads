@@ -32,6 +32,25 @@ func NewOllamaClient(baseURL, visionModel, textModel string, logger *slog.Logger
 	}
 }
 
+type ItemSummary struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Color    string `json:"color"`
+	Brand    string `json:"brand"`
+}
+
+type StyleMatchResult struct {
+	MatchingItems []MatchedItem `json:"matching_items"`
+}
+
+type MatchedItem struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+	Score  int    `json:"score"`
+}
+
 type AnalyzeResult struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
@@ -79,13 +98,58 @@ func (c *OllamaClient) AnalyzeImage(ctx context.Context, imageBase64 string) (An
 		return nil
 	})
 	if err != nil {
-		return AnalyzeResult{}, fmt.Errorf("ollama chat: %w", err)
+		return AnalyzeResult{}, fmt.Errorf("failed to ollama chat: %w", err)
 	}
 
 	c.logger.DebugContext(ctx, "ollama raw response", "model", c.visionModel, "response", responseText)
 
 	result := parseAnalyzeResult(responseText)
 	c.logger.DebugContext(ctx, "ollama parsed result", "name", result.Name, "category", result.Category, "color", result.Color, "brand", result.Brand, "tags", result.Tags)
+
+	return result, nil
+}
+
+func (c *OllamaClient) FindStyleMatches(ctx context.Context, baseItem ItemSummary, allItems []ItemSummary, maxItems int) (StyleMatchResult, error) {
+	var candidates string
+	for _, item := range allItems {
+		candidates += fmt.Sprintf("- ID %s: %s (%s, %s)\n", item.ID, item.Name, item.Category, item.Color)
+	}
+
+	prompt := fmt.Sprintf(`I have this clothing item:
+%s (%s, %s)
+
+Find the top %d items from this wardrobe that would match well:
+%s
+Consider color coordination, style compatibility, formality level, and seasonal appropriateness.
+
+For each matching item, give a score (0-100) and explain why it matches.
+
+Respond ONLY with JSON:
+{"matching_items": [{"id": "...", "name": "...", "reason": "...", "score": 85}]}`, baseItem.Name, baseItem.Category, baseItem.Color, maxItems, candidates)
+
+	stream := false
+	req := &api.ChatRequest{
+		Model: c.textModel,
+		Messages: []api.Message{
+			{Role: "system", Content: "You are a helpful fashion consultant and wardrobe assistant."},
+			{Role: "user", Content: prompt},
+		},
+		Stream: &stream,
+	}
+
+	var responseText string
+	err := c.client.Chat(ctx, req, func(resp api.ChatResponse) error {
+		responseText += resp.Message.Content
+		return nil
+	})
+	if err != nil {
+		return StyleMatchResult{}, fmt.Errorf("failed to ollama chat: %w", err)
+	}
+
+	c.logger.DebugContext(ctx, "ollama style match raw response", "model", c.textModel, "response", responseText)
+
+	result := parseStyleMatchResult(responseText)
+	c.logger.DebugContext(ctx, "ollama style match parsed", "count", len(result.MatchingItems))
 
 	return result, nil
 }

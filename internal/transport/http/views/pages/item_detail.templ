@@ -62,11 +62,11 @@ templ ItemDetail(item service.Item) {
 					}
 					// Actions
 					<div class="flex gap-3">
-						<a href={ "/items/" + item.ID.String() + "/edit" } class="flex-1 py-3 px-5 text-sm font-semibold text-center rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
-							Edit
-						</a>
 						<button class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn">
 							Wear It Today
+						</button>
+						<button class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
+							Edit
 						</button>
 					</div>
 				</div>

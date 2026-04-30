@@ -11,8 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"gothreads/internal/ai"
-	"gothreads/internal/imageprocessing"
+	"gothreads/internal/service/ai"
+	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store/db"
 )
 
@@ -43,19 +43,25 @@ type ImageDescriber interface {
 	AnalyzeImage(ctx context.Context, imageBase64 string) (ai.AnalyzeResult, error)
 }
 
+type StyleMatcher interface {
+	FindStyleMatches(ctx context.Context, baseItem ai.ItemSummary, allItems []ai.ItemSummary, maxItems int) (ai.StyleMatchResult, error)
+}
+
 type ItemService struct {
 	store    ItemStore
 	photos   PhotoUploader
 	rembg    BgRemover
 	analyzer ImageDescriber
+	matcher  StyleMatcher
 }
 
-func NewItemService(store ItemStore, photos PhotoUploader, rembg BgRemover, analyzer ImageDescriber) *ItemService {
+func NewItemService(store ItemStore, photos PhotoUploader, rembg BgRemover, analyzer ImageDescriber, matcher StyleMatcher) *ItemService {
 	return &ItemService{
 		store:    store,
 		photos:   photos,
 		rembg:    rembg,
 		analyzer: analyzer,
+		matcher:  matcher,
 	}
 }
 

@@ -55,7 +55,7 @@ func (c *RembgClient) RemoveBackground(ctx context.Context, imageData []byte) ([
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("remove background: unexpected status %d", resp.StatusCode)
+		return nil, fmt.Errorf("failed to remove background: unexpected status %d", resp.StatusCode)
 	}
 
 	result, err := io.ReadAll(resp.Body)

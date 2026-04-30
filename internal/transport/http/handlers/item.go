@@ -13,9 +13,8 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
-	"gothreads/internal/ai"
-	"gothreads/internal/imageprocessing"
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/views/pages"
 )
@@ -111,32 +110,6 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.ItemDetail(item)).ServeHTTP(w, r)
 }
 
-func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	user := auth.MustGetFromContext(ctx)
-
-	itemIDStr := r.PathValue("id")
-	itemID, err := uuid.FromString(itemIDStr)
-	if err != nil {
-		ErrorWithToast(w, http.StatusBadRequest, "Invalid item ID")
-		return
-	}
-
-	item, err := h.service.GetItem(ctx, itemID, user.UserID)
-	if err != nil {
-		if errors.Is(err, service.ErrItemNotFound) {
-			ErrorWithToast(w, http.StatusNotFound, "Item not found")
-			return
-		}
-		h.logger.ErrorContext(ctx, "failed to get item", slog.Any("error", err))
-		ErrorWithToast(w, http.StatusInternalServerError, "Failed to get item")
-		return
-	}
-
-	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.EditItem(item, r.URL.Query().Get("source") == "ai")).ServeHTTP(w, r)
-}
-
 func (h *ItemHandler) ListItems(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
@@ -166,13 +139,10 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input service.UpdateItemInput
-	input.Name = r.FormValue("name")
-	input.Description = r.FormValue("description")
-	input.Category = r.FormValue("category")
-	input.Brand = r.FormValue("brand")
-	input.Color = r.FormValue("color")
-	input.Size = r.FormValue("size")
-	input.ImageURL = r.FormValue("image_url")
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		ErrorWithToast(w, http.StatusBadRequest, "Invalid request")
+		return
+	}
 
 	if err := h.validate.Struct(input); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
@@ -194,9 +164,10 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("HX-Location", fmt.Sprintf("/items/%s", item.ID.String()))
-	SuccessWithToast(w, fmt.Sprintf("%s updated!", item.Name))
-	w.WriteHeader(http.StatusOK)
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(item); err != nil {
+		h.logger.ErrorContext(ctx, "failed to encode response", slog.Any("error", err))
+	}
 }
 
 func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
@@ -240,7 +211,8 @@ func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("HX-Location", fmt.Sprintf("/items/%s/edit?source=ai", result.Item.ID.String()))
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s", result.Item.ID.String()))
+	SuccessWithToast(w, fmt.Sprintf("%s added to wardrobe!", result.Item.Name))
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -248,7 +220,7 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
-	if err := r.ParseMultipartForm(imageprocessing.MaxUploadMemory); err != nil {
+	if err := r.ParseMultipartForm(maxUploadMemory); err != nil {
 		h.logger.ErrorContext(ctx, "failed to parse multipart form", slog.Any("error", err))
 		ErrorWithToast(w, http.StatusRequestEntityTooLarge, "File too large")
 		return
@@ -265,7 +237,7 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 	file, _, err := r.FormFile("image")
 	if err == nil {
 		defer func() { _ = file.Close() }()
-		imageData, _ = io.ReadAll(io.LimitReader(file, imageprocessing.MaxImageSize+1))
+		imageData, _ = io.ReadAll(io.LimitReader(file, maxImageSize+1))
 	}
 
 	if len(imageData) == 0 {
@@ -294,7 +266,7 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ItemHandler) readImageFile(w http.ResponseWriter, r *http.Request) ([]byte, error) {
-	if err := r.ParseMultipartForm(imageprocessing.MaxUploadMemory); err != nil {
+	if err := r.ParseMultipartForm(maxUploadMemory); err != nil {
 		ErrorWithToast(w, http.StatusRequestEntityTooLarge, "File too large")
 		return nil, err
 	}
@@ -306,13 +278,13 @@ func (h *ItemHandler) readImageFile(w http.ResponseWriter, r *http.Request) ([]b
 	}
 	defer func() { _ = file.Close() }()
 
-	imageBytes, err := io.ReadAll(io.LimitReader(file, imageprocessing.MaxImageSize+1))
+	imageBytes, err := io.ReadAll(io.LimitReader(file, maxImageSize+1))
 	if err != nil {
 		ErrorWithToast(w, http.StatusInternalServerError, "Failed to read file")
 		return nil, err
 	}
 
-	if len(imageBytes) > imageprocessing.MaxImageSize {
+	if len(imageBytes) > maxImageSize {
 		ErrorWithToast(w, http.StatusRequestEntityTooLarge, "File larger than 15MB")
 		return nil, fmt.Errorf("file too large")
 	}
@@ -322,12 +294,12 @@ func (h *ItemHandler) readImageFile(w http.ResponseWriter, r *http.Request) ([]b
 		return nil, fmt.Errorf("file too small")
 	}
 
-	if err := imageprocessing.ValidateImage(imageBytes); err != nil {
+	if err := validateImageType(imageBytes); err != nil {
 		ErrorWithToast(w, http.StatusBadRequest, "Only JPEG, PNG, WEBP allowed")
 		return nil, err
 	}
 
-	if err := imageprocessing.ValidateDimensions(imageBytes); err != nil {
+	if err := validateImageDimensions(imageBytes); err != nil {
 		ErrorWithToast(w, http.StatusBadRequest, err.Error())
 		return nil, err
 	}

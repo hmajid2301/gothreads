@@ -6,7 +6,7 @@ package mocks
 
 import (
 	"context"
-	"gothreads/internal/ai"
+	"gothreads/internal/service/ai"
 
 	mock "github.com/stretchr/testify/mock"
 )

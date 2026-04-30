@@ -69,10 +69,11 @@ func Test_uploadCleanImage(t *testing.T) {
 		t.Parallel()
 
 		store := mocks.NewMockItemStore(t)
-		photos := mocks.NewMockPhotoUploader(t)
+		uploader := mocks.NewMockUploader(t)
 		rembg := mocks.NewMockBgRemover(t)
 		analyzer := mocks.NewMockImageDescriber(t)
-		svc := NewItemService(store, photos, rembg, analyzer)
+		matcher := mocks.NewMockStyleMatcher(t)
+		svc := NewItemService(store, uploader, rembg, analyzer, matcher)
 
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
@@ -81,11 +82,11 @@ func Test_uploadCleanImage(t *testing.T) {
 
 		rembg.On("RemoveBackground", mock.Anything, mock.Anything).Return(cleanPNG, nil)
 
-		photos.On("UploadImage", mock.Anything, userID, cleanPNG, mock.MatchedBy(func(key string) bool {
+		uploader.On("UploadImage", mock.Anything, userID, cleanPNG, mock.MatchedBy(func(key string) bool {
 			return key == "items/"+userID.String()+"/"+itemID.String()+".png"
 		}), "image/png").Return(nil)
 
-		photos.On("DeleteImage", mock.Anything, rawKey).Return(nil)
+		uploader.On("DeleteImage", mock.Anything, rawKey).Return(nil)
 
 		result := svc.uploadCleanImage(context.Background(), userID, testPNGInternal, rawKey, itemID)
 

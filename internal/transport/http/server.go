@@ -11,7 +11,7 @@ import (
 	"github.com/go-pkgz/routegroup"
 
 	"gothreads/internal/config"
-	"gothreads/internal/storage"
+	"gothreads/internal/store/s3"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
 )
@@ -34,7 +34,7 @@ type Server struct {
 	handlers       Handlers
 	config         config.Server
 	authMiddleware *middleware.AuthMiddleware
-	s3Client       *storage.S3Client
+	s3Client       *s3.S3Client
 	build          BuildInfo
 }
 
@@ -43,7 +43,7 @@ func NewServer(
 	hdlrs Handlers,
 	conf config.Server,
 	authMiddleware *middleware.AuthMiddleware,
-	s3Client *storage.S3Client,
+	s3Client *s3.S3Client,
 	build BuildInfo,
 ) *Server {
 	s := &Server{
@@ -101,7 +101,6 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/upload", s.handlers.Item.UploadAndAnalyze)
 	authed.HandleFunc("POST /items/manual", s.handlers.Item.UploadManual)
 	authed.HandleFunc("GET /items/{id}", s.handlers.Item.GetItem)
-	authed.HandleFunc("GET /items/{id}/edit", s.handlers.Item.EditItem)
 	authed.HandleFunc("PUT /items/{id}", s.handlers.Item.UpdateItem)
 	authed.HandleFunc("DELETE /items/{id}", s.handlers.Item.DeleteItem)
 

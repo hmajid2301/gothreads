@@ -25,7 +25,7 @@ var templateMu sync.Mutex
 func NewDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
-	setTestEnvDefaults()
+	SetTestEnvDefaults()
 
 	templateMu.Lock()
 	defer templateMu.Unlock()
@@ -46,7 +46,7 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("migrations directory not found: %s", migrationsPath)
 	}
 
-	setTestEnvDefaults()
+	SetTestEnvDefaults()
 
 	conf, err := config.LoadConfig(t.Context())
 	if err != nil {
@@ -98,7 +98,7 @@ func buildConnectionURL(db *sql.DB, cfg pgtestdb.Config) string {
 	return "postgres://" + cfg.User + ":" + cfg.Password + "@" + cfg.Host + ":" + cfg.Port + "/" + dbName + "?sslmode=disable"
 }
 
-func setTestEnvDefaults() {
+func SetTestEnvDefaults() {
 	defaults := map[string]string{
 		"GOTHREADS_DB_HOST":           "localhost",
 		"GOTHREADS_DB_PORT":           "5434",

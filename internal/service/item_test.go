@@ -137,14 +137,14 @@ func TestItemService_GetItem(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(db.Item{
+		store.On("GetItem", mock.Anything, itemID).Return(db.Item{
 			ID:       itemID,
 			UserID:   userID,
 			Name:     "Test",
 			Category: "Tops",
 		}, nil)
 
-		result, err := svc.GetItem(ctx, itemID, userID)
+		result, err := svc.GetItem(ctx, itemID)
 
 		require.NoError(t, err)
 		assert.Equal(t, itemID, result.ID)
@@ -155,13 +155,12 @@ func TestItemService_GetItem(t *testing.T) {
 
 		ctx := context.Background()
 		svc, store, _, _, _ := newTestItemService(t)
-		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.On("GetItem", mock.Anything, mock.Anything, mock.Anything).
+		store.On("GetItem", mock.Anything, itemID).
 			Return(db.Item{}, errors.New("db error"))
 
-		_, err := svc.GetItem(ctx, itemID, userID)
+		_, err := svc.GetItem(ctx, itemID)
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to get item")
@@ -178,12 +177,12 @@ func TestItemService_ListItems(t *testing.T) {
 		svc, store, _, _, _ := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
 
-		store.On("ListItemsByUser", mock.Anything, mock.Anything).Return([]db.Item{
+		store.On("ListItems", mock.Anything).Return([]db.Item{
 			{ID: uuid.Must(uuid.NewV7()), UserID: userID, Name: "Item 1", Category: "Tops"},
 			{ID: uuid.Must(uuid.NewV7()), UserID: userID, Name: "Item 2", Category: "Bottoms"},
 		}, nil)
 
-		result, err := svc.ListItems(ctx, userID)
+		result, err := svc.ListItems(ctx)
 
 		require.NoError(t, err)
 		assert.Len(t, result, 2)
@@ -194,12 +193,11 @@ func TestItemService_ListItems(t *testing.T) {
 
 		ctx := context.Background()
 		svc, store, _, _, _ := newTestItemService(t)
-		userID := uuid.Must(uuid.NewV7())
 
-		store.On("ListItemsByUser", mock.Anything, mock.Anything).
+		store.On("ListItems", mock.Anything).
 			Return([]db.Item(nil), errors.New("db error"))
 
-		_, err := svc.ListItems(ctx, userID)
+		_, err := svc.ListItems(ctx)
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to list items")
@@ -225,7 +223,7 @@ func TestItemService_UpdateItem(t *testing.T) {
 			Category:    "Tops",
 		}, nil)
 
-		result, err := svc.UpdateItem(ctx, itemID, userID, service.UpdateItemInput{
+		result, err := svc.UpdateItem(ctx, itemID, service.UpdateItemInput{
 			Name:        "Updated Shirt",
 			Description: "A nice shirt",
 			Category:    "Tops",
@@ -241,13 +239,12 @@ func TestItemService_UpdateItem(t *testing.T) {
 
 		ctx := context.Background()
 		svc, store, _, _, _ := newTestItemService(t)
-		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
 		store.On("UpdateItem", mock.Anything, mock.AnythingOfType("db.UpdateItemParams")).
 			Return(db.Item{}, errors.New("db error"))
 
-		_, err := svc.UpdateItem(ctx, itemID, userID, service.UpdateItemInput{
+		_, err := svc.UpdateItem(ctx, itemID, service.UpdateItemInput{
 			Name:     "Shirt",
 			Category: "Tops",
 		})
@@ -265,12 +262,11 @@ func TestItemService_DeleteItem(t *testing.T) {
 
 		ctx := context.Background()
 		svc, store, _, _, _ := newTestItemService(t)
-		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.On("DeleteItem", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+		store.On("DeleteItem", mock.Anything, itemID).Return(nil)
 
-		err := svc.DeleteItem(ctx, itemID, userID)
+		err := svc.DeleteItem(ctx, itemID)
 
 		require.NoError(t, err)
 	})
@@ -280,13 +276,12 @@ func TestItemService_DeleteItem(t *testing.T) {
 
 		ctx := context.Background()
 		svc, store, _, _, _ := newTestItemService(t)
-		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.On("DeleteItem", mock.Anything, mock.Anything, mock.Anything).
+		store.On("DeleteItem", mock.Anything, itemID).
 			Return(errors.New("db error"))
 
-		err := svc.DeleteItem(ctx, itemID, userID)
+		err := svc.DeleteItem(ctx, itemID)
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to delete item")
@@ -366,7 +361,7 @@ func TestItemService_UploadAndAnalyze(t *testing.T) {
 		photos.On("UploadImage", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 			Return(errors.New("upload failed"))
 
-		store.On("DeleteItem", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+		store.On("DeleteItem", mock.Anything, itemID).Return(nil)
 
 		_, err := svc.UploadAndAnalyze(ctx, userID, testPNG)
 

@@ -65,6 +65,10 @@ func createUser(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
 	return id
 }
 
+func authContext(ctx context.Context, userID uuid.UUID) context.Context {
+	return auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true})
+}
+
 func TestIntegrationItemHandler_CreateItem(t *testing.T) {
 	t.Parallel()
 
@@ -73,8 +77,8 @@ func TestIntegrationItemHandler_CreateItem(t *testing.T) {
 
 	handler := handlers.NewItemHandler(logger, itemService)
 
-	ctx := context.Background()
 	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
 
 	reqBody := map[string]interface{}{
 		"name":        "Blue T-Shirt",
@@ -88,7 +92,7 @@ func TestIntegrationItemHandler_CreateItem(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/api/items", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+	req = req.WithContext(ctx)
 	w := httptest.NewRecorder()
 
 	handler.CreateItem(w, req)
@@ -110,8 +114,8 @@ func TestIntegrationItemHandler_ListItems(t *testing.T) {
 
 	handler := handlers.NewItemHandler(logger, itemService)
 
-	ctx := context.Background()
 	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
 
 	_, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{
 		Name:     "Test Item",
@@ -120,7 +124,7 @@ func TestIntegrationItemHandler_ListItems(t *testing.T) {
 	require.NoError(t, err)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/items", nil)
-	req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+	req = req.WithContext(ctx)
 	w := httptest.NewRecorder()
 
 	handler.ListItems(w, req)
@@ -141,8 +145,8 @@ func TestIntegrationItemHandler_GetItem(t *testing.T) {
 
 	handler := handlers.NewItemHandler(logger, itemService)
 
-	ctx := context.Background()
 	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
@@ -155,7 +159,7 @@ func TestIntegrationItemHandler_GetItem(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/items/%s", item.ID.String()), nil)
 		req.SetPathValue("id", item.ID.String())
-		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		req = req.WithContext(ctx)
 		w := httptest.NewRecorder()
 
 		handler.GetItem(w, req)
@@ -169,7 +173,7 @@ func TestIntegrationItemHandler_GetItem(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodGet, "/api/items/not-a-uuid", nil)
 		req.SetPathValue("id", "not-a-uuid")
-		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		req = req.WithContext(ctx)
 		w := httptest.NewRecorder()
 
 		handler.GetItem(w, req)
@@ -184,7 +188,7 @@ func TestIntegrationItemHandler_GetItem(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/items/%s", randomID.String()), nil)
 		req.SetPathValue("id", randomID.String())
-		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		req = req.WithContext(ctx)
 		w := httptest.NewRecorder()
 
 		handler.GetItem(w, req)
@@ -201,8 +205,8 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 
 	handler := handlers.NewItemHandler(logger, itemService)
 
-	ctx := context.Background()
 	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
@@ -223,7 +227,7 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/items/%s", item.ID.String()), bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.SetPathValue("id", item.ID.String())
-		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		req = req.WithContext(ctx)
 		w := httptest.NewRecorder()
 
 		handler.UpdateItem(w, req)
@@ -250,7 +254,7 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPut, "/api/items/not-a-uuid", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.SetPathValue("id", "not-a-uuid")
-		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		req = req.WithContext(ctx)
 		w := httptest.NewRecorder()
 
 		handler.UpdateItem(w, req)
@@ -276,7 +280,7 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/items/%s", item.ID.String()), bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.SetPathValue("id", item.ID.String())
-		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		req = req.WithContext(ctx)
 		w := httptest.NewRecorder()
 
 		handler.UpdateItem(w, req)
@@ -293,8 +297,8 @@ func TestIntegrationItemHandler_DeleteItem(t *testing.T) {
 
 	handler := handlers.NewItemHandler(logger, itemService)
 
-	ctx := context.Background()
 	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
@@ -307,14 +311,14 @@ func TestIntegrationItemHandler_DeleteItem(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/items/%s", item.ID.String()), nil)
 		req.SetPathValue("id", item.ID.String())
-		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		req = req.WithContext(ctx)
 		w := httptest.NewRecorder()
 
 		handler.DeleteItem(w, req)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
 
-		items, err := itemService.ListItems(ctx, userID)
+		items, err := itemService.ListItems(ctx)
 		require.NoError(t, err)
 		for _, i := range items {
 			assert.NotEqual(t, item.ID, i.ID)
@@ -326,11 +330,104 @@ func TestIntegrationItemHandler_DeleteItem(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodDelete, "/api/items/not-a-uuid", nil)
 		req.SetPathValue("id", "not-a-uuid")
-		req = req.WithContext(auth.SetInContext(ctx, auth.User{UserID: userID, IsAuthenticated: true}))
+		req = req.WithContext(ctx)
 		w := httptest.NewRecorder()
 
 		handler.DeleteItem(w, req)
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
+	})
+}
+
+func TestIntegrationRLS_CrossUserIsolation(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, itemService, teardown := setupHandlerTest(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewItemHandler(logger, itemService)
+
+	userA := createUser(t, pool)
+	userB := createUser(t, pool)
+	ctxA := authContext(t.Context(), userA)
+	ctxB := authContext(t.Context(), userB)
+
+	itemA, err := itemService.CreateItem(ctxA, userA, service.CreateItemInput{
+		Name:     "UserA Item",
+		Category: "Tops",
+	})
+	require.NoError(t, err)
+
+	t.Run("userB cannot get userA item", func(t *testing.T) {
+		t.Parallel()
+
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/items/%s", itemA.ID.String()), nil)
+		req.SetPathValue("id", itemA.ID.String())
+		req = req.WithContext(ctxB)
+		w := httptest.NewRecorder()
+
+		handler.GetItem(w, req)
+
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+
+	t.Run("userB list does not include userA items", func(t *testing.T) {
+		t.Parallel()
+
+		req := httptest.NewRequest(http.MethodGet, "/api/items", nil)
+		req = req.WithContext(ctxB)
+		w := httptest.NewRecorder()
+
+		handler.ListItems(w, req)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+
+		var items []map[string]interface{}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &items))
+		for _, item := range items {
+			assert.NotEqual(t, itemA.ID.String(), item["id"])
+		}
+	})
+
+	t.Run("userB cannot update userA item", func(t *testing.T) {
+		t.Parallel()
+
+		body, err := json.Marshal(map[string]any{
+			"name":     "Stolen Item",
+			"category": "Tops",
+		})
+		require.NoError(t, err)
+
+		req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/items/%s", itemA.ID.String()), bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.SetPathValue("id", itemA.ID.String())
+		req = req.WithContext(ctxB)
+		w := httptest.NewRecorder()
+
+		handler.UpdateItem(w, req)
+
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+
+	t.Run("userB cannot delete userA item", func(t *testing.T) {
+		t.Parallel()
+
+		req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/items/%s", itemA.ID.String()), nil)
+		req.SetPathValue("id", itemA.ID.String())
+		req = req.WithContext(ctxB)
+		w := httptest.NewRecorder()
+
+		handler.DeleteItem(w, req)
+
+		assert.Equal(t, http.StatusNoContent, w.Code)
+
+		// Verify item still exists for userA
+		getReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/items/%s", itemA.ID.String()), nil)
+		getReq.SetPathValue("id", itemA.ID.String())
+		getReq = getReq.WithContext(ctxA)
+		getW := httptest.NewRecorder()
+
+		handler.GetItem(getW, getReq)
+		assert.Equal(t, http.StatusOK, getW.Code)
 	})
 }

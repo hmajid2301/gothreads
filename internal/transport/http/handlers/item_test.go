@@ -152,7 +152,7 @@ func TestGetItem(t *testing.T) {
 			name:   "success",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{
+				svc.On("GetItem", mock.Anything, itemID).Return(service.Item{
 					ID:       itemID,
 					UserID:   userID,
 					Name:     "Test Shirt",
@@ -173,7 +173,7 @@ func TestGetItem(t *testing.T) {
 			name:   "not found",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, service.ErrItemNotFound)
+				svc.On("GetItem", mock.Anything, itemID).Return(service.Item{}, service.ErrItemNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 			wantToast:  true,
@@ -182,7 +182,7 @@ func TestGetItem(t *testing.T) {
 			name:   "service error",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("GetItem", mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, assert.AnError)
+				svc.On("GetItem", mock.Anything, itemID).Return(service.Item{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 			wantToast:  true,
@@ -227,7 +227,7 @@ func TestListItems(t *testing.T) {
 		{
 			name: "success",
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("ListItems", mock.Anything, mock.Anything).Return([]service.Item{
+				svc.On("ListItems", mock.Anything).Return([]service.Item{
 					{ID: uuid.Must(uuid.NewV7()), UserID: userID, Name: "Shirt 1", Category: "Tops"},
 					{ID: uuid.Must(uuid.NewV7()), UserID: userID, Name: "Shirt 2", Category: "Bottoms"},
 				}, nil)
@@ -238,7 +238,7 @@ func TestListItems(t *testing.T) {
 		{
 			name: "empty list",
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("ListItems", mock.Anything, mock.Anything).Return([]service.Item{}, nil)
+				svc.On("ListItems", mock.Anything).Return([]service.Item{}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: "[]",
@@ -246,7 +246,7 @@ func TestListItems(t *testing.T) {
 		{
 			name: "service error",
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("ListItems", mock.Anything, mock.Anything).Return(nil, assert.AnError)
+				svc.On("ListItems", mock.Anything).Return(nil, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 		},
@@ -292,7 +292,7 @@ func TestUpdateItem(t *testing.T) {
 			pathID: itemID.String(),
 			body:   `{"name":"Updated Shirt","category":"Bottoms"}`,
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("UpdateItem", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(service.Item{
+				svc.On("UpdateItem", mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).Return(service.Item{
 					ID:       itemID,
 					UserID:   userID,
 					Name:     "Updated Shirt",
@@ -331,7 +331,7 @@ func TestUpdateItem(t *testing.T) {
 			pathID: itemID.String(),
 			body:   `{"name":"Shirt","category":"Tops"}`,
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("UpdateItem", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, service.ErrItemNotFound)
+				svc.On("UpdateItem", mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).Return(service.Item{}, service.ErrItemNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 			wantToast:  true,
@@ -341,7 +341,7 @@ func TestUpdateItem(t *testing.T) {
 			pathID: itemID.String(),
 			body:   `{"name":"Shirt","category":"Tops"}`,
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("UpdateItem", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, assert.AnError)
+				svc.On("UpdateItem", mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).Return(service.Item{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 		},
@@ -389,7 +389,7 @@ func TestDeleteItem(t *testing.T) {
 			name:   "success",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("DeleteItem", mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				svc.On("DeleteItem", mock.Anything, itemID).Return(nil)
 			},
 			wantStatus: http.StatusNoContent,
 		},
@@ -404,7 +404,7 @@ func TestDeleteItem(t *testing.T) {
 			name:   "not found",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("DeleteItem", mock.Anything, mock.Anything, mock.Anything).Return(service.ErrItemNotFound)
+				svc.On("DeleteItem", mock.Anything, itemID).Return(service.ErrItemNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 			wantToast:  true,
@@ -413,7 +413,7 @@ func TestDeleteItem(t *testing.T) {
 			name:   "service error",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
-				svc.On("DeleteItem", mock.Anything, mock.Anything, mock.Anything).Return(assert.AnError)
+				svc.On("DeleteItem", mock.Anything, itemID).Return(assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 		},

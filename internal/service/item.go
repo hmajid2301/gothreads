@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"gothreads/internal/service/ai"
@@ -19,15 +20,14 @@ import (
 var (
 	ErrItemNotFound = errors.New("item not found")
 	ErrInvalidItem  = errors.New("invalid item data")
-	ErrUnauthorized = errors.New("unauthorized access to item")
 )
 
 type ItemStore interface {
 	CreateItem(ctx context.Context, params db.CreateItemParams) (db.Item, error)
-	GetItem(ctx context.Context, itemID, userID uuid.UUID) (db.Item, error)
-	ListItemsByUser(ctx context.Context, userID uuid.UUID) ([]db.Item, error)
+	GetItem(ctx context.Context, itemID uuid.UUID) (db.Item, error)
+	ListItems(ctx context.Context) ([]db.Item, error)
 	UpdateItem(ctx context.Context, params db.UpdateItemParams) (db.Item, error)
-	DeleteItem(ctx context.Context, itemID, userID uuid.UUID) error
+	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
 type PhotoUploader interface {
@@ -121,7 +121,7 @@ func (s *ItemService) UploadAndAnalyze(ctx context.Context, userID uuid.UUID, im
 	s3Key := fmt.Sprintf("items/%s/%s%s", userID.String(), placeholder.ID.String(), ext)
 
 	if err := s.photos.UploadImage(ctx, userID, orientedBytes, s3Key, detectedCT); err != nil {
-		_ = s.DeleteItem(context.Background(), placeholder.ID, userID)
+		_ = s.DeleteItem(context.Background(), placeholder.ID)
 		return UploadAndAnalyzeResult{}, fmt.Errorf("upload image: %w", err)
 	}
 
@@ -132,7 +132,7 @@ func (s *ItemService) UploadAndAnalyze(ctx context.Context, userID uuid.UUID, im
 
 	imageURL := fmt.Sprintf("/images/%s", bestKey)
 
-	item, err := s.UpdateItem(ctx, placeholder.ID, userID, UpdateItemInput{
+	item, err := s.UpdateItem(ctx, placeholder.ID, UpdateItemInput{
 		Name:        firstNonEmpty(analysis.Name, "Untitled"),
 		Description: analysis.Description,
 		Category:    firstNonEmpty(analysis.Category, "Tops"),
@@ -182,7 +182,7 @@ func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input 
 		imageURL = fmt.Sprintf("/images/%s", s3Key)
 	}
 
-	item, err := s.UpdateItem(ctx, placeholder.ID, userID, UpdateItemInput{
+	item, err := s.UpdateItem(ctx, placeholder.ID, UpdateItemInput{
 		Name:        input.Name,
 		Description: input.Description,
 		Category:    input.Category,
@@ -222,10 +222,10 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 	return toItem(item), nil
 }
 
-func (s *ItemService) GetItem(ctx context.Context, itemID, userID uuid.UUID) (Item, error) {
-	item, err := s.store.GetItem(ctx, itemID, userID)
+func (s *ItemService) GetItem(ctx context.Context, itemID uuid.UUID) (Item, error) {
+	item, err := s.store.GetItem(ctx, itemID)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+		if isNotFound(err) || isRLSViolation(err) {
 			return Item{}, ErrItemNotFound
 		}
 		return Item{}, fmt.Errorf("failed to get item: %w", err)
@@ -234,8 +234,8 @@ func (s *ItemService) GetItem(ctx context.Context, itemID, userID uuid.UUID) (It
 	return toItem(item), nil
 }
 
-func (s *ItemService) ListItems(ctx context.Context, userID uuid.UUID) ([]Item, error) {
-	items, err := s.store.ListItemsByUser(ctx, userID)
+func (s *ItemService) ListItems(ctx context.Context) ([]Item, error) {
+	items, err := s.store.ListItems(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list items: %w", err)
 	}
@@ -248,10 +248,9 @@ func (s *ItemService) ListItems(ctx context.Context, userID uuid.UUID) ([]Item, 
 	return result, nil
 }
 
-func (s *ItemService) UpdateItem(ctx context.Context, itemID, userID uuid.UUID, input UpdateItemInput) (Item, error) {
+func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {
 	params := db.UpdateItemParams{
 		ID:          itemID,
-		UserID:      userID,
 		Name:        input.Name,
 		Description: pgtype.Text{String: input.Description, Valid: input.Description != ""},
 		Category:    input.Category,
@@ -263,7 +262,7 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID, userID uuid.UUID, 
 
 	item, err := s.store.UpdateItem(ctx, params)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+		if isNotFound(err) || isRLSViolation(err) {
 			return Item{}, ErrItemNotFound
 		}
 		return Item{}, fmt.Errorf("failed to update item: %w", err)
@@ -272,13 +271,22 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID, userID uuid.UUID, 
 	return toItem(item), nil
 }
 
-func (s *ItemService) DeleteItem(ctx context.Context, itemID, userID uuid.UUID) error {
-	err := s.store.DeleteItem(ctx, itemID, userID)
+func (s *ItemService) DeleteItem(ctx context.Context, itemID uuid.UUID) error {
+	err := s.store.DeleteItem(ctx, itemID)
 	if err != nil {
 		return fmt.Errorf("failed to delete item: %w", err)
 	}
 
 	return nil
+}
+
+func isNotFound(err error) bool {
+	return errors.Is(err, pgx.ErrNoRows)
+}
+
+func isRLSViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "42501"
 }
 
 func toItem(item db.Item) Item {

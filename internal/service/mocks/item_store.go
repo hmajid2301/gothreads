@@ -106,16 +106,16 @@ func (_c *MockItemStore_CreateItem_Call) RunAndReturn(run func(ctx context.Conte
 }
 
 // DeleteItem provides a mock function for the type MockItemStore
-func (_mock *MockItemStore) DeleteItem(ctx context.Context, itemID uuid.UUID, userID uuid.UUID) error {
-	ret := _mock.Called(ctx, itemID, userID)
+func (_mock *MockItemStore) DeleteItem(ctx context.Context, itemID uuid.UUID) error {
+	ret := _mock.Called(ctx, itemID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for DeleteItem")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r0 = returnFunc(ctx, itemID, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, itemID)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -130,12 +130,11 @@ type MockItemStore_DeleteItem_Call struct {
 // DeleteItem is a helper method to define mock.On call
 //   - ctx context.Context
 //   - itemID uuid.UUID
-//   - userID uuid.UUID
-func (_e *MockItemStore_Expecter) DeleteItem(ctx interface{}, itemID interface{}, userID interface{}) *MockItemStore_DeleteItem_Call {
-	return &MockItemStore_DeleteItem_Call{Call: _e.mock.On("DeleteItem", ctx, itemID, userID)}
+func (_e *MockItemStore_Expecter) DeleteItem(ctx interface{}, itemID interface{}) *MockItemStore_DeleteItem_Call {
+	return &MockItemStore_DeleteItem_Call{Call: _e.mock.On("DeleteItem", ctx, itemID)}
 }
 
-func (_c *MockItemStore_DeleteItem_Call) Run(run func(ctx context.Context, itemID uuid.UUID, userID uuid.UUID)) *MockItemStore_DeleteItem_Call {
+func (_c *MockItemStore_DeleteItem_Call) Run(run func(ctx context.Context, itemID uuid.UUID)) *MockItemStore_DeleteItem_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -145,14 +144,9 @@ func (_c *MockItemStore_DeleteItem_Call) Run(run func(ctx context.Context, itemI
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -163,14 +157,14 @@ func (_c *MockItemStore_DeleteItem_Call) Return(err error) *MockItemStore_Delete
 	return _c
 }
 
-func (_c *MockItemStore_DeleteItem_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID, userID uuid.UUID) error) *MockItemStore_DeleteItem_Call {
+func (_c *MockItemStore_DeleteItem_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) error) *MockItemStore_DeleteItem_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetItem provides a mock function for the type MockItemStore
-func (_mock *MockItemStore) GetItem(ctx context.Context, itemID uuid.UUID, userID uuid.UUID) (db.Item, error) {
-	ret := _mock.Called(ctx, itemID, userID)
+func (_mock *MockItemStore) GetItem(ctx context.Context, itemID uuid.UUID) (db.Item, error) {
+	ret := _mock.Called(ctx, itemID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetItem")
@@ -178,16 +172,16 @@ func (_mock *MockItemStore) GetItem(ctx context.Context, itemID uuid.UUID, userI
 
 	var r0 db.Item
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (db.Item, error)); ok {
-		return returnFunc(ctx, itemID, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (db.Item, error)); ok {
+		return returnFunc(ctx, itemID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) db.Item); ok {
-		r0 = returnFunc(ctx, itemID, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) db.Item); ok {
+		r0 = returnFunc(ctx, itemID)
 	} else {
 		r0 = ret.Get(0).(db.Item)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, itemID, userID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, itemID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -202,12 +196,11 @@ type MockItemStore_GetItem_Call struct {
 // GetItem is a helper method to define mock.On call
 //   - ctx context.Context
 //   - itemID uuid.UUID
-//   - userID uuid.UUID
-func (_e *MockItemStore_Expecter) GetItem(ctx interface{}, itemID interface{}, userID interface{}) *MockItemStore_GetItem_Call {
-	return &MockItemStore_GetItem_Call{Call: _e.mock.On("GetItem", ctx, itemID, userID)}
+func (_e *MockItemStore_Expecter) GetItem(ctx interface{}, itemID interface{}) *MockItemStore_GetItem_Call {
+	return &MockItemStore_GetItem_Call{Call: _e.mock.On("GetItem", ctx, itemID)}
 }
 
-func (_c *MockItemStore_GetItem_Call) Run(run func(ctx context.Context, itemID uuid.UUID, userID uuid.UUID)) *MockItemStore_GetItem_Call {
+func (_c *MockItemStore_GetItem_Call) Run(run func(ctx context.Context, itemID uuid.UUID)) *MockItemStore_GetItem_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -217,14 +210,9 @@ func (_c *MockItemStore_GetItem_Call) Run(run func(ctx context.Context, itemID u
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -235,75 +223,69 @@ func (_c *MockItemStore_GetItem_Call) Return(item db.Item, err error) *MockItemS
 	return _c
 }
 
-func (_c *MockItemStore_GetItem_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID, userID uuid.UUID) (db.Item, error)) *MockItemStore_GetItem_Call {
+func (_c *MockItemStore_GetItem_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) (db.Item, error)) *MockItemStore_GetItem_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// ListItemsByUser provides a mock function for the type MockItemStore
-func (_mock *MockItemStore) ListItemsByUser(ctx context.Context, userID uuid.UUID) ([]db.Item, error) {
-	ret := _mock.Called(ctx, userID)
+// ListItems provides a mock function for the type MockItemStore
+func (_mock *MockItemStore) ListItems(ctx context.Context) ([]db.Item, error) {
+	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ListItemsByUser")
+		panic("no return value specified for ListItems")
 	}
 
 	var r0 []db.Item
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]db.Item, error)); ok {
-		return returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]db.Item, error)); ok {
+		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []db.Item); ok {
-		r0 = returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []db.Item); ok {
+		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]db.Item)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockItemStore_ListItemsByUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListItemsByUser'
-type MockItemStore_ListItemsByUser_Call struct {
+// MockItemStore_ListItems_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListItems'
+type MockItemStore_ListItems_Call struct {
 	*mock.Call
 }
 
-// ListItemsByUser is a helper method to define mock.On call
+// ListItems is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID uuid.UUID
-func (_e *MockItemStore_Expecter) ListItemsByUser(ctx interface{}, userID interface{}) *MockItemStore_ListItemsByUser_Call {
-	return &MockItemStore_ListItemsByUser_Call{Call: _e.mock.On("ListItemsByUser", ctx, userID)}
+func (_e *MockItemStore_Expecter) ListItems(ctx interface{}) *MockItemStore_ListItems_Call {
+	return &MockItemStore_ListItems_Call{Call: _e.mock.On("ListItems", ctx)}
 }
 
-func (_c *MockItemStore_ListItemsByUser_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockItemStore_ListItemsByUser_Call {
+func (_c *MockItemStore_ListItems_Call) Run(run func(ctx context.Context)) *MockItemStore_ListItems_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
 		run(
 			arg0,
-			arg1,
 		)
 	})
 	return _c
 }
 
-func (_c *MockItemStore_ListItemsByUser_Call) Return(items []db.Item, err error) *MockItemStore_ListItemsByUser_Call {
+func (_c *MockItemStore_ListItems_Call) Return(items []db.Item, err error) *MockItemStore_ListItems_Call {
 	_c.Call.Return(items, err)
 	return _c
 }
 
-func (_c *MockItemStore_ListItemsByUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]db.Item, error)) *MockItemStore_ListItemsByUser_Call {
+func (_c *MockItemStore_ListItems_Call) RunAndReturn(run func(ctx context.Context) ([]db.Item, error)) *MockItemStore_ListItems_Call {
 	_c.Call.Return(run)
 	return _c
 }

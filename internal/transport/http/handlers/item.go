@@ -23,10 +23,10 @@ type ItemService interface {
 	UploadAndAnalyze(ctx context.Context, userID uuid.UUID, imageData []byte) (service.UploadAndAnalyzeResult, error)
 	UploadManual(ctx context.Context, userID uuid.UUID, input service.UploadManualInput) (service.Item, error)
 	CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error)
-	GetItem(ctx context.Context, itemID, userID uuid.UUID) (service.Item, error)
-	ListItems(ctx context.Context, userID uuid.UUID) ([]service.Item, error)
-	UpdateItem(ctx context.Context, itemID, userID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
-	DeleteItem(ctx context.Context, itemID, userID uuid.UUID) error
+	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
+	ListItems(ctx context.Context) ([]service.Item, error)
+	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
+	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
 type ItemHandler struct {
@@ -86,7 +86,6 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 
 func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	user := auth.MustGetFromContext(ctx)
 
 	itemIDStr := r.PathValue("id")
 	itemID, err := uuid.FromString(itemIDStr)
@@ -95,7 +94,7 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item, err := h.service.GetItem(ctx, itemID, user.UserID)
+	item, err := h.service.GetItem(ctx, itemID)
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
 			ErrorWithToast(w, http.StatusNotFound, "Item not found")
@@ -112,9 +111,8 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 
 func (h *ItemHandler) ListItems(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	user := auth.MustGetFromContext(ctx)
 
-	items, err := h.service.ListItems(ctx, user.UserID)
+	items, err := h.service.ListItems(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list items", slog.Any("error", err))
 		ErrorWithToast(w, http.StatusInternalServerError, "Failed to list items")
@@ -129,7 +127,6 @@ func (h *ItemHandler) ListItems(w http.ResponseWriter, r *http.Request) {
 
 func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	user := auth.MustGetFromContext(ctx)
 
 	itemIDStr := r.PathValue("id")
 	itemID, err := uuid.FromString(itemIDStr)
@@ -153,7 +150,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item, err := h.service.UpdateItem(ctx, itemID, user.UserID, input)
+	item, err := h.service.UpdateItem(ctx, itemID, input)
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
 			ErrorWithToast(w, http.StatusNotFound, "Item not found")
@@ -172,7 +169,6 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 
 func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	user := auth.MustGetFromContext(ctx)
 
 	itemIDStr := r.PathValue("id")
 	itemID, err := uuid.FromString(itemIDStr)
@@ -181,7 +177,7 @@ func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = h.service.DeleteItem(ctx, itemID, user.UserID)
+	err = h.service.DeleteItem(ctx, itemID)
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
 			ErrorWithToast(w, http.StatusNotFound, "Item not found")

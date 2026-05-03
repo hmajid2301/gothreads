@@ -3,6 +3,7 @@
 package http
 
 import (
+	"io/fs"
 	"net/http"
 
 	"github.com/go-pkgz/routegroup"
@@ -15,7 +16,9 @@ func (s *Server) wrapWithReload(handler http.Handler) http.Handler {
 }
 
 func (s *Server) serveStaticFiles(router *routegroup.Bundle) {
-	router.Handle("/static/", http.StripPrefix("/static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "static files not available in production build (use embed)", http.StatusNotImplemented)
-	})))
+	sub, err := fs.Sub(s.build.StaticFiles, "static")
+	if err != nil {
+		panic(err)
+	}
+	router.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.FS(sub))))
 }

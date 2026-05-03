@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -23,9 +24,10 @@ type Handlers struct {
 }
 
 type BuildInfo struct {
-	Version string
-	Commit  string
-	Date    string
+	Version     string
+	Commit      string
+	Date        string
+	StaticFiles embed.FS
 }
 
 type Server struct {

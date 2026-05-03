@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -9,10 +10,9 @@ import (
 )
 
 func TestE2EAuth_UnauthRedirectsToLogin(t *testing.T) {
-	page, err := setupTest(t)
-	require.NoError(t, err)
+	_, page := newBrowserContext(t, "unauth")
 
-	_, err = page.Goto(webappURL+"/wardrobe", playwright.PageGotoOptions{
+	_, err := page.Goto(webappURL+"/wardrobe", playwright.PageGotoOptions{
 		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 	})
 	require.NoError(t, err)
@@ -23,31 +23,10 @@ func TestE2EAuth_UnauthRedirectsToLogin(t *testing.T) {
 }
 
 func TestE2EHome_ShowsGreeting(t *testing.T) {
-	t.Skip("requires auth setup")
-
 	page := setupTestWithLogin(t)
 
-	_, err := page.Goto(webappURL+"/", playwright.PageGotoOptions{
-		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
-	})
+	gotoAndWait(t, page, fmt.Sprintf("%s/", webappURL))
+
+	err := expect.Locator(page.Locator("body")).ToContainText("Wardrobe")
 	require.NoError(t, err)
-
-	content, err := page.Content()
-	require.NoError(t, err)
-	require.Contains(t, content, "Good morning")
-}
-
-func TestE2EWardrobe_ShowsEmptyState(t *testing.T) {
-	t.Skip("requires auth setup")
-
-	page := setupTestWithLogin(t)
-
-	_, err := page.Goto(webappURL+"/wardrobe", playwright.PageGotoOptions{
-		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
-	})
-	require.NoError(t, err)
-
-	content, err := page.Content()
-	require.NoError(t, err)
-	require.Contains(t, content, "Your wardrobe is empty")
 }

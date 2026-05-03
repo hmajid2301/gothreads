@@ -1,33 +1,32 @@
-{ pkgs, src, root }:
+{ pkgs, src, root, buildDate ? "unknown", version ? "dev", commit ? "unknown", pname ? "gothreads" }:
 
-pkgs.buildGoApplication {
-  pname = "gothreads";
-  version = "1.0.0";
+let
+  common = {
+    pname = pname;
+    version = version;
 
-  src = src;
-  modules = src + "/gomod2nix.toml";
+    src = src;
+    modules = src + "/gomod2nix.toml";
 
-  ldflags = [
-    "-s"
-    "-w"
-    "-X main.version=1.0.0"
-  ];
+    ldflags = [
+      "-s"
+      "-w"
+      "-X main.version=${version}"
+      "-X main.commit=${commit}"
+      "-X main.date=${buildDate}"
+    ];
+  };
+in
 
-  postInstall = ''
-    mkdir -p $out/share/gothreads
-    cp -r ${root}/mockups/css $out/share/gothreads/
-    cp -r ${root}/mockups/js $out/share/gothreads/
-    cp -r ${root}/mockups/images $out/share/gothreads/ || true
-    cp ${root}/mockups/*.html $out/share/gothreads/
-    cp ${root}/config.yaml $out/share/gothreads/ || true
+pkgs.buildGoApplication (common // {
+  tags = [ "dev" ];
+  pname = "${pname}-dev";
+})
 
-    mkdir -p $out/bin
-    cat > $out/bin/gothreads << 'EOF'
-#!/bin/sh
-export GOTHREADS_CONFIG="''${GOTHREADS_CONFIG:-$out/share/gothreads/config.yaml}"
-cd $out/share/gothreads
-exec $out/bin/api "$@"
-EOF
-    chmod +x $out/bin/gothreads
-  '';
+// {
+
+  prod = pkgs.buildGoApplication (common // {
+    pname = pname;
+  });
+
 }

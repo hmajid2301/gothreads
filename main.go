@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"embed"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -23,6 +24,9 @@ import (
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
 )
+
+//go:embed static
+var staticFiles embed.FS
 
 var (
 	version = "dev"
@@ -113,9 +117,10 @@ func mainLogic() error {
 	}
 
 	server := httptransport.NewServer(logger, httpHandlers, conf.Server, authMiddleware, s3Client, httptransport.BuildInfo{
-		Version: version,
-		Commit:  commit,
-		Date:    date,
+		Version:     version,
+		Commit:      commit,
+		Date:        date,
+		StaticFiles: staticFiles,
 	})
 
 	go func() {

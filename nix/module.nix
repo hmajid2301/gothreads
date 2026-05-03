@@ -17,6 +17,12 @@ in
 
     package = lib.mkPackageOption pkgs "gothreads" { };
 
+    dev = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Use development build with live reload (air).";
+    };
+
     address = lib.mkOption {
       type = lib.types.str;
       default = "localhost";
@@ -47,6 +53,12 @@ in
       description = "Group under which GoThreads runs.";
     };
 
+    secretsFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      description = "Path to a file containing secret environment variables (e.g. JWT_SECRET).";
+    };
+
     extraConfig = lib.mkOption {
       type = lib.types.attrs;
       default = { };
@@ -69,6 +81,52 @@ in
         SKIP_AUTH = "true";
         OLLAMA_URL = "http://localhost:11434";
         REMBG_URL = "http://localhost:5000";
+      };
+    };
+
+    oauth = {
+      issuerUrl = lib.mkOption {
+        type = lib.types.str;
+        description = "OAuth issuer URL.";
+        example = "https://auth.example.com/application/o/gothreads/";
+      };
+
+      clientId = lib.mkOption {
+        type = lib.types.str;
+        description = "OAuth client ID.";
+      };
+
+      provider = lib.mkOption {
+        type = lib.types.str;
+        default = "authentik";
+        description = "OAuth provider name.";
+      };
+    };
+
+    s3 = {
+      endpoint = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "S3-compatible storage endpoint.";
+        example = "https://s3.example.com";
+      };
+
+      bucket = lib.mkOption {
+        type = lib.types.str;
+        default = "gothreads";
+        description = "S3 bucket name.";
+      };
+
+      region = lib.mkOption {
+        type = lib.types.str;
+        default = "us-east-1";
+        description = "S3 region.";
+      };
+
+      accessKey = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        description = "S3 access key.";
       };
     };
 
@@ -120,14 +178,15 @@ in
     systemd.services.gothreads = {
       description = "GoThreads Digital Wardrobe Manager";
       requires =
-        lib.optional cfg.database.createLocally "postgresql.target"
+        lib.optional cfg.database.createLocally "postgresql.service"
         ++ lib.optional cfg.ai.ollama "ollama.service";
       after =
-        lib.optional cfg.database.createLocally "postgresql.target"
+        lib.optional cfg.database.createLocally "postgresql.service"
         ++ lib.optional cfg.ai.ollama "ollama.service";
 
       serviceConfig = {
-        ExecStart = "${cfg.package}/bin/api";
+        ExecStart = "${if cfg.dev then pkgs.gothreads-dev else cfg.package}/bin/gothreads";
+        EnvironmentFile = lib.mkIf (cfg.secretsFile != null) cfg.secretsFile;
         Restart = "on-failure";
         RestartSec = "5s";
 
@@ -178,17 +237,37 @@ in
       };
 
       environment = {
-        PORT = toString cfg.port;
+        GOTHREADS_SERVER_PORT = toString cfg.port;
+        GOTHREADS_SERVER_HOST = cfg.address;
         GOTHREADS_CONFIG = "${stateDir}/config.yaml";
+        GOTHREADS_OAUTH_ISSUER_URL = cfg.oauth.issuerUrl;
+        GOTHREADS_OAUTH_CLIENT_ID = cfg.oauth.clientId;
+        GOTHREADS_OAUTH_PROVIDER = cfg.oauth.provider;
+        GOTHREADS_OLLAMA_BASE_URL = "http://localhost:11434";
+        GOTHREADS_OLLAMA_VISION_MODEL = "llava:13b";
+        GOTHREADS_OLLAMA_TEXT_MODEL = "llama3.2:3b";
+        GOTHREADS_REMBG_URL = "http://localhost:5000";
       }
       // lib.optionalAttrs cfg.database.createLocally {
-        DATABASE_URL = "postgres://gothreads@/gothreads?host=/run/postgresql";
+        GOTHREADS_DB_HOST = "/run/postgresql";
+        GOTHREADS_DB_USER = cfg.user;
+        GOTHREADS_DB_NAME = "gothreads";
+        GOTHREADS_DB_SSL_MODE = "disable";
       }
       // lib.optionalAttrs cfg.ai.ollama {
         OLLAMA_URL = "http://localhost:11434";
       }
       // lib.optionalAttrs cfg.ai.rembg {
         REMBG_URL = "http://localhost:5000";
+      }
+      // lib.optionalAttrs (cfg.s3.endpoint != "") {
+        GOTHREADS_S3_ENDPOINT = cfg.s3.endpoint;
+        GOTHREADS_S3_PUBLIC_URL = cfg.s3.endpoint;
+        GOTHREADS_S3_BUCKET = cfg.s3.bucket;
+        GOTHREADS_S3_REGION = cfg.s3.region;
+      }
+      // lib.optionalAttrs (cfg.s3.accessKey != "") {
+        GOTHREADS_S3_ACCESS_KEY = cfg.s3.accessKey;
       }
       // (lib.mapAttrs (_: toString) cfg.extraConfig);
 

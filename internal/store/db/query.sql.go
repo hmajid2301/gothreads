@@ -62,32 +62,22 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 
 const deleteItem = `-- name: DeleteItem :exec
 DELETE FROM items
-WHERE id = $1 AND user_id = $2
+WHERE id = $1
 `
 
-type DeleteItemParams struct {
-	ID     uuid.UUID `json:"id"`
-	UserID uuid.UUID `json:"user_id"`
-}
-
-func (q *Queries) DeleteItem(ctx context.Context, arg DeleteItemParams) error {
-	_, err := q.db.Exec(ctx, deleteItem, arg.ID, arg.UserID)
+func (q *Queries) DeleteItem(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteItem, id)
 	return err
 }
 
 const getItem = `-- name: GetItem :one
 SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at
 FROM items
-WHERE id = $1 AND user_id = $2
+WHERE id = $1
 `
 
-type GetItemParams struct {
-	ID     uuid.UUID `json:"id"`
-	UserID uuid.UUID `json:"user_id"`
-}
-
-func (q *Queries) GetItem(ctx context.Context, arg GetItemParams) (Item, error) {
-	row := q.db.QueryRow(ctx, getItem, arg.ID, arg.UserID)
+func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (Item, error) {
+	row := q.db.QueryRow(ctx, getItem, id)
 	var i Item
 	err := row.Scan(
 		&i.ID,
@@ -151,15 +141,14 @@ func (q *Queries) GetUserByOAuthSub(ctx context.Context, oauthSubject pgtype.Tex
 	return i, err
 }
 
-const listItemByUser = `-- name: ListItemByUser :many
+const listItems = `-- name: ListItems :many
 SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at
 FROM items
-WHERE user_id = $1
 ORDER BY created_at DESC
 `
 
-func (q *Queries) ListItemByUser(ctx context.Context, userID uuid.UUID) ([]Item, error) {
-	rows, err := q.db.Query(ctx, listItemByUser, userID)
+func (q *Queries) ListItems(ctx context.Context) ([]Item, error) {
+	rows, err := q.db.Query(ctx, listItems)
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +190,7 @@ SET
     size = $7,
     image_url = $8,
     updated_at = NOW()
-WHERE id = $1 AND user_id = $9
+WHERE id = $1
 RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at
 `
 
@@ -214,7 +203,6 @@ type UpdateItemParams struct {
 	Color       pgtype.Text `json:"color"`
 	Size        pgtype.Text `json:"size"`
 	ImageUrl    pgtype.Text `json:"image_url"`
-	UserID      uuid.UUID   `json:"user_id"`
 }
 
 func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, error) {
@@ -227,7 +215,6 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		arg.Color,
 		arg.Size,
 		arg.ImageUrl,
-		arg.UserID,
 	)
 	var i Item
 	err := row.Scan(
@@ -249,7 +236,7 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 const upsertUser = `-- name: UpsertUser :one
 INSERT INTO users (email, name, oauth_subject, oauth_provider, is_approved, is_admin)
 VALUES ($1, $2, $3, $4, $5, $6)
-ON CONFLICT (email) DO UPDATE SET oauth_subject = $3, name = $2, updated_at = NOW()
+ON CONFLICT (oauth_subject) DO UPDATE SET email = $1, name = $2, updated_at = NOW()
 RETURNING id, email, name, oauth_subject, oauth_provider, is_approved, is_admin, created_at, updated_at
 `
 

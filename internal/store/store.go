@@ -21,26 +21,20 @@ func (s *ItemStore) CreateItem(ctx context.Context, params db.CreateItemParams) 
 	return s.queries.CreateItem(ctx, params)
 }
 
-func (s *ItemStore) GetItem(ctx context.Context, itemID, userID uuid.UUID) (db.Item, error) {
-	return s.queries.GetItem(ctx, db.GetItemParams{
-		ID:     itemID,
-		UserID: userID,
-	})
+func (s *ItemStore) GetItem(ctx context.Context, itemID uuid.UUID) (db.Item, error) {
+	return s.queries.GetItem(ctx, itemID)
 }
 
-func (s *ItemStore) ListItemsByUser(ctx context.Context, userID uuid.UUID) ([]db.Item, error) {
-	return s.queries.ListItemByUser(ctx, userID)
+func (s *ItemStore) ListItems(ctx context.Context) ([]db.Item, error) {
+	return s.queries.ListItems(ctx)
 }
 
 func (s *ItemStore) UpdateItem(ctx context.Context, params db.UpdateItemParams) (db.Item, error) {
 	return s.queries.UpdateItem(ctx, params)
 }
 
-func (s *ItemStore) DeleteItem(ctx context.Context, itemID, userID uuid.UUID) error {
-	return s.queries.DeleteItem(ctx, db.DeleteItemParams{
-		ID:     itemID,
-		UserID: userID,
-	})
+func (s *ItemStore) DeleteItem(ctx context.Context, itemID uuid.UUID) error {
+	return s.queries.DeleteItem(ctx, itemID)
 }
 
 type UserStore struct {

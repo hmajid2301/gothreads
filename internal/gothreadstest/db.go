@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -18,6 +19,7 @@ import (
 	"github.com/peterldowns/pgtestdb/migrators/goosemigrator"
 
 	"gothreads/internal/config"
+	"gothreads/internal/transport/http/auth"
 )
 
 var templateMu sync.Mutex
@@ -62,9 +64,36 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("failed to parse database URL: %v", err)
 	}
 
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
+
 	pgxConfig.AfterConnect = func(_ context.Context, conn *pgx.Conn) error {
 		pgxuuid.Register(conn.TypeMap())
 		return nil
+	}
+
+	pgxConfig.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
+		user := auth.GetFromContext(ctx)
+		if user.IsAuthenticated {
+			if _, err := conn.Exec(ctx, "SET ROLE app_user"); err != nil {
+				return false, fmt.Errorf("set role: %w", err)
+			}
+			if _, err := conn.Exec(ctx, "SELECT set_config('app.current_user_id', $1, false)", user.UserID.String()); err != nil {
+				return false, fmt.Errorf("set RLS user context: %w", err)
+			}
+		}
+		return true, nil
+	}
+
+	pgxConfig.AfterRelease = func(conn *pgx.Conn) bool {
+		if _, err := conn.Exec(context.Background(), "RESET ROLE"); err != nil {
+			logger.Error("failed to reset role", slog.Any("error", err))
+			return false
+		}
+		if _, err := conn.Exec(context.Background(), "SELECT set_config('app.current_user_id', '', false)"); err != nil {
+			logger.Error("failed to reset RLS user context", slog.Any("error", err))
+			return false
+		}
+		return true
 	}
 
 	pool, err := pgxpool.NewWithConfig(t.Context(), pgxConfig)

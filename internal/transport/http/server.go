@@ -21,6 +21,7 @@ type Handlers struct {
 	Item     *handlers.ItemHandler
 	Wardrobe *handlers.WardrobeHandler
 	Auth     *handlers.AuthHandler
+	Outfit   *handlers.OutfitHandler
 }
 
 type BuildInfo struct {
@@ -103,8 +104,15 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/upload", s.handlers.Item.UploadAndAnalyze)
 	authed.HandleFunc("POST /items/manual", s.handlers.Item.UploadManual)
 	authed.HandleFunc("GET /items/{id}", s.handlers.Item.GetItem)
+	authed.HandleFunc("GET /items/{id}/edit", s.handlers.Item.EditItem)
 	authed.HandleFunc("PUT /items/{id}", s.handlers.Item.UpdateItem)
 	authed.HandleFunc("DELETE /items/{id}", s.handlers.Item.DeleteItem)
+
+	authed.HandleFunc("GET /outfits", s.handlers.Outfit.ShowOutfits)
+	authed.HandleFunc("GET /outfits/new", s.handlers.Outfit.ShowOutfitBuilder)
+	authed.HandleFunc("POST /outfits", s.handlers.Outfit.CreateOutfit)
+	authed.HandleFunc("GET /outfits/{id}", s.handlers.Outfit.GetOutfit)
+	authed.HandleFunc("DELETE /outfits/{id}", s.handlers.Outfit.DeleteOutfit)
 
 	return recoveryMW.Middleware(loggingMW.Middleware(router))
 }

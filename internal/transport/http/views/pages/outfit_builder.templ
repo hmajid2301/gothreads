@@ -1,0 +1,195 @@
+package pages
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"gothreads/internal/store/db"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+type builderItem struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	ImageURL string `json:"imageUrl"`
+}
+
+templ OutfitBuilder(items []db.Item) {
+	@layouts.Base("New Outfit", "outfits") {
+		<script>
+			function outfitBuilder(initialItems) {
+				return {
+					name: '',
+					description: '',
+					items: initialItems,
+					selected: [],
+					toggleItem(id) {
+						var idx = this.selected.indexOf(id);
+						if (idx === -1) { this.selected.push(id); }
+						else { this.selected.splice(idx, 1); }
+					},
+					isSelected(id) { return this.selected.indexOf(id) !== -1; },
+					selectedItems() {
+						var self = this;
+						return this.items.filter(function(i) { return self.isSelected(i.id); });
+					},
+					canSubmit() { return this.name.trim() !== '' && this.selected.length > 0; },
+					submit() {
+						if (!this.canSubmit()) return;
+						var payload = { name: this.name, description: this.description, item_ids: this.selected };
+						fetch('/outfits', {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify(payload)
+						}).then(function(r) {
+							if (r.ok) {
+								var redirect = r.headers.get('HX-Redirect');
+								if (redirect) { window.location.href = redirect; }
+							} else { return r.text(); }
+						});
+					}
+				};
+			}
+		</script>
+		<div x-data={ fmt.Sprintf("outfitBuilder(%s)", builderItemsJSON(items)) }>
+			<div class="flex gap-4 items-center mb-6">
+				<a href="/outfits" class="flex justify-center items-center w-10 h-10 rounded-xl border border-border bg-card text-text hover:bg-surface">
+					←
+				</a>
+				<h1 class="text-2xl font-bold text-text">Build Outfit</h1>
+			</div>
+			<div class="grid gap-6 lg:grid-cols-2">
+				<div>
+					@components.Card() {
+						<h2 class="mb-1 text-lg font-semibold text-text">Details</h2>
+						<p class="mb-4 text-xs text-muted">Give your outfit a name and optional description.</p>
+						<div class="flex flex-col gap-4">
+							<div>
+								<label class="block mb-1.5 text-xs font-medium text-muted">Name</label>
+								<input
+									type="text"
+									x-model="name"
+									placeholder="e.g. Weekend Casual"
+									class="py-2.5 px-4 w-full text-sm rounded-xl border focus:outline-none border-border bg-surface text-text focus:border-primary"
+								/>
+							</div>
+							<div>
+								<label class="block mb-1.5 text-xs font-medium text-muted">Description</label>
+								<textarea
+									x-model="description"
+									placeholder="What's the vibe?"
+									rows="3"
+									class="py-2.5 px-4 w-full text-sm rounded-xl border resize-none focus:outline-none border-border bg-surface text-text focus:border-primary"
+								></textarea>
+							</div>
+						</div>
+					}
+					<div class="mt-4">
+						@components.Card() {
+							<h2 class="mb-1 text-lg font-semibold text-text">Selected Items</h2>
+							<p class="mb-4 text-xs text-muted">
+								<span x-text="selectedItems().length"></span> items selected
+							</p>
+							<div x-show="selectedItems().length === 0" x-cloak class="py-8 text-center">
+								<p class="text-sm text-muted">Pick items from the right to build your outfit.</p>
+							</div>
+							<div x-show="selectedItems().length > 0" class="flex flex-col gap-2">
+								<template x-for="item in selectedItems()" :key="item.id">
+									<div class="flex gap-3 items-center p-2 rounded-xl border border-border bg-surface">
+										<img
+											x-show="item.imageUrl"
+											:src="item.imageUrl"
+											class="object-cover w-10 h-10 rounded-lg"
+										/>
+										<div x-show="!item.imageUrl" class="flex justify-center items-center w-10 h-10 text-lg rounded-lg bg-card">
+											<span x-text="categoryEmoji(item.category)"></span>
+										</div>
+										<div class="flex-1 min-w-0">
+											<p class="text-sm font-medium text-text truncate" x-text="item.name"></p>
+											<p class="text-xs text-muted" x-text="item.category"></p>
+										</div>
+										<button
+											@click="toggleItem(item.id)"
+											class="flex justify-center items-center w-7 h-7 rounded-lg cursor-pointer hover:text-red-500 hover:bg-red-50 text-muted"
+										>
+											✕
+										</button>
+									</div>
+								</template>
+							</div>
+						}
+					</div>
+					<button
+						@click="submit()"
+						:disabled="!canSubmit()"
+						class="inline-flex gap-2 justify-center items-center py-3 px-8 mt-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 disabled:opacity-50 disabled:cursor-not-allowed bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
+					>
+						Create Outfit
+					</button>
+				</div>
+				<div>
+					<h2 class="mb-3 text-lg font-semibold text-text">Your Wardrobe</h2>
+					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+						for _, item := range items {
+							@builderItemCard(item)
+						}
+					</div>
+				</div>
+			</div>
+		</div>
+	}
+}
+
+templ builderItemCard(item db.Item) {
+	<button
+		@click={ fmt.Sprintf("toggleItem('%s')", item.ID.String()) }
+		:class={ fmt.Sprintf("isSelected('%s') ? 'border-primary ring-2 ring-primary/30' : 'border-border'", item.ID.String()) }
+		class="overflow-hidden text-left rounded-2xl border-2 transition-all duration-200 ease-out cursor-pointer bg-card shadow-card hover:shadow-card-hover"
+	>
+		<div class="overflow-hidden relative w-full aspect-square bg-surface">
+			if item.ImageUrl.Valid && item.ImageUrl.String != "" {
+				<img
+					src={ item.ImageUrl.String }
+					alt={ item.Name }
+					loading="lazy"
+					class="object-cover w-full h-full"
+				/>
+			} else {
+				<div class="flex flex-col justify-center items-center w-full h-full">
+					<span class="text-3xl opacity-30">{ categoryEmoji(item.Category) }</span>
+				</div>
+			}
+			<div
+				x-show={ fmt.Sprintf("isSelected('%s')", item.ID.String()) }
+				x-cloak
+				class="flex absolute inset-0 justify-center items-center bg-primary/20"
+			>
+				<span class="flex justify-center items-center w-8 h-8 text-lg text-white rounded-full bg-primary">✓</span>
+			</div>
+		</div>
+		<div class="p-2">
+			<p class="text-xs font-medium text-text truncate">{ item.Name }</p>
+			<p class="text-[0.65rem] text-muted">{ item.Category }</p>
+		</div>
+	</button>
+}
+
+func builderItemsJSON(items []db.Item) string {
+	data := make([]builderItem, len(items))
+	for i, item := range items {
+		imgURL := ""
+		if item.ImageUrl.Valid {
+			imgURL = item.ImageUrl.String
+		}
+		data[i] = builderItem{
+			ID:       item.ID.String(),
+			Name:     item.Name,
+			Category: item.Category,
+			ImageURL: imgURL,
+		}
+	}
+	b, _ := json.Marshal(data)
+	return string(b)
+}

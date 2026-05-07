@@ -84,6 +84,7 @@ func mainLogic() error {
 
 	itemService := service.NewItemService(itemStore, s3Client, rembgClient, ollamaClient, ollamaClient)
 	authService := service.NewAuthService(userStore)
+	outfitService := service.NewOutfitService(queries, itemStore)
 
 	oidcProvider, err := oidc.NewProvider(ctx, conf.OAuth.IssuerURL)
 	if err != nil {
@@ -113,7 +114,8 @@ func mainLogic() error {
 	httpHandlers := httptransport.Handlers{
 		Auth:     authHandler,
 		Item:     handlers.NewItemHandler(logger, itemService),
-		Wardrobe: handlers.NewWardrobeHandler(logger, itemService),
+		Wardrobe: handlers.NewWardrobeHandler(logger, itemService, outfitService),
+		Outfit:   handlers.NewOutfitHandler(logger, outfitService),
 	}
 
 	server := httptransport.NewServer(logger, httpHandlers, conf.Server, authMiddleware, s3Client, httptransport.BuildInfo{

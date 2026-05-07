@@ -7,7 +7,7 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Home(itemCount int) {
+templ Home(itemCount, outfitCount int, recentItems []components.ItemThumbData) {
 	@layouts.Base("Home", "home") {
 		// ──── Greeting ────
 		<div class="mb-6">
@@ -17,7 +17,7 @@ templ Home(itemCount int) {
 		// ──── Stats grid ────
 		<div class="grid grid-cols-2 gap-3 mb-6 md:grid-cols-4">
 			@components.StatCard("Total Items", fmt.Sprintf("%d", itemCount), "")
-			@components.StatCard("Outfits", "0", "")
+			@components.StatCard("Outfits", fmt.Sprintf("%d", outfitCount), "")
 			@components.StatCard("Cost / Wear", "$0", "")
 			@components.StatCard("This Month", "0", "wears logged")
 		</div>
@@ -28,11 +28,19 @@ templ Home(itemCount int) {
 			@quickAction("/outfits", "bg-accent-light text-accent-dark", "✨", "AI Suggest Outfit", "Get styled by AI")
 			@quickAction("/calendar", "bg-cat-outerwear text-cat-outerwear-text", "📅", "Calendar", "Plan your week")
 		</div>
-		// ──── Recent items placeholder ────
+		// ──── Recent items ────
 		@components.SectionLabel("Recent Items")
-		<div class="p-8 text-center rounded-2xl border-2 border-dashed border-border bg-card shadow-card">
-			<p class="text-sm text-muted">Upload your first item to see it here.</p>
-		</div>
+		if len(recentItems) == 0 {
+			<div class="p-8 text-center rounded-2xl border-2 border-dashed border-border bg-card shadow-card">
+				<p class="text-sm text-muted">Upload your first item to see it here.</p>
+			</div>
+		} else {
+			<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+				for i, item := range recentItems {
+					@components.ItemThumb(item, i)
+				}
+			</div>
+		}
 	}
 }
 

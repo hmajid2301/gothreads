@@ -90,7 +90,7 @@ func Base(title string, activePage string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</nav><div x-data=\"toastComponent()\" @add-toast.window=\"addToast($event.detail.message, $event.detail.type)\" class=\"flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4\"><template x-for=\"toast in toasts\" :key=\"toast.id\"><div x-show=\"toast.show\" x-transition class=\"flex gap-3 items-start py-3 px-4 max-w-sm rounded-xl border-l-4 pointer-events-auto bg-card shadow-raised\" :class=\"{ 'border-l-green-500': toast.type === 'success', 'border-l-red-500': toast.type === 'error', 'border-l-blue-500': toast.type === 'info' }\"><div class=\"flex-1 text-sm\" x-text=\"toast.message\"></div><button @click=\"toast.show = false\" class=\"flex-shrink-0 cursor-pointer text-muted hover:text-text\">&times;</button></div></template></div><script src=\"https://unpkg.com/htmx.org@1.9.10/dist/htmx.min.js\"></script><script src=\"https://unpkg.com/htmx.org@1.9.10/ext/json-enc.js\"></script><script defer src=\"https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js\"></script><script>\n\t\t\t\tfunction toastComponent() {\n\t\t\t\t\treturn {\n\t\t\t\t\t\ttoasts: [],\n\t\t\t\t\t\ttoastId: 0,\n\t\t\t\t\t\taddToast(message, type) {\n\t\t\t\t\t\t\tif (!type) type = 'info';\n\t\t\t\t\t\t\tthis.toastId++;\n\t\t\t\t\t\t\tvar id = this.toastId;\n\t\t\t\t\t\t\tvar toast = { id: id, message: message, type: type, show: true };\n\t\t\t\t\t\t\tthis.toasts.push(toast);\n\t\t\t\t\t\t\tvar self = this;\n\t\t\t\t\t\t\tsetTimeout(function() {\n\t\t\t\t\t\t\t\tvar t = self.toasts.find(function(t) { return t.id === id; });\n\t\t\t\t\t\t\t\tif (t) t.show = false;\n\t\t\t\t\t\t\t\tsetTimeout(function() {\n\t\t\t\t\t\t\t\t\tself.toasts = self.toasts.filter(function(t) { return t.id !== id; });\n\t\t\t\t\t\t\t\t}, 300);\n\t\t\t\t\t\t\t}, 5000);\n\t\t\t\t\t\t}\n\t\t\t\t\t};\n\t\t\t\t}\n\t\t\t</script></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</nav><div id=\"toast-container\" class=\"flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4\"></div><script src=\"https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js\"></script><script src=\"https://unpkg.com/htmx-ext-json-enc@2.0.1/json-enc.js\"></script><script>\n\t\t\tdocument.addEventListener('alpine:initialized', function() {\n\t\t\t\tdocument.addEventListener('htmx:afterSwap', function(e) {\n\t\t\t\t\tAlpine.initTree(e.target);\n\t\t\t\t});\n\t\t\t});\n\t\t</script><script defer src=\"https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js\"></script></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -135,7 +135,7 @@ func navLink(href, page, activePage, label string) templ.Component {
 		var templ_7745c5c3_Var5 templ.SafeURL
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(href))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 110, Col: 28}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 78, Col: 28}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
@@ -161,7 +161,7 @@ func navLink(href, page, activePage, label string) templ.Component {
 		var templ_7745c5c3_Var7 string
 		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 117, Col: 15}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 85, Col: 15}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 		if templ_7745c5c3_Err != nil {
@@ -212,7 +212,7 @@ func mobileNavItem(href, page, activePage, label string) templ.Component {
 		var templ_7745c5c3_Var10 templ.SafeURL
 		templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(href))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 124, Col: 28}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 92, Col: 28}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 		if templ_7745c5c3_Err != nil {
@@ -263,7 +263,7 @@ func mobileNavItem(href, page, activePage, label string) templ.Component {
 		var templ_7745c5c3_Var14 string
 		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 138, Col: 10}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 106, Col: 10}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 		if templ_7745c5c3_Err != nil {
@@ -298,7 +298,7 @@ func mobileNavItem(href, page, activePage, label string) templ.Component {
 		var templ_7745c5c3_Var17 string
 		templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 140, Col: 71}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 108, Col: 71}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
 		if templ_7745c5c3_Err != nil {

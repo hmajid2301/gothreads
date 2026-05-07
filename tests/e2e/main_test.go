@@ -10,9 +10,26 @@ import (
 )
 
 func TestE2EAuth_UnauthRedirectsToLogin(t *testing.T) {
-	_, page := newBrowserContext(t, "unauth")
+	t.Parallel()
 
-	_, err := page.Goto(webappURL+"/wardrobe", playwright.PageGotoOptions{
+	testName := sanitizeTestName(t.Name())
+	tempVideoDir := "videos/temp/" + testName
+	require.NoError(t, mkdirAll(tempVideoDir))
+
+	ctx, err := browser.NewContext(playwright.BrowserNewContextOptions{
+		RecordVideo:       &playwright.RecordVideo{Dir: tempVideoDir},
+		IgnoreHttpsErrors: playwright.Bool(true),
+	})
+	require.NoError(t, err)
+
+	page, err := ctx.NewPage()
+	require.NoError(t, err)
+
+	t.Cleanup(func() {
+		_ = ctx.Close()
+	})
+
+	_, err = page.Goto(webappURL+"/wardrobe", playwright.PageGotoOptions{
 		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 	})
 	require.NoError(t, err)
@@ -23,7 +40,9 @@ func TestE2EAuth_UnauthRedirectsToLogin(t *testing.T) {
 }
 
 func TestE2EHome_ShowsGreeting(t *testing.T) {
-	page := setupTestWithLogin(t)
+	t.Parallel()
+
+	page := setupTestWithLogin(t, "home-greeting@example.com")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/", webappURL))
 

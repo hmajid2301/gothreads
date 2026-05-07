@@ -65,8 +65,15 @@ templ ItemDetail(item service.Item) {
 						<button class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn">
 							Wear It Today
 						</button>
-						<button class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
+						<a href={ "/items/" + item.ID.String() + "/edit" } class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
 							Edit
+						</a>
+						<button
+							hx-delete={ "/items/" + item.ID.String() }
+							hx-confirm="Delete this item?"
+							class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer hover:text-red-600 hover:bg-red-50 hover:border-red-200 text-muted border-border"
+						>
+							Delete
 						</button>
 					</div>
 				</div>

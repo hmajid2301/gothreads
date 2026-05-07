@@ -57,49 +57,17 @@ templ Base(title string, activePage string) {
 				@mobileNavItem("/settings", "settings", activePage, "Settings")
 			</nav>
 			// ──── Toast container ────
-			<div
-				x-data="toastComponent()"
-				@add-toast.window="addToast($event.detail.message, $event.detail.type)"
-				class="flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4"
-			>
-				<template x-for="toast in toasts" :key="toast.id">
-					<div
-						x-show="toast.show"
-						x-transition
-						class="flex gap-3 items-start py-3 px-4 max-w-sm rounded-xl border-l-4 pointer-events-auto bg-card shadow-raised"
-						:class="{ 'border-l-green-500': toast.type === 'success', 'border-l-red-500': toast.type === 'error', 'border-l-blue-500': toast.type === 'info' }"
-					>
-						<div class="flex-1 text-sm" x-text="toast.message"></div>
-						<button @click="toast.show = false" class="flex-shrink-0 cursor-pointer text-muted hover:text-text">&times;</button>
-					</div>
-				</template>
-			</div>
-			<script src="https://unpkg.com/htmx.org@1.9.10/dist/htmx.min.js"></script>
-			<script src="https://unpkg.com/htmx.org@1.9.10/ext/json-enc.js"></script>
-			<script defer src="https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js"></script>
+			<div id="toast-container" class="flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4"></div>
+			<script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
+			<script src="https://unpkg.com/htmx-ext-json-enc@2.0.1/json-enc.js"></script>
 			<script>
-				function toastComponent() {
-					return {
-						toasts: [],
-						toastId: 0,
-						addToast(message, type) {
-							if (!type) type = 'info';
-							this.toastId++;
-							var id = this.toastId;
-							var toast = { id: id, message: message, type: type, show: true };
-							this.toasts.push(toast);
-							var self = this;
-							setTimeout(function() {
-								var t = self.toasts.find(function(t) { return t.id === id; });
-								if (t) t.show = false;
-								setTimeout(function() {
-									self.toasts = self.toasts.filter(function(t) { return t.id !== id; });
-								}, 300);
-							}, 5000);
-						}
-					};
-				}
-			</script>
+			document.addEventListener('alpine:initialized', function() {
+				document.addEventListener('htmx:afterSwap', function(e) {
+					Alpine.initTree(e.target);
+				});
+			});
+		</script>
+			<script defer src="https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js"></script>
 		</body>
 	</html>
 }

@@ -1,0 +1,75 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+templ OutfitDetail(outfit service.Outfit) {
+	@layouts.Base(outfit.Name, "outfits") {
+		<div>
+			<div class="flex gap-4 items-center mb-6">
+				<a href="/outfits" class="flex justify-center items-center w-10 h-10 rounded-xl border border-border bg-card text-text hover:bg-surface">
+					←
+				</a>
+				<h1 class="text-2xl font-bold text-text">{ outfit.Name }</h1>
+			</div>
+			<div class="grid gap-6 md:grid-cols-2">
+				<div>
+					@components.Card() {
+						<div class="mb-4">
+							<h2 class="text-xl font-bold text-text">{ outfit.Name }</h2>
+							if outfit.Description != "" {
+								<p class="mt-1 text-sm text-muted">{ outfit.Description }</p>
+							}
+						</div>
+						<div class="flex flex-wrap gap-2 mb-4">
+							for _, item := range outfit.Items {
+								@components.ChipCategory(item.Category)
+							}
+						</div>
+						<p class="text-xs text-muted">{ fmt.Sprintf("%d items · Created %s", len(outfit.Items), outfit.CreatedAt.Format("Jan 2, 2006")) }</p>
+					}
+					<div class="flex gap-3 mt-4">
+						<button class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn">
+							Wear Today
+						</button>
+						<button
+							hx-delete={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
+							hx-confirm="Delete this outfit?"
+							class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer hover:text-red-600 hover:bg-red-50 hover:border-red-200 text-muted border-border"
+						>
+							Delete
+						</button>
+					</div>
+				</div>
+				<div>
+					<h2 class="mb-3 text-lg font-semibold text-text">Items in this Outfit</h2>
+					<div class="flex flex-col gap-3">
+						for _, item := range outfit.Items {
+							<a href={ templ.SafeURL("/items/" + item.ID.String()) } class="block transition-all duration-200 ease-out hover:-translate-y-0.5">
+								<div class="flex gap-4 items-center p-3 rounded-2xl border border-border bg-card shadow-card hover:shadow-card-hover">
+									if item.ImageUrl.Valid && item.ImageUrl.String != "" {
+										<img src={ item.ImageUrl.String } alt={ item.Name } class="object-cover w-16 h-16 rounded-xl"/>
+									} else {
+										<div class="flex justify-center items-center w-16 h-16 text-2xl rounded-xl bg-surface">
+											{ categoryEmoji(item.Category) }
+										</div>
+									}
+									<div class="flex-1 min-w-0">
+										<p class="font-semibold text-text">{ item.Name }</p>
+										@components.ChipCategory(item.Category)
+									</div>
+									<span class="text-muted">→</span>
+								</div>
+							</a>
+						}
+					</div>
+				</div>
+			</div>
+		</div>
+	}
+}

@@ -40,10 +40,10 @@ storage:
   # S3-Compatible Storage
   s3:
     enabled: true
-    endpoint: "http://localhost:8333"
+    endpoint: "http://localhost:9020"
     bucket: "gothreads"
-    access_key: "admin"
-    secret_key: "admin123"
+    access_key: "GKa1b2c3d4e5f6a7b8c9d0e1f2"
+    secret_key: "7d37d093435a41f2aab8f13c19ba067d9776c90215f56614adad6ece597dbb34"
     region: "us-east-1"
 
 scraper:

@@ -1,0 +1,259 @@
+package handlers_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/gothreadstest"
+	"gothreads/internal/service"
+	"gothreads/internal/store"
+	"gothreads/internal/store/db"
+	"gothreads/internal/transport/http/handlers"
+)
+
+func setupOutfitIntegration(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.OutfitService, *service.ItemService, func()) {
+	t.Helper()
+
+	pool := gothreadstest.NewDB(t)
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
+
+	queries := db.New(pool)
+	itemStore := store.NewItemStore(queries)
+
+	outfitService := service.NewOutfitService(queries, itemStore)
+	itemService := service.NewItemService(itemStore, nil, nil, nil, nil)
+
+	teardown := func() {
+		pool.Close()
+	}
+
+	return pool, logger, outfitService, itemService, teardown
+}
+
+func TestIntegrationOutfitHandler_CreateOutfit(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, outfitSvc, itemSvc, teardown := setupOutfitIntegration(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewOutfitHandler(logger, outfitSvc)
+
+	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
+
+	item, err := itemSvc.CreateItem(ctx, userID, service.CreateItemInput{
+		Name:     "Blue Shirt",
+		Category: "Tops",
+	})
+	require.NoError(t, err)
+
+	reqBody := map[string]any{
+		"name":        "Weekend Casual",
+		"description": "A relaxed weekend look",
+		"item_ids":    []string{item.ID.String()},
+	}
+	body, err := json.Marshal(reqBody)
+	require.NoError(t, err)
+
+	req := httptest.NewRequest(http.MethodPost, "/outfits", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(ctx)
+	w := httptest.NewRecorder()
+
+	handler.CreateOutfit(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("HX-Redirect"), "/outfits/")
+}
+
+func TestIntegrationOutfitHandler_ShowOutfits(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, outfitSvc, itemSvc, teardown := setupOutfitIntegration(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewOutfitHandler(logger, outfitSvc)
+
+	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
+
+	item, err := itemSvc.CreateItem(ctx, userID, service.CreateItemInput{
+		Name:     "Jeans",
+		Category: "Bottoms",
+	})
+	require.NoError(t, err)
+
+	_, err = outfitSvc.CreateOutfit(ctx, userID, service.CreateOutfitInput{
+		Name:    "Casual Friday",
+		ItemIDs: []uuid.UUID{item.ID},
+	})
+	require.NoError(t, err)
+
+	req := httptest.NewRequest(http.MethodGet, "/outfits", nil)
+	req = req.WithContext(ctx)
+	w := httptest.NewRecorder()
+
+	handler.ShowOutfits(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "Casual Friday")
+}
+
+func TestIntegrationOutfitHandler_GetOutfit(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, outfitSvc, itemSvc, teardown := setupOutfitIntegration(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewOutfitHandler(logger, outfitSvc)
+
+	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
+
+	item, err := itemSvc.CreateItem(ctx, userID, service.CreateItemInput{
+		Name:     "Blazer",
+		Category: "Outerwear",
+	})
+	require.NoError(t, err)
+
+	outfit, err := outfitSvc.CreateOutfit(ctx, userID, service.CreateOutfitInput{
+		Name:    "Date Night",
+		ItemIDs: []uuid.UUID{item.ID},
+	})
+	require.NoError(t, err)
+
+	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/outfits/%s", outfit.ID.String()), nil)
+		req.SetPathValue("id", outfit.ID.String())
+		req = req.WithContext(ctx)
+		w := httptest.NewRecorder()
+
+		handler.GetOutfit(w, req)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Body.String(), "Date Night")
+		assert.Contains(t, w.Body.String(), "Blazer")
+	})
+
+	t.Run("not_found", func(t *testing.T) {
+		t.Parallel()
+
+		randomID := uuid.Must(uuid.NewV7())
+
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/outfits/%s", randomID.String()), nil)
+		req.SetPathValue("id", randomID.String())
+		req = req.WithContext(ctx)
+		w := httptest.NewRecorder()
+
+		handler.GetOutfit(w, req)
+
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+
+	t.Run("other_user_cannot_see", func(t *testing.T) {
+		t.Parallel()
+
+		otherUserID := createUser(t, pool)
+		otherCtx := authContext(t.Context(), otherUserID)
+
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/outfits/%s", outfit.ID.String()), nil)
+		req.SetPathValue("id", outfit.ID.String())
+		req = req.WithContext(otherCtx)
+		w := httptest.NewRecorder()
+
+		handler.GetOutfit(w, req)
+
+		assert.Equal(t, http.StatusNotFound, w.Code)
+	})
+}
+
+func TestIntegrationOutfitHandler_DeleteOutfit(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, outfitSvc, itemSvc, teardown := setupOutfitIntegration(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewOutfitHandler(logger, outfitSvc)
+
+	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
+
+	item, err := itemSvc.CreateItem(ctx, userID, service.CreateItemInput{
+		Name:     "Sneakers",
+		Category: "Shoes",
+	})
+	require.NoError(t, err)
+
+	outfit, err := outfitSvc.CreateOutfit(ctx, userID, service.CreateOutfitInput{
+		Name:    "Gym Look",
+		ItemIDs: []uuid.UUID{item.ID},
+	})
+	require.NoError(t, err)
+
+	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
+		req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/outfits/%s", outfit.ID.String()), nil)
+		req.SetPathValue("id", outfit.ID.String())
+		req = req.WithContext(ctx)
+		w := httptest.NewRecorder()
+
+		handler.DeleteOutfit(w, req)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Header().Get("HX-Redirect"), "/outfits")
+	})
+
+	t.Run("already_deleted_is_idempotent", func(t *testing.T) {
+		t.Parallel()
+
+		req := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/outfits/%s", outfit.ID.String()), nil)
+		req.SetPathValue("id", outfit.ID.String())
+		req = req.WithContext(ctx)
+		w := httptest.NewRecorder()
+
+		handler.DeleteOutfit(w, req)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+	})
+}
+
+func TestIntegrationOutfitHandler_ShowOutfitBuilder(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, outfitSvc, itemSvc, teardown := setupOutfitIntegration(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewOutfitHandler(logger, outfitSvc)
+
+	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
+
+	_, err := itemSvc.CreateItem(ctx, userID, service.CreateItemInput{
+		Name:     "T-Shirt",
+		Category: "Tops",
+	})
+	require.NoError(t, err)
+
+	req := httptest.NewRequest(http.MethodGet, "/outfits/new", nil)
+	req = req.WithContext(ctx)
+	w := httptest.NewRecorder()
+
+	handler.ShowOutfitBuilder(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "T-Shirt")
+}

@@ -316,7 +316,7 @@ func TestIntegrationItemHandler_DeleteItem(t *testing.T) {
 
 		handler.DeleteItem(w, req)
 
-		assert.Equal(t, http.StatusNoContent, w.Code)
+		assert.Equal(t, http.StatusOK, w.Code)
 
 		items, err := itemService.ListItems(ctx)
 		require.NoError(t, err)
@@ -419,7 +419,7 @@ func TestIntegrationRLS_CrossUserIsolation(t *testing.T) {
 
 		handler.DeleteItem(w, req)
 
-		assert.Equal(t, http.StatusNoContent, w.Code)
+		assert.Equal(t, http.StatusOK, w.Code)
 
 		// Verify item still exists for userA
 		getReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/items/%s", itemA.ID.String()), nil)

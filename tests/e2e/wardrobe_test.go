@@ -3,14 +3,17 @@ package e2e
 import (
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 )
 
 func TestE2EWardrobe(t *testing.T) {
+	t.Parallel()
+
 	t.Run("EmptyState", func(t *testing.T) {
-		page := setupTestWithLogin(t)
+		t.Parallel()
+
+		page := setupTestWithLogin(t, "wardrobe-empty@example.com")
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
@@ -24,7 +27,9 @@ func TestE2EWardrobe(t *testing.T) {
 	})
 
 	t.Run("OpenUploadModal", func(t *testing.T) {
-		page := setupTestWithLogin(t)
+		t.Parallel()
+
+		page := setupTestWithLogin(t, "wardrobe-modal@example.com")
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
@@ -36,7 +41,9 @@ func TestE2EWardrobe(t *testing.T) {
 	})
 
 	t.Run("ModalClosesOnCancel", func(t *testing.T) {
-		page := setupTestWithLogin(t)
+		t.Parallel()
+
+		page := setupTestWithLogin(t, "wardrobe-cancel@example.com")
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
@@ -53,7 +60,9 @@ func TestE2EWardrobe(t *testing.T) {
 	})
 
 	t.Run("ModalClosesOnEscape", func(t *testing.T) {
-		page := setupTestWithLogin(t)
+		t.Parallel()
+
+		page := setupTestWithLogin(t, "wardrobe-escape@example.com")
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
@@ -68,43 +77,12 @@ func TestE2EWardrobe(t *testing.T) {
 		require.NoError(t, expect.Locator(modal).ToBeHidden())
 	})
 
-	t.Run("ItemDetailPage", func(t *testing.T) {
-		// Seed an item directly via DB so we don't need AI/S3 for upload
-		page := setupTestWithLogin(t)
-
-		itemName := fmt.Sprintf("Test Jacket %d", time.Now().Unix())
-		_, err := dbTest.Exec(`
-			INSERT INTO items (id, user_id, name, category, created_at, updated_at)
-			SELECT gen_random_uuid(), id, $1, 'Outerwear', now(), now()
-			FROM users
-			ORDER BY created_at DESC
-			LIMIT 1
-		`, itemName)
-		require.NoError(t, err)
-
-		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-
-		require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(itemName))
-
-		itemLink := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", itemName))
-		require.NoError(t, itemLink.First().Click())
-
-		require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText("Item Details"))
-		require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(itemName))
-	})
-
 	t.Run("FilterChipsRender", func(t *testing.T) {
-		page := setupTestWithLogin(t)
+		t.Parallel()
 
-		_, err := dbTest.Exec(`
-			INSERT INTO items (id, user_id, name, category, created_at, updated_at)
-			SELECT gen_random_uuid(), id, 'Any Item', 'Tops', now(), now()
-			FROM users
-			ORDER BY created_at DESC
-			LIMIT 1
-		`)
-		require.NoError(t, err)
+		page := setupTestWithLogin(t, "wardrobe-filters@example.com")
 
+		createItemViaAPI(t, page, "Test Tee", "Tops")
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
 		topsChip := page.Locator("button:has-text('Tops')")

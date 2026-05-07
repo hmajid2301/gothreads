@@ -3,45 +3,35 @@ package e2e
 import (
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/playwright-community/playwright-go"
 	"github.com/stretchr/testify/require"
 )
 
 func TestE2EAuth_CrossUserIsolation(t *testing.T) {
+	t.Parallel()
+
 	t.Run("UserBCannotSeeUserAItem", func(t *testing.T) {
-		pageA := setupTestWithLogin(t)
-		gotoAndWait(t, pageA, fmt.Sprintf("%s/wardrobe", webappURL))
+		t.Parallel()
 
-		itemName := fmt.Sprintf("Secret Jacket %d", time.Now().Unix())
-		_, err := dbTest.Exec(`
-			INSERT INTO items (id, user_id, name, category, created_at, updated_at)
-			SELECT gen_random_uuid(), id, $1, 'Outerwear', now(), now()
-			FROM users
-			ORDER BY created_at DESC
-			LIMIT 1
-		`, itemName)
-		require.NoError(t, err)
+		pageA := setupTestWithLogin(t, "auth-isolate-a@example.com")
 
-		// Reload so user A sees their item
+		itemName := "Secret Jacket Auth A"
+		createItemViaAPI(t, pageA, itemName, "Outerwear")
+
 		gotoAndWait(t, pageA, fmt.Sprintf("%s/wardrobe", webappURL))
 		require.NoError(t, expect.Locator(pageA.Locator("body")).ToContainText(itemName))
 
-		// Get the item URL from user A's page
 		itemLink := pageA.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", itemName))
 		href, err := itemLink.First().GetAttribute("href")
 		require.NoError(t, err)
 		itemURL := webappURL + href
 
-		// User B logs in with a new isolated browser context
-		pageB := setupSecondUser(t)
+		pageB := setupSecondUser(t, "auth-isolate-b@example.com")
 		gotoAndWait(t, pageB, fmt.Sprintf("%s/wardrobe", webappURL))
 
-		// User B should NOT see user A's item in their wardrobe
 		require.NoError(t, expect.Locator(pageB.Locator("body")).Not().ToContainText(itemName))
 
-		// User B navigates directly to user A's item URL — should get not-found/empty
 		_, _ = pageB.Goto(itemURL, playwright.PageGotoOptions{
 			WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 		})
@@ -51,39 +41,63 @@ func TestE2EAuth_CrossUserIsolation(t *testing.T) {
 	})
 
 	t.Run("UserASeesOnlyOwnItems", func(t *testing.T) {
-		pageA := setupTestWithLogin(t)
+		t.Parallel()
 
-		itemNameA := fmt.Sprintf("Alice Dress %d", time.Now().Unix())
-		_, err := dbTest.Exec(`
-			INSERT INTO items (id, user_id, name, category, created_at, updated_at)
-			SELECT gen_random_uuid(), id, $1, 'Dresses', now(), now()
-			FROM users
-			ORDER BY created_at DESC
-			LIMIT 1
-		`, itemNameA)
-		require.NoError(t, err)
+		pageA := setupTestWithLogin(t, "auth-list-a@example.com")
 
-		// User B logs in — creates a second user row in DB
-		pageB := setupSecondUser(t)
+		itemNameA := "Alice Dress Auth"
+		createItemViaAPI(t, pageA, itemNameA, "Dresses")
 
-		itemNameB := fmt.Sprintf("Bob Shoes %d", time.Now().Unix())
-		_, err = dbTest.Exec(`
-			INSERT INTO items (id, user_id, name, category, created_at, updated_at)
-			SELECT gen_random_uuid(), id, $1, 'Shoes', now(), now()
-			FROM users
-			ORDER BY created_at DESC
-			LIMIT 1
-		`, itemNameB)
-		require.NoError(t, err)
+		pageB := setupSecondUser(t, "auth-list-b@example.com")
 
-		// User A should see their item but not user B's
+		itemNameB := "Bob Shoes Auth"
+		createItemViaAPI(t, pageB, itemNameB, "Shoes")
+
 		gotoAndWait(t, pageA, fmt.Sprintf("%s/wardrobe", webappURL))
 		require.NoError(t, expect.Locator(pageA.Locator("body")).ToContainText(itemNameA))
 		require.NoError(t, expect.Locator(pageA.Locator("body")).Not().ToContainText(itemNameB))
 
-		// User B should see their item but not user A's
 		gotoAndWait(t, pageB, fmt.Sprintf("%s/wardrobe", webappURL))
 		require.NoError(t, expect.Locator(pageB.Locator("body")).ToContainText(itemNameB))
 		require.NoError(t, expect.Locator(pageB.Locator("body")).Not().ToContainText(itemNameA))
 	})
+}
+
+func createItemViaAPI(t *testing.T, page playwright.Page, name, category string) {
+	t.Helper()
+
+	cookies, err := page.Context().Cookies()
+	require.NoError(t, err)
+
+	var accessToken string
+	for _, c := range cookies {
+		if c.Name == "access_token" {
+			accessToken = c.Value
+			break
+		}
+	}
+	require.NotEmpty(t, accessToken, "expected access_token cookie")
+
+	js := fmt.Sprintf(`async () => {
+		const resp = await fetch('%s/items', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ name: %q, category: %q })
+		});
+		return resp.status;
+	}`, webappURL, name, category)
+
+	result, err := page.Evaluate(js)
+	require.NoError(t, err)
+
+	var status int
+	switch v := result.(type) {
+	case float64:
+		status = int(v)
+	case int:
+		status = v
+	default:
+		t.Fatalf("unexpected type %T from page.Evaluate", result)
+	}
+	require.Equal(t, 201, status, "expected 201 from POST /items")
 }

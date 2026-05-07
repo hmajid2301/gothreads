@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -11,6 +12,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -128,7 +130,7 @@ func TestCreateItem(t *testing.T) {
 				assert.Contains(t, w.Body.String(), tt.wantInBody)
 			}
 			if tt.wantToast {
-				assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+				assert.Contains(t, w.Body.String(), "toast-container")
 			}
 		})
 	}
@@ -207,7 +209,7 @@ func TestGetItem(t *testing.T) {
 				assert.Contains(t, w.Body.String(), tt.wantInBody)
 			}
 			if tt.wantToast {
-				assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+				assert.Contains(t, w.Body.String(), "toast-container")
 			}
 		})
 	}
@@ -366,10 +368,45 @@ func TestUpdateItem(t *testing.T) {
 				assert.Contains(t, w.Body.String(), tt.wantInBody)
 			}
 			if tt.wantToast {
-				assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+				assert.Contains(t, w.Body.String(), "toast-container")
 			}
 		})
 	}
+
+	t.Run("form encoded success with htmx", func(t *testing.T) {
+		t.Parallel()
+
+		userID := uuid.Must(uuid.NewV7())
+		itemID := uuid.Must(uuid.NewV7())
+
+		handler, svc := setupMockTest(t)
+		svc.On("UpdateItem", mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).Return(service.Item{
+			ID:       itemID,
+			UserID:   userID,
+			Name:     "Olive Green Dress Shirt",
+			Category: "Tops",
+		}, nil)
+
+		form := url.Values{}
+		form.Set("name", "Olive Green Dress Shirt")
+		form.Set("description", "A slim-fit cotton dress shirt")
+		form.Set("category", "Tops")
+		form.Set("brand", "MR MARVIS")
+		form.Set("color", "Olive Green")
+		form.Set("size", "M")
+
+		req := authedRequest(http.MethodPut, "/items/{id}", strings.NewReader(form.Encode()), userID)
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("HX-Request", "true")
+		req.SetPathValue("id", itemID.String())
+		w := httptest.NewRecorder()
+
+		handler.UpdateItem(w, req)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Body.String(), "toast-container")
+		assert.Equal(t, fmt.Sprintf("/items/%s", itemID.String()), w.Header().Get("HX-Redirect"))
+	})
 }
 
 func TestDeleteItem(t *testing.T) {
@@ -391,7 +428,7 @@ func TestDeleteItem(t *testing.T) {
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.On("DeleteItem", mock.Anything, itemID).Return(nil)
 			},
-			wantStatus: http.StatusNoContent,
+			wantStatus: http.StatusOK,
 		},
 		{
 			name:       "invalid uuid",
@@ -434,7 +471,7 @@ func TestDeleteItem(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			if tt.wantToast {
-				assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+				assert.Contains(t, w.Body.String(), "toast-container")
 			}
 		})
 	}
@@ -543,13 +580,15 @@ func TestUploadAndAnalyze(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			if tt.wantRedirectID != "" {
-				assert.Contains(t, w.Header().Get("HX-Redirect"), tt.wantRedirectID)
+				redirect := w.Header().Get("HX-Redirect")
+				assert.Contains(t, redirect, tt.wantRedirectID)
+				assert.Contains(t, redirect, "/edit")
 			}
 			if tt.wantInBody != "" {
 				assert.Contains(t, w.Body.String(), tt.wantInBody)
 			}
 			if tt.wantToast {
-				assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+				assert.Contains(t, w.Body.String(), "toast-container")
 			}
 		})
 	}
@@ -594,21 +633,29 @@ func TestUploadManual(t *testing.T) {
 			wantInBody: "Blue Shirt",
 		},
 		{
-			name: "missing name",
+			name: "uses filename as default name when missing",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
 				writer := multipart.NewWriter(&buf)
 				_ = writer.WriteField("category", "Tops")
-				part, _ := writer.CreateFormFile("image", "test.png")
+				part, _ := writer.CreateFormFile("image", "my-shirt.png")
 				_, _ = part.Write(testLargePNGBytes)
 				_ = writer.Close()
 				req := authedRequest(http.MethodPost, "/items/upload/manual", &buf, userID)
 				req.Header.Set("Content-Type", writer.FormDataContentType())
 				return req
 			},
-			setupMock:  func(svc *mocks.MockItemService) {},
-			wantStatus: http.StatusBadRequest,
-			wantToast:  true,
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.On("UploadManual", mock.Anything, mock.Anything, mock.MatchedBy(func(input service.UploadManualInput) bool {
+					return input.Name == "my-shirt"
+				})).Return(service.Item{
+					ID:       uuid.Must(uuid.NewV7()),
+					UserID:   userID,
+					Name:     "my-shirt",
+					Category: "Tops",
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
 		},
 		{
 			name: "missing image",
@@ -664,7 +711,105 @@ func TestUploadManual(t *testing.T) {
 				assert.Contains(t, w.Body.String(), tt.wantInBody)
 			}
 			if tt.wantToast {
-				assert.Contains(t, w.Header().Get("HX-Trigger"), "add-toast")
+				assert.Contains(t, w.Body.String(), "toast-container")
+			}
+		})
+	}
+}
+
+func TestEditItem(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name       string
+		pathID     string
+		query      string
+		setupMock  func(*mocks.MockItemService)
+		wantStatus int
+		wantInBody string
+		wantToast  bool
+	}{
+		{
+			name:   "returns 200 with edit page and AI badge",
+			pathID: itemID.String(),
+			query:  "source=ai",
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.On("GetItem", mock.Anything, itemID).Return(service.Item{
+					ID:       itemID,
+					UserID:   userID,
+					Name:     "Test Shirt",
+					Category: "Tops",
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "AI analysed",
+		},
+		{
+			name:   "returns 200 with edit page without AI badge",
+			pathID: itemID.String(),
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.On("GetItem", mock.Anything, itemID).Return(service.Item{
+					ID:       itemID,
+					UserID:   userID,
+					Name:     "Test Shirt",
+					Category: "Tops",
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Test Shirt",
+		},
+		{
+			name:       "returns 400 when path ID is not a UUID",
+			pathID:     "not-a-uuid",
+			setupMock:  func(svc *mocks.MockItemService) {},
+			wantStatus: http.StatusBadRequest,
+			wantToast:  true,
+		},
+		{
+			name:   "returns 404 when item does not exist",
+			pathID: itemID.String(),
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.On("GetItem", mock.Anything, itemID).Return(service.Item{}, service.ErrItemNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantToast:  true,
+		},
+		{
+			name:   "returns 500 when service fails",
+			pathID: itemID.String(),
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.On("GetItem", mock.Anything, itemID).Return(service.Item{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantToast:  true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			tt.setupMock(svc)
+
+			req := authedRequest(http.MethodGet, "/items/{id}/edit", nil, userID)
+			req.SetPathValue("id", tt.pathID)
+			if tt.query != "" {
+				req.URL.RawQuery = tt.query
+			}
+			w := httptest.NewRecorder()
+
+			handler.EditItem(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.wantInBody != "" {
+				assert.Contains(t, w.Body.String(), tt.wantInBody)
+			}
+			if tt.wantToast {
+				assert.Contains(t, w.Body.String(), "toast-container")
 			}
 		})
 	}

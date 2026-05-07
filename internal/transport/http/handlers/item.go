@@ -8,14 +8,16 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"path/filepath"
+	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
-	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -57,23 +59,23 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 	var input service.CreateItemInput
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		h.logger.ErrorContext(ctx, "failed to decode request body", slog.Any("error", err))
-		ErrorWithToast(w, http.StatusBadRequest, "Invalid request")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 		return
 	}
 
 	if err := h.validate.Struct(input); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
-			ErrorWithToast(w, http.StatusBadRequest, ValidationErrors(errs))
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
 			return
 		}
-		ErrorWithToast(w, http.StatusBadRequest, "Validation failed")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
 		return
 	}
 
 	item, err := h.service.CreateItem(ctx, user.UserID, input)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to create item", slog.Any("error", err))
-		ErrorWithToast(w, http.StatusInternalServerError, "Failed to create item")
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to create item")
 		return
 	}
 
@@ -90,23 +92,48 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 	itemIDStr := r.PathValue("id")
 	itemID, err := uuid.FromString(itemIDStr)
 	if err != nil {
-		ErrorWithToast(w, http.StatusBadRequest, "Invalid item ID")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
 		return
 	}
 
 	item, err := h.service.GetItem(ctx, itemID)
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
-			ErrorWithToast(w, http.StatusNotFound, "Item not found")
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
 			return
 		}
 		h.logger.ErrorContext(ctx, "failed to get item", slog.Any("error", err))
-		ErrorWithToast(w, http.StatusInternalServerError, "Failed to get item")
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
 		return
 	}
 
 	w.Header().Set("Content-Type", "text/html")
 	templ.Handler(pages.ItemDetail(item)).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	itemIDStr := r.PathValue("id")
+	itemID, err := uuid.FromString(itemIDStr)
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	item, err := h.service.GetItem(ctx, itemID)
+	if err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to get item", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html")
+	templ.Handler(pages.EditItem(item, r.URL.Query().Get("source") == "ai")).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) ListItems(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +142,7 @@ func (h *ItemHandler) ListItems(w http.ResponseWriter, r *http.Request) {
 	items, err := h.service.ListItems(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list items", slog.Any("error", err))
-		ErrorWithToast(w, http.StatusInternalServerError, "Failed to list items")
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to list items")
 		return
 	}
 
@@ -131,33 +158,56 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	itemIDStr := r.PathValue("id")
 	itemID, err := uuid.FromString(itemIDStr)
 	if err != nil {
-		ErrorWithToast(w, http.StatusBadRequest, "Invalid item ID")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
 		return
 	}
 
+	contentType := r.Header.Get("Content-Type")
 	var input service.UpdateItemInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		ErrorWithToast(w, http.StatusBadRequest, "Invalid request")
-		return
+	if strings.HasPrefix(contentType, "application/json") {
+		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+			return
+		}
+	} else {
+		if err := r.ParseForm(); err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid form data")
+			return
+		}
+		input = service.UpdateItemInput{
+			Name:        r.FormValue("name"),
+			Description: r.FormValue("description"),
+			Category:    r.FormValue("category"),
+			Brand:       r.FormValue("brand"),
+			Color:       r.FormValue("color"),
+			Size:        r.FormValue("size"),
+			ImageURL:    r.FormValue("image_url"),
+		}
 	}
 
 	if err := h.validate.Struct(input); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
-			ErrorWithToast(w, http.StatusBadRequest, ValidationErrors(errs))
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
 			return
 		}
-		ErrorWithToast(w, http.StatusBadRequest, "Validation failed")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
 		return
 	}
 
 	item, err := h.service.UpdateItem(ctx, itemID, input)
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
-			ErrorWithToast(w, http.StatusNotFound, "Item not found")
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
 			return
 		}
 		h.logger.ErrorContext(ctx, "failed to update item", slog.Any("error", err))
-		ErrorWithToast(w, http.StatusInternalServerError, "Failed to update item")
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
+		return
+	}
+
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s", item.ID.String()))
+		response.SuccessWithToast(w, r, "Item updated")
 		return
 	}
 
@@ -173,22 +223,23 @@ func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
 	itemIDStr := r.PathValue("id")
 	itemID, err := uuid.FromString(itemIDStr)
 	if err != nil {
-		ErrorWithToast(w, http.StatusBadRequest, "Invalid item ID")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
 		return
 	}
 
 	err = h.service.DeleteItem(ctx, itemID)
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
-			ErrorWithToast(w, http.StatusNotFound, "Item not found")
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
 			return
 		}
 		h.logger.ErrorContext(ctx, "failed to delete item", slog.Any("error", err))
-		ErrorWithToast(w, http.StatusInternalServerError, "Failed to delete item")
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to delete item")
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	w.Header().Set("HX-Redirect", "/wardrobe")
+	response.SuccessWithToast(w, r, "Item deleted")
 }
 
 func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -203,13 +254,12 @@ func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
 	result, err := h.service.UploadAndAnalyze(ctx, user.UserID, imageData)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "upload and analyze failed", slog.Any("error", err))
-		ErrorWithToast(w, http.StatusInternalServerError, "Upload failed")
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Upload failed")
 		return
 	}
 
-	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s", result.Item.ID.String()))
-	SuccessWithToast(w, fmt.Sprintf("%s added to wardrobe!", result.Item.Name))
-	w.WriteHeader(http.StatusOK)
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s/edit", result.Item.ID.String()))
+	response.SuccessWithToast(w, r, fmt.Sprintf("%s added to wardrobe!", result.Item.Name))
 }
 
 func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
@@ -218,15 +268,23 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 
 	if err := r.ParseMultipartForm(maxUploadMemory); err != nil {
 		h.logger.ErrorContext(ctx, "failed to parse multipart form", slog.Any("error", err))
-		ErrorWithToast(w, http.StatusRequestEntityTooLarge, "File too large")
+		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
 		return
 	}
 
 	name := r.FormValue("name")
 	category := r.FormValue("category")
-	if name == "" || category == "" {
-		ErrorWithToast(w, http.StatusBadRequest, "Name and category are required")
-		return
+	if name == "" {
+		_, fh, _ := r.FormFile("image")
+		if fh != nil {
+			name = strings.TrimSuffix(fh.Filename, filepath.Ext(fh.Filename))
+		}
+		if name == "" {
+			name = "Untitled"
+		}
+	}
+	if category == "" {
+		category = "Tops"
 	}
 
 	var imageData []byte
@@ -237,7 +295,7 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(imageData) == 0 {
-		ErrorWithToast(w, http.StatusBadRequest, "Photo is required")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Photo is required")
 		return
 	}
 
@@ -252,51 +310,50 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "manual upload failed", slog.Any("error", err))
-		ErrorWithToast(w, http.StatusInternalServerError, "Failed to create item")
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to create item")
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/html")
-	SuccessWithToast(w, fmt.Sprintf("%s added to wardrobe!", item.Name))
-	templ.Handler(pages.NewItemUploaded(item, ai.AnalyzeResult{})).ServeHTTP(w, r)
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s/edit", item.ID.String()))
+	response.SuccessWithToast(w, r, fmt.Sprintf("%s added to wardrobe!", item.Name))
 }
 
 func (h *ItemHandler) readImageFile(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	if err := r.ParseMultipartForm(maxUploadMemory); err != nil {
-		ErrorWithToast(w, http.StatusRequestEntityTooLarge, "File too large")
+		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
 		return nil, err
 	}
 
 	file, _, err := r.FormFile("image")
 	if err != nil {
-		ErrorWithToast(w, http.StatusBadRequest, "No image provided")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "No image provided")
 		return nil, err
 	}
 	defer func() { _ = file.Close() }()
 
 	imageBytes, err := io.ReadAll(io.LimitReader(file, maxImageSize+1))
 	if err != nil {
-		ErrorWithToast(w, http.StatusInternalServerError, "Failed to read file")
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to read file")
 		return nil, err
 	}
 
 	if len(imageBytes) > maxImageSize {
-		ErrorWithToast(w, http.StatusRequestEntityTooLarge, "File larger than 15MB")
+		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File larger than 15MB")
 		return nil, fmt.Errorf("file too large")
 	}
 
 	if len(imageBytes) < 512 {
-		ErrorWithToast(w, http.StatusBadRequest, "File too small to validate")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "File too small to validate")
 		return nil, fmt.Errorf("file too small")
 	}
 
 	if err := validateImageType(imageBytes); err != nil {
-		ErrorWithToast(w, http.StatusBadRequest, "Only JPEG, PNG, WEBP allowed")
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Only JPEG, PNG, WEBP allowed")
 		return nil, err
 	}
 
 	if err := validateImageDimensions(imageBytes); err != nil {
-		ErrorWithToast(w, http.StatusBadRequest, err.Error())
+		response.ErrorWithToast(w, r, http.StatusBadRequest, err.Error())
 		return nil, err
 	}
 

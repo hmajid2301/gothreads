@@ -12,6 +12,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addItemToOutfit = `-- name: AddItemToOutfit :exec
+INSERT INTO outfit_items (outfit_id, item_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddItemToOutfitParams struct {
+	OutfitID uuid.UUID `json:"outfit_id"`
+	ItemID   uuid.UUID `json:"item_id"`
+}
+
+func (q *Queries) AddItemToOutfit(ctx context.Context, arg AddItemToOutfitParams) error {
+	_, err := q.db.Exec(ctx, addItemToOutfit, arg.OutfitID, arg.ItemID)
+	return err
+}
+
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size, image_url
@@ -60,6 +74,32 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 	return i, err
 }
 
+const createOutfit = `-- name: CreateOutfit :one
+INSERT INTO outfits (user_id, name, description)
+VALUES ($1, $2, $3)
+RETURNING id, user_id, name, description, created_at, updated_at
+`
+
+type CreateOutfitParams struct {
+	UserID      uuid.UUID   `json:"user_id"`
+	Name        string      `json:"name"`
+	Description pgtype.Text `json:"description"`
+}
+
+func (q *Queries) CreateOutfit(ctx context.Context, arg CreateOutfitParams) (Outfit, error) {
+	row := q.db.QueryRow(ctx, createOutfit, arg.UserID, arg.Name, arg.Description)
+	var i Outfit
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const deleteItem = `-- name: DeleteItem :exec
 DELETE FROM items
 WHERE id = $1
@@ -67,6 +107,15 @@ WHERE id = $1
 
 func (q *Queries) DeleteItem(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteItem, id)
+	return err
+}
+
+const deleteOutfit = `-- name: DeleteOutfit :exec
+DELETE FROM outfits WHERE id = $1
+`
+
+func (q *Queries) DeleteOutfit(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteOutfit, id)
 	return err
 }
 
@@ -93,6 +142,60 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (Item, error) {
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const getOutfit = `-- name: GetOutfit :one
+SELECT id, user_id, name, description, created_at, updated_at FROM outfits WHERE id = $1
+`
+
+func (q *Queries) GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error) {
+	row := q.db.QueryRow(ctx, getOutfit, id)
+	var i Outfit
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getOutfitItems = `-- name: GetOutfitItems :many
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY i.category
+`
+
+func (q *Queries) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error) {
+	rows, err := q.db.Query(ctx, getOutfitItems, outfitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Item
+	for rows.Next() {
+		var i Item
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Name,
+			&i.Description,
+			&i.Category,
+			&i.Brand,
+			&i.Color,
+			&i.Size,
+			&i.ImageUrl,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
@@ -166,6 +269,37 @@ func (q *Queries) ListItems(ctx context.Context) ([]Item, error) {
 			&i.Color,
 			&i.Size,
 			&i.ImageUrl,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOutfits = `-- name: ListOutfits :many
+SELECT id, user_id, name, description, created_at, updated_at FROM outfits ORDER BY created_at DESC
+`
+
+func (q *Queries) ListOutfits(ctx context.Context) ([]Outfit, error) {
+	rows, err := q.db.Query(ctx, listOutfits)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outfit
+	for rows.Next() {
+		var i Outfit
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Name,
+			&i.Description,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {

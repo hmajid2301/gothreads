@@ -10,6 +10,9 @@ packages:
       PhotoUploader:
       BgRemover:
       ImageDescriber:
+      OutfitStore:
+      ItemLister:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:
+      OutfitService:

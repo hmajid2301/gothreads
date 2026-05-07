@@ -98,7 +98,15 @@ func (s *S3Client) DeleteImage(ctx context.Context, key string) error {
 }
 
 func (s *S3Client) EnsureBucket(ctx context.Context) error {
-	_, err := s.client.CreateBucket(ctx, &s3.CreateBucketInput{
+	_, err := s.client.HeadBucket(ctx, &s3.HeadBucketInput{
+		Bucket: aws.String(s.bucket),
+	})
+	if err == nil {
+		s.logger.InfoContext(ctx, "bucket already exists", "bucket", s.bucket)
+		return nil
+	}
+
+	_, err = s.client.CreateBucket(ctx, &s3.CreateBucketInput{
 		Bucket: aws.String(s.bucket),
 	})
 	if err != nil {

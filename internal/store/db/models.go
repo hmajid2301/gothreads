@@ -23,6 +23,20 @@ type Item struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Outfit struct {
+	ID          uuid.UUID          `json:"id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type OutfitItem struct {
+	OutfitID uuid.UUID `json:"outfit_id"`
+	ItemID   uuid.UUID `json:"item_id"`
+}
+
 type User struct {
 	ID            uuid.UUID          `json:"id"`
 	Email         string             `json:"email"`

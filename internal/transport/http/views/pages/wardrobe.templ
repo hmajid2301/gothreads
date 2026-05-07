@@ -87,6 +87,7 @@ templ Wardrobe(items []service.Item) {
 					</div>
 					// Single form with image + details
 					<form
+						id="upload-form"
 						hx-post="/items/upload"
 						hx-encoding="multipart/form-data"
 						hx-target="#upload-modal-result"
@@ -138,11 +139,30 @@ templ Wardrobe(items []service.Item) {
 							<p class="mt-1 text-sm text-muted">Uploading &amp; analyzing...</p>
 						</div>
 						<div id="upload-modal-result"></div>
-						<div class="flex gap-3 mt-6">
-							<button type="submit" class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
-								Upload &amp; Analyze
-							</button>
-							<button type="button" @click="showUpload = false" class="py-3 px-5 text-sm font-medium rounded-full border cursor-pointer text-muted border-border hover:bg-surface">
+						<div class="flex flex-col gap-3 mt-6">
+							<div class="flex gap-3">
+								<button
+									type="submit"
+									hx-post="/items/upload"
+									hx-target="#upload-modal-result"
+									hx-swap="innerHTML"
+									hx-indicator="#upload-modal-spinner"
+									class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover"
+								>
+									AI Analyse
+								</button>
+								<button
+									type="submit"
+									hx-post="/items/manual"
+									hx-target="#upload-modal-result"
+									hx-swap="innerHTML"
+									hx-indicator="#upload-modal-spinner"
+									class="flex-1 py-3 px-5 text-sm font-medium rounded-full border cursor-pointer text-muted border-border hover:bg-surface"
+								>
+									Quick Add
+								</button>
+							</div>
+							<button type="button" @click="showUpload = false" class="py-2.5 text-sm font-medium text-muted hover:text-text">
 								Cancel
 							</button>
 						</div>

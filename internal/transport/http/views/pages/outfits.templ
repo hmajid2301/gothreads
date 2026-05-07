@@ -1,0 +1,75 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+templ Outfits(outfits []service.Outfit) {
+	@layouts.Base("Outfits", "outfits") {
+		<div>
+			@components.PageHeader("Outfits", fmt.Sprintf("%d outfits saved", len(outfits))) {
+				<a href="/outfits/new" class="inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
+					+ New Outfit
+				</a>
+				@components.ButtonAccent("✨ AI Suggest", templ.Attributes{})
+			}
+			if len(outfits) == 0 {
+				@components.EmptyState(
+					"👔",
+					"No outfits yet",
+					"Combine items from your wardrobe into outfits. Get styled in seconds.",
+				) {
+					<a href="/outfits/new" class="inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
+						Build First Outfit
+					</a>
+				}
+			} else {
+				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+					for _, outfit := range outfits {
+						@outfitCard(outfit)
+					}
+				</div>
+			}
+		</div>
+	}
+}
+
+templ outfitCard(outfit service.Outfit) {
+	<a href={ templ.SafeURL("/outfits/" + outfit.ID.String()) } class="block transition-all duration-300 ease-out hover:-translate-y-1.5 group">
+		<div class="overflow-hidden rounded-2xl border-2 transition-all duration-300 ease-out border-border bg-card shadow-card group-hover:shadow-card-hover group-hover:border-primary-light">
+			<div class="p-5">
+				<div class="flex justify-between items-start mb-3">
+					<h3 class="text-lg font-semibold text-text">{ outfit.Name }</h3>
+					<span class="text-xs text-muted">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
+				</div>
+				if outfit.Description != "" {
+					<p class="mb-4 text-sm text-muted line-clamp-2">{ outfit.Description }</p>
+				}
+				if len(outfit.Items) > 0 {
+					<div class="flex flex-wrap gap-1.5">
+						for _, item := range outfit.Items {
+							@components.ChipCategory(item.Category)
+						}
+					</div>
+				}
+				if len(outfit.Items) > 0 {
+					<div class="flex overflow-x-auto gap-2 mt-4 scrollbar-hide">
+						for _, item := range outfit.Items {
+							if item.ImageUrl.Valid && item.ImageUrl.String != "" {
+								<img
+									src={ item.ImageUrl.String }
+									alt={ item.Name }
+									class="object-cover w-12 h-12 rounded-lg border border-border"
+								/>
+							}
+						}
+					</div>
+				}
+			</div>
+		</div>
+	</a>
+}

@@ -36,11 +36,29 @@ templ NewItem() {
 					required
 					class="block w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-white file:cursor-pointer"
 				/>
-				<p class="mt-2 text-xs text-muted">JPG, PNG, WebP up to 10MB. AI will auto-detect name, category, color &amp; brand.</p>
+				<p class="mt-2 text-xs text-muted">JPG, PNG, WebP up to 10MB.</p>
 			</div>
 			<div class="flex gap-3">
-				<button type="submit" class="py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary" style="box-shadow: var(--shadow-btn);">
-					Upload &amp; Analyze
+				<button
+					type="submit"
+					hx-post="/items/upload"
+					hx-target="#upload-result"
+					hx-swap="innerHTML"
+					hx-indicator="#upload-spinner"
+					class="py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary"
+					style="box-shadow: var(--shadow-btn);"
+				>
+					AI Analyse
+				</button>
+				<button
+					type="submit"
+					hx-post="/items/manual"
+					hx-target="#upload-result"
+					hx-swap="innerHTML"
+					hx-indicator="#upload-spinner"
+					class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface"
+				>
+					Quick Add
 				</button>
 				<a href="/wardrobe" class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
 					Cancel

@@ -80,6 +80,15 @@ templ EditItem(item service.Item, aiSource bool) {
 								<a href={ "/items/" + item.ID.String() } class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
 									Cancel
 								</a>
+								<div class="flex-1"></div>
+								<button
+									type="button"
+									hx-delete={ "/items/" + item.ID.String() }
+									hx-confirm="Delete this item?"
+									class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer hover:text-red-600 hover:bg-red-50 hover:border-red-200 text-muted border-border"
+								>
+									Delete
+								</button>
 							</div>
 						</form>
 					}

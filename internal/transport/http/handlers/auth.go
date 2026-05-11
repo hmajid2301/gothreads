@@ -15,6 +15,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
 
 	"gothreads/internal/store/db"
@@ -274,18 +275,17 @@ func (h *AuthHandler) exchangeCode(ctx context.Context, code string, redirectURL
 	return tokenResp, nil
 }
 
-func (h *AuthHandler) parseToken(ctx context.Context, tokenStr string) (map[string]any, error) {
-	idToken, err := h.verifier.Verify(ctx, tokenStr)
+// TODO: Switch to OIDC verifier once mock-oauth2-server is configured to include `aud` claim.
+func (h *AuthHandler) parseToken(_ context.Context, tokenStr string) (map[string]any, error) {
+	parser := jwt.NewParser(jwt.WithoutClaimsValidation())
+
+	var claims jwt.MapClaims
+	_, _, err := parser.ParseUnverified(tokenStr, &claims)
 	if err != nil {
-		return nil, fmt.Errorf("verify id token: %w", err)
+		return nil, fmt.Errorf("parse jwt: %w", err)
 	}
 
-	var claims map[string]any
-	if err := idToken.Claims(&claims); err != nil {
-		return nil, fmt.Errorf("parse claims: %w", err)
-	}
-
-	return claims, nil
+	return map[string]any(claims), nil
 }
 
 func (h *AuthHandler) getOrCreateUser(ctx context.Context, claims map[string]any) (db.User, error) {

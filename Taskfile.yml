@@ -4,14 +4,21 @@ vars:
   GOOSE_DBSTRING:
     sh: echo "host=${GOTHREADS_DB_HOST} port=${GOTHREADS_DB_PORT} user=${GOTHREADS_DB_USER} password=${GOTHREADS_DB_PASSWORD} dbname=${GOTHREADS_DB_NAME} sslmode=${GOTHREADS_DB_SSL_MODE}"
 
+dotenv:
+  - .env
+
 tasks:
   dev:
     desc: Start the app in dev mode with live-reloading
     cmds:
       - docker compose --profile monitoring up -d
-      - defer: docker compose --profile monitoring down
-      - echo "Waiting for database to be ready..."
+      - defer: docker compose down
       - concurrently "air -c .air.toml" "task watch"
+
+  docker:ai:
+    desc: Start AI services (Ollama, etc.) with docker compose
+    cmds:
+      - docker compose --profile ai up -d
 
   watch:
     desc: Watch and rebuild templ and tailwindcss

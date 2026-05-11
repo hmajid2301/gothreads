@@ -41,7 +41,7 @@ SET
     brand = $5,
     color = $6,
     size = $7,
-    image_url = $8,
+    image_url = COALESCE($8, image_url),
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

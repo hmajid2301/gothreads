@@ -100,8 +100,35 @@ services:
       JSON_CONFIG: |
         {
           "interactiveLogin": true,
-          "httpServer": "NettyWrapper"
+          "httpServer": "NettyWrapper",
+          "tokenCallbacks": [
+            {
+              "issuerId": "default",
+              "requestMappings": [
+                {
+                  "requestParam": "username",
+                  "match": "*",
+                  "claims": {
+                    "sub": "${username}"
+                  }
+                }
+              ]
+            }
+          ]
         }
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles:
+      - ai
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    deploy:
+      resources:
+        limits:
+          memory: 16G
 
   otelcol:
     image: otel/opentelemetry-collector-contrib:0.120.0
@@ -117,3 +144,4 @@ services:
 volumes:
   postgres-data:
   garage-data:
+  ollama-data:

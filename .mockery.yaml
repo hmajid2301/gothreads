@@ -12,6 +12,7 @@ packages:
       ImageDescriber:
       OutfitStore:
       ItemLister:
+      OutfitSuggester:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:

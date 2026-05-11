@@ -214,3 +214,156 @@ func TestDefaultAnalyzeResult(t *testing.T) {
 	assert.Equal(t, "", result.Brand)
 	assert.Equal(t, []string{}, result.Tags)
 }
+
+func TestParseOutfitSuggestion(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		input   string
+		want    OutfitSuggestion
+	}{
+		{
+			name:  "valid json",
+			input: `{"items": [{"id": "abc", "name": "Blue Shirt", "category": "Tops", "reason": "Versatile base piece"}], "reasoning": "Classic casual look"}`,
+			want: OutfitSuggestion{
+				Items:     []SuggestedItem{{ID: "abc", Name: "Blue Shirt", Category: "Tops", Reason: "Versatile base piece"}},
+				Reasoning: "Classic casual look",
+			},
+		},
+		{
+			name:  "code fenced",
+			input: "```json\n{\"items\": [{\"id\": \"1\", \"name\": \"Jeans\", \"category\": \"Bottoms\", \"reason\": \"goes with anything\"}], \"reasoning\": \"Simple\"}\n```",
+			want: OutfitSuggestion{
+				Items:     []SuggestedItem{{ID: "1", Name: "Jeans", Category: "Bottoms", Reason: "goes with anything"}},
+				Reasoning: "Simple",
+			},
+		},
+		{
+			name:  "no items returns empty slice",
+			input: `{"reasoning": "No items found"}`,
+			want:  OutfitSuggestion{Items: []SuggestedItem{}, Reasoning: "No items found"},
+		},
+		{
+			name:  "malformed returns empty",
+			input: `not json at all`,
+			want:  OutfitSuggestion{Items: []SuggestedItem{}},
+		},
+		{
+			name:  "multiple items",
+			input: `{"items": [{"id": "a", "name": "A", "category": "Tops", "reason": "r1"}, {"id": "b", "name": "B", "category": "Bottoms", "reason": "r2"}], "reasoning": "combo"}`,
+			want: OutfitSuggestion{
+				Items:     []SuggestedItem{{ID: "a", Name: "A", Category: "Tops", Reason: "r1"}, {ID: "b", Name: "B", Category: "Bottoms", Reason: "r2"}},
+				Reasoning: "combo",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := parseOutfitSuggestion(tt.input)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestParseOutfitSuggestion_NilItemsExplicit(t *testing.T) {
+	t.Parallel()
+
+	got := parseOutfitSuggestion(`{"items": null, "reasoning": "nothing"}`)
+	assert.NotNil(t, got.Items)
+	assert.Empty(t, got.Items)
+	assert.Equal(t, "nothing", got.Reasoning)
+}
+
+func TestParseOutfitSuggestion_EndBeforeStart(t *testing.T) {
+	t.Parallel()
+
+	got := parseOutfitSuggestion(`}not json{`)
+	assert.Empty(t, got.Items)
+}
+
+func TestParseOutfitSuggestion_NoClosingBrace(t *testing.T) {
+	t.Parallel()
+
+	got := parseOutfitSuggestion(`{"items": []`)
+	assert.Empty(t, got.Items)
+}
+
+func TestParseOutfitSuggestion_InvalidJsonBetweenBraces(t *testing.T) {
+	t.Parallel()
+
+	got := parseOutfitSuggestion(`{not valid json}`)
+	assert.Empty(t, got.Items)
+}
+
+func TestParseOutfitSuggestion_JSONSentinel(t *testing.T) {
+	t.Parallel()
+
+	input := `Here's my suggestion for your outfit.
+
+The combination works because the colors complement each other.
+
+JSON:{"items": [{"id": "abc-123", "name": "Blue Shirt", "category": "Tops", "reason": "Classic look"}, {"id": "def-456", "name": "Dark Jeans", "category": "Bottoms", "reason": "Versatile base"}], "reasoning": "Casual and clean", "name": "Weekend Vibes", "description": "Laid-back yet put together"}`
+
+	got := parseOutfitSuggestion(input)
+	assert.Len(t, got.Items, 2)
+	assert.Equal(t, "abc-123", got.Items[0].ID)
+	assert.Equal(t, "Blue Shirt", got.Items[0].Name)
+	assert.Equal(t, "def-456", got.Items[1].ID)
+	assert.Equal(t, "Weekend Vibes", got.Name)
+	assert.Equal(t, "Laid-back yet put together", got.Description)
+}
+
+func TestParseOutfitSuggestion_JSONSentinelWithTrailingText(t *testing.T) {
+	t.Parallel()
+
+	input := `JSON:{"items": [{"id": "x", "name": "Hat", "category": "Accessories", "reason": "Nice"}], "reasoning": "ok"}`
+
+	got := parseOutfitSuggestion(input)
+	assert.Len(t, got.Items, 1)
+	assert.Equal(t, "x", got.Items[0].ID)
+}
+
+func TestParseOutfitSuggestion_JSONSentinelWithTrailingGarbage(t *testing.T) {
+	t.Parallel()
+
+	// Exact pattern from llama3.2:3b — valid JSON then extra garbage
+	input := `Some reasoning text here.
+
+JSON:{"items":[{"id":"abc","name":"Shirt","category":"Tops","reason":"Nice"}],"reasoning":"combo","name":"Weekend","description":"Casual"}},{"item":"Casual Outfit","items":["<JSON Output Above>"}]}`
+
+	got := parseOutfitSuggestion(input)
+	assert.Len(t, got.Items, 1)
+	assert.Equal(t, "abc", got.Items[0].ID)
+	assert.Equal(t, "Shirt", got.Items[0].Name)
+	assert.Equal(t, "Weekend", got.Name)
+}
+
+func TestParseOutfitSuggestion_MalformedWithTemplateCopy(t *testing.T) {
+	t.Parallel()
+
+	// llama3.2:3b copies the example template, uses (reason: instead of "reason":
+	input := `Here's the outfit JSON object:
+
+JSON:{"items":[
+    {"id": "7215004f-a671-4f64-a030-0f3f802d2277", "name": "Easies Navy", "category": "Bottoms", "reason": "Navy bottom"},
+    {"id": "9da7ff79-0e11-4730-93aa-d0347b68ada0", "name": "Navy Button-Down Shirt", "category": "Tops", "reason": "Classic shirt"},
+    {"id": "68f09188-7e65-4f3c-9359-e5f98cc047a6", "name": "Navy Adidas Gazelle Sneakers", "category": "Shoes", "reason": "Versatile sneakers"}
+],
+"items": [{"id": "10672a82-14c0-49ac-85cc-f84f172dfe52", "name": "Navy Knit Beanie", "category": "Accessories", (reason": "adds style"})],
+"items": [{"id": "14ecc0b3-6cdc-4020-b6d9-cdf84df4b57a", "name": "Dark Jacket", "category": "Outerwear", (reason": "polish"})]
+}`
+
+	got := parseOutfitSuggestion(input)
+	assert.GreaterOrEqual(t, len(got.Items), 3)
+	// Should at least get the 3 valid items from the first array
+	found := map[string]bool{}
+	for _, item := range got.Items {
+		found[item.ID] = true
+	}
+	assert.True(t, found["7215004f-a671-4f64-a030-0f3f802d2277"])
+	assert.True(t, found["9da7ff79-0e11-4730-93aa-d0347b68ada0"])
+	assert.True(t, found["68f09188-7e65-4f3c-9359-e5f98cc047a6"])
+}

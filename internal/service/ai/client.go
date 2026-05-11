@@ -1,0 +1,221 @@
+package ai
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
+)
+
+type AIClient struct {
+	client      openai.Client
+	visionModel string
+	textModel   string
+	logger      *slog.Logger
+}
+
+func NewAIClient(baseURL, visionModel, textModel string, logger *slog.Logger) *AIClient {
+	opts := []option.RequestOption{
+		option.WithBaseURL(strings.TrimRight(baseURL, "/") + "/v1"),
+		option.WithAPIKey("unused"),
+	}
+
+	return &AIClient{
+		client:      openai.NewClient(opts...),
+		visionModel: visionModel,
+		textModel:   textModel,
+		logger:      logger,
+	}
+}
+
+type ItemSummary struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Color    string `json:"color"`
+	Brand    string `json:"brand"`
+	ImageURL string `json:"image_url"`
+}
+
+type StyleMatchResult struct {
+	MatchingItems []MatchedItem `json:"matching_items"`
+}
+
+type MatchedItem struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+	Score  int    `json:"score"`
+}
+
+type OutfitSuggestion struct {
+	Items       []SuggestedItem `json:"items"`
+	Reasoning   string          `json:"reasoning"`
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+}
+
+type SuggestedItem struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	ImageURL string `json:"image_url"`
+	Reason   string `json:"reason"`
+}
+
+type AnalyzeResult struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Category    string   `json:"category"`
+	Color       string   `json:"color"`
+	Brand       string   `json:"brand"`
+	Tags        []string `json:"tags"`
+}
+
+const analyzeImagePrompt = `Look at this clothing item. Tell me:
+
+1. What type is it? (Tops, Bottoms, Outerwear, Shoes, or Accessories)
+2. What color is it?
+3. Read any text on labels or tags - what brand name do you see?
+4. Give a SHORT name (2-5 words, e.g. "Blue Denim Jeans", "White Cotton T-Shirt")
+5. Give a DETAILED description (1-3 sentences covering fit, material, style, notable features)
+6. List 3-5 style tags
+
+Respond ONLY with JSON:
+{"name": "Beige Cable-Knit Sweater", "description": "A warm cable-knit sweater...", "category": "Tops", "color": "Beige", "brand": "MR MARVIS", "tags": ["casual", "knitwear", "warm"]}
+
+If no brand text visible, use "brand": ""`
+
+func (c *AIClient) AnalyzeImage(ctx context.Context, imageBase64 string) (AnalyzeResult, error) {
+	imageBase64 = stripDataURIPrefix(imageBase64)
+	dataURL := "data:image/jpeg;base64," + imageBase64
+
+	params := openai.ChatCompletionNewParams{
+		Model: c.visionModel,
+		Messages: []openai.ChatCompletionMessageParamUnion{
+			openai.SystemMessage("You are a helpful fashion consultant and wardrobe assistant."),
+			openai.UserMessage([]openai.ChatCompletionContentPartUnionParam{
+				openai.TextContentPart(analyzeImagePrompt),
+				openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{
+					URL: dataURL,
+				}),
+			}),
+		},
+	}
+
+	resp, err := c.client.Chat.Completions.New(ctx, params)
+	if err != nil {
+		return AnalyzeResult{}, fmt.Errorf("failed to ai chat: %w", err)
+	}
+
+	responseText := resp.Choices[0].Message.Content
+	c.logger.DebugContext(ctx, "ai raw response", "model", c.visionModel, "response", responseText)
+
+	result := parseAnalyzeResult(responseText)
+	c.logger.DebugContext(ctx, "ai parsed result", "name", result.Name, "category", result.Category, "color", result.Color, "brand", result.Brand, "tags", result.Tags)
+
+	return result, nil
+}
+
+func (c *AIClient) FindStyleMatches(ctx context.Context, baseItem ItemSummary, allItems []ItemSummary, maxItems int) (StyleMatchResult, error) {
+	var candidates string
+	for _, item := range allItems {
+		candidates += fmt.Sprintf("- ID %s: %s (%s, %s)\n", item.ID, item.Name, item.Category, item.Color)
+	}
+
+	prompt := fmt.Sprintf(`I have this clothing item:
+%s (%s, %s)
+
+Find the top %d items from this wardrobe that would match well:
+%s
+Consider color coordination, style compatibility, formality level, and seasonal appropriateness.
+
+For each matching item, give a score (0-100) and explain why it matches.
+
+Respond ONLY with JSON:
+{"matching_items": [{"id": "...", "name": "...", "reason": "...", "score": 85}]}`, baseItem.Name, baseItem.Category, baseItem.Color, maxItems, candidates)
+
+	params := openai.ChatCompletionNewParams{
+		Model: c.textModel,
+		Messages: []openai.ChatCompletionMessageParamUnion{
+			openai.SystemMessage("You are a helpful fashion consultant and wardrobe assistant."),
+			openai.UserMessage(prompt),
+		},
+	}
+
+	resp, err := c.client.Chat.Completions.New(ctx, params)
+	if err != nil {
+		return StyleMatchResult{}, fmt.Errorf("failed to ai chat: %w", err)
+	}
+
+	responseText := resp.Choices[0].Message.Content
+	c.logger.DebugContext(ctx, "ai style match raw response", "model", c.textModel, "response", responseText)
+
+	result := parseStyleMatchResult(responseText)
+	c.logger.DebugContext(ctx, "ai style match parsed", "count", len(result.MatchingItems))
+
+	return result, nil
+}
+
+func (c *AIClient) SuggestOutfit(ctx context.Context, occasion string, items []ItemSummary) (OutfitSuggestion, error) {
+	var itemList string
+	for _, item := range items {
+		itemList += fmt.Sprintf("- ID %s: %s (%s, %s, image: %s)\n", item.ID, item.Name, item.Category, item.Color, item.ImageURL)
+	}
+
+	prompt := fmt.Sprintf(`Suggest a complete outfit for "%s" from the wardrobe below.
+
+AVAILABLE WARDROBE:
+%s
+
+RULES:
+- Pick 3-5 items total
+- MUST include at least one Top, one Bottom, one pair of Shoes
+- Copy id, name, category EXACTLY from the list above
+- Every item needs: id, name, category, reason (one sentence)
+- Category must be exactly "Tops" or "Bottoms" or "Shoes" etc — no extra words
+
+Output ONE line starting with JSON: followed by ONE object like this:
+JSON:{"items":[{"id":"actual-id","name":"actual name","category":"Tops","reason":"why it fits"}],"reasoning":"one sentence","name":"outfit name","description":"one sentence"}
+
+Nothing else after the JSON object.`, occasion, itemList)
+
+	params := openai.ChatCompletionNewParams{
+		Model: c.textModel,
+		Messages: []openai.ChatCompletionMessageParamUnion{
+			openai.SystemMessage("You are a helpful fashion consultant and wardrobe assistant."),
+			openai.UserMessage(prompt),
+		},
+	}
+
+	resp, err := c.client.Chat.Completions.New(ctx, params)
+	if err != nil {
+		return OutfitSuggestion{}, fmt.Errorf("failed to ai chat: %w", err)
+	}
+
+	responseText := resp.Choices[0].Message.Content
+	c.logger.DebugContext(ctx, "ai outfit suggestion raw response", "model", c.textModel, "response", responseText)
+
+	result := parseOutfitSuggestion(responseText)
+	c.logger.DebugContext(ctx, "ai outfit suggestion parsed", "count", len(result.Items))
+
+	return result, nil
+}
+
+func (c *AIClient) IsAvailable(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_, err := c.client.Models.List(ctx)
+	return err == nil
+}
+
+func stripDataURIPrefix(s string) string {
+	if idx := strings.Index(s, ","); idx != -1 && strings.HasPrefix(s, "data:") {
+		return s[idx+1:]
+	}
+	return s
+}

@@ -23,10 +23,6 @@ pkgs.mkShell {
   ];
 
   shellHook = ''
-    set -a
-    source .env 2>/dev/null || true
-    set +a
-
     export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
     export PLAYWRIGHT_BROWSERS_PATH="${pkgs.playwright-driver.browsers}"
     export PLAYWRIGHT_NODEJS_PATH="${pkgs.nodejs}/bin/node"

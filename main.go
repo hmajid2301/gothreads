@@ -79,12 +79,12 @@ func mainLogic() error {
 		logger.Warn("failed to ensure S3 bucket exists", slog.Any("error", err))
 	}
 
-	ollamaClient := ai.NewOllamaClient(conf.Ollama.BaseURL, conf.Ollama.VisionModel, conf.Ollama.TextModel, logger)
+	aiClient := ai.NewAIClient(conf.AI.BaseURL, conf.AI.VisionModel, conf.AI.TextModel, logger)
 	rembgClient := ai.NewRembgClient(conf.Rembg.URL)
 
-	itemService := service.NewItemService(itemStore, s3Client, rembgClient, ollamaClient, ollamaClient)
+	itemService := service.NewItemService(logger, itemStore, s3Client, rembgClient, aiClient, aiClient)
 	authService := service.NewAuthService(userStore)
-	outfitService := service.NewOutfitService(queries, itemStore)
+	outfitService := service.NewOutfitService(logger, queries, itemStore, aiClient)
 
 	oidcProvider, err := oidc.NewProvider(ctx, conf.OAuth.IssuerURL)
 	if err != nil {

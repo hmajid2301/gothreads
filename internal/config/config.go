@@ -16,7 +16,7 @@ type Config struct {
 	App    App      `env:", prefix=GOTHREADS_"`
 	OAuth  OAuth    `env:", prefix=GOTHREADS_OAUTH_"`
 	S3     S3       `env:", prefix=GOTHREADS_S3_"`
-	Ollama Ollama   `env:", prefix=GOTHREADS_OLLAMA_"`
+	AI     AI       `env:", prefix=GOTHREADS_AI_"`
 	Rembg  Rembg    `env:", prefix=GOTHREADS_REMBG_"`
 }
 
@@ -71,7 +71,7 @@ type S3 struct {
 	Region    string `env:"REGION, default=us-east-1"`
 }
 
-type Ollama struct {
+type AI struct {
 	BaseURL     string `env:"BASE_URL, required"`
 	VisionModel string `env:"VISION_MODEL, required"`
 	TextModel   string `env:"TEXT_MODEL, required"`

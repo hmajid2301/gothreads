@@ -81,17 +81,9 @@ schema = 3
     version = 'v1.25.1'
     hash = 'sha256-7Vq6Wnl5MrA2ITZGSNGuf8SNwWR+6usBRTgV7a6Cd7c='
 
-  [mod.'github.com/bahlo/generic-list-go']
-    version = 'v0.2.0'
-    hash = 'sha256-BIzqwG61hnMDknZOn/5+VX09yemzFzMjhPF48XoALto='
-
   [mod.'github.com/bep/debounce']
     version = 'v1.2.1'
     hash = 'sha256-7qHOp4vB0ifEseXXBuSH6W5YNImVcb8PTWSJJAMaGcU='
-
-  [mod.'github.com/buger/jsonparser']
-    version = 'v1.1.1'
-    hash = 'sha256-T6dXT6Vzpm8gvQYi+c2LZkV+8ZOp0ZXBX7+e1mlliZE='
 
   [mod.'github.com/coreos/go-oidc/v3']
     version = 'v3.18.0'
@@ -149,9 +141,13 @@ schema = 3
     version = 'v5.4.0'
     hash = 'sha256-RbSw7vig1/d+qEe8q7pJ99l2dbQ95YnaJbnJkR+2BL0='
 
-  [mod.'github.com/google/uuid']
-    version = 'v1.6.0'
-    hash = 'sha256-VWl9sqUzdOuhW0KzQlv0gwwUQClYkmZwSydHG2sALYw='
+  [mod.'github.com/golang-jwt/jwt/v5']
+    version = 'v5.3.1'
+    hash = 'sha256-h7AszH+3YWL3IV0+miY9vbtU0gM/2RpuASSGAYAgWcA='
+
+  [mod.'github.com/google/go-cmp']
+    version = 'v0.7.0'
+    hash = 'sha256-JbxZFBFGCh/Rj5XZ1vG94V2x7c18L8XKB0N9ZD5F2rM='
 
   [mod.'github.com/gorilla/websocket']
     version = 'v1.5.3'
@@ -177,6 +173,10 @@ schema = 3
     version = 'v2.2.2'
     hash = 'sha256-IUxdu4JYfsCh/qlz2SiUWu7EVPHhyooiVA4oaS2Z6yk='
 
+  [mod.'github.com/kr/text']
+    version = 'v0.2.0'
+    hash = 'sha256-fadcWxZOORv44oak3jTxm6YcITcFxdGt4bpn869HxUE='
+
   [mod.'github.com/leodido/go-urn']
     version = 'v1.4.0'
     hash = 'sha256-Q6kplWkY37Tzy6GOme3Wut40jFK4Izun+ij/BJvcEu0='
@@ -185,17 +185,13 @@ schema = 3
     version = 'v1.12.3'
     hash = 'sha256-tJO991B11vUvoWnGvyF8j0Dp89V/3WYCcYRcY5XuwKc='
 
-  [mod.'github.com/mailru/easyjson']
-    version = 'v0.7.7'
-    hash = 'sha256-NVCz8MURpxgOjHXqxOZExqV4bnpHggpeAOyZDArjcy4='
-
   [mod.'github.com/mfridman/interpolate']
     version = 'v0.0.2'
     hash = 'sha256-3u04CYOy7PLMctdkum5pltSTkYya8EfXJexbW7j0KB8='
 
-  [mod.'github.com/ollama/ollama']
-    version = 'v0.21.1'
-    hash = 'sha256-FPtCkio+O7JQisvLymZuTwtkXt+Tg0jyXnNw9jVZLUk='
+  [mod.'github.com/openai/openai-go']
+    version = 'v1.12.0'
+    hash = 'sha256-JHLlKvDwERPf728GUXBsKU58ODgCxcxEe9TKJTGAG1w='
 
   [mod.'github.com/peterldowns/pgtestdb']
     version = 'v0.1.1'
@@ -237,9 +233,21 @@ schema = 3
     version = 'v1.11.1'
     hash = 'sha256-sWfjkuKJyDllDEtnM8sb/pdLzPQmUYWYtmeWz/5suUc='
 
-  [mod.'github.com/wk8/go-ordered-map/v2']
-    version = 'v2.1.8'
-    hash = 'sha256-v7/5+7lAypZfgClXgWxhxtA1skQq9o+1yrI+V0o1j2o='
+  [mod.'github.com/tidwall/gjson']
+    version = 'v1.17.0'
+    hash = 'sha256-eS+Ble3UZClAH/XpulH+MuxyZFsF7/yvWeBIn1D9ryk='
+
+  [mod.'github.com/tidwall/match']
+    version = 'v1.1.1'
+    hash = 'sha256-M2klhPId3Q3T3VGkSbOkYl/2nLHnsG+yMbXkPkyrRdg='
+
+  [mod.'github.com/tidwall/pretty']
+    version = 'v1.2.1'
+    hash = 'sha256-S0uTDDGD8qr415Ut7QinyXljCp0TkL4zOIrlJ+9OMl8='
+
+  [mod.'github.com/tidwall/sjson']
+    version = 'v1.2.5'
+    hash = 'sha256-OYGNolkmL7E1Qs2qrQ3IVpQp5gkcHNU/AB/z2O+Myps='
 
   [mod.'go.uber.org/multierr']
     version = 'v1.11.0'
@@ -248,6 +256,10 @@ schema = 3
   [mod.'golang.org/x/crypto']
     version = 'v0.50.0'
     hash = 'sha256-vC1BJT7+3UBWLyEE5n3to0NKhMo6m2HGow2HiFgpQLo='
+
+  [mod.'golang.org/x/exp']
+    version = 'v0.0.0-20250218142911-aa4b98e5adaa'
+    hash = 'sha256-dVJsCwfBlJuhQxNy4xlsXzDDEA9eTOKlt1UNMww7iXA='
 
   [mod.'golang.org/x/image']
     version = 'v0.22.0'

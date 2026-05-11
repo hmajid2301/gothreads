@@ -2,6 +2,7 @@ package ai
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 )
 
@@ -111,4 +112,145 @@ func defaultAnalyzeResult() AnalyzeResult {
 		Brand:       "",
 		Tags:        []string{},
 	}
+}
+
+var itemIDRe = regexp.MustCompile(`"id"\s*:\s*"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"`)
+
+func parseOutfitSuggestion(response string) OutfitSuggestion {
+	cleaned := stripCodeFences(response)
+
+	// Try the JSON: sentinel first — extract balanced {…} and unmarshal
+	if idx := strings.Index(cleaned, "JSON:"); idx != -1 {
+		after := cleaned[idx+5:]
+		start := strings.Index(after, "{")
+		if start != -1 {
+			end := findBalancedBrace(after, start)
+			if end != -1 {
+				jsonStr := after[start : end+1]
+				var raw OutfitSuggestion
+				if err := json.Unmarshal([]byte(jsonStr), &raw); err == nil {
+					if raw.Items == nil {
+						raw.Items = []SuggestedItem{}
+					}
+					return raw
+				}
+				// Balanced object didn't parse — fall through to extract items by ID
+				return extractItemsByID(after[start : end+1])
+			}
+		}
+	}
+
+	// Fallback: try normal brace-matching for old-format responses
+	start := strings.Index(cleaned, "{")
+	end := strings.LastIndex(cleaned, "}")
+	if start == -1 || end == -1 || end < start {
+		return OutfitSuggestion{Items: []SuggestedItem{}}
+	}
+
+	jsonStr := cleaned[start : end+1]
+	var raw OutfitSuggestion
+	if err := json.Unmarshal([]byte(jsonStr), &raw); err == nil {
+		if raw.Items == nil {
+			raw.Items = []SuggestedItem{}
+		}
+		return raw
+	}
+
+	return extractItemsByID(jsonStr)
+}
+
+// extractItemsByID finds all UUID-like "id" values in a blob and tries to
+// parse item objects around them. Handles malformed JSON (missing quotes,
+// repeated keys, template leftovers) by extracting each item individually.
+func extractItemsByID(blob string) OutfitSuggestion {
+	seen := make(map[string]bool)
+	var items []SuggestedItem
+
+	locs := itemIDRe.FindAllStringSubmatchIndex(blob, -1)
+	for _, loc := range locs {
+		if len(loc) < 4 {
+			continue
+		}
+		idStart := loc[2]
+		idEnd := loc[3]
+		id := blob[idStart:idEnd]
+
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+
+		// Walk backwards from the id to find the nearest {
+		objStart := strings.LastIndex(blob[:loc[0]], "{")
+		if objStart == -1 {
+			continue
+		}
+
+		// Walk forward to find the balanced }
+		end := findBalancedBrace(blob, objStart)
+		if end == -1 {
+			continue
+		}
+
+		candidate := blob[objStart : end+1]
+
+		// Try direct unmarshal
+		var item SuggestedItem
+		if err := json.Unmarshal([]byte(candidate), &item); err == nil && item.ID == id {
+			items = append(items, item)
+			continue
+		}
+
+		// Malformed JSON — try to extract fields with regex
+		item = SuggestedItem{ID: id}
+		if m := regexp.MustCompile(`"name"\s*:\s*"([^"]*)"`).FindStringSubmatch(candidate); len(m) > 1 {
+			item.Name = m[1]
+		}
+		if m := regexp.MustCompile(`"category"\s*:\s*"([^"]*)"`).FindStringSubmatch(candidate); len(m) > 1 {
+			item.Category = m[1]
+		}
+		if m := regexp.MustCompile(`"reason"\s*:\s*"?([^"}\n]+)"?`).FindStringSubmatch(candidate); len(m) > 1 {
+			item.Reason = strings.TrimSpace(m[1])
+		}
+		items = append(items, item)
+	}
+
+	if len(items) == 0 {
+		return OutfitSuggestion{Items: []SuggestedItem{}}
+	}
+
+	return OutfitSuggestion{Items: items}
+}
+
+// findBalancedBrace finds the closing } that balances the opening { at position start.
+func findBalancedBrace(s string, start int) int {
+	depth := 0
+	inString := false
+	escape := false
+	for i := start; i < len(s); i++ {
+		if escape {
+			escape = false
+			continue
+		}
+		switch s[i] {
+		case '\\':
+			if inString {
+				escape = true
+			}
+		case '"':
+			inString = !inString
+		case '{':
+			if !inString {
+				depth++
+			}
+		case '}':
+			if !inString {
+				depth--
+				if depth == 0 {
+					return i
+				}
+			}
+		}
+	}
+	return -1
 }

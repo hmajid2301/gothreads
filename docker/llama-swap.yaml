@@ -1,0 +1,25 @@
+# llama-swap config — models match GOTHREADS_AI_VISION_MODEL and GOTHREADS_AI_TEXT_MODEL
+healthCheckTimeout: 120
+
+models:
+  qwen3-vl:8b:
+    cmd: >
+      llama-server
+      --model /models/qwen3-vl-8b.gguf
+      --host 127.0.0.1
+      --port 8999
+      --ctx-size 4096
+      --n-gpu-layers 0
+    proxy: http://127.0.0.1:8999
+    ttl: 300
+
+  llama3.2:
+    cmd: >
+      llama-server
+      --model /models/llama3.2.gguf
+      --host 127.0.0.1
+      --port 8998
+      --ctx-size 4096
+      --n-gpu-layers 0
+    proxy: http://127.0.0.1:8998
+    ttl: 300

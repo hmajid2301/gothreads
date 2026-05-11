@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/gofrs/uuid/v5"
@@ -48,15 +49,17 @@ type StyleMatcher interface {
 }
 
 type ItemService struct {
-	store    ItemStore
-	photos   PhotoUploader
-	rembg    BgRemover
-	analyzer ImageDescriber
-	matcher  StyleMatcher
+	logger    *slog.Logger
+	store     ItemStore
+	photos    PhotoUploader
+	rembg     BgRemover
+	analyzer  ImageDescriber
+	matcher   StyleMatcher
 }
 
-func NewItemService(store ItemStore, photos PhotoUploader, rembg BgRemover, analyzer ImageDescriber, matcher StyleMatcher) *ItemService {
+func NewItemService(logger *slog.Logger, store ItemStore, photos PhotoUploader, rembg BgRemover, analyzer ImageDescriber, matcher StyleMatcher) *ItemService {
 	return &ItemService{
+		logger:   logger,
 		store:    store,
 		photos:   photos,
 		rembg:    rembg,
@@ -128,7 +131,13 @@ func (s *ItemService) UploadAndAnalyze(ctx context.Context, userID uuid.UUID, im
 	bestKey := s.uploadCleanImage(ctx, userID, orientedBytes, s3Key, placeholder.ID)
 
 	base64Img := base64.StdEncoding.EncodeToString(orientedBytes)
-	analysis, _ := s.analyzer.AnalyzeImage(ctx, base64Img)
+	s.logger.DebugContext(ctx, "ai analyzing image", "image_size_kb", len(orientedBytes)/1024)
+	analysis, err := s.analyzer.AnalyzeImage(ctx, base64Img)
+	if err != nil {
+		s.logger.WarnContext(ctx, "ai analysis failed", "error", err)
+	} else {
+		s.logger.DebugContext(ctx, "ai analysis complete", "name", analysis.Name, "category", analysis.Category, "color", analysis.Color, "brand", analysis.Brand)
+	}
 
 	imageURL := fmt.Sprintf("/images/%s", bestKey)
 
@@ -176,11 +185,14 @@ func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input 
 	ext := extensionFromContentType(detectedCT)
 	s3Key := fmt.Sprintf("items/%s/%s%s", userID.String(), placeholder.ID.String(), ext)
 
-	if uploadErr := s.photos.UploadImage(ctx, userID, orientedBytes, s3Key, detectedCT); uploadErr != nil {
-		imageURL = ""
-	} else {
-		imageURL = fmt.Sprintf("/images/%s", s3Key)
+	if err := s.photos.UploadImage(ctx, userID, orientedBytes, s3Key, detectedCT); err != nil {
+		_ = s.DeleteItem(ctx, placeholder.ID)
+		return Item{}, fmt.Errorf("upload image: %w", err)
 	}
+
+	imageURL = fmt.Sprintf("/images/%s", s3Key)
+
+	s.uploadCleanImage(ctx, userID, orientedBytes, s3Key, placeholder.ID)
 
 	item, err := s.UpdateItem(ctx, placeholder.ID, UpdateItemInput{
 		Name:        input.Name,

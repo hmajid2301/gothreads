@@ -3,6 +3,8 @@ package service_test
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"os"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -36,13 +38,14 @@ func newTestItemService(t *testing.T) (
 ) {
 	t.Helper()
 
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
 	store := mocks.NewMockItemStore(t)
 	photos := mocks.NewMockPhotoUploader(t)
 	rembg := mocks.NewMockBgRemover(t)
 	analyzer := mocks.NewMockImageDescriber(t)
 	matcher := mocks.NewMockStyleMatcher(t)
 
-	return service.NewItemService(store, photos, rembg, analyzer, matcher), store, photos, rembg, analyzer
+	return service.NewItemService(logger, store, photos, rembg, analyzer, matcher), store, photos, rembg, analyzer
 }
 
 func TestItemService_CreateItem(t *testing.T) {
@@ -234,6 +237,33 @@ func TestItemService_UpdateItem(t *testing.T) {
 		assert.Equal(t, "A nice shirt", result.Description)
 	})
 
+	t.Run("should overwrite image url when provided", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := context.Background()
+		svc, store, _, _, _ := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+		itemID := uuid.Must(uuid.NewV7())
+
+		store.On("UpdateItem", mock.Anything, mock.MatchedBy(func(p db.UpdateItemParams) bool {
+			return p.ImageUrl.String == "/images/items/new.png"
+		})).Return(db.Item{
+			ID:       itemID,
+			UserID:   userID,
+			Name:     "Shirt",
+			ImageUrl: pgtype.Text{String: "/images/items/new.png", Valid: true},
+		}, nil)
+
+		result, err := svc.UpdateItem(ctx, itemID, service.UpdateItemInput{
+			Name:     "Shirt",
+			Category: "Tops",
+			ImageURL: "/images/items/new.png",
+		})
+
+		require.NoError(t, err)
+		assert.Equal(t, "/images/items/new.png", result.ImageURL)
+	})
+
 	t.Run("should return error when store fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -416,7 +446,7 @@ func TestItemService_UploadManual(t *testing.T) {
 		t.Parallel()
 
 		ctx := context.Background()
-		svc, store, photos, _, _ := newTestItemService(t)
+		svc, store, photos, rembg, _ := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
@@ -430,7 +460,11 @@ func TestItemService_UploadManual(t *testing.T) {
 		}, nil)
 
 		photos.On("UploadImage", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-			Return(nil)
+			Return(nil).Twice()
+
+		rembg.On("RemoveBackground", mock.Anything, mock.Anything).Return([]byte("clean"), nil)
+
+		photos.On("DeleteImage", mock.Anything, mock.Anything).Return(nil).Maybe()
 
 		store.On("UpdateItem", mock.Anything, mock.AnythingOfType("db.UpdateItemParams")).Return(db.Item{
 			ID:       itemID,
@@ -469,14 +503,7 @@ func TestItemService_UploadManual(t *testing.T) {
 		photos.On("UploadImage", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 			Return(errors.New("upload failed"))
 
-		store.On("UpdateItem", mock.Anything, mock.MatchedBy(func(p db.UpdateItemParams) bool {
-			return p.ImageUrl.String == ""
-		})).Return(db.Item{
-			ID:       itemID,
-			UserID:   userID,
-			Name:     "Shirt",
-			Category: "Tops",
-		}, nil)
+		store.On("DeleteItem", mock.Anything, itemID).Return(nil)
 
 		result, err := svc.UploadManual(ctx, userID, service.UploadManualInput{
 			Name:      "Shirt",
@@ -484,16 +511,16 @@ func TestItemService_UploadManual(t *testing.T) {
 			ImageData: testPNG,
 		})
 
-		require.NoError(t, err)
-		assert.Equal(t, "Shirt", result.Name)
-		assert.Equal(t, "", result.ImageURL)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "upload image")
+		_ = result
 	})
 
 	t.Run("should fall back to raw bytes when process image fails", func(t *testing.T) {
 		t.Parallel()
 
 		ctx := context.Background()
-		svc, store, photos, _, _ := newTestItemService(t)
+		svc, store, photos, rembg, _ := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
@@ -508,6 +535,8 @@ func TestItemService_UploadManual(t *testing.T) {
 
 		photos.On("UploadImage", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 			Return(nil)
+
+		rembg.On("RemoveBackground", mock.Anything, mock.Anything).Return(nil, errors.New("rembg failed"))
 
 		store.On("UpdateItem", mock.Anything, mock.AnythingOfType("db.UpdateItemParams")).Return(db.Item{
 			ID:       itemID,

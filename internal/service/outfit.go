@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"gothreads/internal/service/ai"
 	"gothreads/internal/store/db"
 )
 
@@ -30,15 +32,23 @@ type ItemLister interface {
 	ListItems(ctx context.Context) ([]db.Item, error)
 }
 
-type OutfitService struct {
-	store     OutfitStore
-	itemLister ItemLister
+type OutfitSuggester interface {
+	SuggestOutfit(ctx context.Context, occasion string, items []ai.ItemSummary) (ai.OutfitSuggestion, error)
 }
 
-func NewOutfitService(store OutfitStore, itemLister ItemLister) *OutfitService {
+type OutfitService struct {
+	logger     *slog.Logger
+	store      OutfitStore
+	itemLister ItemLister
+	suggester  OutfitSuggester
+}
+
+func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLister, suggester OutfitSuggester) *OutfitService {
 	return &OutfitService{
-		store:     store,
+		logger:     logger,
+		store:      store,
 		itemLister: itemLister,
+		suggester:  suggester,
 	}
 }
 
@@ -142,6 +152,44 @@ func (s *OutfitService) ListItemsForBuilder(ctx context.Context) ([]db.Item, err
 		return nil, fmt.Errorf("list items for builder: %w", err)
 	}
 	return items, nil
+}
+
+func (s *OutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.OutfitSuggestion, error) {
+	s.logger.DebugContext(ctx, "ai outfit suggestion started", "occasion", occasion)
+
+	items, err := s.itemLister.ListItems(ctx)
+	if err != nil {
+		return ai.OutfitSuggestion{}, fmt.Errorf("list items for suggestion: %w", err)
+	}
+
+	summaries := make([]ai.ItemSummary, len(items))
+	for i, item := range items {
+		color := ""
+		imageURL := ""
+		if item.Color.Valid {
+			color = item.Color.String
+		}
+		if item.ImageUrl.Valid {
+			imageURL = item.ImageUrl.String
+		}
+		summaries[i] = ai.ItemSummary{
+			ID:       item.ID.String(),
+			Name:     item.Name,
+			Category: item.Category,
+			Color:    color,
+			ImageURL: imageURL,
+		}
+	}
+
+	s.logger.DebugContext(ctx, "ai generating outfit suggestion", "item_count", len(summaries), "occasion", occasion)
+	result, err := s.suggester.SuggestOutfit(ctx, occasion, summaries)
+	if err != nil {
+		s.logger.WarnContext(ctx, "ai outfit suggestion failed", "error", err, "occasion", occasion)
+		return ai.OutfitSuggestion{}, err
+	}
+
+	s.logger.DebugContext(ctx, "ai outfit suggestion complete", "suggested_items", len(result.Items))
+	return result, nil
 }
 
 func toOutfit(o db.Outfit, items []db.Item) Outfit {

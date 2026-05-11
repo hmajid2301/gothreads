@@ -31,8 +31,8 @@ func setupOutfitIntegration(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service
 	queries := db.New(pool)
 	itemStore := store.NewItemStore(queries)
 
-	outfitService := service.NewOutfitService(queries, itemStore)
-	itemService := service.NewItemService(itemStore, nil, nil, nil, nil)
+	outfitService := service.NewOutfitService(logger, queries, itemStore, nil)
+	itemService := service.NewItemService(logger, itemStore, nil, nil, nil, nil)
 
 	teardown := func() {
 		pool.Close()

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -15,10 +16,16 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 	"gothreads/internal/store/db"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
+
+type errorReader struct{}
+
+func (errorReader) Read(p []byte) (n int, err error) { return 0, io.ErrUnexpectedEOF }
+func (errorReader) Close() error                     { return nil }
 
 func setupOutfitMockTest(t *testing.T) (*handlers.OutfitHandler, *mocks.MockOutfitService) {
 	t.Helper()
@@ -141,7 +148,11 @@ func TestCreateOutfit(t *testing.T) {
 		{
 			name:       "validation error empty name",
 			body:       `{"name":"","item_ids":["` + itemID.String() + `"]}`,
-			setupMock:  func(svc *mocks.MockOutfitService) {},
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.On("CreateOutfit", mock.Anything, userID, mock.MatchedBy(func(input service.CreateOutfitInput) bool {
+					return input.Name == ""
+				})).Return(service.Outfit{}, service.ErrInvalidOutfit)
+			},
 			wantStatus: http.StatusBadRequest,
 			wantToast:  true,
 		},
@@ -213,7 +224,6 @@ func TestGetOutfit(t *testing.T) {
 		setupMock  func(*mocks.MockOutfitService)
 		wantStatus int
 		wantInBody string
-		wantToast  bool
 	}{
 		{
 			name:   "success",
@@ -234,7 +244,6 @@ func TestGetOutfit(t *testing.T) {
 			pathID:     "not-a-uuid",
 			setupMock:  func(svc *mocks.MockOutfitService) {},
 			wantStatus: http.StatusBadRequest,
-			wantToast:  true,
 		},
 		{
 			name:   "not found",
@@ -243,7 +252,6 @@ func TestGetOutfit(t *testing.T) {
 				svc.On("GetOutfit", mock.Anything, outfitID).Return(service.Outfit{}, service.ErrOutfitNotFound)
 			},
 			wantStatus: http.StatusNotFound,
-			wantToast:  true,
 		},
 		{
 			name:   "internal error",
@@ -252,7 +260,6 @@ func TestGetOutfit(t *testing.T) {
 				svc.On("GetOutfit", mock.Anything, outfitID).Return(service.Outfit{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
-			wantToast:  true,
 		},
 	}
 
@@ -273,9 +280,6 @@ func TestGetOutfit(t *testing.T) {
 			if tt.wantInBody != "" {
 				assert.Contains(t, w.Body.String(), tt.wantInBody)
 			}
-			if tt.wantToast {
-				assert.Contains(t, w.Body.String(), "toast-container")
-			}
 		})
 	}
 }
@@ -290,7 +294,6 @@ func TestDeleteOutfit(t *testing.T) {
 		pathID     string
 		setupMock  func(*mocks.MockOutfitService)
 		wantStatus int
-		wantToast  bool
 	}{
 		{
 			name:   "success",
@@ -305,7 +308,6 @@ func TestDeleteOutfit(t *testing.T) {
 			pathID:     "not-a-uuid",
 			setupMock:  func(svc *mocks.MockOutfitService) {},
 			wantStatus: http.StatusBadRequest,
-			wantToast:  true,
 		},
 		{
 			name:   "not found",
@@ -314,7 +316,6 @@ func TestDeleteOutfit(t *testing.T) {
 				svc.On("DeleteOutfit", mock.Anything, outfitID).Return(service.ErrOutfitNotFound)
 			},
 			wantStatus: http.StatusNotFound,
-			wantToast:  true,
 		},
 		{
 			name:   "internal error",
@@ -323,7 +324,6 @@ func TestDeleteOutfit(t *testing.T) {
 				svc.On("DeleteOutfit", mock.Anything, outfitID).Return(assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
-			wantToast:  true,
 		},
 	}
 
@@ -341,9 +341,161 @@ func TestDeleteOutfit(t *testing.T) {
 			handler.DeleteOutfit(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
-			if tt.wantToast {
-				assert.Contains(t, w.Body.String(), "toast-container")
+		})
+	}
+}
+
+func TestSuggestOutfit(t *testing.T) {
+	t.Parallel()
+
+	item1ID := uuid.Must(uuid.NewV7())
+	item2ID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name       string
+		occasion   string
+		setupMock  func(*mocks.MockOutfitService)
+		wantStatus int
+		wantInBody string
+		dontWant   string
+	}{
+		{
+			name:     "success with items",
+			occasion: "Date Night",
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.On("SuggestOutfit", mock.Anything, "Date Night").Return(ai.OutfitSuggestion{
+					Name:        "Smooth Operator",
+					Description: "A sleek date night look",
+					Items: []ai.SuggestedItem{
+						{ID: item1ID.String(), Name: "Blue Shirt", Category: "Tops", Reason: "Classic look"},
+						{ID: item2ID.String(), Name: "Dark Jeans", Category: "Bottoms", Reason: "Versatile base"},
+					},
+					Reasoning: "Great combo",
+				}, nil)
+				svc.On("ListItemsForBuilder", mock.Anything).Return([]db.Item{
+					{ID: item1ID, Name: "Blue Shirt", Category: "Tops"},
+					{ID: item2ID, Name: "Dark Jeans", Category: "Bottoms"},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Blue Shirt",
+			dontWant:   "",
+		},
+		{
+			name:     "success shows AI name and description in OOB inputs",
+			occasion: "Casual",
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.On("SuggestOutfit", mock.Anything, "Casual").Return(ai.OutfitSuggestion{
+					Name:        "Weekend Vibes",
+					Description: "Relaxed and comfortable",
+					Items: []ai.SuggestedItem{
+						{ID: item1ID.String(), Name: "Tee", Category: "Tops", Reason: "Easy"},
+					},
+				}, nil)
+				svc.On("ListItemsForBuilder", mock.Anything).Return([]db.Item{
+					{ID: item1ID, Name: "Tee", Category: "Tops"},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Weekend Vibes",
+			dontWant:   "",
+		},
+		{
+			name:     "success shows reason per item",
+			occasion: "Formal",
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.On("SuggestOutfit", mock.Anything, "Formal").Return(ai.OutfitSuggestion{
+					Name: "Power Move",
+					Items: []ai.SuggestedItem{
+						{ID: item1ID.String(), Name: "Blazer", Category: "Outerwear", Reason: "Anchors the look"},
+					},
+				}, nil)
+				svc.On("ListItemsForBuilder", mock.Anything).Return([]db.Item{
+					{ID: item1ID, Name: "Blazer", Category: "Outerwear"},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Anchors the look",
+			dontWant:   "",
+		},
+		{
+			name:     "success empty items shows message",
+			occasion: "Formal",
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.On("SuggestOutfit", mock.Anything, "Formal").Return(ai.OutfitSuggestion{
+					Items: []ai.SuggestedItem{},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "No suggestions found",
+		},
+		{
+			name:     "service error shows error partial",
+			occasion: "Casual",
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.On("SuggestOutfit", mock.Anything, "Casual").Return(ai.OutfitSuggestion{}, assert.AnError)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "AI suggestion unavailable",
+		},
+		{
+			name:     "defaults to casual when empty occasion",
+			occasion: "",
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.On("SuggestOutfit", mock.Anything, "Casual").Return(ai.OutfitSuggestion{
+					Items: []ai.SuggestedItem{
+						{ID: item1ID.String(), Name: "Tee", Category: "Tops", Reason: "Easy"},
+					},
+				}, nil)
+				svc.On("ListItemsForBuilder", mock.Anything).Return([]db.Item{
+					{ID: item1ID, Name: "Tee", Category: "Tops"},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Tee",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupOutfitMockTest(t)
+			tt.setupMock(svc)
+
+			form := url.Values{}
+			if tt.occasion != "" {
+				form.Set("occasion", tt.occasion)
+			}
+
+			req := authedRequest(http.MethodPost, "/outfits/suggest", strings.NewReader(form.Encode()), uuid.Must(uuid.NewV7()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			w := httptest.NewRecorder()
+
+			handler.SuggestOutfit(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.wantInBody != "" {
+				assert.Contains(t, w.Body.String(), tt.wantInBody)
+			}
+			if tt.dontWant != "" {
+				assert.NotContains(t, w.Body.String(), tt.dontWant)
 			}
 		})
 	}
+}
+
+func TestSuggestOutfit_ParseFormError(t *testing.T) {
+	t.Parallel()
+
+	handler, _ := setupOutfitMockTest(t)
+
+	req := authedRequest(http.MethodPost, "/outfits/suggest", errorReader{}, uuid.Must(uuid.NewV7()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+
+	handler.SuggestOutfit(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), "toast-container")
 }

@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"log/slog"
+	"os"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -68,12 +70,13 @@ func Test_uploadCleanImage(t *testing.T) {
 	t.Run("should delete raw key when clean key differs", func(t *testing.T) {
 		t.Parallel()
 
+		logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
 		store := mocks.NewMockItemStore(t)
 		uploader := mocks.NewMockUploader(t)
 		rembg := mocks.NewMockBgRemover(t)
 		analyzer := mocks.NewMockImageDescriber(t)
 		matcher := mocks.NewMockStyleMatcher(t)
-		svc := NewItemService(store, uploader, rembg, analyzer, matcher)
+		svc := NewItemService(logger, store, uploader, rembg, analyzer, matcher)
 
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())

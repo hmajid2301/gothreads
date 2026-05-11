@@ -42,9 +42,9 @@ func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.ItemS
 	s3Client, err := s3.NewS3Client(conf.S3, logger)
 	require.NoError(t, err)
 
-	ollamaClient := ai.NewOllamaClient("http://localhost:11434", "llama3.2-vision", "llama3.2", logger)
+	aiClient := ai.NewAIClient("http://localhost:5800", "llama3.2-vision", "llama3.2", logger)
 	rembgClient := ai.NewRembgClient("http://localhost:5001")
-	itemService := service.NewItemService(itemStore, s3Client, rembgClient, ollamaClient, ollamaClient)
+	itemService := service.NewItemService(logger, itemStore, s3Client, rembgClient, aiClient, aiClient)
 
 	teardown := func() {
 		pool.Close()

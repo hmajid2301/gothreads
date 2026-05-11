@@ -1,7 +1,6 @@
 package pages
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"gothreads/internal/store/db"
@@ -9,187 +8,211 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-type builderItem struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
-	ImageURL string `json:"imageUrl"`
-}
-
 templ OutfitBuilder(items []db.Item) {
 	@layouts.Base("New Outfit", "outfits") {
-		<script>
-			function outfitBuilder(initialItems) {
-				return {
-					name: '',
-					description: '',
-					items: initialItems,
-					selected: [],
-					toggleItem(id) {
-						var idx = this.selected.indexOf(id);
-						if (idx === -1) { this.selected.push(id); }
-						else { this.selected.splice(idx, 1); }
-					},
-					isSelected(id) { return this.selected.indexOf(id) !== -1; },
-					selectedItems() {
-						var self = this;
-						return this.items.filter(function(i) { return self.isSelected(i.id); });
-					},
-					canSubmit() { return this.name.trim() !== '' && this.selected.length > 0; },
-					submit() {
-						if (!this.canSubmit()) return;
-						var payload = { name: this.name, description: this.description, item_ids: this.selected };
-						fetch('/outfits', {
-							method: 'POST',
-							headers: { 'Content-Type': 'application/json' },
-							body: JSON.stringify(payload)
-						}).then(function(r) {
-							if (r.ok) {
-								var redirect = r.headers.get('HX-Redirect');
-								if (redirect) { window.location.href = redirect; }
-							} else { return r.text(); }
-						});
-					}
-				};
-			}
-		</script>
-		<div x-data={ fmt.Sprintf("outfitBuilder(%s)", builderItemsJSON(items)) }>
-			<div class="flex gap-4 items-center mb-6">
-				<a href="/outfits" class="flex justify-center items-center w-10 h-10 rounded-xl border border-border bg-card text-text hover:bg-surface">
-					←
-				</a>
-				<h1 class="text-2xl font-bold text-text">Build Outfit</h1>
-			</div>
-			<div class="grid gap-6 lg:grid-cols-2">
-				<div>
+		<form hx-post="/outfits" hx-target="#toast-container" hx-swap="innerHTML" class="grid gap-6 lg:grid-cols-2">
+			<div>
+				<div class="flex gap-4 items-center mb-6">
+					<a href="/outfits" class="flex justify-center items-center w-10 h-10 rounded-xl border border-border bg-card text-text hover:bg-surface">
+						←
+					</a>
+					<h1 class="text-2xl font-bold text-text">Build Outfit</h1>
+				</div>
+				@components.Card() {
+					<h2 class="mb-1 text-lg font-semibold text-text">Details</h2>
+					<p class="mb-4 text-xs text-muted">Give your outfit a name and optional description.</p>
+					<div class="flex flex-col gap-4">
+						<div>
+							<label class="block mb-1.5 text-xs font-medium text-muted">Name</label>
+							<input
+								type="text"
+								id="outfit-name"
+								name="name"
+								placeholder="e.g. Weekend Casual"
+								class="py-2.5 px-4 w-full text-sm rounded-xl border focus:outline-none border-border bg-surface text-text focus:border-primary"
+							/>
+						</div>
+						<div>
+							<label class="block mb-1.5 text-xs font-medium text-muted">Description</label>
+							<textarea
+								id="outfit-description"
+								name="description"
+								placeholder="What's the vibe?"
+								rows="3"
+								class="py-2.5 px-4 w-full text-sm rounded-xl border resize-none focus:outline-none border-border bg-surface text-text focus:border-primary"
+							></textarea>
+						</div>
+					</div>
+				}
+				<div class="mt-4" id="selected-items">
 					@components.Card() {
-						<h2 class="mb-1 text-lg font-semibold text-text">Details</h2>
-						<p class="mb-4 text-xs text-muted">Give your outfit a name and optional description.</p>
-						<div class="flex flex-col gap-4">
-							<div>
-								<label class="block mb-1.5 text-xs font-medium text-muted">Name</label>
-								<input
-									type="text"
-									x-model="name"
-									placeholder="e.g. Weekend Casual"
-									class="py-2.5 px-4 w-full text-sm rounded-xl border focus:outline-none border-border bg-surface text-text focus:border-primary"
-								/>
-							</div>
-							<div>
-								<label class="block mb-1.5 text-xs font-medium text-muted">Description</label>
-								<textarea
-									x-model="description"
-									placeholder="What's the vibe?"
-									rows="3"
-									class="py-2.5 px-4 w-full text-sm rounded-xl border resize-none focus:outline-none border-border bg-surface text-text focus:border-primary"
-								></textarea>
-							</div>
+						<h2 class="mb-1 text-lg font-semibold text-text">Selected Items</h2>
+						<p class="mb-4 text-xs text-muted">Click items on the right to select them.</p>
+						<div id="selected-items-list">
+							<p class="py-4 text-sm text-center text-muted">No items selected yet.</p>
 						</div>
 					}
-					<div class="mt-4">
-						@components.Card() {
-							<h2 class="mb-1 text-lg font-semibold text-text">Selected Items</h2>
-							<p class="mb-4 text-xs text-muted">
-								<span x-text="selectedItems().length"></span> items selected
-							</p>
-							<div x-show="selectedItems().length === 0" x-cloak class="py-8 text-center">
-								<p class="text-sm text-muted">Pick items from the right to build your outfit.</p>
-							</div>
-							<div x-show="selectedItems().length > 0" class="flex flex-col gap-2">
-								<template x-for="item in selectedItems()" :key="item.id">
-									<div class="flex gap-3 items-center p-2 rounded-xl border border-border bg-surface">
-										<img
-											x-show="item.imageUrl"
-											:src="item.imageUrl"
-											class="object-cover w-10 h-10 rounded-lg"
-										/>
-										<div x-show="!item.imageUrl" class="flex justify-center items-center w-10 h-10 text-lg rounded-lg bg-card">
-											<span x-text="categoryEmoji(item.category)"></span>
-										</div>
-										<div class="flex-1 min-w-0">
-											<p class="text-sm font-medium text-text truncate" x-text="item.name"></p>
-											<p class="text-xs text-muted" x-text="item.category"></p>
-										</div>
-										<button
-											@click="toggleItem(item.id)"
-											class="flex justify-center items-center w-7 h-7 rounded-lg cursor-pointer hover:text-red-500 hover:bg-red-50 text-muted"
-										>
-											✕
-										</button>
-									</div>
-								</template>
-							</div>
-						}
-					</div>
-					<button
-						@click="submit()"
-						:disabled="!canSubmit()"
-						class="inline-flex gap-2 justify-center items-center py-3 px-8 mt-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 disabled:opacity-50 disabled:cursor-not-allowed bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
-					>
-						Create Outfit
-					</button>
 				</div>
-				<div>
-					<h2 class="mb-3 text-lg font-semibold text-text">Your Wardrobe</h2>
-					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-						for _, item := range items {
-							@builderItemCard(item)
-						}
+				<button
+					type="submit"
+					class="inline-flex gap-2 justify-center items-center py-3 px-8 mt-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
+				>
+					Create Outfit
+				</button>
+			</div>
+			<div>
+				<h2 class="mb-3 text-lg font-semibold text-text">Your Wardrobe</h2>
+				@components.Card() {
+					<h3 class="mb-2 text-sm font-semibold text-text">Dress with AI</h3>
+					<p class="mb-3 text-xs text-muted">Let AI pick a complete outfit for you.</p>
+					<div class="flex gap-2 items-end">
+						<div class="flex-1">
+							<label class="block mb-1.5 text-xs font-medium text-muted">Occasion</label>
+							<select
+								name="occasion"
+								class="py-2 px-3 w-full text-sm rounded-xl border focus:outline-none border-border bg-surface text-text focus:border-primary"
+							>
+								<option value="Casual">Casual</option>
+								<option value="Business Casual">Business Casual</option>
+								<option value="Date Night">Date Night</option>
+								<option value="Formal">Formal</option>
+								<option value="Athletic">Athletic</option>
+								<option value="Weekend">Weekend</option>
+								<option value="Travel">Travel</option>
+							</select>
+						</div>
+						<button
+							hx-post="/outfits/suggest"
+							hx-target="#selected-items"
+							hx-swap="innerHTML"
+							hx-include="[name='occasion']"
+							hx-indicator="#ai-spinner"
+							type="button"
+							class="py-2 px-4 text-xs font-semibold text-white rounded-full cursor-pointer bg-primary hover:bg-primary-hover"
+						>
+							Dress with AI
+						</button>
 					</div>
+					<div id="ai-spinner" class="hidden py-4 text-center htmx-indicator">
+						<svg class="inline w-5 h-5 animate-spin text-primary" viewBox="0 0 24 24" fill="none">
+							<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+							<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+						</svg>
+						<p class="mt-1 text-xs text-muted">AI thinking...</p>
+					</div>
+				}
+				<div class="grid gap-3 mt-4 sm:grid-cols-2">
+					for _, item := range items {
+						@builderItemCard(item)
+					}
 				</div>
 			</div>
-		</div>
+		</form>
 	}
 }
 
 templ builderItemCard(item db.Item) {
 	<button
-		@click={ fmt.Sprintf("toggleItem('%s')", item.ID.String()) }
-		:class={ fmt.Sprintf("isSelected('%s') ? 'border-primary ring-2 ring-primary/30' : 'border-border'", item.ID.String()) }
-		class="overflow-hidden text-left rounded-2xl border-2 transition-all duration-200 ease-out cursor-pointer bg-card shadow-card hover:shadow-card-hover"
+		type="button"
+		hx-post={ fmt.Sprintf("/outfits/toggle-item?id=%s", item.ID.String()) }
+		hx-target="#selected-items-list"
+		hx-swap="innerHTML"
+		class="overflow-hidden text-left rounded-2xl border-2 transition-all duration-200 ease-out cursor-pointer bg-card shadow-card border-border hover:shadow-card-hover"
 	>
-		<div class="overflow-hidden relative w-full aspect-square bg-surface">
+		<div class="relative w-full aspect-square bg-surface">
 			if item.ImageUrl.Valid && item.ImageUrl.String != "" {
 				<img
 					src={ item.ImageUrl.String }
 					alt={ item.Name }
-					loading="lazy"
 					class="object-cover w-full h-full"
 				/>
 			} else {
-				<div class="flex flex-col justify-center items-center w-full h-full">
-					<span class="text-3xl opacity-30">{ categoryEmoji(item.Category) }</span>
-				</div>
+				<div class="flex justify-center items-center w-full h-full text-3xl">🛍️</div>
 			}
-			<div
-				x-show={ fmt.Sprintf("isSelected('%s')", item.ID.String()) }
-				x-cloak
-				class="flex absolute inset-0 justify-center items-center bg-primary/20"
-			>
-				<span class="flex justify-center items-center w-8 h-8 text-lg text-white rounded-full bg-primary">✓</span>
-			</div>
 		</div>
-		<div class="p-2">
-			<p class="text-xs font-medium text-text truncate">{ item.Name }</p>
-			<p class="text-[0.65rem] text-muted">{ item.Category }</p>
+		<div class="p-3">
+			<p class="text-sm font-medium text-text truncate">{ item.Name }</p>
+			<p class="text-xs text-muted">{ item.Category }</p>
 		</div>
 	</button>
 }
 
-func builderItemsJSON(items []db.Item) string {
-	data := make([]builderItem, len(items))
-	for i, item := range items {
-		imgURL := ""
-		if item.ImageUrl.Valid {
-			imgURL = item.ImageUrl.String
+templ SelectedItemCard(item db.Item) {
+	@selectedItemCardInner(item, "")
+}
+
+templ selectedItemCardInner(item db.Item, reason string) {
+	<div id={ fmt.Sprintf("item-%s", item.ID.String()) } class="flex gap-3 items-center p-2 rounded-xl border border-border bg-surface">
+		<input type="hidden" name="item_ids" value={ item.ID.String() }/>
+		if item.ImageUrl.Valid && item.ImageUrl.String != "" {
+			<img
+				src={ item.ImageUrl.String }
+				alt={ item.Name }
+				class="object-cover w-10 h-10 rounded-lg"
+			/>
+		} else {
+			<div class="flex justify-center items-center w-10 h-10 text-lg rounded-lg bg-card">
+				🛍️
+			</div>
 		}
-		data[i] = builderItem{
-			ID:       item.ID.String(),
-			Name:     item.Name,
-			Category: item.Category,
-			ImageURL: imgURL,
+		<div class="flex-1 min-w-0">
+			<p class="text-sm font-medium text-text truncate">{ item.Name }</p>
+			<p class="text-xs text-muted">{ item.Category }</p>
+			if reason != "" {
+				<p class="mt-0.5 text-xs italic text-muted/70">{ reason }</p>
+			}
+		</div>
+		<button
+			type="button"
+			hx-delete={ fmt.Sprintf("/outfits/selected-item/%s", item.ID.String()) }
+			hx-target={ fmt.Sprintf("#item-%s", item.ID.String()) }
+			hx-swap="outerHTML"
+			class="flex justify-center items-center w-7 h-7 rounded-lg cursor-pointer hover:text-red-500 hover:bg-red-50 text-muted"
+		>
+			✕
+		</button>
+	</div>
+}
+
+templ SelectedItemsSection(items []db.Item, name string, description string, reasons map[string]string) {
+	@components.Card() {
+		<h2 class="mb-1 text-lg font-semibold text-text">Selected Items</h2>
+		if name != "" {
+			<p class="mb-2 text-xs font-medium text-primary">"{ name }"</p>
 		}
+		<p class="mb-4 text-xs text-muted">Click items on the right to select them.</p>
+		<div id="selected-items-list" class="flex flex-col gap-2">
+			if len(items) == 0 {
+				<p class="py-4 text-sm text-center text-muted">No items selected yet.</p>
+			} else {
+				for _, item := range items {
+					@selectedItemCardInner(item, reasons[item.ID.String()])
+				}
+			}
+		</div>
 	}
-	b, _ := json.Marshal(data)
-	return string(b)
+	<input
+		type="text"
+		id="outfit-name"
+		name="name"
+		placeholder="e.g. Weekend Casual"
+		value={ name }
+		hx-swap-oob="true"
+		class="py-2.5 px-4 w-full text-sm rounded-xl border focus:outline-none border-border bg-surface text-text focus:border-primary"
+	/>
+	<textarea
+		id="outfit-description"
+		name="description"
+		placeholder="What's the vibe?"
+		rows="3"
+		hx-swap-oob="true"
+		class="py-2.5 px-4 w-full text-sm rounded-xl border resize-none focus:outline-none border-border bg-surface text-text focus:border-primary"
+	>{ description }</textarea>
+}
+
+templ AISuggestionError(message string) {
+	<div class="p-4 rounded-xl border border-border bg-surface">
+		<h3 class="mb-2 text-sm font-semibold text-text">AI Suggestion</h3>
+		<p class="text-xs text-muted">{ message }</p>
+	</div>
 }

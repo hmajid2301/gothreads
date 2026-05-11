@@ -89,6 +89,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	router.HandleFunc("GET /auth/login", s.handlers.Auth.Login)
 	router.HandleFunc("GET /callback", s.handlers.Auth.Callback)
 	router.HandleFunc("GET /logout", s.handlers.Auth.Logout)
+	router.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
 
 	router.HandleFunc("GET /images/{key...}", s.handleImageProxy)
 
@@ -111,8 +114,10 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /outfits", s.handlers.Outfit.ShowOutfits)
 	authed.HandleFunc("GET /outfits/new", s.handlers.Outfit.ShowOutfitBuilder)
 	authed.HandleFunc("POST /outfits", s.handlers.Outfit.CreateOutfit)
+	authed.HandleFunc("POST /outfits/toggle-item", s.handlers.Outfit.ToggleItem)
 	authed.HandleFunc("GET /outfits/{id}", s.handlers.Outfit.GetOutfit)
 	authed.HandleFunc("DELETE /outfits/{id}", s.handlers.Outfit.DeleteOutfit)
+	authed.HandleFunc("POST /outfits/suggest", s.handlers.Outfit.SuggestOutfit)
 
 	return recoveryMW.Middleware(loggingMW.Middleware(router))
 }

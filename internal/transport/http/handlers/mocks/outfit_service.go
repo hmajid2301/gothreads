@@ -7,6 +7,7 @@ package mocks
 import (
 	"context"
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 	"gothreads/internal/store/db"
 
 	"github.com/gofrs/uuid/v5"
@@ -355,6 +356,72 @@ func (_c *MockOutfitService_ListOutfits_Call) Return(outfits []service.Outfit, e
 }
 
 func (_c *MockOutfitService_ListOutfits_Call) RunAndReturn(run func(ctx context.Context) ([]service.Outfit, error)) *MockOutfitService_ListOutfits_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SuggestOutfit provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.OutfitSuggestion, error) {
+	ret := _mock.Called(ctx, occasion)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SuggestOutfit")
+	}
+
+	var r0 ai.OutfitSuggestion
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (ai.OutfitSuggestion, error)); ok {
+		return returnFunc(ctx, occasion)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ai.OutfitSuggestion); ok {
+		r0 = returnFunc(ctx, occasion)
+	} else {
+		r0 = ret.Get(0).(ai.OutfitSuggestion)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, occasion)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_SuggestOutfit_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SuggestOutfit'
+type MockOutfitService_SuggestOutfit_Call struct {
+	*mock.Call
+}
+
+// SuggestOutfit is a helper method to define mock.On call
+//   - ctx context.Context
+//   - occasion string
+func (_e *MockOutfitService_Expecter) SuggestOutfit(ctx interface{}, occasion interface{}) *MockOutfitService_SuggestOutfit_Call {
+	return &MockOutfitService_SuggestOutfit_Call{Call: _e.mock.On("SuggestOutfit", ctx, occasion)}
+}
+
+func (_c *MockOutfitService_SuggestOutfit_Call) Run(run func(ctx context.Context, occasion string)) *MockOutfitService_SuggestOutfit_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_SuggestOutfit_Call) Return(outfitSuggestion ai.OutfitSuggestion, err error) *MockOutfitService_SuggestOutfit_Call {
+	_c.Call.Return(outfitSuggestion, err)
+	return _c
+}
+
+func (_c *MockOutfitService_SuggestOutfit_Call) RunAndReturn(run func(ctx context.Context, occasion string) (ai.OutfitSuggestion, error)) *MockOutfitService_SuggestOutfit_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -153,7 +153,7 @@ func EditItem(item service.Item, aiSource bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" hx-target=\"body\" hx-swap=\"none\" hx-ext=\"ignore:json-enc\"><div class=\"grid grid-cols-2 gap-4\"><div class=\"col-span-2\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" hx-target=\"#toast-container\" hx-swap=\"innerHTML\" hx-ext=\"ignore:json-enc\"><div class=\"grid grid-cols-2 gap-4\"><div class=\"col-span-2\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

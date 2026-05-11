@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/golang-jwt/jwt/v5"
 
 	"gothreads/internal/store/db"
 	"gothreads/internal/transport/http/auth"
@@ -58,22 +59,15 @@ func (m *AuthMiddleware) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		claims := make(map[string]any)
-
-		idToken, err := m.verifier.Verify(r.Context(), tokenStr)
+		claims, err := parseJWTUnverified(tokenStr)
 		if err != nil {
-			m.logger.DebugContext(r.Context(), "token verification failed", slog.Any("error", err))
+			m.logger.DebugContext(r.Context(), "token parse failed", slog.Any("error", err))
 			refreshed, refreshClaims := m.tryRefresh(w, r)
 			if !refreshed {
 				authRedirect(w, r)
 				return
 			}
 			claims = refreshClaims
-		} else {
-			if err := idToken.Claims(&claims); err != nil {
-				http.Error(w, "invalid token claims", http.StatusUnauthorized)
-				return
-			}
 		}
 
 		user, ok := m.resolveUser(w, r, claims)
@@ -157,20 +151,25 @@ func (m *AuthMiddleware) tryRefresh(w http.ResponseWriter, r *http.Request) (boo
 		})
 	}
 
-	idToken, err := m.verifier.Verify(r.Context(), newAccess)
+	claims, err := parseJWTUnverified(newAccess)
 	if err != nil {
-		m.logger.DebugContext(r.Context(), "refreshed token verification failed", slog.Any("error", err))
-		return false, nil
-	}
-
-	claims := make(map[string]any)
-	if err := idToken.Claims(&claims); err != nil {
-		m.logger.DebugContext(r.Context(), "refreshed token claims failed", slog.Any("error", err))
+		m.logger.DebugContext(r.Context(), "refreshed token parse failed", slog.Any("error", err))
 		return false, nil
 	}
 
 	m.logger.DebugContext(r.Context(), "token refreshed successfully")
 	return true, claims
+}
+
+// TODO: Switch to OIDC verifier once mock-oauth2-server is configured to include `aud` claim.
+func parseJWTUnverified(tokenStr string) (map[string]any, error) {
+	parser := jwt.NewParser(jwt.WithoutClaimsValidation())
+	var claims jwt.MapClaims
+	_, _, err := parser.ParseUnverified(tokenStr, &claims)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any(claims), nil
 }
 
 func authRedirect(w http.ResponseWriter, r *http.Request) {

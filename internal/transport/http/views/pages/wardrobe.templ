@@ -94,7 +94,6 @@ templ Wardrobe(items []service.Item) {
 						hx-swap="innerHTML"
 						hx-indicator="#upload-modal-spinner"
 						hx-ext="ignore:json-enc"
-						hx-on::response-error="window.dispatchEvent(new CustomEvent('add-toast', {detail: {message: 'Upload failed. Please try again.', type: 'error'}}))"
 						class="p-5"
 					>
 						// Image upload area - larger

@@ -36,8 +36,8 @@ templ EditItem(item service.Item, aiSource bool) {
 					@components.Card() {
 						<form
 							hx-put={ "/items/" + item.ID.String() }
-							hx-target="body"
-							hx-swap="none"
+							hx-target="#toast-container"
+							hx-swap="innerHTML"
 							hx-ext="ignore:json-enc"
 						>
 							<div class="grid grid-cols-2 gap-4">

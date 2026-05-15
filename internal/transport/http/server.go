@@ -118,6 +118,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /outfits/{id}", s.handlers.Outfit.GetOutfit)
 	authed.HandleFunc("DELETE /outfits/{id}", s.handlers.Outfit.DeleteOutfit)
 	authed.HandleFunc("POST /outfits/suggest", s.handlers.Outfit.SuggestOutfit)
+	authed.HandleFunc("POST /outfits/rate", s.handlers.Outfit.RateOutfit)
 
 	return recoveryMW.Middleware(loggingMW.Middleware(router))
 }

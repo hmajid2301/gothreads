@@ -2,12 +2,14 @@ package handlers_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -17,10 +19,22 @@ import (
 
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 	"gothreads/internal/transport/http/handlers"
 )
+
+type integrationOutfitRater struct{}
+
+func (integrationOutfitRater) RateOutfit(ctx context.Context, items []ai.ItemSummary) (ai.OutfitRating, error) {
+	return ai.OutfitRating{
+		Score:        8,
+		Feedback:     "Integration rater likes this outfit.",
+		Strengths:    []string{"Works well together"},
+		Improvements: []string{"Add an accessory"},
+	}, nil
+}
 
 func setupOutfitIntegration(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.OutfitService, *service.ItemService, func()) {
 	t.Helper()
@@ -31,7 +45,7 @@ func setupOutfitIntegration(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service
 	queries := db.New(pool)
 	itemStore := store.NewItemStore(queries)
 
-	outfitService := service.NewOutfitService(logger, queries, itemStore, nil)
+	outfitService := service.NewOutfitService(logger, queries, itemStore, nil, integrationOutfitRater{})
 	itemService := service.NewItemService(logger, itemStore, nil, nil, nil, nil)
 
 	teardown := func() {
@@ -256,4 +270,35 @@ func TestIntegrationOutfitHandler_ShowOutfitBuilder(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "T-Shirt")
+}
+
+func TestIntegrationOutfitHandler_RateOutfit(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, outfitSvc, itemSvc, teardown := setupOutfitIntegration(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewOutfitHandler(logger, outfitSvc)
+
+	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
+
+	item, err := itemSvc.CreateItem(ctx, userID, service.CreateItemInput{
+		Name:     "Rating Shirt",
+		Category: "Tops",
+	})
+	require.NoError(t, err)
+
+	body := strings.NewReader(fmt.Sprintf("item_ids=%s", item.ID.String()))
+	req := httptest.NewRequest(http.MethodPost, "/outfits/rate", body)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req = req.WithContext(ctx)
+	w := httptest.NewRecorder()
+
+	handler.RateOutfit(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "AI Outfit Rating")
+	assert.Contains(t, w.Body.String(), "Integration rater likes this outfit")
+	assert.Contains(t, w.Body.String(), "Works well together")
 }

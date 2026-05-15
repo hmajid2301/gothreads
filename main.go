@@ -84,7 +84,7 @@ func mainLogic() error {
 
 	itemService := service.NewItemService(logger, itemStore, s3Client, rembgClient, aiClient, aiClient)
 	authService := service.NewAuthService(userStore)
-	outfitService := service.NewOutfitService(logger, queries, itemStore, aiClient)
+	outfitService := service.NewOutfitService(logger, queries, itemStore, aiClient, aiClient)
 
 	oidcProvider, err := oidc.NewProvider(ctx, conf.OAuth.IssuerURL)
 	if err != nil {

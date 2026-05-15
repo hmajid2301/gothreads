@@ -67,6 +67,13 @@ type SuggestedItem struct {
 	Reason   string `json:"reason"`
 }
 
+type OutfitRating struct {
+	Score        int      `json:"score"`
+	Feedback     string   `json:"feedback"`
+	Strengths    []string `json:"strengths"`
+	Improvements []string `json:"improvements"`
+}
+
 type AnalyzeResult struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
@@ -202,6 +209,50 @@ Nothing else after the JSON object.`, occasion, itemList)
 
 	result := parseOutfitSuggestion(responseText)
 	c.logger.DebugContext(ctx, "ai outfit suggestion parsed", "count", len(result.Items))
+
+	return result, nil
+}
+
+func (c *AIClient) RateOutfit(ctx context.Context, items []ItemSummary) (OutfitRating, error) {
+	var itemList strings.Builder
+	for _, item := range items {
+		fmt.Fprintf(&itemList, "- %s (%s, %s)\n", item.Name, item.Category, item.Color)
+	}
+
+	prompt := fmt.Sprintf(`Rate this outfit combination on a scale of 0-10:
+
+ITEMS:
+%s
+
+Consider:
+- Color coordination and harmony
+- Style consistency (formal/casual mix)
+- Seasonal appropriateness
+- Overall aesthetic balance
+
+Respond ONLY with JSON:
+{"score": 8, "feedback": "A well-balanced casual outfit with good color coordination.", "strengths": ["Great color palette", "Versatile pieces"], "improvements": ["Consider adding a layering piece", "Try a contrasting accessory"]}
+
+Provide 2-3 strengths and 2-3 improvements. Score should be 0-10.`, itemList.String())
+
+	params := openai.ChatCompletionNewParams{
+		Model: c.textModel,
+		Messages: []openai.ChatCompletionMessageParamUnion{
+			openai.SystemMessage("You are a helpful fashion consultant and wardrobe assistant. Provide honest, constructive outfit ratings."),
+			openai.UserMessage(prompt),
+		},
+	}
+
+	resp, err := c.client.Chat.Completions.New(ctx, params)
+	if err != nil {
+		return OutfitRating{}, fmt.Errorf("failed to ai chat: %w", err)
+	}
+
+	responseText := resp.Choices[0].Message.Content
+	c.logger.DebugContext(ctx, "ai outfit rating raw response", "model", c.textModel, "response", responseText)
+
+	result := parseOutfitRating(responseText)
+	c.logger.DebugContext(ctx, "ai outfit rating parsed", "score", result.Score)
 
 	return result, nil
 }

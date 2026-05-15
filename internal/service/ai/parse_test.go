@@ -367,3 +367,87 @@ JSON:{"items":[
 	assert.True(t, found["9da7ff79-0e11-4730-93aa-d0347b68ada0"])
 	assert.True(t, found["68f09188-7e65-4f3c-9359-e5f98cc047a6"])
 }
+
+func TestParseOutfitRating(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		input string
+		want  OutfitRating
+	}{
+		{
+			name:  "valid json",
+			input: `{"score": 8, "feedback": "Great combo", "strengths": ["Good colors"], "improvements": ["Add a belt"]}`,
+			want: OutfitRating{
+				Score:        8,
+				Feedback:     "Great combo",
+				Strengths:    []string{"Good colors"},
+				Improvements: []string{"Add a belt"},
+			},
+		},
+		{
+			name:  "code fenced",
+			input: "```json\n{\"score\": 7, \"feedback\": \"Nice\", \"strengths\": [\"A\"], \"improvements\": [\"B\"]}\n```",
+			want: OutfitRating{
+				Score:        7,
+				Feedback:     "Nice",
+				Strengths:    []string{"A"},
+				Improvements: []string{"B"},
+			},
+		},
+		{
+			name:  "no json returns default",
+			input: "I cannot rate this",
+			want:  defaultOutfitRating(),
+		},
+		{
+			name:  "empty string returns default",
+			input: "",
+			want:  defaultOutfitRating(),
+		},
+		{
+			name:  "invalid json returns default",
+			input: "{not valid}",
+			want:  defaultOutfitRating(),
+		},
+		{
+			name:  "null arrays default to empty slices",
+			input: `{"score": 5, "feedback": "ok", "strengths": null, "improvements": null}`,
+			want: OutfitRating{
+				Score:        5,
+				Feedback:     "ok",
+				Strengths:    []string{},
+				Improvements: []string{},
+			},
+		},
+		{
+			name:  "score clamped to 10",
+			input: `{"score": 15, "feedback": "too high", "strengths": [], "improvements": []}`,
+			want: OutfitRating{
+				Score:        10,
+				Feedback:     "too high",
+				Strengths:    []string{},
+				Improvements: []string{},
+			},
+		},
+		{
+			name:  "negative score clamped to 0",
+			input: `{"score": -3, "feedback": "too low", "strengths": [], "improvements": []}`,
+			want: OutfitRating{
+				Score:        0,
+				Feedback:     "too low",
+				Strengths:    []string{},
+				Improvements: []string{},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := parseOutfitRating(tt.input)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

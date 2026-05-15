@@ -36,19 +36,25 @@ type OutfitSuggester interface {
 	SuggestOutfit(ctx context.Context, occasion string, items []ai.ItemSummary) (ai.OutfitSuggestion, error)
 }
 
+type OutfitRater interface {
+	RateOutfit(ctx context.Context, items []ai.ItemSummary) (ai.OutfitRating, error)
+}
+
 type OutfitService struct {
 	logger     *slog.Logger
 	store      OutfitStore
 	itemLister ItemLister
 	suggester  OutfitSuggester
+	rater      OutfitRater
 }
 
-func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLister, suggester OutfitSuggester) *OutfitService {
+func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLister, suggester OutfitSuggester, rater OutfitRater) *OutfitService {
 	return &OutfitService{
 		logger:     logger,
 		store:      store,
 		itemLister: itemLister,
 		suggester:  suggester,
+		rater:      rater,
 	}
 }
 
@@ -189,6 +195,53 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.
 	}
 
 	s.logger.DebugContext(ctx, "ai outfit suggestion complete", "suggested_items", len(result.Items))
+	return result, nil
+}
+
+func (s *OutfitService) RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitRating, error) {
+	s.logger.DebugContext(ctx, "ai outfit rating started", "item_count", len(itemIDs))
+
+	items, err := s.itemLister.ListItems(ctx)
+	if err != nil {
+		return ai.OutfitRating{}, fmt.Errorf("list items for rating: %w", err)
+	}
+
+	// Build a set of selected item IDs
+	selected := make(map[string]bool, len(itemIDs))
+	for _, id := range itemIDs {
+		selected[id.String()] = true
+	}
+
+	// Filter to only the selected items
+	var summaries []ai.ItemSummary
+	for _, item := range items {
+		if !selected[item.ID.String()] {
+			continue
+		}
+		color := ""
+		if item.Color.Valid {
+			color = item.Color.String
+		}
+		summaries = append(summaries, ai.ItemSummary{
+			ID:       item.ID.String(),
+			Name:     item.Name,
+			Category: item.Category,
+			Color:    color,
+		})
+	}
+
+	if len(summaries) == 0 {
+		return ai.OutfitRating{}, fmt.Errorf("no items selected for rating")
+	}
+
+	s.logger.DebugContext(ctx, "ai generating outfit rating", "item_count", len(summaries))
+	result, err := s.rater.RateOutfit(ctx, summaries)
+	if err != nil {
+		s.logger.WarnContext(ctx, "ai outfit rating failed", "error", err)
+		return ai.OutfitRating{}, err
+	}
+
+	s.logger.DebugContext(ctx, "ai outfit rating complete", "score", result.Score)
 	return result, nil
 }
 

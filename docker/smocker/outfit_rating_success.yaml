@@ -1,0 +1,24 @@
+- request:
+    method: POST
+    path: /v1/chat/completions
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {
+        "id": "chatcmpl-rating-test",
+        "object": "chat.completion",
+        "model": "test-text",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"score\":8,\"feedback\":\"Smocker says this is a balanced outfit.\",\"strengths\":[\"Strong color harmony\",\"Clean silhouette\"],\"improvements\":[\"Add a textured accessory\"]}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30}
+      }

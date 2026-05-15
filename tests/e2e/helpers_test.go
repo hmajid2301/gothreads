@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/playwright-community/playwright-go"
@@ -14,7 +15,12 @@ import (
 func waitForAlpine(t *testing.T, page playwright.Page) {
 	t.Helper()
 	_, err := page.WaitForFunction(
-		"() => window.Alpine && document.querySelectorAll('[x-cloak]').length === 0",
+		`() => {
+			if (!window.Alpine) return false;
+			const cloaked = [...document.querySelectorAll('[x-cloak]')];
+			return cloaked.every((el) => !el.isConnected || getComputedStyle(el).display === 'none');
+		}`,
+		nil,
 		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)},
 	)
 	if err != nil {
@@ -24,6 +30,16 @@ func waitForAlpine(t *testing.T, page playwright.Page) {
 
 func mkdirAll(path string) error {
 	return os.MkdirAll(path, 0o755)
+}
+
+func testdataPath(parts ...string) string {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		panic("failed to resolve test file path")
+	}
+	base := filepath.Dir(filepath.Dir(file))
+	all := append([]string{base}, parts...)
+	return filepath.Join(all...)
 }
 
 func gotoAndWait(t *testing.T, page playwright.Page, url string) {
@@ -57,7 +73,7 @@ func interactiveLogin(t *testing.T, page playwright.Page, email string) {
 		Timeout: playwright.Float(15000),
 	}))
 
-	_, err := page.WaitForFunction("() => window.htmx && window.Alpine", playwright.PageWaitForFunctionOptions{
+	_, err := page.WaitForFunction("() => window.htmx && window.Alpine", nil, playwright.PageWaitForFunctionOptions{
 		Timeout: playwright.Float(15000),
 	})
 	require.NoError(t, err, "failed to wait for htmx/alpine after login")

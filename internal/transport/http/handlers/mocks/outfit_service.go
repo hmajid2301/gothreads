@@ -360,6 +360,72 @@ func (_c *MockOutfitService_ListOutfits_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// RateOutfit provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitRating, error) {
+	ret := _mock.Called(ctx, itemIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RateOutfit")
+	}
+
+	var r0 ai.OutfitRating
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) (ai.OutfitRating, error)); ok {
+		return returnFunc(ctx, itemIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ai.OutfitRating); ok {
+		r0 = returnFunc(ctx, itemIDs)
+	} else {
+		r0 = ret.Get(0).(ai.OutfitRating)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, itemIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_RateOutfit_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RateOutfit'
+type MockOutfitService_RateOutfit_Call struct {
+	*mock.Call
+}
+
+// RateOutfit is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemIDs []uuid.UUID
+func (_e *MockOutfitService_Expecter) RateOutfit(ctx interface{}, itemIDs interface{}) *MockOutfitService_RateOutfit_Call {
+	return &MockOutfitService_RateOutfit_Call{Call: _e.mock.On("RateOutfit", ctx, itemIDs)}
+}
+
+func (_c *MockOutfitService_RateOutfit_Call) Run(run func(ctx context.Context, itemIDs []uuid.UUID)) *MockOutfitService_RateOutfit_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_RateOutfit_Call) Return(outfitRating ai.OutfitRating, err error) *MockOutfitService_RateOutfit_Call {
+	_c.Call.Return(outfitRating, err)
+	return _c
+}
+
+func (_c *MockOutfitService_RateOutfit_Call) RunAndReturn(run func(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitRating, error)) *MockOutfitService_RateOutfit_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SuggestOutfit provides a mock function for the type MockOutfitService
 func (_mock *MockOutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.OutfitSuggestion, error) {
 	ret := _mock.Called(ctx, occasion)

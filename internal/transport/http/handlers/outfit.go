@@ -1,12 +1,16 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/go-playground/validator/v10"
@@ -27,6 +31,7 @@ type OutfitService interface {
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
 	ListItemsForBuilder(ctx context.Context) ([]db.Item, error)
 	SuggestOutfit(ctx context.Context, occasion string) (ai.OutfitSuggestion, error)
+	RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitRating, error)
 }
 
 type OutfitHandler struct {
@@ -248,8 +253,119 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Return selected items section directly
-	templ.Handler(pages.SelectedItemsSection(selectedItems, suggestion.Name, suggestion.Description, reasons)).ServeHTTP(w, r)
+	if r.Header.Get("HX-Request") != "true" {
+		templ.Handler(pages.SelectedItemsSection(selectedItems, suggestion.Name, suggestion.Description, reasons)).ServeHTTP(w, r)
+		return
+	}
+
+	// Return JSON for Alpine sync on HTMX requests.
+	w.Header().Set("Content-Type", "application/json")
+	itemIDs := make([]string, len(selectedItems))
+	for i, item := range selectedItems {
+		itemIDs[i] = item.ID.String()
+	}
+	wrapper := map[string]interface{}{
+		"items":       selectedItems,
+		"item_ids":    itemIDs,
+		"name":        suggestion.Name,
+		"description": suggestion.Description,
+		"reasons":     reasons,
+	}
+	if err := json.NewEncoder(w).Encode(wrapper); err != nil {
+		h.logger.ErrorContext(ctx, "failed to encode suggest outfit response", slog.Any("error", err))
+		return
+	}
+}
+
+type rateOutfitRequest struct {
+	ItemIDs any `json:"item_ids"`
+}
+
+func parseItemIDsRequest(r *http.Request) (rateOutfitRequest, error) {
+	var req rateOutfitRequest
+
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return req, fmt.Errorf("read request body: %w", err)
+	}
+
+	contentType := r.Header.Get("Content-Type")
+	switch {
+	case strings.HasPrefix(contentType, "application/json") || (contentType == "" && len(bytes.TrimSpace(body)) > 0 && bytes.TrimSpace(body)[0] == '{'):
+		if err := json.Unmarshal(body, &req); err != nil {
+			return req, fmt.Errorf("decode json body: %w", err)
+		}
+	case strings.HasPrefix(contentType, "multipart/form-data"):
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		if err := r.ParseMultipartForm(32 << 20); err != nil {
+			return req, fmt.Errorf("parse multipart form: %w", err)
+		}
+		req.ItemIDs = r.Form["item_ids"]
+	default:
+		values, err := url.ParseQuery(string(body))
+		if err != nil {
+			return req, fmt.Errorf("parse form body: %w", err)
+		}
+		req.ItemIDs = values["item_ids"]
+	}
+
+	return req, nil
+}
+
+func (h *OutfitHandler) RateOutfit(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	req, err := parseItemIDsRequest(r)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to parse rate outfit request", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+
+	var itemIDStrs []string
+	switch v := req.ItemIDs.(type) {
+	case []interface{}:
+		for _, i := range v {
+			if s, ok := i.(string); ok && s != "" {
+				itemIDStrs = append(itemIDStrs, s)
+			}
+		}
+	case []string:
+		for _, s := range v {
+			if s != "" {
+				itemIDStrs = append(itemIDStrs, s)
+			}
+		}
+	case string:
+		if v != "" {
+			itemIDStrs = []string{v}
+		}
+	}
+
+	h.logger.InfoContext(ctx, "rate outfit request parsed", slog.Any("item_ids", itemIDStrs), slog.Int("item_ids_count", len(itemIDStrs)))
+	if len(itemIDStrs) == 0 {
+		templ.Handler(pages.OutfitRatingError("Select at least one item before rating an outfit.")).ServeHTTP(w, r)
+		return
+	}
+
+	itemIDs := make([]uuid.UUID, 0, len(itemIDStrs))
+	for _, idStr := range itemIDStrs {
+		id, err := uuid.FromString(idStr)
+		if err != nil {
+			templ.Handler(pages.OutfitRatingError("Invalid item selection. Please refresh and try again.")).ServeHTTP(w, r)
+			return
+		}
+		itemIDs = append(itemIDs, id)
+	}
+
+	rating, err := h.service.RateOutfit(ctx, itemIDs)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to rate outfit", slog.Any("error", err))
+		templ.Handler(pages.OutfitRatingError("AI rating unavailable. Please try again.")).ServeHTTP(w, r)
+		return
+	}
+
+	templ.Handler(pages.OutfitRating(rating)).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) ToggleItem(w http.ResponseWriter, r *http.Request) {

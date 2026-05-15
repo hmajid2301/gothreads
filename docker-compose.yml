@@ -117,6 +117,18 @@ services:
           ]
         }
 
+  smocker:
+    image: ghcr.io/smocker-dev/smocker:latest
+    ports:
+      - "9024:8080"
+      - "9025:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8081/version >/dev/null 2>&1 || exit 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
   ollama:
     image: ollama/ollama:latest
     profiles:

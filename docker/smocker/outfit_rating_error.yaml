@@ -1,0 +1,9 @@
+- request:
+    method: POST
+    path: /v1/chat/completions
+  response:
+    status: 500
+    headers:
+      Content-Type: application/json
+    body: >
+      {"error":"model unavailable"}

@@ -31,6 +31,7 @@
             playwright-test
             playwright-driver
             ;
+          playwright-cli = final.callPackage ./nix/playwright-cli.nix { };
         };
         pkgs = import nixpkgs {
           inherit system;
@@ -50,6 +51,7 @@
           go-mockery
 
           playwright-driver
+          playwright-cli
 
           tailwindcss_4
           templ

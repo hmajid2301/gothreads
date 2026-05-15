@@ -108,12 +108,17 @@ tasks:
       GOTHREADS_PLAYWRIGHT_URL: http://localhost:8081
       GOTHREADS_SERVER_PORT: "8081"
     cmds:
+      - docker compose up -d --wait smocker
       - |
-        GOTHREADS_SERVER_PORT=8081 concurrently \
+        SMOCKER_HOST="${GOTHREADS_SMOCKER_HOST:-localhost}"
+        AI_BASE_URL="${GOTHREADS_AI_BASE_URL:-http://${SMOCKER_HOST}:9024}"
+        AI_VISION_MODEL="${GOTHREADS_AI_VISION_MODEL:-test-vision}"
+        AI_TEXT_MODEL="${GOTHREADS_AI_TEXT_MODEL:-test-text}"
+        GOTHREADS_SERVER_PORT=8081 GOTHREADS_AI_BASE_URL="$AI_BASE_URL" GOTHREADS_AI_VISION_MODEL="$AI_VISION_MODEL" GOTHREADS_AI_TEXT_MODEL="$AI_TEXT_MODEL" concurrently \
           --names "SERVER,TESTS" \
           --success first \
           --kill-others \
-          "GOTHREADS_SERVER_PORT=8081 go run -tags dev main.go" \
+          "GOTHREADS_SERVER_PORT=8081 GOTHREADS_AI_BASE_URL=$AI_BASE_URL GOTHREADS_AI_VISION_MODEL=$AI_VISION_MODEL GOTHREADS_AI_TEXT_MODEL=$AI_TEXT_MODEL go run -tags dev main.go" \
           "until curl -sSf http://localhost:8081/health >/dev/null; do sleep 2; done && \
            gotestsum --format testname --hide-summary=skipped --packages='./tests/e2e' -- \
              -timeout 120s {{.CLI_ARGS}}"

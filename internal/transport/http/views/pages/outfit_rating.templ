@@ -1,0 +1,59 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service/ai"
+)
+
+templ OutfitRating(rating ai.OutfitRating) {
+	<div id="rating-result" class="mt-4">
+		<div class="p-4 rounded-2xl border border-border bg-card shadow-card">
+			<div class="flex gap-4 items-start">
+				<div class="flex flex-col justify-center items-center w-16 h-16 text-white rounded-2xl bg-primary">
+					<span class="text-2xl font-bold">{ fmt.Sprintf("%d", rating.Score) }</span>
+					<span class="text-xs">/10</span>
+				</div>
+				<div class="flex-1 min-w-0">
+					<h3 class="mb-1 text-sm font-semibold text-text">AI Outfit Rating</h3>
+					<p class="text-sm text-muted">{ rating.Feedback }</p>
+				</div>
+			</div>
+			<div class="grid gap-4 mt-4 md:grid-cols-2">
+				<div>
+					<h4 class="mb-2 text-xs font-semibold tracking-wide uppercase text-secondary">Strengths</h4>
+					if len(rating.Strengths) == 0 {
+						<p class="text-xs text-muted">No strengths provided.</p>
+					} else {
+						<ul class="space-y-1 text-sm text-text">
+							for _, strength := range rating.Strengths {
+								<li class="flex gap-2"><span class="text-secondary">✓</span><span>{ strength }</span></li>
+							}
+						</ul>
+					}
+				</div>
+				<div>
+					<h4 class="mb-2 text-xs font-semibold tracking-wide uppercase text-primary">Improvements</h4>
+					if len(rating.Improvements) == 0 {
+						<p class="text-xs text-muted">No improvements provided.</p>
+					} else {
+						<ul class="space-y-1 text-sm text-text">
+							for _, improvement := range rating.Improvements {
+								<li class="flex gap-2"><span class="text-primary">→</span><span>{ improvement }</span></li>
+							}
+						</ul>
+					}
+				</div>
+			</div>
+		</div>
+	</div>
+}
+
+templ OutfitRatingError(message string) {
+	<div id="rating-result" class="mt-4">
+		<div class="p-4 rounded-xl border border-border bg-surface">
+			<h3 class="mb-2 text-sm font-semibold text-text">AI Outfit Rating</h3>
+			<p class="text-xs text-muted">{ message }</p>
+		</div>
+	</div>
+}

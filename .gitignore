@@ -76,3 +76,4 @@ logs/
 .cache/
 
 .planning/*
+.playwright-cli/

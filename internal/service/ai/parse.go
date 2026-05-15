@@ -114,6 +114,49 @@ func defaultAnalyzeResult() AnalyzeResult {
 	}
 }
 
+func parseOutfitRating(response string) OutfitRating {
+	cleaned := stripCodeFences(response)
+
+	start := strings.Index(cleaned, "{")
+	end := strings.LastIndex(cleaned, "}")
+	if start == -1 || end == -1 || end < start {
+		return defaultOutfitRating()
+	}
+
+	jsonStr := cleaned[start : end+1]
+
+	var raw OutfitRating
+	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
+		return defaultOutfitRating()
+	}
+
+	if raw.Strengths == nil {
+		raw.Strengths = []string{}
+	}
+	if raw.Improvements == nil {
+		raw.Improvements = []string{}
+	}
+
+	// Clamp score to 0-10
+	if raw.Score < 0 {
+		raw.Score = 0
+	}
+	if raw.Score > 10 {
+		raw.Score = 10
+	}
+
+	return raw
+}
+
+func defaultOutfitRating() OutfitRating {
+	return OutfitRating{
+		Score:        0,
+		Feedback:     "Unable to rate outfit",
+		Strengths:    []string{},
+		Improvements: []string{},
+	}
+}
+
 var itemIDRe = regexp.MustCompile(`"id"\s*:\s*"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"`)
 
 func parseOutfitSuggestion(response string) OutfitSuggestion {

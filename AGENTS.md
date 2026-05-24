@@ -31,12 +31,16 @@ These rules ensure maintainability, safety, and developer velocity.
 ### 4 — Errors
 - **ERR-1 (MUST)** Wrap with `%w` and context: `fmt.Errorf("open %s: %w", p, err)`.
 - **ERR-2 (MUST)** Use `errors.Is`/`errors.As` for control flow; no string matching.
+- **ERR-3 (MUST)** Error strings should use `failed to ...` wording when adding operation context, not terse forms like `create ...`, `parse ...`, or `set ...`.
 
 ---
 
 ### 5 — Testing
 - **T-1 (MUST)** Table-driven tests; deterministic and hermetic by default.
 - **T-4 (MUST)** Disable CGO for all builds and tests: `CGO_ENABLED=0`.
+- **T-5 (MUST)** In tests, use `t.Context()` as the base context instead of `context.Background()`. Derive cancel/timeout contexts from `t.Context()`.
+- **T-6 (MUST)** Test files should start with test functions at the top; helper functions, helper types, and test fixtures belong at the bottom of the file.
+- **T-7 (MUST)** Use mockery-generated mocks + typed expecters (`mock.EXPECT().Method(...)`) in unit tests. Do not use `mock.On("Method", ...)` directly in test bodies, and do not hand-roll `EXPECT()`/expecter structs—add the interface to `.mockery.yaml` and run `mockery` (or `task generate`).
 
 ---
 

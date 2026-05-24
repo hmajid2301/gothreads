@@ -37,6 +37,30 @@ func (s *ItemStore) DeleteItem(ctx context.Context, itemID uuid.UUID) error {
 	return s.queries.DeleteItem(ctx, itemID)
 }
 
+func (s *ItemStore) CreateJob(ctx context.Context, params db.CreateJobParams) (db.Job, error) {
+	return s.queries.CreateJob(ctx, params)
+}
+
+func (s *ItemStore) SetJobQueued(ctx context.Context, params db.SetJobQueuedParams) (db.Job, error) {
+	return s.queries.SetJobQueued(ctx, params)
+}
+
+func (s *ItemStore) MarkJobProcessing(ctx context.Context, jobID uuid.UUID) (db.Job, error) {
+	return s.queries.MarkJobProcessing(ctx, jobID)
+}
+
+func (s *ItemStore) MarkJobCompleted(ctx context.Context, params db.MarkJobCompletedParams) (db.Job, error) {
+	return s.queries.MarkJobCompleted(ctx, params)
+}
+
+func (s *ItemStore) MarkJobFailed(ctx context.Context, params db.MarkJobFailedParams) (db.Job, error) {
+	return s.queries.MarkJobFailed(ctx, params)
+}
+
+func (s *ItemStore) ListRecentJobsByKind(ctx context.Context, params db.ListRecentJobsByKindParams) ([]db.ListRecentJobsByKindRow, error) {
+	return s.queries.ListRecentJobsByKind(ctx, params)
+}
+
 type UserStore struct {
 	queries *db.Queries
 }

@@ -8,60 +8,60 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Wardrobe(items []service.Item) {
+templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 	@layouts.Base("Wardrobe", "wardrobe") {
-		<div x-data="{ showUpload: false, selectedImage: null }">
-			// ──── Page header with actions ────
+		<div
+			x-data="{ showUpload: false, selectedFiles: [], activeIndex: 0 }"
+			@item-uploads-queued.window="showUpload = false; selectedFiles.forEach(f => URL.revokeObjectURL(f.url)); selectedFiles = []; activeIndex = 0; if ($refs.fileInput) { $refs.fileInput.value = '' }"
+		>
+			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>
 			<div class="flex gap-3 mb-5">
 				<span class="flex-1"></span>
-				<button @click="showUpload = true; $nextTick(() => document.getElementById('file-input')?.focus())" class="py-2.5 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
+				<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="py-2.5 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
 					+ Add Item
 				</button>
 				@components.ButtonAccent("✨ AI Suggest", templ.Attributes{})
 			</div>
-			if len(items) == 0 {
-				@components.EmptyState(
-					"👗",
-					"Your wardrobe is empty",
-					"Upload your first piece. Snap a photo or paste a product URL.",
-				) {
-					<button @click="showUpload = true; $nextTick(() => document.getElementById('file-input')?.focus())" class="py-2.5 px-5 text-sm font-semibold text-white rounded-full cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
-						📷 Upload First Item
-					</button>
-				}
-			} else {
-				// ──── Filter bar ────
-				<div class="flex overflow-x-auto gap-2 pb-1 mb-5 scrollbar-hide" x-data="{ filter: 'all' }">
-					@filterChip("all", "All")
-					@filterChip("Tops", "Tops")
-					@filterChip("Bottoms", "Bottoms")
-					@filterChip("Shoes", "Shoes")
-					@filterChip("Outerwear", "Outerwear")
-					@filterChip("Accessories", "Accessories")
-					@filterChip("Dresses", "Dresses")
-				</div>
-				// ──── Stats strip ────
-				<div class="grid grid-cols-3 gap-2 mb-5">
-					@miniStat("Items", fmt.Sprintf("%d", len(items)))
-					@miniStat("Worn", "—")
-					@miniStat("$/Wear", "—")
-				</div>
-				// ──── Item grid ────
-				<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-					for i, item := range items {
-						@components.ItemThumb(components.ItemThumbData{
-							ID:        item.ID.String(),
-							Name:      item.Name,
-							Category:  item.Category,
-							Brand:     item.Brand,
-							ImageURL:  item.ImageURL,
-							WearCount: 0,
-							MaxWears:  0,
-						}, i)
+			<div class="flex overflow-x-auto gap-2 pb-1 mb-5 scrollbar-hide" x-data="{ filter: 'all' }">
+				@filterChip("all", "All")
+				@filterChip("Tops", "Tops")
+				@filterChip("Bottoms", "Bottoms")
+				@filterChip("Shoes", "Shoes")
+				@filterChip("Outerwear", "Outerwear")
+				@filterChip("Accessories", "Accessories")
+				@filterChip("Dresses", "Dresses")
+			</div>
+			<div class="grid grid-cols-3 gap-2 mb-5">
+				@miniStat("Items", fmt.Sprintf("%d", len(items)))
+				@miniStat("Worn", "—")
+				@miniStat("$/Wear", "—")
+			</div>
+			<div id="wardrobe-empty-state">
+				if len(items) == 0 {
+					@components.EmptyState(
+						"👗",
+						"Your wardrobe is empty",
+						"Upload your first piece. Snap a photo or paste a product URL.",
+					) {
+						<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="py-2.5 px-5 text-sm font-semibold text-white rounded-full cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
+							📷 Upload First Item
+						</button>
 					}
-				</div>
-			}
-			// ──── Upload modal ────
+				}
+			</div>
+			<div id="wardrobe-grid" class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+				for i, item := range items {
+					@components.ItemThumb(components.ItemThumbData{
+						ID:        item.ID.String(),
+						Name:      item.Name,
+						Category:  item.Category,
+						Brand:     item.Brand,
+						ImageURL:  item.ImageURL,
+						WearCount: 0,
+						MaxWears:  0,
+					}, i)
+				}
+			</div>
 			<div
 				x-show="showUpload"
 				x-cloak
@@ -74,60 +74,47 @@ templ Wardrobe(items []service.Item) {
 				class="flex fixed inset-0 z-50 justify-center items-center p-4 md:p-8 bg-black/50 backdrop-blur-sm"
 				@click="showUpload = false"
 			>
-				<div
-					class="overflow-y-auto w-full max-w-2xl rounded-2xl border max-h-[90vh] bg-card border-border"
-					style="box-shadow: var(--shadow-raised);"
-					@click.stop
-					@keydown.escape.window="showUpload = false"
-				>
-					// Modal header
+				<div class="overflow-y-auto w-full max-w-2xl rounded-2xl border max-h-[90vh] bg-card border-border" style="box-shadow: var(--shadow-raised);" @click.stop @keydown.escape.window="showUpload = false">
 					<div class="flex sticky top-0 z-10 justify-between items-center p-5 border-b border-border bg-card">
 						<h2 class="text-lg font-semibold text-text">Add to Wardrobe</h2>
 						<button @click="showUpload = false" class="flex justify-center items-center w-8 h-8 rounded-lg cursor-pointer text-muted hover:text-text hover:bg-surface">✕</button>
 					</div>
-					// Single form with image + details
-					<form
-						id="upload-form"
-						hx-post="/items/upload"
-						hx-encoding="multipart/form-data"
-						hx-target="#upload-modal-result"
-						hx-swap="innerHTML"
-						hx-indicator="#upload-modal-spinner"
-						hx-ext="ignore:json-enc"
-						class="p-5"
-					>
-						// Image upload area - larger
+					<form id="upload-form" hx-post="/items/upload" hx-encoding="multipart/form-data" hx-target="#upload-modal-result" hx-swap="innerHTML" hx-indicator="#upload-modal-spinner" hx-ext="ignore:json-enc" class="p-5">
 						<div class="mb-6">
-							<label class="block mb-2 text-xs font-medium text-muted">Photo</label>
-							<div
-								class="overflow-hidden relative rounded-xl border-2 border-dashed transition-colors cursor-pointer aspect-[4/3] bg-surface border-border group hover:border-primary"
-								:class="{ 'border-primary': selectedImage }"
-								@click="$refs.fileInput.click()"
-							>
+							<label class="block mb-2 text-xs font-medium text-muted">Photos</label>
+							<div class="overflow-hidden relative rounded-xl border-2 border-dashed transition-colors cursor-pointer aspect-[4/3] bg-surface border-border group hover:border-primary" :class="{ 'border-primary': selectedFiles.length > 0 }" @click="$refs.fileInput.click()">
 								<input
 									type="file"
-									id="file-input"
 									x-ref="fileInput"
 									name="image"
 									accept="image/jpeg,image/png,image/webp"
+									multiple
 									required
 									class="hidden"
-									@change="const file = $event.target.files[0]; if(file) { selectedImage = URL.createObjectURL(file); }"
+									@change="selectedFiles = Array.from($event.target.files).map(f => ({ name: f.name, url: URL.createObjectURL(f), file: f })); activeIndex = 0"
 								/>
-								// Show selected image
-								<template x-if="selectedImage">
-									<img :src="selectedImage" class="object-cover w-full h-full"/>
+								<template x-if="selectedFiles.length === 0">
+									<div class="flex flex-col justify-center items-center w-full h-full">
+										<p class="mb-2 text-4xl">📸</p>
+										<p class="text-sm font-medium text-text">Tap to add photos</p>
+										<p class="mt-1 text-xs text-muted">Select one or more images for AI analysis</p>
+									</div>
 								</template>
-								// Show upload prompt when no image
-								<div x-show="!selectedImage" class="flex flex-col justify-center items-center w-full h-full">
-									<p class="mb-2 text-4xl">📸</p>
-									<p class="text-sm font-medium text-text">Tap to add photo</p>
-									<p class="mt-1 text-xs text-muted">AI will auto-detect name, category, color &amp; brand</p>
-								</div>
-								// Hover overlay to change photo
-								<div class="flex absolute inset-0 justify-center items-center opacity-0 transition-opacity group-hover:opacity-100 bg-black/40">
-									<span class="py-2 px-4 text-sm font-medium text-white rounded-lg bg-black/50" x-text="selectedImage ? 'Change Photo' : 'Add Photo'"></span>
-								</div>
+								<template x-if="selectedFiles.length > 0">
+									<div class="flex flex-col w-full h-full">
+										<div class="flex flex-1 justify-center items-center p-2 min-h-0">
+											<img :src="selectedFiles[activeIndex].url" class="object-contain max-w-full max-h-full rounded-lg"/>
+										</div>
+										<div class="flex overflow-x-auto gap-1.5 p-2 border-t shrink-0 border-border/50" x-show="selectedFiles.length > 1">
+											<template x-for="(f, i) in selectedFiles" :key="f.name">
+												<div class="relative cursor-pointer shrink-0" @click.stop="activeIndex = i">
+													<img :src="f.url" :alt="f.name" class="object-cover w-14 h-14 rounded-lg border-2 border-border" :class="{ 'border-primary ring-1 ring-primary': i === activeIndex }"/>
+												</div>
+											</template>
+										</div>
+									</div>
+								</template>
+								<div class="absolute inset-x-0 right-0 bottom-0 left-0 p-3 text-xs font-medium text-white rounded-b-xl pointer-events-none bg-black/40" x-show="selectedFiles.length > 0" x-text="selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} photos selected`"></div>
 							</div>
 						</div>
 						<div id="upload-modal-spinner" class="py-4 text-center htmx-indicator">
@@ -135,29 +122,15 @@ templ Wardrobe(items []service.Item) {
 								<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
 								<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
 							</svg>
-							<p class="mt-1 text-sm text-muted">Uploading &amp; analyzing...</p>
+							<p class="mt-1 text-sm text-muted">Uploading and queuing...</p>
 						</div>
 						<div id="upload-modal-result"></div>
 						<div class="flex flex-col gap-3 mt-6">
 							<div class="flex gap-3">
-								<button
-									type="submit"
-									hx-post="/items/upload"
-									hx-target="#upload-modal-result"
-									hx-swap="innerHTML"
-									hx-indicator="#upload-modal-spinner"
-									class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover"
-								>
+								<button type="submit" class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
 									AI Analyse
 								</button>
-								<button
-									type="submit"
-									hx-post="/items/manual"
-									hx-target="#upload-modal-result"
-									hx-swap="innerHTML"
-									hx-indicator="#upload-modal-spinner"
-									class="flex-1 py-3 px-5 text-sm font-medium rounded-full border cursor-pointer text-muted border-border hover:bg-surface"
-								>
+								<button type="submit" formaction="/items/manual" class="flex-1 py-3 px-5 text-sm font-medium rounded-full border cursor-pointer text-muted border-border hover:bg-surface">
 									Quick Add
 								</button>
 							</div>
@@ -168,18 +141,18 @@ templ Wardrobe(items []service.Item) {
 					</form>
 				</div>
 			</div>
-			// FAB
-			<button
-				@click="showUpload = true"
-				class="flex fixed right-5 bottom-20 z-30 justify-center items-center w-14 h-14 text-2xl font-bold text-white rounded-full transition-all duration-200 cursor-pointer md:bottom-6 hover:-translate-y-1 active:translate-y-0.5 bg-primary shadow-fab hover:bg-primary-hover"
-			>
+			<button @click="showUpload = true" class="flex fixed right-5 bottom-24 z-30 justify-center items-center w-14 h-14 text-2xl font-bold text-white rounded-full transition-all duration-200 cursor-pointer md:bottom-6 hover:-translate-y-1 active:translate-y-0.5 bg-primary shadow-fab hover:bg-primary-hover">
 				+
 			</button>
+			if len(uploads) > 0 {
+				@components.ItemUploadQueuePanel(uploads)
+			} else {
+				<div id="item-upload-queue-panel"></div>
+			}
 		</div>
 	}
 }
 
-// Filter chip for category bar — active gets filled primary bg
 templ filterChip(value, label string) {
 	<button
 		@click={ "filter = '" + value + "'" }
@@ -190,7 +163,6 @@ templ filterChip(value, label string) {
 	</button>
 }
 
-// Mini stat — compact inline stat for the wardrobe summary strip
 templ miniStat(label, value string) {
 	<div class="flex gap-2 items-center py-2 px-3 rounded-xl border bg-card border-border shadow-card">
 		<span class="text-lg font-bold text-primary">{ value }</span>

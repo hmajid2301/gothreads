@@ -36,10 +36,10 @@ func TestShowHome(t *testing.T) {
 
 		handler, itemSvc, outfitSvc := setupWardrobeTest(t)
 
-		itemSvc.On("ListItems", mock.Anything).Return([]service.Item{}, nil)
-		outfitSvc.On("ListOutfits", mock.Anything).Return([]service.Outfit{}, nil)
+		itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
+		outfitSvc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
 
-		req := authedRequest(http.MethodGet, "/", nil, userID)
+		req := authedRequest(t, http.MethodGet, "/", nil, userID)
 		w := httptest.NewRecorder()
 
 		handler.ShowHome(w, req)
@@ -64,10 +64,10 @@ func TestShowHome(t *testing.T) {
 			{ID: uuid.Must(uuid.NewV7()), Name: "Casual Friday"},
 		}
 
-		itemSvc.On("ListItems", mock.Anything).Return(items, nil)
-		outfitSvc.On("ListOutfits", mock.Anything).Return(outfits, nil)
+		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
+		outfitSvc.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
 
-		req := authedRequest(http.MethodGet, "/", nil, userID)
+		req := authedRequest(t, http.MethodGet, "/", nil, userID)
 		w := httptest.NewRecorder()
 
 		handler.ShowHome(w, req)
@@ -86,7 +86,7 @@ func TestShowHome(t *testing.T) {
 		handler, itemSvc, outfitSvc := setupWardrobeTest(t)
 
 		var items []service.Item
-		for i := 0; i < 8; i++ {
+		for range 8 {
 			items = append(items, service.Item{
 				ID:       uuid.Must(uuid.NewV7()),
 				Name:     "Item",
@@ -94,10 +94,10 @@ func TestShowHome(t *testing.T) {
 			})
 		}
 
-		itemSvc.On("ListItems", mock.Anything).Return(items, nil)
-		outfitSvc.On("ListOutfits", mock.Anything).Return([]service.Outfit{}, nil)
+		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
+		outfitSvc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
 
-		req := authedRequest(http.MethodGet, "/", nil, userID)
+		req := authedRequest(t, http.MethodGet, "/", nil, userID)
 		w := httptest.NewRecorder()
 
 		handler.ShowHome(w, req)
@@ -111,10 +111,10 @@ func TestShowHome(t *testing.T) {
 
 		handler, itemSvc, outfitSvc := setupWardrobeTest(t)
 
-		itemSvc.On("ListItems", mock.Anything).Return([]service.Item{}, nil)
-		outfitSvc.On("ListOutfits", mock.Anything).Return([]service.Outfit{}, assert.AnError)
+		itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
+		outfitSvc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, assert.AnError)
 
-		req := authedRequest(http.MethodGet, "/", nil, userID)
+		req := authedRequest(t, http.MethodGet, "/", nil, userID)
 		w := httptest.NewRecorder()
 
 		handler.ShowHome(w, req)
@@ -128,9 +128,9 @@ func TestShowHome(t *testing.T) {
 
 		handler, itemSvc, _ := setupWardrobeTest(t)
 
-		itemSvc.On("ListItems", mock.Anything).Return(nil, assert.AnError)
+		itemSvc.EXPECT().ListItems(mock.Anything).Return(nil, assert.AnError)
 
-		req := authedRequest(http.MethodGet, "/", nil, userID)
+		req := authedRequest(t, http.MethodGet, "/", nil, userID)
 		w := httptest.NewRecorder()
 
 		handler.ShowHome(w, req)
@@ -152,9 +152,10 @@ func TestShowWardrobe(t *testing.T) {
 		items := []service.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}
-		itemSvc.On("ListItems", mock.Anything).Return(items, nil)
+		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
+		itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
 
-		req := authedRequest(http.MethodGet, "/wardrobe", nil, userID)
+		req := authedRequest(t, http.MethodGet, "/wardrobe", nil, userID)
 		w := httptest.NewRecorder()
 
 		handler.ShowWardrobe(w, req)
@@ -168,9 +169,9 @@ func TestShowWardrobe(t *testing.T) {
 
 		handler, itemSvc, _ := setupWardrobeTest(t)
 
-		itemSvc.On("ListItems", mock.Anything).Return(nil, assert.AnError)
+		itemSvc.EXPECT().ListItems(mock.Anything).Return(nil, assert.AnError)
 
-		req := authedRequest(http.MethodGet, "/wardrobe", nil, userID)
+		req := authedRequest(t, http.MethodGet, "/wardrobe", nil, userID)
 		w := httptest.NewRecorder()
 
 		handler.ShowWardrobe(w, req)
@@ -188,10 +189,10 @@ func TestShowHome_RecentItemsContainImageURL(t *testing.T) {
 	items := []service.Item{
 		{ID: uuid.Must(uuid.NewV7()), Name: "Hat", Category: "Accessories", ImageURL: "/images/hat.png", Brand: "Nike"},
 	}
-	itemSvc.On("ListItems", mock.Anything).Return(items, nil)
-	outfitSvc.On("ListOutfits", mock.Anything).Return([]service.Outfit{}, nil)
+	itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
+	outfitSvc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
 
-	req := authedRequest(http.MethodGet, "/", nil, userID)
+	req := authedRequest(t, http.MethodGet, "/", nil, userID)
 	w := httptest.NewRecorder()
 
 	handler.ShowHome(w, req)

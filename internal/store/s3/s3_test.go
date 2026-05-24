@@ -2,7 +2,6 @@ package s3_test
 
 import (
 	"bytes"
-	"context"
 	"image"
 	"image/png"
 	"io"
@@ -48,7 +47,7 @@ func TestIntegrationS3Client_UploadImage(t *testing.T) {
 		t.Parallel()
 
 		client := newTestS3Client(t)
-		ctx := context.Background()
+		ctx := t.Context()
 		userID := uuid.Must(uuid.NewV7())
 
 		key := s3.GenerateItemKey(userID, "test.png")
@@ -67,7 +66,7 @@ func TestIntegrationS3Client_UploadImage(t *testing.T) {
 		t.Parallel()
 
 		client := newTestS3Client(t)
-		ctx := context.Background()
+		ctx := t.Context()
 		userID := uuid.Must(uuid.NewV7())
 
 		key := s3.GenerateItemKey(userID, "overwrite.png")
@@ -91,7 +90,7 @@ func TestIntegrationS3Client_DeleteImage(t *testing.T) {
 		t.Parallel()
 
 		client := newTestS3Client(t)
-		ctx := context.Background()
+		ctx := t.Context()
 		userID := uuid.Must(uuid.NewV7())
 
 		key := s3.GenerateItemKey(userID, "delete.png")
@@ -109,7 +108,7 @@ func TestIntegrationS3Client_DeleteImage(t *testing.T) {
 		t.Parallel()
 
 		client := newTestS3Client(t)
-		ctx := context.Background()
+		ctx := t.Context()
 
 		err := client.DeleteImage(ctx, "nonexistent/key.png")
 		assert.NoError(t, err)
@@ -124,7 +123,7 @@ func TestIntegrationS3Client_EnsureBucket(t *testing.T) {
 
 		client := newTestS3Client(t)
 
-		err := client.EnsureBucket(context.Background())
+		err := client.EnsureBucket(t.Context())
 		assert.NoError(t, err)
 	})
 }

@@ -129,9 +129,9 @@ func (c *AIClient) AnalyzeImage(ctx context.Context, imageBase64 string) (Analyz
 }
 
 func (c *AIClient) FindStyleMatches(ctx context.Context, baseItem ItemSummary, allItems []ItemSummary, maxItems int) (StyleMatchResult, error) {
-	var candidates string
+	var candidates strings.Builder
 	for _, item := range allItems {
-		candidates += fmt.Sprintf("- ID %s: %s (%s, %s)\n", item.ID, item.Name, item.Category, item.Color)
+		fmt.Fprintf(&candidates, "- ID %s: %s (%s, %s)\n", item.ID, item.Name, item.Category, item.Color)
 	}
 
 	prompt := fmt.Sprintf(`I have this clothing item:
@@ -144,7 +144,7 @@ Consider color coordination, style compatibility, formality level, and seasonal 
 For each matching item, give a score (0-100) and explain why it matches.
 
 Respond ONLY with JSON:
-{"matching_items": [{"id": "...", "name": "...", "reason": "...", "score": 85}]}`, baseItem.Name, baseItem.Category, baseItem.Color, maxItems, candidates)
+{"matching_items": [{"id": "...", "name": "...", "reason": "...", "score": 85}]}`, baseItem.Name, baseItem.Category, baseItem.Color, maxItems, candidates.String())
 
 	params := openai.ChatCompletionNewParams{
 		Model: c.textModel,
@@ -169,9 +169,9 @@ Respond ONLY with JSON:
 }
 
 func (c *AIClient) SuggestOutfit(ctx context.Context, occasion string, items []ItemSummary) (OutfitSuggestion, error) {
-	var itemList string
+	var itemList strings.Builder
 	for _, item := range items {
-		itemList += fmt.Sprintf("- ID %s: %s (%s, %s, image: %s)\n", item.ID, item.Name, item.Category, item.Color, item.ImageURL)
+		fmt.Fprintf(&itemList, "- ID %s: %s (%s, %s, image: %s)\n", item.ID, item.Name, item.Category, item.Color, item.ImageURL)
 	}
 
 	prompt := fmt.Sprintf(`Suggest a complete outfit for "%s" from the wardrobe below.
@@ -189,7 +189,7 @@ RULES:
 Output ONE line starting with JSON: followed by ONE object like this:
 JSON:{"items":[{"id":"actual-id","name":"actual name","category":"Tops","reason":"why it fits"}],"reasoning":"one sentence","name":"outfit name","description":"one sentence"}
 
-Nothing else after the JSON object.`, occasion, itemList)
+Nothing else after the JSON object.`, occasion, itemList.String())
 
 	params := openai.ChatCompletionNewParams{
 		Model: c.textModel,

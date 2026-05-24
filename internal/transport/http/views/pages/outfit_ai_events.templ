@@ -1,0 +1,128 @@
+package pages
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"gothreads/internal/service/ai"
+	"gothreads/internal/store/db"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type outfitBuilderSelectedItem struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	ImageURL string `json:"imageUrl"`
+}
+
+func mustJSON(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
+}
+
+templ OutfitAISuggestAppliedEvent(items []db.Item, name string, description string, reasons map[string]string) {
+	// Update Alpine state (drives selected items list rendering).
+	<div
+		class="hidden"
+		x-init={ fmt.Sprintf("aiLoading=false; setSelectedItems(%s)", mustJSON(toSelectedItems(items))) }
+	></div>
+	// Update details fields.
+	<input
+		type="text"
+		id="outfit-name"
+		name="name"
+		value={ name }
+		hx-swap-oob="true"
+		class="py-2.5 px-4 w-full text-sm rounded-xl border focus:outline-none border-border bg-surface text-text focus:border-primary"
+	/>
+	<textarea
+		id="outfit-description"
+		name="description"
+		rows="3"
+		hx-swap-oob="true"
+		class="py-2.5 px-4 w-full text-sm rounded-xl border resize-none focus:outline-none border-border bg-surface text-text focus:border-primary"
+	>{ description }</textarea>
+	@components.Toast("AI outfit suggested", components.ToastSuccess)
+}
+
+templ OutfitAISuggestErrorEvent(message string) {
+	<div class="hidden" x-init="aiLoading=false"></div>
+	@components.Toast(message, components.ToastWarning)
+}
+
+templ OutfitAIRateAppliedEvent(rating ai.OutfitRating) {
+	<div class="hidden" x-init="ratingLoading=false"></div>
+	<div id="rating-result" hx-swap-oob="outerHTML" class="mt-4">
+		<div class="p-4 rounded-2xl border border-border bg-card shadow-card">
+			<div class="flex gap-4 items-start">
+				<div class="flex flex-col justify-center items-center w-16 h-16 text-white rounded-2xl bg-primary">
+					<span class="text-2xl font-bold">{ fmt.Sprintf("%d", rating.Score) }</span>
+					<span class="text-xs">/10</span>
+				</div>
+				<div class="flex-1 min-w-0">
+					<h3 class="mb-1 text-sm font-semibold text-text">AI Outfit Rating</h3>
+					<p class="text-sm text-muted">{ rating.Feedback }</p>
+				</div>
+			</div>
+			<div class="grid gap-4 mt-4 md:grid-cols-2">
+				<div>
+					<h4 class="mb-2 text-xs font-semibold tracking-wide uppercase text-secondary">Strengths</h4>
+					if len(rating.Strengths) == 0 {
+						<p class="text-xs text-muted">No strengths provided.</p>
+					} else {
+						<ul class="space-y-1 text-sm text-text">
+							for _, strength := range rating.Strengths {
+								<li class="flex gap-2"><span class="text-secondary">✓</span><span>{ strength }</span></li>
+							}
+						</ul>
+					}
+				</div>
+				<div>
+					<h4 class="mb-2 text-xs font-semibold tracking-wide uppercase text-primary">Improvements</h4>
+					if len(rating.Improvements) == 0 {
+						<p class="text-xs text-muted">No improvements provided.</p>
+					} else {
+						<ul class="space-y-1 text-sm text-text">
+							for _, improvement := range rating.Improvements {
+								<li class="flex gap-2"><span class="text-primary">→</span><span>{ improvement }</span></li>
+							}
+						</ul>
+					}
+				</div>
+			</div>
+		</div>
+	</div>
+	@components.Toast("AI rating ready", components.ToastSuccess)
+}
+
+templ OutfitAIRateErrorEvent(message string) {
+	<div class="hidden" x-init="ratingLoading=false"></div>
+	<div id="rating-result" hx-swap-oob="outerHTML" class="mt-4">
+		<div class="p-4 rounded-xl border border-border bg-surface">
+			<h3 class="mb-2 text-sm font-semibold text-text">AI Outfit Rating</h3>
+			<p class="text-xs text-muted">{ message }</p>
+		</div>
+	</div>
+	@components.Toast(message, components.ToastWarning)
+}
+
+func toSelectedItems(items []db.Item) []outfitBuilderSelectedItem {
+	result := make([]outfitBuilderSelectedItem, 0, len(items))
+	for _, item := range items {
+		imageURL := ""
+		if item.ImageUrl.Valid {
+			imageURL = item.ImageUrl.String
+		}
+		result = append(result, outfitBuilderSelectedItem{
+			ID:       item.ID.String(),
+			Name:     item.Name,
+			Category: item.Category,
+			ImageURL: imageURL,
+		})
+	}
+	return result
+}

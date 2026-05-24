@@ -1,0 +1,33 @@
+package jobs
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+
+	storequeue "gothreads/internal/store/queue"
+)
+
+func NewWorkerClient(pool *pgxpool.Pool, handler *JobHandler) (*river.Client[pgx.Tx], error) {
+	workers := river.NewWorkers()
+	river.AddWorker(workers, river.WorkFunc(func(ctx context.Context, job *river.Job[storequeue.JobArgs]) error {
+		return handler.Work(ctx, job.Args)
+	}))
+
+	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
+		Schema: "public",
+		Queues: map[string]river.QueueConfig{
+			"ai": {MaxWorkers: 10},
+		},
+		Workers: workers,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create river worker client: %w", err)
+	}
+
+	return client, nil
+}

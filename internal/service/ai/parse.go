@@ -163,8 +163,8 @@ func parseOutfitSuggestion(response string) OutfitSuggestion {
 	cleaned := stripCodeFences(response)
 
 	// Try the JSON: sentinel first — extract balanced {…} and unmarshal
-	if idx := strings.Index(cleaned, "JSON:"); idx != -1 {
-		after := cleaned[idx+5:]
+	if _, after, ok := strings.Cut(cleaned, "JSON:"); ok {
+		after := after
 		start := strings.Index(after, "{")
 		if start != -1 {
 			end := findBalancedBrace(after, start)

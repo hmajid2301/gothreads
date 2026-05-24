@@ -46,15 +46,19 @@ type OutfitService struct {
 	itemLister ItemLister
 	suggester  OutfitSuggester
 	rater      OutfitRater
+	jobs       OutfitJobStore
+	dispatcher OutfitJobDispatcher
 }
 
-func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLister, suggester OutfitSuggester, rater OutfitRater) *OutfitService {
+func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLister, suggester OutfitSuggester, rater OutfitRater, jobs OutfitJobStore, dispatcher OutfitJobDispatcher) *OutfitService {
 	return &OutfitService{
 		logger:     logger,
 		store:      store,
 		itemLister: itemLister,
 		suggester:  suggester,
 		rater:      rater,
+		jobs:       jobs,
+		dispatcher: dispatcher,
 	}
 }
 

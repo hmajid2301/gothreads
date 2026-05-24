@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -31,8 +30,9 @@ type ItemStore interface {
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
-type PhotoUploader interface {
+type ImageStorage interface {
 	UploadImage(ctx context.Context, userID uuid.UUID, data []byte, key string, contentType string) error
+	GetImage(ctx context.Context, key string) ([]byte, string, error)
 	DeleteImage(ctx context.Context, key string) error
 }
 
@@ -49,22 +49,26 @@ type StyleMatcher interface {
 }
 
 type ItemService struct {
-	logger    *slog.Logger
-	store     ItemStore
-	photos    PhotoUploader
-	rembg     BgRemover
-	analyzer  ImageDescriber
-	matcher   StyleMatcher
+	logger   *slog.Logger
+	store    ItemStore
+	uploads  ItemUploadStore
+	photos   ImageStorage
+	rembg    BgRemover
+	analyzer ImageDescriber
+	matcher  StyleMatcher
+	jobs     ItemJobDispatcher
 }
 
-func NewItemService(logger *slog.Logger, store ItemStore, photos PhotoUploader, rembg BgRemover, analyzer ImageDescriber, matcher StyleMatcher) *ItemService {
+func NewItemService(logger *slog.Logger, store ItemStore, uploads ItemUploadStore, photos ImageStorage, rembg BgRemover, analyzer ImageDescriber, matcher StyleMatcher, jobs ItemJobDispatcher) *ItemService {
 	return &ItemService{
 		logger:   logger,
 		store:    store,
+		uploads:  uploads,
 		photos:   photos,
 		rembg:    rembg,
 		analyzer: analyzer,
 		matcher:  matcher,
+		jobs:     jobs,
 	}
 }
 
@@ -100,60 +104,11 @@ type UpdateItemInput struct {
 	ImageURL    string `json:"image_url" validate:"omitempty,url"`
 }
 
-type UploadAndAnalyzeResult struct {
-	Item     Item
-	Analysis ai.AnalyzeResult
-}
-
-func (s *ItemService) UploadAndAnalyze(ctx context.Context, userID uuid.UUID, imageData []byte) (UploadAndAnalyzeResult, error) {
-	orientedBytes, err := imageprocessing.ProcessImage(imageData)
-	if err != nil {
-		return UploadAndAnalyzeResult{}, fmt.Errorf("process image: %w", err)
-	}
-
-	placeholder, err := s.CreateItem(ctx, userID, CreateItemInput{
-		Name:     "Uploading...",
-		Category: "Tops",
-	})
-	if err != nil {
-		return UploadAndAnalyzeResult{}, fmt.Errorf("create placeholder: %w", err)
-	}
-
-	detectedCT := http.DetectContentType(orientedBytes[:min(512, len(orientedBytes))])
-	ext := extensionFromContentType(detectedCT)
-	s3Key := fmt.Sprintf("items/%s/%s%s", userID.String(), placeholder.ID.String(), ext)
-
-	if err := s.photos.UploadImage(ctx, userID, orientedBytes, s3Key, detectedCT); err != nil {
-		_ = s.DeleteItem(context.Background(), placeholder.ID)
-		return UploadAndAnalyzeResult{}, fmt.Errorf("upload image: %w", err)
-	}
-
-	bestKey := s.uploadCleanImage(ctx, userID, orientedBytes, s3Key, placeholder.ID)
-
-	base64Img := base64.StdEncoding.EncodeToString(orientedBytes)
-	s.logger.DebugContext(ctx, "ai analyzing image", "image_size_kb", len(orientedBytes)/1024)
-	analysis, err := s.analyzer.AnalyzeImage(ctx, base64Img)
-	if err != nil {
-		s.logger.WarnContext(ctx, "ai analysis failed", "error", err)
-	} else {
-		s.logger.DebugContext(ctx, "ai analysis complete", "name", analysis.Name, "category", analysis.Category, "color", analysis.Color, "brand", analysis.Brand)
-	}
-
-	imageURL := fmt.Sprintf("/images/%s", bestKey)
-
-	item, err := s.UpdateItem(ctx, placeholder.ID, UpdateItemInput{
-		Name:        firstNonEmpty(analysis.Name, "Untitled"),
-		Description: analysis.Description,
-		Category:    firstNonEmpty(analysis.Category, "Tops"),
-		Brand:       analysis.Brand,
-		Color:       analysis.Color,
-		ImageURL:    imageURL,
-	})
-	if err != nil {
-		return UploadAndAnalyzeResult{}, fmt.Errorf("update item with analysis: %w", err)
-	}
-
-	return UploadAndAnalyzeResult{Item: item, Analysis: analysis}, nil
+type AnalyzeUploadPayload struct {
+	JobID             uuid.UUID `json:"job_id"`
+	SourceImageKey    string    `json:"source_image_key"`
+	SourceContentType string    `json:"source_content_type,omitempty"`
+	SourceFilename    string    `json:"source_filename,omitempty"`
 }
 
 type UploadManualInput struct {

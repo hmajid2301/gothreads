@@ -13,16 +13,22 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
 
 	"gothreads/internal/config"
+	"gothreads/internal/jobs"
+	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
+	"gothreads/internal/store/queue"
 	"gothreads/internal/store/s3"
 	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
+	transport_sse "gothreads/internal/transport/sse"
 )
 
 //go:embed static
@@ -82,9 +88,25 @@ func mainLogic() error {
 	aiClient := ai.NewAIClient(conf.AI.BaseURL, conf.AI.VisionModel, conf.AI.TextModel, logger)
 	rembgClient := ai.NewRembgClient(conf.Rembg.URL)
 
-	itemService := service.NewItemService(logger, itemStore, s3Client, rembgClient, aiClient, aiClient)
+	queueStore, err := queue.New(pool)
+	if err != nil {
+		return fmt.Errorf("failed to create queue store: %w", err)
+	}
+	handler := jobs.NewJobHandler()
+	itemJobEnqueuer := jobprocessors.NewItemJobEnqueuer(queueStore)
+
+	itemService := service.NewItemService(logger, itemStore, itemStore, s3Client, rembgClient, aiClient, aiClient, itemJobEnqueuer)
 	authService := service.NewAuthService(userStore)
-	outfitService := service.NewOutfitService(logger, queries, itemStore, aiClient, aiClient)
+	outfitService := service.NewOutfitService(logger, queries, itemStore, aiClient, aiClient, itemStore, itemJobEnqueuer)
+
+	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
+	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
+	handler.Register(service.OutfitRateJobKind, &jobprocessors.OutfitRate{Svc: outfitService})
+
+	workerClient, err := jobs.NewWorkerClient(pool, handler)
+	if err != nil {
+		return fmt.Errorf("failed to create worker client: %w", err)
+	}
 
 	oidcProvider, err := oidc.NewProvider(ctx, conf.OAuth.IssuerURL)
 	if err != nil {
@@ -112,10 +134,12 @@ func mainLogic() error {
 	})
 
 	httpHandlers := httptransport.Handlers{
-		Auth:     authHandler,
-		Item:     handlers.NewItemHandler(logger, itemService),
-		Wardrobe: handlers.NewWardrobeHandler(logger, itemService, outfitService),
-		Outfit:   handlers.NewOutfitHandler(logger, outfitService),
+		Auth:      authHandler,
+		Item:      handlers.NewItemHandler(logger, itemService),
+		Wardrobe:  handlers.NewWardrobeHandler(logger, itemService, outfitService),
+		Outfit:    handlers.NewOutfitHandler(logger, outfitService),
+		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
+		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
 	}
 
 	server := httptransport.NewServer(logger, httpHandlers, conf.Server, authMiddleware, s3Client, httptransport.BuildInfo{
@@ -126,12 +150,18 @@ func mainLogic() error {
 	})
 
 	go func() {
+		if err := workerClient.Start(ctx); err != nil {
+			logger.Error("failed to start worker client", "error", err)
+		}
+	}()
+
+	go func() {
 		if err := server.Serve(ctx, nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("failed to serve server", "error", err)
 		}
 	}()
 
-	terminateHandler(ctx, cancel, logger, server)
+	terminateHandler(ctx, cancel, logger, server, workerClient)
 
 	return nil
 }
@@ -141,16 +171,22 @@ func terminateHandler(
 	cancel context.CancelFunc,
 	logger *slog.Logger,
 	srv *httptransport.Server,
+	workerClient *river.Client[pgx.Tx],
 ) {
 	sigCtx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	<-sigCtx.Done()
 	stop()
+	cancel()
 	logger.InfoContext(ctx, "received shutdown signal, starting graceful shutdown")
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer shutdownCancel()
+
+	if err := workerClient.Stop(shutdownCtx); err != nil {
+		logger.ErrorContext(ctx, "unexpected error while stopping worker client", slog.Any("error", err))
+	}
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		logger.ErrorContext(ctx, "unexpected error while shutting down server", slog.Any("error", err))

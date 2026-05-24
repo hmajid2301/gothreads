@@ -142,7 +142,7 @@ func TestSuggestOutfit_Success(t *testing.T) {
 		{ID: "id-2", Name: "Jeans", Category: "Bottoms", Color: "Blue"},
 	}
 
-	got, err := aiClient.SuggestOutfit(context.Background(), "Casual", items)
+	got, err := aiClient.SuggestOutfit(t.Context(), "Casual", items)
 	require.NoError(t, err)
 	assert.Equal(t, response, got)
 }
@@ -156,7 +156,7 @@ func TestSuggestOutfit_CodeFencedResponse(t *testing.T) {
 		encodeChatResponse(t, w, fenced)
 	})
 
-	got, err := aiClient.SuggestOutfit(context.Background(), "Formal", []ItemSummary{
+	got, err := aiClient.SuggestOutfit(t.Context(), "Formal", []ItemSummary{
 		{ID: "a", Name: "Tee", Category: "Tops", Color: "White"},
 	})
 	require.NoError(t, err)
@@ -172,7 +172,7 @@ func TestSuggestOutfit_EmptyWardrobe(t *testing.T) {
 		encodeChatResponse(t, w, `{"reasoning": "No items to suggest from"}`)
 	})
 
-	got, err := aiClient.SuggestOutfit(context.Background(), "Casual", nil)
+	got, err := aiClient.SuggestOutfit(t.Context(), "Casual", nil)
 	require.NoError(t, err)
 	assert.Empty(t, got.Items)
 	assert.Equal(t, "No items to suggest from", got.Reasoning)
@@ -185,7 +185,7 @@ func TestSuggestOutfit_MalformedResponse(t *testing.T) {
 		encodeChatResponse(t, w, "I can't help with that")
 	})
 
-	got, err := aiClient.SuggestOutfit(context.Background(), "Casual", []ItemSummary{})
+	got, err := aiClient.SuggestOutfit(t.Context(), "Casual", []ItemSummary{})
 	require.NoError(t, err)
 	assert.Empty(t, got.Items)
 }
@@ -199,14 +199,14 @@ func TestSuggestOutfit_ApiError(t *testing.T) {
 		require.NoError(t, json.NewEncoder(w).Encode(map[string]string{"error": "model not found"}))
 	})
 
-	_, err := aiClient.SuggestOutfit(context.Background(), "Casual", []ItemSummary{})
+	_, err := aiClient.SuggestOutfit(t.Context(), "Casual", []ItemSummary{})
 	assert.Error(t, err)
 }
 
 func TestSuggestOutfit_CancelledContext(t *testing.T) {
 	t.Parallel()
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	aiClient, _ := newTestAIClient(t, func(w http.ResponseWriter, r *http.Request) {})

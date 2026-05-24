@@ -24,7 +24,7 @@ func TestRembgClient_RemoveBackground(t *testing.T) {
 		defer srv.Close()
 
 		client := NewRembgClient(srv.URL)
-		result, err := client.RemoveBackground(context.Background(), []byte("raw-image"))
+		result, err := client.RemoveBackground(t.Context(), []byte("raw-image"))
 		require.NoError(t, err)
 		assert.Equal(t, []byte("clean-image-data"), result)
 	})
@@ -38,7 +38,7 @@ func TestRembgClient_RemoveBackground(t *testing.T) {
 		defer srv.Close()
 
 		client := NewRembgClient(srv.URL)
-		_, err := client.RemoveBackground(context.Background(), []byte("raw-image"))
+		_, err := client.RemoveBackground(t.Context(), []byte("raw-image"))
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "unexpected status 500")
 	})
@@ -47,14 +47,14 @@ func TestRembgClient_RemoveBackground(t *testing.T) {
 		t.Parallel()
 
 		client := NewRembgClient("http://127.0.0.1:0")
-		_, err := client.RemoveBackground(context.Background(), []byte("raw-image"))
+		_, err := client.RemoveBackground(t.Context(), []byte("raw-image"))
 		assert.Error(t, err)
 	})
 
 	t.Run("cancelled context", func(t *testing.T) {
 		t.Parallel()
 
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
 		client := NewRembgClient("http://127.0.0.1:0")
@@ -75,14 +75,14 @@ func TestRembgClient_IsAvailable(t *testing.T) {
 		defer srv.Close()
 
 		client := NewRembgClient(srv.URL)
-		assert.True(t, client.IsAvailable(context.Background()))
+		assert.True(t, client.IsAvailable(t.Context()))
 	})
 
 	t.Run("unavailable", func(t *testing.T) {
 		t.Parallel()
 
 		client := NewRembgClient("http://127.0.0.1:0")
-		assert.False(t, client.IsAvailable(context.Background()))
+		assert.False(t, client.IsAvailable(t.Context()))
 	})
 
 	t.Run("server error returns false", func(t *testing.T) {
@@ -94,6 +94,6 @@ func TestRembgClient_IsAvailable(t *testing.T) {
 		defer srv.Close()
 
 		client := NewRembgClient(srv.URL)
-		assert.False(t, client.IsAvailable(context.Background()))
+		assert.False(t, client.IsAvailable(t.Context()))
 	})
 }

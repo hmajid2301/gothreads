@@ -1,7 +1,6 @@
 package service_test
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"os"
@@ -29,7 +28,7 @@ func newTestOutfitService(t *testing.T) (*service.OutfitService, *mocks.MockOutf
 	suggester := mocks.NewMockOutfitSuggester(t)
 	rater := mocks.NewMockOutfitRater(t)
 
-	return service.NewOutfitService(logger, store, itemLister, suggester, rater), store, itemLister, suggester, rater
+	return service.NewOutfitService(logger, store, itemLister, suggester, rater, nil, nil), store, itemLister, suggester, rater
 }
 
 func TestOutfitService_CreateOutfit(t *testing.T) {
@@ -38,24 +37,24 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 	t.Run("should create outfit successfully", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
 		outfitID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.On("CreateOutfit", mock.Anything, mock.MatchedBy(func(p db.CreateOutfitParams) bool {
+		store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(p db.CreateOutfitParams) bool {
 			return p.Name == "Weekend Casual"
 		})).Return(db.Outfit{
 			ID:   outfitID,
 			Name: "Weekend Casual",
 		}, nil)
 
-		store.On("AddItemToOutfit", mock.Anything, mock.MatchedBy(func(p db.AddItemToOutfitParams) bool {
+		store.EXPECT().AddItemToOutfit(mock.Anything, mock.MatchedBy(func(p db.AddItemToOutfitParams) bool {
 			return p.OutfitID == outfitID && p.ItemID == itemID
 		})).Return(nil)
 
-		store.On("GetOutfitItems", mock.Anything, outfitID).Return([]db.Item{
+		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
 			{ID: itemID, Name: "Blue Shirt", Category: "Tops"},
 		}, nil)
 
@@ -72,9 +71,8 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 	t.Run("should return error when name is empty", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, _, _, _ := newTestOutfitService(t)
-
 
 		_, err := svc.CreateOutfit(ctx, uuid.Must(uuid.NewV7()), service.CreateOutfitInput{
 			Name:    "",
@@ -87,9 +85,8 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 	t.Run("should return error when no items", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, _, _, _ := newTestOutfitService(t)
-
 
 		_, err := svc.CreateOutfit(ctx, uuid.Must(uuid.NewV7()), service.CreateOutfitInput{
 			Name:    "Empty Outfit",
@@ -102,11 +99,10 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 	t.Run("should return error when store fails", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
-
-		store.On("CreateOutfit", mock.Anything, mock.AnythingOfType("db.CreateOutfitParams")).
+		store.EXPECT().CreateOutfit(mock.Anything, mock.AnythingOfType("db.CreateOutfitParams")).
 			Return(db.Outfit{}, errors.New("db error"))
 
 		_, err := svc.CreateOutfit(ctx, uuid.Must(uuid.NewV7()), service.CreateOutfitInput{
@@ -125,17 +121,17 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 	t.Run("should list outfits with items", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
 		outfitID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.On("ListOutfits", mock.Anything).Return([]db.Outfit{
+		store.EXPECT().ListOutfits(mock.Anything).Return([]db.Outfit{
 			{ID: outfitID, Name: "Casual Friday"},
 		}, nil)
 
-		store.On("GetOutfitItems", mock.Anything, outfitID).Return([]db.Item{
+		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
 			{ID: itemID, Name: "Jeans", Category: "Bottoms"},
 		}, nil)
 
@@ -150,11 +146,10 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 	t.Run("should return empty list", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
-
-		store.On("ListOutfits", mock.Anything).Return([]db.Outfit{}, nil)
+		store.EXPECT().ListOutfits(mock.Anything).Return([]db.Outfit{}, nil)
 
 		result, err := svc.ListOutfits(ctx)
 
@@ -165,11 +160,10 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 	t.Run("should return error when store fails", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
-
-		store.On("ListOutfits", mock.Anything).Return([]db.Outfit(nil), errors.New("db error"))
+		store.EXPECT().ListOutfits(mock.Anything).Return([]db.Outfit(nil), errors.New("db error"))
 
 		_, err := svc.ListOutfits(ctx)
 
@@ -184,17 +178,17 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 	t.Run("should get outfit with items", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
 		outfitID := uuid.Must(uuid.NewV7())
 
-		store.On("GetOutfit", mock.Anything, outfitID).Return(db.Outfit{
+		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(db.Outfit{
 			ID:   outfitID,
 			Name: "Date Night",
 		}, nil)
 
-		store.On("GetOutfitItems", mock.Anything, outfitID).Return([]db.Item{
+		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Blazer", Category: "Outerwear"},
 		}, nil)
 
@@ -208,12 +202,12 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 	t.Run("should return not found", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
 		outfitID := uuid.Must(uuid.NewV7())
 
-		store.On("GetOutfit", mock.Anything, outfitID).Return(db.Outfit{}, pgx.ErrNoRows)
+		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(db.Outfit{}, pgx.ErrNoRows)
 
 		_, err := svc.GetOutfit(ctx, outfitID)
 
@@ -223,12 +217,12 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 	t.Run("should return error when store fails", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
 		outfitID := uuid.Must(uuid.NewV7())
 
-		store.On("GetOutfit", mock.Anything, outfitID).Return(db.Outfit{}, errors.New("db error"))
+		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(db.Outfit{}, errors.New("db error"))
 
 		_, err := svc.GetOutfit(ctx, outfitID)
 
@@ -243,12 +237,12 @@ func TestOutfitService_DeleteOutfit(t *testing.T) {
 	t.Run("should delete outfit successfully", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
 		outfitID := uuid.Must(uuid.NewV7())
 
-		store.On("DeleteOutfit", mock.Anything, outfitID).Return(nil)
+		store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(nil)
 
 		err := svc.DeleteOutfit(ctx, outfitID)
 
@@ -258,12 +252,12 @@ func TestOutfitService_DeleteOutfit(t *testing.T) {
 	t.Run("should return not found", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
 		outfitID := uuid.Must(uuid.NewV7())
 
-		store.On("DeleteOutfit", mock.Anything, outfitID).Return(pgx.ErrNoRows)
+		store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(pgx.ErrNoRows)
 
 		err := svc.DeleteOutfit(ctx, outfitID)
 
@@ -273,12 +267,12 @@ func TestOutfitService_DeleteOutfit(t *testing.T) {
 	t.Run("should return error when store fails", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
 		outfitID := uuid.Must(uuid.NewV7())
 
-		store.On("DeleteOutfit", mock.Anything, outfitID).Return(errors.New("db error"))
+		store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(errors.New("db error"))
 
 		err := svc.DeleteOutfit(ctx, outfitID)
 
@@ -293,11 +287,10 @@ func TestOutfitService_ListItemsForBuilder(t *testing.T) {
 	t.Run("should list items", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, _, _ := newTestOutfitService(t)
 
-
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}, nil)
 
@@ -310,11 +303,10 @@ func TestOutfitService_ListItemsForBuilder(t *testing.T) {
 	t.Run("should return error when itemLister fails", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, _, _ := newTestOutfitService(t)
 
-
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item(nil), errors.New("db error"))
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item(nil), errors.New("db error"))
 
 		_, err := svc.ListItemsForBuilder(ctx)
 
@@ -329,11 +321,11 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 	t.Run("should return suggestion from suggester", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, suggester, _ := newTestOutfitService(t)
 
 		itemID := uuid.Must(uuid.NewV7())
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
 			{ID: itemID, Name: "Blue Shirt", Category: "Tops", Color: pgtype.Text{String: "Blue", Valid: true}},
 		}, nil)
 
@@ -341,7 +333,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 			Items:     []ai.SuggestedItem{{ID: itemID.String(), Name: "Blue Shirt", Category: "Tops", Reason: "Great choice"}},
 			Reasoning: "Classic look",
 		}
-		suggester.On("SuggestOutfit", mock.Anything, "Casual", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
+		suggester.EXPECT().SuggestOutfit(mock.Anything, "Casual", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
 			return len(summaries) == 1 && summaries[0].ID == itemID.String() && summaries[0].Color == "Blue"
 		})).Return(want, nil)
 
@@ -354,15 +346,15 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 	t.Run("should handle items with null color", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, suggester, _ := newTestOutfitService(t)
 
 		itemID := uuid.Must(uuid.NewV7())
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
 			{ID: itemID, Name: "Shirt", Category: "Tops", Color: pgtype.Text{Valid: false}},
 		}, nil)
 
-		suggester.On("SuggestOutfit", mock.Anything, "Formal", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
+		suggester.EXPECT().SuggestOutfit(mock.Anything, "Formal", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
 			return summaries[0].Color == ""
 		})).Return(ai.OutfitSuggestion{}, nil)
 
@@ -374,10 +366,10 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 	t.Run("should return error when itemLister fails", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, _, _ := newTestOutfitService(t)
 
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item(nil), errors.New("db error"))
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item(nil), errors.New("db error"))
 
 		_, err := svc.SuggestOutfit(ctx, "Casual")
 
@@ -388,14 +380,14 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 	t.Run("should return error when suggester fails", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, suggester, _ := newTestOutfitService(t)
 
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}, nil)
 
-		suggester.On("SuggestOutfit", mock.Anything, "Casual", mock.Anything).Return(ai.OutfitSuggestion{}, errors.New("ai error"))
+		suggester.EXPECT().SuggestOutfit(mock.Anything, "Casual", mock.Anything).Return(ai.OutfitSuggestion{}, errors.New("ai error"))
 
 		_, err := svc.SuggestOutfit(ctx, "Casual")
 
@@ -406,12 +398,12 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 	t.Run("should return error with empty wardrobe", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, suggester, _ := newTestOutfitService(t)
 
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item{}, nil)
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{}, nil)
 
-		suggester.On("SuggestOutfit", mock.Anything, "Casual", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
+		suggester.EXPECT().SuggestOutfit(mock.Anything, "Casual", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
 			return len(summaries) == 0
 		})).Return(ai.OutfitSuggestion{Items: []ai.SuggestedItem{}}, nil)
 
@@ -428,11 +420,11 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 	t.Run("should return rating from rater", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, _, rater := newTestOutfitService(t)
 
 		itemID := uuid.Must(uuid.NewV7())
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
 			{ID: itemID, Name: "Blue Shirt", Category: "Tops", Color: pgtype.Text{String: "Blue", Valid: true}},
 			{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms", Color: pgtype.Text{String: "Blue", Valid: true}},
 		}, nil)
@@ -443,7 +435,7 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 			Strengths:    []string{"Nice palette"},
 			Improvements: []string{"Add a belt"},
 		}
-		rater.On("RateOutfit", mock.Anything, mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
+		rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
 			return len(summaries) == 1 && summaries[0].ID == itemID.String()
 		})).Return(want, nil)
 
@@ -456,17 +448,17 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 	t.Run("should filter to only selected items", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, _, rater := newTestOutfitService(t)
 
 		item1 := uuid.Must(uuid.NewV7())
 		item2 := uuid.Must(uuid.NewV7())
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
 			{ID: item1, Name: "Shirt", Category: "Tops", Color: pgtype.Text{String: "Blue", Valid: true}},
 			{ID: item2, Name: "Jeans", Category: "Bottoms", Color: pgtype.Text{String: "Denim", Valid: true}},
 		}, nil)
 
-		rater.On("RateOutfit", mock.Anything, mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
+		rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
 			return len(summaries) == 1 && summaries[0].Name == "Shirt"
 		})).Return(ai.OutfitRating{Score: 5}, nil)
 
@@ -479,10 +471,10 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 	t.Run("should return error when no items selected", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, _, _ := newTestOutfitService(t)
 
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}, nil)
 
@@ -495,10 +487,10 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 	t.Run("should return error when itemLister fails", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, _, _ := newTestOutfitService(t)
 
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item(nil), errors.New("db error"))
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item(nil), errors.New("db error"))
 
 		_, err := svc.RateOutfit(ctx, []uuid.UUID{uuid.Must(uuid.NewV7())})
 
@@ -509,15 +501,15 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 	t.Run("should return error when rater fails", func(t *testing.T) {
 		t.Parallel()
 
-		ctx := context.Background()
+		ctx := t.Context()
 		svc, _, itemLister, _, rater := newTestOutfitService(t)
 
 		itemID := uuid.Must(uuid.NewV7())
-		itemLister.On("ListItems", mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
 			{ID: itemID, Name: "Shirt", Category: "Tops"},
 		}, nil)
 
-		rater.On("RateOutfit", mock.Anything, mock.Anything).Return(ai.OutfitRating{}, errors.New("ai error"))
+		rater.EXPECT().RateOutfit(mock.Anything, mock.Anything).Return(ai.OutfitRating{}, errors.New("ai error"))
 
 		_, err := svc.RateOutfit(ctx, []uuid.UUID{itemID})
 

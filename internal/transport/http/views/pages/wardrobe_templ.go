@@ -16,7 +16,7 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-func Wardrobe(items []service.Item) templ.Component {
+func Wardrobe(items []service.Item, uploads []service.ItemUpload) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -49,7 +49,7 @@ func Wardrobe(items []service.Item) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div x-data=\"{ showUpload: false, selectedImage: null }\"><div class=\"flex gap-3 mb-5\"><span class=\"flex-1\"></span> <button @click=\"showUpload = true; $nextTick(() => document.getElementById('file-input')?.focus())\" class=\"py-2.5 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">+ Add Item</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div x-data=\"{ showUpload: false, selectedFiles: [], activeIndex: 0 }\" @item-uploads-queued.window=\"showUpload = false; selectedFiles.forEach(f => URL.revokeObjectURL(f.url)); selectedFiles = []; activeIndex = 0; if ($refs.fileInput) { $refs.fileInput.value = '' }\"><div hx-ext=\"sse\" sse-connect=\"/items/uploads/events\" sse-swap=\"message\" class=\"hidden\"></div><div class=\"flex gap-3 mb-5\"><span class=\"flex-1\"></span> <button @click=\"showUpload = true; $nextTick(() => $refs.fileInput?.focus())\" class=\"py-2.5 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">+ Add Item</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -57,7 +57,55 @@ func Wardrobe(items []service.Item) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div><div class=\"flex overflow-x-auto gap-2 pb-1 mb-5 scrollbar-hide\" x-data=\"{ filter: 'all' }\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = filterChip("all", "All").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = filterChip("Tops", "Tops").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = filterChip("Bottoms", "Bottoms").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = filterChip("Shoes", "Shoes").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = filterChip("Outerwear", "Outerwear").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = filterChip("Accessories", "Accessories").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = filterChip("Dresses", "Dresses").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div><div class=\"grid grid-cols-3 gap-2 mb-5\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = miniStat("Items", fmt.Sprintf("%d", len(items))).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = miniStat("Worn", "—").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = miniStat("$/Wear", "—").Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div><div id=\"wardrobe-empty-state\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -74,7 +122,7 @@ func Wardrobe(items []service.Item) templ.Component {
 						}()
 					}
 					ctx = templ.InitializeContext(ctx)
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<button @click=\"showUpload = true; $nextTick(() => document.getElementById('file-input')?.focus())\" class=\"py-2.5 px-5 text-sm font-semibold text-white rounded-full cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover\">📷 Upload First Item</button>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<button @click=\"showUpload = true; $nextTick(() => $refs.fileInput?.focus())\" class=\"py-2.5 px-5 text-sm font-semibold text-white rounded-full cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover\">📷 Upload First Item</button>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -88,79 +136,41 @@ func Wardrobe(items []service.Item) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, " <div class=\"flex overflow-x-auto gap-2 pb-1 mb-5 scrollbar-hide\" x-data=\"{ filter: 'all' }\">")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = filterChip("all", "All").Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = filterChip("Tops", "Tops").Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = filterChip("Bottoms", "Bottoms").Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = filterChip("Shoes", "Shoes").Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = filterChip("Outerwear", "Outerwear").Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = filterChip("Accessories", "Accessories").Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = filterChip("Dresses", "Dresses").Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div> <div class=\"grid grid-cols-3 gap-2 mb-5\">")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = miniStat("Items", fmt.Sprintf("%d", len(items))).Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = miniStat("Worn", "—").Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = miniStat("$/Wear", "—").Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div> <div class=\"grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5\">")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				for i, item := range items {
-					templ_7745c5c3_Err = components.ItemThumb(components.ItemThumbData{
-						ID:        item.ID.String(),
-						Name:      item.Name,
-						Category:  item.Category,
-						Brand:     item.Brand,
-						ImageURL:  item.ImageURL,
-						WearCount: 0,
-						MaxWears:  0,
-					}, i).Render(ctx, templ_7745c5c3_Buffer)
-					if templ_7745c5c3_Err != nil {
-						return templ_7745c5c3_Err
-					}
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div>")
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div><div id=\"wardrobe-grid\" class=\"grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			for i, item := range items {
+				templ_7745c5c3_Err = components.ItemThumb(components.ItemThumbData{
+					ID:        item.ID.String(),
+					Name:      item.Name,
+					Category:  item.Category,
+					Brand:     item.Brand,
+					ImageURL:  item.ImageURL,
+					WearCount: 0,
+					MaxWears:  0,
+				}, i).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div x-show=\"showUpload\" x-cloak x-transition:enter=\"transition ease-out duration-200\" x-transition:enter-start=\"opacity-0\" x-transition:enter-end=\"opacity-100\" x-transition:leave=\"transition ease-in duration-150\" x-transition:leave-start=\"opacity-100\" x-transition:leave-end=\"opacity-0\" class=\"flex fixed inset-0 z-50 justify-center items-center p-4 md:p-8 bg-black/50 backdrop-blur-sm\" @click=\"showUpload = false\"><div class=\"overflow-y-auto w-full max-w-2xl rounded-2xl border max-h-[90vh] bg-card border-border\" style=\"box-shadow: var(--shadow-raised);\" @click.stop @keydown.escape.window=\"showUpload = false\"><div class=\"flex sticky top-0 z-10 justify-between items-center p-5 border-b border-border bg-card\"><h2 class=\"text-lg font-semibold text-text\">Add to Wardrobe</h2><button @click=\"showUpload = false\" class=\"flex justify-center items-center w-8 h-8 rounded-lg cursor-pointer text-muted hover:text-text hover:bg-surface\">✕</button></div><form id=\"upload-form\" hx-post=\"/items/upload\" hx-encoding=\"multipart/form-data\" hx-target=\"#upload-modal-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-modal-spinner\" hx-ext=\"ignore:json-enc\" class=\"p-5\"><div class=\"mb-6\"><label class=\"block mb-2 text-xs font-medium text-muted\">Photo</label><div class=\"overflow-hidden relative rounded-xl border-2 border-dashed transition-colors cursor-pointer aspect-[4/3] bg-surface border-border group hover:border-primary\" :class=\"{ 'border-primary': selectedImage }\" @click=\"$refs.fileInput.click()\"><input type=\"file\" id=\"file-input\" x-ref=\"fileInput\" name=\"image\" accept=\"image/jpeg,image/png,image/webp\" required class=\"hidden\" @change=\"const file = $event.target.files[0]; if(file) { selectedImage = URL.createObjectURL(file); }\"><template x-if=\"selectedImage\"><img :src=\"selectedImage\" class=\"object-cover w-full h-full\"></template><div x-show=\"!selectedImage\" class=\"flex flex-col justify-center items-center w-full h-full\"><p class=\"mb-2 text-4xl\">📸</p><p class=\"text-sm font-medium text-text\">Tap to add photo</p><p class=\"mt-1 text-xs text-muted\">AI will auto-detect name, category, color &amp; brand</p></div><div class=\"flex absolute inset-0 justify-center items-center opacity-0 transition-opacity group-hover:opacity-100 bg-black/40\"><span class=\"py-2 px-4 text-sm font-medium text-white rounded-lg bg-black/50\" x-text=\"selectedImage ? 'Change Photo' : 'Add Photo'\"></span></div></div></div><div id=\"upload-modal-spinner\" class=\"py-4 text-center htmx-indicator\"><svg class=\"inline w-5 h-5 animate-spin text-primary\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"mt-1 text-sm text-muted\">Uploading &amp; analyzing...</p></div><div id=\"upload-modal-result\"></div><div class=\"flex flex-col gap-3 mt-6\"><div class=\"flex gap-3\"><button type=\"submit\" hx-post=\"/items/upload\" hx-target=\"#upload-modal-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-modal-spinner\" class=\"flex-1 py-3 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover\">AI Analyse</button> <button type=\"submit\" hx-post=\"/items/manual\" hx-target=\"#upload-modal-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-modal-spinner\" class=\"flex-1 py-3 px-5 text-sm font-medium rounded-full border cursor-pointer text-muted border-border hover:bg-surface\">Quick Add</button></div><button type=\"button\" @click=\"showUpload = false\" class=\"py-2.5 text-sm font-medium text-muted hover:text-text\">Cancel</button></div></form></div></div><button @click=\"showUpload = true\" class=\"flex fixed right-5 bottom-20 z-30 justify-center items-center w-14 h-14 text-2xl font-bold text-white rounded-full transition-all duration-200 cursor-pointer md:bottom-6 hover:-translate-y-1 active:translate-y-0.5 bg-primary shadow-fab hover:bg-primary-hover\">+</button></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div><div x-show=\"showUpload\" x-cloak x-transition:enter=\"transition ease-out duration-200\" x-transition:enter-start=\"opacity-0\" x-transition:enter-end=\"opacity-100\" x-transition:leave=\"transition ease-in duration-150\" x-transition:leave-start=\"opacity-100\" x-transition:leave-end=\"opacity-0\" class=\"flex fixed inset-0 z-50 justify-center items-center p-4 md:p-8 bg-black/50 backdrop-blur-sm\" @click=\"showUpload = false\"><div class=\"overflow-y-auto w-full max-w-2xl rounded-2xl border max-h-[90vh] bg-card border-border\" style=\"box-shadow: var(--shadow-raised);\" @click.stop @keydown.escape.window=\"showUpload = false\"><div class=\"flex sticky top-0 z-10 justify-between items-center p-5 border-b border-border bg-card\"><h2 class=\"text-lg font-semibold text-text\">Add to Wardrobe</h2><button @click=\"showUpload = false\" class=\"flex justify-center items-center w-8 h-8 rounded-lg cursor-pointer text-muted hover:text-text hover:bg-surface\">✕</button></div><form id=\"upload-form\" hx-post=\"/items/upload\" hx-encoding=\"multipart/form-data\" hx-target=\"#upload-modal-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-modal-spinner\" hx-ext=\"ignore:json-enc\" class=\"p-5\"><div class=\"mb-6\"><label class=\"block mb-2 text-xs font-medium text-muted\">Photos</label><div class=\"overflow-hidden relative rounded-xl border-2 border-dashed transition-colors cursor-pointer aspect-[4/3] bg-surface border-border group hover:border-primary\" :class=\"{ 'border-primary': selectedFiles.length > 0 }\" @click=\"$refs.fileInput.click()\"><input type=\"file\" x-ref=\"fileInput\" name=\"image\" accept=\"image/jpeg,image/png,image/webp\" multiple required class=\"hidden\" @change=\"selectedFiles = Array.from($event.target.files).map(f => ({ name: f.name, url: URL.createObjectURL(f), file: f })); activeIndex = 0\"><template x-if=\"selectedFiles.length === 0\"><div class=\"flex flex-col justify-center items-center w-full h-full\"><p class=\"mb-2 text-4xl\">📸</p><p class=\"text-sm font-medium text-text\">Tap to add photos</p><p class=\"mt-1 text-xs text-muted\">Select one or more images for AI analysis</p></div></template><template x-if=\"selectedFiles.length > 0\"><div class=\"flex flex-col w-full h-full\"><div class=\"flex flex-1 justify-center items-center p-2 min-h-0\"><img :src=\"selectedFiles[activeIndex].url\" class=\"object-contain max-w-full max-h-full rounded-lg\"></div><div class=\"flex overflow-x-auto gap-1.5 p-2 border-t shrink-0 border-border/50\" x-show=\"selectedFiles.length > 1\"><template x-for=\"(f, i) in selectedFiles\" :key=\"f.name\"><div class=\"relative cursor-pointer shrink-0\" @click.stop=\"activeIndex = i\"><img :src=\"f.url\" :alt=\"f.name\" class=\"object-cover w-14 h-14 rounded-lg border-2 border-border\" :class=\"{ 'border-primary ring-1 ring-primary': i === activeIndex }\"></div></template></div></div></template><div class=\"absolute inset-x-0 right-0 bottom-0 left-0 p-3 text-xs font-medium text-white rounded-b-xl pointer-events-none bg-black/40\" x-show=\"selectedFiles.length > 0\" x-text=\"selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} photos selected`\"></div></div></div><div id=\"upload-modal-spinner\" class=\"py-4 text-center htmx-indicator\"><svg class=\"inline w-5 h-5 animate-spin text-primary\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"mt-1 text-sm text-muted\">Uploading and queuing...</p></div><div id=\"upload-modal-result\"></div><div class=\"flex flex-col gap-3 mt-6\"><div class=\"flex gap-3\"><button type=\"submit\" class=\"flex-1 py-3 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover\">AI Analyse</button> <button type=\"submit\" formaction=\"/items/manual\" class=\"flex-1 py-3 px-5 text-sm font-medium rounded-full border cursor-pointer text-muted border-border hover:bg-surface\">Quick Add</button></div><button type=\"button\" @click=\"showUpload = false\" class=\"py-2.5 text-sm font-medium text-muted hover:text-text\">Cancel</button></div></form></div></div><button @click=\"showUpload = true\" class=\"flex fixed right-5 bottom-24 z-30 justify-center items-center w-14 h-14 text-2xl font-bold text-white rounded-full transition-all duration-200 cursor-pointer md:bottom-6 hover:-translate-y-1 active:translate-y-0.5 bg-primary shadow-fab hover:bg-primary-hover\">+</button> ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if len(uploads) > 0 {
+				templ_7745c5c3_Err = components.ItemUploadQueuePanel(uploads).Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			} else {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div id=\"item-upload-queue-panel\"></div>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -174,7 +184,6 @@ func Wardrobe(items []service.Item) templ.Component {
 	})
 }
 
-// Filter chip for category bar — active gets filled primary bg
 func filterChip(value, label string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -196,46 +205,46 @@ func filterChip(value, label string) templ.Component {
 			templ_7745c5c3_Var4 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<button @click=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<button @click=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs("filter = '" + value + "'")
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wardrobe.templ`, Line: 185, Col: 37}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wardrobe.templ`, Line: 158, Col: 37}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" :class=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" :class=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs("filter === '" + value + "' ? 'bg-primary text-white shadow-sm' : 'bg-card text-muted border border-border hover:border-primary-light hover:text-text'")
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wardrobe.templ`, Line: 186, Col: 162}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wardrobe.templ`, Line: 159, Col: 162}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" class=\"flex-shrink-0 py-1.5 px-3.5 text-xs font-semibold rounded-full transition-all duration-200 cursor-pointer\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" class=\"flex-shrink-0 py-1.5 px-3.5 text-xs font-semibold rounded-full transition-all duration-200 cursor-pointer\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var7 string
 		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wardrobe.templ`, Line: 189, Col: 9}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wardrobe.templ`, Line: 162, Col: 9}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</button>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</button>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -243,7 +252,6 @@ func filterChip(value, label string) templ.Component {
 	})
 }
 
-// Mini stat — compact inline stat for the wardrobe summary strip
 func miniStat(label, value string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -265,33 +273,33 @@ func miniStat(label, value string) templ.Component {
 			templ_7745c5c3_Var8 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"flex gap-2 items-center py-2 px-3 rounded-xl border bg-card border-border shadow-card\"><span class=\"text-lg font-bold text-primary\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"flex gap-2 items-center py-2 px-3 rounded-xl border bg-card border-border shadow-card\"><span class=\"text-lg font-bold text-primary\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(value)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wardrobe.templ`, Line: 196, Col: 54}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wardrobe.templ`, Line: 168, Col: 54}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</span> <span class=\"text-xs text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</span> <span class=\"text-xs text-muted\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var10 string
 		templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wardrobe.templ`, Line: 197, Col: 42}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wardrobe.templ`, Line: 169, Col: 42}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</span></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</span></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

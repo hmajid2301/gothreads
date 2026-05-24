@@ -60,6 +60,7 @@ templ Base(title string, activePage string) {
 			<div id="toast-container" class="flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4"></div>
 			<script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
 			<script src="https://unpkg.com/htmx-ext-json-enc@2.0.1/json-enc.js"></script>
+			<script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
 			<script>
 			document.addEventListener('alpine:initialized', function() {
 				document.addEventListener('htmx:afterSwap', function(e) {

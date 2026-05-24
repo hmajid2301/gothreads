@@ -18,10 +18,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
+	"gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
+	storequeue "gothreads/internal/store/queue"
 	"gothreads/internal/transport/http/handlers"
 )
 
@@ -45,8 +47,12 @@ func setupOutfitIntegration(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service
 	queries := db.New(pool)
 	itemStore := store.NewItemStore(queries)
 
-	outfitService := service.NewOutfitService(logger, queries, itemStore, nil, integrationOutfitRater{})
-	itemService := service.NewItemService(logger, itemStore, nil, nil, nil, nil)
+	queueStore, err := storequeue.New(pool)
+	require.NoError(t, err)
+	jobEnqueuer := processors.NewItemJobEnqueuer(queueStore)
+
+	outfitService := service.NewOutfitService(logger, queries, itemStore, nil, integrationOutfitRater{}, itemStore, jobEnqueuer)
+	itemService := service.NewItemService(logger, itemStore, itemStore, nil, nil, nil, nil, nil)
 
 	teardown := func() {
 		pool.Close()
@@ -272,6 +278,41 @@ func TestIntegrationOutfitHandler_ShowOutfitBuilder(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "T-Shirt")
 }
 
+func TestIntegrationOutfitHandler_SuggestOutfit(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, outfitSvc, itemSvc, teardown := setupOutfitIntegration(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewOutfitHandler(logger, outfitSvc)
+
+	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
+
+	_, err := itemSvc.CreateItem(ctx, userID, service.CreateItemInput{
+		Name:     "Suggest Shirt",
+		Category: "Tops",
+	})
+	require.NoError(t, err)
+
+	body := strings.NewReader("occasion=Date+Night")
+	req := httptest.NewRequest(http.MethodPost, "/outfits/suggest", body)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req = req.WithContext(ctx)
+	w := httptest.NewRecorder()
+
+	handler.SuggestOutfit(w, req)
+
+	assert.Equal(t, http.StatusNoContent, w.Code)
+	assert.Empty(t, w.Body.String())
+
+	jobs, err := outfitSvc.ListRecentJobsByKind(ctx, userID, service.OutfitSuggestJobKind, 10)
+	require.NoError(t, err)
+	require.NotEmpty(t, jobs)
+	assert.Equal(t, service.OutfitSuggestJobKind, jobs[0].Kind)
+	assert.Contains(t, []string{string(db.JobStatusPending), string(db.JobStatusQueued)}, jobs[0].Status)
+}
+
 func TestIntegrationOutfitHandler_RateOutfit(t *testing.T) {
 	t.Parallel()
 
@@ -297,8 +338,12 @@ func TestIntegrationOutfitHandler_RateOutfit(t *testing.T) {
 
 	handler.RateOutfit(w, req)
 
-	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "AI Outfit Rating")
-	assert.Contains(t, w.Body.String(), "Integration rater likes this outfit")
-	assert.Contains(t, w.Body.String(), "Works well together")
+	assert.Equal(t, http.StatusNoContent, w.Code)
+	assert.Empty(t, w.Body.String())
+
+	jobs, err := outfitSvc.ListRecentJobsByKind(ctx, userID, service.OutfitRateJobKind, 10)
+	require.NoError(t, err)
+	require.NotEmpty(t, jobs)
+	assert.Equal(t, service.OutfitRateJobKind, jobs[0].Kind)
+	assert.Contains(t, []string{string(db.JobStatusPending), string(db.JobStatusQueued)}, jobs[0].Status)
 }

@@ -22,7 +22,8 @@ import (
 )
 
 type ItemService interface {
-	UploadAndAnalyze(ctx context.Context, userID uuid.UUID, imageData []byte) (service.UploadAndAnalyzeResult, error)
+	UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID, input service.UploadAndAnalyzeManyInput) (service.UploadAndAnalyzeManyResult, error)
+	ListRecentItemUploads(ctx context.Context, userID uuid.UUID, limit int32) ([]service.ItemUpload, error)
 	UploadManual(ctx context.Context, userID uuid.UUID, input service.UploadManualInput) (service.Item, error)
 	CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error)
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
@@ -242,26 +243,6 @@ func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
 	response.SuccessWithToast(w, r, "Item deleted")
 }
 
-func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	user := auth.MustGetFromContext(ctx)
-
-	imageData, err := h.readImageFile(w, r)
-	if err != nil {
-		return
-	}
-
-	result, err := h.service.UploadAndAnalyze(ctx, user.UserID, imageData)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "upload and analyze failed", slog.Any("error", err))
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Upload failed")
-		return
-	}
-
-	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s/edit", result.Item.ID.String()))
-	response.SuccessWithToast(w, r, fmt.Sprintf("%s added to wardrobe!", result.Item.Name))
-}
-
 func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
@@ -316,46 +297,4 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s/edit", item.ID.String()))
 	response.SuccessWithToast(w, r, fmt.Sprintf("%s added to wardrobe!", item.Name))
-}
-
-func (h *ItemHandler) readImageFile(w http.ResponseWriter, r *http.Request) ([]byte, error) {
-	if err := r.ParseMultipartForm(maxUploadMemory); err != nil {
-		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
-		return nil, err
-	}
-
-	file, _, err := r.FormFile("image")
-	if err != nil {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "No image provided")
-		return nil, err
-	}
-	defer func() { _ = file.Close() }()
-
-	imageBytes, err := io.ReadAll(io.LimitReader(file, maxImageSize+1))
-	if err != nil {
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to read file")
-		return nil, err
-	}
-
-	if len(imageBytes) > maxImageSize {
-		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File larger than 15MB")
-		return nil, fmt.Errorf("file too large")
-	}
-
-	if len(imageBytes) < 512 {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "File too small to validate")
-		return nil, fmt.Errorf("file too small")
-	}
-
-	if err := validateImageType(imageBytes); err != nil {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "Only JPEG, PNG, WEBP allowed")
-		return nil, err
-	}
-
-	if err := validateImageDimensions(imageBytes); err != nil {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, err.Error())
-		return nil, err
-	}
-
-	return imageBytes, nil
 }

@@ -18,10 +18,12 @@ import (
 
 	"gothreads/internal/config"
 	"gothreads/internal/gothreadstest"
+	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
+	"gothreads/internal/store/queue"
 	"gothreads/internal/store/s3"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers"
@@ -44,7 +46,12 @@ func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.ItemS
 
 	aiClient := ai.NewAIClient("http://localhost:5800", "llama3.2-vision", "llama3.2", logger)
 	rembgClient := ai.NewRembgClient("http://localhost:5001")
-	itemService := service.NewItemService(logger, itemStore, s3Client, rembgClient, aiClient, aiClient)
+	queueStore, err := queue.New(pool)
+	require.NoError(t, err)
+
+	itemJobEnqueuer := jobprocessors.NewItemJobEnqueuer(queueStore)
+
+	itemService := service.NewItemService(logger, itemStore, itemStore, s3Client, rembgClient, aiClient, aiClient, itemJobEnqueuer)
 
 	teardown := func() {
 		pool.Close()
@@ -80,7 +87,7 @@ func TestIntegrationItemHandler_CreateItem(t *testing.T) {
 	userID := createUser(t, pool)
 	ctx := authContext(t.Context(), userID)
 
-	reqBody := map[string]interface{}{
+	reqBody := map[string]any{
 		"name":        "Blue T-Shirt",
 		"description": "Classic cotton t-shirt",
 		"category":    "Tops",
@@ -99,7 +106,7 @@ func TestIntegrationItemHandler_CreateItem(t *testing.T) {
 
 	assert.Equal(t, http.StatusCreated, w.Code)
 
-	var response map[string]interface{}
+	var response map[string]any
 	err = json.Unmarshal(w.Body.Bytes(), &response)
 	require.NoError(t, err)
 	assert.Equal(t, "Blue T-Shirt", response["name"])
@@ -131,7 +138,7 @@ func TestIntegrationItemHandler_ListItems(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	var response []map[string]interface{}
+	var response []map[string]any
 	err = json.Unmarshal(w.Body.Bytes(), &response)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, len(response), 1)
@@ -234,7 +241,7 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, w.Code)
 
-		var response map[string]interface{}
+		var response map[string]any
 		err = json.Unmarshal(w.Body.Bytes(), &response)
 		require.NoError(t, err)
 		assert.Equal(t, "Updated Name", response["name"])
@@ -382,7 +389,7 @@ func TestIntegrationRLS_CrossUserIsolation(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, w.Code)
 
-		var items []map[string]interface{}
+		var items []map[string]any
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &items))
 		for _, item := range items {
 			assert.NotEqual(t, itemA.ID.String(), item["id"])

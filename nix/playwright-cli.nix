@@ -18,12 +18,13 @@ buildNpmPackage {
 
   postInstall = ''
     rm -f "$out/bin/playwright-cli"
+
     makeWrapper "${nodejs}/bin/node" "$out/bin/playwright-cli" \
       --add-flags "$out/lib/node_modules/gothreads-playwright-cli/node_modules/@playwright/cli/playwright-cli.js" \
-      --set PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD 1 \
-      --set PLAYWRIGHT_BROWSERS_PATH "${playwright-driver.browsers}" \
-      --set PLAYWRIGHT_NODEJS_PATH "${nodejs}/bin/node" \
-      --set PLAYWRIGHT_DRIVER_PATH "${playwright-driver}"
+      --set-default PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD 1 \
+      --set-default PLAYWRIGHT_BROWSERS_PATH "${playwright-driver.browsers}" \
+      --set-default PLAYWRIGHT_NODEJS_PATH "${nodejs}/bin/node" \
+      --set-default PLAYWRIGHT_DRIVER_PATH "${playwright-driver}"
   '';
 
   meta = with lib; {

@@ -24,9 +24,36 @@ pkgs.mkShell {
 
   shellHook = ''
     export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-    export PLAYWRIGHT_BROWSERS_PATH="${pkgs.playwright-driver.browsers}"
     export PLAYWRIGHT_NODEJS_PATH="${pkgs.nodejs}/bin/node"
     export PLAYWRIGHT_DRIVER_PATH="${pkgs.playwright-driver}"
+
+    export PLAYWRIGHT_NIX_BROWSERS_PATH="${pkgs.playwright-driver.browsers}"
+    export PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers"
+    mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
+    for browser_path in "$PLAYWRIGHT_NIX_BROWSERS_PATH"/*; do
+      browser_name="$(basename "$browser_path")"
+      ln -sfn "$browser_path" "$PLAYWRIGHT_BROWSERS_PATH/$browser_name"
+      case "$browser_name" in
+        chromium-*)
+          ln -sfn "$browser_path" "$PLAYWRIGHT_BROWSERS_PATH/''${browser_name/chromium/chrome-for-testing}"
+          ;;
+      esac
+    done
+
+    chromium_executable="$(find "$PLAYWRIGHT_NIX_BROWSERS_PATH" -path '*/chrome-linux64/chrome' | head -n 1)"
+    mkdir -p "$PWD/.playwright"
+    if [ ! -f "$PWD/.playwright/cli.config.json" ] && [ -n "$chromium_executable" ]; then
+      cat > "$PWD/.playwright/cli.config.json" <<EOF
+{
+  "browser": {
+    "browserName": "chromium",
+    "launchOptions": {
+      "executablePath": "$chromium_executable"
+    }
+  }
+}
+EOF
+    fi
 
     export GOOSE_DRIVER=postgres
     export GOOSE_MIGRATION_DIR="internal/store/db/sqlc/migrations"

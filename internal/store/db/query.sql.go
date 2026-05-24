@@ -74,6 +74,50 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 	return i, err
 }
 
+const createJob = `-- name: CreateJob :one
+INSERT INTO jobs (
+    user_id, kind, label, status, payload
+) VALUES (
+    $1, $2, $3, $4, $5
+)
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+`
+
+type CreateJobParams struct {
+	UserID  uuid.UUID `json:"user_id"`
+	Kind    string    `json:"kind"`
+	Label   string    `json:"label"`
+	Status  JobStatus `json:"status"`
+	Payload []byte    `json:"payload"`
+}
+
+func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, error) {
+	row := q.db.QueryRow(ctx, createJob,
+		arg.UserID,
+		arg.Kind,
+		arg.Label,
+		arg.Status,
+		arg.Payload,
+	)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Label,
+		&i.Status,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorMessage,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createOutfit = `-- name: CreateOutfit :one
 INSERT INTO outfits (user_id, name, description)
 VALUES ($1, $2, $3)
@@ -311,6 +355,246 @@ func (q *Queries) ListOutfits(ctx context.Context) ([]Outfit, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const listRecentJobsByKind = `-- name: ListRecentJobsByKind :many
+SELECT
+    j.id,
+    j.user_id,
+    j.kind,
+    j.label,
+    j.status,
+    j.river_job_id,
+    j.payload,
+    j.result,
+    j.error_message,
+    j.resource_type,
+    j.resource_id,
+    j.created_at,
+    j.updated_at,
+    i.name AS item_name,
+    i.category AS item_category,
+    i.brand AS item_brand,
+    i.image_url AS item_image_url
+FROM jobs j
+LEFT JOIN items i ON i.id = j.resource_id
+WHERE j.user_id = $1 AND j.kind = $2
+ORDER BY j.created_at DESC
+LIMIT $3
+`
+
+type ListRecentJobsByKindParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Kind   string    `json:"kind"`
+	Limit  int32     `json:"limit"`
+}
+
+type ListRecentJobsByKindRow struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	Kind         string             `json:"kind"`
+	Label        string             `json:"label"`
+	Status       JobStatus          `json:"status"`
+	RiverJobID   pgtype.Int8        `json:"river_job_id"`
+	Payload      []byte             `json:"payload"`
+	Result       []byte             `json:"result"`
+	ErrorMessage pgtype.Text        `json:"error_message"`
+	ResourceType pgtype.Text        `json:"resource_type"`
+	ResourceID   uuid.NullUUID      `json:"resource_id"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ItemName     pgtype.Text        `json:"item_name"`
+	ItemCategory pgtype.Text        `json:"item_category"`
+	ItemBrand    pgtype.Text        `json:"item_brand"`
+	ItemImageUrl pgtype.Text        `json:"item_image_url"`
+}
+
+func (q *Queries) ListRecentJobsByKind(ctx context.Context, arg ListRecentJobsByKindParams) ([]ListRecentJobsByKindRow, error) {
+	rows, err := q.db.Query(ctx, listRecentJobsByKind, arg.UserID, arg.Kind, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecentJobsByKindRow
+	for rows.Next() {
+		var i ListRecentJobsByKindRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Kind,
+			&i.Label,
+			&i.Status,
+			&i.RiverJobID,
+			&i.Payload,
+			&i.Result,
+			&i.ErrorMessage,
+			&i.ResourceType,
+			&i.ResourceID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ItemName,
+			&i.ItemCategory,
+			&i.ItemBrand,
+			&i.ItemImageUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markJobCompleted = `-- name: MarkJobCompleted :one
+UPDATE jobs
+SET
+    status = 'completed',
+    result = $2,
+    resource_type = $3,
+    resource_id = $4,
+    error_message = NULL,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+`
+
+type MarkJobCompletedParams struct {
+	ID           uuid.UUID     `json:"id"`
+	Result       []byte        `json:"result"`
+	ResourceType pgtype.Text   `json:"resource_type"`
+	ResourceID   uuid.NullUUID `json:"resource_id"`
+}
+
+func (q *Queries) MarkJobCompleted(ctx context.Context, arg MarkJobCompletedParams) (Job, error) {
+	row := q.db.QueryRow(ctx, markJobCompleted,
+		arg.ID,
+		arg.Result,
+		arg.ResourceType,
+		arg.ResourceID,
+	)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Label,
+		&i.Status,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorMessage,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const markJobFailed = `-- name: MarkJobFailed :one
+UPDATE jobs
+SET
+    status = 'failed',
+    error_message = $2,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+`
+
+type MarkJobFailedParams struct {
+	ID           uuid.UUID   `json:"id"`
+	ErrorMessage pgtype.Text `json:"error_message"`
+}
+
+func (q *Queries) MarkJobFailed(ctx context.Context, arg MarkJobFailedParams) (Job, error) {
+	row := q.db.QueryRow(ctx, markJobFailed, arg.ID, arg.ErrorMessage)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Label,
+		&i.Status,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorMessage,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const markJobProcessing = `-- name: MarkJobProcessing :one
+UPDATE jobs
+SET
+    status = 'processing',
+    error_message = NULL,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+`
+
+func (q *Queries) MarkJobProcessing(ctx context.Context, id uuid.UUID) (Job, error) {
+	row := q.db.QueryRow(ctx, markJobProcessing, id)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Label,
+		&i.Status,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorMessage,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const setJobQueued = `-- name: SetJobQueued :one
+UPDATE jobs
+SET
+    river_job_id = $2,
+    status = 'queued',
+    error_message = NULL,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+`
+
+type SetJobQueuedParams struct {
+	ID         uuid.UUID   `json:"id"`
+	RiverJobID pgtype.Int8 `json:"river_job_id"`
+}
+
+func (q *Queries) SetJobQueued(ctx context.Context, arg SetJobQueuedParams) (Job, error) {
+	row := q.db.QueryRow(ctx, setJobQueued, arg.ID, arg.RiverJobID)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Label,
+		&i.Status,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorMessage,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updateItem = `-- name: UpdateItem :one

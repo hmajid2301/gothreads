@@ -1,0 +1,107 @@
+package handlers
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+
+	"github.com/a-h/templ"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
+)
+
+func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	files, err := h.readImageFiles(w, r)
+	if err != nil {
+		return
+	}
+
+	_, err = h.service.UploadAndAnalyzeMany(ctx, user.UserID, service.UploadAndAnalyzeManyInput{Files: files})
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to queue upload batch", "error", err)
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Upload failed")
+		return
+	}
+
+	uploads, err := h.service.ListRecentItemUploads(ctx, user.UserID, 20)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list uploads after queueing batch", "error", err)
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Upload queued, but refresh failed")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = components.ItemUploadQueuePanelOOB(uploads).Render(ctx, w)
+	_ = components.Toast("Uploads queued for analysis", components.ToastSuccess).Render(ctx, w)
+	_ = components.UploadQueuedSignal().Render(ctx, w)
+}
+
+func (h *ItemHandler) ListUploads(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	uploads, err := h.service.ListRecentItemUploads(ctx, user.UserID, 20)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list item uploads", "error", err)
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load uploads")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	templ.Handler(components.ItemUploadQueuePanel(uploads)).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) readImageFiles(w http.ResponseWriter, r *http.Request) ([]service.UploadFileInput, error) {
+	if err := r.ParseMultipartForm(maxUploadMemory); err != nil {
+		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
+		return nil, err
+	}
+
+	fileHeaders := r.MultipartForm.File["image"]
+	if len(fileHeaders) == 0 {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "No image provided")
+		return nil, fmt.Errorf("failed to read upload files: no image provided")
+	}
+
+	files := make([]service.UploadFileInput, 0, len(fileHeaders))
+	for _, fileHeader := range fileHeaders {
+		file, err := fileHeader.Open()
+		if err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Failed to open file")
+			return nil, fmt.Errorf("failed to open upload file %q: %w", fileHeader.Filename, err)
+		}
+
+		imageBytes, readErr := io.ReadAll(io.LimitReader(file, maxImageSize+1))
+		_ = file.Close()
+		if readErr != nil {
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to read file")
+			return nil, fmt.Errorf("failed to read upload file %q: %w", fileHeader.Filename, readErr)
+		}
+		if len(imageBytes) > maxImageSize {
+			response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File larger than 15MB")
+			return nil, fmt.Errorf("failed to validate upload file %q: file is too large", fileHeader.Filename)
+		}
+		if len(imageBytes) < 512 {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "File too small to validate")
+			return nil, fmt.Errorf("failed to validate upload file %q: file is too small", fileHeader.Filename)
+		}
+		if err := validateImageType(imageBytes); err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Only JPEG, PNG, WEBP allowed")
+			return nil, fmt.Errorf("failed to validate upload file %q type: %w", fileHeader.Filename, err)
+		}
+		if err := validateImageDimensions(imageBytes); err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, err.Error())
+			return nil, fmt.Errorf("failed to validate upload file %q dimensions: %w", fileHeader.Filename, err)
+		}
+
+		files = append(files, service.UploadFileInput{Filename: fileHeader.Filename, ImageData: imageBytes})
+	}
+
+	return files, nil
+}

@@ -1,0 +1,67 @@
+package processors_test
+
+import (
+	"encoding/json"
+	"io"
+	"log/slog"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/gothreadstest"
+	jobprocessors "gothreads/internal/jobs/processors"
+	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
+	appstore "gothreads/internal/store"
+	"gothreads/internal/store/db"
+	"gothreads/internal/transport/http/auth"
+)
+
+func TestIntegrationOutfitSuggest_Process(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	queries := db.New(pool)
+	itemStore := appstore.NewItemStore(queries)
+	outfitService := service.NewOutfitService(logger, queries, itemStore, integrationOutfitSuggester{}, integrationOutfitRater{}, queries, nil)
+	processor := &jobprocessors.OutfitSuggest{Svc: outfitService}
+
+	userID := createProcessorUser(t, pool)
+	ctx := auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true})
+
+	_, err := itemStore.CreateItem(ctx, db.CreateItemParams{UserID: userID, Name: "Oxford Shirt", Category: "Tops", ImageUrl: pgtype.Text{}})
+	require.NoError(t, err)
+	_, err = itemStore.CreateItem(ctx, db.CreateItemParams{UserID: userID, Name: "Chinos", Category: "Bottoms", ImageUrl: pgtype.Text{}})
+	require.NoError(t, err)
+
+	jobID := createProcessorJob(t, ctx, queries, userID, service.OutfitSuggestJobKind, "Date Night")
+	raw := mustJSON(t, service.OutfitSuggestPayload{JobID: jobID, Occasion: "Date Night"})
+
+	err = processor.Process(ctx, raw)
+	require.NoError(t, err)
+
+	job := fetchProcessorJob(t, ctx, pool, jobID)
+	require.Equal(t, string(db.JobStatusCompleted), job.Status)
+
+	var result ai.OutfitSuggestion
+	require.NoError(t, json.Unmarshal(job.Result, &result))
+	require.Equal(t, "Date Night Fit", result.Name)
+	require.Equal(t, "Picked for Date Night", result.Description)
+	require.Equal(t, "Works well together", result.Reasoning)
+	require.Len(t, result.Items, 2)
+	names := []string{result.Items[0].Name, result.Items[1].Name}
+	require.Contains(t, names, "Oxford Shirt")
+	require.Contains(t, names, "Chinos")
+}
+
+func TestIntegrationOutfitSuggest_ProcessInvalidPayload(t *testing.T) {
+	t.Parallel()
+
+	processor := &jobprocessors.OutfitSuggest{Svc: &service.OutfitService{}}
+
+	err := processor.Process(t.Context(), json.RawMessage(`{"job_id":`))
+	require.Error(t, err)
+	require.ErrorContains(t, err, "failed to unmarshal outfit suggest payload")
+}

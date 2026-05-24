@@ -13,15 +13,19 @@ import (
 
 	"gothreads/internal/config"
 	"gothreads/internal/store/s3"
+	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
+	transport_sse "gothreads/internal/transport/sse"
 )
 
 type Handlers struct {
-	Item     *handlers.ItemHandler
-	Wardrobe *handlers.WardrobeHandler
-	Auth     *handlers.AuthHandler
-	Outfit   *handlers.OutfitHandler
+	Item      *handlers.ItemHandler
+	Wardrobe  *handlers.WardrobeHandler
+	Auth      *handlers.AuthHandler
+	Outfit    *handlers.OutfitHandler
+	SSEItem   *transport_sse.ItemHandler
+	SSEOutfit *transport_sse.OutfitHandler
 }
 
 type BuildInfo struct {
@@ -104,6 +108,10 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /items", s.handlers.Item.ListItems)
 	authed.HandleFunc("GET /items/new", s.handlers.Item.ShowNewItem)
 	authed.HandleFunc("POST /items", s.handlers.Item.CreateItem)
+	authed.HandleFunc("GET /items/uploads", s.handlers.Item.ListUploads)
+	authed.HandleFunc("GET /items/uploads/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {
+		s.handlers.SSEItem.StreamUploadEvents(w, r, user.UserID)
+	}))
 	authed.HandleFunc("POST /items/upload", s.handlers.Item.UploadAndAnalyze)
 	authed.HandleFunc("POST /items/manual", s.handlers.Item.UploadManual)
 	authed.HandleFunc("GET /items/{id}", s.handlers.Item.GetItem)
@@ -117,6 +125,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /outfits/toggle-item", s.handlers.Outfit.ToggleItem)
 	authed.HandleFunc("GET /outfits/{id}", s.handlers.Outfit.GetOutfit)
 	authed.HandleFunc("DELETE /outfits/{id}", s.handlers.Outfit.DeleteOutfit)
+	authed.HandleFunc("GET /outfits/ai/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {
+		s.handlers.SSEOutfit.StreamAIEvents(w, r, user.UserID)
+	}))
 	authed.HandleFunc("POST /outfits/suggest", s.handlers.Outfit.SuggestOutfit)
 	authed.HandleFunc("POST /outfits/rate", s.handlers.Outfit.RateOutfit)
 

@@ -5,9 +5,150 @@
 package db
 
 import (
+	"database/sql/driver"
+	"fmt"
+
 	uuid "github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type ItemUploadStatus string
+
+const (
+	ItemUploadStatusPending    ItemUploadStatus = "pending"
+	ItemUploadStatusQueued     ItemUploadStatus = "queued"
+	ItemUploadStatusProcessing ItemUploadStatus = "processing"
+	ItemUploadStatusCompleted  ItemUploadStatus = "completed"
+	ItemUploadStatusFailed     ItemUploadStatus = "failed"
+)
+
+func (e *ItemUploadStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ItemUploadStatus(s)
+	case string:
+		*e = ItemUploadStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ItemUploadStatus: %T", src)
+	}
+	return nil
+}
+
+type NullItemUploadStatus struct {
+	ItemUploadStatus ItemUploadStatus `json:"item_upload_status"`
+	Valid            bool             `json:"valid"` // Valid is true if ItemUploadStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullItemUploadStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.ItemUploadStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ItemUploadStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullItemUploadStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ItemUploadStatus), nil
+}
+
+type JobStatus string
+
+const (
+	JobStatusPending    JobStatus = "pending"
+	JobStatusQueued     JobStatus = "queued"
+	JobStatusProcessing JobStatus = "processing"
+	JobStatusCompleted  JobStatus = "completed"
+	JobStatusFailed     JobStatus = "failed"
+)
+
+func (e *JobStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = JobStatus(s)
+	case string:
+		*e = JobStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for JobStatus: %T", src)
+	}
+	return nil
+}
+
+type NullJobStatus struct {
+	JobStatus JobStatus `json:"job_status"`
+	Valid     bool      `json:"valid"` // Valid is true if JobStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullJobStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.JobStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.JobStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullJobStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.JobStatus), nil
+}
+
+type RiverJobState string
+
+const (
+	RiverJobStateAvailable RiverJobState = "available"
+	RiverJobStateCancelled RiverJobState = "cancelled"
+	RiverJobStateCompleted RiverJobState = "completed"
+	RiverJobStateDiscarded RiverJobState = "discarded"
+	RiverJobStatePending   RiverJobState = "pending"
+	RiverJobStateRetryable RiverJobState = "retryable"
+	RiverJobStateRunning   RiverJobState = "running"
+	RiverJobStateScheduled RiverJobState = "scheduled"
+)
+
+func (e *RiverJobState) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = RiverJobState(s)
+	case string:
+		*e = RiverJobState(s)
+	default:
+		return fmt.Errorf("unsupported scan type for RiverJobState: %T", src)
+	}
+	return nil
+}
+
+type NullRiverJobState struct {
+	RiverJobState RiverJobState `json:"river_job_state"`
+	Valid         bool          `json:"valid"` // Valid is true if RiverJobState is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullRiverJobState) Scan(value interface{}) error {
+	if value == nil {
+		ns.RiverJobState, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.RiverJobState.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullRiverJobState) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.RiverJobState), nil
+}
 
 type Item struct {
 	ID          uuid.UUID          `json:"id"`
@@ -23,6 +164,37 @@ type Item struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type ItemUpload struct {
+	ID                uuid.UUID          `json:"id"`
+	BatchID           uuid.UUID          `json:"batch_id"`
+	UserID            uuid.UUID          `json:"user_id"`
+	RiverJobID        pgtype.Int8        `json:"river_job_id"`
+	SourceFilename    string             `json:"source_filename"`
+	SourceImageKey    pgtype.Text        `json:"source_image_key"`
+	SourceContentType pgtype.Text        `json:"source_content_type"`
+	Status            ItemUploadStatus   `json:"status"`
+	ErrorMessage      pgtype.Text        `json:"error_message"`
+	CreatedItemID     uuid.NullUUID      `json:"created_item_id"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Job struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	Kind         string             `json:"kind"`
+	Label        string             `json:"label"`
+	Status       JobStatus          `json:"status"`
+	RiverJobID   pgtype.Int8        `json:"river_job_id"`
+	Payload      []byte             `json:"payload"`
+	Result       []byte             `json:"result"`
+	ErrorMessage pgtype.Text        `json:"error_message"`
+	ResourceType pgtype.Text        `json:"resource_type"`
+	ResourceID   uuid.NullUUID      `json:"resource_id"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Outfit struct {
 	ID          uuid.UUID          `json:"id"`
 	UserID      uuid.UUID          `json:"user_id"`
@@ -35,6 +207,67 @@ type Outfit struct {
 type OutfitItem struct {
 	OutfitID uuid.UUID `json:"outfit_id"`
 	ItemID   uuid.UUID `json:"item_id"`
+}
+
+type RiverClient struct {
+	ID        string             `json:"id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Metadata  []byte             `json:"metadata"`
+	PausedAt  pgtype.Timestamptz `json:"paused_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type RiverClientQueue struct {
+	RiverClientID    string             `json:"river_client_id"`
+	Name             string             `json:"name"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	MaxWorkers       int64              `json:"max_workers"`
+	Metadata         []byte             `json:"metadata"`
+	NumJobsCompleted int64              `json:"num_jobs_completed"`
+	NumJobsRunning   int64              `json:"num_jobs_running"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+}
+
+type RiverJob struct {
+	ID           int64              `json:"id"`
+	State        RiverJobState      `json:"state"`
+	Attempt      int16              `json:"attempt"`
+	MaxAttempts  int16              `json:"max_attempts"`
+	AttemptedAt  pgtype.Timestamptz `json:"attempted_at"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	FinalizedAt  pgtype.Timestamptz `json:"finalized_at"`
+	ScheduledAt  pgtype.Timestamptz `json:"scheduled_at"`
+	Priority     int16              `json:"priority"`
+	Args         []byte             `json:"args"`
+	AttemptedBy  []string           `json:"attempted_by"`
+	Errors       [][]byte           `json:"errors"`
+	Kind         string             `json:"kind"`
+	Metadata     []byte             `json:"metadata"`
+	Queue        string             `json:"queue"`
+	Tags         []string           `json:"tags"`
+	UniqueKey    []byte             `json:"unique_key"`
+	UniqueStates pgtype.Bits        `json:"unique_states"`
+}
+
+type RiverLeader struct {
+	ElectedAt pgtype.Timestamptz `json:"elected_at"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	LeaderID  string             `json:"leader_id"`
+	Name      string             `json:"name"`
+}
+
+type RiverMigration struct {
+	Line      string             `json:"line"`
+	Version   int64              `json:"version"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type RiverQueue struct {
+	Name      string             `json:"name"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Metadata  []byte             `json:"metadata"`
+	PausedAt  pgtype.Timestamptz `json:"paused_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
 type User struct {

@@ -296,6 +296,80 @@ func (_c *MockItemService_ListItems_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// ListRecentItemUploads provides a mock function for the type MockItemService
+func (_mock *MockItemService) ListRecentItemUploads(ctx context.Context, userID uuid.UUID, limit int32) ([]service.ItemUpload, error) {
+	ret := _mock.Called(ctx, userID, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRecentItemUploads")
+	}
+
+	var r0 []service.ItemUpload
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int32) ([]service.ItemUpload, error)); ok {
+		return returnFunc(ctx, userID, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int32) []service.ItemUpload); ok {
+		r0 = returnFunc(ctx, userID, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.ItemUpload)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, int32) error); ok {
+		r1 = returnFunc(ctx, userID, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_ListRecentItemUploads_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRecentItemUploads'
+type MockItemService_ListRecentItemUploads_Call struct {
+	*mock.Call
+}
+
+// ListRecentItemUploads is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - limit int32
+func (_e *MockItemService_Expecter) ListRecentItemUploads(ctx interface{}, userID interface{}, limit interface{}) *MockItemService_ListRecentItemUploads_Call {
+	return &MockItemService_ListRecentItemUploads_Call{Call: _e.mock.On("ListRecentItemUploads", ctx, userID, limit)}
+}
+
+func (_c *MockItemService_ListRecentItemUploads_Call) Run(run func(ctx context.Context, userID uuid.UUID, limit int32)) *MockItemService_ListRecentItemUploads_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 int32
+		if args[2] != nil {
+			arg2 = args[2].(int32)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_ListRecentItemUploads_Call) Return(itemUploads []service.ItemUpload, err error) *MockItemService_ListRecentItemUploads_Call {
+	_c.Call.Return(itemUploads, err)
+	return _c
+}
+
+func (_c *MockItemService_ListRecentItemUploads_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, limit int32) ([]service.ItemUpload, error)) *MockItemService_ListRecentItemUploads_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateItem provides a mock function for the type MockItemService
 func (_mock *MockItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error) {
 	ret := _mock.Called(ctx, itemID, input)
@@ -368,46 +442,46 @@ func (_c *MockItemService_UpdateItem_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
-// UploadAndAnalyze provides a mock function for the type MockItemService
-func (_mock *MockItemService) UploadAndAnalyze(ctx context.Context, userID uuid.UUID, imageData []byte) (service.UploadAndAnalyzeResult, error) {
-	ret := _mock.Called(ctx, userID, imageData)
+// UploadAndAnalyzeMany provides a mock function for the type MockItemService
+func (_mock *MockItemService) UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID, input service.UploadAndAnalyzeManyInput) (service.UploadAndAnalyzeManyResult, error) {
+	ret := _mock.Called(ctx, userID, input)
 
 	if len(ret) == 0 {
-		panic("no return value specified for UploadAndAnalyze")
+		panic("no return value specified for UploadAndAnalyzeMany")
 	}
 
-	var r0 service.UploadAndAnalyzeResult
+	var r0 service.UploadAndAnalyzeManyResult
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []byte) (service.UploadAndAnalyzeResult, error)); ok {
-		return returnFunc(ctx, userID, imageData)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.UploadAndAnalyzeManyInput) (service.UploadAndAnalyzeManyResult, error)); ok {
+		return returnFunc(ctx, userID, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []byte) service.UploadAndAnalyzeResult); ok {
-		r0 = returnFunc(ctx, userID, imageData)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.UploadAndAnalyzeManyInput) service.UploadAndAnalyzeManyResult); ok {
+		r0 = returnFunc(ctx, userID, input)
 	} else {
-		r0 = ret.Get(0).(service.UploadAndAnalyzeResult)
+		r0 = ret.Get(0).(service.UploadAndAnalyzeManyResult)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []byte) error); ok {
-		r1 = returnFunc(ctx, userID, imageData)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, service.UploadAndAnalyzeManyInput) error); ok {
+		r1 = returnFunc(ctx, userID, input)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockItemService_UploadAndAnalyze_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UploadAndAnalyze'
-type MockItemService_UploadAndAnalyze_Call struct {
+// MockItemService_UploadAndAnalyzeMany_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UploadAndAnalyzeMany'
+type MockItemService_UploadAndAnalyzeMany_Call struct {
 	*mock.Call
 }
 
-// UploadAndAnalyze is a helper method to define mock.On call
+// UploadAndAnalyzeMany is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID uuid.UUID
-//   - imageData []byte
-func (_e *MockItemService_Expecter) UploadAndAnalyze(ctx interface{}, userID interface{}, imageData interface{}) *MockItemService_UploadAndAnalyze_Call {
-	return &MockItemService_UploadAndAnalyze_Call{Call: _e.mock.On("UploadAndAnalyze", ctx, userID, imageData)}
+//   - input service.UploadAndAnalyzeManyInput
+func (_e *MockItemService_Expecter) UploadAndAnalyzeMany(ctx interface{}, userID interface{}, input interface{}) *MockItemService_UploadAndAnalyzeMany_Call {
+	return &MockItemService_UploadAndAnalyzeMany_Call{Call: _e.mock.On("UploadAndAnalyzeMany", ctx, userID, input)}
 }
 
-func (_c *MockItemService_UploadAndAnalyze_Call) Run(run func(ctx context.Context, userID uuid.UUID, imageData []byte)) *MockItemService_UploadAndAnalyze_Call {
+func (_c *MockItemService_UploadAndAnalyzeMany_Call) Run(run func(ctx context.Context, userID uuid.UUID, input service.UploadAndAnalyzeManyInput)) *MockItemService_UploadAndAnalyzeMany_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -417,9 +491,9 @@ func (_c *MockItemService_UploadAndAnalyze_Call) Run(run func(ctx context.Contex
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 []byte
+		var arg2 service.UploadAndAnalyzeManyInput
 		if args[2] != nil {
-			arg2 = args[2].([]byte)
+			arg2 = args[2].(service.UploadAndAnalyzeManyInput)
 		}
 		run(
 			arg0,
@@ -430,12 +504,12 @@ func (_c *MockItemService_UploadAndAnalyze_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockItemService_UploadAndAnalyze_Call) Return(uploadAndAnalyzeResult service.UploadAndAnalyzeResult, err error) *MockItemService_UploadAndAnalyze_Call {
-	_c.Call.Return(uploadAndAnalyzeResult, err)
+func (_c *MockItemService_UploadAndAnalyzeMany_Call) Return(uploadAndAnalyzeManyResult service.UploadAndAnalyzeManyResult, err error) *MockItemService_UploadAndAnalyzeMany_Call {
+	_c.Call.Return(uploadAndAnalyzeManyResult, err)
 	return _c
 }
 
-func (_c *MockItemService_UploadAndAnalyze_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, imageData []byte) (service.UploadAndAnalyzeResult, error)) *MockItemService_UploadAndAnalyze_Call {
+func (_c *MockItemService_UploadAndAnalyzeMany_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, input service.UploadAndAnalyzeManyInput) (service.UploadAndAnalyzeManyResult, error)) *MockItemService_UploadAndAnalyzeMany_Call {
 	_c.Call.Return(run)
 	return _c
 }

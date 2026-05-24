@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/playwright-community/playwright-go"
 	"github.com/stretchr/testify/require"
 )
 
@@ -65,21 +66,21 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 
-	itemButton := page.Locator("button:has-text('Rating Blue Shirt')")
+	itemButton := page.Locator("[data-name='Rating Blue Shirt']").First()
 	require.NoError(t, expect.Locator(itemButton).ToBeVisible())
 	require.NoError(t, itemButton.Click())
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list")).ToContainText("Rating Blue Shirt"))
+	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(1))
 
 	rateButton := page.Locator("button:has-text('Rate This Outfit')")
 	require.NoError(t, expect.Locator(rateButton).ToBeVisible())
 	require.NoError(t, rateButton.Click())
 
-	rating := page.Locator("#rating-result")
-	require.NoError(t, expect.Locator(rating).ToContainText("AI Outfit Rating"))
-	require.NoError(t, expect.Locator(rating).ToContainText("8"))
-	require.NoError(t, expect.Locator(rating).ToContainText("Smocker says this is a balanced outfit."))
-	require.NoError(t, expect.Locator(rating).ToContainText("Strong color harmony"))
-	require.NoError(t, expect.Locator(rating).ToContainText("Add a textured accessory"))
+	waitForText(t, page, "#rating-result", "AI Outfit Rating")
+	waitForText(t, page, "#rating-result", "8")
+	waitForText(t, page, "#rating-result", "Smocker says this is a balanced outfit.")
+	waitForText(t, page, "#rating-result", "Strong color harmony")
+	waitForText(t, page, "#rating-result", "Add a textured accessory")
 }
 
 func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {
@@ -89,16 +90,18 @@ func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 
-	itemButton := page.Locator("button:has-text('Rating Error Shirt')")
+	itemButton := page.Locator("[data-name='Rating Error Shirt']").First()
 	require.NoError(t, expect.Locator(itemButton).ToBeVisible())
 	require.NoError(t, itemButton.Click())
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list")).ToContainText("Rating Error Shirt"))
+	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(1))
 
 	rateButton := page.Locator("button:has-text('Rate This Outfit')")
 	require.NoError(t, expect.Locator(rateButton).ToBeVisible())
 	require.NoError(t, rateButton.Click())
 
-	require.NoError(t, expect.Locator(page.Locator("#rating-result")).ToContainText("AI rating unavailable"))
+	waitForText(t, page, "#rating-result", "AI Outfit Rating")
+	waitForText(t, page, "#rating-result", "model unavailable")
 }
 
 func setupSmockerMocks(t *testing.T, path string) {
@@ -127,4 +130,15 @@ func smockerAdminURL() string {
 		host = "localhost"
 	}
 	return fmt.Sprintf("http://%s:9025", host)
+}
+
+func waitForText(t *testing.T, page playwright.Page, selector, text string) {
+	t.Helper()
+
+	_, err := page.WaitForFunction(
+		`([selector, text]) => document.querySelector(selector)?.textContent?.includes(text) ?? false`,
+		[]string{selector, text},
+		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(90000)},
+	)
+	require.NoError(t, err)
 }

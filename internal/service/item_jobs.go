@@ -8,15 +8,12 @@ import (
 	"net/http"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/imageprocessing"
-	"gothreads/internal/store/db"
-	"gothreads/internal/transport/http/auth"
 )
 
-// TODO: turn this into an enum, maybe in sep file
 const ItemAnalyzeUploadJobKind = "item.analyze_upload"
 
 type EnqueueAnalyzeUploadInput struct {
@@ -31,14 +28,22 @@ type ItemJobDispatcher interface {
 	EnqueueAnalyzeUpload(ctx context.Context, input EnqueueAnalyzeUploadInput) (int64, error)
 }
 
+type ProcessAnalyzeUploadInput struct {
+	JobID             uuid.UUID
+	SourceImageKey    string
+	SourceContentType string
+	SourceFilename    string
+}
+
 type ProcessAnalyzeUploadResult struct {
 	Item     Item
 	Analysis ai.AnalyzeResult
 }
 
-func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, payload AnalyzeUploadPayload) (_ ProcessAnalyzeUploadResult, retErr error) {
-	if _, err := s.uploads.MarkJobProcessing(ctx, payload.JobID); err != nil {
-		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to mark job %s as processing: %w", payload.JobID.String(), err)
+func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAnalyzeUploadInput) (_ ProcessAnalyzeUploadResult, retErr error) {
+	workflow := newJobWorkflow(s.uploads)
+	if err := workflow.markProcessing(ctx, input.JobID); err != nil {
+		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to mark job %s as processing: %w", input.JobID.String(), err)
 	}
 
 	defer func() {
@@ -46,24 +51,21 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, payload AnalyzeU
 			return
 		}
 
-		if _, err := s.uploads.MarkJobFailed(ctx, db.MarkJobFailedParams{
-			ID:           payload.JobID,
-			ErrorMessage: pgtype.Text{String: retErr.Error(), Valid: true},
-		}); err != nil {
-			retErr = fmt.Errorf("failed to mark job %s as failed after processing error: %w", payload.JobID.String(), err)
+		if _, err := workflow.markFailed(ctx, input.JobID, retErr.Error()); err != nil {
+			retErr = fmt.Errorf("failed to mark job %s as failed after processing error: %w", input.JobID.String(), err)
 		}
 	}()
 
-	user := auth.GetFromContext(ctx)
+	user := identity.GetFromContext(ctx)
 	if !user.IsAuthenticated {
 		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to get authenticated job user from context")
 	}
 
 	userID := user.UserID
 
-	sourceBytes, _, err := s.photos.GetImage(ctx, payload.SourceImageKey)
+	sourceBytes, _, err := s.photos.GetImage(ctx, input.SourceImageKey)
 	if err != nil {
-		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to get source image %q: %w", payload.SourceImageKey, err)
+		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to get source image %q: %w", input.SourceImageKey, err)
 	}
 
 	orientedBytes, err := imageprocessing.ProcessImage(sourceBytes)
@@ -72,7 +74,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, payload AnalyzeU
 	}
 
 	base64Img := base64.StdEncoding.EncodeToString(orientedBytes)
-	s.logger.DebugContext(ctx, "ai analyzing queued image", "image_size_kb", len(orientedBytes)/1024, "source_image_key", payload.SourceImageKey)
+	s.logger.DebugContext(ctx, "ai analyzing queued image", "image_size_kb", len(orientedBytes)/1024, "source_image_key", input.SourceImageKey)
 
 	analysis, err := s.analyzer.AnalyzeImage(ctx, base64Img)
 	if err != nil {
@@ -101,17 +103,12 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, payload AnalyzeU
 	if err != nil {
 		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to marshal job result: %w", err)
 	}
-	if _, err := s.uploads.MarkJobCompleted(ctx, db.MarkJobCompletedParams{
-		ID:           payload.JobID,
-		Result:       resultJSON,
-		ResourceType: pgtype.Text{String: "item", Valid: true},
-		ResourceID:   uuid.NullUUID{UUID: item.ID, Valid: true},
-	}); err != nil {
-		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to mark job %s as completed: %w", payload.JobID.String(), err)
+	if err := workflow.markCompleted(ctx, input.JobID, resultJSON, "item", item.ID); err != nil {
+		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to mark job %s as completed: %w", input.JobID.String(), err)
 	}
 
-	if err := s.photos.DeleteImage(ctx, payload.SourceImageKey); err != nil {
-		s.logger.WarnContext(ctx, "failed to delete source image after analysis", "source_image_key", payload.SourceImageKey, "error", err)
+	if err := s.photos.DeleteImage(ctx, input.SourceImageKey); err != nil {
+		s.logger.WarnContext(ctx, "failed to delete source image after analysis", "source_image_key", input.SourceImageKey, "error", err)
 	}
 
 	return ProcessAnalyzeUploadResult{Item: item, Analysis: analysis}, nil

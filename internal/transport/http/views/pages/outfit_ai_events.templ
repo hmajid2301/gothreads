@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
-	"gothreads/internal/store/db"
 	"gothreads/internal/transport/http/views/components"
 )
 
@@ -24,7 +24,7 @@ func mustJSON(v any) string {
 	return string(b)
 }
 
-templ OutfitAISuggestAppliedEvent(items []db.Item, name string, description string, reasons map[string]string) {
+templ OutfitAISuggestAppliedEvent(items []service.Item, name string, description string, reasons map[string]string) {
 	// Update Alpine state (drives selected items list rendering).
 	<div
 		class="hidden"
@@ -110,13 +110,10 @@ templ OutfitAIRateErrorEvent(message string) {
 	@components.Toast(message, components.ToastWarning)
 }
 
-func toSelectedItems(items []db.Item) []outfitBuilderSelectedItem {
+func toSelectedItems(items []service.Item) []outfitBuilderSelectedItem {
 	result := make([]outfitBuilderSelectedItem, 0, len(items))
 	for _, item := range items {
-		imageURL := ""
-		if item.ImageUrl.Valid {
-			imageURL = item.ImageUrl.String
-		}
+		imageURL := item.ImageURL
 		result = append(result, outfitBuilderSelectedItem{
 			ID:       item.ID.String(),
 			Name:     item.Name,

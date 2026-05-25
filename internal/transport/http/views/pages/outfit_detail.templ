@@ -52,8 +52,8 @@ templ OutfitDetail(outfit service.Outfit) {
 						for _, item := range outfit.Items {
 							<a href={ templ.SafeURL("/items/" + item.ID.String()) } class="block transition-all duration-200 ease-out hover:-translate-y-0.5">
 								<div class="flex gap-4 items-center p-3 rounded-2xl border border-border bg-card shadow-card hover:shadow-card-hover">
-									if item.ImageUrl.Valid && item.ImageUrl.String != "" {
-										<img src={ item.ImageUrl.String } alt={ item.Name } class="object-cover w-16 h-16 rounded-xl"/>
+									if item.ImageURL != "" {
+										<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-16 h-16 rounded-xl"/>
 									} else {
 										<div class="flex justify-center items-center w-16 h-16 text-2xl rounded-xl bg-surface">
 											{ categoryEmoji(item.Category) }

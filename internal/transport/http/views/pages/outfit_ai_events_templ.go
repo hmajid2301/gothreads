@@ -12,8 +12,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
-	"gothreads/internal/store/db"
 	"gothreads/internal/transport/http/views/components"
 )
 
@@ -32,7 +32,7 @@ func mustJSON(v any) string {
 	return string(b)
 }
 
-func OutfitAISuggestAppliedEvent(items []db.Item, name string, description string, reasons map[string]string) templ.Component {
+func OutfitAISuggestAppliedEvent(items []service.Item, name string, description string, reasons map[string]string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -318,13 +318,10 @@ func OutfitAIRateErrorEvent(message string) templ.Component {
 	})
 }
 
-func toSelectedItems(items []db.Item) []outfitBuilderSelectedItem {
+func toSelectedItems(items []service.Item) []outfitBuilderSelectedItem {
 	result := make([]outfitBuilderSelectedItem, 0, len(items))
 	for _, item := range items {
-		imageURL := ""
-		if item.ImageUrl.Valid {
-			imageURL = item.ImageUrl.String
-		}
+		imageURL := item.ImageURL
 		result = append(result, outfitBuilderSelectedItem{
 			ID:       item.ID.String(),
 			Name:     item.Name,

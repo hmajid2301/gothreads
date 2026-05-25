@@ -3,12 +3,12 @@ package pages
 import (
 	"fmt"
 
-	"gothreads/internal/store/db"
+	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ OutfitBuilder(items []db.Item) {
+templ OutfitBuilder(items []service.Item) {
 	@layouts.Base("New Outfit", "outfits") {
 		<form x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, toggleItem(el, id, name, category, imageUrl) { if (this.selectedItems.find(i => i.id === id)) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) } else { this.selectedItems.push({ id, name, category, imageUrl }) } }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, setSelectedItems(items) { this.selectedItems = items } }" hx-post="/outfits" hx-target="#toast-container" hx-swap="innerHTML" class="grid gap-6 lg:grid-cols-2">
 			<div>
@@ -151,22 +151,22 @@ templ OutfitBuilder(items []db.Item) {
 	}
 }
 
-templ builderItemCard(item db.Item) {
+templ builderItemCard(item service.Item) {
 	<button
 		type="button"
 		x-data=""
 		data-id={ item.ID.String() }
 		data-name={ item.Name }
 		data-category={ item.Category }
-		data-image-url={ item.ImageUrl.String }
+		data-image-url={ item.ImageURL }
 		@click="const d = $el.dataset; toggleItem($el, d.id, d.name, d.category, d.imageUrl)"
 		class="overflow-hidden text-left rounded-2xl border-2 transition-all duration-200 ease-out cursor-pointer bg-card shadow-card border-border hover:shadow-card-hover"
 		:class={ fmt.Sprintf("isSelected('%s') ? 'border-primary ring-2 ring-primary/30' : 'border-border'", item.ID.String()) }
 	>
 		<div class="relative w-full aspect-square bg-surface">
-			if item.ImageUrl.Valid && item.ImageUrl.String != "" {
+			if item.ImageURL != "" {
 				<img
-					src={ item.ImageUrl.String }
+					src={ item.ImageURL }
 					alt={ item.Name }
 					class="object-cover w-full h-full"
 				/>
@@ -181,16 +181,16 @@ templ builderItemCard(item db.Item) {
 	</button>
 }
 
-templ SelectedItemCard(item db.Item) {
+templ SelectedItemCard(item service.Item) {
 	@selectedItemCardInner(item, "")
 }
 
-templ selectedItemCardInner(item db.Item, reason string) {
+templ selectedItemCardInner(item service.Item, reason string) {
 	<div id={ fmt.Sprintf("item-%s", item.ID.String()) } class="flex gap-3 items-center p-2 rounded-xl border border-border bg-surface">
 		<input type="hidden" name="item_ids" value={ item.ID.String() }/>
-		if item.ImageUrl.Valid && item.ImageUrl.String != "" {
+		if item.ImageURL != "" {
 			<img
-				src={ item.ImageUrl.String }
+				src={ item.ImageURL }
 				alt={ item.Name }
 				class="object-cover w-10 h-10 rounded-lg"
 			/>
@@ -218,7 +218,7 @@ templ selectedItemCardInner(item db.Item, reason string) {
 	</div>
 }
 
-templ SelectedItemsSection(items []db.Item, name string, description string, reasons map[string]string) {
+templ SelectedItemsSection(items []service.Item, name string, description string, reasons map[string]string) {
 	@components.Card() {
 		<h2 class="mb-1 text-lg font-semibold text-text">Selected Items</h2>
 		if name != "" {

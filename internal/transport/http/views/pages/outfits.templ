@@ -59,9 +59,9 @@ templ outfitCard(outfit service.Outfit) {
 				if len(outfit.Items) > 0 {
 					<div class="flex overflow-x-auto gap-2 mt-4 scrollbar-hide">
 						for _, item := range outfit.Items {
-							if item.ImageUrl.Valid && item.ImageUrl.String != "" {
+							if item.ImageURL != "" {
 								<img
-									src={ item.ImageUrl.String }
+									src={ item.ImageURL }
 									alt={ item.Name }
 									class="object-cover w-12 h-12 rounded-lg border border-border"
 								/>

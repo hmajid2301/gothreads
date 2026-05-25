@@ -7,18 +7,18 @@ import (
 	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
-	"github.com/golang-jwt/jwt/v5"
 
-	"gothreads/internal/store/db"
-	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/identity"
+	"gothreads/internal/service"
+	httpauth "gothreads/internal/transport/http/auth"
 )
 
 type UserLookup interface {
-	GetUserByOAuthSub(ctx context.Context, oauthSubject string) (db.User, error)
+	GetUserByOAuthSub(ctx context.Context, subject string) (service.User, error)
 }
 
 type UserUpsert interface {
-	UpsertUserFromOAuth(ctx context.Context, sub, email, name string) (db.User, error)
+	UpsertUserFromOAuth(ctx context.Context, sub, email, name string) (service.User, error)
 }
 
 type TokenRefresher interface {
@@ -59,7 +59,7 @@ func (m *AuthMiddleware) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		claims, err := parseJWTUnverified(tokenStr)
+		claims, err := httpauth.VerifyTokenClaims(r.Context(), m.verifier, tokenStr)
 		if err != nil {
 			m.logger.DebugContext(r.Context(), "token parse failed", slog.Any("error", err))
 			refreshed, refreshClaims := m.tryRefresh(w, r)
@@ -75,35 +75,35 @@ func (m *AuthMiddleware) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		ctx := auth.SetInContext(r.Context(), user)
+		ctx := identity.SetInContext(r.Context(), user)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
-func (m *AuthMiddleware) resolveUser(w http.ResponseWriter, r *http.Request, claims map[string]any) (auth.User, bool) {
+func (m *AuthMiddleware) resolveUser(w http.ResponseWriter, r *http.Request, claims map[string]any) (identity.User, bool) {
 	sub, ok := claims["sub"].(string)
 	if !ok {
 		http.Error(w, "missing sub claim", http.StatusUnauthorized)
-		return auth.User{}, false
+		return identity.User{}, false
 	}
 
 	email, _ := claims["email"].(string)
 	name, _ := claims["name"].(string)
 
-	dbUser, err := m.userLookup.GetUserByOAuthSub(r.Context(), sub)
+	user, err := m.userLookup.GetUserByOAuthSub(r.Context(), sub)
 	if err != nil {
-		dbUser, err = m.userUpsert.UpsertUserFromOAuth(r.Context(), sub, email, name)
+		user, err = m.userUpsert.UpsertUserFromOAuth(r.Context(), sub, email, name)
 		if err != nil {
 			m.logger.ErrorContext(r.Context(), "failed to get or create user",
 				slog.String("sub", sub),
 				slog.Any("error", err))
 			http.Error(w, "user not found", http.StatusUnauthorized)
-			return auth.User{}, false
+			return identity.User{}, false
 		}
 	}
 
-	return auth.User{
-		UserID:          dbUser.ID,
+	return identity.User{
+		UserID:          user.ID,
 		Name:            name,
 		Email:           email,
 		IsAuthenticated: true,
@@ -151,7 +151,7 @@ func (m *AuthMiddleware) tryRefresh(w http.ResponseWriter, r *http.Request) (boo
 		})
 	}
 
-	claims, err := parseJWTUnverified(newAccess)
+	claims, err := httpauth.VerifyTokenClaims(r.Context(), m.verifier, newAccess)
 	if err != nil {
 		m.logger.DebugContext(r.Context(), "refreshed token parse failed", slog.Any("error", err))
 		return false, nil
@@ -159,17 +159,6 @@ func (m *AuthMiddleware) tryRefresh(w http.ResponseWriter, r *http.Request) (boo
 
 	m.logger.DebugContext(r.Context(), "token refreshed successfully")
 	return true, claims
-}
-
-// TODO: Switch to OIDC verifier once mock-oauth2-server is configured to include `aud` claim.
-func parseJWTUnverified(tokenStr string) (map[string]any, error) {
-	parser := jwt.NewParser(jwt.WithoutClaimsValidation())
-	var claims jwt.MapClaims
-	_, _, err := parser.ParseUnverified(tokenStr, &claims)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any(claims), nil
 }
 
 func authRedirect(w http.ResponseWriter, r *http.Request) {

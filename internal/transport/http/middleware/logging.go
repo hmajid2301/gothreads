@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/identity"
 )
 
 type LoggingMiddleware struct {
@@ -39,7 +39,7 @@ func (m *LoggingMiddleware) Middleware(next http.Handler) http.Handler {
 			slog.Int("status", statusCode),
 		}
 
-		user := auth.GetFromContext(r.Context())
+		user := identity.GetFromContext(r.Context())
 		if user.IsAuthenticated {
 			attrs = append(attrs, slog.String("user_id", user.UserID.String()))
 		}

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"gothreads/internal/service/ai"
 	"gothreads/internal/store/db"
@@ -29,7 +28,8 @@ type OutfitStore interface {
 }
 
 type ItemLister interface {
-	ListItems(ctx context.Context) ([]db.Item, error)
+	ListItems(ctx context.Context) ([]Item, error)
+	ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]Item, error)
 }
 
 type OutfitSuggester interface {
@@ -66,7 +66,7 @@ type Outfit struct {
 	ID          uuid.UUID
 	Name        string
 	Description string
-	Items       []db.Item
+	Items       []Item
 	CreatedAt   time.Time
 }
 
@@ -87,7 +87,7 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 	outfit, err := s.store.CreateOutfit(ctx, db.CreateOutfitParams{
 		UserID:      userID,
 		Name:        input.Name,
-		Description: pgtype.Text{String: input.Description, Valid: input.Description != ""},
+		Description: toPtr(input.Description),
 	})
 	if err != nil {
 		return Outfit{}, fmt.Errorf("create outfit: %w", err)
@@ -102,7 +102,7 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 		}
 	}
 
-	items, err := s.store.GetOutfitItems(ctx, outfit.ID)
+	items, err := s.getOutfitItems(ctx, outfit.ID)
 	if err != nil {
 		return Outfit{}, fmt.Errorf("get outfit items: %w", err)
 	}
@@ -118,7 +118,7 @@ func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
 
 	result := make([]Outfit, len(outfits))
 	for i, o := range outfits {
-		items, err := s.store.GetOutfitItems(ctx, o.ID)
+		items, err := s.getOutfitItems(ctx, o.ID)
 		if err != nil {
 			return nil, fmt.Errorf("get items for outfit %s: %w", o.ID, err)
 		}
@@ -137,7 +137,7 @@ func (s *OutfitService) GetOutfit(ctx context.Context, outfitID uuid.UUID) (Outf
 		return Outfit{}, fmt.Errorf("get outfit: %w", err)
 	}
 
-	items, err := s.store.GetOutfitItems(ctx, outfit.ID)
+	items, err := s.getOutfitItems(ctx, outfit.ID)
 	if err != nil {
 		return Outfit{}, fmt.Errorf("get outfit items: %w", err)
 	}
@@ -156,7 +156,7 @@ func (s *OutfitService) DeleteOutfit(ctx context.Context, outfitID uuid.UUID) er
 	return nil
 }
 
-func (s *OutfitService) ListItemsForBuilder(ctx context.Context) ([]db.Item, error) {
+func (s *OutfitService) ListItemsForBuilder(ctx context.Context) ([]Item, error) {
 	items, err := s.itemLister.ListItems(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list items for builder: %w", err)
@@ -174,20 +174,12 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.
 
 	summaries := make([]ai.ItemSummary, len(items))
 	for i, item := range items {
-		color := ""
-		imageURL := ""
-		if item.Color.Valid {
-			color = item.Color.String
-		}
-		if item.ImageUrl.Valid {
-			imageURL = item.ImageUrl.String
-		}
 		summaries[i] = ai.ItemSummary{
 			ID:       item.ID.String(),
 			Name:     item.Name,
 			Category: item.Category,
-			Color:    color,
-			ImageURL: imageURL,
+			Color:    item.Color,
+			ImageURL: item.ImageURL,
 		}
 	}
 
@@ -205,32 +197,18 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.
 func (s *OutfitService) RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitRating, error) {
 	s.logger.DebugContext(ctx, "ai outfit rating started", "item_count", len(itemIDs))
 
-	items, err := s.itemLister.ListItems(ctx)
+	items, err := s.itemLister.ListItemsByID(ctx, itemIDs)
 	if err != nil {
 		return ai.OutfitRating{}, fmt.Errorf("list items for rating: %w", err)
 	}
 
-	// Build a set of selected item IDs
-	selected := make(map[string]bool, len(itemIDs))
-	for _, id := range itemIDs {
-		selected[id.String()] = true
-	}
-
-	// Filter to only the selected items
 	var summaries []ai.ItemSummary
 	for _, item := range items {
-		if !selected[item.ID.String()] {
-			continue
-		}
-		color := ""
-		if item.Color.Valid {
-			color = item.Color.String
-		}
 		summaries = append(summaries, ai.ItemSummary{
 			ID:       item.ID.String(),
 			Name:     item.Name,
 			Category: item.Category,
-			Color:    color,
+			Color:    item.Color,
 		})
 	}
 
@@ -249,12 +227,29 @@ func (s *OutfitService) RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai
 	return result, nil
 }
 
-func toOutfit(o db.Outfit, items []db.Item) Outfit {
+func (s *OutfitService) getOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error) {
+	items, err := s.store.GetOutfitItems(ctx, outfitID)
+	if err != nil {
+		return nil, err
+	}
+
+	return toItems(items), nil
+}
+
+func toItems(items []db.Item) []Item {
+	out := make([]Item, len(items))
+	for i, item := range items {
+		out[i] = toItem(item)
+	}
+	return out
+}
+
+func toOutfit(o db.Outfit, items []Item) Outfit {
 	return Outfit{
 		ID:          o.ID,
 		Name:        o.Name,
-		Description: o.Description.String,
+		Description: ptrToString(o.Description),
 		Items:       items,
-		CreatedAt:   o.CreatedAt.Time,
+		CreatedAt:   timeFromTimestamptz(o.CreatedAt),
 	}
 }

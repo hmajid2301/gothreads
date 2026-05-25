@@ -17,8 +17,6 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
-	"gothreads/internal/service/ai"
-	"gothreads/internal/store/db"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/pages"
@@ -29,13 +27,10 @@ type OutfitService interface {
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
-	ListItemsForBuilder(ctx context.Context) ([]db.Item, error)
-	SuggestOutfit(ctx context.Context, occasion string) (ai.OutfitSuggestion, error)
-	RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitRating, error)
+	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
 
 	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, occasion string) (uuid.UUID, error)
 	EnqueueRateOutfit(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) (uuid.UUID, error)
-	ListRecentJobsByKind(ctx context.Context, userID uuid.UUID, kind string, limit int32) ([]service.JobListRow, error)
 }
 
 type OutfitHandler struct {
@@ -364,7 +359,7 @@ func (h *OutfitHandler) ToggleItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var selected db.Item
+	var selected service.Item
 	for _, item := range items {
 		if item.ID == itemID {
 			selected = item

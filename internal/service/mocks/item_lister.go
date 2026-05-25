@@ -6,8 +6,9 @@ package mocks
 
 import (
 	"context"
-	"gothreads/internal/store/db"
+	"gothreads/internal/service"
 
+	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -39,23 +40,23 @@ func (_m *MockItemLister) EXPECT() *MockItemLister_Expecter {
 }
 
 // ListItems provides a mock function for the type MockItemLister
-func (_mock *MockItemLister) ListItems(ctx context.Context) ([]db.Item, error) {
+func (_mock *MockItemLister) ListItems(ctx context.Context) ([]service.Item, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListItems")
 	}
 
-	var r0 []db.Item
+	var r0 []service.Item
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]db.Item, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]service.Item, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []db.Item); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []service.Item); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]db.Item)
+			r0 = ret.Get(0).([]service.Item)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -90,12 +91,80 @@ func (_c *MockItemLister_ListItems_Call) Run(run func(ctx context.Context)) *Moc
 	return _c
 }
 
-func (_c *MockItemLister_ListItems_Call) Return(items []db.Item, err error) *MockItemLister_ListItems_Call {
+func (_c *MockItemLister_ListItems_Call) Return(items []service.Item, err error) *MockItemLister_ListItems_Call {
 	_c.Call.Return(items, err)
 	return _c
 }
 
-func (_c *MockItemLister_ListItems_Call) RunAndReturn(run func(ctx context.Context) ([]db.Item, error)) *MockItemLister_ListItems_Call {
+func (_c *MockItemLister_ListItems_Call) RunAndReturn(run func(ctx context.Context) ([]service.Item, error)) *MockItemLister_ListItems_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListItemsByID provides a mock function for the type MockItemLister
+func (_mock *MockItemLister) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]service.Item, error) {
+	ret := _mock.Called(ctx, itemIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListItemsByID")
+	}
+
+	var r0 []service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ([]service.Item, error)); ok {
+		return returnFunc(ctx, itemIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) []service.Item); ok {
+		r0 = returnFunc(ctx, itemIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, itemIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemLister_ListItemsByID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListItemsByID'
+type MockItemLister_ListItemsByID_Call struct {
+	*mock.Call
+}
+
+// ListItemsByID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemIDs []uuid.UUID
+func (_e *MockItemLister_Expecter) ListItemsByID(ctx interface{}, itemIDs interface{}) *MockItemLister_ListItemsByID_Call {
+	return &MockItemLister_ListItemsByID_Call{Call: _e.mock.On("ListItemsByID", ctx, itemIDs)}
+}
+
+func (_c *MockItemLister_ListItemsByID_Call) Run(run func(ctx context.Context, itemIDs []uuid.UUID)) *MockItemLister_ListItemsByID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemLister_ListItemsByID_Call) Return(items []service.Item, err error) *MockItemLister_ListItemsByID_Call {
+	_c.Call.Return(items, err)
+	return _c
+}
+
+func (_c *MockItemLister_ListItemsByID_Call) RunAndReturn(run func(ctx context.Context, itemIDs []uuid.UUID) ([]service.Item, error)) *MockItemLister_ListItemsByID_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -1,9 +1,7 @@
 package sse
 
 import (
-	"bytes"
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -11,7 +9,6 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
-	"gothreads/internal/transport/http/views/components"
 )
 
 type ItemService interface {
@@ -61,11 +58,11 @@ func (h *ItemHandler) StreamUploadEvents(w http.ResponseWriter, r *http.Request,
 				return
 			}
 
-			if !uploadsChanged(previousByID, current) {
+			if !haveUploadsChanged(previousByID, current) {
 				continue
 			}
 
-			payload, err := h.renderUploadEventHTML(ctx, previousByID, current)
+			payload, err := renderUploadEventsHTML(ctx, previousByID, current)
 			if err != nil {
 				h.logger.ErrorContext(ctx, "failed to render upload event", "error", err)
 				return
@@ -86,56 +83,4 @@ func (h *ItemHandler) StreamUploadEvents(w http.ResponseWriter, r *http.Request,
 			}
 		}
 	}
-}
-
-func (h *ItemHandler) renderUploadEventHTML(ctx context.Context, previousByID map[string]service.ItemUpload, current []service.ItemUpload) (string, error) {
-	var buf bytes.Buffer
-	if err := components.ItemUploadQueuePanelOOB(current).Render(ctx, &buf); err != nil {
-		return "", fmt.Errorf("failed to render upload queue panel: %w", err)
-	}
-
-	for _, upload := range current {
-		previous, ok := previousByID[upload.ID.String()]
-		if !ok || previous.Status == upload.Status {
-			continue
-		}
-
-		switch upload.Status {
-		case service.ItemUploadStatusCompleted:
-			if err := components.CompletedUploadItemOOB(upload).Render(ctx, &buf); err != nil {
-				return "", fmt.Errorf("failed to render completed upload item: %w", err)
-			}
-			message := fmt.Sprintf("%s added to wardrobe", upload.SourceFilename)
-			if upload.CreatedItem != nil && upload.CreatedItem.Name != "" {
-				message = fmt.Sprintf("%s added to wardrobe", upload.CreatedItem.Name)
-			}
-			if err := components.Toast(message, components.ToastSuccess).Render(ctx, &buf); err != nil {
-				return "", fmt.Errorf("failed to render completed upload toast: %w", err)
-			}
-		case service.ItemUploadStatusFailed:
-			if err := components.Toast(fmt.Sprintf("%s failed", upload.SourceFilename), components.ToastWarning).Render(ctx, &buf); err != nil {
-				return "", fmt.Errorf("failed to render failed upload toast: %w", err)
-			}
-		}
-	}
-
-	return buf.String(), nil
-}
-
-func uploadsChanged(previousByID map[string]service.ItemUpload, current []service.ItemUpload) bool {
-	if len(previousByID) != len(current) {
-		return true
-	}
-
-	for _, upload := range current {
-		previous, ok := previousByID[upload.ID.String()]
-		if !ok {
-			return true
-		}
-		if previous.Status != upload.Status || !previous.UpdatedAt.Equal(upload.UpdatedAt) || previous.ErrorMessage != upload.ErrorMessage {
-			return true
-		}
-	}
-
-	return false
 }

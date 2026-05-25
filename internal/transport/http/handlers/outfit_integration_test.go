@@ -49,10 +49,13 @@ func setupOutfitIntegration(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service
 
 	queueStore, err := storequeue.New(pool)
 	require.NoError(t, err)
-	jobEnqueuer := processors.NewItemJobEnqueuer(queueStore)
-
-	outfitService := service.NewOutfitService(logger, queries, itemStore, nil, integrationOutfitRater{}, itemStore, jobEnqueuer)
-	itemService := service.NewItemService(logger, itemStore, itemStore, nil, nil, nil, nil, nil)
+	jobEnqueuer := processors.NewJobEnqueuer(queueStore)
+	itemService := service.NewItemService(service.NewItemServiceInput{
+		Logger:  logger,
+		Store:   itemStore,
+		Uploads: itemStore,
+	})
+	outfitService := service.NewOutfitService(logger, queries, itemService, nil, integrationOutfitRater{}, itemStore, jobEnqueuer)
 
 	teardown := func() {
 		pool.Close()
@@ -306,11 +309,11 @@ func TestIntegrationOutfitHandler_SuggestOutfit(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, w.Code)
 	assert.Empty(t, w.Body.String())
 
-	jobs, err := outfitSvc.ListRecentJobsByKind(ctx, userID, service.OutfitSuggestJobKind, 10)
+	jobs, err := db.New(pool).ListRecentJobsByKind(ctx, db.ListRecentJobsByKindParams{UserID: userID, Kind: service.OutfitSuggestJobKind, Limit: 10})
 	require.NoError(t, err)
 	require.NotEmpty(t, jobs)
 	assert.Equal(t, service.OutfitSuggestJobKind, jobs[0].Kind)
-	assert.Contains(t, []string{string(db.JobStatusPending), string(db.JobStatusQueued)}, jobs[0].Status)
+	assert.Contains(t, []string{string(db.JobStatusPending), string(db.JobStatusQueued)}, string(jobs[0].Status))
 }
 
 func TestIntegrationOutfitHandler_RateOutfit(t *testing.T) {
@@ -341,9 +344,9 @@ func TestIntegrationOutfitHandler_RateOutfit(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, w.Code)
 	assert.Empty(t, w.Body.String())
 
-	jobs, err := outfitSvc.ListRecentJobsByKind(ctx, userID, service.OutfitRateJobKind, 10)
+	jobs, err := db.New(pool).ListRecentJobsByKind(ctx, db.ListRecentJobsByKindParams{UserID: userID, Kind: service.OutfitRateJobKind, Limit: 10})
 	require.NoError(t, err)
 	require.NotEmpty(t, jobs)
 	assert.Equal(t, service.OutfitRateJobKind, jobs[0].Kind)
-	assert.Contains(t, []string{string(db.JobStatusPending), string(db.JobStatusQueued)}, jobs[0].Status)
+	assert.Contains(t, []string{string(db.JobStatusPending), string(db.JobStatusQueued)}, string(jobs[0].Status))
 }

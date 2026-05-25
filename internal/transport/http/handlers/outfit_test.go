@@ -17,7 +17,6 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"gothreads/internal/service"
-	"gothreads/internal/store/db"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -44,7 +43,7 @@ func TestShowOutfits(t *testing.T) {
 		handler, svc := setupOutfitMockTest(t)
 
 		svc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{
-			{ID: uuid.Must(uuid.NewV7()), Name: "Casual", Items: []db.Item{}},
+			{ID: uuid.Must(uuid.NewV7()), Name: "Casual", Items: []service.Item{}},
 		}, nil)
 
 		req := authedRequest(t, http.MethodGet, "/outfits", nil, uuid.Must(uuid.NewV7()))
@@ -80,7 +79,7 @@ func TestShowOutfitBuilder(t *testing.T) {
 
 		handler, svc := setupOutfitMockTest(t)
 
-		svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]db.Item{
+		svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]service.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}, nil)
 
@@ -98,7 +97,7 @@ func TestShowOutfitBuilder(t *testing.T) {
 
 		handler, svc := setupOutfitMockTest(t)
 
-		svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]db.Item(nil), assert.AnError)
+		svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]service.Item(nil), assert.AnError)
 
 		req := authedRequest(t, http.MethodGet, "/outfits/new", nil, uuid.Must(uuid.NewV7()))
 		w := httptest.NewRecorder()
@@ -132,7 +131,7 @@ func TestCreateOutfit(t *testing.T) {
 				})).Return(service.Outfit{
 					ID:        outfitID,
 					Name:      "Weekend",
-					Items:     []db.Item{{ID: itemID}},
+					Items:     []service.Item{{ID: itemID}},
 					CreatedAt: time.Now(),
 				}, nil)
 			},
@@ -232,7 +231,7 @@ func TestGetOutfit(t *testing.T) {
 				svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{
 					ID:        outfitID,
 					Name:      "Date Night",
-					Items:     []db.Item{},
+					Items:     []service.Item{},
 					CreatedAt: time.Now(),
 				}, nil)
 			},

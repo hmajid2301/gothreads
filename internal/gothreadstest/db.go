@@ -19,7 +19,7 @@ import (
 	"github.com/peterldowns/pgtestdb/migrators/goosemigrator"
 
 	"gothreads/internal/config"
-	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/identity"
 )
 
 var templateMu sync.Mutex
@@ -72,7 +72,7 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 	}
 
 	pgxConfig.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
-		user := auth.GetFromContext(ctx)
+		user := identity.GetFromContext(ctx)
 		if user.IsAuthenticated {
 			if _, err := conn.Exec(ctx, "SET ROLE app_user"); err != nil {
 				return false, fmt.Errorf("set role: %w", err)

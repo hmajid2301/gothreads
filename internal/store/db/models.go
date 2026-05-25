@@ -154,12 +154,12 @@ type Item struct {
 	ID          uuid.UUID          `json:"id"`
 	UserID      uuid.UUID          `json:"user_id"`
 	Name        string             `json:"name"`
-	Description pgtype.Text        `json:"description"`
+	Description *string            `json:"description"`
 	Category    string             `json:"category"`
-	Brand       pgtype.Text        `json:"brand"`
-	Color       pgtype.Text        `json:"color"`
-	Size        pgtype.Text        `json:"size"`
-	ImageUrl    pgtype.Text        `json:"image_url"`
+	Brand       *string            `json:"brand"`
+	Color       *string            `json:"color"`
+	Size        *string            `json:"size"`
+	ImageUrl    *string            `json:"image_url"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
@@ -168,12 +168,12 @@ type ItemUpload struct {
 	ID                uuid.UUID          `json:"id"`
 	BatchID           uuid.UUID          `json:"batch_id"`
 	UserID            uuid.UUID          `json:"user_id"`
-	RiverJobID        pgtype.Int8        `json:"river_job_id"`
+	RiverJobID        *int64             `json:"river_job_id"`
 	SourceFilename    string             `json:"source_filename"`
-	SourceImageKey    pgtype.Text        `json:"source_image_key"`
-	SourceContentType pgtype.Text        `json:"source_content_type"`
+	SourceImageKey    *string            `json:"source_image_key"`
+	SourceContentType *string            `json:"source_content_type"`
 	Status            ItemUploadStatus   `json:"status"`
-	ErrorMessage      pgtype.Text        `json:"error_message"`
+	ErrorMessage      *string            `json:"error_message"`
 	CreatedItemID     uuid.NullUUID      `json:"created_item_id"`
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
@@ -185,11 +185,11 @@ type Job struct {
 	Kind         string             `json:"kind"`
 	Label        string             `json:"label"`
 	Status       JobStatus          `json:"status"`
-	RiverJobID   pgtype.Int8        `json:"river_job_id"`
+	RiverJobID   *int64             `json:"river_job_id"`
 	Payload      []byte             `json:"payload"`
 	Result       []byte             `json:"result"`
-	ErrorMessage pgtype.Text        `json:"error_message"`
-	ResourceType pgtype.Text        `json:"resource_type"`
+	ErrorMessage *string            `json:"error_message"`
+	ResourceType *string            `json:"resource_type"`
 	ResourceID   uuid.NullUUID      `json:"resource_id"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
@@ -199,7 +199,7 @@ type Outfit struct {
 	ID          uuid.UUID          `json:"id"`
 	UserID      uuid.UUID          `json:"user_id"`
 	Name        string             `json:"name"`
-	Description pgtype.Text        `json:"description"`
+	Description *string            `json:"description"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
@@ -274,8 +274,8 @@ type User struct {
 	ID            uuid.UUID          `json:"id"`
 	Email         string             `json:"email"`
 	Name          string             `json:"name"`
-	OauthSubject  pgtype.Text        `json:"oauth_subject"`
-	OauthProvider pgtype.Text        `json:"oauth_provider"`
+	OauthSubject  *string            `json:"oauth_subject"`
+	OauthProvider *string            `json:"oauth_provider"`
 	IsApproved    bool               `json:"is_approved"`
 	IsAdmin       bool               `json:"is_admin"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`

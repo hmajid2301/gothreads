@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/identity"
 )
 
 type DB struct {
@@ -37,7 +37,7 @@ func NewPool(ctx context.Context, dsn string, logger *slog.Logger) (*pgxpool.Poo
 	}
 
 	pgxConfig.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
-		user := auth.GetFromContext(ctx)
+		user := identity.GetFromContext(ctx)
 		if user.IsAuthenticated {
 			if _, err := conn.Exec(ctx, "SET ROLE app_user"); err != nil {
 				return false, fmt.Errorf("set role: %w", err)

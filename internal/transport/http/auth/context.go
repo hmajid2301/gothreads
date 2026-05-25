@@ -3,40 +3,19 @@ package auth
 import (
 	"context"
 
-	"github.com/gofrs/uuid/v5"
+	"gothreads/internal/identity"
 )
 
-type contextKey string
-
-var ContextKey = contextKey("auth")
-
-type User struct {
-	UserID          uuid.UUID
-	Name            string
-	Email           string
-	IsAuthenticated bool
-}
+type User = identity.User
 
 func SetInContext(ctx context.Context, user User) context.Context {
-	return context.WithValue(ctx, ContextKey, user)
+	return identity.SetInContext(ctx, user)
 }
 
 func GetFromContext(ctx context.Context) User {
-	val := ctx.Value(ContextKey)
-	if val == nil {
-		return User{IsAuthenticated: false}
-	}
-	user, ok := val.(User)
-	if !ok {
-		return User{IsAuthenticated: false}
-	}
-	return user
+	return identity.GetFromContext(ctx)
 }
 
 func MustGetFromContext(ctx context.Context) User {
-	u := GetFromContext(ctx)
-	if !u.IsAuthenticated {
-		panic("user not in context — auth middleware missing?")
-	}
-	return u
+	return identity.MustGetFromContext(ctx)
 }

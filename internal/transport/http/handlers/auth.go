@@ -15,25 +15,21 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/coreos/go-oidc/v3/oidc"
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
 
-	"gothreads/internal/store/db"
+	"gothreads/internal/service"
+	httpauth "gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/views/pages"
 )
 
 type AuthUserService interface {
-	UpsertUserFromOAuth(ctx context.Context, subject, email, name string) (db.User, error)
-}
-
-type AuthUserStore interface {
-	GetUserByOAuthSub(ctx context.Context, oauthSubject string) (db.User, error)
+	GetUserByOAuthSub(ctx context.Context, subject string) (service.User, error)
+	UpsertUserFromOAuth(ctx context.Context, subject, email, name string) (service.User, error)
 }
 
 type AuthHandler struct {
 	logger       *slog.Logger
 	userSvc      AuthUserService
-	userStore    AuthUserStore
 	clientID     string
 	clientSecret string
 	authorizeURL string
@@ -49,11 +45,10 @@ type AuthConfig struct {
 	OIDCVerifier *oidc.IDTokenVerifier
 }
 
-func NewAuthHandler(logger *slog.Logger, userSvc AuthUserService, userStore AuthUserStore, config AuthConfig) *AuthHandler {
+func NewAuthHandler(logger *slog.Logger, userSvc AuthUserService, config AuthConfig) *AuthHandler {
 	return &AuthHandler{
 		logger:       logger,
 		userSvc:      userSvc,
-		userStore:    userStore,
 		clientID:     config.ClientID,
 		clientSecret: config.ClientSecret,
 		authorizeURL: config.AuthorizeURL,
@@ -275,36 +270,32 @@ func (h *AuthHandler) exchangeCode(ctx context.Context, code string, redirectURL
 	return tokenResp, nil
 }
 
-// TODO: Switch to OIDC verifier once mock-oauth2-server is configured to include `aud` claim.
-func (h *AuthHandler) parseToken(_ context.Context, tokenStr string) (map[string]any, error) {
-	parser := jwt.NewParser(jwt.WithoutClaimsValidation())
-
-	var claims jwt.MapClaims
-	_, _, err := parser.ParseUnverified(tokenStr, &claims)
+func (h *AuthHandler) parseToken(ctx context.Context, tokenStr string) (map[string]any, error) {
+	claims, err := httpauth.VerifyTokenClaims(ctx, h.verifier, tokenStr)
 	if err != nil {
-		return nil, fmt.Errorf("parse jwt: %w", err)
+		return nil, fmt.Errorf("failed to verify token: %w", err)
 	}
 
-	return map[string]any(claims), nil
+	return claims, nil
 }
 
-func (h *AuthHandler) getOrCreateUser(ctx context.Context, claims map[string]any) (db.User, error) {
+func (h *AuthHandler) getOrCreateUser(ctx context.Context, claims map[string]any) (service.User, error) {
 	sub, _ := claims["sub"].(string)
 	email, _ := claims["email"].(string)
 	name, _ := claims["name"].(string)
 
-	dbUser, err := h.userStore.GetUserByOAuthSub(ctx, sub)
+	user, err := h.userSvc.GetUserByOAuthSub(ctx, sub)
 	if err == nil {
-		return dbUser, nil
+		return user, nil
 	}
 
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return db.User{}, fmt.Errorf("get user: %w", err)
+		return service.User{}, fmt.Errorf("get user: %w", err)
 	}
 
-	user, err := h.userSvc.UpsertUserFromOAuth(ctx, sub, email, name)
+	user, err = h.userSvc.UpsertUserFromOAuth(ctx, sub, email, name)
 	if err != nil {
-		return db.User{}, fmt.Errorf("create user: %w", err)
+		return service.User{}, fmt.Errorf("create user: %w", err)
 	}
 
 	return user, nil

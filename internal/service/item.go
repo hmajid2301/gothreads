@@ -10,7 +10,6 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/imageprocessing"
@@ -40,6 +39,7 @@ type BgRemover interface {
 	RemoveBackground(ctx context.Context, imageData []byte) ([]byte, error)
 }
 
+// TODO: combine? into an ai interface
 type ImageDescriber interface {
 	AnalyzeImage(ctx context.Context, imageBase64 string) (ai.AnalyzeResult, error)
 }
@@ -59,56 +59,48 @@ type ItemService struct {
 	jobs     ItemJobDispatcher
 }
 
-func NewItemService(logger *slog.Logger, store ItemStore, uploads ItemUploadStore, photos ImageStorage, rembg BgRemover, analyzer ImageDescriber, matcher StyleMatcher, jobs ItemJobDispatcher) *ItemService {
+type ItemImagePipeline struct {
+	Storage           ImageStorage
+	BackgroundRemover BgRemover
+}
+
+type ItemAI struct {
+	Analyzer ImageDescriber
+	Matcher  StyleMatcher
+}
+
+type NewItemServiceInput struct {
+	Logger  *slog.Logger
+	Store   ItemStore
+	Uploads ItemUploadStore
+	Images  ItemImagePipeline
+	AI      ItemAI
+	Jobs    ItemJobDispatcher
+}
+
+func NewItemService(input NewItemServiceInput) *ItemService {
 	return &ItemService{
-		logger:   logger,
-		store:    store,
-		uploads:  uploads,
-		photos:   photos,
-		rembg:    rembg,
-		analyzer: analyzer,
-		matcher:  matcher,
-		jobs:     jobs,
+		logger:   input.Logger,
+		store:    input.Store,
+		uploads:  input.Uploads,
+		photos:   input.Images.Storage,
+		rembg:    input.Images.BackgroundRemover,
+		analyzer: input.AI.Analyzer,
+		matcher:  input.AI.Matcher,
+		jobs:     input.Jobs,
 	}
 }
 
 type Item struct {
-	ID          uuid.UUID `json:"id"`
-	UserID      uuid.UUID `json:"user_id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description,omitempty"`
-	Category    string    `json:"category"`
-	Brand       string    `json:"brand,omitempty"`
-	Color       string    `json:"color,omitempty"`
-	Size        string    `json:"size,omitempty"`
-	ImageURL    string    `json:"image_url,omitempty"`
-}
-
-type CreateItemInput struct {
-	Name        string `json:"name" validate:"required,min=1,max=255"`
-	Description string `json:"description" validate:"max=1000"`
-	Category    string `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
-	Brand       string `json:"brand" validate:"max=100"`
-	Color       string `json:"color" validate:"max=50"`
-	Size        string `json:"size" validate:"max=20"`
-	ImageURL    string `json:"image_url" validate:"omitempty,url"`
-}
-
-type UpdateItemInput struct {
-	Name        string `json:"name" validate:"required,min=1,max=255"`
-	Description string `json:"description" validate:"max=1000"`
-	Category    string `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
-	Brand       string `json:"brand" validate:"max=100"`
-	Color       string `json:"color" validate:"max=50"`
-	Size        string `json:"size" validate:"max=20"`
-	ImageURL    string `json:"image_url" validate:"omitempty,url"`
-}
-
-type AnalyzeUploadPayload struct {
-	JobID             uuid.UUID `json:"job_id"`
-	SourceImageKey    string    `json:"source_image_key"`
-	SourceContentType string    `json:"source_content_type,omitempty"`
-	SourceFilename    string    `json:"source_filename,omitempty"`
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	Name        string
+	Description string
+	Category    string
+	Brand       string
+	Color       string
+	Size        string
+	ImageURL    string
 }
 
 type UploadManualInput struct {
@@ -165,6 +157,16 @@ func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input 
 	return item, nil
 }
 
+type CreateItemInput struct {
+	Name        string
+	Description string
+	Category    string
+	Brand       string
+	Color       string
+	Size        string
+	ImageURL    string
+}
+
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
 	if input.Name == "" || input.Category == "" {
 		return Item{}, ErrInvalidItem
@@ -174,11 +176,11 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 		UserID:      userID,
 		Name:        input.Name,
 		Category:    input.Category,
-		Description: pgtype.Text{String: input.Description, Valid: input.Description != ""},
-		Brand:       pgtype.Text{String: input.Brand, Valid: input.Brand != ""},
-		Color:       pgtype.Text{String: input.Color, Valid: input.Color != ""},
-		Size:        pgtype.Text{String: input.Size, Valid: input.Size != ""},
-		ImageUrl:    pgtype.Text{String: input.ImageURL, Valid: input.ImageURL != ""},
+		Description: toPtr(input.Description),
+		Brand:       toPtr(input.Brand),
+		Color:       toPtr(input.Color),
+		Size:        toPtr(input.Size),
+		ImageUrl:    toPtr(input.ImageURL),
 	}
 
 	item, err := s.store.CreateItem(ctx, params)
@@ -215,16 +217,42 @@ func (s *ItemService) ListItems(ctx context.Context) ([]Item, error) {
 	return result, nil
 }
 
+func (s *ItemService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]Item, error) {
+	items := make([]Item, 0, len(itemIDs))
+	for _, itemID := range itemIDs {
+		item, err := s.GetItem(ctx, itemID)
+		if err != nil {
+			if errors.Is(err, ErrItemNotFound) {
+				continue
+			}
+			return nil, fmt.Errorf("failed to get item %s: %w", itemID, err)
+		}
+		items = append(items, item)
+	}
+
+	return items, nil
+}
+
+type UpdateItemInput struct {
+	Name        string
+	Description string
+	Category    string
+	Brand       string
+	Color       string
+	Size        string
+	ImageURL    string
+}
+
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {
 	params := db.UpdateItemParams{
 		ID:          itemID,
 		Name:        input.Name,
-		Description: pgtype.Text{String: input.Description, Valid: input.Description != ""},
+		Description: toPtr(input.Description),
 		Category:    input.Category,
-		Brand:       pgtype.Text{String: input.Brand, Valid: input.Brand != ""},
-		Color:       pgtype.Text{String: input.Color, Valid: input.Color != ""},
-		Size:        pgtype.Text{String: input.Size, Valid: input.Size != ""},
-		ImageUrl:    pgtype.Text{String: input.ImageURL, Valid: input.ImageURL != ""},
+		Brand:       toPtr(input.Brand),
+		Color:       toPtr(input.Color),
+		Size:        toPtr(input.Size),
+		ImageUrl:    toPtr(input.ImageURL),
 	}
 
 	item, err := s.store.UpdateItem(ctx, params)
@@ -261,12 +289,12 @@ func toItem(item db.Item) Item {
 		ID:          item.ID,
 		UserID:      item.UserID,
 		Name:        item.Name,
-		Description: item.Description.String,
+		Description: ptrToString(item.Description),
 		Category:    item.Category,
-		Brand:       item.Brand.String,
-		Color:       item.Color.String,
-		Size:        item.Size.String,
-		ImageURL:    item.ImageUrl.String,
+		Brand:       ptrToString(item.Brand),
+		Color:       ptrToString(item.Color),
+		Size:        ptrToString(item.Size),
+		ImageURL:    ptrToString(item.ImageUrl),
 	}
 }
 

@@ -10,9 +10,9 @@ func TestParseAnalyzeResult(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name     string
-		input    string
-		want     AnalyzeResult
+		name  string
+		input string
+		want  AnalyzeResult
 	}{
 		{
 			name:  "valid json",
@@ -219,9 +219,9 @@ func TestParseOutfitSuggestion(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name    string
-		input   string
-		want    OutfitSuggestion
+		name  string
+		input string
+		want  OutfitSuggestion
 	}{
 		{
 			name:  "valid json",

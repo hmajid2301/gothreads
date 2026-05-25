@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"gothreads/internal/store/db"
 )
@@ -70,7 +69,7 @@ func NewUserStore(queries *db.Queries) *UserStore {
 }
 
 func (s *UserStore) GetUserByOAuthSub(ctx context.Context, oauthSubject string) (db.User, error) {
-	return s.queries.GetUserByOAuthSub(ctx, pgtype.Text{String: oauthSubject, Valid: oauthSubject != ""})
+	return s.queries.GetUserByOAuthSub(ctx, &oauthSubject)
 }
 
 func (s *UserStore) GetUserByEmail(ctx context.Context, email string) (db.User, error) {
@@ -81,9 +80,11 @@ func (s *UserStore) UpsertUser(ctx context.Context, email, name, oauthSubject st
 	return s.queries.UpsertUser(ctx, db.UpsertUserParams{
 		Email:         email,
 		Name:          name,
-		OauthSubject:  pgtype.Text{String: oauthSubject, Valid: oauthSubject != ""},
-		OauthProvider: pgtype.Text{String: "authentik", Valid: true},
+		OauthSubject:  &oauthSubject,
+		OauthProvider: strPtr("authentik"),
 		IsApproved:    true,
 		IsAdmin:       false,
 	})
 }
+
+func strPtr(s string) *string { return &s }

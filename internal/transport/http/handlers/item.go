@@ -32,6 +32,38 @@ type ItemService interface {
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
+type createItemRequest struct {
+	Name        string `json:"name" validate:"required,min=1,max=255"`
+	Description string `json:"description" validate:"max=1000"`
+	Category    string `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
+	Brand       string `json:"brand" validate:"max=100"`
+	Color       string `json:"color" validate:"max=50"`
+	Size        string `json:"size" validate:"max=20"`
+	ImageURL    string `json:"image_url" validate:"omitempty,url"`
+}
+
+type updateItemRequest struct {
+	Name        string `json:"name" validate:"required,min=1,max=255"`
+	Description string `json:"description" validate:"max=1000"`
+	Category    string `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
+	Brand       string `json:"brand" validate:"max=100"`
+	Color       string `json:"color" validate:"max=50"`
+	Size        string `json:"size" validate:"max=20"`
+	ImageURL    string `json:"image_url" validate:"omitempty,url"`
+}
+
+type itemResponse struct {
+	ID          uuid.UUID `json:"id"`
+	UserID      uuid.UUID `json:"user_id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description,omitempty"`
+	Category    string    `json:"category"`
+	Brand       string    `json:"brand,omitempty"`
+	Color       string    `json:"color,omitempty"`
+	Size        string    `json:"size,omitempty"`
+	ImageURL    string    `json:"image_url,omitempty"`
+}
+
 type ItemHandler struct {
 	logger   *slog.Logger
 	service  ItemService
@@ -57,14 +89,14 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
-	var input service.CreateItemInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+	var reqBody createItemRequest
+	if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
 		h.logger.ErrorContext(ctx, "failed to decode request body", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 		return
 	}
 
-	if err := h.validate.Struct(input); err != nil {
+	if err := h.validate.Struct(reqBody); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
 			return
@@ -73,7 +105,15 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item, err := h.service.CreateItem(ctx, user.UserID, input)
+	item, err := h.service.CreateItem(ctx, user.UserID, service.CreateItemInput{
+		Name:        reqBody.Name,
+		Description: reqBody.Description,
+		Category:    reqBody.Category,
+		Brand:       reqBody.Brand,
+		Color:       reqBody.Color,
+		Size:        reqBody.Size,
+		ImageURL:    reqBody.ImageURL,
+	})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to create item", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to create item")
@@ -82,7 +122,7 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(item); err != nil {
+	if err := json.NewEncoder(w).Encode(toItemResponse(item)); err != nil {
 		h.logger.ErrorContext(ctx, "failed to encode response", slog.Any("error", err))
 	}
 }
@@ -148,7 +188,7 @@ func (h *ItemHandler) ListItems(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(items); err != nil {
+	if err := json.NewEncoder(w).Encode(toItemResponses(items)); err != nil {
 		h.logger.ErrorContext(ctx, "failed to encode response", slog.Any("error", err))
 	}
 }
@@ -164,11 +204,23 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	contentType := r.Header.Get("Content-Type")
+	var reqBody updateItemRequest
 	var input service.UpdateItemInput
+	validationTarget := any(input)
 	if strings.HasPrefix(contentType, "application/json") {
-		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 			return
+		}
+		validationTarget = reqBody
+		input = service.UpdateItemInput{
+			Name:        reqBody.Name,
+			Description: reqBody.Description,
+			Category:    reqBody.Category,
+			Brand:       reqBody.Brand,
+			Color:       reqBody.Color,
+			Size:        reqBody.Size,
+			ImageURL:    reqBody.ImageURL,
 		}
 	} else {
 		if err := r.ParseForm(); err != nil {
@@ -186,7 +238,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := h.validate.Struct(input); err != nil {
+	if err := h.validate.Struct(validationTarget); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
 			return
@@ -213,7 +265,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(item); err != nil {
+	if err := json.NewEncoder(w).Encode(toItemResponse(item)); err != nil {
 		h.logger.ErrorContext(ctx, "failed to encode response", slog.Any("error", err))
 	}
 }
@@ -297,4 +349,26 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s/edit", item.ID.String()))
 	response.SuccessWithToast(w, r, fmt.Sprintf("%s added to wardrobe!", item.Name))
+}
+
+func toItemResponse(item service.Item) itemResponse {
+	return itemResponse{
+		ID:          item.ID,
+		UserID:      item.UserID,
+		Name:        item.Name,
+		Description: item.Description,
+		Category:    item.Category,
+		Brand:       item.Brand,
+		Color:       item.Color,
+		Size:        item.Size,
+		ImageURL:    item.ImageURL,
+	}
+}
+
+func toItemResponses(items []service.Item) []itemResponse {
+	result := make([]itemResponse, len(items))
+	for i, item := range items {
+		result[i] = toItemResponse(item)
+	}
+	return result
 }

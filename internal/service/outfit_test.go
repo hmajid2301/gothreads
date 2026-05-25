@@ -8,7 +8,6 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -290,7 +289,7 @@ func TestOutfitService_ListItemsForBuilder(t *testing.T) {
 		ctx := t.Context()
 		svc, _, itemLister, _, _ := newTestOutfitService(t)
 
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}, nil)
 
@@ -306,7 +305,7 @@ func TestOutfitService_ListItemsForBuilder(t *testing.T) {
 		ctx := t.Context()
 		svc, _, itemLister, _, _ := newTestOutfitService(t)
 
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item(nil), errors.New("db error"))
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item(nil), errors.New("db error"))
 
 		_, err := svc.ListItemsForBuilder(ctx)
 
@@ -325,8 +324,8 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 		svc, _, itemLister, suggester, _ := newTestOutfitService(t)
 
 		itemID := uuid.Must(uuid.NewV7())
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
-			{ID: itemID, Name: "Blue Shirt", Category: "Tops", Color: pgtype.Text{String: "Blue", Valid: true}},
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{
+			{ID: itemID, Name: "Blue Shirt", Category: "Tops", Color: "Blue"},
 		}, nil)
 
 		want := ai.OutfitSuggestion{
@@ -350,8 +349,8 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 		svc, _, itemLister, suggester, _ := newTestOutfitService(t)
 
 		itemID := uuid.Must(uuid.NewV7())
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
-			{ID: itemID, Name: "Shirt", Category: "Tops", Color: pgtype.Text{Valid: false}},
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{
+			{ID: itemID, Name: "Shirt", Category: "Tops", Color: ""},
 		}, nil)
 
 		suggester.EXPECT().SuggestOutfit(mock.Anything, "Formal", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
@@ -369,7 +368,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 		ctx := t.Context()
 		svc, _, itemLister, _, _ := newTestOutfitService(t)
 
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item(nil), errors.New("db error"))
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item(nil), errors.New("db error"))
 
 		_, err := svc.SuggestOutfit(ctx, "Casual")
 
@@ -383,7 +382,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 		ctx := t.Context()
 		svc, _, itemLister, suggester, _ := newTestOutfitService(t)
 
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}, nil)
 
@@ -401,7 +400,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 		ctx := t.Context()
 		svc, _, itemLister, suggester, _ := newTestOutfitService(t)
 
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{}, nil)
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 
 		suggester.EXPECT().SuggestOutfit(mock.Anything, "Casual", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
 			return len(summaries) == 0
@@ -424,9 +423,8 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 		svc, _, itemLister, _, rater := newTestOutfitService(t)
 
 		itemID := uuid.Must(uuid.NewV7())
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
-			{ID: itemID, Name: "Blue Shirt", Category: "Tops", Color: pgtype.Text{String: "Blue", Valid: true}},
-			{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms", Color: pgtype.Text{String: "Blue", Valid: true}},
+		itemLister.EXPECT().ListItemsByID(mock.Anything, []uuid.UUID{itemID}).Return([]service.Item{
+			{ID: itemID, Name: "Blue Shirt", Category: "Tops", Color: "Blue"},
 		}, nil)
 
 		want := ai.OutfitRating{
@@ -452,10 +450,8 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 		svc, _, itemLister, _, rater := newTestOutfitService(t)
 
 		item1 := uuid.Must(uuid.NewV7())
-		item2 := uuid.Must(uuid.NewV7())
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
-			{ID: item1, Name: "Shirt", Category: "Tops", Color: pgtype.Text{String: "Blue", Valid: true}},
-			{ID: item2, Name: "Jeans", Category: "Bottoms", Color: pgtype.Text{String: "Denim", Valid: true}},
+		itemLister.EXPECT().ListItemsByID(mock.Anything, []uuid.UUID{item1}).Return([]service.Item{
+			{ID: item1, Name: "Shirt", Category: "Tops", Color: "Blue"},
 		}, nil)
 
 		rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
@@ -474,11 +470,10 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 		ctx := t.Context()
 		svc, _, itemLister, _, _ := newTestOutfitService(t)
 
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
-			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
-		}, nil)
+		itemID := uuid.Must(uuid.NewV7())
+		itemLister.EXPECT().ListItemsByID(mock.Anything, []uuid.UUID{itemID}).Return([]service.Item{}, nil)
 
-		_, err := svc.RateOutfit(ctx, []uuid.UUID{uuid.Must(uuid.NewV7())})
+		_, err := svc.RateOutfit(ctx, []uuid.UUID{itemID})
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no items selected")
@@ -490,9 +485,10 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 		ctx := t.Context()
 		svc, _, itemLister, _, _ := newTestOutfitService(t)
 
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item(nil), errors.New("db error"))
+		itemID := uuid.Must(uuid.NewV7())
+		itemLister.EXPECT().ListItemsByID(mock.Anything, []uuid.UUID{itemID}).Return([]service.Item(nil), errors.New("db error"))
 
-		_, err := svc.RateOutfit(ctx, []uuid.UUID{uuid.Must(uuid.NewV7())})
+		_, err := svc.RateOutfit(ctx, []uuid.UUID{itemID})
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "list items for rating")
@@ -505,7 +501,7 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 		svc, _, itemLister, _, rater := newTestOutfitService(t)
 
 		itemID := uuid.Must(uuid.NewV7())
-		itemLister.EXPECT().ListItems(mock.Anything).Return([]db.Item{
+		itemLister.EXPECT().ListItemsByID(mock.Anything, []uuid.UUID{itemID}).Return([]service.Item{
 			{ID: itemID, Name: "Shirt", Category: "Tops"},
 		}, nil)
 

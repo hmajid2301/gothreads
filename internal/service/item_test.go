@@ -3,23 +3,30 @@ package service_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/mocks"
 	"gothreads/internal/store/db"
-	"gothreads/internal/transport/http/auth"
 )
+
+func ptrStr(s string) *string { return &s }
+
+func ptrInt64(v int64) *int64 { return &v }
 
 func TestItemService_CreateItem(t *testing.T) {
 	t.Parallel()
@@ -180,6 +187,62 @@ func TestItemService_ListItems(t *testing.T) {
 	})
 }
 
+func TestItemService_ListItemsByID(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should list selected items", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, store, _, _, _, _, _ := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+		itemID := uuid.Must(uuid.NewV7())
+
+		store.EXPECT().GetItem(mock.Anything, itemID).Return(db.Item{
+			ID:       itemID,
+			UserID:   userID,
+			Name:     "Item 1",
+			Category: "Tops",
+		}, nil)
+
+		result, err := svc.ListItemsByID(ctx, []uuid.UUID{itemID})
+
+		require.NoError(t, err)
+		assert.Len(t, result, 1)
+		assert.Equal(t, itemID, result[0].ID)
+	})
+
+	t.Run("should skip missing items", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, store, _, _, _, _, _ := newTestItemService(t)
+		itemID := uuid.Must(uuid.NewV7())
+
+		store.EXPECT().GetItem(mock.Anything, itemID).Return(db.Item{}, pgx.ErrNoRows)
+
+		result, err := svc.ListItemsByID(ctx, []uuid.UUID{itemID})
+
+		require.NoError(t, err)
+		assert.Empty(t, result)
+	})
+
+	t.Run("should return error when get item fails", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, store, _, _, _, _, _ := newTestItemService(t)
+		itemID := uuid.Must(uuid.NewV7())
+
+		store.EXPECT().GetItem(mock.Anything, itemID).Return(db.Item{}, errors.New("db error"))
+
+		_, err := svc.ListItemsByID(ctx, []uuid.UUID{itemID})
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "failed to get item")
+	})
+}
+
 func TestItemService_UpdateItem(t *testing.T) {
 	t.Parallel()
 
@@ -195,7 +258,7 @@ func TestItemService_UpdateItem(t *testing.T) {
 			ID:          itemID,
 			UserID:      userID,
 			Name:        "Updated Shirt",
-			Description: pgtype.Text{String: "A nice shirt", Valid: true},
+			Description: ptrStr("A nice shirt"),
 			Category:    "Tops",
 		}, nil)
 
@@ -219,12 +282,12 @@ func TestItemService_UpdateItem(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 
 		store.EXPECT().UpdateItem(mock.Anything, mock.MatchedBy(func(p db.UpdateItemParams) bool {
-			return p.ImageUrl.String == "/images/items/new.png"
+			return p.ImageUrl != nil && *p.ImageUrl == "/images/items/new.png"
 		})).Return(db.Item{
 			ID:       itemID,
 			UserID:   userID,
 			Name:     "Shirt",
-			ImageUrl: pgtype.Text{String: "/images/items/new.png", Valid: true},
+			ImageUrl: ptrStr("/images/items/new.png"),
 		}, nil)
 
 		result, err := svc.UpdateItem(ctx, itemID, service.UpdateItemInput{
@@ -321,11 +384,11 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 			return input.UserID == userID && input.JobID == uploadID2 && input.SourceFilename == "jeans.png" && input.SourceImageKey != "" && input.SourceContentType == "image/png"
 		})).Return(int64(43), nil)
 		uploads.EXPECT().SetJobQueued(mock.Anything, mock.MatchedBy(func(params db.SetJobQueuedParams) bool {
-			return params.ID == uploadID1 && params.RiverJobID.Int64 == 42 && params.RiverJobID.Valid
-		})).Return(db.Job{ID: uploadID1, RiverJobID: pgtype.Int8{Int64: 42, Valid: true}, Label: "shirt.png", Status: db.JobStatusQueued}, nil)
+			return params.ID == uploadID1 && params.RiverJobID != nil && *params.RiverJobID == 42
+		})).Return(db.Job{ID: uploadID1, RiverJobID: ptrInt64(42), Label: "shirt.png", Status: db.JobStatusQueued}, nil)
 		uploads.EXPECT().SetJobQueued(mock.Anything, mock.MatchedBy(func(params db.SetJobQueuedParams) bool {
-			return params.ID == uploadID2 && params.RiverJobID.Int64 == 43 && params.RiverJobID.Valid
-		})).Return(db.Job{ID: uploadID2, RiverJobID: pgtype.Int8{Int64: 43, Valid: true}, Label: "jeans.png", Status: db.JobStatusQueued}, nil)
+			return params.ID == uploadID2 && params.RiverJobID != nil && *params.RiverJobID == 43
+		})).Return(db.Job{ID: uploadID2, RiverJobID: ptrInt64(43), Label: "jeans.png", Status: db.JobStatusQueued}, nil)
 
 		result, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
 			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}, {Filename: "jeans.png", ImageData: testPNG}},
@@ -351,8 +414,8 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 		})
 		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(errors.New("upload failed"))
 		uploads.EXPECT().MarkJobFailed(mock.Anything, mock.MatchedBy(func(params db.MarkJobFailedParams) bool {
-			return params.ID == uploadID && params.ErrorMessage.Valid && strings.Contains(params.ErrorMessage.String, "failed to upload source image")
-		})).Return(db.Job{ID: uploadID, Label: "shirt.png", Status: db.JobStatusFailed, ErrorMessage: pgtype.Text{String: "failed to upload source image: upload failed", Valid: true}}, nil)
+			return params.ID == uploadID && params.ErrorMessage != nil && strings.Contains(*params.ErrorMessage, "failed to upload source image")
+		})).Return(db.Job{ID: uploadID, Label: "shirt.png", Status: db.JobStatusFailed, ErrorMessage: ptrStr("failed to upload source image: upload failed")}, nil)
 
 		result, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
 			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
@@ -363,6 +426,155 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 		assert.Equal(t, service.ItemUploadStatusFailed, result.Uploads[0].Status)
 		assert.Contains(t, result.Uploads[0].ErrorMessage, "failed to upload source image")
 	})
+
+	t.Run("should return error when create job fails", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, _, uploads, _, _, _, _ := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+
+		uploads.EXPECT().CreateJob(mock.Anything, mock.AnythingOfType("db.CreateJobParams")).Return(db.Job{}, errors.New("db error"))
+
+		_, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
+			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
+		})
+
+		require.EqualError(t, err, "failed to create upload job: db error")
+	})
+
+	t.Run("should cleanup and fail upload when enqueue fails", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, _, uploads, photos, _, _, jobs := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+		uploadID := uuid.Must(uuid.NewV7())
+
+		uploads.EXPECT().CreateJob(mock.Anything, mock.AnythingOfType("db.CreateJobParams")).RunAndReturn(func(_ context.Context, params db.CreateJobParams) (db.Job, error) {
+			return db.Job{ID: uploadID, UserID: params.UserID, Kind: params.Kind, Label: params.Label, Status: params.Status, Payload: params.Payload}, nil
+		})
+		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil)
+		jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.MatchedBy(func(input service.EnqueueAnalyzeUploadInput) bool {
+			return input.UserID == userID && input.JobID == uploadID && input.SourceFilename == "shirt.png" && input.SourceImageKey != ""
+		})).Return(int64(0), errors.New("queue error"))
+		photos.EXPECT().DeleteImage(mock.Anything, mock.Anything).Return(nil)
+		uploads.EXPECT().MarkJobFailed(mock.Anything, mock.MatchedBy(func(params db.MarkJobFailedParams) bool {
+			return params.ID == uploadID && params.ErrorMessage != nil && strings.Contains(*params.ErrorMessage, "failed to enqueue analyze upload job")
+		})).Return(db.Job{ID: uploadID, Label: "shirt.png", Status: db.JobStatusFailed, ErrorMessage: ptrStr("failed to enqueue analyze upload job: queue error")}, nil)
+
+		result, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
+			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
+		})
+
+		require.NoError(t, err)
+		require.Len(t, result.Uploads, 1)
+		assert.Equal(t, service.ItemUploadStatusFailed, result.Uploads[0].Status)
+	})
+
+	t.Run("should return error when set queued fails", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, _, uploads, photos, _, _, jobs := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+		uploadID := uuid.Must(uuid.NewV7())
+
+		uploads.EXPECT().CreateJob(mock.Anything, mock.AnythingOfType("db.CreateJobParams")).RunAndReturn(func(_ context.Context, params db.CreateJobParams) (db.Job, error) {
+			return db.Job{ID: uploadID, UserID: params.UserID, Kind: params.Kind, Label: params.Label, Status: params.Status, Payload: params.Payload}, nil
+		})
+		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil)
+		jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.Anything).Return(int64(42), nil)
+		uploads.EXPECT().SetJobQueued(mock.Anything, mock.MatchedBy(func(params db.SetJobQueuedParams) bool {
+			return params.ID == uploadID && params.RiverJobID != nil && *params.RiverJobID == 42
+		})).Return(db.Job{}, errors.New("set queued failed"))
+
+		_, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
+			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
+		})
+
+		require.ErrorContains(t, err, "failed to update queued upload job")
+	})
+
+	t.Run("should return error when mark failed update fails", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, _, uploads, photos, _, _, _ := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+		uploadID := uuid.Must(uuid.NewV7())
+
+		uploads.EXPECT().CreateJob(mock.Anything, mock.AnythingOfType("db.CreateJobParams")).RunAndReturn(func(_ context.Context, params db.CreateJobParams) (db.Job, error) {
+			return db.Job{ID: uploadID, UserID: params.UserID, Kind: params.Kind, Label: params.Label, Status: params.Status, Payload: params.Payload}, nil
+		})
+		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(errors.New("upload failed"))
+		uploads.EXPECT().MarkJobFailed(mock.Anything, mock.Anything).Return(db.Job{}, errors.New("mark failed db error"))
+
+		_, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
+			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
+		})
+
+		require.ErrorContains(t, err, "failed to update failed upload job")
+	})
+}
+
+func TestItemService_ListRecentItemUploads(t *testing.T) {
+	t.Parallel()
+
+	t.Run("should map recent upload jobs", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, _, uploads, _, _, _, _ := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+		batchID := uuid.Must(uuid.NewV7())
+		itemID := uuid.Must(uuid.NewV7())
+		now := pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true}
+
+		uploads.EXPECT().ListRecentJobsByKind(mock.Anything, mock.MatchedBy(func(params db.ListRecentJobsByKindParams) bool {
+			return params.UserID == userID && params.Kind == service.ItemAnalyzeUploadJobKind && params.Limit == 20
+		})).Return([]db.ListRecentJobsByKindRow{{
+			ID:           uuid.Must(uuid.NewV7()),
+			UserID:       userID,
+			Kind:         service.ItemAnalyzeUploadJobKind,
+			Label:        "fallback.png",
+			Status:       db.JobStatusCompleted,
+			Payload:      fmt.Appendf(nil, `{"batch_id":"%s","source_filename":"shirt.png"}`, batchID.String()),
+			ErrorMessage: (*string)(nil),
+			ResourceID:   uuid.NullUUID{UUID: itemID, Valid: true},
+			CreatedAt:    now,
+			UpdatedAt:    now,
+			ItemName:     ptrStr("Oxford Shirt"),
+			ItemCategory: ptrStr("Tops"),
+			ItemBrand:    ptrStr("Brand"),
+			ItemImageUrl: ptrStr("/images/shirt.png"),
+		}}, nil)
+
+		result, err := svc.ListRecentItemUploads(ctx, userID, 0)
+
+		require.NoError(t, err)
+		require.Len(t, result, 1)
+		assert.Equal(t, batchID, result[0].BatchID)
+		assert.Equal(t, "shirt.png", result[0].SourceFilename)
+		assert.Equal(t, service.ItemUploadStatusCompleted, result[0].Status)
+		require.NotNil(t, result[0].CreatedItem)
+		assert.Equal(t, itemID, result[0].CreatedItem.ID)
+		assert.Equal(t, "Oxford Shirt", result[0].CreatedItem.Name)
+	})
+
+	t.Run("should return wrapped error when list fails", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, _, uploads, _, _, _, _ := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+
+		uploads.EXPECT().ListRecentJobsByKind(mock.Anything, mock.Anything).Return(nil, errors.New("db error"))
+
+		_, err := svc.ListRecentItemUploads(ctx, userID, 5)
+
+		require.EqualError(t, err, "failed to list item uploads: failed to list jobs by kind \"item.analyze_upload\": db error")
+	})
 }
 
 func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
@@ -372,7 +584,7 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 		t.Parallel()
 
 		userID := uuid.Must(uuid.NewV7())
-		ctx := auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true})
+		ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 		svc, store, uploads, photos, rembg, analyzer, _ := newTestItemService(t)
 		itemID := uuid.Must(uuid.NewV7())
 		jobID := uuid.Must(uuid.NewV7())
@@ -389,25 +601,25 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 		photos.EXPECT().UploadImage(mock.Anything, userID, []byte("clean"), mock.Anything, "image/png").Return(nil)
 		store.EXPECT().CreateItem(mock.Anything, mock.MatchedBy(func(p db.CreateItemParams) bool {
-			return p.Name == "Red T-Shirt" && p.Category == "Tops" && p.ImageUrl.Valid
+			return p.Name == "Red T-Shirt" && p.Category == "Tops" && p.ImageUrl != nil
 		})).Return(db.Item{
 			ID:          itemID,
 			UserID:      userID,
 			Name:        "Red T-Shirt",
-			Description: pgtype.Text{String: "A bright red t-shirt", Valid: true},
+			Description: ptrStr("A bright red t-shirt"),
 			Category:    "Tops",
-			Brand:       pgtype.Text{String: "TestBrand", Valid: true},
-			Color:       pgtype.Text{String: "Red", Valid: true},
-			ImageUrl:    pgtype.Text{String: "/images/final.png", Valid: true},
+			Brand:       ptrStr("TestBrand"),
+			Color:       ptrStr("Red"),
+			ImageUrl:    ptrStr("/images/final.png"),
 		}, nil).Run(func(_ context.Context, params db.CreateItemParams) {
-			assert.Contains(t, params.ImageUrl.String, "/images/items/")
+			assert.Contains(t, *params.ImageUrl, "/images/items/")
 		})
 		uploads.EXPECT().MarkJobCompleted(mock.Anything, mock.MatchedBy(func(p db.MarkJobCompletedParams) bool {
-			return p.ID == jobID && p.ResourceID.Valid && p.ResourceID.UUID == itemID && p.ResourceType.Valid && p.ResourceType.String == "item"
+			return p.ID == jobID && p.ResourceID.Valid && p.ResourceID.UUID == itemID && p.ResourceType != nil && *p.ResourceType == "item"
 		})).Return(db.Job{ID: jobID, Status: db.JobStatusCompleted, ResourceID: uuid.NullUUID{UUID: itemID, Valid: true}}, nil)
 		photos.EXPECT().DeleteImage(mock.Anything, "items/source.png").Return(nil)
 
-		result, err := svc.ProcessAnalyzeUpload(ctx, service.AnalyzeUploadPayload{
+		result, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
 			JobID:          jobID,
 			SourceImageKey: "items/source.png",
 		})
@@ -421,7 +633,7 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 		t.Parallel()
 
 		userID := uuid.Must(uuid.NewV7())
-		ctx := auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true})
+		ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 		svc, store, uploads, photos, rembg, analyzer, _ := newTestItemService(t)
 		jobID := uuid.Must(uuid.NewV7())
 
@@ -435,10 +647,10 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 			return key != "items/source.png"
 		})).Return(nil)
 		uploads.EXPECT().MarkJobFailed(mock.Anything, mock.MatchedBy(func(params db.MarkJobFailedParams) bool {
-			return params.ID == jobID && params.ErrorMessage.Valid && strings.Contains(params.ErrorMessage.String, "failed to create analyzed item")
+			return params.ID == jobID && params.ErrorMessage != nil && strings.Contains(*params.ErrorMessage, "failed to create analyzed item")
 		})).Return(db.Job{ID: jobID, Status: db.JobStatusFailed}, nil)
 
-		_, err := svc.ProcessAnalyzeUpload(ctx, service.AnalyzeUploadPayload{
+		_, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
 			JobID:          jobID,
 			SourceImageKey: "items/source.png",
 		})
@@ -480,7 +692,7 @@ func TestItemService_UploadManual(t *testing.T) {
 			UserID:   userID,
 			Name:     "Blue Jeans",
 			Category: "Bottoms",
-			ImageUrl: pgtype.Text{String: "/images/items/" + userID.String() + "/" + itemID.String() + ".png", Valid: true},
+			ImageUrl: ptrStr(fmt.Sprintf("/images/items/%s/%s.png", userID.String(), itemID.String())),
 		}, nil)
 
 		result, err := svc.UploadManual(ctx, userID, service.UploadManualInput{
@@ -595,5 +807,18 @@ func newTestItemService(t *testing.T) (
 	matcher := mocks.NewMockStyleMatcher(t)
 	jobs := mocks.NewMockItemJobDispatcher(t)
 
-	return service.NewItemService(logger, store, uploads, photos, rembg, analyzer, matcher, jobs), store, uploads, photos, rembg, analyzer, jobs
+	return service.NewItemService(service.NewItemServiceInput{
+		Logger:  logger,
+		Store:   store,
+		Uploads: uploads,
+		Images: service.ItemImagePipeline{
+			Storage:           photos,
+			BackgroundRemover: rembg,
+		},
+		AI: service.ItemAI{
+			Analyzer: analyzer,
+			Matcher:  matcher,
+		},
+		Jobs: jobs,
+	}), store, uploads, photos, rembg, analyzer, jobs
 }

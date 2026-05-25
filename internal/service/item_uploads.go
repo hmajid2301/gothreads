@@ -2,15 +2,13 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
-	"gothreads/internal/store/db"
+	"gothreads/internal/jobpayloads"
 )
 
 type ItemUploadStatus string
@@ -42,6 +40,10 @@ type ItemUpload struct {
 	UpdatedAt      time.Time
 }
 
+type ItemUploadStore interface {
+	jobLifecycleStore
+}
+
 type UploadFileInput struct {
 	Filename  string
 	ImageData []byte
@@ -54,15 +56,6 @@ type UploadAndAnalyzeManyInput struct {
 type UploadAndAnalyzeManyResult struct {
 	BatchID uuid.UUID
 	Uploads []ItemUpload
-}
-
-type ItemUploadStore interface {
-	CreateJob(ctx context.Context, params db.CreateJobParams) (db.Job, error)
-	SetJobQueued(ctx context.Context, params db.SetJobQueuedParams) (db.Job, error)
-	MarkJobProcessing(ctx context.Context, jobID uuid.UUID) (db.Job, error)
-	MarkJobCompleted(ctx context.Context, params db.MarkJobCompletedParams) (db.Job, error)
-	MarkJobFailed(ctx context.Context, params db.MarkJobFailedParams) (db.Job, error)
-	ListRecentJobsByKind(ctx context.Context, params db.ListRecentJobsByKindParams) ([]db.ListRecentJobsByKindRow, error)
 }
 
 func (s *ItemService) UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID, input UploadAndAnalyzeManyInput) (UploadAndAnalyzeManyResult, error) {
@@ -88,41 +81,32 @@ func (s *ItemService) ListRecentItemUploads(ctx context.Context, userID uuid.UUI
 		limit = 20
 	}
 
-	rows, err := s.uploads.ListRecentJobsByKind(ctx, db.ListRecentJobsByKindParams{
-		UserID: userID,
-		Kind:   ItemAnalyzeUploadJobKind,
-		Limit:  limit,
-	})
+	rows, err := newJobWorkflow(s.uploads).listRecentByKind(ctx, userID, ItemAnalyzeUploadJobKind, limit)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list item uploads: %w", err)
 	}
 
 	uploads := make([]ItemUpload, len(rows))
 	for i, row := range rows {
-		uploads[i] = toItemUploadFromJob(row)
+		uploads[i] = itemUploadFromSnapshot(row)
 	}
 
 	return uploads, nil
 }
 
 func (s *ItemService) queueAnalyzeUpload(ctx context.Context, userID uuid.UUID, batchID uuid.UUID, file UploadFileInput) (ItemUpload, error) {
-	payload, err := json.Marshal(map[string]any{
-		"batch_id":            batchID.String(),
-		"source_filename":     file.Filename,
-		"source_image_key":    "",
-		"source_content_type": "",
+	payload, err := jobpayloads.MarshalAnalyzeUploadState(jobpayloads.AnalyzeUploadState{
+		BatchID:           batchID.String(),
+		SourceFilename:    file.Filename,
+		SourceImageKey:    "",
+		SourceContentType: "",
 	})
 	if err != nil {
-		return ItemUpload{}, fmt.Errorf("failed to marshal upload job payload: %w", err)
+		return ItemUpload{}, err
 	}
 
-	jobRow, err := s.uploads.CreateJob(ctx, db.CreateJobParams{
-		UserID:  userID,
-		Kind:    ItemAnalyzeUploadJobKind,
-		Label:   file.Filename,
-		Status:  db.JobStatusPending,
-		Payload: payload,
-	})
+	workflow := newJobWorkflow(s.uploads)
+	jobRow, err := workflow.createPending(ctx, userID, ItemAnalyzeUploadJobKind, file.Filename, payload)
 	if err != nil {
 		return ItemUpload{}, fmt.Errorf("failed to create upload job: %w", err)
 	}
@@ -147,49 +131,39 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, userID uuid.UUID, 
 		return s.failItemUpload(ctx, jobRow.ID, fmt.Sprintf("failed to enqueue analyze upload job: %v", err))
 	}
 
-	_, err = s.uploads.SetJobQueued(ctx, db.SetJobQueuedParams{
-		ID:         jobRow.ID,
-		RiverJobID: pgtype.Int8{Int64: jobID, Valid: true},
-	})
+	queuedJob, err := workflow.markQueued(ctx, jobRow.ID, jobID)
 	if err != nil {
 		return ItemUpload{}, fmt.Errorf("failed to update queued upload job %s: %w", jobRow.ID.String(), err)
 	}
 
-	updatedPayload, _ := json.Marshal(map[string]any{
-		"batch_id":            batchID.String(),
-		"source_filename":     file.Filename,
-		"source_image_key":    sourceImageKey,
-		"source_content_type": detectedCT,
+	updatedPayload, err := jobpayloads.MarshalAnalyzeUploadState(jobpayloads.AnalyzeUploadState{
+		BatchID:           batchID.String(),
+		SourceFilename:    file.Filename,
+		SourceImageKey:    sourceImageKey,
+		SourceContentType: detectedCT,
 	})
-	jobRow.Payload = updatedPayload
-	jobRow.Status = db.JobStatusQueued
-	jobRow.RiverJobID = pgtype.Int8{Int64: jobID, Valid: true}
+	if err != nil {
+		return ItemUpload{}, err
+	}
 
-	return toItemUploadFromJobRow(jobRow), nil
+	queuedJob.Payload = updatedPayload
+	return itemUploadFromSnapshot(queuedJob), nil
 }
 
 func (s *ItemService) failItemUpload(ctx context.Context, jobID uuid.UUID, message string) (ItemUpload, error) {
-	failedRow, err := s.uploads.MarkJobFailed(ctx, db.MarkJobFailedParams{
-		ID:           jobID,
-		ErrorMessage: pgtype.Text{String: message, Valid: message != ""},
-	})
+	failedRow, err := newJobWorkflow(s.uploads).markFailed(ctx, jobID, message)
 	if err != nil {
 		return ItemUpload{}, fmt.Errorf("failed to update failed upload job %s: %w", jobID.String(), err)
 	}
 
-	return toItemUploadFromJobRow(failedRow), nil
+	return itemUploadFromSnapshot(failedRow), nil
 }
 
-type analyzeUploadJobPayload struct {
-	BatchID           string `json:"batch_id"`
-	SourceFilename    string `json:"source_filename"`
-	SourceImageKey    string `json:"source_image_key"`
-	SourceContentType string `json:"source_content_type"`
-}
-
-func toItemUploadFromJob(row db.ListRecentJobsByKindRow) ItemUpload {
-	var p analyzeUploadJobPayload
-	_ = json.Unmarshal(row.Payload, &p)
+func itemUploadFromSnapshot(row jobSnapshot) ItemUpload {
+	p, err := jobpayloads.UnmarshalAnalyzeUploadState(row.Payload)
+	if err != nil {
+		p = jobpayloads.AnalyzeUploadState{}
+	}
 
 	batchID := uuid.Nil
 	if p.BatchID != "" {
@@ -203,42 +177,20 @@ func toItemUploadFromJob(row db.ListRecentJobsByKindRow) ItemUpload {
 		BatchID:        batchID,
 		SourceFilename: firstNonEmpty(p.SourceFilename, row.Label),
 		Status:         ItemUploadStatus(row.Status),
-		ErrorMessage:   row.ErrorMessage.String,
-		CreatedAt:      row.CreatedAt.Time,
-		UpdatedAt:      row.UpdatedAt.Time,
+		ErrorMessage:   row.ErrorMessage,
+		CreatedAt:      row.CreatedAt,
+		UpdatedAt:      row.UpdatedAt,
 	}
 
-	if row.ResourceID.Valid {
+	if row.HasResource {
 		upload.CreatedItem = &ItemUploadCreatedItem{
-			ID:       row.ResourceID.UUID,
-			Name:     row.ItemName.String,
-			Category: row.ItemCategory.String,
-			Brand:    row.ItemBrand.String,
-			ImageURL: row.ItemImageUrl.String,
+			ID:       row.ResourceID,
+			Name:     row.ItemName,
+			Category: row.ItemCategory,
+			Brand:    row.ItemBrand,
+			ImageURL: row.ItemImageURL,
 		}
 	}
 
 	return upload
-}
-
-func toItemUploadFromJobRow(row db.Job) ItemUpload {
-	var p analyzeUploadJobPayload
-	_ = json.Unmarshal(row.Payload, &p)
-
-	batchID := uuid.Nil
-	if p.BatchID != "" {
-		if parsed, err := uuid.FromString(p.BatchID); err == nil {
-			batchID = parsed
-		}
-	}
-
-	return ItemUpload{
-		ID:             row.ID,
-		BatchID:        batchID,
-		SourceFilename: firstNonEmpty(p.SourceFilename, row.Label),
-		Status:         ItemUploadStatus(row.Status),
-		ErrorMessage:   row.ErrorMessage.String,
-		CreatedAt:      row.CreatedAt.Time,
-		UpdatedAt:      row.UpdatedAt.Time,
-	}
 }

@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
-	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/identity"
 )
 
 type storedJob struct {
@@ -244,7 +244,7 @@ func newAuthenticatedContext(t *testing.T) context.Context {
 	userID, err := uuid.NewV7()
 	require.NoError(t, err)
 
-	return auth.SetInContext(t.Context(), auth.User{
+	return identity.SetInContext(t.Context(), identity.User{
 		UserID:          userID,
 		IsAuthenticated: true,
 	})

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
 
 	"gothreads/internal/store/db"
@@ -21,6 +22,13 @@ type UserStore interface {
 	UpsertUser(ctx context.Context, email, name, oauthSubject string) (db.User, error)
 }
 
+type User struct {
+	ID           uuid.UUID
+	Email        string
+	Name         string
+	OAuthSubject string
+}
+
 type AuthService struct {
 	store UserStore
 }
@@ -29,32 +37,51 @@ func NewAuthService(store UserStore) *AuthService {
 	return &AuthService{store: store}
 }
 
-func (s *AuthService) UpsertUserFromOAuth(ctx context.Context, subject, email, name string) (db.User, error) {
+func (s *AuthService) GetUserByOAuthSub(ctx context.Context, subject string) (User, error) {
+	user, err := s.store.GetUserByOAuthSub(ctx, subject)
+	if err != nil {
+		return User{}, err
+	}
+
+	return toUser(user), nil
+}
+
+func (s *AuthService) UpsertUserFromOAuth(ctx context.Context, subject, email, name string) (User, error) {
 	user, err := s.store.GetUserByOAuthSub(ctx, subject)
 	if err == nil {
-		return user, nil
+		return toUser(user), nil
 	}
 
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return db.User{}, fmt.Errorf("%w: %w", ErrGetUserByOAuthSub, err)
+		return User{}, fmt.Errorf("%w: %w", ErrGetUserByOAuthSub, err)
 	}
 
-	// User not found by oauth_subject, try by email
 	_, err = s.store.GetUserByEmail(ctx, email)
 	if err == nil {
-		// User exists with different oauth_subject, update it
-		return s.store.UpsertUser(ctx, email, name, subject)
+		user, err = s.store.UpsertUser(ctx, email, name, subject)
+		if err != nil {
+			return User{}, fmt.Errorf("%w: %w", ErrCreateUser, err)
+		}
+		return toUser(user), nil
 	}
 
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return db.User{}, fmt.Errorf("%w: %w", ErrGetUserByOAuthSub, err)
+		return User{}, fmt.Errorf("%w: %w", ErrGetUserByOAuthSub, err)
 	}
 
-	// New user
 	user, err = s.store.UpsertUser(ctx, email, name, subject)
 	if err != nil {
-		return db.User{}, fmt.Errorf("%w: %w", ErrCreateUser, err)
+		return User{}, fmt.Errorf("%w: %w", ErrCreateUser, err)
 	}
 
-	return user, nil
+	return toUser(user), nil
+}
+
+func toUser(user db.User) User {
+	return User{
+		ID:           user.ID,
+		Email:        user.Email,
+		Name:         user.Name,
+		OAuthSubject: ptrToString(user.OauthSubject),
+	}
 }

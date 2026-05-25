@@ -49,9 +49,22 @@ func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.ItemS
 	queueStore, err := queue.New(pool)
 	require.NoError(t, err)
 
-	itemJobEnqueuer := jobprocessors.NewItemJobEnqueuer(queueStore)
+	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(queueStore)
 
-	itemService := service.NewItemService(logger, itemStore, itemStore, s3Client, rembgClient, aiClient, aiClient, itemJobEnqueuer)
+	itemService := service.NewItemService(service.NewItemServiceInput{
+		Logger:  logger,
+		Store:   itemStore,
+		Uploads: itemStore,
+		Images: service.ItemImagePipeline{
+			Storage:           s3Client,
+			BackgroundRemover: rembgClient,
+		},
+		AI: service.ItemAI{
+			Analyzer: aiClient,
+			Matcher:  aiClient,
+		},
+		Jobs: itemJobEnqueuer,
+	})
 
 	teardown := func() {
 		pool.Close()

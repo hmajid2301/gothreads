@@ -66,21 +66,16 @@ in
         Extra environment variables for GoThreads.
 
         Common options:
-        - JWT_SECRET: Secret key for JWT tokens (required for auth)
-        - SKIP_AUTH: Set to "true" to disable authentication
-        - DATABASE_URL: PostgreSQL connection string
-        - OLLAMA_URL: Ollama API URL (default: http://localhost:11434)
-        - REMBG_URL: Rembg service URL (default: http://localhost:5000)
-        - VTON_URL: Virtual try-on service URL
-        - S3_ENDPOINT: S3 endpoint URL
-        - S3_BUCKET: S3 bucket name
-        - S3_ACCESS_KEY: S3 access key
-        - S3_SECRET_KEY: S3 secret key
+        - GOTHREADS_OAUTH_CLIENT_SECRET: OAuth client secret
+        - GOTHREADS_S3_SECRET_KEY: S3 secret key
+        - GOTHREADS_AI_BASE_URL: AI API base URL (default: http://localhost:11434)
+        - GOTHREADS_AI_VISION_MODEL: Vision model name (default: llava:13b)
+        - GOTHREADS_AI_TEXT_MODEL: Text model name (default: llama3.2:3b)
+        - GOTHREADS_REMBG_URL: Rembg service URL (default: http://localhost:5000)
       '';
       example = {
-        SKIP_AUTH = "true";
-        OLLAMA_URL = "http://localhost:11434";
-        REMBG_URL = "http://localhost:5000";
+        GOTHREADS_OAUTH_CLIENT_SECRET = "secret";
+        GOTHREADS_S3_SECRET_KEY = "secret";
       };
     };
 
@@ -243,9 +238,9 @@ in
         GOTHREADS_OAUTH_ISSUER_URL = cfg.oauth.issuerUrl;
         GOTHREADS_OAUTH_CLIENT_ID = cfg.oauth.clientId;
         GOTHREADS_OAUTH_PROVIDER = cfg.oauth.provider;
-        GOTHREADS_OLLAMA_BASE_URL = "http://localhost:11434";
-        GOTHREADS_OLLAMA_VISION_MODEL = "llava:13b";
-        GOTHREADS_OLLAMA_TEXT_MODEL = "llama3.2:3b";
+        GOTHREADS_AI_BASE_URL = "http://localhost:11434";
+        GOTHREADS_AI_VISION_MODEL = "llava:13b";
+        GOTHREADS_AI_TEXT_MODEL = "llama3.2:3b";
         GOTHREADS_REMBG_URL = "http://localhost:5000";
       }
       // lib.optionalAttrs cfg.database.createLocally {
@@ -255,10 +250,10 @@ in
         GOTHREADS_DB_SSL_MODE = "disable";
       }
       // lib.optionalAttrs cfg.ai.ollama {
-        OLLAMA_URL = "http://localhost:11434";
+        GOTHREADS_AI_BASE_URL = "http://localhost:11434";
       }
       // lib.optionalAttrs cfg.ai.rembg {
-        REMBG_URL = "http://localhost:5000";
+        GOTHREADS_REMBG_URL = "http://localhost:5000";
       }
       // lib.optionalAttrs (cfg.s3.endpoint != "") {
         GOTHREADS_S3_ENDPOINT = cfg.s3.endpoint;
@@ -281,15 +276,12 @@ in
           host: ${cfg.address}
 
         ai:
-          provider: local
-          ollama:
-            url: http://localhost:11434
-            vision_model: llava:13b
-            text_model: llama3.2:3b
+          base_url: http://localhost:11434
+          vision_model: llava:13b
+          text_model: llama3.2:3b
 
-        image_processing:
-          rembg_url: http://localhost:5000
-          auto_remove_bg: true
+        rembg:
+          url: http://localhost:5000
 
         storage:
           s3:

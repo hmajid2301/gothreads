@@ -109,7 +109,10 @@ services:
                   "requestParam": "username",
                   "match": "*",
                   "claims": {
-                    "sub": "${username}"
+                    "sub": "${username}",
+                    "aud": ["default"],
+                    "email": "${username}@example.com",
+                    "name": "${username}"
                   }
                 }
               ]

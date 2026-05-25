@@ -6,16 +6,16 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
+	"gothreads/internal/identity"
+	"gothreads/internal/jobpayloads"
 	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	appstore "gothreads/internal/store"
 	"gothreads/internal/store/db"
-	"gothreads/internal/transport/http/auth"
 )
 
 func TestIntegrationOutfitSuggest_Process(t *testing.T) {
@@ -25,19 +25,24 @@ func TestIntegrationOutfitSuggest_Process(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	queries := db.New(pool)
 	itemStore := appstore.NewItemStore(queries)
-	outfitService := service.NewOutfitService(logger, queries, itemStore, integrationOutfitSuggester{}, integrationOutfitRater{}, queries, nil)
+	itemService := service.NewItemService(service.NewItemServiceInput{
+		Logger:  logger,
+		Store:   itemStore,
+		Uploads: itemStore,
+	})
+	outfitService := service.NewOutfitService(logger, queries, itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemStore, nil)
 	processor := &jobprocessors.OutfitSuggest{Svc: outfitService}
 
 	userID := createProcessorUser(t, pool)
-	ctx := auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true})
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 
-	_, err := itemStore.CreateItem(ctx, db.CreateItemParams{UserID: userID, Name: "Oxford Shirt", Category: "Tops", ImageUrl: pgtype.Text{}})
+	_, err := itemStore.CreateItem(ctx, db.CreateItemParams{UserID: userID, Name: "Oxford Shirt", Category: "Tops", ImageUrl: nil})
 	require.NoError(t, err)
-	_, err = itemStore.CreateItem(ctx, db.CreateItemParams{UserID: userID, Name: "Chinos", Category: "Bottoms", ImageUrl: pgtype.Text{}})
+	_, err = itemStore.CreateItem(ctx, db.CreateItemParams{UserID: userID, Name: "Chinos", Category: "Bottoms", ImageUrl: nil})
 	require.NoError(t, err)
 
 	jobID := createProcessorJob(t, ctx, queries, userID, service.OutfitSuggestJobKind, "Date Night")
-	raw := mustJSON(t, service.OutfitSuggestPayload{JobID: jobID, Occasion: "Date Night"})
+	raw := mustJSON(t, jobpayloads.OutfitSuggestJob{JobID: jobID, Occasion: "Date Night"})
 
 	err = processor.Process(ctx, raw)
 	require.NoError(t, err)

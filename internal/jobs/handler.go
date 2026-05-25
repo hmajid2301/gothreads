@@ -7,8 +7,8 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/identity"
 	storequeue "gothreads/internal/store/queue"
-	"gothreads/internal/transport/http/auth"
 )
 
 type JobProcessor interface {
@@ -60,5 +60,5 @@ func contextWithJobUser(ctx context.Context, userID string) (context.Context, er
 		return nil, fmt.Errorf("failed to parse job user ID %q: %w", userID, err)
 	}
 
-	return auth.SetInContext(ctx, auth.User{UserID: parsedUserID, IsAuthenticated: true}), nil
+	return identity.SetInContext(ctx, identity.User{UserID: parsedUserID, IsAuthenticated: true}), nil
 }

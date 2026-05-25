@@ -93,11 +93,24 @@ func mainLogic() error {
 		return fmt.Errorf("failed to create queue store: %w", err)
 	}
 	handler := jobs.NewJobHandler()
-	itemJobEnqueuer := jobprocessors.NewItemJobEnqueuer(queueStore)
+	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(queueStore)
 
-	itemService := service.NewItemService(logger, itemStore, itemStore, s3Client, rembgClient, aiClient, aiClient, itemJobEnqueuer)
+	itemService := service.NewItemService(service.NewItemServiceInput{
+		Logger:  logger,
+		Store:   itemStore,
+		Uploads: itemStore,
+		Images: service.ItemImagePipeline{
+			Storage:           s3Client,
+			BackgroundRemover: rembgClient,
+		},
+		AI: service.ItemAI{
+			Analyzer: aiClient,
+			Matcher:  aiClient,
+		},
+		Jobs: itemJobEnqueuer,
+	})
 	authService := service.NewAuthService(userStore)
-	outfitService := service.NewOutfitService(logger, queries, itemStore, aiClient, aiClient, itemStore, itemJobEnqueuer)
+	outfitService := service.NewOutfitService(logger, queries, itemService, aiClient, aiClient, itemStore, itemJobEnqueuer)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
@@ -117,7 +130,7 @@ func mainLogic() error {
 		ClientID: conf.OAuth.ClientID,
 	}
 
-	authHandler := handlers.NewAuthHandler(logger, authService, userStore, handlers.AuthConfig{
+	authHandler := handlers.NewAuthHandler(logger, authService, handlers.AuthConfig{
 		ClientID:     conf.OAuth.ClientID,
 		ClientSecret: conf.OAuth.ClientSecret,
 		AuthorizeURL: oidcProvider.Endpoint().AuthURL,
@@ -128,7 +141,7 @@ func mainLogic() error {
 	authMiddleware := middleware.NewAuthMiddleware(middleware.AuthMiddlewareConfig{
 		Logger:         logger,
 		OIDCVerifier:   oidcProvider.Verifier(oidcConfig),
-		UserLookup:     userStore,
+		UserLookup:     authService,
 		UserUpsert:     authService,
 		TokenRefresher: authHandler,
 	})

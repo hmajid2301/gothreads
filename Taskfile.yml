@@ -92,14 +92,34 @@ tasks:
     desc: Run all unit tests
     cmds:
       - mkdir -p coverage
-      - gotestsum --format testname --hide-summary=skipped -- -coverprofile coverage/unit.out -cover -covermode=atomic -skip '^TestIntegration' $(go list ./... | grep -v "tests/") {{.CLI_ARGS}}
+      - rm -f coverage/unit.out
+      - |
+        COVERPKG=$(go list ./... | grep -v -E '^gothreads$|tests/|mocks' | paste -sd, -)
+        gotestsum --format testname --hide-summary=skipped -- \
+          -count=1 \
+          -coverpkg "$COVERPKG" \
+          -coverprofile coverage/unit.out \
+          -cover \
+          -covermode=atomic \
+          -skip '^TestIntegration' \
+          ./internal/... {{.CLI_ARGS}}
 
   integration:tests:
     desc: Run all integration tests
     dotenv: ['.env']
     cmds:
       - mkdir -p coverage
-      - gotestsum --format testname --hide-summary=skipped -- -coverprofile coverage/integration.out -cover -covermode=atomic -run ^TestIntegration ./internal/... {{.CLI_ARGS}}
+      - rm -f coverage/integration.out
+      - |
+        COVERPKG=$(go list ./... | grep -v -E '^gothreads$|tests/|mocks' | paste -sd, -)
+        gotestsum --format testname --hide-summary=skipped -- \
+          -count=1 \
+          -coverpkg "$COVERPKG" \
+          -coverprofile coverage/integration.out \
+          -cover \
+          -covermode=atomic \
+          -run ^TestIntegration \
+          ./internal/... {{.CLI_ARGS}}
 
   e2e:test:
     desc: Run all E2E tests
@@ -123,17 +143,58 @@ tasks:
            gotestsum --format testname --hide-summary=skipped --packages='./tests/e2e' -- \
              -timeout 600s {{.CLI_ARGS}}"
 
-  coverage:
-    desc: Combine and show coverage from all test types
+  e2e:coverage:
+    desc: Run E2E tests against an instrumented server and emit coverage/e2e.out
+    dotenv: ['.env']
+    env:
+      GOTHREADS_PLAYWRIGHT_URL: http://localhost:8081
+      GOTHREADS_SERVER_PORT: "8081"
+    cmds:
+      - mkdir -p .tmp coverage/e2e
+      - rm -rf coverage/e2e coverage/e2e.out .tmp/gothreads-e2e
+      - mkdir -p coverage/e2e
+      - docker compose up -d --wait smocker
+      - |
+        COVERPKG=$(go list ./... | grep -v -E '^gothreads$|tests/|mocks' | paste -sd, -)
+        go build \
+          -cover \
+          -covermode=atomic \
+          -coverpkg "$COVERPKG" \
+          -tags dev \
+          -o .tmp/gothreads-e2e \
+          .
+      - |
+        SMOCKER_HOST="${GOTHREADS_SMOCKER_HOST:-localhost}"
+        AI_BASE_URL="${GOTHREADS_AI_BASE_URL:-http://${SMOCKER_HOST}:9024}"
+        AI_VISION_MODEL="${GOTHREADS_AI_VISION_MODEL:-test-vision}"
+        AI_TEXT_MODEL="${GOTHREADS_AI_TEXT_MODEL:-test-text}"
+        GOCOVERDIR="$PWD/coverage/e2e" \
+        GOTHREADS_SERVER_PORT=8081 \
+        GOTHREADS_AI_BASE_URL="$AI_BASE_URL" \
+        GOTHREADS_AI_VISION_MODEL="$AI_VISION_MODEL" \
+        GOTHREADS_AI_TEXT_MODEL="$AI_TEXT_MODEL" \
+        concurrently \
+          --names "SERVER,TESTS" \
+          --success first \
+          --kill-others \
+          "GOCOVERDIR=$PWD/coverage/e2e GOTHREADS_SERVER_PORT=8081 GOTHREADS_AI_BASE_URL=$AI_BASE_URL GOTHREADS_AI_VISION_MODEL=$AI_VISION_MODEL GOTHREADS_AI_TEXT_MODEL=$AI_TEXT_MODEL ./.tmp/gothreads-e2e" \
+          "until curl -sSf http://localhost:8081/health >/dev/null; do sleep 2; done && \
+           gotestsum --format testname --hide-summary=skipped --packages='./tests/e2e' -- \
+             -timeout 600s {{.CLI_ARGS}}"
+      - go tool covdata textfmt -i=coverage/e2e -o coverage/e2e.out
+      - go tool cover -func=coverage/e2e.out | tail -5
+
+  coverage:merge:
+    desc: Merge existing coverage profiles into coverage/combined.out
     cmds:
       - mkdir -p coverage
-      - touch coverage/unit.out coverage/integration.out
+      - rm -f coverage/combined.out coverage/coverage.html
       - |
         echo "mode: atomic" > coverage/combined.out
-        for file in coverage/unit.out coverage/integration.out; do
+        for file in coverage/unit.out coverage/integration.out coverage/e2e.out; do
           if [ -f "$file" ] && [ -s "$file" ]; then
             echo "Adding coverage from $file"
-            tail -n +2 "$file" >> coverage/combined.out 2>/dev/null || true
+            tail -n +2 "$file" >> coverage/combined.out
           else
             echo "Skipping empty or missing file: $file"
           fi
@@ -143,6 +204,17 @@ tasks:
       - go tool cover -func=coverage/combined.out | tail -5
       - go tool cover -html=coverage/combined.out -o coverage/coverage.html
       - echo "Coverage report generated at coverage/coverage.html"
+
+  coverage:
+    desc: Run all test types and combine coverage
+    cmds:
+      - mkdir -p coverage
+      - rm -f coverage/unit.out coverage/integration.out coverage/e2e.out coverage/combined.out coverage/coverage.html
+      - rm -rf coverage/e2e
+      - task: unit:tests
+      - task: integration:tests
+      - task: e2e:coverage
+      - task: coverage:merge
 
   nix:build:
     desc: Build with Nix

@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
+	"gothreads/internal/identity"
 	"gothreads/internal/jobs"
 	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
@@ -26,7 +27,6 @@ import (
 	appstore "gothreads/internal/store"
 	"gothreads/internal/store/db"
 	storequeue "gothreads/internal/store/queue"
-	"gothreads/internal/transport/http/auth"
 )
 
 func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
@@ -40,15 +40,27 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	queueStore, err := storequeue.New(pool)
 	require.NoError(t, err)
 	handler := jobs.NewJobHandler()
-	itemJobEnqueuer := jobprocessors.NewItemJobEnqueuer(queueStore)
-	itemService := service.NewItemService(logger, itemStore, itemStore, photoStorage, fakeBgRemover{}, fakeImageDescriber{}, nil, itemJobEnqueuer)
+	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(queueStore)
+	itemService := service.NewItemService(service.NewItemServiceInput{
+		Logger:  logger,
+		Store:   itemStore,
+		Uploads: itemStore,
+		Images: service.ItemImagePipeline{
+			Storage:           photoStorage,
+			BackgroundRemover: fakeBgRemover{},
+		},
+		AI: service.ItemAI{
+			Analyzer: fakeImageDescriber{},
+		},
+		Jobs: itemJobEnqueuer,
+	})
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 
 	workerClient, err := jobs.NewWorkerClient(pool, handler)
 	require.NoError(t, err)
 
 	userID := createUser(t, pool)
-	authCtx := auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true})
+	authCtx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 	batchID := uuid.Must(uuid.NewV7())
 	jobPayload, err := json.Marshal(map[string]any{
 		"batch_id":            batchID.String(),
@@ -116,7 +128,7 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 		}
 
 		item := items[0]
-		return item.Name == "Queued Shirt" && item.ImageUrl.Valid
+		return item.Name == "Queued Shirt" && item.ImageUrl != nil
 	}, 30*time.Second, 100*time.Millisecond, "job %d did not create an item", jobID)
 
 	items, err := itemStore.ListItems(authCtx)
@@ -124,9 +136,9 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	require.Len(t, items, 1)
 	require.Equal(t, "Queued Shirt", items[0].Name)
 	require.Equal(t, "Tops", items[0].Category)
-	require.Equal(t, "TestBrand", items[0].Brand.String)
-	require.Equal(t, "Blue", items[0].Color.String)
-	require.Contains(t, items[0].ImageUrl.String, "/images/items/")
+	require.Equal(t, "TestBrand", *items[0].Brand)
+	require.Equal(t, "Blue", *items[0].Color)
+	require.Contains(t, *items[0].ImageUrl, "/images/items/")
 	require.True(t, photoStorage.deleted(sourceImageKey))
 
 	completedJobs, err := itemStore.ListRecentJobsByKind(authCtx, db.ListRecentJobsByKindParams{UserID: userID, Kind: service.ItemAnalyzeUploadJobKind, Limit: 10})
@@ -169,7 +181,7 @@ func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 	require.NoError(t, err)
 
 	userID := createUser(t, pool)
-	authCtx := auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true})
+	authCtx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 	jobID := uuid.Must(uuid.NewV7())
 
 	workerCtx, workerCancel := context.WithCancel(t.Context())
@@ -179,7 +191,7 @@ func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 		_ = workerClient.Start(workerCtx)
 	}()
 
-	itemJobEnqueuer := jobprocessors.NewItemJobEnqueuer(queueStore)
+	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(queueStore)
 	riverJobID, err := itemJobEnqueuer.EnqueueAnalyzeUpload(authCtx, service.EnqueueAnalyzeUploadInput{
 		UserID:            userID,
 		JobID:             jobID,

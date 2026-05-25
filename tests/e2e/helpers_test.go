@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -67,7 +68,13 @@ func interactiveLogin(t *testing.T, page playwright.Page, email string) {
 	usernameInput := page.Locator("input[name='username']")
 	require.NoError(t, expect.Locator(usernameInput).ToBeVisible())
 	require.NoError(t, usernameInput.Fill(email))
-	require.NoError(t, page.Keyboard().Press("Enter"))
+
+	claimsInput := page.Locator("textarea[name='claims']")
+	require.NoError(t, expect.Locator(claimsInput).ToBeVisible())
+	require.NoError(t, claimsInput.Fill(mockOAuthClaimsJSON(t, email)))
+
+	signInSubmit := page.Locator("input[type='submit'][value='Sign-in']")
+	require.NoError(t, signInSubmit.Click())
 
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/**", webappURL), playwright.PageWaitForURLOptions{
 		Timeout: playwright.Float(15000),
@@ -132,6 +139,20 @@ func setupTestWithLogin(t *testing.T, email string) playwright.Page {
 	})
 
 	return page
+}
+
+func mockOAuthClaimsJSON(t *testing.T, email string) string {
+	t.Helper()
+
+	claimsJSON, err := json.Marshal(map[string]any{
+		"sub":   email,
+		"aud":   []string{"default"},
+		"email": email,
+		"name":  email,
+	})
+	require.NoError(t, err)
+
+	return string(claimsJSON)
 }
 
 func setupSecondUser(t *testing.T, email string) playwright.Page {

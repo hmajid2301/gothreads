@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"slices"
 	"sync"
 	"testing"
 
@@ -116,12 +117,7 @@ func (s *integrationMemoryPhotoStorage) deleted(key string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	for _, deletedKey := range s.deletedKeys {
-		if deletedKey == key {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.deletedKeys, key)
 }
 
 func createProcessorUser(t *testing.T, pool *pgxpool.Pool) uuid.UUID {

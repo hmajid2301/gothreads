@@ -10,9 +10,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
+	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	storequeue "gothreads/internal/store/queue"
-	"gothreads/internal/transport/http/auth"
 )
 
 func TestJobHandler_Work(t *testing.T) {
@@ -23,7 +24,7 @@ func TestJobHandler_Work(t *testing.T) {
 
 		processor := &fakeProcessor{}
 		userID := uuid.Must(uuid.NewV7())
-		payload := service.AnalyzeUploadPayload{JobID: uuid.Must(uuid.NewV7()), SourceImageKey: "items/source.png"}
+		payload := jobpayloads.AnalyzeUploadJob{JobID: uuid.Must(uuid.NewV7()), SourceImageKey: "items/source.png"}
 		payloadBytes, err := json.Marshal(payload)
 		require.NoError(t, err)
 
@@ -36,7 +37,7 @@ func TestJobHandler_Work(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.Len(t, processor.calls, 1)
-		assert.Equal(t, userID, auth.MustGetFromContext(processor.calls[0].ctx).UserID)
+		assert.Equal(t, userID, identity.MustGetFromContext(processor.calls[0].ctx).UserID)
 	})
 
 	t.Run("returns error for unregistered kind", func(t *testing.T) {
@@ -53,7 +54,7 @@ func TestJobHandler_Work(t *testing.T) {
 
 		processor := &fakeProcessor{err: errors.New("boom")}
 		userID := uuid.Must(uuid.NewV7())
-		payload := service.AnalyzeUploadPayload{JobID: uuid.Must(uuid.NewV7()), SourceImageKey: "items/source.png"}
+		payload := jobpayloads.AnalyzeUploadJob{JobID: uuid.Must(uuid.NewV7()), SourceImageKey: "items/source.png"}
 		payloadBytes, err := json.Marshal(payload)
 		require.NoError(t, err)
 
@@ -72,7 +73,7 @@ func TestJobHandler_Work(t *testing.T) {
 		t.Parallel()
 
 		processor := &fakeProcessor{}
-		payloadBytes, err := json.Marshal(service.AnalyzeUploadPayload{JobID: uuid.Must(uuid.NewV7()), SourceImageKey: "items/source.png"})
+		payloadBytes, err := json.Marshal(jobpayloads.AnalyzeUploadJob{JobID: uuid.Must(uuid.NewV7()), SourceImageKey: "items/source.png"})
 		require.NoError(t, err)
 
 		h := NewJobHandler()
@@ -91,7 +92,7 @@ func TestJobHandler_Work(t *testing.T) {
 		t.Parallel()
 
 		processor := &fakeProcessor{}
-		payload := service.AnalyzeUploadPayload{JobID: uuid.Must(uuid.NewV7()), SourceImageKey: "items/source.png"}
+		payload := jobpayloads.AnalyzeUploadJob{JobID: uuid.Must(uuid.NewV7()), SourceImageKey: "items/source.png"}
 		payloadBytes, err := json.Marshal(payload)
 		require.NoError(t, err)
 

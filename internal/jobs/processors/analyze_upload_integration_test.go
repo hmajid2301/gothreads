@@ -12,21 +12,22 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
+	"gothreads/internal/identity"
+	"gothreads/internal/jobpayloads"
 	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
 	appstore "gothreads/internal/store"
 	"gothreads/internal/store/db"
 	storequeue "gothreads/internal/store/queue"
-	"gothreads/internal/transport/http/auth"
 )
 
-func TestIntegrationItemJobEnqueuer_EnqueueAnalyzeUpload(t *testing.T) {
+func TestIntegrationJobEnqueuer_EnqueueAnalyzeUpload(t *testing.T) {
 	t.Parallel()
 
 	pool := gothreadstest.NewDB(t)
 	store, err := storequeue.New(pool)
 	require.NoError(t, err)
-	enqueuer := jobprocessors.NewItemJobEnqueuer(store)
+	enqueuer := jobprocessors.NewJobEnqueuer(store)
 	ctx := testContext(t)
 	userID := uuid.Must(uuid.NewV7())
 
@@ -64,16 +65,27 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 	queries := db.New(pool)
 	itemStore := appstore.NewItemStore(queries)
 	photoStorage := newIntegrationMemoryPhotoStorage()
-	itemService := service.NewItemService(logger, itemStore, itemStore, photoStorage, integrationBgRemover{}, integrationImageDescriber{}, nil, nil)
+	itemService := service.NewItemService(service.NewItemServiceInput{
+		Logger:  logger,
+		Store:   itemStore,
+		Uploads: itemStore,
+		Images: service.ItemImagePipeline{
+			Storage:           photoStorage,
+			BackgroundRemover: integrationBgRemover{},
+		},
+		AI: service.ItemAI{
+			Analyzer: integrationImageDescriber{},
+		},
+	})
 	processor := &jobprocessors.AnalyzeUpload{Svc: itemService}
 
 	userID := createProcessorUser(t, pool)
-	ctx := auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true})
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 	jobID := createProcessorJob(t, ctx, queries, userID, service.ItemAnalyzeUploadJobKind, "source.png")
 	sourceImageKey := "items/source.png"
 	require.NoError(t, photoStorage.UploadImage(ctx, userID, mustCreateProcessorTestPNG(t), sourceImageKey, "image/png"))
 
-	err := processor.Process(ctx, mustJSON(t, service.AnalyzeUploadPayload{
+	err := processor.Process(ctx, mustJSON(t, jobpayloads.AnalyzeUploadJob{
 		JobID:             jobID,
 		SourceFilename:    "source.png",
 		SourceImageKey:    sourceImageKey,
@@ -86,9 +98,9 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 	require.Len(t, items, 1)
 	require.Equal(t, "Queued Shirt", items[0].Name)
 	require.Equal(t, "Tops", items[0].Category)
-	require.Equal(t, "TestBrand", items[0].Brand.String)
-	require.Equal(t, "Blue", items[0].Color.String)
-	require.True(t, items[0].ImageUrl.Valid)
+	require.Equal(t, "TestBrand", *items[0].Brand)
+	require.Equal(t, "Blue", *items[0].Color)
+	require.NotNil(t, items[0].ImageUrl)
 	require.True(t, photoStorage.deleted(sourceImageKey))
 
 	job := fetchProcessorJob(t, ctx, pool, jobID)
@@ -112,7 +124,7 @@ func testContext(t *testing.T) context.Context {
 	userID, err := uuid.NewV7()
 	require.NoError(t, err)
 
-	return auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true})
+	return identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 }
 
 func fetchStoredJob(t *testing.T, ctx context.Context, pool *pgxpool.Pool, jobID int64) storedJob {

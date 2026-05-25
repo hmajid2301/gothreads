@@ -5,31 +5,39 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	storequeue "gothreads/internal/store/queue"
 )
 
+type OutfitSuggestService interface {
+	ProcessSuggestOutfitJob(ctx context.Context, input service.ProcessSuggestOutfitJobInput) error
+}
+
 type OutfitSuggest struct {
-	Svc *service.OutfitService
+	Svc OutfitSuggestService
 }
 
 func (p *OutfitSuggest) Process(ctx context.Context, raw json.RawMessage) error {
-	var payload service.OutfitSuggestPayload
+	var payload jobpayloads.OutfitSuggestJob
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return fmt.Errorf("failed to unmarshal outfit suggest payload: %w", err)
 	}
 
-	if err := p.Svc.ProcessSuggestOutfitJob(ctx, payload); err != nil {
+	if err := p.Svc.ProcessSuggestOutfitJob(ctx, service.ProcessSuggestOutfitJobInput{
+		JobID:    payload.JobID,
+		Occasion: payload.Occasion,
+	}); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-func (d *ItemJobEnqueuer) EnqueueOutfitSuggest(ctx context.Context, input service.EnqueueOutfitSuggestInput) (int64, error) {
+func (d *JobEnqueuer) EnqueueOutfitSuggest(ctx context.Context, input service.EnqueueOutfitSuggestInput) (int64, error) {
 	result, err := d.store.Enqueue(ctx, storequeue.EnqueueInput{
 		Kind: service.OutfitSuggestJobKind,
-		Payload: service.OutfitSuggestPayload{
+		Payload: jobpayloads.OutfitSuggestJob{
 			JobID:    input.JobID,
 			Occasion: input.Occasion,
 		},

@@ -5,38 +5,48 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	storequeue "gothreads/internal/store/queue"
 )
 
+type AnalyzeUploadService interface {
+	ProcessAnalyzeUpload(ctx context.Context, input service.ProcessAnalyzeUploadInput) (service.ProcessAnalyzeUploadResult, error)
+}
+
 type AnalyzeUpload struct {
-	Svc *service.ItemService
+	Svc AnalyzeUploadService
 }
 
 // TODO: generic?
 func (p *AnalyzeUpload) Process(ctx context.Context, raw json.RawMessage) error {
-	var payload service.AnalyzeUploadPayload
+	var payload jobpayloads.AnalyzeUploadJob
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return fmt.Errorf("failed to unmarshal analyze upload payload: %w", err)
 	}
 
-	_, err := p.Svc.ProcessAnalyzeUpload(ctx, payload)
+	_, err := p.Svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
+		JobID:             payload.JobID,
+		SourceImageKey:    payload.SourceImageKey,
+		SourceContentType: payload.SourceContentType,
+		SourceFilename:    payload.SourceFilename,
+	})
 	return err
 }
 
 // TODO: Rename this when job ownership broadens beyond item-specific jobs like analyze-upload.
-type ItemJobEnqueuer struct {
+type JobEnqueuer struct {
 	store *storequeue.Store
 }
 
-func NewItemJobEnqueuer(store *storequeue.Store) *ItemJobEnqueuer {
-	return &ItemJobEnqueuer{store: store}
+func NewJobEnqueuer(store *storequeue.Store) *JobEnqueuer {
+	return &JobEnqueuer{store: store}
 }
 
-func (d *ItemJobEnqueuer) EnqueueAnalyzeUpload(ctx context.Context, input service.EnqueueAnalyzeUploadInput) (int64, error) {
+func (d *JobEnqueuer) EnqueueAnalyzeUpload(ctx context.Context, input service.EnqueueAnalyzeUploadInput) (int64, error) {
 	result, err := d.store.Enqueue(ctx, storequeue.EnqueueInput{
 		Kind: service.ItemAnalyzeUploadJobKind,
-		Payload: service.AnalyzeUploadPayload{
+		Payload: jobpayloads.AnalyzeUploadJob{
 			JobID:             input.JobID,
 			SourceImageKey:    input.SourceImageKey,
 			SourceContentType: input.SourceContentType,

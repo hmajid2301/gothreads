@@ -133,24 +133,24 @@ CREATE UNLOGGED TABLE river_client_queue (
     CONSTRAINT num_jobs_running_zero_or_positive CHECK (num_jobs_running >= 0)
 );
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE river_job TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE river_leader TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE river_queue TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE river_client TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE river_client_queue TO app_user;
-GRANT USAGE ON TYPE river_job_state TO app_user;
-GRANT USAGE, SELECT ON SEQUENCE river_job_id_seq TO app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE river_job TO gothreads_app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE river_leader TO gothreads_app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE river_queue TO gothreads_app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE river_client TO gothreads_app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE river_client_queue TO gothreads_app_user;
+GRANT USAGE ON TYPE river_job_state TO gothreads_app_user;
+GRANT USAGE, SELECT ON SEQUENCE river_job_id_seq TO gothreads_app_user;
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
-REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE river_job FROM app_user;
-REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE river_leader FROM app_user;
-REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE river_queue FROM app_user;
-REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE river_client FROM app_user;
-REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE river_client_queue FROM app_user;
-REVOKE USAGE ON TYPE river_job_state FROM app_user;
-REVOKE USAGE, SELECT ON SEQUENCE river_job_id_seq FROM app_user;
+REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE river_job FROM gothreads_app_user;
+REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE river_leader FROM gothreads_app_user;
+REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE river_queue FROM gothreads_app_user;
+REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE river_client FROM gothreads_app_user;
+REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLE river_client_queue FROM gothreads_app_user;
+REVOKE USAGE ON TYPE river_job_state FROM gothreads_app_user;
+REVOKE USAGE, SELECT ON SEQUENCE river_job_id_seq FROM gothreads_app_user;
 DROP TABLE IF EXISTS river_client_queue;
 DROP TABLE IF EXISTS river_client;
 DROP TABLE IF EXISTS river_queue;

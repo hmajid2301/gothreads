@@ -1,19 +1,25 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- Non-superuser role for app queries. Superusers bypass RLS,
--- so PrepareConn does SET ROLE app_user to make RLS policies apply
--- even when the pool connects as postgres (superuser).
+-- Non-superuser role for app queries. The pool connects as the table owner
+-- (gothreads, a normal role with CREATEROLE), so it owns the tables. Owners bypass
+-- RLS unless FORCED; and we also SET ROLE gothreads_app_user so the session runs as a
+-- non-owner role. gothreads is made a member of gothreads_app_user below so a
+-- non-superuser can SET ROLE to it.
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
-        CREATE ROLE app_user;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gothreads_app_user') THEN
+        CREATE ROLE gothreads_app_user;
     END IF;
 END
 $$;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
-GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO app_user;
+-- Let the connection role switch to the app role (needed for SET ROLE as non-superuser).
+-- SESSION_USER is whoever runs the migration: gothreads in prod, the test user in CI.
+GRANT gothreads_app_user TO SESSION_USER;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO gothreads_app_user;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO gothreads_app_user;
 
 -- Helper: reads the session variable set by PrepareConn in pgx pool hooks.
 -- Returns NULL (not an error) when unset.
@@ -45,19 +51,20 @@ ALTER TABLE items DISABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
-    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM app_user;
+    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM gothreads_app_user;
 EXCEPTION WHEN undefined_object THEN
     NULL;
 END
 $$;
 DO $$
 BEGIN
-    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM app_user;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM gothreads_app_user;
 EXCEPTION WHEN undefined_object THEN
     NULL;
 END
 $$;
-DROP ROLE IF EXISTS app_user;
+REVOKE gothreads_app_user FROM SESSION_USER;
+DROP ROLE IF EXISTS gothreads_app_user;
 DROP FUNCTION IF EXISTS app_current_user_id();
 
 DROP INDEX IF EXISTS users_email_key;

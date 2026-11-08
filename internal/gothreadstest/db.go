@@ -74,7 +74,7 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 	pgxConfig.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
 		user := identity.GetFromContext(ctx)
 		if user.IsAuthenticated {
-			if _, err := conn.Exec(ctx, "SET ROLE app_user"); err != nil {
+			if _, err := conn.Exec(ctx, "SET ROLE gothreads_app_user"); err != nil {
 				return false, fmt.Errorf("set role: %w", err)
 			}
 			if _, err := conn.Exec(ctx, "SELECT set_config('app.current_user_id', $1, false)", user.UserID.String()); err != nil {
@@ -115,6 +115,13 @@ func pgTestDBConfig(t *testing.T, db config.Database) pgtestdb.Config {
 		Port:       fmt.Sprintf("%d", db.Port),
 		Database:   "postgres",
 		Options:    fmt.Sprintf("sslmode=%s", db.SSLMode),
+		// Mirror prod: the connection role has CREATEROLE so the RLS migration
+		// can CREATE ROLE gothreads_app_user and grant membership.
+		TestRole: &pgtestdb.Role{
+			Username:     "pgtdbuser",
+			Password:     pgtestdb.DefaultRolePassword,
+			Capabilities: "NOSUPERUSER NOCREATEDB CREATEROLE",
+		},
 	}
 }
 

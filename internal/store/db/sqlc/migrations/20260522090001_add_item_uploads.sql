@@ -28,7 +28,7 @@ CREATE INDEX item_uploads_user_created_at_idx ON item_uploads (user_id, created_
 CREATE INDEX item_uploads_batch_id_idx ON item_uploads (batch_id);
 CREATE INDEX item_uploads_status_idx ON item_uploads (status);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON item_uploads TO app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON item_uploads TO gothreads_app_user;
 
 ALTER TABLE item_uploads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE item_uploads FORCE ROW LEVEL SECURITY;

@@ -29,7 +29,7 @@ CREATE INDEX jobs_user_created_at_idx ON jobs (user_id, created_at DESC);
 CREATE INDEX jobs_user_kind_created_at_idx ON jobs (user_id, kind, created_at DESC);
 CREATE INDEX jobs_kind_status_idx ON jobs (kind, status);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON jobs TO app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON jobs TO gothreads_app_user;
 
 ALTER TABLE jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE jobs FORCE ROW LEVEL SECURITY;

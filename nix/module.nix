@@ -304,6 +304,7 @@ in
         {
           name = "gothreads";
           ensureDBOwnership = true;
+          ensureClauses.createRole = true;
         }
       ];
     };

@@ -76,6 +76,7 @@ logs/
 .cache/
 
 .planning/*
+.worktrees/
 .playwright-cli/
 .playwright-browsers/
 .playwright/

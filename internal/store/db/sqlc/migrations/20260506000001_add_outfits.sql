@@ -21,8 +21,8 @@ ALTER TABLE outfits FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY outfits_owner ON outfits USING (user_id = app_current_user_id());
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
-GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO gothreads_app_user;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO gothreads_app_user;
 
 -- +goose StatementEnd
 

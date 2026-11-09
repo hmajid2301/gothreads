@@ -15,12 +15,14 @@ default:
   interruptible: true
 
 variables:
-  IMAGE_TAG: v0.1.0
+  IMAGE_TAG: v0.1.2
   GOTHREADS_CI_IMAGE: $CI_REGISTRY_IMAGE/ci:$IMAGE_TAG
 
 .task:
   stage: test
   image: $GOTHREADS_CI_IMAGE
+  tags:
+    - docker
   variables:
     GOPATH: $CI_PROJECT_DIR/.go
     CGO_ENABLED: "0"
@@ -40,6 +42,8 @@ variables:
 .test:
   extends:
     - .task
+  tags:
+    - docker
   services:
     - name: docker:dind
       alias: docker
@@ -67,6 +71,8 @@ variables:
       junit: report.xml
 
 .docker:
+  tags:
+    - docker
   variables:
     DOCKER_HOST: tcp://docker:2376
     DOCKER_TLS_CERTDIR: /certs
@@ -81,6 +87,7 @@ variables:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
   before_script:
+    - export PATH="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profile/bin:$HOME/.nix-profile/bin:/root/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
     - nix-env -iA nixpkgs.docker nixpkgs.go-task nixpkgs.cacert
     - mkdir -p /etc/nix
     - |
@@ -100,7 +107,7 @@ publish:docker:ci:
     LOCAL_IMAGE: gothreads-dev
     IMMUTABLE: true
   rules:
-    - if: $CI_COMMIT_MESSAGE =~ /UPDATE_IMAGE_TAG/
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_COMMIT_MESSAGE =~ /UPDATE_IMAGE_TAG/
       when: on_success
   extends:
     - .docker

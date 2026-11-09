@@ -74,7 +74,9 @@ func mainLogic() error {
 
 	queries := db.New(pool)
 	itemStore := store.NewItemStore(queries)
+	itemUploadStore := store.NewItemUploadStore(queries)
 	userStore := store.NewUserStore(queries)
+	outfitStore := store.NewOutfitStore(queries)
 
 	s3Client, err := s3.NewS3Client(conf.S3, logger)
 	if err != nil {
@@ -98,7 +100,7 @@ func mainLogic() error {
 	itemService := service.NewItemService(service.NewItemServiceInput{
 		Logger:  logger,
 		Store:   itemStore,
-		Uploads: itemStore,
+		Uploads: itemUploadStore,
 		Images: service.ItemImagePipeline{
 			Storage:           s3Client,
 			BackgroundRemover: rembgClient,
@@ -110,7 +112,7 @@ func mainLogic() error {
 		Jobs: itemJobEnqueuer,
 	})
 	authService := service.NewAuthService(userStore)
-	outfitService := service.NewOutfitService(logger, queries, itemService, aiClient, aiClient, itemStore, itemJobEnqueuer)
+	outfitService := service.NewOutfitService(logger, outfitStore, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})

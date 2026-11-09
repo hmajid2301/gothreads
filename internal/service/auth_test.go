@@ -5,14 +5,12 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
-	"gothreads/internal/store/db"
 )
 
 func newTestAuthService(t *testing.T) (*service.AuthService, *mocks.MockUserStore) {
@@ -29,7 +27,7 @@ func TestAuthService_UpsertUserFromOAuth(t *testing.T) {
 
 		ctx := t.Context()
 		svc, store := newTestAuthService(t)
-		existingUser := db.User{ID: uuid.Must(uuid.NewV7()), Email: "alice@test.com"}
+		existingUser := service.User{ID: uuid.Must(uuid.NewV7()), Email: "alice@test.com"}
 
 		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-123").Return(existingUser, nil)
 
@@ -43,10 +41,10 @@ func TestAuthService_UpsertUserFromOAuth(t *testing.T) {
 
 		ctx := t.Context()
 		svc, store := newTestAuthService(t)
-		newUser := db.User{ID: uuid.Must(uuid.NewV7()), Email: "bob@test.com"}
+		newUser := service.User{ID: uuid.Must(uuid.NewV7()), Email: "bob@test.com"}
 
-		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-new").Return(db.User{}, pgx.ErrNoRows)
-		store.EXPECT().GetUserByEmail(mock.Anything, "bob@test.com").Return(db.User{}, pgx.ErrNoRows)
+		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-new").Return(service.User{}, service.ErrNotFound)
+		store.EXPECT().GetUserByEmail(mock.Anything, "bob@test.com").Return(service.User{}, service.ErrNotFound)
 		store.EXPECT().UpsertUser(mock.Anything, "bob@test.com", "Bob", "sub-new").Return(newUser, nil)
 
 		user, err := svc.UpsertUserFromOAuth(ctx, "sub-new", "bob@test.com", "Bob")
@@ -59,10 +57,10 @@ func TestAuthService_UpsertUserFromOAuth(t *testing.T) {
 
 		ctx := t.Context()
 		svc, store := newTestAuthService(t)
-		updatedUser := db.User{ID: uuid.Must(uuid.NewV7()), Email: "carol@test.com"}
+		updatedUser := service.User{ID: uuid.Must(uuid.NewV7()), Email: "carol@test.com"}
 
-		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-new").Return(db.User{}, pgx.ErrNoRows)
-		store.EXPECT().GetUserByEmail(mock.Anything, "carol@test.com").Return(db.User{Email: "carol@test.com"}, nil)
+		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-new").Return(service.User{}, service.ErrNotFound)
+		store.EXPECT().GetUserByEmail(mock.Anything, "carol@test.com").Return(service.User{Email: "carol@test.com"}, nil)
 		store.EXPECT().UpsertUser(mock.Anything, "carol@test.com", "Carol", "sub-new").Return(updatedUser, nil)
 
 		user, err := svc.UpsertUserFromOAuth(ctx, "sub-new", "carol@test.com", "Carol")
@@ -76,7 +74,7 @@ func TestAuthService_UpsertUserFromOAuth(t *testing.T) {
 		ctx := t.Context()
 		svc, store := newTestAuthService(t)
 
-		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-err").Return(db.User{}, errors.New("db down"))
+		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-err").Return(service.User{}, errors.New("db down"))
 
 		_, err := svc.UpsertUserFromOAuth(ctx, "sub-err", "x@test.com", "X")
 		assert.Error(t, err)
@@ -89,8 +87,8 @@ func TestAuthService_UpsertUserFromOAuth(t *testing.T) {
 		ctx := t.Context()
 		svc, store := newTestAuthService(t)
 
-		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-err").Return(db.User{}, pgx.ErrNoRows)
-		store.EXPECT().GetUserByEmail(mock.Anything, "x@test.com").Return(db.User{}, errors.New("db down"))
+		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-err").Return(service.User{}, service.ErrNotFound)
+		store.EXPECT().GetUserByEmail(mock.Anything, "x@test.com").Return(service.User{}, errors.New("db down"))
 
 		_, err := svc.UpsertUserFromOAuth(ctx, "sub-err", "x@test.com", "X")
 		assert.Error(t, err)
@@ -103,9 +101,9 @@ func TestAuthService_UpsertUserFromOAuth(t *testing.T) {
 		ctx := t.Context()
 		svc, store := newTestAuthService(t)
 
-		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-fail").Return(db.User{}, pgx.ErrNoRows)
-		store.EXPECT().GetUserByEmail(mock.Anything, "fail@test.com").Return(db.User{}, pgx.ErrNoRows)
-		store.EXPECT().UpsertUser(mock.Anything, "fail@test.com", "Fail", "sub-fail").Return(db.User{}, errors.New("constraint"))
+		store.EXPECT().GetUserByOAuthSub(mock.Anything, "sub-fail").Return(service.User{}, service.ErrNotFound)
+		store.EXPECT().GetUserByEmail(mock.Anything, "fail@test.com").Return(service.User{}, service.ErrNotFound)
+		store.EXPECT().UpsertUser(mock.Anything, "fail@test.com", "Fail", "sub-fail").Return(service.User{}, errors.New("constraint"))
 
 		_, err := svc.UpsertUserFromOAuth(ctx, "sub-fail", "fail@test.com", "Fail")
 		assert.Error(t, err)

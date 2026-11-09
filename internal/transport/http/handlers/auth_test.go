@@ -9,14 +9,12 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	servicemocks "gothreads/internal/service/mocks"
-	"gothreads/internal/store/db"
 )
 
 func TestAuthHandler_Login(t *testing.T) {
@@ -93,7 +91,7 @@ func TestAuthHandler_GetOrCreateUser(t *testing.T) {
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	claims := map[string]any{"sub": "oauth-sub", "email": "user@example.com", "name": "User"}
-	user := db.User{ID: uuid.Must(uuid.NewV7()), Email: "user@example.com", Name: "User"}
+	user := service.User{ID: uuid.Must(uuid.NewV7()), Email: "user@example.com", Name: "User"}
 
 	t.Run("returns existing user", func(t *testing.T) {
 		t.Parallel()
@@ -113,8 +111,8 @@ func TestAuthHandler_GetOrCreateUser(t *testing.T) {
 		t.Parallel()
 
 		serviceStore := servicemocks.NewMockUserStore(t)
-		serviceStore.EXPECT().GetUserByOAuthSub(t.Context(), "oauth-sub").Return(db.User{}, pgx.ErrNoRows)
-		serviceStore.EXPECT().GetUserByEmail(t.Context(), "user@example.com").Return(db.User{}, pgx.ErrNoRows)
+		serviceStore.EXPECT().GetUserByOAuthSub(t.Context(), "oauth-sub").Return(service.User{}, service.ErrNotFound)
+		serviceStore.EXPECT().GetUserByEmail(t.Context(), "user@example.com").Return(service.User{}, service.ErrNotFound)
 		serviceStore.EXPECT().UpsertUser(t.Context(), "user@example.com", "User", "oauth-sub").Return(user, nil)
 
 		handler := NewAuthHandler(logger, service.NewAuthService(serviceStore), AuthConfig{})
@@ -169,7 +167,7 @@ func TestAuthHandler_Callback(t *testing.T) {
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	provider := gothreadstest.NewTestOIDCProvider(t, "client-id")
-	user := db.User{ID: uuid.Must(uuid.NewV7())}
+	user := service.User{ID: uuid.Must(uuid.NewV7())}
 
 	t.Run("missing state cookie", func(t *testing.T) {
 		t.Parallel()
@@ -273,7 +271,7 @@ func TestAuthHandler_Callback(t *testing.T) {
 		defer tokenServer.Close()
 
 		store := servicemocks.NewMockUserStore(t)
-		store.EXPECT().GetUserByOAuthSub(mock.Anything, "oauth-sub").Return(db.User{}, assertiveHandlerErr("boom"))
+		store.EXPECT().GetUserByOAuthSub(mock.Anything, "oauth-sub").Return(service.User{}, assertiveHandlerErr("boom"))
 
 		handler := NewAuthHandler(logger, service.NewAuthService(store), AuthConfig{
 			ClientID:     "client-id",

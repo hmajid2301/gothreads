@@ -1,0 +1,90 @@
+package store
+
+import (
+	"context"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/store/db"
+)
+
+type ItemUploadStore struct {
+	queries *db.Queries
+}
+
+func NewItemUploadStore(queries *db.Queries) *ItemUploadStore {
+	return &ItemUploadStore{queries: queries}
+}
+
+func (s *ItemUploadStore) CreateJob(ctx context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
+	job, err := s.queries.CreateJob(ctx, db.CreateJobParams{
+		UserID:  input.UserID,
+		Kind:    input.Kind,
+		Label:   input.Label,
+		Status:  db.JobStatus(input.Status),
+		Payload: input.Payload,
+	})
+	if err != nil {
+		return service.JobSnapshot{}, err
+	}
+	return snapshotFromJob(job), nil
+}
+
+func (s *ItemUploadStore) SetJobQueued(ctx context.Context, jobID uuid.UUID, riverJobID int64) (service.JobSnapshot, error) {
+	job, err := s.queries.SetJobQueued(ctx, db.SetJobQueuedParams{
+		ID:         jobID,
+		RiverJobID: toPtr(riverJobID),
+	})
+	if err != nil {
+		return service.JobSnapshot{}, err
+	}
+	return snapshotFromJob(job), nil
+}
+
+func (s *ItemUploadStore) MarkJobProcessing(ctx context.Context, jobID uuid.UUID) error {
+	_, err := s.queries.MarkJobProcessing(ctx, jobID)
+	return err
+}
+
+func (s *ItemUploadStore) MarkJobCompleted(ctx context.Context, input service.MarkJobCompletedInput) error {
+	params := db.MarkJobCompletedParams{
+		ID:           input.ID,
+		Result:       input.Result,
+		ResourceType: nil,
+		ResourceID:   uuid.NullUUID{},
+	}
+	if input.ResourceType != "" {
+		params.ResourceType = toPtr(input.ResourceType)
+	}
+	if input.ResourceID != uuid.Nil {
+		params.ResourceID = uuid.NullUUID{UUID: input.ResourceID, Valid: true}
+	}
+
+	_, err := s.queries.MarkJobCompleted(ctx, params)
+	return err
+}
+
+func (s *ItemUploadStore) MarkJobFailed(ctx context.Context, jobID uuid.UUID, message string) (service.JobSnapshot, error) {
+	job, err := s.queries.MarkJobFailed(ctx, db.MarkJobFailedParams{
+		ID:           jobID,
+		ErrorMessage: toPtr(message),
+	})
+	if err != nil {
+		return service.JobSnapshot{}, err
+	}
+	return snapshotFromJob(job), nil
+}
+
+func (s *ItemUploadStore) ListRecentJobsByKind(ctx context.Context, userID uuid.UUID, kind string, limit int32) ([]service.JobSnapshot, error) {
+	rows, err := s.queries.ListRecentJobsByKind(ctx, db.ListRecentJobsByKindParams{UserID: userID, Kind: kind, Limit: limit})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]service.JobSnapshot, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, snapshotFromRecentJobRow(row))
+	}
+	return out, nil
+}

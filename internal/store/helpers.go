@@ -1,0 +1,137 @@
+package store
+
+import (
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"gothreads/internal/service"
+	"gothreads/internal/store/db"
+)
+
+func toPtr[T any](v T) *T { return &v }
+
+func firstNonEmptyPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func ptrToString(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func ptrToInt64(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+func timeFromTimestamptz(ts pgtype.Timestamptz) time.Time {
+	if !ts.Valid {
+		return time.Time{}
+	}
+	return ts.Time
+}
+
+func mapNotFound(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) || isRLSViolation(err) {
+		return service.ErrNotFound
+	}
+	return err
+}
+
+func isRLSViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "42501"
+}
+
+func toItem(item db.Item) service.Item {
+	return service.Item{
+		ID:          item.ID,
+		UserID:      item.UserID,
+		Name:        item.Name,
+		Description: ptrToString(item.Description),
+		Category:    item.Category,
+		Brand:       ptrToString(item.Brand),
+		Color:       ptrToString(item.Color),
+		Size:        ptrToString(item.Size),
+		ImageURL:    ptrToString(item.ImageUrl),
+	}
+}
+
+func toItems(items []db.Item) []service.Item {
+	out := make([]service.Item, len(items))
+	for i, item := range items {
+		out[i] = toItem(item)
+	}
+	return out
+}
+
+func toOutfit(o db.Outfit) service.Outfit {
+	return service.Outfit{
+		ID:          o.ID,
+		Name:        o.Name,
+		Description: ptrToString(o.Description),
+		CreatedAt:   timeFromTimestamptz(o.CreatedAt),
+	}
+}
+
+func toUser(user db.User) service.User {
+	return service.User{
+		ID:           user.ID,
+		Email:        user.Email,
+		Name:         user.Name,
+		OAuthSubject: ptrToString(user.OauthSubject),
+	}
+}
+
+func snapshotFromJob(job db.Job) service.JobSnapshot {
+	return service.JobSnapshot{
+		ID:           job.ID,
+		UserID:       job.UserID,
+		Kind:         job.Kind,
+		Label:        job.Label,
+		Status:       string(job.Status),
+		RiverJobID:   ptrToInt64(job.RiverJobID),
+		HasRiverJob:  job.RiverJobID != nil,
+		Payload:      job.Payload,
+		Result:       job.Result,
+		ErrorMessage: ptrToString(job.ErrorMessage),
+		ResourceID:   job.ResourceID.UUID,
+		HasResource:  job.ResourceID.Valid,
+		CreatedAt:    timeFromTimestamptz(job.CreatedAt),
+		UpdatedAt:    timeFromTimestamptz(job.UpdatedAt),
+	}
+}
+
+func snapshotFromRecentJobRow(row db.ListRecentJobsByKindRow) service.JobSnapshot {
+	return service.JobSnapshot{
+		ID:           row.ID,
+		UserID:       row.UserID,
+		Kind:         row.Kind,
+		Label:        row.Label,
+		Status:       string(row.Status),
+		RiverJobID:   ptrToInt64(row.RiverJobID),
+		HasRiverJob:  row.RiverJobID != nil,
+		Payload:      row.Payload,
+		Result:       row.Result,
+		ErrorMessage: ptrToString(row.ErrorMessage),
+		ResourceID:   row.ResourceID.UUID,
+		HasResource:  row.ResourceID.Valid,
+		CreatedAt:    timeFromTimestamptz(row.CreatedAt),
+		UpdatedAt:    timeFromTimestamptz(row.UpdatedAt),
+		ItemName:     ptrToString(row.ItemName),
+		ItemCategory: ptrToString(row.ItemCategory),
+		ItemBrand:    ptrToString(row.ItemBrand),
+		ItemImageURL: ptrToString(row.ItemImageUrl),
+	}
+}

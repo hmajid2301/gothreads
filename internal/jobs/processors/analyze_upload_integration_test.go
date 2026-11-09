@@ -64,11 +64,12 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	queries := db.New(pool)
 	itemStore := appstore.NewItemStore(queries)
+	itemUploadStore := appstore.NewItemUploadStore(queries)
 	photoStorage := newIntegrationMemoryPhotoStorage()
 	itemService := service.NewItemService(service.NewItemServiceInput{
 		Logger:  logger,
 		Store:   itemStore,
-		Uploads: itemStore,
+		Uploads: itemUploadStore,
 		Images: service.ItemImagePipeline{
 			Storage:           photoStorage,
 			BackgroundRemover: integrationBgRemover{},
@@ -98,9 +99,9 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 	require.Len(t, items, 1)
 	require.Equal(t, "Queued Shirt", items[0].Name)
 	require.Equal(t, "Tops", items[0].Category)
-	require.Equal(t, "TestBrand", *items[0].Brand)
-	require.Equal(t, "Blue", *items[0].Color)
-	require.NotNil(t, items[0].ImageUrl)
+	require.Equal(t, "TestBrand", items[0].Brand)
+	require.Equal(t, "Blue", items[0].Color)
+	require.NotEmpty(t, items[0].ImageURL)
 	require.True(t, photoStorage.deleted(sourceImageKey))
 
 	job := fetchProcessorJob(t, ctx, pool, jobID)

@@ -6,7 +6,7 @@ package mocks
 
 import (
 	"context"
-	"gothreads/internal/store/db"
+	"gothreads/internal/service"
 
 	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
@@ -18,10 +18,19 @@ func NewMockOutfitStore(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockOutfitStore {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockOutfitStore{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -40,16 +49,16 @@ func (_m *MockOutfitStore) EXPECT() *MockOutfitStore_Expecter {
 }
 
 // AddItemToOutfit provides a mock function for the type MockOutfitStore
-func (_mock *MockOutfitStore) AddItemToOutfit(ctx context.Context, arg db.AddItemToOutfitParams) error {
-	ret := _mock.Called(ctx, arg)
+func (_mock *MockOutfitStore) AddItemToOutfit(ctx context.Context, params service.AddItemToOutfitParams) error {
+	ret := _mock.Called(ctx, params)
 
 	if len(ret) == 0 {
 		panic("no return value specified for AddItemToOutfit")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.AddItemToOutfitParams) error); ok {
-		r0 = returnFunc(ctx, arg)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.AddItemToOutfitParams) error); ok {
+		r0 = returnFunc(ctx, params)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -63,20 +72,20 @@ type MockOutfitStore_AddItemToOutfit_Call struct {
 
 // AddItemToOutfit is a helper method to define mock.On call
 //   - ctx context.Context
-//   - arg db.AddItemToOutfitParams
-func (_e *MockOutfitStore_Expecter) AddItemToOutfit(ctx interface{}, arg interface{}) *MockOutfitStore_AddItemToOutfit_Call {
-	return &MockOutfitStore_AddItemToOutfit_Call{Call: _e.mock.On("AddItemToOutfit", ctx, arg)}
+//   - params service.AddItemToOutfitParams
+func (_e *MockOutfitStore_Expecter) AddItemToOutfit(ctx any, params any) *MockOutfitStore_AddItemToOutfit_Call {
+	return &MockOutfitStore_AddItemToOutfit_Call{Call: _e.mock.On("AddItemToOutfit", ctx, params)}
 }
 
-func (_c *MockOutfitStore_AddItemToOutfit_Call) Run(run func(ctx context.Context, arg db.AddItemToOutfitParams)) *MockOutfitStore_AddItemToOutfit_Call {
+func (_c *MockOutfitStore_AddItemToOutfit_Call) Run(run func(ctx context.Context, params service.AddItemToOutfitParams)) *MockOutfitStore_AddItemToOutfit_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 db.AddItemToOutfitParams
+		var arg1 service.AddItemToOutfitParams
 		if args[1] != nil {
-			arg1 = args[1].(db.AddItemToOutfitParams)
+			arg1 = args[1].(service.AddItemToOutfitParams)
 		}
 		run(
 			arg0,
@@ -91,31 +100,31 @@ func (_c *MockOutfitStore_AddItemToOutfit_Call) Return(err error) *MockOutfitSto
 	return _c
 }
 
-func (_c *MockOutfitStore_AddItemToOutfit_Call) RunAndReturn(run func(ctx context.Context, arg db.AddItemToOutfitParams) error) *MockOutfitStore_AddItemToOutfit_Call {
+func (_c *MockOutfitStore_AddItemToOutfit_Call) RunAndReturn(run func(ctx context.Context, params service.AddItemToOutfitParams) error) *MockOutfitStore_AddItemToOutfit_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // CreateOutfit provides a mock function for the type MockOutfitStore
-func (_mock *MockOutfitStore) CreateOutfit(ctx context.Context, arg db.CreateOutfitParams) (db.Outfit, error) {
-	ret := _mock.Called(ctx, arg)
+func (_mock *MockOutfitStore) CreateOutfit(ctx context.Context, params service.CreateOutfitParams) (service.Outfit, error) {
+	ret := _mock.Called(ctx, params)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateOutfit")
 	}
 
-	var r0 db.Outfit
+	var r0 service.Outfit
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.CreateOutfitParams) (db.Outfit, error)); ok {
-		return returnFunc(ctx, arg)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateOutfitParams) (service.Outfit, error)); ok {
+		return returnFunc(ctx, params)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.CreateOutfitParams) db.Outfit); ok {
-		r0 = returnFunc(ctx, arg)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateOutfitParams) service.Outfit); ok {
+		r0 = returnFunc(ctx, params)
 	} else {
-		r0 = ret.Get(0).(db.Outfit)
+		r0 = ret.Get(0).(service.Outfit)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, db.CreateOutfitParams) error); ok {
-		r1 = returnFunc(ctx, arg)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.CreateOutfitParams) error); ok {
+		r1 = returnFunc(ctx, params)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -129,20 +138,20 @@ type MockOutfitStore_CreateOutfit_Call struct {
 
 // CreateOutfit is a helper method to define mock.On call
 //   - ctx context.Context
-//   - arg db.CreateOutfitParams
-func (_e *MockOutfitStore_Expecter) CreateOutfit(ctx interface{}, arg interface{}) *MockOutfitStore_CreateOutfit_Call {
-	return &MockOutfitStore_CreateOutfit_Call{Call: _e.mock.On("CreateOutfit", ctx, arg)}
+//   - params service.CreateOutfitParams
+func (_e *MockOutfitStore_Expecter) CreateOutfit(ctx any, params any) *MockOutfitStore_CreateOutfit_Call {
+	return &MockOutfitStore_CreateOutfit_Call{Call: _e.mock.On("CreateOutfit", ctx, params)}
 }
 
-func (_c *MockOutfitStore_CreateOutfit_Call) Run(run func(ctx context.Context, arg db.CreateOutfitParams)) *MockOutfitStore_CreateOutfit_Call {
+func (_c *MockOutfitStore_CreateOutfit_Call) Run(run func(ctx context.Context, params service.CreateOutfitParams)) *MockOutfitStore_CreateOutfit_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 db.CreateOutfitParams
+		var arg1 service.CreateOutfitParams
 		if args[1] != nil {
-			arg1 = args[1].(db.CreateOutfitParams)
+			arg1 = args[1].(service.CreateOutfitParams)
 		}
 		run(
 			arg0,
@@ -152,12 +161,12 @@ func (_c *MockOutfitStore_CreateOutfit_Call) Run(run func(ctx context.Context, a
 	return _c
 }
 
-func (_c *MockOutfitStore_CreateOutfit_Call) Return(outfit db.Outfit, err error) *MockOutfitStore_CreateOutfit_Call {
+func (_c *MockOutfitStore_CreateOutfit_Call) Return(outfit service.Outfit, err error) *MockOutfitStore_CreateOutfit_Call {
 	_c.Call.Return(outfit, err)
 	return _c
 }
 
-func (_c *MockOutfitStore_CreateOutfit_Call) RunAndReturn(run func(ctx context.Context, arg db.CreateOutfitParams) (db.Outfit, error)) *MockOutfitStore_CreateOutfit_Call {
+func (_c *MockOutfitStore_CreateOutfit_Call) RunAndReturn(run func(ctx context.Context, params service.CreateOutfitParams) (service.Outfit, error)) *MockOutfitStore_CreateOutfit_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -187,7 +196,7 @@ type MockOutfitStore_DeleteOutfit_Call struct {
 // DeleteOutfit is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uuid.UUID
-func (_e *MockOutfitStore_Expecter) DeleteOutfit(ctx interface{}, id interface{}) *MockOutfitStore_DeleteOutfit_Call {
+func (_e *MockOutfitStore_Expecter) DeleteOutfit(ctx any, id any) *MockOutfitStore_DeleteOutfit_Call {
 	return &MockOutfitStore_DeleteOutfit_Call{Call: _e.mock.On("DeleteOutfit", ctx, id)}
 }
 
@@ -220,22 +229,22 @@ func (_c *MockOutfitStore_DeleteOutfit_Call) RunAndReturn(run func(ctx context.C
 }
 
 // GetOutfit provides a mock function for the type MockOutfitStore
-func (_mock *MockOutfitStore) GetOutfit(ctx context.Context, id uuid.UUID) (db.Outfit, error) {
+func (_mock *MockOutfitStore) GetOutfit(ctx context.Context, id uuid.UUID) (service.Outfit, error) {
 	ret := _mock.Called(ctx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetOutfit")
 	}
 
-	var r0 db.Outfit
+	var r0 service.Outfit
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (db.Outfit, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (service.Outfit, error)); ok {
 		return returnFunc(ctx, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) db.Outfit); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) service.Outfit); ok {
 		r0 = returnFunc(ctx, id)
 	} else {
-		r0 = ret.Get(0).(db.Outfit)
+		r0 = ret.Get(0).(service.Outfit)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
 		r1 = returnFunc(ctx, id)
@@ -253,7 +262,7 @@ type MockOutfitStore_GetOutfit_Call struct {
 // GetOutfit is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uuid.UUID
-func (_e *MockOutfitStore_Expecter) GetOutfit(ctx interface{}, id interface{}) *MockOutfitStore_GetOutfit_Call {
+func (_e *MockOutfitStore_Expecter) GetOutfit(ctx any, id any) *MockOutfitStore_GetOutfit_Call {
 	return &MockOutfitStore_GetOutfit_Call{Call: _e.mock.On("GetOutfit", ctx, id)}
 }
 
@@ -275,34 +284,34 @@ func (_c *MockOutfitStore_GetOutfit_Call) Run(run func(ctx context.Context, id u
 	return _c
 }
 
-func (_c *MockOutfitStore_GetOutfit_Call) Return(outfit db.Outfit, err error) *MockOutfitStore_GetOutfit_Call {
+func (_c *MockOutfitStore_GetOutfit_Call) Return(outfit service.Outfit, err error) *MockOutfitStore_GetOutfit_Call {
 	_c.Call.Return(outfit, err)
 	return _c
 }
 
-func (_c *MockOutfitStore_GetOutfit_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (db.Outfit, error)) *MockOutfitStore_GetOutfit_Call {
+func (_c *MockOutfitStore_GetOutfit_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (service.Outfit, error)) *MockOutfitStore_GetOutfit_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetOutfitItems provides a mock function for the type MockOutfitStore
-func (_mock *MockOutfitStore) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]db.Item, error) {
+func (_mock *MockOutfitStore) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]service.Item, error) {
 	ret := _mock.Called(ctx, outfitID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetOutfitItems")
 	}
 
-	var r0 []db.Item
+	var r0 []service.Item
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]db.Item, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]service.Item, error)); ok {
 		return returnFunc(ctx, outfitID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []db.Item); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []service.Item); ok {
 		r0 = returnFunc(ctx, outfitID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]db.Item)
+			r0 = ret.Get(0).([]service.Item)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
@@ -321,7 +330,7 @@ type MockOutfitStore_GetOutfitItems_Call struct {
 // GetOutfitItems is a helper method to define mock.On call
 //   - ctx context.Context
 //   - outfitID uuid.UUID
-func (_e *MockOutfitStore_Expecter) GetOutfitItems(ctx interface{}, outfitID interface{}) *MockOutfitStore_GetOutfitItems_Call {
+func (_e *MockOutfitStore_Expecter) GetOutfitItems(ctx any, outfitID any) *MockOutfitStore_GetOutfitItems_Call {
 	return &MockOutfitStore_GetOutfitItems_Call{Call: _e.mock.On("GetOutfitItems", ctx, outfitID)}
 }
 
@@ -343,34 +352,34 @@ func (_c *MockOutfitStore_GetOutfitItems_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockOutfitStore_GetOutfitItems_Call) Return(items []db.Item, err error) *MockOutfitStore_GetOutfitItems_Call {
+func (_c *MockOutfitStore_GetOutfitItems_Call) Return(items []service.Item, err error) *MockOutfitStore_GetOutfitItems_Call {
 	_c.Call.Return(items, err)
 	return _c
 }
 
-func (_c *MockOutfitStore_GetOutfitItems_Call) RunAndReturn(run func(ctx context.Context, outfitID uuid.UUID) ([]db.Item, error)) *MockOutfitStore_GetOutfitItems_Call {
+func (_c *MockOutfitStore_GetOutfitItems_Call) RunAndReturn(run func(ctx context.Context, outfitID uuid.UUID) ([]service.Item, error)) *MockOutfitStore_GetOutfitItems_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListOutfits provides a mock function for the type MockOutfitStore
-func (_mock *MockOutfitStore) ListOutfits(ctx context.Context) ([]db.Outfit, error) {
+func (_mock *MockOutfitStore) ListOutfits(ctx context.Context) ([]service.Outfit, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListOutfits")
 	}
 
-	var r0 []db.Outfit
+	var r0 []service.Outfit
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]db.Outfit, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]service.Outfit, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []db.Outfit); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []service.Outfit); ok {
 		r0 = returnFunc(ctx)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]db.Outfit)
+			r0 = ret.Get(0).([]service.Outfit)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
@@ -388,7 +397,7 @@ type MockOutfitStore_ListOutfits_Call struct {
 
 // ListOutfits is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockOutfitStore_Expecter) ListOutfits(ctx interface{}) *MockOutfitStore_ListOutfits_Call {
+func (_e *MockOutfitStore_Expecter) ListOutfits(ctx any) *MockOutfitStore_ListOutfits_Call {
 	return &MockOutfitStore_ListOutfits_Call{Call: _e.mock.On("ListOutfits", ctx)}
 }
 
@@ -405,12 +414,12 @@ func (_c *MockOutfitStore_ListOutfits_Call) Run(run func(ctx context.Context)) *
 	return _c
 }
 
-func (_c *MockOutfitStore_ListOutfits_Call) Return(outfits []db.Outfit, err error) *MockOutfitStore_ListOutfits_Call {
+func (_c *MockOutfitStore_ListOutfits_Call) Return(outfits []service.Outfit, err error) *MockOutfitStore_ListOutfits_Call {
 	_c.Call.Return(outfits, err)
 	return _c
 }
 
-func (_c *MockOutfitStore_ListOutfits_Call) RunAndReturn(run func(ctx context.Context) ([]db.Outfit, error)) *MockOutfitStore_ListOutfits_Call {
+func (_c *MockOutfitStore_ListOutfits_Call) RunAndReturn(run func(ctx context.Context) ([]service.Outfit, error)) *MockOutfitStore_ListOutfits_Call {
 	_c.Call.Return(run)
 	return _c
 }

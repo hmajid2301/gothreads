@@ -10,7 +10,6 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service/ai"
-	"gothreads/internal/store/db"
 )
 
 var (
@@ -18,13 +17,24 @@ var (
 	ErrInvalidOutfit  = errors.New("invalid outfit data")
 )
 
+type CreateOutfitParams struct {
+	UserID      uuid.UUID
+	Name        string
+	Description string
+}
+
+type AddItemToOutfitParams struct {
+	OutfitID uuid.UUID
+	ItemID   uuid.UUID
+}
+
 type OutfitStore interface {
-	CreateOutfit(ctx context.Context, arg db.CreateOutfitParams) (db.Outfit, error)
-	ListOutfits(ctx context.Context) ([]db.Outfit, error)
-	GetOutfit(ctx context.Context, id uuid.UUID) (db.Outfit, error)
+	CreateOutfit(ctx context.Context, params CreateOutfitParams) (Outfit, error)
+	ListOutfits(ctx context.Context) ([]Outfit, error)
+	GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error)
 	DeleteOutfit(ctx context.Context, id uuid.UUID) error
-	AddItemToOutfit(ctx context.Context, arg db.AddItemToOutfitParams) error
-	GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]db.Item, error)
+	AddItemToOutfit(ctx context.Context, params AddItemToOutfitParams) error
+	GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error)
 }
 
 type ItemLister interface {
@@ -84,17 +94,17 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 		return Outfit{}, ErrInvalidOutfit
 	}
 
-	outfit, err := s.store.CreateOutfit(ctx, db.CreateOutfitParams{
+	outfit, err := s.store.CreateOutfit(ctx, CreateOutfitParams{
 		UserID:      userID,
 		Name:        input.Name,
-		Description: toPtr(input.Description),
+		Description: input.Description,
 	})
 	if err != nil {
 		return Outfit{}, fmt.Errorf("create outfit: %w", err)
 	}
 
 	for _, itemID := range input.ItemIDs {
-		if err := s.store.AddItemToOutfit(ctx, db.AddItemToOutfitParams{
+		if err := s.store.AddItemToOutfit(ctx, AddItemToOutfitParams{
 			OutfitID: outfit.ID,
 			ItemID:   itemID,
 		}); err != nil {
@@ -106,8 +116,9 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 	if err != nil {
 		return Outfit{}, fmt.Errorf("get outfit items: %w", err)
 	}
+	outfit.Items = items
 
-	return toOutfit(outfit, items), nil
+	return outfit, nil
 }
 
 func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
@@ -122,7 +133,8 @@ func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
 		if err != nil {
 			return nil, fmt.Errorf("get items for outfit %s: %w", o.ID, err)
 		}
-		result[i] = toOutfit(o, items)
+		o.Items = items
+		result[i] = o
 	}
 
 	return result, nil
@@ -131,7 +143,7 @@ func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
 func (s *OutfitService) GetOutfit(ctx context.Context, outfitID uuid.UUID) (Outfit, error) {
 	outfit, err := s.store.GetOutfit(ctx, outfitID)
 	if err != nil {
-		if isNotFound(err) || isRLSViolation(err) {
+		if errors.Is(err, ErrNotFound) {
 			return Outfit{}, ErrOutfitNotFound
 		}
 		return Outfit{}, fmt.Errorf("get outfit: %w", err)
@@ -141,14 +153,15 @@ func (s *OutfitService) GetOutfit(ctx context.Context, outfitID uuid.UUID) (Outf
 	if err != nil {
 		return Outfit{}, fmt.Errorf("get outfit items: %w", err)
 	}
+	outfit.Items = items
 
-	return toOutfit(outfit, items), nil
+	return outfit, nil
 }
 
 func (s *OutfitService) DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error {
 	err := s.store.DeleteOutfit(ctx, outfitID)
 	if err != nil {
-		if isNotFound(err) || isRLSViolation(err) {
+		if errors.Is(err, ErrNotFound) {
 			return ErrOutfitNotFound
 		}
 		return fmt.Errorf("delete outfit: %w", err)
@@ -228,28 +241,5 @@ func (s *OutfitService) RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai
 }
 
 func (s *OutfitService) getOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error) {
-	items, err := s.store.GetOutfitItems(ctx, outfitID)
-	if err != nil {
-		return nil, err
-	}
-
-	return toItems(items), nil
-}
-
-func toItems(items []db.Item) []Item {
-	out := make([]Item, len(items))
-	for i, item := range items {
-		out[i] = toItem(item)
-	}
-	return out
-}
-
-func toOutfit(o db.Outfit, items []Item) Outfit {
-	return Outfit{
-		ID:          o.ID,
-		Name:        o.Name,
-		Description: ptrToString(o.Description),
-		Items:       items,
-		CreatedAt:   timeFromTimestamptz(o.CreatedAt),
-	}
+	return s.store.GetOutfitItems(ctx, outfitID)
 }

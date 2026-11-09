@@ -233,8 +233,11 @@ tasks:
       LOCAL_IMAGE: gothreads
       FLAKE_TARGET: container
     cmds:
-      - nix build .#${FLAKE_TARGET}
-      - docker load < result
+      - &load_image |
+        out=/nix/var/nix/gcroots/ci/${FLAKE_TARGET}
+        mkdir -p "$(dirname "$out")" 2>/dev/null || out=result
+        nix build .#${FLAKE_TARGET} -o "$out"
+        docker load < "$out"
 
   docker:publish:
     desc: Build and publish the Docker image
@@ -263,8 +266,7 @@ tasks:
       LOCAL_IMAGE: gothreads-dev
       FLAKE_TARGET: container-ci
     cmds:
-      - nix build .#${FLAKE_TARGET}
-      - docker load < result
+      - *load_image
 
   docker:publish:ci:
     desc: Build and publish the CI Docker image

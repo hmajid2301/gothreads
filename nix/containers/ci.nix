@@ -43,6 +43,7 @@ pkgs.dockerTools.buildImage {
       "PLAYWRIGHT_BROWSERS_PATH=${pkgs.playwright-driver.browsers}"
       "PLAYWRIGHT_NODEJS_PATH=${pkgs.nodejs}/bin/node"
       "PLAYWRIGHT_DRIVER_PATH=${pkgs.playwright-driver}"
+      "PLAYWRIGHT_CLI_PATH=${pkgs.playwright-driver}/cli.js"
       "CGO_ENABLED=0"
     ];
   };

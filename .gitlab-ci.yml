@@ -15,7 +15,7 @@ default:
   interruptible: true
 
 variables:
-  IMAGE_TAG: v0.1.2
+  IMAGE_TAG: v0.1.1
   GOTHREADS_CI_IMAGE: $CI_REGISTRY_IMAGE/ci:$IMAGE_TAG
 
 .task:
@@ -88,16 +88,16 @@ variables:
       when: never
   before_script:
     - export PATH="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profile/bin:$HOME/.nix-profile/bin:/root/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
-    - nix-env -iA nixpkgs.docker nixpkgs.go-task nixpkgs.cacert
-    - mkdir -p /etc/nix
     - |
-      cat >> /etc/nix/nix.conf << EOF
-      experimental-features = nix-command flakes
+      export NIX_CONFIG="experimental-features = nix-command flakes
       extra-platforms = x86_64-linux i686-linux
       system-features = benchmark big-parallel nixos-test i686
       substituters = https://cache.nixos.org/
-      trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
-      EOF
+      trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+    - |
+      if ! command -v docker >/dev/null 2>&1; then
+        nix-env -iA nixpkgs.docker nixpkgs.cacert
+      fi
 
 publish:docker:ci:
   stage: pre
@@ -112,7 +112,22 @@ publish:docker:ci:
   extends:
     - .docker
   script:
-    - task docker:publish
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - |
+      set +e
+      if [ "$IMMUTABLE" = "true" ]; then
+        if docker pull "$IMAGE" > /dev/null 2>&1; then
+          echo "Image with tag $IMAGE_TAG already exists. Failing the pipeline."
+          exit 1
+        fi
+      fi
+      set -e
+    - |
+      out=/nix/var/nix/gcroots/ci-${IMAGE_TAG}
+      nix build .#container-ci -o "$out"
+      docker load < "$out"
+    - docker image tag gothreads-dev:latest $IMAGE
+    - docker push $IMAGE
 
 download:dependency:
   extends:
@@ -167,7 +182,6 @@ tests:integration:
     - cp .env.example .env
     - docker compose up -d --wait postgres garage
     - docker compose up garage-init
-    - docker compose up migrate
     - task integration:tests -- ${GOTEST_EXTRA_ARGS}
 
 test:e2e:
@@ -178,6 +192,11 @@ test:e2e:
     GOTHREADS_SERVER_HOST: "0.0.0.0"
     GOTHREADS_PLAYWRIGHT_URL: "http://localhost:8081"
     GOTHREADS_PLAYWRIGHT_HEADLESS: "true"
+    # Chromium FATAL-crashes in this container (no fontconfig/fonts) as soon
+    # as a page resolves fallback fonts; firefox degrades gracefully. Matches
+    # lettucego's CI e2e setup.
+    BROWSER: firefox
+    E2E_PARALLEL: "4"
     GOTHREADS_DB_HOST: docker
     GOTHREADS_DB_PORT: "5434"
     GOTHREADS_DB_SSL_MODE: disable

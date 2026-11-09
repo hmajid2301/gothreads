@@ -134,6 +134,8 @@ tasks:
         AI_BASE_URL="${GOTHREADS_AI_BASE_URL:-http://${SMOCKER_HOST}:9024}"
         AI_VISION_MODEL="${GOTHREADS_AI_VISION_MODEL:-test-vision}"
         AI_TEXT_MODEL="${GOTHREADS_AI_TEXT_MODEL:-test-text}"
+        PARALLEL_FLAG=""
+        if [ -n "$E2E_PARALLEL" ]; then PARALLEL_FLAG="-parallel $E2E_PARALLEL"; fi
         GOTHREADS_SERVER_PORT=8081 GOTHREADS_AI_BASE_URL="$AI_BASE_URL" GOTHREADS_AI_VISION_MODEL="$AI_VISION_MODEL" GOTHREADS_AI_TEXT_MODEL="$AI_TEXT_MODEL" concurrently \
           --names "SERVER,TESTS" \
           --success first \
@@ -141,7 +143,7 @@ tasks:
           "GOTHREADS_SERVER_PORT=8081 GOTHREADS_AI_BASE_URL=$AI_BASE_URL GOTHREADS_AI_VISION_MODEL=$AI_VISION_MODEL GOTHREADS_AI_TEXT_MODEL=$AI_TEXT_MODEL go run -tags dev main.go" \
           "until curl -sSf http://localhost:8081/health >/dev/null; do sleep 2; done && \
            gotestsum --format testname --hide-summary=skipped --packages='./tests/e2e' -- \
-             -timeout 600s {{.CLI_ARGS}}"
+             -timeout 600s $PARALLEL_FLAG {{.CLI_ARGS}}"
 
   e2e:coverage:
     desc: Run E2E tests against an instrumented server and emit coverage/e2e.out
@@ -168,6 +170,8 @@ tasks:
         AI_BASE_URL="${GOTHREADS_AI_BASE_URL:-http://${SMOCKER_HOST}:9024}"
         AI_VISION_MODEL="${GOTHREADS_AI_VISION_MODEL:-test-vision}"
         AI_TEXT_MODEL="${GOTHREADS_AI_TEXT_MODEL:-test-text}"
+        PARALLEL_FLAG=""
+        if [ -n "$E2E_PARALLEL" ]; then PARALLEL_FLAG="-parallel $E2E_PARALLEL"; fi
         GOCOVERDIR="$PWD/coverage/e2e" \
         GOTHREADS_SERVER_PORT=8081 \
         GOTHREADS_AI_BASE_URL="$AI_BASE_URL" \
@@ -180,7 +184,7 @@ tasks:
           "GOCOVERDIR=$PWD/coverage/e2e GOTHREADS_SERVER_PORT=8081 GOTHREADS_AI_BASE_URL=$AI_BASE_URL GOTHREADS_AI_VISION_MODEL=$AI_VISION_MODEL GOTHREADS_AI_TEXT_MODEL=$AI_TEXT_MODEL ./.tmp/gothreads-e2e" \
           "until curl -sSf http://localhost:8081/health >/dev/null; do sleep 2; done && \
            gotestsum --format testname --hide-summary=skipped --packages='./tests/e2e' -- \
-             -timeout 600s {{.CLI_ARGS}}"
+             -timeout 600s $PARALLEL_FLAG {{.CLI_ARGS}}"
       - go tool covdata textfmt -i=coverage/e2e -o coverage/e2e.out
       - go tool cover -func=coverage/e2e.out | tail -5
 

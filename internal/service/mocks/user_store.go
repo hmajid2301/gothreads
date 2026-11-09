@@ -17,19 +17,10 @@ func NewMockUserStore(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockUserStore {
-	if helper, ok := t.(interface{ Helper() }); ok {
-		helper.Helper()
-	}
-
 	mock := &MockUserStore{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() {
-		if helper, ok := t.(interface{ Helper() }); ok {
-			helper.Helper()
-		}
-		mock.AssertExpectations(t)
-	})
+	t.Cleanup(func() { mock.AssertExpectations(t) })
 
 	return mock
 }
@@ -81,7 +72,7 @@ type MockUserStore_GetUserByEmail_Call struct {
 // GetUserByEmail is a helper method to define mock.On call
 //   - ctx context.Context
 //   - email string
-func (_e *MockUserStore_Expecter) GetUserByEmail(ctx any, email any) *MockUserStore_GetUserByEmail_Call {
+func (_e *MockUserStore_Expecter) GetUserByEmail(ctx interface{}, email interface{}) *MockUserStore_GetUserByEmail_Call {
 	return &MockUserStore_GetUserByEmail_Call{Call: _e.mock.On("GetUserByEmail", ctx, email)}
 }
 
@@ -147,7 +138,7 @@ type MockUserStore_GetUserByOAuthSub_Call struct {
 // GetUserByOAuthSub is a helper method to define mock.On call
 //   - ctx context.Context
 //   - oauthSubject string
-func (_e *MockUserStore_Expecter) GetUserByOAuthSub(ctx any, oauthSubject any) *MockUserStore_GetUserByOAuthSub_Call {
+func (_e *MockUserStore_Expecter) GetUserByOAuthSub(ctx interface{}, oauthSubject interface{}) *MockUserStore_GetUserByOAuthSub_Call {
 	return &MockUserStore_GetUserByOAuthSub_Call{Call: _e.mock.On("GetUserByOAuthSub", ctx, oauthSubject)}
 }
 
@@ -215,7 +206,7 @@ type MockUserStore_UpsertUser_Call struct {
 //   - email string
 //   - name string
 //   - oauthSubject string
-func (_e *MockUserStore_Expecter) UpsertUser(ctx any, email any, name any, oauthSubject any) *MockUserStore_UpsertUser_Call {
+func (_e *MockUserStore_Expecter) UpsertUser(ctx interface{}, email interface{}, name interface{}, oauthSubject interface{}) *MockUserStore_UpsertUser_Call {
 	return &MockUserStore_UpsertUser_Call{Call: _e.mock.On("UpsertUser", ctx, email, name, oauthSubject)}
 }
 

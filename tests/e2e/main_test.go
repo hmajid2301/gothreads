@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/playwright-community/playwright-go"
+	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
 )
 
@@ -17,7 +17,7 @@ func TestE2EAuth_UnauthRedirectsToLogin(t *testing.T) {
 	require.NoError(t, mkdirAll(tempVideoDir))
 
 	ctx, err := browser.NewContext(playwright.BrowserNewContextOptions{
-		RecordVideo:       &playwright.RecordVideo{Dir: tempVideoDir},
+		RecordVideo:       &playwright.RecordVideo{Dir: playwright.String(tempVideoDir)},
 		IgnoreHttpsErrors: playwright.Bool(true),
 	})
 	require.NoError(t, err)

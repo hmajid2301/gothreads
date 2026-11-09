@@ -18,19 +18,10 @@ func NewMockItemUploadStore(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockItemUploadStore {
-	if helper, ok := t.(interface{ Helper() }); ok {
-		helper.Helper()
-	}
-
 	mock := &MockItemUploadStore{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() {
-		if helper, ok := t.(interface{ Helper() }); ok {
-			helper.Helper()
-		}
-		mock.AssertExpectations(t)
-	})
+	t.Cleanup(func() { mock.AssertExpectations(t) })
 
 	return mock
 }
@@ -82,7 +73,7 @@ type MockItemUploadStore_CreateJob_Call struct {
 // CreateJob is a helper method to define mock.On call
 //   - ctx context.Context
 //   - input service.CreateJobInput
-func (_e *MockItemUploadStore_Expecter) CreateJob(ctx any, input any) *MockItemUploadStore_CreateJob_Call {
+func (_e *MockItemUploadStore_Expecter) CreateJob(ctx interface{}, input interface{}) *MockItemUploadStore_CreateJob_Call {
 	return &MockItemUploadStore_CreateJob_Call{Call: _e.mock.On("CreateJob", ctx, input)}
 }
 
@@ -152,7 +143,7 @@ type MockItemUploadStore_ListRecentJobsByKind_Call struct {
 //   - userID uuid.UUID
 //   - kind string
 //   - limit int32
-func (_e *MockItemUploadStore_Expecter) ListRecentJobsByKind(ctx any, userID any, kind any, limit any) *MockItemUploadStore_ListRecentJobsByKind_Call {
+func (_e *MockItemUploadStore_Expecter) ListRecentJobsByKind(ctx interface{}, userID interface{}, kind interface{}, limit interface{}) *MockItemUploadStore_ListRecentJobsByKind_Call {
 	return &MockItemUploadStore_ListRecentJobsByKind_Call{Call: _e.mock.On("ListRecentJobsByKind", ctx, userID, kind, limit)}
 }
 
@@ -219,7 +210,7 @@ type MockItemUploadStore_MarkJobCompleted_Call struct {
 // MarkJobCompleted is a helper method to define mock.On call
 //   - ctx context.Context
 //   - input service.MarkJobCompletedInput
-func (_e *MockItemUploadStore_Expecter) MarkJobCompleted(ctx any, input any) *MockItemUploadStore_MarkJobCompleted_Call {
+func (_e *MockItemUploadStore_Expecter) MarkJobCompleted(ctx interface{}, input interface{}) *MockItemUploadStore_MarkJobCompleted_Call {
 	return &MockItemUploadStore_MarkJobCompleted_Call{Call: _e.mock.On("MarkJobCompleted", ctx, input)}
 }
 
@@ -286,7 +277,7 @@ type MockItemUploadStore_MarkJobFailed_Call struct {
 //   - ctx context.Context
 //   - jobID uuid.UUID
 //   - message string
-func (_e *MockItemUploadStore_Expecter) MarkJobFailed(ctx any, jobID any, message any) *MockItemUploadStore_MarkJobFailed_Call {
+func (_e *MockItemUploadStore_Expecter) MarkJobFailed(ctx interface{}, jobID interface{}, message interface{}) *MockItemUploadStore_MarkJobFailed_Call {
 	return &MockItemUploadStore_MarkJobFailed_Call{Call: _e.mock.On("MarkJobFailed", ctx, jobID, message)}
 }
 
@@ -348,7 +339,7 @@ type MockItemUploadStore_MarkJobProcessing_Call struct {
 // MarkJobProcessing is a helper method to define mock.On call
 //   - ctx context.Context
 //   - jobID uuid.UUID
-func (_e *MockItemUploadStore_Expecter) MarkJobProcessing(ctx any, jobID any) *MockItemUploadStore_MarkJobProcessing_Call {
+func (_e *MockItemUploadStore_Expecter) MarkJobProcessing(ctx interface{}, jobID interface{}) *MockItemUploadStore_MarkJobProcessing_Call {
 	return &MockItemUploadStore_MarkJobProcessing_Call{Call: _e.mock.On("MarkJobProcessing", ctx, jobID)}
 }
 
@@ -415,7 +406,7 @@ type MockItemUploadStore_SetJobQueued_Call struct {
 //   - ctx context.Context
 //   - jobID uuid.UUID
 //   - riverJobID int64
-func (_e *MockItemUploadStore_Expecter) SetJobQueued(ctx any, jobID any, riverJobID any) *MockItemUploadStore_SetJobQueued_Call {
+func (_e *MockItemUploadStore_Expecter) SetJobQueued(ctx interface{}, jobID interface{}, riverJobID interface{}) *MockItemUploadStore_SetJobQueued_Call {
 	return &MockItemUploadStore_SetJobQueued_Call{Call: _e.mock.On("SetJobQueued", ctx, jobID, riverJobID)}
 }
 

@@ -5,6 +5,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/service"
 	"gothreads/internal/store/db"
 )
 
@@ -16,48 +17,58 @@ func NewItemStore(queries *db.Queries) *ItemStore {
 	return &ItemStore{queries: queries}
 }
 
-func (s *ItemStore) CreateItem(ctx context.Context, params db.CreateItemParams) (db.Item, error) {
-	return s.queries.CreateItem(ctx, params)
+func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error) {
+	item, err := s.queries.CreateItem(ctx, db.CreateItemParams{
+		UserID:      userID,
+		Name:        input.Name,
+		Description: firstNonEmptyPtr(input.Description),
+		Category:    input.Category,
+		Brand:       firstNonEmptyPtr(input.Brand),
+		Color:       firstNonEmptyPtr(input.Color),
+		Size:        firstNonEmptyPtr(input.Size),
+		ImageUrl:    firstNonEmptyPtr(input.ImageURL),
+	})
+	if err != nil {
+		return service.Item{}, err
+	}
+	return toItem(item), nil
 }
 
-func (s *ItemStore) GetItem(ctx context.Context, itemID uuid.UUID) (db.Item, error) {
-	return s.queries.GetItem(ctx, itemID)
+func (s *ItemStore) GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error) {
+	item, err := s.queries.GetItem(ctx, itemID)
+	if err != nil {
+		return service.Item{}, mapNotFound(err)
+	}
+	return toItem(item), nil
 }
 
-func (s *ItemStore) ListItems(ctx context.Context) ([]db.Item, error) {
-	return s.queries.ListItems(ctx)
+func (s *ItemStore) ListItems(ctx context.Context) ([]service.Item, error) {
+	items, err := s.queries.ListItems(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return toItems(items), nil
 }
 
-func (s *ItemStore) UpdateItem(ctx context.Context, params db.UpdateItemParams) (db.Item, error) {
-	return s.queries.UpdateItem(ctx, params)
+func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error) {
+	item, err := s.queries.UpdateItem(ctx, db.UpdateItemParams{
+		ID:          itemID,
+		Name:        input.Name,
+		Description: firstNonEmptyPtr(input.Description),
+		Category:    input.Category,
+		Brand:       firstNonEmptyPtr(input.Brand),
+		Color:       firstNonEmptyPtr(input.Color),
+		Size:        firstNonEmptyPtr(input.Size),
+		ImageUrl:    firstNonEmptyPtr(input.ImageURL),
+	})
+	if err != nil {
+		return service.Item{}, mapNotFound(err)
+	}
+	return toItem(item), nil
 }
 
 func (s *ItemStore) DeleteItem(ctx context.Context, itemID uuid.UUID) error {
 	return s.queries.DeleteItem(ctx, itemID)
-}
-
-func (s *ItemStore) CreateJob(ctx context.Context, params db.CreateJobParams) (db.Job, error) {
-	return s.queries.CreateJob(ctx, params)
-}
-
-func (s *ItemStore) SetJobQueued(ctx context.Context, params db.SetJobQueuedParams) (db.Job, error) {
-	return s.queries.SetJobQueued(ctx, params)
-}
-
-func (s *ItemStore) MarkJobProcessing(ctx context.Context, jobID uuid.UUID) (db.Job, error) {
-	return s.queries.MarkJobProcessing(ctx, jobID)
-}
-
-func (s *ItemStore) MarkJobCompleted(ctx context.Context, params db.MarkJobCompletedParams) (db.Job, error) {
-	return s.queries.MarkJobCompleted(ctx, params)
-}
-
-func (s *ItemStore) MarkJobFailed(ctx context.Context, params db.MarkJobFailedParams) (db.Job, error) {
-	return s.queries.MarkJobFailed(ctx, params)
-}
-
-func (s *ItemStore) ListRecentJobsByKind(ctx context.Context, params db.ListRecentJobsByKindParams) ([]db.ListRecentJobsByKindRow, error) {
-	return s.queries.ListRecentJobsByKind(ctx, params)
 }
 
 type UserStore struct {
@@ -68,23 +79,33 @@ func NewUserStore(queries *db.Queries) *UserStore {
 	return &UserStore{queries: queries}
 }
 
-func (s *UserStore) GetUserByOAuthSub(ctx context.Context, oauthSubject string) (db.User, error) {
-	return s.queries.GetUserByOAuthSub(ctx, &oauthSubject)
+func (s *UserStore) GetUserByOAuthSub(ctx context.Context, oauthSubject string) (service.User, error) {
+	user, err := s.queries.GetUserByOAuthSub(ctx, &oauthSubject)
+	if err != nil {
+		return service.User{}, mapNotFound(err)
+	}
+	return toUser(user), nil
 }
 
-func (s *UserStore) GetUserByEmail(ctx context.Context, email string) (db.User, error) {
-	return s.queries.GetUserByEmail(ctx, email)
+func (s *UserStore) GetUserByEmail(ctx context.Context, email string) (service.User, error) {
+	user, err := s.queries.GetUserByEmail(ctx, email)
+	if err != nil {
+		return service.User{}, mapNotFound(err)
+	}
+	return toUser(user), nil
 }
 
-func (s *UserStore) UpsertUser(ctx context.Context, email, name, oauthSubject string) (db.User, error) {
-	return s.queries.UpsertUser(ctx, db.UpsertUserParams{
+func (s *UserStore) UpsertUser(ctx context.Context, email, name, oauthSubject string) (service.User, error) {
+	user, err := s.queries.UpsertUser(ctx, db.UpsertUserParams{
 		Email:         email,
 		Name:          name,
 		OauthSubject:  &oauthSubject,
-		OauthProvider: strPtr("authentik"),
+		OauthProvider: toPtr("authentik"),
 		IsApproved:    true,
 		IsAdmin:       false,
 	})
+	if err != nil {
+		return service.User{}, err
+	}
+	return toUser(user), nil
 }
-
-func strPtr(s string) *string { return &s }

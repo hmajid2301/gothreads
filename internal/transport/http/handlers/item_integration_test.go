@@ -37,6 +37,7 @@ func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.ItemS
 
 	queries := db.New(pool)
 	itemStore := store.NewItemStore(queries)
+	itemUploadStore := store.NewItemUploadStore(queries)
 
 	conf, err := config.LoadConfig(t.Context())
 	require.NoError(t, err)
@@ -54,7 +55,7 @@ func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.ItemS
 	itemService := service.NewItemService(service.NewItemServiceInput{
 		Logger:  logger,
 		Store:   itemStore,
-		Uploads: itemStore,
+		Uploads: itemUploadStore,
 		Images: service.ItemImagePipeline{
 			Storage:           s3Client,
 			BackgroundRemover: rembgClient,

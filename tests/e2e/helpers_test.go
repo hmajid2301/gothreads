@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/playwright-community/playwright-go"
+	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
 )
 
@@ -52,6 +52,36 @@ func gotoAndWait(t *testing.T, page playwright.Page, url string) {
 	waitForAlpine(t, page)
 }
 
+func dumpPageDebug(t *testing.T, page playwright.Page, dir, name string) {
+	t.Helper()
+
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Logf("failed to create debug dir: %v", err)
+		return
+	}
+
+	base := filepath.Join(dir, fmt.Sprintf("%s-%s", sanitizeTestName(t.Name()), name))
+	if url := page.URL(); url != "" {
+		if err := os.WriteFile(base+".url.txt", []byte(url), 0o644); err != nil {
+			t.Logf("failed to write debug url: %v", err)
+		}
+	}
+	if title, err := page.Title(); err == nil {
+		if err := os.WriteFile(base+".title.txt", []byte(title), 0o644); err != nil {
+			t.Logf("failed to write debug title: %v", err)
+		}
+	}
+	if html, err := page.Content(); err == nil {
+		if err := os.WriteFile(base+".html", []byte(html), 0o644); err != nil {
+			t.Logf("failed to write debug html: %v", err)
+		}
+	}
+	if _, err := page.Screenshot(playwright.PageScreenshotOptions{Path: playwright.String(base + ".png")}); err != nil {
+		t.Logf("warning: failed to capture screenshot: %v", err)
+	}
+	t.Logf("debug page dump saved under %s", base)
+}
+
 func interactiveLogin(t *testing.T, page playwright.Page, email string) {
 	t.Helper()
 
@@ -67,20 +97,55 @@ func interactiveLogin(t *testing.T, page playwright.Page, email string) {
 
 	usernameInput := page.Locator("input[name='username']")
 	require.NoError(t, expect.Locator(usernameInput).ToBeVisible())
-	require.NoError(t, usernameInput.Fill(email))
 
 	claimsInput := page.Locator("textarea[name='claims']")
 	require.NoError(t, expect.Locator(claimsInput).ToBeVisible())
-	require.NoError(t, claimsInput.Fill(mockOAuthClaimsJSON(t, email)))
 
-	signInSubmit := page.Locator("input[type='submit'][value='Sign-in']")
-	require.NoError(t, signInSubmit.Click())
+	// Set the field values via JS and submit in a single step. Playwright's
+	// .Fill() is unreliable on this login page in CI (its duplicate autofocus
+	// attributes make focus handling flaky), and a requestSubmit() with an
+	// empty required username is blocked by HTML5 form validation.
+	_, err := page.Evaluate(`(args) => {
+		const input = document.querySelector("input[name='username']");
+		if (!input) {
+			throw new Error("username input not found");
+		}
+		input.focus();
+		input.value = args.username;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.dispatchEvent(new Event('change', { bubbles: true }));
 
-	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/**", webappURL), playwright.PageWaitForURLOptions{
+		const claims = document.querySelector("textarea[name='claims']");
+		if (!claims) {
+			throw new Error("claims textarea not found");
+		}
+		claims.value = args.claims;
+		claims.dispatchEvent(new Event('input', { bubbles: true }));
+		claims.dispatchEvent(new Event('change', { bubbles: true }));
+
+		const form = input.form;
+		if (!form) {
+			throw new Error("login form not found");
+		}
+		if (form.requestSubmit) {
+			form.requestSubmit();
+			return;
+		}
+		form.submit();
+	}`, map[string]any{
+		"username": email,
+		"claims":   mockOAuthClaimsJSON(t, email),
+	})
+	require.NoError(t, err, "failed to fill and submit login form")
+
+	if err := page.WaitForURL(fmt.Sprintf("%s/**", webappURL), playwright.PageWaitForURLOptions{
 		Timeout: playwright.Float(15000),
-	}))
+	}); err != nil {
+		dumpPageDebug(t, page, filepath.Join("videos", "debug"), "oauth-login-timeout")
+		require.NoError(t, err, "failed to return to webapp after oauth login, page URL=%s", page.URL())
+	}
 
-	_, err := page.WaitForFunction("() => window.htmx && window.Alpine", nil, playwright.PageWaitForFunctionOptions{
+	_, err = page.WaitForFunction("() => window.htmx && window.Alpine", nil, playwright.PageWaitForFunctionOptions{
 		Timeout: playwright.Float(15000),
 	})
 	require.NoError(t, err, "failed to wait for htmx/alpine after login")
@@ -95,7 +160,7 @@ func setupTestWithLogin(t *testing.T, email string) playwright.Page {
 	require.NoError(t, os.MkdirAll(tempVideoDir, 0o755))
 
 	ctx, err := browser.NewContext(playwright.BrowserNewContextOptions{
-		RecordVideo:       &playwright.RecordVideo{Dir: tempVideoDir},
+		RecordVideo:       &playwright.RecordVideo{Dir: playwright.String(tempVideoDir)},
 		IgnoreHttpsErrors: playwright.Bool(true),
 		ColorScheme:       playwright.ColorSchemeLight,
 	})
@@ -168,7 +233,7 @@ func setupBrowserWithLogin(t *testing.T, name, email string) playwright.Page {
 	require.NoError(t, os.MkdirAll(tempVideoDir, 0o755))
 
 	ctx, err := browser.NewContext(playwright.BrowserNewContextOptions{
-		RecordVideo:       &playwright.RecordVideo{Dir: tempVideoDir},
+		RecordVideo:       &playwright.RecordVideo{Dir: playwright.String(tempVideoDir)},
 		IgnoreHttpsErrors: playwright.Bool(true),
 		ColorScheme:       playwright.ColorSchemeLight,
 	})

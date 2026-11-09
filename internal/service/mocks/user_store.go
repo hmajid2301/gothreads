@@ -6,7 +6,7 @@ package mocks
 
 import (
 	"context"
-	"gothreads/internal/store/db"
+	"gothreads/internal/service"
 
 	mock "github.com/stretchr/testify/mock"
 )
@@ -39,22 +39,22 @@ func (_m *MockUserStore) EXPECT() *MockUserStore_Expecter {
 }
 
 // GetUserByEmail provides a mock function for the type MockUserStore
-func (_mock *MockUserStore) GetUserByEmail(ctx context.Context, email string) (db.User, error) {
+func (_mock *MockUserStore) GetUserByEmail(ctx context.Context, email string) (service.User, error) {
 	ret := _mock.Called(ctx, email)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserByEmail")
 	}
 
-	var r0 db.User
+	var r0 service.User
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (db.User, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (service.User, error)); ok {
 		return returnFunc(ctx, email)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) db.User); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) service.User); ok {
 		r0 = returnFunc(ctx, email)
 	} else {
-		r0 = ret.Get(0).(db.User)
+		r0 = ret.Get(0).(service.User)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, email)
@@ -94,33 +94,33 @@ func (_c *MockUserStore_GetUserByEmail_Call) Run(run func(ctx context.Context, e
 	return _c
 }
 
-func (_c *MockUserStore_GetUserByEmail_Call) Return(user db.User, err error) *MockUserStore_GetUserByEmail_Call {
+func (_c *MockUserStore_GetUserByEmail_Call) Return(user service.User, err error) *MockUserStore_GetUserByEmail_Call {
 	_c.Call.Return(user, err)
 	return _c
 }
 
-func (_c *MockUserStore_GetUserByEmail_Call) RunAndReturn(run func(ctx context.Context, email string) (db.User, error)) *MockUserStore_GetUserByEmail_Call {
+func (_c *MockUserStore_GetUserByEmail_Call) RunAndReturn(run func(ctx context.Context, email string) (service.User, error)) *MockUserStore_GetUserByEmail_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetUserByOAuthSub provides a mock function for the type MockUserStore
-func (_mock *MockUserStore) GetUserByOAuthSub(ctx context.Context, oauthSubject string) (db.User, error) {
+func (_mock *MockUserStore) GetUserByOAuthSub(ctx context.Context, oauthSubject string) (service.User, error) {
 	ret := _mock.Called(ctx, oauthSubject)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserByOAuthSub")
 	}
 
-	var r0 db.User
+	var r0 service.User
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (db.User, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (service.User, error)); ok {
 		return returnFunc(ctx, oauthSubject)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) db.User); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) service.User); ok {
 		r0 = returnFunc(ctx, oauthSubject)
 	} else {
-		r0 = ret.Get(0).(db.User)
+		r0 = ret.Get(0).(service.User)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, oauthSubject)
@@ -160,33 +160,33 @@ func (_c *MockUserStore_GetUserByOAuthSub_Call) Run(run func(ctx context.Context
 	return _c
 }
 
-func (_c *MockUserStore_GetUserByOAuthSub_Call) Return(user db.User, err error) *MockUserStore_GetUserByOAuthSub_Call {
+func (_c *MockUserStore_GetUserByOAuthSub_Call) Return(user service.User, err error) *MockUserStore_GetUserByOAuthSub_Call {
 	_c.Call.Return(user, err)
 	return _c
 }
 
-func (_c *MockUserStore_GetUserByOAuthSub_Call) RunAndReturn(run func(ctx context.Context, oauthSubject string) (db.User, error)) *MockUserStore_GetUserByOAuthSub_Call {
+func (_c *MockUserStore_GetUserByOAuthSub_Call) RunAndReturn(run func(ctx context.Context, oauthSubject string) (service.User, error)) *MockUserStore_GetUserByOAuthSub_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UpsertUser provides a mock function for the type MockUserStore
-func (_mock *MockUserStore) UpsertUser(ctx context.Context, email string, name string, oauthSubject string) (db.User, error) {
+func (_mock *MockUserStore) UpsertUser(ctx context.Context, email string, name string, oauthSubject string) (service.User, error) {
 	ret := _mock.Called(ctx, email, name, oauthSubject)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpsertUser")
 	}
 
-	var r0 db.User
+	var r0 service.User
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) (db.User, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) (service.User, error)); ok {
 		return returnFunc(ctx, email, name, oauthSubject)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) db.User); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) service.User); ok {
 		r0 = returnFunc(ctx, email, name, oauthSubject)
 	} else {
-		r0 = ret.Get(0).(db.User)
+		r0 = ret.Get(0).(service.User)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string) error); ok {
 		r1 = returnFunc(ctx, email, name, oauthSubject)
@@ -238,12 +238,12 @@ func (_c *MockUserStore_UpsertUser_Call) Run(run func(ctx context.Context, email
 	return _c
 }
 
-func (_c *MockUserStore_UpsertUser_Call) Return(user db.User, err error) *MockUserStore_UpsertUser_Call {
+func (_c *MockUserStore_UpsertUser_Call) Return(user service.User, err error) *MockUserStore_UpsertUser_Call {
 	_c.Call.Return(user, err)
 	return _c
 }
 
-func (_c *MockUserStore_UpsertUser_Call) RunAndReturn(run func(ctx context.Context, email string, name string, oauthSubject string) (db.User, error)) *MockUserStore_UpsertUser_Call {
+func (_c *MockUserStore_UpsertUser_Call) RunAndReturn(run func(ctx context.Context, email string, name string, oauthSubject string) (service.User, error)) *MockUserStore_UpsertUser_Call {
 	_c.Call.Return(run)
 	return _c
 }

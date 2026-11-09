@@ -36,6 +36,7 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{}))
 	queries := db.New(pool)
 	itemStore := appstore.NewItemStore(queries)
+	itemUploadStore := appstore.NewItemUploadStore(queries)
 	photoStorage := newMemoryPhotoStorage()
 	queueStore, err := storequeue.New(pool)
 	require.NoError(t, err)
@@ -44,7 +45,7 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	itemService := service.NewItemService(service.NewItemServiceInput{
 		Logger:  logger,
 		Store:   itemStore,
-		Uploads: itemStore,
+		Uploads: itemUploadStore,
 		Images: service.ItemImagePipeline{
 			Storage:           photoStorage,
 			BackgroundRemover: fakeBgRemover{},
@@ -69,11 +70,11 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 		"source_content_type": "",
 	})
 	require.NoError(t, err)
-	jobRow, err := itemStore.CreateJob(authCtx, db.CreateJobParams{
+	jobRow, err := itemUploadStore.CreateJob(authCtx, service.CreateJobInput{
 		UserID:  userID,
 		Kind:    service.ItemAnalyzeUploadJobKind,
 		Label:   "source.png",
-		Status:  db.JobStatusPending,
+		Status:  service.JobStatusPending,
 		Payload: jobPayload,
 	})
 	require.NoError(t, err)
@@ -128,7 +129,7 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 		}
 
 		item := items[0]
-		return item.Name == "Queued Shirt" && item.ImageUrl != nil
+		return item.Name == "Queued Shirt" && item.ImageURL != ""
 	}, 30*time.Second, 100*time.Millisecond, "job %d did not create an item", jobID)
 
 	items, err := itemStore.ListItems(authCtx)
@@ -136,16 +137,16 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	require.Len(t, items, 1)
 	require.Equal(t, "Queued Shirt", items[0].Name)
 	require.Equal(t, "Tops", items[0].Category)
-	require.Equal(t, "TestBrand", *items[0].Brand)
-	require.Equal(t, "Blue", *items[0].Color)
-	require.Contains(t, *items[0].ImageUrl, "/images/items/")
+	require.Equal(t, "TestBrand", items[0].Brand)
+	require.Equal(t, "Blue", items[0].Color)
+	require.Contains(t, items[0].ImageURL, "/images/items/")
 	require.True(t, photoStorage.deleted(sourceImageKey))
 
-	completedJobs, err := itemStore.ListRecentJobsByKind(authCtx, db.ListRecentJobsByKindParams{UserID: userID, Kind: service.ItemAnalyzeUploadJobKind, Limit: 10})
+	completedJobs, err := itemUploadStore.ListRecentJobsByKind(authCtx, userID, service.ItemAnalyzeUploadJobKind, int32(10))
 	require.NoError(t, err)
 	require.Len(t, completedJobs, 1)
-	require.Equal(t, db.JobStatusCompleted, completedJobs[0].Status)
-	require.True(t, completedJobs[0].ResourceID.Valid)
+	require.Equal(t, service.JobStatusCompleted, completedJobs[0].Status)
+	require.True(t, completedJobs[0].HasResource)
 
 	require.Eventually(t, func() bool {
 		var state string

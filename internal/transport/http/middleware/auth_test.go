@@ -15,7 +15,6 @@ import (
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	servicemocks "gothreads/internal/service/mocks"
-	"gothreads/internal/store/db"
 	httpauth "gothreads/internal/transport/http/auth"
 )
 
@@ -40,7 +39,7 @@ func TestAuthMiddleware_Middleware_ValidJWTBearerTokenSetsUser(t *testing.T) {
 	t.Parallel()
 
 	store := servicemocks.NewMockUserStore(t)
-	user := db.User{ID: uuid.Must(uuid.NewV7())}
+	user := service.User{ID: uuid.Must(uuid.NewV7())}
 	store.EXPECT().GetUserByOAuthSub(mock.Anything, "oauth-sub").Return(user, nil)
 
 	provider := gothreadstest.NewTestOIDCProvider(t, "default")
@@ -148,7 +147,7 @@ func TestAuthMiddleware_Middleware_InvalidNonJWTBearerTokenRefreshes(t *testing.
 	t.Parallel()
 
 	store := servicemocks.NewMockUserStore(t)
-	user := db.User{ID: uuid.Must(uuid.NewV7())}
+	user := service.User{ID: uuid.Must(uuid.NewV7())}
 	store.EXPECT().GetUserByOAuthSub(mock.Anything, "oauth-sub").Return(user, nil)
 
 	provider := gothreadstest.NewTestOIDCProvider(t, "default")
@@ -213,8 +212,8 @@ func TestAuthMiddleware_ResolveUser_UpsertFailure(t *testing.T) {
 
 	lookup := servicemocks.NewMockUserStore(t)
 	upsertStore := servicemocks.NewMockUserStore(t)
-	lookup.EXPECT().GetUserByOAuthSub(mock.Anything, "oauth-sub").Return(db.User{}, assertiveErr("lookup failed"))
-	upsertStore.EXPECT().GetUserByOAuthSub(mock.Anything, "oauth-sub").Return(db.User{}, assertiveErr("lookup failed"))
+	lookup.EXPECT().GetUserByOAuthSub(mock.Anything, "oauth-sub").Return(service.User{}, assertiveErr("lookup failed"))
+	upsertStore.EXPECT().GetUserByOAuthSub(mock.Anything, "oauth-sub").Return(service.User{}, assertiveErr("lookup failed"))
 
 	mw := NewAuthMiddleware(AuthMiddlewareConfig{
 		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),

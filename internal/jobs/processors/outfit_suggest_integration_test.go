@@ -25,20 +25,22 @@ func TestIntegrationOutfitSuggest_Process(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	queries := db.New(pool)
 	itemStore := appstore.NewItemStore(queries)
+	itemUploadStore := appstore.NewItemUploadStore(queries)
+	outfitStore := appstore.NewOutfitStore(queries)
 	itemService := service.NewItemService(service.NewItemServiceInput{
 		Logger:  logger,
 		Store:   itemStore,
-		Uploads: itemStore,
+		Uploads: itemUploadStore,
 	})
-	outfitService := service.NewOutfitService(logger, queries, itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemStore, nil)
+	outfitService := service.NewOutfitService(logger, outfitStore, itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
 	processor := &jobprocessors.OutfitSuggest{Svc: outfitService}
 
 	userID := createProcessorUser(t, pool)
 	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 
-	_, err := itemStore.CreateItem(ctx, db.CreateItemParams{UserID: userID, Name: "Oxford Shirt", Category: "Tops", ImageUrl: nil})
+	_, err := itemStore.CreateItem(ctx, userID, service.CreateItemInput{Name: "Oxford Shirt", Category: "Tops"})
 	require.NoError(t, err)
-	_, err = itemStore.CreateItem(ctx, db.CreateItemParams{UserID: userID, Name: "Chinos", Category: "Bottoms", ImageUrl: nil})
+	_, err = itemStore.CreateItem(ctx, userID, service.CreateItemInput{Name: "Chinos", Category: "Bottoms"})
 	require.NoError(t, err)
 
 	jobID := createProcessorJob(t, ctx, queries, userID, service.OutfitSuggestJobKind, "Date Night")

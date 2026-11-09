@@ -92,7 +92,7 @@ func (s *OutfitService) ListRecentOutfitAIEvents(ctx context.Context, userID uui
 	return events, nil
 }
 
-func outfitSuggestEventFromSnapshot(row jobSnapshot, itemMap map[string]Item) (OutfitAIEvent, bool, error) {
+func outfitSuggestEventFromSnapshot(row JobSnapshot, itemMap map[string]Item) (OutfitAIEvent, bool, error) {
 	switch row.Status {
 	case JobStatusFailed:
 		return OutfitAIEvent{
@@ -131,7 +131,7 @@ func outfitSuggestEventFromSnapshot(row jobSnapshot, itemMap map[string]Item) (O
 	}
 }
 
-func outfitRateEventFromSnapshot(row jobSnapshot) (OutfitAIEvent, bool, error) {
+func outfitRateEventFromSnapshot(row JobSnapshot) (OutfitAIEvent, bool, error) {
 	switch row.Status {
 	case JobStatusFailed:
 		return OutfitAIEvent{

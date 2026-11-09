@@ -15,7 +15,6 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/coreos/go-oidc/v3/oidc"
-	"github.com/jackc/pgx/v5"
 
 	"gothreads/internal/service"
 	httpauth "gothreads/internal/transport/http/auth"
@@ -289,7 +288,7 @@ func (h *AuthHandler) getOrCreateUser(ctx context.Context, claims map[string]any
 		return user, nil
 	}
 
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if !errors.Is(err, service.ErrNotFound) {
 		return service.User{}, fmt.Errorf("get user: %w", err)
 	}
 

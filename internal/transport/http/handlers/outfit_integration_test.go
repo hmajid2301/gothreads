@@ -46,6 +46,8 @@ func setupOutfitIntegration(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service
 
 	queries := db.New(pool)
 	itemStore := store.NewItemStore(queries)
+	itemUploadStore := store.NewItemUploadStore(queries)
+	outfitStore := store.NewOutfitStore(queries)
 
 	queueStore, err := storequeue.New(pool)
 	require.NoError(t, err)
@@ -53,9 +55,9 @@ func setupOutfitIntegration(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service
 	itemService := service.NewItemService(service.NewItemServiceInput{
 		Logger:  logger,
 		Store:   itemStore,
-		Uploads: itemStore,
+		Uploads: itemUploadStore,
 	})
-	outfitService := service.NewOutfitService(logger, queries, itemService, nil, integrationOutfitRater{}, itemStore, jobEnqueuer)
+	outfitService := service.NewOutfitService(logger, outfitStore, itemService, nil, integrationOutfitRater{}, itemUploadStore, jobEnqueuer)
 
 	teardown := func() {
 		pool.Close()

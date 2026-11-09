@@ -159,7 +159,7 @@ func (s *ItemService) failItemUpload(ctx context.Context, jobID uuid.UUID, messa
 	return itemUploadFromSnapshot(failedRow), nil
 }
 
-func itemUploadFromSnapshot(row jobSnapshot) ItemUpload {
+func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 	p, err := jobpayloads.UnmarshalAnalyzeUploadState(row.Payload)
 	if err != nil {
 		p = jobpayloads.AnalyzeUploadState{}

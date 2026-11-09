@@ -6,7 +6,7 @@ package mocks
 
 import (
 	"context"
-	"gothreads/internal/store/db"
+	"gothreads/internal/service"
 
 	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
@@ -18,10 +18,19 @@ func NewMockItemUploadStore(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockItemUploadStore {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockItemUploadStore{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -40,25 +49,25 @@ func (_m *MockItemUploadStore) EXPECT() *MockItemUploadStore_Expecter {
 }
 
 // CreateJob provides a mock function for the type MockItemUploadStore
-func (_mock *MockItemUploadStore) CreateJob(ctx context.Context, params db.CreateJobParams) (db.Job, error) {
-	ret := _mock.Called(ctx, params)
+func (_mock *MockItemUploadStore) CreateJob(ctx context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateJob")
 	}
 
-	var r0 db.Job
+	var r0 service.JobSnapshot
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.CreateJobParams) (db.Job, error)); ok {
-		return returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateJobInput) (service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.CreateJobParams) db.Job); ok {
-		r0 = returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateJobInput) service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, input)
 	} else {
-		r0 = ret.Get(0).(db.Job)
+		r0 = ret.Get(0).(service.JobSnapshot)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, db.CreateJobParams) error); ok {
-		r1 = returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.CreateJobInput) error); ok {
+		r1 = returnFunc(ctx, input)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -72,20 +81,20 @@ type MockItemUploadStore_CreateJob_Call struct {
 
 // CreateJob is a helper method to define mock.On call
 //   - ctx context.Context
-//   - params db.CreateJobParams
-func (_e *MockItemUploadStore_Expecter) CreateJob(ctx interface{}, params interface{}) *MockItemUploadStore_CreateJob_Call {
-	return &MockItemUploadStore_CreateJob_Call{Call: _e.mock.On("CreateJob", ctx, params)}
+//   - input service.CreateJobInput
+func (_e *MockItemUploadStore_Expecter) CreateJob(ctx any, input any) *MockItemUploadStore_CreateJob_Call {
+	return &MockItemUploadStore_CreateJob_Call{Call: _e.mock.On("CreateJob", ctx, input)}
 }
 
-func (_c *MockItemUploadStore_CreateJob_Call) Run(run func(ctx context.Context, params db.CreateJobParams)) *MockItemUploadStore_CreateJob_Call {
+func (_c *MockItemUploadStore_CreateJob_Call) Run(run func(ctx context.Context, input service.CreateJobInput)) *MockItemUploadStore_CreateJob_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 db.CreateJobParams
+		var arg1 service.CreateJobInput
 		if args[1] != nil {
-			arg1 = args[1].(db.CreateJobParams)
+			arg1 = args[1].(service.CreateJobInput)
 		}
 		run(
 			arg0,
@@ -95,38 +104,38 @@ func (_c *MockItemUploadStore_CreateJob_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *MockItemUploadStore_CreateJob_Call) Return(job db.Job, err error) *MockItemUploadStore_CreateJob_Call {
-	_c.Call.Return(job, err)
+func (_c *MockItemUploadStore_CreateJob_Call) Return(jobSnapshot service.JobSnapshot, err error) *MockItemUploadStore_CreateJob_Call {
+	_c.Call.Return(jobSnapshot, err)
 	return _c
 }
 
-func (_c *MockItemUploadStore_CreateJob_Call) RunAndReturn(run func(ctx context.Context, params db.CreateJobParams) (db.Job, error)) *MockItemUploadStore_CreateJob_Call {
+func (_c *MockItemUploadStore_CreateJob_Call) RunAndReturn(run func(ctx context.Context, input service.CreateJobInput) (service.JobSnapshot, error)) *MockItemUploadStore_CreateJob_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // ListRecentJobsByKind provides a mock function for the type MockItemUploadStore
-func (_mock *MockItemUploadStore) ListRecentJobsByKind(ctx context.Context, params db.ListRecentJobsByKindParams) ([]db.ListRecentJobsByKindRow, error) {
-	ret := _mock.Called(ctx, params)
+func (_mock *MockItemUploadStore) ListRecentJobsByKind(ctx context.Context, userID uuid.UUID, kind string, limit int32) ([]service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, userID, kind, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListRecentJobsByKind")
 	}
 
-	var r0 []db.ListRecentJobsByKindRow
+	var r0 []service.JobSnapshot
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.ListRecentJobsByKindParams) ([]db.ListRecentJobsByKindRow, error)); ok {
-		return returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, int32) ([]service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, userID, kind, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.ListRecentJobsByKindParams) []db.ListRecentJobsByKindRow); ok {
-		r0 = returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, int32) []service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, userID, kind, limit)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]db.ListRecentJobsByKindRow)
+			r0 = ret.Get(0).([]service.JobSnapshot)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, db.ListRecentJobsByKindParams) error); ok {
-		r1 = returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string, int32) error); ok {
+		r1 = returnFunc(ctx, userID, kind, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -140,63 +149,66 @@ type MockItemUploadStore_ListRecentJobsByKind_Call struct {
 
 // ListRecentJobsByKind is a helper method to define mock.On call
 //   - ctx context.Context
-//   - params db.ListRecentJobsByKindParams
-func (_e *MockItemUploadStore_Expecter) ListRecentJobsByKind(ctx interface{}, params interface{}) *MockItemUploadStore_ListRecentJobsByKind_Call {
-	return &MockItemUploadStore_ListRecentJobsByKind_Call{Call: _e.mock.On("ListRecentJobsByKind", ctx, params)}
+//   - userID uuid.UUID
+//   - kind string
+//   - limit int32
+func (_e *MockItemUploadStore_Expecter) ListRecentJobsByKind(ctx any, userID any, kind any, limit any) *MockItemUploadStore_ListRecentJobsByKind_Call {
+	return &MockItemUploadStore_ListRecentJobsByKind_Call{Call: _e.mock.On("ListRecentJobsByKind", ctx, userID, kind, limit)}
 }
 
-func (_c *MockItemUploadStore_ListRecentJobsByKind_Call) Run(run func(ctx context.Context, params db.ListRecentJobsByKindParams)) *MockItemUploadStore_ListRecentJobsByKind_Call {
+func (_c *MockItemUploadStore_ListRecentJobsByKind_Call) Run(run func(ctx context.Context, userID uuid.UUID, kind string, limit int32)) *MockItemUploadStore_ListRecentJobsByKind_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 db.ListRecentJobsByKindParams
+		var arg1 uuid.UUID
 		if args[1] != nil {
-			arg1 = args[1].(db.ListRecentJobsByKindParams)
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 int32
+		if args[3] != nil {
+			arg3 = args[3].(int32)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
+			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *MockItemUploadStore_ListRecentJobsByKind_Call) Return(listRecentJobsByKindRows []db.ListRecentJobsByKindRow, err error) *MockItemUploadStore_ListRecentJobsByKind_Call {
-	_c.Call.Return(listRecentJobsByKindRows, err)
+func (_c *MockItemUploadStore_ListRecentJobsByKind_Call) Return(jobSnapshots []service.JobSnapshot, err error) *MockItemUploadStore_ListRecentJobsByKind_Call {
+	_c.Call.Return(jobSnapshots, err)
 	return _c
 }
 
-func (_c *MockItemUploadStore_ListRecentJobsByKind_Call) RunAndReturn(run func(ctx context.Context, params db.ListRecentJobsByKindParams) ([]db.ListRecentJobsByKindRow, error)) *MockItemUploadStore_ListRecentJobsByKind_Call {
+func (_c *MockItemUploadStore_ListRecentJobsByKind_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, kind string, limit int32) ([]service.JobSnapshot, error)) *MockItemUploadStore_ListRecentJobsByKind_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // MarkJobCompleted provides a mock function for the type MockItemUploadStore
-func (_mock *MockItemUploadStore) MarkJobCompleted(ctx context.Context, params db.MarkJobCompletedParams) (db.Job, error) {
-	ret := _mock.Called(ctx, params)
+func (_mock *MockItemUploadStore) MarkJobCompleted(ctx context.Context, input service.MarkJobCompletedInput) error {
+	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
 		panic("no return value specified for MarkJobCompleted")
 	}
 
-	var r0 db.Job
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.MarkJobCompletedParams) (db.Job, error)); ok {
-		return returnFunc(ctx, params)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.MarkJobCompletedParams) db.Job); ok {
-		r0 = returnFunc(ctx, params)
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.MarkJobCompletedInput) error); ok {
+		r0 = returnFunc(ctx, input)
 	} else {
-		r0 = ret.Get(0).(db.Job)
+		r0 = ret.Error(0)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, db.MarkJobCompletedParams) error); ok {
-		r1 = returnFunc(ctx, params)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
 // MockItemUploadStore_MarkJobCompleted_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkJobCompleted'
@@ -206,20 +218,20 @@ type MockItemUploadStore_MarkJobCompleted_Call struct {
 
 // MarkJobCompleted is a helper method to define mock.On call
 //   - ctx context.Context
-//   - params db.MarkJobCompletedParams
-func (_e *MockItemUploadStore_Expecter) MarkJobCompleted(ctx interface{}, params interface{}) *MockItemUploadStore_MarkJobCompleted_Call {
-	return &MockItemUploadStore_MarkJobCompleted_Call{Call: _e.mock.On("MarkJobCompleted", ctx, params)}
+//   - input service.MarkJobCompletedInput
+func (_e *MockItemUploadStore_Expecter) MarkJobCompleted(ctx any, input any) *MockItemUploadStore_MarkJobCompleted_Call {
+	return &MockItemUploadStore_MarkJobCompleted_Call{Call: _e.mock.On("MarkJobCompleted", ctx, input)}
 }
 
-func (_c *MockItemUploadStore_MarkJobCompleted_Call) Run(run func(ctx context.Context, params db.MarkJobCompletedParams)) *MockItemUploadStore_MarkJobCompleted_Call {
+func (_c *MockItemUploadStore_MarkJobCompleted_Call) Run(run func(ctx context.Context, input service.MarkJobCompletedInput)) *MockItemUploadStore_MarkJobCompleted_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 db.MarkJobCompletedParams
+		var arg1 service.MarkJobCompletedInput
 		if args[1] != nil {
-			arg1 = args[1].(db.MarkJobCompletedParams)
+			arg1 = args[1].(service.MarkJobCompletedInput)
 		}
 		run(
 			arg0,
@@ -229,36 +241,36 @@ func (_c *MockItemUploadStore_MarkJobCompleted_Call) Run(run func(ctx context.Co
 	return _c
 }
 
-func (_c *MockItemUploadStore_MarkJobCompleted_Call) Return(job db.Job, err error) *MockItemUploadStore_MarkJobCompleted_Call {
-	_c.Call.Return(job, err)
+func (_c *MockItemUploadStore_MarkJobCompleted_Call) Return(err error) *MockItemUploadStore_MarkJobCompleted_Call {
+	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockItemUploadStore_MarkJobCompleted_Call) RunAndReturn(run func(ctx context.Context, params db.MarkJobCompletedParams) (db.Job, error)) *MockItemUploadStore_MarkJobCompleted_Call {
+func (_c *MockItemUploadStore_MarkJobCompleted_Call) RunAndReturn(run func(ctx context.Context, input service.MarkJobCompletedInput) error) *MockItemUploadStore_MarkJobCompleted_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // MarkJobFailed provides a mock function for the type MockItemUploadStore
-func (_mock *MockItemUploadStore) MarkJobFailed(ctx context.Context, params db.MarkJobFailedParams) (db.Job, error) {
-	ret := _mock.Called(ctx, params)
+func (_mock *MockItemUploadStore) MarkJobFailed(ctx context.Context, jobID uuid.UUID, message string) (service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, jobID, message)
 
 	if len(ret) == 0 {
 		panic("no return value specified for MarkJobFailed")
 	}
 
-	var r0 db.Job
+	var r0 service.JobSnapshot
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.MarkJobFailedParams) (db.Job, error)); ok {
-		return returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) (service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, jobID, message)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.MarkJobFailedParams) db.Job); ok {
-		r0 = returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, jobID, message)
 	} else {
-		r0 = ret.Get(0).(db.Job)
+		r0 = ret.Get(0).(service.JobSnapshot)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, db.MarkJobFailedParams) error); ok {
-		r1 = returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string) error); ok {
+		r1 = returnFunc(ctx, jobID, message)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -272,63 +284,60 @@ type MockItemUploadStore_MarkJobFailed_Call struct {
 
 // MarkJobFailed is a helper method to define mock.On call
 //   - ctx context.Context
-//   - params db.MarkJobFailedParams
-func (_e *MockItemUploadStore_Expecter) MarkJobFailed(ctx interface{}, params interface{}) *MockItemUploadStore_MarkJobFailed_Call {
-	return &MockItemUploadStore_MarkJobFailed_Call{Call: _e.mock.On("MarkJobFailed", ctx, params)}
+//   - jobID uuid.UUID
+//   - message string
+func (_e *MockItemUploadStore_Expecter) MarkJobFailed(ctx any, jobID any, message any) *MockItemUploadStore_MarkJobFailed_Call {
+	return &MockItemUploadStore_MarkJobFailed_Call{Call: _e.mock.On("MarkJobFailed", ctx, jobID, message)}
 }
 
-func (_c *MockItemUploadStore_MarkJobFailed_Call) Run(run func(ctx context.Context, params db.MarkJobFailedParams)) *MockItemUploadStore_MarkJobFailed_Call {
+func (_c *MockItemUploadStore_MarkJobFailed_Call) Run(run func(ctx context.Context, jobID uuid.UUID, message string)) *MockItemUploadStore_MarkJobFailed_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 db.MarkJobFailedParams
+		var arg1 uuid.UUID
 		if args[1] != nil {
-			arg1 = args[1].(db.MarkJobFailedParams)
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
 }
 
-func (_c *MockItemUploadStore_MarkJobFailed_Call) Return(job db.Job, err error) *MockItemUploadStore_MarkJobFailed_Call {
-	_c.Call.Return(job, err)
+func (_c *MockItemUploadStore_MarkJobFailed_Call) Return(jobSnapshot service.JobSnapshot, err error) *MockItemUploadStore_MarkJobFailed_Call {
+	_c.Call.Return(jobSnapshot, err)
 	return _c
 }
 
-func (_c *MockItemUploadStore_MarkJobFailed_Call) RunAndReturn(run func(ctx context.Context, params db.MarkJobFailedParams) (db.Job, error)) *MockItemUploadStore_MarkJobFailed_Call {
+func (_c *MockItemUploadStore_MarkJobFailed_Call) RunAndReturn(run func(ctx context.Context, jobID uuid.UUID, message string) (service.JobSnapshot, error)) *MockItemUploadStore_MarkJobFailed_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // MarkJobProcessing provides a mock function for the type MockItemUploadStore
-func (_mock *MockItemUploadStore) MarkJobProcessing(ctx context.Context, jobID uuid.UUID) (db.Job, error) {
+func (_mock *MockItemUploadStore) MarkJobProcessing(ctx context.Context, jobID uuid.UUID) error {
 	ret := _mock.Called(ctx, jobID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for MarkJobProcessing")
 	}
 
-	var r0 db.Job
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (db.Job, error)); ok {
-		return returnFunc(ctx, jobID)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) db.Job); ok {
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
 		r0 = returnFunc(ctx, jobID)
 	} else {
-		r0 = ret.Get(0).(db.Job)
+		r0 = ret.Error(0)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, jobID)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
 // MockItemUploadStore_MarkJobProcessing_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkJobProcessing'
@@ -339,7 +348,7 @@ type MockItemUploadStore_MarkJobProcessing_Call struct {
 // MarkJobProcessing is a helper method to define mock.On call
 //   - ctx context.Context
 //   - jobID uuid.UUID
-func (_e *MockItemUploadStore_Expecter) MarkJobProcessing(ctx interface{}, jobID interface{}) *MockItemUploadStore_MarkJobProcessing_Call {
+func (_e *MockItemUploadStore_Expecter) MarkJobProcessing(ctx any, jobID any) *MockItemUploadStore_MarkJobProcessing_Call {
 	return &MockItemUploadStore_MarkJobProcessing_Call{Call: _e.mock.On("MarkJobProcessing", ctx, jobID)}
 }
 
@@ -361,36 +370,36 @@ func (_c *MockItemUploadStore_MarkJobProcessing_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockItemUploadStore_MarkJobProcessing_Call) Return(job db.Job, err error) *MockItemUploadStore_MarkJobProcessing_Call {
-	_c.Call.Return(job, err)
+func (_c *MockItemUploadStore_MarkJobProcessing_Call) Return(err error) *MockItemUploadStore_MarkJobProcessing_Call {
+	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockItemUploadStore_MarkJobProcessing_Call) RunAndReturn(run func(ctx context.Context, jobID uuid.UUID) (db.Job, error)) *MockItemUploadStore_MarkJobProcessing_Call {
+func (_c *MockItemUploadStore_MarkJobProcessing_Call) RunAndReturn(run func(ctx context.Context, jobID uuid.UUID) error) *MockItemUploadStore_MarkJobProcessing_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // SetJobQueued provides a mock function for the type MockItemUploadStore
-func (_mock *MockItemUploadStore) SetJobQueued(ctx context.Context, params db.SetJobQueuedParams) (db.Job, error) {
-	ret := _mock.Called(ctx, params)
+func (_mock *MockItemUploadStore) SetJobQueued(ctx context.Context, jobID uuid.UUID, riverJobID int64) (service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, jobID, riverJobID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SetJobQueued")
 	}
 
-	var r0 db.Job
+	var r0 service.JobSnapshot
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.SetJobQueuedParams) (db.Job, error)); ok {
-		return returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int64) (service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, jobID, riverJobID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, db.SetJobQueuedParams) db.Job); ok {
-		r0 = returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int64) service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, jobID, riverJobID)
 	} else {
-		r0 = ret.Get(0).(db.Job)
+		r0 = ret.Get(0).(service.JobSnapshot)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, db.SetJobQueuedParams) error); ok {
-		r1 = returnFunc(ctx, params)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, int64) error); ok {
+		r1 = returnFunc(ctx, jobID, riverJobID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -404,35 +413,41 @@ type MockItemUploadStore_SetJobQueued_Call struct {
 
 // SetJobQueued is a helper method to define mock.On call
 //   - ctx context.Context
-//   - params db.SetJobQueuedParams
-func (_e *MockItemUploadStore_Expecter) SetJobQueued(ctx interface{}, params interface{}) *MockItemUploadStore_SetJobQueued_Call {
-	return &MockItemUploadStore_SetJobQueued_Call{Call: _e.mock.On("SetJobQueued", ctx, params)}
+//   - jobID uuid.UUID
+//   - riverJobID int64
+func (_e *MockItemUploadStore_Expecter) SetJobQueued(ctx any, jobID any, riverJobID any) *MockItemUploadStore_SetJobQueued_Call {
+	return &MockItemUploadStore_SetJobQueued_Call{Call: _e.mock.On("SetJobQueued", ctx, jobID, riverJobID)}
 }
 
-func (_c *MockItemUploadStore_SetJobQueued_Call) Run(run func(ctx context.Context, params db.SetJobQueuedParams)) *MockItemUploadStore_SetJobQueued_Call {
+func (_c *MockItemUploadStore_SetJobQueued_Call) Run(run func(ctx context.Context, jobID uuid.UUID, riverJobID int64)) *MockItemUploadStore_SetJobQueued_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 db.SetJobQueuedParams
+		var arg1 uuid.UUID
 		if args[1] != nil {
-			arg1 = args[1].(db.SetJobQueuedParams)
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 int64
+		if args[2] != nil {
+			arg2 = args[2].(int64)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
 }
 
-func (_c *MockItemUploadStore_SetJobQueued_Call) Return(job db.Job, err error) *MockItemUploadStore_SetJobQueued_Call {
-	_c.Call.Return(job, err)
+func (_c *MockItemUploadStore_SetJobQueued_Call) Return(jobSnapshot service.JobSnapshot, err error) *MockItemUploadStore_SetJobQueued_Call {
+	_c.Call.Return(jobSnapshot, err)
 	return _c
 }
 
-func (_c *MockItemUploadStore_SetJobQueued_Call) RunAndReturn(run func(ctx context.Context, params db.SetJobQueuedParams) (db.Job, error)) *MockItemUploadStore_SetJobQueued_Call {
+func (_c *MockItemUploadStore_SetJobQueued_Call) RunAndReturn(run func(ctx context.Context, jobID uuid.UUID, riverJobID int64) (service.JobSnapshot, error)) *MockItemUploadStore_SetJobQueued_Call {
 	_c.Call.Return(run)
 	return _c
 }

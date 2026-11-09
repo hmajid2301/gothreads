@@ -8,12 +8,9 @@ import (
 	"net/http"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/imageprocessing"
-	"gothreads/internal/store/db"
 )
 
 var (
@@ -22,10 +19,10 @@ var (
 )
 
 type ItemStore interface {
-	CreateItem(ctx context.Context, params db.CreateItemParams) (db.Item, error)
-	GetItem(ctx context.Context, itemID uuid.UUID) (db.Item, error)
-	ListItems(ctx context.Context) ([]db.Item, error)
-	UpdateItem(ctx context.Context, params db.UpdateItemParams) (db.Item, error)
+	CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error)
+	GetItem(ctx context.Context, itemID uuid.UUID) (Item, error)
+	ListItems(ctx context.Context) ([]Item, error)
+	UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
@@ -39,7 +36,6 @@ type BgRemover interface {
 	RemoveBackground(ctx context.Context, imageData []byte) ([]byte, error)
 }
 
-// TODO: combine? into an ai interface
 type ImageDescriber interface {
 	AnalyzeImage(ctx context.Context, imageBase64 string) (ai.AnalyzeResult, error)
 }
@@ -172,35 +168,24 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 		return Item{}, ErrInvalidItem
 	}
 
-	params := db.CreateItemParams{
-		UserID:      userID,
-		Name:        input.Name,
-		Category:    input.Category,
-		Description: toPtr(input.Description),
-		Brand:       toPtr(input.Brand),
-		Color:       toPtr(input.Color),
-		Size:        toPtr(input.Size),
-		ImageUrl:    toPtr(input.ImageURL),
-	}
-
-	item, err := s.store.CreateItem(ctx, params)
+	item, err := s.store.CreateItem(ctx, userID, input)
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to create item: %w", err)
 	}
 
-	return toItem(item), nil
+	return item, nil
 }
 
 func (s *ItemService) GetItem(ctx context.Context, itemID uuid.UUID) (Item, error) {
 	item, err := s.store.GetItem(ctx, itemID)
 	if err != nil {
-		if isNotFound(err) || isRLSViolation(err) {
+		if errors.Is(err, ErrNotFound) {
 			return Item{}, ErrItemNotFound
 		}
 		return Item{}, fmt.Errorf("failed to get item: %w", err)
 	}
 
-	return toItem(item), nil
+	return item, nil
 }
 
 func (s *ItemService) ListItems(ctx context.Context) ([]Item, error) {
@@ -209,12 +194,7 @@ func (s *ItemService) ListItems(ctx context.Context) ([]Item, error) {
 		return nil, fmt.Errorf("failed to list items: %w", err)
 	}
 
-	result := make([]Item, len(items))
-	for i, item := range items {
-		result[i] = toItem(item)
-	}
-
-	return result, nil
+	return items, nil
 }
 
 func (s *ItemService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]Item, error) {
@@ -244,26 +224,15 @@ type UpdateItemInput struct {
 }
 
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {
-	params := db.UpdateItemParams{
-		ID:          itemID,
-		Name:        input.Name,
-		Description: toPtr(input.Description),
-		Category:    input.Category,
-		Brand:       toPtr(input.Brand),
-		Color:       toPtr(input.Color),
-		Size:        toPtr(input.Size),
-		ImageUrl:    toPtr(input.ImageURL),
-	}
-
-	item, err := s.store.UpdateItem(ctx, params)
+	item, err := s.store.UpdateItem(ctx, itemID, input)
 	if err != nil {
-		if isNotFound(err) || isRLSViolation(err) {
+		if errors.Is(err, ErrNotFound) {
 			return Item{}, ErrItemNotFound
 		}
 		return Item{}, fmt.Errorf("failed to update item: %w", err)
 	}
 
-	return toItem(item), nil
+	return item, nil
 }
 
 func (s *ItemService) DeleteItem(ctx context.Context, itemID uuid.UUID) error {
@@ -273,29 +242,6 @@ func (s *ItemService) DeleteItem(ctx context.Context, itemID uuid.UUID) error {
 	}
 
 	return nil
-}
-
-func isNotFound(err error) bool {
-	return errors.Is(err, pgx.ErrNoRows)
-}
-
-func isRLSViolation(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "42501"
-}
-
-func toItem(item db.Item) Item {
-	return Item{
-		ID:          item.ID,
-		UserID:      item.UserID,
-		Name:        item.Name,
-		Description: ptrToString(item.Description),
-		Category:    item.Category,
-		Brand:       ptrToString(item.Brand),
-		Color:       ptrToString(item.Color),
-		Size:        ptrToString(item.Size),
-		ImageURL:    ptrToString(item.ImageUrl),
-	}
 }
 
 func extensionFromContentType(ct string) string {

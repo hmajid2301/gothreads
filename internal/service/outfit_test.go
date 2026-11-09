@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -15,7 +14,6 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/mocks"
-	"gothreads/internal/store/db"
 )
 
 func newTestOutfitService(t *testing.T) (*service.OutfitService, *mocks.MockOutfitStore, *mocks.MockItemLister, *mocks.MockOutfitSuggester, *mocks.MockOutfitRater) {
@@ -42,18 +40,18 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 		outfitID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(p db.CreateOutfitParams) bool {
-			return p.Name == "Weekend Casual"
-		})).Return(db.Outfit{
+		store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(params service.CreateOutfitParams) bool {
+			return params.Name == "Weekend Casual"
+		})).Return(service.Outfit{
 			ID:   outfitID,
 			Name: "Weekend Casual",
 		}, nil)
 
-		store.EXPECT().AddItemToOutfit(mock.Anything, mock.MatchedBy(func(p db.AddItemToOutfitParams) bool {
-			return p.OutfitID == outfitID && p.ItemID == itemID
+		store.EXPECT().AddItemToOutfit(mock.Anything, mock.MatchedBy(func(params service.AddItemToOutfitParams) bool {
+			return params.OutfitID == outfitID && params.ItemID == itemID
 		})).Return(nil)
 
-		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
+		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]service.Item{
 			{ID: itemID, Name: "Blue Shirt", Category: "Tops"},
 		}, nil)
 
@@ -101,8 +99,8 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
-		store.EXPECT().CreateOutfit(mock.Anything, mock.AnythingOfType("db.CreateOutfitParams")).
-			Return(db.Outfit{}, errors.New("db error"))
+		store.EXPECT().CreateOutfit(mock.Anything, mock.AnythingOfType("service.CreateOutfitParams")).
+			Return(service.Outfit{}, errors.New("db error"))
 
 		_, err := svc.CreateOutfit(ctx, uuid.Must(uuid.NewV7()), service.CreateOutfitInput{
 			Name:    "Test",
@@ -126,11 +124,11 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 		outfitID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().ListOutfits(mock.Anything).Return([]db.Outfit{
+		store.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{
 			{ID: outfitID, Name: "Casual Friday"},
 		}, nil)
 
-		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
+		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]service.Item{
 			{ID: itemID, Name: "Jeans", Category: "Bottoms"},
 		}, nil)
 
@@ -148,7 +146,7 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
-		store.EXPECT().ListOutfits(mock.Anything).Return([]db.Outfit{}, nil)
+		store.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
 
 		result, err := svc.ListOutfits(ctx)
 
@@ -162,7 +160,7 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
-		store.EXPECT().ListOutfits(mock.Anything).Return([]db.Outfit(nil), errors.New("db error"))
+		store.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit(nil), errors.New("db error"))
 
 		_, err := svc.ListOutfits(ctx)
 
@@ -182,12 +180,12 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 
 		outfitID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(db.Outfit{
+		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{
 			ID:   outfitID,
 			Name: "Date Night",
 		}, nil)
 
-		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
+		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]service.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Blazer", Category: "Outerwear"},
 		}, nil)
 
@@ -206,7 +204,7 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 
 		outfitID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(db.Outfit{}, pgx.ErrNoRows)
+		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{}, service.ErrNotFound)
 
 		_, err := svc.GetOutfit(ctx, outfitID)
 
@@ -221,7 +219,7 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 
 		outfitID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(db.Outfit{}, errors.New("db error"))
+		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{}, errors.New("db error"))
 
 		_, err := svc.GetOutfit(ctx, outfitID)
 
@@ -256,7 +254,7 @@ func TestOutfitService_DeleteOutfit(t *testing.T) {
 
 		outfitID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(pgx.ErrNoRows)
+		store.EXPECT().DeleteOutfit(mock.Anything, outfitID).Return(service.ErrNotFound)
 
 		err := svc.DeleteOutfit(ctx, outfitID)
 

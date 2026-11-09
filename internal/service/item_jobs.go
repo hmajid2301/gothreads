@@ -92,7 +92,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 		Category:    firstNonEmpty(analysis.Category, "Tops"),
 		Brand:       analysis.Brand,
 		Color:       analysis.Color,
-		ImageURL:    fmt.Sprintf("/images/%s", finalImageKey),
+		ImageURL:    imageProxyURL(finalImageKey),
 	})
 	if err != nil {
 		_ = s.photos.DeleteImage(ctx, finalImageKey)

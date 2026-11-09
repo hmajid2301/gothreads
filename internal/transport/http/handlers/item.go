@@ -299,7 +299,7 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
-	if err := r.ParseMultipartForm(maxUploadMemory); err != nil {
+	if err := parseMultipartForm(r); err != nil {
 		h.logger.ErrorContext(ctx, "failed to parse multipart form", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
 		return

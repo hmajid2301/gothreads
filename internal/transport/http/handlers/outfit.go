@@ -268,7 +268,7 @@ func parseItemIDsRequest(r *http.Request) (rateOutfitRequest, error) {
 		}
 	case strings.HasPrefix(contentType, "multipart/form-data"):
 		r.Body = io.NopCloser(bytes.NewReader(body))
-		if err := r.ParseMultipartForm(32 << 20); err != nil {
+		if err := parseMultipartForm(r); err != nil {
 			return req, fmt.Errorf("parse multipart form: %w", err)
 		}
 		req.ItemIDs = r.Form["item_ids"]

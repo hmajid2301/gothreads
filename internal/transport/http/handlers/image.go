@@ -8,9 +8,8 @@ import (
 )
 
 const (
-	maxImageSize    = 15 << 20
-	maxPixels       = 20_000_000
-	maxUploadMemory = 32 << 20
+	maxImageSize = 15 << 20
+	maxPixels    = 20_000_000
 )
 
 var allowedContentTypes = map[string]bool{

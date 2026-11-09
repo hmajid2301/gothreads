@@ -137,7 +137,7 @@ func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input 
 		return Item{}, fmt.Errorf("upload image: %w", err)
 	}
 
-	imageURL = fmt.Sprintf("/images/%s", s3Key)
+	imageURL = imageProxyURLOrEmpty(s3Key)
 
 	s.uploadCleanImage(ctx, userID, orientedBytes, s3Key, placeholder.ID)
 

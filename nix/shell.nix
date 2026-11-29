@@ -26,6 +26,7 @@ pkgs.mkShell {
     export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
     export PLAYWRIGHT_NODEJS_PATH="${pkgs.nodejs}/bin/node"
     export PLAYWRIGHT_DRIVER_PATH="${pkgs.playwright-driver}"
+    export PLAYWRIGHT_CLI_PATH="${pkgs.playwright-driver}/cli.js"
 
     export PLAYWRIGHT_NIX_BROWSERS_PATH="${pkgs.playwright-driver.browsers}"
     export PLAYWRIGHT_BROWSERS_PATH="$PWD/.playwright-browsers"

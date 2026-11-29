@@ -1,0 +1,51 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+  workflow_dispatch: {}
+concurrency:
+  group: ci-${{ forgejo.ref }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    uses: hmajid2301/ci/.forgejo/workflows/go-ci.yml@main
+    with:
+      unit: task unit:tests
+      integration: task integration:tests
+      e2e: task e2e:coverage
+      compose: >-
+        cp .env.example .env &&
+        docker compose up -d --wait postgres garage mock-oauth2 smocker &&
+        docker compose up garage-init &&
+        docker compose up migrate
+      env: |
+        CGO_ENABLED=0
+        XDG_DATA_HOME=/tmp/
+        GOTHREADS_ENVIRONMENT=test
+        GOTHREADS_SERVER_PORT=8081
+        GOTHREADS_SERVER_HOST=0.0.0.0
+        GOTHREADS_PLAYWRIGHT_URL=http://localhost:8081
+        GOTHREADS_PLAYWRIGHT_HEADLESS=true
+        BROWSER=firefox
+        E2E_PARALLEL=4
+        GOTHREADS_DB_HOST=localhost
+        GOTHREADS_DB_PORT=5434
+        GOTHREADS_DB_SSL_MODE=disable
+        GOTHREADS_S3_ENDPOINT=http://localhost:9020
+        GOTHREADS_S3_PUBLIC_URL=http://localhost:9020
+        GOTHREADS_S3_ACCESS_KEY=GKa1b2c3d4e5f6a7b8c9d0e1f2
+        GOTHREADS_S3_SECRET_KEY=7d37d093435a41f2aab8f13c19ba067d9776c90215f56614adad6ece597dbb34
+        GOTHREADS_S3_BUCKET=gothreads
+        GOTHREADS_OAUTH_ISSUER_URL=http://localhost:8090/default
+        GOTHREADS_AI_BASE_URL=http://localhost:9024
+        GOTHREADS_AI_VISION_MODEL=test-vision
+        GOTHREADS_AI_TEXT_MODEL=test-text
+        GOTHREADS_SMOCKER_HOST=localhost
+  generate:
+    if: forgejo.event_name == 'pull_request'
+    runs-on: nix
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+      - run: nix develop -c task generate
+      - run: git diff --exit-code -- ':!static/css/output.css'

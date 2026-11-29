@@ -13,12 +13,11 @@ jobs:
     with:
       unit: task unit:tests
       integration: task integration:tests
-      e2e: task e2e:coverage
+      e2e: bash -c 'docker compose up migrate && task e2e:coverage'
       compose: >-
         cp .env.example .env &&
         docker compose up -d --wait postgres garage mock-oauth2 smocker &&
-        docker compose up garage-init &&
-        docker compose up migrate
+        docker compose up garage-init
       env: |
         CGO_ENABLED=0
         XDG_DATA_HOME=/tmp/

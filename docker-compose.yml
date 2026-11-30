@@ -17,7 +17,7 @@ services:
       start_period: 30s
 
   migrate:
-    image: gomicro/goose:3.25.0
+    image: gomicro/goose:3.26.0
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,7 +45,7 @@ services:
       GARAGE_ADMIN_TOKEN: "docker-compose-dev-admin-token"
 
   garage-init:
-    image: docker.io/alpine:3.23
+    image: docker.io/alpine:3.24
     depends_on:
       garage:
         condition: service_started
@@ -92,7 +92,7 @@ services:
       MODEL: u2net
 
   mock-oauth2:
-    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    image: ghcr.io/navikt/mock-oauth2-server:2.3.0
     ports:
       - "8090:8090"
     environment:
@@ -146,7 +146,7 @@ services:
           memory: 16G
 
   otelcol:
-    image: otel/opentelemetry-collector-contrib:0.120.0
+    image: otel/opentelemetry-collector-contrib:0.166.0
     profiles:
       - monitoring
     command: ["--config=/etc/otelcol/config.yaml"]

@@ -140,7 +140,8 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	require.Equal(t, "TestBrand", items[0].Brand)
 	require.Equal(t, "Blue", items[0].Color)
 	require.Contains(t, items[0].ImageURL, "/images/items/")
-	require.True(t, photoStorage.deleted(sourceImageKey))
+	// The source image is deleted after the item is created, so wait for it rather than racing.
+	require.Eventually(t, func() bool { return photoStorage.deleted(sourceImageKey) }, 5*time.Second, 50*time.Millisecond)
 
 	completedJobs, err := itemUploadStore.ListRecentJobsByKind(authCtx, userID, service.ItemAnalyzeUploadJobKind, int32(10))
 	require.NoError(t, err)

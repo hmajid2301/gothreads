@@ -21,3 +21,4 @@ packages:
     interfaces:
       ItemService:
       OutfitService:
+      WearService:

@@ -27,6 +27,8 @@ type WearEvent struct {
 	Source    WearSource
 	Notes     string
 	CreatedAt time.Time
+	// WearCount is the item's cached wear count after this event.
+	WearCount int
 }
 
 type CreateWearEventInput struct {

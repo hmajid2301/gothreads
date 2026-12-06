@@ -17,7 +17,7 @@ INSERT INTO items (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 )
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count
 `
 
 type CreateItemParams struct {
@@ -55,6 +55,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.ImageUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WearCount,
 	)
 	return i, err
 }
@@ -70,7 +71,7 @@ func (q *Queries) DeleteItem(ctx context.Context, id uuid.UUID) error {
 }
 
 const getItem = `-- name: GetItem :one
-SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at
+SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count
 FROM items
 WHERE id = $1
 `
@@ -90,12 +91,13 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (Item, error) {
 		&i.ImageUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WearCount,
 	)
 	return i, err
 }
 
 const listItems = `-- name: ListItems :many
-SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at
+SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count
 FROM items
 ORDER BY created_at DESC
 `
@@ -121,6 +123,7 @@ func (q *Queries) ListItems(ctx context.Context) ([]Item, error) {
 			&i.ImageUrl,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.WearCount,
 		); err != nil {
 			return nil, err
 		}
@@ -144,7 +147,7 @@ SET
     image_url = COALESCE($8, image_url),
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count
 `
 
 type UpdateItemParams struct {
@@ -182,6 +185,7 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		&i.ImageUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WearCount,
 	)
 	return i, err
 }

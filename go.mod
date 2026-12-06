@@ -12,7 +12,7 @@ require (
 	github.com/coreos/go-oidc/v3 v3.18.0
 	github.com/disintegration/imaging v1.6.2
 	github.com/go-jose/go-jose/v3 v3.0.5
-	github.com/go-pkgz/routegroup v1.6.0
+	github.com/go-pkgz/routegroup v1.6.3
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/gofrs/uuid/v5 v5.5.1
 	github.com/golang-jwt/jwt/v5 v5.3.1

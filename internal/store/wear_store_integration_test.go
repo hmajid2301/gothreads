@@ -126,47 +126,6 @@ func TestIntegrationWearStore_CreateWearEventOtherUsersItem(t *testing.T) {
 	assert.Equal(t, 0, got.WearCount)
 }
 
-func TestIntegrationWearStore_ListWearEventsForItem(t *testing.T) {
-	t.Parallel()
-
-	env := setupWearStore(t)
-	userID := createUser(t, env.pool)
-	ctx := authContext(t.Context(), userID)
-	item := createItem(t, ctx, env.items, userID)
-
-	days := []int{3, 1, 2}
-	for _, day := range days {
-		_, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{
-			ItemID: item.ID,
-			WornOn: time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC),
-			Source: service.WearSourceManual,
-		})
-		require.NoError(t, err)
-	}
-
-	tests := []struct {
-		name     string
-		ctx      context.Context
-		wantDays []int
-	}{
-		{name: "owner sees events newest first", ctx: ctx, wantDays: []int{3, 2, 1}},
-		{name: "other user sees nothing", ctx: authContext(t.Context(), createUser(t, env.pool)), wantDays: []int{}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			events, err := env.wear.ListWearEventsForItem(tt.ctx, item.ID)
-			require.NoError(t, err)
-
-			gotDays := make([]int, len(events))
-			for i, e := range events {
-				gotDays[i] = e.WornOn.Day()
-			}
-			assert.Equal(t, tt.wantDays, gotDays)
-		})
-	}
-}
-
 type wearStoreEnv struct {
 	pool  *pgxpool.Pool
 	items *store.ItemStore

@@ -15,8 +15,3 @@ WITH inserted AS (
 SELECT id, user_id, item_id, worn_on, source, notes, created_at
 FROM inserted;
 
--- name: ListWearEventsForItem :many
-SELECT *
-FROM wear_history
-WHERE item_id = $1
-ORDER BY worn_on DESC, created_at DESC;

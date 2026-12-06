@@ -16,7 +16,6 @@ CREATE TABLE IF NOT EXISTS wear_history (
 );
 
 CREATE INDEX IF NOT EXISTS wear_history_item_worn_on_idx ON wear_history (item_id, worn_on DESC);
-CREATE INDEX IF NOT EXISTS wear_history_user_worn_on_idx ON wear_history (user_id, worn_on DESC);
 
 ALTER TABLE wear_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE wear_history FORCE ROW LEVEL SECURITY;

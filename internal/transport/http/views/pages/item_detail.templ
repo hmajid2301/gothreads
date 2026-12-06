@@ -1,6 +1,8 @@
 package pages
 
 import (
+	"fmt"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -52,6 +54,10 @@ templ ItemDetail(item service.Item) {
 									<p class="text-sm text-text">{ item.Color }</p>
 								</div>
 							}
+							<div>
+								<p class="text-xs font-medium text-muted">Worn</p>
+								@WearCount(item.WearCount, false)
+							</div>
 							if item.Size != "" {
 								<div>
 									<p class="text-xs font-medium text-muted">Size</p>
@@ -62,7 +68,15 @@ templ ItemDetail(item service.Item) {
 					}
 					// Actions
 					<div class="flex gap-3">
-						<button class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn">
+						// Alpine supplies the browser's local date so late-night wears land on the right day.
+						<button
+							type="button"
+							x-data
+							:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
+							hx-post={ "/items/" + item.ID.String() + "/wear" }
+							hx-swap="none"
+							class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn"
+						>
 							Wear It Today
 						</button>
 						<a href={ "/items/" + item.ID.String() + "/edit" } class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
@@ -80,6 +94,23 @@ templ ItemDetail(item service.Item) {
 			</div>
 		</div>
 	}
+}
+
+// WearCount shows how often an item has been worn; oob swaps it in after logging a wear.
+templ WearCount(count int, oob bool) {
+	<p
+		id="wear-count"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="text-sm text-text"
+	>
+		if count == 1 {
+			1 time
+		} else {
+			{ fmt.Sprintf("%d times", count) }
+		}
+	</p>
 }
 
 func categoryEmoji(category string) string {

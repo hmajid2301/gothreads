@@ -11,7 +11,8 @@ WITH inserted AS (
     UPDATE items
     SET wear_count = wear_count + 1
     WHERE id = (SELECT item_id FROM inserted)
+    RETURNING wear_count
 )
-SELECT id, user_id, item_id, worn_on, source, notes, created_at
-FROM inserted;
+SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, inserted.source, inserted.notes, inserted.created_at, bumped.wear_count
+FROM inserted, bumped;
 

@@ -118,8 +118,8 @@ schema = 3
     hash = 'sha256-MKoJKXup1jfwOyN8mHXu1CQ8fvFJTaEf3K2LVtNSRhc='
 
   [mod.'github.com/go-pkgz/routegroup']
-    version = 'v1.6.0'
-    hash = 'sha256-GgmTFB06Qgz94KJIG5m8Z4HLVBCDHMucjMd0TjuG3YQ='
+    version = 'v1.6.3'
+    hash = 'sha256-+SiULYeDT+rmvljuf7hdXpPY3dsxjKD7v/GgNLDEyPs='
 
   [mod.'github.com/go-playground/locales']
     version = 'v0.14.1'

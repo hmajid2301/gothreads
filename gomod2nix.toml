@@ -166,12 +166,12 @@ schema = 3
     hash = 'sha256-sSuIG0RJVgalC2M0Ah+gOzlRoYrcTXqxw0fXp1p8MAA='
 
   [mod.'github.com/jackc/pgx/v5']
-    version = 'v5.9.2'
-    hash = 'sha256-+R23f/i6n/iUkwc33WadubkUNIslDQraeLWdFdOXGD8='
+    version = 'v5.13.0'
+    hash = 'sha256-+D8TzwWNqLYbysR1hB1uPYp5K8dewn0OfZKr0CNiU8k='
 
   [mod.'github.com/jackc/puddle/v2']
-    version = 'v2.2.2'
-    hash = 'sha256-IUxdu4JYfsCh/qlz2SiUWu7EVPHhyooiVA4oaS2Z6yk='
+    version = 'v2.2.3'
+    hash = 'sha256-Owd1aL4aokaNhs9sQjHm4LapEvxwztY/Y6gurbKMZtY='
 
   [mod.'github.com/leodido/go-urn']
     version = 'v1.5.0'

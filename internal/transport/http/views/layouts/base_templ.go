@@ -90,7 +90,7 @@ func Base(title string, activePage string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</nav><div id=\"toast-container\" class=\"flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4\"></div><script src=\"https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js\"></script><script src=\"https://unpkg.com/htmx-ext-json-enc@2.0.1/json-enc.js\"></script><script src=\"https://unpkg.com/htmx-ext-sse@2.2.2/sse.js\"></script><script>\n\t\t\tdocument.addEventListener('alpine:initialized', function() {\n\t\t\t\tdocument.addEventListener('htmx:afterSwap', function(e) {\n\t\t\t\t\tAlpine.initTree(e.target);\n\t\t\t\t});\n\t\t\t});\n\t\t</script><script defer src=\"https://unpkg.com/alpinejs@3.13.3/dist/cdn.min.js\"></script></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</nav><div id=\"toast-container\" class=\"flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4\"></div><script src=\"https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js\"></script><script src=\"https://unpkg.com/htmx-ext-json-enc@2.0.3/json-enc.js\"></script><script src=\"https://unpkg.com/htmx-ext-sse@2.2.4/sse.js\"></script><script>\n\t\t\tdocument.addEventListener('alpine:initialized', function() {\n\t\t\t\tdocument.addEventListener('htmx:afterSwap', function(e) {\n\t\t\t\t\tAlpine.initTree(e.target);\n\t\t\t\t});\n\t\t\t});\n\t\t</script><script defer src=\"https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js\"></script></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -40,5 +40,6 @@ func (s *WearStore) CreateWearEvent(ctx context.Context, input service.CreateWea
 		Source:    service.WearSource(row.Source),
 		Notes:     ptrToString(row.Notes),
 		CreatedAt: timeFromTimestamptz(row.CreatedAt),
+		WearCount: int(row.WearCount),
 	}, nil
 }

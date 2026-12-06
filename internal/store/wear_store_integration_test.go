@@ -62,6 +62,7 @@ func TestIntegrationWearStore_CreateWearEvent(t *testing.T) {
 			assert.Equal(t, input.Source, event.Source)
 			assert.Equal(t, tt.wantNotes, event.Notes)
 			assert.False(t, event.CreatedAt.IsZero())
+			assert.Equal(t, 1, event.WearCount)
 
 			got, err := env.items.GetItem(ctx, item.ID)
 			require.NoError(t, err)

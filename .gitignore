@@ -57,6 +57,7 @@ result-*
 coverage.out
 coverage.html
 tests/videos/
+tests/e2e/videos/
 tests/traces/
 tests/screenshots/
 playwright-report/

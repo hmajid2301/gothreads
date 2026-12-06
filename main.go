@@ -77,6 +77,7 @@ func mainLogic() error {
 	itemUploadStore := store.NewItemUploadStore(queries)
 	userStore := store.NewUserStore(queries)
 	outfitStore := store.NewOutfitStore(queries)
+	wearStore := store.NewWearStore(queries)
 
 	s3Client, err := s3.NewS3Client(conf.S3, logger)
 	if err != nil {
@@ -153,6 +154,7 @@ func mainLogic() error {
 		Item:      handlers.NewItemHandler(logger, itemService),
 		Wardrobe:  handlers.NewWardrobeHandler(logger, itemService, outfitService),
 		Outfit:    handlers.NewOutfitHandler(logger, outfitService),
+		Wear:      handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
 	}

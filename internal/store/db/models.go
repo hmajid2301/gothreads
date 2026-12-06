@@ -162,6 +162,7 @@ type Item struct {
 	ImageUrl    *string            `json:"image_url"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	WearCount   int32              `json:"wear_count"`
 }
 
 type ItemUpload struct {
@@ -280,4 +281,14 @@ type User struct {
 	IsAdmin       bool               `json:"is_admin"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
+type WearHistory struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	ItemID    uuid.UUID          `json:"item_id"`
+	WornOn    pgtype.Date        `json:"worn_on"`
+	Source    string             `json:"source"`
+	Notes     *string            `json:"notes"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }

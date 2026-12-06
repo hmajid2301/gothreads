@@ -96,6 +96,7 @@ type Item struct {
 	Color       string
 	Size        string
 	ImageURL    string
+	WearCount   int
 }
 
 type UploadManualInput struct {

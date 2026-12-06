@@ -42,12 +42,12 @@
     ],
     "postUpgradeTasks": {
         "commands": [
-            "cd {{{rootDir}}} && nix run github:nix-community/gomod2nix -- --outdir ."
+            "task generate"
         ],
         "fileFilters": [
-            "gomod2nix.toml"
+            "**/*"
         ],
-        "executionMode": "update"
+        "executionMode": "branch"
     },
     "cdnurl": {
         "managerFilePatterns": [

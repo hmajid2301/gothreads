@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"net/http"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -125,9 +124,9 @@ func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, userID uuid.
 		return cleanKey, nil
 	}
 
-	contentType := http.DetectContentType(orientedBytes[:min(512, len(orientedBytes))])
-	finalKey := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), extensionFromContentType(contentType))
-	if err := s.photos.UploadImage(ctx, userID, orientedBytes, finalKey, contentType); err != nil {
+	media := imageprocessing.DetectMedia(orientedBytes)
+	finalKey := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	if err := s.photos.UploadImage(ctx, userID, orientedBytes, finalKey, media.ContentType); err != nil {
 		return "", fmt.Errorf("failed to upload processed image: %w", err)
 	}
 

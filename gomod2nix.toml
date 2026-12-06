@@ -166,12 +166,12 @@ schema = 3
     hash = 'sha256-sSuIG0RJVgalC2M0Ah+gOzlRoYrcTXqxw0fXp1p8MAA='
 
   [mod.'github.com/jackc/pgx/v5']
-    version = 'v5.9.2'
-    hash = 'sha256-+R23f/i6n/iUkwc33WadubkUNIslDQraeLWdFdOXGD8='
+    version = 'v5.13.0'
+    hash = 'sha256-+D8TzwWNqLYbysR1hB1uPYp5K8dewn0OfZKr0CNiU8k='
 
   [mod.'github.com/jackc/puddle/v2']
-    version = 'v2.2.2'
-    hash = 'sha256-IUxdu4JYfsCh/qlz2SiUWu7EVPHhyooiVA4oaS2Z6yk='
+    version = 'v2.2.3'
+    hash = 'sha256-Owd1aL4aokaNhs9sQjHm4LapEvxwztY/Y6gurbKMZtY='
 
   [mod.'github.com/leodido/go-urn']
     version = 'v1.4.0'
@@ -290,16 +290,16 @@ schema = 3
     hash = 'sha256-evS7WkMrpgonmTcqtWFpC5rSKZN8O+vnAhNUs1MS9kw='
 
   [mod.'golang.org/x/sync']
-    version = 'v0.20.0'
-    hash = 'sha256-ybcjhCfK6lroUM0yswUvWooW8MOQZBXyiSqoxG6Uy0Y='
+    version = 'v0.22.0'
+    hash = 'sha256-VZjl0fAM0p/nI81zh+pdBjzxFupx0UcKYXBBpL2ZS7k='
 
   [mod.'golang.org/x/sys']
     version = 'v0.43.0'
     hash = 'sha256-aDQXqSTZES2l/132PBxhZN4ywldpPyfm7LByYCHzzwM='
 
   [mod.'golang.org/x/text']
-    version = 'v0.37.0'
-    hash = 'sha256-8XDOnlPIybcDRy89fkjG5VqtIt5Ku+LmaqYhgKl7i1E='
+    version = 'v0.41.0'
+    hash = 'sha256-22nHcolG87qSPahT2Ey8S5iGlCLAglE9ObYXO6XZ3ZY='
 
   [mod.'gopkg.in/yaml.v3']
     version = 'v3.0.1'

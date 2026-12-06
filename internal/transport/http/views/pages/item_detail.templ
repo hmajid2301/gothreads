@@ -98,9 +98,13 @@ templ ItemDetail(item service.Item) {
 
 // WearCount shows how often an item has been worn; oob swaps it in after logging a wear.
 templ WearCount(count int, oob bool) {
-	<p id="wear-count" if oob {
-	hx-swap-oob="true"
-} class="text-sm text-text">
+	<p
+		id="wear-count"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="text-sm text-text"
+	>
 		if count == 1 {
 			1 time
 		} else {

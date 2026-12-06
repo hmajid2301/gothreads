@@ -23,9 +23,10 @@ WITH inserted AS (
     UPDATE items
     SET wear_count = wear_count + 1
     WHERE id = (SELECT item_id FROM inserted)
+    RETURNING wear_count
 )
-SELECT id, user_id, item_id, worn_on, source, notes, created_at
-FROM inserted
+SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, inserted.source, inserted.notes, inserted.created_at, bumped.wear_count
+FROM inserted, bumped
 `
 
 type CreateWearEventParams struct {
@@ -43,6 +44,7 @@ type CreateWearEventRow struct {
 	Source    string             `json:"source"`
 	Notes     *string            `json:"notes"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	WearCount int32              `json:"wear_count"`
 }
 
 // Inserts one wear event and bumps the cached items.wear_count in a single statement.
@@ -63,6 +65,7 @@ func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams
 		&i.Source,
 		&i.Notes,
 		&i.CreatedAt,
+		&i.WearCount,
 	)
 	return i, err
 }

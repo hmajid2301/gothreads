@@ -16,6 +16,7 @@ packages:
       ItemLister:
       OutfitSuggester:
       OutfitRater:
+      WearStore:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:

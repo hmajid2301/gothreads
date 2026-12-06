@@ -118,8 +118,8 @@ schema = 3
     hash = 'sha256-MKoJKXup1jfwOyN8mHXu1CQ8fvFJTaEf3K2LVtNSRhc='
 
   [mod.'github.com/go-pkgz/routegroup']
-    version = 'v1.6.0'
-    hash = 'sha256-GgmTFB06Qgz94KJIG5m8Z4HLVBCDHMucjMd0TjuG3YQ='
+    version = 'v1.6.3'
+    hash = 'sha256-+SiULYeDT+rmvljuf7hdXpPY3dsxjKD7v/GgNLDEyPs='
 
   [mod.'github.com/go-playground/locales']
     version = 'v0.14.2'
@@ -138,8 +138,8 @@ schema = 3
     hash = 'sha256-ixcJ2RrK1ZH3YWGQZF9QFBo02NOuLeSp9wJ7gniipgY='
 
   [mod.'github.com/gofrs/uuid/v5']
-    version = 'v5.4.0'
-    hash = 'sha256-RbSw7vig1/d+qEe8q7pJ99l2dbQ95YnaJbnJkR+2BL0='
+    version = 'v5.5.1'
+    hash = 'sha256-wcOn9U8dpU97TjjSCzR5PJE0z4GUPp9IJw5FmyVQ2X4='
 
   [mod.'github.com/golang-jwt/jwt/v5']
     version = 'v5.3.1'

@@ -3,12 +3,12 @@ package service
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/jobpayloads"
+	"gothreads/internal/service/imageprocessing"
 )
 
 type ItemUploadStatus string
@@ -111,11 +111,10 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, userID uuid.UUID, 
 		return ItemUpload{}, fmt.Errorf("failed to create upload job: %w", err)
 	}
 
-	detectedCT := http.DetectContentType(file.ImageData[:min(512, len(file.ImageData))])
-	ext := extensionFromContentType(detectedCT)
-	sourceImageKey := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), ext)
+	media := imageprocessing.DetectMedia(file.ImageData)
+	sourceImageKey := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
 
-	if err := s.photos.UploadImage(ctx, userID, file.ImageData, sourceImageKey, detectedCT); err != nil {
+	if err := s.photos.UploadImage(ctx, userID, file.ImageData, sourceImageKey, media.ContentType); err != nil {
 		return s.failItemUpload(ctx, jobRow.ID, fmt.Sprintf("failed to upload source image: %v", err))
 	}
 
@@ -123,7 +122,7 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, userID uuid.UUID, 
 		UserID:            userID,
 		JobID:             jobRow.ID,
 		SourceImageKey:    sourceImageKey,
-		SourceContentType: detectedCT,
+		SourceContentType: media.ContentType,
 		SourceFilename:    file.Filename,
 	})
 	if err != nil {
@@ -140,7 +139,7 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, userID uuid.UUID, 
 		BatchID:           batchID.String(),
 		SourceFilename:    file.Filename,
 		SourceImageKey:    sourceImageKey,
-		SourceContentType: detectedCT,
+		SourceContentType: media.ContentType,
 	})
 	if err != nil {
 		return ItemUpload{}, err

@@ -17,50 +17,17 @@ import (
 func TestUnitWearService_LogWear(t *testing.T) {
 	t.Parallel()
 
-	itemID := uuid.Must(uuid.NewV7())
-	today := time.Now()
-	valid := service.CreateWearEventInput{ItemID: itemID, WornOn: today, Source: service.WearSourceManual}
+	input := service.CreateWearEventInput{ItemID: uuid.Must(uuid.NewV7()), WornOn: time.Now(), Source: service.WearSourceManual}
+	storeErr := errors.New("boom")
 
 	tests := []struct {
-		name      string
-		input     service.CreateWearEventInput
-		storeErr  error
-		callStore bool
-		wantErr   error
+		name     string
+		storeErr error
+		wantErr  error
 	}{
-		{name: "logs manual wear", input: valid, callStore: true},
-		{
-			name:      "logs calendar wear",
-			input:     service.CreateWearEventInput{ItemID: itemID, WornOn: today, Source: service.WearSourceCalendar},
-			callStore: true,
-		},
-		{
-			name:      "allows today in a timezone ahead of the server",
-			input:     service.CreateWearEventInput{ItemID: itemID, WornOn: today.Add(13 * time.Hour), Source: service.WearSourceManual},
-			callStore: true,
-		},
-		{name: "maps store not found to item not found", input: valid, callStore: true, storeErr: service.ErrNotFound, wantErr: service.ErrItemNotFound},
-		{name: "wraps other store errors", input: valid, callStore: true, storeErr: errors.New("boom"), wantErr: errBoom},
-		{
-			name:    "rejects missing item",
-			input:   service.CreateWearEventInput{WornOn: today, Source: service.WearSourceManual},
-			wantErr: service.ErrInvalidWear,
-		},
-		{
-			name:    "rejects unknown source",
-			input:   service.CreateWearEventInput{ItemID: itemID, WornOn: today, Source: "laundry"},
-			wantErr: service.ErrInvalidWear,
-		},
-		{
-			name:    "rejects missing date",
-			input:   service.CreateWearEventInput{ItemID: itemID, Source: service.WearSourceManual},
-			wantErr: service.ErrInvalidWear,
-		},
-		{
-			name:    "rejects future date",
-			input:   service.CreateWearEventInput{ItemID: itemID, WornOn: today.AddDate(0, 0, 3), Source: service.WearSourceManual},
-			wantErr: service.ErrInvalidWear,
-		},
+		{name: "logs wear"},
+		{name: "maps store not found to item not found", storeErr: service.ErrNotFound, wantErr: service.ErrItemNotFound},
+		{name: "wraps other store errors", storeErr: storeErr, wantErr: storeErr},
 	}
 
 	for _, tt := range tests {
@@ -68,27 +35,17 @@ func TestUnitWearService_LogWear(t *testing.T) {
 			t.Parallel()
 
 			store := mocks.NewMockWearStore(t)
-			svc := service.NewWearService(store)
+			want := service.WearEvent{ID: uuid.Must(uuid.NewV7()), ItemID: input.ItemID, Source: input.Source}
+			store.EXPECT().CreateWearEvent(mock.Anything, input).Return(want, tt.storeErr)
 
-			want := service.WearEvent{ID: uuid.Must(uuid.NewV7()), ItemID: tt.input.ItemID, Source: tt.input.Source}
-			if tt.callStore {
-				store.EXPECT().CreateWearEvent(mock.Anything, tt.input).Return(want, tt.storeErr)
-			}
+			got, err := service.NewWearService(store).LogWear(t.Context(), input)
 
-			got, err := svc.LogWear(t.Context(), tt.input)
-
-			switch {
-			case tt.wantErr == errBoom:
-				require.ErrorContains(t, err, "failed to log wear: boom")
-			case tt.wantErr != nil:
+			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
-			default:
-				require.NoError(t, err)
-				assert.Equal(t, want, got)
+				return
 			}
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
 		})
 	}
 }
-
-// errBoom marks cases expecting an unmapped, wrapped store error.
-var errBoom = errors.New("wrapped store error")

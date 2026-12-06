@@ -36,11 +36,6 @@ type CreateWearEventInput struct {
 	Notes  string
 }
 
-var ErrInvalidWear = errors.New("invalid wear event")
-
-// futureSlack tolerates "today" in timezones ahead of the server.
-const futureSlack = 24 * time.Hour
-
 type WearStore interface {
 	CreateWearEvent(ctx context.Context, input CreateWearEventInput) (WearEvent, error)
 }
@@ -53,13 +48,9 @@ func NewWearService(store WearStore) *WearService {
 	return &WearService{store: store}
 }
 
-// LogWear appends one item-level wear event. WornOn's calendar day (in its own
-// location) is what gets stored, so callers should pass the user's local date.
+// LogWear appends one item-level wear event. The handler validates input (VAL-1).
+// WornOn's calendar day is what gets stored, so pass the user's local date.
 func (s *WearService) LogWear(ctx context.Context, input CreateWearEventInput) (WearEvent, error) {
-	if err := validateWear(input); err != nil {
-		return WearEvent{}, err
-	}
-
 	event, err := s.store.CreateWearEvent(ctx, input)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -69,18 +60,4 @@ func (s *WearService) LogWear(ctx context.Context, input CreateWearEventInput) (
 	}
 
 	return event, nil
-}
-
-func validateWear(input CreateWearEventInput) error {
-	switch {
-	case input.ItemID == uuid.Nil:
-		return fmt.Errorf("%w: missing item", ErrInvalidWear)
-	case input.Source != WearSourceManual && input.Source != WearSourceCalendar:
-		return fmt.Errorf("%w: unknown source %q", ErrInvalidWear, input.Source)
-	case input.WornOn.IsZero():
-		return fmt.Errorf("%w: missing date", ErrInvalidWear)
-	case input.WornOn.After(time.Now().Add(futureSlack)):
-		return fmt.Errorf("%w: date in the future", ErrInvalidWear)
-	}
-	return nil
 }

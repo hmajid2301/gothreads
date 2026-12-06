@@ -65,6 +65,7 @@ func toItem(item db.Item) service.Item {
 		Color:       ptrToString(item.Color),
 		Size:        ptrToString(item.Size),
 		ImageURL:    ptrToString(item.ImageUrl),
+		WearCount:   int(item.WearCount),
 	}
 }
 

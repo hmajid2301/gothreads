@@ -7,10 +7,10 @@
 }:
 buildNpmPackage {
   pname = "playwright-cli";
-  version = "0.1.13";
+  version = "0.1.25";
 
   src = ./playwright-cli;
-  npmDepsHash = "sha256-7rtks7dVjrwNvnSi69E7CpExihoI8Zc34sAxp6ToTSw=";
+  npmDepsHash = "sha256-XcyUFz3KbCdWKhtdvUcVpovai8zyPllI1jh+JbFXUR8=";
 
   nativeBuildInputs = [ makeWrapper ];
 

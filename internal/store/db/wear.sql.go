@@ -66,38 +66,3 @@ func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams
 	)
 	return i, err
 }
-
-const listWearEventsForItem = `-- name: ListWearEventsForItem :many
-SELECT id, user_id, item_id, worn_on, source, notes, created_at
-FROM wear_history
-WHERE item_id = $1
-ORDER BY worn_on DESC, created_at DESC
-`
-
-func (q *Queries) ListWearEventsForItem(ctx context.Context, itemID uuid.UUID) ([]WearHistory, error) {
-	rows, err := q.db.Query(ctx, listWearEventsForItem, itemID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []WearHistory
-	for rows.Next() {
-		var i WearHistory
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.ItemID,
-			&i.WornOn,
-			&i.Source,
-			&i.Notes,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}

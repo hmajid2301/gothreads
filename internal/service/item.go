@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -124,11 +123,10 @@ func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input 
 	}
 
 	var imageURL string
-	detectedCT := http.DetectContentType(orientedBytes[:min(512, len(orientedBytes))])
-	ext := extensionFromContentType(detectedCT)
-	s3Key := fmt.Sprintf("items/%s/%s%s", userID.String(), placeholder.ID.String(), ext)
+	media := imageprocessing.DetectMedia(orientedBytes)
+	s3Key := fmt.Sprintf("items/%s/%s%s", userID.String(), placeholder.ID.String(), media.Extension)
 
-	if err := s.photos.UploadImage(ctx, userID, orientedBytes, s3Key, detectedCT); err != nil {
+	if err := s.photos.UploadImage(ctx, userID, orientedBytes, s3Key, media.ContentType); err != nil {
 		_ = s.DeleteItem(ctx, placeholder.ID)
 		return Item{}, fmt.Errorf("upload image: %w", err)
 	}
@@ -242,19 +240,6 @@ func (s *ItemService) DeleteItem(ctx context.Context, itemID uuid.UUID) error {
 	}
 
 	return nil
-}
-
-func extensionFromContentType(ct string) string {
-	switch ct {
-	case "image/jpeg":
-		return ".jpg"
-	case "image/png":
-		return ".png"
-	case "image/webp":
-		return ".webp"
-	default:
-		return ".bin"
-	}
 }
 
 func firstNonEmpty(vals ...string) string {

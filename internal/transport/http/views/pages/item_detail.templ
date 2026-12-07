@@ -12,52 +12,52 @@ templ ItemDetail(item service.Item) {
 	@layouts.Base("Item", "wardrobe") {
 		<div class="flex flex-col gap-6">
 			// Header with back button
-			<div class="flex gap-4 items-center">
-				<a href="/wardrobe" aria-label="Back to wardrobe" class="flex justify-center items-center w-10 h-10 rounded-full shadow-sm border-3 border-border bg-card text-text hover:bg-surface">
+			<div class="flex items-center gap-4">
+				<a href="/wardrobe" aria-label="Back to wardrobe" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 					←
 				</a>
-				<h1 class="text-2xl font-bold text-text">Item Details</h1>
+				<h1 class="text-text text-2xl font-bold">Item Details</h1>
 			</div>
 			// Item image and details
 			<div class="grid gap-8 md:grid-cols-2">
 				// Image
-				<div class="overflow-hidden border-3 rounded-card border-border bg-card shadow-card">
+				<div class="rounded-card border-border bg-card shadow-card overflow-hidden border-3">
 					if item.ImageURL != "" {
-						<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-full aspect-3/4"/>
+						<img src={ item.ImageURL } alt={ item.Name } class="aspect-3/4 w-full object-cover"/>
 					} else {
-						<div class="flex flex-col justify-center items-center w-full aspect-3/4 bg-surface">
+						<div class="bg-surface flex aspect-3/4 w-full flex-col items-center justify-center">
 							<span class="text-6xl">{ components.CategoryEmoji(item.Category) }</span>
-							<p class="mt-2 text-sm text-muted">No photo</p>
+							<p class="text-muted mt-2 text-sm">No photo</p>
 						</div>
 					}
 				</div>
 				// Details
 				<div class="flex flex-col gap-5">
 					<div>
-						<h2 class="text-3xl font-bold text-text">{ item.Name }</h2>
+						<h2 class="text-text text-3xl font-bold">{ item.Name }</h2>
 						if item.Brand != "" {
-							<p class="mt-1 text-muted">{ item.Brand }</p>
+							<p class="text-muted mt-1">{ item.Brand }</p>
 						}
 					</div>
 					if item.Description != "" {
-						<p class="text-sm text-text">{ item.Description }</p>
+						<p class="text-text text-sm">{ item.Description }</p>
 					}
 					<div class="grid grid-cols-2 gap-3">
-						<div class="p-4 rounded-2xl border-3 border-border bg-secondary text-ink">
+						<div class="border-border bg-secondary text-ink rounded-2xl border-3 p-4">
 							<p class="text-xs font-semibold tracking-wider uppercase">Category</p>
 							<p class="mt-1 text-lg font-bold">{ item.Category }</p>
 						</div>
-						<div class="p-4 rounded-2xl border-3 border-border bg-card text-text">
-							<p class="text-xs font-semibold tracking-wider uppercase text-muted">Color</p>
+						<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
+							<p class="text-muted text-xs font-semibold tracking-wider uppercase">Color</p>
 							<p class="mt-1 text-lg font-bold">{ orDash(item.Color) }</p>
 						</div>
-						<div class="p-4 rounded-2xl border-3 border-border bg-card text-text">
-							<p class="text-xs font-semibold tracking-wider uppercase text-muted">Worn</p>
+						<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
+							<p class="text-muted text-xs font-semibold tracking-wider uppercase">Worn</p>
 							<div class="mt-1 text-lg font-bold">
 								@WearCount(item.WearCount, false)
 							</div>
 						</div>
-						<div class="p-4 rounded-2xl border-3 border-border bg-highlight text-ink">
+						<div class="border-border bg-highlight text-ink rounded-2xl border-3 p-4">
 							<p class="text-xs font-semibold tracking-wider uppercase">Size</p>
 							<p class="mt-1 text-lg font-bold">{ orDash(item.Size) }</p>
 						</div>
@@ -71,17 +71,17 @@ templ ItemDetail(item service.Item) {
 							:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
 							hx-post={ "/items/" + item.ID.String() + "/wear" }
 							hx-swap="none"
-							class="flex-1 py-3 px-5 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 border-3 rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
+							class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
 						>
 							Wear It Today
 						</button>
-						<a href={ "/items/" + item.ID.String() + "/edit" } class="py-3 px-5 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover">
+						<a href={ "/items/" + item.ID.String() + "/edit" } class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 							Edit
 						</a>
 						<button
 							hx-delete={ "/items/" + item.ID.String() }
 							hx-confirm="Delete this item?"
-							class="py-3 px-5 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 rounded-btn border-border bg-card text-text shadow-btn hover:text-error hover:border-error hover:shadow-btn-hover"
+							class="rounded-btn border-border bg-card text-text shadow-btn hover:text-error hover:border-error hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
 						>
 							Delete
 						</button>

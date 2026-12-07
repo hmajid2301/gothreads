@@ -45,7 +45,7 @@ func Home(itemCount, outfitCount int, recentItems []components.ItemThumbData) te
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, " <div class=\"mb-6\"><h1 class=\"text-3xl font-bold text-text\">Hey there 👋</h1><p class=\"mt-1 text-muted\">What are you wearing today?</p></div> <div class=\"grid grid-cols-2 gap-4 mb-8 md:max-w-md\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, " <div class=\"mb-6\"><h1 class=\"text-text text-3xl font-bold\">Hey there 👋</h1><p class=\"text-muted mt-1\">What are you wearing today?</p></div> <div class=\"mb-8 grid grid-cols-2 gap-4 md:max-w-md\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -65,7 +65,7 @@ func Home(itemCount, outfitCount int, recentItems []components.ItemThumbData) te
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<div class=\"grid grid-cols-1 gap-4 mb-8 md:grid-cols-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<div class=\"mb-8 grid grid-cols-1 gap-4 md:grid-cols-3\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -82,12 +82,12 @@ func Home(itemCount, outfitCount int, recentItems []components.ItemThumbData) te
 				return templ_7745c5c3_Err
 			}
 			if len(recentItems) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"p-8 text-center border-dashed border-3 rounded-card border-border bg-card shadow-card\"><p class=\"text-sm text-muted\">Upload your first item to see it here.</p></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"rounded-card border-border bg-card shadow-card border-3 border-dashed p-8 text-center\"><p class=\"text-muted text-sm\">Upload your first item to see it here.</p></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 card-tilt\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -142,7 +142,7 @@ func quickAction(href, icon, title, subtitle string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" class=\"flex gap-4 items-center p-4 transition-all duration-200 cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 rounded-card border-border bg-card shadow-card group hover:shadow-card-hover\"><div class=\"flex justify-center items-center w-12 h-12 text-xl rounded-xl border-2 transition-transform duration-200 group-hover:scale-110 border-border bg-primary text-ink\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" class=\"rounded-card border-border bg-card shadow-card group hover:shadow-card-hover flex cursor-pointer items-center gap-4 border-3 p-4 transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5\"><div class=\"border-border bg-primary text-ink flex h-12 w-12 items-center justify-center rounded-xl border-2 text-xl transition-transform duration-200 group-hover:scale-110\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -155,7 +155,7 @@ func quickAction(href, icon, title, subtitle string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</div><div><p class=\"text-sm font-semibold text-text\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</div><div><p class=\"text-text text-sm font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -168,7 +168,7 @@ func quickAction(href, icon, title, subtitle string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</p><p class=\"text-xs text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</p><p class=\"text-muted text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

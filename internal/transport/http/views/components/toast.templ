@@ -10,12 +10,12 @@ const (
 )
 
 templ Toast(message string, t ToastType) {
-	<div id="toast-container" hx-swap-oob="true" class="flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4">
+	<div id="toast-container" hx-swap-oob="true" class="pointer-events-none fixed right-4 bottom-24 z-50 flex flex-col gap-2 md:bottom-4">
 		<div
 			x-data="{ show: true }"
 			x-show="show"
 			x-init="setTimeout(() => { show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300) }, 5000)"
-			class="flex overflow-hidden items-stretch max-w-sm rounded-xl pointer-events-auto border-3 border-border bg-card shadow-card"
+			class="border-border bg-card shadow-card pointer-events-auto flex max-w-sm items-stretch overflow-hidden rounded-xl border-3"
 		>
 			<span
 				aria-hidden="true"
@@ -27,10 +27,10 @@ templ Toast(message string, t ToastType) {
 					templ.KV("bg-info", t == ToastInfo),
 				}
 			></span>
-			<div class="flex flex-1 gap-3 items-start py-3 px-4">
-				<div class="flex-1 text-sm text-text">{ message }</div>
-				<button @click="show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300)" class="flex-shrink-0 cursor-pointer text-muted hover:text-text">
-					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+			<div class="flex flex-1 items-start gap-3 px-4 py-3">
+				<div class="text-text flex-1 text-sm">{ message }</div>
+				<button @click="show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300)" class="text-muted hover:text-text flex-shrink-0 cursor-pointer">
+					<svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
 				</button>
 			</div>
 		</div>

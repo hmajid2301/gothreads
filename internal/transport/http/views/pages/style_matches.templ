@@ -7,14 +7,14 @@ import (
 
 templ StyleMatches(itemID string, matches []ai.MatchedItem) {
 	<div id="matches-section" class="mt-6">
-		<h2 class="text-lg font-bold text-text">Matching Items</h2>
-		<div class="grid grid-cols-2 gap-4 mt-4 md:grid-cols-3">
+		<h2 class="text-text text-lg font-bold">Matching Items</h2>
+		<div class="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3">
 			for _, m := range matches {
-				<a href={ templ.SafeURL("/items/" + m.ID) } class="overflow-hidden transition-all border-border bg-card shadow-card rounded-card border-3">
+				<a href={ templ.SafeURL("/items/" + m.ID) } class="border-border bg-card shadow-card rounded-card overflow-hidden border-3 transition-all">
 					<div class="p-4">
-						<p class="text-sm font-medium text-text">{ m.Name }</p>
-						<p class="mt-1 text-xs text-muted">{ m.Reason }</p>
-						<div class="mt-2 text-xs font-semibold text-primary">{ fmt.Sprintf("%d%%", m.Score) } match</div>
+						<p class="text-text text-sm font-medium">{ m.Name }</p>
+						<p class="text-muted mt-1 text-xs">{ m.Reason }</p>
+						<div class="text-primary mt-2 text-xs font-semibold">{ fmt.Sprintf("%d%%", m.Score) } match</div>
 					</div>
 				</a>
 			}

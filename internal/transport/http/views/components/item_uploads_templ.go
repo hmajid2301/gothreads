@@ -32,7 +32,7 @@ func ItemUploadQueuePanel(uploads []service.ItemUpload) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"item-upload-queue-panel\" x-data=\"{ minimized: false }\" class=\"flex overflow-hidden fixed right-4 bottom-4 z-40 flex-col w-80 rounded-2xl border shadow-lg sm:right-6 sm:bottom-6 bg-card border-border\" x-transition:enter=\"transition ease-out duration-200\" x-transition:enter-start=\"translate-y-4 opacity-0\" x-transition:enter-end=\"translate-y-0 opacity-100\" x-transition:leave=\"transition ease-in duration-150\" x-transition:leave-start=\"translate-y-0 opacity-100\" x-transition:leave-end=\"translate-y-4 opacity-0\"><div class=\"flex justify-between items-center py-3 px-4 border-b border-border bg-primary/5\"><div class=\"flex gap-2 items-center\"><span class=\"text-sm font-semibold text-text\">Uploads</span> <span class=\"inline-flex justify-center items-center py-0.5 px-2 font-bold rounded-full text-ink text-2xs bg-primary\" x-text=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"item-upload-queue-panel\" x-data=\"{ minimized: false }\" class=\"bg-card border-border fixed right-4 bottom-4 z-40 flex w-80 flex-col overflow-hidden rounded-2xl border shadow-lg sm:right-6 sm:bottom-6\" x-transition:enter=\"transition ease-out duration-200\" x-transition:enter-start=\"translate-y-4 opacity-0\" x-transition:enter-end=\"translate-y-0 opacity-100\" x-transition:leave=\"transition ease-in duration-150\" x-transition:leave-start=\"translate-y-0 opacity-100\" x-transition:leave-end=\"translate-y-4 opacity-0\"><div class=\"border-border bg-primary/5 flex items-center justify-between border-b px-4 py-3\"><div class=\"flex items-center gap-2\"><span class=\"text-text text-sm font-semibold\">Uploads</span> <span class=\"text-ink text-2xs bg-primary inline-flex items-center justify-center rounded-full px-2 py-0.5 font-bold\" x-text=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -58,7 +58,7 @@ func ItemUploadQueuePanel(uploads []service.ItemUpload) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</span></div><button @click=\"minimized = !minimized\" class=\"flex justify-center items-center w-7 h-7 rounded-lg transition-colors cursor-pointer text-muted hover:text-text hover:bg-surface\"><svg x-show=\"minimized\" class=\"w-4 h-4\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M5 15l7-7 7 7\"></path></svg> <svg x-show=\"!minimized\" class=\"w-4 h-4\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M19 9l-7 7-7-7\"></path></svg></button></div><div x-show=\"!minimized\" x-collapse><div class=\"overflow-y-auto max-h-64 divide-y divide-border\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</span></div><button @click=\"minimized = !minimized\" class=\"text-muted hover:text-text hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors\"><svg x-show=\"minimized\" class=\"h-4 w-4\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M5 15l7-7 7 7\"></path></svg> <svg x-show=\"!minimized\" class=\"h-4 w-4\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M19 9l-7 7-7-7\"></path></svg></button></div><div x-show=\"!minimized\" x-collapse><div class=\"divide-border max-h-64 divide-y overflow-y-auto\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -93,7 +93,7 @@ func ItemUploadQueuePanelOOB(uploads []service.ItemUpload) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div id=\"item-upload-queue-panel\" hx-swap-oob=\"outerHTML\" x-data=\"{ minimized: false }\" class=\"flex overflow-hidden fixed right-4 bottom-4 z-40 flex-col w-80 rounded-2xl border shadow-lg sm:right-6 sm:bottom-6 bg-card border-border\"><div class=\"flex justify-between items-center py-3 px-4 border-b border-border bg-primary/5\"><div class=\"flex gap-2 items-center\"><span class=\"text-sm font-semibold text-text\">Uploads</span> <span class=\"inline-flex justify-center items-center py-0.5 px-2 font-bold rounded-full text-ink text-2xs bg-primary\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div id=\"item-upload-queue-panel\" hx-swap-oob=\"outerHTML\" x-data=\"{ minimized: false }\" class=\"bg-card border-border fixed right-4 bottom-4 z-40 flex w-80 flex-col overflow-hidden rounded-2xl border shadow-lg sm:right-6 sm:bottom-6\"><div class=\"border-border bg-primary/5 flex items-center justify-between border-b px-4 py-3\"><div class=\"flex items-center gap-2\"><span class=\"text-text text-sm font-semibold\">Uploads</span> <span class=\"text-ink text-2xs bg-primary inline-flex items-center justify-center rounded-full px-2 py-0.5 font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -106,7 +106,7 @@ func ItemUploadQueuePanelOOB(uploads []service.ItemUpload) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</span></div><button @click=\"minimized = !minimized\" class=\"flex justify-center items-center w-7 h-7 rounded-lg transition-colors cursor-pointer text-muted hover:text-text hover:bg-surface\"><svg x-show=\"minimized\" class=\"w-4 h-4\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M5 15l7-7 7 7\"></path></svg> <svg x-show=\"!minimized\" class=\"w-4 h-4\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M19 9l-7 7-7-7\"></path></svg></button></div><div x-show=\"!minimized\" x-collapse><div class=\"overflow-y-auto max-h-64 divide-y divide-border\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</span></div><button @click=\"minimized = !minimized\" class=\"text-muted hover:text-text hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors\"><svg x-show=\"minimized\" class=\"h-4 w-4\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M5 15l7-7 7 7\"></path></svg> <svg x-show=\"!minimized\" class=\"h-4 w-4\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"currentColor\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M19 9l-7 7-7-7\"></path></svg></button></div><div x-show=\"!minimized\" x-collapse><div class=\"divide-border max-h-64 divide-y overflow-y-auto\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -154,7 +154,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" class=\"flex gap-3 items-start py-3 px-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" class=\"flex items-start gap-3 px-4 py-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -207,7 +207,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</div><div class=\"flex-1 min-w-0\"><div class=\"flex gap-2 items-center\"><p class=\"text-sm font-medium truncate text-text\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</div><div class=\"min-w-0 flex-1\"><div class=\"flex items-center gap-2\"><p class=\"text-text truncate text-sm font-medium\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -278,7 +278,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if upload.CreatedItem != nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<p class=\"mt-0.5 text-xs text-muted\">Created <a href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<p class=\"text-muted mt-0.5 text-xs\">Created <a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -291,7 +291,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" class=\"font-medium hover:underline text-primary\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" class=\"text-primary font-medium hover:underline\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -309,7 +309,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else if upload.ErrorMessage != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<p class=\"mt-0.5 text-xs text-muted\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<p class=\"text-muted mt-0.5 text-xs\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -327,7 +327,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<p class=\"mt-0.5 text-xs text-muted\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<p class=\"text-muted mt-0.5 text-xs\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

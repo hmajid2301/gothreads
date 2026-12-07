@@ -81,3 +81,5 @@ logs/
 .playwright-cli/
 .playwright-browsers/
 .playwright/
+
+.superpowers/

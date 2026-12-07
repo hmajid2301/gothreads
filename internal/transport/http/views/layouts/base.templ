@@ -8,6 +8,8 @@ templ Base(title string, activePage string) {
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 			<title>{ title } - Go Threads</title>
 			<meta name="theme-color" content="#FF9A4D"/>
+			<link rel="icon" type="image/svg+xml" href="/static/favicon.svg"/>
+			<link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png"/>
 			<link rel="preconnect" href="https://fonts.googleapis.com"/>
 			<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 			<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap"/>
@@ -25,7 +27,8 @@ templ Base(title string, activePage string) {
 			// ──── Desktop top nav ────
 			<header class="border-border bg-card fixed top-0 right-0 left-0 z-40 hidden h-16 items-center border-b-3 px-6 md:flex">
 				// Logo chip
-				<a href="/" class="border-border bg-primary text-ink mr-8 inline-flex items-center rounded-full border-3 px-3 py-1 text-lg font-bold shadow-sm">
+				<a href="/" class="border-border bg-primary text-ink mr-8 inline-flex items-center gap-2 rounded-full border-3 py-1 pr-3 pl-1 text-lg font-bold shadow-sm">
+					<img src="/static/favicon.svg" alt="" class="h-7 w-7"/>
 					go threads
 				</a>
 				// Nav links — active gets a mint pill

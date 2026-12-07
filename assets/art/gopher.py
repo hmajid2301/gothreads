@@ -1,8 +1,10 @@
 """Generate the go threads gopher logo.
 
 Usage: python3 assets/art/gopher.py [outdir]
-Writes gopher.svg next to this script (or into outdir). Render to PNG with:
+Writes gopher.svg and favicon.svg next to this script (or into outdir). Render with:
     magick -background none -density 384 assets/art/gopher.svg -resize 512x512 static/logo.png
+    cp assets/art/favicon.svg static/favicon.svg
+    magick -background none -density 384 assets/art/favicon.svg -resize 32x32 static/favicon-32x32.png
 """
 
 import os
@@ -85,10 +87,26 @@ def svg():
     )
 
 
+def favicon():
+    """Head and bow tie only, square, so it stays readable at 16-32px."""
+    head = EARS + f'<path d="{BODY}"/>'
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 24 160 160" width="64" height="64">'
+        f'<defs><clipPath id="body"><path d="{BODY}"/></clipPath></defs>'
+        f'<g stroke="{INK}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">'
+        f'<g fill="{PERI}">{head}</g>'
+        f'<g clip-path="url(#body)">{jacket()}</g>'
+        f'<path d="{BODY}" fill="none"/>'
+        + face()
+        + "</g></svg>\n"
+    )
+
+
 def main(outdir):
     os.makedirs(outdir, exist_ok=True)
-    with open(os.path.join(outdir, "gopher.svg"), "w") as f:
-        f.write(svg())
+    for name, body in {"gopher.svg": svg(), "favicon.svg": favicon()}.items():
+        with open(os.path.join(outdir, name), "w") as f:
+            f.write(body)
 
 
 if __name__ == "__main__":

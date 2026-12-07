@@ -23,41 +23,35 @@ templ Base(title string, activePage string) {
 		</head>
 		<body hx-boost="true" hx-ext="json-enc" class="min-h-screen font-sans antialiased bg-canvas text-text">
 			// ──── Desktop top nav ────
-			<header class="hidden fixed top-0 right-0 left-0 z-40 items-center px-6 h-14 border-b md:flex bg-card border-border shadow-card">
-				// Logo with thread emoji
-				<a href="/" class="flex gap-2 items-center mr-8">
-					<span class="flex justify-center items-center w-8 h-8 text-sm font-bold rounded-lg text-ink bg-primary">G</span>
-					<span class="text-lg font-bold text-text">Go Threads</span>
+			<header class="hidden fixed top-0 right-0 left-0 z-40 items-center px-6 h-16 md:flex border-b-3 border-border bg-card">
+				// Logo chip
+				<a href="/" class="inline-flex items-center py-1 px-3 mr-8 text-lg font-bold rounded-full shadow-sm border-3 border-border bg-primary text-ink">
+					go threads
 				</a>
-				// Nav links — active gets a pill background
-				<nav class="flex gap-1 items-center">
+				// Nav links — active gets a mint pill
+				<nav class="flex gap-2 items-center">
 					@navLink("/", "home", activePage, "Home")
 					@navLink("/wardrobe", "wardrobe", activePage, "Wardrobe")
 					@navLink("/outfits", "outfits", activePage, "Outfits")
-					@navLink("/calendar", "calendar", activePage, "Calendar")
 				</nav>
 				<div class="flex-1"></div>
 				// Right side actions
 				<div class="flex gap-2 items-center">
-					<button @click="dark = !dark" class="flex justify-center items-center w-9 h-9 rounded-xl transition-colors cursor-pointer text-muted hover:text-text hover:bg-surface" title="Toggle theme">
+					<button @click="dark = !dark" class="flex justify-center items-center w-9 h-9 rounded-full border-2 transition-colors cursor-pointer border-border bg-card hover:bg-surface" title="Toggle theme">
 						<span x-text="dark ? '☀️' : '🌙'"></span>
 					</button>
-					<a href="/settings" class="flex justify-center items-center w-9 h-9 rounded-xl transition-colors cursor-pointer text-muted hover:text-text hover:bg-surface" title="Settings">
-						Settings
-					</a>
-					<a href="/logout" class="ml-2 text-xs transition-colors text-muted hover:text-text">Logout</a>
+					<a href="/logout" class="ml-2 text-sm font-medium transition-colors text-muted hover:text-text">Logout</a>
 				</div>
 			</header>
 			// ──── Main content ────
-			<main class="py-6 px-4 pb-24 mx-auto max-w-6xl md:pt-20 md:pb-8">
+			<main class="py-6 px-4 pb-24 mx-auto max-w-6xl md:pt-24 md:pb-8">
 				{ children... }
 			</main>
-			// ──── Mobile bottom nav — active item gets a pill bubble ────
-			<nav class="flex fixed right-0 bottom-0 left-0 z-40 justify-around items-end px-2 pt-2 pb-3 border-t md:hidden bg-card border-border">
+			// ──── Mobile bottom tabs — text-only pills, active is orange ────
+			<nav class="flex fixed right-0 bottom-0 left-0 z-40 gap-2 justify-around items-center px-3 pt-2 pb-3 md:hidden border-t-3 border-border bg-card">
 				@mobileNavItem("/", "home", activePage, "Home")
 				@mobileNavItem("/wardrobe", "wardrobe", activePage, "Wardrobe")
 				@mobileNavItem("/outfits", "outfits", activePage, "Outfits")
-				@mobileNavItem("/settings", "settings", activePage, "Settings")
 			</nav>
 			// ──── Toast container ────
 			<div id="toast-container" class="flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4"></div>
@@ -76,39 +70,30 @@ templ Base(title string, activePage string) {
 	</html>
 }
 
-// Desktop nav link — active gets a tinted pill background
+// Desktop nav link — active gets a mint pill with an ink outline
 templ navLink(href, page, activePage, label string) {
 	<a
 		href={ templ.SafeURL(href) }
 		class={
-			"flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-150",
-			templ.KV("bg-primary/10 text-primary", page == activePage),
-			templ.KV("text-muted hover:text-text hover:bg-surface", page != activePage),
+			"rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150",
+			templ.KV("border-border bg-secondary text-ink", page == activePage),
+			templ.KV("border-transparent text-muted hover:text-text hover:bg-surface", page != activePage),
 		}
 	>
-		<span>{ label }</span>
+		{ label }
 	</a>
 }
 
-// Mobile nav — active item gets a coloured pill that lifts above the bar
+// Mobile tab — text-only pill; the active tab is an orange outlined pill.
 templ mobileNavItem(href, page, activePage, label string) {
 	<a
 		href={ templ.SafeURL(href) }
 		class={
-			"flex flex-col items-center gap-0.5 text-2xs transition-all duration-200 cursor-pointer",
-			templ.KV("text-primary -translate-y-1", page == activePage),
-			templ.KV("text-muted", page != activePage),
+			"flex-1 rounded-xl border-2 py-2 text-center text-sm font-semibold transition-all duration-150",
+			templ.KV("border-border bg-primary text-ink shadow-sm", page == activePage),
+			templ.KV("border-transparent text-muted", page != activePage),
 		}
 	>
-		<span
-			class={
-				"flex items-center justify-center w-10 h-10 rounded-2xl text-lg transition-all duration-200",
-				templ.KV("bg-primary/15 shadow-sm scale-110", page == activePage),
-				templ.KV("", page != activePage),
-			}
-		>
-			{ label }
-		</span>
-		<span class={ templ.KV("font-semibold", page == activePage) }>{ label }</span>
+		{ label }
 	</a>
 }

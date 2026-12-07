@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -199,4 +200,82 @@ func TestShowHome_RecentItemsContainImageURL(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "/images/hat.png")
+}
+
+func TestUnitDeadUIRemoved(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name      string
+		render    func(t *testing.T) string
+		addButton int
+	}{
+		{
+			name: "home",
+			render: func(t *testing.T) string {
+				t.Helper()
+				handler, itemSvc, outfitSvc := setupWardrobeTest(t)
+				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
+				outfitSvc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
+				w := httptest.NewRecorder()
+				handler.ShowHome(w, authedRequest(t, http.MethodGet, "/", nil, userID))
+				require.Equal(t, http.StatusOK, w.Code)
+				return w.Body.String()
+			},
+			addButton: -1,
+		},
+		{
+			name: "wardrobe",
+			render: func(t *testing.T) string {
+				t.Helper()
+				handler, itemSvc, _ := setupWardrobeTest(t)
+				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
+				itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
+				w := httptest.NewRecorder()
+				handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
+				require.Equal(t, http.StatusOK, w.Code)
+				return w.Body.String()
+			},
+			addButton: 1,
+		},
+		{
+			name: "outfits",
+			render: func(t *testing.T) string {
+				t.Helper()
+				handler, svc := setupOutfitMockTest(t)
+				svc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
+				w := httptest.NewRecorder()
+				handler.ShowOutfits(w, authedRequest(t, http.MethodGet, "/outfits", nil, userID))
+				require.Equal(t, http.StatusOK, w.Code)
+				return w.Body.String()
+			},
+			addButton: -1,
+		},
+	}
+
+	deadUI := []string{
+		`href="/calendar"`,
+		`href="/settings"`,
+		"AI Suggest",
+		"Good morning",
+		"Cost / Wear",
+		"$/Wear",
+		"This Month",
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			body := tt.render(t)
+			for _, s := range deadUI {
+				assert.False(t, strings.Contains(body, s), "page still shows %q", s)
+			}
+			if tt.addButton >= 0 {
+				assert.Equal(t, tt.addButton, strings.Count(body, "+ Add Item"))
+			}
+		})
+	}
 }

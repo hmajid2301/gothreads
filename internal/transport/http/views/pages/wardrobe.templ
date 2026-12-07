@@ -15,13 +15,21 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 			@item-uploads-queued.window="showUpload = false; selectedFiles.forEach(f => URL.revokeObjectURL(f.url)); selectedFiles = []; activeIndex = 0; if ($refs.fileInput) { $refs.fileInput.value = '' }"
 		>
 			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>
-			<div class="flex gap-3 mb-5">
-				<span class="flex-1"></span>
-				<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="py-2.5 px-5 text-sm font-semibold rounded-full transition-all cursor-pointer text-ink bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
+			<header class="flex flex-wrap gap-4 justify-between items-center mb-6">
+				<div class="flex gap-3 items-center">
+					<h1 class="text-3xl font-bold md:text-4xl text-text">My closet</h1>
+					<span class="inline-flex items-center py-1 px-3 text-sm font-bold rounded-full shadow-sm -rotate-6 border-3 border-border bg-accent text-ink">
+						if len(items) == 1 {
+							1 item
+						} else {
+							{ fmt.Sprintf("%d items", len(items)) }
+						}
+					</span>
+				</div>
+				<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="hidden gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer md:inline-flex hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 border-3 rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
 					+ Add Item
 				</button>
-				@components.ButtonAccent("✨ AI Suggest", templ.Attributes{})
-			</div>
+			</header>
 			<div class="flex overflow-x-auto gap-2 pb-1 mb-5 scrollbar-hide" x-data="{ filter: 'all' }">
 				@filterChip("all", "All")
 				@filterChip("Tops", "Tops")
@@ -30,11 +38,6 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 				@filterChip("Outerwear", "Outerwear")
 				@filterChip("Accessories", "Accessories")
 				@filterChip("Dresses", "Dresses")
-			</div>
-			<div class="grid grid-cols-3 gap-2 mb-5">
-				@miniStat("Items", fmt.Sprintf("%d", len(items)))
-				@miniStat("Worn", "—")
-				@miniStat("$/Wear", "—")
 			</div>
 			<div id="wardrobe-empty-state">
 				if len(items) == 0 {
@@ -141,7 +144,7 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 					</form>
 				</div>
 			</div>
-			<button @click="showUpload = true" class="flex fixed right-5 bottom-24 z-30 justify-center items-center w-14 h-14 text-2xl font-bold rounded-full transition-all duration-200 cursor-pointer md:bottom-6 hover:-translate-y-1 active:translate-y-0.5 text-ink bg-primary shadow-fab hover:bg-primary-hover">
+			<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" aria-label="Add item" class="flex fixed right-5 bottom-24 z-30 justify-center items-center w-14 h-14 text-2xl font-bold rounded-full transition-all duration-150 ease-out cursor-pointer md:hidden hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 border-3 border-border bg-primary text-ink shadow-fab hover:shadow-btn-hover active:shadow-btn-active">
 				+
 			</button>
 			if len(uploads) > 0 {
@@ -161,11 +164,4 @@ templ filterChip(value, label string) {
 	>
 		{ label }
 	</button>
-}
-
-templ miniStat(label, value string) {
-	<div class="flex gap-2 items-center py-2 px-3 rounded-xl border bg-card border-border shadow-card">
-		<span class="text-lg font-bold text-primary">{ value }</span>
-		<span class="text-xs text-muted">{ label }</span>
-	</div>
 }

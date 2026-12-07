@@ -178,8 +178,8 @@ schema = 3
     hash = 'sha256-3u04CYOy7PLMctdkum5pltSTkYya8EfXJexbW7j0KB8='
 
   [mod.'github.com/mxschmitt/playwright-go']
-    version = 'v0.6100.0'
-    hash = 'sha256-0/Lel17rayV8GwF0qn8v9IL67cz2CCGHu10J3j87+qY='
+    version = 'v0.6401.0'
+    hash = 'sha256-gEsV3UQ523MjVbr2o3lIWkciZhgXUCZGgzZPalY0Umo='
 
   [mod.'github.com/openai/openai-go']
     version = 'v1.12.0'

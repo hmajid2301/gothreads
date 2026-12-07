@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
 
-    playwright.url = "github:pietdevries94/playwright-web-flake/1.61.1";
+    playwright.url = "github:pietdevries94/playwright-web-flake/1.64.1";
 
     gomod2nix = {
       url = "github:nix-community/gomod2nix";

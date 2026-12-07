@@ -92,7 +92,7 @@ func Outfits(outfits []service.Outfit) templ.Component {
 					return nil
 				})
 				templ_7745c5c3_Err = components.EmptyState(
-					"👔",
+					components.GopherEmptyOutfits,
 					"No outfits yet",
 					"Combine items from your wardrobe into outfits. Get styled in seconds.",
 				).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)

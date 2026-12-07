@@ -2,10 +2,12 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -15,6 +17,7 @@ import (
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	servicemocks "gothreads/internal/service/mocks"
+	"gothreads/internal/transport/http/views/components"
 )
 
 func TestAuthHandler_Login(t *testing.T) {
@@ -159,7 +162,16 @@ func TestAuthHandler_ShowLogin(t *testing.T) {
 	handler.ShowLogin(w, req)
 
 	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), "Login")
+	body := w.Body.String()
+	require.Contains(t, body, "Login")
+
+	var found bool
+	for _, v := range components.LoginGophers() {
+		if strings.Contains(body, fmt.Sprintf("/static/img/gopher/%s.svg", v)) {
+			found = true
+		}
+	}
+	require.True(t, found, "login page should show one of the login gophers")
 }
 
 func TestAuthHandler_Callback(t *testing.T) {

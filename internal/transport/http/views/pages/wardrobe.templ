@@ -42,7 +42,7 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 			<div id="wardrobe-empty-state">
 				if len(items) == 0 {
 					@components.EmptyState(
-						"👗",
+						components.GopherEmptyWardrobe,
 						"Your wardrobe is empty",
 						"Upload your first piece. Snap a photo or paste a product URL.",
 					) {

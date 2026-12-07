@@ -16,7 +16,7 @@ templ Outfits(outfits []service.Outfit) {
 			}
 			if len(outfits) == 0 {
 				@components.EmptyState(
-					"👔",
+					components.GopherEmptyOutfits,
 					"No outfits yet",
 					"Combine items from your wardrobe into outfits. Get styled in seconds.",
 				) {

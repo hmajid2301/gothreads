@@ -31,6 +31,7 @@ func TestErrorWithToast(t *testing.T) {
 	body := w.Body.String()
 	assert.Contains(t, body, "toast-container")
 	assert.Contains(t, body, "something went wrong")
+	assert.NotContains(t, body, "gopher/happy.svg", "error toasts stay plain")
 }
 
 func TestSuccessWithToast(t *testing.T) {
@@ -45,6 +46,7 @@ func TestSuccessWithToast(t *testing.T) {
 	body := w.Body.String()
 	assert.Contains(t, body, "toast-container")
 	assert.Contains(t, body, "Item saved")
+	assert.Contains(t, body, `src="/static/img/gopher/happy.svg"`)
 }
 
 func TestWarningWithToast(t *testing.T) {

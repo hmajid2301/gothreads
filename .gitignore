@@ -83,3 +83,6 @@ logs/
 .playwright/
 
 .superpowers/
+
+# gitlab-ci-local cache
+.gitlab-ci-local/

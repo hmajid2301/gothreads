@@ -15,6 +15,7 @@
     ],
     "configMigration": true,
     "prHourlyLimit": 0,
+    "automergeStrategy": "fast-forward",
     "semanticCommits": "enabled",
     "semanticCommitType": "build",
     "semanticCommitScope": "deps",

@@ -80,7 +80,7 @@ func ChipPrimary(label string) templ.Component {
 			templ_7745c5c3_Var3 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-primary-light text-primary-dark\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-primary-light text-ink\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -122,7 +122,7 @@ func ChipAccent(label string) templ.Component {
 			templ_7745c5c3_Var5 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-accent-light text-accent-dark\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-accent-light text-ink\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -248,7 +248,7 @@ func AIBadge() templ.Component {
 			templ_7745c5c3_Var11 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"inline-flex gap-1 items-center py-0.5 px-2 font-semibold tracking-wide uppercase rounded-full bg-accent-light text-[0.6875rem] text-accent-dark\"><span>✨</span> <span>AI</span></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"inline-flex gap-1 items-center py-0.5 px-2 font-semibold tracking-wide uppercase rounded-full bg-accent-light text-2xs text-ink\"><span>✨</span> <span>AI</span></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

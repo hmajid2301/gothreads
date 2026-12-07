@@ -12,7 +12,7 @@ var categories = []string{"Tops", "Bottoms", "Shoes", "Outerwear", "Accessories"
 templ NewItem() {
 	@layouts.Base("New Item", "wardrobe") {
 		<div class="mb-5">
-			<h1 class="text-2xl font-bold text-foreground">Add New Item</h1>
+			<h1 class="text-2xl font-bold text-text">Add New Item</h1>
 			<p class="mt-0.5 text-sm text-muted">Upload a photo and let AI tag it for you</p>
 		</div>
 		<form
@@ -24,11 +24,10 @@ templ NewItem() {
 			hx-indicator="#upload-spinner"
 			hx-ext="ignore:json-enc"
 			hx-on::after-request="this.reset()"
-			class="p-6 rounded-xl border bg-card border-border"
-			style="box-shadow: var(--shadow-card);"
+			class="p-6 rounded-xl border bg-card border-border shadow-card"
 		>
 			<div class="mb-6">
-				<label class="block mb-2 text-sm font-medium text-foreground">Photo</label>
+				<label class="block mb-2 text-sm font-medium text-text">Photo</label>
 				<input
 					type="file"
 					name="image"
@@ -45,8 +44,7 @@ templ NewItem() {
 					hx-target="#upload-result"
 					hx-swap="innerHTML"
 					hx-indicator="#upload-spinner"
-					class="py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary"
-					style="box-shadow: var(--shadow-btn);"
+					class="py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn"
 				>
 					AI Analyse
 				</button>
@@ -79,7 +77,7 @@ templ NewItem() {
 templ NewItemUploaded(item service.Item, analysis ai.AnalyzeResult) {
 	@components.Card() {
 		<div class="flex gap-3 items-center mb-4">
-			<div class="flex justify-center items-center w-10 h-10 text-lg text-green-700 bg-green-100 rounded-xl">✓</div>
+			<div class="flex justify-center items-center w-10 h-10 text-lg rounded-xl text-ink bg-secondary">✓</div>
 			<div>
 				<p class="font-semibold text-text">Item Added!</p>
 				<p class="text-sm text-muted">{ item.Name } saved to your wardrobe</p>
@@ -102,7 +100,7 @@ templ NewItemUploaded(item service.Item, analysis ai.AnalyzeResult) {
 templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 	@components.Card() {
 		<div class="flex gap-3 items-center mb-4">
-			<div class="flex justify-center items-center w-10 h-10 text-lg text-green-700 bg-green-100 rounded-xl">✓</div>
+			<div class="flex justify-center items-center w-10 h-10 text-lg rounded-xl text-ink bg-secondary">✓</div>
 			<div>
 				<p class="font-semibold text-text">Item Added!</p>
 				<p class="text-sm text-muted">{ item.Name } saved to your wardrobe</p>
@@ -129,14 +127,14 @@ templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 							<textarea
 								name="description"
 								rows="2"
-								class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+								class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset placeholder:text-muted focus:border-primary focus:ring-3 focus:ring-primary-light"
 							>{ analysis.Description }</textarea>
 						</div>
 						<div>
 							@components.FieldLabel("Category", analysis.Category != "")
 							<select
 								name="category"
-								class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+								class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset focus:border-primary focus:ring-3 focus:ring-primary-light"
 							>
 								for _, cat := range categories {
 									<option value={ cat } selected?={ cat == item.Category }>{ cat }</option>

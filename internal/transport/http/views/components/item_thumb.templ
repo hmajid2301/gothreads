@@ -27,7 +27,7 @@ templ ItemThumb(item ItemThumbData, index int) {
 	>
 		<div class="overflow-hidden relative rounded-2xl border-2 transition-all duration-300 ease-out border-border bg-card shadow-card group-hover:shadow-card-hover group-hover:border-primary-light">
 			// Image area with overlay
-			<div class="overflow-hidden relative w-full aspect-[3/4] bg-surface">
+			<div class="overflow-hidden relative w-full aspect-3/4 bg-surface">
 				if item.ImageURL != "" {
 					<img
 						src={ item.ImageURL }
@@ -60,11 +60,11 @@ templ ItemThumb(item ItemThumbData, index int) {
 				if item.MaxWears > 0 {
 					<div class="absolute top-2.5 right-2.5">
 						if item.WearCount >= item.MaxWears {
-							<span class="flex gap-1 items-center py-0.5 px-2 font-semibold text-white rounded-full shadow-sm text-[0.65rem] bg-wear-overdue/90">
+							<span class="flex gap-1 items-center py-0.5 px-2 font-semibold text-white rounded-full shadow-sm text-2xs bg-wear-overdue/90">
 								👚 { countFmt(item.WearCount) }/{ countFmt(item.MaxWears) }
 							</span>
 						} else {
-							<span class="flex gap-1 items-center py-0.5 px-2 font-semibold rounded-full text-[0.65rem] bg-black/40 text-white/90 backdrop-blur-sm">
+							<span class="flex gap-1 items-center py-0.5 px-2 font-semibold rounded-full text-2xs bg-black/40 text-white/90 backdrop-blur-sm">
 								{ countFmt(item.WearCount) }/{ countFmt(item.MaxWears) }
 							</span>
 						}

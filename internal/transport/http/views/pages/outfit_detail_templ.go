@@ -160,7 +160,7 @@ func OutfitDetail(outfit service.Outfit) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" hx-confirm=\"Delete this outfit?\" class=\"py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer hover:text-red-600 hover:bg-red-50 hover:border-red-200 text-muted border-border\">Delete</button></div></div><div><h2 class=\"mb-3 text-lg font-semibold text-text\">Items in this Outfit</h2><div class=\"flex flex-col gap-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" hx-confirm=\"Delete this outfit?\" class=\"py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:text-error hover:border-error\">Delete</button></div></div><div><h2 class=\"mb-3 text-lg font-semibold text-text\">Items in this Outfit</h2><div class=\"flex flex-col gap-3\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

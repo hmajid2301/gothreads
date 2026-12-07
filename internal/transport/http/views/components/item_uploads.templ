@@ -21,7 +21,7 @@ templ ItemUploadQueuePanel(uploads []service.ItemUpload) {
 		<div class="flex justify-between items-center py-3 px-4 border-b border-border bg-primary/5">
 			<div class="flex gap-2 items-center">
 				<span class="text-sm font-semibold text-text">Uploads</span>
-				<span class="inline-flex justify-center items-center py-0.5 px-2 font-bold text-white rounded-full text-[0.65rem] bg-primary" x-text={ fmt.Sprintf("len(uploads)") }>{ len(uploads) }</span>
+				<span class="inline-flex justify-center items-center py-0.5 px-2 font-bold text-white rounded-full text-2xs bg-primary" x-text={ fmt.Sprintf("len(uploads)") }>{ len(uploads) }</span>
 			</div>
 			<button @click="minimized = !minimized" class="flex justify-center items-center w-7 h-7 rounded-lg transition-colors cursor-pointer text-muted hover:text-text hover:bg-surface">
 				<svg x-show="minimized" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path></svg>
@@ -48,7 +48,7 @@ templ ItemUploadQueuePanelOOB(uploads []service.ItemUpload) {
 		<div class="flex justify-between items-center py-3 px-4 border-b border-border bg-primary/5">
 			<div class="flex gap-2 items-center">
 				<span class="text-sm font-semibold text-text">Uploads</span>
-				<span class="inline-flex justify-center items-center py-0.5 px-2 font-bold text-white rounded-full text-[0.65rem] bg-primary">{ len(uploads) }</span>
+				<span class="inline-flex justify-center items-center py-0.5 px-2 font-bold text-white rounded-full text-2xs bg-primary">{ len(uploads) }</span>
 			</div>
 			<button @click="minimized = !minimized" class="flex justify-center items-center w-7 h-7 rounded-lg transition-colors cursor-pointer text-muted hover:text-text hover:bg-surface">
 				<svg x-show="minimized" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path></svg>
@@ -73,7 +73,7 @@ templ ItemUploadRow(upload service.ItemUpload) {
 		<div class="flex-1 min-w-0">
 			<div class="flex gap-2 items-center">
 				<p class="text-sm font-medium truncate text-text">{ upload.SourceFilename }</p>
-				<span class={ "inline-flex rounded-full px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide", statusPillClass(upload.Status) }>{ string(upload.Status) }</span>
+				<span class={ "inline-flex rounded-full px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide", statusPillClass(upload.Status) }>{ string(upload.Status) }</span>
 			</div>
 			if upload.CreatedItem != nil {
 				<p class="mt-0.5 text-xs text-muted">
@@ -126,7 +126,7 @@ func statusEmoji(status service.ItemUploadStatus) string {
 func statusBadgeClass(status service.ItemUploadStatus) string {
 	switch status {
 	case service.ItemUploadStatusCompleted:
-		return "bg-secondary/20"
+		return "bg-secondary"
 	case service.ItemUploadStatusFailed:
 		return "bg-accent/20"
 	case service.ItemUploadStatusProcessing:
@@ -139,9 +139,9 @@ func statusBadgeClass(status service.ItemUploadStatus) string {
 func statusPillClass(status service.ItemUploadStatus) string {
 	switch status {
 	case service.ItemUploadStatusCompleted:
-		return "bg-secondary/20 text-secondary"
+		return "bg-secondary text-ink"
 	case service.ItemUploadStatusFailed:
-		return "bg-accent/20 text-foreground"
+		return "bg-accent text-ink"
 	case service.ItemUploadStatusProcessing:
 		return "bg-primary/20 text-primary"
 	default:

@@ -74,7 +74,7 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 				class="flex fixed inset-0 z-50 justify-center items-center p-4 md:p-8 bg-black/50 backdrop-blur-sm"
 				@click="showUpload = false"
 			>
-				<div class="overflow-y-auto w-full max-w-2xl rounded-2xl border max-h-[90vh] bg-card border-border" style="box-shadow: var(--shadow-raised);" @click.stop @keydown.escape.window="showUpload = false">
+				<div class="overflow-y-auto w-full max-w-2xl rounded-2xl border max-h-11/12 bg-card border-border shadow-raised" @click.stop @keydown.escape.window="showUpload = false">
 					<div class="flex sticky top-0 z-10 justify-between items-center p-5 border-b border-border bg-card">
 						<h2 class="text-lg font-semibold text-text">Add to Wardrobe</h2>
 						<button @click="showUpload = false" class="flex justify-center items-center w-8 h-8 rounded-lg cursor-pointer text-muted hover:text-text hover:bg-surface">✕</button>
@@ -82,7 +82,7 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 					<form id="upload-form" hx-post="/items/upload" hx-encoding="multipart/form-data" hx-target="#upload-modal-result" hx-swap="innerHTML" hx-indicator="#upload-modal-spinner" hx-ext="ignore:json-enc" class="p-5">
 						<div class="mb-6">
 							<label class="block mb-2 text-xs font-medium text-muted">Photos</label>
-							<div class="overflow-hidden relative rounded-xl border-2 border-dashed transition-colors cursor-pointer aspect-[4/3] bg-surface border-border group hover:border-primary" :class="{ 'border-primary': selectedFiles.length > 0 }" @click="$refs.fileInput.click()">
+							<div class="overflow-hidden relative rounded-xl border-2 border-dashed transition-colors cursor-pointer aspect-4/3 bg-surface border-border group hover:border-primary" :class="{ 'border-primary': selectedFiles.length > 0 }" @click="$refs.fileInput.click()">
 								<input
 									type="file"
 									x-ref="fileInput"

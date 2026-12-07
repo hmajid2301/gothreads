@@ -25,7 +25,7 @@ templ Home(itemCount, outfitCount int, recentItems []components.ItemThumbData) {
 		@components.SectionLabel("Quick Actions")
 		<div class="grid grid-cols-1 gap-3 mb-6 md:grid-cols-3">
 			@quickAction("/wardrobe", "bg-primary/10 text-primary", "📷", "Upload Item", "Snap a photo or paste URL")
-			@quickAction("/outfits", "bg-accent-light text-accent-dark", "✨", "AI Suggest Outfit", "Get styled by AI")
+			@quickAction("/outfits", "bg-accent text-ink", "✨", "AI Suggest Outfit", "Get styled by AI")
 			@quickAction("/calendar", "bg-cat-outerwear text-cat-outerwear-text", "📅", "Calendar", "Plan your week")
 		</div>
 		// ──── Recent items ────

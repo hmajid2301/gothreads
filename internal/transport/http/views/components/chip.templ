@@ -15,13 +15,13 @@ templ Chip(label string) {
 }
 
 templ ChipPrimary(label string) {
-	<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-primary-light text-primary-dark">
+	<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-primary-light text-ink">
 		{ label }
 	</span>
 }
 
 templ ChipAccent(label string) {
-	<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-accent-light text-accent-dark">
+	<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-accent-light text-ink">
 		{ label }
 	</span>
 }
@@ -59,7 +59,7 @@ func categoryChipClasses(category string) string {
 // AIBadge — the little sparkle indicator for AI-detected fields.
 // Used next to form labels when the value came from Ollama analysis.
 templ AIBadge() {
-	<span class="inline-flex gap-1 items-center py-0.5 px-2 font-semibold tracking-wide uppercase rounded-full bg-accent-light text-[0.6875rem] text-accent-dark">
+	<span class="inline-flex gap-1 items-center py-0.5 px-2 font-semibold tracking-wide uppercase rounded-full bg-accent-light text-2xs text-ink">
 		<span>✨</span>
 		<span>AI</span>
 	</span>

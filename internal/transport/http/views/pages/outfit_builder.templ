@@ -65,7 +65,7 @@ templ OutfitBuilder(items []service.Item) {
 										<p class="text-sm font-medium text-text truncate" x-text="item.name"></p>
 										<p class="text-xs text-muted" x-text="item.category"></p>
 									</div>
-									<button type="button" @click="selectedItems = selectedItems.filter(i => i.id !== item.id)" class="flex justify-center items-center w-7 h-7 rounded-lg cursor-pointer hover:text-red-500 hover:bg-red-50 text-muted">✕</button>
+									<button type="button" @click="selectedItems = selectedItems.filter(i => i.id !== item.id)" class="flex justify-center items-center w-7 h-7 rounded-lg cursor-pointer text-muted hover:text-error hover:bg-surface">✕</button>
 								</div>
 							</template>
 						</div>
@@ -211,7 +211,7 @@ templ selectedItemCardInner(item service.Item, reason string) {
 			hx-delete={ fmt.Sprintf("/outfits/selected-item/%s", item.ID.String()) }
 			hx-target={ fmt.Sprintf("#item-%s", item.ID.String()) }
 			hx-swap="outerHTML"
-			class="flex justify-center items-center w-7 h-7 rounded-lg cursor-pointer hover:text-red-500 hover:bg-red-50 text-muted"
+			class="flex justify-center items-center w-7 h-7 rounded-lg cursor-pointer text-muted hover:text-error hover:bg-surface"
 		>
 			✕
 		</button>

@@ -1,0 +1,149 @@
+package views_test
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestUnitThemeTokens(t *testing.T) {
+	t.Parallel()
+
+	css := readThemeCSS(t)
+	templates := readTemplates(t)
+
+	tests := []struct {
+		name  string
+		check func(file string, lineNo int, line string) []string
+	}{
+		{
+			name: "no undefined colour tokens",
+			check: func(_ string, _ int, line string) []string {
+				var bad []string
+				for _, m := range tokenUsageRe.FindAllStringSubmatch(line, -1) {
+					prefix, name := m[1], m[2]
+					if isBuiltinUtility(prefix, name) {
+						continue
+					}
+					ns := "color"
+					if prefix == "shadow" {
+						ns = "shadow"
+					}
+					if !strings.Contains(css, fmt.Sprintf("--%s-%s:", ns, name)) {
+						bad = append(bad, fmt.Sprintf("%s-%s", prefix, name))
+					}
+				}
+				return bad
+			},
+		},
+		{
+			name: "no arbitrary values",
+			check: func(_ string, _ int, line string) []string {
+				return arbitraryValueRe.FindAllString(line, -1)
+			},
+		},
+		{
+			name: "no inline style colours",
+			check: func(_ string, _ int, line string) []string {
+				return inlineStyleRe.FindAllString(line, -1)
+			},
+		},
+		{
+			name: "no raw palette colours",
+			check: func(_ string, _ int, line string) []string {
+				return rawPaletteRe.FindAllString(line, -1)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var problems []string
+			for file, content := range templates {
+				for i, line := range strings.Split(content, "\n") {
+					if strings.HasPrefix(strings.TrimSpace(line), "//") {
+						continue
+					}
+					for _, p := range tt.check(file, i+1, line) {
+						problems = append(problems, fmt.Sprintf("%s:%d %s", file, i+1, p))
+					}
+				}
+			}
+			assert.Empty(t, problems)
+		})
+	}
+}
+
+var (
+	tokenUsageRe = regexp.MustCompile(
+		`(?:^|[\s"'{:!])(bg|text|border(?:-[trblxy])?|ring|outline|from|via|to|fill|stroke|divide|placeholder|shadow)-([a-z0-9][a-z0-9-]*)(?:/\d+)?\b`,
+	)
+	arbitraryValueRe = regexp.MustCompile(`[a-z][a-z0-9:-]*-\[[^\]]+\]`)
+	inlineStyleRe    = regexp.MustCompile(`style="[^"]*(?:shadow|color)[^"]*"`)
+	rawPaletteRe     = regexp.MustCompile(`\b(?:red|green|blue|yellow)-\d{2,3}\b`)
+
+	builtinNames = map[string]bool{
+		"white": true, "black": true, "transparent": true, "current": true, "inherit": true,
+		"left": true, "right": true, "center": true, "justify": true, "start": true, "end": true,
+		"dashed": true, "dotted": true, "solid": true, "none": true, "double": true,
+		"t": true, "b": true, "l": true, "r": true, "x": true, "y": true,
+		"ellipsis": true, "clip": true, "wrap": true, "nowrap": true, "balance": true, "pretty": true,
+		"cover": true, "contain": true, "offset": true,
+	}
+	svgStrokeAttributes = map[string]bool{"width": true, "linecap": true, "linejoin": true}
+	builtinPatterns     = regexp.MustCompile(
+		`^(?:\d+|\d*xs|sm|md|lg|\d*xl|base|gradient-to-[a-z]+|opacity-\d+|offset-\d+|inset)$`,
+	)
+)
+
+func isBuiltinUtility(_ string, name string) bool {
+	return builtinNames[name] || svgStrokeAttributes[name] || builtinPatterns.MatchString(name)
+}
+
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	require.True(t, ok)
+	return filepath.Join(filepath.Dir(file), "..", "..", "..", "..")
+}
+
+func readThemeCSS(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(repoRoot(t), "static", "css", "input.css"))
+	require.NoError(t, err)
+	return string(b)
+}
+
+func readTemplates(t *testing.T) map[string]string {
+	t.Helper()
+	root := filepath.Join(repoRoot(t), "internal", "transport", "http", "views")
+	out := map[string]string{}
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".templ") {
+			return nil
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("failed to read %s: %w", path, err)
+		}
+		rel, _ := filepath.Rel(root, path)
+		out[rel] = string(b)
+		return nil
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, out)
+	return out
+}

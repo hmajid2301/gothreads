@@ -42,17 +42,17 @@ func Toast(message string, t ToastType) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var2 = []any{"flex gap-3 items-start py-3 px-4 max-w-sm rounded-xl border-l-4 pointer-events-auto bg-card",
-			templ.KV("border-l-green-500", t == ToastSuccess),
-			templ.KV("border-l-red-500", t == ToastError),
-			templ.KV("border-l-yellow-500", t == ToastWarning),
-			templ.KV("border-l-blue-500", t == ToastInfo),
+		var templ_7745c5c3_Var2 = []any{"flex gap-3 items-start py-3 px-4 max-w-sm rounded-xl border-3 border-l-8 border-border pointer-events-auto bg-card shadow-card",
+			templ.KV("border-l-success", t == ToastSuccess),
+			templ.KV("border-l-error", t == ToastError),
+			templ.KV("border-l-warning", t == ToastWarning),
+			templ.KV("border-l-info", t == ToastInfo),
 		}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var2...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div x-data=\"{ show: true }\" x-show=\"show\" x-init=\"setTimeout(() => { show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300) }, 5000)\" style=\"box-shadow: var(--shadow-card);\" class=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div x-data=\"{ show: true }\" x-show=\"show\" x-init=\"setTimeout(() => { show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300) }, 5000)\" class=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -72,7 +72,7 @@ func Toast(message string, t ToastType) templ.Component {
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(message)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/toast.templ`, Line: 27, Col: 50}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/toast.templ`, Line: 26, Col: 50}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {

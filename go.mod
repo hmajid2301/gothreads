@@ -15,7 +15,7 @@ require (
 	github.com/go-pkgz/routegroup v1.6.3
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/gofrs/uuid/v5 v5.5.1
-	github.com/golang-jwt/jwt/v5 v5.3.1
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/jackc/pgx-gofrs-uuid v0.0.0-20230224015001-1d428863c2e2
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/mxschmitt/playwright-go v0.6100.0

@@ -103,7 +103,7 @@ func Outfits(outfits []service.Outfit) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"grid gap-4 sm:grid-cols-2 lg:grid-cols-3\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"grid gap-5 sm:grid-cols-2 lg:grid-cols-3 card-tilt\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -166,7 +166,7 @@ func outfitCard(outfit service.Outfit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" class=\"block transition-all duration-300 ease-out hover:-translate-y-1.5 group\"><div class=\"overflow-hidden rounded-2xl border-2 transition-all duration-300 ease-out border-border bg-card shadow-card group-hover:shadow-card-hover group-hover:border-primary-light\"><div class=\"p-5\"><div class=\"flex justify-between items-start mb-3\"><h3 class=\"text-lg font-semibold text-text\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" class=\"block transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 group\"><div class=\"overflow-hidden transition-all duration-200 ease-out border-3 rounded-card rounded-bl-card-tail border-border bg-card shadow-card group-hover:shadow-card-hover\"><div class=\"p-5\"><div class=\"flex justify-between items-start mb-3\"><h3 class=\"text-lg font-semibold text-text\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -264,7 +264,7 @@ func outfitCard(outfit service.Outfit) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" class=\"object-cover w-12 h-12 rounded-lg border border-border\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" class=\"object-cover w-12 h-12 rounded-lg border-2 border-border\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

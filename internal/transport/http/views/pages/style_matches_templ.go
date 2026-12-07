@@ -52,7 +52,7 @@ func StyleMatches(itemID string, matches []ai.MatchedItem) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" class=\"overflow-hidden rounded-2xl border transition-all border-border bg-card shadow-card hover:border-primary-light\"><div class=\"p-4\"><p class=\"text-sm font-medium text-text\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" class=\"overflow-hidden transition-all border-border bg-card shadow-card rounded-card border-3\"><div class=\"p-4\"><p class=\"text-sm font-medium text-text\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -11,27 +11,27 @@ templ Home(itemCount, outfitCount int, recentItems []components.ItemThumbData) {
 	@layouts.Base("Home", "home") {
 		// ──── Greeting ────
 		<div class="mb-6">
-			<h1 class="text-3xl font-bold text-text">Hey there 👋</h1>
-			<p class="mt-1 text-muted">What are you wearing today?</p>
+			<h1 class="text-text text-3xl font-bold">Hey there 👋</h1>
+			<p class="text-muted mt-1">What are you wearing today?</p>
 		</div>
 		// ──── Stats grid ────
-		<div class="grid grid-cols-2 gap-4 mb-8 md:max-w-md">
+		<div class="mb-8 grid grid-cols-2 gap-4 md:max-w-md">
 			@components.StatCard("Total Items", fmt.Sprintf("%d", itemCount), "")
 			@components.StatCard("Outfits", fmt.Sprintf("%d", outfitCount), "")
 		</div>
 		// ──── Quick actions ────
 		@components.SectionLabel("Quick Actions")
-		<div class="grid grid-cols-1 gap-4 mb-8 md:grid-cols-3">
+		<div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
 			@quickAction("/wardrobe", "📷", "Upload Item", "Snap a photo of something new")
 		</div>
 		// ──── Recent items ────
 		@components.SectionLabel("Recent Items")
 		if len(recentItems) == 0 {
-			<div class="p-8 text-center border-dashed border-3 rounded-card border-border bg-card shadow-card">
-				<p class="text-sm text-muted">Upload your first item to see it here.</p>
+			<div class="rounded-card border-border bg-card shadow-card border-3 border-dashed p-8 text-center">
+				<p class="text-muted text-sm">Upload your first item to see it here.</p>
 			</div>
 		} else {
-			<div class="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 card-tilt">
+			<div class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
 				for i, item := range recentItems {
 					@components.ItemThumb(item, i)
 				}
@@ -43,14 +43,14 @@ templ Home(itemCount, outfitCount int, recentItems []components.ItemThumbData) {
 templ quickAction(href, icon, title, subtitle string) {
 	<a
 		href={ templ.SafeURL(href) }
-		class="flex gap-4 items-center p-4 transition-all duration-200 cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 rounded-card border-border bg-card shadow-card group hover:shadow-card-hover"
+		class="rounded-card border-border bg-card shadow-card group hover:shadow-card-hover flex cursor-pointer items-center gap-4 border-3 p-4 transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5"
 	>
-		<div class="flex justify-center items-center w-12 h-12 text-xl rounded-xl border-2 transition-transform duration-200 group-hover:scale-110 border-border bg-primary text-ink">
+		<div class="border-border bg-primary text-ink flex h-12 w-12 items-center justify-center rounded-xl border-2 text-xl transition-transform duration-200 group-hover:scale-110">
 			{ icon }
 		</div>
 		<div>
-			<p class="text-sm font-semibold text-text">{ title }</p>
-			<p class="text-xs text-muted">{ subtitle }</p>
+			<p class="text-text text-sm font-semibold">{ title }</p>
+			<p class="text-muted text-xs">{ subtitle }</p>
 		</div>
 	</a>
 }

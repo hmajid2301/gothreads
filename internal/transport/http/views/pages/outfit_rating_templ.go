@@ -32,7 +32,7 @@ func OutfitRating(rating ai.OutfitRating) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"rating-result\" class=\"mt-4\"><div class=\"p-4 border-border bg-card shadow-card rounded-card border-3\"><div class=\"flex gap-4 items-start\"><div class=\"flex flex-col justify-center items-center w-16 h-16 rounded-2xl text-ink bg-primary\"><span class=\"text-2xl font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"rating-result\" class=\"mt-4\"><div class=\"border-border bg-card shadow-card rounded-card border-3 p-4\"><div class=\"flex items-start gap-4\"><div class=\"text-ink bg-primary flex h-16 w-16 flex-col items-center justify-center rounded-2xl\"><span class=\"text-2xl font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -45,7 +45,7 @@ func OutfitRating(rating ai.OutfitRating) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</span> <span class=\"text-xs\">/10</span></div><div class=\"flex-1 min-w-0\"><h3 class=\"mb-1 text-sm font-semibold text-text\">AI Outfit Rating</h3><p class=\"text-sm text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</span> <span class=\"text-xs\">/10</span></div><div class=\"min-w-0 flex-1\"><h3 class=\"text-text mb-1 text-sm font-semibold\">AI Outfit Rating</h3><p class=\"text-muted text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -58,17 +58,17 @@ func OutfitRating(rating ai.OutfitRating) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</p></div></div><div class=\"grid gap-4 mt-4 md:grid-cols-2\"><div><h4 class=\"mb-2 text-xs font-semibold tracking-wide uppercase text-secondary\">Strengths</h4>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</p></div></div><div class=\"mt-4 grid gap-4 md:grid-cols-2\"><div><h4 class=\"text-secondary mb-2 text-xs font-semibold tracking-wide uppercase\">Strengths</h4>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(rating.Strengths) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<p class=\"text-xs text-muted\">No strengths provided.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<p class=\"text-muted text-xs\">No strengths provided.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<ul class=\"space-y-1 text-sm text-text\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<ul class=\"text-text space-y-1 text-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -96,17 +96,17 @@ func OutfitRating(rating ai.OutfitRating) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div><div><h4 class=\"mb-2 text-xs font-semibold tracking-wide uppercase text-primary\">Improvements</h4>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div><div><h4 class=\"text-primary mb-2 text-xs font-semibold tracking-wide uppercase\">Improvements</h4>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(rating.Improvements) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"text-xs text-muted\">No improvements provided.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"text-muted text-xs\">No improvements provided.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<ul class=\"space-y-1 text-sm text-text\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<ul class=\"text-text space-y-1 text-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -159,7 +159,7 @@ func OutfitRatingError(message string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<div id=\"rating-result\" class=\"mt-4\"><div class=\"p-4 rounded-xl border-2 border-border bg-surface\"><h3 class=\"mb-2 text-sm font-semibold text-text\">AI Outfit Rating</h3><p class=\"text-xs text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<div id=\"rating-result\" class=\"mt-4\"><div class=\"border-border bg-surface rounded-xl border-2 p-4\"><h3 class=\"text-text mb-2 text-sm font-semibold\">AI Outfit Rating</h3><p class=\"text-muted text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -21,7 +21,7 @@ import templruntime "github.com/a-h/templ/runtime"
 // (e.g. Home) `filter` is undefined and the card always shows.
 //
 // Usage:
-//   <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 card-tilt">
+//   <div class="card-tilt grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 //     for i, item := range items { @components.ItemThumb(item, i) }
 //   </div>
 
@@ -78,7 +78,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" x-show=\"typeof filter === 'undefined' || filter === 'all' || filter === $el.dataset.category\" x-cloak class=\"block overflow-hidden relative transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 border-3 group rounded-card rounded-bl-card-tail border-border bg-card shadow-card hover:shadow-card-hover\"><div class=\"overflow-hidden relative w-full aspect-3/4 border-b-3 border-border bg-surface\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" x-show=\"typeof filter === 'undefined' || filter === 'all' || filter === $el.dataset.category\" x-cloak class=\"group rounded-card border-border bg-card shadow-card hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1\"><div class=\"border-border bg-surface relative aspect-3/4 w-full overflow-hidden border-b-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -109,12 +109,12 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" loading=\"lazy\" class=\"object-cover w-full h-full transition-transform duration-500 ease-out group-hover:scale-105\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" loading=\"lazy\" class=\"h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div class=\"flex flex-col gap-2 justify-center items-center w-full h-full\"><span class=\"text-5xl transition-transform duration-300 group-hover:scale-110\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div class=\"flex h-full w-full flex-col items-center justify-center gap-2\"><span class=\"text-5xl transition-transform duration-300 group-hover:scale-110\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -127,7 +127,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</span> <span class=\"text-xs text-muted\">No photo yet</span></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</span> <span class=\"text-muted text-xs\">No photo yet</span></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -138,12 +138,12 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if item.WearCount >= item.MaxWears {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"inline-flex items-center py-0.5 px-2 font-bold rounded-full border-2 shadow-sm text-2xs border-border bg-accent text-ink\">wash me!</span>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"text-2xs border-border bg-accent text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm\">wash me!</span>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"inline-flex items-center py-0.5 px-2 font-semibold rounded-full border-2 shadow-sm text-2xs border-border bg-card text-text\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"text-2xs border-border bg-card text-text inline-flex items-center rounded-full border-2 px-2 py-0.5 font-semibold shadow-sm\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -179,7 +179,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div><div class=\"flex flex-col gap-2 items-start p-3\"><div class=\"w-full min-w-0\"><p class=\"text-sm font-semibold truncate text-text\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div><div class=\"flex flex-col items-start gap-2 p-3\"><div class=\"w-full min-w-0\"><p class=\"text-text truncate text-sm font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -197,7 +197,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if item.Brand != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<p class=\"mt-0.5 text-xs truncate text-muted\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<p class=\"text-muted mt-0.5 truncate text-xs\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

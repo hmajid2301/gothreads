@@ -35,7 +35,7 @@ func Chip(label string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-medium rounded-full border-2 border-border bg-card text-text\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<span class=\"border-border bg-card text-text inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-medium\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -73,7 +73,7 @@ func ChipPrimary(label string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-primary-light text-ink\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"border-border bg-primary-light text-ink inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -111,7 +111,7 @@ func ChipAccent(label string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-accent-light text-ink\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"border-border bg-accent-light text-ink inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -247,7 +247,7 @@ func AIBadge() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"inline-flex gap-1 items-center py-0.5 px-2 font-semibold tracking-wide uppercase rounded-full border-2 border-border bg-accent text-2xs text-ink\"><span>✨</span> <span>AI</span></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"border-border bg-accent text-2xs text-ink inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 font-semibold tracking-wide uppercase\"><span>✨</span> <span>AI</span></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -275,7 +275,7 @@ func WearBadge(count, max int) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if count >= max {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-card text-wear-overdue\">🧺 Laundry time · ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"border-border bg-card text-wear-overdue inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold\">🧺 Laundry time · ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -306,7 +306,7 @@ func WearBadge(count, max int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else if count*10 >= max*5 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-card text-wear-due\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"border-border bg-card text-wear-due inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -337,7 +337,7 @@ func WearBadge(count, max int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-card text-wear-fresh\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"border-border bg-card text-wear-fresh inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -15,10 +15,10 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 			@item-uploads-queued.window="showUpload = false; selectedFiles.forEach(f => URL.revokeObjectURL(f.url)); selectedFiles = []; activeIndex = 0; if ($refs.fileInput) { $refs.fileInput.value = '' }"
 		>
 			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>
-			<header class="flex flex-wrap gap-4 justify-between items-center mb-6">
-				<div class="flex gap-3 items-center">
-					<h1 class="text-3xl font-bold md:text-4xl text-text">My closet</h1>
-					<span class="inline-flex items-center py-1 px-3 text-sm font-bold rounded-full shadow-sm -rotate-6 border-3 border-border bg-accent text-ink">
+			<header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+				<div class="flex items-center gap-3">
+					<h1 class="text-text text-3xl font-bold md:text-4xl">My closet</h1>
+					<span class="border-border bg-accent text-ink inline-flex -rotate-6 items-center rounded-full border-3 px-3 py-1 text-sm font-bold shadow-sm">
 						if len(items) == 1 {
 							1 item
 						} else {
@@ -26,11 +26,11 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 						}
 					</span>
 				</div>
-				<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="hidden gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer md:inline-flex hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 border-3 rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
+				<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden cursor-pointer items-center justify-center gap-2 border-3 px-6 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:inline-flex">
 					+ Add Item
 				</button>
 			</header>
-			<div class="flex overflow-x-auto gap-2 pt-1 pb-2 mb-6 scrollbar-hide">
+			<div class="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pt-1 pb-2">
 				@filterChip("all", "All")
 				@filterChip("Tops", "Tops")
 				@filterChip("Bottoms", "Bottoms")
@@ -46,13 +46,13 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 						"Your wardrobe is empty",
 						"Upload your first piece. Snap a photo or paste a product URL.",
 					) {
-						<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="py-2.5 px-5 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 text-ink bg-primary border-3 border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
+						<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
 							📷 Upload First Item
 						</button>
 					}
 				}
 			</div>
-			<div id="wardrobe-grid" class="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 card-tilt">
+			<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 				for i, item := range items {
 					@components.ItemThumb(components.ItemThumbData{
 						ID:        item.ID.String(),
@@ -74,18 +74,18 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 				x-transition:leave="transition ease-in duration-150"
 				x-transition:leave-start="opacity-100"
 				x-transition:leave-end="opacity-0"
-				class="flex fixed inset-0 z-50 justify-center items-center p-4 md:p-8 bg-black/50 backdrop-blur-sm"
+				class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm md:p-8"
 				@click="showUpload = false"
 			>
-				<div class="overflow-y-auto w-full max-w-2xl border-3 max-h-11/12 rounded-card bg-card border-border shadow-raised" @click.stop @keydown.escape.window="showUpload = false">
-					<div class="flex sticky top-0 z-10 justify-between items-center p-5 border-b-3 border-border bg-card">
-						<h2 class="text-lg font-semibold text-text">Add to Wardrobe</h2>
-						<button @click="showUpload = false" class="flex justify-center items-center w-8 h-8 rounded-lg cursor-pointer text-muted hover:text-text hover:bg-surface">✕</button>
+				<div class="rounded-card bg-card border-border shadow-raised max-h-11/12 w-full max-w-2xl overflow-y-auto border-3" @click.stop @keydown.escape.window="showUpload = false">
+					<div class="border-border bg-card sticky top-0 z-10 flex items-center justify-between border-b-3 p-5">
+						<h2 class="text-text text-lg font-semibold">Add to Wardrobe</h2>
+						<button @click="showUpload = false" class="text-muted hover:text-text hover:bg-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg">✕</button>
 					</div>
 					<form id="upload-form" hx-post="/items/upload" hx-encoding="multipart/form-data" hx-target="#upload-modal-result" hx-swap="innerHTML" hx-indicator="#upload-modal-spinner" hx-ext="ignore:json-enc" class="p-5">
 						<div class="mb-6">
-							<label class="block mb-2 text-xs font-medium text-muted">Photos</label>
-							<div class="overflow-hidden relative rounded-xl border-2 border-dashed transition-colors cursor-pointer aspect-4/3 bg-surface border-border group hover:border-primary" :class="{ 'border-primary': selectedFiles.length > 0 }" @click="$refs.fileInput.click()">
+							<label class="text-muted mb-2 block text-xs font-medium">Photos</label>
+							<div class="bg-surface border-border group hover:border-primary relative aspect-4/3 cursor-pointer overflow-hidden rounded-xl border-2 border-dashed transition-colors" :class="{ 'border-primary': selectedFiles.length > 0 }" @click="$refs.fileInput.click()">
 								<input
 									type="file"
 									x-ref="fileInput"
@@ -97,54 +97,54 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 									@change="selectedFiles = Array.from($event.target.files).map(f => ({ name: f.name, url: URL.createObjectURL(f), file: f })); activeIndex = 0"
 								/>
 								<template x-if="selectedFiles.length === 0">
-									<div class="flex flex-col justify-center items-center w-full h-full">
+									<div class="flex h-full w-full flex-col items-center justify-center">
 										<p class="mb-2 text-4xl">📸</p>
-										<p class="text-sm font-medium text-text">Tap to add photos</p>
-										<p class="mt-1 text-xs text-muted">Select one or more images for AI analysis</p>
+										<p class="text-text text-sm font-medium">Tap to add photos</p>
+										<p class="text-muted mt-1 text-xs">Select one or more images for AI analysis</p>
 									</div>
 								</template>
 								<template x-if="selectedFiles.length > 0">
-									<div class="flex flex-col w-full h-full">
-										<div class="flex flex-1 justify-center items-center p-2 min-h-0">
-											<img :src="selectedFiles[activeIndex].url" class="object-contain max-w-full max-h-full rounded-lg"/>
+									<div class="flex h-full w-full flex-col">
+										<div class="flex min-h-0 flex-1 items-center justify-center p-2">
+											<img :src="selectedFiles[activeIndex].url" class="max-h-full max-w-full rounded-lg object-contain"/>
 										</div>
-										<div class="flex overflow-x-auto gap-1.5 p-2 border-t shrink-0 border-border/50" x-show="selectedFiles.length > 1">
+										<div class="border-border/50 flex shrink-0 gap-1.5 overflow-x-auto border-t p-2" x-show="selectedFiles.length > 1">
 											<template x-for="(f, i) in selectedFiles" :key="f.name">
-												<div class="relative cursor-pointer shrink-0" @click.stop="activeIndex = i">
-													<img :src="f.url" :alt="f.name" class="object-cover w-14 h-14 rounded-lg border-2 border-border" :class="{ 'border-primary ring-1 ring-primary': i === activeIndex }"/>
+												<div class="relative shrink-0 cursor-pointer" @click.stop="activeIndex = i">
+													<img :src="f.url" :alt="f.name" class="border-border h-14 w-14 rounded-lg border-2 object-cover" :class="{ 'border-primary ring-1 ring-primary': i === activeIndex }"/>
 												</div>
 											</template>
 										</div>
 									</div>
 								</template>
-								<div class="absolute inset-x-0 right-0 bottom-0 left-0 p-3 text-xs font-medium text-white rounded-b-xl pointer-events-none bg-black/40" x-show="selectedFiles.length > 0" x-text="selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} photos selected`"></div>
+								<div class="pointer-events-none absolute inset-x-0 right-0 bottom-0 left-0 rounded-b-xl bg-black/40 p-3 text-xs font-medium text-white" x-show="selectedFiles.length > 0" x-text="selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} photos selected`"></div>
 							</div>
 						</div>
-						<div id="upload-modal-spinner" class="py-4 text-center htmx-indicator">
-							<svg class="inline w-5 h-5 animate-spin text-primary" viewBox="0 0 24 24" fill="none">
+						<div id="upload-modal-spinner" class="htmx-indicator py-4 text-center">
+							<svg class="text-primary inline h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none">
 								<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
 								<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
 							</svg>
-							<p class="mt-1 text-sm text-muted">Uploading and queuing...</p>
+							<p class="text-muted mt-1 text-sm">Uploading and queuing...</p>
 						</div>
 						<div id="upload-modal-result"></div>
-						<div class="flex flex-col gap-3 mt-6">
+						<div class="mt-6 flex flex-col gap-3">
 							<div class="flex gap-3">
-								<button type="submit" class="flex-1 py-3 px-5 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 text-ink bg-primary border-3 border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
+								<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
 									AI Analyse
 								</button>
-								<button type="submit" formaction="/items/manual" class="flex-1 py-3 px-5 text-sm font-medium shadow-sm transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 border-border rounded-btn bg-card text-text hover:shadow-btn">
+								<button type="submit" formaction="/items/manual" class="border-border rounded-btn bg-card text-text hover:shadow-btn flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 									Quick Add
 								</button>
 							</div>
-							<button type="button" @click="showUpload = false" class="py-2.5 text-sm font-medium text-muted hover:text-text">
+							<button type="button" @click="showUpload = false" class="text-muted hover:text-text py-2.5 text-sm font-medium">
 								Cancel
 							</button>
 						</div>
 					</form>
 				</div>
 			</div>
-			<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" aria-label="Add item" class="flex fixed right-5 bottom-24 z-30 justify-center items-center w-14 h-14 text-2xl font-bold rounded-full transition-all duration-150 ease-out cursor-pointer md:hidden hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 border-3 bg-primary text-ink border-border shadow-fab hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
+			<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" aria-label="Add item" class="bg-primary text-ink border-border shadow-fab hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active fixed right-5 bottom-24 z-30 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-3 text-2xl font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:hidden">
 				+
 			</button>
 			if len(uploads) > 0 {
@@ -160,7 +160,7 @@ templ filterChip(value, label string) {
 	<button
 		@click={ "filter = '" + value + "'" }
 		:class={ "filter === '" + value + "' ? 'bg-text text-canvas shadow-sm' : 'bg-card text-text hover:bg-surface'" }
-		class="flex-shrink-0 py-1.5 px-4 text-sm font-semibold rounded-full border-2 transition-all duration-150 cursor-pointer border-border"
+		class="border-border flex-shrink-0 cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 	>
 		{ label }
 	</button>

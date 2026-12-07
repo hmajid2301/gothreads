@@ -21,40 +21,40 @@ templ Base(title string, activePage string) {
 				})();
 			</script>
 		</head>
-		<body hx-boost="true" hx-ext="json-enc" class="min-h-screen font-sans antialiased bg-canvas text-text">
+		<body hx-boost="true" hx-ext="json-enc" class="bg-canvas text-text min-h-screen font-sans antialiased">
 			// ──── Desktop top nav ────
-			<header class="hidden fixed top-0 right-0 left-0 z-40 items-center px-6 h-16 md:flex border-b-3 border-border bg-card">
+			<header class="border-border bg-card fixed top-0 right-0 left-0 z-40 hidden h-16 items-center border-b-3 px-6 md:flex">
 				// Logo chip
-				<a href="/" class="inline-flex items-center py-1 px-3 mr-8 text-lg font-bold rounded-full shadow-sm border-3 border-border bg-primary text-ink">
+				<a href="/" class="border-border bg-primary text-ink mr-8 inline-flex items-center rounded-full border-3 px-3 py-1 text-lg font-bold shadow-sm">
 					go threads
 				</a>
 				// Nav links — active gets a mint pill
-				<nav class="flex gap-2 items-center">
+				<nav class="flex items-center gap-2">
 					@navLink("/", "home", activePage, "Home")
 					@navLink("/wardrobe", "wardrobe", activePage, "Wardrobe")
 					@navLink("/outfits", "outfits", activePage, "Outfits")
 				</nav>
 				<div class="flex-1"></div>
 				// Right side actions
-				<div class="flex gap-2 items-center">
-					<button @click="dark = !dark" class="flex justify-center items-center w-9 h-9 rounded-full border-2 transition-colors cursor-pointer border-border bg-card hover:bg-surface" title="Toggle theme">
+				<div class="flex items-center gap-2">
+					<button @click="dark = !dark" class="border-border bg-card hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 transition-colors" title="Toggle theme">
 						<span x-text="dark ? '☀️' : '🌙'"></span>
 					</button>
-					<a href="/logout" class="ml-2 text-sm font-medium transition-colors text-muted hover:text-text">Logout</a>
+					<a href="/logout" class="text-muted hover:text-text ml-2 text-sm font-medium transition-colors">Logout</a>
 				</div>
 			</header>
 			// ──── Main content ────
-			<main class="py-6 px-4 pb-24 mx-auto max-w-6xl md:pt-24 md:pb-8">
+			<main class="mx-auto max-w-6xl px-4 py-6 pb-24 md:pt-24 md:pb-8">
 				{ children... }
 			</main>
 			// ──── Mobile bottom tabs — text-only pills, active is orange ────
-			<nav class="flex fixed right-0 bottom-0 left-0 z-40 gap-2 justify-around items-center px-3 pt-2 pb-3 md:hidden border-t-3 border-border bg-card">
+			<nav class="border-border bg-card fixed right-0 bottom-0 left-0 z-40 flex items-center justify-around gap-2 border-t-3 px-3 pt-2 pb-3 md:hidden">
 				@mobileNavItem("/", "home", activePage, "Home")
 				@mobileNavItem("/wardrobe", "wardrobe", activePage, "Wardrobe")
 				@mobileNavItem("/outfits", "outfits", activePage, "Outfits")
 			</nav>
 			// ──── Toast container ────
-			<div id="toast-container" class="flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4"></div>
+			<div id="toast-container" class="pointer-events-none fixed right-4 bottom-24 z-50 flex flex-col gap-2 md:bottom-4"></div>
 			<script src="https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js"></script>
 			<script src="https://unpkg.com/htmx-ext-json-enc@2.0.3/json-enc.js"></script>
 			<script src="https://unpkg.com/htmx-ext-sse@2.2.4/sse.js"></script>

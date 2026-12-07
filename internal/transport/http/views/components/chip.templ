@@ -9,19 +9,19 @@ package components
 //   @components.AIBadge()   // the little sparkle for AI-detected fields
 //   @components.WearBadge(3, 5)  // "3/5 wears" — colors shift as you approach laundry
 templ Chip(label string) {
-	<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-medium rounded-full border-2 border-border bg-card text-text">
+	<span class="border-border bg-card text-text inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-medium">
 		{ label }
 	</span>
 }
 
 templ ChipPrimary(label string) {
-	<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-primary-light text-ink">
+	<span class="border-border bg-primary-light text-ink inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold">
 		{ label }
 	</span>
 }
 
 templ ChipAccent(label string) {
-	<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-accent-light text-ink">
+	<span class="border-border bg-accent-light text-ink inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold">
 		{ label }
 	</span>
 }
@@ -59,7 +59,7 @@ func categoryChipClasses(category string) string {
 // AIBadge — the little sparkle indicator for AI-detected fields.
 // Used next to form labels when the value came from AI analysis.
 templ AIBadge() {
-	<span class="inline-flex gap-1 items-center py-0.5 px-2 font-semibold tracking-wide uppercase rounded-full border-2 border-border bg-accent text-2xs text-ink">
+	<span class="border-border bg-accent text-2xs text-ink inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 font-semibold tracking-wide uppercase">
 		<span>✨</span>
 		<span>AI</span>
 	</span>
@@ -69,15 +69,15 @@ templ AIBadge() {
 // Fresh (green) when <50%, due (ochre) 50-90%, overdue (red) at 100%+.
 templ WearBadge(count, max int) {
 	if count >= max {
-		<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-card text-wear-overdue">
+		<span class="border-border bg-card text-wear-overdue inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold">
 			🧺 Laundry time · { countFmt(count) }/{ countFmt(max) }
 		</span>
 	} else if count*10 >= max*5 {
-		<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-card text-wear-due">
+		<span class="border-border bg-card text-wear-due inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold">
 			{ countFmt(count) }/{ countFmt(max) } wears
 		</span>
 	} else {
-		<span class="inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-card text-wear-fresh">
+		<span class="border-border bg-card text-wear-fresh inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold">
 			{ countFmt(count) }/{ countFmt(max) } wears
 		</span>
 	}

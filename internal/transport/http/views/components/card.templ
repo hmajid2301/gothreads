@@ -12,33 +12,33 @@ package components
 //   @components.CardInteractive() {...}  — hover lifts + grows shadow
 //   @components.CardRaised() {...}        — bigger shadow, for modals / hero
 templ Card() {
-	<div class="p-6 transition-all duration-200 ease-out border-3 rounded-card border-border bg-card shadow-card">
+	<div class="rounded-card border-border bg-card shadow-card border-3 p-6 transition-all duration-200 ease-out">
 		{ children... }
 	</div>
 }
 
 templ CardInteractive() {
-	<div class="p-6 transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 rounded-card border-border bg-card shadow-card hover:shadow-card-hover">
+	<div class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover border-3 p-6 transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 		{ children... }
 	</div>
 }
 
 templ CardRaised() {
-	<div class="p-8 border-3 rounded-card border-border bg-card shadow-raised">
+	<div class="rounded-card border-border bg-card shadow-raised border-3 p-8">
 		{ children... }
 	</div>
 }
 
 // SuccessCard shows a styled success message after item upload.
 templ SuccessCard(title, message, icon string) {
-	<div class="p-6 rounded-2xl border-3 border-border bg-secondary text-ink shadow-card">
-		<div class="flex gap-4 items-center">
-			<div class="flex justify-center items-center w-12 h-12 text-2xl rounded-xl border-2 bg-card text-ink border-border">
+	<div class="border-border bg-secondary text-ink shadow-card rounded-2xl border-3 p-6">
+		<div class="flex items-center gap-4">
+			<div class="bg-card text-ink border-border flex h-12 w-12 items-center justify-center rounded-xl border-2 text-2xl">
 				{ icon }
 			</div>
 			<div>
-				<p class="text-lg font-semibold text-ink">{ title }</p>
-				<p class="text-sm text-ink">{ message }</p>
+				<p class="text-ink text-lg font-semibold">{ title }</p>
+				<p class="text-ink text-sm">{ message }</p>
 			</div>
 		</div>
 	</div>

@@ -53,7 +53,7 @@ func TestIntegrationStore_MigrationStateSeeded(t *testing.T) {
 		versions = append(versions, version)
 	}
 	require.NoError(t, rows.Err())
-	require.Equal(t, []int64{1, 2, 3, 4, 5, 6}, versions)
+	require.Equal(t, []int64{1, 2, 3, 4, 5, 6, 7, 8}, versions)
 }
 
 func TestIntegrationStore_MigrationMatchesRiverMigrator(t *testing.T) {

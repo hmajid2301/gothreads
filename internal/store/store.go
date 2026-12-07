@@ -35,19 +35,23 @@ func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input serv
 }
 
 func (s *ItemStore) GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error) {
-	item, err := s.queries.GetItem(ctx, itemID)
+	row, err := s.queries.GetItem(ctx, itemID)
 	if err != nil {
 		return service.Item{}, mapNotFound(err)
 	}
-	return toItem(item), nil
+	return toItemWithThreshold(row.Item, row.LaundryThreshold), nil
 }
 
 func (s *ItemStore) ListItems(ctx context.Context) ([]service.Item, error) {
-	items, err := s.queries.ListItems(ctx)
+	rows, err := s.queries.ListItems(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return toItems(items), nil
+	items := make([]service.Item, len(rows))
+	for i, row := range rows {
+		items[i] = toItemWithThreshold(row.Item, row.LaundryThreshold)
+	}
+	return items, nil
 }
 
 func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error) {

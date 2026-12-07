@@ -62,6 +62,7 @@ templ ItemDetail(item service.Item) {
 							<p class="mt-1 text-lg font-bold">{ orDash(item.Size) }</p>
 						</div>
 					</div>
+					@LaundryStatus(item.ID.String(), item.Laundry, false)
 					// Actions
 					<div class="flex flex-wrap gap-3">
 						// Alpine supplies the browser's local date so late-night wears land on the right day.
@@ -114,4 +115,30 @@ templ WearCount(count int, oob bool) {
 			{ fmt.Sprintf("%d times", count) }
 		}
 	</p>
+}
+
+// LaundryStatus shows wears since the last wash against the owner's threshold,
+// with a button to reset it. oob swaps it in after logging a wear or a wash.
+templ LaundryStatus(itemID string, laundry service.Laundry, oob bool) {
+	<div
+		id="laundry-status"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="flex flex-wrap items-center gap-3"
+	>
+		if laundry.Threshold > 0 {
+			@components.WearBadge(laundry.WearsSinceWash, laundry.Threshold)
+		}
+		if laundry.WearsSinceWash > 0 {
+			<button
+				type="button"
+				hx-post={ "/items/" + itemID + "/wash" }
+				hx-swap="none"
+				class="rounded-btn border-border bg-secondary text-ink hover:shadow-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold shadow-sm transition-all duration-150 ease-out"
+			>
+				🫧 Mark washed
+			</button>
+		}
+	</div>
 }

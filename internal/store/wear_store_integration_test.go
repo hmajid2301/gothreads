@@ -91,6 +91,69 @@ func TestIntegrationWearStore_CreateWearEventIncrementsCount(t *testing.T) {
 	got, err := env.items.GetItem(ctx, item.ID)
 	require.NoError(t, err)
 	assert.Equal(t, 3, got.WearCount)
+	assert.Equal(t, service.Laundry{WearsSinceWash: 3, Threshold: 5}, got.Laundry)
+}
+
+func TestIntegrationWearStore_MarkItemWashed(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+
+	_, err := env.pool.Exec(t.Context(), `UPDATE users SET laundry_threshold = 2 WHERE id = $1`, userID)
+	require.NoError(t, err)
+
+	for range 2 {
+		event, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{
+			ItemID: item.ID,
+			WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+			Source: service.WearSourceManual,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, 2, event.Laundry.Threshold)
+	}
+
+	listed, err := env.items.ListItems(ctx)
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.True(t, listed[0].Laundry.NeedsWash())
+
+	laundry, err := env.wear.MarkItemWashed(ctx, item.ID)
+	require.NoError(t, err)
+	assert.Equal(t, service.Laundry{WearsSinceWash: 0, Threshold: 2}, laundry)
+
+	got, err := env.items.GetItem(ctx, item.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 2, got.WearCount, "lifetime wear count survives a wash")
+	assert.Equal(t, 0, got.Laundry.WearsSinceWash)
+}
+
+func TestIntegrationWearStore_MarkItemWashedOtherUsersItem(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	ownerID := createUser(t, env.pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	item := createItem(t, ownerCtx, env.items, ownerID)
+
+	tests := []struct {
+		name   string
+		itemID uuid.UUID
+	}{
+		{name: "item owned by another user", itemID: item.ID},
+		{name: "item does not exist", itemID: uuid.Must(uuid.NewV7())},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			strangerCtx := authContext(t.Context(), createUser(t, env.pool))
+
+			_, err := env.wear.MarkItemWashed(strangerCtx, tt.itemID)
+			require.ErrorIs(t, err, service.ErrNotFound)
+		})
+	}
 }
 
 func TestIntegrationWearStore_CreateWearEventOtherUsersItem(t *testing.T) {

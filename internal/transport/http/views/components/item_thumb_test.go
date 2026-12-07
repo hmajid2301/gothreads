@@ -69,10 +69,32 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
+			name: "wear sticker hidden before first wear",
+			modify: func(d *components.ItemThumbData) {
+				d.LaundryThreshold = 5
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.NotContains(t, html, "0/5")
+			},
+		},
+		{
+			name: "wear count sticker when worn",
+			modify: func(d *components.ItemThumbData) {
+				d.WearsSinceWash = 2
+				d.LaundryThreshold = 5
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, "2/5")
+				assert.NotContains(t, html, "wash me")
+			},
+		},
+		{
 			name: "wash sticker when due",
 			modify: func(d *components.ItemThumbData) {
-				d.WearCount = 3
-				d.MaxWears = 3
+				d.WearsSinceWash = 3
+				d.LaundryThreshold = 3
 			},
 			check: func(t *testing.T, html string) {
 				t.Helper()

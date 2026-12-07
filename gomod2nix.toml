@@ -2,8 +2,8 @@ schema = 3
 
 [mod]
   [mod.'github.com/a-h/templ']
-    version = 'v0.3.1001'
-    hash = 'sha256-OkQlS/HNZqBo+W60UHPl977ZN+C08eCNJyZcF7JLcL4='
+    version = 'v0.3.1118'
+    hash = 'sha256-tq1WsUicSQkY89oFrrwphrtEzjsHDpMgF73pfD6Ixks='
 
   [mod.'github.com/aarol/reload']
     version = 'v1.2.2'
@@ -98,8 +98,8 @@ schema = 3
     hash = 'sha256-pSeMTPvSkxlthh65LjNYYhPLvCZDkBgVgAGYWW0Aguo='
 
   [mod.'github.com/fsnotify/fsnotify']
-    version = 'v1.9.0'
-    hash = 'sha256-WtpE1N6dpHwEvIub7Xp/CrWm0fd6PX7MKA4PV44rp2g='
+    version = 'v1.10.1'
+    hash = 'sha256-6LBLgsh4nKkMpgRKVsYFEaGDSU1fncBcWVSjKBdfgjU='
 
   [mod.'github.com/gabriel-vasile/mimetype']
     version = 'v1.4.16'
@@ -274,12 +274,12 @@ schema = 3
     hash = 'sha256-evS7WkMrpgonmTcqtWFpC5rSKZN8O+vnAhNUs1MS9kw='
 
   [mod.'golang.org/x/sync']
-    version = 'v0.24.0'
-    hash = 'sha256-gViyLpsZFBKTEUtK6Li3m6plz5J/VCAcpTLymQVRpj4='
+    version = 'v0.25.0'
+    hash = 'sha256-exsN7AZ9kxJ+V5TK5XewgUVKAu3L0FqmNe95mlPMMSI='
 
   [mod.'golang.org/x/sys']
-    version = 'v0.49.0'
-    hash = 'sha256-/1S3yy3in72ygZT1CKymvOzJZqCMYiGSqZDfvSyB3LI='
+    version = 'v0.50.0'
+    hash = 'sha256-3T1I5T5pgbQBxRhN9Q2Ajvsy1kJW9WM/uddR9cOUVNA='
 
   [mod.'golang.org/x/text']
     version = 'v0.43.0'

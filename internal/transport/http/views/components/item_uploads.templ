@@ -10,7 +10,7 @@ templ ItemUploadQueuePanel(uploads []service.ItemUpload) {
 	<div
 		id="item-upload-queue-panel"
 		x-data="{ minimized: false }"
-		class="flex overflow-hidden fixed right-4 bottom-4 z-40 flex-col w-80 rounded-2xl border shadow-lg sm:right-6 sm:bottom-6 bg-card border-border"
+		class="bg-card border-border fixed right-4 bottom-4 z-40 flex w-80 flex-col overflow-hidden rounded-2xl border shadow-lg sm:right-6 sm:bottom-6"
 		x-transition:enter="transition ease-out duration-200"
 		x-transition:enter-start="translate-y-4 opacity-0"
 		x-transition:enter-end="translate-y-0 opacity-100"
@@ -18,18 +18,18 @@ templ ItemUploadQueuePanel(uploads []service.ItemUpload) {
 		x-transition:leave-start="translate-y-0 opacity-100"
 		x-transition:leave-end="translate-y-4 opacity-0"
 	>
-		<div class="flex justify-between items-center py-3 px-4 border-b border-border bg-primary/5">
-			<div class="flex gap-2 items-center">
-				<span class="text-sm font-semibold text-text">Uploads</span>
-				<span class="inline-flex justify-center items-center py-0.5 px-2 font-bold text-white rounded-full text-[0.65rem] bg-primary" x-text={ fmt.Sprintf("len(uploads)") }>{ len(uploads) }</span>
+		<div class="border-border bg-primary/5 flex items-center justify-between border-b px-4 py-3">
+			<div class="flex items-center gap-2">
+				<span class="text-text text-sm font-semibold">Uploads</span>
+				<span class="bg-primary inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[0.65rem] font-bold text-white" x-text={ fmt.Sprintf("len(uploads)") }>{ len(uploads) }</span>
 			</div>
-			<button @click="minimized = !minimized" class="flex justify-center items-center w-7 h-7 rounded-lg transition-colors cursor-pointer text-muted hover:text-text hover:bg-surface">
-				<svg x-show="minimized" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path></svg>
-				<svg x-show="!minimized" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+			<button @click="minimized = !minimized" class="text-muted hover:text-text hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors">
+				<svg x-show="minimized" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path></svg>
+				<svg x-show="!minimized" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
 			</button>
 		</div>
 		<div x-show="!minimized" x-collapse>
-			<div class="overflow-y-auto max-h-64 divide-y divide-border">
+			<div class="divide-border max-h-64 divide-y overflow-y-auto">
 				for _, upload := range uploads {
 					@ItemUploadRow(upload)
 				}
@@ -43,20 +43,20 @@ templ ItemUploadQueuePanelOOB(uploads []service.ItemUpload) {
 		id="item-upload-queue-panel"
 		hx-swap-oob="outerHTML"
 		x-data="{ minimized: false }"
-		class="flex overflow-hidden fixed right-4 bottom-4 z-40 flex-col w-80 rounded-2xl border shadow-lg sm:right-6 sm:bottom-6 bg-card border-border"
+		class="bg-card border-border fixed right-4 bottom-4 z-40 flex w-80 flex-col overflow-hidden rounded-2xl border shadow-lg sm:right-6 sm:bottom-6"
 	>
-		<div class="flex justify-between items-center py-3 px-4 border-b border-border bg-primary/5">
-			<div class="flex gap-2 items-center">
-				<span class="text-sm font-semibold text-text">Uploads</span>
-				<span class="inline-flex justify-center items-center py-0.5 px-2 font-bold text-white rounded-full text-[0.65rem] bg-primary">{ len(uploads) }</span>
+		<div class="border-border bg-primary/5 flex items-center justify-between border-b px-4 py-3">
+			<div class="flex items-center gap-2">
+				<span class="text-text text-sm font-semibold">Uploads</span>
+				<span class="bg-primary inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[0.65rem] font-bold text-white">{ len(uploads) }</span>
 			</div>
-			<button @click="minimized = !minimized" class="flex justify-center items-center w-7 h-7 rounded-lg transition-colors cursor-pointer text-muted hover:text-text hover:bg-surface">
-				<svg x-show="minimized" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path></svg>
-				<svg x-show="!minimized" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+			<button @click="minimized = !minimized" class="text-muted hover:text-text hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors">
+				<svg x-show="minimized" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"></path></svg>
+				<svg x-show="!minimized" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
 			</button>
 		</div>
 		<div x-show="!minimized" x-collapse>
-			<div class="overflow-y-auto max-h-64 divide-y divide-border">
+			<div class="divide-border max-h-64 divide-y overflow-y-auto">
 				for _, upload := range uploads {
 					@ItemUploadRow(upload)
 				}
@@ -66,24 +66,24 @@ templ ItemUploadQueuePanelOOB(uploads []service.ItemUpload) {
 }
 
 templ ItemUploadRow(upload service.ItemUpload) {
-	<div id={ fmt.Sprintf("item-upload-%s", upload.ID.String()) } class="flex gap-3 items-start py-3 px-4">
+	<div id={ fmt.Sprintf("item-upload-%s", upload.ID.String()) } class="flex items-start gap-3 px-4 py-3">
 		<div class={ "flex shrink-0 justify-center items-center mt-0.5 w-8 h-8 rounded-full text-sm", statusBadgeClass(upload.Status) }>
 			{ statusEmoji(upload.Status) }
 		</div>
-		<div class="flex-1 min-w-0">
-			<div class="flex gap-2 items-center">
-				<p class="text-sm font-medium truncate text-text">{ upload.SourceFilename }</p>
+		<div class="min-w-0 flex-1">
+			<div class="flex items-center gap-2">
+				<p class="text-text truncate text-sm font-medium">{ upload.SourceFilename }</p>
 				<span class={ "inline-flex rounded-full px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide", statusPillClass(upload.Status) }>{ string(upload.Status) }</span>
 			</div>
 			if upload.CreatedItem != nil {
-				<p class="mt-0.5 text-xs text-muted">
+				<p class="text-muted mt-0.5 text-xs">
 					Created
-					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", upload.CreatedItem.ID.String())) } class="font-medium hover:underline text-primary">{ upload.CreatedItem.Name }</a>
+					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", upload.CreatedItem.ID.String())) } class="text-primary font-medium hover:underline">{ upload.CreatedItem.Name }</a>
 				</p>
 			} else if upload.ErrorMessage != "" {
-				<p class="mt-0.5 text-xs text-muted">{ upload.ErrorMessage }</p>
+				<p class="text-muted mt-0.5 text-xs">{ upload.ErrorMessage }</p>
 			} else {
-				<p class="mt-0.5 text-xs text-muted">{ statusDescription(upload.Status) }</p>
+				<p class="text-muted mt-0.5 text-xs">{ statusDescription(upload.Status) }</p>
 			}
 		</div>
 	</div>

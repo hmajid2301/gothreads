@@ -18,10 +18,19 @@ func NewMockOutfitService(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockOutfitService {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockOutfitService{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -74,7 +83,7 @@ type MockOutfitService_CreateOutfit_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - input service.CreateOutfitInput
-func (_e *MockOutfitService_Expecter) CreateOutfit(ctx interface{}, userID interface{}, input interface{}) *MockOutfitService_CreateOutfit_Call {
+func (_e *MockOutfitService_Expecter) CreateOutfit(ctx any, userID any, input any) *MockOutfitService_CreateOutfit_Call {
 	return &MockOutfitService_CreateOutfit_Call{Call: _e.mock.On("CreateOutfit", ctx, userID, input)}
 }
 
@@ -136,7 +145,7 @@ type MockOutfitService_DeleteOutfit_Call struct {
 // DeleteOutfit is a helper method to define mock.On call
 //   - ctx context.Context
 //   - outfitID uuid.UUID
-func (_e *MockOutfitService_Expecter) DeleteOutfit(ctx interface{}, outfitID interface{}) *MockOutfitService_DeleteOutfit_Call {
+func (_e *MockOutfitService_Expecter) DeleteOutfit(ctx any, outfitID any) *MockOutfitService_DeleteOutfit_Call {
 	return &MockOutfitService_DeleteOutfit_Call{Call: _e.mock.On("DeleteOutfit", ctx, outfitID)}
 }
 
@@ -205,7 +214,7 @@ type MockOutfitService_EnqueueRateOutfit_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - itemIDs []uuid.UUID
-func (_e *MockOutfitService_Expecter) EnqueueRateOutfit(ctx interface{}, userID interface{}, itemIDs interface{}) *MockOutfitService_EnqueueRateOutfit_Call {
+func (_e *MockOutfitService_Expecter) EnqueueRateOutfit(ctx any, userID any, itemIDs any) *MockOutfitService_EnqueueRateOutfit_Call {
 	return &MockOutfitService_EnqueueRateOutfit_Call{Call: _e.mock.On("EnqueueRateOutfit", ctx, userID, itemIDs)}
 }
 
@@ -279,7 +288,7 @@ type MockOutfitService_EnqueueSuggestOutfit_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - occasion string
-func (_e *MockOutfitService_Expecter) EnqueueSuggestOutfit(ctx interface{}, userID interface{}, occasion interface{}) *MockOutfitService_EnqueueSuggestOutfit_Call {
+func (_e *MockOutfitService_Expecter) EnqueueSuggestOutfit(ctx any, userID any, occasion any) *MockOutfitService_EnqueueSuggestOutfit_Call {
 	return &MockOutfitService_EnqueueSuggestOutfit_Call{Call: _e.mock.On("EnqueueSuggestOutfit", ctx, userID, occasion)}
 }
 
@@ -350,7 +359,7 @@ type MockOutfitService_GetOutfit_Call struct {
 // GetOutfit is a helper method to define mock.On call
 //   - ctx context.Context
 //   - outfitID uuid.UUID
-func (_e *MockOutfitService_Expecter) GetOutfit(ctx interface{}, outfitID interface{}) *MockOutfitService_GetOutfit_Call {
+func (_e *MockOutfitService_Expecter) GetOutfit(ctx any, outfitID any) *MockOutfitService_GetOutfit_Call {
 	return &MockOutfitService_GetOutfit_Call{Call: _e.mock.On("GetOutfit", ctx, outfitID)}
 }
 
@@ -417,7 +426,7 @@ type MockOutfitService_ListItemsForBuilder_Call struct {
 
 // ListItemsForBuilder is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockOutfitService_Expecter) ListItemsForBuilder(ctx interface{}) *MockOutfitService_ListItemsForBuilder_Call {
+func (_e *MockOutfitService_Expecter) ListItemsForBuilder(ctx any) *MockOutfitService_ListItemsForBuilder_Call {
 	return &MockOutfitService_ListItemsForBuilder_Call{Call: _e.mock.On("ListItemsForBuilder", ctx)}
 }
 
@@ -479,7 +488,7 @@ type MockOutfitService_ListOutfits_Call struct {
 
 // ListOutfits is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockOutfitService_Expecter) ListOutfits(ctx interface{}) *MockOutfitService_ListOutfits_Call {
+func (_e *MockOutfitService_Expecter) ListOutfits(ctx any) *MockOutfitService_ListOutfits_Call {
 	return &MockOutfitService_ListOutfits_Call{Call: _e.mock.On("ListOutfits", ctx)}
 }
 

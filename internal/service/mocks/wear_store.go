@@ -17,10 +17,19 @@ func NewMockWearStore(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockWearStore {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockWearStore{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -72,7 +81,7 @@ type MockWearStore_CreateWearEvent_Call struct {
 // CreateWearEvent is a helper method to define mock.On call
 //   - ctx context.Context
 //   - input service.CreateWearEventInput
-func (_e *MockWearStore_Expecter) CreateWearEvent(ctx interface{}, input interface{}) *MockWearStore_CreateWearEvent_Call {
+func (_e *MockWearStore_Expecter) CreateWearEvent(ctx any, input any) *MockWearStore_CreateWearEvent_Call {
 	return &MockWearStore_CreateWearEvent_Call{Call: _e.mock.On("CreateWearEvent", ctx, input)}
 }
 

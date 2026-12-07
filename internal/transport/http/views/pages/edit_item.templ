@@ -9,26 +9,26 @@ import (
 templ EditItem(item service.Item, aiSource bool) {
 	@layouts.Base("Edit Item", "wardrobe") {
 		<div class="flex flex-col gap-6">
-			<div class="flex gap-4 items-center">
-				<a href={ "/items/" + item.ID.String() } class="flex justify-center items-center w-10 h-10 rounded-xl border border-border bg-card text-text hover:bg-surface">
+			<div class="flex items-center gap-4">
+				<a href={ "/items/" + item.ID.String() } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-xl border">
 					←
 				</a>
-				<h1 class="text-2xl font-bold text-text">Edit Item</h1>
+				<h1 class="text-text text-2xl font-bold">Edit Item</h1>
 				if aiSource {
-					<span class="flex gap-1.5 items-center py-1 px-3 text-xs font-medium rounded-full bg-accent/10 text-accent">
-						<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
+					<span class="bg-accent/10 text-accent flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
+						<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
 						AI analysed
 					</span>
 				}
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
-				<div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+				<div class="border-border bg-card shadow-card overflow-hidden rounded-2xl border">
 					if item.ImageURL != "" {
-						<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-full aspect-[3/4]"/>
+						<img src={ item.ImageURL } alt={ item.Name } class="aspect-[3/4] w-full object-cover"/>
 					} else {
-						<div class="flex flex-col justify-center items-center w-full aspect-[3/4] bg-surface">
-							<span class="text-6xl text-muted">{ categoryEmoji(item.Category) }</span>
-							<p class="mt-2 text-sm text-muted">No photo</p>
+						<div class="bg-surface flex aspect-[3/4] w-full flex-col items-center justify-center">
+							<span class="text-muted text-6xl">{ categoryEmoji(item.Category) }</span>
+							<p class="text-muted mt-2 text-sm">No photo</p>
 						</div>
 					}
 				</div>
@@ -49,14 +49,14 @@ templ EditItem(item service.Item, aiSource bool) {
 									<textarea
 										name="description"
 										rows="2"
-										class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+										class="border-border-strong bg-card text-text placeholder:text-muted focus:border-primary focus:ring-primary-light w-full rounded-xl border px-3.5 py-2.5 text-sm shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] transition-all duration-150 ease-out focus:ring-[3px] focus:outline-none"
 									>{ item.Description }</textarea>
 								</div>
 								<div>
 									@components.FieldLabel("Category", aiSource && item.Category != "")
 									<select
 										name="category"
-										class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+										class="border-border-strong bg-card text-text focus:border-primary focus:ring-primary-light w-full rounded-xl border px-3.5 py-2.5 text-sm shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] transition-all duration-150 ease-out focus:ring-[3px] focus:outline-none"
 									>
 										for _, cat := range categories {
 											<option value={ cat } selected?={ cat == item.Category }>{ cat }</option>
@@ -73,11 +73,11 @@ templ EditItem(item service.Item, aiSource bool) {
 									@components.InputField("size", "Size", item.Size, false)
 								</div>
 							</div>
-							<div class="flex gap-3 mt-6">
-								<button type="submit" class="py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
+							<div class="mt-6 flex gap-3">
+								<button type="submit" class="bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer rounded-xl px-5 py-2.5 text-sm font-semibold text-white">
 									Update Item
 								</button>
-								<a href={ "/items/" + item.ID.String() } class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
+								<a href={ "/items/" + item.ID.String() } class="text-muted border-border hover:bg-surface cursor-pointer rounded-xl border px-5 py-2.5 text-sm font-medium">
 									Cancel
 								</a>
 								<div class="flex-1"></div>
@@ -85,7 +85,7 @@ templ EditItem(item service.Item, aiSource bool) {
 									type="button"
 									hx-delete={ "/items/" + item.ID.String() }
 									hx-confirm="Delete this item?"
-									class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer hover:text-red-600 hover:bg-red-50 hover:border-red-200 text-muted border-border"
+									class="text-muted border-border cursor-pointer rounded-xl border px-5 py-2.5 text-sm font-medium hover:border-red-200 hover:bg-red-50 hover:text-red-600"
 								>
 									Delete
 								</button>

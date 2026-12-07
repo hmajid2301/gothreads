@@ -12,7 +12,7 @@ var categories = []string{"Tops", "Bottoms", "Shoes", "Outerwear", "Accessories"
 templ NewItem() {
 	@layouts.Base("New Item", "wardrobe") {
 		<div class="mb-5">
-			<h1 class="text-2xl font-bold text-foreground">Add New Item</h1>
+			<h1 class="text-2xl font-bold text-text">Add New Item</h1>
 			<p class="mt-0.5 text-sm text-muted">Upload a photo and let AI tag it for you</p>
 		</div>
 		<form
@@ -24,17 +24,16 @@ templ NewItem() {
 			hx-indicator="#upload-spinner"
 			hx-ext="ignore:json-enc"
 			hx-on::after-request="this.reset()"
-			class="p-6 rounded-xl border bg-card border-border"
-			style="box-shadow: var(--shadow-card);"
+			class="p-6 rounded-xl border bg-card border-border shadow-card"
 		>
 			<div class="mb-6">
-				<label class="block mb-2 text-sm font-medium text-foreground">Photo</label>
+				<label class="block mb-2 text-sm font-medium text-text">Photo</label>
 				<input
 					type="file"
 					name="image"
 					accept="image/jpeg,image/png,image/webp"
 					required
-					class="block w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-white file:cursor-pointer"
+					class="block w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-ink file:cursor-pointer"
 				/>
 				<p class="mt-2 text-xs text-muted">JPG, PNG, WebP up to 10MB.</p>
 			</div>
@@ -45,8 +44,7 @@ templ NewItem() {
 					hx-target="#upload-result"
 					hx-swap="innerHTML"
 					hx-indicator="#upload-spinner"
-					class="py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary"
-					style="box-shadow: var(--shadow-btn);"
+					class="py-2.5 px-5 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 text-ink bg-primary border-3 border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
 				>
 					AI Analyse
 				</button>
@@ -56,11 +54,11 @@ templ NewItem() {
 					hx-target="#upload-result"
 					hx-swap="innerHTML"
 					hx-indicator="#upload-spinner"
-					class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface"
+					class="py-2.5 px-5 text-sm font-medium shadow-sm transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 border-border rounded-btn bg-card text-text hover:shadow-btn"
 				>
 					Quick Add
 				</button>
-				<a href="/wardrobe" class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
+				<a href="/wardrobe" class="py-2.5 px-5 text-sm font-medium shadow-sm transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 border-border rounded-btn bg-card text-text hover:shadow-btn">
 					Cancel
 				</a>
 			</div>
@@ -79,7 +77,7 @@ templ NewItem() {
 templ NewItemUploaded(item service.Item, analysis ai.AnalyzeResult) {
 	@components.Card() {
 		<div class="flex gap-3 items-center mb-4">
-			<div class="flex justify-center items-center w-10 h-10 text-lg text-green-700 bg-green-100 rounded-xl">✓</div>
+			<div class="flex justify-center items-center w-10 h-10 text-lg rounded-xl text-ink bg-secondary">✓</div>
 			<div>
 				<p class="font-semibold text-text">Item Added!</p>
 				<p class="text-sm text-muted">{ item.Name } saved to your wardrobe</p>
@@ -89,10 +87,10 @@ templ NewItemUploaded(item service.Item, analysis ai.AnalyzeResult) {
 			<a href={ "/items/" + item.ID.String() } class="py-2 px-4 text-sm font-medium rounded-xl border cursor-pointer text-primary border-primary/30 hover:bg-primary/5">
 				Edit details
 			</a>
-			<a href="/wardrobe" class="py-2 px-4 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
+			<a href="/wardrobe" class="py-2 px-4 text-sm font-medium shadow-sm transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 border-border rounded-btn bg-card text-text hover:shadow-btn">
 				View Wardrobe
 			</a>
-			<a href="/items/new" class="py-2 px-4 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
+			<a href="/items/new" class="py-2 px-4 text-sm font-medium shadow-sm transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 border-border rounded-btn bg-card text-text hover:shadow-btn">
 				Add Another
 			</a>
 		</div>
@@ -102,7 +100,7 @@ templ NewItemUploaded(item service.Item, analysis ai.AnalyzeResult) {
 templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 	@components.Card() {
 		<div class="flex gap-3 items-center mb-4">
-			<div class="flex justify-center items-center w-10 h-10 text-lg text-green-700 bg-green-100 rounded-xl">✓</div>
+			<div class="flex justify-center items-center w-10 h-10 text-lg rounded-xl text-ink bg-secondary">✓</div>
 			<div>
 				<p class="font-semibold text-text">Item Added!</p>
 				<p class="text-sm text-muted">{ item.Name } saved to your wardrobe</p>
@@ -129,14 +127,14 @@ templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 							<textarea
 								name="description"
 								rows="2"
-								class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+								class="py-2.5 px-3.5 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none placeholder:text-muted border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary"
 							>{ analysis.Description }</textarea>
 						</div>
 						<div>
 							@components.FieldLabel("Category", analysis.Category != "")
 							<select
 								name="category"
-								class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+								class="py-2.5 px-3.5 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary"
 							>
 								for _, cat := range categories {
 									<option value={ cat } selected?={ cat == item.Category }>{ cat }</option>
@@ -162,10 +160,10 @@ templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 						</div>
 					}
 					<div class="flex gap-3 mt-6">
-						<button type="submit" class="py-2.5 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
+						<button type="submit" class="py-2.5 px-5 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 text-ink bg-primary border-3 border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active">
 							Update Item
 						</button>
-						<a href="/wardrobe" class="py-2.5 px-5 text-sm font-medium rounded-full border cursor-pointer text-muted border-border hover:bg-surface">
+						<a href="/wardrobe" class="py-2.5 px-5 text-sm font-medium shadow-sm transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 border-border rounded-btn bg-card text-text hover:shadow-btn">
 							View Wardrobe
 						</a>
 					</div>

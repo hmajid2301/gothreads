@@ -6,144 +6,122 @@
   display: none !important;
 }
 
-/* ============================================================================
-   GOTHREADS — "Ocean Breeze"
-   Deep navy-blue primary on cool white. Amber accent for warmth.
-   Trustworthy, clean, cozy-but-modern.
-   ============================================================================ */
-
 @theme {
-  --color-primary: #3B6B8A;
-  --color-primary-hover: #2A5070;
-  --color-primary-light: #C4DDE8;
-  --color-primary-medium: #5A8AA8;
-  --color-primary-active: #1E4058;
-
-  --color-accent: #E8A040;
-  --color-accent-dark: #B87820;
-  --color-accent-light: #FBE4B8;
-
-  --color-canvas: #F0F6FA;
-  --color-surface: #DCE8F0;
+  --color-canvas: #FFF4EC;
   --color-card: #FFFFFF;
-  --color-mantle: #DCE8F0;
-  --color-text: #1A2C38;
-  --color-text-secondary: #3B5068;
-  --color-muted: #6A7E8A;
-  --color-border: #C4D4E0;
-  --color-border-strong: #98B4C8;
+  --color-surface: #FFE9DA;
+  --color-text: #3A1F3D;
+  --color-muted: #7A6475;
+  --color-ink: #3A1F3D;
 
-  --color-surface-primary: rgba(59, 107, 138, 0.08);
-  --color-surface-primary-md: rgba(59, 107, 138, 0.15);
-  --color-surface-primary-lg: rgba(59, 107, 138, 0.22);
-  --color-border-subtle: rgba(59, 107, 138, 0.12);
-  --color-border-subtle-hover: rgba(59, 107, 138, 0.22);
+  --color-border: #3A1F3D;
+  --color-border-strong: #3A1F3D;
+  --color-border-soft: #E6D3D9;
 
-  --color-cat-tops: #FCDCE0;
-  --color-cat-tops-text: #A84060;
-  --color-cat-bottoms: #C4DDE8;
-  --color-cat-bottoms-text: #2A5070;
-  --color-cat-shoes: #F5E4C9;
-  --color-cat-shoes-text: #6E4A1E;
-  --color-cat-outerwear: #CFF0E3;
-  --color-cat-outerwear-text: #2A6E4E;
-  --color-cat-accessories: #FBE4B8;
-  --color-cat-accessories-text: #8A5A10;
-  --color-cat-dresses: #E4D8F0;
-  --color-cat-dresses-text: #5E3A80;
+  --color-primary: #FF9A4D;
+  --color-primary-hover: #FF8A33;
+  --color-primary-light: #FFE1C9;
+  --color-accent: #FFA3CF;
+  --color-accent-light: #FFE0EF;
+  --color-secondary: #B4EBC4;
+  --color-info: #A9C1FF;
+  --color-highlight: #FFE380;
 
-  --color-wear-fresh: #2A6E4E;
-  --color-wear-due: #B87820;
-  --color-wear-overdue: #C05040;
+  --color-success: #23704A;
+  --color-error: #B8323F;
+  --color-warning: #8A4B0C;
 
-  --color-success: #2A6E4E;
-  --color-error: #C05040;
-  --color-error-hover: #D05A4A;
-  --color-warning: #B87820;
-  --color-info: #3B6B8A;
+  --color-wear-fresh: #23704A;
+  --color-wear-due: #8A4B0C;
+  --color-wear-overdue: #B8323F;
 
-  --shadow-card: 0 1px 3px rgba(26, 44, 56, 0.06);
-  --shadow-card-hover: 0 4px 14px rgba(26, 44, 56, 0.12);
-  --shadow-raised: 0 8px 20px rgba(26, 44, 56, 0.10);
+  --color-cat-tops: #FFA3CF;
+  --color-cat-bottoms: #A9C1FF;
+  --color-cat-shoes: #FF9A4D;
+  --color-cat-outerwear: #B4EBC4;
+  --color-cat-accessories: #FFE380;
+  --color-cat-dresses: #D9C2FF;
+  --color-cat-tops-text: #3A1F3D;
+  --color-cat-bottoms-text: #3A1F3D;
+  --color-cat-shoes-text: #3A1F3D;
+  --color-cat-outerwear-text: #3A1F3D;
+  --color-cat-accessories-text: #3A1F3D;
+  --color-cat-dresses-text: #3A1F3D;
 
-  --color-btn-text: #FFFFFF;
-  --color-btn-bg: rgba(59, 107, 138, 0.85);
-  --color-btn-bg-hover: rgba(42, 80, 112, 0.9);
-  --color-btn-shadow: #1E4058;
-  --shadow-btn: 0 6px 0 var(--color-btn-shadow);
-  --shadow-btn-hover: 0 8px 0 var(--color-btn-shadow);
-  --shadow-btn-active: 0 2px 0 var(--color-btn-shadow);
+  --color-shadow: #3A1F3D;
+  --shadow-sm: 2px 2px 0 var(--color-shadow);
+  --shadow-card: 5px 5px 0 var(--color-shadow);
+  --shadow-card-hover: 7px 7px 0 var(--color-shadow);
+  --shadow-raised: 8px 8px 0 var(--color-shadow);
+  --shadow-btn: 4px 4px 0 var(--color-shadow);
+  --shadow-btn-hover: 6px 6px 0 var(--color-shadow);
+  --shadow-btn-active: 1px 1px 0 var(--color-shadow);
+  --shadow-btn-accent: 4px 4px 0 var(--color-shadow);
+  --shadow-btn-accent-hover: 6px 6px 0 var(--color-shadow);
+  --shadow-btn-accent-active: 1px 1px 0 var(--color-shadow);
+  --shadow-fab: 4px 4px 0 var(--color-shadow);
+  --shadow-inset: inset 0 2px 0 rgba(58, 31, 61, 0.08);
 
-  --color-btn-accent-shadow: #8A5A10;
-  --shadow-btn-accent: 0 6px 0 var(--color-btn-accent-shadow);
-  --shadow-btn-accent-hover: 0 8px 0 var(--color-btn-accent-shadow);
-  --shadow-btn-accent-active: 0 2px 0 var(--color-btn-accent-shadow);
+  --radius-card: 22px;
+  --radius-card-tail: 10px;
+  --radius-btn: 16px;
 
-  --shadow-fab: 0 6px 0 var(--color-btn-shadow), 0 8px 20px rgba(59, 107, 138, 0.3);
-
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --text-2xs: 0.65rem;
+  --text-3xs: 0.6rem;
+  --font-sans: "Fredoka", ui-rounded, system-ui, sans-serif;
 }
 
 [data-theme="light"] {
-  --color-background: var(--color-canvas);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --color-primary: #70A8C8;
-  --color-primary-hover: #88BCD8;
-  --color-primary-light: rgba(112, 168, 200, 0.15);
-  --color-primary-medium: #70A8C8;
-  --color-primary-active: #88BCD8;
+  --color-canvas: #221726;
+  --color-card: #2F2134;
+  --color-surface: #3A2A40;
+  --color-text: #FFEFE4;
+  --color-muted: #C2AEBF;
 
-  --color-accent: #F0B860;
-  --color-accent-dark: #F0B860;
-  --color-accent-light: rgba(240, 184, 96, 0.15);
+  --color-border: #0E0810;
+  --color-border-strong: #0E0810;
+  --color-border-soft: #4A3850;
 
-  --color-canvas: #0E1A22;
-  --color-surface: #162830;
-  --color-card: #1E3440;
-  --color-mantle: #162830;
-  --color-text: #E8F0F4;
-  --color-text-secondary: #A0BCC8;
-  --color-muted: #80A0B0;
-  --color-border: #284048;
-  --color-border-strong: #3A5868;
+  --color-success: #8FDCA8;
+  --color-error: #FF8FA3;
+  --color-warning: #FFC76B;
+  --color-wear-fresh: #8FDCA8;
+  --color-wear-due: #FFC76B;
+  --color-wear-overdue: #FF8FA3;
 
-  --color-surface-primary: rgba(112, 168, 200, 0.08);
-  --color-surface-primary-md: rgba(112, 168, 200, 0.15);
-  --color-border-subtle: rgba(112, 168, 200, 0.10);
-  --color-border-subtle-hover: rgba(112, 168, 200, 0.20);
-
-  --color-cat-tops: #3A1828;
-  --color-cat-tops-text: #F0A8C0;
-  --color-cat-bottoms: #142838;
-  --color-cat-bottoms-text: #88BCD8;
-  --color-cat-shoes: #2E2018;
-  --color-cat-shoes-text: #E0C4A0;
-  --color-cat-outerwear: #142E22;
-  --color-cat-outerwear-text: #90D0B0;
-  --color-cat-accessories: #2E2410;
-  --color-cat-accessories-text: #F0C880;
-  --color-cat-dresses: #241838;
-  --color-cat-dresses-text: #C8B0E0;
-
-  --color-success: #70C0A0;
-  --color-error: #E08070;
-  --color-error-hover: #E89888;
-  --color-warning: #F0B860;
-  --color-info: #70A8C8;
-
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3);
-  --shadow-card-hover: 0 4px 14px rgba(0, 0, 0, 0.4);
-  --shadow-raised: 0 8px 20px rgba(0, 0, 0, 0.4);
-
-  --color-btn-text: #0E1A22;
-  --color-btn-bg: rgba(112, 168, 200, 0.6);
-  --color-btn-bg-hover: rgba(136, 188, 216, 0.75);
-  --color-btn-shadow: #0E3048;
+  --color-shadow: #FF9A4D;
 
   color-scheme: dark;
+}
+
+.card-tilt > * {
+  transition: rotate 200ms ease-out;
+}
+.card-tilt > :nth-child(4n + 1) {
+  rotate: -0.8deg;
+}
+.card-tilt > :nth-child(4n + 3) {
+  rotate: 0.8deg;
+}
+.card-tilt > :hover {
+  rotate: 0deg;
+}
+[data-theme="dark"] .card-tilt > :nth-child(3n + 2) {
+  --color-shadow: var(--color-accent);
+}
+[data-theme="dark"] .card-tilt > :nth-child(3n) {
+  --color-shadow: var(--color-info);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-tilt > *,
+  .card-tilt > :nth-child(n) {
+    rotate: 0deg;
+    transition: none;
+  }
 }
 
 .htmx-indicator {

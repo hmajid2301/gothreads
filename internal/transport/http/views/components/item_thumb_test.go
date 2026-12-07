@@ -1,0 +1,121 @@
+package components_test
+
+import (
+	"bytes"
+	"regexp"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/transport/http/views/components"
+)
+
+func TestUnitItemThumb(t *testing.T) {
+	t.Parallel()
+
+	base := components.ItemThumbData{
+		ID:       "item-1",
+		Name:     "Blue Tee",
+		Category: "Tops",
+		Brand:    "Uniqlo",
+		ImageURL: "/img/blue-tee.jpg",
+	}
+
+	tests := []struct {
+		name   string
+		modify func(d *components.ItemThumbData)
+		check  func(t *testing.T, html string)
+	}{
+		{
+			name: "has data-category",
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, `data-category="Tops"`)
+			},
+		},
+		{
+			name: "name inside link",
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Regexp(t, regexp.MustCompile(`<a [^>]*href="/items/item-1"[\s\S]*Blue Tee[\s\S]*</a>`), html)
+			},
+		},
+		{
+			name: "no photo no brand",
+			modify: func(d *components.ItemThumbData) {
+				d.ImageURL = ""
+				d.Brand = ""
+				d.Category = "Shoes"
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, components.CategoryEmoji("Shoes"))
+				assert.NotContains(t, html, "<img")
+			},
+		},
+		{
+			name: "no overlay gradient",
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.NotContains(t, html, "bg-gradient-to-t")
+			},
+		},
+		{
+			name: "wear sticker hidden without limit",
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.NotContains(t, html, "wash me")
+			},
+		},
+		{
+			name: "wash sticker when due",
+			modify: func(d *components.ItemThumbData) {
+				d.WearCount = 3
+				d.MaxWears = 3
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, "wash me!")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			data := base
+			if tt.modify != nil {
+				tt.modify(&data)
+			}
+			var buf bytes.Buffer
+			require.NoError(t, components.ItemThumb(data, 0).Render(t.Context(), &buf))
+			tt.check(t, buf.String())
+		})
+	}
+}
+
+func TestUnitCategoryEmoji(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		category string
+		want     string
+	}{
+		{category: "Tops", want: "👕"},
+		{category: "Bottoms", want: "👖"},
+		{category: "Shoes", want: "👟"},
+		{category: "Outerwear", want: "🧥"},
+		{category: "Accessories", want: "👜"},
+		{category: "Dresses", want: "👗"},
+		{category: "", want: "🧺"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.category, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, components.CategoryEmoji(tt.category))
+		})
+	}
+}

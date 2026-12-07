@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
 )
@@ -95,6 +96,31 @@ func TestE2EWardrobe(t *testing.T) {
 
 		allChip := page.Locator("button:has-text('All')")
 		require.NoError(t, expect.Locator(allChip).ToBeVisible())
+	})
+
+	t.Run("FilterChipsFilterGrid", func(t *testing.T) {
+		t.Parallel()
+
+		page := setupTestWithLogin(t, "wardrobe-filter-grid@example.com")
+
+		// The e2e database persists between runs, so names must be unique per run.
+		suffix := uuid.Must(uuid.NewV4()).String()[:8]
+		teeName := fmt.Sprintf("Filter Tee %s", suffix)
+		jeansName := fmt.Sprintf("Filter Jeans %s", suffix)
+		createItemViaAPI(t, page, teeName, "Tops")
+		createItemViaAPI(t, page, jeansName, "Bottoms")
+		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+
+		tee := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", teeName))
+		jeans := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", jeansName))
+
+		require.NoError(t, page.Locator("button:has-text('Tops')").Click())
+		require.NoError(t, expect.Locator(jeans).ToBeHidden())
+		require.NoError(t, expect.Locator(tee).ToBeVisible())
+
+		require.NoError(t, page.Locator("button:has-text('All')").Click())
+		require.NoError(t, expect.Locator(jeans).ToBeVisible())
+		require.NoError(t, expect.Locator(tee).ToBeVisible())
 	})
 
 	t.Run("QueuesMultipleUploads", func(t *testing.T) {

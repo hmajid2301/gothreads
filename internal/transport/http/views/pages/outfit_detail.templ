@@ -40,7 +40,7 @@ templ OutfitDetail(outfit service.Outfit) {
 						<button
 							hx-delete={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
 							hx-confirm="Delete this outfit?"
-							class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer hover:text-red-600 hover:bg-red-50 hover:border-red-200 text-muted border-border"
+							class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:text-error hover:border-error"
 						>
 							Delete
 						</button>

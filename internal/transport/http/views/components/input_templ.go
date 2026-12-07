@@ -94,7 +94,7 @@ func InputField(name, label, value string, required bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, " class=\"py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light\"></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, " class=\"py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset placeholder:text-muted focus:border-primary focus:ring-3 focus:ring-primary-light\"></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -133,7 +133,7 @@ func InputFieldAI(name, label, value string, aiDetected bool) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var6 = []any{"w-full rounded-xl border bg-card px-3.5 py-2.5 text-sm text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] transition-all duration-150 ease-out placeholder:text-muted focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary-light",
+		var templ_7745c5c3_Var6 = []any{"w-full rounded-xl border bg-card px-3.5 py-2.5 text-sm text-text shadow-inset transition-all duration-150 ease-out placeholder:text-muted focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary-light",
 			templ.KV("border-accent/40 bg-accent-light/30", aiDetected && value != ""),
 			templ.KV("border-border-strong", !(aiDetected && value != "")),
 		}
@@ -256,7 +256,7 @@ func TextArea(name, label, value string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" rows=\"3\" class=\"py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" rows=\"3\" class=\"py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset placeholder:text-muted focus:border-primary focus:ring-3 focus:ring-primary-light\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -332,7 +332,7 @@ func Select(name, label string, options []string, selected string) templ.Compone
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\" class=\"py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] focus:border-primary focus:ring-[3px] focus:ring-primary-light\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\" class=\"py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset focus:border-primary focus:ring-3 focus:ring-primary-light\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

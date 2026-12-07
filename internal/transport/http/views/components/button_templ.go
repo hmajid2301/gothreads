@@ -103,7 +103,7 @@ func ButtonAccent(label string, attrs templ.Attributes) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 disabled:opacity-50 disabled:cursor-not-allowed bg-accent shadow-btn-accent hover:bg-accent-dark hover:shadow-btn-accent-hover active:shadow-btn-accent-active\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 disabled:opacity-50 disabled:cursor-not-allowed bg-accent shadow-btn-accent hover:bg-accent-light hover:shadow-btn-accent-hover active:shadow-btn-accent-active\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

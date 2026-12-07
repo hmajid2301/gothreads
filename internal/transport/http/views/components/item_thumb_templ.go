@@ -62,7 +62,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" class=\"block transition-all duration-300 ease-out hover:-translate-y-1.5 group\"><div class=\"overflow-hidden relative rounded-2xl border-2 transition-all duration-300 ease-out border-border bg-card shadow-card group-hover:shadow-card-hover group-hover:border-primary-light\"><div class=\"overflow-hidden relative w-full aspect-[3/4] bg-surface\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" class=\"block transition-all duration-300 ease-out hover:-translate-y-1.5 group\"><div class=\"overflow-hidden relative rounded-2xl border-2 transition-all duration-300 ease-out border-border bg-card shadow-card group-hover:shadow-card-hover group-hover:border-primary-light\"><div class=\"overflow-hidden relative w-full aspect-3/4 bg-surface\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -170,7 +170,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if item.WearCount >= item.MaxWears {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"flex gap-1 items-center py-0.5 px-2 font-semibold text-white rounded-full shadow-sm text-[0.65rem] bg-wear-overdue/90\">👚 ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"flex gap-1 items-center py-0.5 px-2 font-semibold text-white rounded-full shadow-sm text-2xs bg-wear-overdue/90\">👚 ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -201,7 +201,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"flex gap-1 items-center py-0.5 px-2 font-semibold rounded-full text-[0.65rem] bg-black/40 text-white/90 backdrop-blur-sm\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"flex gap-1 items-center py-0.5 px-2 font-semibold rounded-full text-2xs bg-black/40 text-white/90 backdrop-blur-sm\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

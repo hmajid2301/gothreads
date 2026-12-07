@@ -7,7 +7,10 @@ templ Base(title string, activePage string) {
 			<meta charset="UTF-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 			<title>{ title } - Go Threads</title>
-			<meta name="theme-color" content="#3B6B8A"/>
+			<meta name="theme-color" content="#FF9A4D"/>
+			<link rel="preconnect" href="https://fonts.googleapis.com"/>
+			<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+			<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap"/>
 			<link rel="stylesheet" href="/static/css/output.css"/>
 			<script>
 				(function(){
@@ -92,7 +95,7 @@ templ mobileNavItem(href, page, activePage, label string) {
 	<a
 		href={ templ.SafeURL(href) }
 		class={
-			"flex flex-col items-center gap-0.5 text-[0.65rem] transition-all duration-200 cursor-pointer",
+			"flex flex-col items-center gap-0.5 text-2xs transition-all duration-200 cursor-pointer",
 			templ.KV("text-primary -translate-y-1", page == activePage),
 			templ.KV("text-muted", page != activePage),
 		}

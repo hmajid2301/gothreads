@@ -50,7 +50,7 @@ func NewItem() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"mb-5\"><h1 class=\"text-2xl font-bold text-foreground\">Add New Item</h1><p class=\"mt-0.5 text-sm text-muted\">Upload a photo and let AI tag it for you</p></div><form id=\"upload-form\" hx-post=\"/items/upload\" hx-encoding=\"multipart/form-data\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" hx-ext=\"ignore:json-enc\" hx-on::after-request=\"this.reset()\" class=\"p-6 rounded-xl border bg-card border-border\" style=\"box-shadow: var(--shadow-card);\"><div class=\"mb-6\"><label class=\"block mb-2 text-sm font-medium text-foreground\">Photo</label> <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp\" required class=\"block w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-white file:cursor-pointer\"><p class=\"mt-2 text-xs text-muted\">JPG, PNG, WebP up to 10MB.</p></div><div class=\"flex gap-3\"><button type=\"submit\" hx-post=\"/items/upload\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" class=\"py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary\" style=\"box-shadow: var(--shadow-btn);\">AI Analyse</button> <button type=\"submit\" hx-post=\"/items/manual\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" class=\"py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface\">Quick Add</button> <a href=\"/wardrobe\" class=\"py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface\">Cancel</a></div></form><div id=\"upload-spinner\" class=\"py-6 text-center htmx-indicator\"><svg class=\"inline w-6 h-6 animate-spin text-primary\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"mt-2 text-sm text-muted\">Uploading &amp; analyzing your item...</p></div><div id=\"upload-result\" class=\"mt-4\"></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"mb-5\"><h1 class=\"text-2xl font-bold text-text\">Add New Item</h1><p class=\"mt-0.5 text-sm text-muted\">Upload a photo and let AI tag it for you</p></div><form id=\"upload-form\" hx-post=\"/items/upload\" hx-encoding=\"multipart/form-data\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" hx-ext=\"ignore:json-enc\" hx-on::after-request=\"this.reset()\" class=\"p-6 rounded-xl border bg-card border-border shadow-card\"><div class=\"mb-6\"><label class=\"block mb-2 text-sm font-medium text-text\">Photo</label> <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp\" required class=\"block w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-white file:cursor-pointer\"><p class=\"mt-2 text-xs text-muted\">JPG, PNG, WebP up to 10MB.</p></div><div class=\"flex gap-3\"><button type=\"submit\" hx-post=\"/items/upload\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" class=\"py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn\">AI Analyse</button> <button type=\"submit\" hx-post=\"/items/manual\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" class=\"py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface\">Quick Add</button> <a href=\"/wardrobe\" class=\"py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface\">Cancel</a></div></form><div id=\"upload-spinner\" class=\"py-6 text-center htmx-indicator\"><svg class=\"inline w-6 h-6 animate-spin text-primary\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"mt-2 text-sm text-muted\">Uploading &amp; analyzing your item...</p></div><div id=\"upload-result\" class=\"mt-4\"></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -97,14 +97,14 @@ func NewItemUploaded(item service.Item, analysis ai.AnalyzeResult) templ.Compone
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"flex gap-3 items-center mb-4\"><div class=\"flex justify-center items-center w-10 h-10 text-lg text-green-700 bg-green-100 rounded-xl\">✓</div><div><p class=\"font-semibold text-text\">Item Added!</p><p class=\"text-sm text-muted\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"flex gap-3 items-center mb-4\"><div class=\"flex justify-center items-center w-10 h-10 text-lg rounded-xl text-ink bg-secondary\">✓</div><div><p class=\"font-semibold text-text\">Item Added!</p><p class=\"text-sm text-muted\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 85, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 83, Col: 45}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
@@ -117,7 +117,7 @@ func NewItemUploaded(item service.Item, analysis ai.AnalyzeResult) templ.Compone
 			var templ_7745c5c3_Var6 templ.SafeURL
 			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinURLErrs("/items/" + item.ID.String())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 89, Col: 41}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 87, Col: 41}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 			if templ_7745c5c3_Err != nil {
@@ -170,14 +170,14 @@ func NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) templ.Com
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"flex gap-3 items-center mb-4\"><div class=\"flex justify-center items-center w-10 h-10 text-lg text-green-700 bg-green-100 rounded-xl\">✓</div><div><p class=\"font-semibold text-text\">Item Added!</p><p class=\"text-sm text-muted\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"flex gap-3 items-center mb-4\"><div class=\"flex justify-center items-center w-10 h-10 text-lg rounded-xl text-ink bg-secondary\">✓</div><div><p class=\"font-semibold text-text\">Item Added!</p><p class=\"text-sm text-muted\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var9 string
 			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 108, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 106, Col: 45}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 			if templ_7745c5c3_Err != nil {
@@ -195,7 +195,7 @@ func NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) templ.Com
 				var templ_7745c5c3_Var10 string
 				templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(item.ImageURL)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 115, Col: 25}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 113, Col: 25}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 				if templ_7745c5c3_Err != nil {
@@ -208,7 +208,7 @@ func NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) templ.Com
 				var templ_7745c5c3_Var11 string
 				templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 116, Col: 21}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 114, Col: 21}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 				if templ_7745c5c3_Err != nil {
@@ -226,7 +226,7 @@ func NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) templ.Com
 			var templ_7745c5c3_Var12 string
 			templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs("/items/" + item.ID.String())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 122, Col: 47}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 120, Col: 47}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 			if templ_7745c5c3_Err != nil {
@@ -248,14 +248,14 @@ func NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) templ.Com
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<textarea name=\"description\" rows=\"2\" class=\"py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<textarea name=\"description\" rows=\"2\" class=\"py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset placeholder:text-muted focus:border-primary focus:ring-3 focus:ring-primary-light\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var13 string
 			templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(analysis.Description)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 133, Col: 30}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 131, Col: 30}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
 			if templ_7745c5c3_Err != nil {
@@ -269,7 +269,7 @@ func NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) templ.Com
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<select name=\"category\" class=\"py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] focus:border-primary focus:ring-[3px] focus:ring-primary-light\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<select name=\"category\" class=\"py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset focus:border-primary focus:ring-3 focus:ring-primary-light\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -281,7 +281,7 @@ func NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) templ.Com
 				var templ_7745c5c3_Var14 string
 				templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(cat)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 142, Col: 28}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 140, Col: 28}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 				if templ_7745c5c3_Err != nil {
@@ -304,7 +304,7 @@ func NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) templ.Com
 				var templ_7745c5c3_Var15 string
 				templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(cat)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 142, Col: 71}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 140, Col: 71}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
 				if templ_7745c5c3_Err != nil {

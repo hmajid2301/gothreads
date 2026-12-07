@@ -15,13 +15,12 @@ templ Toast(message string, t ToastType) {
 			x-data="{ show: true }"
 			x-show="show"
 			x-init="setTimeout(() => { show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300) }, 5000)"
-			style="box-shadow: var(--shadow-card);"
 			class={
-				"flex gap-3 items-start py-3 px-4 max-w-sm rounded-xl border-l-4 pointer-events-auto bg-card",
-				templ.KV("border-l-green-500", t == ToastSuccess),
-				templ.KV("border-l-red-500", t == ToastError),
-				templ.KV("border-l-yellow-500", t == ToastWarning),
-				templ.KV("border-l-blue-500", t == ToastInfo),
+				"flex gap-3 items-start py-3 px-4 max-w-sm rounded-xl border-3 border-l-8 border-border pointer-events-auto bg-card shadow-card",
+				templ.KV("border-l-success", t == ToastSuccess),
+				templ.KV("border-l-error", t == ToastError),
+				templ.KV("border-l-warning", t == ToastWarning),
+				templ.KV("border-l-info", t == ToastInfo),
 			}
 		>
 			<div class="flex-1 text-sm text-text">{ message }</div>

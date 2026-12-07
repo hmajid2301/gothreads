@@ -24,9 +24,9 @@ templ EditItem(item service.Item, aiSource bool) {
 			<div class="grid gap-6 md:grid-cols-2">
 				<div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
 					if item.ImageURL != "" {
-						<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-full aspect-[3/4]"/>
+						<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-full aspect-3/4"/>
 					} else {
-						<div class="flex flex-col justify-center items-center w-full aspect-[3/4] bg-surface">
+						<div class="flex flex-col justify-center items-center w-full aspect-3/4 bg-surface">
 							<span class="text-6xl text-muted">{ categoryEmoji(item.Category) }</span>
 							<p class="mt-2 text-sm text-muted">No photo</p>
 						</div>
@@ -49,14 +49,14 @@ templ EditItem(item service.Item, aiSource bool) {
 									<textarea
 										name="description"
 										rows="2"
-										class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+										class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset placeholder:text-muted focus:border-primary focus:ring-3 focus:ring-primary-light"
 									>{ item.Description }</textarea>
 								</div>
 								<div>
 									@components.FieldLabel("Category", aiSource && item.Category != "")
 									<select
 										name="category"
-										class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+										class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset focus:border-primary focus:ring-3 focus:ring-primary-light"
 									>
 										for _, cat := range categories {
 											<option value={ cat } selected?={ cat == item.Category }>{ cat }</option>
@@ -85,7 +85,7 @@ templ EditItem(item service.Item, aiSource bool) {
 									type="button"
 									hx-delete={ "/items/" + item.ID.String() }
 									hx-confirm="Delete this item?"
-									class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer hover:text-red-600 hover:bg-red-50 hover:border-red-200 text-muted border-border"
+									class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:text-error hover:border-error"
 								>
 									Delete
 								</button>

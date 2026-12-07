@@ -23,9 +23,9 @@ templ ItemDetail(item service.Item) {
 				// Image
 				<div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
 					if item.ImageURL != "" {
-						<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-full aspect-[3/4]"/>
+						<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-full aspect-3/4"/>
 					} else {
-						<div class="flex flex-col justify-center items-center w-full aspect-[3/4] bg-surface">
+						<div class="flex flex-col justify-center items-center w-full aspect-3/4 bg-surface">
 							<span class="text-6xl text-muted">{ categoryEmoji(item.Category) }</span>
 							<p class="mt-2 text-sm text-muted">No photo</p>
 						</div>
@@ -85,7 +85,7 @@ templ ItemDetail(item service.Item) {
 						<button
 							hx-delete={ "/items/" + item.ID.String() }
 							hx-confirm="Delete this item?"
-							class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer hover:text-red-600 hover:bg-red-50 hover:border-red-200 text-muted border-border"
+							class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:text-error hover:border-error"
 						>
 							Delete
 						</button>

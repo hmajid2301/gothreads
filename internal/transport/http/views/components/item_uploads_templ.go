@@ -35,14 +35,14 @@ func ItemUploadQueuePanel(uploads []service.ItemUpload) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"item-upload-queue-panel\" x-data=\"{ minimized: false }\" class=\"flex overflow-hidden fixed right-4 bottom-4 z-40 flex-col w-80 rounded-2xl border shadow-lg sm:right-6 sm:bottom-6 bg-card border-border\" x-transition:enter=\"transition ease-out duration-200\" x-transition:enter-start=\"translate-y-4 opacity-0\" x-transition:enter-end=\"translate-y-0 opacity-100\" x-transition:leave=\"transition ease-in duration-150\" x-transition:leave-start=\"translate-y-0 opacity-100\" x-transition:leave-end=\"translate-y-4 opacity-0\"><div class=\"flex justify-between items-center py-3 px-4 border-b border-border bg-primary/5\"><div class=\"flex gap-2 items-center\"><span class=\"text-sm font-semibold text-text\">Uploads</span> <span class=\"inline-flex justify-center items-center py-0.5 px-2 font-bold text-white rounded-full text-[0.65rem] bg-primary\" x-text=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"item-upload-queue-panel\" x-data=\"{ minimized: false }\" class=\"flex overflow-hidden fixed right-4 bottom-4 z-40 flex-col w-80 rounded-2xl border shadow-lg sm:right-6 sm:bottom-6 bg-card border-border\" x-transition:enter=\"transition ease-out duration-200\" x-transition:enter-start=\"translate-y-4 opacity-0\" x-transition:enter-end=\"translate-y-0 opacity-100\" x-transition:leave=\"transition ease-in duration-150\" x-transition:leave-start=\"translate-y-0 opacity-100\" x-transition:leave-end=\"translate-y-4 opacity-0\"><div class=\"flex justify-between items-center py-3 px-4 border-b border-border bg-primary/5\"><div class=\"flex gap-2 items-center\"><span class=\"text-sm font-semibold text-text\">Uploads</span> <span class=\"inline-flex justify-center items-center py-0.5 px-2 font-bold text-white rounded-full text-2xs bg-primary\" x-text=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("len(uploads)"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 24, Col: 166}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 24, Col: 160}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
@@ -55,7 +55,7 @@ func ItemUploadQueuePanel(uploads []service.ItemUpload) templ.Component {
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(len(uploads))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 24, Col: 183}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 24, Col: 177}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {
@@ -100,14 +100,14 @@ func ItemUploadQueuePanelOOB(uploads []service.ItemUpload) templ.Component {
 			templ_7745c5c3_Var4 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div id=\"item-upload-queue-panel\" hx-swap-oob=\"outerHTML\" x-data=\"{ minimized: false }\" class=\"flex overflow-hidden fixed right-4 bottom-4 z-40 flex-col w-80 rounded-2xl border shadow-lg sm:right-6 sm:bottom-6 bg-card border-border\"><div class=\"flex justify-between items-center py-3 px-4 border-b border-border bg-primary/5\"><div class=\"flex gap-2 items-center\"><span class=\"text-sm font-semibold text-text\">Uploads</span> <span class=\"inline-flex justify-center items-center py-0.5 px-2 font-bold text-white rounded-full text-[0.65rem] bg-primary\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div id=\"item-upload-queue-panel\" hx-swap-oob=\"outerHTML\" x-data=\"{ minimized: false }\" class=\"flex overflow-hidden fixed right-4 bottom-4 z-40 flex-col w-80 rounded-2xl border shadow-lg sm:right-6 sm:bottom-6 bg-card border-border\"><div class=\"flex justify-between items-center py-3 px-4 border-b border-border bg-primary/5\"><div class=\"flex gap-2 items-center\"><span class=\"text-sm font-semibold text-text\">Uploads</span> <span class=\"inline-flex justify-center items-center py-0.5 px-2 font-bold text-white rounded-full text-2xs bg-primary\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(len(uploads))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 51, Col: 144}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 51, Col: 138}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
@@ -217,7 +217,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var12 = []any{"inline-flex rounded-full px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide", statusPillClass(upload.Status)}
+		var templ_7745c5c3_Var12 = []any{"inline-flex rounded-full px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide", statusPillClass(upload.Status)}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var12...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -242,7 +242,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 		var templ_7745c5c3_Var14 string
 		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(string(upload.Status))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 76, Col: 168}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 76, Col: 163}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 		if templ_7745c5c3_Err != nil {
@@ -420,7 +420,7 @@ func statusEmoji(status service.ItemUploadStatus) string {
 func statusBadgeClass(status service.ItemUploadStatus) string {
 	switch status {
 	case service.ItemUploadStatusCompleted:
-		return "bg-secondary/20"
+		return "bg-secondary"
 	case service.ItemUploadStatusFailed:
 		return "bg-accent/20"
 	case service.ItemUploadStatusProcessing:
@@ -433,9 +433,9 @@ func statusBadgeClass(status service.ItemUploadStatus) string {
 func statusPillClass(status service.ItemUploadStatus) string {
 	switch status {
 	case service.ItemUploadStatusCompleted:
-		return "bg-secondary/20 text-secondary"
+		return "bg-secondary text-ink"
 	case service.ItemUploadStatusFailed:
-		return "bg-accent/20 text-foreground"
+		return "bg-accent text-ink"
 	case service.ItemUploadStatusProcessing:
 		return "bg-primary/20 text-primary"
 	default:

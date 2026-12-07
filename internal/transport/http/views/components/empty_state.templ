@@ -49,7 +49,7 @@ templ PageHeader(title, subtitle string) {
 templ StatCard(label, value, hint string) {
 	<div class="p-5 rounded-2xl border-2 transition-all duration-200 hover:-translate-y-1 border-border bg-card shadow-card hover:shadow-card-hover hover:border-primary-light">
 		<p class="text-xs font-semibold tracking-widest uppercase text-muted">{ label }</p>
-		<p class="mt-1.5 text-3xl font-bold text-primary-dark">{ value }</p>
+		<p class="mt-1.5 text-3xl font-bold text-ink">{ value }</p>
 		if hint != "" {
 			<p class="mt-1 text-xs text-muted">{ hint }</p>
 		}

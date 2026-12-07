@@ -138,12 +138,8 @@ schema = 3
     hash = 'sha256-wcOn9U8dpU97TjjSCzR5PJE0z4GUPp9IJw5FmyVQ2X4='
 
   [mod.'github.com/golang-jwt/jwt/v5']
-    version = 'v5.3.1'
-    hash = 'sha256-h7AszH+3YWL3IV0+miY9vbtU0gM/2RpuASSGAYAgWcA='
-
-  [mod.'github.com/google/go-cmp']
-    version = 'v0.7.0'
-    hash = 'sha256-JbxZFBFGCh/Rj5XZ1vG94V2x7c18L8XKB0N9ZD5F2rM='
+    version = 'v5.4.0'
+    hash = 'sha256-kwc+FYbdmir9L9octyn+cQq6AFt2ldGV+cO5AuCAuD4='
 
   [mod.'github.com/gorilla/websocket']
     version = 'v1.5.3'
@@ -222,8 +218,8 @@ schema = 3
     hash = 'sha256-q3jHsUgZ8dP5DVDjMDkYoDhUe8YnIlRhiyEiECq81qs='
 
   [mod.'github.com/sethvargo/go-envconfig']
-    version = 'v1.3.0'
-    hash = 'sha256-Kb7CtqaURgv/qt1BlliqSc7k7aVtWG/KWLtUcuRfFx0='
+    version = 'v1.4.3'
+    hash = 'sha256-M7kdw72Qb9zwz3Gu74sF9f1It5SwFt9JccYQylFOV4U='
 
   [mod.'github.com/sethvargo/go-retry']
     version = 'v0.3.0'

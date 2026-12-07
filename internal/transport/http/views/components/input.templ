@@ -16,7 +16,7 @@ templ InputField(name, label, value string, required bool) {
 			id={ name }
 			value={ value }
 			required?={ required }
-			class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+			class="border-border-strong bg-card text-text placeholder:text-muted focus:border-primary focus:ring-primary-light w-full rounded-xl border px-3.5 py-2.5 text-sm shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] transition-all duration-150 ease-out focus:ring-[3px] focus:outline-none"
 		/>
 	</div>
 }
@@ -47,7 +47,7 @@ templ TextArea(name, label, value string) {
 			name={ name }
 			id={ name }
 			rows="3"
-			class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] placeholder:text-muted focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+			class="border-border-strong bg-card text-text placeholder:text-muted focus:border-primary focus:ring-primary-light w-full rounded-xl border px-3.5 py-2.5 text-sm shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] transition-all duration-150 ease-out focus:ring-[3px] focus:outline-none"
 		>{ value }</textarea>
 	</div>
 }
@@ -58,7 +58,7 @@ templ Select(name, label string, options []string, selected string) {
 		<select
 			name={ name }
 			id={ name }
-			class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] focus:border-primary focus:ring-[3px] focus:ring-primary-light"
+			class="border-border-strong bg-card text-text focus:border-primary focus:ring-primary-light w-full rounded-xl border px-3.5 py-2.5 text-sm shadow-[inset_0_2px_4px_rgba(43,24,18,0.06)] transition-all duration-150 ease-out focus:ring-[3px] focus:outline-none"
 		>
 			for _, opt := range options {
 				<option value={ opt } selected?={ opt == selected }>{ opt }</option>
@@ -68,7 +68,7 @@ templ Select(name, label string, options []string, selected string) {
 }
 
 templ FieldLabel(label string, aiDetected bool) {
-	<label class="flex gap-2 items-center mb-1.5 text-sm font-medium text-text">
+	<label class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">
 		<span>{ label }</span>
 		if aiDetected {
 			@AIBadge()

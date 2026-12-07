@@ -12,33 +12,33 @@ package components
 //   @components.CardInteractive() {...}  — hover lifts + highlights border
 //   @components.CardRaised() {...}        — stronger shadow, for modals / hero
 templ Card() {
-	<div class="p-6 rounded-2xl border transition-all duration-200 ease-out border-border bg-card shadow-card">
+	<div class="border-border bg-card shadow-card rounded-2xl border p-6 transition-all duration-200 ease-out">
 		{ children... }
 	</div>
 }
 
 templ CardInteractive() {
-	<div class="p-6 rounded-2xl border transition-all duration-200 ease-out hover:-translate-y-0.5 border-border bg-card shadow-card hover:border-border-strong hover:shadow-card-hover">
+	<div class="border-border bg-card shadow-card hover:border-border-strong hover:shadow-card-hover rounded-2xl border p-6 transition-all duration-200 ease-out hover:-translate-y-0.5">
 		{ children... }
 	</div>
 }
 
 templ CardRaised() {
-	<div class="p-8 rounded-3xl border border-border bg-card shadow-raised">
+	<div class="border-border bg-card shadow-raised rounded-3xl border p-8">
 		{ children... }
 	</div>
 }
 
 // SuccessCard shows a styled success message after item upload.
 templ SuccessCard(title, message, icon string) {
-	<div class="p-6 rounded-2xl border border-[var(--color-success)]/30 bg-[var(--color-success)]/5 shadow-card">
-		<div class="flex gap-4 items-center">
-			<div class="flex justify-center items-center w-12 h-12 text-2xl rounded-xl bg-[var(--color-success)]/10 text-[var(--color-success)]">
+	<div class="shadow-card rounded-2xl border border-[var(--color-success)]/30 bg-[var(--color-success)]/5 p-6">
+		<div class="flex items-center gap-4">
+			<div class="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--color-success)]/10 text-2xl text-[var(--color-success)]">
 				{ icon }
 			</div>
 			<div>
-				<p class="text-lg font-semibold text-foreground">{ title }</p>
-				<p class="text-sm text-muted">{ message }</p>
+				<p class="text-foreground text-lg font-semibold">{ title }</p>
+				<p class="text-muted text-sm">{ message }</p>
 			</div>
 		</div>
 	</div>

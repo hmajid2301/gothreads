@@ -17,10 +17,19 @@ func NewMockOutfitSuggester(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockOutfitSuggester {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockOutfitSuggester{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -73,7 +82,7 @@ type MockOutfitSuggester_SuggestOutfit_Call struct {
 //   - ctx context.Context
 //   - occasion string
 //   - items []ai.ItemSummary
-func (_e *MockOutfitSuggester_Expecter) SuggestOutfit(ctx interface{}, occasion interface{}, items interface{}) *MockOutfitSuggester_SuggestOutfit_Call {
+func (_e *MockOutfitSuggester_Expecter) SuggestOutfit(ctx any, occasion any, items any) *MockOutfitSuggester_SuggestOutfit_Call {
 	return &MockOutfitSuggester_SuggestOutfit_Call{Call: _e.mock.On("SuggestOutfit", ctx, occasion, items)}
 }
 

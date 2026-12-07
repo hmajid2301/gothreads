@@ -18,10 +18,19 @@ func NewMockItemLister(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockItemLister {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockItemLister{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -74,7 +83,7 @@ type MockItemLister_ListItems_Call struct {
 
 // ListItems is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockItemLister_Expecter) ListItems(ctx interface{}) *MockItemLister_ListItems_Call {
+func (_e *MockItemLister_Expecter) ListItems(ctx any) *MockItemLister_ListItems_Call {
 	return &MockItemLister_ListItems_Call{Call: _e.mock.On("ListItems", ctx)}
 }
 
@@ -137,7 +146,7 @@ type MockItemLister_ListItemsByID_Call struct {
 // ListItemsByID is a helper method to define mock.On call
 //   - ctx context.Context
 //   - itemIDs []uuid.UUID
-func (_e *MockItemLister_Expecter) ListItemsByID(ctx interface{}, itemIDs interface{}) *MockItemLister_ListItemsByID_Call {
+func (_e *MockItemLister_Expecter) ListItemsByID(ctx any, itemIDs any) *MockItemLister_ListItemsByID_Call {
 	return &MockItemLister_ListItemsByID_Call{Call: _e.mock.On("ListItemsByID", ctx, itemIDs)}
 }
 

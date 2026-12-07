@@ -17,10 +17,19 @@ func NewMockImageDescriber(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockImageDescriber {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockImageDescriber{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -72,7 +81,7 @@ type MockImageDescriber_AnalyzeImage_Call struct {
 // AnalyzeImage is a helper method to define mock.On call
 //   - ctx context.Context
 //   - imageBase64 string
-func (_e *MockImageDescriber_Expecter) AnalyzeImage(ctx interface{}, imageBase64 interface{}) *MockImageDescriber_AnalyzeImage_Call {
+func (_e *MockImageDescriber_Expecter) AnalyzeImage(ctx any, imageBase64 any) *MockImageDescriber_AnalyzeImage_Call {
 	return &MockImageDescriber_AnalyzeImage_Call{Call: _e.mock.On("AnalyzeImage", ctx, imageBase64)}
 }
 

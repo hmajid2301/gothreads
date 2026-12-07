@@ -18,10 +18,19 @@ func NewMockItemStore(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockItemStore {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockItemStore{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -74,7 +83,7 @@ type MockItemStore_CreateItem_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - input service.CreateItemInput
-func (_e *MockItemStore_Expecter) CreateItem(ctx interface{}, userID interface{}, input interface{}) *MockItemStore_CreateItem_Call {
+func (_e *MockItemStore_Expecter) CreateItem(ctx any, userID any, input any) *MockItemStore_CreateItem_Call {
 	return &MockItemStore_CreateItem_Call{Call: _e.mock.On("CreateItem", ctx, userID, input)}
 }
 
@@ -136,7 +145,7 @@ type MockItemStore_DeleteItem_Call struct {
 // DeleteItem is a helper method to define mock.On call
 //   - ctx context.Context
 //   - itemID uuid.UUID
-func (_e *MockItemStore_Expecter) DeleteItem(ctx interface{}, itemID interface{}) *MockItemStore_DeleteItem_Call {
+func (_e *MockItemStore_Expecter) DeleteItem(ctx any, itemID any) *MockItemStore_DeleteItem_Call {
 	return &MockItemStore_DeleteItem_Call{Call: _e.mock.On("DeleteItem", ctx, itemID)}
 }
 
@@ -202,7 +211,7 @@ type MockItemStore_GetItem_Call struct {
 // GetItem is a helper method to define mock.On call
 //   - ctx context.Context
 //   - itemID uuid.UUID
-func (_e *MockItemStore_Expecter) GetItem(ctx interface{}, itemID interface{}) *MockItemStore_GetItem_Call {
+func (_e *MockItemStore_Expecter) GetItem(ctx any, itemID any) *MockItemStore_GetItem_Call {
 	return &MockItemStore_GetItem_Call{Call: _e.mock.On("GetItem", ctx, itemID)}
 }
 
@@ -269,7 +278,7 @@ type MockItemStore_ListItems_Call struct {
 
 // ListItems is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockItemStore_Expecter) ListItems(ctx interface{}) *MockItemStore_ListItems_Call {
+func (_e *MockItemStore_Expecter) ListItems(ctx any) *MockItemStore_ListItems_Call {
 	return &MockItemStore_ListItems_Call{Call: _e.mock.On("ListItems", ctx)}
 }
 
@@ -331,7 +340,7 @@ type MockItemStore_UpdateItem_Call struct {
 //   - ctx context.Context
 //   - itemID uuid.UUID
 //   - input service.UpdateItemInput
-func (_e *MockItemStore_Expecter) UpdateItem(ctx interface{}, itemID interface{}, input interface{}) *MockItemStore_UpdateItem_Call {
+func (_e *MockItemStore_Expecter) UpdateItem(ctx any, itemID any, input any) *MockItemStore_UpdateItem_Call {
 	return &MockItemStore_UpdateItem_Call{Call: _e.mock.On("UpdateItem", ctx, itemID, input)}
 }
 

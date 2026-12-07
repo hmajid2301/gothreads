@@ -18,10 +18,19 @@ func NewMockItemService(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockItemService {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockItemService{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -74,7 +83,7 @@ type MockItemService_CreateItem_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - input service.CreateItemInput
-func (_e *MockItemService_Expecter) CreateItem(ctx interface{}, userID interface{}, input interface{}) *MockItemService_CreateItem_Call {
+func (_e *MockItemService_Expecter) CreateItem(ctx any, userID any, input any) *MockItemService_CreateItem_Call {
 	return &MockItemService_CreateItem_Call{Call: _e.mock.On("CreateItem", ctx, userID, input)}
 }
 
@@ -136,7 +145,7 @@ type MockItemService_DeleteItem_Call struct {
 // DeleteItem is a helper method to define mock.On call
 //   - ctx context.Context
 //   - itemID uuid.UUID
-func (_e *MockItemService_Expecter) DeleteItem(ctx interface{}, itemID interface{}) *MockItemService_DeleteItem_Call {
+func (_e *MockItemService_Expecter) DeleteItem(ctx any, itemID any) *MockItemService_DeleteItem_Call {
 	return &MockItemService_DeleteItem_Call{Call: _e.mock.On("DeleteItem", ctx, itemID)}
 }
 
@@ -202,7 +211,7 @@ type MockItemService_GetItem_Call struct {
 // GetItem is a helper method to define mock.On call
 //   - ctx context.Context
 //   - itemID uuid.UUID
-func (_e *MockItemService_Expecter) GetItem(ctx interface{}, itemID interface{}) *MockItemService_GetItem_Call {
+func (_e *MockItemService_Expecter) GetItem(ctx any, itemID any) *MockItemService_GetItem_Call {
 	return &MockItemService_GetItem_Call{Call: _e.mock.On("GetItem", ctx, itemID)}
 }
 
@@ -269,7 +278,7 @@ type MockItemService_ListItems_Call struct {
 
 // ListItems is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockItemService_Expecter) ListItems(ctx interface{}) *MockItemService_ListItems_Call {
+func (_e *MockItemService_Expecter) ListItems(ctx any) *MockItemService_ListItems_Call {
 	return &MockItemService_ListItems_Call{Call: _e.mock.On("ListItems", ctx)}
 }
 
@@ -333,7 +342,7 @@ type MockItemService_ListRecentItemUploads_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - limit int32
-func (_e *MockItemService_Expecter) ListRecentItemUploads(ctx interface{}, userID interface{}, limit interface{}) *MockItemService_ListRecentItemUploads_Call {
+func (_e *MockItemService_Expecter) ListRecentItemUploads(ctx any, userID any, limit any) *MockItemService_ListRecentItemUploads_Call {
 	return &MockItemService_ListRecentItemUploads_Call{Call: _e.mock.On("ListRecentItemUploads", ctx, userID, limit)}
 }
 
@@ -405,7 +414,7 @@ type MockItemService_UpdateItem_Call struct {
 //   - ctx context.Context
 //   - itemID uuid.UUID
 //   - input service.UpdateItemInput
-func (_e *MockItemService_Expecter) UpdateItem(ctx interface{}, itemID interface{}, input interface{}) *MockItemService_UpdateItem_Call {
+func (_e *MockItemService_Expecter) UpdateItem(ctx any, itemID any, input any) *MockItemService_UpdateItem_Call {
 	return &MockItemService_UpdateItem_Call{Call: _e.mock.On("UpdateItem", ctx, itemID, input)}
 }
 
@@ -477,7 +486,7 @@ type MockItemService_UploadAndAnalyzeMany_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - input service.UploadAndAnalyzeManyInput
-func (_e *MockItemService_Expecter) UploadAndAnalyzeMany(ctx interface{}, userID interface{}, input interface{}) *MockItemService_UploadAndAnalyzeMany_Call {
+func (_e *MockItemService_Expecter) UploadAndAnalyzeMany(ctx any, userID any, input any) *MockItemService_UploadAndAnalyzeMany_Call {
 	return &MockItemService_UploadAndAnalyzeMany_Call{Call: _e.mock.On("UploadAndAnalyzeMany", ctx, userID, input)}
 }
 
@@ -549,7 +558,7 @@ type MockItemService_UploadManual_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - input service.UploadManualInput
-func (_e *MockItemService_Expecter) UploadManual(ctx interface{}, userID interface{}, input interface{}) *MockItemService_UploadManual_Call {
+func (_e *MockItemService_Expecter) UploadManual(ctx any, userID any, input any) *MockItemService_UploadManual_Call {
 	return &MockItemService_UploadManual_Call{Call: _e.mock.On("UploadManual", ctx, userID, input)}
 }
 

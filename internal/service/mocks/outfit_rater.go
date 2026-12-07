@@ -17,10 +17,19 @@ func NewMockOutfitRater(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockOutfitRater {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockOutfitRater{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -72,7 +81,7 @@ type MockOutfitRater_RateOutfit_Call struct {
 // RateOutfit is a helper method to define mock.On call
 //   - ctx context.Context
 //   - items []ai.ItemSummary
-func (_e *MockOutfitRater_Expecter) RateOutfit(ctx interface{}, items interface{}) *MockOutfitRater_RateOutfit_Call {
+func (_e *MockOutfitRater_Expecter) RateOutfit(ctx any, items any) *MockOutfitRater_RateOutfit_Call {
 	return &MockOutfitRater_RateOutfit_Call{Call: _e.mock.On("RateOutfit", ctx, items)}
 }
 

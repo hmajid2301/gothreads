@@ -7,14 +7,16 @@ INSERT INTO items (
 RETURNING *;
 
 -- name: GetItem :one
-SELECT *
-FROM items
-WHERE id = $1;
+SELECT sqlc.embed(i), u.laundry_threshold
+FROM items i
+JOIN users u ON u.id = i.user_id
+WHERE i.id = $1;
 
 -- name: ListItems :many
-SELECT *
-FROM items
-ORDER BY created_at DESC;
+SELECT sqlc.embed(i), u.laundry_threshold
+FROM items i
+JOIN users u ON u.id = i.user_id
+ORDER BY i.created_at DESC;
 
 -- name: UpdateItem :one
 UPDATE items

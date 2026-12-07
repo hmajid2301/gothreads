@@ -97,6 +97,7 @@ type Item struct {
 	Size        string
 	ImageURL    string
 	WearCount   int
+	Laundry     Laundry
 }
 
 type UploadManualInput struct {

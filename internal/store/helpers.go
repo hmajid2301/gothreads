@@ -66,7 +66,14 @@ func toItem(item db.Item) service.Item {
 		Size:        ptrToString(item.Size),
 		ImageURL:    ptrToString(item.ImageUrl),
 		WearCount:   int(item.WearCount),
+		Laundry:     service.Laundry{WearsSinceWash: int(item.WearsSinceWash)},
 	}
+}
+
+func toItemWithThreshold(item db.Item, threshold int32) service.Item {
+	out := toItem(item)
+	out.Laundry.Threshold = int(threshold)
+	return out
 }
 
 func toItems(items []db.Item) []service.Item {

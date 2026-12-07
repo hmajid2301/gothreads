@@ -29,7 +29,17 @@ type WearEvent struct {
 	CreatedAt time.Time
 	// WearCount is the item's cached wear count after this event.
 	WearCount int
+	// Laundry is the item's laundry state after this event.
+	Laundry Laundry
 }
+
+// Laundry tracks wears since an item was last washed against the owner's
+// threshold. WearCount stays the lifetime total; this resets on wash.
+type Laundry struct {
+	WearsSinceWash int
+	Threshold      int
+}
+
 
 type CreateWearEventInput struct {
 	ItemID uuid.UUID
@@ -40,6 +50,7 @@ type CreateWearEventInput struct {
 
 type WearStore interface {
 	CreateWearEvent(ctx context.Context, input CreateWearEventInput) (WearEvent, error)
+	MarkItemWashed(ctx context.Context, itemID uuid.UUID) (Laundry, error)
 }
 
 type WearService struct {
@@ -62,4 +73,17 @@ func (s *WearService) LogWear(ctx context.Context, input CreateWearEventInput) (
 	}
 
 	return event, nil
+}
+
+// MarkWashed resets an item's wears-since-wash counter.
+func (s *WearService) MarkWashed(ctx context.Context, itemID uuid.UUID) (Laundry, error) {
+	laundry, err := s.store.MarkItemWashed(ctx, itemID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return Laundry{}, ErrItemNotFound
+		}
+		return Laundry{}, fmt.Errorf("failed to mark item washed: %w", err)
+	}
+
+	return laundry, nil
 }

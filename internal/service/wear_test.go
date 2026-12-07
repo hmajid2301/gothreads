@@ -49,3 +49,39 @@ func TestUnitWearService_LogWear(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitWearService_MarkWashed(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	storeErr := errors.New("boom")
+
+	tests := []struct {
+		name     string
+		storeErr error
+		wantErr  error
+	}{
+		{name: "marks washed"},
+		{name: "maps store not found to item not found", storeErr: service.ErrNotFound, wantErr: service.ErrItemNotFound},
+		{name: "wraps other store errors", storeErr: storeErr, wantErr: storeErr},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockWearStore(t)
+			want := service.Laundry{WearsSinceWash: 0, Threshold: 5}
+			store.EXPECT().MarkItemWashed(mock.Anything, itemID).Return(want, tt.storeErr)
+
+			got, err := service.NewWearService(store).MarkWashed(t.Context(), itemID)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+		})
+	}
+}

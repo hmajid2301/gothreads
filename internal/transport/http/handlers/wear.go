@@ -21,6 +21,7 @@ import (
 
 type WearService interface {
 	LogWear(ctx context.Context, input service.CreateWearEventInput) (service.WearEvent, error)
+	MarkWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error)
 }
 
 type logWearRequest struct {
@@ -87,6 +88,34 @@ func (h *WearHandler) LogWear(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html")
 	templ.Handler(templ.Join(
 		pages.WearCount(event.WearCount, true),
+		pages.LaundryStatus(itemID.String(), event.Laundry, true),
 		components.Toast(fmt.Sprintf("Logged wear #%d", event.WearCount), components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func (h *WearHandler) MarkWashed(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	laundry, err := h.service.MarkWashed(ctx, itemID)
+	if err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to mark item washed", slog.Any("error", err), slog.String("item_id", itemID.String()))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to mark item washed")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html")
+	templ.Handler(templ.Join(
+		pages.LaundryStatus(itemID.String(), laundry, true),
+		components.Toast("Marked as washed", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

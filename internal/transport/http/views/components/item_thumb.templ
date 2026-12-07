@@ -1,5 +1,7 @@
 package components
 
+import "gothreads/internal/service"
+
 // ItemThumb renders a wardrobe item card in a grid.
 // Sherbet card: ink outline, hard shadow, rounded with a tighter bottom-left
 // "tail" corner. Photo on top, then a caption row with name, muted brand and
@@ -17,13 +19,28 @@ package components
 //   </div>
 
 type ItemThumbData struct {
-	ID        string
-	Name      string
-	Category  string
-	Brand     string
-	ImageURL  string
-	WearCount int
-	MaxWears  int
+	ID       string
+	Name     string
+	Category string
+	Brand    string
+	ImageURL string
+	// WearsSinceWash and LaundryThreshold drive the wear sticker; it is hidden
+	// until the item has been worn or when there is no threshold.
+	WearsSinceWash   int
+	LaundryThreshold int
+}
+
+// ThumbFromItem maps a service item to card data.
+func ThumbFromItem(item service.Item) ItemThumbData {
+	return ItemThumbData{
+		ID:               item.ID.String(),
+		Name:             item.Name,
+		Category:         item.Category,
+		Brand:            item.Brand,
+		ImageURL:         item.ImageURL,
+		WearsSinceWash:   item.Laundry.WearsSinceWash,
+		LaundryThreshold: item.Laundry.Threshold,
+	}
 }
 
 templ ItemThumb(item ItemThumbData, index int) {
@@ -50,16 +67,16 @@ templ ItemThumb(item ItemThumbData, index int) {
 					<span class="text-muted text-xs">No photo yet</span>
 				</div>
 			}
-			// Wear sticker — top right, only when wear tracking is set up.
-			if item.MaxWears > 0 {
+			// Wear sticker — top right, once the item has been worn since its last wash.
+			if item.LaundryThreshold > 0 && item.WearsSinceWash > 0 {
 				<div class="absolute top-2.5 right-2.5 -rotate-6">
-					if item.WearCount >= item.MaxWears {
+					if item.WearsSinceWash >= item.LaundryThreshold {
 						<span class="text-2xs border-border bg-accent text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">
 							wash me!
 						</span>
 					} else {
 						<span class="text-2xs border-border bg-card text-text inline-flex items-center rounded-full border-2 px-2 py-0.5 font-semibold shadow-sm">
-							{ countFmt(item.WearCount) }/{ countFmt(item.MaxWears) }
+							{ countFmt(item.WearsSinceWash) }/{ countFmt(item.LaundryThreshold) }
 						</span>
 					}
 				</div>

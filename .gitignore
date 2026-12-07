@@ -86,3 +86,6 @@ logs/
 
 # gitlab-ci-local cache
 .gitlab-ci-local/
+
+# codegraph index
+.codegraph/

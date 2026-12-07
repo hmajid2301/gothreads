@@ -122,7 +122,7 @@ func Wardrobe(items []service.Item, uploads []service.ItemUpload) templ.Componen
 					return nil
 				})
 				templ_7745c5c3_Err = components.EmptyState(
-					"👗",
+					components.GopherEmptyWardrobe,
 					"Your wardrobe is empty",
 					"Upload your first piece. Snap a photo or paste a product URL.",
 				).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)

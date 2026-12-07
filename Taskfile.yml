@@ -1,8 +1,8 @@
 version: "3"
 
 vars:
-  GOOSE_DBSTRING:
-    sh: echo "host=${GOTHREADS_DB_HOST} port=${GOTHREADS_DB_PORT} user=${GOTHREADS_DB_USER} password=${GOTHREADS_DB_PASSWORD} dbname=${GOTHREADS_DB_NAME} sslmode=${GOTHREADS_DB_SSL_MODE}"
+  # Template vars, not sh: dotenv values are not in the shell env when sh runs.
+  GOOSE_DBSTRING: "host={{.GOTHREADS_DB_HOST}} port={{.GOTHREADS_DB_PORT}} user={{.GOTHREADS_DB_USER}} password={{.GOTHREADS_DB_PASSWORD}} dbname={{.GOTHREADS_DB_NAME}} sslmode={{.GOTHREADS_DB_SSL_MODE}}"
 
 dotenv:
   - .env
@@ -46,20 +46,26 @@ tasks:
   migrate:up:
     desc: Run database migrations
     dotenv: ['.env']
+    env: &goose_env
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: "{{.GOOSE_DBSTRING}}"
+      GOOSE_MIGRATION_DIR: internal/store/db/sqlc/migrations
     cmds:
-      - goose -dir internal/store/db/sqlc/migrations postgres "{{.GOOSE_DBSTRING}}" up
+      - goose up
 
   migrate:down:
     desc: Rollback database migrations
     dotenv: ['.env']
+    env: *goose_env
     cmds:
-      - goose -dir internal/store/db/sqlc/migrations postgres "{{.GOOSE_DBSTRING}}" down
+      - goose down
 
   migrate:reset:
     desc: Reset database (down to zero then up)
     dotenv: ['.env']
+    env: *goose_env
     cmds:
-      - goose -dir internal/store/db/sqlc/migrations postgres "{{.GOOSE_DBSTRING}}" reset
+      - goose reset
 
   sqlc:
     desc: Generate type-safe SQL code

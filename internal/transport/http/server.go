@@ -16,6 +16,7 @@ import (
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
+	"gothreads/internal/transport/http/views/pages"
 	transport_sse "gothreads/internal/transport/sse"
 )
 
@@ -85,6 +86,12 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	router := routegroup.New(mux)
 	router.Use(middleware.NoCacheMiddleware)
+	router.NotFoundHandler(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		if err := pages.NotFound().Render(r.Context(), w); err != nil {
+			s.logger.ErrorContext(r.Context(), "failed to render not found page", slog.Any("error", err))
+		}
+	})
 
 	s.serveStaticFiles(router)
 	s.registerDebugRoutes(mux)

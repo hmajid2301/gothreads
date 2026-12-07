@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	mrand "math/rand/v2"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,6 +19,7 @@ import (
 
 	"gothreads/internal/service"
 	httpauth "gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -57,7 +59,10 @@ func NewAuthHandler(logger *slog.Logger, userSvc AuthUserService, config AuthCon
 }
 
 func (h *AuthHandler) ShowLogin(w http.ResponseWriter, r *http.Request) {
-	templ.Handler(pages.Login()).ServeHTTP(w, r)
+	gophers := components.LoginGophers()
+	i := mrand.IntN(len(gophers))
+	gopher := gophers[i]
+	templ.Handler(pages.Login(gopher)).ServeHTTP(w, r)
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {

@@ -38,7 +38,7 @@ func Chip(label string) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-medium rounded-full border border-border bg-surface text-text\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-medium rounded-full border-2 border-border bg-card text-text\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -80,7 +80,7 @@ func ChipPrimary(label string) templ.Component {
 			templ_7745c5c3_Var3 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-primary-light text-ink\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-primary-light text-ink\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -122,7 +122,7 @@ func ChipAccent(label string) templ.Component {
 			templ_7745c5c3_Var5 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-accent-light text-ink\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-accent-light text-ink\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -144,7 +144,7 @@ func ChipAccent(label string) templ.Component {
 }
 
 // ChipCategory colours the pill with the mood-pastel for each clothing type.
-// Soft pastel background + matching dark text (AA contrast).
+// Pastel fill + ink text and outline (ink stays dark in both themes).
 // Uses bg-cat-* and text-cat-*-text utilities generated from input.css tokens.
 func ChipCategory(category string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -167,7 +167,7 @@ func ChipCategory(category string) templ.Component {
 			templ_7745c5c3_Var7 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		var templ_7745c5c3_Var8 = []any{"inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold", categoryChipClasses(category)}
+		var templ_7745c5c3_Var8 = []any{"inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", categoryChipClasses(category)}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var8...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -221,12 +221,12 @@ func categoryChipClasses(category string) string {
 	case "Dresses":
 		return "bg-cat-dresses text-cat-dresses-text"
 	default:
-		return "bg-surface text-muted"
+		return "bg-surface text-text"
 	}
 }
 
 // AIBadge — the little sparkle indicator for AI-detected fields.
-// Used next to form labels when the value came from Ollama analysis.
+// Used next to form labels when the value came from AI analysis.
 func AIBadge() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -248,7 +248,7 @@ func AIBadge() templ.Component {
 			templ_7745c5c3_Var11 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"inline-flex gap-1 items-center py-0.5 px-2 font-semibold tracking-wide uppercase rounded-full bg-accent-light text-2xs text-ink\"><span>✨</span> <span>AI</span></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"inline-flex gap-1 items-center py-0.5 px-2 font-semibold tracking-wide uppercase rounded-full border-2 border-border bg-accent text-2xs text-ink\"><span>✨</span> <span>AI</span></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -280,7 +280,7 @@ func WearBadge(count, max int) templ.Component {
 		}
 		ctx = templ.ClearChildren(ctx)
 		if count >= max {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-wear-overdue/10 text-wear-overdue\">🧺 Laundry time · ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-card text-wear-overdue\">🧺 Laundry time · ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -311,7 +311,7 @@ func WearBadge(count, max int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else if count*10 >= max*5 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-wear-due/10 text-wear-due\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-card text-wear-due\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -342,7 +342,7 @@ func WearBadge(count, max int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full bg-wear-fresh/10 text-wear-fresh\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"inline-flex gap-1.5 items-center py-1 px-3 text-xs font-semibold rounded-full border-2 border-border bg-card text-wear-fresh\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

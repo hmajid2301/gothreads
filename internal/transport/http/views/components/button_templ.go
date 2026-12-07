@@ -8,18 +8,19 @@ package components
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-// Button components — the chunky offset-shadow treatment from goroutinely.
-// A solid-colour shadow sits below each button; :hover pushes it further
-// (button rises); :active collapses it + translates (button presses down).
-// This is THE most distinctive single visual element of the app.
+// Button components — Sherbet's outlined, hard-shadow treatment.
+// Each button has a 3px ink outline and a solid offset shadow (no blur);
+// :hover lifts the button up-left and grows the shadow, :active presses it
+// down-right and collapses the shadow.
 //
-// Tokens used: shadow-btn, shadow-btn-hover, shadow-btn-active (plum variants),
-// shadow-btn-accent*, shadow-fab — all registered in input.css @theme.
+// Tokens used: shadow-btn, shadow-btn-hover, shadow-btn-active, shadow-fab,
+// rounded-btn — all registered in input.css @theme. Text on the pastel fills
+// is always text-ink (never white on orange).
 //
 // Variants:
 //
 //	@components.ButtonPrimary("Save", attrs)
-//	@components.ButtonAccent("✨ Dress me with AI", attrs)   — honey-peach
+//	@components.ButtonAccent("✨ Dress me with AI", attrs)   — bubblegum
 //	@components.ButtonGhost("Cancel", attrs)
 //	@components.ButtonLink("+ Add Item", "/items/new")
 //	@components.ButtonIcon("🗑", "Delete", attrs)
@@ -53,14 +54,14 @@ func ButtonPrimary(label string, attrs templ.Attributes) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, " class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 disabled:opacity-50 disabled:cursor-not-allowed bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, " class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed border-3 rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 23, Col: 9}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 24, Col: 9}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
@@ -103,14 +104,14 @@ func ButtonAccent(label string, attrs templ.Attributes) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 disabled:opacity-50 disabled:cursor-not-allowed bg-accent shadow-btn-accent hover:bg-accent-light hover:shadow-btn-accent-hover active:shadow-btn-accent-active\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed border-3 rounded-btn border-border bg-accent text-ink shadow-btn hover:shadow-btn-hover active:shadow-btn-active\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 32, Col: 9}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 33, Col: 9}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {
@@ -153,14 +154,14 @@ func ButtonGhost(label string, attrs templ.Attributes) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " class=\"inline-flex gap-2 justify-center items-center py-2 px-5 text-sm font-semibold rounded-full border-2 transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed border-border-strong bg-card text-text hover:border-primary hover:text-primary\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed border-3 rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover active:shadow-btn-active\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 41, Col: 9}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 42, Col: 9}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 		if templ_7745c5c3_Err != nil {
@@ -202,20 +203,20 @@ func ButtonLink(label, href string) templ.Component {
 		var templ_7745c5c3_Var8 templ.SafeURL
 		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(href))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 47, Col: 28}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 48, Col: 28}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 border-3 rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 50, Col: 9}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 51, Col: 9}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 		if templ_7745c5c3_Err != nil {
@@ -266,20 +267,20 @@ func ButtonIcon(icon, ariaLabel string, attrs templ.Attributes) templ.Component 
 		var templ_7745c5c3_Var11 string
 		templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(ariaLabel)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 58, Col: 24}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 59, Col: 24}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" class=\"inline-flex justify-center items-center w-9 h-9 rounded-full border-2 transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 border-border bg-card text-text hover:border-primary hover:text-primary\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" class=\"inline-flex justify-center items-center w-9 h-9 rounded-full border-2 shadow-sm transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 border-border bg-card text-text hover:bg-surface\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var12 string
 		templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(icon)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 61, Col: 8}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/button.templ`, Line: 62, Col: 8}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 		if templ_7745c5c3_Err != nil {
@@ -294,7 +295,6 @@ func ButtonIcon(icon, ariaLabel string, attrs templ.Attributes) templ.Component 
 }
 
 // Fab — floating action button (the "+" bottom-right on mobile).
-// Uses shadow-fab which combines chunky offset + soft glow.
 func Fab(icon, ariaLabel string, attrs templ.Attributes) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -337,7 +337,7 @@ func Fab(icon, ariaLabel string, attrs templ.Attributes) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" class=\"flex fixed right-4 bottom-20 z-30 justify-center items-center w-14 h-14 text-2xl font-bold text-white rounded-full transition-all duration-200 ease-out cursor-pointer md:bottom-6 hover:-translate-y-1 active:translate-y-0.5 bg-primary shadow-fab hover:bg-primary-hover\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" class=\"flex fixed right-4 bottom-20 z-30 justify-center items-center w-14 h-14 text-2xl font-bold rounded-full transition-all duration-200 ease-out cursor-pointer md:bottom-6 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 border-3 border-border bg-primary text-ink shadow-fab hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

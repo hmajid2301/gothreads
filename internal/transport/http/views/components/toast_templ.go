@@ -38,21 +38,21 @@ func Toast(message string, t ToastType) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"toast-container\" hx-swap-oob=\"true\" class=\"flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"toast-container\" hx-swap-oob=\"true\" class=\"flex fixed right-4 bottom-24 z-50 flex-col gap-2 pointer-events-none md:bottom-4\"><div x-data=\"{ show: true }\" x-show=\"show\" x-init=\"setTimeout(() => { show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300) }, 5000)\" class=\"flex overflow-hidden items-stretch max-w-sm rounded-xl pointer-events-auto border-3 border-border bg-card shadow-card\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var2 = []any{"flex gap-3 items-start py-3 px-4 max-w-sm rounded-xl border-3 border-l-8 border-border pointer-events-auto bg-card shadow-card",
-			templ.KV("border-l-success", t == ToastSuccess),
-			templ.KV("border-l-error", t == ToastError),
-			templ.KV("border-l-warning", t == ToastWarning),
-			templ.KV("border-l-info", t == ToastInfo),
+		var templ_7745c5c3_Var2 = []any{"w-2 shrink-0 border-r-3 border-border",
+			templ.KV("bg-success", t == ToastSuccess),
+			templ.KV("bg-error", t == ToastError),
+			templ.KV("bg-warning", t == ToastWarning),
+			templ.KV("bg-info", t == ToastInfo),
 		}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var2...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div x-data=\"{ show: true }\" x-show=\"show\" x-init=\"setTimeout(() => { show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300) }, 5000)\" class=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<span aria-hidden=\"true\" class=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -65,20 +65,20 @@ func Toast(message string, t ToastType) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><div class=\"flex-1 text-sm text-text\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"></span><div class=\"flex flex-1 gap-3 items-start py-3 px-4\"><div class=\"flex-1 text-sm text-text\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(message)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/toast.templ`, Line: 26, Col: 50}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/toast.templ`, Line: 31, Col: 51}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div><button @click=\"show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300)\" class=\"flex-shrink-0 cursor-pointer text-muted hover:text-text\"><svg class=\"w-4 h-4\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M6 18L18 6M6 6l12 12\"></path></svg></button></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div><button @click=\"show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300)\" class=\"flex-shrink-0 cursor-pointer text-muted hover:text-text\"><svg class=\"w-4 h-4\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M6 18L18 6M6 6l12 12\"></path></svg></button></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

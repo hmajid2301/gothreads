@@ -26,7 +26,7 @@ templ ItemDetail(item service.Item) {
 						<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-full aspect-3/4"/>
 					} else {
 						<div class="flex flex-col justify-center items-center w-full aspect-3/4 bg-surface">
-							<span class="text-6xl text-muted">{ categoryEmoji(item.Category) }</span>
+							<span class="text-6xl text-muted">{ components.CategoryEmoji(item.Category) }</span>
 							<p class="mt-2 text-sm text-muted">No photo</p>
 						</div>
 					}
@@ -75,7 +75,7 @@ templ ItemDetail(item service.Item) {
 							:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
 							hx-post={ "/items/" + item.ID.String() + "/wear" }
 							hx-swap="none"
-							class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn"
+							class="flex-1 py-3 px-5 text-sm font-semibold rounded-xl cursor-pointer text-ink bg-primary shadow-btn"
 						>
 							Wear It Today
 						</button>
@@ -111,23 +111,4 @@ templ WearCount(count int, oob bool) {
 			{ fmt.Sprintf("%d times", count) }
 		}
 	</p>
-}
-
-func categoryEmoji(category string) string {
-	switch category {
-	case "Tops":
-		return "👕"
-	case "Bottoms":
-		return "👖"
-	case "Shoes":
-		return "👟"
-	case "Outerwear":
-		return "🧥"
-	case "Accessories":
-		return "👜"
-	case "Dresses":
-		return "👗"
-	default:
-		return "🧺"
-	}
 }

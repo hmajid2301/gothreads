@@ -65,7 +65,7 @@ func Outfits(outfits []service.Outfit) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<a href=\"/outfits/new\" class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">+ New Outfit</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<a href=\"/outfits/new\" class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 text-ink bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">+ New Outfit</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -92,7 +92,7 @@ func Outfits(outfits []service.Outfit) templ.Component {
 						}()
 					}
 					ctx = templ.InitializeContext(ctx)
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<a href=\"/outfits/new\" class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">Build First Outfit</a>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<a href=\"/outfits/new\" class=\"inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 text-ink bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">Build First Outfit</a>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

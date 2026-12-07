@@ -1,6 +1,6 @@
 package components
 
-// Card is the fundamental content container — layered on canvas via shadow.
+// Card is the fundamental content container — ink outline + hard offset shadow.
 // Use for any grouped content: form sections, item details, outfit previews.
 //
 // Usage:
@@ -9,22 +9,22 @@ package components
 //   }
 //
 // Variants:
-//   @components.CardInteractive() {...}  — hover lifts + highlights border
-//   @components.CardRaised() {...}        — stronger shadow, for modals / hero
+//   @components.CardInteractive() {...}  — hover lifts + grows shadow
+//   @components.CardRaised() {...}        — bigger shadow, for modals / hero
 templ Card() {
-	<div class="p-6 rounded-2xl border transition-all duration-200 ease-out border-border bg-card shadow-card">
+	<div class="p-6 transition-all duration-200 ease-out border-3 rounded-card border-border bg-card shadow-card">
 		{ children... }
 	</div>
 }
 
 templ CardInteractive() {
-	<div class="p-6 rounded-2xl border transition-all duration-200 ease-out hover:-translate-y-0.5 border-border bg-card shadow-card hover:border-border-strong hover:shadow-card-hover">
+	<div class="p-6 transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 rounded-card border-border bg-card shadow-card hover:shadow-card-hover">
 		{ children... }
 	</div>
 }
 
 templ CardRaised() {
-	<div class="p-8 rounded-3xl border border-border bg-card shadow-raised">
+	<div class="p-8 border-3 rounded-card border-border bg-card shadow-raised">
 		{ children... }
 	</div>
 }
@@ -37,8 +37,8 @@ templ SuccessCard(title, message, icon string) {
 				{ icon }
 			</div>
 			<div>
-				<p class="text-lg font-semibold text-text">{ title }</p>
-				<p class="text-sm text-muted">{ message }</p>
+				<p class="text-lg font-semibold text-ink">{ title }</p>
+				<p class="text-sm text-ink">{ message }</p>
 			</div>
 		</div>
 	</div>

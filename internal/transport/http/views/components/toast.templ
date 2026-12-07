@@ -15,18 +15,24 @@ templ Toast(message string, t ToastType) {
 			x-data="{ show: true }"
 			x-show="show"
 			x-init="setTimeout(() => { show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300) }, 5000)"
-			class={
-				"flex gap-3 items-start py-3 px-4 max-w-sm rounded-xl border-3 border-l-8 border-border pointer-events-auto bg-card shadow-card",
-				templ.KV("border-l-success", t == ToastSuccess),
-				templ.KV("border-l-error", t == ToastError),
-				templ.KV("border-l-warning", t == ToastWarning),
-				templ.KV("border-l-info", t == ToastInfo),
-			}
+			class="flex overflow-hidden items-stretch max-w-sm rounded-xl pointer-events-auto border-3 border-border bg-card shadow-card"
 		>
-			<div class="flex-1 text-sm text-text">{ message }</div>
-			<button @click="show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300)" class="flex-shrink-0 cursor-pointer text-muted hover:text-text">
-				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-			</button>
+			<span
+				aria-hidden="true"
+				class={
+					"w-2 shrink-0 border-r-3 border-border",
+					templ.KV("bg-success", t == ToastSuccess),
+					templ.KV("bg-error", t == ToastError),
+					templ.KV("bg-warning", t == ToastWarning),
+					templ.KV("bg-info", t == ToastInfo),
+				}
+			></span>
+			<div class="flex flex-1 gap-3 items-start py-3 px-4">
+				<div class="flex-1 text-sm text-text">{ message }</div>
+				<button @click="show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300)" class="flex-shrink-0 cursor-pointer text-muted hover:text-text">
+					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+				</button>
+			</div>
 		</div>
 	</div>
 }

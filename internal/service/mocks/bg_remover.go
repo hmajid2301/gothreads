@@ -16,10 +16,19 @@ func NewMockBgRemover(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockBgRemover {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockBgRemover{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -73,7 +82,7 @@ type MockBgRemover_RemoveBackground_Call struct {
 // RemoveBackground is a helper method to define mock.On call
 //   - ctx context.Context
 //   - imageData []byte
-func (_e *MockBgRemover_Expecter) RemoveBackground(ctx interface{}, imageData interface{}) *MockBgRemover_RemoveBackground_Call {
+func (_e *MockBgRemover_Expecter) RemoveBackground(ctx any, imageData any) *MockBgRemover_RemoveBackground_Call {
 	return &MockBgRemover_RemoveBackground_Call{Call: _e.mock.On("RemoveBackground", ctx, imageData)}
 }
 

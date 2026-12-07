@@ -17,10 +17,19 @@ func NewMockItemJobDispatcher(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockItemJobDispatcher {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockItemJobDispatcher{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -72,7 +81,7 @@ type MockItemJobDispatcher_EnqueueAnalyzeUpload_Call struct {
 // EnqueueAnalyzeUpload is a helper method to define mock.On call
 //   - ctx context.Context
 //   - input service.EnqueueAnalyzeUploadInput
-func (_e *MockItemJobDispatcher_Expecter) EnqueueAnalyzeUpload(ctx interface{}, input interface{}) *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call {
+func (_e *MockItemJobDispatcher_Expecter) EnqueueAnalyzeUpload(ctx any, input any) *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call {
 	return &MockItemJobDispatcher_EnqueueAnalyzeUpload_Call{Call: _e.mock.On("EnqueueAnalyzeUpload", ctx, input)}
 }
 

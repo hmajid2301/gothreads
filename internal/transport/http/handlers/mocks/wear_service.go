@@ -17,10 +17,19 @@ func NewMockWearService(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockWearService {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockWearService{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -72,7 +81,7 @@ type MockWearService_LogWear_Call struct {
 // LogWear is a helper method to define mock.On call
 //   - ctx context.Context
 //   - input service.CreateWearEventInput
-func (_e *MockWearService_Expecter) LogWear(ctx interface{}, input interface{}) *MockWearService_LogWear_Call {
+func (_e *MockWearService_Expecter) LogWear(ctx any, input any) *MockWearService_LogWear_Call {
 	return &MockWearService_LogWear_Call{Call: _e.mock.On("LogWear", ctx, input)}
 }
 

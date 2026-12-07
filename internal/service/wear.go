@@ -40,10 +40,6 @@ type Laundry struct {
 	Threshold      int
 }
 
-// NeedsWash reports whether the item has hit its wear limit.
-func (l Laundry) NeedsWash() bool {
-	return l.Threshold > 0 && l.WearsSinceWash >= l.Threshold
-}
 
 type CreateWearEventInput struct {
 	ItemID uuid.UUID

@@ -118,7 +118,7 @@ func TestIntegrationWearStore_MarkItemWashed(t *testing.T) {
 	listed, err := env.items.ListItems(ctx)
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
-	assert.True(t, listed[0].Laundry.NeedsWash())
+	assert.Equal(t, service.Laundry{WearsSinceWash: 2, Threshold: 2}, listed[0].Laundry)
 
 	laundry, err := env.wear.MarkItemWashed(ctx, item.ID)
 	require.NoError(t, err)

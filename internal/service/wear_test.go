@@ -85,26 +85,3 @@ func TestUnitWearService_MarkWashed(t *testing.T) {
 		})
 	}
 }
-
-func TestUnitLaundry_NeedsWash(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		laundry service.Laundry
-		want    bool
-	}{
-		{name: "fresh", laundry: service.Laundry{WearsSinceWash: 0, Threshold: 5}},
-		{name: "below threshold", laundry: service.Laundry{WearsSinceWash: 4, Threshold: 5}},
-		{name: "at threshold", laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}, want: true},
-		{name: "over threshold", laundry: service.Laundry{WearsSinceWash: 7, Threshold: 5}, want: true},
-		{name: "no threshold", laundry: service.Laundry{WearsSinceWash: 7}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, tt.laundry.NeedsWash())
-		})
-	}
-}

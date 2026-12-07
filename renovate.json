@@ -105,6 +105,54 @@
                 "major"
             ],
             "dependencyDashboardApproval": true
+        },
+        {
+            "description": "templ's CLI comes from nixpkgs: bump nixpkgs with the module so generate runs a matching CLI",
+            "matchPackageNames": [
+                "github.com/a-h/templ"
+            ],
+            "postUpgradeTasks": {
+                "commands": [
+                    "nix --extra-experimental-features 'nix-command flakes' flake update nixpkgs",
+                    "task generate"
+                ],
+                "fileFilters": [
+                    "**/*"
+                ],
+                "executionMode": "branch"
+            }
+        },
+        {
+            "description": "playwright-cli's Nix derivation pins version and npmDepsHash: refresh them before the dev shell is built",
+            "matchPackageNames": [
+                "@playwright/cli"
+            ],
+            "postUpgradeTasks": {
+                "commands": [
+                    "bash .renovate/playwright-cli.sh {{{newVersion}}}",
+                    "task generate"
+                ],
+                "fileFilters": [
+                    "**/*"
+                ],
+                "executionMode": "branch"
+            }
+        },
+        {
+            "description": "playwright-go needs one exact driver version, which comes from the playwright-web-flake input: retag that input to match",
+            "matchPackageNames": [
+                "github.com/mxschmitt/playwright-go"
+            ],
+            "postUpgradeTasks": {
+                "commands": [
+                    "bash .renovate/playwright-driver.sh {{{newVersion}}}",
+                    "task generate"
+                ],
+                "fileFilters": [
+                    "**/*"
+                ],
+                "executionMode": "branch"
+            }
         }
     ]
 }

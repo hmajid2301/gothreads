@@ -10,7 +10,7 @@ import (
 )
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, oauth_subject, oauth_provider, is_approved, is_admin, created_at, updated_at
+SELECT id, email, name, oauth_subject, oauth_provider, is_approved, is_admin, created_at, updated_at, laundry_threshold
 FROM users
 WHERE email = $1
 `
@@ -28,12 +28,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LaundryThreshold,
 	)
 	return i, err
 }
 
 const getUserByOAuthSub = `-- name: GetUserByOAuthSub :one
-SELECT id, email, name, oauth_subject, oauth_provider, is_approved, is_admin, created_at, updated_at
+SELECT id, email, name, oauth_subject, oauth_provider, is_approved, is_admin, created_at, updated_at, laundry_threshold
 FROM users
 WHERE oauth_subject = $1
 `
@@ -51,6 +52,7 @@ func (q *Queries) GetUserByOAuthSub(ctx context.Context, oauthSubject *string) (
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LaundryThreshold,
 	)
 	return i, err
 }
@@ -59,7 +61,7 @@ const upsertUser = `-- name: UpsertUser :one
 INSERT INTO users (email, name, oauth_subject, oauth_provider, is_approved, is_admin)
 VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (oauth_subject) DO UPDATE SET email = $1, name = $2, updated_at = NOW()
-RETURNING id, email, name, oauth_subject, oauth_provider, is_approved, is_admin, created_at, updated_at
+RETURNING id, email, name, oauth_subject, oauth_provider, is_approved, is_admin, created_at, updated_at, laundry_threshold
 `
 
 type UpsertUserParams struct {
@@ -91,6 +93,7 @@ func (q *Queries) UpsertUser(ctx context.Context, arg UpsertUserParams) (User, e
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LaundryThreshold,
 	)
 	return i, err
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"gothreads/internal/service"
@@ -41,5 +42,23 @@ func (s *WearStore) CreateWearEvent(ctx context.Context, input service.CreateWea
 		Notes:     ptrToString(row.Notes),
 		CreatedAt: timeFromTimestamptz(row.CreatedAt),
 		WearCount: int(row.WearCount),
+		Laundry: service.Laundry{
+			WearsSinceWash: int(row.WearsSinceWash),
+			Threshold:      int(row.LaundryThreshold),
+		},
+	}, nil
+}
+
+// MarkItemWashed resets the item's wears-since-wash counter. Returns
+// service.ErrNotFound when the item is missing or not visible to the current user.
+func (s *WearStore) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error) {
+	row, err := s.queries.MarkItemWashed(ctx, itemID)
+	if err != nil {
+		return service.Laundry{}, fmt.Errorf("failed to mark item washed: %w", mapNotFound(err))
+	}
+
+	return service.Laundry{
+		WearsSinceWash: int(row.WearsSinceWash),
+		Threshold:      int(row.LaundryThreshold),
 	}, nil
 }

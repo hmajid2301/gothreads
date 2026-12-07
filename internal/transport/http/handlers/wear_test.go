@@ -40,10 +40,10 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			itemID: itemID.String(),
 			body:   `{"worn_on":"` + today + `"}`,
 			setupMock: func(svc *mocks.MockWearService) {
-				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 3}, nil)
+				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 3, Laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="wear-count"`, `hx-swap-oob="true"`, "3 times", "Logged wear #3", "toast-container"},
+			wantInBody: []string{`id="wear-count"`, `hx-swap-oob="true"`, "3 times", `id="laundry-status"`, "Laundry time", "Mark washed", "Logged wear #3", "toast-container"},
 		},
 		{
 			name:   "item not found",
@@ -98,6 +98,77 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, w.Code)
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitWearHandler_MarkWashed(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name       string
+		itemID     string
+		setupMock  func(*mocks.MockWearService)
+		wantStatus int
+		wantInBody []string
+		notInBody  []string
+	}{
+		{
+			name:   "resets laundry status",
+			itemID: itemID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().MarkWashed(mock.Anything, itemID).Return(service.Laundry{WearsSinceWash: 0, Threshold: 5}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="laundry-status"`, `hx-swap-oob="true"`, "0/5 wears", "Marked as washed"},
+			notInBody:  []string{"Mark washed"},
+		},
+		{
+			name:   "item not found",
+			itemID: itemID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().MarkWashed(mock.Anything, itemID).Return(service.Laundry{}, service.ErrItemNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"Item not found"},
+		},
+		{
+			name:   "service error",
+			itemID: itemID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().MarkWashed(mock.Anything, itemID).Return(service.Laundry{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Failed to mark item washed"},
+		},
+		{name: "invalid item id", itemID: "nope", wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockWearService(t)
+			if tt.setupMock != nil {
+				tt.setupMock(svc)
+			}
+			handler := handlers.NewWearHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
+
+			req := authedRequest(t, http.MethodPost, "/items/"+tt.itemID+"/wash", nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", tt.itemID)
+			w := httptest.NewRecorder()
+
+			handler.MarkWashed(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.notInBody {
+				assert.NotContains(t, w.Body.String(), s)
 			}
 		})
 	}

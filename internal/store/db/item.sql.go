@@ -17,7 +17,7 @@ INSERT INTO items (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 )
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash
 `
 
 type CreateItemParams struct {
@@ -56,6 +56,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.WearCount,
+		&i.WearsSinceWash,
 	)
 	return i, err
 }
@@ -71,59 +72,75 @@ func (q *Queries) DeleteItem(ctx context.Context, id uuid.UUID) error {
 }
 
 const getItem = `-- name: GetItem :one
-SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count
-FROM items
-WHERE id = $1
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, u.laundry_threshold
+FROM items i
+JOIN users u ON u.id = i.user_id
+WHERE i.id = $1
 `
 
-func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (Item, error) {
+type GetItemRow struct {
+	Item             Item  `json:"item"`
+	LaundryThreshold int32 `json:"laundry_threshold"`
+}
+
+func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error) {
 	row := q.db.QueryRow(ctx, getItem, id)
-	var i Item
+	var i GetItemRow
 	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.Name,
-		&i.Description,
-		&i.Category,
-		&i.Brand,
-		&i.Color,
-		&i.Size,
-		&i.ImageUrl,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.WearCount,
+		&i.Item.ID,
+		&i.Item.UserID,
+		&i.Item.Name,
+		&i.Item.Description,
+		&i.Item.Category,
+		&i.Item.Brand,
+		&i.Item.Color,
+		&i.Item.Size,
+		&i.Item.ImageUrl,
+		&i.Item.CreatedAt,
+		&i.Item.UpdatedAt,
+		&i.Item.WearCount,
+		&i.Item.WearsSinceWash,
+		&i.LaundryThreshold,
 	)
 	return i, err
 }
 
 const listItems = `-- name: ListItems :many
-SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count
-FROM items
-ORDER BY created_at DESC
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, u.laundry_threshold
+FROM items i
+JOIN users u ON u.id = i.user_id
+ORDER BY i.created_at DESC
 `
 
-func (q *Queries) ListItems(ctx context.Context) ([]Item, error) {
+type ListItemsRow struct {
+	Item             Item  `json:"item"`
+	LaundryThreshold int32 `json:"laundry_threshold"`
+}
+
+func (q *Queries) ListItems(ctx context.Context) ([]ListItemsRow, error) {
 	rows, err := q.db.Query(ctx, listItems)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Item
+	var items []ListItemsRow
 	for rows.Next() {
-		var i Item
+		var i ListItemsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.Name,
-			&i.Description,
-			&i.Category,
-			&i.Brand,
-			&i.Color,
-			&i.Size,
-			&i.ImageUrl,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.WearCount,
+			&i.Item.ID,
+			&i.Item.UserID,
+			&i.Item.Name,
+			&i.Item.Description,
+			&i.Item.Category,
+			&i.Item.Brand,
+			&i.Item.Color,
+			&i.Item.Size,
+			&i.Item.ImageUrl,
+			&i.Item.CreatedAt,
+			&i.Item.UpdatedAt,
+			&i.Item.WearCount,
+			&i.Item.WearsSinceWash,
+			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err
 		}
@@ -147,7 +164,7 @@ SET
     image_url = COALESCE($8, image_url),
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash
 `
 
 type UpdateItemParams struct {
@@ -186,6 +203,7 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.WearCount,
+		&i.WearsSinceWash,
 	)
 	return i, err
 }

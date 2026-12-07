@@ -151,18 +151,19 @@ func (ns NullRiverJobState) Value() (driver.Value, error) {
 }
 
 type Item struct {
-	ID          uuid.UUID          `json:"id"`
-	UserID      uuid.UUID          `json:"user_id"`
-	Name        string             `json:"name"`
-	Description *string            `json:"description"`
-	Category    string             `json:"category"`
-	Brand       *string            `json:"brand"`
-	Color       *string            `json:"color"`
-	Size        *string            `json:"size"`
-	ImageUrl    *string            `json:"image_url"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-	WearCount   int32              `json:"wear_count"`
+	ID             uuid.UUID          `json:"id"`
+	UserID         uuid.UUID          `json:"user_id"`
+	Name           string             `json:"name"`
+	Description    *string            `json:"description"`
+	Category       string             `json:"category"`
+	Brand          *string            `json:"brand"`
+	Color          *string            `json:"color"`
+	Size           *string            `json:"size"`
+	ImageUrl       *string            `json:"image_url"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	WearCount      int32              `json:"wear_count"`
+	WearsSinceWash int32              `json:"wears_since_wash"`
 }
 
 type ItemUpload struct {
@@ -260,15 +261,16 @@ type RiverQueue struct {
 }
 
 type User struct {
-	ID            uuid.UUID          `json:"id"`
-	Email         string             `json:"email"`
-	Name          string             `json:"name"`
-	OauthSubject  *string            `json:"oauth_subject"`
-	OauthProvider *string            `json:"oauth_provider"`
-	IsApproved    bool               `json:"is_approved"`
-	IsAdmin       bool               `json:"is_admin"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	ID               uuid.UUID          `json:"id"`
+	Email            string             `json:"email"`
+	Name             string             `json:"name"`
+	OauthSubject     *string            `json:"oauth_subject"`
+	OauthProvider    *string            `json:"oauth_provider"`
+	IsApproved       bool               `json:"is_approved"`
+	IsAdmin          bool               `json:"is_admin"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	LaundryThreshold int32              `json:"laundry_threshold"`
 }
 
 type WearHistory struct {

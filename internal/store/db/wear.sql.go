@@ -20,12 +20,14 @@ WITH inserted AS (
     WHERE i.id = $4::uuid
     RETURNING id, user_id, item_id, worn_on, source, notes, created_at
 ), bumped AS (
-    UPDATE items
-    SET wear_count = wear_count + 1
-    WHERE id = (SELECT item_id FROM inserted)
-    RETURNING wear_count
+    UPDATE items i
+    SET wear_count = i.wear_count + 1, wears_since_wash = i.wears_since_wash + 1
+    FROM users u
+    WHERE i.id = (SELECT item_id FROM inserted) AND u.id = i.user_id
+    RETURNING i.wear_count, i.wears_since_wash, u.laundry_threshold
 )
-SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, inserted.source, inserted.notes, inserted.created_at, bumped.wear_count
+SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, inserted.source, inserted.notes, inserted.created_at,
+    bumped.wear_count, bumped.wears_since_wash, bumped.laundry_threshold
 FROM inserted, bumped
 `
 
@@ -37,17 +39,19 @@ type CreateWearEventParams struct {
 }
 
 type CreateWearEventRow struct {
-	ID        uuid.UUID          `json:"id"`
-	UserID    uuid.UUID          `json:"user_id"`
-	ItemID    uuid.UUID          `json:"item_id"`
-	WornOn    pgtype.Date        `json:"worn_on"`
-	Source    string             `json:"source"`
-	Notes     *string            `json:"notes"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	WearCount int32              `json:"wear_count"`
+	ID               uuid.UUID          `json:"id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	ItemID           uuid.UUID          `json:"item_id"`
+	WornOn           pgtype.Date        `json:"worn_on"`
+	Source           string             `json:"source"`
+	Notes            *string            `json:"notes"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	WearCount        int32              `json:"wear_count"`
+	WearsSinceWash   int32              `json:"wears_since_wash"`
+	LaundryThreshold int32              `json:"laundry_threshold"`
 }
 
-// Inserts one wear event and bumps the cached items.wear_count in a single statement.
+// Inserts one wear event and bumps the cached items.wear_count and wears_since_wash in a single statement.
 // The item is read through RLS, so an item the caller cannot see yields no row.
 func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams) (CreateWearEventRow, error) {
 	row := q.db.QueryRow(ctx, createWearEvent,
@@ -66,6 +70,29 @@ func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams
 		&i.Notes,
 		&i.CreatedAt,
 		&i.WearCount,
+		&i.WearsSinceWash,
+		&i.LaundryThreshold,
 	)
+	return i, err
+}
+
+const markItemWashed = `-- name: MarkItemWashed :one
+UPDATE items i
+SET wears_since_wash = 0, updated_at = NOW()
+FROM users u
+WHERE i.id = $1::uuid AND u.id = i.user_id
+RETURNING i.wears_since_wash, u.laundry_threshold
+`
+
+type MarkItemWashedRow struct {
+	WearsSinceWash   int32 `json:"wears_since_wash"`
+	LaundryThreshold int32 `json:"laundry_threshold"`
+}
+
+// Resets the laundry counter. The item is read through RLS, so another user's item yields no row.
+func (q *Queries) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (MarkItemWashedRow, error) {
+	row := q.db.QueryRow(ctx, markItemWashed, itemID)
+	var i MarkItemWashedRow
+	err := row.Scan(&i.WearsSinceWash, &i.LaundryThreshold)
 	return i, err
 }

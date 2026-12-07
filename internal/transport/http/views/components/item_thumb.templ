@@ -23,33 +23,33 @@ type ItemThumbData struct {
 templ ItemThumb(item ItemThumbData, index int) {
 	<a
 		href={ templ.SafeURL("/items/" + item.ID) }
-		class="block transition-all duration-300 ease-out hover:-translate-y-1.5 group"
+		class="group block transition-all duration-300 ease-out hover:-translate-y-1.5"
 	>
-		<div class="overflow-hidden relative rounded-2xl border-2 transition-all duration-300 ease-out border-border bg-card shadow-card group-hover:shadow-card-hover group-hover:border-primary-light">
+		<div class="border-border bg-card shadow-card group-hover:shadow-card-hover group-hover:border-primary-light relative overflow-hidden rounded-2xl border-2 transition-all duration-300 ease-out">
 			// Image area with overlay
-			<div class="overflow-hidden relative w-full aspect-[3/4] bg-surface">
+			<div class="bg-surface relative aspect-[3/4] w-full overflow-hidden">
 				if item.ImageURL != "" {
 					<img
 						src={ item.ImageURL }
 						alt={ item.Name }
 						loading="lazy"
-						class="object-cover w-full h-full transition-transform duration-500 ease-out group-hover:scale-105"
+						class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
 					/>
 				} else {
-					<div class="flex flex-col gap-2 justify-center items-center w-full h-full">
+					<div class="flex h-full w-full flex-col items-center justify-center gap-2">
 						<span class="text-5xl opacity-30 transition-transform duration-300 group-hover:scale-110">
 							{ categoryEmoji(item.Category) }
 						</span>
-						<span class="text-xs opacity-50 text-muted">No photo yet</span>
+						<span class="text-muted text-xs opacity-50">No photo yet</span>
 					</div>
 				}
 				// Bottom gradient overlay — name + brand live INSIDE the card image
-				<div class="absolute inset-x-0 bottom-0 p-3 pt-10 bg-gradient-to-t to-transparent from-black/60 via-black/30">
-					<p class="text-sm font-semibold text-white truncate drop-shadow-sm">
+				<div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 via-black/30 to-transparent p-3 pt-10">
+					<p class="truncate text-sm font-semibold text-white drop-shadow-sm">
 						{ item.Name }
 					</p>
 					if item.Brand != "" {
-						<p class="mt-0.5 text-xs text-white/70 truncate">{ item.Brand }</p>
+						<p class="mt-0.5 truncate text-xs text-white/70">{ item.Brand }</p>
 					}
 				</div>
 				// Category pill — top left
@@ -60,11 +60,11 @@ templ ItemThumb(item ItemThumbData, index int) {
 				if item.MaxWears > 0 {
 					<div class="absolute top-2.5 right-2.5">
 						if item.WearCount >= item.MaxWears {
-							<span class="flex gap-1 items-center py-0.5 px-2 font-semibold text-white rounded-full shadow-sm text-[0.65rem] bg-wear-overdue/90">
+							<span class="bg-wear-overdue/90 flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-semibold text-white shadow-sm">
 								👚 { countFmt(item.WearCount) }/{ countFmt(item.MaxWears) }
 							</span>
 						} else {
-							<span class="flex gap-1 items-center py-0.5 px-2 font-semibold rounded-full text-[0.65rem] bg-black/40 text-white/90 backdrop-blur-sm">
+							<span class="flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-[0.65rem] font-semibold text-white/90 backdrop-blur-sm">
 								{ countFmt(item.WearCount) }/{ countFmt(item.MaxWears) }
 							</span>
 						}

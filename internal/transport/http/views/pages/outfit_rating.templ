@@ -8,24 +8,24 @@ import (
 
 templ OutfitRating(rating ai.OutfitRating) {
 	<div id="rating-result" class="mt-4">
-		<div class="p-4 rounded-2xl border border-border bg-card shadow-card">
-			<div class="flex gap-4 items-start">
-				<div class="flex flex-col justify-center items-center w-16 h-16 text-white rounded-2xl bg-primary">
+		<div class="border-border bg-card shadow-card rounded-2xl border p-4">
+			<div class="flex items-start gap-4">
+				<div class="bg-primary flex h-16 w-16 flex-col items-center justify-center rounded-2xl text-white">
 					<span class="text-2xl font-bold">{ fmt.Sprintf("%d", rating.Score) }</span>
 					<span class="text-xs">/10</span>
 				</div>
-				<div class="flex-1 min-w-0">
-					<h3 class="mb-1 text-sm font-semibold text-text">AI Outfit Rating</h3>
-					<p class="text-sm text-muted">{ rating.Feedback }</p>
+				<div class="min-w-0 flex-1">
+					<h3 class="text-text mb-1 text-sm font-semibold">AI Outfit Rating</h3>
+					<p class="text-muted text-sm">{ rating.Feedback }</p>
 				</div>
 			</div>
-			<div class="grid gap-4 mt-4 md:grid-cols-2">
+			<div class="mt-4 grid gap-4 md:grid-cols-2">
 				<div>
-					<h4 class="mb-2 text-xs font-semibold tracking-wide uppercase text-secondary">Strengths</h4>
+					<h4 class="text-secondary mb-2 text-xs font-semibold tracking-wide uppercase">Strengths</h4>
 					if len(rating.Strengths) == 0 {
-						<p class="text-xs text-muted">No strengths provided.</p>
+						<p class="text-muted text-xs">No strengths provided.</p>
 					} else {
-						<ul class="space-y-1 text-sm text-text">
+						<ul class="text-text space-y-1 text-sm">
 							for _, strength := range rating.Strengths {
 								<li class="flex gap-2"><span class="text-secondary">✓</span><span>{ strength }</span></li>
 							}
@@ -33,11 +33,11 @@ templ OutfitRating(rating ai.OutfitRating) {
 					}
 				</div>
 				<div>
-					<h4 class="mb-2 text-xs font-semibold tracking-wide uppercase text-primary">Improvements</h4>
+					<h4 class="text-primary mb-2 text-xs font-semibold tracking-wide uppercase">Improvements</h4>
 					if len(rating.Improvements) == 0 {
-						<p class="text-xs text-muted">No improvements provided.</p>
+						<p class="text-muted text-xs">No improvements provided.</p>
 					} else {
-						<ul class="space-y-1 text-sm text-text">
+						<ul class="text-text space-y-1 text-sm">
 							for _, improvement := range rating.Improvements {
 								<li class="flex gap-2"><span class="text-primary">→</span><span>{ improvement }</span></li>
 							}
@@ -51,9 +51,9 @@ templ OutfitRating(rating ai.OutfitRating) {
 
 templ OutfitRatingError(message string) {
 	<div id="rating-result" class="mt-4">
-		<div class="p-4 rounded-xl border border-border bg-surface">
-			<h3 class="mb-2 text-sm font-semibold text-text">AI Outfit Rating</h3>
-			<p class="text-xs text-muted">{ message }</p>
+		<div class="border-border bg-surface rounded-xl border p-4">
+			<h3 class="text-text mb-2 text-sm font-semibold">AI Outfit Rating</h3>
+			<p class="text-muted text-xs">{ message }</p>
 		</div>
 	</div>
 }

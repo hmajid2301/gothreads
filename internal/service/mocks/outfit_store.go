@@ -18,10 +18,19 @@ func NewMockOutfitStore(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockOutfitStore {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockOutfitStore{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -64,7 +73,7 @@ type MockOutfitStore_AddItemToOutfit_Call struct {
 // AddItemToOutfit is a helper method to define mock.On call
 //   - ctx context.Context
 //   - params service.AddItemToOutfitParams
-func (_e *MockOutfitStore_Expecter) AddItemToOutfit(ctx interface{}, params interface{}) *MockOutfitStore_AddItemToOutfit_Call {
+func (_e *MockOutfitStore_Expecter) AddItemToOutfit(ctx any, params any) *MockOutfitStore_AddItemToOutfit_Call {
 	return &MockOutfitStore_AddItemToOutfit_Call{Call: _e.mock.On("AddItemToOutfit", ctx, params)}
 }
 
@@ -130,7 +139,7 @@ type MockOutfitStore_CreateOutfit_Call struct {
 // CreateOutfit is a helper method to define mock.On call
 //   - ctx context.Context
 //   - params service.CreateOutfitParams
-func (_e *MockOutfitStore_Expecter) CreateOutfit(ctx interface{}, params interface{}) *MockOutfitStore_CreateOutfit_Call {
+func (_e *MockOutfitStore_Expecter) CreateOutfit(ctx any, params any) *MockOutfitStore_CreateOutfit_Call {
 	return &MockOutfitStore_CreateOutfit_Call{Call: _e.mock.On("CreateOutfit", ctx, params)}
 }
 
@@ -187,7 +196,7 @@ type MockOutfitStore_DeleteOutfit_Call struct {
 // DeleteOutfit is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uuid.UUID
-func (_e *MockOutfitStore_Expecter) DeleteOutfit(ctx interface{}, id interface{}) *MockOutfitStore_DeleteOutfit_Call {
+func (_e *MockOutfitStore_Expecter) DeleteOutfit(ctx any, id any) *MockOutfitStore_DeleteOutfit_Call {
 	return &MockOutfitStore_DeleteOutfit_Call{Call: _e.mock.On("DeleteOutfit", ctx, id)}
 }
 
@@ -253,7 +262,7 @@ type MockOutfitStore_GetOutfit_Call struct {
 // GetOutfit is a helper method to define mock.On call
 //   - ctx context.Context
 //   - id uuid.UUID
-func (_e *MockOutfitStore_Expecter) GetOutfit(ctx interface{}, id interface{}) *MockOutfitStore_GetOutfit_Call {
+func (_e *MockOutfitStore_Expecter) GetOutfit(ctx any, id any) *MockOutfitStore_GetOutfit_Call {
 	return &MockOutfitStore_GetOutfit_Call{Call: _e.mock.On("GetOutfit", ctx, id)}
 }
 
@@ -321,7 +330,7 @@ type MockOutfitStore_GetOutfitItems_Call struct {
 // GetOutfitItems is a helper method to define mock.On call
 //   - ctx context.Context
 //   - outfitID uuid.UUID
-func (_e *MockOutfitStore_Expecter) GetOutfitItems(ctx interface{}, outfitID interface{}) *MockOutfitStore_GetOutfitItems_Call {
+func (_e *MockOutfitStore_Expecter) GetOutfitItems(ctx any, outfitID any) *MockOutfitStore_GetOutfitItems_Call {
 	return &MockOutfitStore_GetOutfitItems_Call{Call: _e.mock.On("GetOutfitItems", ctx, outfitID)}
 }
 
@@ -388,7 +397,7 @@ type MockOutfitStore_ListOutfits_Call struct {
 
 // ListOutfits is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockOutfitStore_Expecter) ListOutfits(ctx interface{}) *MockOutfitStore_ListOutfits_Call {
+func (_e *MockOutfitStore_Expecter) ListOutfits(ctx any) *MockOutfitStore_ListOutfits_Call {
 	return &MockOutfitStore_ListOutfits_Call{Call: _e.mock.On("ListOutfits", ctx)}
 }
 

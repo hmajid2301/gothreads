@@ -18,7 +18,7 @@ package components
 templ ButtonPrimary(label string, attrs templ.Attributes) {
 	<button
 		{ attrs... }
-		class="inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 disabled:opacity-50 disabled:cursor-not-allowed bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
+		class="bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold text-white transition-all duration-150 ease-out hover:-translate-y-0.5 active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50"
 	>
 		{ label }
 	</button>
@@ -27,7 +27,7 @@ templ ButtonPrimary(label string, attrs templ.Attributes) {
 templ ButtonAccent(label string, attrs templ.Attributes) {
 	<button
 		{ attrs... }
-		class="inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 disabled:opacity-50 disabled:cursor-not-allowed bg-accent shadow-btn-accent hover:bg-accent-dark hover:shadow-btn-accent-hover active:shadow-btn-accent-active"
+		class="bg-accent shadow-btn-accent hover:bg-accent-dark hover:shadow-btn-accent-hover active:shadow-btn-accent-active inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold text-white transition-all duration-150 ease-out hover:-translate-y-0.5 active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50"
 	>
 		{ label }
 	</button>
@@ -36,7 +36,7 @@ templ ButtonAccent(label string, attrs templ.Attributes) {
 templ ButtonGhost(label string, attrs templ.Attributes) {
 	<button
 		{ attrs... }
-		class="inline-flex gap-2 justify-center items-center py-2 px-5 text-sm font-semibold rounded-full border-2 transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed border-border-strong bg-card text-text hover:border-primary hover:text-primary"
+		class="border-border-strong bg-card text-text hover:border-primary hover:text-primary inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-5 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
 	>
 		{ label }
 	</button>
@@ -45,7 +45,7 @@ templ ButtonGhost(label string, attrs templ.Attributes) {
 templ ButtonLink(label, href string) {
 	<a
 		href={ templ.SafeURL(href) }
-		class="inline-flex gap-2 justify-center items-center py-2.5 px-6 text-sm font-semibold text-white rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
+		class="bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold text-white transition-all duration-150 ease-out hover:-translate-y-0.5 active:translate-y-1"
 	>
 		{ label }
 	</a>
@@ -56,7 +56,7 @@ templ ButtonIcon(icon, ariaLabel string, attrs templ.Attributes) {
 	<button
 		{ attrs... }
 		aria-label={ ariaLabel }
-		class="inline-flex justify-center items-center w-9 h-9 rounded-full border-2 transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 border-border bg-card text-text hover:border-primary hover:text-primary"
+		class="border-border bg-card text-text hover:border-primary hover:text-primary inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 transition-all duration-150 ease-out hover:-translate-y-0.5"
 	>
 		{ icon }
 	</button>
@@ -68,7 +68,7 @@ templ Fab(icon, ariaLabel string, attrs templ.Attributes) {
 	<button
 		{ attrs... }
 		aria-label={ ariaLabel }
-		class="flex fixed right-4 bottom-20 z-30 justify-center items-center w-14 h-14 text-2xl font-bold text-white rounded-full transition-all duration-200 ease-out cursor-pointer md:bottom-6 hover:-translate-y-1 active:translate-y-0.5 bg-primary shadow-fab hover:bg-primary-hover"
+		class="bg-primary shadow-fab hover:bg-primary-hover fixed right-4 bottom-20 z-30 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full text-2xl font-bold text-white transition-all duration-200 ease-out hover:-translate-y-1 active:translate-y-0.5 md:bottom-6"
 	>
 		{ icon }
 	</button>

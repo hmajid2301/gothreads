@@ -17,10 +17,19 @@ func NewMockImageStorage(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockImageStorage {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockImageStorage{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -63,7 +72,7 @@ type MockImageStorage_DeleteImage_Call struct {
 // DeleteImage is a helper method to define mock.On call
 //   - ctx context.Context
 //   - key string
-func (_e *MockImageStorage_Expecter) DeleteImage(ctx interface{}, key interface{}) *MockImageStorage_DeleteImage_Call {
+func (_e *MockImageStorage_Expecter) DeleteImage(ctx any, key any) *MockImageStorage_DeleteImage_Call {
 	return &MockImageStorage_DeleteImage_Call{Call: _e.mock.On("DeleteImage", ctx, key)}
 }
 
@@ -137,7 +146,7 @@ type MockImageStorage_GetImage_Call struct {
 // GetImage is a helper method to define mock.On call
 //   - ctx context.Context
 //   - key string
-func (_e *MockImageStorage_Expecter) GetImage(ctx interface{}, key interface{}) *MockImageStorage_GetImage_Call {
+func (_e *MockImageStorage_Expecter) GetImage(ctx any, key any) *MockImageStorage_GetImage_Call {
 	return &MockImageStorage_GetImage_Call{Call: _e.mock.On("GetImage", ctx, key)}
 }
 
@@ -197,7 +206,7 @@ type MockImageStorage_UploadImage_Call struct {
 //   - data []byte
 //   - key string
 //   - contentType string
-func (_e *MockImageStorage_Expecter) UploadImage(ctx interface{}, userID interface{}, data interface{}, key interface{}, contentType interface{}) *MockImageStorage_UploadImage_Call {
+func (_e *MockImageStorage_Expecter) UploadImage(ctx any, userID any, data any, key any, contentType any) *MockImageStorage_UploadImage_Call {
 	return &MockImageStorage_UploadImage_Call{Call: _e.mock.On("UploadImage", ctx, userID, data, key, contentType)}
 }
 

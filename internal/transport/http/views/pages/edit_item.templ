@@ -27,7 +27,7 @@ templ EditItem(item service.Item, aiSource bool) {
 						<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-full aspect-3/4"/>
 					} else {
 						<div class="flex flex-col justify-center items-center w-full aspect-3/4 bg-surface">
-							<span class="text-6xl text-muted">{ categoryEmoji(item.Category) }</span>
+							<span class="text-6xl text-muted">{ components.CategoryEmoji(item.Category) }</span>
 							<p class="mt-2 text-sm text-muted">No photo</p>
 						</div>
 					}
@@ -74,7 +74,7 @@ templ EditItem(item service.Item, aiSource bool) {
 								</div>
 							</div>
 							<div class="flex gap-3 mt-6">
-								<button type="submit" class="py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
+								<button type="submit" class="py-2.5 px-5 text-sm font-semibold rounded-xl cursor-pointer text-ink bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
 									Update Item
 								</button>
 								<a href={ "/items/" + item.ID.String() } class="py-2.5 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">

@@ -33,7 +33,7 @@ templ NewItem() {
 					name="image"
 					accept="image/jpeg,image/png,image/webp"
 					required
-					class="block w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-white file:cursor-pointer"
+					class="block w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-ink file:cursor-pointer"
 				/>
 				<p class="mt-2 text-xs text-muted">JPG, PNG, WebP up to 10MB.</p>
 			</div>
@@ -44,7 +44,7 @@ templ NewItem() {
 					hx-target="#upload-result"
 					hx-swap="innerHTML"
 					hx-indicator="#upload-spinner"
-					class="py-2.5 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn"
+					class="py-2.5 px-5 text-sm font-semibold rounded-xl cursor-pointer text-ink bg-primary shadow-btn"
 				>
 					AI Analyse
 				</button>
@@ -160,7 +160,7 @@ templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 						</div>
 					}
 					<div class="flex gap-3 mt-6">
-						<button type="submit" class="py-2.5 px-5 text-sm font-semibold text-white rounded-full transition-all cursor-pointer bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
+						<button type="submit" class="py-2.5 px-5 text-sm font-semibold rounded-full transition-all cursor-pointer text-ink bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover">
 							Update Item
 						</button>
 						<a href="/wardrobe" class="py-2.5 px-5 text-sm font-medium rounded-full border cursor-pointer text-muted border-border hover:bg-surface">

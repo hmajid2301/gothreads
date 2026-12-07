@@ -158,7 +158,7 @@ func OutfitAIRateAppliedEvent(rating ai.OutfitRating) templ.Component {
 			templ_7745c5c3_Var6 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"hidden\" x-init=\"ratingLoading=false\"></div><div id=\"rating-result\" hx-swap-oob=\"outerHTML\" class=\"mt-4\"><div class=\"p-4 rounded-2xl border border-border bg-card shadow-card\"><div class=\"flex gap-4 items-start\"><div class=\"flex flex-col justify-center items-center w-16 h-16 text-white rounded-2xl bg-primary\"><span class=\"text-2xl font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"hidden\" x-init=\"ratingLoading=false\"></div><div id=\"rating-result\" hx-swap-oob=\"outerHTML\" class=\"mt-4\"><div class=\"p-4 rounded-2xl border border-border bg-card shadow-card\"><div class=\"flex gap-4 items-start\"><div class=\"flex flex-col justify-center items-center w-16 h-16 rounded-2xl text-ink bg-primary\"><span class=\"text-2xl font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

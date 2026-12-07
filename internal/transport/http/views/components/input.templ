@@ -1,6 +1,6 @@
 package components
 
-// Input = text input with soft inset shadow and focused primary-glow.
+// Input = outlined text input with a soft inset shadow and an orange focus ring.
 // Generous padding, rounded-xl (not pill — rectangles feel more tactile for text entry).
 //
 // Usage:
@@ -16,7 +16,7 @@ templ InputField(name, label, value string, required bool) {
 			id={ name }
 			value={ value }
 			required?={ required }
-			class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset placeholder:text-muted focus:border-primary focus:ring-3 focus:ring-primary-light"
+			class="py-2.5 px-3.5 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-3 focus:ring-primary"
 		/>
 	</div>
 }
@@ -32,9 +32,9 @@ templ InputFieldAI(name, label, value string, aiDetected bool) {
 			id={ name }
 			value={ value }
 			class={
-				"w-full rounded-xl border bg-card px-3.5 py-2.5 text-sm text-text shadow-inset transition-all duration-150 ease-out placeholder:text-muted focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary-light",
-				templ.KV("border-accent/40 bg-accent-light/30", aiDetected && value != ""),
-				templ.KV("border-border-strong", !(aiDetected && value != "")),
+				"w-full rounded-xl border-2 border-border px-3.5 py-2.5 text-sm text-text shadow-inset transition-all duration-150 ease-out placeholder:text-muted focus:outline-none focus:ring-3 focus:ring-primary",
+				templ.KV("bg-accent-light", aiDetected && value != ""),
+				templ.KV("bg-card", !(aiDetected && value != "")),
 			}
 		/>
 	</div>
@@ -47,7 +47,7 @@ templ TextArea(name, label, value string) {
 			name={ name }
 			id={ name }
 			rows="3"
-			class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset placeholder:text-muted focus:border-primary focus:ring-3 focus:ring-primary-light"
+			class="py-2.5 px-3.5 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-3 focus:ring-primary"
 		>{ value }</textarea>
 	</div>
 }
@@ -58,7 +58,7 @@ templ Select(name, label string, options []string, selected string) {
 		<select
 			name={ name }
 			id={ name }
-			class="py-2.5 px-3.5 w-full text-sm rounded-xl border transition-all duration-150 ease-out focus:outline-none border-border-strong bg-card text-text shadow-inset focus:border-primary focus:ring-3 focus:ring-primary-light"
+			class="py-2.5 px-3.5 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary"
 		>
 			for _, opt := range options {
 				<option value={ opt } selected?={ opt == selected }>{ opt }</option>

@@ -82,6 +82,20 @@ func TestUnitThemeTokens(t *testing.T) {
 			assert.Empty(t, problems)
 		})
 	}
+
+	t.Run("ink text on pastels", func(t *testing.T) {
+		t.Parallel()
+
+		var problems []string
+		for file, content := range templates {
+			for _, attr := range classAttrRe.FindAllString(content, -1) {
+				if pastelBgRe.MatchString(attr) && lightTextRe.MatchString(attr) {
+					problems = append(problems, fmt.Sprintf("%s: %s", file, attr))
+				}
+			}
+		}
+		assert.Empty(t, problems)
+	})
 }
 
 var (
@@ -91,6 +105,9 @@ var (
 	arbitraryValueRe = regexp.MustCompile(`[a-z][a-z0-9:-]*-\[[^\]]+\]`)
 	inlineStyleRe    = regexp.MustCompile(`style="[^"]*(?:shadow|color)[^"]*"`)
 	rawPaletteRe     = regexp.MustCompile(`\b(?:red|green|blue|yellow)-\d{2,3}\b`)
+	classAttrRe      = regexp.MustCompile(`class=(?:"[^"]*"|\{[^}]*\})`)
+	pastelBgRe       = regexp.MustCompile(`(?:^|[\s"])bg-(?:primary|accent|secondary|info|highlight|cat-[a-z]+)(?:/\d+)?(?:[\s"]|$)`)
+	lightTextRe      = regexp.MustCompile(`(?:^|[\s"])text-(?:text|white)(?:/\d+)?(?:[\s"]|$)`)
 
 	builtinNames = map[string]bool{
 		"white": true, "black": true, "transparent": true, "current": true, "inherit": true,

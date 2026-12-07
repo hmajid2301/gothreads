@@ -34,7 +34,7 @@ templ OutfitDetail(outfit service.Outfit) {
 						<p class="text-xs text-muted">{ fmt.Sprintf("%d items · Created %s", len(outfit.Items), outfit.CreatedAt.Format("Jan 2, 2006")) }</p>
 					}
 					<div class="flex gap-3 mt-4">
-						<button class="flex-1 py-3 px-5 text-sm font-semibold text-white rounded-xl cursor-pointer bg-primary shadow-btn">
+						<button class="flex-1 py-3 px-5 text-sm font-semibold rounded-xl cursor-pointer text-ink bg-primary shadow-btn">
 							Wear Today
 						</button>
 						<button
@@ -56,7 +56,7 @@ templ OutfitDetail(outfit service.Outfit) {
 										<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-16 h-16 rounded-xl"/>
 									} else {
 										<div class="flex justify-center items-center w-16 h-16 text-2xl rounded-xl bg-surface">
-											{ categoryEmoji(item.Category) }
+											{ components.CategoryEmoji(item.Category) }
 										</div>
 									}
 									<div class="flex-1 min-w-0">

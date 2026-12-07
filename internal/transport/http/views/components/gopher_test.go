@@ -54,7 +54,7 @@ func TestUnitGopherVariantsHaveArt(t *testing.T) {
 			t.Parallel()
 
 			_, err := os.Stat(filepath.Join(root, "static", "img", "gopher", string(v)+".svg"))
-			assert.NoError(t, err, "missing art; run python3 assets/art/gopher.py")
+			assert.NoError(t, err, "missing art in static/img/gopher/")
 		})
 	}
 }

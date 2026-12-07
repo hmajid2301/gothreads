@@ -23,7 +23,7 @@ templ Outfits(outfits []service.Outfit) {
 					@components.ButtonLink("Build First Outfit", "/outfits/new")
 				}
 			} else {
-				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 card-tilt">
 					for _, outfit := range outfits {
 						@outfitCard(outfit)
 					}
@@ -34,8 +34,8 @@ templ Outfits(outfits []service.Outfit) {
 }
 
 templ outfitCard(outfit service.Outfit) {
-	<a href={ templ.SafeURL("/outfits/" + outfit.ID.String()) } class="block transition-all duration-300 ease-out hover:-translate-y-1.5 group">
-		<div class="overflow-hidden rounded-2xl border-2 transition-all duration-300 ease-out border-border bg-card shadow-card group-hover:shadow-card-hover group-hover:border-primary-light">
+	<a href={ templ.SafeURL("/outfits/" + outfit.ID.String()) } class="block transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 group">
+		<div class="overflow-hidden transition-all duration-200 ease-out border-3 rounded-card rounded-bl-card-tail border-border bg-card shadow-card group-hover:shadow-card-hover">
 			<div class="p-5">
 				<div class="flex justify-between items-start mb-3">
 					<h3 class="text-lg font-semibold text-text">{ outfit.Name }</h3>
@@ -58,7 +58,7 @@ templ outfitCard(outfit service.Outfit) {
 								<img
 									src={ item.ImageURL }
 									alt={ item.Name }
-									class="object-cover w-12 h-12 rounded-lg border border-border"
+									class="object-cover w-12 h-12 rounded-lg border-2 border-border"
 								/>
 							}
 						}

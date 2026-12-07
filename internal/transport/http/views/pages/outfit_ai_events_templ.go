@@ -79,7 +79,7 @@ func OutfitAISuggestAppliedEvent(items []service.Item, name string, description 
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" hx-swap-oob=\"true\" class=\"py-2.5 px-4 w-full text-sm rounded-xl border focus:outline-none border-border bg-surface text-text focus:border-primary\"> <textarea id=\"outfit-description\" name=\"description\" rows=\"3\" hx-swap-oob=\"true\" class=\"py-2.5 px-4 w-full text-sm rounded-xl border resize-none focus:outline-none border-border bg-surface text-text focus:border-primary\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" hx-swap-oob=\"true\" class=\"py-2.5 px-4 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary\"> <textarea id=\"outfit-description\" name=\"description\" rows=\"3\" hx-swap-oob=\"true\" class=\"py-2.5 px-4 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out resize-none focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -158,7 +158,7 @@ func OutfitAIRateAppliedEvent(rating ai.OutfitRating) templ.Component {
 			templ_7745c5c3_Var6 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"hidden\" x-init=\"ratingLoading=false\"></div><div id=\"rating-result\" hx-swap-oob=\"outerHTML\" class=\"mt-4\"><div class=\"p-4 rounded-2xl border border-border bg-card shadow-card\"><div class=\"flex gap-4 items-start\"><div class=\"flex flex-col justify-center items-center w-16 h-16 rounded-2xl text-ink bg-primary\"><span class=\"text-2xl font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"hidden\" x-init=\"ratingLoading=false\"></div><div id=\"rating-result\" hx-swap-oob=\"outerHTML\" class=\"mt-4\"><div class=\"p-4 border-border bg-card shadow-card rounded-card border-3\"><div class=\"flex gap-4 items-start\"><div class=\"flex flex-col justify-center items-center w-16 h-16 rounded-2xl text-ink bg-primary\"><span class=\"text-2xl font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -293,7 +293,7 @@ func OutfitAIRateErrorEvent(message string) templ.Component {
 			templ_7745c5c3_Var11 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div class=\"hidden\" x-init=\"ratingLoading=false\"></div><div id=\"rating-result\" hx-swap-oob=\"outerHTML\" class=\"mt-4\"><div class=\"p-4 rounded-xl border border-border bg-surface\"><h3 class=\"mb-2 text-sm font-semibold text-text\">AI Outfit Rating</h3><p class=\"text-xs text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div class=\"hidden\" x-init=\"ratingLoading=false\"></div><div id=\"rating-result\" hx-swap-oob=\"outerHTML\" class=\"mt-4\"><div class=\"p-4 rounded-xl border-2 border-border bg-surface\"><h3 class=\"mb-2 text-sm font-semibold text-text\">AI Outfit Rating</h3><p class=\"text-xs text-muted\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -10,7 +10,7 @@ templ StyleMatches(itemID string, matches []ai.MatchedItem) {
 		<h2 class="text-lg font-bold text-text">Matching Items</h2>
 		<div class="grid grid-cols-2 gap-4 mt-4 md:grid-cols-3">
 			for _, m := range matches {
-				<a href={ templ.SafeURL("/items/" + m.ID) } class="overflow-hidden rounded-2xl border transition-all border-border bg-card shadow-card hover:border-primary-light">
+				<a href={ templ.SafeURL("/items/" + m.ID) } class="overflow-hidden transition-all border-border bg-card shadow-card rounded-card border-3">
 					<div class="p-4">
 						<p class="text-sm font-medium text-text">{ m.Name }</p>
 						<p class="mt-1 text-xs text-muted">{ m.Reason }</p>

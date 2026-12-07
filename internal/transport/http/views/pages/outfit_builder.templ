@@ -13,7 +13,7 @@ templ OutfitBuilder(items []service.Item) {
 		<form x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, toggleItem(el, id, name, category, imageUrl) { if (this.selectedItems.find(i => i.id === id)) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) } else { this.selectedItems.push({ id, name, category, imageUrl }) } }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, setSelectedItems(items) { this.selectedItems = items } }" hx-post="/outfits" hx-target="#toast-container" hx-swap="innerHTML" class="grid gap-6 lg:grid-cols-2">
 			<div>
 				<div class="flex gap-4 items-center mb-6">
-					<a href="/outfits" class="flex justify-center items-center w-10 h-10 rounded-xl border border-border bg-card text-text hover:bg-surface">
+					<a href="/outfits" class="flex justify-center items-center w-10 h-10 rounded-full shadow-sm border-border bg-card text-text border-3 hover:bg-surface">
 						←
 					</a>
 					<h1 class="text-2xl font-bold text-text">Build Outfit</h1>
@@ -29,7 +29,7 @@ templ OutfitBuilder(items []service.Item) {
 								id="outfit-name"
 								name="name"
 								placeholder="e.g. Weekend Casual"
-								class="py-2.5 px-4 w-full text-sm rounded-xl border focus:outline-none border-border bg-surface text-text focus:border-primary"
+								class="py-2.5 px-4 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary"
 							/>
 						</div>
 						<div>
@@ -39,7 +39,7 @@ templ OutfitBuilder(items []service.Item) {
 								name="description"
 								placeholder="What's the vibe?"
 								rows="3"
-								class="py-2.5 px-4 w-full text-sm rounded-xl border resize-none focus:outline-none border-border bg-surface text-text focus:border-primary"
+								class="py-2.5 px-4 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out resize-none focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary"
 							></textarea>
 						</div>
 					</div>
@@ -53,7 +53,7 @@ templ OutfitBuilder(items []service.Item) {
 								<p class="py-4 text-sm text-center text-muted">No items selected yet.</p>
 							</template>
 							<template x-for="item in selectedItems" :key="item.id">
-								<div :id="'selected-item-' + item.id" class="flex gap-3 items-center p-2 rounded-xl border border-border bg-surface">
+								<div :id="'selected-item-' + item.id" class="flex gap-3 items-center p-2 rounded-xl border-2 border-border bg-surface">
 									<input type="hidden" name="item_ids" :value="item.id"/>
 									<template x-if="item.imageUrl && item.imageUrl.trim() !== ''">
 										<img :src="item.imageUrl" :alt="item.name" class="object-cover w-10 h-10 rounded-lg"/>
@@ -73,7 +73,7 @@ templ OutfitBuilder(items []service.Item) {
 				</div>
 				<button
 					type="submit"
-					class="inline-flex gap-2 justify-center items-center py-3 px-8 mt-6 text-sm font-semibold rounded-full transition-all duration-150 ease-out cursor-pointer hover:-translate-y-0.5 active:translate-y-1 text-ink bg-primary shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
+					class="inline-flex gap-2 justify-center items-center py-3 px-8 mt-6 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 text-ink bg-primary border-3 border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
 				>
 					Create Outfit
 				</button>
@@ -89,7 +89,7 @@ templ OutfitBuilder(items []service.Item) {
 							<label class="block mb-1.5 text-xs font-medium text-muted">Occasion</label>
 							<select
 								name="occasion"
-								class="py-2 px-3 w-full text-sm rounded-xl border focus:outline-none border-border bg-surface text-text focus:border-primary"
+								class="py-2 px-3 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary"
 							>
 								<option value="Casual">Casual</option>
 								<option value="Business Casual">Business Casual</option>
@@ -106,7 +106,7 @@ templ OutfitBuilder(items []service.Item) {
 							hx-swap="none"
 							hx-include="[name='occasion']"
 							type="button"
-							class="py-2 px-4 text-xs font-semibold rounded-full cursor-pointer text-ink bg-primary hover:bg-primary-hover"
+							class="py-2 px-4 text-xs font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 text-ink bg-primary border-3 border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
 						>
 							Dress with AI
 						</button>
@@ -160,7 +160,7 @@ templ builderItemCard(item service.Item) {
 		data-category={ item.Category }
 		data-image-url={ item.ImageURL }
 		@click="const d = $el.dataset; toggleItem($el, d.id, d.name, d.category, d.imageUrl)"
-		class="overflow-hidden text-left rounded-2xl border-2 transition-all duration-200 ease-out cursor-pointer bg-card shadow-card border-border hover:shadow-card-hover"
+		class="overflow-hidden text-left transition-all duration-200 ease-out cursor-pointer bg-card shadow-card border-border rounded-card border-3 hover:shadow-card-hover"
 		:class={ fmt.Sprintf("isSelected('%s') ? 'border-primary ring-2 ring-primary/30' : 'border-border'", item.ID.String()) }
 	>
 		<div class="relative w-full aspect-square bg-surface">
@@ -186,7 +186,7 @@ templ SelectedItemCard(item service.Item) {
 }
 
 templ selectedItemCardInner(item service.Item, reason string) {
-	<div id={ fmt.Sprintf("item-%s", item.ID.String()) } class="flex gap-3 items-center p-2 rounded-xl border border-border bg-surface">
+	<div id={ fmt.Sprintf("item-%s", item.ID.String()) } class="flex gap-3 items-center p-2 rounded-xl border-2 border-border bg-surface">
 		<input type="hidden" name="item_ids" value={ item.ID.String() }/>
 		if item.ImageURL != "" {
 			<img
@@ -242,7 +242,7 @@ templ SelectedItemsSection(items []service.Item, name string, description string
 		placeholder="e.g. Weekend Casual"
 		value={ name }
 		hx-swap-oob="true"
-		class="py-2.5 px-4 w-full text-sm rounded-xl border focus:outline-none border-border bg-surface text-text focus:border-primary"
+		class="py-2.5 px-4 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary"
 	/>
 	<textarea
 		id="outfit-description"
@@ -250,12 +250,12 @@ templ SelectedItemsSection(items []service.Item, name string, description string
 		placeholder="What's the vibe?"
 		rows="3"
 		hx-swap-oob="true"
-		class="py-2.5 px-4 w-full text-sm rounded-xl border resize-none focus:outline-none border-border bg-surface text-text focus:border-primary"
+		class="py-2.5 px-4 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out resize-none focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary"
 	>{ description }</textarea>
 }
 
 templ AISuggestionError(message string) {
-	<div class="p-4 rounded-xl border border-border bg-surface">
+	<div class="p-4 rounded-xl border-2 border-border bg-surface">
 		<h3 class="mb-2 text-sm font-semibold text-text">AI Suggestion</h3>
 		<p class="text-xs text-muted">{ message }</p>
 	</div>

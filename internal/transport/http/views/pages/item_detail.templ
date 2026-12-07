@@ -13,61 +13,57 @@ templ ItemDetail(item service.Item) {
 		<div class="flex flex-col gap-6">
 			// Header with back button
 			<div class="flex gap-4 items-center">
-				<a href="/wardrobe" class="flex justify-center items-center w-10 h-10 rounded-xl border border-border bg-card text-text hover:bg-surface">
+				<a href="/wardrobe" aria-label="Back to wardrobe" class="flex justify-center items-center w-10 h-10 rounded-full shadow-sm border-3 border-border bg-card text-text hover:bg-surface">
 					←
 				</a>
 				<h1 class="text-2xl font-bold text-text">Item Details</h1>
 			</div>
 			// Item image and details
-			<div class="grid gap-6 md:grid-cols-2">
+			<div class="grid gap-8 md:grid-cols-2">
 				// Image
-				<div class="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+				<div class="overflow-hidden border-3 rounded-card border-border bg-card shadow-card">
 					if item.ImageURL != "" {
 						<img src={ item.ImageURL } alt={ item.Name } class="object-cover w-full aspect-3/4"/>
 					} else {
 						<div class="flex flex-col justify-center items-center w-full aspect-3/4 bg-surface">
-							<span class="text-6xl text-muted">{ components.CategoryEmoji(item.Category) }</span>
+							<span class="text-6xl">{ components.CategoryEmoji(item.Category) }</span>
 							<p class="mt-2 text-sm text-muted">No photo</p>
 						</div>
 					}
 				</div>
 				// Details
-				<div class="flex flex-col gap-4">
-					@components.Card() {
-						<div class="mb-4">
-							<h2 class="text-xl font-bold text-text">{ item.Name }</h2>
-							if item.Brand != "" {
-								<p class="text-sm text-muted">{ item.Brand }</p>
-							}
-						</div>
-						if item.Description != "" {
-							<p class="mb-4 text-sm text-text">{ item.Description }</p>
+				<div class="flex flex-col gap-5">
+					<div>
+						<h2 class="text-3xl font-bold text-text">{ item.Name }</h2>
+						if item.Brand != "" {
+							<p class="mt-1 text-muted">{ item.Brand }</p>
 						}
-						<div class="grid grid-cols-2 gap-4">
-							<div>
-								<p class="text-xs font-medium text-muted">Category</p>
-								@components.ChipCategory(item.Category)
-							</div>
-							if item.Color != "" {
-								<div>
-									<p class="text-xs font-medium text-muted">Color</p>
-									<p class="text-sm text-text">{ item.Color }</p>
-								</div>
-							}
-							<div>
-								<p class="text-xs font-medium text-muted">Worn</p>
+					</div>
+					if item.Description != "" {
+						<p class="text-sm text-text">{ item.Description }</p>
+					}
+					<div class="grid grid-cols-2 gap-3">
+						<div class="p-4 rounded-2xl border-3 border-border bg-secondary text-ink">
+							<p class="text-xs font-semibold tracking-wider uppercase">Category</p>
+							<p class="mt-1 text-lg font-bold">{ item.Category }</p>
+						</div>
+						<div class="p-4 rounded-2xl border-3 border-border bg-card text-text">
+							<p class="text-xs font-semibold tracking-wider uppercase text-muted">Color</p>
+							<p class="mt-1 text-lg font-bold">{ orDash(item.Color) }</p>
+						</div>
+						<div class="p-4 rounded-2xl border-3 border-border bg-card text-text">
+							<p class="text-xs font-semibold tracking-wider uppercase text-muted">Worn</p>
+							<div class="mt-1 text-lg font-bold">
 								@WearCount(item.WearCount, false)
 							</div>
-							if item.Size != "" {
-								<div>
-									<p class="text-xs font-medium text-muted">Size</p>
-									<p class="text-sm text-text">{ item.Size }</p>
-								</div>
-							}
 						</div>
-					}
+						<div class="p-4 rounded-2xl border-3 border-border bg-highlight text-ink">
+							<p class="text-xs font-semibold tracking-wider uppercase">Size</p>
+							<p class="mt-1 text-lg font-bold">{ orDash(item.Size) }</p>
+						</div>
+					</div>
 					// Actions
-					<div class="flex gap-3">
+					<div class="flex flex-wrap gap-3">
 						// Alpine supplies the browser's local date so late-night wears land on the right day.
 						<button
 							type="button"
@@ -75,17 +71,17 @@ templ ItemDetail(item service.Item) {
 							:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
 							hx-post={ "/items/" + item.ID.String() + "/wear" }
 							hx-swap="none"
-							class="flex-1 py-3 px-5 text-sm font-semibold rounded-xl cursor-pointer text-ink bg-primary shadow-btn"
+							class="flex-1 py-3 px-5 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 border-3 rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active"
 						>
 							Wear It Today
 						</button>
-						<a href={ "/items/" + item.ID.String() + "/edit" } class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:bg-surface">
+						<a href={ "/items/" + item.ID.String() + "/edit" } class="py-3 px-5 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover">
 							Edit
 						</a>
 						<button
 							hx-delete={ "/items/" + item.ID.String() }
 							hx-confirm="Delete this item?"
-							class="py-3 px-5 text-sm font-medium rounded-xl border cursor-pointer text-muted border-border hover:text-error hover:border-error"
+							class="py-3 px-5 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 border-3 rounded-btn border-border bg-card text-text shadow-btn hover:text-error hover:border-error hover:shadow-btn-hover"
 						>
 							Delete
 						</button>
@@ -96,6 +92,13 @@ templ ItemDetail(item service.Item) {
 	}
 }
 
+func orDash(s string) string {
+	if s == "" {
+		return "—"
+	}
+	return s
+}
+
 // WearCount shows how often an item has been worn; oob swaps it in after logging a wear.
 templ WearCount(count int, oob bool) {
 	<p
@@ -103,7 +106,7 @@ templ WearCount(count int, oob bool) {
 		if oob {
 			hx-swap-oob="true"
 		}
-		class="text-sm text-text"
+		class="text-text"
 	>
 		if count == 1 {
 			1 time

@@ -46,7 +46,7 @@ func OutfitBuilder(items []service.Item) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<form x-data=\"{ selectedItems: [], aiLoading: false, ratingLoading: false, toggleItem(el, id, name, category, imageUrl) { if (this.selectedItems.find(i => i.id === id)) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) } else { this.selectedItems.push({ id, name, category, imageUrl }) } }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, setSelectedItems(items) { this.selectedItems = items } }\" hx-post=\"/outfits\" hx-target=\"#toast-container\" hx-swap=\"innerHTML\" class=\"grid gap-6 lg:grid-cols-2\"><div><div class=\"flex gap-4 items-center mb-6\"><a href=\"/outfits\" class=\"flex justify-center items-center w-10 h-10 rounded-full shadow-sm border-border bg-card text-text border-3 hover:bg-surface\">←</a><h1 class=\"text-2xl font-bold text-text\">Build Outfit</h1></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<form x-data=\"{ selectedItems: [], aiLoading: false, ratingLoading: false, toggleItem(el, id, name, category, imageUrl) { if (this.selectedItems.find(i => i.id === id)) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) } else { this.selectedItems.push({ id, name, category, imageUrl }) } }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, setSelectedItems(items) { this.selectedItems = items } }\" hx-post=\"/outfits\" hx-target=\"#toast-container\" hx-swap=\"innerHTML\" class=\"grid gap-6 lg:grid-cols-2\"><div><div class=\"mb-6 flex items-center gap-4\"><a href=\"/outfits\" class=\"border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm\">←</a><h1 class=\"text-text text-2xl font-bold\">Build Outfit</h1></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -62,7 +62,7 @@ func OutfitBuilder(items []service.Item) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h2 class=\"mb-1 text-lg font-semibold text-text\">Details</h2><p class=\"mb-4 text-xs text-muted\">Give your outfit a name and optional description.</p><div class=\"flex flex-col gap-4\"><div><label class=\"block mb-1.5 text-xs font-medium text-muted\">Name</label> <input type=\"text\" id=\"outfit-name\" name=\"name\" placeholder=\"e.g. Weekend Casual\" class=\"py-2.5 px-4 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary\"></div><div><label class=\"block mb-1.5 text-xs font-medium text-muted\">Description</label> <textarea id=\"outfit-description\" name=\"description\" placeholder=\"What's the vibe?\" rows=\"3\" class=\"py-2.5 px-4 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out resize-none focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary\"></textarea></div></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h2 class=\"text-text mb-1 text-lg font-semibold\">Details</h2><p class=\"text-muted mb-4 text-xs\">Give your outfit a name and optional description.</p><div class=\"flex flex-col gap-4\"><div><label class=\"text-muted mb-1.5 block text-xs font-medium\">Name</label> <input type=\"text\" id=\"outfit-name\" name=\"name\" placeholder=\"e.g. Weekend Casual\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\"></div><div><label class=\"text-muted mb-1.5 block text-xs font-medium\">Description</label> <textarea id=\"outfit-description\" name=\"description\" placeholder=\"What's the vibe?\" rows=\"3\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full resize-none rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\"></textarea></div></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -88,7 +88,7 @@ func OutfitBuilder(items []service.Item) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h2 class=\"mb-1 text-lg font-semibold text-text\">Selected Items</h2><p class=\"mb-4 text-xs text-muted\">Click items on the right to select them.</p><div id=\"selected-items-list\"><template x-if=\"selectedItems.length === 0\"><p class=\"py-4 text-sm text-center text-muted\">No items selected yet.</p></template><template x-for=\"item in selectedItems\" :key=\"item.id\"><div :id=\"'selected-item-' + item.id\" class=\"flex gap-3 items-center p-2 rounded-xl border-2 border-border bg-surface\"><input type=\"hidden\" name=\"item_ids\" :value=\"item.id\"><template x-if=\"item.imageUrl && item.imageUrl.trim() !== ''\"><img :src=\"item.imageUrl\" :alt=\"item.name\" class=\"object-cover w-10 h-10 rounded-lg\"></template><template x-if=\"!item.imageUrl || item.imageUrl.trim() === ''\"><div class=\"flex justify-center items-center w-10 h-10 text-lg rounded-lg bg-card\">🛍️</div></template><div class=\"flex-1 min-w-0\"><p class=\"text-sm font-medium text-text truncate\" x-text=\"item.name\"></p><p class=\"text-xs text-muted\" x-text=\"item.category\"></p></div><button type=\"button\" @click=\"selectedItems = selectedItems.filter(i => i.id !== item.id)\" class=\"flex justify-center items-center w-7 h-7 rounded-lg cursor-pointer text-muted hover:text-error hover:bg-surface\">✕</button></div></template></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h2 class=\"text-text mb-1 text-lg font-semibold\">Selected Items</h2><p class=\"text-muted mb-4 text-xs\">Click items on the right to select them.</p><div id=\"selected-items-list\"><template x-if=\"selectedItems.length === 0\"><p class=\"text-muted py-4 text-center text-sm\">No items selected yet.</p></template><template x-for=\"item in selectedItems\" :key=\"item.id\"><div :id=\"'selected-item-' + item.id\" class=\"border-border bg-surface flex items-center gap-3 rounded-xl border-2 p-2\"><input type=\"hidden\" name=\"item_ids\" :value=\"item.id\"><template x-if=\"item.imageUrl && item.imageUrl.trim() !== ''\"><img :src=\"item.imageUrl\" :alt=\"item.name\" class=\"h-10 w-10 rounded-lg object-cover\"></template><template x-if=\"!item.imageUrl || item.imageUrl.trim() === ''\"><div class=\"bg-card flex h-10 w-10 items-center justify-center rounded-lg text-lg\">🛍️</div></template><div class=\"min-w-0 flex-1\"><p class=\"text-text truncate text-sm font-medium\" x-text=\"item.name\"></p><p class=\"text-muted text-xs\" x-text=\"item.category\"></p></div><button type=\"button\" @click=\"selectedItems = selectedItems.filter(i => i.id !== item.id)\" class=\"text-muted hover:text-error hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg\">✕</button></div></template></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -98,7 +98,7 @@ func OutfitBuilder(items []service.Item) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div><button type=\"submit\" class=\"inline-flex gap-2 justify-center items-center py-3 px-8 mt-6 text-sm font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 text-ink bg-primary border-3 border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">Create Outfit</button></div><div><div hx-ext=\"sse\" sse-connect=\"/outfits/ai/events\" sse-swap=\"message\" class=\"hidden\"></div><h2 class=\"mb-3 text-lg font-semibold text-text\">Your Wardrobe</h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div><button type=\"submit\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active mt-6 inline-flex cursor-pointer items-center justify-center gap-2 border-3 px-8 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5\">Create Outfit</button></div><div><div hx-ext=\"sse\" sse-connect=\"/outfits/ai/events\" sse-swap=\"message\" class=\"hidden\"></div><h2 class=\"text-text mb-3 text-lg font-semibold\">Your Wardrobe</h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -114,7 +114,7 @@ func OutfitBuilder(items []service.Item) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<h3 class=\"mb-2 text-sm font-semibold text-text\">Dress with AI</h3><p class=\"mb-3 text-xs text-muted\">Let AI pick a complete outfit for you.</p><div class=\"flex gap-2 items-end\"><div class=\"flex-1\"><label class=\"block mb-1.5 text-xs font-medium text-muted\">Occasion</label> <select name=\"occasion\" class=\"py-2 px-3 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary\"><option value=\"Casual\">Casual</option> <option value=\"Business Casual\">Business Casual</option> <option value=\"Date Night\">Date Night</option> <option value=\"Formal\">Formal</option> <option value=\"Athletic\">Athletic</option> <option value=\"Weekend\">Weekend</option> <option value=\"Travel\">Travel</option></select></div><button @click=\"aiLoading = true\" hx-post=\"/outfits/suggest\" hx-swap=\"none\" hx-include=\"[name='occasion']\" type=\"button\" class=\"py-2 px-4 text-xs font-semibold transition-all duration-150 ease-out cursor-pointer hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 text-ink bg-primary border-3 border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active\">Dress with AI</button></div><div id=\"ai-spinner\" x-show=\"aiLoading\" x-cloak class=\"py-4 text-center\"><svg class=\"inline w-5 h-5 animate-spin text-primary\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"mt-1 text-xs text-muted\">AI thinking...</p></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<h3 class=\"text-text mb-2 text-sm font-semibold\">Dress with AI</h3><p class=\"text-muted mb-3 text-xs\">Let AI pick a complete outfit for you.</p><div class=\"flex items-end gap-2\"><div class=\"flex-1\"><label class=\"text-muted mb-1.5 block text-xs font-medium\">Occasion</label> <select name=\"occasion\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\"><option value=\"Casual\">Casual</option> <option value=\"Business Casual\">Business Casual</option> <option value=\"Date Night\">Date Night</option> <option value=\"Formal\">Formal</option> <option value=\"Athletic\">Athletic</option> <option value=\"Weekend\">Weekend</option> <option value=\"Travel\">Travel</option></select></div><button @click=\"aiLoading = true\" hx-post=\"/outfits/suggest\" hx-swap=\"none\" hx-include=\"[name='occasion']\" type=\"button\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-4 py-2 text-xs font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5\">Dress with AI</button></div><div id=\"ai-spinner\" x-show=\"aiLoading\" x-cloak class=\"py-4 text-center\"><svg class=\"text-primary inline h-5 w-5 animate-spin\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"text-muted mt-1 text-xs\">AI thinking...</p></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -136,7 +136,7 @@ func OutfitBuilder(items []service.Item) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<h3 class=\"mb-2 text-sm font-semibold text-text\">Rate This Outfit</h3><p class=\"mb-3 text-xs text-muted\">Select items, then ask AI for style feedback.</p><button @click=\"ratingLoading = true\" hx-post=\"/outfits/rate\" hx-swap=\"none\" hx-include=\"#selected-items-list input[name='item_ids']\" type=\"button\" class=\"py-2 px-4 text-xs font-semibold rounded-full cursor-pointer text-ink bg-accent hover:bg-primary-hover\">Rate This Outfit</button><div id=\"rating-spinner\" x-show=\"ratingLoading\" x-cloak class=\"py-4 text-center\"><svg class=\"inline w-5 h-5 animate-spin text-primary\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"mt-1 text-xs text-muted\">Rating outfit...</p></div><div id=\"rating-result\"></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<h3 class=\"text-text mb-2 text-sm font-semibold\">Rate This Outfit</h3><p class=\"text-muted mb-3 text-xs\">Select items, then ask AI for style feedback.</p><button @click=\"ratingLoading = true\" hx-post=\"/outfits/rate\" hx-swap=\"none\" hx-include=\"#selected-items-list input[name='item_ids']\" type=\"button\" class=\"text-ink bg-accent hover:bg-primary-hover cursor-pointer rounded-full px-4 py-2 text-xs font-semibold\">Rate This Outfit</button><div id=\"rating-spinner\" x-show=\"ratingLoading\" x-cloak class=\"py-4 text-center\"><svg class=\"text-primary inline h-5 w-5 animate-spin\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"text-muted mt-1 text-xs\">Rating outfit...</p></div><div id=\"rating-result\"></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -146,7 +146,7 @@ func OutfitBuilder(items []service.Item) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div class=\"grid gap-3 mt-4 sm:grid-cols-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div class=\"mt-4 grid gap-3 sm:grid-cols-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -239,7 +239,7 @@ func builderItemCard(item service.Item) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" @click=\"const d = $el.dataset; toggleItem($el, d.id, d.name, d.category, d.imageUrl)\" class=\"overflow-hidden text-left transition-all duration-200 ease-out cursor-pointer bg-card shadow-card border-border rounded-card border-3 hover:shadow-card-hover\" :class=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" @click=\"const d = $el.dataset; toggleItem($el, d.id, d.name, d.category, d.imageUrl)\" class=\"bg-card shadow-card border-border rounded-card hover:shadow-card-hover cursor-pointer overflow-hidden border-3 text-left transition-all duration-200 ease-out\" :class=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -252,7 +252,7 @@ func builderItemCard(item service.Item) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\"><div class=\"relative w-full aspect-square bg-surface\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\"><div class=\"bg-surface relative aspect-square w-full\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -283,17 +283,17 @@ func builderItemCard(item service.Item) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\" class=\"object-cover w-full h-full\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\" class=\"h-full w-full object-cover\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div class=\"flex justify-center items-center w-full h-full text-3xl\">🛍️</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div class=\"flex h-full w-full items-center justify-center text-3xl\">🛍️</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</div><div class=\"p-3\"><p class=\"text-sm font-medium text-text truncate\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</div><div class=\"p-3\"><p class=\"text-text truncate text-sm font-medium\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -306,7 +306,7 @@ func builderItemCard(item service.Item) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</p><p class=\"text-xs text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</p><p class=\"text-muted text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -382,7 +382,7 @@ func selectedItemCardInner(item service.Item, reason string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\" class=\"flex gap-3 items-center p-2 rounded-xl border-2 border-border bg-surface\"><input type=\"hidden\" name=\"item_ids\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\" class=\"border-border bg-surface flex items-center gap-3 rounded-xl border-2 p-2\"><input type=\"hidden\" name=\"item_ids\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -426,17 +426,17 @@ func selectedItemCardInner(item service.Item, reason string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\" class=\"object-cover w-10 h-10 rounded-lg\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\" class=\"h-10 w-10 rounded-lg object-cover\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<div class=\"flex justify-center items-center w-10 h-10 text-lg rounded-lg bg-card\">🛍️</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<div class=\"bg-card flex h-10 w-10 items-center justify-center rounded-lg text-lg\">🛍️</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<div class=\"flex-1 min-w-0\"><p class=\"text-sm font-medium text-text truncate\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<div class=\"min-w-0 flex-1\"><p class=\"text-text truncate text-sm font-medium\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -449,7 +449,7 @@ func selectedItemCardInner(item service.Item, reason string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</p><p class=\"text-xs text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</p><p class=\"text-muted text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -467,7 +467,7 @@ func selectedItemCardInner(item service.Item, reason string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if reason != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<p class=\"mt-0.5 text-xs italic text-muted/70\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<p class=\"text-muted/70 mt-0.5 text-xs italic\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -511,7 +511,7 @@ func selectedItemCardInner(item service.Item, reason string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "\" hx-swap=\"outerHTML\" class=\"flex justify-center items-center w-7 h-7 rounded-lg cursor-pointer text-muted hover:text-error hover:bg-surface\">✕</button></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "\" hx-swap=\"outerHTML\" class=\"text-muted hover:text-error hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg\">✕</button></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -548,12 +548,12 @@ func SelectedItemsSection(items []service.Item, name string, description string,
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<h2 class=\"mb-1 text-lg font-semibold text-text\">Selected Items</h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<h2 class=\"text-text mb-1 text-lg font-semibold\">Selected Items</h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if name != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<p class=\"mb-2 text-xs font-medium text-primary\">\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<p class=\"text-primary mb-2 text-xs font-medium\">\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -571,12 +571,12 @@ func SelectedItemsSection(items []service.Item, name string, description string,
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, " <p class=\"mb-4 text-xs text-muted\">Click items on the right to select them.</p><div id=\"selected-items-list\" class=\"flex flex-col gap-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, " <p class=\"text-muted mb-4 text-xs\">Click items on the right to select them.</p><div id=\"selected-items-list\" class=\"flex flex-col gap-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if len(items) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<p class=\"py-4 text-sm text-center text-muted\">No items selected yet.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<p class=\"text-muted py-4 text-center text-sm\">No items selected yet.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -611,7 +611,7 @@ func SelectedItemsSection(items []service.Item, name string, description string,
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "\" hx-swap-oob=\"true\" class=\"py-2.5 px-4 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary\"> <textarea id=\"outfit-description\" name=\"description\" placeholder=\"What's the vibe?\" rows=\"3\" hx-swap-oob=\"true\" class=\"py-2.5 px-4 w-full text-sm rounded-xl border-2 transition-all duration-150 ease-out resize-none focus:outline-none border-border bg-card text-text shadow-inset focus:ring-3 focus:ring-primary\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "\" hx-swap-oob=\"true\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\"> <textarea id=\"outfit-description\" name=\"description\" placeholder=\"What's the vibe?\" rows=\"3\" hx-swap-oob=\"true\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full resize-none rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -649,7 +649,7 @@ func AISuggestionError(message string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<div class=\"p-4 rounded-xl border-2 border-border bg-surface\"><h3 class=\"mb-2 text-sm font-semibold text-text\">AI Suggestion</h3><p class=\"text-xs text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<div class=\"border-border bg-surface rounded-xl border-2 p-4\"><h3 class=\"text-text mb-2 text-sm font-semibold\">AI Suggestion</h3><p class=\"text-muted text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

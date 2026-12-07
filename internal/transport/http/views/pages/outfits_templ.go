@@ -100,7 +100,7 @@ func Outfits(outfits []service.Outfit) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"grid gap-5 sm:grid-cols-2 lg:grid-cols-3 card-tilt\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"card-tilt grid gap-5 sm:grid-cols-2 lg:grid-cols-3\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -159,7 +159,7 @@ func outfitCard(outfit service.Outfit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" class=\"block transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 group\"><div class=\"overflow-hidden transition-all duration-200 ease-out border-3 rounded-card rounded-bl-card-tail border-border bg-card shadow-card group-hover:shadow-card-hover\"><div class=\"p-5\"><div class=\"flex justify-between items-start mb-3\"><h3 class=\"text-lg font-semibold text-text\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" class=\"group block transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1\"><div class=\"rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out\"><div class=\"p-5\"><div class=\"mb-3 flex items-start justify-between\"><h3 class=\"text-text text-lg font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -172,7 +172,7 @@ func outfitCard(outfit service.Outfit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</h3><span class=\"text-xs text-muted\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</h3><span class=\"text-muted text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -190,7 +190,7 @@ func outfitCard(outfit service.Outfit) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if outfit.Description != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<p class=\"mb-4 text-sm text-muted line-clamp-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<p class=\"text-muted line-clamp-2 mb-4 text-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -225,7 +225,7 @@ func outfitCard(outfit service.Outfit) templ.Component {
 			}
 		}
 		if len(outfit.Items) > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"flex overflow-x-auto gap-2 mt-4 scrollbar-hide\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"scrollbar-hide mt-4 flex gap-2 overflow-x-auto\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -257,7 +257,7 @@ func outfitCard(outfit service.Outfit) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" class=\"object-cover w-12 h-12 rounded-lg border-2 border-border\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" class=\"border-border h-12 w-12 rounded-lg border-2 object-cover\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

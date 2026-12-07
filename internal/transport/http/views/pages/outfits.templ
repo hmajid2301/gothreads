@@ -23,7 +23,7 @@ templ Outfits(outfits []service.Outfit) {
 					@components.ButtonLink("Build First Outfit", "/outfits/new")
 				}
 			} else {
-				<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 card-tilt">
+				<div class="card-tilt grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 					for _, outfit := range outfits {
 						@outfitCard(outfit)
 					}
@@ -34,15 +34,15 @@ templ Outfits(outfits []service.Outfit) {
 }
 
 templ outfitCard(outfit service.Outfit) {
-	<a href={ templ.SafeURL("/outfits/" + outfit.ID.String()) } class="block transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 group">
-		<div class="overflow-hidden transition-all duration-200 ease-out border-3 rounded-card rounded-bl-card-tail border-border bg-card shadow-card group-hover:shadow-card-hover">
+	<a href={ templ.SafeURL("/outfits/" + outfit.ID.String()) } class="group block transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1">
+		<div class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out">
 			<div class="p-5">
-				<div class="flex justify-between items-start mb-3">
-					<h3 class="text-lg font-semibold text-text">{ outfit.Name }</h3>
-					<span class="text-xs text-muted">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
+				<div class="mb-3 flex items-start justify-between">
+					<h3 class="text-text text-lg font-semibold">{ outfit.Name }</h3>
+					<span class="text-muted text-xs">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
 				</div>
 				if outfit.Description != "" {
-					<p class="mb-4 text-sm text-muted line-clamp-2">{ outfit.Description }</p>
+					<p class="text-muted line-clamp-2 mb-4 text-sm">{ outfit.Description }</p>
 				}
 				if len(outfit.Items) > 0 {
 					<div class="flex flex-wrap gap-1.5">
@@ -52,13 +52,13 @@ templ outfitCard(outfit service.Outfit) {
 					</div>
 				}
 				if len(outfit.Items) > 0 {
-					<div class="flex overflow-x-auto gap-2 mt-4 scrollbar-hide">
+					<div class="scrollbar-hide mt-4 flex gap-2 overflow-x-auto">
 						for _, item := range outfit.Items {
 							if item.ImageURL != "" {
 								<img
 									src={ item.ImageURL }
 									alt={ item.Name }
-									class="object-cover w-12 h-12 rounded-lg border-2 border-border"
+									class="border-border h-12 w-12 rounded-lg border-2 object-cover"
 								/>
 							}
 						}

@@ -95,7 +95,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	router.HandleFunc("GET /callback", s.handlers.Auth.Callback)
 	router.HandleFunc("GET /logout", s.handlers.Auth.Logout)
 	router.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
+		http.Redirect(w, r, "/static/favicon-32x32.png", http.StatusMovedPermanently)
 	})
 
 	router.HandleFunc("GET /images/{key...}", s.handleImageProxy)

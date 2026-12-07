@@ -137,6 +137,22 @@
                 ],
                 "executionMode": "branch"
             }
+        },
+        {
+            "description": "playwright-go needs one exact driver version, which comes from the playwright-web-flake input: retag that input to match",
+            "matchPackageNames": [
+                "github.com/mxschmitt/playwright-go"
+            ],
+            "postUpgradeTasks": {
+                "commands": [
+                    "bash .renovate/playwright-driver.sh {{{newVersion}}}",
+                    "task generate"
+                ],
+                "fileFilters": [
+                    "**/*"
+                ],
+                "executionMode": "branch"
+            }
         }
     ]
 }

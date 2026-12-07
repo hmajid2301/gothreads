@@ -87,6 +87,8 @@ tasks:
       - sqlc generate
       - gomod2nix generate
       - task: format
+      # format rewrites .templ files, so regenerate to keep *_templ.go in sync
+      - templ generate
 
   unit:tests:
     desc: Run all unit tests

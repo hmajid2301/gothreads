@@ -114,6 +114,15 @@ func (m Money) Decimal() string {
 	return fmt.Sprintf("%d.%02d", m.Minor/100, m.Minor%100)
 }
 
+// PerWear is the cost per wear, rounded half up. Unworn items cost their full price.
+func (m Money) PerWear(wears int) Money {
+	if wears < 1 {
+		return m
+	}
+	n := int64(wears)
+	return Money{Minor: (m.Minor + n/2) / n, Currency: m.Currency}
+}
+
 type UploadManualInput struct {
 	Name        string
 	Description string

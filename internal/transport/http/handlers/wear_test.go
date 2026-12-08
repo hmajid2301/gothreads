@@ -40,10 +40,10 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			itemID: itemID.String(),
 			body:   `{"worn_on":"` + today + `"}`,
 			setupMock: func(svc *mocks.MockWearService) {
-				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 3, Laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}}, nil)
+				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 3, Laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}, Price: &service.Money{Minor: 3000, Currency: "GBP"}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="wear-count"`, `hx-swap-oob="true"`, "3 times", `id="laundry-status"`, "Laundry time", "Mark washed", "Logged wear #3", "toast-container"},
+			wantInBody: []string{`id="wear-count"`, `hx-swap-oob="true"`, "3 times", "10.00 GBP / wear", `id="laundry-status"`, "Laundry time", "Mark washed", "Logged wear #3", "toast-container"},
 		},
 		{
 			name:   "item not found",

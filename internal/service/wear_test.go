@@ -85,3 +85,27 @@ func TestUnitWearService_MarkWashed(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitMoney_PerWear(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		price service.Money
+		wears int
+		want  service.Money
+	}{
+		{name: "unworn costs full price", price: service.Money{Minor: 7999, Currency: "GBP"}, wears: 0, want: service.Money{Minor: 7999, Currency: "GBP"}},
+		{name: "even split", price: service.Money{Minor: 10000, Currency: "GBP"}, wears: 4, want: service.Money{Minor: 2500, Currency: "GBP"}},
+		{name: "rounds down below half", price: service.Money{Minor: 1000, Currency: "EUR"}, wears: 3, want: service.Money{Minor: 333, Currency: "EUR"}},
+		{name: "rounds up past half", price: service.Money{Minor: 200, Currency: "EUR"}, wears: 3, want: service.Money{Minor: 67, Currency: "EUR"}},
+		{name: "free item", price: service.Money{Minor: 0, Currency: "USD"}, wears: 5, want: service.Money{Minor: 0, Currency: "USD"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.price.PerWear(tt.wears))
+		})
+	}
+}

@@ -104,6 +104,8 @@ func TestIntegrationWearStore_MarkItemWashed(t *testing.T) {
 
 	_, err := env.pool.Exec(t.Context(), `UPDATE users SET laundry_threshold = 2 WHERE id = $1`, userID)
 	require.NoError(t, err)
+	_, err = env.pool.Exec(t.Context(), `UPDATE items SET price_minor = 5000, currency = 'GBP' WHERE id = $1`, item.ID)
+	require.NoError(t, err)
 
 	for range 2 {
 		event, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{
@@ -113,6 +115,7 @@ func TestIntegrationWearStore_MarkItemWashed(t *testing.T) {
 		})
 		require.NoError(t, err)
 		assert.Equal(t, 2, event.Laundry.Threshold)
+		assert.Equal(t, &service.Money{Minor: 5000, Currency: "GBP"}, event.Price)
 	}
 
 	listed, err := env.items.ListItems(ctx)

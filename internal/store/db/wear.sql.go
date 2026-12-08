@@ -24,10 +24,10 @@ WITH inserted AS (
     SET wear_count = i.wear_count + 1, wears_since_wash = i.wears_since_wash + 1
     FROM users u
     WHERE i.id = (SELECT item_id FROM inserted) AND u.id = i.user_id
-    RETURNING i.wear_count, i.wears_since_wash, u.laundry_threshold
+    RETURNING i.wear_count, i.wears_since_wash, u.laundry_threshold, i.price_minor, i.currency
 )
 SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, inserted.source, inserted.notes, inserted.created_at,
-    bumped.wear_count, bumped.wears_since_wash, bumped.laundry_threshold
+    bumped.wear_count, bumped.wears_since_wash, bumped.laundry_threshold, bumped.price_minor, bumped.currency
 FROM inserted, bumped
 `
 
@@ -49,6 +49,8 @@ type CreateWearEventRow struct {
 	WearCount        int32              `json:"wear_count"`
 	WearsSinceWash   int32              `json:"wears_since_wash"`
 	LaundryThreshold int32              `json:"laundry_threshold"`
+	PriceMinor       *int64             `json:"price_minor"`
+	Currency         *string            `json:"currency"`
 }
 
 // Inserts one wear event and bumps the cached items.wear_count and wears_since_wash in a single statement.
@@ -72,6 +74,8 @@ func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams
 		&i.WearCount,
 		&i.WearsSinceWash,
 		&i.LaundryThreshold,
+		&i.PriceMinor,
+		&i.Currency,
 	)
 	return i, err
 }

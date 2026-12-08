@@ -64,7 +64,7 @@ templ ItemDetail(item service.Item) {
 						<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
 							<p class="text-muted text-xs font-semibold tracking-wider uppercase">Worn</p>
 							<div class="mt-1 text-lg font-bold">
-								@WearCount(item.WearCount, false)
+								@WearCount(item.WearCount, item.Price, false)
 							</div>
 						</div>
 						<div class="border-border bg-highlight text-ink rounded-2xl border-3 p-4">
@@ -110,21 +110,28 @@ func orDash(s string) string {
 	return s
 }
 
-// WearCount shows how often an item has been worn; oob swaps it in after logging a wear.
-templ WearCount(count int, oob bool) {
-	<p
+// WearCount shows how often an item has been worn and, when priced, its cost
+// per wear; oob swaps it in after logging a wear.
+templ WearCount(count int, price *service.Money, oob bool) {
+	<div
 		id="wear-count"
 		if oob {
 			hx-swap-oob="true"
 		}
 		class="text-text"
 	>
-		if count == 1 {
-			1 time
-		} else {
-			{ fmt.Sprintf("%d times", count) }
+		<p>
+			if count == 1 {
+				1 time
+			} else {
+				{ fmt.Sprintf("%d times", count) }
+			}
+		</p>
+		if price != nil {
+			{{ cpw := price.PerWear(count) }}
+			<p class="text-muted text-xs font-semibold">{ cpw.Decimal() } { cpw.Currency } / wear</p>
 		}
-	</p>
+	</div>
 }
 
 // LaundryStatus shows wears since the last wash against the owner's threshold,

@@ -87,7 +87,7 @@ func (h *WearHandler) LogWear(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html")
 	templ.Handler(templ.Join(
-		pages.WearCount(event.WearCount, true),
+		pages.WearCount(event.WearCount, event.Price, true),
 		pages.LaundryStatus(itemID.String(), event.Laundry, true),
 		components.Toast(fmt.Sprintf("Logged wear #%d", event.WearCount), components.ToastSuccess),
 	)).ServeHTTP(w, r)

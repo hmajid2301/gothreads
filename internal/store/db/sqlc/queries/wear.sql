@@ -12,10 +12,10 @@ WITH inserted AS (
     SET wear_count = i.wear_count + 1, wears_since_wash = i.wears_since_wash + 1
     FROM users u
     WHERE i.id = (SELECT item_id FROM inserted) AND u.id = i.user_id
-    RETURNING i.wear_count, i.wears_since_wash, u.laundry_threshold
+    RETURNING i.wear_count, i.wears_since_wash, u.laundry_threshold, i.price_minor, i.currency
 )
 SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, inserted.source, inserted.notes, inserted.created_at,
-    bumped.wear_count, bumped.wears_since_wash, bumped.laundry_threshold
+    bumped.wear_count, bumped.wears_since_wash, bumped.laundry_threshold, bumped.price_minor, bumped.currency
 FROM inserted, bumped;
 
 -- name: MarkItemWashed :one

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"gothreads/internal/service"
@@ -16,19 +17,40 @@ import (
 
 type Client struct {
 	geocodingURL string
+	forecastURL  string
 	httpClient   *http.Client
+	cacheTTL     time.Duration
+	now          func() time.Time
+
+	mu        sync.Mutex
+	forecasts map[string]cachedForecast
 }
 
 type NewClientInput struct {
 	// GeocodingURL is the base URL of the Open-Meteo geocoding API,
 	// e.g. https://geocoding-api.open-meteo.com.
 	GeocodingURL string
+	// ForecastURL is the base URL of the Open-Meteo forecast API,
+	// e.g. https://api.open-meteo.com.
+	ForecastURL string
+	// CacheTTL is how long a forecast is reused. Zero disables caching.
+	CacheTTL time.Duration
+	// Now defaults to time.Now; tests override it to expire the cache.
+	Now func() time.Time
 }
 
 func NewClient(input NewClientInput) *Client {
+	now := input.Now
+	if now == nil {
+		now = time.Now
+	}
 	return &Client{
 		geocodingURL: strings.TrimRight(input.GeocodingURL, "/"),
+		forecastURL:  strings.TrimRight(input.ForecastURL, "/"),
 		httpClient:   &http.Client{Timeout: 5 * time.Second},
+		cacheTTL:     input.CacheTTL,
+		now:          now,
+		forecasts:    make(map[string]cachedForecast),
 	}
 }
 

@@ -48,8 +48,8 @@ func (_m *MockOutfitSuggester) EXPECT() *MockOutfitSuggester_Expecter {
 }
 
 // SuggestOutfit provides a mock function for the type MockOutfitSuggester
-func (_mock *MockOutfitSuggester) SuggestOutfit(ctx context.Context, occasion string, items []ai.ItemSummary) (ai.OutfitSuggestion, error) {
-	ret := _mock.Called(ctx, occasion, items)
+func (_mock *MockOutfitSuggester) SuggestOutfit(ctx context.Context, input ai.SuggestOutfitInput) (ai.OutfitSuggestion, error) {
+	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SuggestOutfit")
@@ -57,16 +57,16 @@ func (_mock *MockOutfitSuggester) SuggestOutfit(ctx context.Context, occasion st
 
 	var r0 ai.OutfitSuggestion
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []ai.ItemSummary) (ai.OutfitSuggestion, error)); ok {
-		return returnFunc(ctx, occasion, items)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.SuggestOutfitInput) (ai.OutfitSuggestion, error)); ok {
+		return returnFunc(ctx, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []ai.ItemSummary) ai.OutfitSuggestion); ok {
-		r0 = returnFunc(ctx, occasion, items)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.SuggestOutfitInput) ai.OutfitSuggestion); ok {
+		r0 = returnFunc(ctx, input)
 	} else {
 		r0 = ret.Get(0).(ai.OutfitSuggestion)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []ai.ItemSummary) error); ok {
-		r1 = returnFunc(ctx, occasion, items)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ai.SuggestOutfitInput) error); ok {
+		r1 = returnFunc(ctx, input)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -80,30 +80,24 @@ type MockOutfitSuggester_SuggestOutfit_Call struct {
 
 // SuggestOutfit is a helper method to define mock.On call
 //   - ctx context.Context
-//   - occasion string
-//   - items []ai.ItemSummary
-func (_e *MockOutfitSuggester_Expecter) SuggestOutfit(ctx any, occasion any, items any) *MockOutfitSuggester_SuggestOutfit_Call {
-	return &MockOutfitSuggester_SuggestOutfit_Call{Call: _e.mock.On("SuggestOutfit", ctx, occasion, items)}
+//   - input ai.SuggestOutfitInput
+func (_e *MockOutfitSuggester_Expecter) SuggestOutfit(ctx any, input any) *MockOutfitSuggester_SuggestOutfit_Call {
+	return &MockOutfitSuggester_SuggestOutfit_Call{Call: _e.mock.On("SuggestOutfit", ctx, input)}
 }
 
-func (_c *MockOutfitSuggester_SuggestOutfit_Call) Run(run func(ctx context.Context, occasion string, items []ai.ItemSummary)) *MockOutfitSuggester_SuggestOutfit_Call {
+func (_c *MockOutfitSuggester_SuggestOutfit_Call) Run(run func(ctx context.Context, input ai.SuggestOutfitInput)) *MockOutfitSuggester_SuggestOutfit_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 ai.SuggestOutfitInput
 		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 []ai.ItemSummary
-		if args[2] != nil {
-			arg2 = args[2].([]ai.ItemSummary)
+			arg1 = args[1].(ai.SuggestOutfitInput)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -114,7 +108,7 @@ func (_c *MockOutfitSuggester_SuggestOutfit_Call) Return(outfitSuggestion ai.Out
 	return _c
 }
 
-func (_c *MockOutfitSuggester_SuggestOutfit_Call) RunAndReturn(run func(ctx context.Context, occasion string, items []ai.ItemSummary) (ai.OutfitSuggestion, error)) *MockOutfitSuggester_SuggestOutfit_Call {
+func (_c *MockOutfitSuggester_SuggestOutfit_Call) RunAndReturn(run func(ctx context.Context, input ai.SuggestOutfitInput) (ai.OutfitSuggestion, error)) *MockOutfitSuggester_SuggestOutfit_Call {
 	_c.Call.Return(run)
 	return _c
 }

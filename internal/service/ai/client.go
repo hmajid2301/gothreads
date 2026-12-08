@@ -169,14 +169,27 @@ Respond ONLY with JSON:
 	return result, nil
 }
 
-func (c *AIClient) SuggestOutfit(ctx context.Context, occasion string, items []ItemSummary) (OutfitSuggestion, error) {
+type SuggestOutfitInput struct {
+	Occasion string
+	Items    []ItemSummary
+	// Weather is today's weather in one line, e.g. "London: Rain, 7–10°C,
+	// 45% chance of rain". Empty when unknown.
+	Weather string
+}
+
+func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) (OutfitSuggestion, error) {
 	var itemList strings.Builder
-	for _, item := range items {
+	for _, item := range input.Items {
 		fmt.Fprintf(&itemList, "- ID %s: %s (%s, %s, image: %s)\n", item.ID, item.Name, item.Category, item.Color, item.ImageURL)
 	}
 
-	prompt := fmt.Sprintf(`Suggest a complete outfit for "%s" from the wardrobe below.
+	weather := ""
+	if input.Weather != "" {
+		weather = fmt.Sprintf("\nTODAY'S WEATHER: %s\nDress for it (layers, waterproofs, breathable fabrics as needed).\n", input.Weather)
+	}
 
+	prompt := fmt.Sprintf(`Suggest a complete outfit for "%s" from the wardrobe below.
+%s
 AVAILABLE WARDROBE:
 %s
 
@@ -190,7 +203,7 @@ RULES:
 Output ONE line starting with JSON: followed by ONE object like this:
 JSON:{"items":[{"id":"actual-id","name":"actual name","category":"Tops","reason":"why it fits"}],"reasoning":"one sentence","name":"outfit name","description":"one sentence"}
 
-Nothing else after the JSON object.`, occasion, itemList.String())
+Nothing else after the JSON object.`, input.Occasion, weather, itemList.String())
 
 	params := openai.ChatCompletionNewParams{
 		Model: c.textModel,

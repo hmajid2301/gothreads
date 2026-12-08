@@ -24,6 +24,7 @@ templ NewItem() {
 			hx-indicator="#upload-spinner"
 			hx-ext="ignore:json-enc"
 			hx-on::after-request="this.reset()"
+			x-data
 			class="bg-card border-border shadow-card rounded-xl border p-6"
 		>
 			<div class="mb-6">
@@ -31,10 +32,23 @@ templ NewItem() {
 				<input
 					type="file"
 					name="image"
+					x-ref="photo"
 					accept="image/jpeg,image/png,image/webp"
 					required
 					class="text-muted file:bg-primary file:text-ink block w-full text-sm file:mr-4 file:cursor-pointer file:rounded-xl file:border-0 file:px-4 file:py-2 file:text-sm file:font-semibold"
 				/>
+				<div class="mt-3">
+					<label class="border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+						📷 Take photo
+						<input
+							type="file"
+							accept="image/jpeg,image/png,image/webp"
+							capture="environment"
+							class="hidden"
+							@change="$refs.photo.files = $event.target.files; $refs.photo.dispatchEvent(new Event('change'))"
+						/>
+					</label>
+				</div>
 				<p class="text-muted mt-2 text-xs">JPG, PNG, WebP up to 10MB.</p>
 			</div>
 			<div class="flex gap-3">

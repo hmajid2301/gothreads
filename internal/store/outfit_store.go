@@ -65,3 +65,16 @@ func (s *OutfitStore) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([
 	}
 	return toItems(items), nil
 }
+
+func (s *OutfitStore) UpdateOutfit(ctx context.Context, params service.UpdateOutfitParams) (service.Outfit, error) {
+	row, err := s.queries.UpdateOutfit(ctx, db.UpdateOutfitParams{
+		ID:          params.ID,
+		Name:        params.Name,
+		Description: firstNonEmptyPtr(params.Description),
+		ItemIds:     params.ItemIDs,
+	})
+	if err != nil {
+		return service.Outfit{}, mapNotFound(err)
+	}
+	return toOutfit(db.Outfit(row)), nil
+}

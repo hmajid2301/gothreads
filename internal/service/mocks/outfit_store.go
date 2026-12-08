@@ -423,3 +423,69 @@ func (_c *MockOutfitStore_ListOutfits_Call) RunAndReturn(run func(ctx context.Co
 	_c.Call.Return(run)
 	return _c
 }
+
+// UpdateOutfit provides a mock function for the type MockOutfitStore
+func (_mock *MockOutfitStore) UpdateOutfit(ctx context.Context, params service.UpdateOutfitParams) (service.Outfit, error) {
+	ret := _mock.Called(ctx, params)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateOutfit")
+	}
+
+	var r0 service.Outfit
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.UpdateOutfitParams) (service.Outfit, error)); ok {
+		return returnFunc(ctx, params)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.UpdateOutfitParams) service.Outfit); ok {
+		r0 = returnFunc(ctx, params)
+	} else {
+		r0 = ret.Get(0).(service.Outfit)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.UpdateOutfitParams) error); ok {
+		r1 = returnFunc(ctx, params)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitStore_UpdateOutfit_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateOutfit'
+type MockOutfitStore_UpdateOutfit_Call struct {
+	*mock.Call
+}
+
+// UpdateOutfit is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params service.UpdateOutfitParams
+func (_e *MockOutfitStore_Expecter) UpdateOutfit(ctx any, params any) *MockOutfitStore_UpdateOutfit_Call {
+	return &MockOutfitStore_UpdateOutfit_Call{Call: _e.mock.On("UpdateOutfit", ctx, params)}
+}
+
+func (_c *MockOutfitStore_UpdateOutfit_Call) Run(run func(ctx context.Context, params service.UpdateOutfitParams)) *MockOutfitStore_UpdateOutfit_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.UpdateOutfitParams
+		if args[1] != nil {
+			arg1 = args[1].(service.UpdateOutfitParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitStore_UpdateOutfit_Call) Return(outfit service.Outfit, err error) *MockOutfitStore_UpdateOutfit_Call {
+	_c.Call.Return(outfit, err)
+	return _c
+}
+
+func (_c *MockOutfitStore_UpdateOutfit_Call) RunAndReturn(run func(ctx context.Context, params service.UpdateOutfitParams) (service.Outfit, error)) *MockOutfitStore_UpdateOutfit_Call {
+	_c.Call.Return(run)
+	return _c
+}

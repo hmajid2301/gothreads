@@ -9,6 +9,7 @@ import (
 	"context"
 
 	uuid "github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addItemToOutfit = `-- name: AddItemToOutfit :exec
@@ -148,4 +149,59 @@ func (q *Queries) ListOutfits(ctx context.Context) ([]Outfit, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateOutfit = `-- name: UpdateOutfit :one
+WITH updated AS (
+    UPDATE outfits
+    SET name = $1, description = $2, updated_at = now()
+    WHERE id = $3
+    RETURNING id, user_id, name, description, created_at, updated_at
+), removed AS (
+    DELETE FROM outfit_items oi
+    USING updated
+    WHERE oi.outfit_id = updated.id AND NOT (oi.item_id = ANY($4::uuid[]))
+), added AS (
+    INSERT INTO outfit_items (outfit_id, item_id)
+    SELECT updated.id, unnest($4::uuid[]) FROM updated
+    ON CONFLICT DO NOTHING
+)
+SELECT id, user_id, name, description, created_at, updated_at FROM updated
+`
+
+type UpdateOutfitParams struct {
+	Name        string      `json:"name"`
+	Description *string     `json:"description"`
+	ID          uuid.UUID   `json:"id"`
+	ItemIds     []uuid.UUID `json:"item_ids"`
+}
+
+type UpdateOutfitRow struct {
+	ID          uuid.UUID          `json:"id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	Name        string             `json:"name"`
+	Description *string            `json:"description"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+// Replaces the outfit's details and item set in one statement. The item CTEs
+// only touch the outfit the UPDATE matched, so RLS on outfits guards them.
+func (q *Queries) UpdateOutfit(ctx context.Context, arg UpdateOutfitParams) (UpdateOutfitRow, error) {
+	row := q.db.QueryRow(ctx, updateOutfit,
+		arg.Name,
+		arg.Description,
+		arg.ID,
+		arg.ItemIds,
+	)
+	var i UpdateOutfitRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

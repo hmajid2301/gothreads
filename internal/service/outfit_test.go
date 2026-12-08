@@ -169,6 +169,80 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 	})
 }
 
+func TestUnitOutfitService_UpdateOutfit(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	valid := service.CreateOutfitInput{Name: "Office", Description: "Smart", ItemIDs: []uuid.UUID{itemID}}
+
+	tests := []struct {
+		name      string
+		input     service.CreateOutfitInput
+		setup     func(*mocks.MockOutfitStore)
+		wantErr   error
+		wantItems int
+	}{
+		{
+			name:  "replaces details and items",
+			input: valid,
+			setup: func(store *mocks.MockOutfitStore) {
+				store.EXPECT().UpdateOutfit(mock.Anything, service.UpdateOutfitParams{
+					ID: outfitID, Name: "Office", Description: "Smart", ItemIDs: []uuid.UUID{itemID},
+				}).Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
+				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]service.Item{{ID: itemID}}, nil)
+			},
+			wantItems: 1,
+		},
+		{
+			name:    "empty name",
+			input:   service.CreateOutfitInput{ItemIDs: []uuid.UUID{itemID}},
+			setup:   func(*mocks.MockOutfitStore) {},
+			wantErr: service.ErrInvalidOutfit,
+		},
+		{
+			name:    "no items",
+			input:   service.CreateOutfitInput{Name: "Office"},
+			setup:   func(*mocks.MockOutfitStore) {},
+			wantErr: service.ErrInvalidOutfit,
+		},
+		{
+			name:  "not found",
+			input: valid,
+			setup: func(store *mocks.MockOutfitStore) {
+				store.EXPECT().UpdateOutfit(mock.Anything, mock.Anything).Return(service.Outfit{}, service.ErrNotFound)
+			},
+			wantErr: service.ErrOutfitNotFound,
+		},
+		{
+			name:  "store error",
+			input: valid,
+			setup: func(store *mocks.MockOutfitStore) {
+				store.EXPECT().UpdateOutfit(mock.Anything, mock.Anything).Return(service.Outfit{}, assert.AnError)
+			},
+			wantErr: assert.AnError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _ := newTestOutfitService(t)
+			tt.setup(store)
+
+			got, err := svc.UpdateOutfit(t.Context(), outfitID, tt.input)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Len(t, got.Items, tt.wantItems)
+		})
+	}
+}
+
 func TestOutfitService_GetOutfit(t *testing.T) {
 	t.Parallel()
 

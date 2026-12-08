@@ -23,6 +23,13 @@ type CreateOutfitParams struct {
 	Description string
 }
 
+type UpdateOutfitParams struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	ItemIDs     []uuid.UUID
+}
+
 type AddItemToOutfitParams struct {
 	OutfitID uuid.UUID
 	ItemID   uuid.UUID
@@ -33,6 +40,7 @@ type OutfitStore interface {
 	ListOutfits(ctx context.Context) ([]Outfit, error)
 	GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error)
 	DeleteOutfit(ctx context.Context, id uuid.UUID) error
+	UpdateOutfit(ctx context.Context, params UpdateOutfitParams) (Outfit, error)
 	AddItemToOutfit(ctx context.Context, params AddItemToOutfitParams) error
 	GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error)
 }
@@ -128,6 +136,35 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 	items, err := s.getOutfitItems(ctx, outfit.ID)
 	if err != nil {
 		return Outfit{}, fmt.Errorf("get outfit items: %w", err)
+	}
+	outfit.Items = items
+
+	return outfit, nil
+}
+
+// UpdateOutfit replaces an outfit's name, description and items. Calendar days
+// keep pointing at the outfit and wear history is untouched.
+func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
+	if input.Name == "" || len(input.ItemIDs) == 0 {
+		return Outfit{}, ErrInvalidOutfit
+	}
+
+	outfit, err := s.store.UpdateOutfit(ctx, UpdateOutfitParams{
+		ID:          outfitID,
+		Name:        input.Name,
+		Description: input.Description,
+		ItemIDs:     input.ItemIDs,
+	})
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return Outfit{}, ErrOutfitNotFound
+		}
+		return Outfit{}, fmt.Errorf("failed to update outfit: %w", err)
+	}
+
+	items, err := s.getOutfitItems(ctx, outfit.ID)
+	if err != nil {
+		return Outfit{}, fmt.Errorf("failed to get outfit items: %w", err)
 	}
 	outfit.Items = items
 

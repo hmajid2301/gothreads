@@ -514,3 +514,75 @@ func (_c *MockOutfitService_ListOutfits_Call) RunAndReturn(run func(ctx context.
 	_c.Call.Return(run)
 	return _c
 }
+
+// UpdateOutfit provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error) {
+	ret := _mock.Called(ctx, outfitID, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateOutfit")
+	}
+
+	var r0 service.Outfit
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.CreateOutfitInput) (service.Outfit, error)); ok {
+		return returnFunc(ctx, outfitID, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.CreateOutfitInput) service.Outfit); ok {
+		r0 = returnFunc(ctx, outfitID, input)
+	} else {
+		r0 = ret.Get(0).(service.Outfit)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, service.CreateOutfitInput) error); ok {
+		r1 = returnFunc(ctx, outfitID, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_UpdateOutfit_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateOutfit'
+type MockOutfitService_UpdateOutfit_Call struct {
+	*mock.Call
+}
+
+// UpdateOutfit is a helper method to define mock.On call
+//   - ctx context.Context
+//   - outfitID uuid.UUID
+//   - input service.CreateOutfitInput
+func (_e *MockOutfitService_Expecter) UpdateOutfit(ctx any, outfitID any, input any) *MockOutfitService_UpdateOutfit_Call {
+	return &MockOutfitService_UpdateOutfit_Call{Call: _e.mock.On("UpdateOutfit", ctx, outfitID, input)}
+}
+
+func (_c *MockOutfitService_UpdateOutfit_Call) Run(run func(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput)) *MockOutfitService_UpdateOutfit_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 service.CreateOutfitInput
+		if args[2] != nil {
+			arg2 = args[2].(service.CreateOutfitInput)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_UpdateOutfit_Call) Return(outfit service.Outfit, err error) *MockOutfitService_UpdateOutfit_Call {
+	_c.Call.Return(outfit, err)
+	return _c
+}
+
+func (_c *MockOutfitService_UpdateOutfit_Call) RunAndReturn(run func(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)) *MockOutfitService_UpdateOutfit_Call {
+	_c.Call.Return(run)
+	return _c
+}

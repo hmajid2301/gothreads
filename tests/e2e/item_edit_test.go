@@ -21,7 +21,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
-		itemLink := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", itemName))
+		itemLink := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName))
 		href, err := itemLink.First().GetAttribute("href")
 		require.NoError(t, err)
 
@@ -47,7 +47,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
-		itemLink := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", itemName))
+		itemLink := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName))
 		href, err := itemLink.First().GetAttribute("href")
 		require.NoError(t, err)
 		itemID := href[len("/items/"):]
@@ -68,7 +68,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
-		itemLink := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", itemName))
+		itemLink := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName))
 		href, err := itemLink.First().GetAttribute("href")
 		require.NoError(t, err)
 		itemID := href[len("/items/"):]
@@ -91,7 +91,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
-		itemLink := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", itemName))
+		itemLink := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName))
 		href, err := itemLink.First().GetAttribute("href")
 		require.NoError(t, err)
 
@@ -113,7 +113,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
-		itemLink := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", itemName))
+		itemLink := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName))
 		href, err := itemLink.First().GetAttribute("href")
 		require.NoError(t, err)
 		itemID := href[len("/items/"):]
@@ -144,7 +144,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 		require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(itemName))
 
-		itemLink := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", itemName))
+		itemLink := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName))
 		href, err := itemLink.First().GetAttribute("href")
 		require.NoError(t, err)
 

@@ -74,63 +74,49 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 }
 
 type createOutfitRequest struct {
-	Name        string `json:"name" validate:"required,min=1,max=255"`
-	Description string `json:"description" validate:"max=1000"`
-	ItemIDs     any    `json:"item_ids" validate:"required"`
+	Name        string   `json:"name" validate:"required,max=255"`
+	Description string   `json:"description" validate:"max=1000"`
+	ItemIDs     []string `json:"item_ids" validate:"required,min=1,dive,required,uuid"`
+}
+
+type rawCreateOutfitRequest struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	ItemIDs     json.RawMessage `json:"item_ids"`
 }
 
 func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
-	var req createOutfitRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		// Try parsing as form
-		if err := r.ParseForm(); err == nil {
-			req.Name = r.FormValue("name")
-			req.Description = r.FormValue("description")
-			req.ItemIDs = r.Form["item_ids"]
-		} else {
-			h.logger.ErrorContext(ctx, "failed to decode request body", slog.Any("error", err))
-			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
-			return
-		}
-	}
-
-	// Convert item_ids to []string
-	var itemIDStrs []string
-	switch v := req.ItemIDs.(type) {
-	case []any:
-		for _, i := range v {
-			if s, ok := i.(string); ok && s != "" {
-				itemIDStrs = append(itemIDStrs, s)
-			}
-		}
-	case []string:
-		for _, s := range v {
-			if s != "" {
-				itemIDStrs = append(itemIDStrs, s)
-			}
-		}
-	case string:
-		if v != "" {
-			itemIDStrs = []string{v}
-		}
-	}
-
-	if len(itemIDStrs) == 0 {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "At least one item is required")
+	var raw rawCreateOutfitRequest
+	if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
+		h.logger.ErrorContext(ctx, "failed to decode create outfit request", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 		return
 	}
 
-	itemIDs := make([]uuid.UUID, len(itemIDStrs))
-	for i, idStr := range itemIDStrs {
-		id, err := uuid.FromString(idStr)
-		if err != nil {
-			response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Invalid item ID: %s", idStr))
+	itemIDStrs, err := decodeItemIDs(raw.ItemIDs)
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+
+	req := createOutfitRequest{Name: strings.TrimSpace(raw.Name), Description: raw.Description, ItemIDs: itemIDStrs}
+	if err := h.validate.Struct(req); err != nil {
+		var validationErrs validator.ValidationErrors
+		if errors.As(err, &validationErrs) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(validationErrs))
 			return
 		}
-		itemIDs[i] = id
+		h.logger.ErrorContext(ctx, "failed to validate create outfit request", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+
+	itemIDs := make([]uuid.UUID, 0, len(req.ItemIDs))
+	for _, idStr := range req.ItemIDs {
+		itemIDs = append(itemIDs, uuid.FromStringOrNil(idStr))
 	}
 
 	outfit, err := h.service.CreateOutfit(ctx, user.UserID, service.CreateOutfitInput{
@@ -247,24 +233,10 @@ func parseItemIDsRequest(r *http.Request) (rateOutfitRequest, error) {
 	case strings.HasPrefix(contentType, "application/json") || (contentType == "" && len(bytes.TrimSpace(body)) > 0 && bytes.TrimSpace(body)[0] == '{'):
 		var rawReq rawRateOutfitRequest
 		if err := json.Unmarshal(body, &rawReq); err != nil {
-			return req, fmt.Errorf("decode json body: %w", err)
+			return req, fmt.Errorf("failed to decode json body: %w", err)
 		}
-
-		switch trimmed := bytes.TrimSpace(rawReq.ItemIDs); {
-		case len(trimmed) == 0, bytes.Equal(trimmed, []byte("null")):
-			req.ItemIDs = []string{}
-		case trimmed[0] == '[':
-			if err := json.Unmarshal(trimmed, &req.ItemIDs); err != nil {
-				return req, fmt.Errorf("decode json item_ids array: %w", err)
-			}
-		case trimmed[0] == '"':
-			var itemID string
-			if err := json.Unmarshal(trimmed, &itemID); err != nil {
-				return req, fmt.Errorf("decode json item_ids string: %w", err)
-			}
-			req.ItemIDs = []string{itemID}
-		default:
-			return req, fmt.Errorf("decode json item_ids: unexpected type")
+		if req.ItemIDs, err = decodeItemIDs(rawReq.ItemIDs); err != nil {
+			return req, err
 		}
 	case strings.HasPrefix(contentType, "multipart/form-data"):
 		r.Body = io.NopCloser(bytes.NewReader(body))
@@ -293,6 +265,35 @@ func parseItemIDsRequest(r *http.Request) (rateOutfitRequest, error) {
 	req.ItemIDs = filtered
 
 	return req, nil
+}
+
+// decodeItemIDs accepts item_ids as a JSON array or a single string (json-enc sends
+// one hidden input as a string) and drops empty values.
+func decodeItemIDs(raw json.RawMessage) ([]string, error) {
+	var ids []string
+	switch trimmed := bytes.TrimSpace(raw); {
+	case len(trimmed) == 0, bytes.Equal(trimmed, []byte("null")):
+	case trimmed[0] == '[':
+		if err := json.Unmarshal(trimmed, &ids); err != nil {
+			return nil, fmt.Errorf("failed to decode json item_ids array: %w", err)
+		}
+	case trimmed[0] == '"':
+		var id string
+		if err := json.Unmarshal(trimmed, &id); err != nil {
+			return nil, fmt.Errorf("failed to decode json item_ids string: %w", err)
+		}
+		ids = []string{id}
+	default:
+		return nil, errors.New("failed to decode json item_ids: unexpected type")
+	}
+
+	filtered := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id != "" {
+			filtered = append(filtered, id)
+		}
+	}
+	return filtered, nil
 }
 
 func (h *OutfitHandler) RateOutfit(w http.ResponseWriter, r *http.Request) {
@@ -335,42 +336,4 @@ func (h *OutfitHandler) RateOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func (h *OutfitHandler) ToggleItem(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	itemIDStr := r.URL.Query().Get("id")
-	if itemIDStr == "" {
-		http.Error(w, "Missing item ID", http.StatusBadRequest)
-		return
-	}
-
-	itemID, err := uuid.FromString(itemIDStr)
-	if err != nil {
-		http.Error(w, "Invalid item ID", http.StatusBadRequest)
-		return
-	}
-
-	items, err := h.service.ListItemsForBuilder(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list items", slog.Any("error", err))
-		http.Error(w, "Internal error", http.StatusInternalServerError)
-		return
-	}
-
-	var selected service.Item
-	for _, item := range items {
-		if item.ID == itemID {
-			selected = item
-			break
-		}
-	}
-
-	if selected.ID == uuid.Nil {
-		http.Error(w, "Item not found", http.StatusNotFound)
-		return
-	}
-
-	templ.Handler(pages.SelectedItemCard(selected)).ServeHTTP(w, r)
 }

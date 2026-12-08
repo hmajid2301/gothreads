@@ -1,0 +1,49 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/store/db"
+)
+
+type SettingsStore struct {
+	queries *db.Queries
+}
+
+func NewSettingsStore(queries *db.Queries) *SettingsStore {
+	return &SettingsStore{queries: queries}
+}
+
+func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, error) {
+	row, err := s.queries.GetUserSettings(ctx)
+	if err != nil {
+		if errors.Is(mapNotFound(err), service.ErrNotFound) {
+			return service.Settings{}, nil
+		}
+		return service.Settings{}, fmt.Errorf("failed to get user settings: %w", err)
+	}
+
+	var settings service.Settings
+	if row.LocationName != nil && row.Latitude != nil && row.Longitude != nil {
+		settings.Location = &service.Location{Name: *row.LocationName, Latitude: *row.Latitude, Longitude: *row.Longitude}
+	}
+	return settings, nil
+}
+
+func (s *SettingsStore) SetLocation(ctx context.Context, userID uuid.UUID, loc *service.Location) error {
+	params := db.UpsertUserLocationParams{UserID: userID}
+	if loc != nil {
+		params.LocationName = toPtr(loc.Name)
+		params.Latitude = toPtr(loc.Latitude)
+		params.Longitude = toPtr(loc.Longitude)
+	}
+	if err := s.queries.UpsertUserLocation(ctx, params); err != nil {
+		return fmt.Errorf("failed to set user location: %w", err)
+	}
+	return nil
+}

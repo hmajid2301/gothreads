@@ -89,7 +89,18 @@ func TestShowOutfitBuilder(t *testing.T) {
 		handler.ShowOutfitBuilder(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
-		assert.Contains(t, w.Body.String(), "Shirt")
+		body := w.Body.String()
+		assert.Contains(t, body, "Shirt")
+		for _, want := range []string{
+			`aria-pressed="false"`,
+			`role="group" aria-label="Wardrobe items"`,
+			`for="outfit-name"`,
+			`for="outfit-description"`,
+			`for="outfit-occasion"`,
+			`aria-label="Back to outfits"`,
+		} {
+			assert.Contains(t, body, want)
+		}
 	})
 
 	t.Run("returns 500 on service error", func(t *testing.T) {
@@ -145,13 +156,26 @@ func TestCreateOutfit(t *testing.T) {
 			wantToast:  true,
 		},
 		{
-			name: "validation error empty name",
-			body: `{"name":"","item_ids":["` + itemID.String() + `"]}`,
+			name:       "validation error empty name",
+			body:       `{"name":"  ","item_ids":["` + itemID.String() + `"]}`,
+			setupMock:  func(svc *mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+			wantToast:  true,
+		},
+		{
+			name: "single item id as string",
+			body: fmt.Sprintf(`{"name":"Weekend","item_ids":"%s"}`, itemID.String()),
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().CreateOutfit(mock.Anything, userID, mock.MatchedBy(func(input service.CreateOutfitInput) bool {
-					return input.Name == ""
-				})).Return(service.Outfit{}, service.ErrInvalidOutfit)
+					return len(input.ItemIDs) == 1 && input.ItemIDs[0] == itemID
+				})).Return(service.Outfit{ID: outfitID, Name: "Weekend"}, nil)
 			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "item_ids wrong type",
+			body:       `{"name":"Test","item_ids":42}`,
+			setupMock:  func(svc *mocks.MockOutfitService) {},
 			wantStatus: http.StatusBadRequest,
 			wantToast:  true,
 		},

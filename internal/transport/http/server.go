@@ -28,6 +28,7 @@ type Handlers struct {
 	Wear      *handlers.WearHandler
 	Calendar  *handlers.CalendarHandler
 	Sharing   *handlers.SharingHandler
+	Settings  *handlers.SettingsHandler
 	Shared    *handlers.SharedHandler
 	SSEItem   *transport_sse.ItemHandler
 	SSEOutfit *transport_sse.OutfitHandler
@@ -155,6 +156,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("PUT /calendar/days/{date}", s.handlers.Calendar.SetDay)
 	authed.HandleFunc("DELETE /calendar/days/{date}", s.handlers.Calendar.ClearDay)
 
+	authed.HandleFunc("GET /settings", s.handlers.Settings.ShowSettings)
+	authed.HandleFunc("PUT /settings/location", s.handlers.Settings.SetLocation)
+	authed.HandleFunc("DELETE /settings/location", s.handlers.Settings.ClearLocation)
 	authed.HandleFunc("GET /sharing", s.handlers.Sharing.ShowSharing)
 	authed.HandleFunc("POST /sharing/links", s.handlers.Sharing.CreateLink)
 	authed.HandleFunc("DELETE /sharing/links/{id}", s.handlers.Sharing.RevokeLink)
@@ -162,7 +166,6 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /outfits", s.handlers.Outfit.ShowOutfits)
 	authed.HandleFunc("GET /outfits/new", s.handlers.Outfit.ShowOutfitBuilder)
 	authed.HandleFunc("POST /outfits", s.handlers.Outfit.CreateOutfit)
-	authed.HandleFunc("POST /outfits/toggle-item", s.handlers.Outfit.ToggleItem)
 	authed.HandleFunc("GET /outfits/{id}", s.handlers.Outfit.GetOutfit)
 	authed.HandleFunc("DELETE /outfits/{id}", s.handlers.Outfit.DeleteOutfit)
 	authed.HandleFunc("GET /outfits/ai/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {

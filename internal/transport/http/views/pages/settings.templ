@@ -1,0 +1,67 @@
+package pages
+
+import (
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+// Settings holds the user's preferences. For now only the weather location.
+templ Settings(settings service.Settings) {
+	@layouts.Base("Settings", "settings") {
+		<div class="max-w-2xl">
+			@components.PageHeader("Settings", "Preferences for your wardrobe.") {
+			}
+			<section aria-labelledby="weather-heading" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+				<h2 id="weather-heading" class="text-text mb-1 text-lg font-semibold">Weather location</h2>
+				<p class="text-muted mb-4 text-sm">Used to show the weather in the outfit builder and to suggest outfits for it.</p>
+				@WeatherLocation(settings.Location)
+				<form
+					hx-put="/settings/location"
+					hx-target="#weather-location"
+					hx-swap="outerHTML"
+					x-data
+					@htmx:after-request="if ($event.detail.successful) $el.reset()"
+					class="mt-4 flex flex-wrap items-end gap-3"
+				>
+					<label class="min-w-0 flex-1">
+						<span class="text-text mb-1.5 block text-sm font-medium">City</span>
+						<input
+							type="text"
+							name="location"
+							required
+							maxlength="100"
+							placeholder="e.g. London"
+							autocomplete="address-level2"
+							class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+						/>
+					</label>
+					@components.ButtonPrimary("Save location", templ.Attributes{"type": "submit"})
+				</form>
+			</section>
+		</div>
+	}
+}
+
+// WeatherLocation shows the saved location, or a prompt when there is none.
+templ WeatherLocation(loc *service.Location) {
+	<div id="weather-location" class="bg-surface border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-3">
+		if loc != nil {
+			<p class="text-text text-sm">
+				<span aria-hidden="true">📍</span>
+				<span class="font-semibold">{ loc.Name }</span>
+			</p>
+			<button
+				type="button"
+				hx-delete="/settings/location"
+				hx-target="#weather-location"
+				hx-swap="outerHTML"
+				class="text-muted hover:text-error cursor-pointer text-sm font-medium underline"
+			>
+				Clear
+			</button>
+		} else {
+			<p class="text-muted text-sm">No location set. Outfit suggestions won't use the weather.</p>
+		}
+	</div>
+}

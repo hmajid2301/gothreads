@@ -1,0 +1,92 @@
+package service_test
+
+import (
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/service/mocks"
+)
+
+func TestUnitSettingsService_SetLocation(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	london := service.Location{Name: "London, England, United Kingdom", Latitude: 51.5, Longitude: -0.12}
+
+	tests := []struct {
+		name    string
+		setup   func(*mocks.MockSettingsStore, *mocks.MockGeocoder)
+		want    service.Location
+		wantErr error
+		anyErr  bool
+	}{
+		{
+			name: "geocodes trimmed query and saves top match",
+			setup: func(s *mocks.MockSettingsStore, g *mocks.MockGeocoder) {
+				g.EXPECT().Geocode(mock.Anything, "London").Return(london, nil)
+				s.EXPECT().SetLocation(mock.Anything, userID, &london).Return(nil)
+			},
+			want: london,
+		},
+		{
+			name: "no match keeps saved location",
+			setup: func(_ *mocks.MockSettingsStore, g *mocks.MockGeocoder) {
+				g.EXPECT().Geocode(mock.Anything, "London").Return(service.Location{}, service.ErrLocationNotFound)
+			},
+			wantErr: service.ErrLocationNotFound,
+		},
+		{
+			name: "geocoder failure",
+			setup: func(_ *mocks.MockSettingsStore, g *mocks.MockGeocoder) {
+				g.EXPECT().Geocode(mock.Anything, "London").Return(service.Location{}, assert.AnError)
+			},
+			anyErr: true,
+		},
+		{
+			name: "store failure",
+			setup: func(s *mocks.MockSettingsStore, g *mocks.MockGeocoder) {
+				g.EXPECT().Geocode(mock.Anything, "London").Return(london, nil)
+				s.EXPECT().SetLocation(mock.Anything, userID, &london).Return(assert.AnError)
+			},
+			anyErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockSettingsStore(t)
+			geocoder := mocks.NewMockGeocoder(t)
+			tt.setup(store, geocoder)
+
+			got, err := service.NewSettingsService(store, geocoder).SetLocation(t.Context(), userID, "  London ")
+
+			switch {
+			case tt.wantErr != nil:
+				require.ErrorIs(t, err, tt.wantErr)
+			case tt.anyErr:
+				require.Error(t, err)
+				assert.NotErrorIs(t, err, service.ErrLocationNotFound)
+			default:
+				require.NoError(t, err)
+				assert.Equal(t, tt.want, got)
+			}
+		})
+	}
+}
+
+func TestUnitSettingsService_ClearLocation(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	store := mocks.NewMockSettingsStore(t)
+	store.EXPECT().SetLocation(mock.Anything, userID, (*service.Location)(nil)).Return(nil)
+
+	require.NoError(t, service.NewSettingsService(store, mocks.NewMockGeocoder(t)).ClearLocation(t.Context(), userID))
+}

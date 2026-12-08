@@ -312,7 +312,6 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 	}
 
 	deadUI := []string{
-		`href="/settings"`,
 		"AI Suggest",
 		"Good morning",
 		"Cost / Wear",

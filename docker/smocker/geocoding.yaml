@@ -1,0 +1,22 @@
+- request:
+    method: GET
+    path: /v1/search
+    query_params:
+      name: London
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {"results":[{"name":"London","latitude":51.50853,"longitude":-0.12574,"admin1":"England","country":"United Kingdom"}]}
+- request:
+    method: GET
+    path: /v1/search
+    query_params:
+      name: Nowhereville
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {"generationtime_ms":0.1}

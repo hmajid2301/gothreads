@@ -1,0 +1,43 @@
+- request:
+    method: GET
+    path: /v1/search
+    query_params:
+      name: London
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {"results":[{"name":"London","latitude":51.50853,"longitude":-0.12574,"admin1":"England","country":"United Kingdom"}]}
+- request:
+    method: GET
+    path: /v1/forecast
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {"daily":{"time":["2026-12-08"],"weather_code":[61],"temperature_2m_max":[9.9],"temperature_2m_min":[6.8],"precipitation_probability_max":[45]}}
+# Only matches when the suggestion prompt carries today's weather.
+- request:
+    method: POST
+    path: /v1/chat/completions
+    body:
+      matcher: ShouldContainSubstring
+      value: "TODAY'S WEATHER: London, England, United Kingdom: Rain"
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {
+        "id": "chatcmpl-weather-test",
+        "object": "chat.completion",
+        "model": "test-text",
+        "choices": [{
+          "index": 0,
+          "message": {"role": "assistant", "content": "JSON:{\"items\":[],\"reasoning\":\"Rain gear\",\"name\":\"Rainy Day Layers\",\"description\":\"Dressed for the rain\"}"},
+          "finish_reason": "stop"
+        }],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30}
+      }

@@ -43,7 +43,12 @@ type ItemLister interface {
 }
 
 type OutfitSuggester interface {
-	SuggestOutfit(ctx context.Context, occasion string, items []ai.ItemSummary) (ai.OutfitSuggestion, error)
+	SuggestOutfit(ctx context.Context, input ai.SuggestOutfitInput) (ai.OutfitSuggestion, error)
+}
+
+// TodayWeather reports the weather at the current user's saved location.
+type TodayWeather interface {
+	Today(ctx context.Context) (WeatherReport, error)
 }
 
 type OutfitRater interface {
@@ -58,6 +63,7 @@ type OutfitService struct {
 	rater      OutfitRater
 	jobs       OutfitJobStore
 	dispatcher OutfitJobDispatcher
+	weather    TodayWeather
 }
 
 func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLister, suggester OutfitSuggester, rater OutfitRater, jobs OutfitJobStore, dispatcher OutfitJobDispatcher) *OutfitService {
@@ -70,6 +76,13 @@ func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLis
 		jobs:       jobs,
 		dispatcher: dispatcher,
 	}
+}
+
+// WithWeather makes AI suggestions consider today's weather at the user's
+// saved location.
+func (s *OutfitService) WithWeather(weather TodayWeather) *OutfitService {
+	s.weather = weather
+	return s
 }
 
 type Outfit struct {
@@ -196,8 +209,9 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.
 		}
 	}
 
-	s.logger.DebugContext(ctx, "ai generating outfit suggestion", "item_count", len(summaries), "occasion", occasion)
-	result, err := s.suggester.SuggestOutfit(ctx, occasion, summaries)
+	weather := s.weatherSummary(ctx)
+	s.logger.DebugContext(ctx, "ai generating outfit suggestion", "item_count", len(summaries), "occasion", occasion, "weather", weather)
+	result, err := s.suggester.SuggestOutfit(ctx, ai.SuggestOutfitInput{Occasion: occasion, Items: summaries, Weather: weather})
 	if err != nil {
 		s.logger.WarnContext(ctx, "ai outfit suggestion failed", "error", err, "occasion", occasion)
 		return ai.OutfitSuggestion{}, err
@@ -205,6 +219,23 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.
 
 	s.logger.DebugContext(ctx, "ai outfit suggestion complete", "suggested_items", len(result.Items))
 	return result, nil
+}
+
+// weatherSummary describes today's weather for the AI prompt, or "" when there
+// is no location or no forecast. It never fails the suggestion.
+func (s *OutfitService) weatherSummary(ctx context.Context) string {
+	if s.weather == nil {
+		return ""
+	}
+	report, err := s.weather.Today(ctx)
+	if err != nil {
+		s.logger.WarnContext(ctx, "weather for outfit suggestion unavailable", slog.Any("error", err))
+		return ""
+	}
+	if report.Location == nil || report.Weather == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s: %s", report.Location.Name, report.Weather.Summary())
 }
 
 func (s *OutfitService) RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitRating, error) {

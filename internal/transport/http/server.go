@@ -29,6 +29,7 @@ type Handlers struct {
 	Calendar  *handlers.CalendarHandler
 	Sharing   *handlers.SharingHandler
 	Settings  *handlers.SettingsHandler
+	Weather   *handlers.WeatherHandler
 	Shared    *handlers.SharedHandler
 	SSEItem   *transport_sse.ItemHandler
 	SSEOutfit *transport_sse.OutfitHandler
@@ -159,6 +160,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /settings", s.handlers.Settings.ShowSettings)
 	authed.HandleFunc("PUT /settings/location", s.handlers.Settings.SetLocation)
 	authed.HandleFunc("DELETE /settings/location", s.handlers.Settings.ClearLocation)
+	authed.HandleFunc("GET /weather/today", s.handlers.Weather.ShowToday)
 	authed.HandleFunc("GET /sharing", s.handlers.Sharing.ShowSharing)
 	authed.HandleFunc("POST /sharing/links", s.handlers.Sharing.CreateLink)
 	authed.HandleFunc("DELETE /sharing/links/{id}", s.handlers.Sharing.RevokeLink)

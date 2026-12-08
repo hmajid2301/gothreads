@@ -21,6 +21,8 @@ packages:
       ShareStore:
       SettingsStore:
       Geocoder:
+      Forecaster:
+      TodayWeather:
       WardrobeAnalyzer:
       WardrobeAnalysisJobStore:
       WardrobeAnalysisDispatcher:
@@ -33,6 +35,7 @@ packages:
       ShareService:
       ShareResolver:
       SettingsService:
+      WeatherReporter:
       WardrobeAnalysisService:
   gothreads/internal/transport/sse:
     interfaces:

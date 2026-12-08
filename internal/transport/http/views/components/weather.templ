@@ -1,0 +1,39 @@
+package components
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
+
+// WeatherBadgeLoader fetches the weather badge after the page renders, so a
+// slow forecast never delays the page.
+templ WeatherBadgeLoader() {
+	<div id="weather-badge" hx-get="/weather/today" hx-trigger="load" hx-target="this" hx-swap="outerHTML" class="text-muted text-xs">
+		Checking the weather...
+	</div>
+}
+
+// WeatherBadge shows today's weather, a prompt to set a location, or a notice
+// when the forecast is unavailable. Each links to settings.
+templ WeatherBadge(report service.WeatherReport) {
+	<div id="weather-badge" role="status" class="flex flex-wrap items-center gap-2 text-xs">
+		if report.Weather != nil {
+			{{ emoji, label := report.Weather.Condition() }}
+			<span class="text-ink bg-info border-border inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 font-semibold">
+				<span aria-hidden="true">{ emoji }</span>
+				<span>{ label }, { fmt.Sprintf("%.0f–%.0f°C", report.Weather.TempMin, report.Weather.TempMax) }</span>
+				if report.Weather.PrecipChance > 0 {
+					<span class="font-medium">· { fmt.Sprintf("%d%% rain", report.Weather.PrecipChance) }</span>
+				}
+			</span>
+			<a href="/settings" class="text-muted hover:text-text underline">{ report.Location.Name }</a>
+		} else if report.Unavailable() {
+			<span class="text-muted">Weather unavailable right now. Suggestions won't use it.</span>
+			<a href="/settings" class="text-muted hover:text-text underline">Settings</a>
+		} else {
+			<a href="/settings" class="text-muted hover:text-text underline">Set your location</a>
+			<span class="text-muted">to dress for the weather.</span>
+		}
+	</div>
+}

@@ -40,8 +40,12 @@ func ValidationErrors(errs validator.ValidationErrors) string {
 			return fmt.Sprintf("%s must be at most %s characters", e.Field(), e.Param())
 		case "oneof":
 			return fmt.Sprintf("%s must be one of: %s", e.Field(), e.Param())
-		case "url":
+		case "url", "http_url":
 			return fmt.Sprintf("%s must be a valid URL", e.Field())
+		case "required_with":
+			return fmt.Sprintf("%s is required with %s", e.Field(), e.Param())
+		case "iso4217":
+			return fmt.Sprintf("%s must be a currency code like GBP", e.Field())
 		}
 	}
 

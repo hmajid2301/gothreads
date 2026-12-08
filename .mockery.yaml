@@ -17,8 +17,10 @@ packages:
       OutfitSuggester:
       OutfitRater:
       WearStore:
+      CalendarStore:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:
       OutfitService:
       WearService:
+      CalendarService:

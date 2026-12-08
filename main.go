@@ -155,6 +155,7 @@ func mainLogic() error {
 		Wardrobe:  handlers.NewWardrobeHandler(logger, itemService, outfitService),
 		Outfit:    handlers.NewOutfitHandler(logger, outfitService),
 		Wear:      handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
+		Calendar:  handlers.NewCalendarHandler(logger, service.NewCalendarService(wearStore), outfitService),
 		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
 	}

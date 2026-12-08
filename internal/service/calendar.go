@@ -1,0 +1,80 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+)
+
+var ErrFutureDay = errors.New("day is in the future")
+
+// OutfitDay is the outfit worn on one calendar day.
+type OutfitDay struct {
+	Day        time.Time
+	OutfitID   uuid.UUID
+	OutfitName string
+}
+
+type CalendarStore interface {
+	ListOutfitDays(ctx context.Context, from, to time.Time) ([]OutfitDay, error)
+	SetOutfitDay(ctx context.Context, day time.Time, outfitID uuid.UUID) (OutfitDay, error)
+	ClearOutfitDay(ctx context.Context, day time.Time) error
+}
+
+type CalendarService struct {
+	store CalendarStore
+}
+
+func NewCalendarService(store CalendarStore) *CalendarService {
+	return &CalendarService{store: store}
+}
+
+// ListMonth returns the outfit days in the month containing month.
+func (s *CalendarService) ListMonth(ctx context.Context, month time.Time) ([]OutfitDay, error) {
+	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
+	days, err := s.store.ListOutfitDays(ctx, first, first.AddDate(0, 1, -1))
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit days: %w", err)
+	}
+	return days, nil
+}
+
+// GetDay returns the outfit worn on day, or nil if none.
+func (s *CalendarService) GetDay(ctx context.Context, day time.Time) (*OutfitDay, error) {
+	days, err := s.store.ListOutfitDays(ctx, day, day)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get outfit day: %w", err)
+	}
+	if len(days) == 0 {
+		return nil, nil
+	}
+	return &days[0], nil
+}
+
+// SetOutfitDay assigns an outfit to a day and logs a calendar wear for each of
+// its items. today is the user's local date; future days are rejected because
+// assigning logs wear (planning ahead needs a planned-vs-worn model first).
+func (s *CalendarService) SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (OutfitDay, error) {
+	if day.After(today) {
+		return OutfitDay{}, ErrFutureDay
+	}
+	od, err := s.store.SetOutfitDay(ctx, day, outfitID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return OutfitDay{}, ErrOutfitNotFound
+		}
+		return OutfitDay{}, fmt.Errorf("failed to set outfit day: %w", err)
+	}
+	return od, nil
+}
+
+// ClearOutfitDay removes the day's outfit. Logged wears stay (append-only history).
+func (s *CalendarService) ClearOutfitDay(ctx context.Context, day time.Time) error {
+	if err := s.store.ClearOutfitDay(ctx, day); err != nil {
+		return fmt.Errorf("failed to clear outfit day: %w", err)
+	}
+	return nil
+}

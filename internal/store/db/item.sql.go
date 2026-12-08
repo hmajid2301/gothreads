@@ -13,11 +13,11 @@ import (
 
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
-    user_id, name, description, category, brand, color, size, image_url
+    user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
 )
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url
 `
 
 type CreateItemParams struct {
@@ -29,6 +29,9 @@ type CreateItemParams struct {
 	Color       *string   `json:"color"`
 	Size        *string   `json:"size"`
 	ImageUrl    *string   `json:"image_url"`
+	PriceMinor  *int64    `json:"price_minor"`
+	Currency    *string   `json:"currency"`
+	SourceUrl   *string   `json:"source_url"`
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
@@ -41,6 +44,9 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.Color,
 		arg.Size,
 		arg.ImageUrl,
+		arg.PriceMinor,
+		arg.Currency,
+		arg.SourceUrl,
 	)
 	var i Item
 	err := row.Scan(
@@ -57,6 +63,9 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.UpdatedAt,
 		&i.WearCount,
 		&i.WearsSinceWash,
+		&i.PriceMinor,
+		&i.Currency,
+		&i.SourceUrl,
 	)
 	return i, err
 }
@@ -72,7 +81,7 @@ func (q *Queries) DeleteItem(ctx context.Context, id uuid.UUID) error {
 }
 
 const getItem = `-- name: GetItem :one
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, u.laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, u.laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE i.id = $1
@@ -100,13 +109,16 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error)
 		&i.Item.UpdatedAt,
 		&i.Item.WearCount,
 		&i.Item.WearsSinceWash,
+		&i.Item.PriceMinor,
+		&i.Item.Currency,
+		&i.Item.SourceUrl,
 		&i.LaundryThreshold,
 	)
 	return i, err
 }
 
 const listItems = `-- name: ListItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, u.laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, u.laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 ORDER BY i.created_at DESC
@@ -140,6 +152,9 @@ func (q *Queries) ListItems(ctx context.Context) ([]ListItemsRow, error) {
 			&i.Item.UpdatedAt,
 			&i.Item.WearCount,
 			&i.Item.WearsSinceWash,
+			&i.Item.PriceMinor,
+			&i.Item.Currency,
+			&i.Item.SourceUrl,
 			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err
@@ -162,9 +177,12 @@ SET
     color = $6,
     size = $7,
     image_url = COALESCE($8, image_url),
+    price_minor = $9,
+    currency = $10,
+    source_url = $11,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url
 `
 
 type UpdateItemParams struct {
@@ -176,6 +194,9 @@ type UpdateItemParams struct {
 	Color       *string   `json:"color"`
 	Size        *string   `json:"size"`
 	ImageUrl    *string   `json:"image_url"`
+	PriceMinor  *int64    `json:"price_minor"`
+	Currency    *string   `json:"currency"`
+	SourceUrl   *string   `json:"source_url"`
 }
 
 func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, error) {
@@ -188,6 +209,9 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		arg.Color,
 		arg.Size,
 		arg.ImageUrl,
+		arg.PriceMinor,
+		arg.Currency,
+		arg.SourceUrl,
 	)
 	var i Item
 	err := row.Scan(
@@ -204,6 +228,9 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		&i.UpdatedAt,
 		&i.WearCount,
 		&i.WearsSinceWash,
+		&i.PriceMinor,
+		&i.Currency,
+		&i.SourceUrl,
 	)
 	return i, err
 }

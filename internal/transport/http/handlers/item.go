@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -40,6 +41,9 @@ type createItemRequest struct {
 	Color       string `json:"color" validate:"max=50"`
 	Size        string `json:"size" validate:"max=20"`
 	ImageURL    string `json:"image_url" validate:"omitempty,url"`
+	Price       string `json:"price" validate:"omitempty,max=12"`
+	Currency    string `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
+	SourceURL   string `json:"source_url" validate:"omitempty,http_url,max=2048"`
 }
 
 type updateItemRequest struct {
@@ -50,6 +54,9 @@ type updateItemRequest struct {
 	Color       string `json:"color" validate:"max=50"`
 	Size        string `json:"size" validate:"max=20"`
 	ImageURL    string `json:"image_url" validate:"omitempty,url"`
+	Price       string `json:"price" validate:"omitempty,max=12"`
+	Currency    string `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
+	SourceURL   string `json:"source_url" validate:"omitempty,http_url,max=2048"`
 }
 
 type itemResponse struct {
@@ -62,6 +69,9 @@ type itemResponse struct {
 	Color       string    `json:"color,omitempty"`
 	Size        string    `json:"size,omitempty"`
 	ImageURL    string    `json:"image_url,omitempty"`
+	Price       string    `json:"price,omitempty"`
+	Currency    string    `json:"currency,omitempty"`
+	SourceURL   string    `json:"source_url,omitempty"`
 }
 
 type ItemHandler struct {
@@ -105,6 +115,12 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	price, err := parsePrice(reqBody.Price, reqBody.Currency)
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Price must be a positive amount like 79.99")
+		return
+	}
+
 	item, err := h.service.CreateItem(ctx, user.UserID, service.CreateItemInput{
 		Name:        reqBody.Name,
 		Description: reqBody.Description,
@@ -113,6 +129,8 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		Color:       reqBody.Color,
 		Size:        reqBody.Size,
 		ImageURL:    reqBody.ImageURL,
+		Price:       price,
+		SourceURL:   reqBody.SourceURL,
 	})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to create item", slog.Any("error", err))
@@ -203,31 +221,18 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	contentType := r.Header.Get("Content-Type")
 	var reqBody updateItemRequest
-	var input service.UpdateItemInput
-	validationTarget := any(input)
-	if strings.HasPrefix(contentType, "application/json") {
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 		if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 			return
-		}
-		validationTarget = reqBody
-		input = service.UpdateItemInput{
-			Name:        reqBody.Name,
-			Description: reqBody.Description,
-			Category:    reqBody.Category,
-			Brand:       reqBody.Brand,
-			Color:       reqBody.Color,
-			Size:        reqBody.Size,
-			ImageURL:    reqBody.ImageURL,
 		}
 	} else {
 		if err := r.ParseForm(); err != nil {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid form data")
 			return
 		}
-		input = service.UpdateItemInput{
+		reqBody = updateItemRequest{
 			Name:        r.FormValue("name"),
 			Description: r.FormValue("description"),
 			Category:    r.FormValue("category"),
@@ -235,10 +240,13 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			Color:       r.FormValue("color"),
 			Size:        r.FormValue("size"),
 			ImageURL:    r.FormValue("image_url"),
+			Price:       r.FormValue("price"),
+			Currency:    r.FormValue("currency"),
+			SourceURL:   r.FormValue("source_url"),
 		}
 	}
 
-	if err := h.validate.Struct(validationTarget); err != nil {
+	if err := h.validate.Struct(reqBody); err != nil {
 		if errs, ok := err.(validator.ValidationErrors); ok {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
 			return
@@ -247,7 +255,23 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item, err := h.service.UpdateItem(ctx, itemID, input)
+	price, err := parsePrice(reqBody.Price, reqBody.Currency)
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Price must be a positive amount like 79.99")
+		return
+	}
+
+	item, err := h.service.UpdateItem(ctx, itemID, service.UpdateItemInput{
+		Name:        reqBody.Name,
+		Description: reqBody.Description,
+		Category:    reqBody.Category,
+		Brand:       reqBody.Brand,
+		Color:       reqBody.Color,
+		Size:        reqBody.Size,
+		ImageURL:    reqBody.ImageURL,
+		Price:       price,
+		SourceURL:   reqBody.SourceURL,
+	})
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
@@ -352,7 +376,7 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 }
 
 func toItemResponse(item service.Item) itemResponse {
-	return itemResponse{
+	resp := itemResponse{
 		ID:          item.ID,
 		UserID:      item.UserID,
 		Name:        item.Name,
@@ -362,7 +386,41 @@ func toItemResponse(item service.Item) itemResponse {
 		Color:       item.Color,
 		Size:        item.Size,
 		ImageURL:    item.ImageURL,
+		SourceURL:   item.SourceURL,
 	}
+	if item.Price != nil {
+		resp.Price = item.Price.Decimal()
+		resp.Currency = item.Price.Currency
+	}
+	return resp
+}
+
+var errInvalidPrice = errors.New("invalid price")
+
+// parsePrice turns "79.99" into minor units. An empty price means no price.
+// shortcut: assumes 2 decimal places, wrong for JPY-style currencies; upgrade if one is needed.
+func parsePrice(price, currency string) (*service.Money, error) {
+	if price == "" {
+		return nil, nil
+	}
+	whole, frac, _ := strings.Cut(price, ".")
+	if whole == "" || len(frac) > 2 || !allDigits(whole) || !allDigits(frac) {
+		return nil, errInvalidPrice
+	}
+	minor, err := strconv.ParseInt(whole+(frac+"00")[:2], 10, 64)
+	if err != nil {
+		return nil, errInvalidPrice
+	}
+	return &service.Money{Minor: minor, Currency: currency}, nil
+}
+
+func allDigits(s string) bool {
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func toItemResponses(items []service.Item) []itemResponse {

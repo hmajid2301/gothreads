@@ -31,6 +31,8 @@ type WearEvent struct {
 	WearCount int
 	// Laundry is the item's laundry state after this event.
 	Laundry Laundry
+	// Price is the item's price, if set, so callers can show cost per wear.
+	Price *Money
 }
 
 // Laundry tracks wears since an item was last washed against the owner's

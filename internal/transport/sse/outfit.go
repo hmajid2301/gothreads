@@ -34,7 +34,10 @@ func (h *OutfitHandler) StreamAIEvents(w http.ResponseWriter, r *http.Request, u
 
 	SetHeaders(w)
 
-	previous := make(map[string]service.OutfitAIEvent)
+	// Only events that change after the stream opens are sent; replaying the
+	// recent history on connect re-applied old suggestions and ratings.
+	connectedAt := time.Now()
+	var previous map[string]service.OutfitAIEvent
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 
@@ -47,6 +50,10 @@ func (h *OutfitHandler) StreamAIEvents(w http.ResponseWriter, r *http.Request, u
 			if err != nil {
 				h.logger.ErrorContext(ctx, "failed to poll outfit ai events", "error", err)
 				return
+			}
+
+			if previous == nil {
+				previous = baselineEvents(current, connectedAt)
 			}
 
 			changed := diffEvents(previous, current)

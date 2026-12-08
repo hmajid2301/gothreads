@@ -119,6 +119,42 @@ func TestOutfitHandler_RenderOutfitAIEvent(t *testing.T) {
 	})
 }
 
+func TestOutfitHandler_StreamAIEvents_SkipsEventsBeforeConnect(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	old := service.OutfitAIEvent{
+		ID:        uuid.Must(uuid.NewV7()),
+		Type:      service.OutfitAIEventRateFailed,
+		UpdatedAt: time.Now().Add(-time.Minute),
+		Message:   "stale rating",
+	}
+	polls := 0
+	handler := NewOutfitHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), outfitServiceStub{
+		listRecentOutfitAIEventsFunc: func(_ context.Context, _ uuid.UUID, _ int32) ([]service.OutfitAIEvent, error) {
+			polls++
+			if polls == 1 {
+				return []service.OutfitAIEvent{old}, nil
+			}
+			fresh := service.OutfitAIEvent{
+				ID:        uuid.Must(uuid.NewV7()),
+				Type:      service.OutfitAIEventRateFailed,
+				UpdatedAt: time.Now(),
+				Message:   "fresh rating",
+			}
+			return []service.OutfitAIEvent{fresh, old}, nil
+		},
+	})
+	req := httptest.NewRequest(http.MethodGet, "/outfits/ai/events", nil).WithContext(ctx)
+	w := &flushRecorder{header: make(http.Header), flushFunc: cancel}
+
+	handler.StreamAIEvents(w, req, uuid.Must(uuid.NewV7()))
+
+	require.Contains(t, w.body.String(), "fresh rating")
+	require.NotContains(t, w.body.String(), "stale rating")
+}
+
 func TestOutfitHandler_StreamAIEvents_UnsupportedWriter(t *testing.T) {
 	t.Parallel()
 
@@ -137,11 +173,11 @@ func TestOutfitHandler_StreamAIEvents_WritesFailedRateEvent(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	now := time.Now().UTC()
+	// The job finishes after the stream connects.
 	event := service.OutfitAIEvent{
 		ID:        uuid.Must(uuid.NewV7()),
 		Type:      service.OutfitAIEventRateFailed,
-		UpdatedAt: now,
+		UpdatedAt: time.Now().Add(time.Second),
 		Message:   "model unavailable",
 	}
 	handler := NewOutfitHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), outfitServiceStub{
@@ -207,7 +243,7 @@ func TestOutfitHandler_StreamAIEvents_WriteErrorStops(t *testing.T) {
 	event := service.OutfitAIEvent{
 		ID:        uuid.Must(uuid.NewV7()),
 		Type:      service.OutfitAIEventRateFailed,
-		UpdatedAt: time.Now().UTC(),
+		UpdatedAt: time.Now().Add(time.Second),
 		Message:   "model unavailable",
 	}
 	handler := NewOutfitHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), outfitServiceStub{

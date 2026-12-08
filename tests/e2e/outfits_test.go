@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
@@ -57,6 +58,43 @@ func TestE2EOutfits(t *testing.T) {
 
 		require.NoError(t, expect.Page(page).ToHaveURL(fmt.Sprintf("%s/outfits", webappURL)))
 	})
+}
+
+func TestE2EOutfits_BuilderKeyboardSelectAndCreate(t *testing.T) {
+	page := setupTestWithLogin(t, "outfits-builder-a11y@example.com")
+	// The e2e DB persists between runs, so names must be unique per run.
+	suffix := time.Now().Format("150405.000")
+	teeName := fmt.Sprintf("Keyboard Tee %s", suffix)
+	jeansName := fmt.Sprintf("Keyboard Jeans %s", suffix)
+	outfitName := fmt.Sprintf("Keyboard Outfit %s", suffix)
+	createItemViaAPI(t, page, teeName, "Tops")
+	createItemViaAPI(t, page, jeansName, "Bottoms")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
+
+	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
+	tee := wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName})
+	require.NoError(t, expect.Locator(tee).ToHaveAttribute("aria-pressed", "false"))
+
+	require.NoError(t, tee.Focus())
+	require.NoError(t, page.Keyboard().Press("Enter"))
+	require.NoError(t, expect.Locator(tee).ToHaveAttribute("aria-pressed", "true"))
+
+	jeans := wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName})
+	require.NoError(t, jeans.Focus())
+	require.NoError(t, page.Keyboard().Press("Space"))
+	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(2))
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fmt.Sprintf("Remove %s", jeansName)}).Click())
+	require.NoError(t, expect.Locator(jeans).ToHaveAttribute("aria-pressed", "false"))
+	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(1))
+
+	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill(outfitName))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
+
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*", webappURL)))
+	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(outfitName))
+	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(teeName))
 }
 
 func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {

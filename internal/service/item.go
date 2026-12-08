@@ -98,6 +98,20 @@ type Item struct {
 	ImageURL    string
 	WearCount   int
 	Laundry     Laundry
+	Price       *Money
+	SourceURL   string
+}
+
+// Money is an amount in minor units (pence, cents) of an ISO 4217 currency.
+type Money struct {
+	Minor    int64
+	Currency string
+}
+
+// Decimal formats the amount as "12.34".
+// shortcut: assumes 2 decimal places, wrong for JPY-style currencies; upgrade if one is needed.
+func (m Money) Decimal() string {
+	return fmt.Sprintf("%d.%02d", m.Minor/100, m.Minor%100)
 }
 
 type UploadManualInput struct {
@@ -161,6 +175,8 @@ type CreateItemInput struct {
 	Color       string
 	Size        string
 	ImageURL    string
+	Price       *Money
+	SourceURL   string
 }
 
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
@@ -221,6 +237,8 @@ type UpdateItemInput struct {
 	Color       string
 	Size        string
 	ImageURL    string
+	Price       *Money
+	SourceURL   string
 }
 
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {

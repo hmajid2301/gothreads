@@ -242,6 +242,9 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 			"name":        "Updated Name",
 			"description": "Updated description",
 			"category":    "Bottoms",
+			"price":       "79.99",
+			"currency":    "GBP",
+			"source_url":  "https://shop.example/shirt",
 		})
 		require.NoError(t, err)
 
@@ -261,6 +264,13 @@ func TestIntegrationItemHandler_UpdateItem(t *testing.T) {
 		assert.Equal(t, "Updated Name", response["name"])
 		assert.Equal(t, "Updated description", response["description"])
 		assert.Equal(t, "Bottoms", response["category"])
+		assert.Equal(t, "79.99", response["price"])
+		assert.Equal(t, "GBP", response["currency"])
+		assert.Equal(t, "https://shop.example/shirt", response["source_url"])
+
+		got, err := itemService.GetItem(ctx, item.ID)
+		require.NoError(t, err)
+		assert.Equal(t, &service.Money{Minor: 7999, Currency: "GBP"}, got.Price)
 	})
 
 	t.Run("invalid_uuid", func(t *testing.T) {

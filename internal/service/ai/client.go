@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -269,4 +270,70 @@ func stripDataURIPrefix(s string) string {
 		return s[idx+1:]
 	}
 	return s
+}
+
+// WardrobeItem is the metadata sent for wardrobe analysis; prices are deliberately left out.
+type WardrobeItem struct {
+	Name     string
+	Category string
+	Color    string
+	Brand    string
+	Wears    int
+}
+
+type WardrobeAnalysis struct {
+	Summary      string   `json:"summary"`
+	MissingItems []string `json:"missing_items"`
+	Strengths    []string `json:"strengths"`
+	Tips         []string `json:"tips"`
+}
+
+var ErrUnparsableResponse = errors.New("unparsable ai response")
+
+func (c *AIClient) AnalyzeWardrobe(ctx context.Context, items []WardrobeItem) (WardrobeAnalysis, error) {
+	var itemList strings.Builder
+	for _, item := range items {
+		fmt.Fprintf(&itemList, "- %s (category: %s, colour: %s, brand: %s, worn %d times)\n", item.Name, item.Category, item.Color, item.Brand, item.Wears)
+	}
+
+	prompt := fmt.Sprintf(`Analyse this wardrobe of %d items.
+
+WARDROBE:
+%s
+Answer three questions:
+- What gaps exist (missing pieces that would unlock more outfits)?
+- What strengths does it already have?
+- What concrete next steps would make it more versatile?
+
+If the wardrobe is small, say in the summary that advice is based on limited coverage.
+
+Respond ONLY with JSON:
+{"summary": "Two or three sentences.", "missing_items": ["A neutral knit jumper"], "strengths": ["Strong denim basics"], "tips": ["Wear the blazer with jeans for smart-casual days"]}
+
+Give 2-4 entries for each list. Keep every entry to one short sentence.`, len(items), itemList.String())
+
+	params := openai.ChatCompletionNewParams{
+		Model: c.textModel,
+		Messages: []openai.ChatCompletionMessageParamUnion{
+			openai.SystemMessage("You are a helpful fashion consultant and wardrobe assistant. Give honest, practical wardrobe advice."),
+			openai.UserMessage(prompt),
+		},
+	}
+
+	resp, err := c.client.Chat.Completions.New(ctx, params)
+	if err != nil {
+		return WardrobeAnalysis{}, fmt.Errorf("failed to ai chat: %w", err)
+	}
+	if len(resp.Choices) == 0 {
+		return WardrobeAnalysis{}, fmt.Errorf("failed to analyse wardrobe: %w", ErrUnparsableResponse)
+	}
+
+	responseText := resp.Choices[0].Message.Content
+	c.logger.DebugContext(ctx, "ai wardrobe analysis raw response", "model", c.textModel, "response", responseText)
+
+	result, ok := parseWardrobeAnalysis(responseText)
+	if !ok {
+		return WardrobeAnalysis{}, fmt.Errorf("failed to analyse wardrobe: %w", ErrUnparsableResponse)
+	}
+	return result, nil
 }

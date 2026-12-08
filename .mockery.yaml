@@ -18,9 +18,19 @@ packages:
       OutfitRater:
       WearStore:
       CalendarStore:
+      ShareStore:
+      WardrobeAnalyzer:
+      WardrobeAnalysisJobStore:
+      WardrobeAnalysisDispatcher:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:
       OutfitService:
       WearService:
       CalendarService:
+      ShareService:
+      ShareResolver:
+      WardrobeAnalysisService:
+  gothreads/internal/transport/sse:
+    interfaces:
+      WardrobeAnalysisService:

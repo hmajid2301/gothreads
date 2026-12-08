@@ -111,8 +111,8 @@ func TestE2EWardrobe(t *testing.T) {
 		createItemViaAPI(t, page, jeansName, "Bottoms")
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
-		tee := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", teeName))
-		jeans := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", jeansName))
+		tee := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", teeName))
+		jeans := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", jeansName))
 
 		require.NoError(t, page.Locator("button:has-text('Tops')").Click())
 		require.NoError(t, expect.Locator(jeans).ToBeHidden())

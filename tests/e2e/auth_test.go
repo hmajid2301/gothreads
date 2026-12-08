@@ -22,7 +22,7 @@ func TestE2EAuth_CrossUserIsolation(t *testing.T) {
 		gotoAndWait(t, pageA, fmt.Sprintf("%s/wardrobe", webappURL))
 		require.NoError(t, expect.Locator(pageA.Locator("body")).ToContainText(itemName))
 
-		itemLink := pageA.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", itemName))
+		itemLink := pageA.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName))
 		href, err := itemLink.First().GetAttribute("href")
 		require.NoError(t, err)
 		itemURL := webappURL + href

@@ -1,0 +1,89 @@
+package pages
+
+import "gothreads/internal/service"
+
+// WardrobeAnalysis is the AI analysis card. While a run is in flight it
+// listens on SSE and replaces itself with the result, which closes the stream.
+templ WardrobeAnalysis(state service.WardrobeAnalysisState) {
+	switch state.Status {
+		case service.WardrobeAnalysisRunning:
+			<div
+				id="wardrobe-analysis"
+				hx-ext="sse"
+				sse-connect="/wardrobe/analysis/events"
+				sse-swap="message"
+				hx-swap="outerHTML"
+				class="rounded-card border-border bg-card shadow-card mt-4 border-3 p-5"
+			>
+				@analysisHeading()
+				<p class="text-muted flex items-center gap-2 text-sm" role="status">
+					<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+						<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+						<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+					</svg>
+					Analysing your wardrobe…
+				</p>
+			</div>
+		case service.WardrobeAnalysisDone:
+			<div id="wardrobe-analysis" class="rounded-card border-border bg-card shadow-card mt-4 border-3 p-5">
+				<div class="flex flex-wrap items-start justify-between gap-3">
+					@analysisHeading()
+					@analyseButton("Re-analyse")
+				</div>
+				<p class="text-text text-sm">{ state.Result.Summary }</p>
+				<div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+					@analysisList("Missing items", state.Result.MissingItems)
+					@analysisList("Strengths", state.Result.Strengths)
+					@analysisList("Tips", state.Result.Tips)
+				</div>
+				<p class="text-muted mt-3 text-xs">Analysed { state.UpdatedAt.Format("2 Jan 2006 15:04") }</p>
+			</div>
+		case service.WardrobeAnalysisFailed:
+			<div id="wardrobe-analysis" class="rounded-card border-border bg-card shadow-card mt-4 border-3 p-5">
+				@analysisHeading()
+				<p class="text-muted mb-3 text-sm">The last analysis failed. Please try again.</p>
+				@analyseButton("Try again")
+			</div>
+		default:
+			<div id="wardrobe-analysis" class="rounded-card border-border bg-card shadow-card mt-4 border-3 p-5">
+				@analysisHeading()
+				<p class="text-muted mb-3 text-sm">Find gaps, strengths and next steps for your wardrobe.</p>
+				@analyseButton("Analyse my wardrobe")
+			</div>
+	}
+}
+
+templ analysisHeading() {
+	<h2 class="text-muted mb-3 flex items-center gap-2 text-xs font-semibold tracking-widest uppercase">
+		AI analysis
+		<span class="border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5 text-xs font-bold normal-case">AI</span>
+	</h2>
+}
+
+templ analyseButton(label string) {
+	<button
+		type="button"
+		hx-post="/wardrobe/analysis"
+		hx-target="#wardrobe-analysis"
+		hx-swap="outerHTML"
+		hx-disabled-elt="this"
+		class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+	>
+		✨ { label }
+	</button>
+}
+
+templ analysisList(title string, entries []string) {
+	<div>
+		<h3 class="text-text mb-1.5 text-sm font-semibold">{ title }</h3>
+		if len(entries) == 0 {
+			<p class="text-muted text-sm">Nothing to add.</p>
+		} else {
+			<ul class="text-text list-disc space-y-1 pl-5 text-sm">
+				for _, entry := range entries {
+					<li>{ entry }</li>
+				}
+			</ul>
+		}
+	</div>
+}

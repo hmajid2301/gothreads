@@ -78,6 +78,7 @@ func mainLogic() error {
 	userStore := store.NewUserStore(queries)
 	outfitStore := store.NewOutfitStore(queries)
 	wearStore := store.NewWearStore(queries)
+	shareStore := store.NewShareStore(queries)
 
 	s3Client, err := s3.NewS3Client(conf.S3, logger)
 	if err != nil {
@@ -113,11 +114,19 @@ func mainLogic() error {
 		Jobs: itemJobEnqueuer,
 	})
 	authService := service.NewAuthService(userStore)
+	shareService := service.NewShareService(shareStore)
 	outfitService := service.NewOutfitService(logger, outfitStore, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
 	handler.Register(service.OutfitRateJobKind, &jobprocessors.OutfitRate{Svc: outfitService})
+	analysisService := service.NewWardrobeAnalysisService(service.WardrobeAnalysisServiceInput{
+		Items:      itemService,
+		Analyzer:   aiClient,
+		Jobs:       itemUploadStore,
+		Dispatcher: itemJobEnqueuer,
+	})
+	handler.Register(service.WardrobeAnalyzeJobKind, &jobprocessors.WardrobeAnalyze{Svc: analysisService})
 
 	workerClient, err := jobs.NewWorkerClient(pool, handler)
 	if err != nil {
@@ -156,8 +165,14 @@ func mainLogic() error {
 		Outfit:    handlers.NewOutfitHandler(logger, outfitService),
 		Wear:      handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar:  handlers.NewCalendarHandler(logger, service.NewCalendarService(wearStore), outfitService),
+		Sharing:   handlers.NewSharingHandler(logger, shareService),
+		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
+			Logger: logger, Resolver: shareService, Items: itemService, Outfits: outfitService,
+		}),
 		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
+		WardrobeAnalysis:    handlers.NewWardrobeAnalysisHandler(logger, analysisService),
+		SSEWardrobeAnalysis: transport_sse.NewWardrobeAnalysisHandler(logger, analysisService),
 	}
 
 	server := httptransport.NewServer(logger, httpHandlers, conf.Server, authMiddleware, s3Client, httptransport.BuildInfo{

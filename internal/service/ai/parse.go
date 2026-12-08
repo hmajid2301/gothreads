@@ -297,3 +297,23 @@ func findBalancedBrace(s string, start int) int {
 	}
 	return -1
 }
+
+// parseWardrobeAnalysis is false when the response holds no usable analysis.
+func parseWardrobeAnalysis(response string) (WardrobeAnalysis, bool) {
+	cleaned := stripCodeFences(response)
+
+	start := strings.Index(cleaned, "{")
+	end := strings.LastIndex(cleaned, "}")
+	if start == -1 || end == -1 || end < start {
+		return WardrobeAnalysis{}, false
+	}
+
+	var raw WardrobeAnalysis
+	if err := json.Unmarshal([]byte(cleaned[start:end+1]), &raw); err != nil {
+		return WardrobeAnalysis{}, false
+	}
+	if raw.Summary == "" && len(raw.MissingItems) == 0 && len(raw.Strengths) == 0 && len(raw.Tips) == 0 {
+		return WardrobeAnalysis{}, false
+	}
+	return raw, true
+}

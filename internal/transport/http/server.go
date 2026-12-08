@@ -27,8 +27,12 @@ type Handlers struct {
 	Outfit    *handlers.OutfitHandler
 	Wear      *handlers.WearHandler
 	Calendar  *handlers.CalendarHandler
+	Sharing   *handlers.SharingHandler
+	Shared    *handlers.SharedHandler
 	SSEItem   *transport_sse.ItemHandler
 	SSEOutfit *transport_sse.OutfitHandler
+	WardrobeAnalysis    *handlers.WardrobeAnalysisHandler
+	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
 }
 
 type BuildInfo struct {
@@ -108,11 +112,27 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	router.HandleFunc("GET /images/{key...}", s.handleImageProxy)
 
+	// Public, read-only share pages: no auth, GET only.
+	shared := router.Group()
+	shared.Use(s.handlers.Shared.Middleware)
+	shared.HandleFunc("GET /s/{token}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, fmt.Sprintf("/s/%s/wardrobe", r.PathValue("token")), http.StatusFound)
+	})
+	shared.HandleFunc("GET /s/{token}/wardrobe", s.handlers.Shared.ShowWardrobe)
+	shared.HandleFunc("GET /s/{token}/items/{id}", s.handlers.Shared.ShowItem)
+	shared.HandleFunc("GET /s/{token}/outfits", s.handlers.Shared.ShowOutfits)
+	shared.HandleFunc("GET /s/{token}/outfits/{id}", s.handlers.Shared.ShowOutfit)
+
 	authed := router.Group()
 	authed.Use(s.authMiddleware.Middleware)
 
 	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
 	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)
+	authed.HandleFunc("GET /wardrobe/analysis", s.handlers.WardrobeAnalysis.Show)
+	authed.HandleFunc("POST /wardrobe/analysis", s.handlers.WardrobeAnalysis.Analyse)
+	authed.HandleFunc("GET /wardrobe/analysis/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {
+		s.handlers.SSEWardrobeAnalysis.StreamEvents(w, r, user.UserID)
+	}))
 
 	authed.HandleFunc("GET /items", s.handlers.Item.ListItems)
 	authed.HandleFunc("GET /items/new", s.handlers.Item.ShowNewItem)
@@ -134,6 +154,10 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /calendar/days/{date}/edit", s.handlers.Calendar.EditDay)
 	authed.HandleFunc("PUT /calendar/days/{date}", s.handlers.Calendar.SetDay)
 	authed.HandleFunc("DELETE /calendar/days/{date}", s.handlers.Calendar.ClearDay)
+
+	authed.HandleFunc("GET /sharing", s.handlers.Sharing.ShowSharing)
+	authed.HandleFunc("POST /sharing/links", s.handlers.Sharing.CreateLink)
+	authed.HandleFunc("DELETE /sharing/links/{id}", s.handlers.Sharing.RevokeLink)
 
 	authed.HandleFunc("GET /outfits", s.handlers.Outfit.ShowOutfits)
 	authed.HandleFunc("GET /outfits/new", s.handlers.Outfit.ShowOutfitBuilder)

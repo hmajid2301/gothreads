@@ -1,0 +1,119 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/a-h/templ"
+	"github.com/go-playground/validator/v10"
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/pages"
+)
+
+type ShareService interface {
+	CreateShareLink(ctx context.Context, input service.CreateShareLinkInput) (service.ShareLink, string, error)
+	ListShareLinks(ctx context.Context) ([]service.ShareLink, error)
+	RevokeShareLink(ctx context.Context, id uuid.UUID) error
+}
+
+type createShareLinkRequest struct {
+	Label  string `json:"label" validate:"max=60"`
+	Expiry string `json:"expiry" validate:"omitempty,oneof=7d 30d never"`
+}
+
+type SharingHandler struct {
+	logger   *slog.Logger
+	shares   ShareService
+	validate *validator.Validate
+}
+
+func NewSharingHandler(logger *slog.Logger, shares ShareService) *SharingHandler {
+	return &SharingHandler{logger: logger, shares: shares, validate: validator.New()}
+}
+
+func (h *SharingHandler) ShowSharing(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	links, err := h.shares.ListShareLinks(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list share links", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	templ.Handler(pages.Sharing(links)).ServeHTTP(w, r)
+}
+
+func (h *SharingHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	var req createShareLinkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var errs validator.ValidationErrors
+		if errors.As(err, &errs) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
+		return
+	}
+
+	link, token, err := h.shares.CreateShareLink(ctx, service.CreateShareLinkInput{
+		UserID: user.UserID,
+		Label:  strings.TrimSpace(req.Label),
+		Expiry: service.ShareExpiry(req.Expiry),
+	})
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to create share link", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to create link")
+		return
+	}
+
+	templ.Handler(templ.Join(
+		pages.NewShareLink(link, shareURL(r, token)),
+		components.Toast("Share link created", components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func (h *SharingHandler) RevokeLink(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid link")
+		return
+	}
+
+	if err := h.shares.RevokeShareLink(ctx, id); err != nil {
+		if errors.Is(err, service.ErrShareLinkNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Link not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to revoke share link", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to revoke link")
+		return
+	}
+
+	response.SuccessWithToast(w, r, "Link revoked")
+}
+
+// shareURL is the absolute public URL for a share token on this host.
+func shareURL(r *http.Request, token string) string {
+	scheme := "https"
+	if r.TLS == nil && (strings.HasPrefix(r.Host, "localhost:") || strings.HasPrefix(r.Host, "127.0.0.1:")) {
+		scheme = "http"
+	}
+	return fmt.Sprintf("%s://%s/s/%s", scheme, r.Host, token)
+}

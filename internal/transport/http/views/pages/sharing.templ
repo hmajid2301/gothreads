@@ -1,0 +1,126 @@
+package pages
+
+import (
+	"time"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+// Sharing manages public, read-only links to the user's wardrobe and outfits.
+templ Sharing(links []service.ShareLink) {
+	@layouts.Base("Sharing", "sharing") {
+		<div>
+			@components.PageHeader("Sharing", "Anyone with a link can browse your wardrobe and outfits. They can't change anything, and prices stay private.") {
+			}
+			<form
+				hx-post="/sharing/links"
+				hx-target="#share-links"
+				hx-swap="afterbegin"
+				x-data
+				@htmx:after-request="if ($event.detail.successful) $el.reset()"
+				class="rounded-card border-border bg-card shadow-card mb-6 flex flex-wrap items-end gap-3 border-3 p-5"
+			>
+				<label class="min-w-0 flex-1">
+					<span class="text-text mb-1.5 block text-sm font-medium">Label (optional)</span>
+					<input
+						type="text"
+						name="label"
+						maxlength="60"
+						placeholder="e.g. For Sam"
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					/>
+				</label>
+				<label>
+					<span class="text-text mb-1.5 block text-sm font-medium">Expires</span>
+					<select
+						name="expiry"
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					>
+						<option value="7d" selected>In 7 days</option>
+						<option value="30d">In 30 days</option>
+						<option value="never">Never</option>
+					</select>
+				</label>
+				@components.ButtonPrimary("Create link", templ.Attributes{"type": "submit"})
+			</form>
+			<ul id="share-links" class="flex flex-col gap-3">
+				for _, l := range links {
+					@ShareLinkRow(l, "")
+				}
+			</ul>
+			if len(links) == 0 {
+				<p id="share-links-empty" class="text-muted text-sm">No share links yet.</p>
+			}
+		</div>
+	}
+}
+
+// NewShareLink is the row for a just-created link. url is shown only here:
+// the token isn't stored, so it can't be shown again.
+templ NewShareLink(link service.ShareLink, url string) {
+	@ShareLinkRow(link, url)
+	<p id="share-links-empty" hx-swap-oob="delete"></p>
+}
+
+templ ShareLinkRow(link service.ShareLink, url string) {
+	<li class="rounded-card border-border bg-card border-3 p-4 shadow-sm">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="min-w-0">
+				<p class="text-text font-semibold">
+					if link.Label != "" {
+						{ link.Label }
+					} else {
+						Untitled link
+					}
+				</p>
+				<p class="text-muted text-xs">
+					Created { link.CreatedAt.Format("2 Jan 2006") } · { shareExpiryText(link, time.Now()) }
+				</p>
+			</div>
+			<button
+				type="button"
+				hx-delete={ "/sharing/links/" + link.ID.String() }
+				hx-confirm="Revoke this link? Anyone using it loses access."
+				hx-target="closest li"
+				hx-swap="outerHTML"
+				class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
+			>
+				Revoke
+			</button>
+		</div>
+		if url != "" {
+			<div x-data="{ copied: false }" class="mt-3 flex flex-wrap items-center gap-2">
+				<input
+					type="text"
+					readonly
+					value={ url }
+					x-ref="url"
+					@focus="$el.select()"
+					aria-label="Share link"
+					class="border-border bg-surface text-text min-w-0 flex-1 rounded-xl border-2 px-3 py-2 font-mono text-xs"
+				/>
+				<button
+					type="button"
+					@click="navigator.clipboard.writeText($refs.url.value); copied = true"
+					class="text-ink bg-secondary border-border rounded-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm"
+				>
+					<span x-text="copied ? 'Copied!' : 'Copy'">Copy</span>
+				</button>
+				<p class="text-muted w-full text-xs">Copy it now. For safety, it won't be shown again.</p>
+			</div>
+		}
+	</li>
+}
+
+func shareExpiryText(link service.ShareLink, now time.Time) string {
+	switch {
+	case link.ExpiresAt == nil:
+		return "Never expires"
+	case link.Expired(now):
+		return "Expired"
+	default:
+		return "Expires " + link.ExpiresAt.Format("2 Jan 2006")
+	}
+}

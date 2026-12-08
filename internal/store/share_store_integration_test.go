@@ -1,0 +1,91 @@
+package store_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/gothreadstest"
+	"gothreads/internal/service"
+	"gothreads/internal/store"
+	"gothreads/internal/store/db"
+)
+
+func TestIntegrationShareStore_Lifecycle(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	shares := store.NewShareStore(db.New(pool))
+	ownerID := createUser(t, pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	expires := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+
+	forever, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
+		UserID: ownerID, TokenHash: service.HashShareToken("a"),
+	})
+	require.NoError(t, err)
+	assert.Empty(t, forever.Label)
+	assert.Nil(t, forever.ExpiresAt)
+
+	weekly, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
+		UserID: ownerID, TokenHash: service.HashShareToken("b"), Label: "For Sam", ExpiresAt: &expires,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "For Sam", weekly.Label)
+	require.NotNil(t, weekly.ExpiresAt)
+	assert.True(t, expires.Equal(*weekly.ExpiresAt))
+
+	links, err := shares.ListShareLinks(ownerCtx)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []uuid.UUID{forever.ID, weekly.ID}, []uuid.UUID{links[0].ID, links[1].ID})
+
+	require.NoError(t, shares.DeleteShareLink(ownerCtx, forever.ID))
+	links, err = shares.ListShareLinks(ownerCtx)
+	require.NoError(t, err)
+	require.Len(t, links, 1)
+	assert.Equal(t, weekly.ID, links[0].ID)
+
+	require.ErrorIs(t, shares.DeleteShareLink(ownerCtx, forever.ID), service.ErrNotFound)
+}
+
+func TestIntegrationShareStore_OwnerIsolation(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	shares := store.NewShareStore(db.New(pool))
+	ownerID := createUser(t, pool)
+	link, err := shares.CreateShareLink(authContext(t.Context(), ownerID), service.CreateShareLinkParams{
+		UserID: ownerID, TokenHash: service.HashShareToken("a"),
+	})
+	require.NoError(t, err)
+
+	strangerID := createUser(t, pool)
+	strangerCtx := authContext(t.Context(), strangerID)
+
+	tests := []struct {
+		name string
+		run  func(t *testing.T)
+	}{
+		{name: "list hides other users' links", run: func(t *testing.T) {
+			links, err := shares.ListShareLinks(strangerCtx)
+			require.NoError(t, err)
+			assert.Empty(t, links)
+		}},
+		{name: "delete of other users' link is not found", run: func(t *testing.T) {
+			require.ErrorIs(t, shares.DeleteShareLink(strangerCtx, link.ID), service.ErrNotFound)
+		}},
+		{name: "create for another user is rejected", run: func(t *testing.T) {
+			_, err := shares.CreateShareLink(strangerCtx, service.CreateShareLinkParams{
+				UserID: ownerID, TokenHash: service.HashShareToken("b"),
+			})
+			require.Error(t, err)
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, tt.run)
+	}
+}

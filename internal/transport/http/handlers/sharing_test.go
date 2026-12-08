@@ -1,0 +1,195 @@
+package handlers_test
+
+import (
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/handlers"
+	"gothreads/internal/transport/http/handlers/mocks"
+)
+
+func TestUnitSharingHandler_ShowSharing(t *testing.T) {
+	t.Parallel()
+
+	expires := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+	linkID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name          string
+		setupMock     func(*mocks.MockShareService)
+		wantStatus    int
+		wantInBody    []string
+		wantNotInBody []string
+	}{
+		{
+			name: "lists links without their tokens",
+			setupMock: func(s *mocks.MockShareService) {
+				s.EXPECT().ListShareLinks(mock.Anything).Return([]service.ShareLink{
+					{ID: linkID, Label: "For Sam", ExpiresAt: &expires},
+					{ID: uuid.Must(uuid.NewV7())},
+				}, nil)
+			},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{"For Sam", "Untitled link", "Never expires", "/sharing/links/" + linkID.String(), `value="7d" selected`},
+			wantNotInBody: []string{"No share links yet", "/s/"},
+		},
+		{
+			name: "empty state",
+			setupMock: func(s *mocks.MockShareService) {
+				s.EXPECT().ListShareLinks(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"No share links yet"},
+		},
+		{
+			name: "service error",
+			setupMock: func(s *mocks.MockShareService) {
+				s.EXPECT().ListShareLinks(mock.Anything).Return(nil, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, shares := setupSharingTest(t)
+			tt.setupMock(shares)
+
+			w := httptest.NewRecorder()
+			handler.ShowSharing(w, authedRequest(t, http.MethodGet, "/sharing", nil, uuid.Must(uuid.NewV7())))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNotInBody {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitSharingHandler_CreateLink(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name       string
+		body       string
+		setupMock  func(*mocks.MockShareService)
+		wantStatus int
+		wantInBody []string
+	}{
+		{
+			name: "creates link and shows its url once",
+			body: `{"label":"  For Sam ","expiry":"30d"}`,
+			setupMock: func(s *mocks.MockShareService) {
+				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, Label: "For Sam", Expiry: service.ShareExpiry30Days}).
+					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Label: "For Sam"}, "tok123", nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"For Sam", "http://localhost:9090/s/tok123", "Share link created", `id="share-links-empty" hx-swap-oob="delete"`},
+		},
+		{
+			name: "no expiry picked passes empty so service defaults to 7 days",
+			body: `{}`,
+			setupMock: func(s *mocks.MockShareService) {
+				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID}).
+					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7())}, "tok", nil)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name: "service error",
+			body: `{"expiry":"7d"}`,
+			setupMock: func(s *mocks.MockShareService) {
+				s.EXPECT().CreateShareLink(mock.Anything, mock.Anything).Return(service.ShareLink{}, "", assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Failed to create link"},
+		},
+		{name: "invalid json", body: `{`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},
+		{name: "unknown expiry", body: `{"expiry":"1y"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"must be one of"}},
+		{name: "label too long", body: `{"label":"` + strings.Repeat("a", 61) + `"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"at most 60"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, shares := setupSharingTest(t)
+			if tt.setupMock != nil {
+				tt.setupMock(shares)
+			}
+
+			req := authedRequest(t, http.MethodPost, "http://localhost:9090/sharing/links", strings.NewReader(tt.body), userID)
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			handler.CreateLink(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitSharingHandler_RevokeLink(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name       string
+		pathID     string
+		serviceErr error
+		callSvc    bool
+		wantStatus int
+		wantInBody string
+	}{
+		{name: "revokes", pathID: id.String(), callSvc: true, wantStatus: http.StatusOK, wantInBody: "Link revoked"},
+		{name: "not found", pathID: id.String(), callSvc: true, serviceErr: service.ErrShareLinkNotFound, wantStatus: http.StatusNotFound, wantInBody: "Link not found"},
+		{name: "service error", pathID: id.String(), callSvc: true, serviceErr: assert.AnError, wantStatus: http.StatusInternalServerError, wantInBody: "Failed to revoke link"},
+		{name: "invalid id", pathID: "nope", wantStatus: http.StatusBadRequest, wantInBody: "Invalid link"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, shares := setupSharingTest(t)
+			if tt.callSvc {
+				shares.EXPECT().RevokeShareLink(mock.Anything, id).Return(tt.serviceErr)
+			}
+
+			req := authedRequest(t, http.MethodDelete, "/sharing/links/"+tt.pathID, nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", tt.pathID)
+			w := httptest.NewRecorder()
+			handler.RevokeLink(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Contains(t, w.Body.String(), tt.wantInBody)
+		})
+	}
+}
+
+func setupSharingTest(t *testing.T) (*handlers.SharingHandler, *mocks.MockShareService) {
+	t.Helper()
+
+	shares := mocks.NewMockShareService(t)
+	return handlers.NewSharingHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), shares), shares
+}

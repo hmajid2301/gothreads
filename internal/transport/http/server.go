@@ -31,6 +31,8 @@ type Handlers struct {
 	Shared    *handlers.SharedHandler
 	SSEItem   *transport_sse.ItemHandler
 	SSEOutfit *transport_sse.OutfitHandler
+	WardrobeAnalysis    *handlers.WardrobeAnalysisHandler
+	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
 }
 
 type BuildInfo struct {
@@ -126,6 +128,11 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
 	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)
+	authed.HandleFunc("GET /wardrobe/analysis", s.handlers.WardrobeAnalysis.Show)
+	authed.HandleFunc("POST /wardrobe/analysis", s.handlers.WardrobeAnalysis.Analyse)
+	authed.HandleFunc("GET /wardrobe/analysis/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {
+		s.handlers.SSEWardrobeAnalysis.StreamEvents(w, r, user.UserID)
+	}))
 
 	authed.HandleFunc("GET /items", s.handlers.Item.ListItems)
 	authed.HandleFunc("GET /items/new", s.handlers.Item.ShowNewItem)

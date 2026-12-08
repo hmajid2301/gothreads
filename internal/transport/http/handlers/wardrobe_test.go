@@ -165,6 +165,62 @@ func TestShowWardrobe(t *testing.T) {
 		assert.Contains(t, w.Body.String(), "Shirt")
 	})
 
+	t.Run("shows wardrobe stats", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name    string
+			items   []service.Item
+			want    []string
+			missing []string
+		}{
+			{
+				name:    "empty wardrobe hides stats",
+				items:   []service.Item{},
+				missing: []string{`id="wardrobe-stats"`},
+			},
+			{
+				name:  "no prices or wears prompts",
+				items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Shirt"}},
+				want: []string{
+					`id="wardrobe-stats"`, "Add prices to your items", "Needs prices and wears",
+					"Log a wear or use the calendar to see favourites.", "Other",
+				},
+			},
+			{
+				name: "totals per currency",
+				items: []service.Item{
+					{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops", WearCount: 4, Price: &service.Money{Minor: 2000, Currency: "GBP"}},
+					{ID: uuid.Must(uuid.NewV7()), Name: "Boots", Category: "Shoes", Price: &service.Money{Minor: 9000, Currency: "EUR"}},
+				},
+				want:    []string{"90.00", "20.00", "5.00", "EUR", "GBP", "4 wears", "Tops"},
+				missing: []string{"Add prices to your items"},
+			},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				handler, itemSvc, _ := setupWardrobeTest(t)
+				itemSvc.EXPECT().ListItems(mock.Anything).Return(tt.items, nil)
+				itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
+
+				w := httptest.NewRecorder()
+				handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
+
+				require.Equal(t, http.StatusOK, w.Code)
+				body := w.Body.String()
+				for _, s := range tt.want {
+					assert.Contains(t, body, s)
+				}
+				for _, s := range tt.missing {
+					assert.NotContains(t, body, s)
+				}
+			})
+		}
+	})
+
 	t.Run("returns 500 on service error", func(t *testing.T) {
 		t.Parallel()
 

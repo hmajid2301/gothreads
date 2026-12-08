@@ -46,6 +46,7 @@ func (s *WearStore) CreateWearEvent(ctx context.Context, input service.CreateWea
 			WearsSinceWash: int(row.WearsSinceWash),
 			Threshold:      int(row.LaundryThreshold),
 		},
+		Price: toMoney(row.PriceMinor, row.Currency),
 	}, nil
 }
 

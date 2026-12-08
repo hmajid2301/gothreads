@@ -21,6 +21,7 @@ import (
 	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/weather"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 	"gothreads/internal/store/queue"
@@ -79,6 +80,7 @@ func mainLogic() error {
 	outfitStore := store.NewOutfitStore(queries)
 	wearStore := store.NewWearStore(queries)
 	shareStore := store.NewShareStore(queries)
+	settingsStore := store.NewSettingsStore(queries)
 
 	s3Client, err := s3.NewS3Client(conf.S3, logger)
 	if err != nil {
@@ -115,6 +117,8 @@ func mainLogic() error {
 	})
 	authService := service.NewAuthService(userStore)
 	shareService := service.NewShareService(shareStore)
+	weatherClient := weather.NewClient(weather.NewClientInput{GeocodingURL: conf.Weather.GeocodingURL})
+	settingsService := service.NewSettingsService(settingsStore, weatherClient)
 	outfitService := service.NewOutfitService(logger, outfitStore, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
@@ -166,6 +170,7 @@ func mainLogic() error {
 		Wear:      handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar:  handlers.NewCalendarHandler(logger, service.NewCalendarService(wearStore), outfitService),
 		Sharing:   handlers.NewSharingHandler(logger, shareService),
+		Settings:  handlers.NewSettingsHandler(logger, settingsService),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
 			Logger: logger, Resolver: shareService, Items: itemService, Outfits: outfitService,
 		}),

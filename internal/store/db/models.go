@@ -293,6 +293,14 @@ type User struct {
 	LaundryThreshold int32              `json:"laundry_threshold"`
 }
 
+type UserSetting struct {
+	UserID       uuid.UUID          `json:"user_id"`
+	LocationName *string            `json:"location_name"`
+	Latitude     *float64           `json:"latitude"`
+	Longitude    *float64           `json:"longitude"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WearHistory struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`

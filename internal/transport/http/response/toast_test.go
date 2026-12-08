@@ -28,6 +28,7 @@ func TestErrorWithToast(t *testing.T) {
 	response.ErrorWithToast(w, r, http.StatusBadRequest, "something went wrong")
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Equal(t, "none", w.Header().Get("HX-Reswap"), "only the OOB toast may swap")
 	body := w.Body.String()
 	assert.Contains(t, body, "toast-container")
 	assert.Contains(t, body, "something went wrong")

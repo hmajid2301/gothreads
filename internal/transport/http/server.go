@@ -28,6 +28,7 @@ type Handlers struct {
 	Wear      *handlers.WearHandler
 	Calendar  *handlers.CalendarHandler
 	Sharing   *handlers.SharingHandler
+	Settings  *handlers.SettingsHandler
 	Shared    *handlers.SharedHandler
 	SSEItem   *transport_sse.ItemHandler
 	SSEOutfit *transport_sse.OutfitHandler
@@ -155,6 +156,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("PUT /calendar/days/{date}", s.handlers.Calendar.SetDay)
 	authed.HandleFunc("DELETE /calendar/days/{date}", s.handlers.Calendar.ClearDay)
 
+	authed.HandleFunc("GET /settings", s.handlers.Settings.ShowSettings)
+	authed.HandleFunc("PUT /settings/location", s.handlers.Settings.SetLocation)
+	authed.HandleFunc("DELETE /settings/location", s.handlers.Settings.ClearLocation)
 	authed.HandleFunc("GET /sharing", s.handlers.Sharing.ShowSharing)
 	authed.HandleFunc("POST /sharing/links", s.handlers.Sharing.CreateLink)
 	authed.HandleFunc("DELETE /sharing/links/{id}", s.handlers.Sharing.RevokeLink)

@@ -18,6 +18,7 @@ type Config struct {
 	S3     S3       `env:", prefix=GOTHREADS_S3_"`
 	AI     AI       `env:", prefix=GOTHREADS_AI_"`
 	Rembg  Rembg    `env:", prefix=GOTHREADS_REMBG_"`
+	Weather Weather `env:", prefix=GOTHREADS_WEATHER_"`
 }
 
 type Database struct {
@@ -75,6 +76,11 @@ type AI struct {
 	BaseURL     string `env:"BASE_URL, required"`
 	VisionModel string `env:"VISION_MODEL, required"`
 	TextModel   string `env:"TEXT_MODEL, required"`
+}
+
+// Weather points at the Open-Meteo APIs; overridable so tests can use a mock.
+type Weather struct {
+	GeocodingURL string `env:"GEOCODING_URL, default=https://geocoding-api.open-meteo.com"`
 }
 
 type Rembg struct {

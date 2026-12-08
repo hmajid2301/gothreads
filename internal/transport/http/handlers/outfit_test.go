@@ -98,6 +98,7 @@ func TestShowOutfitBuilder(t *testing.T) {
 			`for="outfit-description"`,
 			`for="outfit-occasion"`,
 			`aria-label="Back to outfits"`,
+			`hx-get="/weather/today"`,
 		} {
 			assert.Contains(t, body, want)
 		}

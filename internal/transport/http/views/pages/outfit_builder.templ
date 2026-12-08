@@ -84,6 +84,9 @@ templ OutfitBuilder(items []service.Item) {
 				@components.Card() {
 					<h3 class="text-text mb-2 text-sm font-semibold">Dress with AI</h3>
 					<p class="text-muted mb-3 text-xs">Let AI pick a complete outfit for you.</p>
+					<div class="mb-3">
+						@components.WeatherBadgeLoader()
+					</div>
 					<div class="flex items-end gap-2">
 						<div class="flex-1">
 							<label for="outfit-occasion" class="text-muted mb-1.5 block text-xs font-medium">Occasion</label>

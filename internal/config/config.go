@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"strings"
+	"time"
 
 	"github.com/sethvargo/go-envconfig"
 )
@@ -80,7 +81,9 @@ type AI struct {
 
 // Weather points at the Open-Meteo APIs; overridable so tests can use a mock.
 type Weather struct {
-	GeocodingURL string `env:"GEOCODING_URL, default=https://geocoding-api.open-meteo.com"`
+	GeocodingURL string        `env:"GEOCODING_URL, default=https://geocoding-api.open-meteo.com"`
+	ForecastURL  string        `env:"FORECAST_URL, default=https://api.open-meteo.com"`
+	CacheTTL     time.Duration `env:"CACHE_TTL, default=30m"`
 }
 
 type Rembg struct {

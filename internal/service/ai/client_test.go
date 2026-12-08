@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"io"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -142,9 +143,45 @@ func TestSuggestOutfit_Success(t *testing.T) {
 		{ID: "id-2", Name: "Jeans", Category: "Bottoms", Color: "Blue"},
 	}
 
-	got, err := aiClient.SuggestOutfit(t.Context(), "Casual", items)
+	got, err := aiClient.SuggestOutfit(t.Context(), SuggestOutfitInput{Occasion: "Casual", Items: items})
 	require.NoError(t, err)
 	assert.Equal(t, response, got)
+}
+
+func TestSuggestOutfit_PromptWeather(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		weather     string
+		wantInclude bool
+	}{
+		{name: "includes weather when known", weather: "London: Rain, 7–10°C, 45% chance of rain", wantInclude: true},
+		{name: "omits weather section when unknown", weather: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var prompt string
+			aiClient, _ := newTestAIClient(t, func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				prompt = string(body)
+				encodeChatResponse(t, w, `{"items":[]}`)
+			})
+
+			_, err := aiClient.SuggestOutfit(t.Context(), SuggestOutfitInput{Occasion: "Casual", Weather: tt.weather})
+			require.NoError(t, err)
+
+			if tt.wantInclude {
+				assert.Contains(t, prompt, "TODAY'S WEATHER: London: Rain, 7–10°C, 45% chance of rain")
+			} else {
+				assert.NotContains(t, prompt, "WEATHER")
+			}
+		})
+	}
 }
 
 func TestSuggestOutfit_CodeFencedResponse(t *testing.T) {
@@ -156,9 +193,9 @@ func TestSuggestOutfit_CodeFencedResponse(t *testing.T) {
 		encodeChatResponse(t, w, fenced)
 	})
 
-	got, err := aiClient.SuggestOutfit(t.Context(), "Formal", []ItemSummary{
+	got, err := aiClient.SuggestOutfit(t.Context(), SuggestOutfitInput{Occasion: "Formal", Items: []ItemSummary{
 		{ID: "a", Name: "Tee", Category: "Tops", Color: "White"},
-	})
+	}})
 	require.NoError(t, err)
 	assert.Len(t, got.Items, 1)
 	assert.Equal(t, "Tee", got.Items[0].Name)
@@ -172,7 +209,7 @@ func TestSuggestOutfit_EmptyWardrobe(t *testing.T) {
 		encodeChatResponse(t, w, `{"reasoning": "No items to suggest from"}`)
 	})
 
-	got, err := aiClient.SuggestOutfit(t.Context(), "Casual", nil)
+	got, err := aiClient.SuggestOutfit(t.Context(), SuggestOutfitInput{Occasion: "Casual"})
 	require.NoError(t, err)
 	assert.Empty(t, got.Items)
 	assert.Equal(t, "No items to suggest from", got.Reasoning)
@@ -185,7 +222,7 @@ func TestSuggestOutfit_MalformedResponse(t *testing.T) {
 		encodeChatResponse(t, w, "I can't help with that")
 	})
 
-	got, err := aiClient.SuggestOutfit(t.Context(), "Casual", []ItemSummary{})
+	got, err := aiClient.SuggestOutfit(t.Context(), SuggestOutfitInput{Occasion: "Casual"})
 	require.NoError(t, err)
 	assert.Empty(t, got.Items)
 }
@@ -199,7 +236,7 @@ func TestSuggestOutfit_ApiError(t *testing.T) {
 		require.NoError(t, json.NewEncoder(w).Encode(map[string]string{"error": "model not found"}))
 	})
 
-	_, err := aiClient.SuggestOutfit(t.Context(), "Casual", []ItemSummary{})
+	_, err := aiClient.SuggestOutfit(t.Context(), SuggestOutfitInput{Occasion: "Casual"})
 	assert.Error(t, err)
 }
 
@@ -211,7 +248,7 @@ func TestSuggestOutfit_CancelledContext(t *testing.T) {
 
 	aiClient, _ := newTestAIClient(t, func(w http.ResponseWriter, r *http.Request) {})
 
-	_, err := aiClient.SuggestOutfit(ctx, "Casual", []ItemSummary{})
+	_, err := aiClient.SuggestOutfit(ctx, SuggestOutfitInput{Occasion: "Casual"})
 	assert.Error(t, err)
 }
 

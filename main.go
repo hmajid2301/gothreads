@@ -117,9 +117,15 @@ func mainLogic() error {
 	})
 	authService := service.NewAuthService(userStore)
 	shareService := service.NewShareService(shareStore)
-	weatherClient := weather.NewClient(weather.NewClientInput{GeocodingURL: conf.Weather.GeocodingURL})
+	weatherClient := weather.NewClient(weather.NewClientInput{
+		GeocodingURL: conf.Weather.GeocodingURL,
+		ForecastURL:  conf.Weather.ForecastURL,
+		CacheTTL:     conf.Weather.CacheTTL,
+	})
 	settingsService := service.NewSettingsService(settingsStore, weatherClient)
-	outfitService := service.NewOutfitService(logger, outfitStore, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer)
+	weatherService := service.NewWeatherService(logger, settingsStore, weatherClient)
+	outfitService := service.NewOutfitService(logger, outfitStore, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer).
+		WithWeather(weatherService)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
@@ -171,6 +177,7 @@ func mainLogic() error {
 		Calendar:  handlers.NewCalendarHandler(logger, service.NewCalendarService(wearStore), outfitService),
 		Sharing:   handlers.NewSharingHandler(logger, shareService),
 		Settings:  handlers.NewSettingsHandler(logger, settingsService),
+		Weather:   handlers.NewWeatherHandler(logger, weatherService),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
 			Logger: logger, Resolver: shareService, Items: itemService, Outfits: outfitService,
 		}),

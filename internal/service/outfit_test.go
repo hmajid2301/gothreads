@@ -330,8 +330,8 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 			Items:     []ai.SuggestedItem{{ID: itemID.String(), Name: "Blue Shirt", Category: "Tops", Reason: "Great choice"}},
 			Reasoning: "Classic look",
 		}
-		suggester.EXPECT().SuggestOutfit(mock.Anything, "Casual", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
-			return len(summaries) == 1 && summaries[0].ID == itemID.String() && summaries[0].Color == "Blue"
+		suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
+			return in.Occasion == "Casual" && len(in.Items) == 1 && in.Items[0].ID == itemID.String() && in.Items[0].Color == "Blue" && in.Weather == ""
 		})).Return(want, nil)
 
 		got, err := svc.SuggestOutfit(ctx, "Casual")
@@ -351,8 +351,8 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 			{ID: itemID, Name: "Shirt", Category: "Tops", Color: ""},
 		}, nil)
 
-		suggester.EXPECT().SuggestOutfit(mock.Anything, "Formal", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
-			return summaries[0].Color == ""
+		suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
+			return in.Occasion == "Formal" && in.Items[0].Color == ""
 		})).Return(ai.OutfitSuggestion{}, nil)
 
 		_, err := svc.SuggestOutfit(ctx, "Formal")
@@ -384,7 +384,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}, nil)
 
-		suggester.EXPECT().SuggestOutfit(mock.Anything, "Casual", mock.Anything).Return(ai.OutfitSuggestion{}, errors.New("ai error"))
+		suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{}, errors.New("ai error"))
 
 		_, err := svc.SuggestOutfit(ctx, "Casual")
 
@@ -400,8 +400,8 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 
 		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 
-		suggester.EXPECT().SuggestOutfit(mock.Anything, "Casual", mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
-			return len(summaries) == 0
+		suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
+			return len(in.Items) == 0
 		})).Return(ai.OutfitSuggestion{Items: []ai.SuggestedItem{}}, nil)
 
 		got, err := svc.SuggestOutfit(ctx, "Casual")
@@ -409,6 +409,44 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, got.Items)
 	})
+}
+
+func TestOutfitService_SuggestOutfitWeather(t *testing.T) {
+	t.Parallel()
+
+	london := &service.Location{Name: "London"}
+	rain := &service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45}
+
+	tests := []struct {
+		name        string
+		report      service.WeatherReport
+		err         error
+		wantWeather string
+	}{
+		{name: "adds today's weather", report: service.WeatherReport{Location: london, Weather: rain}, wantWeather: "London: Rain, 7–10°C, 45% chance of rain"},
+		{name: "no location", report: service.WeatherReport{}},
+		{name: "forecast unavailable", report: service.WeatherReport{Location: london}},
+		{name: "weather lookup error still suggests", err: assert.AnError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, _, itemLister, suggester, _ := newTestOutfitService(t)
+			weather := mocks.NewMockTodayWeather(t)
+			svc.WithWeather(weather)
+
+			itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
+			weather.EXPECT().Today(mock.Anything).Return(tt.report, tt.err)
+			suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
+				return in.Weather == tt.wantWeather
+			})).Return(ai.OutfitSuggestion{}, nil)
+
+			_, err := svc.SuggestOutfit(t.Context(), "Casual")
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestOutfitService_RateOutfit(t *testing.T) {

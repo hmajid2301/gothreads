@@ -43,7 +43,8 @@ type storedProcessorObject struct {
 	contentType string
 }
 
-func (integrationOutfitSuggester) SuggestOutfit(_ context.Context, occasion string, items []ai.ItemSummary) (ai.OutfitSuggestion, error) {
+func (integrationOutfitSuggester) SuggestOutfit(_ context.Context, input ai.SuggestOutfitInput) (ai.OutfitSuggestion, error) {
+	occasion, items := input.Occasion, input.Items
 	return ai.OutfitSuggestion{
 		Name:        fmt.Sprintf("%s Fit", occasion),
 		Description: fmt.Sprintf("Picked for %s", occasion),

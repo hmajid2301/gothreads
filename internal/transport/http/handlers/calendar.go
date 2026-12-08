@@ -1,0 +1,160 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/a-h/templ"
+	"github.com/go-playground/validator/v10"
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/pages"
+)
+
+type CalendarService interface {
+	ListMonth(ctx context.Context, month time.Time) ([]service.OutfitDay, error)
+	GetDay(ctx context.Context, day time.Time) (*service.OutfitDay, error)
+	SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)
+	ClearOutfitDay(ctx context.Context, day time.Time) error
+}
+
+type setOutfitDayRequest struct {
+	OutfitID string `json:"outfit_id" validate:"required,uuid"`
+}
+
+type CalendarHandler struct {
+	logger   *slog.Logger
+	calendar CalendarService
+	outfits  OutfitLister
+	validate *validator.Validate
+}
+
+func NewCalendarHandler(logger *slog.Logger, calendar CalendarService, outfits OutfitLister) *CalendarHandler {
+	return &CalendarHandler{logger: logger, calendar: calendar, outfits: outfits, validate: validator.New()}
+}
+
+func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	today := h.today()
+
+	month := today
+	if m := r.URL.Query().Get("month"); m != "" {
+		parsed, err := time.Parse("2006-01", m)
+		if err != nil {
+			http.Error(w, "Invalid month", http.StatusBadRequest)
+			return
+		}
+		month = parsed
+	}
+
+	days, err := h.calendar.ListMonth(ctx, month)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list calendar month", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	templ.Handler(pages.Calendar(month, today, days)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	day, ok := h.parseDay(w, r)
+	if !ok {
+		return
+	}
+
+	current, err := h.calendar.GetDay(ctx, day)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get calendar day", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load day")
+		return
+	}
+	outfits, err := h.outfits.ListOutfits(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list outfits", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load outfits")
+		return
+	}
+
+	templ.Handler(pages.DayEditor(day, outfits, current)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	day, ok := h.parseDay(w, r)
+	if !ok {
+		return
+	}
+
+	var req setOutfitDayRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick an outfit")
+		return
+	}
+
+	// One day of slack (like logging a wear) lets users ahead of the server's timezone log today.
+	od, err := h.calendar.SetOutfitDay(ctx, day, h.today().AddDate(0, 0, 1), uuid.FromStringOrNil(req.OutfitID))
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrFutureDay):
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "You can only log today or earlier")
+		case errors.Is(err, service.ErrOutfitNotFound):
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+		default:
+			h.logger.ErrorContext(ctx, "failed to set calendar day", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save day")
+		}
+		return
+	}
+
+	templ.Handler(templ.Join(
+		pages.DayCell(day, h.today(), &od, true, true),
+		components.Toast("Logged "+od.OutfitName+" as worn", components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	day, ok := h.parseDay(w, r)
+	if !ok {
+		return
+	}
+
+	if err := h.calendar.ClearOutfitDay(ctx, day); err != nil {
+		h.logger.ErrorContext(ctx, "failed to clear calendar day", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to clear day")
+		return
+	}
+
+	templ.Handler(templ.Join(
+		pages.DayCell(day, h.today(), nil, true, true),
+		components.Toast("Day cleared", components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) parseDay(w http.ResponseWriter, r *http.Request) (time.Time, bool) {
+	day, err := time.Parse(time.DateOnly, r.PathValue("date"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid date")
+		return time.Time{}, false
+	}
+	return day, true
+}
+
+// today is the server's current date at UTC midnight, matching how dates are stored.
+func (h *CalendarHandler) today() time.Time {
+	y, m, d := time.Now().UTC().Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}

@@ -1,0 +1,152 @@
+package pages
+
+import (
+	"time"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+// Calendar is a Monday-first month grid of worn outfits. Clicking today or a
+// past day opens the editor below the grid; future days are read-only because
+// assigning an outfit logs wear.
+templ Calendar(month, today time.Time, days []service.OutfitDay) {
+	@layouts.Base("Calendar", "calendar") {
+		{{ byDay := outfitsByDay(days) }}
+		<div>
+			@components.PageHeader("Calendar", "Log what you wore each day") {
+			}
+			<div class="rounded-card border-border bg-card shadow-card border-3 p-4 md:p-6">
+				<nav class="mb-4 flex items-center justify-between" aria-label="Month">
+					<a href={ templ.SafeURL("/calendar?month=" + month.AddDate(0, -1, 0).Format("2006-01")) } aria-label="Previous month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+					<h2 class="text-text text-xl font-bold">{ month.Format("January 2006") }</h2>
+					<a href={ templ.SafeURL("/calendar?month=" + month.AddDate(0, 1, 0).Format("2006-01")) } aria-label="Next month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
+				</nav>
+				<div class="grid grid-cols-7 gap-1.5 md:gap-2">
+					for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
+						<div class="text-muted text-center text-xs font-semibold tracking-wider uppercase">{ wd }</div>
+					}
+					for _, d := range MonthGrid(month) {
+						if od, ok := byDay[d.Format(time.DateOnly)]; ok {
+							@DayCell(d, today, &od, d.Month() == month.Month(), false)
+						} else {
+							@DayCell(d, today, nil, d.Month() == month.Month(), false)
+						}
+					}
+				</div>
+			</div>
+			<div id="day-editor" class="mt-6"></div>
+		</div>
+	}
+}
+
+// DayCell is one day in the grid; oob swaps it in after the day changes.
+templ DayCell(day, today time.Time, od *service.OutfitDay, inMonth, oob bool) {
+	<div
+		id={ "day-" + day.Format(time.DateOnly) }
+		if oob {
+			hx-swap-oob="true"
+		}
+		class={ "min-h-16 md:min-h-24", templ.KV("opacity-40", !inMonth) }
+	>
+		if day.After(today) {
+			<div class="border-border-soft text-muted h-full rounded-xl border-2 border-dashed p-1.5 text-xs md:p-2">
+				{ day.Format("2") }
+			</div>
+		} else {
+			<button
+				type="button"
+				hx-get={ "/calendar/days/" + day.Format(time.DateOnly) + "/edit" }
+				hx-target="#day-editor"
+				hx-swap="innerHTML show:#day-editor:top"
+				aria-label={ "Edit " + day.Format("Monday 2 January") }
+				class={
+					"flex h-full w-full cursor-pointer flex-col items-start justify-start rounded-xl border-2 p-1.5 text-left text-xs transition-all duration-150 md:p-2",
+					templ.KV("border-border bg-secondary shadow-sm", od != nil),
+					templ.KV("border-border-soft bg-card hover:border-border", od == nil),
+					templ.KV("ring-primary ring-2", day.Equal(today)),
+				}
+			>
+				if od != nil {
+					<span class="text-ink font-bold">{ day.Format("2") }</span>
+					<span class="text-ink line-clamp-2 mt-1 block font-semibold">{ od.OutfitName }</span>
+				} else {
+					<span class="text-text font-bold">{ day.Format("2") }</span>
+				}
+			</button>
+		}
+	</div>
+}
+
+// DayEditor picks the outfit worn on a day, or clears it.
+templ DayEditor(day time.Time, outfits []service.Outfit, current *service.OutfitDay) {
+	<div x-data="{ open: true }" x-show="open" x-cloak class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<h3 class="text-text mb-4 text-lg font-bold">{ day.Format("Monday 2 January") }</h3>
+		if len(outfits) == 0 {
+			<p class="text-muted mb-4 text-sm">You have no outfits yet.</p>
+			@components.ButtonLink("Build an Outfit", "/outfits/new")
+		} else {
+			<form
+				hx-put={ "/calendar/days/" + day.Format(time.DateOnly) }
+				hx-swap="none"
+				@htmx:after-request="if ($event.detail.successful) open = false"
+				class="flex flex-wrap items-end gap-3"
+			>
+				<label class="min-w-0 flex-1">
+					<span class="text-text mb-1.5 block text-sm font-medium">Outfit worn</span>
+					<select
+						name="outfit_id"
+						required
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					>
+						for _, o := range outfits {
+							<option value={ o.ID.String() } selected?={ current != nil && current.OutfitID == o.ID }>{ o.Name }</option>
+						}
+					</select>
+				</label>
+				<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">
+					Save
+				</button>
+				if current != nil {
+					<button
+						type="button"
+						hx-delete={ "/calendar/days/" + day.Format(time.DateOnly) }
+						hx-swap="none"
+						@htmx:after-request="if ($event.detail.successful) open = false"
+						class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
+					>
+						Clear
+					</button>
+				}
+				<button type="button" @click="open = false" class="text-muted hover:text-text cursor-pointer px-3 py-2.5 text-sm font-medium">
+					Cancel
+				</button>
+			</form>
+			<p class="text-muted mt-3 text-xs">Saving logs a wear for each item in the outfit. Changing or clearing the day later keeps those wears.</p>
+		}
+	</div>
+}
+
+// MonthGrid returns the days shown for month: whole Monday-to-Sunday weeks
+// covering the first to the last day of the month.
+func MonthGrid(month time.Time) []time.Time {
+	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
+	last := first.AddDate(0, 1, -1)
+	start := first.AddDate(0, 0, -((int(first.Weekday()) + 6) % 7))
+	end := last.AddDate(0, 0, (7-int(last.Weekday()))%7)
+
+	var days []time.Time
+	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+		days = append(days, d)
+	}
+	return days
+}
+
+func outfitsByDay(days []service.OutfitDay) map[string]service.OutfitDay {
+	m := make(map[string]service.OutfitDay, len(days))
+	for _, d := range days {
+		m[d.Day.Format(time.DateOnly)] = d
+	}
+	return m
+}

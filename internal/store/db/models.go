@@ -209,6 +209,14 @@ type Outfit struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type OutfitDay struct {
+	UserID    uuid.UUID          `json:"user_id"`
+	WornOn    pgtype.Date        `json:"worn_on"`
+	OutfitID  uuid.UUID          `json:"outfit_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type OutfitItem struct {
 	OutfitID uuid.UUID `json:"outfit_id"`
 	ItemID   uuid.UUID `json:"item_id"`

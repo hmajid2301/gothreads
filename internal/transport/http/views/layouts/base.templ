@@ -36,6 +36,7 @@ templ Base(title string, activePage string) {
 					@navLink("/", "home", activePage, "Home")
 					@navLink("/wardrobe", "wardrobe", activePage, "Wardrobe")
 					@navLink("/outfits", "outfits", activePage, "Outfits")
+					@navLink("/calendar", "calendar", activePage, "Calendar")
 				</nav>
 				<div class="flex-1"></div>
 				// Right side actions
@@ -55,6 +56,7 @@ templ Base(title string, activePage string) {
 				@mobileNavItem("/", "home", activePage, "Home")
 				@mobileNavItem("/wardrobe", "wardrobe", activePage, "Wardrobe")
 				@mobileNavItem("/outfits", "outfits", activePage, "Outfits")
+				@mobileNavItem("/calendar", "calendar", activePage, "Calendar")
 			</nav>
 			// ──── Toast container ────
 			<div id="toast-container" class="pointer-events-none fixed right-4 bottom-24 z-50 flex flex-col gap-2 md:bottom-4"></div>

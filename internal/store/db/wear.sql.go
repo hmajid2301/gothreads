@@ -12,6 +12,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearOutfitDay = `-- name: ClearOutfitDay :exec
+DELETE FROM outfit_days
+WHERE worn_on = $1::date
+`
+
+func (q *Queries) ClearOutfitDay(ctx context.Context, wornOn pgtype.Date) error {
+	_, err := q.db.Exec(ctx, clearOutfitDay, wornOn)
+	return err
+}
+
 const createWearEvent = `-- name: CreateWearEvent :one
 WITH inserted AS (
     INSERT INTO wear_history (user_id, item_id, worn_on, source, notes)
@@ -80,6 +90,45 @@ func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams
 	return i, err
 }
 
+const listOutfitDays = `-- name: ListOutfitDays :many
+SELECT d.worn_on, d.outfit_id, o.name AS outfit_name
+FROM outfit_days d
+JOIN outfits o ON o.id = d.outfit_id
+WHERE d.worn_on BETWEEN $1::date AND $2::date
+ORDER BY d.worn_on
+`
+
+type ListOutfitDaysParams struct {
+	FromDay pgtype.Date `json:"from_day"`
+	ToDay   pgtype.Date `json:"to_day"`
+}
+
+type ListOutfitDaysRow struct {
+	WornOn     pgtype.Date `json:"worn_on"`
+	OutfitID   uuid.UUID   `json:"outfit_id"`
+	OutfitName string      `json:"outfit_name"`
+}
+
+func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) ([]ListOutfitDaysRow, error) {
+	rows, err := q.db.Query(ctx, listOutfitDays, arg.FromDay, arg.ToDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOutfitDaysRow
+	for rows.Next() {
+		var i ListOutfitDaysRow
+		if err := rows.Scan(&i.WornOn, &i.OutfitID, &i.OutfitName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markItemWashed = `-- name: MarkItemWashed :one
 UPDATE items i
 SET wears_since_wash = 0, updated_at = NOW()
@@ -98,5 +147,55 @@ func (q *Queries) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (MarkIte
 	row := q.db.QueryRow(ctx, markItemWashed, itemID)
 	var i MarkItemWashedRow
 	err := row.Scan(&i.WearsSinceWash, &i.LaundryThreshold)
+	return i, err
+}
+
+const setOutfitDay = `-- name: SetOutfitDay :one
+WITH prev AS (
+    SELECT outfit_id FROM outfit_days WHERE worn_on = $1::date
+), day AS (
+    INSERT INTO outfit_days (user_id, worn_on, outfit_id)
+    SELECT o.user_id, $1::date, o.id
+    FROM outfits o
+    WHERE o.id = $2::uuid
+    ON CONFLICT (user_id, worn_on) DO UPDATE SET outfit_id = EXCLUDED.outfit_id, updated_at = NOW()
+    RETURNING worn_on, outfit_id
+), worn AS (
+    INSERT INTO wear_history (user_id, item_id, worn_on, source)
+    SELECT i.user_id, i.id, day.worn_on, 'calendar'
+    FROM day
+    JOIN outfit_items oi ON oi.outfit_id = day.outfit_id
+    JOIN items i ON i.id = oi.item_id
+    WHERE day.outfit_id IS DISTINCT FROM (SELECT outfit_id FROM prev)
+    RETURNING item_id
+), bumped AS (
+    -- Data-modifying CTEs always run, even though nothing selects from this one.
+    UPDATE items
+    SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
+    WHERE id IN (SELECT item_id FROM worn)
+)
+SELECT day.worn_on, day.outfit_id, o.name AS outfit_name
+FROM day
+JOIN outfits o ON o.id = day.outfit_id
+`
+
+type SetOutfitDayParams struct {
+	WornOn   pgtype.Date `json:"worn_on"`
+	OutfitID uuid.UUID   `json:"outfit_id"`
+}
+
+type SetOutfitDayRow struct {
+	WornOn     pgtype.Date `json:"worn_on"`
+	OutfitID   uuid.UUID   `json:"outfit_id"`
+	OutfitName string      `json:"outfit_name"`
+}
+
+// Assigns the outfit to the day and logs one calendar wear per outfit item in a single statement.
+// The outfit is read through RLS, so another user's outfit yields no row.
+// Re-assigning the day's current outfit logs nothing (prev sees the pre-statement snapshot).
+func (q *Queries) SetOutfitDay(ctx context.Context, arg SetOutfitDayParams) (SetOutfitDayRow, error) {
+	row := q.db.QueryRow(ctx, setOutfitDay, arg.WornOn, arg.OutfitID)
+	var i SetOutfitDayRow
+	err := row.Scan(&i.WornOn, &i.OutfitID, &i.OutfitName)
 	return i, err
 }

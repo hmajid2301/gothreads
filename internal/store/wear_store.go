@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -62,4 +63,39 @@ func (s *WearStore) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (servi
 		WearsSinceWash: int(row.WearsSinceWash),
 		Threshold:      int(row.LaundryThreshold),
 	}, nil
+}
+
+func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]service.OutfitDay, error) {
+	rows, err := s.queries.ListOutfitDays(ctx, db.ListOutfitDaysParams{
+		FromDay: pgtype.Date{Time: from, Valid: true},
+		ToDay:   pgtype.Date{Time: to, Valid: true},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit days: %w", err)
+	}
+	days := make([]service.OutfitDay, len(rows))
+	for i, r := range rows {
+		days[i] = service.OutfitDay{Day: r.WornOn.Time, OutfitID: r.OutfitID, OutfitName: r.OutfitName}
+	}
+	return days, nil
+}
+
+// SetOutfitDay assigns the outfit and logs its items' wears atomically. Returns
+// service.ErrNotFound when the outfit is missing or not visible to the current user.
+func (s *WearStore) SetOutfitDay(ctx context.Context, day time.Time, outfitID uuid.UUID) (service.OutfitDay, error) {
+	row, err := s.queries.SetOutfitDay(ctx, db.SetOutfitDayParams{
+		WornOn:   pgtype.Date{Time: day, Valid: true},
+		OutfitID: outfitID,
+	})
+	if err != nil {
+		return service.OutfitDay{}, fmt.Errorf("failed to set outfit day: %w", mapNotFound(err))
+	}
+	return service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName}, nil
+}
+
+func (s *WearStore) ClearOutfitDay(ctx context.Context, day time.Time) error {
+	if err := s.queries.ClearOutfitDay(ctx, pgtype.Date{Time: day, Valid: true}); err != nil {
+		return fmt.Errorf("failed to clear outfit day: %w", err)
+	}
+	return nil
 }

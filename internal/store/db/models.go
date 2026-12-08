@@ -164,6 +164,9 @@ type Item struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	WearCount      int32              `json:"wear_count"`
 	WearsSinceWash int32              `json:"wears_since_wash"`
+	PriceMinor     *int64             `json:"price_minor"`
+	Currency       *string            `json:"currency"`
+	SourceUrl      *string            `json:"source_url"`
 }
 
 type ItemUpload struct {

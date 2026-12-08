@@ -374,6 +374,54 @@ func TestUpdateItem(t *testing.T) {
 		})
 	}
 
+	t.Run("price and source url", func(t *testing.T) {
+		t.Parallel()
+
+		priceTests := []struct {
+			name       string
+			body       string
+			wantPrice  *service.Money
+			wantStatus int
+			wantInBody string
+		}{
+			{name: "decimal price", body: `{"name":"S","category":"Tops","price":"79.99","currency":"GBP","source_url":"https://shop.example/s"}`, wantPrice: &service.Money{Minor: 7999, Currency: "GBP"}, wantStatus: http.StatusOK},
+			{name: "one decimal", body: `{"name":"S","category":"Tops","price":"5.5","currency":"EUR"}`, wantPrice: &service.Money{Minor: 550, Currency: "EUR"}, wantStatus: http.StatusOK},
+			{name: "whole price", body: `{"name":"S","category":"Tops","price":"12","currency":"USD"}`, wantPrice: &service.Money{Minor: 1200, Currency: "USD"}, wantStatus: http.StatusOK},
+			{name: "no price", body: `{"name":"S","category":"Tops","currency":"GBP"}`, wantStatus: http.StatusOK},
+			{name: "three decimals", body: `{"name":"S","category":"Tops","price":"1.999","currency":"GBP"}`, wantStatus: http.StatusBadRequest, wantInBody: "Price must be"},
+			{name: "negative", body: `{"name":"S","category":"Tops","price":"-5","currency":"GBP"}`, wantStatus: http.StatusBadRequest, wantInBody: "Price must be"},
+			{name: "not a number", body: `{"name":"S","category":"Tops","price":"abc","currency":"GBP"}`, wantStatus: http.StatusBadRequest, wantInBody: "Price must be"},
+			{name: "price without currency", body: `{"name":"S","category":"Tops","price":"10"}`, wantStatus: http.StatusBadRequest, wantInBody: "required with"},
+			{name: "bad currency", body: `{"name":"S","category":"Tops","price":"10","currency":"XYZ1"}`, wantStatus: http.StatusBadRequest, wantInBody: "currency code"},
+			{name: "non http source url", body: `{"name":"S","category":"Tops","source_url":"javascript:alert(1)"}`, wantStatus: http.StatusBadRequest, wantInBody: "valid URL"},
+		}
+
+		for _, tt := range priceTests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				handler, svc := setupMockTest(t)
+				if tt.wantStatus == http.StatusOK {
+					svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(in service.UpdateItemInput) bool {
+						return assert.ObjectsAreEqual(tt.wantPrice, in.Price)
+					})).Return(service.Item{ID: itemID, Price: tt.wantPrice}, nil)
+				}
+
+				req := authedRequest(t, http.MethodPut, "/items/{id}", strings.NewReader(tt.body), userID)
+				req.Header.Set("Content-Type", "application/json")
+				req.SetPathValue("id", itemID.String())
+				w := httptest.NewRecorder()
+
+				handler.UpdateItem(w, req)
+
+				assert.Equal(t, tt.wantStatus, w.Code)
+				if tt.wantInBody != "" {
+					assert.Contains(t, w.Body.String(), tt.wantInBody)
+				}
+			})
+		}
+	})
+
 	t.Run("form encoded success with htmx", func(t *testing.T) {
 		t.Parallel()
 
@@ -381,7 +429,9 @@ func TestUpdateItem(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 
 		handler, svc := setupMockTest(t)
-		svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).Return(service.Item{
+		svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(in service.UpdateItemInput) bool {
+			return in.Price != nil && *in.Price == service.Money{Minor: 4950, Currency: "GBP"}
+		})).Return(service.Item{
 			ID:       itemID,
 			UserID:   userID,
 			Name:     "Olive Green Dress Shirt",
@@ -395,6 +445,8 @@ func TestUpdateItem(t *testing.T) {
 		form.Set("brand", "MR MARVIS")
 		form.Set("color", "Olive Green")
 		form.Set("size", "M")
+		form.Set("price", "49.50")
+		form.Set("currency", "GBP")
 
 		req := authedRequest(t, http.MethodPut, "/items/{id}", strings.NewReader(form.Encode()), userID)
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

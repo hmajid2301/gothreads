@@ -38,6 +38,16 @@ templ ItemDetail(item service.Item) {
 						if item.Brand != "" {
 							<p class="text-muted mt-1">{ item.Brand }</p>
 						}
+						if item.Price != nil || item.SourceURL != "" {
+							<p class="text-text mt-2 flex flex-wrap items-center gap-3 text-sm">
+								if item.Price != nil {
+									<span class="font-semibold">{ item.Price.Decimal() } { item.Price.Currency }</span>
+								}
+								if item.SourceURL != "" {
+									<a href={ templ.URL(item.SourceURL) } target="_blank" rel="noopener noreferrer" class="text-text underline">View in shop ↗</a>
+								}
+							</p>
+						}
 					</div>
 					if item.Description != "" {
 						<p class="text-text text-sm">{ item.Description }</p>

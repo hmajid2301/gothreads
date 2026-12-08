@@ -67,7 +67,31 @@ func toItem(item db.Item) service.Item {
 		ImageURL:    ptrToString(item.ImageUrl),
 		WearCount:   int(item.WearCount),
 		Laundry:     service.Laundry{WearsSinceWash: int(item.WearsSinceWash)},
+		Price:       toMoney(item.PriceMinor, item.Currency),
+		SourceURL:   ptrToString(item.SourceUrl),
 	}
+}
+
+// toMoney relies on the items_price_currency_pair check: both set or neither.
+func toMoney(minor *int64, currency *string) *service.Money {
+	if minor == nil || currency == nil {
+		return nil
+	}
+	return &service.Money{Minor: *minor, Currency: *currency}
+}
+
+func priceMinorPtr(m *service.Money) *int64 {
+	if m == nil {
+		return nil
+	}
+	return &m.Minor
+}
+
+func currencyPtr(m *service.Money) *string {
+	if m == nil {
+		return nil
+	}
+	return &m.Currency
 }
 
 func toItemWithThreshold(item db.Item, threshold int32) service.Item {

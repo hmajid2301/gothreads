@@ -72,6 +72,42 @@ templ EditItem(item service.Item, aiSource bool) {
 								<div>
 									@components.InputField("size", "Size", item.Size, false)
 								</div>
+								<div>
+									@components.FieldLabel("Price", false)
+									<div class="flex gap-2">
+										<input
+											type="text"
+											inputmode="decimal"
+											pattern="[0-9]+(\.[0-9]{1,2})?"
+											name="price"
+											id="price"
+											aria-label="Price"
+											placeholder="79.99"
+											value={ priceValue(item.Price) }
+											class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+										/>
+										<select
+											name="currency"
+											aria-label="Currency"
+											class="border-border bg-card text-text shadow-inset focus:ring-primary rounded-xl border-2 px-2 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+										>
+											for _, c := range currencies {
+												<option value={ c } selected?={ c == priceCurrency(item.Price) }>{ c }</option>
+											}
+										</select>
+									</div>
+								</div>
+								<div class="col-span-2">
+									@components.FieldLabel("Shop link", false)
+									<input
+										type="url"
+										name="source_url"
+										id="source_url"
+										placeholder="https://"
+										value={ item.SourceURL }
+										class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+									/>
+								</div>
 							</div>
 							<div class="mt-6 flex gap-3">
 								<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
@@ -96,4 +132,21 @@ templ EditItem(item service.Item, aiSource bool) {
 			</div>
 		</div>
 	}
+}
+
+// currencies offered in the price picker; GBP first as the default.
+var currencies = []string{"GBP", "EUR", "USD"}
+
+func priceValue(m *service.Money) string {
+	if m == nil {
+		return ""
+	}
+	return m.Decimal()
+}
+
+func priceCurrency(m *service.Money) string {
+	if m == nil {
+		return currencies[0]
+	}
+	return m.Currency
 }

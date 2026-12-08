@@ -27,6 +27,9 @@ func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input serv
 		Color:       firstNonEmptyPtr(input.Color),
 		Size:        firstNonEmptyPtr(input.Size),
 		ImageUrl:    firstNonEmptyPtr(input.ImageURL),
+		PriceMinor:  priceMinorPtr(input.Price),
+		Currency:    currencyPtr(input.Price),
+		SourceUrl:   firstNonEmptyPtr(input.SourceURL),
 	})
 	if err != nil {
 		return service.Item{}, err
@@ -64,6 +67,9 @@ func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input serv
 		Color:       firstNonEmptyPtr(input.Color),
 		Size:        firstNonEmptyPtr(input.Size),
 		ImageUrl:    firstNonEmptyPtr(input.ImageURL),
+		PriceMinor:  priceMinorPtr(input.Price),
+		Currency:    currencyPtr(input.Price),
+		SourceUrl:   firstNonEmptyPtr(input.SourceURL),
 	})
 	if err != nil {
 		return service.Item{}, mapNotFound(err)

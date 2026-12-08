@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -95,6 +96,47 @@ func TestE2EOutfits_BuilderKeyboardSelectAndCreate(t *testing.T) {
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*", webappURL)))
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(outfitName))
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(teeName))
+}
+
+func TestE2EOutfits_EditOutfit(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, "outfits-edit@example.com")
+	suffix := time.Now().Format("150405.000")
+	teeName := fmt.Sprintf("Edit Tee %s", suffix)
+	jeansName := fmt.Sprintf("Edit Jeans %s", suffix)
+	outfitName := fmt.Sprintf("Edit Outfit %s", suffix)
+	renamed := fmt.Sprintf("Edited Outfit %s", suffix)
+	createItemViaAPI(t, page, teeName, "Tops")
+	createItemViaAPI(t, page, jeansName, "Bottoms")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
+	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
+	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName}).Click())
+	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill(outfitName))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*", webappURL)))
+
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*/edit", webappURL)))
+	waitForAlpine(t, page)
+
+	wardrobe = page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
+	tee := wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName})
+	require.NoError(t, expect.Locator(tee).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, tee.Click())
+	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
+
+	name := page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})
+	require.NoError(t, expect.Locator(name).ToHaveValue(outfitName))
+	require.NoError(t, name.Fill(renamed))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save Changes"}).Click())
+
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
+	body := page.Locator("body")
+	require.NoError(t, expect.Locator(body).ToContainText(renamed))
+	require.NoError(t, expect.Locator(body).ToContainText(jeansName))
+	require.NoError(t, expect.Locator(body).Not().ToContainText(teeName))
 }
 
 func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {

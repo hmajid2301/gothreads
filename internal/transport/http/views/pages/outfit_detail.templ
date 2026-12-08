@@ -24,6 +24,12 @@ templ OutfitDetail(outfit service.Outfit) {
 						<button class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
 							Wear Today
 						</button>
+						<a
+							href={ templ.SafeURL(fmt.Sprintf("/outfits/%s/edit", outfit.ID.String())) }
+							class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-3 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+						>
+							Edit
+						</a>
 						<button
 							hx-delete={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
 							hx-confirm="Delete this outfit?"

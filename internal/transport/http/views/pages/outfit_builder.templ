@@ -8,15 +8,29 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ OutfitBuilder(items []service.Item) {
-	@layouts.Base("New Outfit", "outfits") {
-		<form x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, toggleItem({ id, name, category, imageUrl }) { this.isSelected(id) ? this.removeItem(id) : this.selectedItems.push({ id, name, category, imageUrl }) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items) { this.selectedItems = items } }" hx-post="/outfits" hx-target="#toast-container" hx-swap="innerHTML" class="grid gap-6 lg:grid-cols-2">
+// OutfitBuilder renders the outfit builder. A nil outfit builds a new one;
+// otherwise the form is pre-filled and saves over that outfit.
+templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
+	@layouts.Base(builderTitle(outfit), "outfits") {
+		<form
+			x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, toggleItem({ id, name, category, imageUrl }) { this.isSelected(id) ? this.removeItem(id) : this.selectedItems.push({ id, name, category, imageUrl }) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items) { this.selectedItems = items } }"
+			if outfit == nil {
+				hx-post="/outfits"
+			} else {
+				hx-put={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
+				data-selected={ templ.JSONString(selectedBuilderItems(outfit.Items)) }
+				x-init="setSelectedItems(JSON.parse($el.dataset.selected))"
+			}
+			hx-target="#toast-container"
+			hx-swap="innerHTML"
+			class="grid gap-6 lg:grid-cols-2"
+		>
 			<div>
 				<div class="mb-6 flex items-center gap-4">
-					<a href="/outfits" aria-label="Back to outfits" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+					<a href={ templ.SafeURL(builderBackURL(outfit)) } aria-label={ builderBackLabel(outfit) } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 						←
 					</a>
-					<h1 class="text-text text-2xl font-bold">Build Outfit</h1>
+					<h1 class="text-text text-2xl font-bold">{ builderTitle(outfit) }</h1>
 				</div>
 				@components.Card() {
 					<h2 class="text-text mb-1 text-lg font-semibold">Details</h2>
@@ -29,6 +43,9 @@ templ OutfitBuilder(items []service.Item) {
 								id="outfit-name"
 								name="name"
 								placeholder="e.g. Weekend Casual"
+								if outfit != nil {
+									value={ outfit.Name }
+								}
 								class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 							/>
 						</div>
@@ -40,7 +57,11 @@ templ OutfitBuilder(items []service.Item) {
 								placeholder="What's the vibe?"
 								rows="3"
 								class="border-border bg-card text-text shadow-inset focus:ring-primary w-full resize-none rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-							></textarea>
+							>
+								if outfit != nil {
+									{ outfit.Description }
+								}
+							</textarea>
 						</div>
 					</div>
 				}
@@ -75,7 +96,11 @@ templ OutfitBuilder(items []service.Item) {
 					type="submit"
 					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active mt-6 inline-flex cursor-pointer items-center justify-center gap-2 border-3 px-8 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
 				>
-					Create Outfit
+					if outfit == nil {
+						Create Outfit
+					} else {
+						Save Changes
+					}
 				</button>
 			</div>
 			<div>

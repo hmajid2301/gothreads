@@ -27,6 +27,7 @@ type OutfitService interface {
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
+	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
 
 	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, occasion string) (uuid.UUID, error)
@@ -70,7 +71,38 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	templ.Handler(pages.OutfitBuilder(items)).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitBuilder(items, nil)).ServeHTTP(w, r)
+}
+
+// ShowEditOutfit renders the builder pre-filled with a saved outfit.
+func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	outfitID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit ID")
+		return
+	}
+
+	outfit, err := h.service.GetOutfit(ctx, outfitID)
+	if err != nil {
+		if errors.Is(err, service.ErrOutfitNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to get outfit for edit", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get outfit")
+		return
+	}
+
+	items, err := h.service.ListItemsForBuilder(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list items for builder", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load wardrobe")
+		return
+	}
+
+	templ.Handler(pages.OutfitBuilder(items, &outfit)).ServeHTTP(w, r)
 }
 
 type createOutfitRequest struct {
@@ -85,21 +117,22 @@ type rawCreateOutfitRequest struct {
 	ItemIDs     json.RawMessage `json:"item_ids"`
 }
 
-func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
+// decodeOutfitRequest decodes and validates an outfit create/update body. On
+// failure it has already written the error response and returns false.
+func (h *OutfitHandler) decodeOutfitRequest(w http.ResponseWriter, r *http.Request) (service.CreateOutfitInput, bool) {
 	ctx := r.Context()
-	user := auth.MustGetFromContext(ctx)
 
 	var raw rawCreateOutfitRequest
 	if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
-		h.logger.ErrorContext(ctx, "failed to decode create outfit request", slog.Any("error", err))
+		h.logger.ErrorContext(ctx, "failed to decode outfit request", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
-		return
+		return service.CreateOutfitInput{}, false
 	}
 
 	itemIDStrs, err := decodeItemIDs(raw.ItemIDs)
 	if err != nil {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
-		return
+		return service.CreateOutfitInput{}, false
 	}
 
 	req := createOutfitRequest{Name: strings.TrimSpace(raw.Name), Description: raw.Description, ItemIDs: itemIDStrs}
@@ -107,11 +140,11 @@ func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
 		var validationErrs validator.ValidationErrors
 		if errors.As(err, &validationErrs) {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(validationErrs))
-			return
+			return service.CreateOutfitInput{}, false
 		}
-		h.logger.ErrorContext(ctx, "failed to validate create outfit request", slog.Any("error", err))
+		h.logger.ErrorContext(ctx, "failed to validate outfit request", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
-		return
+		return service.CreateOutfitInput{}, false
 	}
 
 	itemIDs := make([]uuid.UUID, 0, len(req.ItemIDs))
@@ -119,11 +152,19 @@ func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
 		itemIDs = append(itemIDs, uuid.FromStringOrNil(idStr))
 	}
 
-	outfit, err := h.service.CreateOutfit(ctx, user.UserID, service.CreateOutfitInput{
-		Name:        req.Name,
-		Description: req.Description,
-		ItemIDs:     itemIDs,
-	})
+	return service.CreateOutfitInput{Name: req.Name, Description: req.Description, ItemIDs: itemIDs}, true
+}
+
+func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	input, ok := h.decodeOutfitRequest(w, r)
+	if !ok {
+		return
+	}
+
+	outfit, err := h.service.CreateOutfit(ctx, user.UserID, input)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidOutfit) {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit data")
@@ -136,6 +177,38 @@ func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/outfits/%s", outfit.ID.String()))
 	response.SuccessWithToast(w, r, fmt.Sprintf("%s outfit created!", outfit.Name))
+}
+
+func (h *OutfitHandler) UpdateOutfit(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	outfitID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit ID")
+		return
+	}
+
+	input, ok := h.decodeOutfitRequest(w, r)
+	if !ok {
+		return
+	}
+
+	outfit, err := h.service.UpdateOutfit(ctx, outfitID, input)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrInvalidOutfit):
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit data")
+		case errors.Is(err, service.ErrOutfitNotFound):
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+		default:
+			h.logger.ErrorContext(ctx, "failed to update outfit", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update outfit")
+		}
+		return
+	}
+
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/outfits/%s", outfit.ID.String()))
+	response.SuccessWithToast(w, r, fmt.Sprintf("%s outfit updated!", outfit.Name))
 }
 
 func (h *OutfitHandler) GetOutfit(w http.ResponseWriter, r *http.Request) {

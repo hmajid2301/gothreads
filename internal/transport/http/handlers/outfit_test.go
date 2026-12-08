@@ -237,6 +237,169 @@ func TestCreateOutfit(t *testing.T) {
 	}
 }
 
+func TestUnitUpdateOutfit(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+	validBody := fmt.Sprintf(`{"name":" Office ","description":"Smart","item_ids":["%s"]}`, itemID.String())
+
+	tests := []struct {
+		name         string
+		pathID       string
+		body         string
+		setupMock    func(*mocks.MockOutfitService)
+		wantStatus   int
+		wantRedirect string
+	}{
+		{
+			name:   "success",
+			pathID: outfitID.String(),
+			body:   validBody,
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{
+					Name: "Office", Description: "Smart", ItemIDs: []uuid.UUID{itemID},
+				}).Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
+			},
+			wantStatus:   http.StatusOK,
+			wantRedirect: fmt.Sprintf("/outfits/%s", outfitID.String()),
+		},
+		{
+			name:       "invalid outfit id",
+			pathID:     "nope",
+			body:       validBody,
+			setupMock:  func(*mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "no items",
+			pathID:     outfitID.String(),
+			body:       `{"name":"Office","item_ids":[]}`,
+			setupMock:  func(*mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:   "not found",
+			pathID: outfitID.String(),
+			body:   validBody,
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, mock.Anything).Return(service.Outfit{}, service.ErrOutfitNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:   "service error",
+			pathID: outfitID.String(),
+			body:   validBody,
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, mock.Anything).Return(service.Outfit{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupOutfitMockTest(t)
+			tt.setupMock(svc)
+
+			req := authedRequest(t, http.MethodPut, "/outfits/"+tt.pathID, strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
+			req.Header.Set("Content-Type", "application/json")
+			req.SetPathValue("id", tt.pathID)
+			w := httptest.NewRecorder()
+
+			handler.UpdateOutfit(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantRedirect, w.Header().Get("HX-Redirect"))
+		})
+	}
+}
+
+func TestUnitShowEditOutfit(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+	outfit := service.Outfit{
+		ID:          outfitID,
+		Name:        "Office",
+		Description: "Smart look",
+		Items:       []service.Item{{ID: itemID, Name: "Blazer", Category: "Outerwear"}},
+	}
+
+	tests := []struct {
+		name        string
+		pathID      string
+		setupMock   func(*mocks.MockOutfitService)
+		wantStatus  int
+		wantInBody  []string
+	}{
+		{
+			name:   "renders builder pre-filled",
+			pathID: outfitID.String(),
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(outfit, nil)
+				svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(outfit.Items, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{
+				fmt.Sprintf(`hx-put="/outfits/%s"`, outfitID.String()),
+				`value="Office"`,
+				"Smart look",
+				itemID.String(),
+				"Save Changes",
+				"Edit Outfit",
+			},
+		},
+		{
+			name:       "invalid id",
+			pathID:     "nope",
+			setupMock:  func(*mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:   "not found",
+			pathID: outfitID.String(),
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{}, service.ErrOutfitNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:   "items error",
+			pathID: outfitID.String(),
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(outfit, nil)
+				svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupOutfitMockTest(t)
+			tt.setupMock(svc)
+
+			req := authedRequest(t, http.MethodGet, "/outfits/"+tt.pathID+"/edit", nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", tt.pathID)
+			w := httptest.NewRecorder()
+
+			handler.ShowEditOutfit(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, want := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), want)
+			}
+		})
+	}
+}
+
 func TestGetOutfit(t *testing.T) {
 	t.Parallel()
 

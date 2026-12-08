@@ -102,6 +102,66 @@ func TestIntegrationOutfitHandler_CreateOutfit(t *testing.T) {
 	assert.Contains(t, w.Header().Get("HX-Redirect"), "/outfits/")
 }
 
+func TestIntegrationOutfitHandler_UpdateOutfit(t *testing.T) {
+	t.Parallel()
+
+	pool, logger, outfitSvc, itemSvc, teardown := setupOutfitIntegration(t)
+	t.Cleanup(teardown)
+
+	handler := handlers.NewOutfitHandler(logger, outfitSvc)
+
+	ownerID := createUser(t, pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	otherCtx := authContext(t.Context(), createUser(t, pool))
+
+	shirt, err := itemSvc.CreateItem(ownerCtx, ownerID, service.CreateItemInput{Name: "Shirt", Category: "Tops"})
+	require.NoError(t, err)
+	jeans, err := itemSvc.CreateItem(ownerCtx, ownerID, service.CreateItemInput{Name: "Jeans", Category: "Bottoms"})
+	require.NoError(t, err)
+	boots, err := itemSvc.CreateItem(ownerCtx, ownerID, service.CreateItemInput{Name: "Boots", Category: "Shoes"})
+	require.NoError(t, err)
+
+	outfit, err := outfitSvc.CreateOutfit(ownerCtx, ownerID, service.CreateOutfitInput{
+		Name:        "Weekend",
+		Description: "Relaxed",
+		ItemIDs:     []uuid.UUID{shirt.ID, jeans.ID},
+	})
+	require.NoError(t, err)
+
+	body := fmt.Sprintf(`{"name":"Office","description":"","item_ids":["%s","%s"]}`, jeans.ID, boots.ID)
+
+	tests := []struct {
+		name       string
+		ctx        context.Context
+		wantStatus int
+	}{
+		{name: "other user cannot update", ctx: otherCtx, wantStatus: http.StatusNotFound},
+		{name: "owner replaces details and items", ctx: ownerCtx, wantStatus: http.StatusOK},
+	}
+
+	for _, tt := range tests {
+		req := httptest.NewRequest(http.MethodPut, "/outfits/"+outfit.ID.String(), strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.SetPathValue("id", outfit.ID.String())
+		req = req.WithContext(tt.ctx)
+		w := httptest.NewRecorder()
+
+		handler.UpdateOutfit(w, req)
+
+		assert.Equal(t, tt.wantStatus, w.Code, tt.name)
+	}
+
+	got, err := outfitSvc.GetOutfit(ownerCtx, outfit.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Office", got.Name)
+	assert.Empty(t, got.Description)
+	gotIDs := make([]uuid.UUID, 0, len(got.Items))
+	for _, item := range got.Items {
+		gotIDs = append(gotIDs, item.ID)
+	}
+	assert.ElementsMatch(t, []uuid.UUID{jeans.ID, boots.ID}, gotIDs)
+}
+
 func TestIntegrationOutfitHandler_ShowOutfits(t *testing.T) {
 	t.Parallel()
 

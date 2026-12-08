@@ -235,3 +235,59 @@ func TestSuggestedItem_Fields(t *testing.T) {
 	assert.Equal(t, "Tops", item.Category)
 	assert.Equal(t, "Looks great", item.Reason)
 }
+
+func TestUnitAnalyzeWardrobe(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		reply   string
+		status  int
+		want    WardrobeAnalysis
+		wantErr error
+	}{
+		{
+			name:  "code fenced json",
+			reply: "```json\n{\"summary\":\"Solid basics.\",\"missing_items\":[\"Rain jacket\"],\"strengths\":[\"Denim\"],\"tips\":[\"Layer more\"]}\n```",
+			want:  WardrobeAnalysis{Summary: "Solid basics.", MissingItems: []string{"Rain jacket"}, Strengths: []string{"Denim"}, Tips: []string{"Layer more"}},
+		},
+		{name: "prose is unparsable", reply: "I cannot help with that", wantErr: ErrUnparsableResponse},
+		{name: "empty object is unparsable", reply: "{}", wantErr: ErrUnparsableResponse},
+		{name: "api error", status: http.StatusInternalServerError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var prompt string
+			aiClient, _ := newTestAIClient(t, func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					Messages []struct {
+						Content string `json:"content"`
+					} `json:"messages"`
+				}
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				prompt = body.Messages[len(body.Messages)-1].Content
+				if tt.status != 0 {
+					w.WriteHeader(tt.status)
+					return
+				}
+				encodeChatResponse(t, w, tt.reply)
+			})
+
+			got, err := aiClient.AnalyzeWardrobe(t.Context(), []WardrobeItem{{Name: "Oxford Shirt", Category: "Tops", Color: "White", Brand: "Uniqlo", Wears: 3}})
+			if tt.status != 0 {
+				require.Error(t, err)
+				return
+			}
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+			assert.Contains(t, prompt, "Oxford Shirt (category: Tops, colour: White, brand: Uniqlo, worn 3 times)")
+		})
+	}
+}

@@ -1,0 +1,119 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+// WardrobeStats is the analytics section on the wardrobe page. Each part
+// degrades on its own: no prices or no wears show a prompt, not a hidden card.
+templ WardrobeStats(stats service.WardrobeStats) {
+	<section id="wardrobe-stats" aria-label="Wardrobe stats" class="mb-8">
+		<div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+			@components.StatCard("Items", fmt.Sprintf("%d", stats.TotalItems), "")
+			@components.StatCard("Total wears", fmt.Sprintf("%d", stats.TotalWears), wearsHint(stats.TotalWears))
+			if len(stats.Spend) == 0 {
+				@components.StatCard("Spent", "—", "Add prices to your items")
+			} else {
+				@moneyCard("Spent", spentAmounts(stats.Spend))
+			}
+			if avg := avgPerWearAmounts(stats.Spend); len(avg) > 0 {
+				@moneyCard("Avg cost / wear", avg)
+			} else {
+				@components.StatCard("Avg cost / wear", "—", avgPerWearHint(stats.Spend))
+			}
+		</div>
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+			@statsList("Most worn") {
+				if len(stats.MostWorn) == 0 {
+					<p class="text-muted text-sm">Log a wear or use the calendar to see favourites.</p>
+				} else {
+					@rankedItems(stats.MostWorn)
+				}
+			}
+			@statsList("Least worn") {
+				@rankedItems(stats.LeastWorn)
+			}
+			@statsList("By category") {
+				<ul class="space-y-1.5">
+					for _, c := range stats.Categories {
+						<li class="flex items-center justify-between gap-2 text-sm">
+							<span class="text-text font-medium">{ c.Category }</span>
+							<span class="text-muted">{ plural(c.Items, "item") } · { plural(c.Wears, "wear") }</span>
+						</li>
+					}
+				</ul>
+			}
+		</div>
+		<div id="wardrobe-analysis" hx-get="/wardrobe/analysis" hx-trigger="load" hx-swap="outerHTML"></div>
+	</section>
+}
+
+// moneyCard is a StatCard with one line per currency, since totals are never converted.
+templ moneyCard(label string, amounts []service.Money) {
+	<div class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<p class="text-muted text-xs font-semibold tracking-widest uppercase">{ label }</p>
+		for _, m := range amounts {
+			<p class="text-text mt-1.5 text-2xl font-bold">{ m.Decimal() } <span class="text-muted text-sm">{ m.Currency }</span></p>
+		}
+	</div>
+}
+
+templ statsList(title string) {
+	<div class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<h2 class="text-muted mb-3 text-xs font-semibold tracking-widest uppercase">{ title }</h2>
+		{ children... }
+	</div>
+}
+
+templ rankedItems(items []service.Item) {
+	<ol class="space-y-1.5">
+		for _, item := range items {
+			<li class="flex items-center justify-between gap-2 text-sm">
+				<a href={ templ.SafeURL("/items/" + item.ID.String()) } class="text-text truncate font-medium hover:underline">{ item.Name }</a>
+				<span class="text-muted shrink-0">{ plural(item.WearCount, "wear") }</span>
+			</li>
+		}
+	</ol>
+}
+
+func wearsHint(wears int) string {
+	if wears == 0 {
+		return "Log a wear or use the calendar"
+	}
+	return ""
+}
+
+func spentAmounts(spend []service.CurrencySpend) []service.Money {
+	amounts := make([]service.Money, 0, len(spend))
+	for _, s := range spend {
+		amounts = append(amounts, s.Total)
+	}
+	return amounts
+}
+
+func avgPerWearAmounts(spend []service.CurrencySpend) []service.Money {
+	var amounts []service.Money
+	for _, s := range spend {
+		if cpw, ok := s.PerWear(); ok {
+			amounts = append(amounts, cpw)
+		}
+	}
+	return amounts
+}
+
+func avgPerWearHint(spend []service.CurrencySpend) string {
+	if len(spend) == 0 {
+		return "Needs prices and wears"
+	}
+	return "Wear your priced items to see this"
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return fmt.Sprintf("1 %s", noun)
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}

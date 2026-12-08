@@ -120,6 +120,13 @@ func mainLogic() error {
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
 	handler.Register(service.OutfitRateJobKind, &jobprocessors.OutfitRate{Svc: outfitService})
+	analysisService := service.NewWardrobeAnalysisService(service.WardrobeAnalysisServiceInput{
+		Items:      itemService,
+		Analyzer:   aiClient,
+		Jobs:       itemUploadStore,
+		Dispatcher: itemJobEnqueuer,
+	})
+	handler.Register(service.WardrobeAnalyzeJobKind, &jobprocessors.WardrobeAnalyze{Svc: analysisService})
 
 	workerClient, err := jobs.NewWorkerClient(pool, handler)
 	if err != nil {
@@ -164,6 +171,8 @@ func mainLogic() error {
 		}),
 		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
+		WardrobeAnalysis:    handlers.NewWardrobeAnalysisHandler(logger, analysisService),
+		SSEWardrobeAnalysis: transport_sse.NewWardrobeAnalysisHandler(logger, analysisService),
 	}
 
 	server := httptransport.NewServer(logger, httpHandlers, conf.Server, authMiddleware, s3Client, httptransport.BuildInfo{

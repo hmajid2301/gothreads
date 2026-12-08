@@ -19,6 +19,9 @@ packages:
       WearStore:
       CalendarStore:
       ShareStore:
+      WardrobeAnalyzer:
+      WardrobeAnalysisJobStore:
+      WardrobeAnalysisDispatcher:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:
@@ -27,3 +30,7 @@ packages:
       CalendarService:
       ShareService:
       ShareResolver:
+      WardrobeAnalysisService:
+  gothreads/internal/transport/sse:
+    interfaces:
+      WardrobeAnalysisService:

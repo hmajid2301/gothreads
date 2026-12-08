@@ -16,7 +16,7 @@ func TestE2EWear_LogFromItemDetail(t *testing.T) {
 	createItemViaAPI(t, page, itemName, "Tops")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-	href, err := page.Locator(fmt.Sprintf("a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
+	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
 	require.NoError(t, err)
 	gotoAndWait(t, page, webappURL+href)
 	waitForAlpine(t, page)

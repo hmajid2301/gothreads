@@ -8,7 +8,7 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
+templ Wardrobe(items []service.Item, uploads []service.ItemUpload, stats service.WardrobeStats) {
 	@layouts.Base("Wardrobe", "wardrobe") {
 		<div
 			x-data="{ showUpload: false, selectedFiles: [], activeIndex: 0, filter: 'all' }"
@@ -30,6 +30,9 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload) {
 					+ Add Item
 				</button>
 			</header>
+			if len(items) > 0 {
+				@WardrobeStats(stats)
+			}
 			<div class="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pt-1 pb-2">
 				@filterChip("all", "All")
 				@filterChip("Tops", "Tops")

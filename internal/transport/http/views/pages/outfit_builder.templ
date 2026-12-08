@@ -10,10 +10,10 @@ import (
 
 templ OutfitBuilder(items []service.Item) {
 	@layouts.Base("New Outfit", "outfits") {
-		<form x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, toggleItem(el, id, name, category, imageUrl) { if (this.selectedItems.find(i => i.id === id)) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) } else { this.selectedItems.push({ id, name, category, imageUrl }) } }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, setSelectedItems(items) { this.selectedItems = items } }" hx-post="/outfits" hx-target="#toast-container" hx-swap="innerHTML" class="grid gap-6 lg:grid-cols-2">
+		<form x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, toggleItem({ id, name, category, imageUrl }) { this.isSelected(id) ? this.removeItem(id) : this.selectedItems.push({ id, name, category, imageUrl }) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items) { this.selectedItems = items } }" hx-post="/outfits" hx-target="#toast-container" hx-swap="innerHTML" class="grid gap-6 lg:grid-cols-2">
 			<div>
 				<div class="mb-6 flex items-center gap-4">
-					<a href="/outfits" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+					<a href="/outfits" aria-label="Back to outfits" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 						←
 					</a>
 					<h1 class="text-text text-2xl font-bold">Build Outfit</h1>
@@ -23,7 +23,7 @@ templ OutfitBuilder(items []service.Item) {
 					<p class="text-muted mb-4 text-xs">Give your outfit a name and optional description.</p>
 					<div class="flex flex-col gap-4">
 						<div>
-							<label class="text-muted mb-1.5 block text-xs font-medium">Name</label>
+							<label for="outfit-name" class="text-muted mb-1.5 block text-xs font-medium">Name</label>
 							<input
 								type="text"
 								id="outfit-name"
@@ -33,7 +33,7 @@ templ OutfitBuilder(items []service.Item) {
 							/>
 						</div>
 						<div>
-							<label class="text-muted mb-1.5 block text-xs font-medium">Description</label>
+							<label for="outfit-description" class="text-muted mb-1.5 block text-xs font-medium">Description</label>
 							<textarea
 								id="outfit-description"
 								name="description"
@@ -47,8 +47,8 @@ templ OutfitBuilder(items []service.Item) {
 				<div class="mt-4" id="selected-items">
 					@components.Card() {
 						<h2 class="text-text mb-1 text-lg font-semibold">Selected Items</h2>
-						<p class="text-muted mb-4 text-xs">Click items on the right to select them.</p>
-						<div id="selected-items-list">
+						<p class="text-muted mb-4 text-xs">Select items from your wardrobe to add them.</p>
+						<div id="selected-items-list" class="flex flex-col gap-2" aria-live="polite">
 							<template x-if="selectedItems.length === 0">
 								<p class="text-muted py-4 text-center text-sm">No items selected yet.</p>
 							</template>
@@ -65,7 +65,7 @@ templ OutfitBuilder(items []service.Item) {
 										<p class="text-text truncate text-sm font-medium" x-text="item.name"></p>
 										<p class="text-muted text-xs" x-text="item.category"></p>
 									</div>
-									<button type="button" @click="selectedItems = selectedItems.filter(i => i.id !== item.id)" class="text-muted hover:text-error hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg">✕</button>
+									<button type="button" @click="removeItem(item.id)" :aria-label="'Remove ' + item.name" class="text-muted hover:text-error hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg">✕</button>
 								</div>
 							</template>
 						</div>
@@ -86,8 +86,9 @@ templ OutfitBuilder(items []service.Item) {
 					<p class="text-muted mb-3 text-xs">Let AI pick a complete outfit for you.</p>
 					<div class="flex items-end gap-2">
 						<div class="flex-1">
-							<label class="text-muted mb-1.5 block text-xs font-medium">Occasion</label>
+							<label for="outfit-occasion" class="text-muted mb-1.5 block text-xs font-medium">Occasion</label>
 							<select
+								id="outfit-occasion"
 								name="occasion"
 								class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 							>
@@ -141,7 +142,7 @@ templ OutfitBuilder(items []service.Item) {
 					</div>
 					<div id="rating-result"></div>
 				}
-				<div class="mt-4 grid gap-3 sm:grid-cols-2">
+				<div role="group" aria-label="Wardrobe items" class="mt-4 grid gap-3 sm:grid-cols-2">
 					for _, item := range items {
 						@builderItemCard(item)
 					}
@@ -154,109 +155,36 @@ templ OutfitBuilder(items []service.Item) {
 templ builderItemCard(item service.Item) {
 	<button
 		type="button"
-		x-data=""
 		data-id={ item.ID.String() }
 		data-name={ item.Name }
 		data-category={ item.Category }
 		data-image-url={ item.ImageURL }
-		@click="const d = $el.dataset; toggleItem($el, d.id, d.name, d.category, d.imageUrl)"
-		class="bg-card shadow-card border-border rounded-card hover:shadow-card-hover cursor-pointer overflow-hidden border-3 text-left transition-all duration-200 ease-out"
+		@click="toggleItem($el.dataset)"
+		:aria-pressed={ fmt.Sprintf("isSelected('%s').toString()", item.ID.String()) }
+		aria-pressed="false"
+		class="bg-card shadow-card rounded-card hover:shadow-card-hover focus-visible:ring-primary cursor-pointer overflow-hidden border-3 text-left transition-all duration-200 ease-out focus-visible:ring-3 focus-visible:outline-none"
 		:class={ fmt.Sprintf("isSelected('%s') ? 'border-primary ring-2 ring-primary/30' : 'border-border'", item.ID.String()) }
 	>
 		<div class="bg-surface relative aspect-square w-full">
 			if item.ImageURL != "" {
 				<img
 					src={ item.ImageURL }
-					alt={ item.Name }
+					alt=""
 					class="h-full w-full object-cover"
 				/>
 			} else {
-				<div class="flex h-full w-full items-center justify-center text-3xl">🛍️</div>
+				<div class="flex h-full w-full items-center justify-center text-3xl" aria-hidden="true">🛍️</div>
 			}
+			<span
+				x-show={ fmt.Sprintf("isSelected('%s')", item.ID.String()) }
+				x-cloak
+				aria-hidden="true"
+				class="text-ink bg-primary border-border absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border-2 text-sm font-bold"
+			>✓</span>
 		</div>
 		<div class="p-3">
 			<p class="text-text truncate text-sm font-medium">{ item.Name }</p>
 			<p class="text-muted text-xs">{ item.Category }</p>
 		</div>
 	</button>
-}
-
-templ SelectedItemCard(item service.Item) {
-	@selectedItemCardInner(item, "")
-}
-
-templ selectedItemCardInner(item service.Item, reason string) {
-	<div id={ fmt.Sprintf("item-%s", item.ID.String()) } class="border-border bg-surface flex items-center gap-3 rounded-xl border-2 p-2">
-		<input type="hidden" name="item_ids" value={ item.ID.String() }/>
-		if item.ImageURL != "" {
-			<img
-				src={ item.ImageURL }
-				alt={ item.Name }
-				class="h-10 w-10 rounded-lg object-cover"
-			/>
-		} else {
-			<div class="bg-card flex h-10 w-10 items-center justify-center rounded-lg text-lg">
-				🛍️
-			</div>
-		}
-		<div class="min-w-0 flex-1">
-			<p class="text-text truncate text-sm font-medium">{ item.Name }</p>
-			<p class="text-muted text-xs">{ item.Category }</p>
-			if reason != "" {
-				<p class="text-muted/70 mt-0.5 text-xs italic">{ reason }</p>
-			}
-		</div>
-		<button
-			type="button"
-			hx-delete={ fmt.Sprintf("/outfits/selected-item/%s", item.ID.String()) }
-			hx-target={ fmt.Sprintf("#item-%s", item.ID.String()) }
-			hx-swap="outerHTML"
-			class="text-muted hover:text-error hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
-		>
-			✕
-		</button>
-	</div>
-}
-
-templ SelectedItemsSection(items []service.Item, name string, description string, reasons map[string]string) {
-	@components.Card() {
-		<h2 class="text-text mb-1 text-lg font-semibold">Selected Items</h2>
-		if name != "" {
-			<p class="text-primary mb-2 text-xs font-medium">"{ name }"</p>
-		}
-		<p class="text-muted mb-4 text-xs">Click items on the right to select them.</p>
-		<div id="selected-items-list" class="flex flex-col gap-2">
-			if len(items) == 0 {
-				<p class="text-muted py-4 text-center text-sm">No items selected yet.</p>
-			} else {
-				for _, item := range items {
-					@selectedItemCardInner(item, reasons[item.ID.String()])
-				}
-			}
-		</div>
-	}
-	<input
-		type="text"
-		id="outfit-name"
-		name="name"
-		placeholder="e.g. Weekend Casual"
-		value={ name }
-		hx-swap-oob="true"
-		class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-	/>
-	<textarea
-		id="outfit-description"
-		name="description"
-		placeholder="What's the vibe?"
-		rows="3"
-		hx-swap-oob="true"
-		class="border-border bg-card text-text shadow-inset focus:ring-primary w-full resize-none rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-	>{ description }</textarea>
-}
-
-templ AISuggestionError(message string) {
-	<div class="border-border bg-surface rounded-xl border-2 p-4">
-		<h3 class="text-text mb-2 text-sm font-semibold">AI Suggestion</h3>
-		<p class="text-muted text-xs">{ message }</p>
-	</div>
 }

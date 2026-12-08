@@ -1,0 +1,126 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+// SharedWardrobe is the read-only wardrobe a share link opens. It shows no
+// add, edit, wear or laundry controls, and no prices.
+templ SharedWardrobe(view layouts.ShareView, items []service.Item) {
+	@layouts.Shared(view.OwnerName+"'s wardrobe", view, "wardrobe") {
+		<div x-data="{ filter: 'all' }">
+			<header class="mb-6 flex flex-wrap items-center gap-3">
+				<h1 class="text-text text-3xl font-bold md:text-4xl">{ view.OwnerName }'s closet</h1>
+				<span class="border-border bg-accent text-ink inline-flex -rotate-6 items-center rounded-full border-3 px-3 py-1 text-sm font-bold shadow-sm">
+					if len(items) == 1 {
+						1 item
+					} else {
+						{ fmt.Sprintf("%d items", len(items)) }
+					}
+				</span>
+			</header>
+			if len(items) == 0 {
+				@components.EmptyState(components.GopherEmptyWardrobe, "Nothing here yet", "This wardrobe has no items yet.") {
+				}
+			} else {
+				<div class="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pt-1 pb-2">
+					@filterChip("all", "All")
+					@filterChip("Tops", "Tops")
+					@filterChip("Bottoms", "Bottoms")
+					@filterChip("Shoes", "Shoes")
+					@filterChip("Outerwear", "Outerwear")
+					@filterChip("Accessories", "Accessories")
+					@filterChip("Dresses", "Dresses")
+				</div>
+				<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+					for i, item := range items {
+						@components.ItemThumb(sharedThumb(view, item), i)
+					}
+				</div>
+			}
+		</div>
+	}
+}
+
+// SharedItemDetail is the read-only item page a share link opens: no price,
+// shop link, cost per wear, laundry or actions.
+templ SharedItemDetail(view layouts.ShareView, item service.Item) {
+	@layouts.Shared(item.Name, view, "wardrobe") {
+		<div class="flex flex-col gap-6">
+			<div class="flex items-center gap-4">
+				<a href={ templ.SafeURL(view.URL("/wardrobe")) } aria-label="Back to wardrobe" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+					←
+				</a>
+				<h1 class="text-text text-2xl font-bold">Item Details</h1>
+			</div>
+			<div class="grid gap-8 md:grid-cols-2">
+				<div class="rounded-card border-border bg-card shadow-card overflow-hidden border-3">
+					if item.ImageURL != "" {
+						<img src={ item.ImageURL } alt={ item.Name } class="aspect-3/4 w-full object-cover"/>
+					} else {
+						<div class="bg-surface flex aspect-3/4 w-full flex-col items-center justify-center">
+							<span class="text-6xl">{ components.CategoryEmoji(item.Category) }</span>
+							<p class="text-muted mt-2 text-sm">No photo</p>
+						</div>
+					}
+				</div>
+				<div class="flex flex-col gap-5">
+					<div>
+						<h2 class="text-text text-3xl font-bold">{ item.Name }</h2>
+						if item.Brand != "" {
+							<p class="text-muted mt-1">{ item.Brand }</p>
+						}
+					</div>
+					if item.Description != "" {
+						<p class="text-text text-sm">{ item.Description }</p>
+					}
+					<div class="grid grid-cols-2 gap-3">
+						<div class="border-border bg-secondary text-ink rounded-2xl border-3 p-4">
+							<p class="text-xs font-semibold tracking-wider uppercase">Category</p>
+							<p class="mt-1 text-lg font-bold">{ item.Category }</p>
+						</div>
+						<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
+							<p class="text-muted text-xs font-semibold tracking-wider uppercase">Color</p>
+							<p class="mt-1 text-lg font-bold">{ orDash(item.Color) }</p>
+						</div>
+						<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
+							<p class="text-muted text-xs font-semibold tracking-wider uppercase">Worn</p>
+							<div class="mt-1 text-lg font-bold">
+								@WearCount(item.WearCount, nil, false)
+							</div>
+						</div>
+						<div class="border-border bg-highlight text-ink rounded-2xl border-3 p-4">
+							<p class="text-xs font-semibold tracking-wider uppercase">Size</p>
+							<p class="mt-1 text-lg font-bold">{ orDash(item.Size) }</p>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	}
+}
+
+// sharedThumb links the card to the share's item page and drops the laundry
+// sticker, which is the owner's own bookkeeping.
+func sharedThumb(view layouts.ShareView, item service.Item) components.ItemThumbData {
+	d := components.ThumbFromItem(item)
+	d.Href = view.URL("/items/" + item.ID.String())
+	d.WearsSinceWash, d.LaundryThreshold = 0, 0
+	return d
+}
+
+// ShareNotFound is shown for unknown, expired or revoked share links, and
+// for anything a share link can't see.
+templ ShareNotFound() {
+	@layouts.Bare("Link not available") {
+		<div class="flex flex-col items-center py-12 text-center">
+			@components.Gopher(components.GopherNotFound, "mb-6 h-48 w-auto")
+			<h1 class="text-text mb-2 text-3xl font-bold">This link isn't available</h1>
+			<p class="text-muted max-w-sm text-sm">It may have expired or been revoked. Ask the owner for a new link.</p>
+		</div>
+	}
+}

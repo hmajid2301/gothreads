@@ -8,3 +8,6 @@ SELECT * FROM share_links ORDER BY created_at DESC;
 
 -- name: DeleteShareLink :execrows
 DELETE FROM share_links WHERE id = $1;
+
+-- name: GetShareOwner :one
+SELECT id, name FROM users WHERE id = app_share_owner_id();

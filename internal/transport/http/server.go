@@ -28,6 +28,7 @@ type Handlers struct {
 	Wear      *handlers.WearHandler
 	Calendar  *handlers.CalendarHandler
 	Sharing   *handlers.SharingHandler
+	Shared    *handlers.SharedHandler
 	SSEItem   *transport_sse.ItemHandler
 	SSEOutfit *transport_sse.OutfitHandler
 }
@@ -108,6 +109,15 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	})
 
 	router.HandleFunc("GET /images/{key...}", s.handleImageProxy)
+
+	// Public, read-only share pages: no auth, GET only.
+	shared := router.Group()
+	shared.Use(s.handlers.Shared.Middleware)
+	shared.HandleFunc("GET /s/{token}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, fmt.Sprintf("/s/%s/wardrobe", r.PathValue("token")), http.StatusFound)
+	})
+	shared.HandleFunc("GET /s/{token}/wardrobe", s.handlers.Shared.ShowWardrobe)
+	shared.HandleFunc("GET /s/{token}/items/{id}", s.handlers.Shared.ShowItem)
 
 	authed := router.Group()
 	authed.Use(s.authMiddleware.Middleware)

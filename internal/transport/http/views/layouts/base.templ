@@ -3,26 +3,7 @@ package layouts
 templ Base(title string, activePage string) {
 	<!DOCTYPE html>
 	<html lang="en" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }" :data-theme="dark ? 'dark' : 'light'" x-effect="localStorage.setItem('theme', dark ? 'dark' : 'light')">
-		<head>
-			<meta charset="UTF-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<title>{ title } - Go Threads</title>
-			<meta name="theme-color" content="#FF9A4D"/>
-			<link rel="icon" type="image/svg+xml" href="/static/favicon.svg"/>
-			<link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png"/>
-			<link rel="preconnect" href="https://fonts.googleapis.com"/>
-			<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-			<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap"/>
-			<link rel="stylesheet" href="/static/css/output.css"/>
-			<script>
-				(function(){
-					var t = localStorage.getItem('theme') || 'auto';
-					if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches)) {
-						document.documentElement.dataset.theme = 'dark';
-					}
-				})();
-			</script>
-		</head>
+		@head(title)
 		<body hx-boost="true" hx-ext="json-enc" class="bg-canvas text-text min-h-screen font-sans antialiased">
 			// ──── Desktop top nav ────
 			<header class="border-border bg-card fixed top-0 right-0 left-0 z-40 hidden h-16 items-center border-b-3 px-6 md:flex">
@@ -62,17 +43,7 @@ templ Base(title string, activePage string) {
 			</nav>
 			// ──── Toast container ────
 			<div id="toast-container" class="pointer-events-none fixed right-4 bottom-24 z-50 flex flex-col gap-2 md:bottom-4"></div>
-			<script src="https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js"></script>
-			<script src="https://unpkg.com/htmx-ext-json-enc@2.0.3/json-enc.js"></script>
-			<script src="https://unpkg.com/htmx-ext-sse@2.2.4/sse.js"></script>
-			<script>
-			document.addEventListener('alpine:initialized', function() {
-				document.addEventListener('htmx:afterSwap', function(e) {
-					Alpine.initTree(e.target);
-				});
-			});
-		</script>
-			<script defer src="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js"></script>
+			@scripts()
 		</body>
 	</html>
 }
@@ -103,4 +74,43 @@ templ mobileNavItem(href, page, activePage, label string) {
 	>
 		{ label }
 	</a>
+}
+
+// head is the shared <head>: fonts, CSS and the pre-paint theme script.
+templ head(title string) {
+	<head>
+		<meta charset="UTF-8"/>
+		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+		<title>{ title } - Go Threads</title>
+		<meta name="theme-color" content="#FF9A4D"/>
+		<link rel="icon" type="image/svg+xml" href="/static/favicon.svg"/>
+		<link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png"/>
+		<link rel="preconnect" href="https://fonts.googleapis.com"/>
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap"/>
+		<link rel="stylesheet" href="/static/css/output.css"/>
+		<script>
+			(function(){
+				var t = localStorage.getItem('theme') || 'auto';
+				if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches)) {
+					document.documentElement.dataset.theme = 'dark';
+				}
+			})();
+		</script>
+	</head>
+}
+
+// scripts loads htmx, its extensions and Alpine at the end of <body>.
+templ scripts() {
+	<script src="https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js"></script>
+	<script src="https://unpkg.com/htmx-ext-json-enc@2.0.3/json-enc.js"></script>
+	<script src="https://unpkg.com/htmx-ext-sse@2.2.4/sse.js"></script>
+	<script>
+	document.addEventListener('alpine:initialized', function() {
+		document.addEventListener('htmx:afterSwap', function(e) {
+			Alpine.initTree(e.target);
+		});
+	});
+</script>
+	<script defer src="https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js"></script>
 }

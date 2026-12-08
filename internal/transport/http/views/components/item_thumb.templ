@@ -19,7 +19,9 @@ import "gothreads/internal/service"
 //   </div>
 
 type ItemThumbData struct {
-	ID       string
+	ID string
+	// Href is the card link; empty means the owner's /items/{id}.
+	Href     string
 	Name     string
 	Category string
 	Brand    string
@@ -45,7 +47,7 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 
 templ ItemThumb(item ItemThumbData, index int) {
 	<a
-		href={ templ.SafeURL("/items/" + item.ID) }
+		href={ templ.SafeURL(item.href()) }
 		data-category={ item.Category }
 		x-show="typeof filter === 'undefined' || filter === 'all' || filter === $el.dataset.category"
 		x-cloak
@@ -92,6 +94,13 @@ templ ItemThumb(item ItemThumbData, index int) {
 			@ChipCategory(item.Category)
 		</div>
 	</a>
+}
+
+func (d ItemThumbData) href() string {
+	if d.Href != "" {
+		return d.Href
+	}
+	return "/items/" + d.ID
 }
 
 // CategoryEmoji is the placeholder icon for an item without a photo.

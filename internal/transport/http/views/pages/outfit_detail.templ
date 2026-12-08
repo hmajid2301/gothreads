@@ -19,20 +19,7 @@ templ OutfitDetail(outfit service.Outfit) {
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
 				<div>
-					@components.Card() {
-						<div class="mb-4">
-							<h2 class="text-text text-xl font-bold">{ outfit.Name }</h2>
-							if outfit.Description != "" {
-								<p class="text-muted mt-1 text-sm">{ outfit.Description }</p>
-							}
-						</div>
-						<div class="mb-4 flex flex-wrap gap-2">
-							for _, item := range outfit.Items {
-								@components.ChipCategory(item.Category)
-							}
-						</div>
-						<p class="text-muted text-xs">{ fmt.Sprintf("%d items · Created %s", len(outfit.Items), outfit.CreatedAt.Format("Jan 2, 2006")) }</p>
-					}
+					@outfitSummary(outfit)
 					<div class="mt-4 flex gap-3">
 						<button class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
 							Wear Today
@@ -46,30 +33,53 @@ templ OutfitDetail(outfit service.Outfit) {
 						</button>
 					</div>
 				</div>
-				<div>
-					<h2 class="text-text mb-3 text-lg font-semibold">Items in this Outfit</h2>
-					<div class="flex flex-col gap-3">
-						for _, item := range outfit.Items {
-							<a href={ templ.SafeURL("/items/" + item.ID.String()) } class="block transition-all duration-200 ease-out hover:-translate-y-0.5">
-								<div class="border-border bg-card shadow-card rounded-card hover:shadow-card-hover flex items-center gap-4 border-3 p-3">
-									if item.ImageURL != "" {
-										<img src={ item.ImageURL } alt={ item.Name } class="h-16 w-16 rounded-xl object-cover"/>
-									} else {
-										<div class="bg-surface flex h-16 w-16 items-center justify-center rounded-xl text-2xl">
-											{ components.CategoryEmoji(item.Category) }
-										</div>
-									}
-									<div class="min-w-0 flex-1">
-										<p class="text-text font-semibold">{ item.Name }</p>
-										@components.ChipCategory(item.Category)
-									</div>
-									<span class="text-muted">→</span>
-								</div>
-							</a>
-						}
-					</div>
-				</div>
+				@outfitItemList(outfit.Items, layouts.ShareView{})
 			</div>
 		</div>
 	}
+}
+
+// outfitSummary is the outfit's name, description, category chips and counts.
+templ outfitSummary(outfit service.Outfit) {
+	@components.Card() {
+		<div class="mb-4">
+			<h2 class="text-text text-xl font-bold">{ outfit.Name }</h2>
+			if outfit.Description != "" {
+				<p class="text-muted mt-1 text-sm">{ outfit.Description }</p>
+			}
+		</div>
+		<div class="mb-4 flex flex-wrap gap-2">
+			for _, item := range outfit.Items {
+				@components.ChipCategory(item.Category)
+			}
+		</div>
+		<p class="text-muted text-xs">{ fmt.Sprintf("%d items · Created %s", len(outfit.Items), outfit.CreatedAt.Format("Jan 2, 2006")) }</p>
+	}
+}
+
+// outfitItemList links each item to its page; view keeps share links under /s/{token}.
+templ outfitItemList(items []service.Item, view layouts.ShareView) {
+	<div>
+		<h2 class="text-text mb-3 text-lg font-semibold">Items in this Outfit</h2>
+		<div class="flex flex-col gap-3">
+			for _, item := range items {
+				<a href={ templ.SafeURL(view.URL("/items/" + item.ID.String())) } class="block transition-all duration-200 ease-out hover:-translate-y-0.5">
+					<div class="border-border bg-card shadow-card rounded-card hover:shadow-card-hover flex items-center gap-4 border-3 p-3">
+						if item.ImageURL != "" {
+							<img src={ item.ImageURL } alt={ item.Name } class="h-16 w-16 rounded-xl object-cover"/>
+						} else {
+							<div class="bg-surface flex h-16 w-16 items-center justify-center rounded-xl text-2xl">
+								{ components.CategoryEmoji(item.Category) }
+							</div>
+						}
+						<div class="min-w-0 flex-1">
+							<p class="text-text font-semibold">{ item.Name }</p>
+							@components.ChipCategory(item.Category)
+						</div>
+						<span class="text-muted">→</span>
+					</div>
+				</a>
+			}
+		</div>
+	</div>
 }

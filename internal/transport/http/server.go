@@ -118,6 +118,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	})
 	shared.HandleFunc("GET /s/{token}/wardrobe", s.handlers.Shared.ShowWardrobe)
 	shared.HandleFunc("GET /s/{token}/items/{id}", s.handlers.Shared.ShowItem)
+	shared.HandleFunc("GET /s/{token}/outfits", s.handlers.Shared.ShowOutfits)
+	shared.HandleFunc("GET /s/{token}/outfits/{id}", s.handlers.Shared.ShowOutfit)
 
 	authed := router.Group()
 	authed.Use(s.authMiddleware.Middleware)

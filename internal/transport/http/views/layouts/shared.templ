@@ -22,6 +22,7 @@ templ Shared(title string, view ShareView, activePage string) {
 					<div class="flex-1"></div>
 					<nav class="flex items-center gap-2" aria-label="Shared wardrobe">
 						@navLink(view.URL("/wardrobe"), "wardrobe", activePage, "Wardrobe")
+						@navLink(view.URL("/outfits"), "outfits", activePage, "Outfits")
 					</nav>
 				</div>
 			</header>

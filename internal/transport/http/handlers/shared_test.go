@@ -169,12 +169,123 @@ func TestUnitSharedHandler_ShowItem(t *testing.T) {
 	}
 }
 
+func TestUnitSharedHandler_ShowOutfits(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name          string
+		outfits       []service.Outfit
+		err           error
+		wantStatus    int
+		wantInBody    []string
+		wantNotInBody []string
+	}{
+		{
+			name:          "read-only list linking to shared outfit pages",
+			outfits:       []service.Outfit{{ID: outfitID, Name: "Weekend", Items: []service.Item{{Category: "Tops"}}}},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{"Sam&#39;s outfits", "Weekend", "/s/tok/outfits/" + outfitID.String()},
+			wantNotInBody: []string{`href="/outfits/`, "New Outfit", "/outfits/new"},
+		},
+		{name: "empty", wantStatus: http.StatusOK, wantInBody: []string{"no outfits yet"}},
+		{name: "error", err: assert.AnError, wantStatus: http.StatusInternalServerError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, _, _, outfits := setupSharedOutfitTest(t)
+			outfits.EXPECT().ListOutfits(mock.Anything).Return(tt.outfits, tt.err)
+
+			w := httptest.NewRecorder()
+			handler.ShowOutfits(w, sharedRequest(t, "/s/tok/outfits"))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNotInBody {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitSharedHandler_ShowOutfit(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	outfit := service.Outfit{ID: outfitID, Name: "Weekend", Items: []service.Item{{ID: itemID, Name: "Blue Shirt", Category: "Tops"}}}
+
+	tests := []struct {
+		name          string
+		pathID        string
+		callSvc       bool
+		err           error
+		wantStatus    int
+		wantInBody    []string
+		wantNotInBody []string
+	}{
+		{
+			name: "items link to shared item pages, no actions", pathID: outfitID.String(), callSvc: true,
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{"Weekend", "Blue Shirt", "/s/tok/items/" + itemID.String(), "/s/tok/outfits"},
+			wantNotInBody: []string{`href="/items/`, "Wear Today", "Delete", "hx-delete"},
+		},
+		{name: "not visible", pathID: outfitID.String(), callSvc: true, err: service.ErrOutfitNotFound, wantStatus: http.StatusNotFound},
+		{name: "error", pathID: outfitID.String(), callSvc: true, err: assert.AnError, wantStatus: http.StatusInternalServerError},
+		{name: "invalid id", pathID: "nope", wantStatus: http.StatusNotFound},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, _, _, outfits := setupSharedOutfitTest(t)
+			if tt.callSvc {
+				outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(outfit, tt.err)
+			}
+
+			req := sharedRequest(t, "/s/tok/outfits/"+tt.pathID)
+			req.SetPathValue("id", tt.pathID)
+			w := httptest.NewRecorder()
+			handler.ShowOutfit(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNotInBody {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func setupSharedTest(t *testing.T) (*handlers.SharedHandler, *mocks.MockShareResolver, *mocks.MockItemService) {
+	t.Helper()
+
+	h, resolver, items, _ := setupSharedOutfitTest(t)
+	return h, resolver, items
+}
+
+func setupSharedOutfitTest(t *testing.T) (*handlers.SharedHandler, *mocks.MockShareResolver, *mocks.MockItemService, *mocks.MockOutfitService) {
 	t.Helper()
 
 	resolver := mocks.NewMockShareResolver(t)
 	items := mocks.NewMockItemService(t)
-	return handlers.NewSharedHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), resolver, items), resolver, items
+	outfits := mocks.NewMockOutfitService(t)
+	h := handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Resolver: resolver,
+		Items:    items,
+		Outfits:  outfits,
+	})
+	return h, resolver, items, outfits
 }
 
 func sharedRequest(t *testing.T, target string) *http.Request {

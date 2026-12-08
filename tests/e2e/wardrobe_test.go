@@ -123,6 +123,25 @@ func TestE2EWardrobe(t *testing.T) {
 		require.NoError(t, expect.Locator(tee).ToBeVisible())
 	})
 
+	t.Run("TakePhotoFillsUpload", func(t *testing.T) {
+		t.Parallel()
+
+		page := setupTestWithLogin(t, "wardrobe-camera@example.com")
+
+		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+		require.NoError(t, page.Locator("button:has-text('+ Add Item')").First().Click())
+
+		camera := page.Locator("input[type='file'][capture='environment']")
+		require.NoError(t, camera.SetInputFiles([]playwright.InputFile{
+			{Name: "camera.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
+		}))
+
+		require.NoError(t, expect.Locator(page.Locator("#upload-form").GetByText("camera.png")).ToBeVisible())
+		count, err := page.Locator("input[type='file'][name='image']").Evaluate("el => el.files.length", nil)
+		require.NoError(t, err)
+		require.EqualValues(t, 1, count)
+	})
+
 	t.Run("QueuesMultipleUploads", func(t *testing.T) {
 		t.Parallel()
 

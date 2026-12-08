@@ -114,6 +114,18 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload, stats service
 								</template>
 								<div class="pointer-events-none absolute inset-x-0 right-0 bottom-0 left-0 rounded-b-xl bg-black/40 p-3 text-xs font-medium text-white" x-show="selectedFiles.length > 0" x-text="selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} photos selected`"></div>
 							</div>
+							<div class="mt-3">
+								<label class="border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+									📷 Take photo
+									<input
+										type="file"
+										accept="image/jpeg,image/png,image/webp"
+										capture="environment"
+										class="hidden"
+										@change="$refs.fileInput.files = $event.target.files; $refs.fileInput.dispatchEvent(new Event('change'))"
+									/>
+								</label>
+							</div>
 						</div>
 						<div id="upload-modal-spinner" class="htmx-indicator py-4 text-center">
 							<svg class="text-primary inline h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none">

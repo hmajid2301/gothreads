@@ -55,7 +55,7 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.Wardrobe(items, uploads)).ServeHTTP(w, r)
+	templ.Handler(pages.Wardrobe(items, uploads, service.SummarizeWardrobe(items))).ServeHTTP(w, r)
 }
 
 func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {

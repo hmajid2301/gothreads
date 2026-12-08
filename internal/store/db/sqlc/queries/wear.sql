@@ -26,3 +26,45 @@ FROM users u
 WHERE i.id = sqlc.arg(item_id)::uuid AND u.id = i.user_id
 RETURNING i.wears_since_wash, u.laundry_threshold;
 
+
+-- name: ListOutfitDays :many
+SELECT d.worn_on, d.outfit_id, o.name AS outfit_name
+FROM outfit_days d
+JOIN outfits o ON o.id = d.outfit_id
+WHERE d.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
+ORDER BY d.worn_on;
+
+-- name: SetOutfitDay :one
+-- Assigns the outfit to the day and logs one calendar wear per outfit item in a single statement.
+-- The outfit is read through RLS, so another user's outfit yields no row.
+-- Re-assigning the day's current outfit logs nothing (prev sees the pre-statement snapshot).
+WITH prev AS (
+    SELECT outfit_id FROM outfit_days WHERE worn_on = sqlc.arg(worn_on)::date
+), day AS (
+    INSERT INTO outfit_days (user_id, worn_on, outfit_id)
+    SELECT o.user_id, sqlc.arg(worn_on)::date, o.id
+    FROM outfits o
+    WHERE o.id = sqlc.arg(outfit_id)::uuid
+    ON CONFLICT (user_id, worn_on) DO UPDATE SET outfit_id = EXCLUDED.outfit_id, updated_at = NOW()
+    RETURNING worn_on, outfit_id
+), worn AS (
+    INSERT INTO wear_history (user_id, item_id, worn_on, source)
+    SELECT i.user_id, i.id, day.worn_on, 'calendar'
+    FROM day
+    JOIN outfit_items oi ON oi.outfit_id = day.outfit_id
+    JOIN items i ON i.id = oi.item_id
+    WHERE day.outfit_id IS DISTINCT FROM (SELECT outfit_id FROM prev)
+    RETURNING item_id
+), bumped AS (
+    -- Data-modifying CTEs always run, even though nothing selects from this one.
+    UPDATE items
+    SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
+    WHERE id IN (SELECT item_id FROM worn)
+)
+SELECT day.worn_on, day.outfit_id, o.name AS outfit_name
+FROM day
+JOIN outfits o ON o.id = day.outfit_id;
+
+-- name: ClearOutfitDay :exec
+DELETE FROM outfit_days
+WHERE worn_on = sqlc.arg(worn_on)::date;

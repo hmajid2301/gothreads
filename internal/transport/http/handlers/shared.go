@@ -24,6 +24,11 @@ type SharedItemReader interface {
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 }
 
+type SharedOutfitReader interface {
+	ListOutfits(ctx context.Context) ([]service.Outfit, error)
+	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
+}
+
 // SharedHandler serves the public, read-only /s/{token}/... pages. Requests
 // carry the share token, never a user, so the database lets them read only
 // the link owner's shared rows and write nothing.
@@ -31,10 +36,18 @@ type SharedHandler struct {
 	logger   *slog.Logger
 	resolver ShareResolver
 	items    SharedItemReader
+	outfits  SharedOutfitReader
 }
 
-func NewSharedHandler(logger *slog.Logger, resolver ShareResolver, items SharedItemReader) *SharedHandler {
-	return &SharedHandler{logger: logger, resolver: resolver, items: items}
+type NewSharedHandlerInput struct {
+	Logger   *slog.Logger
+	Resolver ShareResolver
+	Items    SharedItemReader
+	Outfits  SharedOutfitReader
+}
+
+func NewSharedHandler(input NewSharedHandlerInput) *SharedHandler {
+	return &SharedHandler{logger: input.Logger, resolver: input.Resolver, items: input.Items, outfits: input.Outfits}
 }
 
 // Middleware resolves the {token} path value to a live share link and puts
@@ -91,6 +104,38 @@ func (h *SharedHandler) ShowItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	templ.Handler(pages.SharedItemDetail(shareView(ctx), item)).ServeHTTP(w, r)
+}
+
+func (h *SharedHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	outfits, err := h.outfits.ListOutfits(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list shared outfits", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	templ.Handler(pages.SharedOutfits(shareView(ctx), outfits)).ServeHTTP(w, r)
+}
+
+func (h *SharedHandler) ShowOutfit(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	outfitID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		h.notFound(w, r)
+		return
+	}
+
+	outfit, err := h.outfits.GetOutfit(ctx, outfitID)
+	if err != nil {
+		if errors.Is(err, service.ErrOutfitNotFound) {
+			h.notFound(w, r)
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to get shared outfit", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	templ.Handler(pages.SharedOutfitDetail(shareView(ctx), outfit)).ServeHTTP(w, r)
 }
 
 func (h *SharedHandler) notFound(w http.ResponseWriter, r *http.Request) {

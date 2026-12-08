@@ -159,7 +159,9 @@ func mainLogic() error {
 		Wear:      handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar:  handlers.NewCalendarHandler(logger, service.NewCalendarService(wearStore), outfitService),
 		Sharing:   handlers.NewSharingHandler(logger, shareService),
-		Shared:    handlers.NewSharedHandler(logger, shareService, itemService),
+		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
+			Logger: logger, Resolver: shareService, Items: itemService, Outfits: outfitService,
+		}),
 		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
 	}

@@ -124,3 +124,44 @@ templ ShareNotFound() {
 		</div>
 	}
 }
+
+// SharedOutfits is the read-only outfit list a share link opens.
+templ SharedOutfits(view layouts.ShareView, outfits []service.Outfit) {
+	@layouts.Shared(view.OwnerName+"'s outfits", view, "outfits") {
+		<div>
+			@components.PageHeader(view.OwnerName+"'s outfits", fmt.Sprintf("%d outfits saved", len(outfits))) {
+			}
+			if len(outfits) == 0 {
+				@components.EmptyState(components.GopherEmptyOutfits, "No outfits yet", "This wardrobe has no outfits yet.") {
+				}
+			} else {
+				<div id="outfits-grid" class="card-tilt grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+					for _, outfit := range outfits {
+						@outfitCard(outfit, view.URL("/outfits/"+outfit.ID.String()))
+					}
+				</div>
+			}
+		</div>
+	}
+}
+
+// SharedOutfitDetail is the read-only outfit page a share link opens: no wear
+// or delete actions, and items link to the share's item pages.
+templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
+	@layouts.Shared(outfit.Name, view, "outfits") {
+		<div>
+			<div class="mb-6 flex items-center gap-4">
+				<a href={ templ.SafeURL(view.URL("/outfits")) } aria-label="Back to outfits" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+					←
+				</a>
+				<h1 class="text-text text-2xl font-bold">{ outfit.Name }</h1>
+			</div>
+			<div class="grid gap-6 md:grid-cols-2">
+				<div>
+					@outfitSummary(outfit)
+				</div>
+				@outfitItemList(outfit.Items, view)
+			</div>
+		</div>
+	}
+}

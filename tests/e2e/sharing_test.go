@@ -3,6 +3,8 @@ package e2e
 import (
 	"fmt"
 	"regexp"
+	"strings"
+	"time"
 	"testing"
 
 	"github.com/mxschmitt/playwright-go"
@@ -42,7 +44,11 @@ func TestE2ESharing_PublicLinkIsReadOnly(t *testing.T) {
 
 	owner := setupTestWithLogin(t, "sharing-owner@example.com")
 	owner.On("dialog", func(d playwright.Dialog) { _ = d.Accept() })
-	createItemViaAPI(t, owner, "Shared Shirt", "Tops")
+	// Unique names: the e2e database persists between runs.
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	itemName, outfitName := "Shared Shirt "+suffix, "Shared Weekend "+suffix
+	createItemViaAPI(t, owner, itemName, "Tops")
+	createOutfitViaUI(t, owner, outfitName, itemName)
 
 	gotoAndWait(t, owner, fmt.Sprintf("%s/sharing", webappURL))
 	waitForAlpine(t, owner)
@@ -57,14 +63,21 @@ func TestE2ESharing_PublicLinkIsReadOnly(t *testing.T) {
 	gotoAndWait(t, viewer, shareURL)
 	require.NoError(t, expect.Page(viewer).ToHaveURL(regexp.MustCompile(`/s/[^/]+/wardrobe$`)))
 	require.NoError(t, expect.Locator(viewer.Locator("body")).ToContainText("read-only"))
-	card := viewer.Locator("#wardrobe-grid a:has-text('Shared Shirt')")
+	card := viewer.Locator(fmt.Sprintf("#wardrobe-grid a:has-text('%s')", itemName))
 	require.NoError(t, expect.Locator(card).ToBeVisible())
 	require.NoError(t, expect.Locator(viewer.Locator("text=Add Item")).ToHaveCount(0))
 
 	require.NoError(t, card.Click())
 	require.NoError(t, expect.Page(viewer).ToHaveURL(regexp.MustCompile(`/s/[^/]+/items/[0-9a-f-]+$`)))
-	require.NoError(t, expect.Locator(viewer.Locator("h2")).ToHaveText("Shared Shirt"))
+	require.NoError(t, expect.Locator(viewer.Locator("h2")).ToHaveText(itemName))
 	require.NoError(t, expect.Locator(viewer.Locator("button:has-text('Wear It Today')")).ToHaveCount(0))
+
+	require.NoError(t, viewer.Locator("nav[aria-label='Shared wardrobe'] a:has-text('Outfits')").Click())
+	require.NoError(t, expect.Page(viewer).ToHaveURL(regexp.MustCompile(`/s/[^/]+/outfits$`)))
+	require.NoError(t, viewer.Locator(fmt.Sprintf("#outfits-grid a:has-text('%s')", outfitName)).Click())
+	require.NoError(t, expect.Page(viewer).ToHaveURL(regexp.MustCompile(`/s/[^/]+/outfits/[0-9a-f-]+$`)))
+	require.NoError(t, expect.Locator(viewer.Locator(fmt.Sprintf("main a:has-text('%s')", itemName))).ToHaveAttribute("href", regexp.MustCompile(`^/s/[^/]+/items/`)))
+	require.NoError(t, expect.Locator(viewer.Locator("button:has-text('Delete')")).ToHaveCount(0))
 
 	// Revoking ends access.
 	gotoAndWait(t, owner, fmt.Sprintf("%s/sharing", webappURL))
@@ -92,4 +105,25 @@ func newAnonymousPage(t *testing.T) playwright.Page {
 	require.NoError(t, err)
 	page.SetDefaultTimeout(30000)
 	return page
+}
+
+// createOutfitViaUI saves an outfit containing the named wardrobe item.
+func createOutfitViaUI(t *testing.T, page playwright.Page, name, itemName string) {
+	t.Helper()
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a:has-text('%s')", itemName)).First().GetAttribute("href")
+	require.NoError(t, err)
+	itemID := strings.TrimPrefix(href, "/items/")
+
+	result, err := page.Evaluate(fmt.Sprintf(`async () => {
+		const resp = await fetch('%s/outfits', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ name: %q, item_ids: [%q] })
+		});
+		return resp.status;
+	}`, webappURL, name, itemID))
+	require.NoError(t, err)
+	require.InDelta(t, 200, result, 0)
 }

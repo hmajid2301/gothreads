@@ -18,9 +18,11 @@ packages:
       OutfitRater:
       WearStore:
       CalendarStore:
+      ShareStore:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:
       OutfitService:
       WearService:
       CalendarService:
+      ShareService:

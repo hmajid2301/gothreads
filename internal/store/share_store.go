@@ -61,6 +61,14 @@ func (s *ShareStore) DeleteShareLink(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+func (s *ShareStore) GetShareOwner(ctx context.Context) (service.ShareOwner, error) {
+	row, err := s.queries.GetShareOwner(ctx)
+	if err != nil {
+		return service.ShareOwner{}, fmt.Errorf("failed to get share owner: %w", mapNotFound(err))
+	}
+	return service.ShareOwner{ID: row.ID, Name: row.Name}, nil
+}
+
 func toShareLink(row db.ShareLink) service.ShareLink {
 	link := service.ShareLink{
 		ID:        row.ID,

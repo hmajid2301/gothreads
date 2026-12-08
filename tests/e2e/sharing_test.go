@@ -36,3 +36,60 @@ func TestE2ESharing_CreateAndRevokeLink(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Link revoked"))
 	require.NoError(t, expect.Locator(row).ToHaveCount(0))
 }
+
+func TestE2ESharing_PublicLinkIsReadOnly(t *testing.T) {
+	t.Parallel()
+
+	owner := setupTestWithLogin(t, "sharing-owner@example.com")
+	owner.On("dialog", func(d playwright.Dialog) { _ = d.Accept() })
+	createItemViaAPI(t, owner, "Shared Shirt", "Tops")
+
+	gotoAndWait(t, owner, fmt.Sprintf("%s/sharing", webappURL))
+	waitForAlpine(t, owner)
+	require.NoError(t, owner.Locator("button:has-text('Create link')").Click())
+	urlInput := owner.Locator("#share-links input[aria-label='Share link']")
+	require.NoError(t, expect.Locator(urlInput).ToHaveCount(1))
+	shareURL, err := urlInput.InputValue()
+	require.NoError(t, err)
+
+	// A fresh browser context has no session: the link works without login.
+	viewer := newAnonymousPage(t)
+	gotoAndWait(t, viewer, shareURL)
+	require.NoError(t, expect.Page(viewer).ToHaveURL(regexp.MustCompile(`/s/[^/]+/wardrobe$`)))
+	require.NoError(t, expect.Locator(viewer.Locator("body")).ToContainText("read-only"))
+	card := viewer.Locator("#wardrobe-grid a:has-text('Shared Shirt')")
+	require.NoError(t, expect.Locator(card).ToBeVisible())
+	require.NoError(t, expect.Locator(viewer.Locator("text=Add Item")).ToHaveCount(0))
+
+	require.NoError(t, card.Click())
+	require.NoError(t, expect.Page(viewer).ToHaveURL(regexp.MustCompile(`/s/[^/]+/items/[0-9a-f-]+$`)))
+	require.NoError(t, expect.Locator(viewer.Locator("h2")).ToHaveText("Shared Shirt"))
+	require.NoError(t, expect.Locator(viewer.Locator("button:has-text('Wear It Today')")).ToHaveCount(0))
+
+	// Revoking ends access.
+	gotoAndWait(t, owner, fmt.Sprintf("%s/sharing", webappURL))
+	require.NoError(t, owner.Locator("#share-links li button:has-text('Revoke')").First().Click())
+	require.NoError(t, expect.Locator(owner.Locator("#toast-container")).ToContainText("Link revoked"))
+
+	resp, err := viewer.Goto(shareURL)
+	require.NoError(t, err)
+	require.Equal(t, 404, resp.Status())
+	require.NoError(t, expect.Locator(viewer.Locator("h1")).ToHaveText("This link isn't available"))
+}
+
+// newAnonymousPage opens a page in a fresh browser context with no session.
+func newAnonymousPage(t *testing.T) playwright.Page {
+	t.Helper()
+
+	ctx, err := browser.NewContext(playwright.BrowserNewContextOptions{
+		IgnoreHttpsErrors: playwright.Bool(true),
+		ColorScheme:       playwright.ColorSchemeLight,
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = ctx.Close() })
+
+	page, err := ctx.NewPage()
+	require.NoError(t, err)
+	page.SetDefaultTimeout(30000)
+	return page
+}

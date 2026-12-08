@@ -55,6 +55,15 @@ type ShareStore interface {
 	CreateShareLink(ctx context.Context, params CreateShareLinkParams) (ShareLink, error)
 	ListShareLinks(ctx context.Context) ([]ShareLink, error)
 	DeleteShareLink(ctx context.Context, id uuid.UUID) error
+	// GetShareOwner returns the owner of the live share link in ctx, or
+	// ErrNotFound when it is unknown, expired or revoked.
+	GetShareOwner(ctx context.Context) (ShareOwner, error)
+}
+
+// ShareOwner is the user whose wardrobe a share link shows.
+type ShareOwner struct {
+	ID   uuid.UUID
+	Name string
 }
 
 type ShareService struct {
@@ -108,6 +117,20 @@ func (s *ShareService) RevokeShareLink(ctx context.Context, id uuid.UUID) error 
 		return fmt.Errorf("failed to revoke share link: %w", err)
 	}
 	return nil
+}
+
+// ResolveShare returns the owner of the share link in ctx (set via
+// identity.SetShareInContext), or ErrShareLinkNotFound when the link is
+// unknown, expired or revoked.
+func (s *ShareService) ResolveShare(ctx context.Context) (ShareOwner, error) {
+	owner, err := s.store.GetShareOwner(ctx)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return ShareOwner{}, ErrShareLinkNotFound
+		}
+		return ShareOwner{}, fmt.Errorf("failed to resolve share link: %w", err)
+	}
+	return owner, nil
 }
 
 func (s *ShareService) expiresAt(expiry ShareExpiry) (*time.Time, error) {

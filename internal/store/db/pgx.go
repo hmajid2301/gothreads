@@ -45,12 +45,9 @@ func NewPool(ctx context.Context, dsn string, logger *slog.Logger) (*pgxpool.Poo
 			return false, fmt.Errorf("set role: %w", err)
 		}
 
-		userID := ""
-		if user := identity.GetFromContext(ctx); user.IsAuthenticated {
-			userID = user.UserID.String()
-		}
-		if _, err := conn.Exec(ctx, "SELECT set_config('app.current_user_id', $1, false)", userID); err != nil {
-			return false, fmt.Errorf("set RLS user context: %w", err)
+		userID, shareToken := RLSContext(ctx)
+		if _, err := conn.Exec(ctx, "SELECT set_config('app.current_user_id', $1, false), set_config('app.share_token', $2, false)", userID, shareToken); err != nil {
+			return false, fmt.Errorf("failed to set RLS context: %w", err)
 		}
 		return true, nil
 	}
@@ -60,7 +57,7 @@ func NewPool(ctx context.Context, dsn string, logger *slog.Logger) (*pgxpool.Poo
 			logger.Error("failed to reset role", slog.Any("error", err))
 			return false
 		}
-		if _, err := conn.Exec(context.Background(), "SELECT set_config('app.current_user_id', '', false)"); err != nil {
+		if _, err := conn.Exec(context.Background(), "SELECT set_config('app.current_user_id', '', false), set_config('app.share_token', '', false)"); err != nil {
 			logger.Error("failed to reset RLS user context", slog.Any("error", err))
 			return false
 		}
@@ -77,6 +74,19 @@ func NewPool(ctx context.Context, dsn string, logger *slog.Logger) (*pgxpool.Poo
 	}
 
 	return pool, nil
+}
+
+// RLSContext returns the session values for the row-level security policies.
+// A share view sets only the token, never a user, so it can read the link
+// owner's shared rows but write nothing.
+func RLSContext(ctx context.Context) (userID, shareToken string) {
+	if share, ok := identity.GetShareFromContext(ctx); ok {
+		return "", share.Token
+	}
+	if user := identity.GetFromContext(ctx); user.IsAuthenticated {
+		return user.UserID.String(), ""
+	}
+	return "", ""
 }
 
 func NewDB(pool *pgxpool.Pool) *DB {

@@ -114,6 +114,7 @@ func mainLogic() error {
 		Jobs: itemJobEnqueuer,
 	})
 	authService := service.NewAuthService(userStore)
+	shareService := service.NewShareService(shareStore)
 	outfitService := service.NewOutfitService(logger, outfitStore, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
@@ -157,7 +158,8 @@ func mainLogic() error {
 		Outfit:    handlers.NewOutfitHandler(logger, outfitService),
 		Wear:      handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar:  handlers.NewCalendarHandler(logger, service.NewCalendarService(wearStore), outfitService),
-		Sharing:   handlers.NewSharingHandler(logger, service.NewShareService(shareStore)),
+		Sharing:   handlers.NewSharingHandler(logger, shareService),
+		Shared:    handlers.NewSharedHandler(logger, shareService, itemService),
 		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
 	}

@@ -19,7 +19,7 @@ import (
 	"github.com/peterldowns/pgtestdb/migrators/goosemigrator"
 
 	"gothreads/internal/config"
-	"gothreads/internal/identity"
+	"gothreads/internal/store/db"
 )
 
 var templateMu sync.Mutex
@@ -72,13 +72,13 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 	}
 
 	pgxConfig.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
-		user := identity.GetFromContext(ctx)
-		if user.IsAuthenticated {
+		userID, shareToken := db.RLSContext(ctx)
+		if userID != "" || shareToken != "" {
 			if _, err := conn.Exec(ctx, "SET ROLE gothreads_app_user"); err != nil {
 				return false, fmt.Errorf("set role: %w", err)
 			}
-			if _, err := conn.Exec(ctx, "SELECT set_config('app.current_user_id', $1, false)", user.UserID.String()); err != nil {
-				return false, fmt.Errorf("set RLS user context: %w", err)
+			if _, err := conn.Exec(ctx, "SELECT set_config('app.current_user_id', $1, false), set_config('app.share_token', $2, false)", userID, shareToken); err != nil {
+				return false, fmt.Errorf("failed to set RLS context: %w", err)
 			}
 		}
 		return true, nil
@@ -89,7 +89,7 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 			logger.Error("failed to reset role", slog.Any("error", err))
 			return false
 		}
-		if _, err := conn.Exec(context.Background(), "SELECT set_config('app.current_user_id', '', false)"); err != nil {
+		if _, err := conn.Exec(context.Background(), "SELECT set_config('app.current_user_id', '', false), set_config('app.share_token', '', false)"); err != nil {
 			logger.Error("failed to reset RLS user context", slog.Any("error", err))
 			return false
 		}

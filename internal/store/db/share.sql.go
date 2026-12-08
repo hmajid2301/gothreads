@@ -56,6 +56,22 @@ func (q *Queries) DeleteShareLink(ctx context.Context, id uuid.UUID) (int64, err
 	return result.RowsAffected(), nil
 }
 
+const getShareOwner = `-- name: GetShareOwner :one
+SELECT id, name FROM users WHERE id = app_share_owner_id()
+`
+
+type GetShareOwnerRow struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+func (q *Queries) GetShareOwner(ctx context.Context) (GetShareOwnerRow, error) {
+	row := q.db.QueryRow(ctx, getShareOwner)
+	var i GetShareOwnerRow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
 const listShareLinks = `-- name: ListShareLinks :many
 SELECT id, user_id, token_hash, label, expires_at, created_at FROM share_links ORDER BY created_at DESC
 `

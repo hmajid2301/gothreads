@@ -116,6 +116,40 @@ func TestUnitShareService_RevokeShareLink(t *testing.T) {
 	}
 }
 
+func TestUnitShareService_ResolveShare(t *testing.T) {
+	t.Parallel()
+
+	owner := service.ShareOwner{ID: uuid.Must(uuid.NewV7()), Name: "Sam"}
+	storeErr := errors.New("boom")
+	tests := []struct {
+		name     string
+		storeErr error
+		want     service.ShareOwner
+		wantErr  error
+	}{
+		{name: "live link", want: owner},
+		{name: "unknown, expired or revoked", storeErr: service.ErrNotFound, wantErr: service.ErrShareLinkNotFound},
+		{name: "wraps other errors", storeErr: storeErr, wantErr: storeErr},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockShareStore(t)
+			store.EXPECT().GetShareOwner(mock.Anything).Return(owner, tt.storeErr)
+
+			got, err := service.NewShareService(store).ResolveShare(t.Context())
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestUnitShareLink_Expired(t *testing.T) {
 	t.Parallel()
 

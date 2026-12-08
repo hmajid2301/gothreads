@@ -171,6 +171,66 @@ func (_c *MockShareStore_DeleteShareLink_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// GetShareOwner provides a mock function for the type MockShareStore
+func (_mock *MockShareStore) GetShareOwner(ctx context.Context) (service.ShareOwner, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetShareOwner")
+	}
+
+	var r0 service.ShareOwner
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (service.ShareOwner, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) service.ShareOwner); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(service.ShareOwner)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockShareStore_GetShareOwner_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetShareOwner'
+type MockShareStore_GetShareOwner_Call struct {
+	*mock.Call
+}
+
+// GetShareOwner is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockShareStore_Expecter) GetShareOwner(ctx any) *MockShareStore_GetShareOwner_Call {
+	return &MockShareStore_GetShareOwner_Call{Call: _e.mock.On("GetShareOwner", ctx)}
+}
+
+func (_c *MockShareStore_GetShareOwner_Call) Run(run func(ctx context.Context)) *MockShareStore_GetShareOwner_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockShareStore_GetShareOwner_Call) Return(shareOwner service.ShareOwner, err error) *MockShareStore_GetShareOwner_Call {
+	_c.Call.Return(shareOwner, err)
+	return _c
+}
+
+func (_c *MockShareStore_GetShareOwner_Call) RunAndReturn(run func(ctx context.Context) (service.ShareOwner, error)) *MockShareStore_GetShareOwner_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListShareLinks provides a mock function for the type MockShareStore
 func (_mock *MockShareStore) ListShareLinks(ctx context.Context) ([]service.ShareLink, error) {
 	ret := _mock.Called(ctx)

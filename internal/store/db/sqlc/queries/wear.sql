@@ -72,10 +72,22 @@ WITH prev AS (
     WHERE day.status = 'worn'
         AND NOT EXISTS (SELECT 1 FROM prev WHERE prev.outfit_id = day.outfit_id AND prev.status = 'worn')
     RETURNING item_id
+), unworn AS (
+    DELETE FROM wear_history w
+    USING day, prev
+    WHERE w.worn_on = day.worn_on AND w.source = 'calendar'
+        AND prev.status = 'worn'
+        AND NOT (prev.outfit_id = day.outfit_id AND day.status = 'worn')
+    RETURNING w.item_id
+), delta AS (
+    SELECT item_id, SUM(n) AS n
+    FROM (SELECT item_id, 1 AS n FROM worn UNION ALL SELECT item_id, -1 FROM unworn) changes
+    GROUP BY item_id
 ), bumped AS (
-    UPDATE items
-    SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
-    WHERE id IN (SELECT item_id FROM worn)
+    UPDATE items i
+    SET wear_count = GREATEST(i.wear_count + delta.n, 0), wears_since_wash = GREATEST(i.wears_since_wash + delta.n, 0)
+    FROM delta
+    WHERE i.id = delta.item_id AND delta.n <> 0
 )
 SELECT day.worn_on, day.outfit_id, o.name AS outfit_name, day.status
 FROM day
@@ -104,5 +116,19 @@ FROM day
 JOIN outfits o ON o.id = day.outfit_id;
 
 -- name: ClearOutfitDay :exec
-DELETE FROM outfit_days
-WHERE worn_on = sqlc.arg(worn_on)::date;
+WITH day AS (
+    DELETE FROM outfit_days
+    WHERE worn_on = sqlc.arg(worn_on)::date
+    RETURNING worn_on, status
+), unworn AS (
+    DELETE FROM wear_history w
+    USING day
+    WHERE day.status = 'worn' AND w.worn_on = day.worn_on AND w.source = 'calendar'
+    RETURNING w.item_id
+), delta AS (
+    SELECT item_id, COUNT(*) AS n FROM unworn GROUP BY item_id
+)
+UPDATE items i
+SET wear_count = GREATEST(i.wear_count - delta.n, 0), wears_since_wash = GREATEST(i.wears_since_wash - delta.n, 0)
+FROM delta
+WHERE i.id = delta.item_id;

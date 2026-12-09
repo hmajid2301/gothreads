@@ -37,6 +37,7 @@ packages:
       ShareResolver:
       SettingsService:
       WeatherReporter:
+      ProductScraper:
       WardrobeAnalysisService:
   gothreads/internal/transport/sse:
     interfaces:

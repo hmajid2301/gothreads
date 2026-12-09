@@ -1,0 +1,90 @@
+package pages
+
+import "gothreads/internal/service"
+
+// ProductFill is what "Fill from link" puts into the item form; empty fields
+// are left alone.
+type ProductFill struct {
+	Name  string
+	Brand string
+	Price *service.Money
+}
+
+// Filled names the fields that will be filled, in form order.
+func (f ProductFill) Filled() []string {
+	var out []string
+	if f.Name != "" {
+		out = append(out, "name")
+	}
+	if f.Brand != "" {
+		out = append(out, "brand")
+	}
+	if f.Price != nil {
+		out = append(out, "price")
+	}
+	return out
+}
+
+// SupportedCurrency reports whether the price picker offers the currency.
+func SupportedCurrency(code string) bool {
+	for _, c := range currencies {
+		if c == code {
+			return true
+		}
+	}
+	return false
+}
+
+// ProductFillFields swaps filled values into the item form out of band. The
+// highlight marks them as drafts from the shop page.
+templ ProductFillFields(f ProductFill) {
+	if f.Name != "" {
+		@filledInput("name", f.Name)
+	}
+	if f.Brand != "" {
+		@filledInput("brand", f.Brand)
+	}
+	if f.Price != nil {
+		<input
+			type="text"
+			inputmode="decimal"
+			pattern="[0-9]+(\.[0-9]{1,2})?"
+			name="price"
+			id="price"
+			aria-label="Price"
+			placeholder="79.99"
+			value={ f.Price.Decimal() }
+			hx-swap-oob="true"
+			class="border-border bg-accent-light text-ink shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+		/>
+		@currencySelect(f.Price.Currency, true)
+	}
+}
+
+templ filledInput(name, value string) {
+	<input
+		type="text"
+		name={ name }
+		id={ name }
+		value={ value }
+		hx-swap-oob="true"
+		class="border-border bg-accent-light text-ink shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+	/>
+}
+
+// currencySelect is the item form's currency picker; oob swaps it in after a fill.
+templ currencySelect(selected string, oob bool) {
+	<select
+		name="currency"
+		id="currency"
+		aria-label="Currency"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="border-border bg-card text-text shadow-inset focus:ring-primary rounded-xl border-2 px-2 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+	>
+		for _, c := range currencies {
+			<option value={ c } selected?={ c == selected }>{ c }</option>
+		}
+	</select>
+}

@@ -86,27 +86,33 @@ templ EditItem(item service.Item, aiSource bool) {
 											value={ priceValue(item.Price) }
 											class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 										/>
-										<select
-											name="currency"
-											aria-label="Currency"
-											class="border-border bg-card text-text shadow-inset focus:ring-primary rounded-xl border-2 px-2 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-										>
-											for _, c := range currencies {
-												<option value={ c } selected?={ c == priceCurrency(item.Price) }>{ c }</option>
-											}
-										</select>
+										@currencySelect(priceCurrency(item.Price), false)
 									</div>
 								</div>
 								<div class="col-span-2">
 									@components.FieldLabel("Shop link", false)
-									<input
-										type="url"
-										name="source_url"
-										id="source_url"
-										placeholder="https://"
-										value={ item.SourceURL }
-										class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-									/>
+									<div class="flex gap-2">
+										<input
+											type="url"
+											name="source_url"
+											id="source_url"
+											aria-label="Shop link"
+											placeholder="https://"
+											value={ item.SourceURL }
+											class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+										/>
+										<button
+											type="button"
+											hx-post="/items/product-page"
+											hx-swap="none"
+											hx-indicator="this"
+											hx-disabled-elt="this"
+											class="border-border rounded-btn bg-card text-text hover:shadow-btn shrink-0 cursor-pointer border-3 px-3 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60"
+										>
+											Fill from link
+										</button>
+									</div>
+									<p class="text-muted mt-1.5 text-xs">Fills empty name, brand and price from the shop page. Nothing saves until you press Update.</p>
 								</div>
 							</div>
 							<div class="mt-6 flex gap-3">

@@ -20,6 +20,7 @@ type Config struct {
 	AI     AI       `env:", prefix=GOTHREADS_AI_"`
 	Rembg  Rembg    `env:", prefix=GOTHREADS_REMBG_"`
 	Weather Weather `env:", prefix=GOTHREADS_WEATHER_"`
+	ProductPage ProductPage `env:", prefix=GOTHREADS_PRODUCT_PAGE_"`
 }
 
 type Database struct {
@@ -84,6 +85,14 @@ type Weather struct {
 	GeocodingURL string        `env:"GEOCODING_URL, default=https://geocoding-api.open-meteo.com"`
 	ForecastURL  string        `env:"FORECAST_URL, default=https://api.open-meteo.com"`
 	CacheTTL     time.Duration `env:"CACHE_TTL, default=30m"`
+}
+
+// ProductPage configures fetching retailer pages for "Fill from link".
+type ProductPage struct {
+	Timeout time.Duration `env:"TIMEOUT, default=10s"`
+	// AllowPrivate lets e2e tests fetch mock pages on localhost. Leave it off
+	// anywhere real: it allows requests to internal addresses (SSRF).
+	AllowPrivate bool `env:"ALLOW_PRIVATE, default=false"`
 }
 
 type Rembg struct {

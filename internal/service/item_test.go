@@ -991,6 +991,71 @@ var testWebP = []byte{
 	0x0d, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00, 0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 0x07, 0x00,
 }
 
+func TestUnitItemService_SearchItems(t *testing.T) {
+	t.Parallel()
+
+	filter := service.ItemFilter{Query: "nike", Category: "Tops"}
+	items := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Tee"}}
+
+	tests := []struct {
+		name     string
+		storeErr error
+		want     []service.Item
+	}{
+		{name: "returns store results", want: items},
+		{name: "wraps store error", storeErr: assert.AnError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _, _, _ := newTestItemService(t)
+			store.EXPECT().SearchItems(mock.Anything, filter).Return(tt.want, tt.storeErr)
+
+			got, err := svc.SearchItems(t.Context(), filter)
+			if tt.storeErr != nil {
+				require.ErrorIs(t, err, tt.storeErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestUnitItemService_ListItemFilterValues(t *testing.T) {
+	t.Parallel()
+
+	values := service.ItemFilterValues{Brands: []string{"Nike"}, Colors: []string{"Blue"}, Sizes: []string{"M"}}
+
+	tests := []struct {
+		name     string
+		storeErr error
+		want     service.ItemFilterValues
+	}{
+		{name: "returns store values", want: values},
+		{name: "wraps store error", storeErr: assert.AnError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _, _, _ := newTestItemService(t)
+			store.EXPECT().ListItemFilterValues(mock.Anything).Return(tt.want, tt.storeErr)
+
+			got, err := svc.ListItemFilterValues(t.Context())
+			if tt.storeErr != nil {
+				require.ErrorIs(t, err, tt.storeErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func newTestItemService(t *testing.T) (
 	*service.ItemService,
 	*mocks.MockItemStore,

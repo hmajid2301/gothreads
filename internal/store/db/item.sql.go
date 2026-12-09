@@ -136,6 +136,45 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error)
 	return i, err
 }
 
+const listItemFilterValues = `-- name: ListItemFilterValues :many
+SELECT v.facet::text AS facet, min(v.value COLLATE "C")::text AS value
+FROM (
+    SELECT 'brand' AS facet, btrim(brand) AS value FROM items WHERE archived_at IS NULL
+    UNION ALL
+    SELECT 'color', btrim(color) FROM items WHERE archived_at IS NULL
+    UNION ALL
+    SELECT 'size', btrim(size) FROM items WHERE archived_at IS NULL
+) v
+WHERE v.value <> ''
+GROUP BY v.facet, lower(v.value)
+ORDER BY v.facet, lower(v.value)
+`
+
+type ListItemFilterValuesRow struct {
+	Facet string `json:"facet"`
+	Value string `json:"value"`
+}
+
+func (q *Queries) ListItemFilterValues(ctx context.Context) ([]ListItemFilterValuesRow, error) {
+	rows, err := q.db.Query(ctx, listItemFilterValues)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemFilterValuesRow
+	for rows.Next() {
+		var i ListItemFilterValuesRow
+		if err := rows.Scan(&i.Facet, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listItems = `-- name: ListItems :many
 SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.material, i.archived_at, i.washing_details, i.acquired_on, u.laundry_threshold
 FROM items i
@@ -158,6 +197,90 @@ func (q *Queries) ListItems(ctx context.Context, archived bool) ([]ListItemsRow,
 	var items []ListItemsRow
 	for rows.Next() {
 		var i ListItemsRow
+		if err := rows.Scan(
+			&i.Item.ID,
+			&i.Item.UserID,
+			&i.Item.Name,
+			&i.Item.Description,
+			&i.Item.Category,
+			&i.Item.Brand,
+			&i.Item.Color,
+			&i.Item.Size,
+			&i.Item.ImageUrl,
+			&i.Item.CreatedAt,
+			&i.Item.UpdatedAt,
+			&i.Item.WearCount,
+			&i.Item.WearsSinceWash,
+			&i.Item.PriceMinor,
+			&i.Item.Currency,
+			&i.Item.SourceUrl,
+			&i.Item.AccessoryType,
+			&i.Item.Material,
+			&i.Item.ArchivedAt,
+			&i.Item.WashingDetails,
+			&i.Item.AcquiredOn,
+			&i.LaundryThreshold,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchItems = `-- name: SearchItems :many
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.material, i.archived_at, i.washing_details, i.acquired_on, u.laundry_threshold
+FROM items i
+JOIN users u ON u.id = i.user_id,
+LATERAL (
+    SELECT
+        setweight(to_tsvector('english', i.name), 'A')
+        || setweight(to_tsvector('english', coalesce(i.brand, '')), 'B')
+        || setweight(to_tsvector('english', coalesce(i.description, '')), 'C') AS document,
+        to_tsquery('english', coalesce($1::text, '')) AS query
+) s
+WHERE (i.archived_at IS NOT NULL) = $2::boolean
+  AND (numnode(s.query) = 0 OR s.document @@ s.query)
+  AND ($3::text IS NULL OR i.category = $3)
+  AND ($4::text IS NULL OR lower(i.brand) = lower($4))
+  AND ($5::text IS NULL OR lower(i.color) = lower($5))
+  AND ($6::text IS NULL OR lower(i.size) = lower($6))
+ORDER BY ts_rank(s.document, s.query) DESC, i.created_at DESC
+`
+
+type SearchItemsParams struct {
+	Query    *string `json:"query"`
+	Archived bool    `json:"archived"`
+	Category *string `json:"category"`
+	Brand    *string `json:"brand"`
+	Color    *string `json:"color"`
+	Size     *string `json:"size"`
+}
+
+type SearchItemsRow struct {
+	Item             Item  `json:"item"`
+	LaundryThreshold int32 `json:"laundry_threshold"`
+}
+
+func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]SearchItemsRow, error) {
+	rows, err := q.db.Query(ctx, searchItems,
+		arg.Query,
+		arg.Archived,
+		arg.Category,
+		arg.Brand,
+		arg.Color,
+		arg.Size,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchItemsRow
+	for rows.Next() {
+		var i SearchItemsRow
 		if err := rows.Scan(
 			&i.Item.ID,
 			&i.Item.UserID,

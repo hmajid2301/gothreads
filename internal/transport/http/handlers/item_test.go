@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"time"
 	"bytes"
 	"fmt"
 	"image"
@@ -460,6 +461,57 @@ func TestUpdateItem(t *testing.T) {
 		assert.Contains(t, w.Body.String(), "toast-container")
 		assert.Equal(t, fmt.Sprintf("/items/%s", itemID.String()), w.Header().Get("HX-Redirect"))
 	})
+}
+
+func TestUnitUpdateItem_CareAndAcquired(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	tomorrow := time.Now().UTC().AddDate(0, 0, 1).Format(time.DateOnly)
+	nextWeek := time.Now().UTC().AddDate(0, 0, 7).Format(time.DateOnly)
+
+	tests := []struct {
+		name         string
+		care         string
+		acquired     string
+		wantStatus   int
+		wantInBody   string
+		wantCare     string
+		wantAcquired string
+	}{
+		{name: "both set", care: "  Wash 30°C\nNo tumble  ", acquired: "2024-03-15", wantStatus: http.StatusOK, wantCare: "Wash 30°C\nNo tumble", wantAcquired: "2024-03-15"},
+		{name: "both empty", wantStatus: http.StatusOK},
+		{name: "tomorrow allowed for timezones ahead of UTC", acquired: tomorrow, wantStatus: http.StatusOK, wantAcquired: tomorrow},
+		{name: "future date rejected", acquired: nextWeek, wantStatus: http.StatusBadRequest, wantInBody: "can&#39;t be in the future"},
+		{name: "bad date rejected", acquired: "15/03/2024", wantStatus: http.StatusBadRequest},
+		{name: "care over 2000 chars rejected", care: strings.Repeat("x", 2001), wantStatus: http.StatusBadRequest},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			if tt.wantStatus == http.StatusOK {
+				svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(in service.UpdateItemInput) bool {
+					return in.WashingDetails == tt.wantCare && dateString(in.AcquiredOn) == tt.wantAcquired
+				})).Return(service.Item{ID: itemID}, nil)
+			}
+
+			form := url.Values{"name": {"Shirt"}, "category": {"Tops"}, "washing_details": {tt.care}, "acquired_on": {tt.acquired}}
+			req := authedRequest(t, http.MethodPut, "/items/{id}", strings.NewReader(form.Encode()), userID)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("HX-Request", "true")
+			req.SetPathValue("id", itemID.String())
+			w := httptest.NewRecorder()
+
+			handler.UpdateItem(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Contains(t, w.Body.String(), tt.wantInBody)
+		})
+	}
 }
 
 func TestDeleteItem(t *testing.T) {
@@ -952,4 +1004,11 @@ func TestEditItem(t *testing.T) {
 			}
 		})
 	}
+}
+
+func dateString(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.Format(time.DateOnly)
 }

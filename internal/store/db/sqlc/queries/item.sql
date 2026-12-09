@@ -1,10 +1,10 @@
 -- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
-    accessory_type, material
+    accessory_type, material, washing_details
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-    sqlc.narg(accessory_type), sqlc.narg(material)
+    sqlc.narg(accessory_type), sqlc.narg(material), sqlc.narg(washing_details)
 )
 RETURNING *;
 
@@ -36,6 +36,8 @@ SET
     source_url = $11,
     accessory_type = sqlc.narg(accessory_type),
     material = sqlc.narg(material),
+    washing_details = sqlc.narg(washing_details),
+    acquired_on = sqlc.narg(acquired_on),
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

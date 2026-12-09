@@ -33,6 +33,7 @@ func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input serv
 		SourceUrl:   firstNonEmptyPtr(input.SourceURL),
 		AccessoryType: firstNonEmptyPtr(input.AccessoryType),
 		Material:      firstNonEmptyPtr(input.Material),
+		WashingDetails: firstNonEmptyPtr(input.WashingDetails),
 	})
 	if err != nil {
 		return service.Item{}, err
@@ -83,6 +84,8 @@ func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input serv
 		SourceUrl:   firstNonEmptyPtr(input.SourceURL),
 		AccessoryType: firstNonEmptyPtr(input.AccessoryType),
 		Material:      firstNonEmptyPtr(input.Material),
+		WashingDetails: firstNonEmptyPtr(input.WashingDetails),
+		AcquiredOn:     dateFromPtr(input.AcquiredOn),
 	})
 	if err != nil {
 		return service.Item{}, mapNotFound(err)

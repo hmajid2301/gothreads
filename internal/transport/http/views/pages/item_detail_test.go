@@ -3,6 +3,7 @@ package pages_test
 import (
 	"bytes"
 	"testing"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -19,6 +20,7 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 	itemID := uuid.Must(uuid.NewV7())
 	active := service.Item{ID: itemID, Name: "Tee", Category: "Tops"}
 	archived := service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true}
+	acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
 		name    string
@@ -37,6 +39,21 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			page:    pages.ItemDetail(archived),
 			want:    []string{`hx-post="/items/` + itemID.String() + `/unarchive"`, "Archived"},
 			missing: []string{`/archive"`},
+		},
+		{
+			name: "care and acquired shown when set",
+			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Tee", WashingDetails: "Hand wash only", AcquiredOn: &acquired}),
+			want: []string{"Acquired", "Mar 2024", "Care", "Hand wash only", "whitespace-pre-line"},
+		},
+		{
+			name:    "care and acquired hidden when empty",
+			page:    pages.ItemDetail(active),
+			missing: []string{"Acquired", `aria-label="Care"`},
+		},
+		{
+			name: "edit form prefills care and acquired",
+			page: pages.EditItem(service.Item{ID: itemID, Name: "Tee", WashingDetails: "Hand wash only", AcquiredOn: &acquired}, false),
+			want: []string{`name="acquired_on"`, `value="2024-03-15"`, `name="washing_details"`, "Hand wash only"},
 		},
 		{
 			name:    "outfit dims archived item",

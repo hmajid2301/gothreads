@@ -170,6 +170,8 @@ type Item struct {
 	AccessoryType  *string            `json:"accessory_type"`
 	Material       *string            `json:"material"`
 	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
+	WashingDetails *string            `json:"washing_details"`
+	AcquiredOn     pgtype.Date        `json:"acquired_on"`
 }
 
 type ItemUpload struct {

@@ -25,6 +25,8 @@ type ItemStore interface {
 	GetItem(ctx context.Context, itemID uuid.UUID) (Item, error)
 	ListItems(ctx context.Context) ([]Item, error)
 	ListArchivedItems(ctx context.Context) ([]Item, error)
+	SearchItems(ctx context.Context, filter ItemFilter) ([]Item, error)
+	ListItemFilterValues(ctx context.Context) (ItemFilterValues, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error)
 	SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error)
@@ -111,6 +113,25 @@ type Item struct {
 	WashingDetails string
 	AcquiredOn     *time.Time
 	Archived bool
+}
+
+type ItemFilter struct {
+	Query    string
+	Category string
+	Brand    string
+	Color    string
+	Size     string
+	Archived bool
+}
+
+func (f ItemFilter) Active() bool {
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != ""
+}
+
+type ItemFilterValues struct {
+	Brands []string
+	Colors []string
+	Sizes  []string
 }
 
 var AccessoryTypes = []string{"Bag", "Belt", "Hat", "Scarf", "Jewellery", "Watch", "Sunglasses", "Gloves", "Tie", "Socks", "Other"}
@@ -229,6 +250,22 @@ func (s *ItemService) ListItems(ctx context.Context) ([]Item, error) {
 	}
 
 	return items, nil
+}
+
+func (s *ItemService) SearchItems(ctx context.Context, filter ItemFilter) ([]Item, error) {
+	items, err := s.store.SearchItems(ctx, filter)
+	if err != nil {
+		return nil, fmt.Errorf("failed to search items: %w", err)
+	}
+	return items, nil
+}
+
+func (s *ItemService) ListItemFilterValues(ctx context.Context) (ItemFilterValues, error) {
+	values, err := s.store.ListItemFilterValues(ctx)
+	if err != nil {
+		return ItemFilterValues{}, fmt.Errorf("failed to list item filter values: %w", err)
+	}
+	return values, nil
 }
 
 func (s *ItemService) ListArchivedItems(ctx context.Context) ([]Item, error) {

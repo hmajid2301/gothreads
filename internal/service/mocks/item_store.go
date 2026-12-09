@@ -305,6 +305,66 @@ func (_c *MockItemStore_ListArchivedItems_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
+// ListItemFilterValues provides a mock function for the type MockItemStore
+func (_mock *MockItemStore) ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListItemFilterValues")
+	}
+
+	var r0 service.ItemFilterValues
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (service.ItemFilterValues, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) service.ItemFilterValues); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(service.ItemFilterValues)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemStore_ListItemFilterValues_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListItemFilterValues'
+type MockItemStore_ListItemFilterValues_Call struct {
+	*mock.Call
+}
+
+// ListItemFilterValues is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockItemStore_Expecter) ListItemFilterValues(ctx any) *MockItemStore_ListItemFilterValues_Call {
+	return &MockItemStore_ListItemFilterValues_Call{Call: _e.mock.On("ListItemFilterValues", ctx)}
+}
+
+func (_c *MockItemStore_ListItemFilterValues_Call) Run(run func(ctx context.Context)) *MockItemStore_ListItemFilterValues_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemStore_ListItemFilterValues_Call) Return(itemFilterValues service.ItemFilterValues, err error) *MockItemStore_ListItemFilterValues_Call {
+	_c.Call.Return(itemFilterValues, err)
+	return _c
+}
+
+func (_c *MockItemStore_ListItemFilterValues_Call) RunAndReturn(run func(ctx context.Context) (service.ItemFilterValues, error)) *MockItemStore_ListItemFilterValues_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListItems provides a mock function for the type MockItemStore
 func (_mock *MockItemStore) ListItems(ctx context.Context) ([]service.Item, error) {
 	ret := _mock.Called(ctx)
@@ -363,6 +423,74 @@ func (_c *MockItemStore_ListItems_Call) Return(items []service.Item, err error) 
 }
 
 func (_c *MockItemStore_ListItems_Call) RunAndReturn(run func(ctx context.Context) ([]service.Item, error)) *MockItemStore_ListItems_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SearchItems provides a mock function for the type MockItemStore
+func (_mock *MockItemStore) SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error) {
+	ret := _mock.Called(ctx, filter)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SearchItems")
+	}
+
+	var r0 []service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ItemFilter) ([]service.Item, error)); ok {
+		return returnFunc(ctx, filter)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ItemFilter) []service.Item); ok {
+		r0 = returnFunc(ctx, filter)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.ItemFilter) error); ok {
+		r1 = returnFunc(ctx, filter)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemStore_SearchItems_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchItems'
+type MockItemStore_SearchItems_Call struct {
+	*mock.Call
+}
+
+// SearchItems is a helper method to define mock.On call
+//   - ctx context.Context
+//   - filter service.ItemFilter
+func (_e *MockItemStore_Expecter) SearchItems(ctx any, filter any) *MockItemStore_SearchItems_Call {
+	return &MockItemStore_SearchItems_Call{Call: _e.mock.On("SearchItems", ctx, filter)}
+}
+
+func (_c *MockItemStore_SearchItems_Call) Run(run func(ctx context.Context, filter service.ItemFilter)) *MockItemStore_SearchItems_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.ItemFilter
+		if args[1] != nil {
+			arg1 = args[1].(service.ItemFilter)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemStore_SearchItems_Call) Return(items []service.Item, err error) *MockItemStore_SearchItems_Call {
+	_c.Call.Return(items, err)
+	return _c
+}
+
+func (_c *MockItemStore_SearchItems_Call) RunAndReturn(run func(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)) *MockItemStore_SearchItems_Call {
 	_c.Call.Return(run)
 	return _c
 }

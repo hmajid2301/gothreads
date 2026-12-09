@@ -889,6 +889,101 @@ func TestUnitItemService_ReplaceItemImage(t *testing.T) {
 	}
 }
 
+func TestUnitItemService_CloneItem(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	cloneID := uuid.Must(uuid.NewV7())
+	srcKey := fmt.Sprintf("items/%s/src.webp", userID)
+	price := &service.Money{Minor: 4500, Currency: "GBP"}
+	src := service.Item{
+		ID: itemID, Name: "Tote", Description: "Canvas", Category: "Accessories", Brand: "B", Color: "Red", Size: "M",
+		ImageURL: "/images/" + srcKey, Price: price, SourceURL: "https://shop.test/tote", AccessoryType: "Bag", Material: "Canvas",
+		WearCount: 7, Archived: true,
+	}
+	isCopyKey := mock.MatchedBy(func(key string) bool {
+		return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".webp") && key != srcKey
+	})
+	wantInput := func(imageURL string) any {
+		return mock.MatchedBy(func(in service.CreateItemInput) bool {
+			return in.Name == "Tote (copy)" && in.Description == "Canvas" && in.Category == "Accessories" &&
+				in.Brand == "B" && in.Color == "Red" && in.Size == "M" && in.Price == price &&
+				in.SourceURL == "https://shop.test/tote" && in.AccessoryType == "Bag" && in.Material == "Canvas" &&
+				(imageURL == "" && in.ImageURL == "" || imageURL == "copy" && strings.HasPrefix(in.ImageURL, "/images/items/") && in.ImageURL != src.ImageURL)
+		})
+	}
+
+	tests := []struct {
+		name    string
+		setup   func(*mocks.MockItemStore, *mocks.MockImageStorage)
+		wantErr error
+	}{
+		{
+			name: "copies fields and the photo to a new key",
+			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(src, nil)
+				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
+				photos.EXPECT().UploadImage(mock.Anything, userID, []byte("img"), isCopyKey, "image/webp").Return(nil)
+				store.EXPECT().CreateItem(mock.Anything, userID, wantInput("copy")).Return(service.Item{ID: cloneID}, nil)
+			},
+		},
+		{
+			name: "item without photo copies nothing",
+			setup: func(store *mocks.MockItemStore, _ *mocks.MockImageStorage) {
+				noPhoto := src
+				noPhoto.ImageURL = ""
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(noPhoto, nil)
+				store.EXPECT().CreateItem(mock.Anything, userID, wantInput("")).Return(service.Item{ID: cloneID}, nil)
+			},
+		},
+		{
+			name: "missing item",
+			setup: func(store *mocks.MockItemStore, _ *mocks.MockImageStorage) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{}, service.ErrNotFound)
+			},
+			wantErr: service.ErrItemNotFound,
+		},
+		{
+			name: "photo read failure creates nothing",
+			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(src, nil)
+				photos.EXPECT().GetImage(mock.Anything, srcKey).Return(nil, "", assert.AnError)
+			},
+			wantErr: assert.AnError,
+		},
+		{
+			name: "create failure removes the copied photo",
+			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(src, nil)
+				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
+				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isCopyKey, "image/webp").Return(nil)
+				store.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{}, assert.AnError)
+				photos.EXPECT().DeleteImage(mock.Anything, isCopyKey).Return(nil)
+			},
+			wantErr: assert.AnError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, photos, _, _, _ := newTestItemService(t)
+			tt.setup(store, photos)
+
+			got, err := svc.CloneItem(t.Context(), userID, itemID)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, cloneID, got.ID)
+		})
+	}
+}
+
 var testWebP = []byte{
 	0x52, 0x49, 0x46, 0x46, 0x1a, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c,
 	0x0d, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00, 0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 0x07, 0x00,

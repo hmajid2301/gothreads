@@ -13,25 +13,29 @@ import (
 
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
-    user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url
+    user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
+    accessory_type, material
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+    $12, $13
 )
 RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at
 `
 
 type CreateItemParams struct {
-	UserID      uuid.UUID `json:"user_id"`
-	Name        string    `json:"name"`
-	Description *string   `json:"description"`
-	Category    string    `json:"category"`
-	Brand       *string   `json:"brand"`
-	Color       *string   `json:"color"`
-	Size        *string   `json:"size"`
-	ImageUrl    *string   `json:"image_url"`
-	PriceMinor  *int64    `json:"price_minor"`
-	Currency    *string   `json:"currency"`
-	SourceUrl   *string   `json:"source_url"`
+	UserID        uuid.UUID `json:"user_id"`
+	Name          string    `json:"name"`
+	Description   *string   `json:"description"`
+	Category      string    `json:"category"`
+	Brand         *string   `json:"brand"`
+	Color         *string   `json:"color"`
+	Size          *string   `json:"size"`
+	ImageUrl      *string   `json:"image_url"`
+	PriceMinor    *int64    `json:"price_minor"`
+	Currency      *string   `json:"currency"`
+	SourceUrl     *string   `json:"source_url"`
+	AccessoryType *string   `json:"accessory_type"`
+	Material      *string   `json:"material"`
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
@@ -47,6 +51,8 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.PriceMinor,
 		arg.Currency,
 		arg.SourceUrl,
+		arg.AccessoryType,
+		arg.Material,
 	)
 	var i Item
 	err := row.Scan(

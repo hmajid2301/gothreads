@@ -1,8 +1,10 @@
 -- name: CreateItem :one
 INSERT INTO items (
-    user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url
+    user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
+    accessory_type, material
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+    sqlc.narg(accessory_type), sqlc.narg(material)
 )
 RETURNING *;
 

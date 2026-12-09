@@ -1,0 +1,162 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"gothreads/internal/service"
+	"gothreads/internal/store/db"
+)
+
+type ExportStore struct {
+	pool *pgxpool.Pool
+}
+
+func NewExportStore(pool *pgxpool.Pool) *ExportStore {
+	return &ExportStore{pool: pool}
+}
+
+func (s *ExportStore) Export(ctx context.Context) (service.Export, error) {
+	var export service.Export
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		var err error
+		if export.User, export.Settings, err = exportUser(ctx, q); err != nil {
+			return err
+		}
+		if export.Items, err = exportItems(ctx, q); err != nil {
+			return err
+		}
+		if export.Outfits, err = exportOutfits(ctx, q); err != nil {
+			return err
+		}
+		if export.WearHistory, err = exportWearHistory(ctx, q); err != nil {
+			return err
+		}
+		export.Calendar, err = exportCalendar(ctx, q)
+		return err
+	})
+	if err != nil {
+		return service.Export{}, err
+	}
+	return export, nil
+}
+
+func exportUser(ctx context.Context, q *db.Queries) (service.ExportUser, service.ExportSettings, error) {
+	user, err := q.ExportUser(ctx)
+	if err != nil {
+		return service.ExportUser{}, service.ExportSettings{}, fmt.Errorf("failed to export user: %w", err)
+	}
+	settings := service.ExportSettings{LaundryThreshold: int(user.LaundryThreshold)}
+
+	rows, err := q.ExportSettings(ctx)
+	if err != nil {
+		return service.ExportUser{}, service.ExportSettings{}, fmt.Errorf("failed to export settings: %w", err)
+	}
+	if len(rows) > 0 && rows[0].LocationName != nil && rows[0].Latitude != nil && rows[0].Longitude != nil {
+		settings.Location = &service.ExportLocation{Name: *rows[0].LocationName, Latitude: *rows[0].Latitude, Longitude: *rows[0].Longitude}
+	}
+	return service.ExportUser{Email: user.Email, Name: user.Name}, settings, nil
+}
+
+func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, error) {
+	rows, err := q.ExportItems(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export items: %w", err)
+	}
+	items := make([]service.ExportItem, len(rows))
+	for i, row := range rows {
+		item := service.ExportItem{
+			ID:             row.ID,
+			Name:           row.Name,
+			Description:    ptrToString(row.Description),
+			Category:       row.Category,
+			AccessoryType:  ptrToString(row.AccessoryType),
+			Brand:          ptrToString(row.Brand),
+			Color:          ptrToString(row.Color),
+			Size:           ptrToString(row.Size),
+			Material:       ptrToString(row.Material),
+			WashingDetails: ptrToString(row.WashingDetails),
+			SourceURL:      ptrToString(row.SourceUrl),
+			WearCount:      int(row.WearCount),
+			WearsSinceWash: int(row.WearsSinceWash),
+			Image:          exportImage(ptrToString(row.ImageUrl)),
+			CreatedAt:      timeFromTimestamptz(row.CreatedAt),
+			UpdatedAt:      timeFromTimestamptz(row.UpdatedAt),
+		}
+		if row.PriceMinor != nil && row.Currency != nil {
+			item.Price = &service.ExportMoney{Minor: *row.PriceMinor, Currency: *row.Currency}
+		}
+		if row.AcquiredOn.Valid {
+			item.AcquiredOn = row.AcquiredOn.Time.Format(time.DateOnly)
+		}
+		if row.ArchivedAt.Valid {
+			archived := row.ArchivedAt.Time
+			item.ArchivedAt = &archived
+		}
+		items[i] = item
+	}
+	return items, nil
+}
+
+func exportImage(url string) *service.ExportImage {
+	if url == "" {
+		return nil
+	}
+	key, _ := strings.CutPrefix(url, "/images/")
+	return &service.ExportImage{Key: key, URL: url}
+}
+
+func exportOutfits(ctx context.Context, q *db.Queries) ([]service.ExportOutfit, error) {
+	rows, err := q.ExportOutfits(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export outfits: %w", err)
+	}
+	outfits := make([]service.ExportOutfit, len(rows))
+	for i, row := range rows {
+		outfits[i] = service.ExportOutfit{
+			ID:          row.ID,
+			Name:        row.Name,
+			Description: ptrToString(row.Description),
+			Occasion:    ptrToString(row.Occasion),
+			ItemIDs:     row.ItemIds,
+			CreatedAt:   timeFromTimestamptz(row.CreatedAt),
+		}
+	}
+	return outfits, nil
+}
+
+func exportWearHistory(ctx context.Context, q *db.Queries) ([]service.ExportWear, error) {
+	rows, err := q.ExportWearHistory(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export wear history: %w", err)
+	}
+	wears := make([]service.ExportWear, len(rows))
+	for i, row := range rows {
+		wears[i] = service.ExportWear{
+			ItemID:    row.ItemID,
+			WornOn:    row.WornOn.Time.Format(time.DateOnly),
+			Source:    row.Source,
+			Notes:     ptrToString(row.Notes),
+			CreatedAt: timeFromTimestamptz(row.CreatedAt),
+		}
+	}
+	return wears, nil
+}
+
+func exportCalendar(ctx context.Context, q *db.Queries) ([]service.ExportCalendarDay, error) {
+	rows, err := q.ExportOutfitDays(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export calendar: %w", err)
+	}
+	days := make([]service.ExportCalendarDay, len(rows))
+	for i, row := range rows {
+		days[i] = service.ExportCalendarDay{Date: row.WornOn.Time.Format(time.DateOnly), OutfitID: row.OutfitID, Status: row.Status}
+	}
+	return days, nil
+}

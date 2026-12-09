@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/go-playground/validator/v10"
@@ -24,6 +26,10 @@ type SettingsService interface {
 	ClearLocation(ctx context.Context, userID uuid.UUID) error
 }
 
+type AccountExporter interface {
+	Export(ctx context.Context) (service.Export, error)
+}
+
 type setLocationRequest struct {
 	Location string `json:"location" validate:"required,max=100"`
 }
@@ -31,11 +37,40 @@ type setLocationRequest struct {
 type SettingsHandler struct {
 	logger   *slog.Logger
 	settings SettingsService
+	exporter AccountExporter
 	validate *validator.Validate
 }
 
-func NewSettingsHandler(logger *slog.Logger, settings SettingsService) *SettingsHandler {
-	return &SettingsHandler{logger: logger, settings: settings, validate: validator.New()}
+type NewSettingsHandlerInput struct {
+	Logger   *slog.Logger
+	Settings SettingsService
+	Exporter AccountExporter
+}
+
+func NewSettingsHandler(input NewSettingsHandlerInput) *SettingsHandler {
+	return &SettingsHandler{logger: input.Logger, settings: input.Settings, exporter: input.Exporter, validate: validator.New()}
+}
+
+func (h *SettingsHandler) Export(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	export, err := h.exporter.Export(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to export account data", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	body, err := json.MarshalIndent(export, "", "  ")
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to encode account export", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="gothreads-export-%s.json"`, export.ExportedAt.Format(time.DateOnly)))
+	_, _ = w.Write(body)
 }
 
 func (h *SettingsHandler) ShowSettings(w http.ResponseWriter, r *http.Request) {

@@ -1,9 +1,12 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
 )
@@ -47,4 +50,36 @@ func mustCount(t *testing.T, l playwright.Locator) int {
 	n, err := l.Count()
 	require.NoError(t, err)
 	return n
+}
+
+func TestE2ESettings_ExportData(t *testing.T) {
+	t.Parallel()
+
+	tag := uuid.Must(uuid.NewV7()).String()[:8]
+	page := setupTestWithLogin(t, fmt.Sprintf("settings-export-%s@example.com", tag))
+	itemName := "Export Tee " + tag
+	createItemViaAPI(t, page, itemName, "Tops")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
+	download, err := page.ExpectDownload(func() error {
+		return page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Download my data"}).Click()
+	})
+	require.NoError(t, err)
+	require.Regexp(t, `^gothreads-export-\d{4}-\d{2}-\d{2}\.json$`, download.SuggestedFilename())
+
+	path, err := download.Path()
+	require.NoError(t, err)
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+
+	var export struct {
+		Version int `json:"version"`
+		Items   []struct {
+			Name string `json:"name"`
+		} `json:"items"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &export))
+	require.Equal(t, 1, export.Version)
+	require.Len(t, export.Items, 1)
+	require.Equal(t, itemName, export.Items[0].Name)
 }

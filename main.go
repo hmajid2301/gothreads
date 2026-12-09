@@ -170,20 +170,24 @@ func mainLogic() error {
 	})
 
 	httpHandlers := httptransport.Handlers{
-		Auth:      authHandler,
-		Item:      handlers.NewItemHandler(logger, itemService),
-		Wardrobe:  handlers.NewWardrobeHandler(logger, itemService, outfitService),
-		Outfit:    handlers.NewOutfitHandler(logger, outfitService),
-		Wear:      handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
+		Auth:     authHandler,
+		Item:     handlers.NewItemHandler(logger, itemService),
+		Wardrobe: handlers.NewWardrobeHandler(logger, itemService, outfitService),
+		Outfit:   handlers.NewOutfitHandler(logger, outfitService),
+		Wear:     handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:   logger,
 			Calendar: service.NewCalendarService(wearStore),
 			Outfits:  outfitService,
 			Weather:  weatherService,
 		}),
-		Sharing:   handlers.NewSharingHandler(logger, shareService),
-		Settings:  handlers.NewSettingsHandler(logger, settingsService),
-		Weather:   handlers.NewWeatherHandler(logger, weatherService),
+		Sharing: handlers.NewSharingHandler(logger, shareService),
+		Settings: handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
+			Logger:   logger,
+			Settings: settingsService,
+			Exporter: service.NewExportService(store.NewExportStore(pool)),
+		}),
+		Weather: handlers.NewWeatherHandler(logger, weatherService),
 		ProductPage: handlers.NewProductPageHandler(logger, productpage.NewClient(productpage.NewClientInput{
 			Timeout:      conf.ProductPage.Timeout,
 			AllowPrivate: conf.ProductPage.AllowPrivate,
@@ -191,8 +195,8 @@ func mainLogic() error {
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
 			Logger: logger, Resolver: shareService, Items: itemService, Outfits: outfitService,
 		}),
-		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
-		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
+		SSEItem:             transport_sse.NewItemHandler(logger, itemService),
+		SSEOutfit:           transport_sse.NewOutfitHandler(logger, outfitService),
 		WardrobeAnalysis:    handlers.NewWardrobeAnalysisHandler(logger, analysisService),
 		SSEWardrobeAnalysis: transport_sse.NewWardrobeAnalysisHandler(logger, analysisService),
 	}

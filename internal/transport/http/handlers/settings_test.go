@@ -1,16 +1,19 @@
 package handlers_test
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/handlers"
@@ -36,7 +39,7 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 		{
 			name:       "no location",
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"No location set"},
+			wantInBody: []string{"No location set", `href="/settings/export"`, `hx-boost="false"`, "download", "Download my data"},
 		},
 		{
 			name:       "service error",
@@ -165,9 +168,69 @@ func TestUnitSettingsHandler_ClearLocation(t *testing.T) {
 	}
 }
 
+func TestUnitSettingsHandler_Export(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	exportedAt := time.Date(2026, 12, 9, 22, 30, 0, 0, time.UTC)
+	export := service.Export{
+		Version:    1,
+		ExportedAt: exportedAt,
+		User:       service.ExportUser{Email: "me@example.com", Name: "Me"},
+		Items:      []service.ExportItem{{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}},
+	}
+
+	t.Run("downloads the export as a json attachment", func(t *testing.T) {
+		t.Parallel()
+
+		handler, _, exporter := setupSettingsExportTest(t)
+		exporter.EXPECT().Export(mock.Anything).Return(export, nil)
+
+		w := httptest.NewRecorder()
+		handler.Export(w, authedRequest(t, http.MethodGet, "/settings/export", nil, userID))
+
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+		assert.Equal(t, `attachment; filename="gothreads-export-2026-12-09.json"`, w.Header().Get("Content-Disposition"))
+		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+
+		var got map[string]any
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+		assert.EqualValues(t, 1, got["version"])
+		assert.Equal(t, "me@example.com", got["user"].(map[string]any)["email"])
+		assert.Len(t, got["items"], 1)
+	})
+
+	t.Run("export error returns 500", func(t *testing.T) {
+		t.Parallel()
+
+		handler, _, exporter := setupSettingsExportTest(t)
+		exporter.EXPECT().Export(mock.Anything).Return(service.Export{}, assert.AnError)
+
+		w := httptest.NewRecorder()
+		handler.Export(w, authedRequest(t, http.MethodGet, "/settings/export", nil, userID))
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.Empty(t, w.Header().Get("Content-Disposition"))
+	})
+}
+
 func setupSettingsTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService) {
 	t.Helper()
 
+	handler, svc, _ := setupSettingsExportTest(t)
+	return handler, svc
+}
+
+func setupSettingsExportTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService, *mocks.MockAccountExporter) {
+	t.Helper()
+
 	svc := mocks.NewMockSettingsService(t)
-	return handlers.NewSettingsHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc), svc
+	exporter := mocks.NewMockAccountExporter(t)
+	handler := handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Settings: svc,
+		Exporter: exporter,
+	})
+	return handler, svc, exporter
 }

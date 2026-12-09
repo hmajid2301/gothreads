@@ -20,6 +20,7 @@ packages:
       CalendarStore:
       ShareStore:
       SettingsStore:
+      ExportStore:
       Geocoder:
       Forecaster:
       TodayWeather:
@@ -36,6 +37,7 @@ packages:
       ShareService:
       ShareResolver:
       SettingsService:
+      AccountExporter:
       WeatherReporter:
       ProductScraper:
       WardrobeAnalysisService:

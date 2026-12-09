@@ -4,6 +4,7 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -58,7 +59,8 @@ func TestUnitWeatherService_Today(t *testing.T) {
 				if tt.forecast != nil {
 					w = *tt.forecast
 				}
-				forecaster.EXPECT().Today(mock.Anything, 51.5, -0.12).Return(w, tt.forecastErr)
+				forecaster.EXPECT().Forecast(mock.Anything, 51.5, -0.12).
+					Return([]service.DayWeather{{Day: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), Weather: w}}, tt.forecastErr)
 			}
 
 			svc := service.NewWeatherService(slog.New(slog.NewTextHandler(io.Discard, nil)), store, forecaster)
@@ -71,6 +73,82 @@ func TestUnitWeatherService_Today(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 			assert.Equal(t, tt.wantUnavailable, got.Unavailable())
+		})
+	}
+}
+
+func TestUnitWeatherService_Forecast(t *testing.T) {
+	t.Parallel()
+
+	london := &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}
+	rain := service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45}
+	sun := service.Weather{Code: 0, TempMin: 3, TempMax: 12}
+	days := []service.DayWeather{
+		{Day: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), Weather: rain},
+		{Day: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC), Weather: sun},
+	}
+
+	tests := []struct {
+		name         string
+		settings     service.Settings
+		settingsErr  error
+		callForecast bool
+		forecastErr  error
+		want         map[string]service.Weather
+		wantErr      bool
+	}{
+		{name: "no location skips forecast"},
+		{
+			name:         "keyed by local date",
+			settings:     service.Settings{Location: london},
+			callForecast: true,
+			want:         map[string]service.Weather{"2026-12-09": rain, "2026-12-10": sun},
+		},
+		{name: "forecast failure is empty, not an error", settings: service.Settings{Location: london}, callForecast: true, forecastErr: assert.AnError},
+		{name: "settings error", settingsErr: assert.AnError, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockSettingsStore(t)
+			forecaster := mocks.NewMockForecaster(t)
+			store.EXPECT().GetSettings(mock.Anything).Return(tt.settings, tt.settingsErr)
+			if tt.callForecast {
+				forecaster.EXPECT().Forecast(mock.Anything, 51.5, -0.12).Return(days, tt.forecastErr)
+			}
+
+			svc := service.NewWeatherService(slog.New(slog.NewTextHandler(io.Discard, nil)), store, forecaster)
+			got, err := svc.Forecast(t.Context())
+
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestUnitWeather_Badge(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		weather service.Weather
+		want    string
+	}{
+		{name: "rounds max temperature", weather: service.Weather{Code: 61, TempMax: 9.6}, want: "🌧️ 10°"},
+		{name: "below zero", weather: service.Weather{Code: 73, TempMax: -2.2}, want: "❄️ -2°"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, tt.weather.Badge())
 		})
 	}
 }

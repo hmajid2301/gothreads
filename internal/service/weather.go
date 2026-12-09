@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 )
 
 // Weather is one day's forecast at the user's location.
@@ -47,6 +48,18 @@ func (w Weather) Summary() string {
 	return fmt.Sprintf("%s, %.0f–%.0f°C, %d%% chance of rain", label, w.TempMin, w.TempMax, w.PrecipChance)
 }
 
+// Badge is the short form shown on a calendar day, e.g. "🌧️ 10°".
+func (w Weather) Badge() string {
+	emoji, _ := w.Condition()
+	return fmt.Sprintf("%s %.0f°", emoji, w.TempMax)
+}
+
+// DayWeather is the forecast for one local date at the forecast location.
+type DayWeather struct {
+	Day time.Time
+	Weather
+}
+
 // WeatherReport is today's weather for the user. Location is nil when none is
 // saved; Weather is nil when there is no location or the forecast failed.
 type WeatherReport struct {
@@ -60,8 +73,9 @@ func (r WeatherReport) Unavailable() bool {
 }
 
 type Forecaster interface {
-	// Today returns today's forecast at the coordinates, in local time there.
-	Today(ctx context.Context, lat, lon float64) (Weather, error)
+	// Forecast returns the daily forecast at the coordinates, starting today
+	// in local time there.
+	Forecast(ctx context.Context, lat, lon float64) ([]DayWeather, error)
 }
 
 type WeatherService struct {
@@ -86,11 +100,35 @@ func (s *WeatherService) Today(ctx context.Context) (WeatherReport, error) {
 	}
 
 	report := WeatherReport{Location: settings.Location}
-	w, err := s.forecaster.Today(ctx, settings.Location.Latitude, settings.Location.Longitude)
-	if err != nil {
+	days, err := s.forecaster.Forecast(ctx, settings.Location.Latitude, settings.Location.Longitude)
+	if err != nil || len(days) == 0 {
 		s.logger.WarnContext(ctx, "weather forecast unavailable", slog.Any("error", err))
 		return report, nil
 	}
-	report.Weather = &w
+	report.Weather = &days[0].Weather
 	return report, nil
+}
+
+// Forecast returns the coming week's weather at the user's saved location,
+// keyed by local date (time.DateOnly). It is empty when no location is saved
+// or the forecast fails (logged), so callers can simply leave badges out.
+func (s *WeatherService) Forecast(ctx context.Context) (map[string]Weather, error) {
+	settings, err := s.settings.GetSettings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get weather location: %w", err)
+	}
+	if settings.Location == nil {
+		return nil, nil
+	}
+
+	days, err := s.forecaster.Forecast(ctx, settings.Location.Latitude, settings.Location.Longitude)
+	if err != nil {
+		s.logger.WarnContext(ctx, "weather forecast unavailable", slog.Any("error", err))
+		return nil, nil
+	}
+	byDay := make(map[string]Weather, len(days))
+	for _, d := range days {
+		byDay[d.Day.Format(time.DateOnly)] = d.Weather
+	}
+	return byDay, nil
 }

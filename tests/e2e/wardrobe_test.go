@@ -91,10 +91,10 @@ func TestE2EWardrobe(t *testing.T) {
 		createItemViaAPI(t, page, "Test Tee", "Tops")
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
-		topsChip := page.Locator("button:has-text('Tops')")
+		topsChip := page.Locator("#wardrobe-filters label:has-text('Tops')")
 		require.NoError(t, expect.Locator(topsChip).ToBeVisible())
 
-		allChip := page.Locator("button:has-text('All')")
+		allChip := page.Locator("#wardrobe-filters label:has-text('All')")
 		require.NoError(t, expect.Locator(allChip).ToBeVisible())
 	})
 
@@ -113,11 +113,11 @@ func TestE2EWardrobe(t *testing.T) {
 		tee := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", teeName))
 		jeans := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", jeansName))
 
-		require.NoError(t, page.Locator("button:has-text('Tops')").Click())
-		require.NoError(t, expect.Locator(jeans).ToBeHidden())
+		require.NoError(t, page.Locator("#wardrobe-filters label:has-text('Tops')").Click())
+		require.NoError(t, expect.Locator(jeans).ToHaveCount(0))
 		require.NoError(t, expect.Locator(tee).ToBeVisible())
 
-		require.NoError(t, page.Locator("button:has-text('All')").Click())
+		require.NoError(t, page.Locator("#wardrobe-filters label:has-text('All')").Click())
 		require.NoError(t, expect.Locator(jeans).ToBeVisible())
 		require.NoError(t, expect.Locator(tee).ToBeVisible())
 	})

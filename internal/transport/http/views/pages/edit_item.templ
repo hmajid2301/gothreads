@@ -57,7 +57,7 @@ templ EditItem(item service.Item, aiSource bool) {
 							hx-swap="innerHTML"
 							hx-ext="ignore:json-enc"
 						>
-							<div class="grid grid-cols-2 gap-4">
+							<div class="grid grid-cols-2 gap-4" x-data={ templ.JSONString(map[string]string{"category": item.Category}) }>
 								<div class="col-span-2">
 									@components.InputFieldAI("name", "Name", item.Name, aiSource && item.Name != "")
 								</div>
@@ -73,6 +73,7 @@ templ EditItem(item service.Item, aiSource bool) {
 									@components.FieldLabel("Category", aiSource && item.Category != "")
 									<select
 										name="category"
+										x-model="category"
 										class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									>
 										for _, cat := range categories {
@@ -80,8 +81,40 @@ templ EditItem(item service.Item, aiSource bool) {
 										}
 									</select>
 								</div>
+								// Only accessories have a subtype; the server drops it for other categories.
+								<div x-show="category === 'Accessories'" x-cloak>
+									<label for="accessory_type" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Accessory type</label>
+									<select
+										name="accessory_type"
+										id="accessory_type"
+										class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+									>
+										<option value="" selected?={ item.AccessoryType == "" }>Not set</option>
+										for _, t := range service.AccessoryTypes {
+											<option value={ t } selected?={ t == item.AccessoryType }>{ t }</option>
+										}
+									</select>
+								</div>
 								<div>
 									@components.InputFieldAI("brand", "Brand", item.Brand, aiSource && item.Brand != "")
+								</div>
+								<div>
+									<label for="material" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Material</label>
+									<input
+										type="text"
+										name="material"
+										id="material"
+										list="material-suggestions"
+										maxlength="100"
+										placeholder="e.g. Cotton"
+										value={ item.Material }
+										class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+									/>
+									<datalist id="material-suggestions">
+										for _, m := range materialSuggestions {
+											<option value={ m }></option>
+										}
+									</datalist>
 								</div>
 								<div>
 									@components.InputFieldAI("color", "Color", item.Color, aiSource && item.Color != "")
@@ -170,6 +203,9 @@ templ ItemPhoto(item service.Item) {
 		}
 	</div>
 }
+
+// materialSuggestions prefill the material field; any text is allowed.
+var materialSuggestions = []string{"Cotton", "Wool", "Linen", "Denim", "Leather", "Silk", "Polyester", "Cashmere", "Nylon", "Viscose", "Suede", "Metal"}
 
 // currencies offered in the price picker; GBP first as the default.
 var currencies = []string{"GBP", "EUR", "USD"}

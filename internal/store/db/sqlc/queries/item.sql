@@ -31,6 +31,8 @@ SET
     price_minor = $9,
     currency = $10,
     source_url = $11,
+    accessory_type = sqlc.narg(accessory_type),
+    material = sqlc.narg(material),
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

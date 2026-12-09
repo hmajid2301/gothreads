@@ -58,6 +58,8 @@ type updateItemRequest struct {
 	Price       string `json:"price" validate:"omitempty,max=12"`
 	Currency    string `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
 	SourceURL   string `json:"source_url" validate:"omitempty,http_url,max=2048"`
+	AccessoryType string `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
+	Material      string `json:"material" validate:"max=100"`
 }
 
 type itemResponse struct {
@@ -244,6 +246,8 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			Price:       r.FormValue("price"),
 			Currency:    r.FormValue("currency"),
 			SourceURL:   r.FormValue("source_url"),
+			AccessoryType: r.FormValue("accessory_type"),
+			Material:      strings.TrimSpace(r.FormValue("material")),
 		}
 	}
 
@@ -272,6 +276,8 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		ImageURL:    reqBody.ImageURL,
 		Price:       price,
 		SourceURL:   reqBody.SourceURL,
+		AccessoryType: reqBody.AccessoryType,
+		Material:      reqBody.Material,
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {

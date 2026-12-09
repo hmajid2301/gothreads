@@ -147,7 +147,6 @@ func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input 
 		return Item{}, fmt.Errorf("create item: %w", err)
 	}
 
-	var imageURL string
 	media := imageprocessing.DetectMedia(orientedBytes)
 	s3Key := fmt.Sprintf("items/%s/%s%s", userID.String(), placeholder.ID.String(), media.Extension)
 
@@ -156,9 +155,9 @@ func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input 
 		return Item{}, fmt.Errorf("upload image: %w", err)
 	}
 
-	imageURL = imageProxyURLOrEmpty(s3Key)
-
-	s.uploadCleanImage(ctx, userID, orientedBytes, s3Key, placeholder.ID)
+	// The clean key differs from the raw one when the upload wasn't re-encoded
+	// to PNG (WebP), and the raw image is then deleted, so use what it returns.
+	imageURL := imageProxyURLOrEmpty(s.uploadCleanImage(ctx, userID, orientedBytes, s3Key, placeholder.ID))
 
 	item, err := s.UpdateItem(ctx, placeholder.ID, UpdateItemInput{
 		Name:        input.Name,

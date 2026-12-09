@@ -79,6 +79,7 @@ in
         - GOTHREADS_AI_VISION_MODEL: Vision model name (default: llava:13b)
         - GOTHREADS_AI_TEXT_MODEL: Text model name (default: llama3.2:3b)
         - GOTHREADS_REMBG_URL: Rembg service URL (default: http://localhost:5000)
+        - GOTHREADS_REMBG_MODEL: Rembg model name (default: u2net)
       '';
       example = {
         GOTHREADS_OAUTH_CLIENT_SECRET = "secret";
@@ -151,6 +152,20 @@ in
         description = "Enable local Rembg service for background removal.";
       };
 
+      rembgPackage = lib.mkPackageOption pkgs "rembg" { };
+
+      rembgPort = lib.mkOption {
+        type = lib.types.port;
+        default = 5000;
+        description = "Port the local Rembg service listens on (bound to 127.0.0.1).";
+      };
+
+      rembgModel = lib.mkOption {
+        type = lib.types.str;
+        default = "u2net";
+        description = "Rembg model used for background removal.";
+      };
+
       acceleration = lib.mkOption {
         type = lib.types.nullOr (
           lib.types.enum [
@@ -184,7 +199,9 @@ in
         ++ lib.optional cfg.ai.ollama "ollama.service";
       after =
         lib.optional cfg.database.createLocally "postgresql.service"
-        ++ lib.optional cfg.ai.ollama "ollama.service";
+        ++ lib.optional cfg.ai.ollama "ollama.service"
+        ++ lib.optional cfg.ai.rembg "rembg.service";
+      wants = lib.optional cfg.ai.rembg "rembg.service";
 
       serviceConfig = {
         ExecStart = "${if cfg.dev then pkgs.gothreads-dev else cfg.package}/bin/gothreads";
@@ -260,7 +277,8 @@ in
         GOTHREADS_AI_BASE_URL = "http://localhost:11434";
       }
       // lib.optionalAttrs cfg.ai.rembg {
-        GOTHREADS_REMBG_URL = "http://localhost:5000";
+        GOTHREADS_REMBG_URL = "http://127.0.0.1:${toString cfg.ai.rembgPort}";
+        GOTHREADS_REMBG_MODEL = cfg.ai.rembgModel;
       }
       // lib.optionalAttrs (cfg.s3.endpoint != "") {
         GOTHREADS_S3_ENDPOINT = cfg.s3.endpoint;
@@ -329,16 +347,60 @@ in
       acceleration = cfg.ai.acceleration;
     };
 
-    virtualisation.oci-containers.containers.rembg = lib.mkIf cfg.ai.rembg {
-      image = "danielgatis/rembg:latest";
-      ports = [ "5000:5000" ];
-      cmd = [
-        "p"
-        "--host"
-        "0.0.0.0"
-        "--port"
-        "5000"
-      ];
+    systemd.services.rembg = lib.mkIf cfg.ai.rembg {
+      description = "Rembg background removal service";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" ];
+
+      environment = {
+        U2NET_HOME = "/var/lib/rembg/models";
+        NUMBA_CACHE_DIR = "/var/cache/rembg/numba";
+        HOME = "/var/lib/rembg";
+      };
+
+      serviceConfig = {
+        ExecStartPre = "${lib.getExe cfg.ai.rembgPackage} d ${cfg.ai.rembgModel}";
+        ExecStart = "${lib.getExe cfg.ai.rembgPackage} s --host 127.0.0.1 --port ${toString cfg.ai.rembgPort} --no-ui";
+        Restart = "on-failure";
+        RestartSec = "5s";
+        TimeoutStartSec = "10min";
+
+        DynamicUser = true;
+        StateDirectory = "rembg";
+        CacheDirectory = "rembg";
+        WorkingDirectory = "/var/lib/rembg";
+
+        CapabilityBoundingSet = "";
+        LockPersonality = true;
+        NoNewPrivileges = true;
+        PrivateDevices = true;
+        PrivateTmp = true;
+        PrivateUsers = true;
+        ProtectClock = true;
+        ProtectControlGroups = true;
+        ProtectHome = true;
+        ProtectHostname = true;
+        ProtectKernelLogs = true;
+        ProtectKernelModules = true;
+        ProtectKernelTunables = true;
+        ProtectProc = "invisible";
+        ProtectSystem = "strict";
+        RestrictAddressFamilies = [
+          "AF_UNIX"
+          "AF_INET"
+          "AF_INET6"
+        ];
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        SystemCallArchitectures = "native";
+        SystemCallFilter = [
+          "@system-service"
+          "~@privileged"
+        ];
+        UMask = "0077";
+      };
     };
 
     networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.port ];

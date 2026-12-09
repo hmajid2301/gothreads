@@ -1,6 +1,7 @@
 package service
 
 import (
+	"time"
 	"path"
 	"context"
 	"errors"
@@ -107,6 +108,8 @@ type Item struct {
 	SourceURL   string
 	AccessoryType string
 	Material      string
+	WashingDetails string
+	AcquiredOn     *time.Time
 	Archived bool
 }
 
@@ -191,6 +194,7 @@ type CreateItemInput struct {
 	SourceURL   string
 	AccessoryType string
 	Material      string
+	WashingDetails string
 }
 
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
@@ -276,6 +280,8 @@ type UpdateItemInput struct {
 	SourceURL     string
 	AccessoryType string
 	Material      string
+	WashingDetails string
+	AcquiredOn     *time.Time
 }
 
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {
@@ -353,6 +359,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		SourceURL:     src.SourceURL,
 		AccessoryType: src.AccessoryType,
 		Material:      src.Material,
+		WashingDetails: src.WashingDetails,
 	})
 	if err != nil {
 		if copiedKey != "" {

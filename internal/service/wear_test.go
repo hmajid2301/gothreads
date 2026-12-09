@@ -50,6 +50,76 @@ func TestUnitWearService_LogWear(t *testing.T) {
 	}
 }
 
+func TestUnitWearService_ListItemWear(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	storeErr := errors.New("boom")
+
+	tests := []struct {
+		name     string
+		storeErr error
+	}{
+		{name: "lists events"},
+		{name: "wraps store errors", storeErr: storeErr},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockWearStore(t)
+			want := []service.WearEvent{{ID: uuid.Must(uuid.NewV7()), ItemID: itemID}}
+			store.EXPECT().ListItemWearEvents(mock.Anything, itemID).Return(want, tt.storeErr)
+
+			got, err := service.NewWearService(store).ListItemWear(t.Context(), itemID)
+
+			if tt.storeErr != nil {
+				require.ErrorIs(t, err, tt.storeErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
+func TestUnitWearService_DeleteWear(t *testing.T) {
+	t.Parallel()
+
+	input := service.DeleteWearEventInput{ItemID: uuid.Must(uuid.NewV7()), WearID: uuid.Must(uuid.NewV7())}
+	storeErr := errors.New("boom")
+
+	tests := []struct {
+		name     string
+		storeErr error
+		wantErr  error
+	}{
+		{name: "deletes wear"},
+		{name: "maps store not found to wear not found", storeErr: service.ErrNotFound, wantErr: service.ErrWearNotFound},
+		{name: "wraps other store errors", storeErr: storeErr, wantErr: storeErr},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockWearStore(t)
+			want := service.WearTotals{WearCount: 1, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}}
+			store.EXPECT().DeleteWearEvent(mock.Anything, input).Return(want, tt.storeErr)
+
+			got, err := service.NewWearService(store).DeleteWear(t.Context(), input)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
 func TestUnitWearService_MarkWashed(t *testing.T) {
 	t.Parallel()
 

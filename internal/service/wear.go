@@ -42,9 +42,24 @@ type CreateWearEventInput struct {
 	Notes  string
 }
 
+type DeleteWearEventInput struct {
+	ItemID uuid.UUID
+	WearID uuid.UUID
+}
+
+type WearTotals struct {
+	WearCount int
+	Laundry   Laundry
+	Price     *Money
+}
+
+var ErrWearNotFound = errors.New("wear event not found")
+
 type WearStore interface {
 	CreateWearEvent(ctx context.Context, input CreateWearEventInput) (WearEvent, error)
 	MarkItemWashed(ctx context.Context, itemID uuid.UUID) (Laundry, error)
+	ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]WearEvent, error)
+	DeleteWearEvent(ctx context.Context, input DeleteWearEventInput) (WearTotals, error)
 }
 
 type WearService struct {
@@ -77,4 +92,25 @@ func (s *WearService) MarkWashed(ctx context.Context, itemID uuid.UUID) (Laundry
 	}
 
 	return laundry, nil
+}
+
+func (s *WearService) ListItemWear(ctx context.Context, itemID uuid.UUID) ([]WearEvent, error) {
+	events, err := s.store.ListItemWearEvents(ctx, itemID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list item wear: %w", err)
+	}
+
+	return events, nil
+}
+
+func (s *WearService) DeleteWear(ctx context.Context, input DeleteWearEventInput) (WearTotals, error) {
+	totals, err := s.store.DeleteWearEvent(ctx, input)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return WearTotals{}, ErrWearNotFound
+		}
+		return WearTotals{}, fmt.Errorf("failed to delete wear: %w", err)
+	}
+
+	return totals, nil
 }

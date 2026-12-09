@@ -48,6 +48,43 @@ func (s *WearStore) CreateWearEvent(ctx context.Context, input service.CreateWea
 	}, nil
 }
 
+func (s *WearStore) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]service.WearEvent, error) {
+	rows, err := s.queries.ListItemWearEvents(ctx, itemID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list item wear events: %w", err)
+	}
+
+	events := make([]service.WearEvent, len(rows))
+	for i, r := range rows {
+		events[i] = service.WearEvent{
+			ID:        r.ID,
+			UserID:    r.UserID,
+			ItemID:    r.ItemID,
+			WornOn:    r.WornOn.Time,
+			Source:    service.WearSource(r.Source),
+			Notes:     ptrToString(r.Notes),
+			CreatedAt: timeFromTimestamptz(r.CreatedAt),
+		}
+	}
+	return events, nil
+}
+
+func (s *WearStore) DeleteWearEvent(ctx context.Context, input service.DeleteWearEventInput) (service.WearTotals, error) {
+	row, err := s.queries.DeleteWearEvent(ctx, db.DeleteWearEventParams{WearID: input.WearID, ItemID: input.ItemID})
+	if err != nil {
+		return service.WearTotals{}, fmt.Errorf("failed to delete wear event: %w", mapNotFound(err))
+	}
+
+	return service.WearTotals{
+		WearCount: int(row.WearCount),
+		Laundry: service.Laundry{
+			WearsSinceWash: int(row.WearsSinceWash),
+			Threshold:      int(row.LaundryThreshold),
+		},
+		Price: toMoney(row.PriceMinor, row.Currency),
+	}, nil
+}
+
 func (s *WearStore) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error) {
 	row, err := s.queries.MarkItemWashed(ctx, itemID)
 	if err != nil {

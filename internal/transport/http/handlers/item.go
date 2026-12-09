@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"time"
 	"context"
 	"encoding/json"
 	"errors"
@@ -63,6 +64,8 @@ type updateItemRequest struct {
 	SourceURL   string `json:"source_url" validate:"omitempty,http_url,max=2048"`
 	AccessoryType string `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
 	Material      string `json:"material" validate:"max=100"`
+	WashingDetails string `json:"washing_details" validate:"max=2000"`
+	AcquiredOn     string `json:"acquired_on" validate:"omitempty,datetime=2006-01-02"`
 }
 
 type itemResponse struct {
@@ -251,6 +254,8 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			SourceURL:   r.FormValue("source_url"),
 			AccessoryType: r.FormValue("accessory_type"),
 			Material:      strings.TrimSpace(r.FormValue("material")),
+			WashingDetails: strings.TrimSpace(r.FormValue("washing_details")),
+			AcquiredOn:     r.FormValue("acquired_on"),
 		}
 	}
 
@@ -269,6 +274,12 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	acquiredOn, err := parseAcquiredOn(reqBody.AcquiredOn, time.Now())
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Acquired date can't be in the future")
+		return
+	}
+
 	item, err := h.service.UpdateItem(ctx, itemID, service.UpdateItemInput{
 		Name:        reqBody.Name,
 		Description: reqBody.Description,
@@ -281,6 +292,8 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		SourceURL:   reqBody.SourceURL,
 		AccessoryType: reqBody.AccessoryType,
 		Material:      reqBody.Material,
+		WashingDetails: reqBody.WashingDetails,
+		AcquiredOn:     acquiredOn,
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
@@ -497,4 +510,21 @@ func toItemResponses(items []service.Item) []itemResponse {
 		result[i] = toItemResponse(item)
 	}
 	return result
+}
+
+var errFutureDate = errors.New("date is in the future")
+
+func parseAcquiredOn(value string, now time.Time) (*time.Time, error) {
+	if value == "" {
+		return nil, nil
+	}
+	day, err := time.Parse(time.DateOnly, value)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse acquired date: %w", err)
+	}
+	// A day ahead of UTC covers users east of UTC whose "today" is already tomorrow.
+	if day.After(now.UTC().AddDate(0, 0, 1)) {
+		return nil, errFutureDate
+	}
+	return &day, nil
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
 
 	"gothreads/internal/service"
 	httpauth "gothreads/internal/transport/http/auth"
@@ -67,17 +68,20 @@ func (h *AuthHandler) ShowLogin(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	state := generateState()
+	verifier := oauth2.GenerateVerifier()
 	secure := h.isSecureRequest(r)
 
-	http.SetCookie(w, &http.Cookie{
-		Name:     "oauth_state",
-		Value:    state,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   secure,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   300,
-	})
+	for name, value := range map[string]string{"oauth_state": state, "oauth_verifier": verifier} {
+		http.SetCookie(w, &http.Cookie{
+			Name:     name,
+			Value:    value,
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   secure,
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   300,
+		})
+	}
 
 	scheme := "https"
 	if r.TLS == nil && (strings.HasPrefix(r.Host, "localhost:") || strings.HasPrefix(r.Host, "127.0.0.1:")) {
@@ -85,12 +89,13 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	redirectURL := fmt.Sprintf("%s://%s/callback", scheme, r.Host)
 
-	authURL := fmt.Sprintf("%s?client_id=%s&response_type=code&redirect_uri=%s&state=%s&scope=%s",
+	authURL := fmt.Sprintf("%s?client_id=%s&response_type=code&redirect_uri=%s&state=%s&scope=%s&code_challenge=%s&code_challenge_method=S256",
 		h.authorizeURL,
 		url.QueryEscape(h.clientID),
 		url.QueryEscape(redirectURL),
 		url.QueryEscape(state),
 		url.QueryEscape("openid email profile"),
+		url.QueryEscape(oauth2.S256ChallengeFromVerifier(verifier)),
 	)
 
 	http.Redirect(w, r, authURL, http.StatusFound)
@@ -113,6 +118,13 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	verifierCookie, err := r.Cookie("oauth_verifier")
+	if err != nil || verifierCookie.Value == "" {
+		h.logger.ErrorContext(ctx, "missing verifier cookie", slog.Any("error", err))
+		http.Error(w, "missing verifier cookie", http.StatusBadRequest)
+		return
+	}
+
 	code := r.URL.Query().Get("code")
 	if code == "" {
 		http.Error(w, "missing code", http.StatusBadRequest)
@@ -125,7 +137,7 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 	redirectURL := fmt.Sprintf("%s://%s/callback", scheme, r.Host)
 
-	tokenResp, err := h.exchangeCode(ctx, code, redirectURL)
+	tokenResp, err := h.exchangeCode(ctx, exchangeCodeInput{Code: code, RedirectURL: redirectURL, Verifier: verifierCookie.Value})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to exchange code", slog.Any("error", err))
 		http.Error(w, "failed to exchange code", http.StatusInternalServerError)
@@ -138,6 +150,8 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to parse token", http.StatusInternalServerError)
 		return
 	}
+
+	h.clearCookies(w, r, "oauth_state", "oauth_verifier")
 
 	user, err := h.getOrCreateUser(ctx, claims)
 	if err != nil {
@@ -238,11 +252,18 @@ type tokenResponse struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-func (h *AuthHandler) exchangeCode(ctx context.Context, code string, redirectURL string) (tokenResponse, error) {
+type exchangeCodeInput struct {
+	Code        string
+	RedirectURL string
+	Verifier    string
+}
+
+func (h *AuthHandler) exchangeCode(ctx context.Context, input exchangeCodeInput) (tokenResponse, error) {
 	data := url.Values{}
 	data.Set("grant_type", "authorization_code")
-	data.Set("code", code)
-	data.Set("redirect_uri", redirectURL)
+	data.Set("code", input.Code)
+	data.Set("redirect_uri", input.RedirectURL)
+	data.Set("code_verifier", input.Verifier)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.tokenURL, strings.NewReader(data.Encode()))
 	if err != nil {
@@ -303,6 +324,20 @@ func (h *AuthHandler) getOrCreateUser(ctx context.Context, claims map[string]any
 	}
 
 	return user, nil
+}
+
+func (h *AuthHandler) clearCookies(w http.ResponseWriter, r *http.Request, names ...string) {
+	for _, name := range names {
+		http.SetCookie(w, &http.Cookie{
+			Name:     name,
+			Value:    "",
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   h.isSecureRequest(r),
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   -1,
+		})
+	}
 }
 
 func (h *AuthHandler) isSecureRequest(r *http.Request) bool {

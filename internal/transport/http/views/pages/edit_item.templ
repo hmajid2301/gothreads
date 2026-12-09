@@ -4,6 +4,7 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
+	"time"
 )
 
 templ EditItem(item service.Item, aiSource bool) {
@@ -163,6 +164,29 @@ templ EditItem(item service.Item, aiSource bool) {
 									</div>
 									<p class="text-muted mt-1.5 text-xs">Fills empty name, brand and price from the shop page. Nothing saves until you press Update.</p>
 								</div>
+								<div>
+									<label for="acquired_on" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Acquired on</label>
+									<input
+										type="date"
+										name="acquired_on"
+										id="acquired_on"
+										value={ dateValue(item.AcquiredOn) }
+										x-data
+										:max="new Date().toLocaleDateString('en-CA')"
+										class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+									/>
+								</div>
+								<div class="col-span-2">
+									<label for="washing_details" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Washing / care</label>
+									<textarea
+										name="washing_details"
+										id="washing_details"
+										rows="3"
+										maxlength="2000"
+										placeholder="e.g. Machine wash 30°C, do not tumble dry"
+										class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+									>{ item.WashingDetails }</textarea>
+								</div>
 							</div>
 							<div class="mt-6 flex gap-3">
 								<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
@@ -218,4 +242,11 @@ func priceCurrency(m *service.Money) string {
 		return currencies[0]
 	}
 	return m.Currency
+}
+
+func dateValue(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.Format(time.DateOnly)
 }

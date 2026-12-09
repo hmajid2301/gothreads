@@ -16,6 +16,27 @@ SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, insert
     bumped.wear_count, bumped.wears_since_wash, bumped.laundry_threshold, bumped.price_minor, bumped.currency
 FROM inserted, bumped;
 
+-- name: ListItemWearEvents :many
+SELECT id, user_id, item_id, worn_on, source, notes, created_at
+FROM wear_history
+WHERE item_id = sqlc.arg(item_id)::uuid
+ORDER BY worn_on DESC, created_at DESC;
+
+-- name: DeleteWearEvent :one
+WITH deleted AS (
+    DELETE FROM wear_history
+    WHERE id = sqlc.arg(wear_id)::uuid AND item_id = sqlc.arg(item_id)::uuid
+    RETURNING item_id
+), dropped AS (
+    UPDATE items i
+    SET wear_count = GREATEST(i.wear_count - 1, 0), wears_since_wash = GREATEST(i.wears_since_wash - 1, 0)
+    FROM users u
+    WHERE i.id = (SELECT item_id FROM deleted) AND u.id = i.user_id
+    RETURNING i.wear_count, i.wears_since_wash, u.laundry_threshold, i.price_minor, i.currency
+)
+SELECT wear_count, wears_since_wash, laundry_threshold, price_minor, currency
+FROM dropped;
+
 -- name: MarkItemWashed :one
 UPDATE items i
 SET wears_since_wash = 0, updated_at = NOW()

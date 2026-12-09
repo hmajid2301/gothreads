@@ -130,6 +130,83 @@ func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams
 	return i, err
 }
 
+const deleteWearEvent = `-- name: DeleteWearEvent :one
+WITH deleted AS (
+    DELETE FROM wear_history
+    WHERE id = $1::uuid AND item_id = $2::uuid
+    RETURNING item_id
+), dropped AS (
+    UPDATE items i
+    SET wear_count = GREATEST(i.wear_count - 1, 0), wears_since_wash = GREATEST(i.wears_since_wash - 1, 0)
+    FROM users u
+    WHERE i.id = (SELECT item_id FROM deleted) AND u.id = i.user_id
+    RETURNING i.wear_count, i.wears_since_wash, u.laundry_threshold, i.price_minor, i.currency
+)
+SELECT wear_count, wears_since_wash, laundry_threshold, price_minor, currency
+FROM dropped
+`
+
+type DeleteWearEventParams struct {
+	WearID uuid.UUID `json:"wear_id"`
+	ItemID uuid.UUID `json:"item_id"`
+}
+
+type DeleteWearEventRow struct {
+	WearCount        int32   `json:"wear_count"`
+	WearsSinceWash   int32   `json:"wears_since_wash"`
+	LaundryThreshold int32   `json:"laundry_threshold"`
+	PriceMinor       *int64  `json:"price_minor"`
+	Currency         *string `json:"currency"`
+}
+
+func (q *Queries) DeleteWearEvent(ctx context.Context, arg DeleteWearEventParams) (DeleteWearEventRow, error) {
+	row := q.db.QueryRow(ctx, deleteWearEvent, arg.WearID, arg.ItemID)
+	var i DeleteWearEventRow
+	err := row.Scan(
+		&i.WearCount,
+		&i.WearsSinceWash,
+		&i.LaundryThreshold,
+		&i.PriceMinor,
+		&i.Currency,
+	)
+	return i, err
+}
+
+const listItemWearEvents = `-- name: ListItemWearEvents :many
+SELECT id, user_id, item_id, worn_on, source, notes, created_at
+FROM wear_history
+WHERE item_id = $1::uuid
+ORDER BY worn_on DESC, created_at DESC
+`
+
+func (q *Queries) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]WearHistory, error) {
+	rows, err := q.db.Query(ctx, listItemWearEvents, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WearHistory
+	for rows.Next() {
+		var i WearHistory
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ItemID,
+			&i.WornOn,
+			&i.Source,
+			&i.Notes,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutfitDays = `-- name: ListOutfitDays :many
 SELECT d.worn_on, d.outfit_id, o.name AS outfit_name, d.status
 FROM outfit_days d

@@ -46,7 +46,7 @@ func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.ItemS
 	require.NoError(t, err)
 
 	aiClient := ai.NewAIClient("http://localhost:5800", "llama3.2-vision", "llama3.2", logger)
-	rembgClient := ai.NewRembgClient("http://localhost:5001")
+	rembgClient := ai.NewRembgClient("http://localhost:5001", "u2net")
 	queueStore, err := queue.New(pool)
 	require.NoError(t, err)
 

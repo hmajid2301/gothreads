@@ -52,6 +52,7 @@ func TestLoadConfig(t *testing.T) {
 		require.Equal(t, "127.0.0.1", cfg.Server.Host)
 		require.Equal(t, "debug", cfg.App.LogLevel)
 		require.Equal(t, "http://ai", cfg.AI.BaseURL)
+		require.Equal(t, "u2net", cfg.Rembg.Model)
 	})
 
 	t.Run("fails validation for invalid port", func(t *testing.T) {

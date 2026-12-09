@@ -30,6 +30,7 @@ type Handlers struct {
 	Sharing   *handlers.SharingHandler
 	Settings  *handlers.SettingsHandler
 	Weather   *handlers.WeatherHandler
+	ProductPage *handlers.ProductPageHandler
 	Shared    *handlers.SharedHandler
 	SSEItem   *transport_sse.ItemHandler
 	SSEOutfit *transport_sse.OutfitHandler
@@ -145,6 +146,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	}))
 	authed.HandleFunc("POST /items/upload", s.handlers.Item.UploadAndAnalyze)
 	authed.HandleFunc("POST /items/manual", s.handlers.Item.UploadManual)
+	authed.HandleFunc("POST /items/product-page", s.handlers.ProductPage.FillFromLink)
 	authed.HandleFunc("GET /items/{id}", s.handlers.Item.GetItem)
 	authed.HandleFunc("GET /items/{id}/edit", s.handlers.Item.EditItem)
 	authed.HandleFunc("PUT /items/{id}", s.handlers.Item.UpdateItem)

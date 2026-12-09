@@ -12,12 +12,14 @@ import (
 
 type RembgClient struct {
 	baseURL    string
+	model      string
 	httpClient *http.Client
 }
 
-func NewRembgClient(baseURL string) *RembgClient {
+func NewRembgClient(baseURL, model string) *RembgClient {
 	return &RembgClient{
 		baseURL: baseURL,
+		model:   model,
 		httpClient: &http.Client{
 			Timeout: 60 * time.Second,
 		},
@@ -35,6 +37,10 @@ func (c *RembgClient) RemoveBackground(ctx context.Context, imageData []byte) ([
 
 	if _, err := part.Write(imageData); err != nil {
 		return nil, fmt.Errorf("remove background: %w", err)
+	}
+
+	if err := writer.WriteField("model", c.model); err != nil {
+		return nil, fmt.Errorf("failed to write rembg model field: %w", err)
 	}
 
 	if err := writer.Close(); err != nil {

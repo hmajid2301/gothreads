@@ -1,0 +1,86 @@
+package store_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/store"
+	"gothreads/internal/store/db"
+)
+
+func TestIntegrationExportStore_Export(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	queries := db.New(env.pool)
+	outfits := store.NewOutfitStore(queries)
+	exports := store.NewExportStore(env.pool)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+
+	shirt, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{
+		Name: "Shirt", Category: "Tops", Brand: "Uniqlo", ImageURL: "/images/items/shirt.png",
+		Price: &service.Money{Minor: 2500, Currency: "GBP"},
+	})
+	require.NoError(t, err)
+	coat := createItem(t, ctx, env.items, userID)
+	_, err = env.items.SetItemArchived(ctx, coat.ID, true)
+	require.NoError(t, err)
+
+	work := createOutfitWith(t, ctx, outfits, userID, "Work", shirt.ID, coat.ID)
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
+	require.NoError(t, err)
+	_, err = env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: shirt.ID, WornOn: day.AddDate(0, 0, 1), Source: service.WearSourceManual, Notes: "gym"})
+	require.NoError(t, err)
+	require.NoError(t, store.NewSettingsStore(queries).SetLocation(ctx, userID, &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}))
+
+	strangerID := createUser(t, env.pool)
+	createItem(t, authContext(t.Context(), strangerID), env.items, strangerID)
+
+	got, err := exports.Export(ctx)
+	require.NoError(t, err)
+
+	assert.Equal(t, service.ExportUser{Email: userID.String() + "@test.com", Name: "Test User"}, got.User)
+	assert.Equal(t, service.ExportSettings{LaundryThreshold: 5, Location: &service.ExportLocation{Name: "London", Latitude: 51.5, Longitude: -0.12}}, got.Settings)
+
+	require.Len(t, got.Items, 2)
+	assert.Equal(t, shirt.ID, got.Items[0].ID)
+	assert.Equal(t, &service.ExportMoney{Minor: 2500, Currency: "GBP"}, got.Items[0].Price)
+	assert.Equal(t, &service.ExportImage{Key: "items/shirt.png", URL: "/images/items/shirt.png"}, got.Items[0].Image)
+	assert.Equal(t, 2, got.Items[0].WearCount)
+	assert.Nil(t, got.Items[0].ArchivedAt)
+	assert.Equal(t, coat.ID, got.Items[1].ID)
+	assert.NotNil(t, got.Items[1].ArchivedAt)
+	assert.Nil(t, got.Items[1].Image)
+
+	require.Len(t, got.Outfits, 1)
+	assert.Equal(t, "Work", got.Outfits[0].Name)
+	assert.ElementsMatch(t, []any{shirt.ID, coat.ID}, []any{got.Outfits[0].ItemIDs[0], got.Outfits[0].ItemIDs[1]})
+
+	assert.Equal(t, []service.ExportCalendarDay{{Date: "2026-12-01", OutfitID: work.ID, Status: "worn"}}, got.Calendar)
+
+	require.Len(t, got.WearHistory, 3)
+	last := got.WearHistory[2]
+	assert.Equal(t, service.ExportWear{ItemID: shirt.ID, WornOn: "2026-12-02", Source: "manual", Notes: "gym"}, service.ExportWear{ItemID: last.ItemID, WornOn: last.WornOn, Source: last.Source, Notes: last.Notes})
+}
+
+func TestIntegrationExportStore_ExportEmptyUser(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+
+	got, err := store.NewExportStore(env.pool).Export(authContext(t.Context(), userID))
+	require.NoError(t, err)
+	assert.Equal(t, 5, got.Settings.LaundryThreshold)
+	assert.Nil(t, got.Settings.Location)
+	assert.Empty(t, got.Items)
+	assert.Empty(t, got.Outfits)
+	assert.NotNil(t, got.Items)
+	assert.NotNil(t, got.WearHistory)
+}

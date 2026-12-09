@@ -26,7 +26,10 @@ func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = h.service.UploadAndAnalyzeMany(ctx, user.UserID, service.UploadAndAnalyzeManyInput{Files: files})
+	_, err = h.service.UploadAndAnalyzeMany(ctx, user.UserID, service.UploadAndAnalyzeManyInput{
+		Files:          files,
+		KeepBackground: keepBackground(r),
+	})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to queue upload batch", "error", err)
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Upload failed")
@@ -144,4 +147,8 @@ func (h *ItemHandler) readImageFiles(w http.ResponseWriter, r *http.Request) ([]
 	}
 
 	return files, nil
+}
+
+func keepBackground(r *http.Request) bool {
+	return r.FormValue("remove_background") != "1"
 }

@@ -167,6 +167,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /calendar/days/{date}/worn", s.handlers.Calendar.ConfirmDay)
 
 	authed.HandleFunc("GET /settings", s.handlers.Settings.ShowSettings)
+	authed.HandleFunc("GET /settings/export", s.handlers.Settings.Export)
 	authed.HandleFunc("PUT /settings/location", s.handlers.Settings.SetLocation)
 	authed.HandleFunc("DELETE /settings/location", s.handlers.Settings.ClearLocation)
 	authed.HandleFunc("GET /weather/today", s.handlers.Weather.ShowToday)

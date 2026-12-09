@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 	"time"
 
@@ -83,4 +84,46 @@ func TestE2ECalendar_ClearWornDayRemovesWears(t *testing.T) {
 
 	gotoAndWait(t, page, webappURL+href)
 	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("0 times"))
+}
+
+func TestE2ECalendar_WeekView(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, "calendar-week@example.com")
+
+	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	itemName := "Week Test Shirt " + suffix
+	outfitName := "Week Fit " + suffix
+	createItemViaAPI(t, page, itemName, "Tops")
+	createOutfitViaUI(t, page, outfitName, itemName)
+
+	now := time.Now().UTC()
+	month := time.Date(now.Year(), now.Month()+3, 1, 0, 0, 0, 0, time.UTC)
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, month.Format("2006-01")))
+
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Week", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?view=week&date=%s", month.Format(time.DateOnly))))
+	cells := page.Locator(".grid-cols-7 > div[id^='day-']")
+	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
+
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next week"}).Click())
+	next := month.AddDate(0, 0, 7-((int(month.Weekday())+6)%7))
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?view=week&date=%s", next.Format(time.DateOnly))))
+	waitForAlpine(t, page)
+
+	cellID := fmt.Sprintf("#day-%s", next.Format(time.DateOnly))
+	require.NoError(t, page.Locator(cellID+" button").Click())
+	editor := page.Locator("#day-editor")
+	_, err := editor.Locator("select[name='outfit_id']").SelectOption(playwright.SelectOptionValues{Labels: &[]string{outfitName}})
+	require.NoError(t, err)
+	require.NoError(t, editor.Locator("button[type='submit']").Click())
+
+	cell := page.Locator(cellID)
+	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
+	require.NoError(t, expect.Locator(cell).ToHaveClass(regexp.MustCompile(`min-h-32`)))
+	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
+
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Month", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?month=%s", next.Format("2006-01"))))
+	require.NoError(t, expect.Locator(page.Locator(cellID)).ToContainText(outfitName))
 }

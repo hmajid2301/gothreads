@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -38,6 +39,7 @@ func TestIntegrationJobEnqueuer_EnqueueAnalyzeUpload(t *testing.T) {
 		JobID:             itemUploadID,
 		SourceImageKey:    "items/source.png",
 		SourceContentType: "image/png",
+		KeepBackground:    true,
 	})
 	require.NoError(t, err)
 	require.Positive(t, jobID)
@@ -54,6 +56,7 @@ func TestIntegrationJobEnqueuer_EnqueueAnalyzeUpload(t *testing.T) {
 	require.Equal(t, itemUploadID.String(), envelope.Payload["job_id"])
 	require.Equal(t, "items/source.png", envelope.Payload["source_image_key"])
 	require.Equal(t, "image/png", envelope.Payload["source_content_type"])
+	require.Equal(t, true, envelope.Payload["keep_background"])
 	require.NotContains(t, envelope.Payload, "user_id")
 }
 
@@ -107,6 +110,48 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 	job := fetchProcessorJob(t, ctx, pool, jobID)
 	require.Equal(t, string(db.JobStatusCompleted), job.Status)
 	require.JSONEq(t, mustJSONString(t, map[string]any{"created_item_id": items[0].ID.String()}), string(job.Result))
+}
+
+func TestIntegrationAnalyzeUpload_ProcessKeepBackground(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	queries := db.New(pool)
+	itemStore := appstore.NewItemStore(queries)
+	photoStorage := newIntegrationMemoryPhotoStorage()
+	itemService := service.NewItemService(service.NewItemServiceInput{
+		Logger:  logger,
+		Store:   itemStore,
+		Uploads: appstore.NewItemUploadStore(queries),
+		Images: service.ItemImagePipeline{
+			Storage:           photoStorage,
+			BackgroundRemover: integrationBgRemover{},
+		},
+		AI: service.ItemAI{Analyzer: integrationImageDescriber{}},
+	})
+	processor := &jobprocessors.AnalyzeUpload{Svc: itemService}
+
+	userID := createProcessorUser(t, pool)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+	jobID := createProcessorJob(t, ctx, queries, userID, service.ItemAnalyzeUploadJobKind, "source.png")
+	source := mustCreateProcessorTestPNG(t)
+	require.NoError(t, photoStorage.UploadImage(ctx, userID, source, "items/source.png", "image/png"))
+
+	require.NoError(t, processor.Process(ctx, mustJSON(t, jobpayloads.AnalyzeUploadJob{
+		JobID:          jobID,
+		SourceImageKey: "items/source.png",
+		KeepBackground: true,
+	})))
+
+	items, err := itemStore.ListItems(ctx)
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	key, ok := strings.CutPrefix(items[0].ImageURL, "/images/")
+	require.True(t, ok)
+	data, _, err := photoStorage.GetImage(ctx, key)
+	require.NoError(t, err)
+	require.NotEqual(t, []byte("clean-png"), data)
 }
 
 func TestIntegrationAnalyzeUpload_ProcessInvalidPayload(t *testing.T) {

@@ -99,17 +99,21 @@ func TestUnitCalendarService_ConfirmOutfitDay(t *testing.T) {
 	}
 }
 
-func TestUnitCalendarService_ListMonth(t *testing.T) {
+func TestUnitCalendarService_ListRange(t *testing.T) {
 	t.Parallel()
 
+	from := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2027, 1, 3, 0, 0, 0, 0, time.UTC)
+	days := []service.OutfitDay{{Day: from, OutfitName: "Fit"}}
+
 	tests := []struct {
-		name     string
-		month    time.Time
-		wantFrom time.Time
-		wantTo   time.Time
+		name    string
+		err     error
+		want    []service.OutfitDay
+		wantErr bool
 	}{
-		{name: "mid month", month: time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC), wantFrom: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), wantTo: time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)},
-		{name: "leap february", month: time.Date(2028, 2, 1, 0, 0, 0, 0, time.UTC), wantFrom: time.Date(2028, 2, 1, 0, 0, 0, 0, time.UTC), wantTo: time.Date(2028, 2, 29, 0, 0, 0, 0, time.UTC)},
+		{name: "passes the range through", want: days},
+		{name: "wraps store errors", err: assert.AnError, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -117,10 +121,15 @@ func TestUnitCalendarService_ListMonth(t *testing.T) {
 			t.Parallel()
 
 			store := mocks.NewMockCalendarStore(t)
-			store.EXPECT().ListOutfitDays(mock.Anything, tt.wantFrom, tt.wantTo).Return(nil, nil)
+			store.EXPECT().ListOutfitDays(mock.Anything, from, to).Return(tt.want, tt.err)
 
-			_, err := service.NewCalendarService(store).ListMonth(t.Context(), tt.month)
+			got, err := service.NewCalendarService(store).ListRange(t.Context(), from, to)
+			if tt.wantErr {
+				require.ErrorIs(t, err, tt.err)
+				return
+			}
 			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

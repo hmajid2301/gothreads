@@ -785,6 +785,59 @@ func TestUploadAndAnalyze(t *testing.T) {
 	}
 }
 
+func TestUnitUpload_RemoveBackgroundToggle(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name     string
+		path     string
+		fields   map[string]string
+		wantKeep bool
+	}{
+		{name: "analyse removes when checked", path: "/items/upload", fields: map[string]string{"remove_background": "1"}, wantKeep: false},
+		{name: "analyse keeps when unchecked", path: "/items/upload", wantKeep: true},
+		{name: "quick add removes when checked", path: "/items/manual", fields: map[string]string{"remove_background": "1"}, wantKeep: false},
+		{name: "quick add keeps when unchecked", path: "/items/manual", wantKeep: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+
+			var buf bytes.Buffer
+			writer := multipart.NewWriter(&buf)
+			for k, v := range tt.fields {
+				_ = writer.WriteField(k, v)
+			}
+			part, _ := writer.CreateFormFile("image", "tee.png")
+			_, _ = part.Write(testLargePNGBytes)
+			_ = writer.Close()
+			req := authedRequest(t, http.MethodPost, tt.path, &buf, userID)
+			req.Header.Set("Content-Type", writer.FormDataContentType())
+			w := httptest.NewRecorder()
+
+			if tt.path == "/items/upload" {
+				svc.EXPECT().UploadAndAnalyzeMany(mock.Anything, userID, mock.MatchedBy(func(input service.UploadAndAnalyzeManyInput) bool {
+					return input.KeepBackground == tt.wantKeep
+				})).Return(service.UploadAndAnalyzeManyResult{}, nil)
+				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
+				handler.UploadAndAnalyze(w, req)
+			} else {
+				svc.EXPECT().UploadManual(mock.Anything, userID, mock.MatchedBy(func(input service.UploadManualInput) bool {
+					return input.KeepBackground == tt.wantKeep
+				})).Return(service.Item{ID: uuid.Must(uuid.NewV7()), Name: "tee"}, nil)
+				handler.UploadManual(w, req)
+			}
+
+			assert.Equal(t, http.StatusOK, w.Code)
+		})
+	}
+}
+
 func TestUploadManual(t *testing.T) {
 	t.Parallel()
 

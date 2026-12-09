@@ -1,0 +1,21 @@
+-- name: ExportUser :one
+SELECT email, name, laundry_threshold FROM users WHERE id = app_current_user_id();
+
+-- name: ExportSettings :many
+SELECT location_name, latitude, longitude FROM user_settings;
+
+-- name: ExportItems :many
+SELECT * FROM items ORDER BY created_at, id;
+
+-- name: ExportOutfits :many
+SELECT o.*, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids
+FROM outfits o
+LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
+GROUP BY o.id
+ORDER BY o.created_at, o.id;
+
+-- name: ExportWearHistory :many
+SELECT item_id, worn_on, source, notes, created_at FROM wear_history ORDER BY worn_on, created_at, id;
+
+-- name: ExportOutfitDays :many
+SELECT worn_on, outfit_id, status FROM outfit_days ORDER BY worn_on;

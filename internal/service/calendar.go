@@ -49,9 +49,8 @@ func NewCalendarService(store CalendarStore) *CalendarService {
 	return &CalendarService{store: store}
 }
 
-func (s *CalendarService) ListMonth(ctx context.Context, month time.Time) ([]OutfitDay, error) {
-	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
-	days, err := s.store.ListOutfitDays(ctx, first, first.AddDate(0, 1, -1))
+func (s *CalendarService) ListRange(ctx context.Context, from, to time.Time) ([]OutfitDay, error) {
+	days, err := s.store.ListOutfitDays(ctx, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list outfit days: %w", err)
 	}

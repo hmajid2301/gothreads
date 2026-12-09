@@ -12,6 +12,7 @@ type AnalyzeUploadJob struct {
 	SourceImageKey    string    `json:"source_image_key"`
 	SourceContentType string    `json:"source_content_type,omitempty"`
 	SourceFilename    string    `json:"source_filename,omitempty"`
+	KeepBackground    bool      `json:"keep_background,omitempty"`
 }
 
 type OutfitSuggestJob struct {

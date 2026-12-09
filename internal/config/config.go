@@ -92,7 +92,8 @@ type ProductPage struct {
 }
 
 type Rembg struct {
-	URL string `env:"URL, required"`
+	URL   string `env:"URL, required"`
+	Model string `env:"MODEL, default=u2net"`
 }
 
 func LoadConfig(ctx context.Context) (*Config, error) {

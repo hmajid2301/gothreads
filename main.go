@@ -93,7 +93,7 @@ func mainLogic() error {
 	}
 
 	aiClient := ai.NewAIClient(conf.AI.BaseURL, conf.AI.VisionModel, conf.AI.TextModel, logger)
-	rembgClient := ai.NewRembgClient(conf.Rembg.URL)
+	rembgClient := ai.NewRembgClient(conf.Rembg.URL, conf.Rembg.Model)
 
 	queueStore, err := queue.New(pool)
 	if err != nil {

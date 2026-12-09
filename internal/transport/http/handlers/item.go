@@ -29,7 +29,10 @@ type ItemService interface {
 	CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error)
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	ListItems(ctx context.Context) ([]service.Item, error)
+	ListArchivedItems(ctx context.Context) ([]service.Item, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
+	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
+	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
@@ -57,6 +60,8 @@ type updateItemRequest struct {
 	Price       string `json:"price" validate:"omitempty,max=12"`
 	Currency    string `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
 	SourceURL   string `json:"source_url" validate:"omitempty,http_url,max=2048"`
+	AccessoryType string `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
+	Material      string `json:"material" validate:"max=100"`
 }
 
 type itemResponse struct {
@@ -243,6 +248,8 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			Price:       r.FormValue("price"),
 			Currency:    r.FormValue("currency"),
 			SourceURL:   r.FormValue("source_url"),
+			AccessoryType: r.FormValue("accessory_type"),
+			Material:      strings.TrimSpace(r.FormValue("material")),
 		}
 	}
 
@@ -271,6 +278,8 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		ImageURL:    reqBody.ImageURL,
 		Price:       price,
 		SourceURL:   reqBody.SourceURL,
+		AccessoryType: reqBody.AccessoryType,
+		Material:      reqBody.Material,
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
@@ -317,6 +326,43 @@ func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Redirect", "/wardrobe")
 	response.SuccessWithToast(w, r, "Item deleted")
+}
+
+// ArchiveItem hides the item from the wardrobe, builder, AI and share links.
+func (h *ItemHandler) ArchiveItem(w http.ResponseWriter, r *http.Request) {
+	h.setArchived(w, r, true)
+}
+
+// UnarchiveItem returns an archived item to the wardrobe.
+func (h *ItemHandler) UnarchiveItem(w http.ResponseWriter, r *http.Request) {
+	h.setArchived(w, r, false)
+}
+
+func (h *ItemHandler) setArchived(w http.ResponseWriter, r *http.Request, archived bool) {
+	ctx := r.Context()
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	if _, err := h.service.SetItemArchived(ctx, itemID, archived); err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to set item archived", slog.Any("error", err), slog.Bool("archived", archived))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
+		return
+	}
+
+	msg := "Item restored to your wardrobe"
+	if archived {
+		msg = "Item archived"
+	}
+	w.Header().Set("HX-Refresh", "true")
+	response.SuccessWithToast(w, r, msg)
 }
 
 func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {

@@ -236,6 +236,37 @@ func TestItemService_ListItemsByID(t *testing.T) {
 	})
 }
 
+func TestUnitItemService_UpdateItemAccessoryType(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name     string
+		category string
+		wantType string
+	}{
+		{name: "kept on accessories", category: "Accessories", wantType: "Watch"},
+		{name: "dropped on other categories", category: "Tops", wantType: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _, _, _ := newTestItemService(t)
+			store.EXPECT().UpdateItem(mock.Anything, itemID, service.UpdateItemInput{
+				Name: "Thing", Category: tt.category, AccessoryType: tt.wantType, Material: "Steel",
+			}).Return(service.Item{ID: itemID}, nil)
+
+			_, err := svc.UpdateItem(t.Context(), itemID, service.UpdateItemInput{
+				Name: "Thing", Category: tt.category, AccessoryType: "Watch", Material: "Steel",
+			})
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestItemService_UpdateItem(t *testing.T) {
 	t.Parallel()
 
@@ -774,6 +805,90 @@ var testPNG = []byte{
 	0x10, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x62, 0xfa, 0xcf, 0xc0, 0x00,
 	0x08, 0x00, 0x00, 0xff, 0xff, 0x03, 0x09, 0x01, 0x02, 0x58, 0xb6, 0xd5,
 	0x50, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+}
+
+func TestUnitItemService_ReplaceItemImage(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	oldURL := fmt.Sprintf("/images/items/%s/old.png", userID)
+	isNewKey := mock.MatchedBy(func(key string) bool {
+		return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".png") && !strings.HasSuffix(key, "old.png")
+	})
+	isNewURL := mock.MatchedBy(func(url string) bool { return strings.HasPrefix(url, "/images/items/") && url != oldURL })
+
+	tests := []struct {
+		name    string
+		setup   func(*mocks.MockItemStore, *mocks.MockImageStorage, *mocks.MockBgRemover)
+		wantErr error
+	}{
+		{
+			name: "uploads the cleaned photo and deletes the old one",
+			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, ImageURL: oldURL}, nil).Once()
+				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
+				photos.EXPECT().UploadImage(mock.Anything, userID, []byte("clean"), isNewKey, "image/png").Return(nil)
+				store.EXPECT().SetItemImage(mock.Anything, itemID, isNewURL).Return(oldURL, nil)
+				photos.EXPECT().DeleteImage(mock.Anything, fmt.Sprintf("items/%s/old.png", userID)).Return(nil)
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, ImageURL: "/images/new"}, nil).Once()
+			},
+		},
+		{
+			name: "keeps the original when background removal fails, nothing old to delete",
+			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID}, nil)
+				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return(nil, errors.New("rembg down"))
+				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isNewKey, "image/png").Return(nil)
+				store.EXPECT().SetItemImage(mock.Anything, itemID, isNewURL).Return("", nil)
+			},
+		},
+		{
+			name: "missing item uploads nothing",
+			setup: func(store *mocks.MockItemStore, _ *mocks.MockImageStorage, _ *mocks.MockBgRemover) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{}, service.ErrNotFound)
+			},
+			wantErr: service.ErrItemNotFound,
+		},
+		{
+			name: "store failure removes the new upload",
+			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, ImageURL: oldURL}, nil)
+				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
+				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isNewKey, "image/png").Return(nil)
+				store.EXPECT().SetItemImage(mock.Anything, itemID, isNewURL).Return("", service.ErrNotFound)
+				photos.EXPECT().DeleteImage(mock.Anything, isNewKey).Return(nil)
+			},
+			wantErr: service.ErrItemNotFound,
+		},
+		{
+			name: "failing to delete the old image still succeeds",
+			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, ImageURL: oldURL}, nil)
+				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
+				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isNewKey, "image/png").Return(nil)
+				store.EXPECT().SetItemImage(mock.Anything, itemID, isNewURL).Return(oldURL, nil)
+				photos.EXPECT().DeleteImage(mock.Anything, mock.Anything).Return(errors.New("s3 down"))
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, photos, rembg, _, _ := newTestItemService(t)
+			tt.setup(store, photos, rembg)
+
+			_, err := svc.ReplaceItemImage(t.Context(), userID, itemID, testPNG)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
 }
 
 // testWebP is a 1x1 lossless WebP; the image decoders don't register WebP.

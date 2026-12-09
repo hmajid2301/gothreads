@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -45,8 +46,18 @@ func (s *ItemStore) GetItem(ctx context.Context, itemID uuid.UUID) (service.Item
 	return toItemWithThreshold(row.Item, row.LaundryThreshold), nil
 }
 
+// ListItems returns the caller's active (unarchived) items, newest first.
 func (s *ItemStore) ListItems(ctx context.Context) ([]service.Item, error) {
-	rows, err := s.queries.ListItems(ctx)
+	return s.listItems(ctx, false)
+}
+
+// ListArchivedItems returns the caller's archived items, newest first.
+func (s *ItemStore) ListArchivedItems(ctx context.Context) ([]service.Item, error) {
+	return s.listItems(ctx, true)
+}
+
+func (s *ItemStore) listItems(ctx context.Context, archived bool) ([]service.Item, error) {
+	rows, err := s.queries.ListItems(ctx, archived)
 	if err != nil {
 		return nil, err
 	}
@@ -70,9 +81,27 @@ func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input serv
 		PriceMinor:  priceMinorPtr(input.Price),
 		Currency:    currencyPtr(input.Price),
 		SourceUrl:   firstNonEmptyPtr(input.SourceURL),
+		AccessoryType: firstNonEmptyPtr(input.AccessoryType),
+		Material:      firstNonEmptyPtr(input.Material),
 	})
 	if err != nil {
 		return service.Item{}, mapNotFound(err)
+	}
+	return toItem(item), nil
+}
+
+func (s *ItemStore) SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error) {
+	old, err := s.queries.SetItemImage(ctx, db.SetItemImageParams{ID: itemID, ImageUrl: imageURL})
+	if err != nil {
+		return "", fmt.Errorf("failed to set item image: %w", mapNotFound(err))
+	}
+	return ptrToString(old), nil
+}
+
+func (s *ItemStore) SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error) {
+	item, err := s.queries.SetItemArchived(ctx, db.SetItemArchivedParams{ID: itemID, Archived: archived})
+	if err != nil {
+		return service.Item{}, fmt.Errorf("failed to set item archived: %w", mapNotFound(err))
 	}
 	return toItem(item), nil
 }

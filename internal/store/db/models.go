@@ -167,6 +167,9 @@ type Item struct {
 	PriceMinor     *int64             `json:"price_minor"`
 	Currency       *string            `json:"currency"`
 	SourceUrl      *string            `json:"source_url"`
+	AccessoryType  *string            `json:"accessory_type"`
+	Material       *string            `json:"material"`
+	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
 }
 
 type ItemUpload struct {

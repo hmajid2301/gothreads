@@ -154,6 +154,7 @@ func TestShowWardrobe(t *testing.T) {
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}
 		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
+		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 		itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
 
 		req := authedRequest(t, http.MethodGet, "/wardrobe", nil, userID)
@@ -204,6 +205,7 @@ func TestShowWardrobe(t *testing.T) {
 
 				handler, itemSvc, _ := setupWardrobeTest(t)
 				itemSvc.EXPECT().ListItems(mock.Anything).Return(tt.items, nil)
+				itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 				itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
 
 				w := httptest.NewRecorder()
@@ -235,6 +237,85 @@ func TestShowWardrobe(t *testing.T) {
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
+
+	t.Run("returns 500 on archived list error", func(t *testing.T) {
+		t.Parallel()
+
+		handler, itemSvc, _ := setupWardrobeTest(t)
+		itemSvc.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, assert.AnError)
+
+		w := httptest.NewRecorder()
+		handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+	})
+}
+
+func TestUnitShowWardrobe_Archived(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	active := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Active Tee", Category: "Tops", Price: &service.Money{Minor: 1000, Currency: "GBP"}}}
+	archived := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Old Coat", Category: "Outerwear", Archived: true, Price: &service.Money{Minor: 5000, Currency: "GBP"}}}
+
+	tests := []struct {
+		name     string
+		url      string
+		archived    []service.Item
+		want        []string
+		missing     []string
+		gridMissing []string
+	}{
+		{
+			name: "closet hides archived and links to them", url: "/wardrobe", archived: archived,
+			want:        []string{"Active Tee", "My closet", `href="/wardrobe?archived=1"`, "Show archived (1)", "60.00"},
+			gridMissing: []string{"Old Coat"},
+		},
+		{
+			name: "archived view lists only archived", url: "/wardrobe?archived=1", archived: archived,
+			want:        []string{"Old Coat", "Archived", `href="/wardrobe"`, `aria-current="page"`, "60.00"},
+			missing:     []string{"My closet"},
+			gridMissing: []string{"Active Tee"},
+		},
+		{
+			name: "no archived items hides the chip", url: "/wardrobe",
+			missing: []string{"Show archived"},
+		},
+		{
+			name: "empty archived view", url: "/wardrobe?archived=1",
+			want: []string{"Nothing archived", "Back to closet"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, itemSvc, _ := setupWardrobeTest(t)
+			itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
+			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(tt.archived, nil)
+			itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
+
+			w := httptest.NewRecorder()
+			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
+
+			require.Equal(t, http.StatusOK, w.Code)
+			body := w.Body.String()
+			for _, s := range tt.want {
+				assert.Contains(t, body, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, body, s)
+			}
+			// Stats list every item by design, so check the grid for hidden ones.
+			_, grid, ok := strings.Cut(body, `id="wardrobe-grid"`)
+			require.True(t, ok)
+			for _, s := range tt.gridMissing {
+				assert.NotContains(t, grid, s)
+			}
+		})
+	}
 }
 
 func TestShowHome_RecentItemsContainImageURL(t *testing.T) {
@@ -288,6 +369,7 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 				t.Helper()
 				handler, itemSvc, _ := setupWardrobeTest(t)
 				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
+				itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 				itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
 				w := httptest.NewRecorder()
 				handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))

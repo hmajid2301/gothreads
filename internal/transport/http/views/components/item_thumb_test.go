@@ -55,6 +55,28 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
+			name: "subtitle joins brand and accessory type",
+			modify: func(d *components.ItemThumbData) {
+				d.Category = "Accessories"
+				d.AccessoryType = "Watch"
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, "Uniqlo · Watch")
+			},
+		},
+		{
+			name: "subtitle is the accessory type without a brand",
+			modify: func(d *components.ItemThumbData) {
+				d.Brand = ""
+				d.AccessoryType = "Belt"
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, ">Belt</p>")
+			},
+		},
+		{
 			name: "no overlay gradient",
 			check: func(t *testing.T, html string) {
 				t.Helper()

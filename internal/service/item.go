@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -20,8 +21,16 @@ var (
 type ItemStore interface {
 	CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error)
 	GetItem(ctx context.Context, itemID uuid.UUID) (Item, error)
+	// ListItems returns only active items; ListArchivedItems only archived ones.
 	ListItems(ctx context.Context) ([]Item, error)
+	ListArchivedItems(ctx context.Context) ([]Item, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error)
+	// SetItemImage points the item at imageURL and returns its previous image
+	// URL (empty if none). ErrNotFound when the item is missing or not visible.
+	SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error)
+	// SetItemArchived archives or restores the item. ErrNotFound when the item
+	// is missing or not visible.
+	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
@@ -100,7 +109,15 @@ type Item struct {
 	Laundry     Laundry
 	Price       *Money
 	SourceURL   string
+	// AccessoryType is the subtype of an Accessories item, empty otherwise.
+	AccessoryType string
+	Material      string
+	// Archived items are hidden from the wardrobe, builder, AI and share links.
+	Archived bool
 }
+
+// AccessoryTypes are the subtypes of the Accessories category.
+var AccessoryTypes = []string{"Bag", "Belt", "Hat", "Scarf", "Jewellery", "Watch", "Sunglasses", "Gloves", "Tie", "Socks", "Other"}
 
 // Money is an amount in minor units (pence, cents) of an ISO 4217 currency.
 type Money struct {
@@ -221,6 +238,27 @@ func (s *ItemService) ListItems(ctx context.Context) ([]Item, error) {
 	return items, nil
 }
 
+func (s *ItemService) ListArchivedItems(ctx context.Context) ([]Item, error) {
+	items, err := s.store.ListArchivedItems(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list archived items: %w", err)
+	}
+
+	return items, nil
+}
+
+func (s *ItemService) SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error) {
+	item, err := s.store.SetItemArchived(ctx, itemID, archived)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return Item{}, ErrItemNotFound
+		}
+		return Item{}, fmt.Errorf("failed to set item archived: %w", err)
+	}
+
+	return item, nil
+}
+
 func (s *ItemService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]Item, error) {
 	items := make([]Item, 0, len(itemIDs))
 	for _, itemID := range itemIDs {
@@ -238,18 +276,25 @@ func (s *ItemService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([
 }
 
 type UpdateItemInput struct {
-	Name        string
-	Description string
-	Category    string
-	Brand       string
-	Color       string
-	Size        string
-	ImageURL    string
-	Price       *Money
-	SourceURL   string
+	Name          string
+	Description   string
+	Category      string
+	Brand         string
+	Color         string
+	Size          string
+	ImageURL      string
+	Price         *Money
+	SourceURL     string
+	AccessoryType string
+	Material      string
 }
 
+// UpdateItem replaces the item's details. An accessory type only applies to
+// Accessories, so it is dropped when the item is in another category.
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {
+	if input.Category != "Accessories" {
+		input.AccessoryType = ""
+	}
 	item, err := s.store.UpdateItem(ctx, itemID, input)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -259,6 +304,42 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 	}
 
 	return item, nil
+}
+
+// ReplaceItemImage swaps the item's photo. The new photo goes through the same
+// orientation fix and background removal as uploads (keeping the original if
+// removal fails) under a fresh key, so caches never serve the old image. The
+// old image is deleted afterwards; failing to do so only logs.
+func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (Item, error) {
+	if _, err := s.GetItem(ctx, itemID); err != nil {
+		return Item{}, err
+	}
+
+	oriented, err := imageprocessing.ProcessImage(imageData)
+	if err != nil {
+		oriented = imageData
+	}
+	key, err := s.uploadFinalAnalyzedImage(ctx, userID, oriented)
+	if err != nil {
+		return Item{}, fmt.Errorf("failed to upload replacement image: %w", err)
+	}
+
+	oldURL, err := s.store.SetItemImage(ctx, itemID, imageProxyURL(key))
+	if err != nil {
+		_ = s.photos.DeleteImage(ctx, key)
+		if errors.Is(err, ErrNotFound) {
+			return Item{}, ErrItemNotFound
+		}
+		return Item{}, fmt.Errorf("failed to set item image: %w", err)
+	}
+
+	if oldKey, ok := strings.CutPrefix(oldURL, imageProxyURL("")); ok && oldKey != "" {
+		if err := s.photos.DeleteImage(ctx, oldKey); err != nil {
+			s.logger.WarnContext(ctx, "failed to delete replaced item image", slog.String("key", oldKey), slog.Any("error", err))
+		}
+	}
+
+	return s.GetItem(ctx, itemID)
 }
 
 func (s *ItemService) DeleteItem(ctx context.Context, itemID uuid.UUID) error {

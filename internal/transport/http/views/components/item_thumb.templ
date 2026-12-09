@@ -25,7 +25,9 @@ type ItemThumbData struct {
 	Name     string
 	Category string
 	Brand    string
-	ImageURL string
+	// AccessoryType is shown after the brand on accessories.
+	AccessoryType string
+	ImageURL      string
 	// WearsSinceWash and LaundryThreshold drive the wear sticker; it is hidden
 	// until the item has been worn or when there is no threshold.
 	WearsSinceWash   int
@@ -39,6 +41,7 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 		Name:             item.Name,
 		Category:         item.Category,
 		Brand:            item.Brand,
+		AccessoryType:    item.AccessoryType,
 		ImageURL:         item.ImageURL,
 		WearsSinceWash:   item.Laundry.WearsSinceWash,
 		LaundryThreshold: item.Laundry.Threshold,
@@ -87,13 +90,25 @@ templ ItemThumb(item ItemThumbData, index int) {
 		<div class="flex flex-col items-start gap-2 p-3">
 			<div class="w-full min-w-0">
 				<p class="text-text truncate text-sm font-semibold">{ item.Name }</p>
-				if item.Brand != "" {
-					<p class="text-muted mt-0.5 truncate text-xs">{ item.Brand }</p>
+				if sub := item.subtitle(); sub != "" {
+					<p class="text-muted mt-0.5 truncate text-xs">{ sub }</p>
 				}
 			</div>
 			@ChipCategory(item.Category)
 		</div>
 	</a>
+}
+
+// subtitle is the brand and accessory type, e.g. "Fossil · Watch".
+func (d ItemThumbData) subtitle() string {
+	switch {
+	case d.Brand != "" && d.AccessoryType != "":
+		return d.Brand + " · " + d.AccessoryType
+	case d.Brand != "":
+		return d.Brand
+	default:
+		return d.AccessoryType
+	}
 }
 
 func (d ItemThumbData) href() string {

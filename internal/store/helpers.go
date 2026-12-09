@@ -69,6 +69,9 @@ func toItem(item db.Item) service.Item {
 		Laundry:     service.Laundry{WearsSinceWash: int(item.WearsSinceWash)},
 		Price:       toMoney(item.PriceMinor, item.Currency),
 		SourceURL:   ptrToString(item.SourceUrl),
+		AccessoryType: ptrToString(item.AccessoryType),
+		Material:      ptrToString(item.Material),
+		Archived:      item.ArchivedAt.Valid,
 	}
 }
 

@@ -1,0 +1,107 @@
+package store_test
+
+import (
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+)
+
+func TestIntegrationItemStore_SetItemArchived(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	kept := createItem(t, ctx, env.items, userID)
+	item := createItem(t, ctx, env.items, userID)
+
+	tests := []struct {
+		name         string
+		archived     bool
+		wantActive   int
+		wantArchived int
+	}{
+		{name: "archive hides from active list", archived: true, wantActive: 1, wantArchived: 1},
+		{name: "archive twice is idempotent", archived: true, wantActive: 1, wantArchived: 1},
+		{name: "unarchive restores", archived: false, wantActive: 2, wantArchived: 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := env.items.SetItemArchived(ctx, item.ID, tt.archived)
+			require.NoError(t, err)
+			assert.Equal(t, tt.archived, got.Archived)
+
+			fetched, err := env.items.GetItem(ctx, item.ID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.archived, fetched.Archived)
+
+			active, err := env.items.ListItems(ctx)
+			require.NoError(t, err)
+			assert.Len(t, active, tt.wantActive)
+			assert.Contains(t, itemIDs(active), kept.ID)
+
+			archived, err := env.items.ListArchivedItems(ctx)
+			require.NoError(t, err)
+			assert.Len(t, archived, tt.wantArchived)
+		})
+	}
+}
+
+func TestIntegrationItemStore_SetItemArchivedOtherUser(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	ownerID := createUser(t, env.pool)
+	item := createItem(t, authContext(t.Context(), ownerID), env.items, ownerID)
+
+	strangerCtx := authContext(t.Context(), createUser(t, env.pool))
+	_, err := env.items.SetItemArchived(strangerCtx, item.ID, true)
+	require.ErrorIs(t, err, service.ErrNotFound)
+}
+
+func TestIntegrationShareRLS_HidesArchivedItems(t *testing.T) {
+	t.Parallel()
+
+	env := setupShareRLS(t)
+	env.createLink(t, "live", nil)
+	_, err := env.items.SetItemArchived(env.ownerCtx, env.item.ID, true)
+	require.NoError(t, err)
+
+	ctx := shareContext(t.Context(), "live")
+	items, err := env.items.ListItems(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, items)
+
+	archived, err := env.items.ListArchivedItems(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, archived)
+
+	_, err = env.items.GetItem(ctx, env.item.ID)
+	require.ErrorIs(t, err, service.ErrNotFound)
+
+	// The outfit stays shared, just without the archived item.
+	outfit, err := env.outfits.GetOutfit(ctx, env.outfit.ID)
+	require.NoError(t, err)
+	items, err = env.outfits.GetOutfitItems(ctx, outfit.ID)
+	require.NoError(t, err)
+	assert.Empty(t, items)
+
+	// The owner still sees it inside the outfit.
+	items, err = env.outfits.GetOutfitItems(env.ownerCtx, env.outfit.ID)
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	assert.True(t, items[0].Archived)
+}
+
+func itemIDs(items []service.Item) []uuid.UUID {
+	ids := make([]uuid.UUID, len(items))
+	for i, item := range items {
+		ids[i] = item.ID
+	}
+	return ids
+}

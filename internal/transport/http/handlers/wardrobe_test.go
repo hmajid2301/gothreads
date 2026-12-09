@@ -492,6 +492,26 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 	})
 }
 
+func TestUnitShowWardrobe_RemoveBackgroundCheckbox(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	handler, itemSvc, _ := setupWardrobeTest(t)
+	itemSvc.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+	itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+	itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
+	itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
+
+	w := httptest.NewRecorder()
+	handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
+
+	require.Equal(t, http.StatusOK, w.Code)
+	_, form, ok := strings.Cut(w.Body.String(), `id="upload-form"`)
+	require.True(t, ok)
+	assert.Contains(t, form, `name="remove_background" value="1" checked`)
+	assert.Contains(t, form, "Remove background")
+}
+
 func TestShowHome_RecentItemsContainImageURL(t *testing.T) {
 	t.Parallel()
 

@@ -21,6 +21,7 @@ type EnqueueAnalyzeUploadInput struct {
 	SourceImageKey    string
 	SourceContentType string
 	SourceFilename    string
+	KeepBackground    bool
 }
 
 type ItemJobDispatcher interface {
@@ -32,6 +33,7 @@ type ProcessAnalyzeUploadInput struct {
 	SourceImageKey    string
 	SourceContentType string
 	SourceFilename    string
+	KeepBackground    bool
 }
 
 type ProcessAnalyzeUploadResult struct {
@@ -80,7 +82,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to analyze image: %w", err)
 	}
 
-	finalImageKey, err := s.uploadFinalAnalyzedImage(ctx, userID, orientedBytes)
+	finalImageKey, err := s.uploadFinalAnalyzedImage(ctx, userID, orientedBytes, input.KeepBackground)
 	if err != nil {
 		return ProcessAnalyzeUploadResult{}, err
 	}
@@ -113,15 +115,11 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 	return ProcessAnalyzeUploadResult{Item: item, Analysis: analysis}, nil
 }
 
-func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, userID uuid.UUID, orientedBytes []byte) (string, error) {
-	cleanBytes, err := s.rembg.RemoveBackground(ctx, orientedBytes)
-	if err == nil {
-		cleanKey := fmt.Sprintf("items/%s/%s.png", userID.String(), uuid.Must(uuid.NewV7()).String())
-		if err := s.photos.UploadImage(ctx, userID, cleanBytes, cleanKey, "image/png"); err != nil {
-			return "", fmt.Errorf("failed to upload cleaned image: %w", err)
+func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, userID uuid.UUID, orientedBytes []byte, keepBackground bool) (string, error) {
+	if !keepBackground {
+		if key, ok, err := s.uploadBackgroundRemoved(ctx, userID, orientedBytes); ok || err != nil {
+			return key, err
 		}
-
-		return cleanKey, nil
 	}
 
 	media := imageprocessing.DetectMedia(orientedBytes)
@@ -131,4 +129,18 @@ func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, userID uuid.
 	}
 
 	return finalKey, nil
+}
+
+func (s *ItemService) uploadBackgroundRemoved(ctx context.Context, userID uuid.UUID, orientedBytes []byte) (string, bool, error) {
+	cleanBytes, err := s.rembg.RemoveBackground(ctx, orientedBytes)
+	if err != nil {
+		return "", false, nil
+	}
+
+	cleanKey := fmt.Sprintf("items/%s/%s.png", userID.String(), uuid.Must(uuid.NewV7()).String())
+	if err := s.photos.UploadImage(ctx, userID, cleanBytes, cleanKey, "image/png"); err != nil {
+		return "", false, fmt.Errorf("failed to upload cleaned image: %w", err)
+	}
+
+	return cleanKey, true, nil
 }

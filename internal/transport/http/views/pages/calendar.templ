@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"fmt"
 	"time"
 
 	"gothreads/internal/service"
@@ -8,33 +9,87 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Calendar(month, today time.Time, days []service.OutfitDay) {
+type CalendarView struct {
+	Anchor time.Time
+	Today  time.Time
+	Week   bool
+	Grid   []time.Time
+	Days   []service.OutfitDay
+}
+
+func (v CalendarView) weekLink(day time.Time) string {
+	return fmt.Sprintf("/calendar?view=week&date=%s", day.Format(time.DateOnly))
+}
+
+func (v CalendarView) monthLink(month time.Time) string {
+	return fmt.Sprintf("/calendar?month=%s", month.Format("2006-01"))
+}
+
+func (v CalendarView) monthToggleLink() string {
+	return v.monthLink(v.Anchor)
+}
+
+func (v CalendarView) weekToggleLink() string {
+	if v.Week {
+		return v.weekLink(v.Anchor)
+	}
+	if v.Today.Year() == v.Anchor.Year() && v.Today.Month() == v.Anchor.Month() {
+		return v.weekLink(v.Today)
+	}
+	return v.weekLink(time.Date(v.Anchor.Year(), v.Anchor.Month(), 1, 0, 0, 0, 0, time.UTC))
+}
+
+func (v CalendarView) forecastURL() string {
+	return fmt.Sprintf("/calendar/forecast?from=%s&to=%s", v.Grid[0].Format(time.DateOnly), v.Grid[len(v.Grid)-1].Format(time.DateOnly))
+}
+
+func (v CalendarView) inRange(day time.Time) bool {
+	return v.Week || day.Month() == v.Anchor.Month()
+}
+
+templ Calendar(view CalendarView) {
 	@layouts.Base("Calendar", "calendar") {
-		{{ byDay := outfitsByDay(days) }}
+		{{ byDay := outfitsByDay(view.Days) }}
 		<div>
 			@components.PageHeader("Calendar", "Log what you wore and plan what's next") {
 			}
 			<div class="rounded-card border-border bg-card shadow-card border-3 p-4 md:p-6">
-				<nav class="mb-4 flex items-center justify-between" aria-label="Month">
-					<a href={ templ.SafeURL("/calendar?month=" + month.AddDate(0, -1, 0).Format("2006-01")) } aria-label="Previous month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
-					<h2 class="text-text text-xl font-bold">{ month.Format("January 2006") }</h2>
-					<a href={ templ.SafeURL("/calendar?month=" + month.AddDate(0, 1, 0).Format("2006-01")) } aria-label="Next month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
+				<nav class="mb-4 flex justify-center" aria-label="Calendar view">
+					<div class="border-border bg-card inline-flex gap-1 rounded-full border-2 p-1">
+						@viewToggle("Month", view.monthToggleLink(), !view.Week)
+						@viewToggle("Week", view.weekToggleLink(), view.Week)
+					</div>
 				</nav>
+				if view.Week {
+					<nav class="mb-4 flex items-center justify-between" aria-label="Week">
+						<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, -7))) } aria-label="Previous week" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+						<h2 class="text-text text-center text-xl font-bold">{ WeekTitle(view.Grid) }</h2>
+						<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, 7))) } aria-label="Next week" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
+					</nav>
+				} else {
+					<nav class="mb-4 flex items-center justify-between" aria-label="Month">
+						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, -1, 0))) } aria-label="Previous month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+						<h2 class="text-text text-xl font-bold">{ view.Anchor.Format("January 2006") }</h2>
+						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, 1, 0))) } aria-label="Next month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
+					</nav>
+				}
 				<div class="grid grid-cols-7 gap-1.5 md:gap-2">
 					for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
 						<div class="text-muted text-center text-xs font-semibold tracking-wider uppercase">{ wd }</div>
 					}
-					for _, d := range MonthGrid(month) {
+					for _, d := range view.Grid {
+						{{ in := DayCellInput{Day: d, Today: view.Today, InMonth: view.inRange(d), Week: view.Week} }}
 						if od, ok := byDay[d.Format(time.DateOnly)]; ok {
-							@DayCell(d, today, &od, d.Month() == month.Month(), false)
+							{{ in.OutfitDay = &od }}
+							@DayCell(in)
 						} else {
-							@DayCell(d, today, nil, d.Month() == month.Month(), false)
+							@DayCell(in)
 						}
 					}
 				</div>
 			</div>
 			<div
-				hx-get={ "/calendar/forecast?month=" + month.Format("2006-01") }
+				hx-get={ view.forecastURL() }
 				hx-trigger="load, calendar-day-changed from:body"
 				hx-swap="none"
 			></div>
@@ -43,17 +98,49 @@ templ Calendar(month, today time.Time, days []service.OutfitDay) {
 	}
 }
 
-templ DayCell(day, today time.Time, od *service.OutfitDay, inMonth, oob bool) {
+templ viewToggle(label, href string, active bool) {
+	<a
+		href={ templ.SafeURL(href) }
+		if active {
+			aria-current="page"
+		}
+		class={
+			"rounded-full px-4 py-1.5 text-sm font-semibold transition-all duration-150",
+			templ.KV("bg-text text-canvas shadow-sm", active),
+			templ.KV("text-text hover:bg-surface", !active),
+		}
+	>{ label }</a>
+}
+
+type DayCellInput struct {
+	Day       time.Time
+	Today     time.Time
+	OutfitDay *service.OutfitDay
+	InMonth   bool
+	OOB       bool
+	Week      bool
+}
+
+func dayURL(day time.Time, suffix string, week bool) string {
+	u := fmt.Sprintf("/calendar/days/%s%s", day.Format(time.DateOnly), suffix)
+	if week {
+		return fmt.Sprintf("%s?view=week", u)
+	}
+	return u
+}
+
+templ DayCell(in DayCellInput) {
+	{{ day, today, od := in.Day, in.Today, in.OutfitDay }}
 	<div
 		id={ "day-" + day.Format(time.DateOnly) }
-		if oob {
+		if in.OOB {
 			hx-swap-oob="true"
 		}
-		class={ "min-h-16 md:min-h-24", templ.KV("opacity-40", !inMonth) }
+		class={ templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("min-h-32 md:min-h-40", in.Week), templ.KV("opacity-40", !in.InMonth) }
 	>
 		<button
 			type="button"
-			hx-get={ "/calendar/days/" + day.Format(time.DateOnly) + "/edit" }
+			hx-get={ dayURL(day, "/edit", in.Week) }
 			hx-target="#day-editor"
 			hx-swap="innerHTML show:#day-editor:top"
 			aria-label={ "Edit " + day.Format("Monday 2 January") }
@@ -70,14 +157,14 @@ templ DayCell(day, today time.Time, od *service.OutfitDay, inMonth, oob bool) {
 				<span class={ "font-bold", templ.KV("text-text", !day.After(today)), templ.KV("text-muted", day.After(today)) }>{ day.Format("2") }</span>
 			} else if od.Status == service.OutfitDayPlanned {
 				<span class="text-text font-bold">{ day.Format("2") }</span>
-				<span class="text-muted line-clamp-2 mt-1 block font-semibold">{ od.OutfitName }</span>
+				<span class={ "text-muted mt-1 block font-semibold", templ.KV("line-clamp-2", !in.Week) }>{ od.OutfitName }</span>
 				<span class="mt-auto flex w-full flex-wrap items-center justify-between gap-1">
 					<span class="text-muted hidden text-xs italic md:inline">Planned</span>
 					@ForecastBadge(day, nil, false)
 				</span>
 			} else {
 				<span class="text-ink font-bold">{ day.Format("2") }</span>
-				<span class="text-ink line-clamp-2 mt-1 block font-semibold">{ od.OutfitName }</span>
+				<span class={ "text-ink mt-1 block font-semibold", templ.KV("line-clamp-2", !in.Week) }>{ od.OutfitName }</span>
 			}
 		</button>
 	</div>
@@ -105,6 +192,7 @@ templ ForecastBadges(days []service.OutfitDay, forecast map[string]service.Weath
 }
 
 type DayEditorInput struct {
+	Week       bool
 	Day        time.Time
 	WornCutoff time.Time
 	Outfits    []service.Outfit
@@ -126,7 +214,7 @@ templ DayEditor(in DayEditorInput) {
 				<p class="text-ink text-sm font-medium">You planned { current.OutfitName }. Did you wear it?</p>
 				<button
 					type="button"
-					hx-post={ "/calendar/days/" + day.Format(time.DateOnly) + "/worn" }
+					hx-post={ dayURL(day, "/worn", in.Week) }
 					hx-swap="none"
 					@htmx:after-request="if ($event.detail.successful) open = false"
 					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
@@ -140,7 +228,7 @@ templ DayEditor(in DayEditorInput) {
 			@components.ButtonLink("Build an Outfit", "/outfits/new")
 		} else {
 			<form
-				hx-put={ "/calendar/days/" + day.Format(time.DateOnly) }
+				hx-put={ dayURL(day, "", in.Week) }
 				hx-swap="none"
 				@htmx:after-request="if ($event.detail.successful) open = false"
 				class="flex flex-wrap items-end gap-3"
@@ -169,7 +257,7 @@ templ DayEditor(in DayEditorInput) {
 				if current != nil {
 					<button
 						type="button"
-						hx-delete={ "/calendar/days/" + day.Format(time.DateOnly) }
+						hx-delete={ dayURL(day, "", in.Week) }
 						hx-swap="none"
 						@htmx:after-request="if ($event.detail.successful) open = false"
 						class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
@@ -201,6 +289,28 @@ func MonthGrid(month time.Time) []time.Time {
 		days = append(days, d)
 	}
 	return days
+}
+
+func WeekGrid(day time.Time) []time.Time {
+	start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)
+	start = start.AddDate(0, 0, -((int(start.Weekday()) + 6) % 7))
+	days := make([]time.Time, 7)
+	for i := range days {
+		days[i] = start.AddDate(0, 0, i)
+	}
+	return days
+}
+
+func WeekTitle(week []time.Time) string {
+	first, last := week[0], week[len(week)-1]
+	switch {
+	case first.Year() != last.Year():
+		return fmt.Sprintf("%s – %s", first.Format("2 January 2006"), last.Format("2 January 2006"))
+	case first.Month() != last.Month():
+		return fmt.Sprintf("%s – %s", first.Format("2 January"), last.Format("2 January 2006"))
+	default:
+		return fmt.Sprintf("%d – %s", first.Day(), last.Format("2 January 2006"))
+	}
 }
 
 func outfitsByDay(days []service.OutfitDay) map[string]service.OutfitDay {

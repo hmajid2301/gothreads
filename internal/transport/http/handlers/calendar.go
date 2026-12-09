@@ -27,6 +27,18 @@ type CalendarService interface {
 	ClearOutfitDay(ctx context.Context, day time.Time) error
 }
 
+// calendarDayChanged tells the calendar page to reload its forecast badges.
+const calendarDayChanged = "calendar-day-changed"
+
+// forecastWindowDays is how many days ahead the weather forecast reaches.
+const forecastWindowDays = 7
+
+// CalendarForecaster gives the coming week's weather keyed by date; empty when
+// no location is saved or the forecast is unavailable.
+type CalendarForecaster interface {
+	Forecast(ctx context.Context) (map[string]service.Weather, error)
+}
+
 type setOutfitDayRequest struct {
 	OutfitID string `json:"outfit_id" validate:"required,uuid"`
 }
@@ -35,25 +47,34 @@ type CalendarHandler struct {
 	logger   *slog.Logger
 	calendar CalendarService
 	outfits  OutfitLister
+	weather  CalendarForecaster
 	validate *validator.Validate
 }
 
-func NewCalendarHandler(logger *slog.Logger, calendar CalendarService, outfits OutfitLister) *CalendarHandler {
-	return &CalendarHandler{logger: logger, calendar: calendar, outfits: outfits, validate: validator.New()}
+type NewCalendarHandlerInput struct {
+	Logger   *slog.Logger
+	Calendar CalendarService
+	Outfits  OutfitLister
+	Weather  CalendarForecaster
+}
+
+func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
+	return &CalendarHandler{
+		logger:   input.Logger,
+		calendar: input.Calendar,
+		outfits:  input.Outfits,
+		weather:  input.Weather,
+		validate: validator.New(),
+	}
 }
 
 func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	today := h.today()
 
-	month := today
-	if m := r.URL.Query().Get("month"); m != "" {
-		parsed, err := time.Parse("2006-01", m)
-		if err != nil {
-			http.Error(w, "Invalid month", http.StatusBadRequest)
-			return
-		}
-		month = parsed
+	month, ok := h.parseMonth(w, r, today)
+	if !ok {
+		return
 	}
 
 	days, err := h.calendar.ListMonth(ctx, month)
@@ -86,7 +107,37 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.DayEditor(day, h.wornCutoff(), outfits, current)).ServeHTTP(w, r)
+	templ.Handler(pages.DayEditor(pages.DayEditorInput{
+		Day:        day,
+		WornCutoff: h.wornCutoff(),
+		Outfits:    outfits,
+		Current:    current,
+		Forecast:   h.dayForecast(ctx, day),
+	})).ServeHTTP(w, r)
+}
+
+// ShowForecast renders forecast badges for the month's planned days inside the
+// forecast window, as out-of-band swaps into their cells. It always responds
+// 200: a missing location or failed forecast just means no badges.
+func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	month, ok := h.parseMonth(w, r, h.today())
+	if !ok {
+		return
+	}
+
+	days, err := h.calendar.ListMonth(ctx, month)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list calendar month for forecast", slog.Any("error", err))
+		return
+	}
+	forecast, err := h.weather.Forecast(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get calendar forecast", slog.Any("error", err))
+		return
+	}
+
+	templ.Handler(pages.ForecastBadges(days, forecast)).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
@@ -118,6 +169,7 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
 		pages.DayCell(day, h.today(), &od, true, true),
 		components.Toast(setDayToast(od), components.ToastSuccess),
@@ -146,6 +198,7 @@ func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
 		pages.DayCell(day, h.today(), &od, true, true),
 		components.Toast(setDayToast(od), components.ToastSuccess),
@@ -165,6 +218,7 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
 		pages.DayCell(day, h.today(), nil, true, true),
 		components.Toast("Day cleared", components.ToastSuccess),
@@ -176,6 +230,39 @@ func setDayToast(od service.OutfitDay) string {
 		return fmt.Sprintf("Planned %s", od.OutfitName)
 	}
 	return fmt.Sprintf("Logged %s as worn", od.OutfitName)
+}
+
+// dayForecast is the forecast for day, or nil when the day is outside the
+// forecast window or the forecast can't be had.
+func (h *CalendarHandler) dayForecast(ctx context.Context, day time.Time) *service.Weather {
+	// The forecast covers a week from the location's local today, which is
+	// within a day of the server's UTC today.
+	today := h.today()
+	if day.Before(today.AddDate(0, 0, -1)) || day.After(today.AddDate(0, 0, forecastWindowDays)) {
+		return nil
+	}
+	forecast, err := h.weather.Forecast(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get calendar forecast", slog.Any("error", err))
+		return nil
+	}
+	if w, ok := forecast[day.Format(time.DateOnly)]; ok {
+		return &w
+	}
+	return nil
+}
+
+func (h *CalendarHandler) parseMonth(w http.ResponseWriter, r *http.Request, fallback time.Time) (time.Time, bool) {
+	m := r.URL.Query().Get("month")
+	if m == "" {
+		return fallback, true
+	}
+	month, err := time.Parse("2006-01", m)
+	if err != nil {
+		http.Error(w, "Invalid month", http.StatusBadRequest)
+		return time.Time{}, false
+	}
+	return month, true
 }
 
 func (h *CalendarHandler) parseDay(w http.ResponseWriter, r *http.Request) (time.Time, bool) {

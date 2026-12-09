@@ -174,7 +174,12 @@ func mainLogic() error {
 		Wardrobe:  handlers.NewWardrobeHandler(logger, itemService, outfitService),
 		Outfit:    handlers.NewOutfitHandler(logger, outfitService),
 		Wear:      handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
-		Calendar:  handlers.NewCalendarHandler(logger, service.NewCalendarService(wearStore), outfitService),
+		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
+			Logger:   logger,
+			Calendar: service.NewCalendarService(wearStore),
+			Outfits:  outfitService,
+			Weather:  weatherService,
+		}),
 		Sharing:   handlers.NewSharingHandler(logger, shareService),
 		Settings:  handlers.NewSettingsHandler(logger, settingsService),
 		Weather:   handlers.NewWeatherHandler(logger, weatherService),

@@ -189,9 +189,15 @@ func setupSmockerMocks(t *testing.T, path string) {
 
 	body, err := os.ReadFile(testdataPath("..", path))
 	require.NoError(t, err)
+	registerSmockerMocks(t, string(body))
+}
+
+// registerSmockerMocks replaces all smocker mocks with the given YAML.
+func registerSmockerMocks(t *testing.T, yaml string) {
+	t.Helper()
 
 	url := fmt.Sprintf("%s/mocks?reset=true", smockerAdminURL())
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, strings.NewReader(string(body)))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, strings.NewReader(yaml))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/x-yaml")
 

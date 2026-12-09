@@ -47,23 +47,25 @@ func (_m *MockForecaster) EXPECT() *MockForecaster_Expecter {
 	return &MockForecaster_Expecter{mock: &_m.Mock}
 }
 
-// Today provides a mock function for the type MockForecaster
-func (_mock *MockForecaster) Today(ctx context.Context, lat float64, lon float64) (service.Weather, error) {
+// Forecast provides a mock function for the type MockForecaster
+func (_mock *MockForecaster) Forecast(ctx context.Context, lat float64, lon float64) ([]service.DayWeather, error) {
 	ret := _mock.Called(ctx, lat, lon)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Today")
+		panic("no return value specified for Forecast")
 	}
 
-	var r0 service.Weather
+	var r0 []service.DayWeather
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, float64, float64) (service.Weather, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, float64, float64) ([]service.DayWeather, error)); ok {
 		return returnFunc(ctx, lat, lon)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, float64, float64) service.Weather); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, float64, float64) []service.DayWeather); ok {
 		r0 = returnFunc(ctx, lat, lon)
 	} else {
-		r0 = ret.Get(0).(service.Weather)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.DayWeather)
+		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, float64, float64) error); ok {
 		r1 = returnFunc(ctx, lat, lon)
@@ -73,20 +75,20 @@ func (_mock *MockForecaster) Today(ctx context.Context, lat float64, lon float64
 	return r0, r1
 }
 
-// MockForecaster_Today_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Today'
-type MockForecaster_Today_Call struct {
+// MockForecaster_Forecast_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Forecast'
+type MockForecaster_Forecast_Call struct {
 	*mock.Call
 }
 
-// Today is a helper method to define mock.On call
+// Forecast is a helper method to define mock.On call
 //   - ctx context.Context
 //   - lat float64
 //   - lon float64
-func (_e *MockForecaster_Expecter) Today(ctx any, lat any, lon any) *MockForecaster_Today_Call {
-	return &MockForecaster_Today_Call{Call: _e.mock.On("Today", ctx, lat, lon)}
+func (_e *MockForecaster_Expecter) Forecast(ctx any, lat any, lon any) *MockForecaster_Forecast_Call {
+	return &MockForecaster_Forecast_Call{Call: _e.mock.On("Forecast", ctx, lat, lon)}
 }
 
-func (_c *MockForecaster_Today_Call) Run(run func(ctx context.Context, lat float64, lon float64)) *MockForecaster_Today_Call {
+func (_c *MockForecaster_Forecast_Call) Run(run func(ctx context.Context, lat float64, lon float64)) *MockForecaster_Forecast_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -109,12 +111,12 @@ func (_c *MockForecaster_Today_Call) Run(run func(ctx context.Context, lat float
 	return _c
 }
 
-func (_c *MockForecaster_Today_Call) Return(weather service.Weather, err error) *MockForecaster_Today_Call {
-	_c.Call.Return(weather, err)
+func (_c *MockForecaster_Forecast_Call) Return(dayWeathers []service.DayWeather, err error) *MockForecaster_Forecast_Call {
+	_c.Call.Return(dayWeathers, err)
 	return _c
 }
 
-func (_c *MockForecaster_Today_Call) RunAndReturn(run func(ctx context.Context, lat float64, lon float64) (service.Weather, error)) *MockForecaster_Today_Call {
+func (_c *MockForecaster_Forecast_Call) RunAndReturn(run func(ctx context.Context, lat float64, lon float64) ([]service.DayWeather, error)) *MockForecaster_Forecast_Call {
 	_c.Call.Return(run)
 	return _c
 }

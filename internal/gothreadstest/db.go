@@ -32,19 +32,13 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 	templateMu.Lock()
 	defer templateMu.Unlock()
 
-	originalWd, _ := os.Getwd()
 	projectRoot := findProjectRoot(t)
 	if projectRoot == "" {
 		t.Fatal("could not find project root")
 	}
 
-	if err := os.Chdir(projectRoot); err != nil {
-		t.Fatalf("failed to change to project root: %v", err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(originalWd) })
-
 	migrationsPath := "internal/store/db/sqlc/migrations"
-	if _, err := os.Stat(migrationsPath); os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(projectRoot, migrationsPath)); os.IsNotExist(err) {
 		t.Fatalf("migrations directory not found: %s", migrationsPath)
 	}
 
@@ -57,7 +51,7 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 
 	cfg := pgTestDBConfig(t, conf.DB)
 
-	sqlDB := pgtestdb.New(t, cfg, goosemigrator.New(migrationsPath))
+	sqlDB := pgtestdb.New(t, cfg, goosemigrator.New(migrationsPath, goosemigrator.WithFS(os.DirFS(projectRoot))))
 
 	pgxConfig, err := pgxpool.ParseConfig(buildConnectionURL(sqlDB, cfg))
 	if err != nil {

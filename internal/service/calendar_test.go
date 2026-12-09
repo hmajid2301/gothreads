@@ -57,6 +57,48 @@ func TestUnitCalendarService_SetOutfitDay(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarService_ConfirmOutfitDay(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	storeErr := errors.New("boom")
+
+	tests := []struct {
+		name      string
+		day       time.Time
+		callStore bool
+		storeErr  error
+		wantErr   error
+	}{
+		{name: "today", day: today, callStore: true},
+		{name: "past day", day: today.AddDate(0, 0, -3), callStore: true},
+		{name: "future day rejected", day: today.AddDate(0, 0, 1), wantErr: service.ErrFutureDay},
+		{name: "store not found maps to day not found", day: today, callStore: true, storeErr: service.ErrNotFound, wantErr: service.ErrOutfitDayNotFound},
+		{name: "wraps other store errors", day: today, callStore: true, storeErr: storeErr, wantErr: storeErr},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockCalendarStore(t)
+			want := service.OutfitDay{Day: tt.day, OutfitName: "Work", Status: service.OutfitDayWorn}
+			if tt.callStore {
+				store.EXPECT().ConfirmOutfitDay(mock.Anything, tt.day).Return(want, tt.storeErr)
+			}
+
+			got, err := service.NewCalendarService(store).ConfirmOutfitDay(t.Context(), tt.day, today)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
 func TestUnitCalendarService_ListMonth(t *testing.T) {
 	t.Parallel()
 

@@ -78,10 +78,26 @@ templ DayCell(day, today time.Time, od *service.OutfitDay, inMonth, oob bool) {
 	</div>
 }
 
-// DayEditor picks the outfit worn (or, for a future day, planned) on a day, or clears it.
-templ DayEditor(day time.Time, planning bool, outfits []service.Outfit, current *service.OutfitDay) {
+// DayEditor picks the outfit worn (or, after wornCutoff, planned) on a day, or
+// clears it. A planned day that has arrived offers "Wore it".
+templ DayEditor(day, wornCutoff time.Time, outfits []service.Outfit, current *service.OutfitDay) {
+	{{ planning := day.After(wornCutoff) }}
 	<div x-data="{ open: true }" x-show="open" x-cloak class="rounded-card border-border bg-card shadow-card border-3 p-5">
 		<h3 class="text-text mb-4 text-lg font-bold">{ day.Format("Monday 2 January") }</h3>
+		if current != nil && current.Status == service.OutfitDayPlanned && !planning {
+			<div class="border-border bg-highlight mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-3">
+				<p class="text-ink text-sm font-medium">You planned { current.OutfitName }. Did you wear it?</p>
+				<button
+					type="button"
+					hx-post={ "/calendar/days/" + day.Format(time.DateOnly) + "/worn" }
+					hx-swap="none"
+					@htmx:after-request="if ($event.detail.successful) open = false"
+					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
+				>
+					Wore it
+				</button>
+			</div>
+		}
 		if len(outfits) == 0 {
 			<p class="text-muted mb-4 text-sm">You have no outfits yet.</p>
 			@components.ButtonLink("Build an Outfit", "/outfits/new")

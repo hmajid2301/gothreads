@@ -157,6 +157,81 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarHandler_ConfirmDay(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name       string
+		date       string
+		setupMock  func(*mocks.MockCalendarService)
+		wantStatus int
+		wantInBody []string
+	}{
+		{
+			name: "marks planned day worn",
+			date: "2026-12-01",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ConfirmOutfitDay(mock.Anything, day, mock.Anything).
+					Return(service.OutfitDay{Day: day, OutfitName: "Office Fit", Status: service.OutfitDayWorn}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="day-2026-12-01"`, `hx-swap-oob="true"`, "bg-secondary", "Logged Office Fit as worn"},
+		},
+		{
+			name: "future day",
+			date: "2026-12-01",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ConfirmOutfitDay(mock.Anything, day, mock.Anything).Return(service.OutfitDay{}, service.ErrFutureDay)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"future day"},
+		},
+		{
+			name: "no planned outfit",
+			date: "2026-12-01",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ConfirmOutfitDay(mock.Anything, day, mock.Anything).Return(service.OutfitDay{}, service.ErrOutfitDayNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"No planned outfit"},
+		},
+		{
+			name: "service error",
+			date: "2026-12-01",
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ConfirmOutfitDay(mock.Anything, day, mock.Anything).Return(service.OutfitDay{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Failed to save day"},
+		},
+		{name: "invalid date", date: "nope", wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid date"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, _ := setupCalendarTest(t)
+			if tt.setupMock != nil {
+				tt.setupMock(cal)
+			}
+
+			req := authedRequest(t, http.MethodPost, "/calendar/days/"+tt.date+"/worn", nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("date", tt.date)
+			w := httptest.NewRecorder()
+
+			handler.ConfirmDay(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func TestUnitCalendarHandler_ClearDay(t *testing.T) {
 	t.Parallel()
 
@@ -240,14 +315,37 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			notInBody:  []string{"Outfit worn"},
 		},
 		{
+			name: "past planned day offers wore it",
+			date: "2026-12-01",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
+				cal.EXPECT().GetDay(mock.Anything, day).Return(&service.OutfitDay{Day: day, OutfitID: workID, OutfitName: "Work", Status: service.OutfitDayPlanned}, nil)
+				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"You planned Work", `hx-post="/calendar/days/2026-12-01/worn"`, "Wore it", "Clear"},
+		},
+		{
+			name: "future planned day has no wore it",
+			date: "2030-01-01",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
+				future := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+				cal.EXPECT().GetDay(mock.Anything, future).Return(&service.OutfitDay{Day: future, OutfitID: workID, OutfitName: "Work", Status: service.OutfitDayPlanned}, nil)
+				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Outfit planned", "Clear"},
+			notInBody:  []string{"Wore it", "/worn"},
+		},
+		{
 			name: "assigned day preselects outfit and offers clear",
 			date: "2026-12-01",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
-				cal.EXPECT().GetDay(mock.Anything, day).Return(&service.OutfitDay{Day: day, OutfitID: workID, OutfitName: "Work"}, nil)
+				cal.EXPECT().GetDay(mock.Anything, day).Return(&service.OutfitDay{Day: day, OutfitID: workID, OutfitName: "Work", Status: service.OutfitDayWorn}, nil)
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}, {ID: uuid.Must(uuid.NewV7()), Name: "Gym"}}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Tuesday 1 December", `value="` + workID.String() + `" selected`, "Gym", "Clear", "Outfit worn"},
+			notInBody:  []string{"Wore it"},
 		},
 		{
 			name: "empty day has no clear button",

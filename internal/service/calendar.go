@@ -9,6 +9,11 @@ import (
 	"github.com/gofrs/uuid/v5"
 )
 
+var (
+	ErrFutureDay         = errors.New("day is in the future")
+	ErrOutfitDayNotFound = errors.New("no planned outfit for day")
+)
+
 // OutfitDayStatus says whether a day's outfit was worn or is only planned.
 type OutfitDayStatus string
 
@@ -34,6 +39,7 @@ type SetOutfitDayParams struct {
 type CalendarStore interface {
 	ListOutfitDays(ctx context.Context, from, to time.Time) ([]OutfitDay, error)
 	SetOutfitDay(ctx context.Context, params SetOutfitDayParams) (OutfitDay, error)
+	ConfirmOutfitDay(ctx context.Context, day time.Time) (OutfitDay, error)
 	ClearOutfitDay(ctx context.Context, day time.Time) error
 }
 
@@ -81,6 +87,23 @@ func (s *CalendarService) SetOutfitDay(ctx context.Context, day, today time.Time
 			return OutfitDay{}, ErrOutfitNotFound
 		}
 		return OutfitDay{}, fmt.Errorf("failed to set outfit day: %w", err)
+	}
+	return od, nil
+}
+
+// ConfirmOutfitDay marks a planned day as worn ("Wore it") and logs a calendar
+// wear for each of its items, exactly once. today is the user's local date;
+// a day after it can't have been worn yet.
+func (s *CalendarService) ConfirmOutfitDay(ctx context.Context, day, today time.Time) (OutfitDay, error) {
+	if day.After(today) {
+		return OutfitDay{}, ErrFutureDay
+	}
+	od, err := s.store.ConfirmOutfitDay(ctx, day)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return OutfitDay{}, ErrOutfitDayNotFound
+		}
+		return OutfitDay{}, fmt.Errorf("failed to confirm outfit day: %w", err)
 	}
 	return od, nil
 }

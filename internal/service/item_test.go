@@ -648,7 +648,7 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 func TestItemService_UploadManual(t *testing.T) {
 	t.Parallel()
 
-	t.Run("should upload manual item with image successfully", func(t *testing.T) {
+	t.Run("should point the item at the background-removed image", func(t *testing.T) {
 		t.Parallel()
 
 		ctx := t.Context()
@@ -670,9 +670,14 @@ func TestItemService_UploadManual(t *testing.T) {
 
 		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 
-		photos.EXPECT().DeleteImage(mock.Anything, mock.Anything).Return(nil).Maybe()
+		cleanURL := fmt.Sprintf("/images/items/%s/%s.png", userID.String(), itemID.String())
+		// WebP can't be decoded for re-encoding, so the raw upload keeps a .webp
+		// key; once rembg's PNG replaces it, the item must point at the PNG.
+		photos.EXPECT().DeleteImage(mock.Anything, mock.MatchedBy(func(key string) bool { return strings.HasSuffix(key, ".webp") })).Return(nil)
 
-		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).Return(service.Item{
+		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(input service.UpdateItemInput) bool {
+			return input.ImageURL == cleanURL
+		})).Return(service.Item{
 			ID:       itemID,
 			UserID:   userID,
 			Name:     "Blue Jeans",
@@ -683,12 +688,12 @@ func TestItemService_UploadManual(t *testing.T) {
 		result, err := svc.UploadManual(ctx, userID, service.UploadManualInput{
 			Name:      "Blue Jeans",
 			Category:  "Bottoms",
-			ImageData: testPNG,
+			ImageData: testWebP,
 		})
 
 		require.NoError(t, err)
 		assert.Equal(t, "Blue Jeans", result.Name)
-		assert.Contains(t, result.ImageURL, "/images/")
+		assert.Equal(t, cleanURL, result.ImageURL)
 	})
 
 	t.Run("should create item with empty imageURL when upload fails", func(t *testing.T) {
@@ -769,6 +774,12 @@ var testPNG = []byte{
 	0x10, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x62, 0xfa, 0xcf, 0xc0, 0x00,
 	0x08, 0x00, 0x00, 0xff, 0xff, 0x03, 0x09, 0x01, 0x02, 0x58, 0xb6, 0xd5,
 	0x50, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+}
+
+// testWebP is a 1x1 lossless WebP; the image decoders don't register WebP.
+var testWebP = []byte{
+	0x52, 0x49, 0x46, 0x46, 0x1a, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c,
+	0x0d, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00, 0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 0x07, 0x00,
 }
 
 func newTestItemService(t *testing.T) (

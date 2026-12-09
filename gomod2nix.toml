@@ -269,6 +269,10 @@ schema = 3
     version = 'v0.22.0'
     hash = 'sha256-QjwVBAVdFojrov/JZFisBz+z1aqnylQKL3nDX2AeF24='
 
+  [mod.'golang.org/x/net']
+    version = 'v0.62.0'
+    hash = 'sha256-BX+i/MyhVigz/sDRJNGydfkimaeAHAFtrRN//eXuZFY='
+
   [mod.'golang.org/x/oauth2']
     version = 'v0.36.0'
     hash = 'sha256-evS7WkMrpgonmTcqtWFpC5rSKZN8O+vnAhNUs1MS9kw='

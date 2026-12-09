@@ -1,10 +1,13 @@
 -- name: CreateOutfit :one
-INSERT INTO outfits (user_id, name, description)
-VALUES ($1, $2, $3)
+INSERT INTO outfits (user_id, name, description, occasion)
+VALUES (@user_id, @name, @description, sqlc.narg(occasion))
 RETURNING *;
 
 -- name: ListOutfits :many
-SELECT * FROM outfits ORDER BY created_at DESC;
+-- A null occasion lists every outfit.
+SELECT * FROM outfits
+WHERE sqlc.narg(occasion)::text IS NULL OR occasion = sqlc.narg(occasion)::text
+ORDER BY created_at DESC;
 
 -- name: GetOutfit :one
 SELECT * FROM outfits WHERE id = $1;
@@ -23,7 +26,7 @@ SELECT i.* FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfi
 -- only touch the outfit the UPDATE matched, so RLS on outfits guards them.
 WITH updated AS (
     UPDATE outfits
-    SET name = @name, description = @description, updated_at = now()
+    SET name = @name, description = @description, occasion = sqlc.narg(occasion), updated_at = now()
     WHERE id = @id
     RETURNING *
 ), removed AS (

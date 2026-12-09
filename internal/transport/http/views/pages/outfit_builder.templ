@@ -34,7 +34,7 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 				</div>
 				@components.Card() {
 					<h2 class="text-text mb-1 text-lg font-semibold">Details</h2>
-					<p class="text-muted mb-4 text-xs">Give your outfit a name and optional description.</p>
+					<p class="text-muted mb-4 text-xs">Give your outfit a name, and optionally a description and occasion.</p>
 					<div class="flex flex-col gap-4">
 						<div>
 							<label for="outfit-name" class="text-muted mb-1.5 block text-xs font-medium">Name</label>
@@ -62,6 +62,19 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 									{ outfit.Description }
 								}
 							</textarea>
+						</div>
+						<div>
+							<label for="outfit-occasion" class="text-muted mb-1.5 block text-xs font-medium">Occasion</label>
+							<select
+								id="outfit-occasion"
+								name="occasion"
+								class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+							>
+								<option value="" selected?={ builderOccasion(outfit) == "" }>None</option>
+								for _, o := range service.Occasions {
+									<option value={ o } selected?={ builderOccasion(outfit) == o }>{ o }</option>
+								}
+							</select>
 						</div>
 					</div>
 				}
@@ -112,23 +125,8 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 					<div class="mb-3">
 						@components.WeatherBadgeLoader()
 					</div>
+					<p class="text-muted mb-3 text-xs">Uses the occasion from Details, or Casual if none.</p>
 					<div class="flex items-end gap-2">
-						<div class="flex-1">
-							<label for="outfit-occasion" class="text-muted mb-1.5 block text-xs font-medium">Occasion</label>
-							<select
-								id="outfit-occasion"
-								name="occasion"
-								class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-							>
-								<option value="Casual">Casual</option>
-								<option value="Business Casual">Business Casual</option>
-								<option value="Date Night">Date Night</option>
-								<option value="Formal">Formal</option>
-								<option value="Athletic">Athletic</option>
-								<option value="Weekend">Weekend</option>
-								<option value="Travel">Travel</option>
-							</select>
-						</div>
 						<button
 							@click="aiLoading = true"
 							hx-post="/outfits/suggest"

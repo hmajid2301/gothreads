@@ -21,6 +21,7 @@ import (
 	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/productpage"
 	"gothreads/internal/service/weather"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
@@ -183,6 +184,10 @@ func mainLogic() error {
 		Sharing:   handlers.NewSharingHandler(logger, shareService),
 		Settings:  handlers.NewSettingsHandler(logger, settingsService),
 		Weather:   handlers.NewWeatherHandler(logger, weatherService),
+		ProductPage: handlers.NewProductPageHandler(logger, productpage.NewClient(productpage.NewClientInput{
+			Timeout:      conf.ProductPage.Timeout,
+			AllowPrivate: conf.ProductPage.AllowPrivate,
+		})),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
 			Logger: logger, Resolver: shareService, Items: itemService, Outfits: outfitService,
 		}),

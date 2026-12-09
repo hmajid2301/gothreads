@@ -1,7 +1,9 @@
 package store_test
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -111,6 +113,47 @@ func TestIntegrationItemStore_CreateItemKeepsAccessoryFields(t *testing.T) {
 	assert.Equal(t, "Leather", got.Material)
 	assert.Zero(t, got.WearCount)
 	assert.False(t, got.Archived)
+}
+
+func TestIntegrationItemStore_CareAndAcquired(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+	acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		input   service.UpdateItemInput
+		wantErr bool
+	}{
+		{name: "sets both", input: service.UpdateItemInput{Name: "Tee", Category: "Tops", WashingDetails: "Wash 30°C", AcquiredOn: &acquired}},
+		{name: "clears both", input: service.UpdateItemInput{Name: "Tee", Category: "Tops"}},
+		{name: "care over 2000 chars rejected", input: service.UpdateItemInput{Name: "Tee", Category: "Tops", WashingDetails: strings.Repeat("x", 2001)}, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := env.items.UpdateItem(ctx, item.ID, tt.input)
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+
+			got, err := env.items.GetItem(ctx, item.ID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.input.WashingDetails, got.WashingDetails)
+			if tt.input.AcquiredOn == nil {
+				assert.Nil(t, got.AcquiredOn)
+				return
+			}
+			require.NotNil(t, got.AcquiredOn)
+			assert.Equal(t, acquired.Format(time.DateOnly), got.AcquiredOn.Format(time.DateOnly))
+		})
+	}
 }
 
 func itemIDs(items []service.Item) []uuid.UUID {

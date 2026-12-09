@@ -42,6 +42,20 @@ func timeFromTimestamptz(ts pgtype.Timestamptz) time.Time {
 	return ts.Time
 }
 
+func dateFromPtr(t *time.Time) pgtype.Date {
+	if t == nil {
+		return pgtype.Date{}
+	}
+	return pgtype.Date{Time: *t, Valid: true}
+}
+
+func ptrFromDate(d pgtype.Date) *time.Time {
+	if !d.Valid {
+		return nil
+	}
+	return &d.Time
+}
+
 func mapNotFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) || isRLSViolation(err) {
 		return service.ErrNotFound
@@ -71,6 +85,8 @@ func toItem(item db.Item) service.Item {
 		SourceURL:   ptrToString(item.SourceUrl),
 		AccessoryType: ptrToString(item.AccessoryType),
 		Material:      ptrToString(item.Material),
+		WashingDetails: ptrToString(item.WashingDetails),
+		AcquiredOn:     ptrFromDate(item.AcquiredOn),
 		Archived:      item.ArchivedAt.Valid,
 	}
 }

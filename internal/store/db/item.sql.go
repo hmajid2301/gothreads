@@ -9,33 +9,35 @@ import (
 	"context"
 
 	uuid "github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
-    accessory_type, material
+    accessory_type, material, washing_details
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-    $12, $13
+    $12, $13, $14
 )
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at, washing_details, acquired_on
 `
 
 type CreateItemParams struct {
-	UserID        uuid.UUID `json:"user_id"`
-	Name          string    `json:"name"`
-	Description   *string   `json:"description"`
-	Category      string    `json:"category"`
-	Brand         *string   `json:"brand"`
-	Color         *string   `json:"color"`
-	Size          *string   `json:"size"`
-	ImageUrl      *string   `json:"image_url"`
-	PriceMinor    *int64    `json:"price_minor"`
-	Currency      *string   `json:"currency"`
-	SourceUrl     *string   `json:"source_url"`
-	AccessoryType *string   `json:"accessory_type"`
-	Material      *string   `json:"material"`
+	UserID         uuid.UUID `json:"user_id"`
+	Name           string    `json:"name"`
+	Description    *string   `json:"description"`
+	Category       string    `json:"category"`
+	Brand          *string   `json:"brand"`
+	Color          *string   `json:"color"`
+	Size           *string   `json:"size"`
+	ImageUrl       *string   `json:"image_url"`
+	PriceMinor     *int64    `json:"price_minor"`
+	Currency       *string   `json:"currency"`
+	SourceUrl      *string   `json:"source_url"`
+	AccessoryType  *string   `json:"accessory_type"`
+	Material       *string   `json:"material"`
+	WashingDetails *string   `json:"washing_details"`
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
@@ -53,6 +55,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.SourceUrl,
 		arg.AccessoryType,
 		arg.Material,
+		arg.WashingDetails,
 	)
 	var i Item
 	err := row.Scan(
@@ -75,6 +78,8 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.AccessoryType,
 		&i.Material,
 		&i.ArchivedAt,
+		&i.WashingDetails,
+		&i.AcquiredOn,
 	)
 	return i, err
 }
@@ -90,7 +95,7 @@ func (q *Queries) DeleteItem(ctx context.Context, id uuid.UUID) error {
 }
 
 const getItem = `-- name: GetItem :one
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.material, i.archived_at, u.laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.material, i.archived_at, i.washing_details, i.acquired_on, u.laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE i.id = $1
@@ -124,13 +129,15 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error)
 		&i.Item.AccessoryType,
 		&i.Item.Material,
 		&i.Item.ArchivedAt,
+		&i.Item.WashingDetails,
+		&i.Item.AcquiredOn,
 		&i.LaundryThreshold,
 	)
 	return i, err
 }
 
 const listItems = `-- name: ListItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.material, i.archived_at, u.laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.material, i.archived_at, i.washing_details, i.acquired_on, u.laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = $1::boolean
@@ -171,6 +178,8 @@ func (q *Queries) ListItems(ctx context.Context, archived bool) ([]ListItemsRow,
 			&i.Item.AccessoryType,
 			&i.Item.Material,
 			&i.Item.ArchivedAt,
+			&i.Item.WashingDetails,
+			&i.Item.AcquiredOn,
 			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err
@@ -188,7 +197,7 @@ UPDATE items
 SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, NOW()) END,
     updated_at = NOW()
 WHERE id = $2::uuid
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at, washing_details, acquired_on
 `
 
 type SetItemArchivedParams struct {
@@ -219,6 +228,8 @@ func (q *Queries) SetItemArchived(ctx context.Context, arg SetItemArchivedParams
 		&i.AccessoryType,
 		&i.Material,
 		&i.ArchivedAt,
+		&i.WashingDetails,
+		&i.AcquiredOn,
 	)
 	return i, err
 }
@@ -258,25 +269,29 @@ SET
     source_url = $11,
     accessory_type = $12,
     material = $13,
+    washing_details = $14,
+    acquired_on = $15,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at, washing_details, acquired_on
 `
 
 type UpdateItemParams struct {
-	ID            uuid.UUID `json:"id"`
-	Name          string    `json:"name"`
-	Description   *string   `json:"description"`
-	Category      string    `json:"category"`
-	Brand         *string   `json:"brand"`
-	Color         *string   `json:"color"`
-	Size          *string   `json:"size"`
-	ImageUrl      *string   `json:"image_url"`
-	PriceMinor    *int64    `json:"price_minor"`
-	Currency      *string   `json:"currency"`
-	SourceUrl     *string   `json:"source_url"`
-	AccessoryType *string   `json:"accessory_type"`
-	Material      *string   `json:"material"`
+	ID             uuid.UUID   `json:"id"`
+	Name           string      `json:"name"`
+	Description    *string     `json:"description"`
+	Category       string      `json:"category"`
+	Brand          *string     `json:"brand"`
+	Color          *string     `json:"color"`
+	Size           *string     `json:"size"`
+	ImageUrl       *string     `json:"image_url"`
+	PriceMinor     *int64      `json:"price_minor"`
+	Currency       *string     `json:"currency"`
+	SourceUrl      *string     `json:"source_url"`
+	AccessoryType  *string     `json:"accessory_type"`
+	Material       *string     `json:"material"`
+	WashingDetails *string     `json:"washing_details"`
+	AcquiredOn     pgtype.Date `json:"acquired_on"`
 }
 
 func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, error) {
@@ -294,6 +309,8 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		arg.SourceUrl,
 		arg.AccessoryType,
 		arg.Material,
+		arg.WashingDetails,
+		arg.AcquiredOn,
 	)
 	var i Item
 	err := row.Scan(
@@ -316,6 +333,8 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		&i.AccessoryType,
 		&i.Material,
 		&i.ArchivedAt,
+		&i.WashingDetails,
+		&i.AcquiredOn,
 	)
 	return i, err
 }

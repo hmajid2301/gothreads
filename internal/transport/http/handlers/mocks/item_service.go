@@ -243,6 +243,68 @@ func (_c *MockItemService_GetItem_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// ListArchivedItems provides a mock function for the type MockItemService
+func (_mock *MockItemService) ListArchivedItems(ctx context.Context) ([]service.Item, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListArchivedItems")
+	}
+
+	var r0 []service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]service.Item, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []service.Item); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_ListArchivedItems_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListArchivedItems'
+type MockItemService_ListArchivedItems_Call struct {
+	*mock.Call
+}
+
+// ListArchivedItems is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockItemService_Expecter) ListArchivedItems(ctx any) *MockItemService_ListArchivedItems_Call {
+	return &MockItemService_ListArchivedItems_Call{Call: _e.mock.On("ListArchivedItems", ctx)}
+}
+
+func (_c *MockItemService_ListArchivedItems_Call) Run(run func(ctx context.Context)) *MockItemService_ListArchivedItems_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_ListArchivedItems_Call) Return(items []service.Item, err error) *MockItemService_ListArchivedItems_Call {
+	_c.Call.Return(items, err)
+	return _c
+}
+
+func (_c *MockItemService_ListArchivedItems_Call) RunAndReturn(run func(ctx context.Context) ([]service.Item, error)) *MockItemService_ListArchivedItems_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListItems provides a mock function for the type MockItemService
 func (_mock *MockItemService) ListItems(ctx context.Context) ([]service.Item, error) {
 	ret := _mock.Called(ctx)
@@ -453,6 +515,78 @@ func (_c *MockItemService_ReplaceItemImage_Call) Return(item service.Item, err e
 }
 
 func (_c *MockItemService_ReplaceItemImage_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, imageData []byte) (service.Item, error)) *MockItemService_ReplaceItemImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetItemArchived provides a mock function for the type MockItemService
+func (_mock *MockItemService) SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error) {
+	ret := _mock.Called(ctx, itemID, archived)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetItemArchived")
+	}
+
+	var r0 service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool) (service.Item, error)); ok {
+		return returnFunc(ctx, itemID, archived)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool) service.Item); ok {
+		r0 = returnFunc(ctx, itemID, archived)
+	} else {
+		r0 = ret.Get(0).(service.Item)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, bool) error); ok {
+		r1 = returnFunc(ctx, itemID, archived)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_SetItemArchived_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetItemArchived'
+type MockItemService_SetItemArchived_Call struct {
+	*mock.Call
+}
+
+// SetItemArchived is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemID uuid.UUID
+//   - archived bool
+func (_e *MockItemService_Expecter) SetItemArchived(ctx any, itemID any, archived any) *MockItemService_SetItemArchived_Call {
+	return &MockItemService_SetItemArchived_Call{Call: _e.mock.On("SetItemArchived", ctx, itemID, archived)}
+}
+
+func (_c *MockItemService_SetItemArchived_Call) Run(run func(ctx context.Context, itemID uuid.UUID, archived bool)) *MockItemService_SetItemArchived_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 bool
+		if args[2] != nil {
+			arg2 = args[2].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_SetItemArchived_Call) Return(item service.Item, err error) *MockItemService_SetItemArchived_Call {
+	_c.Call.Return(item, err)
+	return _c
+}
+
+func (_c *MockItemService_SetItemArchived_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error)) *MockItemService_SetItemArchived_Call {
 	_c.Call.Return(run)
 	return _c
 }

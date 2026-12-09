@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -16,6 +17,7 @@ import (
 
 type WardrobeService interface {
 	ListItems(ctx context.Context) ([]service.Item, error)
+	ListArchivedItems(ctx context.Context) ([]service.Item, error)
 	ListRecentItemUploads(ctx context.Context, userID uuid.UUID, limit int32) ([]service.ItemUpload, error)
 }
 
@@ -37,14 +39,27 @@ func NewWardrobeHandler(logger *slog.Logger, service WardrobeService, outfitList
 	}
 }
 
+// ShowWardrobe lists active items, or archived ones with ?archived=1. Stats
+// always cover both, since archived items keep their wear and spend history.
 func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	items, err := h.service.ListItems(ctx)
+	active, err := h.service.ListItems(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list items", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
+	}
+	archived, err := h.service.ListArchivedItems(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list archived items", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	showArchived := r.URL.Query().Get("archived") == "1"
+	items := active
+	if showArchived {
+		items = archived
 	}
 
 	user := auth.MustGetFromContext(ctx)
@@ -55,7 +70,10 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.Wardrobe(items, uploads, service.SummarizeWardrobe(items))).ServeHTTP(w, r)
+	stats := service.SummarizeWardrobe(append(slices.Clip(active), archived...))
+	templ.Handler(pages.Wardrobe(pages.WardrobeView{
+		Items: items, Uploads: uploads, Stats: stats, ShowArchived: showArchived, ArchivedCount: len(archived),
+	})).ServeHTTP(w, r)
 }
 
 func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {

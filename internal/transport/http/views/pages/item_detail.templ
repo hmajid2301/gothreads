@@ -34,7 +34,12 @@ templ ItemDetail(item service.Item) {
 				// Details
 				<div class="flex flex-col gap-5">
 					<div>
-						<h2 class="text-text text-3xl font-bold">{ item.Name }</h2>
+						<div class="flex flex-wrap items-center gap-3">
+							<h2 class="text-text text-3xl font-bold">{ item.Name }</h2>
+							if item.Archived {
+								@components.Chip("Archived")
+							}
+						</div>
 						if item.Brand != "" {
 							<p class="text-muted mt-1">{ item.Brand }</p>
 						}
@@ -90,6 +95,24 @@ templ ItemDetail(item service.Item) {
 						<a href={ "/items/" + item.ID.String() + "/edit" } class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 							Edit
 						</a>
+						if item.Archived {
+							<button
+								hx-post={ "/items/" + item.ID.String() + "/unarchive" }
+								hx-swap="none"
+								class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+							>
+								Unarchive
+							</button>
+						} else {
+							<button
+								hx-post={ "/items/" + item.ID.String() + "/archive" }
+								hx-confirm="Archive this item? It will be hidden from your wardrobe, outfit builder, suggestions and share links."
+								hx-swap="none"
+								class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+							>
+								Archive
+							</button>
+						}
 						<button
 							hx-delete={ "/items/" + item.ID.String() }
 							hx-confirm="Delete this item?"

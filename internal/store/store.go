@@ -71,6 +71,8 @@ func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input serv
 		PriceMinor:  priceMinorPtr(input.Price),
 		Currency:    currencyPtr(input.Price),
 		SourceUrl:   firstNonEmptyPtr(input.SourceURL),
+		AccessoryType: firstNonEmptyPtr(input.AccessoryType),
+		Material:      firstNonEmptyPtr(input.Material),
 	})
 	if err != nil {
 		return service.Item{}, mapNotFound(err)

@@ -104,7 +104,13 @@ type Item struct {
 	Laundry     Laundry
 	Price       *Money
 	SourceURL   string
+	// AccessoryType is the subtype of an Accessories item, empty otherwise.
+	AccessoryType string
+	Material      string
 }
+
+// AccessoryTypes are the subtypes of the Accessories category.
+var AccessoryTypes = []string{"Bag", "Belt", "Hat", "Scarf", "Jewellery", "Watch", "Sunglasses", "Gloves", "Tie", "Socks", "Other"}
 
 // Money is an amount in minor units (pence, cents) of an ISO 4217 currency.
 type Money struct {
@@ -242,18 +248,25 @@ func (s *ItemService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([
 }
 
 type UpdateItemInput struct {
-	Name        string
-	Description string
-	Category    string
-	Brand       string
-	Color       string
-	Size        string
-	ImageURL    string
-	Price       *Money
-	SourceURL   string
+	Name          string
+	Description   string
+	Category      string
+	Brand         string
+	Color         string
+	Size          string
+	ImageURL      string
+	Price         *Money
+	SourceURL     string
+	AccessoryType string
+	Material      string
 }
 
+// UpdateItem replaces the item's details. An accessory type only applies to
+// Accessories, so it is dropped when the item is in another category.
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {
+	if input.Category != "Accessories" {
+		input.AccessoryType = ""
+	}
 	item, err := s.store.UpdateItem(ctx, itemID, input)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {

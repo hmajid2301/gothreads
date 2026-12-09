@@ -33,6 +33,7 @@ type ItemService interface {
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
 	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error)
+	CloneItem(ctx context.Context, userID, itemID uuid.UUID) (service.Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
@@ -361,6 +362,31 @@ func (h *ItemHandler) setArchived(w http.ResponseWriter, r *http.Request, archiv
 	}
 	w.Header().Set("HX-Refresh", "true")
 	response.SuccessWithToast(w, r, msg)
+}
+
+func (h *ItemHandler) CloneItem(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	user := auth.MustGetFromContext(ctx)
+	clone, err := h.service.CloneItem(ctx, user.UserID, itemID)
+	if err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to clone item", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to clone item")
+		return
+	}
+
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s/edit", clone.ID))
+	response.SuccessWithToast(w, r, "Item cloned")
 }
 
 func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {

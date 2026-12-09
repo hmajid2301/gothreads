@@ -31,6 +31,8 @@ func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input serv
 		PriceMinor:  priceMinorPtr(input.Price),
 		Currency:    currencyPtr(input.Price),
 		SourceUrl:   firstNonEmptyPtr(input.SourceURL),
+		AccessoryType: firstNonEmptyPtr(input.AccessoryType),
+		Material:      firstNonEmptyPtr(input.Material),
 	})
 	if err != nil {
 		return service.Item{}, err

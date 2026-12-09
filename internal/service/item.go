@@ -1,6 +1,7 @@
 package service
 
 import (
+	"path"
 	"context"
 	"errors"
 	"fmt"
@@ -188,6 +189,8 @@ type CreateItemInput struct {
 	ImageURL    string
 	Price       *Money
 	SourceURL   string
+	AccessoryType string
+	Material      string
 }
 
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
@@ -320,6 +323,57 @@ func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.
 	}
 
 	return s.GetItem(ctx, itemID)
+}
+
+func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (Item, error) {
+	src, err := s.GetItem(ctx, itemID)
+	if err != nil {
+		return Item{}, err
+	}
+
+	imageURL := src.ImageURL
+	copiedKey := ""
+	if srcKey, ok := strings.CutPrefix(src.ImageURL, imageProxyURL("")); ok && srcKey != "" {
+		copiedKey, err = s.copyImage(ctx, userID, srcKey)
+		if err != nil {
+			return Item{}, err
+		}
+		imageURL = imageProxyURL(copiedKey)
+	}
+
+	clone, err := s.store.CreateItem(ctx, userID, CreateItemInput{
+		Name:          fmt.Sprintf("%s (copy)", src.Name),
+		Description:   src.Description,
+		Category:      src.Category,
+		Brand:         src.Brand,
+		Color:         src.Color,
+		Size:          src.Size,
+		ImageURL:      imageURL,
+		Price:         src.Price,
+		SourceURL:     src.SourceURL,
+		AccessoryType: src.AccessoryType,
+		Material:      src.Material,
+	})
+	if err != nil {
+		if copiedKey != "" {
+			_ = s.photos.DeleteImage(ctx, copiedKey)
+		}
+		return Item{}, fmt.Errorf("failed to create cloned item: %w", err)
+	}
+
+	return clone, nil
+}
+
+func (s *ItemService) copyImage(ctx context.Context, userID uuid.UUID, srcKey string) (string, error) {
+	data, contentType, err := s.photos.GetImage(ctx, srcKey)
+	if err != nil {
+		return "", fmt.Errorf("failed to read image %s: %w", srcKey, err)
+	}
+	key := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), path.Ext(srcKey))
+	if err := s.photos.UploadImage(ctx, userID, data, key, contentType); err != nil {
+		return "", fmt.Errorf("failed to copy image: %w", err)
+	}
+	return key, nil
 }
 
 func (s *ItemService) DeleteItem(ctx context.Context, itemID uuid.UUID) error {

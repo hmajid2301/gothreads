@@ -96,6 +96,23 @@ func TestIntegrationShareRLS_HidesArchivedItems(t *testing.T) {
 	assert.True(t, items[0].Archived)
 }
 
+func TestIntegrationItemStore_CreateItemKeepsAccessoryFields(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+
+	got, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{
+		Name: "Belt (copy)", Category: "Accessories", AccessoryType: "Belt", Material: "Leather",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "Belt", got.AccessoryType)
+	assert.Equal(t, "Leather", got.Material)
+	assert.Zero(t, got.WearCount)
+	assert.False(t, got.Archived)
+}
+
 func itemIDs(items []service.Item) []uuid.UUID {
 	ids := make([]uuid.UUID, len(items))
 	for i, item := range items {

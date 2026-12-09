@@ -9,18 +9,31 @@ import (
 	"github.com/gofrs/uuid/v5"
 )
 
-var ErrFutureDay = errors.New("day is in the future")
+// OutfitDayStatus says whether a day's outfit was worn or is only planned.
+type OutfitDayStatus string
 
-// OutfitDay is the outfit worn on one calendar day.
+const (
+	OutfitDayPlanned OutfitDayStatus = "planned"
+	OutfitDayWorn    OutfitDayStatus = "worn"
+)
+
+// OutfitDay is the outfit worn, or planned, on one calendar day.
 type OutfitDay struct {
 	Day        time.Time
 	OutfitID   uuid.UUID
 	OutfitName string
+	Status     OutfitDayStatus
+}
+
+type SetOutfitDayParams struct {
+	Day      time.Time
+	OutfitID uuid.UUID
+	Status   OutfitDayStatus
 }
 
 type CalendarStore interface {
 	ListOutfitDays(ctx context.Context, from, to time.Time) ([]OutfitDay, error)
-	SetOutfitDay(ctx context.Context, day time.Time, outfitID uuid.UUID) (OutfitDay, error)
+	SetOutfitDay(ctx context.Context, params SetOutfitDayParams) (OutfitDay, error)
 	ClearOutfitDay(ctx context.Context, day time.Time) error
 }
 
@@ -54,14 +67,15 @@ func (s *CalendarService) GetDay(ctx context.Context, day time.Time) (*OutfitDay
 	return &days[0], nil
 }
 
-// SetOutfitDay assigns an outfit to a day and logs a calendar wear for each of
-// its items. today is the user's local date; future days are rejected because
-// assigning logs wear (planning ahead needs a planned-vs-worn model first).
+// SetOutfitDay assigns an outfit to a day. today is the user's local date:
+// days after it are planned and log no wear; today and earlier are worn and
+// log a calendar wear for each of the outfit's items.
 func (s *CalendarService) SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (OutfitDay, error) {
+	status := OutfitDayWorn
 	if day.After(today) {
-		return OutfitDay{}, ErrFutureDay
+		status = OutfitDayPlanned
 	}
-	od, err := s.store.SetOutfitDay(ctx, day, outfitID)
+	od, err := s.store.SetOutfitDay(ctx, SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: status})
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return OutfitDay{}, ErrOutfitNotFound

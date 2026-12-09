@@ -28,22 +28,22 @@ func TestIntegrationWearStore_SetOutfitDay(t *testing.T) {
 	gym := createOutfitWith(t, ctx, outfits, userID, "Gym", shirt.ID)
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
-	od, err := env.wear.SetOutfitDay(ctx, day, work.ID)
+	od, err := env.wear.SetOutfitDay(ctx, worn(day, work.ID))
 	require.NoError(t, err)
-	assert.Equal(t, service.OutfitDay{Day: day, OutfitID: work.ID, OutfitName: "Work"}, od)
+	assert.Equal(t, service.OutfitDay{Day: day, OutfitID: work.ID, OutfitName: "Work", Status: service.OutfitDayWorn}, od)
 	assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: 1, jeans.ID: 1})
 
-	_, err = env.wear.SetOutfitDay(ctx, day, work.ID)
+	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
 	require.NoError(t, err)
 	assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: 1, jeans.ID: 1})
 
-	_, err = env.wear.SetOutfitDay(ctx, day, gym.ID)
+	_, err = env.wear.SetOutfitDay(ctx, worn(day, gym.ID))
 	require.NoError(t, err)
 	assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: 2, jeans.ID: 1})
 
 	days, err := env.wear.ListOutfitDays(ctx, day.AddDate(0, 0, -1), day.AddDate(0, 0, 1))
 	require.NoError(t, err)
-	assert.Equal(t, []service.OutfitDay{{Day: day, OutfitID: gym.ID, OutfitName: "Gym"}}, days)
+	assert.Equal(t, []service.OutfitDay{{Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn}}, days)
 
 	require.NoError(t, env.wear.ClearOutfitDay(ctx, day))
 	days, err = env.wear.ListOutfitDays(ctx, day, day)
@@ -54,6 +54,46 @@ func TestIntegrationWearStore_SetOutfitDay(t *testing.T) {
 	var calendarWears int
 	require.NoError(t, env.pool.QueryRow(t.Context(), `SELECT count(*) FROM wear_history WHERE user_id = $1 AND source = 'calendar'`, userID).Scan(&calendarWears))
 	assert.Equal(t, 3, calendarWears)
+}
+
+func TestIntegrationWearStore_SetOutfitDayPlanned(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	outfits := store.NewOutfitStore(db.New(env.pool))
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+
+	shirt := createItem(t, ctx, env.items, userID)
+	work := createOutfitWith(t, ctx, outfits, userID, "Work", shirt.ID)
+	gym := createOutfitWith(t, ctx, outfits, userID, "Gym", shirt.ID)
+	day := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	planned := func(outfitID uuid.UUID) service.SetOutfitDayParams {
+		return service.SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: service.OutfitDayPlanned}
+	}
+
+	tests := []struct {
+		name      string
+		params    service.SetOutfitDayParams
+		wantWears int
+	}{
+		{name: "planning logs no wear", params: planned(work.ID), wantWears: 0},
+		{name: "re-planning another outfit logs no wear", params: planned(gym.ID), wantWears: 0},
+		{name: "saving the planned outfit as worn logs once", params: worn(day, gym.ID), wantWears: 1},
+		{name: "saving it as worn again logs nothing", params: worn(day, gym.ID), wantWears: 1},
+	}
+
+	// Steps build on each other, so they run in order.
+	for _, tt := range tests {
+		od, err := env.wear.SetOutfitDay(ctx, tt.params)
+		require.NoError(t, err, tt.name)
+		assert.Equal(t, tt.params.Status, od.Status, tt.name)
+		assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: tt.wantWears})
+	}
+
+	days, err := env.wear.ListOutfitDays(ctx, day, day)
+	require.NoError(t, err)
+	assert.Equal(t, []service.OutfitDay{{Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn}}, days)
 }
 
 func TestIntegrationWearStore_SetOutfitDayOtherUsersOutfit(t *testing.T) {
@@ -79,7 +119,7 @@ func TestIntegrationWearStore_SetOutfitDayOtherUsersOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			strangerCtx := authContext(t.Context(), createUser(t, env.pool))
 
-			_, err := env.wear.SetOutfitDay(strangerCtx, day, tt.outfitID)
+			_, err := env.wear.SetOutfitDay(strangerCtx, worn(day, tt.outfitID))
 			require.ErrorIs(t, err, service.ErrNotFound)
 		})
 	}
@@ -99,6 +139,10 @@ func createOutfitWith(t *testing.T, ctx context.Context, outfits *store.OutfitSt
 		require.NoError(t, outfits.AddItemToOutfit(ctx, service.AddItemToOutfitParams{OutfitID: outfit.ID, ItemID: id}))
 	}
 	return outfit
+}
+
+func worn(day time.Time, outfitID uuid.UUID) service.SetOutfitDayParams {
+	return service.SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: service.OutfitDayWorn}
 }
 
 func assertWears(t *testing.T, env wearStoreEnv, ctx context.Context, want map[uuid.UUID]int) {

@@ -215,6 +215,7 @@ type OutfitDay struct {
 	OutfitID  uuid.UUID          `json:"outfit_id"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	Status    string             `json:"status"`
 }
 
 type OutfitItem struct {

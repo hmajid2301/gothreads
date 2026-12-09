@@ -8,29 +8,68 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Outfits(outfits []service.Outfit) {
+// Outfits lists saved outfits. occasion is the active filter, empty for all.
+templ Outfits(outfits []service.Outfit, occasion string) {
 	@layouts.Base("Outfits", "outfits") {
 		<div>
-			@components.PageHeader("Outfits", fmt.Sprintf("%d outfits saved", len(outfits))) {
+			@components.PageHeader("Outfits", outfitsSubtitle(len(outfits), occasion)) {
 				@components.ButtonLink("+ New Outfit", "/outfits/new")
 			}
-			if len(outfits) == 0 {
-				@components.EmptyState(
-					components.GopherEmptyOutfits,
-					"No outfits yet",
-					"Combine items from your wardrobe into outfits. Get styled in seconds.",
-				) {
-					@components.ButtonLink("Build First Outfit", "/outfits/new")
-				}
-			} else {
-				<div class="card-tilt grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-					for _, outfit := range outfits {
-						@outfitCard(outfit, "/outfits/"+outfit.ID.String())
+			<div id="outfits-list">
+				<nav aria-label="Filter by occasion" class="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pt-1 pb-2">
+					@occasionFilterChip("", "All", occasion == "")
+					for _, o := range service.Occasions {
+						@occasionFilterChip(o, o, occasion == o)
 					}
-				</div>
-			}
+				</nav>
+				if len(outfits) == 0 && occasion != "" {
+					@components.EmptyState(
+						components.GopherEmptyOutfits,
+						"No "+occasion+" outfits",
+						"Pick this occasion when you build or edit an outfit.",
+					) {
+						@components.ButtonLink("Show all outfits", "/outfits")
+					}
+				} else if len(outfits) == 0 {
+					@components.EmptyState(
+						components.GopherEmptyOutfits,
+						"No outfits yet",
+						"Combine items from your wardrobe into outfits. Get styled in seconds.",
+					) {
+						@components.ButtonLink("Build First Outfit", "/outfits/new")
+					}
+				} else {
+					<div class="card-tilt grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+						for _, outfit := range outfits {
+							@outfitCard(outfit, "/outfits/"+outfit.ID.String())
+						}
+					</div>
+				}
+			</div>
 		</div>
 	}
+}
+
+// occasionFilterChip swaps the outfit list for the occasion and keeps it in the URL.
+templ occasionFilterChip(value, label string, active bool) {
+	<a
+		href={ templ.SafeURL(occasionFilterURL(value)) }
+		hx-get={ occasionFilterURL(value) }
+		hx-select="#outfits-list"
+		hx-target="#outfits-list"
+		hx-swap="outerHTML"
+		hx-push-url="true"
+		if active {
+			aria-current="page"
+		}
+		class={
+			"border-border flex-shrink-0 cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150",
+			templ.KV("bg-text text-canvas shadow-sm", active),
+			templ.KV("bg-card text-text hover:bg-surface", !active),
+		}
+	>
+		{ label }
+	</a>
 }
 
 templ outfitCard(outfit service.Outfit, href string) {
@@ -41,6 +80,11 @@ templ outfitCard(outfit service.Outfit, href string) {
 					<h3 class="text-text text-lg font-semibold">{ outfit.Name }</h3>
 					<span class="text-muted text-xs">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
 				</div>
+				if outfit.Occasion != "" {
+					<div class="mb-3">
+						@components.ChipPrimary(outfit.Occasion)
+					</div>
+				}
 				if outfit.Description != "" {
 					<p class="text-muted line-clamp-2 mb-4 text-sm">{ outfit.Description }</p>
 				}

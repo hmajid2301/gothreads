@@ -17,16 +17,23 @@ var (
 	ErrInvalidOutfit  = errors.New("invalid outfit data")
 )
 
+// Occasions are the outfit occasions, shared by the builder's AI suggestion
+// and saved outfits' primary occasion.
+var Occasions = []string{"Casual", "Business Casual", "Date Night", "Formal", "Athletic", "Weekend", "Travel"}
+
 type CreateOutfitParams struct {
 	UserID      uuid.UUID
 	Name        string
 	Description string
+	// Occasion is empty when the outfit has none.
+	Occasion string
 }
 
 type UpdateOutfitParams struct {
 	ID          uuid.UUID
 	Name        string
 	Description string
+	Occasion    string
 	ItemIDs     []uuid.UUID
 }
 
@@ -37,7 +44,8 @@ type AddItemToOutfitParams struct {
 
 type OutfitStore interface {
 	CreateOutfit(ctx context.Context, params CreateOutfitParams) (Outfit, error)
-	ListOutfits(ctx context.Context) ([]Outfit, error)
+	// ListOutfits lists outfits with the occasion, or all of them when it is empty.
+	ListOutfits(ctx context.Context, occasion string) ([]Outfit, error)
 	GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error)
 	DeleteOutfit(ctx context.Context, id uuid.UUID) error
 	UpdateOutfit(ctx context.Context, params UpdateOutfitParams) (Outfit, error)
@@ -97,6 +105,7 @@ type Outfit struct {
 	ID          uuid.UUID
 	Name        string
 	Description string
+	Occasion    string
 	Items       []Item
 	CreatedAt   time.Time
 }
@@ -104,6 +113,7 @@ type Outfit struct {
 type CreateOutfitInput struct {
 	Name        string
 	Description string
+	Occasion    string
 	ItemIDs     []uuid.UUID
 }
 
@@ -119,6 +129,7 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 		UserID:      userID,
 		Name:        input.Name,
 		Description: input.Description,
+		Occasion:    input.Occasion,
 	})
 	if err != nil {
 		return Outfit{}, fmt.Errorf("create outfit: %w", err)
@@ -142,7 +153,7 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 	return outfit, nil
 }
 
-// UpdateOutfit replaces an outfit's name, description and items. Calendar days
+// UpdateOutfit replaces an outfit's name, description, occasion and items. Calendar days
 // keep pointing at the outfit and wear history is untouched.
 func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
 	if input.Name == "" || len(input.ItemIDs) == 0 {
@@ -153,6 +164,7 @@ func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, in
 		ID:          outfitID,
 		Name:        input.Name,
 		Description: input.Description,
+		Occasion:    input.Occasion,
 		ItemIDs:     input.ItemIDs,
 	})
 	if err != nil {
@@ -172,7 +184,12 @@ func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, in
 }
 
 func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
-	outfits, err := s.store.ListOutfits(ctx)
+	return s.ListOutfitsByOccasion(ctx, "")
+}
+
+// ListOutfitsByOccasion lists outfits with the occasion, or all of them when it is empty.
+func (s *OutfitService) ListOutfitsByOccasion(ctx context.Context, occasion string) ([]Outfit, error) {
+	outfits, err := s.store.ListOutfits(ctx, occasion)
 	if err != nil {
 		return nil, fmt.Errorf("list outfits: %w", err)
 	}

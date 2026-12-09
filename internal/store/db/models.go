@@ -207,6 +207,7 @@ type Outfit struct {
 	Description *string            `json:"description"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	Occasion    *string            `json:"occasion"`
 }
 
 type OutfitDay struct {

@@ -50,7 +50,7 @@ func TestIntegrationShareRLS_TokenReadsOwnersRows(t *testing.T) {
 
 			items, err := env.items.ListItems(ctx)
 			require.NoError(t, err)
-			outfits, err := env.outfits.ListOutfits(ctx)
+			outfits, err := env.outfits.ListOutfits(ctx, "")
 			require.NoError(t, err)
 			_, itemErr := env.items.GetItem(ctx, env.item.ID)
 			owner, ownerErr := env.shares.GetShareOwner(ctx)

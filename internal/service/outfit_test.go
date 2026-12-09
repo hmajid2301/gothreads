@@ -124,7 +124,7 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 		outfitID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{
+		store.EXPECT().ListOutfits(mock.Anything, "").Return([]service.Outfit{
 			{ID: outfitID, Name: "Casual Friday"},
 		}, nil)
 
@@ -146,7 +146,7 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
-		store.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
+		store.EXPECT().ListOutfits(mock.Anything, "").Return([]service.Outfit{}, nil)
 
 		result, err := svc.ListOutfits(ctx)
 
@@ -160,7 +160,7 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 		ctx := t.Context()
 		svc, store, _, _, _ := newTestOutfitService(t)
 
-		store.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit(nil), errors.New("db error"))
+		store.EXPECT().ListOutfits(mock.Anything, "").Return([]service.Outfit(nil), errors.New("db error"))
 
 		_, err := svc.ListOutfits(ctx)
 

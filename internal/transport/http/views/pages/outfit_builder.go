@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"net/url"
 
 	"gothreads/internal/service"
 )
@@ -41,4 +42,25 @@ func builderBackLabel(outfit *service.Outfit) string {
 		return "Back to outfits"
 	}
 	return "Back to outfit"
+}
+
+func outfitsSubtitle(count int, occasion string) string {
+	if occasion == "" {
+		return fmt.Sprintf("%d outfits saved", count)
+	}
+	return fmt.Sprintf("%d %s outfits", count, occasion)
+}
+
+func occasionFilterURL(occasion string) string {
+	if occasion == "" {
+		return "/outfits"
+	}
+	return fmt.Sprintf("/outfits?occasion=%s", url.QueryEscape(occasion))
+}
+
+func builderOccasion(outfit *service.Outfit) string {
+	if outfit == nil {
+		return ""
+	}
+	return outfit.Occasion
 }

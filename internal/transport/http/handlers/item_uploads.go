@@ -1,16 +1,20 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 
 	"github.com/a-h/templ"
+	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/pages"
 )
 
 func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -40,6 +44,44 @@ func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
 	_ = components.ItemUploadQueuePanelOOB(uploads).Render(ctx, w)
 	_ = components.Toast("Uploads queued for analysis", components.ToastSuccess).Render(ctx, w)
 	_ = components.UploadQueuedSignal().Render(ctx, w)
+}
+
+// ReplaceImage swaps an item's photo for one uploaded image and re-renders
+// the photo panel in place. The item's other details are left alone.
+func (h *ItemHandler) ReplaceImage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	files, err := h.readImageFiles(w, r)
+	if err != nil {
+		return
+	}
+	if len(files) != 1 {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose one photo")
+		return
+	}
+
+	item, err := h.service.ReplaceItemImage(ctx, user.UserID, itemID, files[0].ImageData)
+	if err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to replace item image", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to replace photo")
+		return
+	}
+
+	templ.Handler(templ.Join(
+		pages.ItemPhoto(item),
+		components.Toast("Photo replaced", components.ToastSuccess),
+	)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) ListUploads(w http.ResponseWriter, r *http.Request) {

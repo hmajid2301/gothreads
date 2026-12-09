@@ -379,6 +379,84 @@ func (_c *MockItemService_ListRecentItemUploads_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// ReplaceItemImage provides a mock function for the type MockItemService
+func (_mock *MockItemService) ReplaceItemImage(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, imageData []byte) (service.Item, error) {
+	ret := _mock.Called(ctx, userID, itemID, imageData)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReplaceItemImage")
+	}
+
+	var r0 service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, []byte) (service.Item, error)); ok {
+		return returnFunc(ctx, userID, itemID, imageData)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, []byte) service.Item); ok {
+		r0 = returnFunc(ctx, userID, itemID, imageData)
+	} else {
+		r0 = ret.Get(0).(service.Item)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, []byte) error); ok {
+		r1 = returnFunc(ctx, userID, itemID, imageData)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_ReplaceItemImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceItemImage'
+type MockItemService_ReplaceItemImage_Call struct {
+	*mock.Call
+}
+
+// ReplaceItemImage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - itemID uuid.UUID
+//   - imageData []byte
+func (_e *MockItemService_Expecter) ReplaceItemImage(ctx any, userID any, itemID any, imageData any) *MockItemService_ReplaceItemImage_Call {
+	return &MockItemService_ReplaceItemImage_Call{Call: _e.mock.On("ReplaceItemImage", ctx, userID, itemID, imageData)}
+}
+
+func (_c *MockItemService_ReplaceItemImage_Call) Run(run func(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, imageData []byte)) *MockItemService_ReplaceItemImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 []byte
+		if args[3] != nil {
+			arg3 = args[3].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_ReplaceItemImage_Call) Return(item service.Item, err error) *MockItemService_ReplaceItemImage_Call {
+	_c.Call.Return(item, err)
+	return _c
+}
+
+func (_c *MockItemService_ReplaceItemImage_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, itemID uuid.UUID, imageData []byte) (service.Item, error)) *MockItemService_ReplaceItemImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateItem provides a mock function for the type MockItemService
 func (_mock *MockItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error) {
 	ret := _mock.Called(ctx, itemID, input)

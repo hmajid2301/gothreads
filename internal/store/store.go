@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -75,6 +76,14 @@ func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input serv
 		return service.Item{}, mapNotFound(err)
 	}
 	return toItem(item), nil
+}
+
+func (s *ItemStore) SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error) {
+	old, err := s.queries.SetItemImage(ctx, db.SetItemImageParams{ID: itemID, ImageUrl: imageURL})
+	if err != nil {
+		return "", fmt.Errorf("failed to set item image: %w", mapNotFound(err))
+	}
+	return ptrToString(old), nil
 }
 
 func (s *ItemStore) DeleteItem(ctx context.Context, itemID uuid.UUID) error {

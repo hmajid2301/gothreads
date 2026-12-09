@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -22,6 +23,9 @@ type ItemStore interface {
 	GetItem(ctx context.Context, itemID uuid.UUID) (Item, error)
 	ListItems(ctx context.Context) ([]Item, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error)
+	// SetItemImage points the item at imageURL and returns its previous image
+	// URL (empty if none). ErrNotFound when the item is missing or not visible.
+	SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
@@ -259,6 +263,42 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 	}
 
 	return item, nil
+}
+
+// ReplaceItemImage swaps the item's photo. The new photo goes through the same
+// orientation fix and background removal as uploads (keeping the original if
+// removal fails) under a fresh key, so caches never serve the old image. The
+// old image is deleted afterwards; failing to do so only logs.
+func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (Item, error) {
+	if _, err := s.GetItem(ctx, itemID); err != nil {
+		return Item{}, err
+	}
+
+	oriented, err := imageprocessing.ProcessImage(imageData)
+	if err != nil {
+		oriented = imageData
+	}
+	key, err := s.uploadFinalAnalyzedImage(ctx, userID, oriented)
+	if err != nil {
+		return Item{}, fmt.Errorf("failed to upload replacement image: %w", err)
+	}
+
+	oldURL, err := s.store.SetItemImage(ctx, itemID, imageProxyURL(key))
+	if err != nil {
+		_ = s.photos.DeleteImage(ctx, key)
+		if errors.Is(err, ErrNotFound) {
+			return Item{}, ErrItemNotFound
+		}
+		return Item{}, fmt.Errorf("failed to set item image: %w", err)
+	}
+
+	if oldKey, ok := strings.CutPrefix(oldURL, imageProxyURL("")); ok && oldKey != "" {
+		if err := s.photos.DeleteImage(ctx, oldKey); err != nil {
+			s.logger.WarnContext(ctx, "failed to delete replaced item image", slog.String("key", oldKey), slog.Any("error", err))
+		}
+	}
+
+	return s.GetItem(ctx, itemID)
 }
 
 func (s *ItemService) DeleteItem(ctx context.Context, itemID uuid.UUID) error {

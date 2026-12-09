@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
@@ -42,11 +44,22 @@ func TestAuthHandler_Login(t *testing.T) {
 	require.Contains(t, res.Header.Get("Location"), "redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fcallback")
 	require.Contains(t, res.Header.Get("Location"), "scope=openid+email+profile")
 
-	cookies := res.Cookies()
-	require.Len(t, cookies, 1)
-	require.Equal(t, "oauth_state", cookies[0].Name)
-	require.False(t, cookies[0].Secure)
-	require.NotEmpty(t, cookies[0].Value)
+	location, err := url.Parse(res.Header.Get("Location"))
+	require.NoError(t, err)
+	require.Equal(t, "S256", location.Query().Get("code_challenge_method"))
+
+	cookies := map[string]*http.Cookie{}
+	for _, c := range res.Cookies() {
+		cookies[c.Name] = c
+	}
+	require.Len(t, cookies, 2)
+	for _, name := range []string{"oauth_state", "oauth_verifier"} {
+		require.Contains(t, cookies, name)
+		require.NotEmpty(t, cookies[name].Value)
+		require.True(t, cookies[name].HttpOnly)
+		require.False(t, cookies[name].Secure)
+	}
+	require.Equal(t, oauth2.S256ChallengeFromVerifier(cookies["oauth_verifier"].Value), location.Query().Get("code_challenge"))
 }
 
 func TestAuthHandler_Logout(t *testing.T) {
@@ -208,12 +221,27 @@ func TestAuthHandler_Callback(t *testing.T) {
 		require.Contains(t, w.Body.String(), "state mismatch")
 	})
 
+	t.Run("missing verifier cookie", func(t *testing.T) {
+		t.Parallel()
+
+		handler := NewAuthHandler(logger, nil, AuthConfig{})
+		req := httptest.NewRequest(http.MethodGet, "/callback?state=ok&code=abc", nil)
+		req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "ok"})
+		w := httptest.NewRecorder()
+
+		handler.Callback(w, req)
+
+		require.Equal(t, http.StatusBadRequest, w.Code)
+		require.Contains(t, w.Body.String(), "missing verifier cookie")
+	})
+
 	t.Run("missing code", func(t *testing.T) {
 		t.Parallel()
 
 		handler := NewAuthHandler(logger, nil, AuthConfig{})
 		req := httptest.NewRequest(http.MethodGet, "/callback?state=ok", nil)
 		req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "ok"})
+		req.AddCookie(&http.Cookie{Name: "oauth_verifier", Value: "v"})
 		w := httptest.NewRecorder()
 
 		handler.Callback(w, req)
@@ -239,6 +267,7 @@ func TestAuthHandler_Callback(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/callback?state=ok&code=abc", nil)
 		req.Host = "localhost:8080"
 		req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "ok"})
+		req.AddCookie(&http.Cookie{Name: "oauth_verifier", Value: "v"})
 		w := httptest.NewRecorder()
 
 		handler.Callback(w, req)
@@ -264,6 +293,7 @@ func TestAuthHandler_Callback(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/callback?state=ok&code=abc", nil)
 		req.Host = "localhost:8080"
 		req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "ok"})
+		req.AddCookie(&http.Cookie{Name: "oauth_verifier", Value: "v"})
 		w := httptest.NewRecorder()
 
 		handler.Callback(w, req)
@@ -294,6 +324,7 @@ func TestAuthHandler_Callback(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/callback?state=ok&code=abc", nil)
 		req.Host = "localhost:8080"
 		req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "ok"})
+		req.AddCookie(&http.Cookie{Name: "oauth_verifier", Value: "v"})
 		w := httptest.NewRecorder()
 
 		handler.Callback(w, req)
@@ -311,6 +342,7 @@ func TestAuthHandler_Callback(t *testing.T) {
 			require.Equal(t, "authorization_code", r.Form.Get("grant_type"))
 			require.Equal(t, "abc", r.Form.Get("code"))
 			require.Equal(t, "http://localhost:8080/callback", r.Form.Get("redirect_uri"))
+			require.Equal(t, "v", r.Form.Get("code_verifier"))
 			clientID, clientSecret, ok := r.BasicAuth()
 			require.True(t, ok)
 			require.Equal(t, "client-id", clientID)
@@ -335,6 +367,7 @@ func TestAuthHandler_Callback(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/callback?state=ok&code=abc", nil)
 		req.Host = "localhost:8080"
 		req.AddCookie(&http.Cookie{Name: "oauth_state", Value: "ok"})
+		req.AddCookie(&http.Cookie{Name: "oauth_verifier", Value: "v"})
 		w := httptest.NewRecorder()
 
 		handler.Callback(w, req)
@@ -343,10 +376,14 @@ func TestAuthHandler_Callback(t *testing.T) {
 		require.Equal(t, http.StatusFound, res.StatusCode)
 		require.Equal(t, "/", res.Header.Get("Location"))
 		cookies := res.Cookies()
-		require.Len(t, cookies, 3)
-		require.Equal(t, "access_token", cookies[0].Name)
-		require.Equal(t, "refresh_token", cookies[1].Name)
-		require.Equal(t, "user_id", cookies[2].Name)
+		require.Len(t, cookies, 5)
+		require.Equal(t, "oauth_state", cookies[0].Name)
+		require.Equal(t, -1, cookies[0].MaxAge)
+		require.Equal(t, "oauth_verifier", cookies[1].Name)
+		require.Equal(t, -1, cookies[1].MaxAge)
+		require.Equal(t, "access_token", cookies[2].Name)
+		require.Equal(t, "refresh_token", cookies[3].Name)
+		require.Equal(t, "user_id", cookies[4].Name)
 	})
 }
 
@@ -412,6 +449,24 @@ func TestAuthHandler_ExchangeCode(t *testing.T) {
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
+	t.Run("sends the PKCE verifier", func(t *testing.T) {
+		t.Parallel()
+
+		var form url.Values
+		tokenServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = r.ParseForm()
+			form = r.PostForm
+			_, _ = w.Write([]byte(`{"access_token":"at"}`))
+		}))
+		defer tokenServer.Close()
+
+		handler := NewAuthHandler(logger, nil, AuthConfig{ClientID: "client-id", ClientSecret: "client-secret", TokenURL: tokenServer.URL})
+		_, err := handler.exchangeCode(t.Context(), exchangeCodeInput{Code: "abc", RedirectURL: "http://localhost/callback", Verifier: "the-verifier"})
+		require.NoError(t, err)
+		require.Equal(t, "the-verifier", form.Get("code_verifier"))
+		require.Equal(t, "abc", form.Get("code"))
+	})
+
 	t.Run("non-200 response", func(t *testing.T) {
 		t.Parallel()
 
@@ -422,7 +477,7 @@ func TestAuthHandler_ExchangeCode(t *testing.T) {
 		defer tokenServer.Close()
 
 		handler := NewAuthHandler(logger, nil, AuthConfig{ClientID: "client-id", ClientSecret: "client-secret", TokenURL: tokenServer.URL})
-		_, err := handler.exchangeCode(t.Context(), "abc", "http://localhost/callback")
+		_, err := handler.exchangeCode(t.Context(), exchangeCodeInput{Code: "abc", RedirectURL: "http://localhost/callback", Verifier: "v"})
 		require.EqualError(t, err, "token endpoint returned status 401")
 	})
 
@@ -435,7 +490,7 @@ func TestAuthHandler_ExchangeCode(t *testing.T) {
 		defer tokenServer.Close()
 
 		handler := NewAuthHandler(logger, nil, AuthConfig{ClientID: "client-id", ClientSecret: "client-secret", TokenURL: tokenServer.URL})
-		_, err := handler.exchangeCode(t.Context(), "abc", "http://localhost/callback")
+		_, err := handler.exchangeCode(t.Context(), exchangeCodeInput{Code: "abc", RedirectURL: "http://localhost/callback", Verifier: "v"})
 		require.ErrorContains(t, err, "decode token response")
 	})
 }

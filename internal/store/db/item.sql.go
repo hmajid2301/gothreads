@@ -167,6 +167,28 @@ func (q *Queries) ListItems(ctx context.Context) ([]ListItemsRow, error) {
 	return items, nil
 }
 
+const setItemImage = `-- name: SetItemImage :one
+UPDATE items i
+SET image_url = $1::text, updated_at = NOW()
+FROM items old
+WHERE i.id = $2::uuid AND old.id = i.id
+RETURNING old.image_url AS old_image_url
+`
+
+type SetItemImageParams struct {
+	ImageUrl string    `json:"image_url"`
+	ID       uuid.UUID `json:"id"`
+}
+
+// Points the item at a new image and returns the old URL so the caller can
+// delete it. RLS hides other users' items, so they yield no row.
+func (q *Queries) SetItemImage(ctx context.Context, arg SetItemImageParams) (*string, error) {
+	row := q.db.QueryRow(ctx, setItemImage, arg.ImageUrl, arg.ID)
+	var old_image_url *string
+	err := row.Scan(&old_image_url)
+	return old_image_url, err
+}
+
 const updateItem = `-- name: UpdateItem :one
 UPDATE items
 SET

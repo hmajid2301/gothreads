@@ -30,6 +30,7 @@ type ItemService interface {
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	ListItems(ctx context.Context) ([]service.Item, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
+	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -18,6 +19,7 @@ import (
 type WardrobeService interface {
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
+	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListRecentItemUploads(ctx context.Context, userID uuid.UUID, limit int32) ([]service.ItemUpload, error)
 }
 
@@ -54,10 +56,18 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	showArchived := r.URL.Query().Get("archived") == "1"
+	filter := wardrobeFilter(r)
 	items := active
-	if showArchived {
+	if filter.Archived {
 		items = archived
+	}
+	if filter.Active() {
+		items, err = h.service.SearchItems(ctx, filter)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to search items", slog.Any("error", err))
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	user := auth.MustGetFromContext(ctx)
@@ -70,8 +80,21 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 
 	stats := service.SummarizeWardrobe(append(slices.Clip(active), archived...))
 	templ.Handler(pages.Wardrobe(pages.WardrobeView{
-		Items: items, Uploads: uploads, Stats: stats, ShowArchived: showArchived, ArchivedCount: len(archived),
+		Items: items, Uploads: uploads, Stats: stats, ShowArchived: filter.Archived, ArchivedCount: len(archived),
+		Filtered: filter.Active(),
 	})).ServeHTTP(w, r)
+}
+
+func wardrobeFilter(r *http.Request) service.ItemFilter {
+	q := r.URL.Query()
+	return service.ItemFilter{
+		Query:    strings.TrimSpace(q.Get("q")),
+		Category: strings.TrimSpace(q.Get("category")),
+		Brand:    strings.TrimSpace(q.Get("brand")),
+		Color:    strings.TrimSpace(q.Get("color")),
+		Size:     strings.TrimSpace(q.Get("size")),
+		Archived: q.Get("archived") == "1",
+	}
 }
 
 func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {

@@ -71,6 +71,7 @@ func toItem(item db.Item) service.Item {
 		SourceURL:   ptrToString(item.SourceUrl),
 		AccessoryType: ptrToString(item.AccessoryType),
 		Material:      ptrToString(item.Material),
+		Archived:      item.ArchivedAt.Valid,
 	}
 }
 

@@ -8,7 +8,6 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-// Sharing manages public, read-only links to the user's wardrobe and outfits.
 templ Sharing(links []service.ShareLink) {
 	@layouts.Base("Sharing", "sharing") {
 		<div>
@@ -57,8 +56,6 @@ templ Sharing(links []service.ShareLink) {
 	}
 }
 
-// NewShareLink is the row for a just-created link. url is shown only here:
-// the token isn't stored, so it can't be shown again.
 templ NewShareLink(link service.ShareLink, url string) {
 	@ShareLinkRow(link, url)
 	<p id="share-links-empty" hx-swap-oob="delete"></p>

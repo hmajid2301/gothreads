@@ -1,8 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- Public, read-only wardrobe links. Only the sha256 of the token is stored, so
--- the link is shown once at creation. Revoking deletes the row.
 CREATE TABLE IF NOT EXISTS share_links (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,

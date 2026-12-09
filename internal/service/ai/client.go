@@ -172,8 +172,6 @@ Respond ONLY with JSON:
 type SuggestOutfitInput struct {
 	Occasion string
 	Items    []ItemSummary
-	// Weather is today's weather in one line, e.g. "London: Rain, 7–10°C,
-	// 45% chance of rain". Empty when unknown.
 	Weather string
 }
 
@@ -285,7 +283,6 @@ func stripDataURIPrefix(s string) string {
 	return s
 }
 
-// WardrobeItem is the metadata sent for wardrobe analysis; prices are deliberately left out.
 type WardrobeItem struct {
 	Name     string
 	Category string

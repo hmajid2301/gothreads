@@ -83,7 +83,6 @@ func TestIntegrationWearStore_SetOutfitDayPlanned(t *testing.T) {
 		{name: "saving it as worn again logs nothing", params: worn(day, gym.ID), wantWears: 1},
 	}
 
-	// Steps build on each other, so they run in order.
 	for _, tt := range tests {
 		od, err := env.wear.SetOutfitDay(ctx, tt.params)
 		require.NoError(t, err, tt.name)
@@ -131,7 +130,6 @@ func TestIntegrationWearStore_ConfirmOutfitDay(t *testing.T) {
 		{name: "another user's day is not found", ctx: authContext(t.Context(), createUser(t, env.pool)), day: plannedDay, wantErr: service.ErrNotFound, wantWears: 2},
 	}
 
-	// Steps build on each other, so they run in order.
 	for _, tt := range tests {
 		od, err := env.wear.ConfirmOutfitDay(tt.ctx, tt.day)
 		if tt.wantErr != nil {

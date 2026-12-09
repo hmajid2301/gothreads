@@ -14,7 +14,6 @@ import (
 
 const (
 	WardrobeAnalyzeJobKind = "wardrobe.analyze"
-	// maxAnalysisItems bounds the prompt size; ListItems is newest first, so the oldest are dropped.
 	maxAnalysisItems = 200
 )
 
@@ -69,7 +68,6 @@ const (
 	WardrobeAnalysisFailed
 )
 
-// WardrobeAnalysisState is the caller's latest analysis run.
 type WardrobeAnalysisState struct {
 	Status    WardrobeAnalysisStatus
 	Result    ai.WardrobeAnalysis
@@ -101,7 +99,6 @@ func (s *WardrobeAnalysisService) LatestWardrobeAnalysis(ctx context.Context, us
 	return state, nil
 }
 
-// EnqueueWardrobeAnalysis starts a run unless one is already in flight.
 func (s *WardrobeAnalysisService) EnqueueWardrobeAnalysis(ctx context.Context, userID uuid.UUID) error {
 	latest, err := s.LatestWardrobeAnalysis(ctx, userID)
 	if err != nil {

@@ -115,8 +115,6 @@ func pgTestDBConfig(t *testing.T, db config.Database) pgtestdb.Config {
 		Port:       fmt.Sprintf("%d", db.Port),
 		Database:   "postgres",
 		Options:    fmt.Sprintf("sslmode=%s", db.SSLMode),
-		// Mirror prod: the connection role has CREATEROLE so the RLS migration
-		// can CREATE ROLE gothreads_app_user and grant membership.
 		TestRole: &pgtestdb.Role{
 			Username:     "pgtdbuser",
 			Password:     pgtestdb.DefaultRolePassword,

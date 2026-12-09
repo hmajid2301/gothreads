@@ -39,8 +39,6 @@ WHERE id = $1
 RETURNING *;
 
 -- name: SetItemImage :one
--- Points the item at a new image and returns the old URL so the caller can
--- delete it. RLS hides other users' items, so they yield no row.
 UPDATE items i
 SET image_url = sqlc.arg(image_url)::text, updated_at = NOW()
 FROM items old
@@ -48,7 +46,6 @@ WHERE i.id = sqlc.arg(id)::uuid AND old.id = i.id
 RETURNING old.image_url AS old_image_url;
 
 -- name: SetItemArchived :one
--- RLS hides other users' items, so they yield no row.
 UPDATE items
 SET archived_at = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(archived_at, NOW()) END,
     updated_at = NOW()

@@ -50,8 +50,6 @@ func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler
 	}
 }
 
-// ShowOutfits lists outfits, filtered by ?occasion= when it is one of
-// service.Occasions; anything else lists them all.
 func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -83,7 +81,6 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 	templ.Handler(pages.OutfitBuilder(items, nil)).ServeHTTP(w, r)
 }
 
-// ShowEditOutfit renders the builder pre-filled with a saved outfit.
 func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -128,8 +125,6 @@ type rawCreateOutfitRequest struct {
 	ItemIDs     json.RawMessage `json:"item_ids"`
 }
 
-// decodeOutfitRequest decodes and validates an outfit create/update body. On
-// failure it has already written the error response and returns false.
 func (h *OutfitHandler) decodeOutfitRequest(w http.ResponseWriter, r *http.Request) (service.CreateOutfitInput, bool) {
 	ctx := r.Context()
 
@@ -351,8 +346,6 @@ func parseItemIDsRequest(r *http.Request) (rateOutfitRequest, error) {
 	return req, nil
 }
 
-// decodeItemIDs accepts item_ids as a JSON array or a single string (json-enc sends
-// one hidden input as a string) and drops empty values.
 func decodeItemIDs(raw json.RawMessage) ([]string, error) {
 	var ids []string
 	switch trimmed := bytes.TrimSpace(raw); {

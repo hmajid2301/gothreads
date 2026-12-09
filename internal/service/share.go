@@ -14,7 +14,6 @@ import (
 
 var ErrShareLinkNotFound = errors.New("share link not found")
 
-// ShareExpiry is how long a new share link stays valid.
 type ShareExpiry string
 
 const (
@@ -23,8 +22,6 @@ const (
 	ShareExpiryNever  ShareExpiry = "never"
 )
 
-// ShareLink is a public, read-only link to a user's wardrobe. The raw token is
-// never stored; only its hash is.
 type ShareLink struct {
 	ID        uuid.UUID
 	Label     string
@@ -32,7 +29,6 @@ type ShareLink struct {
 	CreatedAt time.Time
 }
 
-// Expired reports whether the link has passed its expiry at now.
 func (l ShareLink) Expired(now time.Time) bool {
 	return l.ExpiresAt != nil && !now.Before(*l.ExpiresAt)
 }
@@ -47,7 +43,6 @@ type CreateShareLinkParams struct {
 type CreateShareLinkInput struct {
 	UserID uuid.UUID
 	Label  string
-	// Expiry defaults to 7 days when empty.
 	Expiry ShareExpiry
 }
 
@@ -55,12 +50,9 @@ type ShareStore interface {
 	CreateShareLink(ctx context.Context, params CreateShareLinkParams) (ShareLink, error)
 	ListShareLinks(ctx context.Context) ([]ShareLink, error)
 	DeleteShareLink(ctx context.Context, id uuid.UUID) error
-	// GetShareOwner returns the owner of the live share link in ctx, or
-	// ErrNotFound when it is unknown, expired or revoked.
 	GetShareOwner(ctx context.Context) (ShareOwner, error)
 }
 
-// ShareOwner is the user whose wardrobe a share link shows.
 type ShareOwner struct {
 	ID   uuid.UUID
 	Name string
@@ -74,8 +66,6 @@ func NewShareService(store ShareStore) *ShareService {
 	return &ShareService{store: store}
 }
 
-// CreateShareLink stores a new link and returns it with its raw token, which
-// is only available here.
 func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLinkInput) (ShareLink, string, error) {
 	expiresAt, err := s.expiresAt(input.Expiry)
 	if err != nil {
@@ -108,7 +98,6 @@ func (s *ShareService) ListShareLinks(ctx context.Context) ([]ShareLink, error) 
 	return links, nil
 }
 
-// RevokeShareLink deletes the link; anyone holding its token loses access.
 func (s *ShareService) RevokeShareLink(ctx context.Context, id uuid.UUID) error {
 	if err := s.store.DeleteShareLink(ctx, id); err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -119,9 +108,6 @@ func (s *ShareService) RevokeShareLink(ctx context.Context, id uuid.UUID) error 
 	return nil
 }
 
-// ResolveShare returns the owner of the share link in ctx (set via
-// identity.SetShareInContext), or ErrShareLinkNotFound when the link is
-// unknown, expired or revoked.
 func (s *ShareService) ResolveShare(ctx context.Context) (ShareOwner, error) {
 	owner, err := s.store.GetShareOwner(ctx)
 	if err != nil {
@@ -149,7 +135,6 @@ func (s *ShareService) expiresAt(expiry ShareExpiry) (*time.Time, error) {
 	return &t, nil
 }
 
-// HashShareToken is the stored form of a share token.
 func HashShareToken(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]

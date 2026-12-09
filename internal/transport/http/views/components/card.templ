@@ -1,16 +1,5 @@
 package components
 
-// Card is the fundamental content container — ink outline + hard offset shadow.
-// Use for any grouped content: form sections, item details, outfit previews.
-//
-// Usage:
-//   @components.Card() {
-//     <h2>Content here</h2>
-//   }
-//
-// Variants:
-//   @components.CardInteractive() {...}  — hover lifts + grows shadow
-//   @components.CardRaised() {...}        — bigger shadow, for modals / hero
 templ Card() {
 	<div class="rounded-card border-border bg-card shadow-card border-3 p-6 transition-all duration-200 ease-out">
 		{ children... }
@@ -29,7 +18,6 @@ templ CardRaised() {
 	</div>
 }
 
-// SuccessCard shows a styled success message after item upload.
 templ SuccessCard(title, message, icon string) {
 	<div class="border-border bg-secondary text-ink shadow-card rounded-2xl border-3 p-6">
 		<div class="flex items-center gap-4">

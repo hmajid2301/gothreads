@@ -10,8 +10,6 @@ import (
 	"gothreads/internal/transport/http/views/components"
 )
 
-// ErrorWithToast responds with statusCode and an out-of-band error toast. The
-// HX-Reswap header stops htmx from swapping the body into the request target.
 func ErrorWithToast(w http.ResponseWriter, r *http.Request, statusCode int, message string) {
 	w.Header().Set("HX-Reswap", "none")
 	w.WriteHeader(statusCode)

@@ -140,7 +140,6 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	require.Equal(t, "TestBrand", items[0].Brand)
 	require.Equal(t, "Blue", items[0].Color)
 	require.Contains(t, items[0].ImageURL, "/images/items/")
-	// The source image is deleted after the item is created, so wait for it rather than racing.
 	require.Eventually(t, func() bool { return photoStorage.deleted(sourceImageKey) }, 5*time.Second, 50*time.Millisecond)
 
 	completedJobs, err := itemUploadStore.ListRecentJobsByKind(authCtx, userID, service.ItemAnalyzeUploadJobKind, int32(10))
@@ -157,15 +156,6 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	}, 10*time.Second, 100*time.Millisecond)
 }
 
-// TestIntegrationWorker_CancelRunningJob verifies that stopping the
-// worker with StopAndCancel cancels in-flight job contexts and the processor
-// observes the cancellation.
-//
-// River's JobCancel API uses asynchronous LISTEN/NOTIFY for cancellation
-// propagation which is unreliable under test DB contention, so we test
-// cancellation via StopAndCancel which synchronously cancels the work context.
-// DB-level job cancellation (river_job.state = cancelled) is tested in the
-// queue Store integration tests.
 func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 	t.Parallel()
 

@@ -328,12 +328,10 @@ func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
 	response.SuccessWithToast(w, r, "Item deleted")
 }
 
-// ArchiveItem hides the item from the wardrobe, builder, AI and share links.
 func (h *ItemHandler) ArchiveItem(w http.ResponseWriter, r *http.Request) {
 	h.setArchived(w, r, true)
 }
 
-// UnarchiveItem returns an archived item to the wardrobe.
 func (h *ItemHandler) UnarchiveItem(w http.ResponseWriter, r *http.Request) {
 	h.setArchived(w, r, false)
 }
@@ -443,8 +441,6 @@ func toItemResponse(item service.Item) itemResponse {
 
 var errInvalidPrice = errors.New("invalid price")
 
-// parsePrice turns "79.99" into minor units. An empty price means no price.
-// shortcut: assumes 2 decimal places, wrong for JPY-style currencies; upgrade if one is needed.
 func parsePrice(price, currency string) (*service.Money, error) {
 	if price == "" {
 		return nil, nil

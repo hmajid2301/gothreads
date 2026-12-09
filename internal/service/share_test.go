@@ -23,7 +23,7 @@ func TestUnitShareService_CreateShareLink(t *testing.T) {
 	tests := []struct {
 		name     string
 		expiry   service.ShareExpiry
-		wantDays int // 0 means never expires
+		wantDays int
 		wantErr  bool
 	}{
 		{name: "defaults to 7 days", expiry: "", wantDays: 7},

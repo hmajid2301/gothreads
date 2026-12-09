@@ -34,8 +34,6 @@ func (h *OutfitHandler) StreamAIEvents(w http.ResponseWriter, r *http.Request, u
 
 	SetHeaders(w)
 
-	// Only events that change after the stream opens are sent; replaying the
-	// recent history on connect re-applied old suggestions and ratings.
 	connectedAt := time.Now()
 	var previous map[string]service.OutfitAIEvent
 	ticker := time.NewTicker(500 * time.Millisecond)

@@ -29,9 +29,6 @@ type SharedOutfitReader interface {
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 }
 
-// SharedHandler serves the public, read-only /s/{token}/... pages. Requests
-// carry the share token, never a user, so the database lets them read only
-// the link owner's shared rows and write nothing.
 type SharedHandler struct {
 	logger   *slog.Logger
 	resolver ShareResolver
@@ -50,8 +47,6 @@ func NewSharedHandler(input NewSharedHandlerInput) *SharedHandler {
 	return &SharedHandler{logger: input.Logger, resolver: input.Resolver, items: input.Items, outfits: input.Outfits}
 }
 
-// Middleware resolves the {token} path value to a live share link and puts
-// it in the request context; unknown, expired and revoked links get a 404.
 func (h *SharedHandler) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := identity.SetShareInContext(r.Context(), identity.Share{Token: r.PathValue("token")})

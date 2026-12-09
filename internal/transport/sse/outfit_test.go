@@ -173,7 +173,6 @@ func TestOutfitHandler_StreamAIEvents_WritesFailedRateEvent(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	// The job finishes after the stream connects.
 	event := service.OutfitAIEvent{
 		ID:        uuid.Must(uuid.NewV7()),
 		Type:      service.OutfitAIEventRateFailed,

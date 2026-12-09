@@ -11,16 +11,13 @@ import (
 templ ItemDetail(item service.Item) {
 	@layouts.Base("Item", "wardrobe") {
 		<div class="flex flex-col gap-6">
-			// Header with back button
 			<div class="flex items-center gap-4">
 				<a href="/wardrobe" aria-label="Back to wardrobe" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 					←
 				</a>
 				<h1 class="text-text text-2xl font-bold">Item Details</h1>
 			</div>
-			// Item image and details
 			<div class="grid gap-8 md:grid-cols-2">
-				// Image
 				<div class="rounded-card border-border bg-card shadow-card overflow-hidden border-3">
 					if item.ImageURL != "" {
 						<img src={ item.ImageURL } alt={ item.Name } class="aspect-3/4 w-full object-cover"/>
@@ -31,7 +28,6 @@ templ ItemDetail(item service.Item) {
 						</div>
 					}
 				</div>
-				// Details
 				<div class="flex flex-col gap-5">
 					<div>
 						<div class="flex flex-wrap items-center gap-3">
@@ -79,9 +75,7 @@ templ ItemDetail(item service.Item) {
 						@itemExtraFacts(item)
 					</div>
 					@LaundryStatus(item.ID.String(), item.Laundry, false)
-					// Actions
 					<div class="flex flex-wrap gap-3">
-						// Alpine supplies the browser's local date so late-night wears land on the right day.
 						<button
 							type="button"
 							x-data
@@ -127,7 +121,6 @@ templ ItemDetail(item service.Item) {
 	}
 }
 
-// itemExtraFacts adds the accessory type and material tiles when they are set.
 templ itemExtraFacts(item service.Item) {
 	if item.AccessoryType != "" {
 		<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
@@ -150,8 +143,6 @@ func orDash(s string) string {
 	return s
 }
 
-// WearCount shows how often an item has been worn and, when priced, its cost
-// per wear; oob swaps it in after logging a wear.
 templ WearCount(count int, price *service.Money, oob bool) {
 	<div
 		id="wear-count"
@@ -174,8 +165,6 @@ templ WearCount(count int, price *service.Money, oob bool) {
 	</div>
 }
 
-// LaundryStatus shows wears since the last wash against the owner's threshold,
-// with a button to reset it. oob swaps it in after logging a wear or a wash.
 templ LaundryStatus(itemID string, laundry service.Laundry, oob bool) {
 	<div
 		id="laundry-status"

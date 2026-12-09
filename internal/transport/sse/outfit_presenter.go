@@ -23,8 +23,6 @@ func diffEvents(previous map[string]service.OutfitAIEvent, current []service.Out
 	return changed
 }
 
-// baselineEvents returns the events last updated before since, keyed by ID, so
-// diffEvents treats them as already sent.
 func baselineEvents(events []service.OutfitAIEvent, since time.Time) map[string]service.OutfitAIEvent {
 	seen := make(map[string]service.OutfitAIEvent, len(events))
 	for _, event := range events {

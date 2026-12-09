@@ -18,7 +18,6 @@ type AnalyzeUpload struct {
 	Svc AnalyzeUploadService
 }
 
-// TODO: generic?
 func (p *AnalyzeUpload) Process(ctx context.Context, raw json.RawMessage) error {
 	var payload jobpayloads.AnalyzeUploadJob
 	if err := json.Unmarshal(raw, &payload); err != nil {
@@ -34,7 +33,6 @@ func (p *AnalyzeUpload) Process(ctx context.Context, raw json.RawMessage) error 
 	return err
 }
 
-// TODO: Rename this when job ownership broadens beyond item-specific jobs like analyze-upload.
 type JobEnqueuer struct {
 	store *storequeue.Store
 }

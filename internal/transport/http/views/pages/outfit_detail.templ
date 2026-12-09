@@ -45,7 +45,6 @@ templ OutfitDetail(outfit service.Outfit) {
 	}
 }
 
-// outfitSummary is the outfit's name, description, category chips and counts.
 templ outfitSummary(outfit service.Outfit) {
 	@components.Card() {
 		<div class="mb-4">
@@ -68,7 +67,6 @@ templ outfitSummary(outfit service.Outfit) {
 	}
 }
 
-// outfitItemList links each item to its page; view keeps share links under /s/{token}.
 templ outfitItemList(items []service.Item, view layouts.ShareView) {
 	<div>
 		<h2 class="text-text mb-3 text-lg font-semibold">Items in this Outfit</h2>

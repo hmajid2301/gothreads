@@ -1,8 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- One outfit per user per day. Assigning one logs calendar wear events for its items;
--- replacing or clearing the day does not reverse them (wear_history is append-only).
 CREATE TABLE IF NOT EXISTS outfit_days (
     user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     worn_on DATE NOT NULL,

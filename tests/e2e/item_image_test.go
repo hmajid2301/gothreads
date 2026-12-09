@@ -25,7 +25,6 @@ func TestE2EItem_ReplacePhoto(t *testing.T) {
 	require.NoError(t, expect.Locator(photo).ToContainText("No photo"))
 	require.NoError(t, page.Locator("#name").Fill("Unsaved rename"))
 
-	// Picking a file uploads it straight away and swaps the photo in place.
 	upload := page.Locator("input[type='file'][name='image']:not([capture])")
 	require.NoError(t, upload.SetInputFiles([]playwright.InputFile{
 		{Name: "new.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
@@ -36,13 +35,11 @@ func TestE2EItem_ReplacePhoto(t *testing.T) {
 	first, err := img.GetAttribute("src")
 	require.NoError(t, err)
 
-	// The rest of the form is left as typed, and the image is served.
 	require.NoError(t, expect.Locator(page.Locator("#name")).ToHaveValue("Unsaved rename"))
 	resp, err := page.Request().Get(webappURL + first)
 	require.NoError(t, err)
 	require.Equal(t, 200, resp.Status())
 
-	// Replacing again gives a new key and removes the old image.
 	require.NoError(t, upload.SetInputFiles([]playwright.InputFile{
 		{Name: "newer.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
 	}))
@@ -51,7 +48,6 @@ func TestE2EItem_ReplacePhoto(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, 200, old.Status(), "replaced image is deleted")
 
-	// The detail page shows the new photo.
 	gotoAndWait(t, page, webappURL+href)
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText("Photo Swap Shirt"))
 }

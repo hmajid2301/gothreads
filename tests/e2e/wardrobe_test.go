@@ -103,7 +103,6 @@ func TestE2EWardrobe(t *testing.T) {
 
 		page := setupTestWithLogin(t, "wardrobe-filter-grid@example.com")
 
-		// The e2e database persists between runs, so names must be unique per run.
 		suffix := uuid.Must(uuid.NewV4()).String()[:8]
 		teeName := fmt.Sprintf("Filter Tee %s", suffix)
 		jeansName := fmt.Sprintf("Filter Jeans %s", suffix)

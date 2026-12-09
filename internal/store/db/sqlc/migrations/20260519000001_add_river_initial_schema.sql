@@ -1,9 +1,5 @@
 -- +goose Up
 -- +goose StatementBegin
--- River baseline schema, adapted for Goose-managed migrations.
--- Goose remains the source of truth for applying this baseline, but we also
--- seed River's own migration tracking table so future River migrator-based
--- upgrades remain possible.
 
 CREATE TABLE river_migration(
   line text NOT NULL,

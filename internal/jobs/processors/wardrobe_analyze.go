@@ -35,7 +35,6 @@ func (d *JobEnqueuer) EnqueueWardrobeAnalyze(ctx context.Context, input service.
 		UserID:  input.UserID.String(),
 		Options: storequeue.EnqueueOptions{
 			Queue: "ai",
-			// One attempt: a retry re-runs a slow model call the user can trigger again.
 			MaxAttempts: 1,
 		},
 	})

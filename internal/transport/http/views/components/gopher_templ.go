@@ -11,7 +11,6 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "fmt"
 
-// GopherVariant names one piece of gopher art in static/img/gopher/.
 type GopherVariant string
 
 const (
@@ -26,12 +25,10 @@ const (
 	GopherHappy         GopherVariant = "happy"
 )
 
-// LoginGophers are the outfits the login page picks from at random.
 func LoginGophers() []GopherVariant {
 	return []GopherVariant{GopherBlazer, GopherHoodie, GopherBeanie, GopherBucketHat, GopherTailor}
 }
 
-// GopherVariants lists every variant, so tests can check each has art.
 func GopherVariants() []GopherVariant {
 	return append(LoginGophers(), GopherEmptyWardrobe, GopherEmptyOutfits, GopherNotFound, GopherHappy)
 }
@@ -40,7 +37,6 @@ func gopherSrc(v GopherVariant) string {
 	return fmt.Sprintf("/static/img/gopher/%s.svg", v)
 }
 
-// Gopher renders decorative gopher art; pass size classes such as "h-32 w-auto".
 func Gopher(v GopherVariant, class string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -69,7 +65,7 @@ func Gopher(v GopherVariant, class string) templ.Component {
 			var templ_7745c5c3_Var2 string
 			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(gopherSrc(v)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/gopher.templ`, Line: 36, Col: 24}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/gopher.templ`, Line: 32, Col: 24}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 			if templ_7745c5c3_Err != nil {

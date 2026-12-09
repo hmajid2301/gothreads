@@ -29,7 +29,6 @@ func TestE2ESharing_CreateAndRevokeLink(t *testing.T) {
 	require.NoError(t, expect.Locator(row.Locator("input[aria-label='Share link']")).ToHaveValue(regexp.MustCompile(`/s/[A-Za-z0-9_-]{43}$`)))
 	require.NoError(t, expect.Locator(page.Locator("#share-links-empty")).ToHaveCount(0))
 
-	// The token is shown once: after a reload the link is listed without it.
 	gotoAndWait(t, page, fmt.Sprintf("%s/sharing", webappURL))
 	require.NoError(t, expect.Locator(row).ToBeVisible())
 	require.NoError(t, expect.Locator(row.Locator("input[aria-label='Share link']")).ToHaveCount(0))
@@ -44,7 +43,6 @@ func TestE2ESharing_PublicLinkIsReadOnly(t *testing.T) {
 
 	owner := setupTestWithLogin(t, "sharing-owner@example.com")
 	owner.On("dialog", func(d playwright.Dialog) { _ = d.Accept() })
-	// Unique names: the e2e database persists between runs.
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	itemName, outfitName := "Shared Shirt "+suffix, "Shared Weekend "+suffix
 	createItemViaAPI(t, owner, itemName, "Tops")
@@ -58,7 +56,6 @@ func TestE2ESharing_PublicLinkIsReadOnly(t *testing.T) {
 	shareURL, err := urlInput.InputValue()
 	require.NoError(t, err)
 
-	// A fresh browser context has no session: the link works without login.
 	viewer := newAnonymousPage(t)
 	gotoAndWait(t, viewer, shareURL)
 	require.NoError(t, expect.Page(viewer).ToHaveURL(regexp.MustCompile(`/s/[^/]+/wardrobe$`)))
@@ -79,7 +76,6 @@ func TestE2ESharing_PublicLinkIsReadOnly(t *testing.T) {
 	require.NoError(t, expect.Locator(viewer.Locator(fmt.Sprintf("main a:has-text('%s')", itemName))).ToHaveAttribute("href", regexp.MustCompile(`^/s/[^/]+/items/`)))
 	require.NoError(t, expect.Locator(viewer.Locator("button:has-text('Delete')")).ToHaveCount(0))
 
-	// Revoking ends access.
 	gotoAndWait(t, owner, fmt.Sprintf("%s/sharing", webappURL))
 	require.NoError(t, owner.Locator("#share-links li button:has-text('Revoke')").First().Click())
 	require.NoError(t, expect.Locator(owner.Locator("#toast-container")).ToContainText("Link revoked"))
@@ -90,7 +86,6 @@ func TestE2ESharing_PublicLinkIsReadOnly(t *testing.T) {
 	require.NoError(t, expect.Locator(viewer.Locator("h1")).ToHaveText("This link isn't available"))
 }
 
-// newAnonymousPage opens a page in a fresh browser context with no session.
 func newAnonymousPage(t *testing.T) playwright.Page {
 	t.Helper()
 
@@ -107,7 +102,6 @@ func newAnonymousPage(t *testing.T) playwright.Page {
 	return page
 }
 
-// createOutfitViaUI saves an outfit containing the named wardrobe item.
 func createOutfitViaUI(t *testing.T, page playwright.Page, name, itemName string) {
 	t.Helper()
 

@@ -25,12 +25,10 @@ func mustJSON(v any) string {
 }
 
 templ OutfitAISuggestAppliedEvent(items []service.Item, name string, description string, reasons map[string]string) {
-	// Update Alpine state (drives selected items list rendering).
 	<div
 		class="hidden"
 		x-init={ fmt.Sprintf("aiLoading=false; setSelectedItems(%s)", mustJSON(toSelectedItems(items))) }
 	></div>
-	// Update details fields.
 	<input
 		type="text"
 		id="outfit-name"

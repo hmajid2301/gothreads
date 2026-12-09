@@ -20,7 +20,6 @@ type ProductScraper interface {
 	Scrape(ctx context.Context, rawURL string) (service.ProductDetails, error)
 }
 
-// ProductPageHandler fills the item form from a retailer's product page.
 type ProductPageHandler struct {
 	logger  *slog.Logger
 	scraper ProductScraper
@@ -30,10 +29,6 @@ func NewProductPageHandler(logger *slog.Logger, scraper ProductScraper) *Product
 	return &ProductPageHandler{logger: logger, scraper: scraper}
 }
 
-// FillFromLink reads the item form's Shop link, scrapes it, and swaps scraped
-// values into the form fields that are still empty. Nothing is saved: the user
-// reviews the draft and presses Update. A page that can't be read only warns,
-// so the form stays as it was.
 func (h *ProductPageHandler) FillFromLink(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if err := r.ParseForm(); err != nil {
@@ -84,7 +79,6 @@ func (h *ProductPageHandler) FillFromLink(w http.ResponseWriter, r *http.Request
 	)).ServeHTTP(w, r)
 }
 
-// joinFields lists fields as "name", "name and brand" or "name, brand and price".
 func joinFields(fields []string) string {
 	if len(fields) == 1 {
 		return fields[0]

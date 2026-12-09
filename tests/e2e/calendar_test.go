@@ -36,7 +36,6 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
 	require.NoError(t, expect.Locator(cell).ToContainText("Planned"))
 
-	// Planning logs no wear.
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
 	require.NoError(t, err)

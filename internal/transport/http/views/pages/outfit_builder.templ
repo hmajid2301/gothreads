@@ -8,8 +8,6 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-// OutfitBuilder renders the outfit builder. A nil outfit builds a new one;
-// otherwise the form is pre-filled and saves over that outfit.
 templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 	@layouts.Base(builderTitle(outfit), "outfits") {
 		<form

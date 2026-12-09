@@ -7,7 +7,6 @@ import (
 	"gothreads/internal/service"
 )
 
-// builderItem mirrors the Alpine selectedItems entries in the outfit builder.
 type builderItem struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`

@@ -14,7 +14,6 @@ var (
 	ErrOutfitDayNotFound = errors.New("no planned outfit for day")
 )
 
-// OutfitDayStatus says whether a day's outfit was worn or is only planned.
 type OutfitDayStatus string
 
 const (
@@ -22,7 +21,6 @@ const (
 	OutfitDayWorn    OutfitDayStatus = "worn"
 )
 
-// OutfitDay is the outfit worn, or planned, on one calendar day.
 type OutfitDay struct {
 	Day        time.Time
 	OutfitID   uuid.UUID
@@ -51,7 +49,6 @@ func NewCalendarService(store CalendarStore) *CalendarService {
 	return &CalendarService{store: store}
 }
 
-// ListMonth returns the outfit days in the month containing month.
 func (s *CalendarService) ListMonth(ctx context.Context, month time.Time) ([]OutfitDay, error) {
 	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
 	days, err := s.store.ListOutfitDays(ctx, first, first.AddDate(0, 1, -1))
@@ -61,7 +58,6 @@ func (s *CalendarService) ListMonth(ctx context.Context, month time.Time) ([]Out
 	return days, nil
 }
 
-// GetDay returns the outfit worn on day, or nil if none.
 func (s *CalendarService) GetDay(ctx context.Context, day time.Time) (*OutfitDay, error) {
 	days, err := s.store.ListOutfitDays(ctx, day, day)
 	if err != nil {
@@ -73,9 +69,6 @@ func (s *CalendarService) GetDay(ctx context.Context, day time.Time) (*OutfitDay
 	return &days[0], nil
 }
 
-// SetOutfitDay assigns an outfit to a day. today is the user's local date:
-// days after it are planned and log no wear; today and earlier are worn and
-// log a calendar wear for each of the outfit's items.
 func (s *CalendarService) SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (OutfitDay, error) {
 	status := OutfitDayWorn
 	if day.After(today) {
@@ -91,9 +84,6 @@ func (s *CalendarService) SetOutfitDay(ctx context.Context, day, today time.Time
 	return od, nil
 }
 
-// ConfirmOutfitDay marks a planned day as worn ("Wore it") and logs a calendar
-// wear for each of its items, exactly once. today is the user's local date;
-// a day after it can't have been worn yet.
 func (s *CalendarService) ConfirmOutfitDay(ctx context.Context, day, today time.Time) (OutfitDay, error) {
 	if day.After(today) {
 		return OutfitDay{}, ErrFutureDay
@@ -108,7 +98,6 @@ func (s *CalendarService) ConfirmOutfitDay(ctx context.Context, day, today time.
 	return od, nil
 }
 
-// ClearOutfitDay removes the day's outfit. Logged wears stay (append-only history).
 func (s *CalendarService) ClearOutfitDay(ctx context.Context, day time.Time) error {
 	if err := s.store.ClearOutfitDay(ctx, day); err != nil {
 		return fmt.Errorf("failed to clear outfit day: %w", err)

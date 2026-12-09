@@ -36,7 +36,6 @@ ALTER TABLE jobs FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY jobs_owner ON jobs USING (user_id = app_current_user_id());
 
--- migrate existing item_uploads rows if table exists
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'item_uploads') THEN

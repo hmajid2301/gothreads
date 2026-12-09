@@ -81,7 +81,6 @@ templ EditItem(item service.Item, aiSource bool) {
 										}
 									</select>
 								</div>
-								// Only accessories have a subtype; the server drops it for other categories.
 								<div x-show="category === 'Accessories'" x-cloak>
 									<label for="accessory_type" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Accessory type</label>
 									<select
@@ -190,7 +189,6 @@ templ EditItem(item service.Item, aiSource bool) {
 	}
 }
 
-// ItemPhoto is the edit page's photo panel; it swaps itself in after a replace.
 templ ItemPhoto(item service.Item) {
 	<div id="item-photo" hx-swap-oob="true" class="border-border bg-card shadow-card rounded-card overflow-hidden border-3">
 		if item.ImageURL != "" {
@@ -204,10 +202,8 @@ templ ItemPhoto(item service.Item) {
 	</div>
 }
 
-// materialSuggestions prefill the material field; any text is allowed.
 var materialSuggestions = []string{"Cotton", "Wool", "Linen", "Denim", "Leather", "Silk", "Polyester", "Cashmere", "Nylon", "Viscose", "Suede", "Metal"}
 
-// currencies offered in the price picker; GBP first as the default.
 var currencies = []string{"GBP", "EUR", "USD"}
 
 func priceValue(m *service.Money) string {

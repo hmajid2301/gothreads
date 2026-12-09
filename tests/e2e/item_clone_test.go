@@ -1,0 +1,42 @@
+package e2e
+
+import (
+	"fmt"
+	"regexp"
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/mxschmitt/playwright-go"
+	"github.com/stretchr/testify/require"
+)
+
+func TestE2EItem_Clone(t *testing.T) {
+	t.Parallel()
+
+	name := fmt.Sprintf("Twin Shirt %s", uuid.Must(uuid.NewV7()).String()[:8])
+	page := setupTestWithLogin(t, "item-clone@example.com")
+	createItemViaAPI(t, page, name, "Tops")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", name)).First().GetAttribute("href")
+	require.NoError(t, err)
+	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
+	waitForAlpine(t, page)
+	require.NoError(t, page.Locator("input[type='file'][name='image']:not([capture])").SetInputFiles([]playwright.InputFile{
+		{Name: "shirt.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
+	}))
+	img := page.Locator("#item-photo img")
+	require.NoError(t, expect.Locator(img).ToHaveAttribute("src", regexp.MustCompile(`^/images/items/.+`)))
+	srcPhoto, err := img.GetAttribute("src")
+	require.NoError(t, err)
+
+	gotoAndWait(t, page, webappURL+href)
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Clone"}).Click())
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/items/[^/]+/edit$`)))
+	require.NotContains(t, page.URL(), href)
+	require.NoError(t, expect.Locator(page.Locator("#name")).ToHaveValue(name + " (copy)"))
+	require.NoError(t, expect.Locator(img).Not().ToHaveAttribute("src", srcPhoto))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", name))).ToHaveCount(2))
+}

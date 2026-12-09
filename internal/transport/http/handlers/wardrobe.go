@@ -39,8 +39,6 @@ func NewWardrobeHandler(logger *slog.Logger, service WardrobeService, outfitList
 	}
 }
 
-// ShowWardrobe lists active items, or archived ones with ?archived=1. Stats
-// always cover both, since archived items keep their wear and spend history.
 func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 

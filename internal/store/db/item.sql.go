@@ -13,25 +13,29 @@ import (
 
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
-    user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url
+    user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
+    accessory_type, material
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+    $12, $13
 )
 RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at
 `
 
 type CreateItemParams struct {
-	UserID      uuid.UUID `json:"user_id"`
-	Name        string    `json:"name"`
-	Description *string   `json:"description"`
-	Category    string    `json:"category"`
-	Brand       *string   `json:"brand"`
-	Color       *string   `json:"color"`
-	Size        *string   `json:"size"`
-	ImageUrl    *string   `json:"image_url"`
-	PriceMinor  *int64    `json:"price_minor"`
-	Currency    *string   `json:"currency"`
-	SourceUrl   *string   `json:"source_url"`
+	UserID        uuid.UUID `json:"user_id"`
+	Name          string    `json:"name"`
+	Description   *string   `json:"description"`
+	Category      string    `json:"category"`
+	Brand         *string   `json:"brand"`
+	Color         *string   `json:"color"`
+	Size          *string   `json:"size"`
+	ImageUrl      *string   `json:"image_url"`
+	PriceMinor    *int64    `json:"price_minor"`
+	Currency      *string   `json:"currency"`
+	SourceUrl     *string   `json:"source_url"`
+	AccessoryType *string   `json:"accessory_type"`
+	Material      *string   `json:"material"`
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
@@ -47,6 +51,8 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.PriceMinor,
 		arg.Currency,
 		arg.SourceUrl,
+		arg.AccessoryType,
+		arg.Material,
 	)
 	var i Item
 	err := row.Scan(
@@ -190,7 +196,6 @@ type SetItemArchivedParams struct {
 	ID       uuid.UUID `json:"id"`
 }
 
-// RLS hides other users' items, so they yield no row.
 func (q *Queries) SetItemArchived(ctx context.Context, arg SetItemArchivedParams) (Item, error) {
 	row := q.db.QueryRow(ctx, setItemArchived, arg.Archived, arg.ID)
 	var i Item
@@ -231,8 +236,6 @@ type SetItemImageParams struct {
 	ID       uuid.UUID `json:"id"`
 }
 
-// Points the item at a new image and returns the old URL so the caller can
-// delete it. RLS hides other users' items, so they yield no row.
 func (q *Queries) SetItemImage(ctx context.Context, arg SetItemImageParams) (*string, error) {
 	row := q.db.QueryRow(ctx, setItemImage, arg.ImageUrl, arg.ID)
 	var old_image_url *string

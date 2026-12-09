@@ -80,18 +80,14 @@ type AI struct {
 	TextModel   string `env:"TEXT_MODEL, required"`
 }
 
-// Weather points at the Open-Meteo APIs; overridable so tests can use a mock.
 type Weather struct {
 	GeocodingURL string        `env:"GEOCODING_URL, default=https://geocoding-api.open-meteo.com"`
 	ForecastURL  string        `env:"FORECAST_URL, default=https://api.open-meteo.com"`
 	CacheTTL     time.Duration `env:"CACHE_TTL, default=30m"`
 }
 
-// ProductPage configures fetching retailer pages for "Fill from link".
 type ProductPage struct {
 	Timeout time.Duration `env:"TIMEOUT, default=10s"`
-	// AllowPrivate lets e2e tests fetch mock pages on localhost. Leave it off
-	// anywhere real: it allows requests to internal addresses (SSRF).
 	AllowPrivate bool `env:"ALLOW_PRIVATE, default=false"`
 }
 

@@ -1,13 +1,5 @@
 package components
 
-// Chip = tag pill. Used for categories, filters, selected items, colors.
-// Variants map to the category swatches in input.css.
-//
-// Usage:
-//   @components.Chip("Casual")
-//   @components.ChipCategory("Tops")
-//   @components.AIBadge()   // the little sparkle for AI-detected fields
-//   @components.WearBadge(3, 5)  // "3/5 wears" — colors shift as you approach laundry
 templ Chip(label string) {
 	<span class="border-border bg-card text-text inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-medium">
 		{ label }
@@ -26,9 +18,6 @@ templ ChipAccent(label string) {
 	</span>
 }
 
-// ChipCategory colours the pill with the mood-pastel for each clothing type.
-// Pastel fill + ink text and outline (ink stays dark in both themes).
-// Uses bg-cat-* and text-cat-*-text utilities generated from input.css tokens.
 templ ChipCategory(category string) {
 	<span
 		class={ "inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", categoryChipClasses(category) }
@@ -56,8 +45,6 @@ func categoryChipClasses(category string) string {
 	}
 }
 
-// AIBadge — the little sparkle indicator for AI-detected fields.
-// Used next to form labels when the value came from AI analysis.
 templ AIBadge() {
 	<span class="border-border bg-accent text-2xs text-ink inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 font-semibold tracking-wide uppercase">
 		<span>✨</span>
@@ -65,8 +52,6 @@ templ AIBadge() {
 	</span>
 }
 
-// WearBadge — colored chip showing wear_count / max_wears.
-// Fresh (green) when <50%, due (ochre) 50-90%, overdue (red) at 100%+.
 templ WearBadge(count, max int) {
 	if count >= max {
 		<span class="border-border bg-card text-wear-overdue inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold">
@@ -90,7 +75,6 @@ func countFmt(n int) string {
 	return fmtInt(n)
 }
 
-// Tiny int→string without pulling in fmt for a hot path.
 func fmtInt(n int) string {
 	if n == 0 {
 		return "0"

@@ -1,10 +1,8 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- Cached derivative of wear_history row count per item; wear_history is the source of truth.
 ALTER TABLE items ADD COLUMN IF NOT EXISTS wear_count INTEGER NOT NULL DEFAULT 0;
 
--- Append-only, item-level wear events. Manual logs and calendar-derived logs share this table.
 CREATE TABLE IF NOT EXISTS wear_history (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,

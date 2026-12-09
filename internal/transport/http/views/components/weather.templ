@@ -6,16 +6,12 @@ import (
 	"gothreads/internal/service"
 )
 
-// WeatherBadgeLoader fetches the weather badge after the page renders, so a
-// slow forecast never delays the page.
 templ WeatherBadgeLoader() {
 	<div id="weather-badge" hx-get="/weather/today" hx-trigger="load" hx-target="this" hx-swap="outerHTML" class="text-muted text-xs">
 		Checking the weather...
 	</div>
 }
 
-// WeatherBadge shows today's weather, a prompt to set a location, or a notice
-// when the forecast is unavailable. Each links to settings.
 templ WeatherBadge(report service.WeatherReport) {
 	<div id="weather-badge" role="status" class="flex flex-wrap items-center gap-2 text-xs">
 		if report.Weather != nil {

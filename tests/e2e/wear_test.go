@@ -32,7 +32,6 @@ func TestE2EWear_LogFromItemDetail(t *testing.T) {
 	require.NoError(t, wearBtn.Click())
 	require.NoError(t, expect.Locator(wearCount).ToHaveText("2 times"))
 
-	// Count is persisted, not just swapped in client-side.
 	gotoAndWait(t, page, webappURL+href)
 	require.NoError(t, expect.Locator(wearCount).ToHaveText("2 times"))
 }

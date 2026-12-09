@@ -6,7 +6,6 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-// Settings holds the user's preferences. For now only the weather location.
 templ Settings(settings service.Settings) {
 	@layouts.Base("Settings", "settings") {
 		<div class="max-w-2xl">
@@ -43,7 +42,6 @@ templ Settings(settings service.Settings) {
 	}
 }
 
-// WeatherLocation shows the saved location, or a prompt when there is none.
 templ WeatherLocation(loc *service.Location) {
 	<div id="weather-location" class="bg-surface border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-3">
 		if loc != nil {

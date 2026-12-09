@@ -84,18 +84,33 @@ func TestIntegrationShareRLS_HidesArchivedItems(t *testing.T) {
 	_, err = env.items.GetItem(ctx, env.item.ID)
 	require.ErrorIs(t, err, service.ErrNotFound)
 
-	// The outfit stays shared, just without the archived item.
 	outfit, err := env.outfits.GetOutfit(ctx, env.outfit.ID)
 	require.NoError(t, err)
 	items, err = env.outfits.GetOutfitItems(ctx, outfit.ID)
 	require.NoError(t, err)
 	assert.Empty(t, items)
 
-	// The owner still sees it inside the outfit.
 	items, err = env.outfits.GetOutfitItems(env.ownerCtx, env.outfit.ID)
 	require.NoError(t, err)
 	require.Len(t, items, 1)
 	assert.True(t, items[0].Archived)
+}
+
+func TestIntegrationItemStore_CreateItemKeepsAccessoryFields(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+
+	got, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{
+		Name: "Belt (copy)", Category: "Accessories", AccessoryType: "Belt", Material: "Leather",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "Belt", got.AccessoryType)
+	assert.Equal(t, "Leather", got.Material)
+	assert.Zero(t, got.WearCount)
+	assert.False(t, got.Archived)
 }
 
 func itemIDs(items []service.Item) []uuid.UUID {

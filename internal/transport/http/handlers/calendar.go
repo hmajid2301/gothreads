@@ -27,14 +27,10 @@ type CalendarService interface {
 	ClearOutfitDay(ctx context.Context, day time.Time) error
 }
 
-// calendarDayChanged tells the calendar page to reload its forecast badges.
 const calendarDayChanged = "calendar-day-changed"
 
-// forecastWindowDays is how many days ahead the weather forecast reaches.
 const forecastWindowDays = 7
 
-// CalendarForecaster gives the coming week's weather keyed by date; empty when
-// no location is saved or the forecast is unavailable.
 type CalendarForecaster interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 }
@@ -116,9 +112,6 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 	})).ServeHTTP(w, r)
 }
 
-// ShowForecast renders forecast badges for the month's planned days inside the
-// forecast window, as out-of-band swaps into their cells. It always responds
-// 200: a missing location or failed forecast just means no badges.
 func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	month, ok := h.parseMonth(w, r, h.today())
@@ -176,7 +169,6 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 	)).ServeHTTP(w, r)
 }
 
-// ConfirmDay is "Wore it": it turns a planned day into a worn one and logs its wears.
 func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	day, ok := h.parseDay(w, r)
@@ -232,11 +224,7 @@ func setDayToast(od service.OutfitDay) string {
 	return fmt.Sprintf("Logged %s as worn", od.OutfitName)
 }
 
-// dayForecast is the forecast for day, or nil when the day is outside the
-// forecast window or the forecast can't be had.
 func (h *CalendarHandler) dayForecast(ctx context.Context, day time.Time) *service.Weather {
-	// The forecast covers a week from the location's local today, which is
-	// within a day of the server's UTC today.
 	today := h.today()
 	if day.Before(today.AddDate(0, 0, -1)) || day.After(today.AddDate(0, 0, forecastWindowDays)) {
 		return nil
@@ -274,14 +262,10 @@ func (h *CalendarHandler) parseDay(w http.ResponseWriter, r *http.Request) (time
 	return day, true
 }
 
-// wornCutoff is the last day an outfit counts as worn; later days are planned.
-// One day of slack (like logging a wear) lets users ahead of the server's
-// timezone log their today as worn.
 func (h *CalendarHandler) wornCutoff() time.Time {
 	return h.today().AddDate(0, 0, 1)
 }
 
-// today is the server's current date at UTC midnight, matching how dates are stored.
 func (h *CalendarHandler) today() time.Time {
 	y, m, d := time.Now().UTC().Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)

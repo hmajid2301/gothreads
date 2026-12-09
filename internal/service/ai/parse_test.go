@@ -329,7 +329,6 @@ func TestParseOutfitSuggestion_JSONSentinelWithTrailingText(t *testing.T) {
 func TestParseOutfitSuggestion_JSONSentinelWithTrailingGarbage(t *testing.T) {
 	t.Parallel()
 
-	// Exact pattern from llama3.2:3b — valid JSON then extra garbage
 	input := `Some reasoning text here.
 
 JSON:{"items":[{"id":"abc","name":"Shirt","category":"Tops","reason":"Nice"}],"reasoning":"combo","name":"Weekend","description":"Casual"}},{"item":"Casual Outfit","items":["<JSON Output Above>"}]}`
@@ -344,7 +343,6 @@ JSON:{"items":[{"id":"abc","name":"Shirt","category":"Tops","reason":"Nice"}],"r
 func TestParseOutfitSuggestion_MalformedWithTemplateCopy(t *testing.T) {
 	t.Parallel()
 
-	// llama3.2:3b copies the example template, uses (reason: instead of "reason":
 	input := `Here's the outfit JSON object:
 
 JSON:{"items":[
@@ -358,7 +356,6 @@ JSON:{"items":[
 
 	got := parseOutfitSuggestion(input)
 	assert.GreaterOrEqual(t, len(got.Items), 3)
-	// Should at least get the 3 valid items from the first array
 	found := map[string]bool{}
 	for _, item := range got.Items {
 		found[item.ID] = true

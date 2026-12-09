@@ -4,7 +4,6 @@ VALUES (@user_id, @name, @description, sqlc.narg(occasion))
 RETURNING *;
 
 -- name: ListOutfits :many
--- A null occasion lists every outfit.
 SELECT * FROM outfits
 WHERE sqlc.narg(occasion)::text IS NULL OR occasion = sqlc.narg(occasion)::text
 ORDER BY created_at DESC;
@@ -22,8 +21,6 @@ INSERT INTO outfit_items (outfit_id, item_id) VALUES ($1, $2) ON CONFLICT DO NOT
 SELECT i.* FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY i.category;
 
 -- name: UpdateOutfit :one
--- Replaces the outfit's details and item set in one statement. The item CTEs
--- only touch the outfit the UPDATE matched, so RLS on outfits guards them.
 WITH updated AS (
     UPDATE outfits
     SET name = @name, description = @description, occasion = sqlc.narg(occasion), updated_at = now()

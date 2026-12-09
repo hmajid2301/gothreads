@@ -2,8 +2,6 @@ package pages
 
 import "gothreads/internal/service"
 
-// WardrobeAnalysis is the AI analysis card. While a run is in flight it
-// listens on SSE and replaces itself with the result, which closes the stream.
 templ WardrobeAnalysis(state service.WardrobeAnalysisState) {
 	switch state.Status {
 		case service.WardrobeAnalysisRunning:

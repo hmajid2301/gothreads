@@ -36,7 +36,6 @@ WITH day AS (
     JOIN items i ON i.id = oi.item_id
     RETURNING item_id
 ), bumped AS (
-    -- Data-modifying CTEs always run, even though nothing selects from this one.
     UPDATE items
     SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
     WHERE id IN (SELECT item_id FROM worn)
@@ -53,9 +52,6 @@ type ConfirmOutfitDayRow struct {
 	Status     string      `json:"status"`
 }
 
-// Marks a planned day as worn and logs one calendar wear per outfit item in a single statement.
-// Only a planned row matches, so confirming twice (or a worn or empty day) yields no row and logs nothing.
-// outfit_days is read through RLS, so another user's day yields no row.
 func (q *Queries) ConfirmOutfitDay(ctx context.Context, wornOn pgtype.Date) (ConfirmOutfitDayRow, error) {
 	row := q.db.QueryRow(ctx, confirmOutfitDay, wornOn)
 	var i ConfirmOutfitDayRow
@@ -109,8 +105,6 @@ type CreateWearEventRow struct {
 	Currency         *string            `json:"currency"`
 }
 
-// Inserts one wear event and bumps the cached items.wear_count and wears_since_wash in a single statement.
-// The item is read through RLS, so an item the caller cannot see yields no row.
 func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams) (CreateWearEventRow, error) {
 	row := q.db.QueryRow(ctx, createWearEvent,
 		arg.WornOn,
@@ -194,7 +188,6 @@ type MarkItemWashedRow struct {
 	LaundryThreshold int32 `json:"laundry_threshold"`
 }
 
-// Resets the laundry counter. The item is read through RLS, so another user's item yields no row.
 func (q *Queries) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (MarkItemWashedRow, error) {
 	row := q.db.QueryRow(ctx, markItemWashed, itemID)
 	var i MarkItemWashedRow
@@ -223,7 +216,6 @@ WITH prev AS (
         AND NOT EXISTS (SELECT 1 FROM prev WHERE prev.outfit_id = day.outfit_id AND prev.status = 'worn')
     RETURNING item_id
 ), bumped AS (
-    -- Data-modifying CTEs always run, even though nothing selects from this one.
     UPDATE items
     SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
     WHERE id IN (SELECT item_id FROM worn)
@@ -246,11 +238,6 @@ type SetOutfitDayRow struct {
 	Status     string      `json:"status"`
 }
 
-// Assigns the outfit to the day with the given status in a single statement.
-// A worn day logs one calendar wear per outfit item; a planned day logs nothing.
-// The outfit is read through RLS, so another user's outfit yields no row.
-// Re-saving the day's current outfit as worn logs nothing (prev sees the pre-statement snapshot),
-// but confirming a planned outfit as worn does.
 func (q *Queries) SetOutfitDay(ctx context.Context, arg SetOutfitDayParams) (SetOutfitDayRow, error) {
 	row := q.db.QueryRow(ctx, setOutfitDay, arg.WornOn, arg.Status, arg.OutfitID)
 	var i SetOutfitDayRow

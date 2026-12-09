@@ -30,7 +30,6 @@ func TestIntegrationItemStore_SetItemImage(t *testing.T) {
 		{name: "missing item", itemID: uuid.Must(uuid.NewV7()), url: "/images/c.png", wantErr: service.ErrNotFound},
 	}
 
-	// Steps build on each other, so they run in order.
 	for _, tt := range tests {
 		old, err := env.items.SetItemImage(ownerCtx, tt.itemID, tt.url)
 		if tt.wantErr != nil {

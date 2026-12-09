@@ -452,7 +452,6 @@ func TestIntegrationRLS_CrossUserIsolation(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, w.Code)
 
-		// Verify item still exists for userA
 		getReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/items/%s", itemA.ID.String()), nil)
 		getReq.SetPathValue("id", itemA.ID.String())
 		getReq = getReq.WithContext(ctxA)

@@ -578,6 +578,49 @@ func TestUnitSetItemArchived(t *testing.T) {
 	}
 }
 
+func TestUnitCloneItem(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	cloneID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name         string
+		pathID       string
+		err          error
+		wantStatus   int
+		wantRedirect string
+		wantBody     string
+	}{
+		{name: "redirects to the clone's edit page", pathID: itemID.String(), wantStatus: http.StatusOK, wantRedirect: fmt.Sprintf("/items/%s/edit", cloneID), wantBody: "Item cloned"},
+		{name: "invalid uuid", pathID: "nope", wantStatus: http.StatusBadRequest, wantBody: "Invalid item ID"},
+		{name: "not found", pathID: itemID.String(), err: service.ErrItemNotFound, wantStatus: http.StatusNotFound, wantBody: "Item not found"},
+		{name: "service error", pathID: itemID.String(), err: assert.AnError, wantStatus: http.StatusInternalServerError, wantBody: "Failed to clone item"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			if tt.pathID == itemID.String() {
+				svc.EXPECT().CloneItem(mock.Anything, userID, itemID).Return(service.Item{ID: cloneID}, tt.err)
+			}
+
+			req := authedRequest(t, http.MethodPost, "/items/{id}/clone", nil, userID)
+			req.SetPathValue("id", tt.pathID)
+			w := httptest.NewRecorder()
+
+			handler.CloneItem(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantRedirect, w.Header().Get("HX-Redirect"))
+			assert.Contains(t, w.Body.String(), tt.wantBody)
+		})
+	}
+}
+
 func TestUploadAndAnalyze(t *testing.T) {
 	t.Parallel()
 

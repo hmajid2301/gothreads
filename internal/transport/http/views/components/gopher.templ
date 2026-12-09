@@ -2,7 +2,6 @@ package components
 
 import "fmt"
 
-// GopherVariant names one piece of gopher art in static/img/gopher/.
 type GopherVariant string
 
 const (
@@ -17,12 +16,10 @@ const (
 	GopherHappy         GopherVariant = "happy"
 )
 
-// LoginGophers are the outfits the login page picks from at random.
 func LoginGophers() []GopherVariant {
 	return []GopherVariant{GopherBlazer, GopherHoodie, GopherBeanie, GopherBucketHat, GopherTailor}
 }
 
-// GopherVariants lists every variant, so tests can check each has art.
 func GopherVariants() []GopherVariant {
 	return append(LoginGophers(), GopherEmptyWardrobe, GopherEmptyOutfits, GopherNotFound, GopherHappy)
 }
@@ -31,7 +28,6 @@ func gopherSrc(v GopherVariant) string {
 	return fmt.Sprintf("/static/img/gopher/%s.svg", v)
 }
 
-// Gopher renders decorative gopher art; pass size classes such as "h-32 w-auto".
 templ Gopher(v GopherVariant, class string) {
 	<img src={ gopherSrc(v) } alt="" class={ class }/>
 }

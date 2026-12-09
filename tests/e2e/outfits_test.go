@@ -63,7 +63,6 @@ func TestE2EOutfits(t *testing.T) {
 
 func TestE2EOutfits_BuilderKeyboardSelectAndCreate(t *testing.T) {
 	page := setupTestWithLogin(t, "outfits-builder-a11y@example.com")
-	// The e2e DB persists between runs, so names must be unique per run.
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Keyboard Tee %s", suffix)
 	jeansName := fmt.Sprintf("Keyboard Jeans %s", suffix)
@@ -192,7 +191,6 @@ func setupSmockerMocks(t *testing.T, path string) {
 	registerSmockerMocks(t, string(body))
 }
 
-// registerSmockerMocks replaces all smocker mocks with the given YAML.
 func registerSmockerMocks(t *testing.T, yaml string) {
 	t.Helper()
 

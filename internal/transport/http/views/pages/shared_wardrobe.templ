@@ -8,8 +8,6 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-// SharedWardrobe is the read-only wardrobe a share link opens. It shows no
-// add, edit, wear or laundry controls, and no prices.
 templ SharedWardrobe(view layouts.ShareView, items []service.Item) {
 	@layouts.Shared(view.OwnerName+"'s wardrobe", view, "wardrobe") {
 		<div x-data="{ filter: 'all' }">
@@ -46,8 +44,6 @@ templ SharedWardrobe(view layouts.ShareView, items []service.Item) {
 	}
 }
 
-// SharedItemDetail is the read-only item page a share link opens: no price,
-// shop link, cost per wear, laundry or actions.
 templ SharedItemDetail(view layouts.ShareView, item service.Item) {
 	@layouts.Shared(item.Name, view, "wardrobe") {
 		<div class="flex flex-col gap-6">
@@ -105,8 +101,6 @@ templ SharedItemDetail(view layouts.ShareView, item service.Item) {
 	}
 }
 
-// sharedThumb links the card to the share's item page and drops the laundry
-// sticker, which is the owner's own bookkeeping.
 func sharedThumb(view layouts.ShareView, item service.Item) components.ItemThumbData {
 	d := components.ThumbFromItem(item)
 	d.Href = view.URL("/items/" + item.ID.String())
@@ -114,8 +108,6 @@ func sharedThumb(view layouts.ShareView, item service.Item) components.ItemThumb
 	return d
 }
 
-// ShareNotFound is shown for unknown, expired or revoked share links, and
-// for anything a share link can't see.
 templ ShareNotFound() {
 	@layouts.Bare("Link not available") {
 		<div class="flex flex-col items-center py-12 text-center">
@@ -126,7 +118,6 @@ templ ShareNotFound() {
 	}
 }
 
-// SharedOutfits is the read-only outfit list a share link opens.
 templ SharedOutfits(view layouts.ShareView, outfits []service.Outfit) {
 	@layouts.Shared(view.OwnerName+"'s outfits", view, "outfits") {
 		<div>
@@ -146,8 +137,6 @@ templ SharedOutfits(view layouts.ShareView, outfits []service.Outfit) {
 	}
 }
 
-// SharedOutfitDetail is the read-only outfit page a share link opens: no wear
-// or delete actions, and items link to the share's item pages.
 templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 	@layouts.Shared(outfit.Name, view, "outfits") {
 		<div>

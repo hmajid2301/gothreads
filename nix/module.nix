@@ -17,6 +17,13 @@ in
 
     package = lib.mkPackageOption pkgs "gothreads" { };
 
+    migrationsDir = lib.mkOption {
+      type = lib.types.path;
+      default = "${cfg.package}/migrations";
+      defaultText = lib.literalExpression "\${package}/migrations";
+      description = "Path to the database migrations directory.";
+    };
+
     dev = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -293,6 +300,14 @@ in
           location: London
           unit: celsius
         EOF
+        fi
+
+        if [ -d "${cfg.migrationsDir}" ]; then
+          echo "Running database migrations..."
+          ${pkgs.goose}/bin/goose -dir "${cfg.migrationsDir}" postgres \
+            "host=$GOTHREADS_DB_HOST user=$GOTHREADS_DB_USER dbname=$GOTHREADS_DB_NAME sslmode=$GOTHREADS_DB_SSL_MODE''${GOTHREADS_DB_PORT:+ port=$GOTHREADS_DB_PORT}''${GOTHREADS_DB_PASSWORD:+ password=$GOTHREADS_DB_PASSWORD}" up
+        else
+          echo "No migrations directory found, skipping migrations"
         fi
       '';
     };

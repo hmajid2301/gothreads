@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -84,7 +85,7 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.DayEditor(day, outfits, current)).ServeHTTP(w, r)
+	templ.Handler(pages.DayEditor(day, day.After(h.wornCutoff()), outfits, current)).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
@@ -104,12 +105,9 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// One day of slack (like logging a wear) lets users ahead of the server's timezone log today.
-	od, err := h.calendar.SetOutfitDay(ctx, day, h.today().AddDate(0, 0, 1), uuid.FromStringOrNil(req.OutfitID))
+	od, err := h.calendar.SetOutfitDay(ctx, day, h.wornCutoff(), uuid.FromStringOrNil(req.OutfitID))
 	if err != nil {
 		switch {
-		case errors.Is(err, service.ErrFutureDay):
-			response.ErrorWithToast(w, r, http.StatusBadRequest, "You can only log today or earlier")
 		case errors.Is(err, service.ErrOutfitNotFound):
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
 		default:
@@ -121,7 +119,7 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 
 	templ.Handler(templ.Join(
 		pages.DayCell(day, h.today(), &od, true, true),
-		components.Toast("Logged "+od.OutfitName+" as worn", components.ToastSuccess),
+		components.Toast(setDayToast(od), components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
 
@@ -144,6 +142,13 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 	)).ServeHTTP(w, r)
 }
 
+func setDayToast(od service.OutfitDay) string {
+	if od.Status == service.OutfitDayPlanned {
+		return fmt.Sprintf("Planned %s", od.OutfitName)
+	}
+	return fmt.Sprintf("Logged %s as worn", od.OutfitName)
+}
+
 func (h *CalendarHandler) parseDay(w http.ResponseWriter, r *http.Request) (time.Time, bool) {
 	day, err := time.Parse(time.DateOnly, r.PathValue("date"))
 	if err != nil {
@@ -151,6 +156,13 @@ func (h *CalendarHandler) parseDay(w http.ResponseWriter, r *http.Request) (time
 		return time.Time{}, false
 	}
 	return day, true
+}
+
+// wornCutoff is the last day an outfit counts as worn; later days are planned.
+// One day of slack (like logging a wear) lets users ahead of the server's
+// timezone log their today as worn.
+func (h *CalendarHandler) wornCutoff() time.Time {
+	return h.today().AddDate(0, 0, 1)
 }
 
 // today is the server's current date at UTC midnight, matching how dates are stored.

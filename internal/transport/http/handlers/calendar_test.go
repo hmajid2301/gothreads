@@ -90,20 +90,22 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 			body: `{"outfit_id":"` + outfitID.String() + `"}`,
 			setupMock: func(cal *mocks.MockCalendarService) {
 				cal.EXPECT().SetOutfitDay(mock.Anything, day, mock.Anything, outfitID).
-					Return(service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Office Fit"}, nil)
+					Return(service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Office Fit", Status: service.OutfitDayWorn}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{`id="day-2026-12-01"`, `hx-swap-oob="true"`, "Office Fit", "Logged Office Fit as worn"},
 		},
 		{
-			name: "future day",
-			date: "2026-12-01",
+			name: "plans outfit for future day",
+			date: "2030-01-01",
 			body: `{"outfit_id":"` + outfitID.String() + `"}`,
 			setupMock: func(cal *mocks.MockCalendarService) {
-				cal.EXPECT().SetOutfitDay(mock.Anything, day, mock.Anything, outfitID).Return(service.OutfitDay{}, service.ErrFutureDay)
+				future := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+				cal.EXPECT().SetOutfitDay(mock.Anything, future, mock.Anything, outfitID).
+					Return(service.OutfitDay{Day: future, OutfitID: outfitID, OutfitName: "Office Fit", Status: service.OutfitDayPlanned}, nil)
 			},
-			wantStatus: http.StatusBadRequest,
-			wantInBody: []string{"today or earlier"},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="day-2030-01-01"`, "Office Fit", "Planned Office Fit", "/calendar/days/2030-01-01/edit"},
 		},
 		{
 			name: "outfit not found",
@@ -219,22 +221,37 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 
 	tests := []struct {
 		name       string
+		date       string
 		setupMock  func(*mocks.MockCalendarService, *mocks.MockOutfitService)
 		wantStatus int
 		wantInBody []string
 		notInBody  []string
 	}{
 		{
+			name: "future day plans",
+			date: "2030-01-01",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
+				future := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+				cal.EXPECT().GetDay(mock.Anything, future).Return(nil, nil)
+				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Outfit planned", "Planning logs no wears"},
+			notInBody:  []string{"Outfit worn"},
+		},
+		{
 			name: "assigned day preselects outfit and offers clear",
+			date: "2026-12-01",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetDay(mock.Anything, day).Return(&service.OutfitDay{Day: day, OutfitID: workID, OutfitName: "Work"}, nil)
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}, {ID: uuid.Must(uuid.NewV7()), Name: "Gym"}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Tuesday 1 December", `value="` + workID.String() + `" selected`, "Gym", "Clear"},
+			wantInBody: []string{"Tuesday 1 December", `value="` + workID.String() + `" selected`, "Gym", "Clear", "Outfit worn"},
 		},
 		{
 			name: "empty day has no clear button",
+			date: "2026-12-01",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetDay(mock.Anything, day).Return(nil, nil)
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
@@ -245,6 +262,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 		},
 		{
 			name: "no outfits yet",
+			date: "2026-12-01",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
 				cal.EXPECT().GetDay(mock.Anything, day).Return(nil, nil)
 				outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
@@ -261,8 +279,8 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			handler, cal, outfits := setupCalendarTest(t)
 			tt.setupMock(cal, outfits)
 
-			req := authedRequest(t, http.MethodGet, "/calendar/days/2026-12-01/edit", nil, uuid.Must(uuid.NewV7()))
-			req.SetPathValue("date", "2026-12-01")
+			req := authedRequest(t, http.MethodGet, "/calendar/days/"+tt.date+"/edit", nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("date", tt.date)
 			w := httptest.NewRecorder()
 
 			handler.EditDay(w, req)

@@ -75,22 +75,23 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 	}
 	days := make([]service.OutfitDay, len(rows))
 	for i, r := range rows {
-		days[i] = service.OutfitDay{Day: r.WornOn.Time, OutfitID: r.OutfitID, OutfitName: r.OutfitName}
+		days[i] = service.OutfitDay{Day: r.WornOn.Time, OutfitID: r.OutfitID, OutfitName: r.OutfitName, Status: service.OutfitDayStatus(r.Status)}
 	}
 	return days, nil
 }
 
-// SetOutfitDay assigns the outfit and logs its items' wears atomically. Returns
-// service.ErrNotFound when the outfit is missing or not visible to the current user.
-func (s *WearStore) SetOutfitDay(ctx context.Context, day time.Time, outfitID uuid.UUID) (service.OutfitDay, error) {
+// SetOutfitDay assigns the outfit and, for a worn day, logs its items' wears atomically.
+// Returns service.ErrNotFound when the outfit is missing or not visible to the current user.
+func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDayParams) (service.OutfitDay, error) {
 	row, err := s.queries.SetOutfitDay(ctx, db.SetOutfitDayParams{
-		WornOn:   pgtype.Date{Time: day, Valid: true},
-		OutfitID: outfitID,
+		WornOn:   pgtype.Date{Time: params.Day, Valid: true},
+		OutfitID: params.OutfitID,
+		Status:   string(params.Status),
 	})
 	if err != nil {
 		return service.OutfitDay{}, fmt.Errorf("failed to set outfit day: %w", mapNotFound(err))
 	}
-	return service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName}, nil
+	return service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status)}, nil
 }
 
 func (s *WearStore) ClearOutfitDay(ctx context.Context, day time.Time) error {

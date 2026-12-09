@@ -91,7 +91,7 @@ func (q *Queries) CreateWearEvent(ctx context.Context, arg CreateWearEventParams
 }
 
 const listOutfitDays = `-- name: ListOutfitDays :many
-SELECT d.worn_on, d.outfit_id, o.name AS outfit_name
+SELECT d.worn_on, d.outfit_id, o.name AS outfit_name, d.status
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
 WHERE d.worn_on BETWEEN $1::date AND $2::date
@@ -107,6 +107,7 @@ type ListOutfitDaysRow struct {
 	WornOn     pgtype.Date `json:"worn_on"`
 	OutfitID   uuid.UUID   `json:"outfit_id"`
 	OutfitName string      `json:"outfit_name"`
+	Status     string      `json:"status"`
 }
 
 func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) ([]ListOutfitDaysRow, error) {
@@ -118,7 +119,12 @@ func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) 
 	var items []ListOutfitDaysRow
 	for rows.Next() {
 		var i ListOutfitDaysRow
-		if err := rows.Scan(&i.WornOn, &i.OutfitID, &i.OutfitName); err != nil {
+		if err := rows.Scan(
+			&i.WornOn,
+			&i.OutfitID,
+			&i.OutfitName,
+			&i.Status,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -152,21 +158,23 @@ func (q *Queries) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (MarkIte
 
 const setOutfitDay = `-- name: SetOutfitDay :one
 WITH prev AS (
-    SELECT outfit_id FROM outfit_days WHERE worn_on = $1::date
+    SELECT outfit_id, status FROM outfit_days WHERE worn_on = $1::date
 ), day AS (
-    INSERT INTO outfit_days (user_id, worn_on, outfit_id)
-    SELECT o.user_id, $1::date, o.id
+    INSERT INTO outfit_days (user_id, worn_on, outfit_id, status)
+    SELECT o.user_id, $1::date, o.id, $2::text
     FROM outfits o
-    WHERE o.id = $2::uuid
-    ON CONFLICT (user_id, worn_on) DO UPDATE SET outfit_id = EXCLUDED.outfit_id, updated_at = NOW()
-    RETURNING worn_on, outfit_id
+    WHERE o.id = $3::uuid
+    ON CONFLICT (user_id, worn_on) DO UPDATE
+    SET outfit_id = EXCLUDED.outfit_id, status = EXCLUDED.status, updated_at = NOW()
+    RETURNING worn_on, outfit_id, status
 ), worn AS (
     INSERT INTO wear_history (user_id, item_id, worn_on, source)
     SELECT i.user_id, i.id, day.worn_on, 'calendar'
     FROM day
     JOIN outfit_items oi ON oi.outfit_id = day.outfit_id
     JOIN items i ON i.id = oi.item_id
-    WHERE day.outfit_id IS DISTINCT FROM (SELECT outfit_id FROM prev)
+    WHERE day.status = 'worn'
+        AND NOT EXISTS (SELECT 1 FROM prev WHERE prev.outfit_id = day.outfit_id AND prev.status = 'worn')
     RETURNING item_id
 ), bumped AS (
     -- Data-modifying CTEs always run, even though nothing selects from this one.
@@ -174,13 +182,14 @@ WITH prev AS (
     SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
     WHERE id IN (SELECT item_id FROM worn)
 )
-SELECT day.worn_on, day.outfit_id, o.name AS outfit_name
+SELECT day.worn_on, day.outfit_id, o.name AS outfit_name, day.status
 FROM day
 JOIN outfits o ON o.id = day.outfit_id
 `
 
 type SetOutfitDayParams struct {
 	WornOn   pgtype.Date `json:"worn_on"`
+	Status   string      `json:"status"`
 	OutfitID uuid.UUID   `json:"outfit_id"`
 }
 
@@ -188,14 +197,22 @@ type SetOutfitDayRow struct {
 	WornOn     pgtype.Date `json:"worn_on"`
 	OutfitID   uuid.UUID   `json:"outfit_id"`
 	OutfitName string      `json:"outfit_name"`
+	Status     string      `json:"status"`
 }
 
-// Assigns the outfit to the day and logs one calendar wear per outfit item in a single statement.
+// Assigns the outfit to the day with the given status in a single statement.
+// A worn day logs one calendar wear per outfit item; a planned day logs nothing.
 // The outfit is read through RLS, so another user's outfit yields no row.
-// Re-assigning the day's current outfit logs nothing (prev sees the pre-statement snapshot).
+// Re-saving the day's current outfit as worn logs nothing (prev sees the pre-statement snapshot),
+// but confirming a planned outfit as worn does.
 func (q *Queries) SetOutfitDay(ctx context.Context, arg SetOutfitDayParams) (SetOutfitDayRow, error) {
-	row := q.db.QueryRow(ctx, setOutfitDay, arg.WornOn, arg.OutfitID)
+	row := q.db.QueryRow(ctx, setOutfitDay, arg.WornOn, arg.Status, arg.OutfitID)
 	var i SetOutfitDayRow
-	err := row.Scan(&i.WornOn, &i.OutfitID, &i.OutfitName)
+	err := row.Scan(
+		&i.WornOn,
+		&i.OutfitID,
+		&i.OutfitName,
+		&i.Status,
+	)
 	return i, err
 }

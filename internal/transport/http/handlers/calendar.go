@@ -20,7 +20,7 @@ import (
 )
 
 type CalendarService interface {
-	ListMonth(ctx context.Context, month time.Time) ([]service.OutfitDay, error)
+	ListRange(ctx context.Context, from, to time.Time) ([]service.OutfitDay, error)
 	GetDay(ctx context.Context, day time.Time) (*service.OutfitDay, error)
 	SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)
 	ConfirmOutfitDay(ctx context.Context, day, today time.Time) (service.OutfitDay, error)
@@ -30,6 +30,8 @@ type CalendarService interface {
 const calendarDayChanged = "calendar-day-changed"
 
 const forecastWindowDays = 7
+
+const maxForecastRangeDays = 42
 
 type CalendarForecaster interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
@@ -68,19 +70,33 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	today := h.today()
 
-	month, ok := h.parseMonth(w, r, today)
-	if !ok {
-		return
+	view := pages.CalendarView{Today: today, Week: r.URL.Query().Get("view") == "week"}
+	if view.Week {
+		day, err := parseOptionalDate(r.URL.Query().Get("date"), today)
+		if err != nil {
+			http.Error(w, "Invalid date", http.StatusBadRequest)
+			return
+		}
+		view.Anchor = day
+		view.Grid = pages.WeekGrid(day)
+	} else {
+		month, ok := h.parseMonth(w, r, today)
+		if !ok {
+			return
+		}
+		view.Anchor = month
+		view.Grid = pages.MonthGrid(month)
 	}
 
-	days, err := h.calendar.ListMonth(ctx, month)
+	days, err := h.calendar.ListRange(ctx, view.Grid[0], view.Grid[len(view.Grid)-1])
 	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list calendar month", slog.Any("error", err))
+		h.logger.ErrorContext(ctx, "failed to list calendar days", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
+	view.Days = days
 
-	templ.Handler(pages.Calendar(month, today, days)).ServeHTTP(w, r)
+	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
@@ -104,6 +120,7 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.DayEditor(pages.DayEditorInput{
+		Week:       isWeekView(r),
 		Day:        day,
 		WornCutoff: h.wornCutoff(),
 		Outfits:    outfits,
@@ -114,14 +131,14 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 
 func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	month, ok := h.parseMonth(w, r, h.today())
+	from, to, ok := h.parseForecastRange(w, r)
 	if !ok {
 		return
 	}
 
-	days, err := h.calendar.ListMonth(ctx, month)
+	days, err := h.calendar.ListRange(ctx, from, to)
 	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list calendar month for forecast", slog.Any("error", err))
+		h.logger.ErrorContext(ctx, "failed to list calendar days for forecast", slog.Any("error", err))
 		return
 	}
 	forecast, err := h.weather.Forecast(ctx)
@@ -164,7 +181,7 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(day, h.today(), &od, true, true),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r)}),
 		components.Toast(setDayToast(od), components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -192,7 +209,7 @@ func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(day, h.today(), &od, true, true),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r)}),
 		components.Toast(setDayToast(od), components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -212,7 +229,7 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(day, h.today(), nil, true, true),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), InMonth: true, OOB: true, Week: isWeekView(r)}),
 		components.Toast("Day cleared", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -251,6 +268,41 @@ func (h *CalendarHandler) parseMonth(w http.ResponseWriter, r *http.Request, fal
 		return time.Time{}, false
 	}
 	return month, true
+}
+
+func (h *CalendarHandler) parseForecastRange(w http.ResponseWriter, r *http.Request) (time.Time, time.Time, bool) {
+	q := r.URL.Query()
+	if q.Get("from") == "" && q.Get("to") == "" {
+		month, ok := h.parseMonth(w, r, h.today())
+		if !ok {
+			return time.Time{}, time.Time{}, false
+		}
+		grid := pages.MonthGrid(month)
+		return grid[0], grid[len(grid)-1], true
+	}
+
+	from, errFrom := time.Parse(time.DateOnly, q.Get("from"))
+	to, errTo := time.Parse(time.DateOnly, q.Get("to"))
+	if errFrom != nil || errTo != nil || to.Before(from) || to.Sub(from) > maxForecastRangeDays*24*time.Hour {
+		http.Error(w, "Invalid range", http.StatusBadRequest)
+		return time.Time{}, time.Time{}, false
+	}
+	return from, to, true
+}
+
+func parseOptionalDate(value string, fallback time.Time) (time.Time, error) {
+	if value == "" {
+		return fallback, nil
+	}
+	day, err := time.Parse(time.DateOnly, value)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("failed to parse date %q: %w", value, err)
+	}
+	return day, nil
+}
+
+func isWeekView(r *http.Request) bool {
+	return r.URL.Query().Get("view") == "week"
 }
 
 func (h *CalendarHandler) parseDay(w http.ResponseWriter, r *http.Request) (time.Time, bool) {

@@ -515,6 +515,74 @@ func (_c *MockOutfitService_ListOutfits_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// ListOutfitsByOccasion provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) ListOutfitsByOccasion(ctx context.Context, occasion string) ([]service.Outfit, error) {
+	ret := _mock.Called(ctx, occasion)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListOutfitsByOccasion")
+	}
+
+	var r0 []service.Outfit
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]service.Outfit, error)); ok {
+		return returnFunc(ctx, occasion)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []service.Outfit); ok {
+		r0 = returnFunc(ctx, occasion)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Outfit)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, occasion)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_ListOutfitsByOccasion_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOutfitsByOccasion'
+type MockOutfitService_ListOutfitsByOccasion_Call struct {
+	*mock.Call
+}
+
+// ListOutfitsByOccasion is a helper method to define mock.On call
+//   - ctx context.Context
+//   - occasion string
+func (_e *MockOutfitService_Expecter) ListOutfitsByOccasion(ctx any, occasion any) *MockOutfitService_ListOutfitsByOccasion_Call {
+	return &MockOutfitService_ListOutfitsByOccasion_Call{Call: _e.mock.On("ListOutfitsByOccasion", ctx, occasion)}
+}
+
+func (_c *MockOutfitService_ListOutfitsByOccasion_Call) Run(run func(ctx context.Context, occasion string)) *MockOutfitService_ListOutfitsByOccasion_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_ListOutfitsByOccasion_Call) Return(outfits []service.Outfit, err error) *MockOutfitService_ListOutfitsByOccasion_Call {
+	_c.Call.Return(outfits, err)
+	return _c
+}
+
+func (_c *MockOutfitService_ListOutfitsByOccasion_Call) RunAndReturn(run func(ctx context.Context, occasion string) ([]service.Outfit, error)) *MockOutfitService_ListOutfitsByOccasion_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateOutfit provides a mock function for the type MockOutfitService
 func (_mock *MockOutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error) {
 	ret := _mock.Called(ctx, outfitID, input)

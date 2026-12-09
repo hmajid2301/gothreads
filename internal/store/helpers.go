@@ -113,6 +113,7 @@ func toOutfit(o db.Outfit) service.Outfit {
 		ID:          o.ID,
 		Name:        o.Name,
 		Description: ptrToString(o.Description),
+		Occasion:    ptrToString(o.Occasion),
 		CreatedAt:   timeFromTimestamptz(o.CreatedAt),
 	}
 }

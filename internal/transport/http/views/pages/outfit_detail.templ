@@ -50,6 +50,11 @@ templ outfitSummary(outfit service.Outfit) {
 	@components.Card() {
 		<div class="mb-4">
 			<h2 class="text-text text-xl font-bold">{ outfit.Name }</h2>
+			if outfit.Occasion != "" {
+				<div class="mt-2">
+					@components.ChipPrimary(outfit.Occasion)
+				</div>
+			}
 			if outfit.Description != "" {
 				<p class="text-muted mt-1 text-sm">{ outfit.Description }</p>
 			}

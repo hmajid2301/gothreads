@@ -86,6 +86,7 @@ func TestIntegrationOutfitHandler_CreateOutfit(t *testing.T) {
 	reqBody := map[string]any{
 		"name":        "Weekend Casual",
 		"description": "A relaxed weekend look",
+		"occasion":    "Weekend",
 		"item_ids":    []string{item.ID.String()},
 	}
 	body, err := json.Marshal(reqBody)
@@ -100,6 +101,11 @@ func TestIntegrationOutfitHandler_CreateOutfit(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Header().Get("HX-Redirect"), "/outfits/")
+
+	outfits, err := outfitSvc.ListOutfitsByOccasion(ctx, "Weekend")
+	require.NoError(t, err)
+	require.Len(t, outfits, 1)
+	assert.Equal(t, "Weekend", outfits[0].Occasion)
 }
 
 func TestIntegrationOutfitHandler_UpdateOutfit(t *testing.T) {

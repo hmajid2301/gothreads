@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"net/url"
 	"strings"
 
@@ -25,6 +26,7 @@ import (
 type OutfitService interface {
 	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
+	ListOutfitsByOccasion(ctx context.Context, occasion string) ([]service.Outfit, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
 	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
@@ -48,17 +50,24 @@ func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler
 	}
 }
 
+// ShowOutfits lists outfits, filtered by ?occasion= when it is one of
+// service.Occasions; anything else lists them all.
 func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	outfits, err := h.service.ListOutfits(ctx)
+	occasion := r.URL.Query().Get("occasion")
+	if !slices.Contains(service.Occasions, occasion) {
+		occasion = ""
+	}
+
+	outfits, err := h.service.ListOutfitsByOccasion(ctx, occasion)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list outfits", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
-	templ.Handler(pages.Outfits(outfits)).ServeHTTP(w, r)
+	templ.Handler(pages.Outfits(outfits, occasion)).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request) {
@@ -108,12 +117,14 @@ func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
 type createOutfitRequest struct {
 	Name        string   `json:"name" validate:"required,max=255"`
 	Description string   `json:"description" validate:"max=1000"`
+	Occasion    string   `json:"occasion" validate:"omitempty,oneof='Casual' 'Business Casual' 'Date Night' 'Formal' 'Athletic' 'Weekend' 'Travel'"`
 	ItemIDs     []string `json:"item_ids" validate:"required,min=1,dive,required,uuid"`
 }
 
 type rawCreateOutfitRequest struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
+	Occasion    string          `json:"occasion"`
 	ItemIDs     json.RawMessage `json:"item_ids"`
 }
 
@@ -135,7 +146,7 @@ func (h *OutfitHandler) decodeOutfitRequest(w http.ResponseWriter, r *http.Reque
 		return service.CreateOutfitInput{}, false
 	}
 
-	req := createOutfitRequest{Name: strings.TrimSpace(raw.Name), Description: raw.Description, ItemIDs: itemIDStrs}
+	req := createOutfitRequest{Name: strings.TrimSpace(raw.Name), Description: raw.Description, Occasion: raw.Occasion, ItemIDs: itemIDStrs}
 	if err := h.validate.Struct(req); err != nil {
 		var validationErrs validator.ValidationErrors
 		if errors.As(err, &validationErrs) {
@@ -152,7 +163,7 @@ func (h *OutfitHandler) decodeOutfitRequest(w http.ResponseWriter, r *http.Reque
 		itemIDs = append(itemIDs, uuid.FromStringOrNil(idStr))
 	}
 
-	return service.CreateOutfitInput{Name: req.Name, Description: req.Description, ItemIDs: itemIDs}, true
+	return service.CreateOutfitInput{Name: req.Name, Description: req.Description, Occasion: req.Occasion, ItemIDs: itemIDs}, true
 }
 
 func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {

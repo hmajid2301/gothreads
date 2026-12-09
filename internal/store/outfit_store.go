@@ -22,6 +22,7 @@ func (s *OutfitStore) CreateOutfit(ctx context.Context, params service.CreateOut
 		UserID:      params.UserID,
 		Name:        params.Name,
 		Description: firstNonEmptyPtr(params.Description),
+		Occasion:    firstNonEmptyPtr(params.Occasion),
 	})
 	if err != nil {
 		return service.Outfit{}, err
@@ -29,8 +30,8 @@ func (s *OutfitStore) CreateOutfit(ctx context.Context, params service.CreateOut
 	return toOutfit(outfit), nil
 }
 
-func (s *OutfitStore) ListOutfits(ctx context.Context) ([]service.Outfit, error) {
-	outfits, err := s.queries.ListOutfits(ctx)
+func (s *OutfitStore) ListOutfits(ctx context.Context, occasion string) ([]service.Outfit, error) {
+	outfits, err := s.queries.ListOutfits(ctx, firstNonEmptyPtr(occasion))
 	if err != nil {
 		return nil, err
 	}
@@ -71,6 +72,7 @@ func (s *OutfitStore) UpdateOutfit(ctx context.Context, params service.UpdateOut
 		ID:          params.ID,
 		Name:        params.Name,
 		Description: firstNonEmptyPtr(params.Description),
+		Occasion:    firstNonEmptyPtr(params.Occasion),
 		ItemIds:     params.ItemIDs,
 	})
 	if err != nil {

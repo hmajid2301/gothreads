@@ -161,6 +161,7 @@ type UploadManualInput struct {
 	Color       string
 	Size        string
 	ImageData   []byte
+	KeepBackground bool
 }
 
 func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input UploadManualInput) (Item, error) {
@@ -185,7 +186,11 @@ func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input 
 		return Item{}, fmt.Errorf("upload image: %w", err)
 	}
 
-	imageURL := imageProxyURLOrEmpty(s.uploadCleanImage(ctx, userID, orientedBytes, s3Key, placeholder.ID))
+	finalKey := s3Key
+	if !input.KeepBackground {
+		finalKey = s.uploadCleanImage(ctx, userID, orientedBytes, s3Key, placeholder.ID)
+	}
+	imageURL := imageProxyURLOrEmpty(finalKey)
 
 	item, err := s.UpdateItem(ctx, placeholder.ID, UpdateItemInput{
 		Name:        input.Name,
@@ -345,7 +350,7 @@ func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.
 	if err != nil {
 		oriented = imageData
 	}
-	key, err := s.uploadFinalAnalyzedImage(ctx, userID, oriented)
+	key, err := s.uploadFinalAnalyzedImage(ctx, userID, oriented, false)
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to upload replacement image: %w", err)
 	}

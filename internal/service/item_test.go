@@ -1056,6 +1056,79 @@ func TestUnitItemService_ListItemFilterValues(t *testing.T) {
 	}
 }
 
+func TestUnitItemService_KeepBackground(t *testing.T) {
+	t.Parallel()
+
+	t.Run("enqueue carries keep background to the job", func(t *testing.T) {
+		t.Parallel()
+
+		svc, _, uploads, photos, _, _, jobs := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+		uploadID := uuid.Must(uuid.NewV7())
+
+		uploads.EXPECT().CreateJob(mock.Anything, mock.Anything).Return(service.JobSnapshot{ID: uploadID}, nil)
+		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil)
+		jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.MatchedBy(func(input service.EnqueueAnalyzeUploadInput) bool {
+			return input.JobID == uploadID && input.KeepBackground
+		})).Return(int64(7), nil)
+		uploads.EXPECT().SetJobQueued(mock.Anything, uploadID, int64(7)).Return(service.JobSnapshot{ID: uploadID, Status: service.JobStatusQueued}, nil)
+
+		_, err := svc.UploadAndAnalyzeMany(t.Context(), userID, service.UploadAndAnalyzeManyInput{
+			Files:          []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
+			KeepBackground: true,
+		})
+		require.NoError(t, err)
+	})
+
+	t.Run("queued upload skips rembg and stores the oriented image", func(t *testing.T) {
+		t.Parallel()
+
+		userID := uuid.Must(uuid.NewV7())
+		ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+		svc, store, uploads, photos, _, analyzer, _ := newTestItemService(t)
+		jobID := uuid.Must(uuid.NewV7())
+		itemID := uuid.Must(uuid.NewV7())
+
+		uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
+		photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(testPNG, "image/png", nil)
+		analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{Name: "Tee", Category: "Tops"}, nil)
+		photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, mock.MatchedBy(func(key string) bool {
+			return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && key != "items/source.png"
+		}), "image/png").Return(nil)
+		store.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{ID: itemID, Name: "Tee"}, nil)
+		uploads.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).Return(nil)
+		photos.EXPECT().DeleteImage(mock.Anything, "items/source.png").Return(nil)
+
+		_, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
+			JobID:          jobID,
+			SourceImageKey: "items/source.png",
+			KeepBackground: true,
+		})
+		require.NoError(t, err)
+	})
+
+	t.Run("quick add skips rembg and keeps the raw upload", func(t *testing.T) {
+		t.Parallel()
+
+		svc, store, _, photos, _, _, _ := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+		itemID := uuid.Must(uuid.NewV7())
+		rawURL := fmt.Sprintf("/images/items/%s/%s.png", userID, itemID)
+
+		store.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{ID: itemID, Name: "Tee", Category: "Tops"}, nil)
+		photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, fmt.Sprintf("items/%s/%s.png", userID, itemID), "image/png").Return(nil).Once()
+		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(input service.UpdateItemInput) bool {
+			return input.ImageURL == rawURL
+		})).Return(service.Item{ID: itemID, ImageURL: rawURL}, nil)
+
+		got, err := svc.UploadManual(t.Context(), userID, service.UploadManualInput{
+			Name: "Tee", Category: "Tops", ImageData: testPNG, KeepBackground: true,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, rawURL, got.ImageURL)
+	})
+}
+
 func newTestItemService(t *testing.T) (
 	*service.ItemService,
 	*mocks.MockItemStore,

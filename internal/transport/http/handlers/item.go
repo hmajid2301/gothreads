@@ -449,6 +449,7 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 		Color:       r.FormValue("color"),
 		Size:        r.FormValue("size"),
 		ImageData:   imageData,
+		KeepBackground: keepBackground(r),
 	})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "manual upload failed", slog.Any("error", err))

@@ -50,7 +50,8 @@ type UploadFileInput struct {
 }
 
 type UploadAndAnalyzeManyInput struct {
-	Files []UploadFileInput
+	Files          []UploadFileInput
+	KeepBackground bool
 }
 
 type UploadAndAnalyzeManyResult struct {
@@ -66,7 +67,9 @@ func (s *ItemService) UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID
 	batchID := uuid.Must(uuid.NewV7())
 	uploads := make([]ItemUpload, 0, len(input.Files))
 	for _, file := range input.Files {
-		upload, err := s.queueAnalyzeUpload(ctx, userID, batchID, file)
+		upload, err := s.queueAnalyzeUpload(ctx, queueAnalyzeUploadInput{
+			UserID: userID, BatchID: batchID, File: file, KeepBackground: input.KeepBackground,
+		})
 		if err != nil {
 			return UploadAndAnalyzeManyResult{}, err
 		}
@@ -94,7 +97,15 @@ func (s *ItemService) ListRecentItemUploads(ctx context.Context, userID uuid.UUI
 	return uploads, nil
 }
 
-func (s *ItemService) queueAnalyzeUpload(ctx context.Context, userID uuid.UUID, batchID uuid.UUID, file UploadFileInput) (ItemUpload, error) {
+type queueAnalyzeUploadInput struct {
+	UserID         uuid.UUID
+	BatchID        uuid.UUID
+	File           UploadFileInput
+	KeepBackground bool
+}
+
+func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyzeUploadInput) (ItemUpload, error) {
+	userID, batchID, file := input.UserID, input.BatchID, input.File
 	payload, err := jobpayloads.MarshalAnalyzeUploadState(jobpayloads.AnalyzeUploadState{
 		BatchID:           batchID.String(),
 		SourceFilename:    file.Filename,
@@ -124,6 +135,7 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, userID uuid.UUID, 
 		SourceImageKey:    sourceImageKey,
 		SourceContentType: media.ContentType,
 		SourceFilename:    file.Filename,
+		KeepBackground:    input.KeepBackground,
 	})
 	if err != nil {
 		_ = s.photos.DeleteImage(ctx, sourceImageKey)

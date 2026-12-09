@@ -74,7 +74,7 @@ templ outfitItemList(items []service.Item, view layouts.ShareView) {
 		<h2 class="text-text mb-3 text-lg font-semibold">Items in this Outfit</h2>
 		<div class="flex flex-col gap-3">
 			for _, item := range items {
-				<a href={ templ.SafeURL(view.URL("/items/" + item.ID.String())) } class="block transition-all duration-200 ease-out hover:-translate-y-0.5">
+				<a href={ templ.SafeURL(view.URL("/items/" + item.ID.String())) } class={ "block transition-all duration-200 ease-out hover:-translate-y-0.5", templ.KV("opacity-50", item.Archived) }>
 					<div class="border-border bg-card shadow-card rounded-card hover:shadow-card-hover flex items-center gap-4 border-3 p-3">
 						if item.ImageURL != "" {
 							<img src={ item.ImageURL } alt={ item.Name } class="h-16 w-16 rounded-xl object-cover"/>
@@ -85,7 +85,12 @@ templ outfitItemList(items []service.Item, view layouts.ShareView) {
 						}
 						<div class="min-w-0 flex-1">
 							<p class="text-text font-semibold">{ item.Name }</p>
-							@components.ChipCategory(item.Category)
+							<div class="flex flex-wrap gap-2">
+								@components.ChipCategory(item.Category)
+								if item.Archived {
+									@components.Chip("Archived")
+								}
+							</div>
 						</div>
 						<span class="text-muted">→</span>
 					</div>

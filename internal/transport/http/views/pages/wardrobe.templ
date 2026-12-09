@@ -8,7 +8,17 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Wardrobe(items []service.Item, uploads []service.ItemUpload, stats service.WardrobeStats) {
+// WardrobeView is the wardrobe page: active items, or archived ones when ShowArchived.
+type WardrobeView struct {
+	Items         []service.Item
+	Uploads       []service.ItemUpload
+	Stats         service.WardrobeStats
+	ShowArchived  bool
+	ArchivedCount int
+}
+
+templ Wardrobe(view WardrobeView) {
+	{{ items, uploads, stats := view.Items, view.Uploads, view.Stats }}
 	@layouts.Base("Wardrobe", "wardrobe") {
 		<div
 			x-data="{ showUpload: false, selectedFiles: [], activeIndex: 0, filter: 'all' }"
@@ -17,7 +27,13 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload, stats service
 			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>
 			<header class="mb-6 flex flex-wrap items-center justify-between gap-4">
 				<div class="flex items-center gap-3">
-					<h1 class="text-text text-3xl font-bold md:text-4xl">My closet</h1>
+					<h1 class="text-text text-3xl font-bold md:text-4xl">
+						if view.ShowArchived {
+							Archived
+						} else {
+							My closet
+						}
+					</h1>
 					<span class="border-border bg-accent text-ink inline-flex -rotate-6 items-center rounded-full border-3 px-3 py-1 text-sm font-bold shadow-sm">
 						if len(items) == 1 {
 							1 item
@@ -30,7 +46,7 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload, stats service
 					+ Add Item
 				</button>
 			</header>
-			if len(items) > 0 {
+			if stats.TotalItems > 0 {
 				@WardrobeStats(stats)
 			}
 			<div class="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pt-1 pb-2">
@@ -41,9 +57,22 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload, stats service
 				@filterChip("Outerwear", "Outerwear")
 				@filterChip("Accessories", "Accessories")
 				@filterChip("Dresses", "Dresses")
+				if view.ShowArchived || view.ArchivedCount > 0 {
+					@archivedChip(view.ShowArchived, view.ArchivedCount)
+				}
 			</div>
 			<div id="wardrobe-empty-state">
-				if len(items) == 0 {
+				if len(items) == 0 && view.ShowArchived {
+					@components.EmptyState(
+						components.GopherEmptyWardrobe,
+						"Nothing archived",
+						"Archived items show up here. Archive an item from its page to hide it from your wardrobe.",
+					) {
+						<a href="/wardrobe" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+							Back to closet
+						</a>
+					}
+				} else if len(items) == 0 {
 					@components.EmptyState(
 						components.GopherEmptyWardrobe,
 						"Your wardrobe is empty",
@@ -160,6 +189,27 @@ templ Wardrobe(items []service.Item, uploads []service.ItemUpload, stats service
 				<div id="item-upload-queue-panel"></div>
 			}
 		</div>
+	}
+}
+
+// archivedChip toggles between the closet and the archived view. It is a real
+// link so the view survives reloads and the back button.
+templ archivedChip(active bool, count int) {
+	if active {
+		<a
+			href="/wardrobe"
+			aria-current="page"
+			class="border-border bg-text text-canvas flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
+		>
+			{ fmt.Sprintf("Show archived (%d)", count) }
+		</a>
+	} else {
+		<a
+			href="/wardrobe?archived=1"
+			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+		>
+			{ fmt.Sprintf("Show archived (%d)", count) }
+		</a>
 	}
 }
 

@@ -152,6 +152,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("PUT /items/{id}", s.handlers.Item.UpdateItem)
 	authed.HandleFunc("PUT /items/{id}/image", s.handlers.Item.ReplaceImage)
 	authed.HandleFunc("DELETE /items/{id}", s.handlers.Item.DeleteItem)
+	authed.HandleFunc("POST /items/{id}/archive", s.handlers.Item.ArchiveItem)
+	authed.HandleFunc("POST /items/{id}/unarchive", s.handlers.Item.UnarchiveItem)
 	authed.HandleFunc("POST /items/{id}/wear", s.handlers.Wear.LogWear)
 	authed.HandleFunc("POST /items/{id}/wash", s.handlers.Wear.MarkWashed)
 

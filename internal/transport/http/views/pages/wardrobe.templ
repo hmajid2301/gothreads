@@ -14,7 +14,8 @@ type WardrobeView struct {
 	Stats         service.WardrobeStats
 	ShowArchived  bool
 	ArchivedCount int
-	Filtered      bool
+	Filter        service.ItemFilter
+	FilterValues  service.ItemFilterValues
 }
 
 func (v WardrobeView) clearFiltersURL() string {
@@ -28,7 +29,7 @@ templ Wardrobe(view WardrobeView) {
 	{{ items, uploads, stats := view.Items, view.Uploads, view.Stats }}
 	@layouts.Base("Wardrobe", "wardrobe") {
 		<div
-			x-data="{ showUpload: false, selectedFiles: [], activeIndex: 0, filter: 'all' }"
+			x-data="{ showUpload: false, selectedFiles: [], activeIndex: 0 }"
 			@item-uploads-queued.window="showUpload = false; selectedFiles.forEach(f => URL.revokeObjectURL(f.url)); selectedFiles = []; activeIndex = 0; if ($refs.fileInput) { $refs.fileInput.value = '' }"
 		>
 			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>
@@ -41,7 +42,7 @@ templ Wardrobe(view WardrobeView) {
 							My closet
 						}
 					</h1>
-					<span class="border-border bg-accent text-ink inline-flex -rotate-6 items-center rounded-full border-3 px-3 py-1 text-sm font-bold shadow-sm">
+					<span id="wardrobe-count" class="border-border bg-accent text-ink inline-flex -rotate-6 items-center rounded-full border-3 px-3 py-1 text-sm font-bold shadow-sm">
 						if len(items) == 1 {
 							1 item
 						} else {
@@ -56,55 +57,46 @@ templ Wardrobe(view WardrobeView) {
 			if stats.TotalItems > 0 {
 				@WardrobeStats(stats)
 			}
-			<div class="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pt-1 pb-2">
-				@filterChip("all", "All")
-				@filterChip("Tops", "Tops")
-				@filterChip("Bottoms", "Bottoms")
-				@filterChip("Shoes", "Shoes")
-				@filterChip("Outerwear", "Outerwear")
-				@filterChip("Accessories", "Accessories")
-				@filterChip("Dresses", "Dresses")
-				if view.ShowArchived || view.ArchivedCount > 0 {
-					@archivedChip(view.ShowArchived, view.ArchivedCount)
-				}
-			</div>
-			<div id="wardrobe-empty-state">
-				if len(items) == 0 && view.Filtered {
-					@components.EmptyState(
-						components.GopherEmptyWardrobe,
-						"No matches",
-						"Nothing in your wardrobe matches these filters.",
-					) {
-						<a href={ templ.SafeURL(view.clearFiltersURL()) } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-							Clear filters
-						</a>
+			@wardrobeFilters(view)
+			<div id="wardrobe-results">
+				<div id="wardrobe-empty-state">
+					if len(items) == 0 && view.Filter.Active() {
+						@components.EmptyState(
+							components.GopherEmptyWardrobe,
+							"No matches",
+							"Nothing in your wardrobe matches these filters.",
+						) {
+							<a href={ templ.SafeURL(view.clearFiltersURL()) } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+								Clear filters
+							</a>
+						}
+					} else if len(items) == 0 && view.ShowArchived {
+						@components.EmptyState(
+							components.GopherEmptyWardrobe,
+							"Nothing archived",
+							"Archived items show up here. Archive an item from its page to hide it from your wardrobe.",
+						) {
+							<a href="/wardrobe" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+								Back to closet
+							</a>
+						}
+					} else if len(items) == 0 {
+						@components.EmptyState(
+							components.GopherEmptyWardrobe,
+							"Your wardrobe is empty",
+							"Upload your first piece. Snap a photo or paste a product URL.",
+						) {
+							<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
+								📷 Upload First Item
+							</button>
+						}
 					}
-				} else if len(items) == 0 && view.ShowArchived {
-					@components.EmptyState(
-						components.GopherEmptyWardrobe,
-						"Nothing archived",
-						"Archived items show up here. Archive an item from its page to hide it from your wardrobe.",
-					) {
-						<a href="/wardrobe" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-							Back to closet
-						</a>
+				</div>
+				<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+					for i, item := range items {
+						@components.ItemThumb(components.ThumbFromItem(item), i)
 					}
-				} else if len(items) == 0 {
-					@components.EmptyState(
-						components.GopherEmptyWardrobe,
-						"Your wardrobe is empty",
-						"Upload your first piece. Snap a photo or paste a product URL.",
-					) {
-						<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
-							📷 Upload First Item
-						</button>
-					}
-				}
-			</div>
-			<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-				for i, item := range items {
-					@components.ItemThumb(components.ThumbFromItem(item), i)
-				}
+				</div>
 			</div>
 			<div
 				x-show="showUpload"
@@ -207,6 +199,77 @@ templ Wardrobe(view WardrobeView) {
 			}
 		</div>
 	}
+}
+
+templ wardrobeFilters(view WardrobeView) {
+	<form
+		id="wardrobe-filters"
+		action="/wardrobe"
+		method="get"
+		role="search"
+		hx-get="/wardrobe"
+		hx-trigger="input changed delay:300ms from:find input[name='q'], change, submit"
+		hx-select="#wardrobe-results"
+		hx-target="#wardrobe-results"
+		hx-swap="outerHTML"
+		hx-select-oob="#wardrobe-count"
+		hx-push-url="true"
+		hx-ext="ignore:json-enc"
+		class="mb-6 flex flex-col gap-3"
+	>
+		if view.ShowArchived {
+			<input name="archived" value="1" type="hidden"/>
+		}
+		<div class="flex flex-wrap items-center gap-3">
+			<input
+				type="search"
+				name="q"
+				value={ view.Filter.Query }
+				placeholder="Search name, brand, notes…"
+				aria-label="Search wardrobe"
+				class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-48 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+			/>
+			@facetSelect("brand", "Any brand", view.FilterValues.Brands, view.Filter.Brand)
+			@facetSelect("color", "Any colour", view.FilterValues.Colors, view.Filter.Color)
+			@facetSelect("size", "Any size", view.FilterValues.Sizes, view.Filter.Size)
+			if view.Filter.Active() {
+				<a class="text-muted hover:text-text text-sm font-semibold underline" href={ templ.SafeURL(view.clearFiltersURL()) }>Clear filters</a>
+			}
+		</div>
+		<div class="scrollbar-hide flex gap-2 overflow-x-auto pt-1 pb-2">
+			@categoryChip("", "All", view.Filter.Category)
+			for _, cat := range categories {
+				@categoryChip(cat, cat, view.Filter.Category)
+			}
+			if view.ShowArchived || view.ArchivedCount > 0 {
+				@archivedChip(view.ShowArchived, view.ArchivedCount)
+			}
+		</div>
+	</form>
+}
+
+templ facetSelect(name, anyLabel string, values []string, selected string) {
+	if len(values) > 0 {
+		<select
+			name={ name }
+			aria-label={ anyLabel }
+			class="border-border bg-card text-text focus:ring-primary rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none"
+		>
+			<option value="">{ anyLabel }</option>
+			for _, v := range values {
+				<option value={ v } selected?={ v == selected }>{ v }</option>
+			}
+		</select>
+	}
+}
+
+templ categoryChip(value, label, selected string) {
+	<label class="flex-shrink-0 cursor-pointer">
+		<input type="radio" name="category" value={ value } checked?={ value == selected } class="peer sr-only"/>
+		<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-text peer-checked:text-canvas peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
+			{ label }
+		</span>
+	</label>
 }
 
 templ archivedChip(active bool, count int) {

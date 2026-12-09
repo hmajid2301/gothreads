@@ -20,6 +20,7 @@ type WardrobeService interface {
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
+	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
 	ListRecentItemUploads(ctx context.Context, userID uuid.UUID, limit int32) ([]service.ItemUpload, error)
 }
 
@@ -78,10 +79,17 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	filterValues, err := h.service.ListItemFilterValues(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list item filter values", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
 	stats := service.SummarizeWardrobe(append(slices.Clip(active), archived...))
 	templ.Handler(pages.Wardrobe(pages.WardrobeView{
 		Items: items, Uploads: uploads, Stats: stats, ShowArchived: filter.Archived, ArchivedCount: len(archived),
-		Filtered: filter.Active(),
+		Filter: filter, FilterValues: filterValues,
 	})).ServeHTTP(w, r)
 }
 

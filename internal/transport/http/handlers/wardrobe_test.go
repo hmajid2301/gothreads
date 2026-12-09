@@ -156,6 +156,7 @@ func TestShowWardrobe(t *testing.T) {
 		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
 		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 		itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
+		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 		req := authedRequest(t, http.MethodGet, "/wardrobe", nil, userID)
 		w := httptest.NewRecorder()
@@ -207,6 +208,7 @@ func TestShowWardrobe(t *testing.T) {
 				itemSvc.EXPECT().ListItems(mock.Anything).Return(tt.items, nil)
 				itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 				itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
+				itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 				w := httptest.NewRecorder()
 				handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
@@ -296,6 +298,7 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 			itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
 			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(tt.archived, nil)
 			itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
+			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 			w := httptest.NewRecorder()
 			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
@@ -369,6 +372,7 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 			itemSvc.EXPECT().SearchItems(mock.Anything, tt.wantFilter).Return(tt.results, nil)
 			itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
+			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 			w := httptest.NewRecorder()
 			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
@@ -397,6 +401,92 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 
 		w := httptest.NewRecorder()
 		handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe?q=x", nil, userID))
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+	})
+}
+
+func TestUnitShowWardrobe_FilterForm(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	items := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Nike Tee", Category: "Tops"}}
+	values := service.ItemFilterValues{Brands: []string{"Levi's", "Nike"}, Colors: []string{"Blue"}}
+
+	tests := []struct {
+		name    string
+		url     string
+		values  service.ItemFilterValues
+		want    []string
+		missing []string
+	}{
+		{
+			name:   "renders the htmx filter form",
+			url:    "/wardrobe",
+			values: values,
+			want: []string{
+				`id="wardrobe-filters"`, `hx-get="/wardrobe"`, `hx-select="#wardrobe-results"`, `hx-target="#wardrobe-results"`,
+				`hx-push-url="true"`, `id="wardrobe-results"`, `name="q"`, `type="search"`,
+				`name="category" value="" checked`, `name="category" value="Dresses"`,
+				`name="brand"`, `<option value="Levi&#39;s">Levi&#39;s</option>`, `name="color"`,
+			},
+			missing: []string{`name="size"`, `name="archived"`, "Clear filters", "filter = &#39;", `x-data="{ showUpload: false, selectedFiles: [], activeIndex: 0, filter:`},
+		},
+		{
+			name:   "reflects the active filters",
+			url:    "/wardrobe?q=nike&category=Tops&brand=Nike",
+			values: values,
+			want: []string{
+				`value="nike"`, `name="category" value="Tops" checked`, `<option value="Nike" selected>Nike</option>`,
+				`href="/wardrobe">Clear filters`,
+			},
+			missing: []string{`name="category" value="" checked`},
+		},
+		{
+			name:   "archived view keeps archived in the form",
+			url:    "/wardrobe?archived=1",
+			values: service.ItemFilterValues{},
+			want:   []string{`name="archived" value="1" type="hidden"`},
+			missing: []string{`name="brand"`, `name="color"`, `name="size"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, itemSvc, _ := setupWardrobeTest(t)
+			itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
+			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+			itemSvc.EXPECT().SearchItems(mock.Anything, mock.Anything).Return(items, nil).Maybe()
+			itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
+			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(tt.values, nil)
+
+			w := httptest.NewRecorder()
+			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
+
+			require.Equal(t, http.StatusOK, w.Code)
+			body := w.Body.String()
+			for _, s := range tt.want {
+				assert.Contains(t, body, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, body, s)
+			}
+		})
+	}
+
+	t.Run("returns 500 when filter values fail", func(t *testing.T) {
+		t.Parallel()
+
+		handler, itemSvc, _ := setupWardrobeTest(t)
+		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
+		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+		itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
+		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, assert.AnError)
+
+		w := httptest.NewRecorder()
+		handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
@@ -455,6 +545,7 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 				itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 				itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
+				itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 				w := httptest.NewRecorder()
 				handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
 				require.Equal(t, http.StatusOK, w.Code)

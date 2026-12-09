@@ -32,6 +32,7 @@ type ItemService interface {
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
+	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
 	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error)

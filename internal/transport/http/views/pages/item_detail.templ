@@ -122,10 +122,49 @@ templ ItemDetail(item service.Item) {
 							Delete
 						</button>
 					</div>
+					<div
+						hx-get={ "/items/" + item.ID.String() + "/wears" }
+						hx-trigger="load, wear-changed from:body"
+					></div>
 				</div>
 			</div>
 		</div>
 	}
+}
+
+templ WearHistory(itemID string, events []service.WearEvent) {
+	<section aria-label="Wear history" class="border-border bg-card text-text rounded-2xl border-3 p-4">
+		<h2 class="text-muted text-xs font-semibold tracking-wider uppercase">Wear history</h2>
+		if len(events) == 0 {
+			<p class="text-muted mt-2 text-sm">Not worn yet</p>
+		} else {
+			<ul class="divide-border mt-2 divide-y">
+				for _, e := range events {
+					<li class="flex items-center justify-between gap-3 py-2 text-sm">
+						<span class="font-semibold">{ e.WornOn.Format("2 Jan 2006") }</span>
+						<span class="text-muted">{ wearSourceLabel(e.Source) }</span>
+						<button
+							type="button"
+							hx-delete={ "/items/" + itemID + "/wears/" + e.ID.String() }
+							hx-confirm="Remove this wear?"
+							hx-swap="none"
+							aria-label={ "Remove wear on " + e.WornOn.Format("2 Jan 2006") }
+							class="text-muted hover:text-error ml-auto cursor-pointer text-xs font-semibold"
+						>
+							Remove
+						</button>
+					</li>
+				}
+			</ul>
+		}
+	</section>
+}
+
+func wearSourceLabel(s service.WearSource) string {
+	if s == service.WearSourceCalendar {
+		return "Calendar"
+	}
+	return "Manual"
 }
 
 templ itemExtraFacts(item service.Item) {

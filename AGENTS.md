@@ -25,6 +25,7 @@ These rules ensure maintainability, safety, and developer velocity.
 - **CS-2 (MUST)** Avoid stutter in names: `package store; type Store` (not `StoreStore`).
 - **CS-5 (MUST)** Use input structs for functions receiving more than 2 arguments. Input contexts should not get in the input struct.
 - **CS-6 (MUST)** Use `fmt.Sprintf` for building URLs/strings with variables — not `+` string concatenation.
+- **CS-7 (MUST)** Keep comments to a minimum. Only comment code that is genuinely obscure; no doc comments on interfaces, types, functions, templ components, SQL queries or migrations restating what the code does or how it is used. Generated code and directives (`//go:build`, `//go:embed`, `-- +goose`, `-- name:`) are exempt.
 
 ---
 

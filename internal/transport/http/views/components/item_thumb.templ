@@ -2,39 +2,18 @@ package components
 
 import "gothreads/internal/service"
 
-// ItemThumb renders a wardrobe item card in a grid.
-// Sherbet card: ink outline, hard shadow, rounded with a tighter bottom-left
-// "tail" corner. Photo on top, then a caption row with name, muted brand and
-// the category chip. Hover lifts the card and grows the shadow. The playful
-// tilt comes from the parent grid's .card-tilt class, not from this card.
-//
-// The root <a> carries data-category and an x-show bound to the wardrobe's
-// Alpine `filter`, so the filter chips hide cards of other categories —
-// including cards added later by the upload OOB swap. Outside the wardrobe
-// (e.g. Home) `filter` is undefined and the card always shows.
-//
-// Usage:
-//   <div class="card-tilt grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-//     for i, item := range items { @components.ItemThumb(item, i) }
-//   </div>
-
 type ItemThumbData struct {
-	ID string
-	// Href is the card link; empty means the owner's /items/{id}.
-	Href     string
-	Name     string
-	Category string
-	Brand    string
-	// AccessoryType is shown after the brand on accessories.
-	AccessoryType string
-	ImageURL      string
-	// WearsSinceWash and LaundryThreshold drive the wear sticker; it is hidden
-	// until the item has been worn or when there is no threshold.
+	ID               string
+	Href             string
+	Name             string
+	Category         string
+	Brand            string
+	AccessoryType    string
+	ImageURL         string
 	WearsSinceWash   int
 	LaundryThreshold int
 }
 
-// ThumbFromItem maps a service item to card data.
 func ThumbFromItem(item service.Item) ItemThumbData {
 	return ItemThumbData{
 		ID:               item.ID.String(),
@@ -72,7 +51,6 @@ templ ItemThumb(item ItemThumbData, index int) {
 					<span class="text-muted text-xs">No photo yet</span>
 				</div>
 			}
-			// Wear sticker — top right, once the item has been worn since its last wash.
 			if item.LaundryThreshold > 0 && item.WearsSinceWash > 0 {
 				<div class="absolute top-2.5 right-2.5 -rotate-6">
 					if item.WearsSinceWash >= item.LaundryThreshold {
@@ -99,7 +77,6 @@ templ ItemThumb(item ItemThumbData, index int) {
 	</a>
 }
 
-// subtitle is the brand and accessory type, e.g. "Fossil · Watch".
 func (d ItemThumbData) subtitle() string {
 	switch {
 	case d.Brand != "" && d.AccessoryType != "":
@@ -118,7 +95,6 @@ func (d ItemThumbData) href() string {
 	return "/items/" + d.ID
 }
 
-// CategoryEmoji is the placeholder icon for an item without a photo.
 func CategoryEmoji(category string) string {
 	switch category {
 	case "Tops":

@@ -20,9 +20,6 @@ func NewWearStore(queries *db.Queries) *WearStore {
 	return &WearStore{queries: queries}
 }
 
-// CreateWearEvent appends a wear event and increments the item's cached wear
-// count atomically. Returns service.ErrNotFound when the item is missing or not
-// visible to the current user.
 func (s *WearStore) CreateWearEvent(ctx context.Context, input service.CreateWearEventInput) (service.WearEvent, error) {
 	row, err := s.queries.CreateWearEvent(ctx, db.CreateWearEventParams{
 		ItemID: input.ItemID,
@@ -38,7 +35,7 @@ func (s *WearStore) CreateWearEvent(ctx context.Context, input service.CreateWea
 		ID:        row.ID,
 		UserID:    row.UserID,
 		ItemID:    row.ItemID,
-		WornOn:    row.WornOn.Time, // worn_on is NOT NULL
+		WornOn:    row.WornOn.Time,
 		Source:    service.WearSource(row.Source),
 		Notes:     ptrToString(row.Notes),
 		CreatedAt: timeFromTimestamptz(row.CreatedAt),
@@ -51,8 +48,6 @@ func (s *WearStore) CreateWearEvent(ctx context.Context, input service.CreateWea
 	}, nil
 }
 
-// MarkItemWashed resets the item's wears-since-wash counter. Returns
-// service.ErrNotFound when the item is missing or not visible to the current user.
 func (s *WearStore) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error) {
 	row, err := s.queries.MarkItemWashed(ctx, itemID)
 	if err != nil {
@@ -80,8 +75,6 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 	return days, nil
 }
 
-// SetOutfitDay assigns the outfit and, for a worn day, logs its items' wears atomically.
-// Returns service.ErrNotFound when the outfit is missing or not visible to the current user.
 func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDayParams) (service.OutfitDay, error) {
 	row, err := s.queries.SetOutfitDay(ctx, db.SetOutfitDayParams{
 		WornOn:   pgtype.Date{Time: params.Day, Valid: true},
@@ -94,8 +87,6 @@ func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDa
 	return service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status)}, nil
 }
 
-// ConfirmOutfitDay marks a planned day as worn and logs its items' wears atomically.
-// Returns service.ErrNotFound when the day has no planned outfit visible to the current user.
 func (s *WearStore) ConfirmOutfitDay(ctx context.Context, day time.Time) (service.OutfitDay, error) {
 	row, err := s.queries.ConfirmOutfitDay(ctx, pgtype.Date{Time: day, Valid: true})
 	if err != nil {

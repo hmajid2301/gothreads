@@ -1,8 +1,5 @@
 -- +goose Up
 -- +goose StatementBegin
--- River migrations 7 (notification outbox, SQL cleanup) and 8 (no-op on Postgres),
--- copied from riverpgxv5 v0.51.2 migration/main. Seed river_migration so
--- River's migrator sees the schema as current.
 
 CREATE TABLE river_notification (
     id bigserial PRIMARY KEY,

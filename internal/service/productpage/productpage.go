@@ -1,7 +1,3 @@
-// Package productpage fetches a retailer's product page and pulls out the
-// title, brand and price from its metadata (JSON-LD Product, then OpenGraph
-// and product meta tags, then <title>). It is best-effort: missing fields are
-// left empty rather than failing.
 package productpage
 
 import (
@@ -20,13 +16,11 @@ import (
 )
 
 const (
-	// maxPageBytes caps how much of a page is read; product metadata sits in <head>.
 	maxPageBytes = 2 << 20
 	maxRedirects = 5
 	userAgent    = "Mozilla/5.0 (compatible; gothreads/1.0; +https://gothreads.haseebmajid.dev)"
 )
 
-// errBlockedAddress is returned when a URL resolves to a non-public address.
 var errBlockedAddress = errors.New("address is not public")
 
 type Client struct {
@@ -34,18 +28,13 @@ type Client struct {
 }
 
 type NewClientInput struct {
-	// Timeout bounds the whole fetch, redirects included.
 	Timeout time.Duration
-	// AllowPrivate lets tests fetch from httptest servers on loopback. Never set
-	// it in production: it re-opens SSRF to internal services.
 	AllowPrivate bool
 }
 
 func NewClient(input NewClientInput) *Client {
 	dialer := &net.Dialer{Timeout: input.Timeout}
 	if !input.AllowPrivate {
-		// Checking the dialled IP (not the hostname) also covers redirects and
-		// DNS rebinding.
 		dialer.Control = func(_, address string, _ syscall.RawConn) error {
 			host, _, err := net.SplitHostPort(address)
 			if err != nil {
@@ -80,9 +69,6 @@ func NewClient(input NewClientInput) *Client {
 	}}
 }
 
-// Scrape fetches rawURL and returns whatever product details its metadata has.
-// It returns service.ErrInvalidProductURL when the URL itself can't be used
-// and service.ErrProductPageUnavailable when the page can't be fetched.
 func (c *Client) Scrape(ctx context.Context, rawURL string) (service.ProductDetails, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -122,7 +108,6 @@ func isPublic(ip net.IP) bool {
 		!ip.IsUnspecified() && !isSharedAddressSpace(ip)
 }
 
-// isSharedAddressSpace reports 100.64.0.0/10 (carrier-grade NAT, also Tailscale).
 func isSharedAddressSpace(ip net.IP) bool {
 	ip4 := ip.To4()
 	return ip4 != nil && ip4[0] == 100 && ip4[1]&0xC0 == 64

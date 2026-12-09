@@ -1,8 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- accessory_type deepens the existing Accessories category; it is only set on
--- accessories. material is free text (blends like "60% cotton") on any item.
 ALTER TABLE items
     ADD COLUMN accessory_type TEXT CHECK (
         accessory_type IN ('Bag', 'Belt', 'Hat', 'Scarf', 'Jewellery', 'Watch', 'Sunglasses', 'Gloves', 'Tie', 'Socks', 'Other')

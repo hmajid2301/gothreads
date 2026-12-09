@@ -36,7 +36,6 @@ func TestE2EItem_AccessoryTypeAndMaterial(t *testing.T) {
 	require.NoError(t, expect.Locator(body).ToContainText("Belt"))
 	require.NoError(t, expect.Locator(body).ToContainText("Leather"))
 
-	// The wardrobe card shows the subtype.
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#wardrobe-grid a[href='%s']", href))).ToContainText("Belt"))
 }

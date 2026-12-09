@@ -1,12 +1,5 @@
 package components
 
-// EmptyState — big friendly empty state for "no items yet", "no outfits yet", etc.
-// Dashed outlined card with gopher art, muted explainer and a CTA.
-//
-// Usage:
-//   @components.EmptyState(components.GopherEmptyWardrobe, "No items yet", "Upload your first piece.") {
-//     @components.ButtonPrimary("Upload Item", uploadAttrs)
-//   }
 templ EmptyState(v GopherVariant, title, description string) {
 	<div class="rounded-card border-border bg-card shadow-card flex flex-col items-center justify-center border-3 border-dashed px-6 py-12 text-center">
 		@Gopher(v, "mb-4 h-40 w-auto")
@@ -18,18 +11,10 @@ templ EmptyState(v GopherVariant, title, description string) {
 	</div>
 }
 
-// SectionLabel — the small uppercase label above content sections.
-// e.g. "RECENT ITEMS".
 templ SectionLabel(label string) {
 	<h2 class="text-muted mb-3 text-xs font-bold tracking-wider uppercase">{ label }</h2>
 }
 
-// PageHeader — standard page title block with optional subtitle and actions.
-//
-// Usage:
-//   @components.PageHeader("My Wardrobe", "42 items, worn 158 times") {
-//     @components.ButtonPrimary("+ Add Item", addAttrs)
-//   }
 templ PageHeader(title, subtitle string) {
 	<header class="mb-8 flex flex-wrap items-start justify-between gap-4">
 		<div>
@@ -44,8 +29,6 @@ templ PageHeader(title, subtitle string) {
 	</header>
 }
 
-// StatCard — one tile in a dashboard stats grid.
-// Usage: in a grid `grid grid-cols-2 md:grid-cols-4 gap-3`.
 templ StatCard(label, value, hint string) {
 	<div class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover border-3 p-5 transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5">
 		<p class="text-muted text-xs font-semibold tracking-widest uppercase">{ label }</p>

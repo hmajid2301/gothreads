@@ -48,8 +48,6 @@ func (s *ShareStore) ListShareLinks(ctx context.Context) ([]service.ShareLink, e
 	return links, nil
 }
 
-// DeleteShareLink returns service.ErrNotFound when the link is missing or not
-// visible to the current user.
 func (s *ShareStore) DeleteShareLink(ctx context.Context, id uuid.UUID) error {
 	n, err := s.queries.DeleteShareLink(ctx, id)
 	if err != nil {

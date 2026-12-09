@@ -8,8 +8,6 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-// Calendar is a Monday-first month grid of worn and planned outfits. Clicking a
-// day opens the editor below the grid.
 templ Calendar(month, today time.Time, days []service.OutfitDay) {
 	@layouts.Base("Calendar", "calendar") {
 		{{ byDay := outfitsByDay(days) }}
@@ -45,7 +43,6 @@ templ Calendar(month, today time.Time, days []service.OutfitDay) {
 	}
 }
 
-// DayCell is one day in the grid; oob swaps it in after the day changes.
 templ DayCell(day, today time.Time, od *service.OutfitDay, inMonth, oob bool) {
 	<div
 		id={ "day-" + day.Format(time.DateOnly) }
@@ -86,9 +83,6 @@ templ DayCell(day, today time.Time, od *service.OutfitDay, inMonth, oob bool) {
 	</div>
 }
 
-// ForecastBadge is a planned day's weather slot, e.g. "🌧️ 10°". The calendar
-// renders it empty; ForecastBadges fills it in out of band once the forecast
-// loads.
 templ ForecastBadge(day time.Time, w *service.Weather, oob bool) {
 	<span
 		id={ "forecast-" + day.Format(time.DateOnly) }
@@ -102,7 +96,6 @@ templ ForecastBadge(day time.Time, w *service.Weather, oob bool) {
 	</span>
 }
 
-// ForecastBadges swaps badges into the planned days that have a forecast.
 templ ForecastBadges(days []service.OutfitDay, forecast map[string]service.Weather) {
 	for _, od := range days {
 		if w, ok := forecast[od.Day.Format(time.DateOnly)]; ok && od.Status == service.OutfitDayPlanned {
@@ -112,17 +105,13 @@ templ ForecastBadges(days []service.OutfitDay, forecast map[string]service.Weath
 }
 
 type DayEditorInput struct {
-	Day time.Time
-	// WornCutoff is the last day that counts as worn; later days are planned.
+	Day        time.Time
 	WornCutoff time.Time
 	Outfits    []service.Outfit
 	Current    *service.OutfitDay
-	// Forecast is the day's weather when it is inside the forecast window.
-	Forecast *service.Weather
+	Forecast   *service.Weather
 }
 
-// DayEditor picks the outfit worn (or, after WornCutoff, planned) on a day, or
-// clears it. A planned day that has arrived offers "Wore it".
 templ DayEditor(in DayEditorInput) {
 	{{ day, outfits, current := in.Day, in.Outfits, in.Current }}
 	{{ planning := day.After(in.WornCutoff) }}
@@ -201,8 +190,6 @@ templ DayEditor(in DayEditorInput) {
 	</div>
 }
 
-// MonthGrid returns the days shown for month: whole Monday-to-Sunday weeks
-// covering the first to the last day of the month.
 func MonthGrid(month time.Time) []time.Time {
 	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
 	last := first.AddDate(0, 1, -1)

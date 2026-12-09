@@ -22,7 +22,6 @@ type forecastResponse struct {
 	} `json:"daily"`
 }
 
-// forecastDays is how far ahead forecasts go; accuracy drops off after a week.
 const forecastDays = 7
 
 type cachedForecast struct {
@@ -30,10 +29,6 @@ type cachedForecast struct {
 	fetchedAt time.Time
 }
 
-// Forecast returns the daily forecast at lat/lon from today (local time there)
-// for the next week. Successful results are cached per coordinate (as sent,
-// 4 decimal places) for the configured TTL. Saved locations are geocoded once,
-// so repeat lookups hit the same key.
 func (c *Client) Forecast(ctx context.Context, lat, lon float64) ([]service.DayWeather, error) {
 	latStr := strconv.FormatFloat(lat, 'f', 4, 64)
 	lonStr := strconv.FormatFloat(lon, 'f', 4, 64)

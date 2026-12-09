@@ -24,8 +24,6 @@ func NewWeatherHandler(logger *slog.Logger, weather WeatherReporter) *WeatherHan
 	return &WeatherHandler{logger: logger, weather: weather}
 }
 
-// ShowToday renders the weather badge fragment. It always responds 200 so the
-// badge degrades to a notice instead of an error.
 func (h *WeatherHandler) ShowToday(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	report, err := h.weather.Today(ctx)

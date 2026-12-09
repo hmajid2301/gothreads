@@ -25,7 +25,6 @@ type WearService interface {
 }
 
 type logWearRequest struct {
-	// WornOn is the user's local date, so wears near midnight land on the right day.
 	WornOn string `json:"worn_on" validate:"required,datetime=2006-01-02"`
 }
 
@@ -63,8 +62,7 @@ func (h *WearHandler) LogWear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	wornOn, _ := time.Parse(time.DateOnly, req.WornOn) // format already validated
-	// One day of slack lets users in timezones ahead of the server log "today".
+	wornOn, _ := time.Parse(time.DateOnly, req.WornOn)
 	if wornOn.After(time.Now().AddDate(0, 0, 1)) {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Date can't be in the future")
 		return

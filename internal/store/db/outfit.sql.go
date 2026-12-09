@@ -137,7 +137,6 @@ WHERE $1::text IS NULL OR occasion = $1::text
 ORDER BY created_at DESC
 `
 
-// A null occasion lists every outfit.
 func (q *Queries) ListOutfits(ctx context.Context, occasion *string) ([]Outfit, error) {
 	rows, err := q.db.Query(ctx, listOutfits, occasion)
 	if err != nil {
@@ -202,8 +201,6 @@ type UpdateOutfitRow struct {
 	Occasion    *string            `json:"occasion"`
 }
 
-// Replaces the outfit's details and item set in one statement. The item CTEs
-// only touch the outfit the UPDATE matched, so RLS on outfits guards them.
 func (q *Queries) UpdateOutfit(ctx context.Context, arg UpdateOutfitParams) (UpdateOutfitRow, error) {
 	row := q.db.QueryRow(ctx, updateOutfit,
 		arg.Name,

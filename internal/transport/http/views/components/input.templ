@@ -1,12 +1,5 @@
 package components
 
-// Input = outlined text input with a soft inset shadow and an orange focus ring.
-// Generous padding, rounded-xl (not pill — rectangles feel more tactile for text entry).
-//
-// Usage:
-//   @components.InputField("name", "Name", "Blue Denim Jeans", true)
-//   @components.TextArea("description", "Description", descVal)
-//   @components.Select("category", "Category", categories, selectedCat)
 templ InputField(name, label, value string, required bool) {
 	<div class="mb-4">
 		@FieldLabel(label, false)
@@ -21,8 +14,6 @@ templ InputField(name, label, value string, required bool) {
 	</div>
 }
 
-// InputFieldAI — same as InputField but shows the AI badge next to the label
-// and a tiny tint highlight when the value was auto-filled.
 templ InputFieldAI(name, label, value string, aiDetected bool) {
 	<div class="mb-4">
 		@FieldLabel(label, aiDetected)

@@ -46,12 +46,10 @@ func (s *ItemStore) GetItem(ctx context.Context, itemID uuid.UUID) (service.Item
 	return toItemWithThreshold(row.Item, row.LaundryThreshold), nil
 }
 
-// ListItems returns the caller's active (unarchived) items, newest first.
 func (s *ItemStore) ListItems(ctx context.Context) ([]service.Item, error) {
 	return s.listItems(ctx, false)
 }
 
-// ListArchivedItems returns the caller's archived items, newest first.
 func (s *ItemStore) ListArchivedItems(ctx context.Context) ([]service.Item, error) {
 	return s.listItems(ctx, true)
 }

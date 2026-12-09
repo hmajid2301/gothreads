@@ -8,7 +8,6 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-// WardrobeView is the wardrobe page: active items, or archived ones when ShowArchived.
 type WardrobeView struct {
 	Items         []service.Item
 	Uploads       []service.ItemUpload
@@ -192,8 +191,6 @@ templ Wardrobe(view WardrobeView) {
 	}
 }
 
-// archivedChip toggles between the closet and the archived view. It is a real
-// link so the view survives reloads and the back button.
 templ archivedChip(active bool, count int) {
 	if active {
 		<a

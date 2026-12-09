@@ -101,10 +101,6 @@ func interactiveLogin(t *testing.T, page playwright.Page, email string) {
 	claimsInput := page.Locator("textarea[name='claims']")
 	require.NoError(t, expect.Locator(claimsInput).ToBeVisible())
 
-	// Set the field values via JS and submit in a single step. Playwright's
-	// .Fill() is unreliable on this login page in CI (its duplicate autofocus
-	// attributes make focus handling flaky), and a requestSubmit() with an
-	// empty required username is blocked by HTML5 form validation.
 	_, err := page.Evaluate(`(args) => {
 		const input = document.querySelector("input[name='username']");
 		if (!input) {

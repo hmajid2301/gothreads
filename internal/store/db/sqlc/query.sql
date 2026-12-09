@@ -1,2 +1,0 @@
--- Queries split into internal/store/db/sqlc/queries/*.sql
--- Keep this file empty so the old path does not carry duplicate definitions.

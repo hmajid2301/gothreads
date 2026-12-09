@@ -8,7 +8,6 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-// Outfits lists saved outfits. occasion is the active filter, empty for all.
 templ Outfits(outfits []service.Outfit, occasion string) {
 	@layouts.Base("Outfits", "outfits") {
 		<div>
@@ -50,7 +49,6 @@ templ Outfits(outfits []service.Outfit, occasion string) {
 	}
 }
 
-// occasionFilterChip swaps the outfit list for the occasion and keeps it in the URL.
 templ occasionFilterChip(value, label string, active bool) {
 	<a
 		href={ templ.SafeURL(occasionFilterURL(value)) }

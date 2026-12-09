@@ -13,7 +13,6 @@ func TestE2EOutfits_OccasionFilter(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, "outfits-occasion@example.com")
-	// The e2e DB persists between runs, so names must be unique per run.
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Occasion Tee %s", suffix)
 	dinner := fmt.Sprintf("Dinner %s", suffix)

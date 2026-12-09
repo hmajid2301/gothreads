@@ -1,9 +1,5 @@
 package layouts
 
-// Shared wraps the public, read-only share pages. It has no app nav (the
-// viewer may not have an account) and a banner naming whose wardrobe this is.
-// Links between share pages are built with ShareURL so they stay under the
-// share's /s/{token} prefix.
 templ Shared(title string, view ShareView, activePage string) {
 	<!DOCTYPE html>
 	<html lang="en" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }" :data-theme="dark ? 'dark' : 'light'" x-effect="localStorage.setItem('theme', dark ? 'dark' : 'light')">
@@ -34,7 +30,6 @@ templ Shared(title string, view ShareView, activePage string) {
 	</html>
 }
 
-// Bare is a page with no nav, for share-link errors.
 templ Bare(title string) {
 	<!DOCTYPE html>
 	<html lang="en" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }" :data-theme="dark ? 'dark' : 'light'" x-effect="localStorage.setItem('theme', dark ? 'dark' : 'light')">

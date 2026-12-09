@@ -190,7 +190,6 @@ type SetItemArchivedParams struct {
 	ID       uuid.UUID `json:"id"`
 }
 
-// RLS hides other users' items, so they yield no row.
 func (q *Queries) SetItemArchived(ctx context.Context, arg SetItemArchivedParams) (Item, error) {
 	row := q.db.QueryRow(ctx, setItemArchived, arg.Archived, arg.ID)
 	var i Item
@@ -231,8 +230,6 @@ type SetItemImageParams struct {
 	ID       uuid.UUID `json:"id"`
 }
 
-// Points the item at a new image and returns the old URL so the caller can
-// delete it. RLS hides other users' items, so they yield no row.
 func (q *Queries) SetItemImage(ctx context.Context, arg SetItemImageParams) (*string, error) {
 	row := q.db.QueryRow(ctx, setItemImage, arg.ImageUrl, arg.ID)
 	var old_image_url *string

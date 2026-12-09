@@ -46,8 +46,6 @@ func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
 	_ = components.UploadQueuedSignal().Render(ctx, w)
 }
 
-// ReplaceImage swaps an item's photo for one uploaded image and re-renders
-// the photo panel in place. The item's other details are left alone.
 func (h *ItemHandler) ReplaceImage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)

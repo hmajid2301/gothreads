@@ -702,8 +702,6 @@ func TestItemService_UploadManual(t *testing.T) {
 		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 
 		cleanURL := fmt.Sprintf("/images/items/%s/%s.png", userID.String(), itemID.String())
-		// WebP can't be decoded for re-encoding, so the raw upload keeps a .webp
-		// key; once rembg's PNG replaces it, the item must point at the PNG.
 		photos.EXPECT().DeleteImage(mock.Anything, mock.MatchedBy(func(key string) bool { return strings.HasSuffix(key, ".webp") })).Return(nil)
 
 		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(input service.UpdateItemInput) bool {
@@ -891,7 +889,6 @@ func TestUnitItemService_ReplaceItemImage(t *testing.T) {
 	}
 }
 
-// testWebP is a 1x1 lossless WebP; the image decoders don't register WebP.
 var testWebP = []byte{
 	0x52, 0x49, 0x46, 0x46, 0x1a, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c,
 	0x0d, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00, 0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 0x07, 0x00,

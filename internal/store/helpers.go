@@ -75,7 +75,6 @@ func toItem(item db.Item) service.Item {
 	}
 }
 
-// toMoney relies on the items_price_currency_pair check: both set or neither.
 func toMoney(minor *int64, currency *string) *service.Money {
 	if minor == nil || currency == nil {
 		return nil

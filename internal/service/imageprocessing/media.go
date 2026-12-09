@@ -2,16 +2,13 @@ package imageprocessing
 
 import "net/http"
 
-// sniffLen is the maximum number of bytes content sniffing considers.
 const sniffLen = 512
 
-// Media describes the detected type of raw image bytes.
 type Media struct {
 	ContentType string
 	Extension   string
 }
 
-// DetectMedia sniffs the content type of data and maps it to a storage file extension.
 func DetectMedia(data []byte) Media {
 	ct := http.DetectContentType(data[:min(sniffLen, len(data))])
 

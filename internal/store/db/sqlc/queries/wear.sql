@@ -1,6 +1,4 @@
 -- name: CreateWearEvent :one
--- Inserts one wear event and bumps the cached items.wear_count and wears_since_wash in a single statement.
--- The item is read through RLS, so an item the caller cannot see yields no row.
 WITH inserted AS (
     INSERT INTO wear_history (user_id, item_id, worn_on, source, notes)
     SELECT i.user_id, i.id, sqlc.arg(worn_on)::date, sqlc.arg(source)::text, sqlc.narg(notes)::text
@@ -19,7 +17,6 @@ SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, insert
 FROM inserted, bumped;
 
 -- name: MarkItemWashed :one
--- Resets the laundry counter. The item is read through RLS, so another user's item yields no row.
 UPDATE items i
 SET wears_since_wash = 0, updated_at = NOW()
 FROM users u
@@ -35,11 +32,6 @@ WHERE d.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
 ORDER BY d.worn_on;
 
 -- name: SetOutfitDay :one
--- Assigns the outfit to the day with the given status in a single statement.
--- A worn day logs one calendar wear per outfit item; a planned day logs nothing.
--- The outfit is read through RLS, so another user's outfit yields no row.
--- Re-saving the day's current outfit as worn logs nothing (prev sees the pre-statement snapshot),
--- but confirming a planned outfit as worn does.
 WITH prev AS (
     SELECT outfit_id, status FROM outfit_days WHERE worn_on = sqlc.arg(worn_on)::date
 ), day AS (
@@ -60,7 +52,6 @@ WITH prev AS (
         AND NOT EXISTS (SELECT 1 FROM prev WHERE prev.outfit_id = day.outfit_id AND prev.status = 'worn')
     RETURNING item_id
 ), bumped AS (
-    -- Data-modifying CTEs always run, even though nothing selects from this one.
     UPDATE items
     SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
     WHERE id IN (SELECT item_id FROM worn)
@@ -70,9 +61,6 @@ FROM day
 JOIN outfits o ON o.id = day.outfit_id;
 
 -- name: ConfirmOutfitDay :one
--- Marks a planned day as worn and logs one calendar wear per outfit item in a single statement.
--- Only a planned row matches, so confirming twice (or a worn or empty day) yields no row and logs nothing.
--- outfit_days is read through RLS, so another user's day yields no row.
 WITH day AS (
     UPDATE outfit_days
     SET status = 'worn', updated_at = NOW()
@@ -86,7 +74,6 @@ WITH day AS (
     JOIN items i ON i.id = oi.item_id
     RETURNING item_id
 ), bumped AS (
-    -- Data-modifying CTEs always run, even though nothing selects from this one.
     UPDATE items
     SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
     WHERE id IN (SELECT item_id FROM worn)

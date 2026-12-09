@@ -1,8 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- Per-user preferences. The weather location is geocoded once when saved, so
--- the forecast lookup only needs the stored coordinates.
 CREATE TABLE IF NOT EXISTS user_settings (
     user_id UUID PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
     location_name TEXT,

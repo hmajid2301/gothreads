@@ -109,7 +109,6 @@ func (h *SharingHandler) RevokeLink(w http.ResponseWriter, r *http.Request) {
 	response.SuccessWithToast(w, r, "Link revoked")
 }
 
-// shareURL is the absolute public URL for a share token on this host.
 func shareURL(r *http.Request, token string) string {
 	scheme := "https"
 	if r.TLS == nil && (strings.HasPrefix(r.Host, "localhost:") || strings.HasPrefix(r.Host, "127.0.0.1:")) {

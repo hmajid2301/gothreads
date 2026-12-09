@@ -26,8 +26,6 @@ func NewWardrobeAnalysisHandler(logger *slog.Logger, service WardrobeAnalysisSer
 	return &WardrobeAnalysisHandler{logger: logger, service: service, poll: 500 * time.Millisecond}
 }
 
-// StreamEvents waits for the running analysis to settle, sends the final card
-// once and ends the stream; the swap removes the listening element.
 func (h *WardrobeAnalysisHandler) StreamEvents(w http.ResponseWriter, r *http.Request, userID uuid.UUID) {
 	ctx := r.Context()
 	flusher, ok := w.(http.Flusher)

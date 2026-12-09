@@ -1,5 +1,3 @@
-// Package weather talks to the Open-Meteo geocoding and forecast APIs.
-// Neither needs an API key.
 package weather
 
 import (
@@ -27,15 +25,9 @@ type Client struct {
 }
 
 type NewClientInput struct {
-	// GeocodingURL is the base URL of the Open-Meteo geocoding API,
-	// e.g. https://geocoding-api.open-meteo.com.
 	GeocodingURL string
-	// ForecastURL is the base URL of the Open-Meteo forecast API,
-	// e.g. https://api.open-meteo.com.
 	ForecastURL string
-	// CacheTTL is how long a forecast is reused. Zero disables caching.
 	CacheTTL time.Duration
-	// Now defaults to time.Now; tests override it to expire the cache.
 	Now func() time.Time
 }
 
@@ -64,8 +56,6 @@ type geocodeResponse struct {
 	} `json:"results"`
 }
 
-// Geocode returns the top match for query as "Name, Region, Country", or
-// service.ErrLocationNotFound when there is none.
 func (c *Client) Geocode(ctx context.Context, query string) (service.Location, error) {
 	params := url.Values{}
 	params.Set("name", query)
@@ -104,8 +94,6 @@ func (c *Client) Geocode(ctx context.Context, query string) (service.Location, e
 	}, nil
 }
 
-// joinNonEmpty joins the non-empty parts with ", ", skipping a part equal to
-// the previous one (e.g. "Singapore, Singapore").
 func joinNonEmpty(parts ...string) string {
 	out := make([]string, 0, len(parts))
 	for _, p := range parts {

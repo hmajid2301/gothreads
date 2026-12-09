@@ -108,12 +108,10 @@ func TestIntegrationShareRLS_TokenCannotWrite(t *testing.T) {
 		})
 	}
 
-	// The token sees only its own link row, not the owner's other links.
 	links, err := env.shares.ListShareLinks(ctx)
 	require.NoError(t, err)
 	assert.Len(t, links, 1)
 
-	// Delete reports no error (RLS hides the row) but must not remove it.
 	require.NoError(t, env.items.DeleteItem(ctx, env.item.ID))
 	got, err := env.items.GetItem(env.ownerCtx, env.item.ID)
 	require.NoError(t, err)
@@ -140,7 +138,6 @@ func TestIntegrationShareRLS_TokenDoesNotLeakOtherUsers(t *testing.T) {
 	_, err = env.items.GetItem(ctx, strangerItem.ID)
 	require.ErrorIs(t, err, service.ErrNotFound)
 
-	// A signed-in stranger still sees only their own wardrobe.
 	items, err = env.items.ListItems(strangerCtx)
 	require.NoError(t, err)
 	require.Len(t, items, 1)

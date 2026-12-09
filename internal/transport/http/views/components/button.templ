@@ -1,21 +1,5 @@
 package components
 
-// Button components — Sherbet's outlined, hard-shadow treatment.
-// Each button has a 3px ink outline and a solid offset shadow (no blur);
-// :hover lifts the button up-left and grows the shadow, :active presses it
-// down-right and collapses the shadow.
-//
-// Tokens used: shadow-btn, shadow-btn-hover, shadow-btn-active, shadow-fab,
-// rounded-btn — all registered in input.css @theme. Text on the pastel fills
-// is always text-ink (never white on orange).
-//
-// Variants:
-//   @components.ButtonPrimary("Save", attrs)
-//   @components.ButtonAccent("✨ Dress me with AI", attrs)   — bubblegum
-//   @components.ButtonGhost("Cancel", attrs)
-//   @components.ButtonLink("+ Add Item", "/items/new")
-//   @components.ButtonIcon("🗑", "Delete", attrs)
-//   @components.Fab("+", "Upload", attrs)
 templ ButtonPrimary(label string, attrs templ.Attributes) {
 	<button
 		{ attrs... }
@@ -52,7 +36,6 @@ templ ButtonLink(label, href string) {
 	</a>
 }
 
-// ButtonIcon — small square icon button for inline actions.
 templ ButtonIcon(icon, ariaLabel string, attrs templ.Attributes) {
 	<button
 		{ attrs... }
@@ -63,7 +46,6 @@ templ ButtonIcon(icon, ariaLabel string, attrs templ.Attributes) {
 	</button>
 }
 
-// Fab — floating action button (the "+" bottom-right on mobile).
 templ Fab(icon, ariaLabel string, attrs templ.Attributes) {
 	<button
 		{ attrs... }

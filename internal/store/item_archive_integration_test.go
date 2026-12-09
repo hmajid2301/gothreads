@@ -84,14 +84,12 @@ func TestIntegrationShareRLS_HidesArchivedItems(t *testing.T) {
 	_, err = env.items.GetItem(ctx, env.item.ID)
 	require.ErrorIs(t, err, service.ErrNotFound)
 
-	// The outfit stays shared, just without the archived item.
 	outfit, err := env.outfits.GetOutfit(ctx, env.outfit.ID)
 	require.NoError(t, err)
 	items, err = env.outfits.GetOutfitItems(ctx, outfit.ID)
 	require.NoError(t, err)
 	assert.Empty(t, items)
 
-	// The owner still sees it inside the outfit.
 	items, err = env.outfits.GetOutfitItems(env.ownerCtx, env.outfit.ID)
 	require.NoError(t, err)
 	require.Len(t, items, 1)

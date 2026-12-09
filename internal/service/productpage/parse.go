@@ -12,15 +12,12 @@ import (
 	"gothreads/internal/service"
 )
 
-// page is the raw metadata collected from one HTML document.
 type page struct {
 	jsonLD []string
 	meta   map[string]string
 	title  string
 }
 
-// parse reads the product details from an HTML document. JSON-LD Product data
-// wins over meta tags, which win over <title>.
 func parse(r io.Reader) (service.ProductDetails, error) {
 	p, err := collect(r)
 	if err != nil {
@@ -52,9 +49,6 @@ func parse(r io.Reader) (service.ProductDetails, error) {
 	return d, nil
 }
 
-// collect walks the document once, keeping JSON-LD scripts, meta tags and the
-// title. Meta keys are lower-cased property or name attributes; the first
-// value for a key wins.
 func collect(r io.Reader) (page, error) {
 	p := page{meta: map[string]string{}}
 	z := html.NewTokenizer(r)
@@ -102,8 +96,6 @@ func attr(tok html.Token, name string) string {
 	return ""
 }
 
-// findProduct returns the first object with @type Product in a JSON-LD
-// document, looking through top-level arrays and @graph.
 func findProduct(raw string) (map[string]any, bool) {
 	var doc any
 	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
@@ -179,7 +171,6 @@ func fromJSONLD(product map[string]any) service.ProductDetails {
 	return d
 }
 
-// str renders a JSON-LD scalar as a string; numbers keep their decimals.
 func str(v any) string {
 	switch t := v.(type) {
 	case string:
@@ -190,8 +181,6 @@ func str(v any) string {
 	return ""
 }
 
-// parseMoney turns "79.99", "1,299.00", "£79" or "79,99" plus an ISO currency
-// code into Money. It returns nil when either part is missing or unreadable.
 func parseMoney(amount, currency string) *service.Money {
 	currency = strings.ToUpper(strings.TrimSpace(currency))
 	if len(currency) != 3 {
@@ -208,8 +197,6 @@ func parseMoney(amount, currency string) *service.Money {
 		return nil
 	}
 
-	// A trailing ",dd" is a decimal comma (79,99 or 1.299,99); other commas
-	// and dots before the last separator are thousands separators.
 	if i := strings.LastIndexByte(amount, ','); i >= 0 && len(amount)-i-1 <= 2 && !strings.Contains(amount[i:], ".") {
 		amount = strings.ReplaceAll(amount[:i], ".", "") + "." + amount[i+1:]
 	}

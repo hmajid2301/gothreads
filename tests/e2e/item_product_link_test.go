@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Not parallel: smocker mocks are global and reset per test.
 func TestE2EItem_FillFromLink(t *testing.T) {
 	page := setupTestWithLogin(t, "item-product-link@example.com")
 	registerSmockerMocks(t, productPageMocks)
@@ -28,13 +27,11 @@ func TestE2EItem_FillFromLink(t *testing.T) {
 	link := page.GetByLabel("Shop link")
 	toasts := page.Locator("#toast-container")
 
-	// A page with no product metadata changes nothing.
 	require.NoError(t, link.Fill(smockerURL("/products/empty")))
 	require.NoError(t, fill.Click())
 	require.NoError(t, expect.Locator(toasts).ToContainText("No product details found"))
 	require.NoError(t, expect.Locator(brand).ToHaveValue(""))
 
-	// The typed name stays; empty brand and price are filled from the page.
 	require.NoError(t, link.Fill(smockerURL("/products/oxford-shirt")))
 	require.NoError(t, fill.Click())
 	require.NoError(t, expect.Locator(toasts).ToContainText("Filled brand and price from the link"))
@@ -43,7 +40,6 @@ func TestE2EItem_FillFromLink(t *testing.T) {
 	require.NoError(t, expect.Locator(price).ToHaveValue("29.90"))
 	require.NoError(t, expect.Locator(page.Locator("#currency")).ToHaveValue("EUR"))
 
-	// Nothing is saved until Update.
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Update Item"}).Click())
 	require.NoError(t, page.WaitForURL(webappURL+href))
 	body := page.Locator("body")
@@ -51,7 +47,6 @@ func TestE2EItem_FillFromLink(t *testing.T) {
 	require.NoError(t, expect.Locator(body).ToContainText("29.90"))
 }
 
-// smockerURL is a mock-server URL as the app server sees it.
 func smockerURL(path string) string {
 	return fmt.Sprintf("%s%s", strings.Replace(smockerAdminURL(), ":9025", ":9024", 1), path)
 }

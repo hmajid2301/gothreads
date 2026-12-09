@@ -115,7 +115,6 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	router.HandleFunc("GET /images/{key...}", s.handleImageProxy)
 
-	// Public, read-only share pages: no auth, GET only.
 	shared := router.Group()
 	shared.Use(s.handlers.Shared.Middleware)
 	shared.HandleFunc("GET /s/{token}", func(w http.ResponseWriter, r *http.Request) {

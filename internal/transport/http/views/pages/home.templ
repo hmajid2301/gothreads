@@ -9,22 +9,18 @@ import (
 
 templ Home(itemCount, outfitCount int, recentItems []components.ItemThumbData) {
 	@layouts.Base("Home", "home") {
-		// ──── Greeting ────
 		<div class="mb-6">
 			<h1 class="text-text text-3xl font-bold">Hey there 👋</h1>
 			<p class="text-muted mt-1">What are you wearing today?</p>
 		</div>
-		// ──── Stats grid ────
 		<div class="mb-8 grid grid-cols-2 gap-4 md:max-w-md">
 			@components.StatCard("Total Items", fmt.Sprintf("%d", itemCount), "")
 			@components.StatCard("Outfits", fmt.Sprintf("%d", outfitCount), "")
 		</div>
-		// ──── Quick actions ────
 		@components.SectionLabel("Quick Actions")
 		<div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
 			@quickAction("/wardrobe", "📷", "Upload Item", "Snap a photo of something new")
 		</div>
-		// ──── Recent items ────
 		@components.SectionLabel("Recent Items")
 		if len(recentItems) == 0 {
 			<div class="rounded-card border-border bg-card shadow-card border-3 border-dashed p-8 text-center">

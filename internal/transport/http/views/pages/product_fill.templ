@@ -2,15 +2,12 @@ package pages
 
 import "gothreads/internal/service"
 
-// ProductFill is what "Fill from link" puts into the item form; empty fields
-// are left alone.
 type ProductFill struct {
 	Name  string
 	Brand string
 	Price *service.Money
 }
 
-// Filled names the fields that will be filled, in form order.
 func (f ProductFill) Filled() []string {
 	var out []string
 	if f.Name != "" {
@@ -25,7 +22,6 @@ func (f ProductFill) Filled() []string {
 	return out
 }
 
-// SupportedCurrency reports whether the price picker offers the currency.
 func SupportedCurrency(code string) bool {
 	for _, c := range currencies {
 		if c == code {
@@ -35,8 +31,6 @@ func SupportedCurrency(code string) bool {
 	return false
 }
 
-// ProductFillFields swaps filled values into the item form out of band. The
-// highlight marks them as drafts from the shop page.
 templ ProductFillFields(f ProductFill) {
 	if f.Name != "" {
 		@filledInput("name", f.Name)
@@ -72,7 +66,6 @@ templ filledInput(name, value string) {
 	/>
 }
 
-// currencySelect is the item form's currency picker; oob swaps it in after a fill.
 templ currencySelect(selected string, oob bool) {
 	<select
 		name="currency"

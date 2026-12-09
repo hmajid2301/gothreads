@@ -308,7 +308,6 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, body, s)
 			}
-			// Stats list every item by design, so check the grid for hidden ones.
 			_, grid, ok := strings.Cut(body, `id="wardrobe-grid"`)
 			require.True(t, ok)
 			for _, s := range tt.gridMissing {

@@ -29,7 +29,6 @@ func NewWardrobeAnalysisHandler(logger *slog.Logger, service WardrobeAnalysisSer
 	return &WardrobeAnalysisHandler{logger: logger, service: service}
 }
 
-// Show renders the analysis card in its current state.
 func (h *WardrobeAnalysisHandler) Show(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
@@ -44,7 +43,6 @@ func (h *WardrobeAnalysisHandler) Show(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.WardrobeAnalysis(state)).ServeHTTP(w, r)
 }
 
-// Analyse starts a run and returns the in-progress card.
 func (h *WardrobeAnalysisHandler) Analyse(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)

@@ -17,15 +17,12 @@ var (
 	ErrInvalidOutfit  = errors.New("invalid outfit data")
 )
 
-// Occasions are the outfit occasions, shared by the builder's AI suggestion
-// and saved outfits' primary occasion.
 var Occasions = []string{"Casual", "Business Casual", "Date Night", "Formal", "Athletic", "Weekend", "Travel"}
 
 type CreateOutfitParams struct {
 	UserID      uuid.UUID
 	Name        string
 	Description string
-	// Occasion is empty when the outfit has none.
 	Occasion string
 }
 
@@ -44,7 +41,6 @@ type AddItemToOutfitParams struct {
 
 type OutfitStore interface {
 	CreateOutfit(ctx context.Context, params CreateOutfitParams) (Outfit, error)
-	// ListOutfits lists outfits with the occasion, or all of them when it is empty.
 	ListOutfits(ctx context.Context, occasion string) ([]Outfit, error)
 	GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error)
 	DeleteOutfit(ctx context.Context, id uuid.UUID) error
@@ -62,7 +58,6 @@ type OutfitSuggester interface {
 	SuggestOutfit(ctx context.Context, input ai.SuggestOutfitInput) (ai.OutfitSuggestion, error)
 }
 
-// TodayWeather reports the weather at the current user's saved location.
 type TodayWeather interface {
 	Today(ctx context.Context) (WeatherReport, error)
 }
@@ -94,8 +89,6 @@ func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLis
 	}
 }
 
-// WithWeather makes AI suggestions consider today's weather at the user's
-// saved location.
 func (s *OutfitService) WithWeather(weather TodayWeather) *OutfitService {
 	s.weather = weather
 	return s
@@ -153,8 +146,6 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 	return outfit, nil
 }
 
-// UpdateOutfit replaces an outfit's name, description, occasion and items. Calendar days
-// keep pointing at the outfit and wear history is untouched.
 func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
 	if input.Name == "" || len(input.ItemIDs) == 0 {
 		return Outfit{}, ErrInvalidOutfit
@@ -187,7 +178,6 @@ func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
 	return s.ListOutfitsByOccasion(ctx, "")
 }
 
-// ListOutfitsByOccasion lists outfits with the occasion, or all of them when it is empty.
 func (s *OutfitService) ListOutfitsByOccasion(ctx context.Context, occasion string) ([]Outfit, error) {
 	outfits, err := s.store.ListOutfits(ctx, occasion)
 	if err != nil {
@@ -275,8 +265,6 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.
 	return result, nil
 }
 
-// weatherSummary describes today's weather for the AI prompt, or "" when there
-// is no location or no forecast. It never fails the suggestion.
 func (s *OutfitService) weatherSummary(ctx context.Context) string {
 	if s.weather == nil {
 		return ""

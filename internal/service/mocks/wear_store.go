@@ -114,6 +114,140 @@ func (_c *MockWearStore_CreateWearEvent_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// DeleteWearEvent provides a mock function for the type MockWearStore
+func (_mock *MockWearStore) DeleteWearEvent(ctx context.Context, input service.DeleteWearEventInput) (service.WearTotals, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteWearEvent")
+	}
+
+	var r0 service.WearTotals
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.DeleteWearEventInput) (service.WearTotals, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.DeleteWearEventInput) service.WearTotals); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(service.WearTotals)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.DeleteWearEventInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockWearStore_DeleteWearEvent_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteWearEvent'
+type MockWearStore_DeleteWearEvent_Call struct {
+	*mock.Call
+}
+
+// DeleteWearEvent is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.DeleteWearEventInput
+func (_e *MockWearStore_Expecter) DeleteWearEvent(ctx any, input any) *MockWearStore_DeleteWearEvent_Call {
+	return &MockWearStore_DeleteWearEvent_Call{Call: _e.mock.On("DeleteWearEvent", ctx, input)}
+}
+
+func (_c *MockWearStore_DeleteWearEvent_Call) Run(run func(ctx context.Context, input service.DeleteWearEventInput)) *MockWearStore_DeleteWearEvent_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.DeleteWearEventInput
+		if args[1] != nil {
+			arg1 = args[1].(service.DeleteWearEventInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWearStore_DeleteWearEvent_Call) Return(wearTotals service.WearTotals, err error) *MockWearStore_DeleteWearEvent_Call {
+	_c.Call.Return(wearTotals, err)
+	return _c
+}
+
+func (_c *MockWearStore_DeleteWearEvent_Call) RunAndReturn(run func(ctx context.Context, input service.DeleteWearEventInput) (service.WearTotals, error)) *MockWearStore_DeleteWearEvent_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListItemWearEvents provides a mock function for the type MockWearStore
+func (_mock *MockWearStore) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]service.WearEvent, error) {
+	ret := _mock.Called(ctx, itemID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListItemWearEvents")
+	}
+
+	var r0 []service.WearEvent
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]service.WearEvent, error)); ok {
+		return returnFunc(ctx, itemID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []service.WearEvent); ok {
+		r0 = returnFunc(ctx, itemID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.WearEvent)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, itemID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockWearStore_ListItemWearEvents_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListItemWearEvents'
+type MockWearStore_ListItemWearEvents_Call struct {
+	*mock.Call
+}
+
+// ListItemWearEvents is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemID uuid.UUID
+func (_e *MockWearStore_Expecter) ListItemWearEvents(ctx any, itemID any) *MockWearStore_ListItemWearEvents_Call {
+	return &MockWearStore_ListItemWearEvents_Call{Call: _e.mock.On("ListItemWearEvents", ctx, itemID)}
+}
+
+func (_c *MockWearStore_ListItemWearEvents_Call) Run(run func(ctx context.Context, itemID uuid.UUID)) *MockWearStore_ListItemWearEvents_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWearStore_ListItemWearEvents_Call) Return(wearEvents []service.WearEvent, err error) *MockWearStore_ListItemWearEvents_Call {
+	_c.Call.Return(wearEvents, err)
+	return _c
+}
+
+func (_c *MockWearStore_ListItemWearEvents_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) ([]service.WearEvent, error)) *MockWearStore_ListItemWearEvents_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // MarkItemWashed provides a mock function for the type MockWearStore
 func (_mock *MockWearStore) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error) {
 	ret := _mock.Called(ctx, itemID)

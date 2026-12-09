@@ -193,6 +193,145 @@ func TestIntegrationWearStore_CreateWearEventOtherUsersItem(t *testing.T) {
 	assert.Equal(t, 0, got.WearCount)
 }
 
+func TestIntegrationWearStore_ListItemWearEvents(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+	other := createItem(t, ctx, env.items, userID)
+
+	older := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for _, in := range []service.CreateWearEventInput{
+		{ItemID: item.ID, WornOn: older, Source: service.WearSourceManual},
+		{ItemID: item.ID, WornOn: newer, Source: service.WearSourceCalendar},
+		{ItemID: other.ID, WornOn: newer, Source: service.WearSourceManual},
+	} {
+		_, err := env.wear.CreateWearEvent(ctx, in)
+		require.NoError(t, err)
+	}
+
+	events, err := env.wear.ListItemWearEvents(ctx, item.ID)
+	require.NoError(t, err)
+	require.Len(t, events, 2)
+	assert.True(t, newer.Equal(events[0].WornOn))
+	assert.Equal(t, service.WearSourceCalendar, events[0].Source)
+	assert.True(t, older.Equal(events[1].WornOn))
+
+	strangerCtx := authContext(t.Context(), createUser(t, env.pool))
+	events, err = env.wear.ListItemWearEvents(strangerCtx, item.ID)
+	require.NoError(t, err)
+	assert.Empty(t, events)
+}
+
+func TestIntegrationWearStore_DeleteWearEvent(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		wears        int
+		washAfter    bool
+		wantCount    int
+		wantSinceWsh int
+	}{
+		{name: "decrements both counters", wears: 2, wantCount: 1, wantSinceWsh: 1},
+		{name: "wears since wash never goes below zero", wears: 1, washAfter: true, wantCount: 0, wantSinceWsh: 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := setupWearStore(t)
+			userID := createUser(t, env.pool)
+			ctx := authContext(t.Context(), userID)
+			item := createItem(t, ctx, env.items, userID)
+			_, err := env.pool.Exec(t.Context(), `UPDATE items SET price_minor = 5000, currency = 'GBP' WHERE id = $1`, item.ID)
+			require.NoError(t, err)
+
+			var last service.WearEvent
+			for range tt.wears {
+				last, err = env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{
+					ItemID: item.ID,
+					WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+					Source: service.WearSourceManual,
+				})
+				require.NoError(t, err)
+			}
+			if tt.washAfter {
+				_, err = env.wear.MarkItemWashed(ctx, item.ID)
+				require.NoError(t, err)
+			}
+
+			got, err := env.wear.DeleteWearEvent(ctx, service.DeleteWearEventInput{ItemID: item.ID, WearID: last.ID})
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantCount, got.WearCount)
+			assert.Equal(t, service.Laundry{WearsSinceWash: tt.wantSinceWsh, Threshold: 5}, got.Laundry)
+			assert.Equal(t, &service.Money{Minor: 5000, Currency: "GBP"}, got.Price)
+
+			stored, err := env.items.GetItem(ctx, item.ID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantCount, stored.WearCount)
+			assert.Equal(t, tt.wantSinceWsh, stored.Laundry.WearsSinceWash)
+
+			events, err := env.wear.ListItemWearEvents(ctx, item.ID)
+			require.NoError(t, err)
+			assert.Len(t, events, tt.wears-1)
+		})
+	}
+}
+
+func TestIntegrationWearStore_DeleteWearEventNotFound(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	ownerID := createUser(t, env.pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	item := createItem(t, ownerCtx, env.items, ownerID)
+	otherItem := createItem(t, ownerCtx, env.items, ownerID)
+	event, err := env.wear.CreateWearEvent(ownerCtx, service.CreateWearEventInput{
+		ItemID: item.ID,
+		WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+		Source: service.WearSourceManual,
+	})
+	require.NoError(t, err)
+
+	tests := []struct {
+		name  string
+		ctx   func(t *testing.T) context.Context
+		input service.DeleteWearEventInput
+	}{
+		{
+			name:  "event owned by another user",
+			ctx:   func(t *testing.T) context.Context { return authContext(t.Context(), createUser(t, env.pool)) },
+			input: service.DeleteWearEventInput{ItemID: item.ID, WearID: event.ID},
+		},
+		{
+			name:  "event belongs to a different item",
+			ctx:   func(t *testing.T) context.Context { return authContext(t.Context(), ownerID) },
+			input: service.DeleteWearEventInput{ItemID: otherItem.ID, WearID: event.ID},
+		},
+		{
+			name:  "event does not exist",
+			ctx:   func(t *testing.T) context.Context { return authContext(t.Context(), ownerID) },
+			input: service.DeleteWearEventInput{ItemID: item.ID, WearID: uuid.Must(uuid.NewV7())},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := env.wear.DeleteWearEvent(tt.ctx(t), tt.input)
+			require.ErrorIs(t, err, service.ErrNotFound)
+		})
+	}
+
+	got, err := env.items.GetItem(ownerCtx, item.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.WearCount)
+}
+
 type wearStoreEnv struct {
 	pool  *pgxpool.Pool
 	items *store.ItemStore

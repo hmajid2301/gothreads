@@ -96,9 +96,158 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			handler.LogWear(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.wantStatus == http.StatusOK {
+				assert.Equal(t, "wear-changed", w.Header().Get("HX-Trigger"))
+			}
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}
+		})
+	}
+}
+
+func TestUnitWearHandler_ListItemWear(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	wearID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name       string
+		itemID     string
+		setupMock  func(*mocks.MockWearService)
+		wantStatus int
+		wantInBody []string
+	}{
+		{
+			name:   "lists events with delete buttons",
+			itemID: itemID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().ListItemWear(mock.Anything, itemID).Return([]service.WearEvent{
+					{ID: wearID, ItemID: itemID, WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Source: service.WearSourceCalendar},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Wear history", "1 Dec 2026", "Calendar", `hx-delete="/items/` + itemID.String() + `/wears/` + wearID.String() + `"`},
+		},
+		{
+			name:   "empty history",
+			itemID: itemID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().ListItemWear(mock.Anything, itemID).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Not worn yet"},
+		},
+		{
+			name:   "service error",
+			itemID: itemID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().ListItemWear(mock.Anything, itemID).Return(nil, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Failed to load wear history"},
+		},
+		{name: "invalid item id", itemID: "nope", wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockWearService(t)
+			if tt.setupMock != nil {
+				tt.setupMock(svc)
+			}
+			handler := handlers.NewWearHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
+
+			req := authedRequest(t, http.MethodGet, "/items/"+tt.itemID+"/wears", nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", tt.itemID)
+			w := httptest.NewRecorder()
+
+			handler.ListItemWear(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitWearHandler_DeleteWear(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	wearID := uuid.Must(uuid.NewV7())
+	input := service.DeleteWearEventInput{ItemID: itemID, WearID: wearID}
+
+	tests := []struct {
+		name        string
+		itemID      string
+		wearID      string
+		setupMock   func(*mocks.MockWearService)
+		wantStatus  int
+		wantInBody  []string
+		wantTrigger string
+	}{
+		{
+			name:   "deletes and swaps counters",
+			itemID: itemID.String(),
+			wearID: wearID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().DeleteWear(mock.Anything, input).Return(service.WearTotals{WearCount: 1, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}, Price: &service.Money{Minor: 3000, Currency: "GBP"}}, nil)
+			},
+			wantStatus:  http.StatusOK,
+			wantInBody:  []string{`id="wear-count"`, `id="laundry-status"`, `hx-swap-oob="true"`, "30.00 GBP / wear", "1/5 wears", "Wear removed"},
+			wantTrigger: "wear-changed",
+		},
+		{
+			name:   "wear not found",
+			itemID: itemID.String(),
+			wearID: wearID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().DeleteWear(mock.Anything, input).Return(service.WearTotals{}, service.ErrWearNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"Wear not found"},
+		},
+		{
+			name:   "service error",
+			itemID: itemID.String(),
+			wearID: wearID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().DeleteWear(mock.Anything, input).Return(service.WearTotals{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Failed to remove wear"},
+		},
+		{name: "invalid item id", itemID: "nope", wearID: wearID.String(), wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},
+		{name: "invalid wear id", itemID: itemID.String(), wearID: "nope", wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid wear ID"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockWearService(t)
+			if tt.setupMock != nil {
+				tt.setupMock(svc)
+			}
+			handler := handlers.NewWearHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
+
+			req := authedRequest(t, http.MethodDelete, "/items/"+tt.itemID+"/wears/"+tt.wearID, nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", tt.itemID)
+			req.SetPathValue("wearID", tt.wearID)
+			w := httptest.NewRecorder()
+
+			handler.DeleteWear(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger"))
 		})
 	}
 }

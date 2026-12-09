@@ -22,7 +22,11 @@ import (
 type WearService interface {
 	LogWear(ctx context.Context, input service.CreateWearEventInput) (service.WearEvent, error)
 	MarkWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error)
+	ListItemWear(ctx context.Context, itemID uuid.UUID) ([]service.WearEvent, error)
+	DeleteWear(ctx context.Context, input service.DeleteWearEventInput) (service.WearTotals, error)
 }
+
+const wearChanged = "wear-changed"
 
 type logWearRequest struct {
 	WornOn string `json:"worn_on" validate:"required,datetime=2006-01-02"`
@@ -84,6 +88,7 @@ func (h *WearHandler) LogWear(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html")
+	w.Header().Set("HX-Trigger", wearChanged)
 	templ.Handler(templ.Join(
 		pages.WearCount(event.WearCount, event.Price, true),
 		pages.LaundryStatus(itemID.String(), event.Laundry, true),
@@ -115,5 +120,59 @@ func (h *WearHandler) MarkWashed(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(templ.Join(
 		pages.LaundryStatus(itemID.String(), laundry, true),
 		components.Toast("Marked as washed", components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func (h *WearHandler) ListItemWear(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	events, err := h.service.ListItemWear(ctx, itemID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list item wear", slog.Any("error", err), slog.String("item_id", itemID.String()))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load wear history")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html")
+	templ.Handler(pages.WearHistory(itemID.String(), events)).ServeHTTP(w, r)
+}
+
+func (h *WearHandler) DeleteWear(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+	wearID, err := uuid.FromString(r.PathValue("wearID"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid wear ID")
+		return
+	}
+
+	totals, err := h.service.DeleteWear(ctx, service.DeleteWearEventInput{ItemID: itemID, WearID: wearID})
+	if err != nil {
+		if errors.Is(err, service.ErrWearNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Wear not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to delete wear", slog.Any("error", err), slog.String("item_id", itemID.String()), slog.String("wear_id", wearID.String()))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to remove wear")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html")
+	w.Header().Set("HX-Trigger", wearChanged)
+	templ.Handler(templ.Join(
+		pages.WearCount(totals.WearCount, totals.Price, true),
+		pages.LaundryStatus(itemID.String(), totals.Laundry, true),
+		components.Toast("Wear removed", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

@@ -317,6 +317,91 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 	}
 }
 
+func TestUnitShowWardrobe_Filters(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	active := []service.Item{
+		{ID: uuid.Must(uuid.NewV7()), Name: "Nike Tee", Category: "Tops"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms"},
+	}
+	match := []service.Item{active[0]}
+
+	tests := []struct {
+		name        string
+		url         string
+		wantFilter  service.ItemFilter
+		results     []service.Item
+		want        []string
+		gridMissing []string
+	}{
+		{
+			name:        "query params filter the grid",
+			url:         "/wardrobe?q=+nike+&category=Tops&brand=Nike&color=Black&size=M",
+			wantFilter:  service.ItemFilter{Query: "nike", Category: "Tops", Brand: "Nike", Color: "Black", Size: "M"},
+			results:     match,
+			want:        []string{"Nike Tee", "1 item", `id="wardrobe-stats"`, "Jeans"},
+			gridMissing: []string{"Jeans"},
+		},
+		{
+			name:       "archived view searches archived items",
+			url:        "/wardrobe?archived=1&q=coat",
+			wantFilter: service.ItemFilter{Query: "coat", Archived: true},
+			results:    []service.Item{},
+			want:       []string{"No matches", `href="/wardrobe?archived=1"`},
+		},
+		{
+			name:        "no results shows clear filters",
+			url:         "/wardrobe?q=sandals",
+			wantFilter:  service.ItemFilter{Query: "sandals"},
+			results:     []service.Item{},
+			want:        []string{"No matches", "Clear filters", `href="/wardrobe"`, "0 items"},
+			gridMissing: []string{"Nike Tee", "Jeans"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, itemSvc, _ := setupWardrobeTest(t)
+			itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
+			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+			itemSvc.EXPECT().SearchItems(mock.Anything, tt.wantFilter).Return(tt.results, nil)
+			itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
+
+			w := httptest.NewRecorder()
+			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
+
+			require.Equal(t, http.StatusOK, w.Code)
+			body := w.Body.String()
+			for _, s := range tt.want {
+				assert.Contains(t, body, s)
+			}
+			assert.NotContains(t, body, "Your wardrobe is empty")
+			_, grid, ok := strings.Cut(body, `id="wardrobe-grid"`)
+			require.True(t, ok)
+			for _, s := range tt.gridMissing {
+				assert.NotContains(t, grid, s)
+			}
+		})
+	}
+
+	t.Run("returns 500 on search error", func(t *testing.T) {
+		t.Parallel()
+
+		handler, itemSvc, _ := setupWardrobeTest(t)
+		itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
+		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+		itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Query: "x"}).Return(nil, assert.AnError)
+
+		w := httptest.NewRecorder()
+		handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe?q=x", nil, userID))
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+	})
+}
+
 func TestShowHome_RecentItemsContainImageURL(t *testing.T) {
 	t.Parallel()
 

@@ -21,6 +21,38 @@ JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
 ORDER BY i.created_at DESC;
 
+-- name: SearchItems :many
+SELECT sqlc.embed(i), u.laundry_threshold
+FROM items i
+JOIN users u ON u.id = i.user_id,
+LATERAL (
+    SELECT
+        setweight(to_tsvector('english', i.name), 'A')
+        || setweight(to_tsvector('english', coalesce(i.brand, '')), 'B')
+        || setweight(to_tsvector('english', coalesce(i.description, '')), 'C') AS document,
+        to_tsquery('english', coalesce(sqlc.narg(query)::text, '')) AS query
+) s
+WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
+  AND (numnode(s.query) = 0 OR s.document @@ s.query)
+  AND (sqlc.narg(category)::text IS NULL OR i.category = sqlc.narg(category))
+  AND (sqlc.narg(brand)::text IS NULL OR lower(i.brand) = lower(sqlc.narg(brand)))
+  AND (sqlc.narg(color)::text IS NULL OR lower(i.color) = lower(sqlc.narg(color)))
+  AND (sqlc.narg(size)::text IS NULL OR lower(i.size) = lower(sqlc.narg(size)))
+ORDER BY ts_rank(s.document, s.query) DESC, i.created_at DESC;
+
+-- name: ListItemFilterValues :many
+SELECT v.facet::text AS facet, min(v.value COLLATE "C")::text AS value
+FROM (
+    SELECT 'brand' AS facet, btrim(brand) AS value FROM items WHERE archived_at IS NULL
+    UNION ALL
+    SELECT 'color', btrim(color) FROM items WHERE archived_at IS NULL
+    UNION ALL
+    SELECT 'size', btrim(size) FROM items WHERE archived_at IS NULL
+) v
+WHERE v.value <> ''
+GROUP BY v.facet, lower(v.value)
+ORDER BY v.facet, lower(v.value);
+
 -- name: UpdateItem :one
 UPDATE items
 SET

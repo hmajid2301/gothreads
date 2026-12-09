@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -21,6 +22,13 @@ type Config struct {
 	Rembg  Rembg    `env:", prefix=GOTHREADS_REMBG_"`
 	Weather Weather `env:", prefix=GOTHREADS_WEATHER_"`
 	ProductPage ProductPage `env:", prefix=GOTHREADS_PRODUCT_PAGE_"`
+	Demo        Demo        `env:", prefix=GOTHREADS_DEMO_"`
+}
+
+var ErrDemoInProduction = errors.New("GOTHREADS_DEMO_ENABLED=true is not allowed when GOTHREADS_ENVIRONMENT=production")
+
+type Demo struct {
+	Enabled bool `env:"ENABLED, default=false"`
 }
 
 type Database struct {
@@ -103,6 +111,10 @@ func LoadConfig(ctx context.Context) (*Config, error) {
 
 	if err := validateServerConfig(cfg.Server); err != nil {
 		return nil, err
+	}
+
+	if cfg.Demo.Enabled && strings.EqualFold(cfg.App.Environment, "production") {
+		return nil, ErrDemoInProduction
 	}
 
 	return &cfg, nil

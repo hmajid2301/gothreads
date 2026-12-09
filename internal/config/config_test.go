@@ -69,6 +69,36 @@ func TestLoadConfig(t *testing.T) {
 		_, err := LoadConfig(t.Context())
 		require.EqualError(t, err, "expected valid IPv4 address but received: <nil>")
 	})
+
+	tests := []struct {
+		name        string
+		environment string
+		demo        string
+		wantDemo    bool
+		wantErr     error
+	}{
+		{name: "demo disabled by default", environment: "production"},
+		{name: "demo enabled outside production", environment: "demo", demo: "true", wantDemo: true},
+		{name: "demo enabled in production is rejected", environment: "production", demo: "true", wantErr: ErrDemoInProduction},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv("GOTHREADS_ENVIRONMENT", tt.environment)
+			if tt.demo != "" {
+				t.Setenv("GOTHREADS_DEMO_ENABLED", tt.demo)
+			}
+
+			cfg, err := LoadConfig(t.Context())
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.wantDemo, cfg.Demo.Enabled)
+		})
+	}
 }
 
 func TestConfig_GetSlogLevel(t *testing.T) {

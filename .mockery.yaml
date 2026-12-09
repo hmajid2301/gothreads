@@ -32,6 +32,7 @@ packages:
       OutfitService:
       WearService:
       CalendarService:
+      CalendarForecaster:
       ShareService:
       ShareResolver:
       SettingsService:

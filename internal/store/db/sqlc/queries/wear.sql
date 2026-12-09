@@ -69,6 +69,32 @@ SELECT day.worn_on, day.outfit_id, o.name AS outfit_name, day.status
 FROM day
 JOIN outfits o ON o.id = day.outfit_id;
 
+-- name: ConfirmOutfitDay :one
+-- Marks a planned day as worn and logs one calendar wear per outfit item in a single statement.
+-- Only a planned row matches, so confirming twice (or a worn or empty day) yields no row and logs nothing.
+-- outfit_days is read through RLS, so another user's day yields no row.
+WITH day AS (
+    UPDATE outfit_days
+    SET status = 'worn', updated_at = NOW()
+    WHERE worn_on = sqlc.arg(worn_on)::date AND status = 'planned'
+    RETURNING worn_on, outfit_id, status
+), worn AS (
+    INSERT INTO wear_history (user_id, item_id, worn_on, source)
+    SELECT i.user_id, i.id, day.worn_on, 'calendar'
+    FROM day
+    JOIN outfit_items oi ON oi.outfit_id = day.outfit_id
+    JOIN items i ON i.id = oi.item_id
+    RETURNING item_id
+), bumped AS (
+    -- Data-modifying CTEs always run, even though nothing selects from this one.
+    UPDATE items
+    SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
+    WHERE id IN (SELECT item_id FROM worn)
+)
+SELECT day.worn_on, day.outfit_id, o.name AS outfit_name, day.status
+FROM day
+JOIN outfits o ON o.id = day.outfit_id;
+
 -- name: ClearOutfitDay :exec
 DELETE FROM outfit_days
 WHERE worn_on = sqlc.arg(worn_on)::date;

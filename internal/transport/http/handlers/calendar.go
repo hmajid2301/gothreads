@@ -23,6 +23,7 @@ type CalendarService interface {
 	ListMonth(ctx context.Context, month time.Time) ([]service.OutfitDay, error)
 	GetDay(ctx context.Context, day time.Time) (*service.OutfitDay, error)
 	SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)
+	ConfirmOutfitDay(ctx context.Context, day, today time.Time) (service.OutfitDay, error)
 	ClearOutfitDay(ctx context.Context, day time.Time) error
 }
 
@@ -85,7 +86,7 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.DayEditor(day, day.After(h.wornCutoff()), outfits, current)).ServeHTTP(w, r)
+	templ.Handler(pages.DayEditor(day, h.wornCutoff(), outfits, current)).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
@@ -112,6 +113,34 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
 		default:
 			h.logger.ErrorContext(ctx, "failed to set calendar day", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save day")
+		}
+		return
+	}
+
+	templ.Handler(templ.Join(
+		pages.DayCell(day, h.today(), &od, true, true),
+		components.Toast(setDayToast(od), components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+// ConfirmDay is "Wore it": it turns a planned day into a worn one and logs its wears.
+func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	day, ok := h.parseDay(w, r)
+	if !ok {
+		return
+	}
+
+	od, err := h.calendar.ConfirmOutfitDay(ctx, day, h.wornCutoff())
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrFutureDay):
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "You can't have worn a future day yet")
+		case errors.Is(err, service.ErrOutfitDayNotFound):
+			response.ErrorWithToast(w, r, http.StatusNotFound, "No planned outfit for this day")
+		default:
+			h.logger.ErrorContext(ctx, "failed to confirm calendar day", slog.Any("error", err))
 			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save day")
 		}
 		return

@@ -94,6 +94,16 @@ func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDa
 	return service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status)}, nil
 }
 
+// ConfirmOutfitDay marks a planned day as worn and logs its items' wears atomically.
+// Returns service.ErrNotFound when the day has no planned outfit visible to the current user.
+func (s *WearStore) ConfirmOutfitDay(ctx context.Context, day time.Time) (service.OutfitDay, error) {
+	row, err := s.queries.ConfirmOutfitDay(ctx, pgtype.Date{Time: day, Valid: true})
+	if err != nil {
+		return service.OutfitDay{}, fmt.Errorf("failed to confirm outfit day: %w", mapNotFound(err))
+	}
+	return service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status)}, nil
+}
+
 func (s *WearStore) ClearOutfitDay(ctx context.Context, day time.Time) error {
 	if err := s.queries.ClearOutfitDay(ctx, pgtype.Date{Time: day, Valid: true}); err != nil {
 		return fmt.Errorf("failed to clear outfit day: %w", err)

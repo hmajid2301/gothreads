@@ -96,6 +96,54 @@ func TestIntegrationWearStore_SetOutfitDayPlanned(t *testing.T) {
 	assert.Equal(t, []service.OutfitDay{{Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn}}, days)
 }
 
+func TestIntegrationWearStore_ConfirmOutfitDay(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	outfits := store.NewOutfitStore(db.New(env.pool))
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+
+	shirt := createItem(t, ctx, env.items, userID)
+	jeans := createItem(t, ctx, env.items, userID)
+	work := createOutfitWith(t, ctx, outfits, userID, "Work", shirt.ID, jeans.ID)
+	plannedDay := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	wornDay := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	emptyDay := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+
+	_, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: plannedDay, OutfitID: work.ID, Status: service.OutfitDayPlanned})
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDay(ctx, worn(wornDay, work.ID))
+	require.NoError(t, err)
+	assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: 1, jeans.ID: 1})
+
+	tests := []struct {
+		name      string
+		ctx       context.Context
+		day       time.Time
+		wantErr   error
+		wantWears int
+	}{
+		{name: "confirming a planned day logs its wears", ctx: ctx, day: plannedDay, wantWears: 2},
+		{name: "confirming it again is not found", ctx: ctx, day: plannedDay, wantErr: service.ErrNotFound, wantWears: 2},
+		{name: "an already worn day is not found", ctx: ctx, day: wornDay, wantErr: service.ErrNotFound, wantWears: 2},
+		{name: "an empty day is not found", ctx: ctx, day: emptyDay, wantErr: service.ErrNotFound, wantWears: 2},
+		{name: "another user's day is not found", ctx: authContext(t.Context(), createUser(t, env.pool)), day: plannedDay, wantErr: service.ErrNotFound, wantWears: 2},
+	}
+
+	// Steps build on each other, so they run in order.
+	for _, tt := range tests {
+		od, err := env.wear.ConfirmOutfitDay(tt.ctx, tt.day)
+		if tt.wantErr != nil {
+			require.ErrorIs(t, err, tt.wantErr, tt.name)
+		} else {
+			require.NoError(t, err, tt.name)
+			assert.Equal(t, service.OutfitDay{Day: tt.day, OutfitID: work.ID, OutfitName: "Work", Status: service.OutfitDayWorn}, od, tt.name)
+		}
+		assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: tt.wantWears, jeans.ID: tt.wantWears})
+	}
+}
+
 func TestIntegrationWearStore_SetOutfitDayOtherUsersOutfit(t *testing.T) {
 	t.Parallel()
 

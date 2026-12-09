@@ -16,6 +16,7 @@ WHERE i.id = $1;
 SELECT sqlc.embed(i), u.laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
+WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
 ORDER BY i.created_at DESC;
 
 -- name: UpdateItem :one
@@ -45,6 +46,14 @@ SET image_url = sqlc.arg(image_url)::text, updated_at = NOW()
 FROM items old
 WHERE i.id = sqlc.arg(id)::uuid AND old.id = i.id
 RETURNING old.image_url AS old_image_url;
+
+-- name: SetItemArchived :one
+-- RLS hides other users' items, so they yield no row.
+UPDATE items
+SET archived_at = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(archived_at, NOW()) END,
+    updated_at = NOW()
+WHERE id = sqlc.arg(id)::uuid
+RETURNING *;
 
 -- name: DeleteItem :exec
 DELETE FROM items

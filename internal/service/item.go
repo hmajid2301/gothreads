@@ -21,11 +21,16 @@ var (
 type ItemStore interface {
 	CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error)
 	GetItem(ctx context.Context, itemID uuid.UUID) (Item, error)
+	// ListItems returns only active items; ListArchivedItems only archived ones.
 	ListItems(ctx context.Context) ([]Item, error)
+	ListArchivedItems(ctx context.Context) ([]Item, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error)
 	// SetItemImage points the item at imageURL and returns its previous image
 	// URL (empty if none). ErrNotFound when the item is missing or not visible.
 	SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error)
+	// SetItemArchived archives or restores the item. ErrNotFound when the item
+	// is missing or not visible.
+	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
@@ -107,6 +112,8 @@ type Item struct {
 	// AccessoryType is the subtype of an Accessories item, empty otherwise.
 	AccessoryType string
 	Material      string
+	// Archived items are hidden from the wardrobe, builder, AI and share links.
+	Archived bool
 }
 
 // AccessoryTypes are the subtypes of the Accessories category.
@@ -229,6 +236,27 @@ func (s *ItemService) ListItems(ctx context.Context) ([]Item, error) {
 	}
 
 	return items, nil
+}
+
+func (s *ItemService) ListArchivedItems(ctx context.Context) ([]Item, error) {
+	items, err := s.store.ListArchivedItems(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list archived items: %w", err)
+	}
+
+	return items, nil
+}
+
+func (s *ItemService) SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error) {
+	item, err := s.store.SetItemArchived(ctx, itemID, archived)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return Item{}, ErrItemNotFound
+		}
+		return Item{}, fmt.Errorf("failed to set item archived: %w", err)
+	}
+
+	return item, nil
 }
 
 func (s *ItemService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]Item, error) {

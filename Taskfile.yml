@@ -28,6 +28,8 @@ tasks:
 
   build:
     desc: Build the binary
+    env:
+      CGO_ENABLED: "0"
     cmds:
       - templ generate
       - tailwindcss -i ./static/css/input.css -o ./static/css/output.css --minify
@@ -74,11 +76,15 @@ tasks:
 
   lint:
     desc: Run linter
+    env:
+      CGO_ENABLED: "0"
     cmds:
       - golangci-lint run --fix ./...
 
   format:
     desc: Runs the formatter
+    env:
+      CGO_ENABLED: "0"
     cmds:
       - golangci-lint run --fix ./...
       - templ fmt internal/transport/http/views
@@ -103,6 +109,8 @@ tasks:
 
   unit:tests:
     desc: Run all unit tests
+    env:
+      CGO_ENABLED: "0"
     cmds:
       - mkdir -p coverage
       - rm -f coverage/unit.out
@@ -120,6 +128,8 @@ tasks:
   integration:tests:
     desc: Run all integration tests
     dotenv: ['.env']
+    env:
+      CGO_ENABLED: "0"
     cmds:
       - mkdir -p coverage
       - rm -f coverage/integration.out

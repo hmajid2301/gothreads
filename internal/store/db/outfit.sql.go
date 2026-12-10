@@ -13,16 +13,19 @@ import (
 )
 
 const addItemToOutfit = `-- name: AddItemToOutfit :exec
-INSERT INTO outfit_items (outfit_id, item_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+INSERT INTO outfit_items (outfit_id, item_id, position)
+VALUES ($1, $2, $3)
+ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = EXCLUDED.position
 `
 
 type AddItemToOutfitParams struct {
 	OutfitID uuid.UUID `json:"outfit_id"`
 	ItemID   uuid.UUID `json:"item_id"`
+	Position int32     `json:"position"`
 }
 
 func (q *Queries) AddItemToOutfit(ctx context.Context, arg AddItemToOutfitParams) error {
-	_, err := q.db.Exec(ctx, addItemToOutfit, arg.OutfitID, arg.ItemID)
+	_, err := q.db.Exec(ctx, addItemToOutfit, arg.OutfitID, arg.ItemID, arg.Position)
 	return err
 }
 
@@ -88,7 +91,7 @@ func (q *Queries) GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error) {
 }
 
 const getOutfitItems = `-- name: GetOutfitItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY i.category
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY oi.position ASC, i.id ASC
 `
 
 func (q *Queries) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error) {
@@ -179,9 +182,10 @@ WITH updated AS (
     USING updated
     WHERE oi.outfit_id = updated.id AND NOT (oi.item_id = ANY($5::uuid[]))
 ), added AS (
-    INSERT INTO outfit_items (outfit_id, item_id)
-    SELECT updated.id, unnest($5::uuid[]) FROM updated
-    ON CONFLICT DO NOTHING
+    INSERT INTO outfit_items (outfit_id, item_id, position)
+    SELECT updated.id, unnest($5::uuid[]), unnest($6::int[])
+    FROM updated
+    ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = EXCLUDED.position
 )
 SELECT id, user_id, name, description, created_at, updated_at, occasion FROM updated
 `
@@ -192,6 +196,7 @@ type UpdateOutfitParams struct {
 	Occasion    *string     `json:"occasion"`
 	ID          uuid.UUID   `json:"id"`
 	ItemIds     []uuid.UUID `json:"item_ids"`
+	Positions   []int32     `json:"positions"`
 }
 
 type UpdateOutfitRow struct {
@@ -211,6 +216,7 @@ func (q *Queries) UpdateOutfit(ctx context.Context, arg UpdateOutfitParams) (Upd
 		arg.Occasion,
 		arg.ID,
 		arg.ItemIds,
+		arg.Positions,
 	)
 	var i UpdateOutfitRow
 	err := row.Scan(

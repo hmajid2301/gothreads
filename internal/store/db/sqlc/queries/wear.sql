@@ -46,11 +46,19 @@ RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold 
 
 
 -- name: ListOutfitDays :many
-SELECT d.worn_on, d.outfit_id, o.name AS outfit_name, d.status
+SELECT d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.photo_url
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
 WHERE d.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
 ORDER BY d.worn_on;
+
+-- name: ListOutfitDayItems :many
+SELECT od.worn_on, i.id, i.name, i.category, i.image_url
+FROM outfit_days od
+JOIN outfit_items oi ON oi.outfit_id = od.outfit_id
+JOIN items i ON i.id = oi.item_id
+WHERE od.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
+ORDER BY od.worn_on, oi.position ASC, i.id ASC;
 
 -- name: SetOutfitDay :one
 WITH prev AS (
@@ -132,3 +140,14 @@ UPDATE items i
 SET wear_count = GREATEST(i.wear_count - delta.n, 0), wears_since_wash = GREATEST(i.wears_since_wash - delta.n, 0)
 FROM delta
 WHERE i.id = delta.item_id;
+
+-- name: SetOutfitDayPhoto :one
+UPDATE outfit_days
+SET photo_url = sqlc.arg(photo_url)::text, updated_at = NOW()
+WHERE worn_on = sqlc.arg(worn_on)::date
+RETURNING worn_on, outfit_id, status, photo_url;
+
+-- name: ClearOutfitDayPhoto :exec
+UPDATE outfit_days
+SET photo_url = NULL, updated_at = NOW()
+WHERE worn_on = sqlc.arg(worn_on)::date;

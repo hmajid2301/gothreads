@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/imageprocessing"
 )
 
 var (
@@ -18,6 +20,25 @@ var (
 )
 
 var Occasions = []string{"Casual", "Business Casual", "Date Night", "Formal", "Athletic", "Weekend", "Travel"}
+
+func FlatLayLayer(item Item) int {
+	switch {
+	case item.Category == "Accessories" && item.AccessoryType == "Hat":
+		return 0
+	case item.Category == "Outerwear":
+		return 1
+	case item.Category == "Dresses" || item.Category == "Tops":
+		return 2
+	case item.Category == "Bottoms":
+		return 3
+	case item.Category == "Accessories" && item.AccessoryType == "Socks":
+		return 4
+	case item.Category == "Shoes":
+		return 5
+	default:
+		return 6
+	}
+}
 
 type CreateOutfitParams struct {
 	UserID      uuid.UUID
@@ -32,11 +53,13 @@ type UpdateOutfitParams struct {
 	Description string
 	Occasion    string
 	ItemIDs     []uuid.UUID
+	Positions   []int32
 }
 
 type AddItemToOutfitParams struct {
 	OutfitID uuid.UUID
 	ItemID   uuid.UUID
+	Position int32
 }
 
 type OutfitStore interface {
@@ -47,6 +70,10 @@ type OutfitStore interface {
 	UpdateOutfit(ctx context.Context, params UpdateOutfitParams) (Outfit, error)
 	AddItemToOutfit(ctx context.Context, params AddItemToOutfitParams) error
 	GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error)
+	CreateOutfitPhoto(ctx context.Context, params CreateOutfitPhotoParams) (OutfitPhoto, error)
+	ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]OutfitPhoto, error)
+	DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) (string, error)
+	GetOutfitCover(ctx context.Context, outfitID uuid.UUID) (string, error)
 }
 
 type ItemLister interface {
@@ -75,6 +102,7 @@ type OutfitService struct {
 	jobs       OutfitJobStore
 	dispatcher OutfitJobDispatcher
 	weather    TodayWeather
+	photos     ImageStorage
 }
 
 func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLister, suggester OutfitSuggester, rater OutfitRater, jobs OutfitJobStore, dispatcher OutfitJobDispatcher) *OutfitService {
@@ -94,13 +122,31 @@ func (s *OutfitService) WithWeather(weather TodayWeather) *OutfitService {
 	return s
 }
 
+func (s *OutfitService) WithPhotoStorage(photos ImageStorage) *OutfitService {
+	s.photos = photos
+	return s
+}
+
 type Outfit struct {
 	ID          uuid.UUID
 	Name        string
 	Description string
 	Occasion    string
+	Cover       string
 	Items       []Item
+	Photos      []OutfitPhoto
 	CreatedAt   time.Time
+}
+
+type OutfitPhoto struct {
+	ID        uuid.UUID
+	ImageURL  string
+	CreatedAt time.Time
+}
+
+type CreateOutfitPhotoParams struct {
+	OutfitID uuid.UUID
+	ImageURL string
 }
 
 type CreateOutfitInput struct {
@@ -128,10 +174,11 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 		return Outfit{}, fmt.Errorf("create outfit: %w", err)
 	}
 
-	for _, itemID := range input.ItemIDs {
+	for i, itemID := range input.ItemIDs {
 		if err := s.store.AddItemToOutfit(ctx, AddItemToOutfitParams{
 			OutfitID: outfit.ID,
 			ItemID:   itemID,
+			Position: int32(i),
 		}); err != nil {
 			return Outfit{}, fmt.Errorf("add item to outfit: %w", err)
 		}
@@ -151,12 +198,18 @@ func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, in
 		return Outfit{}, ErrInvalidOutfit
 	}
 
+	positions := make([]int32, len(input.ItemIDs))
+	for i := range input.ItemIDs {
+		positions[i] = int32(i)
+	}
+
 	outfit, err := s.store.UpdateOutfit(ctx, UpdateOutfitParams{
 		ID:          outfitID,
 		Name:        input.Name,
 		Description: input.Description,
 		Occasion:    input.Occasion,
 		ItemIDs:     input.ItemIDs,
+		Positions:   positions,
 	})
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -190,7 +243,12 @@ func (s *OutfitService) ListOutfitsByOccasion(ctx context.Context, occasion stri
 		if err != nil {
 			return nil, fmt.Errorf("get items for outfit %s: %w", o.ID, err)
 		}
+		cover, err := s.store.GetOutfitCover(ctx, o.ID)
+		if err != nil {
+			return nil, fmt.Errorf("get cover for outfit %s: %w", o.ID, err)
+		}
 		o.Items = items
+		o.Cover = cover
 		result[i] = o
 	}
 
@@ -210,9 +268,72 @@ func (s *OutfitService) GetOutfit(ctx context.Context, outfitID uuid.UUID) (Outf
 	if err != nil {
 		return Outfit{}, fmt.Errorf("get outfit items: %w", err)
 	}
+	cover, err := s.store.GetOutfitCover(ctx, outfit.ID)
+	if err != nil {
+		return Outfit{}, fmt.Errorf("get outfit cover: %w", err)
+	}
+	photos, err := s.store.ListOutfitPhotos(ctx, outfit.ID)
+	if err != nil {
+		return Outfit{}, fmt.Errorf("get outfit photos: %w", err)
+	}
 	outfit.Items = items
+	outfit.Cover = cover
+	outfit.Photos = photos
 
 	return outfit, nil
+}
+
+func (s *OutfitService) CreateOutfitPhoto(ctx context.Context, userID, outfitID uuid.UUID, imageData []byte) (OutfitPhoto, error) {
+	if s.photos == nil {
+		return OutfitPhoto{}, errors.New("photo storage unavailable")
+	}
+
+	processed, err := imageprocessing.ProcessImage(imageData)
+	if err != nil {
+		return OutfitPhoto{}, fmt.Errorf("failed to process outfit photo: %w", err)
+	}
+
+	media := imageprocessing.DetectMedia(processed)
+	key := fmt.Sprintf("outfit-photos/%s/%s%s", outfitID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	if err := s.photos.UploadImage(ctx, userID, processed, key, media.ContentType); err != nil {
+		return OutfitPhoto{}, fmt.Errorf("failed to upload outfit photo: %w", err)
+	}
+
+	photo, err := s.store.CreateOutfitPhoto(ctx, CreateOutfitPhotoParams{OutfitID: outfitID, ImageURL: imageProxyURL(key)})
+	if err != nil {
+		_ = s.photos.DeleteImage(ctx, key)
+		return OutfitPhoto{}, fmt.Errorf("failed to save outfit photo: %w", err)
+	}
+
+	return photo, nil
+}
+
+func (s *OutfitService) ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]OutfitPhoto, error) {
+	photos, err := s.store.ListOutfitPhotos(ctx, outfitID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit photos: %w", err)
+	}
+	return photos, nil
+}
+
+func (s *OutfitService) DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) error {
+	imageURL, err := s.store.DeleteOutfitPhoto(ctx, outfitID, photoID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return ErrOutfitNotFound
+		}
+		return fmt.Errorf("failed to delete outfit photo: %w", err)
+	}
+
+	if s.photos != nil {
+		if key, ok := strings.CutPrefix(imageURL, imageProxyURL("")); ok && key != "" {
+			if err := s.photos.DeleteImage(ctx, key); err != nil {
+				s.logger.WarnContext(ctx, "failed to delete outfit photo object", slog.String("key", key), slog.Any("error", err))
+			}
+		}
+	}
+
+	return nil
 }
 
 func (s *OutfitService) DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error {

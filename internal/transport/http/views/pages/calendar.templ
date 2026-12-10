@@ -129,6 +129,50 @@ func dayURL(day time.Time, suffix string, week bool) string {
 	return u
 }
 
+templ dayFlatLay(items []service.Item, cover string, week bool) {
+	if len(items) > 0 {
+		if week {
+			@components.FlatLayThumb(items, cover, 5, false)
+		} else {
+			@components.FlatLayThumb(items, cover, 3, true)
+		}
+	}
+}
+
+templ DayPhoto(day time.Time, cover string) {
+	<div id="day-photo" class="border-border bg-surface mt-3 flex items-center gap-3 rounded-xl border-2 border-dashed p-3">
+		if cover != "" {
+			<img src={ cover } alt="" class="border-border h-20 w-20 rounded-lg border-2 object-cover"/>
+			<div class="min-w-0 flex-1">
+				<p class="text-text text-sm font-semibold">Photo logged</p>
+				<p class="text-muted text-xs">A snapshot of you in this outfit.</p>
+			</div>
+			<button
+				hx-delete={ fmt.Sprintf("/calendar/days/%s/photo", day.Format(time.DateOnly)) }
+				hx-target="#day-photo"
+				hx-swap="outerHTML"
+				class="text-muted hover:text-error cursor-pointer text-xs font-semibold"
+			>Remove</button>
+		} else {
+			<form
+				hx-post={ fmt.Sprintf("/calendar/days/%s/photo", day.Format(time.DateOnly)) }
+				hx-encoding="multipart/form-data"
+				hx-ext="ignore:json-enc"
+				hx-target="#day-photo"
+				hx-swap="outerHTML"
+				class="flex w-full items-center gap-3"
+			>
+				<div class="min-w-0 flex-1">
+					<p class="text-text text-sm font-semibold">Add a photo</p>
+					<p class="text-muted text-xs">Snapshot of you wearing this outfit.</p>
+				</div>
+				<input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="text-muted w-full max-w-40 text-xs" required/>
+				<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn cursor-pointer border-3 px-3 py-1.5 text-xs font-semibold">Upload</button>
+			</form>
+		}
+	</div>
+}
+
 templ DayCell(in DayCellInput) {
 	{{ day, today, od := in.Day, in.Today, in.OutfitDay }}
 	<div
@@ -158,6 +202,7 @@ templ DayCell(in DayCellInput) {
 			} else if od.Status == service.OutfitDayPlanned {
 				<span class="text-text font-bold">{ day.Format("2") }</span>
 				<span class={ "text-muted mt-1 block font-semibold", templ.KV("line-clamp-2", !in.Week) }>{ od.OutfitName }</span>
+				@dayFlatLay(od.Items, od.Cover, in.Week)
 				<span class="mt-auto flex w-full flex-wrap items-center justify-between gap-1">
 					<span class="text-muted hidden text-xs italic md:inline">Planned</span>
 					@ForecastBadge(day, nil, false)
@@ -165,6 +210,7 @@ templ DayCell(in DayCellInput) {
 			} else {
 				<span class="text-ink font-bold">{ day.Format("2") }</span>
 				<span class={ "text-ink mt-1 block font-semibold", templ.KV("line-clamp-2", !in.Week) }>{ od.OutfitName }</span>
+				@dayFlatLay(od.Items, od.Cover, in.Week)
 			}
 		</button>
 	</div>
@@ -273,6 +319,9 @@ templ DayEditor(in DayEditorInput) {
 				<p class="text-muted mt-3 text-xs">Planning logs no wears. You can change or clear it any time.</p>
 			} else {
 				<p class="text-muted mt-3 text-xs">Saving logs a wear for each item in the outfit. Changing or clearing the day later keeps those wears.</p>
+			}
+			if current != nil {
+				@DayPhoto(day, current.Cover)
 			}
 		}
 	</div>

@@ -36,6 +36,17 @@ func (q *Queries) ClearOutfitDay(ctx context.Context, wornOn pgtype.Date) error 
 	return err
 }
 
+const clearOutfitDayPhoto = `-- name: ClearOutfitDayPhoto :exec
+UPDATE outfit_days
+SET photo_url = NULL, updated_at = NOW()
+WHERE worn_on = $1::date
+`
+
+func (q *Queries) ClearOutfitDayPhoto(ctx context.Context, wornOn pgtype.Date) error {
+	_, err := q.db.Exec(ctx, clearOutfitDayPhoto, wornOn)
+	return err
+}
+
 const confirmOutfitDay = `-- name: ConfirmOutfitDay :one
 WITH day AS (
     UPDATE outfit_days
@@ -221,8 +232,56 @@ func (q *Queries) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]W
 	return items, nil
 }
 
+const listOutfitDayItems = `-- name: ListOutfitDayItems :many
+SELECT od.worn_on, i.id, i.name, i.category, i.image_url
+FROM outfit_days od
+JOIN outfit_items oi ON oi.outfit_id = od.outfit_id
+JOIN items i ON i.id = oi.item_id
+WHERE od.worn_on BETWEEN $1::date AND $2::date
+ORDER BY od.worn_on, oi.position ASC, i.id ASC
+`
+
+type ListOutfitDayItemsParams struct {
+	FromDay pgtype.Date `json:"from_day"`
+	ToDay   pgtype.Date `json:"to_day"`
+}
+
+type ListOutfitDayItemsRow struct {
+	WornOn   pgtype.Date `json:"worn_on"`
+	ID       uuid.UUID   `json:"id"`
+	Name     string      `json:"name"`
+	Category string      `json:"category"`
+	ImageUrl *string     `json:"image_url"`
+}
+
+func (q *Queries) ListOutfitDayItems(ctx context.Context, arg ListOutfitDayItemsParams) ([]ListOutfitDayItemsRow, error) {
+	rows, err := q.db.Query(ctx, listOutfitDayItems, arg.FromDay, arg.ToDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOutfitDayItemsRow
+	for rows.Next() {
+		var i ListOutfitDayItemsRow
+		if err := rows.Scan(
+			&i.WornOn,
+			&i.ID,
+			&i.Name,
+			&i.Category,
+			&i.ImageUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutfitDays = `-- name: ListOutfitDays :many
-SELECT d.worn_on, d.outfit_id, o.name AS outfit_name, d.status
+SELECT d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.photo_url
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
 WHERE d.worn_on BETWEEN $1::date AND $2::date
@@ -239,6 +298,7 @@ type ListOutfitDaysRow struct {
 	OutfitID   uuid.UUID   `json:"outfit_id"`
 	OutfitName string      `json:"outfit_name"`
 	Status     string      `json:"status"`
+	PhotoUrl   *string     `json:"photo_url"`
 }
 
 func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) ([]ListOutfitDaysRow, error) {
@@ -255,6 +315,7 @@ func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) 
 			&i.OutfitID,
 			&i.OutfitName,
 			&i.Status,
+			&i.PhotoUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -349,6 +410,37 @@ func (q *Queries) SetOutfitDay(ctx context.Context, arg SetOutfitDayParams) (Set
 		&i.OutfitID,
 		&i.OutfitName,
 		&i.Status,
+	)
+	return i, err
+}
+
+const setOutfitDayPhoto = `-- name: SetOutfitDayPhoto :one
+UPDATE outfit_days
+SET photo_url = $1::text, updated_at = NOW()
+WHERE worn_on = $2::date
+RETURNING worn_on, outfit_id, status, photo_url
+`
+
+type SetOutfitDayPhotoParams struct {
+	PhotoUrl string      `json:"photo_url"`
+	WornOn   pgtype.Date `json:"worn_on"`
+}
+
+type SetOutfitDayPhotoRow struct {
+	WornOn   pgtype.Date `json:"worn_on"`
+	OutfitID uuid.UUID   `json:"outfit_id"`
+	Status   string      `json:"status"`
+	PhotoUrl *string     `json:"photo_url"`
+}
+
+func (q *Queries) SetOutfitDayPhoto(ctx context.Context, arg SetOutfitDayPhotoParams) (SetOutfitDayPhotoRow, error) {
+	row := q.db.QueryRow(ctx, setOutfitDayPhoto, arg.PhotoUrl, arg.WornOn)
+	var i SetOutfitDayPhotoRow
+	err := row.Scan(
+		&i.WornOn,
+		&i.OutfitID,
+		&i.Status,
+		&i.PhotoUrl,
 	)
 	return i, err
 }

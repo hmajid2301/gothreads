@@ -20,6 +20,7 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -34,6 +35,9 @@ type OutfitService interface {
 
 	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, occasion string) (uuid.UUID, error)
 	EnqueueRateOutfit(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) (uuid.UUID, error)
+	CreateOutfitPhoto(ctx context.Context, userID, outfitID uuid.UUID, imageData []byte) (service.OutfitPhoto, error)
+	ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]service.OutfitPhoto, error)
+	DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) error
 }
 
 type OutfitHandler struct {
@@ -265,6 +269,71 @@ func (h *OutfitHandler) DeleteOutfit(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Redirect", "/outfits")
 	response.SuccessWithToast(w, r, "Outfit deleted")
+}
+
+func (h *OutfitHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	outfitID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit ID")
+		return
+	}
+
+	imageData, ok := readImageUpload(h.logger, w, r)
+	if !ok {
+		return
+	}
+
+	if _, err := h.service.CreateOutfitPhoto(ctx, user.UserID, outfitID, imageData); err != nil {
+		if errors.Is(err, service.ErrOutfitNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to upload outfit photo", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to upload photo")
+		return
+	}
+
+	h.renderOutfitPhotos(ctx, w, r, outfitID, "Photo uploaded")
+}
+
+func (h *OutfitHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	outfitID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit ID")
+		return
+	}
+	photoID, err := uuid.FromString(r.PathValue("photoID"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid photo ID")
+		return
+	}
+
+	if err := h.service.DeleteOutfitPhoto(ctx, outfitID, photoID); err != nil {
+		if errors.Is(err, service.ErrOutfitNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to delete outfit photo", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to delete photo")
+		return
+	}
+
+	h.renderOutfitPhotos(ctx, w, r, outfitID, "Photo removed")
+}
+
+func (h *OutfitHandler) renderOutfitPhotos(ctx context.Context, w http.ResponseWriter, r *http.Request, outfitID uuid.UUID, toast string) {
+	outfit, err := h.service.GetOutfit(ctx, outfitID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to reload outfit photos", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload outfit")
+		return
+	}
+	templ.Handler(templ.Join(pages.OutfitPhotos(outfit), components.Toast(toast, components.ToastSuccess))).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {

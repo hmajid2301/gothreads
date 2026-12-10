@@ -137,7 +137,8 @@ func mainLogic() error {
 	settingsService := service.NewSettingsService(settingsStore, weatherClient)
 	weatherService := service.NewWeatherService(logger, settingsStore, weatherClient)
 	outfitService := service.NewOutfitService(logger, outfitStore, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer).
-		WithWeather(weatherService)
+		WithWeather(weatherService).
+		WithPhotoStorage(s3Client)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
@@ -198,7 +199,7 @@ func mainLogic() error {
 		Wear:     handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:   logger,
-			Calendar: service.NewCalendarService(wearStore),
+			Calendar: service.NewCalendarService(wearStore).WithPhotoStorage(s3Client),
 			Outfits:  outfitService,
 			Weather:  weatherService,
 		}),

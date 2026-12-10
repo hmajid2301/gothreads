@@ -120,6 +120,84 @@ func (_c *MockOutfitService_CreateOutfit_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// CreateOutfitPhoto provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) CreateOutfitPhoto(ctx context.Context, userID uuid.UUID, outfitID uuid.UUID, imageData []byte) (service.OutfitPhoto, error) {
+	ret := _mock.Called(ctx, userID, outfitID, imageData)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateOutfitPhoto")
+	}
+
+	var r0 service.OutfitPhoto
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, []byte) (service.OutfitPhoto, error)); ok {
+		return returnFunc(ctx, userID, outfitID, imageData)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, []byte) service.OutfitPhoto); ok {
+		r0 = returnFunc(ctx, userID, outfitID, imageData)
+	} else {
+		r0 = ret.Get(0).(service.OutfitPhoto)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, []byte) error); ok {
+		r1 = returnFunc(ctx, userID, outfitID, imageData)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_CreateOutfitPhoto_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateOutfitPhoto'
+type MockOutfitService_CreateOutfitPhoto_Call struct {
+	*mock.Call
+}
+
+// CreateOutfitPhoto is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - outfitID uuid.UUID
+//   - imageData []byte
+func (_e *MockOutfitService_Expecter) CreateOutfitPhoto(ctx any, userID any, outfitID any, imageData any) *MockOutfitService_CreateOutfitPhoto_Call {
+	return &MockOutfitService_CreateOutfitPhoto_Call{Call: _e.mock.On("CreateOutfitPhoto", ctx, userID, outfitID, imageData)}
+}
+
+func (_c *MockOutfitService_CreateOutfitPhoto_Call) Run(run func(ctx context.Context, userID uuid.UUID, outfitID uuid.UUID, imageData []byte)) *MockOutfitService_CreateOutfitPhoto_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 []byte
+		if args[3] != nil {
+			arg3 = args[3].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_CreateOutfitPhoto_Call) Return(outfitPhoto service.OutfitPhoto, err error) *MockOutfitService_CreateOutfitPhoto_Call {
+	_c.Call.Return(outfitPhoto, err)
+	return _c
+}
+
+func (_c *MockOutfitService_CreateOutfitPhoto_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, outfitID uuid.UUID, imageData []byte) (service.OutfitPhoto, error)) *MockOutfitService_CreateOutfitPhoto_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteOutfit provides a mock function for the type MockOutfitService
 func (_mock *MockOutfitService) DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error {
 	ret := _mock.Called(ctx, outfitID)
@@ -173,6 +251,69 @@ func (_c *MockOutfitService_DeleteOutfit_Call) Return(err error) *MockOutfitServ
 }
 
 func (_c *MockOutfitService_DeleteOutfit_Call) RunAndReturn(run func(ctx context.Context, outfitID uuid.UUID) error) *MockOutfitService_DeleteOutfit_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteOutfitPhoto provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) DeleteOutfitPhoto(ctx context.Context, outfitID uuid.UUID, photoID uuid.UUID) error {
+	ret := _mock.Called(ctx, outfitID, photoID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteOutfitPhoto")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, outfitID, photoID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockOutfitService_DeleteOutfitPhoto_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteOutfitPhoto'
+type MockOutfitService_DeleteOutfitPhoto_Call struct {
+	*mock.Call
+}
+
+// DeleteOutfitPhoto is a helper method to define mock.On call
+//   - ctx context.Context
+//   - outfitID uuid.UUID
+//   - photoID uuid.UUID
+func (_e *MockOutfitService_Expecter) DeleteOutfitPhoto(ctx any, outfitID any, photoID any) *MockOutfitService_DeleteOutfitPhoto_Call {
+	return &MockOutfitService_DeleteOutfitPhoto_Call{Call: _e.mock.On("DeleteOutfitPhoto", ctx, outfitID, photoID)}
+}
+
+func (_c *MockOutfitService_DeleteOutfitPhoto_Call) Run(run func(ctx context.Context, outfitID uuid.UUID, photoID uuid.UUID)) *MockOutfitService_DeleteOutfitPhoto_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_DeleteOutfitPhoto_Call) Return(err error) *MockOutfitService_DeleteOutfitPhoto_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockOutfitService_DeleteOutfitPhoto_Call) RunAndReturn(run func(ctx context.Context, outfitID uuid.UUID, photoID uuid.UUID) error) *MockOutfitService_DeleteOutfitPhoto_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -449,6 +590,74 @@ func (_c *MockOutfitService_ListItemsForBuilder_Call) Return(items []service.Ite
 }
 
 func (_c *MockOutfitService_ListItemsForBuilder_Call) RunAndReturn(run func(ctx context.Context) ([]service.Item, error)) *MockOutfitService_ListItemsForBuilder_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListOutfitPhotos provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]service.OutfitPhoto, error) {
+	ret := _mock.Called(ctx, outfitID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListOutfitPhotos")
+	}
+
+	var r0 []service.OutfitPhoto
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]service.OutfitPhoto, error)); ok {
+		return returnFunc(ctx, outfitID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []service.OutfitPhoto); ok {
+		r0 = returnFunc(ctx, outfitID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.OutfitPhoto)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, outfitID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_ListOutfitPhotos_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOutfitPhotos'
+type MockOutfitService_ListOutfitPhotos_Call struct {
+	*mock.Call
+}
+
+// ListOutfitPhotos is a helper method to define mock.On call
+//   - ctx context.Context
+//   - outfitID uuid.UUID
+func (_e *MockOutfitService_Expecter) ListOutfitPhotos(ctx any, outfitID any) *MockOutfitService_ListOutfitPhotos_Call {
+	return &MockOutfitService_ListOutfitPhotos_Call{Call: _e.mock.On("ListOutfitPhotos", ctx, outfitID)}
+}
+
+func (_c *MockOutfitService_ListOutfitPhotos_Call) Run(run func(ctx context.Context, outfitID uuid.UUID)) *MockOutfitService_ListOutfitPhotos_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_ListOutfitPhotos_Call) Return(outfitPhotos []service.OutfitPhoto, err error) *MockOutfitService_ListOutfitPhotos_Call {
+	_c.Call.Return(outfitPhotos, err)
+	return _c
+}
+
+func (_c *MockOutfitService_ListOutfitPhotos_Call) RunAndReturn(run func(ctx context.Context, outfitID uuid.UUID) ([]service.OutfitPhoto, error)) *MockOutfitService_ListOutfitPhotos_Call {
 	_c.Call.Return(run)
 	return _c
 }

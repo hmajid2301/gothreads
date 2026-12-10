@@ -14,6 +14,7 @@ type outfitBuilderSelectedItem struct {
 	Name     string `json:"name"`
 	Category string `json:"category"`
 	ImageURL string `json:"imageUrl"`
+	Layer    int    `json:"layer"`
 }
 
 func mustJSON(v any) string {
@@ -117,6 +118,7 @@ func toSelectedItems(items []service.Item) []outfitBuilderSelectedItem {
 			Name:     item.Name,
 			Category: item.Category,
 			ImageURL: imageURL,
+			Layer:    service.FlatLayLayer(item),
 		})
 	}
 	return result

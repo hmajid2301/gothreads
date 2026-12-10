@@ -41,6 +41,7 @@ templ OutfitDetail(outfit service.Outfit) {
 				</div>
 				@outfitItemList(outfit.Items, layouts.ShareView{})
 			</div>
+			@OutfitPhotos(outfit)
 		</div>
 	}
 }
@@ -58,6 +59,11 @@ templ outfitSummary(outfit service.Outfit) {
 				<p class="text-muted mt-1 text-sm">{ outfit.Description }</p>
 			}
 		</div>
+		if len(outfit.Items) > 0 {
+			<div class="mb-4">
+				@components.FlatLayThumb(outfit.Items, outfit.Cover, 0, false)
+			</div>
+		}
 		<div class="mb-4 flex flex-wrap gap-2">
 			for _, item := range outfit.Items {
 				@components.ChipCategory(item.Category)

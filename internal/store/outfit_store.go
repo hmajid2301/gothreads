@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 
 	"gothreads/internal/service"
 	"gothreads/internal/store/db"
@@ -56,7 +58,8 @@ func (s *OutfitStore) DeleteOutfit(ctx context.Context, id uuid.UUID) error {
 }
 
 func (s *OutfitStore) AddItemToOutfit(ctx context.Context, params service.AddItemToOutfitParams) error {
-	return s.queries.AddItemToOutfit(ctx, db.AddItemToOutfitParams{OutfitID: params.OutfitID, ItemID: params.ItemID})
+	arg := db.AddItemToOutfitParams{OutfitID: params.OutfitID, ItemID: params.ItemID, Position: params.Position}
+	return s.queries.AddItemToOutfit(ctx, arg)
 }
 
 func (s *OutfitStore) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]service.Item, error) {
@@ -68,15 +71,67 @@ func (s *OutfitStore) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([
 }
 
 func (s *OutfitStore) UpdateOutfit(ctx context.Context, params service.UpdateOutfitParams) (service.Outfit, error) {
+	positions := params.Positions
+	if len(positions) != len(params.ItemIDs) {
+		positions = make([]int32, len(params.ItemIDs))
+		for i := range positions {
+			positions[i] = int32(i)
+		}
+	}
+
 	row, err := s.queries.UpdateOutfit(ctx, db.UpdateOutfitParams{
 		ID:          params.ID,
 		Name:        params.Name,
 		Description: firstNonEmptyPtr(params.Description),
 		Occasion:    firstNonEmptyPtr(params.Occasion),
 		ItemIds:     params.ItemIDs,
+		Positions:   positions,
 	})
 	if err != nil {
 		return service.Outfit{}, mapNotFound(err)
 	}
 	return toOutfit(db.Outfit(row)), nil
+}
+
+func (s *OutfitStore) CreateOutfitPhoto(ctx context.Context, params service.CreateOutfitPhotoParams) (service.OutfitPhoto, error) {
+	arg := db.CreateOutfitPhotoParams{OutfitID: params.OutfitID, ImageUrl: params.ImageURL}
+	row, err := s.queries.CreateOutfitPhoto(ctx, arg)
+	if err != nil {
+		return service.OutfitPhoto{}, mapNotFound(err)
+	}
+	photo := service.OutfitPhoto{ID: row.ID, ImageURL: row.ImageUrl, CreatedAt: timeFromTimestamptz(row.CreatedAt)}
+	return photo, nil
+}
+
+func (s *OutfitStore) ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]service.OutfitPhoto, error) {
+	rows, err := s.queries.ListOutfitPhotos(ctx, outfitID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]service.OutfitPhoto, len(rows))
+	for i, r := range rows {
+		photo := service.OutfitPhoto{ID: r.ID, ImageURL: r.ImageUrl, CreatedAt: timeFromTimestamptz(r.CreatedAt)}
+		out[i] = photo
+	}
+	return out, nil
+}
+
+func (s *OutfitStore) DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) (string, error) {
+	arg := db.DeleteOutfitPhotoParams{ID: photoID, OutfitID: outfitID}
+	imageURL, err := s.queries.DeleteOutfitPhoto(ctx, arg)
+	if err != nil {
+		return "", mapNotFound(err)
+	}
+	return imageURL, nil
+}
+
+func (s *OutfitStore) GetOutfitCover(ctx context.Context, outfitID uuid.UUID) (string, error) {
+	imageURL, err := s.queries.LatestOutfitPhoto(ctx, outfitID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		}
+		return "", err
+	}
+	return imageURL, nil
 }

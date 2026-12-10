@@ -132,6 +132,8 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 			{ID: itemID, Name: "Jeans", Category: "Bottoms"},
 		}, nil)
 
+		store.EXPECT().GetOutfitCover(mock.Anything, outfitID).Return("", nil)
+
 		result, err := svc.ListOutfits(ctx)
 
 		require.NoError(t, err)
@@ -188,7 +190,7 @@ func TestUnitOutfitService_UpdateOutfit(t *testing.T) {
 			input: valid,
 			setup: func(store *mocks.MockOutfitStore) {
 				store.EXPECT().UpdateOutfit(mock.Anything, service.UpdateOutfitParams{
-					ID: outfitID, Name: "Office", Description: "Smart", ItemIDs: []uuid.UUID{itemID},
+					ID: outfitID, Name: "Office", Description: "Smart", ItemIDs: []uuid.UUID{itemID}, Positions: []int32{0},
 				}).Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
 				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]service.Item{{ID: itemID}}, nil)
 			},
@@ -262,6 +264,9 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]service.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Blazer", Category: "Outerwear"},
 		}, nil)
+
+		store.EXPECT().GetOutfitCover(mock.Anything, outfitID).Return("", nil)
+		store.EXPECT().ListOutfitPhotos(mock.Anything, outfitID).Return([]service.OutfitPhoto(nil), nil)
 
 		result, err := svc.GetOutfit(ctx, outfitID)
 
@@ -622,4 +627,31 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 		require.Error(t, err)
 		assert.Equal(t, "ai error", err.Error())
 	})
+}
+
+func TestUnitFlatLayLayer(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		item service.Item
+		want int
+	}{
+		{name: "hat sits on top", item: service.Item{Category: "Accessories", AccessoryType: "Hat"}, want: 0},
+		{name: "outerwear below hat", item: service.Item{Category: "Outerwear"}, want: 1},
+		{name: "top layers below outerwear", item: service.Item{Category: "Tops"}, want: 2},
+		{name: "dress layers like a top", item: service.Item{Category: "Dresses"}, want: 2},
+		{name: "bottoms below top", item: service.Item{Category: "Bottoms"}, want: 3},
+		{name: "socks above shoes", item: service.Item{Category: "Accessories", AccessoryType: "Socks"}, want: 4},
+		{name: "shoes at the base", item: service.Item{Category: "Shoes"}, want: 5},
+		{name: "bag floats free", item: service.Item{Category: "Accessories", AccessoryType: "Bag"}, want: 6},
+		{name: "unknown category defaults to free", item: service.Item{Category: "Other"}, want: 6},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, service.FlatLayLayer(tt.item))
+		})
+	}
 }

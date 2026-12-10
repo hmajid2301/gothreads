@@ -12,12 +12,13 @@ type builderItem struct {
 	Name     string `json:"name"`
 	Category string `json:"category"`
 	ImageURL string `json:"imageUrl"`
+	Layer    int    `json:"layer"`
 }
 
 func selectedBuilderItems(items []service.Item) []builderItem {
 	out := make([]builderItem, len(items))
 	for i, item := range items {
-		out[i] = builderItem{ID: item.ID.String(), Name: item.Name, Category: item.Category, ImageURL: item.ImageURL}
+		out[i] = builderItem{ID: item.ID.String(), Name: item.Name, Category: item.Category, ImageURL: item.ImageURL, Layer: service.FlatLayLayer(item)}
 	}
 	return out
 }

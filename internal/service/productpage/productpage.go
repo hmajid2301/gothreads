@@ -79,11 +79,48 @@ func (c *Client) Scrape(ctx context.Context, rawURL string) (service.ProductDeta
 }
 
 func (c *Client) ScrapePage(ctx context.Context, rawURL string) (service.ProductPage, error) {
-	u, err := url.Parse(rawURL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return service.ProductPage{}, service.ErrInvalidProductURL
+	u, err := parseURL(rawURL)
+	if err != nil {
+		return service.ProductPage{}, err
 	}
 
+	page, err := c.fetchPage(ctx, u)
+	var status statusError
+	if errors.As(err, &status) {
+		if fallback, oerr := c.fetchOEmbed(ctx, u); oerr == nil {
+			return fallback, nil
+		}
+	}
+	return page, err
+}
+
+func (c *Client) ParsePage(sourceURL, rawHTML string) (service.ProductPage, error) {
+	u, err := parseURL(sourceURL)
+	if err != nil {
+		return service.ProductPage{}, err
+	}
+	details, text, err := parse(io.LimitReader(strings.NewReader(rawHTML), maxPageBytes), u)
+	if err != nil {
+		return service.ProductPage{}, fmt.Errorf("failed to parse pasted page: %w: %w", service.ErrProductPageUnavailable, err)
+	}
+	return service.ProductPage{Details: details, Text: text}, nil
+}
+
+type statusError int
+
+func (e statusError) Error() string {
+	return fmt.Sprintf("status %d", int(e))
+}
+
+func parseURL(rawURL string) (*url.URL, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, service.ErrInvalidProductURL
+	}
+	return u, nil
+}
+
+func (c *Client) fetchPage(ctx context.Context, u *url.URL) (service.ProductPage, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return service.ProductPage{}, fmt.Errorf("failed to build product page request: %w", err)
@@ -99,13 +136,13 @@ func (c *Client) ScrapePage(ctx context.Context, rawURL string) (service.Product
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: status %d", service.ErrProductPageUnavailable, resp.StatusCode)
+		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: %w", service.ErrProductPageUnavailable, statusError(resp.StatusCode))
 	}
 	if ct := resp.Header.Get("Content-Type"); ct != "" && !strings.Contains(ct, "html") {
 		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: content type %q", service.ErrProductPageUnavailable, ct)
 	}
 
-	details, text, err := parse(io.LimitReader(resp.Body, maxPageBytes))
+	details, text, err := parse(io.LimitReader(resp.Body, maxPageBytes), resp.Request.URL)
 	if err != nil {
 		return service.ProductPage{}, fmt.Errorf("failed to parse product page: %w: %w", service.ErrProductPageUnavailable, err)
 	}
@@ -123,7 +160,7 @@ func (c *Client) FetchImage(ctx context.Context, rawURL string) ([]byte, string,
 		return nil, "", fmt.Errorf("failed to build image request: %w", err)
 	}
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "image/jpeg,image/png,image/webp,image/avif,image/*")
+	req.Header.Set("Accept", "image/webp,image/jpeg,image/png")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

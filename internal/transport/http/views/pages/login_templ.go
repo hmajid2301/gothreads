@@ -36,20 +36,56 @@ func Login(gopher components.GopherVariant) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<link rel=\"stylesheet\" href=\"/static/css/output.css\"></head><body class=\"bg-canvas text-text flex min-h-screen items-center justify-center p-4 font-sans antialiased\"><div class=\"rounded-card border-border bg-card shadow-raised w-full max-w-sm border-3 p-10 text-center\"><div class=\"mb-4 flex justify-center\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap\"><link rel=\"stylesheet\" href=\"/static/css/output.css\"></head><body class=\"bg-canvas text-text relative min-h-screen font-sans antialiased\"><div aria-hidden=\"true\" class=\"pointer-events-none fixed inset-0 overflow-hidden\"><div class=\"sticker-float border-border bg-info shadow-card absolute top-24 right-8 h-24 w-24 -rotate-6 rounded-full border-3 opacity-50\"></div><div class=\"sticker-float border-border bg-highlight shadow-card absolute bottom-24 left-6 h-28 w-28 rotate-12 rounded-2xl border-3 opacity-50\"></div><div class=\"sticker-float bg-cat-dresses border-border absolute top-1/3 right-16 rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">👗</div><div class=\"sticker-float bg-cat-shoes border-border absolute bottom-24 left-10 -rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">👟</div><div class=\"sticker-float bg-cat-tops border-border absolute top-10 left-6 -rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">👕</div><div class=\"sticker-float bg-secondary border-border absolute right-6 bottom-1/3 rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">🧦</div></div><main class=\"relative z-10 mx-auto grid min-h-screen w-full max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-2\"><div><span class=\"border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 px-4 py-1 text-2xl font-bold shadow-sm\"><img src=\"/static/favicon.svg\" alt=\"\" class=\"h-7 w-7\"> go threads</span><h1 class=\"text-text mt-5 text-5xl leading-tight font-bold\">your wardrobe,<br>your rules.</h1><p class=\"text-muted mt-4 max-w-sm text-base\">A privacy-first digital wardrobe that remembers every fit, so you never stare at a full closet thinking “nothing to wear” again.</p><div class=\"mt-6 flex flex-wrap gap-2\"><span class=\"border-border bg-secondary text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold\">🔒 Privacy-first</span> <span class=\"border-border bg-info text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold\">✨ AI styling</span> <span class=\"border-border bg-accent-light text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold\">🧺 Wash tracking</span></div><a href=\"/auth/login\" class=\"group border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active rounded-btn mt-8 inline-flex items-center justify-center gap-2 border-3 px-8 py-4 text-base font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5\"><span aria-hidden=\"true\" class=\"transition-transform duration-200 group-hover:scale-125\">✨</span> Enter your wardrobe <span aria-hidden=\"true\" class=\"transition-transform duration-200 group-hover:translate-x-1\">→</span></a><p class=\"text-muted mt-4 text-xs\">Self-hosted &middot; Your data stays with you</p></div><div class=\"relative flex justify-center\"><div class=\"rounded-card border-border bg-card shadow-raised flex -rotate-2 flex-col items-center border-3 p-8 transition-all duration-200 hover:rotate-0\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = components.Gopher(gopher, "h-36 w-auto").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Gopher(gopher, "h-64 w-auto").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div><h1 class=\"border-border bg-primary text-ink mb-3 inline-flex items-center rounded-full border-3 px-4 py-1 text-2xl font-bold shadow-sm\">go threads</h1><p class=\"text-muted mb-8 text-sm\">Your privacy-first digital wardrobe</p><a href=\"/auth/login\" class=\"rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active block w-full border-3 px-4 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5\">Login</a><p class=\"text-muted mt-6 text-xs\">Self-hosted &middot; Your data stays with you</p></div></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<p class=\"text-ink border-border bg-secondary mt-2 inline-flex rounded-full border-2 px-3 py-1 text-sm font-semibold\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var2 string
+		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(loginCaptionFor(gopher))
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/login.templ`, Line: 53, Col: 149}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, " ✨</p></div><div class=\"border-border bg-cat-tops absolute top-2 right-6 -rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">👕</div><div class=\"border-border bg-highlight absolute bottom-4 left-0 rotate-6 rounded-2xl border-3 p-2.5 text-2xl shadow-sm\">🧢</div></div></main></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		return nil
 	})
+}
+
+func loginGopherIndex(gopher components.GopherVariant) int {
+	for i, v := range components.LoginGophers() {
+		if v == gopher {
+			return i
+		}
+	}
+	return 0
+}
+
+func loginCaptionFor(gopher components.GopherVariant) string {
+	return loginCaptions()[loginGopherIndex(gopher)]
+}
+
+func loginCaptions() []string {
+	return []string{
+		`Suit up.`,
+		`Cozy mode.`,
+		`Keep it chill.`,
+		`Sun’s out, fits out.`,
+		`Made to measure.`,
+	}
 }
 
 var _ = templruntime.GeneratedTemplate

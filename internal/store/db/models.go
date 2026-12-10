@@ -174,11 +174,11 @@ type Item struct {
 	Currency         *string            `json:"currency"`
 	SourceUrl        *string            `json:"source_url"`
 	AccessoryType    *string            `json:"accessory_type"`
-	Material         *string            `json:"material"`
 	ArchivedAt       pgtype.Timestamptz `json:"archived_at"`
 	WashingDetails   *string            `json:"washing_details"`
 	AcquiredOn       pgtype.Date        `json:"acquired_on"`
 	LaundryThreshold *int32             `json:"laundry_threshold"`
+	Materials        []byte             `json:"materials"`
 }
 
 type ItemUpload struct {

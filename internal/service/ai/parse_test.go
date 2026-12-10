@@ -459,8 +459,8 @@ func TestParseProductExtract(t *testing.T) {
 	}{
 		{
 			name:  "full extract",
-			input: `{"name": "Navy Chinos", "brand": "Mr Marvis", "category": "Bottoms", "color": "Navy", "description": "Slim chinos.", "material": "Cotton"}`,
-			want:  ProductExtract{Name: "Navy Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Material: "Cotton"},
+			input: `{"name": "Navy Chinos", "brand": "Mr Marvis", "category": "Bottoms", "color": "Navy", "description": "Slim chinos.", "materials": [{"name": "Cotton", "percent": 98}, {"name": " Elastane ", "percent": 2}, {"name": " "}]}`,
+			want:  ProductExtract{Name: "Navy Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Materials: []ProductMaterial{{Name: "Cotton", Percent: intPtr(98)}, {Name: "Elastane", Percent: intPtr(2)}}},
 		},
 		{
 			name:  "invalid category is dropped",
@@ -469,8 +469,8 @@ func TestParseProductExtract(t *testing.T) {
 		},
 		{
 			name:  "code fence",
-			input: "```json\n{\"category\": \"Outerwear\", \"material\": \"Wool\"}\n```",
-			want:  ProductExtract{Category: "Outerwear", Material: "Wool"},
+			input: "```json\n{\"category\": \"Outerwear\", \"materials\": [{\"name\": \"Wool\"}]}\n```",
+			want:  ProductExtract{Category: "Outerwear", Materials: []ProductMaterial{{Name: "Wool"}}},
 		},
 		{
 			name:  "garbage",
@@ -485,4 +485,8 @@ func TestParseProductExtract(t *testing.T) {
 			assert.Equal(t, tt.want, parseProductExtract(tt.input))
 		})
 	}
+}
+
+func intPtr(n int) *int {
+	return &n
 }

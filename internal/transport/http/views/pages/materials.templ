@@ -1,0 +1,91 @@
+package pages
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+
+	"gothreads/internal/service"
+)
+
+templ MaterialSuggestionList(names []string) {
+	<datalist id="material-suggestions">
+		for _, name := range names {
+			<option value={ name }></option>
+		}
+	</datalist>
+}
+
+templ MaterialsField(materials []service.Material) {
+	<fieldset x-data={ materialsState(materials) } class="flex flex-col gap-2">
+		<legend class="text-text mb-1.5 text-sm font-medium">Materials</legend>
+		<template x-for="(row, i) in rows" :key="row.id">
+			<div class="flex items-center gap-2">
+				<input
+					type="text"
+					name="material_name"
+					x-model="row.name"
+					list="material-suggestions"
+					maxlength="50"
+					placeholder="e.g. Cotton"
+					:aria-label="`Material ${i + 1}`"
+					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+				/>
+				<input
+					type="number"
+					name="material_percent"
+					x-model="row.percent"
+					min="1"
+					max="100"
+					placeholder="%"
+					:aria-label="`Material ${i + 1} percent`"
+					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-20 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none"
+				/>
+				<button
+					type="button"
+					@click="rows.splice(i, 1); if (!rows.length) add()"
+					:aria-label="`Remove material ${i + 1}`"
+					class="text-muted hover:text-text hover:bg-surface flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg"
+				>✕</button>
+			</div>
+		</template>
+		<div class="flex flex-wrap items-center gap-3">
+			<button
+				type="button"
+				x-show="rows.length < max"
+				x-cloak
+				@click="add()"
+				class="text-text hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium"
+			>+ Add material</button>
+			<p x-show="total() > 100" x-cloak class="text-error text-sm font-medium">Percentages add up to more than 100%</p>
+		</div>
+	</fieldset>
+}
+
+type materialRow struct {
+	ID      int    `json:"id"`
+	Name    string `json:"name"`
+	Percent string `json:"percent"`
+}
+
+func materialsState(materials []service.Material) string {
+	rows := make([]materialRow, 0, len(materials)+1)
+	for i, m := range materials {
+		row := materialRow{ID: i, Name: m.Name}
+		if m.Percent != nil {
+			row.Percent = strconv.Itoa(*m.Percent)
+		}
+		rows = append(rows, row)
+	}
+	if len(rows) == 0 {
+		rows = append(rows, materialRow{})
+	}
+	data, err := json.Marshal(rows)
+	if err != nil {
+		data = []byte("[]")
+	}
+	return fmt.Sprintf(
+		"{ rows: %s, next: %d, max: %d, add() { this.rows.push({ id: this.next++, name: '', percent: '' }) }, total() { return this.rows.reduce((sum, r) => sum + (parseInt(r.percent, 10) || 0), 0) } }",
+		data, len(rows), service.MaxMaterials,
+	)
+}

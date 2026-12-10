@@ -19,6 +19,10 @@ func NewItemStore(queries *db.Queries) *ItemStore {
 }
 
 func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error) {
+	materials, err := marshalMaterials(input.Materials)
+	if err != nil {
+		return service.Item{}, err
+	}
 	item, err := s.queries.CreateItem(ctx, db.CreateItemParams{
 		UserID:      userID,
 		Name:        input.Name,
@@ -32,7 +36,7 @@ func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input serv
 		Currency:    currencyPtr(input.Price),
 		SourceUrl:   firstNonEmptyPtr(input.SourceURL),
 		AccessoryType: firstNonEmptyPtr(input.AccessoryType),
-		Material:      firstNonEmptyPtr(input.Material),
+		Materials:     materials,
 		WashingDetails: firstNonEmptyPtr(input.WashingDetails),
 		LaundryThreshold: int32Ptr(input.LaundryThreshold),
 	})
@@ -71,6 +75,10 @@ func (s *ItemStore) listItems(ctx context.Context, archived bool) ([]service.Ite
 }
 
 func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error) {
+	materials, err := marshalMaterials(input.Materials)
+	if err != nil {
+		return service.Item{}, err
+	}
 	item, err := s.queries.UpdateItem(ctx, db.UpdateItemParams{
 		ID:          itemID,
 		Name:        input.Name,
@@ -84,7 +92,7 @@ func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input serv
 		Currency:    currencyPtr(input.Price),
 		SourceUrl:   firstNonEmptyPtr(input.SourceURL),
 		AccessoryType: firstNonEmptyPtr(input.AccessoryType),
-		Material:      firstNonEmptyPtr(input.Material),
+		Materials:     materials,
 		WashingDetails: firstNonEmptyPtr(input.WashingDetails),
 		AcquiredOn:     dateFromPtr(input.AcquiredOn),
 		LaundryThreshold: int32Ptr(input.LaundryThreshold),
@@ -93,6 +101,14 @@ func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input serv
 		return service.Item{}, mapNotFound(err)
 	}
 	return toItem(item), nil
+}
+
+func (s *ItemStore) ListMaterialNames(ctx context.Context) ([]string, error) {
+	names, err := s.queries.ListMaterialNames(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list material names: %w", err)
+	}
+	return names, nil
 }
 
 func (s *ItemStore) SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error) {

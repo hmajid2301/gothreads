@@ -1,10 +1,10 @@
 -- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
-    accessory_type, material, washing_details, laundry_threshold
+    accessory_type, materials, washing_details, laundry_threshold
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-    sqlc.narg(accessory_type), sqlc.narg(material), sqlc.narg(washing_details), sqlc.narg(laundry_threshold)
+    sqlc.narg(accessory_type), sqlc.arg(materials), sqlc.narg(washing_details), sqlc.narg(laundry_threshold)
 )
 RETURNING *;
 
@@ -53,6 +53,13 @@ WHERE v.value <> ''
 GROUP BY v.facet, lower(v.value)
 ORDER BY v.facet, lower(v.value);
 
+-- name: ListMaterialNames :many
+SELECT min(m.name COLLATE "C")::text AS name
+FROM items, jsonb_to_recordset(items.materials) AS m(name text)
+WHERE btrim(m.name) <> ''
+GROUP BY lower(m.name)
+ORDER BY lower(m.name);
+
 -- name: UpdateItem :one
 UPDATE items
 SET
@@ -67,7 +74,7 @@ SET
     currency = $10,
     source_url = $11,
     accessory_type = sqlc.narg(accessory_type),
-    material = sqlc.narg(material),
+    materials = sqlc.arg(materials),
     washing_details = sqlc.narg(washing_details),
     acquired_on = sqlc.narg(acquired_on),
     laundry_threshold = sqlc.narg(laundry_threshold),

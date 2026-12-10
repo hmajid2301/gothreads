@@ -15,12 +15,12 @@ import (
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
-    accessory_type, material, washing_details, laundry_threshold
+    accessory_type, materials, washing_details, laundry_threshold
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
     $12, $13, $14, $15
 )
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at, washing_details, acquired_on, laundry_threshold
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials
 `
 
 type CreateItemParams struct {
@@ -36,7 +36,7 @@ type CreateItemParams struct {
 	Currency         *string   `json:"currency"`
 	SourceUrl        *string   `json:"source_url"`
 	AccessoryType    *string   `json:"accessory_type"`
-	Material         *string   `json:"material"`
+	Materials        []byte    `json:"materials"`
 	WashingDetails   *string   `json:"washing_details"`
 	LaundryThreshold *int32    `json:"laundry_threshold"`
 }
@@ -55,7 +55,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.Currency,
 		arg.SourceUrl,
 		arg.AccessoryType,
-		arg.Material,
+		arg.Materials,
 		arg.WashingDetails,
 		arg.LaundryThreshold,
 	)
@@ -78,11 +78,11 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.Currency,
 		&i.SourceUrl,
 		&i.AccessoryType,
-		&i.Material,
 		&i.ArchivedAt,
 		&i.WashingDetails,
 		&i.AcquiredOn,
 		&i.LaundryThreshold,
+		&i.Materials,
 	)
 	return i, err
 }
@@ -98,7 +98,7 @@ func (q *Queries) DeleteItem(ctx context.Context, id uuid.UUID) error {
 }
 
 const getItem = `-- name: GetItem :one
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.material, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE i.id = $1
@@ -130,11 +130,11 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error)
 		&i.Item.Currency,
 		&i.Item.SourceUrl,
 		&i.Item.AccessoryType,
-		&i.Item.Material,
 		&i.Item.ArchivedAt,
 		&i.Item.WashingDetails,
 		&i.Item.AcquiredOn,
 		&i.Item.LaundryThreshold,
+		&i.Item.Materials,
 		&i.LaundryThreshold,
 	)
 	return i, err
@@ -180,7 +180,7 @@ func (q *Queries) ListItemFilterValues(ctx context.Context) ([]ListItemFilterVal
 }
 
 const listItems = `-- name: ListItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.material, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = $1::boolean
@@ -219,11 +219,11 @@ func (q *Queries) ListItems(ctx context.Context, archived bool) ([]ListItemsRow,
 			&i.Item.Currency,
 			&i.Item.SourceUrl,
 			&i.Item.AccessoryType,
-			&i.Item.Material,
 			&i.Item.ArchivedAt,
 			&i.Item.WashingDetails,
 			&i.Item.AcquiredOn,
 			&i.Item.LaundryThreshold,
+			&i.Item.Materials,
 			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err
@@ -236,8 +236,36 @@ func (q *Queries) ListItems(ctx context.Context, archived bool) ([]ListItemsRow,
 	return items, nil
 }
 
+const listMaterialNames = `-- name: ListMaterialNames :many
+SELECT min(m.name COLLATE "C")::text AS name
+FROM items, jsonb_to_recordset(items.materials) AS m(name text)
+WHERE btrim(m.name) <> ''
+GROUP BY lower(m.name)
+ORDER BY lower(m.name)
+`
+
+func (q *Queries) ListMaterialNames(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listMaterialNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchItems = `-- name: SearchItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.material, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id,
 LATERAL (
@@ -304,11 +332,11 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 			&i.Item.Currency,
 			&i.Item.SourceUrl,
 			&i.Item.AccessoryType,
-			&i.Item.Material,
 			&i.Item.ArchivedAt,
 			&i.Item.WashingDetails,
 			&i.Item.AcquiredOn,
 			&i.Item.LaundryThreshold,
+			&i.Item.Materials,
 			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err
@@ -326,7 +354,7 @@ UPDATE items
 SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, NOW()) END,
     updated_at = NOW()
 WHERE id = $2::uuid
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at, washing_details, acquired_on, laundry_threshold
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials
 `
 
 type SetItemArchivedParams struct {
@@ -355,11 +383,11 @@ func (q *Queries) SetItemArchived(ctx context.Context, arg SetItemArchivedParams
 		&i.Currency,
 		&i.SourceUrl,
 		&i.AccessoryType,
-		&i.Material,
 		&i.ArchivedAt,
 		&i.WashingDetails,
 		&i.AcquiredOn,
 		&i.LaundryThreshold,
+		&i.Materials,
 	)
 	return i, err
 }
@@ -398,13 +426,13 @@ SET
     currency = $10,
     source_url = $11,
     accessory_type = $12,
-    material = $13,
+    materials = $13,
     washing_details = $14,
     acquired_on = $15,
     laundry_threshold = $16,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at, washing_details, acquired_on, laundry_threshold
+RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials
 `
 
 type UpdateItemParams struct {
@@ -420,7 +448,7 @@ type UpdateItemParams struct {
 	Currency         *string     `json:"currency"`
 	SourceUrl        *string     `json:"source_url"`
 	AccessoryType    *string     `json:"accessory_type"`
-	Material         *string     `json:"material"`
+	Materials        []byte      `json:"materials"`
 	WashingDetails   *string     `json:"washing_details"`
 	AcquiredOn       pgtype.Date `json:"acquired_on"`
 	LaundryThreshold *int32      `json:"laundry_threshold"`
@@ -440,7 +468,7 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		arg.Currency,
 		arg.SourceUrl,
 		arg.AccessoryType,
-		arg.Material,
+		arg.Materials,
 		arg.WashingDetails,
 		arg.AcquiredOn,
 		arg.LaundryThreshold,
@@ -464,11 +492,11 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		&i.Currency,
 		&i.SourceUrl,
 		&i.AccessoryType,
-		&i.Material,
 		&i.ArchivedAt,
 		&i.WashingDetails,
 		&i.AcquiredOn,
 		&i.LaundryThreshold,
+		&i.Materials,
 	)
 	return i, err
 }

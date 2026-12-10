@@ -354,7 +354,12 @@ type ProductExtract struct {
 	Category    string `json:"category"`
 	Color       string `json:"color"`
 	Description string `json:"description"`
-	Material    string `json:"material"`
+	Materials   []ProductMaterial `json:"materials"`
+}
+
+type ProductMaterial struct {
+	Name    string `json:"name"`
+	Percent *int   `json:"percent,omitempty"`
 }
 
 const extractProductPrompt = `Extract the clothing product details from the page summary below.
@@ -363,11 +368,12 @@ PAGE SUMMARY:
 %s
 
 Return ONLY JSON with these fields (use "" when you can't infer a value):
-{"name": "short product name", "brand": "brand name", "category": "one of Tops, Bottoms, Shoes, Outerwear, Accessories, Dresses", "color": "short colour", "description": "1-2 sentences", "material": "fabric, e.g. Cotton"}
+{"name": "short product name", "brand": "brand name", "category": "one of Tops, Bottoms, Shoes, Outerwear, Accessories, Dresses", "color": "short colour", "description": "1-2 sentences", "materials": [{"name": "Polyester", "percent": 70}, {"name": "Elastane", "percent": 30}]}
 
 Rules:
 - category must be exactly one of: Tops, Bottoms, Shoes, Outerwear, Accessories, Dresses
-- keep color and material short (a few words)
+- keep color short (a few words)
+- materials: one entry per fibre or material in the composition, with its percentage when the page gives one (omit "percent" otherwise); use [] when unknown
 - only fill fields you can infer; use "" otherwise`
 
 func (c *AIClient) ExtractProduct(ctx context.Context, pageText string) (ProductExtract, error) {

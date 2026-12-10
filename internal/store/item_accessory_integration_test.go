@@ -23,11 +23,12 @@ func TestIntegrationItemStore_AccessoryTypeAndMaterial(t *testing.T) {
 		input   service.UpdateItemInput
 		wantErr bool
 	}{
-		{name: "accessory with type and material", input: service.UpdateItemInput{Name: "Watch", Category: "Accessories", AccessoryType: "Watch", Material: "Steel"}},
-		{name: "material on any category", input: service.UpdateItemInput{Name: "Tee", Category: "Tops", Material: "60% cotton, 40% linen"}},
+		{name: "accessory with type and material", input: service.UpdateItemInput{Name: "Watch", Category: "Accessories", AccessoryType: "Watch", Materials: []service.Material{{Name: "Steel"}}}},
+		{name: "materials with percentages on any category", input: service.UpdateItemInput{Name: "Tee", Category: "Tops", Materials: []service.Material{{Name: "Cotton", Percent: intPtr(60)}, {Name: "Linen", Percent: intPtr(40)}}}},
+		{name: "clearing materials", input: service.UpdateItemInput{Name: "Tee", Category: "Tops"}},
 		{name: "type outside accessories rejected", input: service.UpdateItemInput{Name: "Tee", Category: "Tops", AccessoryType: "Bag"}, wantErr: true},
 		{name: "unknown type rejected", input: service.UpdateItemInput{Name: "Brooch", Category: "Accessories", AccessoryType: "Brooch"}, wantErr: true},
-		{name: "material over 100 chars rejected", input: service.UpdateItemInput{Name: "Tee", Category: "Tops", Material: strings.Repeat("x", 101)}, wantErr: true},
+		{name: "more than 10 materials rejected", input: service.UpdateItemInput{Name: "Tee", Category: "Tops", Materials: elevenMaterials()}, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -39,11 +40,48 @@ func TestIntegrationItemStore_AccessoryTypeAndMaterial(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.input.AccessoryType, got.AccessoryType)
-			assert.Equal(t, tt.input.Material, got.Material)
+			assert.Equal(t, tt.input.Materials, got.Materials)
 
 			fetched, err := env.items.GetItem(ctx, item.ID)
 			require.NoError(t, err)
-			assert.Equal(t, tt.input.Material, fetched.Material)
+			assert.Equal(t, tt.input.Materials, fetched.Materials)
 		})
 	}
+}
+
+func TestIntegrationItemStore_ListMaterialNames(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	otherID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+
+	for _, materials := range [][]service.Material{
+		{{Name: "Bamboo", Percent: intPtr(60)}, {Name: "cotton", Percent: intPtr(40)}},
+		{{Name: "Cotton"}},
+	} {
+		_, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Tee", Category: "Tops", Materials: materials})
+		require.NoError(t, err)
+	}
+	_, err := env.items.CreateItem(authContext(t.Context(), otherID), otherID, service.CreateItemInput{
+		Name: "Secret", Category: "Tops", Materials: []service.Material{{Name: "Vicuna"}},
+	})
+	require.NoError(t, err)
+
+	got, err := env.items.ListMaterialNames(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Bamboo", "Cotton"}, got)
+}
+
+func intPtr(n int) *int {
+	return &n
+}
+
+func elevenMaterials() []service.Material {
+	out := make([]service.Material, 11)
+	for i := range out {
+		out[i] = service.Material{Name: strings.Repeat("m", i+1)}
+	}
+	return out
 }

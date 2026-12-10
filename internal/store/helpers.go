@@ -1,7 +1,9 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -100,7 +102,7 @@ func toItem(item db.Item) service.Item {
 		Price:       toMoney(item.PriceMinor, item.Currency),
 		SourceURL:   ptrToString(item.SourceUrl),
 		AccessoryType: ptrToString(item.AccessoryType),
-		Material:      ptrToString(item.Material),
+		Materials:     unmarshalMaterials(item.Materials),
 		WashingDetails: ptrToString(item.WashingDetails),
 		AcquiredOn:     ptrFromDate(item.AcquiredOn),
 		LaundryThreshold: intFromInt32Ptr(item.LaundryThreshold),
@@ -202,4 +204,23 @@ func snapshotFromRecentJobRow(row db.ListRecentJobsByKindRow) service.JobSnapsho
 		ItemBrand:    ptrToString(row.ItemBrand),
 		ItemImageURL: ptrToString(row.ItemImageUrl),
 	}
+}
+
+func marshalMaterials(materials []service.Material) ([]byte, error) {
+	if materials == nil {
+		materials = []service.Material{}
+	}
+	data, err := json.Marshal(materials)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal materials: %w", err)
+	}
+	return data, nil
+}
+
+func unmarshalMaterials(data []byte) []service.Material {
+	var materials []service.Material
+	if err := json.Unmarshal(data, &materials); err != nil || len(materials) == 0 {
+		return nil
+	}
+	return materials
 }

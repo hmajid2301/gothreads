@@ -25,25 +25,42 @@ func TestUnitItemHandler_UpdateAccessoryTypeAndMaterial(t *testing.T) {
 		form       url.Values
 		setupMock  func(*mocks.MockItemService)
 		wantStatus int
+		wantInBody string
 	}{
 		{
-			name: "saves type and trimmed material from the form",
-			form: url.Values{"name": {"Watch"}, "category": {"Accessories"}, "accessory_type": {"Watch"}, "material": {"  Steel "}},
+			name: "saves type and material rows from the form",
+			form: url.Values{
+				"name": {"Watch"}, "category": {"Accessories"}, "accessory_type": {"Watch"},
+				"material_name": {"  Polyester ", "Elastane", "Cowhide leather", ""}, "material_percent": {"70", "20", " 10 ", ""},
+			},
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.EXPECT().UpdateItem(mock.Anything, itemID, service.UpdateItemInput{
-					Name: "Watch", Category: "Accessories", AccessoryType: "Watch", Material: "Steel",
+					Name: "Watch", Category: "Accessories", AccessoryType: "Watch",
+					Materials: []service.Material{
+						{Name: "Polyester", Percent: intPtr(70)}, {Name: "Elastane", Percent: intPtr(20)}, {Name: "Cowhide leather", Percent: intPtr(10)}, {Name: ""},
+					},
 				}).Return(service.Item{ID: itemID}, nil)
 			},
 			wantStatus: http.StatusOK,
 		},
 		{
-			name:       "unknown accessory type",
-			form:       url.Values{"name": {"Pin"}, "category": {"Accessories"}, "accessory_type": {"Brooch"}},
+			name:       "material percent not a number",
+			form:       url.Values{"name": {"Tee"}, "category": {"Tops"}, "material_name": {"Cotton"}, "material_percent": {"lots"}},
 			wantStatus: http.StatusBadRequest,
+			wantInBody: "whole numbers from 1 to 100",
 		},
 		{
-			name:       "material too long",
-			form:       url.Values{"name": {"Tee"}, "category": {"Tops"}, "material": {strings.Repeat("x", 101)}},
+			name: "material percentages over 100",
+			form: url.Values{"name": {"Tee"}, "category": {"Tops"}, "material_name": {"Cotton", "Linen"}, "material_percent": {"60", "50"}},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.Anything).Return(service.Item{}, service.ErrMaterialsOver100)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: "add up to more than 100%",
+		},
+		{
+			name:       "unknown accessory type",
+			form:       url.Values{"name": {"Pin"}, "category": {"Accessories"}, "accessory_type": {"Brooch"}},
 			wantStatus: http.StatusBadRequest,
 		},
 	}
@@ -66,6 +83,7 @@ func TestUnitItemHandler_UpdateAccessoryTypeAndMaterial(t *testing.T) {
 			handler.UpdateItem(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Contains(t, w.Body.String(), tt.wantInBody)
 		})
 	}
 }
@@ -74,7 +92,10 @@ func TestUnitItemHandler_AccessoryTypeAndMaterialRendering(t *testing.T) {
 	t.Parallel()
 
 	itemID := uuid.Must(uuid.NewV7())
-	watch := service.Item{ID: itemID, Name: "Watch", Category: "Accessories", AccessoryType: "Watch", Material: "Steel"}
+	watch := service.Item{
+		ID: itemID, Name: "Watch", Category: "Accessories", AccessoryType: "Watch",
+		Materials: []service.Material{{Name: "Steel", Percent: intPtr(90)}, {Name: "Leather"}},
+	}
 	tee := service.Item{ID: itemID, Name: "Tee", Category: "Tops"}
 
 	tests := []struct {
@@ -88,12 +109,12 @@ func TestUnitItemHandler_AccessoryTypeAndMaterialRendering(t *testing.T) {
 			name:       "edit page preselects type and fills material",
 			item:       watch,
 			edit:       true,
-			wantInBody: []string{`x-show="category === 'Accessories'"`, `<option value="Watch" selected>`, `id="material"`, `value="Steel"`, `list="material-suggestions"`},
+			wantInBody: []string{`x-show="category === 'Accessories'"`, `<option value="Watch" selected>`, `name="material_name"`, `&#34;name&#34;:&#34;Steel&#34;,&#34;percent&#34;:&#34;90&#34;`, `list="material-suggestions"`, `<option value="Bamboo">`, "+ Add material"},
 		},
 		{
 			name:       "detail page shows both",
 			item:       watch,
-			wantInBody: []string{"Accessory</p>", "Material</p>", "Steel"},
+			wantInBody: []string{"Accessory</p>", "Material</p>", "90% Steel", ">Leather</li>"},
 		},
 		{
 			name:      "detail page hides empty tiles",
@@ -108,6 +129,9 @@ func TestUnitItemHandler_AccessoryTypeAndMaterialRendering(t *testing.T) {
 
 			handler, svc := setupMockTest(t)
 			svc.EXPECT().GetItem(mock.Anything, itemID).Return(tt.item, nil)
+			if tt.edit {
+				svc.EXPECT().ListMaterialSuggestions(mock.Anything).Return([]string{"Bamboo", "Cotton"}, nil)
+			}
 
 			path := "/items/" + itemID.String()
 			if tt.edit {
@@ -199,4 +223,8 @@ func TestUnitItemHandler_UpdateItemLaundryThreshold(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, w.Code)
 		})
 	}
+}
+
+func intPtr(n int) *int {
+	return &n
 }

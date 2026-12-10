@@ -47,7 +47,7 @@ type ExportItem struct {
 	Brand          string       `json:"brand,omitempty"`
 	Color          string       `json:"color,omitempty"`
 	Size           string       `json:"size,omitempty"`
-	Material       string       `json:"material,omitempty"`
+	Materials      []Material   `json:"materials,omitempty"`
 	WashingDetails string       `json:"washing_details,omitempty"`
 	Price          *ExportMoney `json:"price"`
 	SourceURL      string       `json:"source_url,omitempty"`

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-templ EditItem(item service.Item, aiSource bool) {
+templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 	@layouts.Base("Edit Item", "wardrobe") {
 		<div class="flex flex-col gap-6">
 			<div class="flex items-center gap-4">
@@ -100,25 +100,11 @@ templ EditItem(item service.Item, aiSource bool) {
 									@components.InputFieldAI("brand", "Brand", item.Brand, aiSource && item.Brand != "")
 								</div>
 								<div>
-									<label for="material" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Material</label>
-									<input
-										type="text"
-										name="material"
-										id="material"
-										list="material-suggestions"
-										maxlength="100"
-										placeholder="e.g. Cotton"
-										value={ item.Material }
-										class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-									/>
-									<datalist id="material-suggestions">
-										for _, m := range materialSuggestions {
-											<option value={ m }></option>
-										}
-									</datalist>
-								</div>
-								<div>
 									@components.InputFieldAI("color", "Color", item.Color, aiSource && item.Color != "")
+								</div>
+								<div class="col-span-2">
+									@MaterialsField(item.Materials)
+									@MaterialSuggestionList(materialSuggestions)
 								</div>
 								<div>
 									@components.InputField("size", "Size", item.Size, false)
@@ -242,8 +228,6 @@ templ ItemPhoto(item service.Item) {
 		}
 	</div>
 }
-
-var materialSuggestions = []string{"Cotton", "Wool", "Linen", "Denim", "Leather", "Silk", "Polyester", "Cashmere", "Nylon", "Viscose", "Suede", "Metal"}
 
 var currencies = []string{"GBP", "EUR", "USD"}
 

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
@@ -25,7 +26,7 @@ type SettingsService interface {
 	GetSettings(ctx context.Context) (service.Settings, error)
 	SetLocation(ctx context.Context, userID uuid.UUID, query string) (service.Location, error)
 	ClearLocation(ctx context.Context, userID uuid.UUID) error
-	SetLaundryThreshold(ctx context.Context, threshold int) error
+	SetLaundryThresholds(ctx context.Context, thresholds service.LaundryThresholds) error
 }
 
 type AccountExporter interface {
@@ -48,8 +49,9 @@ type setLocationRequest struct {
 	Location string `json:"location" validate:"required,max=100"`
 }
 
-type setLaundryThresholdRequest struct {
-	Threshold string `json:"laundry_threshold" validate:"required,number"`
+type setLaundryThresholdsRequest struct {
+	Threshold  string            `json:"laundry_threshold" validate:"required,number"`
+	ByCategory map[string]string `json:"by_category" validate:"dive,omitempty,number"`
 }
 
 type SettingsHandler struct {
@@ -199,13 +201,17 @@ func (h *SettingsHandler) ClearLocation(w http.ResponseWriter, r *http.Request) 
 	)).ServeHTTP(w, r)
 }
 
-func (h *SettingsHandler) SetLaundryThreshold(w http.ResponseWriter, r *http.Request) {
+func (h *SettingsHandler) SetLaundryThresholds(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	var req setLaundryThresholdRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	var fields map[string]string
+	if err := json.NewDecoder(r.Body).Decode(&fields); err != nil {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 		return
+	}
+	req := setLaundryThresholdsRequest{Threshold: fields["laundry_threshold"], ByCategory: map[string]string{}}
+	for _, category := range service.ItemCategories {
+		req.ByCategory[category] = strings.TrimSpace(fields[categoryThresholdField(category)])
 	}
 	if err := h.validate.Struct(req); err != nil {
 		var errs validator.ValidationErrors
@@ -216,20 +222,50 @@ func (h *SettingsHandler) SetLaundryThreshold(w http.ResponseWriter, r *http.Req
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
 		return
 	}
-	threshold, err := strconv.Atoi(req.Threshold)
-	if err != nil || threshold < service.MinLaundryThreshold || threshold > service.MaxLaundryThreshold {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Laundry threshold must be between %d and %d wears", service.MinLaundryThreshold, service.MaxLaundryThreshold))
+
+	thresholds, problem := parseLaundryThresholds(req)
+	if problem != "" {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, problem)
 		return
 	}
 
-	if err := h.settings.SetLaundryThreshold(ctx, threshold); err != nil {
-		h.logger.ErrorContext(ctx, "failed to set laundry threshold", slog.Any("error", err))
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save laundry threshold")
+	if err := h.settings.SetLaundryThresholds(ctx, thresholds); err != nil {
+		h.logger.ErrorContext(ctx, "failed to set laundry thresholds", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save laundry thresholds")
 		return
 	}
 
 	templ.Handler(templ.Join(
-		pages.LaundryThresholdForm(threshold),
-		components.Toast("Laundry threshold saved", components.ToastSuccess),
+		pages.LaundryThresholdForm(thresholds),
+		components.Toast("Laundry thresholds saved", components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+func categoryThresholdField(category string) string {
+	return fmt.Sprintf("laundry_threshold_%s", strings.ToLower(category))
+}
+
+func parseLaundryThresholds(req setLaundryThresholdsRequest) (service.LaundryThresholds, string) {
+	def, ok := parseThreshold(req.Threshold)
+	if !ok {
+		return service.LaundryThresholds{}, fmt.Sprintf("Wears per wash must be between %d and %d", service.MinLaundryThreshold, service.MaxLaundryThreshold)
+	}
+	thresholds := service.LaundryThresholds{Default: def, ByCategory: map[string]int{}}
+	for _, category := range service.ItemCategories {
+		raw := req.ByCategory[category]
+		if raw == "" {
+			continue
+		}
+		n, ok := parseThreshold(raw)
+		if !ok {
+			return service.LaundryThresholds{}, fmt.Sprintf("%s must be between %d and %d wears", category, service.MinLaundryThreshold, service.MaxLaundryThreshold)
+		}
+		thresholds.ByCategory[category] = n
+	}
+	return thresholds, ""
+}
+
+func parseThreshold(raw string) (int, bool) {
+	n, err := strconv.Atoi(raw)
+	return n, err == nil && n >= service.MinLaundryThreshold && n <= service.MaxLaundryThreshold
 }

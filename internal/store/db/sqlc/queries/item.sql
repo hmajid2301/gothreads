@@ -9,20 +9,20 @@ INSERT INTO items (
 RETURNING *;
 
 -- name: GetItem :one
-SELECT sqlc.embed(i), u.laundry_threshold
+SELECT sqlc.embed(i), COALESCE((SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE i.id = $1;
 
 -- name: ListItems :many
-SELECT sqlc.embed(i), u.laundry_threshold
+SELECT sqlc.embed(i), COALESCE((SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
 ORDER BY i.created_at DESC;
 
 -- name: SearchItems :many
-SELECT sqlc.embed(i), u.laundry_threshold
+SELECT sqlc.embed(i), COALESCE((SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id,
 LATERAL (

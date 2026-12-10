@@ -1,7 +1,9 @@
 package pages
 
 import (
+	"fmt"
 	"strconv"
+	"strings"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -42,8 +44,8 @@ templ Settings(settings service.Settings) {
 			</section>
 			<section aria-labelledby="laundry-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
 				<h2 id="laundry-heading" class="text-text mb-1 text-lg font-semibold">Laundry</h2>
-				<p class="text-muted mb-4 text-sm">How many wears before an item shows as due for a wash.</p>
-				@LaundryThresholdForm(settings.LaundryThreshold)
+				<p class="text-muted mb-4 text-sm">How many wears before an item shows as due for a wash. Leave a category blank to use the default.</p>
+				@LaundryThresholdForm(settings.Laundry)
 			</section>
 			<section aria-labelledby="data-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
 				<h2 id="data-heading" class="text-text mb-1 text-lg font-semibold">Your data</h2>
@@ -62,29 +64,58 @@ templ Settings(settings service.Settings) {
 	}
 }
 
-templ LaundryThresholdForm(threshold int) {
+templ LaundryThresholdForm(t service.LaundryThresholds) {
 	<form
 		id="laundry-threshold"
 		hx-put="/settings/laundry-threshold"
 		hx-swap="outerHTML"
-		class="flex flex-wrap items-end gap-3"
+		class="flex flex-col gap-4"
 	>
 		<label class="w-32">
 			<span class="text-text mb-1.5 block text-sm font-medium">Wears per wash</span>
-			<input
-				type="number"
-				name="laundry_threshold"
-				value={ strconv.Itoa(threshold) }
-				required
-				min={ strconv.Itoa(service.MinLaundryThreshold) }
-				max={ strconv.Itoa(service.MaxLaundryThreshold) }
-				step="1"
-				inputmode="numeric"
-				class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-			/>
+			@thresholdInput("laundry_threshold", strconv.Itoa(t.Default), "", true)
 		</label>
-		@components.ButtonPrimary("Save threshold", templ.Attributes{"type": "submit"})
+		<fieldset>
+			<legend class="text-text mb-1.5 text-sm font-medium">Per category</legend>
+			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+				for _, category := range service.ItemCategories {
+					<label>
+						<span class="text-muted mb-1 block text-xs font-medium">{ category }</span>
+						@thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), strconv.Itoa(t.Default), false)
+					</label>
+				}
+			</div>
+		</fieldset>
+		<div>
+			@components.ButtonPrimary("Save thresholds", templ.Attributes{"type": "submit"})
+		</div>
 	</form>
+}
+
+templ thresholdInput(name, value, placeholder string, required bool) {
+	<input
+		type="number"
+		name={ name }
+		value={ value }
+		placeholder={ placeholder }
+		required?={ required }
+		min={ strconv.Itoa(service.MinLaundryThreshold) }
+		max={ strconv.Itoa(service.MaxLaundryThreshold) }
+		step="1"
+		inputmode="numeric"
+		class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+	/>
+}
+
+func categoryThresholdName(category string) string {
+	return fmt.Sprintf("laundry_threshold_%s", strings.ToLower(category))
+}
+
+func categoryThresholdValue(t service.LaundryThresholds, category string) string {
+	if n, ok := t.ByCategory[category]; ok {
+		return strconv.Itoa(n)
+	}
+	return ""
 }
 
 templ WeatherLocation(loc *service.Location) {

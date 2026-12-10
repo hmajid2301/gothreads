@@ -28,17 +28,64 @@ func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
 	return i, err
 }
 
-const setCurrentUserLaundryThreshold = `-- name: SetCurrentUserLaundryThreshold :execrows
-UPDATE users SET laundry_threshold = $1, updated_at = now()
-WHERE id = app_current_user_id()
+const listCategoryLaundryThresholds = `-- name: ListCategoryLaundryThresholds :many
+SELECT category, threshold FROM category_laundry_thresholds ORDER BY category
 `
 
-func (q *Queries) SetCurrentUserLaundryThreshold(ctx context.Context, laundryThreshold int32) (int64, error) {
-	result, err := q.db.Exec(ctx, setCurrentUserLaundryThreshold, laundryThreshold)
+type ListCategoryLaundryThresholdsRow struct {
+	Category  string `json:"category"`
+	Threshold int32  `json:"threshold"`
+}
+
+func (q *Queries) ListCategoryLaundryThresholds(ctx context.Context) ([]ListCategoryLaundryThresholdsRow, error) {
+	rows, err := q.db.Query(ctx, listCategoryLaundryThresholds)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	var items []ListCategoryLaundryThresholdsRow
+	for rows.Next() {
+		var i ListCategoryLaundryThresholdsRow
+		if err := rows.Scan(&i.Category, &i.Threshold); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setCurrentUserLaundryThresholds = `-- name: SetCurrentUserLaundryThresholds :one
+WITH u AS (
+    UPDATE users SET laundry_threshold = $1::int, updated_at = now()
+    WHERE id = app_current_user_id()
+    RETURNING id
+), removed AS (
+    DELETE FROM category_laundry_thresholds c
+    USING u
+    WHERE c.user_id = u.id AND NOT (c.category = ANY ($2::text[]))
+), upserted AS (
+    INSERT INTO category_laundry_thresholds (user_id, category, threshold)
+    SELECT u.id, ($2::text[])[n], ($3::int[])[n]
+    FROM u, generate_subscripts($2::text[], 1) AS n
+    ON CONFLICT (user_id, category) DO UPDATE SET threshold = EXCLUDED.threshold
+)
+SELECT count(*) FROM u
+`
+
+type SetCurrentUserLaundryThresholdsParams struct {
+	Threshold          int32    `json:"threshold"`
+	Categories         []string `json:"categories"`
+	CategoryThresholds []int32  `json:"category_thresholds"`
+}
+
+func (q *Queries) SetCurrentUserLaundryThresholds(ctx context.Context, arg SetCurrentUserLaundryThresholdsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setCurrentUserLaundryThresholds, arg.Threshold, arg.Categories, arg.CategoryThresholds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const upsertUserLocation = `-- name: UpsertUserLocation :exec

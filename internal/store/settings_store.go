@@ -24,7 +24,18 @@ func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, erro
 	if err != nil && !errors.Is(mapNotFound(err), service.ErrNotFound) {
 		return service.Settings{}, fmt.Errorf("failed to get account: %w", err)
 	}
-	settings := service.Settings{AccountEmail: account.Email, LaundryThreshold: int(account.LaundryThreshold)}
+	settings := service.Settings{
+		AccountEmail: account.Email,
+		Laundry:      service.LaundryThresholds{Default: int(account.LaundryThreshold), ByCategory: map[string]int{}},
+	}
+
+	overrides, err := s.queries.ListCategoryLaundryThresholds(ctx)
+	if err != nil {
+		return service.Settings{}, fmt.Errorf("failed to list category laundry thresholds: %w", err)
+	}
+	for _, o := range overrides {
+		settings.Laundry.ByCategory[o.Category] = int(o.Threshold)
+	}
 
 	row, err := s.queries.GetUserSettings(ctx)
 	if err != nil {
@@ -53,10 +64,19 @@ func (s *SettingsStore) SetLocation(ctx context.Context, userID uuid.UUID, loc *
 	return nil
 }
 
-func (s *SettingsStore) SetLaundryThreshold(ctx context.Context, threshold int) error {
-	n, err := s.queries.SetCurrentUserLaundryThreshold(ctx, int32(threshold))
+func (s *SettingsStore) SetLaundryThresholds(ctx context.Context, thresholds service.LaundryThresholds) error {
+	params := db.SetCurrentUserLaundryThresholdsParams{
+		Threshold:          int32(thresholds.Default),
+		Categories:         make([]string, 0, len(thresholds.ByCategory)),
+		CategoryThresholds: make([]int32, 0, len(thresholds.ByCategory)),
+	}
+	for category, threshold := range thresholds.ByCategory {
+		params.Categories = append(params.Categories, category)
+		params.CategoryThresholds = append(params.CategoryThresholds, int32(threshold))
+	}
+	n, err := s.queries.SetCurrentUserLaundryThresholds(ctx, params)
 	if err != nil {
-		return fmt.Errorf("failed to set laundry threshold: %w", err)
+		return fmt.Errorf("failed to set laundry thresholds: %w", err)
 	}
 	if n == 0 {
 		return service.ErrNotFound

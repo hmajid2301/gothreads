@@ -68,6 +68,7 @@ type updateItemRequest struct {
 	Material      string `json:"material" validate:"max=100"`
 	WashingDetails string `json:"washing_details" validate:"max=2000"`
 	AcquiredOn     string `json:"acquired_on" validate:"omitempty,datetime=2006-01-02"`
+	LaundryThreshold string `json:"laundry_threshold" validate:"omitempty,number"`
 }
 
 type itemResponse struct {
@@ -258,6 +259,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			Material:      strings.TrimSpace(r.FormValue("material")),
 			WashingDetails: strings.TrimSpace(r.FormValue("washing_details")),
 			AcquiredOn:     r.FormValue("acquired_on"),
+			LaundryThreshold: strings.TrimSpace(r.FormValue("laundry_threshold")),
 		}
 	}
 
@@ -282,6 +284,12 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	laundryThreshold, err := parseOptionalLaundryThreshold(reqBody.LaundryThreshold)
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Wears per wash must be between %d and %d", service.MinLaundryThreshold, service.MaxLaundryThreshold))
+		return
+	}
+
 	item, err := h.service.UpdateItem(ctx, itemID, service.UpdateItemInput{
 		Name:        reqBody.Name,
 		Description: reqBody.Description,
@@ -296,6 +304,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		Material:      reqBody.Material,
 		WashingDetails: reqBody.WashingDetails,
 		AcquiredOn:     acquiredOn,
+		LaundryThreshold: laundryThreshold,
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
@@ -530,4 +539,17 @@ func parseAcquiredOn(value string, now time.Time) (*time.Time, error) {
 		return nil, errFutureDate
 	}
 	return &day, nil
+}
+
+var errInvalidLaundryThreshold = errors.New("invalid laundry threshold")
+
+func parseOptionalLaundryThreshold(value string) (*int, error) {
+	if value == "" {
+		return nil, nil
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < service.MinLaundryThreshold || n > service.MaxLaundryThreshold {
+		return nil, errInvalidLaundryThreshold
+	}
+	return &n, nil
 }

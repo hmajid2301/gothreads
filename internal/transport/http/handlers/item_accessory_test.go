@@ -133,3 +133,70 @@ func TestUnitItemHandler_AccessoryTypeAndMaterialRendering(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitItemHandler_UpdateItemLaundryThreshold(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	override := 7
+
+	tests := []struct {
+		name       string
+		form       url.Values
+		setupMock  func(*mocks.MockItemService)
+		wantStatus int
+	}{
+		{
+			name: "blank inherits",
+			form: url.Values{"name": {"Tee"}, "category": {"Tops"}, "laundry_threshold": {""}},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().UpdateItem(mock.Anything, itemID, service.UpdateItemInput{Name: "Tee", Category: "Tops"}).Return(service.Item{ID: itemID}, nil)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name: "sets the override",
+			form: url.Values{"name": {"Tee"}, "category": {"Tops"}, "laundry_threshold": {"7"}},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().UpdateItem(mock.Anything, itemID, service.UpdateItemInput{Name: "Tee", Category: "Tops", LaundryThreshold: &override}).Return(service.Item{ID: itemID}, nil)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "zero rejected",
+			form:       url.Values{"name": {"Tee"}, "category": {"Tops"}, "laundry_threshold": {"0"}},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "over max rejected",
+			form:       url.Values{"name": {"Tee"}, "category": {"Tops"}, "laundry_threshold": {"31"}},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "non-numeric rejected",
+			form:       url.Values{"name": {"Tee"}, "category": {"Tops"}, "laundry_threshold": {"abc"}},
+			wantStatus: http.StatusBadRequest,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			if tt.setupMock != nil {
+				tt.setupMock(svc)
+			}
+
+			req := authedRequest(t, http.MethodPut, "/items/"+itemID.String(), strings.NewReader(tt.form.Encode()), uuid.Must(uuid.NewV7()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("HX-Request", "true")
+			req.SetPathValue("id", itemID.String())
+			w := httptest.NewRecorder()
+
+			handler.UpdateItem(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+		})
+	}
+}

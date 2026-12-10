@@ -21,10 +21,11 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	exports := store.NewExportStore(env.pool)
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
+	exportOverride := 8
 
 	shirt, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{
 		Name: "Shirt", Category: "Tops", Brand: "Uniqlo", ImageURL: "/images/items/shirt.png",
-		Price: &service.Money{Minor: 2500, Currency: "GBP"},
+		Price: &service.Money{Minor: 2500, Currency: "GBP"}, LaundryThreshold: &exportOverride,
 	})
 	require.NoError(t, err)
 	coat := createItem(t, ctx, env.items, userID)
@@ -52,10 +53,13 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.Len(t, got.Items, 2)
 	assert.Equal(t, shirt.ID, got.Items[0].ID)
 	assert.Equal(t, &service.ExportMoney{Minor: 2500, Currency: "GBP"}, got.Items[0].Price)
+	require.NotNil(t, got.Items[0].LaundryThreshold)
+	assert.Equal(t, 8, *got.Items[0].LaundryThreshold)
 	assert.Equal(t, &service.ExportImage{Key: "items/shirt.png", URL: "/images/items/shirt.png"}, got.Items[0].Image)
 	assert.Equal(t, 2, got.Items[0].WearCount)
 	assert.Nil(t, got.Items[0].ArchivedAt)
 	assert.Equal(t, coat.ID, got.Items[1].ID)
+	assert.Nil(t, got.Items[1].LaundryThreshold, "item without an override omits the field")
 	assert.NotNil(t, got.Items[1].ArchivedAt)
 	assert.Nil(t, got.Items[1].Image)
 

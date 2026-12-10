@@ -54,6 +54,7 @@ type ExportItem struct {
 	AcquiredOn     string       `json:"acquired_on,omitempty"`
 	WearCount      int          `json:"wear_count"`
 	WearsSinceWash int          `json:"wears_since_wash"`
+	LaundryThreshold *int       `json:"laundry_threshold,omitempty"`
 	Image          *ExportImage `json:"image"`
 	ArchivedAt     *time.Time   `json:"archived_at"`
 	CreatedAt      time.Time    `json:"created_at"`

@@ -93,6 +93,7 @@ func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, erro
 			SourceURL:      ptrToString(row.SourceUrl),
 			WearCount:      int(row.WearCount),
 			WearsSinceWash: int(row.WearsSinceWash),
+			LaundryThreshold: intFromInt32Ptr(row.LaundryThreshold),
 			Image:          exportImage(ptrToString(row.ImageUrl)),
 			CreatedAt:      timeFromTimestamptz(row.CreatedAt),
 			UpdatedAt:      timeFromTimestamptz(row.UpdatedAt),

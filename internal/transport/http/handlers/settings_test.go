@@ -42,6 +42,12 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 			wantInBody: []string{"No location set", `href="/settings/export"`, `hx-boost="false"`, "download", "Download my data"},
 		},
 		{
+			name:       "laundry threshold",
+			settings:   service.Settings{LaundryThreshold: 7},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`hx-put="/settings/laundry-threshold"`, `name="laundry_threshold"`, `value="7"`, `min="1"`, `max="30"`},
+		},
+		{
 			name:       "danger zone asks for the account email",
 			settings:   service.Settings{AccountEmail: "me@example.com"},
 			wantStatus: http.StatusOK,
@@ -139,6 +145,62 @@ func TestUnitSettingsHandler_SetLocation(t *testing.T) {
 
 			w := httptest.NewRecorder()
 			handler.SetLocation(w, authedRequest(t, http.MethodPut, "/settings/location", strings.NewReader(tt.body), userID))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitSettingsHandler_SetLaundryThreshold(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		body       string
+		saves      int
+		saveErr    error
+		wantStatus int
+		wantInBody []string
+	}{
+		{
+			name:       "saves",
+			body:       `{"laundry_threshold":"12"}`,
+			saves:      12,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="laundry-threshold"`, `value="12"`, "Laundry threshold saved"},
+		},
+		{name: "minimum", body: `{"laundry_threshold":"1"}`, saves: 1, wantStatus: http.StatusOK},
+		{name: "maximum", body: `{"laundry_threshold":"30"}`, saves: 30, wantStatus: http.StatusOK},
+		{name: "zero", body: `{"laundry_threshold":"0"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"between 1 and 30"}},
+		{name: "too high", body: `{"laundry_threshold":"31"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"between 1 and 30"}},
+		{name: "not a number", body: `{"laundry_threshold":"five"}`, wantStatus: http.StatusBadRequest},
+		{name: "negative", body: `{"laundry_threshold":"-3"}`, wantStatus: http.StatusBadRequest},
+		{name: "missing", body: `{}`, wantStatus: http.StatusBadRequest},
+		{name: "invalid json", body: `{`, wantStatus: http.StatusBadRequest},
+		{
+			name:       "store error",
+			body:       `{"laundry_threshold":"6"}`,
+			saves:      6,
+			saveErr:    assert.AnError,
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Failed to save laundry threshold"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupSettingsTest(t)
+			if tt.saves != 0 {
+				svc.EXPECT().SetLaundryThreshold(mock.Anything, tt.saves).Return(tt.saveErr)
+			}
+
+			w := httptest.NewRecorder()
+			handler.SetLaundryThreshold(w, authedRequest(t, http.MethodPut, "/settings/laundry-threshold", strings.NewReader(tt.body), uuid.Must(uuid.NewV7())))
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			for _, s := range tt.wantInBody {

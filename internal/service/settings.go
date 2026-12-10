@@ -11,6 +11,11 @@ import (
 
 var ErrLocationNotFound = errors.New("location not found")
 
+const (
+	MinLaundryThreshold = 1
+	MaxLaundryThreshold = 30
+)
+
 type Location struct {
 	Name      string
 	Latitude  float64
@@ -18,8 +23,9 @@ type Location struct {
 }
 
 type Settings struct {
-	Location     *Location
-	AccountEmail string
+	Location         *Location
+	AccountEmail     string
+	LaundryThreshold int
 }
 
 func (s Settings) DeleteConfirmPhrase() string {
@@ -32,6 +38,7 @@ func (s Settings) DeleteConfirmPhrase() string {
 type SettingsStore interface {
 	GetSettings(ctx context.Context) (Settings, error)
 	SetLocation(ctx context.Context, userID uuid.UUID, loc *Location) error
+	SetLaundryThreshold(ctx context.Context, threshold int) error
 }
 
 type Geocoder interface {
@@ -72,6 +79,13 @@ func (s *SettingsService) SetLocation(ctx context.Context, userID uuid.UUID, que
 func (s *SettingsService) ClearLocation(ctx context.Context, userID uuid.UUID) error {
 	if err := s.store.SetLocation(ctx, userID, nil); err != nil {
 		return fmt.Errorf("failed to clear location: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsService) SetLaundryThreshold(ctx context.Context, threshold int) error {
+	if err := s.store.SetLaundryThreshold(ctx, threshold); err != nil {
+		return fmt.Errorf("failed to set laundry threshold: %w", err)
 	}
 	return nil
 }

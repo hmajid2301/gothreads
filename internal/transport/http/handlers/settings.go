@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/a-h/templ"
@@ -24,6 +25,7 @@ type SettingsService interface {
 	GetSettings(ctx context.Context) (service.Settings, error)
 	SetLocation(ctx context.Context, userID uuid.UUID, query string) (service.Location, error)
 	ClearLocation(ctx context.Context, userID uuid.UUID) error
+	SetLaundryThreshold(ctx context.Context, threshold int) error
 }
 
 type AccountExporter interface {
@@ -44,6 +46,10 @@ type deleteAccountRequest struct {
 
 type setLocationRequest struct {
 	Location string `json:"location" validate:"required,max=100"`
+}
+
+type setLaundryThresholdRequest struct {
+	Threshold string `json:"laundry_threshold" validate:"required,number"`
 }
 
 type SettingsHandler struct {
@@ -190,5 +196,40 @@ func (h *SettingsHandler) ClearLocation(w http.ResponseWriter, r *http.Request) 
 	templ.Handler(templ.Join(
 		pages.WeatherLocation(nil),
 		components.Toast("Location cleared", components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func (h *SettingsHandler) SetLaundryThreshold(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var req setLaundryThresholdRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var errs validator.ValidationErrors
+		if errors.As(err, &errs) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
+		return
+	}
+	threshold, err := strconv.Atoi(req.Threshold)
+	if err != nil || threshold < service.MinLaundryThreshold || threshold > service.MaxLaundryThreshold {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Laundry threshold must be between %d and %d wears", service.MinLaundryThreshold, service.MaxLaundryThreshold))
+		return
+	}
+
+	if err := h.settings.SetLaundryThreshold(ctx, threshold); err != nil {
+		h.logger.ErrorContext(ctx, "failed to set laundry threshold", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save laundry threshold")
+		return
+	}
+
+	templ.Handler(templ.Join(
+		pages.LaundryThresholdForm(threshold),
+		components.Toast("Laundry threshold saved", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

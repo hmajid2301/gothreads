@@ -4,6 +4,7 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
+	"strconv"
 	"time"
 )
 
@@ -121,6 +122,22 @@ templ EditItem(item service.Item, aiSource bool) {
 								</div>
 								<div>
 									@components.InputField("size", "Size", item.Size, false)
+								</div>
+								<div>
+									<label for="laundry_threshold" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Wears per wash</label>
+									<input
+										type="number"
+										name="laundry_threshold"
+										id="laundry_threshold"
+										min={ strconv.Itoa(service.MinLaundryThreshold) }
+										max={ strconv.Itoa(service.MaxLaundryThreshold) }
+										step="1"
+										inputmode="numeric"
+										placeholder={ strconv.Itoa(item.Laundry.Threshold) }
+										value={ laundryThresholdValue(item) }
+										class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+									/>
+									<p class="text-muted mt-1.5 text-xs">Leave blank to inherit from the category or your default.</p>
 								</div>
 								<div>
 									@components.FieldLabel("Price", false)
@@ -249,4 +266,11 @@ func dateValue(t *time.Time) string {
 		return ""
 	}
 	return t.Format(time.DateOnly)
+}
+
+func laundryThresholdValue(item service.Item) string {
+	if item.LaundryThreshold == nil {
+		return ""
+	}
+	return strconv.Itoa(*item.LaundryThreshold)
 }

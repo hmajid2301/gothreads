@@ -70,7 +70,7 @@ func Settings(settings service.Settings) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<section aria-labelledby=\"weather-heading\" class=\"rounded-card border-border bg-card shadow-card border-3 p-5\"><h2 id=\"weather-heading\" class=\"text-text mb-1 text-lg font-semibold\">Weather location</h2><p class=\"text-muted mb-4 text-sm\">Used to show the weather in the outfit builder and to suggest outfits for it.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<section aria-labelledby=\"weather-heading\" class=\"rounded-card border-border bg-card shadow-card border-3 p-5\"><h2 id=\"weather-heading\" class=\"text-text mb-1 text-lg font-semibold\">Weather location</h2><p class=\"text-muted mb-4 text-sm\">Used for the weather in the outfit builder and calendar, and to suggest outfits for it.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

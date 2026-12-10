@@ -399,7 +399,7 @@ func scripts() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<script src=\"https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js\"></script><script src=\"https://unpkg.com/htmx-ext-json-enc@2.0.3/json-enc.js\"></script><script src=\"https://unpkg.com/htmx-ext-sse@2.2.4/sse.js\"></script><script>\n\tdocument.addEventListener('alpine:initialized', function() {\n\t\tdocument.addEventListener('htmx:afterSwap', function(e) {\n\t\t\tAlpine.initTree(e.target);\n\t\t});\n\t});\n</script><script defer src=\"https://unpkg.com/alpinejs@3.17.6/dist/cdn.min.js\"></script>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<script src=\"/static/vendor/htmx.org@2.0.11/dist/htmx.min.js\"></script><script src=\"/static/vendor/htmx-ext-json-enc@2.0.3/json-enc.js\"></script><script src=\"/static/vendor/htmx-ext-sse@2.2.4/sse.js\"></script><script>\n\tdocument.addEventListener('alpine:initialized', function() {\n\t\tdocument.addEventListener('htmx:afterSwap', function(e) {\n\t\t\tAlpine.initTree(e.target);\n\t\t});\n\t});\n</script><script defer src=\"/static/vendor/alpinejs@3.17.6/dist/cdn.min.js\"></script>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

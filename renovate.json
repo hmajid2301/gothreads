@@ -58,12 +58,12 @@
     "customManagers": [
         {
             "customType": "regex",
-            "description": "Update unpkg CDN dependencies in .templ files",
+            "description": "Update self-hosted unpkg dependencies referenced in .templ files",
             "managerFilePatterns": [
                 "/\\.templ$/"
             ],
             "matchStrings": [
-                "https://unpkg\\.com/(?<depName>[^@]+)@(?<currentValue>[^/]+)/"
+                "/static/vendor/(?<depName>[^@]+)@(?<currentValue>[^/]+)/"
             ],
             "datasourceTemplate": "npm"
         }
@@ -84,12 +84,22 @@
             "groupName": "Docker Compose images"
         },
         {
-            "description": "Group CDN/frontend library updates",
+            "description": "Group self-hosted CDN library updates and re-download the vendored files",
             "matchManagers": [
                 "cdnurl",
                 "custom.regex"
             ],
-            "groupName": "CDN libraries"
+            "groupName": "CDN libraries",
+            "postUpgradeTasks": {
+                "commands": [
+                    "bash .renovate/vendor-js.sh {{{newVersion}}}",
+                    "task generate"
+                ],
+                "fileFilters": [
+                    "**/*"
+                ],
+                "executionMode": "update"
+            }
         },
         {
             "description": "Automerge minor and patch updates",

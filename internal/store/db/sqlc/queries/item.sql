@@ -1,28 +1,28 @@
 -- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
-    accessory_type, material, washing_details
+    accessory_type, material, washing_details, laundry_threshold
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-    sqlc.narg(accessory_type), sqlc.narg(material), sqlc.narg(washing_details)
+    sqlc.narg(accessory_type), sqlc.narg(material), sqlc.narg(washing_details), sqlc.narg(laundry_threshold)
 )
 RETURNING *;
 
 -- name: GetItem :one
-SELECT sqlc.embed(i), COALESCE((SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE i.id = $1;
 
 -- name: ListItems :many
-SELECT sqlc.embed(i), COALESCE((SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
 ORDER BY i.created_at DESC;
 
 -- name: SearchItems :many
-SELECT sqlc.embed(i), COALESCE((SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id,
 LATERAL (
@@ -70,6 +70,7 @@ SET
     material = sqlc.narg(material),
     washing_details = sqlc.narg(washing_details),
     acquired_on = sqlc.narg(acquired_on),
+    laundry_threshold = sqlc.narg(laundry_threshold),
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

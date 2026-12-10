@@ -157,27 +157,28 @@ type CategoryLaundryThreshold struct {
 }
 
 type Item struct {
-	ID             uuid.UUID          `json:"id"`
-	UserID         uuid.UUID          `json:"user_id"`
-	Name           string             `json:"name"`
-	Description    *string            `json:"description"`
-	Category       string             `json:"category"`
-	Brand          *string            `json:"brand"`
-	Color          *string            `json:"color"`
-	Size           *string            `json:"size"`
-	ImageUrl       *string            `json:"image_url"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
-	WearCount      int32              `json:"wear_count"`
-	WearsSinceWash int32              `json:"wears_since_wash"`
-	PriceMinor     *int64             `json:"price_minor"`
-	Currency       *string            `json:"currency"`
-	SourceUrl      *string            `json:"source_url"`
-	AccessoryType  *string            `json:"accessory_type"`
-	Material       *string            `json:"material"`
-	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
-	WashingDetails *string            `json:"washing_details"`
-	AcquiredOn     pgtype.Date        `json:"acquired_on"`
+	ID               uuid.UUID          `json:"id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	Name             string             `json:"name"`
+	Description      *string            `json:"description"`
+	Category         string             `json:"category"`
+	Brand            *string            `json:"brand"`
+	Color            *string            `json:"color"`
+	Size             *string            `json:"size"`
+	ImageUrl         *string            `json:"image_url"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	WearCount        int32              `json:"wear_count"`
+	WearsSinceWash   int32              `json:"wears_since_wash"`
+	PriceMinor       *int64             `json:"price_minor"`
+	Currency         *string            `json:"currency"`
+	SourceUrl        *string            `json:"source_url"`
+	AccessoryType    *string            `json:"accessory_type"`
+	Material         *string            `json:"material"`
+	ArchivedAt       pgtype.Timestamptz `json:"archived_at"`
+	WashingDetails   *string            `json:"washing_details"`
+	AcquiredOn       pgtype.Date        `json:"acquired_on"`
+	LaundryThreshold *int32             `json:"laundry_threshold"`
 }
 
 type ItemUpload struct {

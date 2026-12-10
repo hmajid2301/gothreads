@@ -121,6 +121,72 @@ func (_c *MockPageScraper_FetchImage_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// ParsePage provides a mock function for the type MockPageScraper
+func (_mock *MockPageScraper) ParsePage(sourceURL string, rawHTML string) (service.ProductPage, error) {
+	ret := _mock.Called(sourceURL, rawHTML)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ParsePage")
+	}
+
+	var r0 service.ProductPage
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string, string) (service.ProductPage, error)); ok {
+		return returnFunc(sourceURL, rawHTML)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string, string) service.ProductPage); ok {
+		r0 = returnFunc(sourceURL, rawHTML)
+	} else {
+		r0 = ret.Get(0).(service.ProductPage)
+	}
+	if returnFunc, ok := ret.Get(1).(func(string, string) error); ok {
+		r1 = returnFunc(sourceURL, rawHTML)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockPageScraper_ParsePage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ParsePage'
+type MockPageScraper_ParsePage_Call struct {
+	*mock.Call
+}
+
+// ParsePage is a helper method to define mock.On call
+//   - sourceURL string
+//   - rawHTML string
+func (_e *MockPageScraper_Expecter) ParsePage(sourceURL any, rawHTML any) *MockPageScraper_ParsePage_Call {
+	return &MockPageScraper_ParsePage_Call{Call: _e.mock.On("ParsePage", sourceURL, rawHTML)}
+}
+
+func (_c *MockPageScraper_ParsePage_Call) Run(run func(sourceURL string, rawHTML string)) *MockPageScraper_ParsePage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockPageScraper_ParsePage_Call) Return(productPage service.ProductPage, err error) *MockPageScraper_ParsePage_Call {
+	_c.Call.Return(productPage, err)
+	return _c
+}
+
+func (_c *MockPageScraper_ParsePage_Call) RunAndReturn(run func(sourceURL string, rawHTML string) (service.ProductPage, error)) *MockPageScraper_ParsePage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ScrapePage provides a mock function for the type MockPageScraper
 func (_mock *MockPageScraper) ScrapePage(ctx context.Context, rawURL string) (service.ProductPage, error) {
 	ret := _mock.Called(ctx, rawURL)

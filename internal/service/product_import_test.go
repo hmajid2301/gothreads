@@ -77,6 +77,56 @@ func TestUnitProductImportService_Preview(t *testing.T) {
 	}
 }
 
+func TestUnitProductImportService_PreviewPastedPage(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		page     service.ProductPage
+		parseErr error
+		wantAI   bool
+		want     service.ProductDetails
+		wantErr  error
+	}{
+		{
+			name:   "pasted page gets ai gap-fill",
+			page:   service.ProductPage{Details: service.ProductDetails{Title: "Alnö", Brand: "Myrqvist"}, Text: "Title: Alnö"},
+			wantAI: true,
+			want:   service.ProductDetails{Title: "Alnö", Brand: "Myrqvist", Category: "Shoes"},
+		},
+		{name: "parse error", parseErr: service.ErrInvalidProductURL, wantErr: service.ErrInvalidProductURL},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			scraper := mocks.NewMockPageScraper(t)
+			extractor := mocks.NewMockProductExtractor(t)
+			scraper.EXPECT().ParsePage("https://shop.example/p/1", "<html>").Return(tt.page, tt.parseErr)
+			if tt.wantAI {
+				extractor.EXPECT().ExtractProduct(mock.Anything, tt.page.Text).Return(ai.ProductExtract{Category: "Shoes"}, nil)
+			}
+
+			svc := service.NewProductImportService(service.NewProductImportServiceInput{
+				Logger:    discardLogger(),
+				Scraper:   scraper,
+				Extractor: extractor,
+				Photos:    mocks.NewMockImageStorage(t),
+				Items:     mocks.NewMockItemStore(t),
+			})
+
+			got, err := svc.PreviewPastedPage(t.Context(), "https://shop.example/p/1", "<html>")
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.Details)
+		})
+	}
+}
+
 func TestUnitProductImportService_Create(t *testing.T) {
 	t.Parallel()
 

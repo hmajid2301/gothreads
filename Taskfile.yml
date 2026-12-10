@@ -84,6 +84,11 @@ tasks:
       - templ fmt internal/transport/http/views
       - rustywind internal/transport/http/views/ --write
 
+  vendor:js:
+    desc: Download the htmx, htmx extension and Alpine builds referenced in base.templ into static/vendor
+    cmds:
+      - bash .renovate/vendor-js.sh
+
   generate:
     desc: Generates all the code needed for the project i.e. sqlc, templ, tailwindcss & mockery
     cmds:

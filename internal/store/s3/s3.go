@@ -97,6 +97,47 @@ func (s *S3Client) DeleteImage(ctx context.Context, key string) error {
 	return nil
 }
 
+func (s *S3Client) DeletePrefix(ctx context.Context, prefix string) (int, error) {
+	if prefix == "" {
+		return 0, fmt.Errorf("failed to delete prefix: prefix is empty")
+	}
+
+	deleted := 0
+	paginator := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{
+		Bucket: aws.String(s.bucket),
+		Prefix: aws.String(prefix),
+	})
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return deleted, fmt.Errorf("failed to list objects under %s: %w", prefix, err)
+		}
+		if len(page.Contents) == 0 {
+			continue
+		}
+
+		objects := make([]types.ObjectIdentifier, 0, len(page.Contents))
+		for _, obj := range page.Contents {
+			objects = append(objects, types.ObjectIdentifier{Key: obj.Key})
+		}
+		out, err := s.client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+			Bucket: aws.String(s.bucket),
+			Delete: &types.Delete{Objects: objects, Quiet: aws.Bool(true)},
+		})
+		if err != nil {
+			return deleted, fmt.Errorf("failed to delete objects under %s: %w", prefix, err)
+		}
+		if len(out.Errors) > 0 {
+			first := out.Errors[0]
+			return deleted, fmt.Errorf("failed to delete %d objects under %s, first %s: %s", len(out.Errors), prefix, aws.ToString(first.Key), aws.ToString(first.Message))
+		}
+		deleted += len(objects)
+	}
+
+	s.logger.DebugContext(ctx, "deleted objects by prefix", "prefix", prefix, "count", deleted)
+	return deleted, nil
+}
+
 func (s *S3Client) EnsureBucket(ctx context.Context) error {
 	_, err := s.client.HeadBucket(ctx, &s3.HeadBucketInput{
 		Bucket: aws.String(s.bucket),

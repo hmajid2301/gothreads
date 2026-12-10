@@ -24,6 +24,7 @@ func TestIntegrationSettingsStore_Location(t *testing.T) {
 	got, err := settings.GetSettings(ownerCtx)
 	require.NoError(t, err)
 	assert.Nil(t, got.Location, "no row yet")
+	assert.Equal(t, ownerID.String()+"@test.com", got.AccountEmail)
 
 	london := service.Location{Name: "London, England, United Kingdom", Latitude: 51.50853, Longitude: -0.12574}
 	require.NoError(t, settings.SetLocation(ownerCtx, ownerID, &london))

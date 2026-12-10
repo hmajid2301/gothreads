@@ -138,6 +138,8 @@ func mainLogic() error {
 		Dispatcher: itemJobEnqueuer,
 	})
 	handler.Register(service.WardrobeAnalyzeJobKind, &jobprocessors.WardrobeAnalyze{Svc: analysisService})
+	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
+	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
 
 	workerClient, err := jobs.NewWorkerClient(pool, handler)
 	if err != nil {
@@ -149,6 +151,13 @@ func mainLogic() error {
 		return fmt.Errorf("failed to discover OIDC provider: %w", err)
 	}
 
+	var providerClaims struct {
+		EndSessionEndpoint string `json:"end_session_endpoint"`
+	}
+	if err := oidcProvider.Claims(&providerClaims); err != nil {
+		return fmt.Errorf("failed to read OIDC provider metadata: %w", err)
+	}
+
 	oidcConfig := &oidc.Config{
 		ClientID: conf.OAuth.ClientID,
 	}
@@ -157,8 +166,9 @@ func mainLogic() error {
 		ClientID:     conf.OAuth.ClientID,
 		ClientSecret: conf.OAuth.ClientSecret,
 		AuthorizeURL: oidcProvider.Endpoint().AuthURL,
-		TokenURL:     oidcProvider.Endpoint().TokenURL,
-		OIDCVerifier: oidcProvider.Verifier(oidcConfig),
+		TokenURL:      oidcProvider.Endpoint().TokenURL,
+		EndSessionURL: providerClaims.EndSessionEndpoint,
+		OIDCVerifier:  oidcProvider.Verifier(oidcConfig),
 	})
 
 	authMiddleware := middleware.NewAuthMiddleware(middleware.AuthMiddlewareConfig{
@@ -186,6 +196,8 @@ func mainLogic() error {
 			Logger:   logger,
 			Settings: settingsService,
 			Exporter: service.NewExportService(store.NewExportStore(pool)),
+			Deleter:  accountService,
+			Sessions: authHandler,
 		}),
 		Weather: handlers.NewWeatherHandler(logger, weatherService),
 		ProductPage: handlers.NewProductPageHandler(logger, productpage.NewClient(productpage.NewClientInput{

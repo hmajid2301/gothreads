@@ -1,0 +1,200 @@
+package store_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/store"
+	"gothreads/internal/store/db"
+	storequeue "gothreads/internal/store/queue"
+)
+
+func TestIntegrationAccountStore_DeleteAccount(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		email       func(uuid.UUID) string
+		confirm     func(uuid.UUID) string
+		wantDeleted bool
+	}{
+		{
+			name:        "matching email deletes",
+			email:       func(id uuid.UUID) string { return fmt.Sprintf("%s@test.com", id) },
+			confirm:     func(id uuid.UUID) string { return fmt.Sprintf("%s@TEST.com", id) },
+			wantDeleted: true,
+		},
+		{
+			name:    "wrong email keeps the account",
+			email:   func(id uuid.UUID) string { return fmt.Sprintf("%s@test.com", id) },
+			confirm: func(uuid.UUID) string { return "someone@else.com" },
+		},
+		{
+			name:        "no email accepts DELETE",
+			email:       func(uuid.UUID) string { return "" },
+			confirm:     func(uuid.UUID) string { return service.AccountDeleteConfirmNoEmail },
+			wantDeleted: true,
+		},
+		{
+			name:    "email account rejects DELETE",
+			email:   func(id uuid.UUID) string { return fmt.Sprintf("%s@test.com", id) },
+			confirm: func(uuid.UUID) string { return service.AccountDeleteConfirmNoEmail },
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := setupAccountStore(t)
+			userID := createUserWithEmail(t, env.pool, tt.email)
+			strangerID := createUser(t, env.pool)
+			seedAccountData(t, env.pool, userID)
+			seedAccountData(t, env.pool, strangerID)
+
+			got, err := env.accounts.DeleteAccount(authContext(t.Context(), userID), tt.confirm(userID))
+
+			if !tt.wantDeleted {
+				require.ErrorIs(t, err, service.ErrNotFound)
+				assert.Equal(t, 1, countRows(t, env.pool, "users", userID))
+				assert.Equal(t, 0, countPurgeJobs(t, env.pool, userID))
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, userID, got)
+			for _, table := range userTables {
+				assert.Equal(t, 0, countRows(t, env.pool, table, userID), table)
+				assert.Positive(t, countRows(t, env.pool, table, strangerID), "stranger %s", table)
+			}
+			assert.Equal(t, 0, countOutfitItems(t, env.pool, userID))
+
+			job := purgeJob(t, env.pool, userID)
+			assert.Equal(t, service.AccountPurgeStorageJobKind, job.Kind)
+			assert.Equal(t, userID.String(), job.UserID)
+			assert.JSONEq(t, fmt.Sprintf(`{"user_id":%q}`, userID), string(job.Payload))
+			assert.WithinDuration(t, time.Now().Add(service.AccountPurgeDelay), job.ScheduledAt, time.Minute)
+		})
+	}
+}
+
+func TestIntegrationAccountStore_DeleteAccountRequiresAuth(t *testing.T) {
+	t.Parallel()
+
+	env := setupAccountStore(t)
+	userID := createUser(t, env.pool)
+
+	_, err := env.accounts.DeleteAccount(authContext(t.Context(), uuid.Must(uuid.NewV7())), fmt.Sprintf("%s@test.com", userID))
+
+	require.ErrorIs(t, err, service.ErrNotFound)
+	assert.Equal(t, 1, countRows(t, env.pool, "users", userID))
+}
+
+var userTables = []string{"users", "items", "outfits", "wear_history", "outfit_days", "share_links", "user_settings", "jobs"}
+
+type accountStoreEnv struct {
+	pool     *pgxpool.Pool
+	accounts *store.AccountStore
+}
+
+func setupAccountStore(t *testing.T) accountStoreEnv {
+	t.Helper()
+
+	env := setupWearStore(t)
+	queue, err := storequeue.New(env.pool)
+	require.NoError(t, err)
+	return accountStoreEnv{pool: env.pool, accounts: store.NewAccountStore(env.pool, queue)}
+}
+
+func createUserWithEmail(t *testing.T, pool *pgxpool.Pool, email func(uuid.UUID) string) uuid.UUID {
+	t.Helper()
+
+	id := uuid.Must(uuid.NewV7())
+	_, err := pool.Exec(t.Context(),
+		`INSERT INTO users (id, email, name, oauth_subject, oauth_provider) VALUES ($1, $2, $3, $4, $5)`,
+		id, email(id), "Test User", "test-sub-"+id.String(), "test",
+	)
+	require.NoError(t, err)
+	return id
+}
+
+func seedAccountData(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) {
+	t.Helper()
+
+	queries := db.New(pool)
+	ctx := authContext(t.Context(), userID)
+	items := store.NewItemStore(queries)
+	wear := store.NewWearStore(queries)
+
+	item := createItem(t, ctx, items, userID)
+	outfit := createOutfitWith(t, ctx, store.NewOutfitStore(queries), userID, "Work", item.ID)
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	_, err := wear.SetOutfitDay(ctx, worn(day, outfit.ID))
+	require.NoError(t, err)
+	_, err = wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: item.ID, WornOn: day.AddDate(0, 0, 1), Source: service.WearSourceManual})
+	require.NoError(t, err)
+	_, err = store.NewShareStore(queries).CreateShareLink(ctx, service.CreateShareLinkParams{UserID: userID, TokenHash: userID.Bytes(), Label: "friends"})
+	require.NoError(t, err)
+	require.NoError(t, store.NewSettingsStore(queries).SetLocation(ctx, userID, &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}))
+	_, err = store.NewItemUploadStore(queries).CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: service.ItemAnalyzeUploadJobKind, Status: "queued", Payload: []byte(`{}`)})
+	require.NoError(t, err)
+}
+
+func countRows(t *testing.T, pool *pgxpool.Pool, table string, userID uuid.UUID) int {
+	t.Helper()
+
+	column := "user_id"
+	if table == "users" {
+		column = "id"
+	}
+	var n int
+	require.NoError(t, pool.QueryRow(t.Context(), fmt.Sprintf("SELECT count(*) FROM %s WHERE %s = $1", table, column), userID).Scan(&n))
+	return n
+}
+
+func countOutfitItems(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) int {
+	t.Helper()
+
+	var n int
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT count(*) FROM outfit_items oi JOIN outfits o ON o.id = oi.outfit_id WHERE o.user_id = $1`, userID).Scan(&n))
+	return n
+}
+
+type storedPurgeJob struct {
+	Kind        string
+	UserID      string
+	Payload     json.RawMessage
+	ScheduledAt time.Time
+}
+
+func purgeJob(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) storedPurgeJob {
+	t.Helper()
+
+	var job storedPurgeJob
+	err := pool.QueryRow(context.WithoutCancel(t.Context()),
+		`SELECT args->>'kind', args->>'user_id', args->'payload', scheduled_at FROM river_job WHERE args->>'user_id' = $1 AND args->>'kind' = $2`,
+		userID.String(), service.AccountPurgeStorageJobKind,
+	).Scan(&job.Kind, &job.UserID, &job.Payload, &job.ScheduledAt)
+	require.NoError(t, err)
+	return job
+}
+
+func countPurgeJobs(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) int {
+	t.Helper()
+
+	var n int
+	require.NoError(t, pool.QueryRow(t.Context(),
+		`SELECT count(*) FROM river_job WHERE args->>'user_id' = $1 AND args->>'kind' = $2`,
+		userID.String(), service.AccountPurgeStorageJobKind,
+	).Scan(&n))
+	return n
+}

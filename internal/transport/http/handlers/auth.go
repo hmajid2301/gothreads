@@ -36,6 +36,7 @@ type AuthHandler struct {
 	clientSecret string
 	authorizeURL string
 	tokenURL     string
+	endSession   string
 	verifier     *oidc.IDTokenVerifier
 }
 
@@ -43,8 +44,9 @@ type AuthConfig struct {
 	ClientID     string
 	ClientSecret string
 	AuthorizeURL string
-	TokenURL     string
-	OIDCVerifier *oidc.IDTokenVerifier
+	TokenURL      string
+	EndSessionURL string
+	OIDCVerifier  *oidc.IDTokenVerifier
 }
 
 func NewAuthHandler(logger *slog.Logger, userSvc AuthUserService, config AuthConfig) *AuthHandler {
@@ -55,6 +57,7 @@ func NewAuthHandler(logger *slog.Logger, userSvc AuthUserService, config AuthCon
 		clientSecret: config.ClientSecret,
 		authorizeURL: config.AuthorizeURL,
 		tokenURL:     config.TokenURL,
+		endSession:   config.EndSessionURL,
 		verifier:     config.OIDCVerifier,
 	}
 }
@@ -83,11 +86,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	scheme := "https"
-	if r.TLS == nil && (strings.HasPrefix(r.Host, "localhost:") || strings.HasPrefix(r.Host, "127.0.0.1:")) {
-		scheme = "http"
-	}
-	redirectURL := fmt.Sprintf("%s://%s/callback", scheme, r.Host)
+	redirectURL := fmt.Sprintf("%s/callback", requestOrigin(r))
 
 	authURL := fmt.Sprintf("%s?client_id=%s&response_type=code&redirect_uri=%s&state=%s&scope=%s&code_challenge=%s&code_challenge_method=S256",
 		h.authorizeURL,
@@ -131,11 +130,7 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	scheme := "https"
-	if r.TLS == nil && (strings.HasPrefix(r.Host, "localhost:") || strings.HasPrefix(r.Host, "127.0.0.1:")) {
-		scheme = "http"
-	}
-	redirectURL := fmt.Sprintf("%s://%s/callback", scheme, r.Host)
+	redirectURL := fmt.Sprintf("%s/callback", requestOrigin(r))
 
 	tokenResp, err := h.exchangeCode(ctx, exchangeCodeInput{Code: code, RedirectURL: redirectURL, Verifier: verifierCookie.Value})
 	if err != nil {
@@ -197,6 +192,10 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, h.EndSession(w, r), http.StatusFound)
+}
+
+func (h *AuthHandler) EndSession(w http.ResponseWriter, r *http.Request) string {
 	secureCookie := h.isSecureRequest(r)
 
 	for _, name := range []string{"access_token", "refresh_token", "user_id"} {
@@ -211,7 +210,14 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	http.Redirect(w, r, "/login", http.StatusFound)
+	if h.endSession == "" {
+		return "/login"
+	}
+	return fmt.Sprintf("%s?client_id=%s&post_logout_redirect_uri=%s",
+		h.endSession,
+		url.QueryEscape(h.clientID),
+		url.QueryEscape(fmt.Sprintf("%s/login", requestOrigin(r))),
+	)
 }
 
 func (h *AuthHandler) RefreshToken(ctx context.Context, refreshToken string) (string, string, error) {
@@ -342,6 +348,14 @@ func (h *AuthHandler) clearCookies(w http.ResponseWriter, r *http.Request, names
 
 func (h *AuthHandler) isSecureRequest(r *http.Request) bool {
 	return r.TLS != nil || (!strings.HasPrefix(r.Host, "localhost:") && !strings.HasPrefix(r.Host, "127.0.0.1:"))
+}
+
+func requestOrigin(r *http.Request) string {
+	scheme := "https"
+	if r.TLS == nil && (strings.HasPrefix(r.Host, "localhost:") || strings.HasPrefix(r.Host, "127.0.0.1:")) {
+		scheme = "http"
+	}
+	return fmt.Sprintf("%s://%s", scheme, r.Host)
 }
 
 func generateState() string {

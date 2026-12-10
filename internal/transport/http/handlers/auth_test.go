@@ -65,27 +65,49 @@ func TestAuthHandler_Login(t *testing.T) {
 func TestAuthHandler_Logout(t *testing.T) {
 	t.Parallel()
 
-	handler := NewAuthHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), nil, AuthConfig{})
-	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
-	req.Host = "example.com"
-	w := httptest.NewRecorder()
+	tests := []struct {
+		name         string
+		endSession   string
+		host         string
+		wantLocation string
+	}{
+		{name: "no end session endpoint", host: "example.com", wantLocation: "/login"},
+		{
+			name:         "ends the provider session",
+			endSession:   "https://issuer.example.com/end",
+			host:         "example.com",
+			wantLocation: "https://issuer.example.com/end?client_id=client-id&post_logout_redirect_uri=https%3A%2F%2Fexample.com%2Flogin",
+		},
+		{
+			name:         "local http origin",
+			endSession:   "http://localhost:8090/default/endsession",
+			host:         "localhost:8080",
+			wantLocation: "http://localhost:8090/default/endsession?client_id=client-id&post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Flogin",
+		},
+	}
 
-	handler.Logout(w, req)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	res := w.Result()
-	require.Equal(t, http.StatusFound, res.StatusCode)
-	require.Equal(t, "/login", res.Header.Get("Location"))
+			handler := NewAuthHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), nil, AuthConfig{ClientID: "client-id", EndSessionURL: tt.endSession})
+			req := httptest.NewRequest(http.MethodGet, "/logout", nil)
+			req.Host = tt.host
+			w := httptest.NewRecorder()
 
-	cookies := res.Cookies()
-	require.Len(t, cookies, 3)
-	for _, cookie := range cookies {
-		require.Equal(t, -1, cookie.MaxAge)
-		require.True(t, cookie.Secure)
-		if cookie.Name == "user_id" {
-			require.False(t, cookie.HttpOnly)
-		} else {
-			require.True(t, cookie.HttpOnly)
-		}
+			handler.Logout(w, req)
+
+			res := w.Result()
+			require.Equal(t, http.StatusFound, res.StatusCode)
+			require.Equal(t, tt.wantLocation, res.Header.Get("Location"))
+
+			cookies := res.Cookies()
+			require.Len(t, cookies, 3)
+			for _, cookie := range cookies {
+				require.Equal(t, -1, cookie.MaxAge)
+				require.Equal(t, cookie.Name != "user_id", cookie.HttpOnly)
+			}
+		})
 	}
 }
 

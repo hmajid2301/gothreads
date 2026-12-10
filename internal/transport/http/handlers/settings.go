@@ -30,6 +30,18 @@ type AccountExporter interface {
 	Export(ctx context.Context) (service.Export, error)
 }
 
+type AccountDeleter interface {
+	Delete(ctx context.Context, confirm string) (uuid.UUID, error)
+}
+
+type SessionEnder interface {
+	EndSession(w http.ResponseWriter, r *http.Request) string
+}
+
+type deleteAccountRequest struct {
+	Confirm string `json:"confirm" validate:"required,max=320"`
+}
+
 type setLocationRequest struct {
 	Location string `json:"location" validate:"required,max=100"`
 }
@@ -38,6 +50,8 @@ type SettingsHandler struct {
 	logger   *slog.Logger
 	settings SettingsService
 	exporter AccountExporter
+	deleter  AccountDeleter
+	sessions SessionEnder
 	validate *validator.Validate
 }
 
@@ -45,10 +59,53 @@ type NewSettingsHandlerInput struct {
 	Logger   *slog.Logger
 	Settings SettingsService
 	Exporter AccountExporter
+	Deleter  AccountDeleter
+	Sessions SessionEnder
 }
 
 func NewSettingsHandler(input NewSettingsHandlerInput) *SettingsHandler {
-	return &SettingsHandler{logger: input.Logger, settings: input.Settings, exporter: input.Exporter, validate: validator.New()}
+	return &SettingsHandler{
+		logger:   input.Logger,
+		settings: input.Settings,
+		exporter: input.Exporter,
+		deleter:  input.Deleter,
+		sessions: input.Sessions,
+		validate: validator.New(),
+	}
+}
+
+func (h *SettingsHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var req deleteAccountRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var errs validator.ValidationErrors
+		if errors.As(err, &errs) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
+		return
+	}
+
+	userID, err := h.deleter.Delete(ctx, req.Confirm)
+	if err != nil {
+		if errors.Is(err, service.ErrConfirmMismatch) {
+			response.ErrorWithToast(w, r, http.StatusUnprocessableEntity, "That doesn't match. Your account was not deleted.")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to delete account", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Couldn't delete your account. Try again later.")
+		return
+	}
+
+	h.logger.InfoContext(ctx, "account deleted", slog.String("user_id", userID.String()))
+	w.Header().Set("HX-Redirect", h.sessions.EndSession(w, r))
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *SettingsHandler) Export(w http.ResponseWriter, r *http.Request) {

@@ -95,7 +95,43 @@ func MaterialsField(materials []service.Material) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" class=\"flex flex-col gap-2\"><legend class=\"text-text mb-1.5 text-sm font-medium\">Materials</legend><template x-for=\"(row, i) in rows\" :key=\"row.id\"><div class=\"flex items-center gap-2\"><input type=\"text\" name=\"material_name\" x-model=\"row.name\" list=\"material-suggestions\" maxlength=\"50\" placeholder=\"e.g. Cotton\" :aria-label=\"`Material ${i + 1}`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"> <input type=\"number\" name=\"material_percent\" x-model=\"row.percent\" min=\"1\" max=\"100\" placeholder=\"%\" :aria-label=\"`Material ${i + 1} percent`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-20 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none\"> <button type=\"button\" @click=\"rows.splice(i, 1); if (!rows.length) add()\" :aria-label=\"`Remove material ${i + 1}`\" class=\"text-muted hover:text-text hover:bg-surface flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg\">✕</button></div></template><div class=\"flex flex-wrap items-center gap-3\"><button type=\"button\" x-show=\"rows.length < max\" x-cloak @click=\"add()\" class=\"text-text hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium\">+ Add material</button><p x-show=\"total() > 100\" x-cloak class=\"text-error text-sm font-medium\">Percentages add up to more than 100%</p></div></fieldset>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" class=\"flex flex-col gap-2\"><legend class=\"text-text mb-1.5 text-sm font-medium\">Materials</legend> <datalist id=\"material-part-suggestions\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, name := range service.CommonMaterialParts {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<option value=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var5 string
+			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(name).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/materials.templ`, Line: 24, Col: 24}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\"></option>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</datalist><template x-for=\"(row, i) in rows\" :key=\"row.id\"><div class=\"flex items-center gap-2\"><input type=\"text\" name=\"material_part\" x-model=\"row.part\" x-show=\"parts\" x-cloak list=\"material-part-suggestions\" maxlength=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var6 string
+		templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.Itoa(service.MaxMaterialPartLength)).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/materials.templ`, Line: 36, Col: 60}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" placeholder=\"Part\" :aria-label=\"`Material ${i + 1} part`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-28 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none\"> <input type=\"text\" name=\"material_name\" x-model=\"row.name\" list=\"material-suggestions\" maxlength=\"50\" placeholder=\"e.g. Cotton\" :aria-label=\"`Material ${i + 1}`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"> <input type=\"number\" name=\"material_percent\" x-model=\"row.percent\" min=\"1\" max=\"100\" placeholder=\"%\" :aria-label=\"`Material ${i + 1} percent`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-20 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none\"> <button type=\"button\" @click=\"rows.splice(i, 1); if (!rows.length) add()\" :aria-label=\"`Remove material ${i + 1}`\" class=\"text-muted hover:text-text hover:bg-surface flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg\">✕</button></div></template><div class=\"flex flex-wrap items-center gap-3\"><button type=\"button\" x-show=\"rows.length < max\" x-cloak @click=\"add()\" class=\"text-text hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium\">+ Add material</button> <button type=\"button\" @click=\"parts = !parts\" :aria-expanded=\"parts\" class=\"text-text hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium\" x-text=\"parts ? 'Hide material parts' : '+ Add material parts'\"></button><p x-show=\"over()\" x-cloak class=\"text-error text-sm font-medium\">Percentages add up to more than 100%</p></div></fieldset>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -107,12 +143,13 @@ type materialRow struct {
 	ID      int    `json:"id"`
 	Name    string `json:"name"`
 	Percent string `json:"percent"`
+	Part    string `json:"part,omitempty"`
 }
 
 func materialsState(materials []service.Material) string {
 	rows := make([]materialRow, 0, len(materials)+1)
 	for i, m := range materials {
-		row := materialRow{ID: i, Name: m.Name}
+		row := materialRow{ID: i, Name: m.Name, Part: m.Part}
 		if m.Percent != nil {
 			row.Percent = strconv.Itoa(*m.Percent)
 		}
@@ -125,9 +162,13 @@ func materialsState(materials []service.Material) string {
 	if err != nil {
 		data = []byte("[]")
 	}
+	partSuggestions, err := json.Marshal(service.CommonMaterialParts)
+	if err != nil {
+		partSuggestions = []byte("[]")
+	}
 	return fmt.Sprintf(
-		"{ rows: %s, next: %d, max: %d, add() { this.rows.push({ id: this.next++, name: '', percent: '' }) }, total() { return this.rows.reduce((sum, r) => sum + (parseInt(r.percent, 10) || 0), 0) } }",
-		data, len(rows), service.MaxMaterials,
+		"{ rows: %s, next: %d, max: %d, parts: false, partSuggestions: %s, add() { this.rows.push({ id: this.next++, name: '', percent: '', part: '' }) }, over() { const totals = {}; for (const r of this.rows) { const key = (r.part || '').trim().toLowerCase(); totals[key] = (totals[key] || 0) + (parseInt(r.percent, 10) || 0); } return Object.values(totals).some((v) => v > 100); } }",
+		data, len(rows), service.MaxMaterials, partSuggestions,
 	)
 }
 

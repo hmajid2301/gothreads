@@ -90,7 +90,7 @@ WITH inserted AS (
     SET wear_count = i.wear_count + 1, wears_since_wash = i.wears_since_wash + 1
     FROM users u
     WHERE i.id = (SELECT item_id FROM inserted) AND u.id = i.user_id
-    RETURNING i.wear_count, i.wears_since_wash, COALESCE((SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold, i.price_minor, i.currency
+    RETURNING i.wear_count, i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold, i.price_minor, i.currency
 )
 SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, inserted.source, inserted.notes, inserted.created_at,
     bumped.wear_count, bumped.wears_since_wash, bumped.laundry_threshold, bumped.price_minor, bumped.currency
@@ -154,7 +154,7 @@ WITH deleted AS (
     SET wear_count = GREATEST(i.wear_count - 1, 0), wears_since_wash = GREATEST(i.wears_since_wash - 1, 0)
     FROM users u
     WHERE i.id = (SELECT item_id FROM deleted) AND u.id = i.user_id
-    RETURNING i.wear_count, i.wears_since_wash, COALESCE((SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold, i.price_minor, i.currency
+    RETURNING i.wear_count, i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold, i.price_minor, i.currency
 )
 SELECT wear_count, wears_since_wash, laundry_threshold, price_minor, currency
 FROM dropped
@@ -271,7 +271,7 @@ UPDATE items i
 SET wears_since_wash = 0, updated_at = NOW()
 FROM users u
 WHERE i.id = $1::uuid AND u.id = i.user_id
-RETURNING i.wears_since_wash, COALESCE((SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 `
 
 type MarkItemWashedRow struct {

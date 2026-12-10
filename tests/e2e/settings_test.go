@@ -83,3 +83,35 @@ func TestE2ESettings_ExportData(t *testing.T) {
 	require.Len(t, export.Items, 1)
 	require.Equal(t, itemName, export.Items[0].Name)
 }
+
+func TestE2ESettings_DeleteAccount(t *testing.T) {
+	t.Parallel()
+
+	tag := uuid.Must(uuid.NewV7()).String()[:8]
+	email := fmt.Sprintf("settings-delete-%s@example.com", tag)
+	page := setupTestWithLogin(t, email)
+	itemName := "Doomed Tee " + tag
+	createItemViaAPI(t, page, itemName, "Tops")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
+	waitForAlpine(t, page)
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Delete account"}).Click())
+	dialog := page.GetByRole("dialog")
+	require.NoError(t, expect.Locator(dialog).ToContainText("fresh, empty account"))
+
+	confirm := dialog.GetByLabel("to confirm")
+	submit := dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Delete my account"})
+	require.NoError(t, confirm.Fill("wrong@example.com"))
+	require.NoError(t, expect.Locator(submit).ToBeDisabled())
+
+	require.NoError(t, confirm.Fill(email))
+	require.NoError(t, expect.Locator(submit).ToBeEnabled())
+	require.NoError(t, submit.Click())
+
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/login", webappURL)))
+
+	interactiveLogin(t, page, email)
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	require.NoError(t, expect.Locator(page.Locator("body")).Not().ToContainText(itemName))
+}

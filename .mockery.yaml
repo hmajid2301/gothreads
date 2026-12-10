@@ -21,6 +21,8 @@ packages:
       ShareStore:
       SettingsStore:
       ExportStore:
+      AccountStore:
+      ObjectPurger:
       Geocoder:
       Forecaster:
       TodayWeather:
@@ -38,6 +40,8 @@ packages:
       ShareResolver:
       SettingsService:
       AccountExporter:
+      AccountDeleter:
+      SessionEnder:
       WeatherReporter:
       ProductScraper:
       WardrobeAnalysisService:

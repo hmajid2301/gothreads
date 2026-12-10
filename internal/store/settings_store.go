@@ -20,15 +20,20 @@ func NewSettingsStore(queries *db.Queries) *SettingsStore {
 }
 
 func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, error) {
+	email, err := s.queries.GetCurrentUserEmail(ctx)
+	if err != nil && !errors.Is(mapNotFound(err), service.ErrNotFound) {
+		return service.Settings{}, fmt.Errorf("failed to get account email: %w", err)
+	}
+	settings := service.Settings{AccountEmail: email}
+
 	row, err := s.queries.GetUserSettings(ctx)
 	if err != nil {
 		if errors.Is(mapNotFound(err), service.ErrNotFound) {
-			return service.Settings{}, nil
+			return settings, nil
 		}
 		return service.Settings{}, fmt.Errorf("failed to get user settings: %w", err)
 	}
 
-	var settings service.Settings
 	if row.LocationName != nil && row.Latitude != nil && row.Longitude != nil {
 		settings.Location = &service.Location{Name: *row.LocationName, Latitude: *row.Latitude, Longitude: *row.Longitude}
 	}

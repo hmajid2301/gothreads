@@ -18,7 +18,15 @@ type Location struct {
 }
 
 type Settings struct {
-	Location *Location
+	Location     *Location
+	AccountEmail string
+}
+
+func (s Settings) DeleteConfirmPhrase() string {
+	if s.AccountEmail == "" {
+		return AccountDeleteConfirmNoEmail
+	}
+	return s.AccountEmail
 }
 
 type SettingsStore interface {

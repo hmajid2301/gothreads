@@ -2,6 +2,7 @@ package s3_test
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/png"
 	"io"
@@ -113,6 +114,59 @@ func TestIntegrationS3Client_DeleteImage(t *testing.T) {
 		err := client.DeleteImage(ctx, "nonexistent/key.png")
 		assert.NoError(t, err)
 	})
+}
+
+func TestIntegrationS3Client_DeletePrefix(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		objects int
+	}{
+		{name: "deletes every object under the prefix", objects: 3},
+		{name: "succeeds when the prefix is empty", objects: 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			client := newTestS3Client(t)
+			ctx := t.Context()
+			userID := uuid.Must(uuid.NewV7())
+			strangerID := uuid.Must(uuid.NewV7())
+
+			keys := make([]string, 0, tt.objects)
+			for range tt.objects {
+				key := s3.GenerateItemKey(userID, "x.png")
+				require.NoError(t, client.UploadImage(ctx, userID, []byte("x"), key, "image/png"))
+				keys = append(keys, key)
+			}
+			strangerKey := s3.GenerateItemKey(strangerID, "keep.png")
+			require.NoError(t, client.UploadImage(ctx, strangerID, []byte("keep"), strangerKey, "image/png"))
+
+			deleted, err := client.DeletePrefix(ctx, fmt.Sprintf("items/%s/", userID))
+			require.NoError(t, err)
+			assert.Equal(t, tt.objects, deleted)
+
+			for _, key := range keys {
+				_, _, err := client.GetImage(ctx, key)
+				assert.Error(t, err, key)
+			}
+			_, _, err = client.GetImage(ctx, strangerKey)
+			assert.NoError(t, err)
+		})
+	}
+}
+
+func TestUnitS3Client_DeletePrefixRejectsEmpty(t *testing.T) {
+	t.Parallel()
+
+	client, err := s3.NewS3Client(config.S3{Region: "us-east-1", Endpoint: "http://localhost:1"}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	require.NoError(t, err)
+
+	_, err = client.DeletePrefix(t.Context(), "")
+	assert.Error(t, err)
 }
 
 func TestIntegrationS3Client_EnsureBucket(t *testing.T) {

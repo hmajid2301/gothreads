@@ -44,6 +44,45 @@ func TestE2ESettings_WeatherLocation(t *testing.T) {
 	require.NoError(t, expect.Locator(location).ToContainText("No location set"))
 }
 
+func TestE2ESettings_LaundryThreshold(t *testing.T) {
+	t.Parallel()
+
+	tag := uuid.Must(uuid.NewV7()).String()[:8]
+	page := setupTestWithLogin(t, fmt.Sprintf("settings-laundry-%s@example.com", tag))
+	itemName := "Laundry Tee " + tag
+	createItemViaAPI(t, page, itemName, "Tops")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
+	waitForAlpine(t, page)
+
+	threshold := page.GetByLabel("Wears per wash")
+	require.NoError(t, expect.Locator(threshold).ToHaveValue("5"))
+	require.NoError(t, threshold.Fill("9"))
+	require.NoError(t, page.GetByLabel("Tops", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("2"))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save thresholds"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Laundry thresholds saved"))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
+	require.NoError(t, expect.Locator(page.GetByLabel("Wears per wash")).ToHaveValue("9"))
+	require.NoError(t, expect.Locator(page.GetByLabel("Tops", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})).ToHaveValue("2"))
+	require.NoError(t, expect.Locator(page.GetByLabel("Bottoms", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})).ToHaveValue(""))
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
+	require.NoError(t, err)
+	gotoAndWait(t, page, webappURL+href)
+	waitForAlpine(t, page)
+
+	wearBtn := page.Locator("button:has-text('Wear It Today')")
+	require.NoError(t, wearBtn.Click())
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("1 time"))
+	require.NoError(t, wearBtn.Click())
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("2 times"))
+
+	gotoAndWait(t, page, webappURL+href)
+	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToContainText("Laundry time · 2/2"))
+}
+
 func mustCount(t *testing.T, l playwright.Locator) int {
 	t.Helper()
 
@@ -82,4 +121,36 @@ func TestE2ESettings_ExportData(t *testing.T) {
 	require.Equal(t, 1, export.Version)
 	require.Len(t, export.Items, 1)
 	require.Equal(t, itemName, export.Items[0].Name)
+}
+
+func TestE2ESettings_DeleteAccount(t *testing.T) {
+	t.Parallel()
+
+	tag := uuid.Must(uuid.NewV7()).String()[:8]
+	email := fmt.Sprintf("settings-delete-%s@example.com", tag)
+	page := setupTestWithLogin(t, email)
+	itemName := "Doomed Tee " + tag
+	createItemViaAPI(t, page, itemName, "Tops")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
+	waitForAlpine(t, page)
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Delete account"}).Click())
+	dialog := page.GetByRole("dialog")
+	require.NoError(t, expect.Locator(dialog).ToContainText("fresh, empty account"))
+
+	confirm := dialog.GetByLabel("to confirm")
+	submit := dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Delete my account"})
+	require.NoError(t, confirm.Fill("wrong@example.com"))
+	require.NoError(t, expect.Locator(submit).ToBeDisabled())
+
+	require.NoError(t, confirm.Fill(email))
+	require.NoError(t, expect.Locator(submit).ToBeEnabled())
+	require.NoError(t, submit.Click())
+
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/login", webappURL)))
+
+	interactiveLogin(t, page, email)
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	require.NoError(t, expect.Locator(page.Locator("body")).Not().ToContainText(itemName))
 }

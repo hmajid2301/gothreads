@@ -38,6 +38,29 @@ func TestE2EWear_LogFromItemDetail(t *testing.T) {
 	require.NoError(t, expect.Locator(wearCount).ToHaveText("2 times"))
 }
 
+func TestE2EWear_QuickWearFromWardrobeCard(t *testing.T) {
+	t.Parallel()
+
+	tag := uuid.Must(uuid.NewV7()).String()[:8]
+	page := setupTestWithLogin(t, fmt.Sprintf("wear-quick-%s@example.com", tag))
+	itemName := "Quick Wear Tee " + tag
+	createItemViaAPI(t, page, itemName, "Tops")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	waitForAlpine(t, page)
+
+	wore := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fmt.Sprintf("Wore %s today", itemName)})
+	require.NoError(t, wore.Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged wear #1"))
+	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#wardrobe-grid > div:has-text('%s')", itemName))).ToContainText("1/5"))
+	require.NoError(t, expect.Page(page).ToHaveURL(fmt.Sprintf("%s/wardrobe", webappURL)))
+
+	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
+	require.NoError(t, err)
+	gotoAndWait(t, page, webappURL+href)
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("1 time"))
+}
+
 func TestE2EWear_RemoveFromHistory(t *testing.T) {
 	t.Parallel()
 

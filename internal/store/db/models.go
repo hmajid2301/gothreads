@@ -150,6 +150,12 @@ func (ns NullRiverJobState) Value() (driver.Value, error) {
 	return string(ns.RiverJobState), nil
 }
 
+type CategoryLaundryThreshold struct {
+	UserID    uuid.UUID `json:"user_id"`
+	Category  string    `json:"category"`
+	Threshold int32     `json:"threshold"`
+}
+
 type Item struct {
 	ID             uuid.UUID          `json:"id"`
 	UserID         uuid.UUID          `json:"user_id"`

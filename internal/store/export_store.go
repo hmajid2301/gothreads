@@ -52,7 +52,15 @@ func exportUser(ctx context.Context, q *db.Queries) (service.ExportUser, service
 	if err != nil {
 		return service.ExportUser{}, service.ExportSettings{}, fmt.Errorf("failed to export user: %w", err)
 	}
-	settings := service.ExportSettings{LaundryThreshold: int(user.LaundryThreshold)}
+	settings := service.ExportSettings{LaundryThreshold: int(user.LaundryThreshold), CategoryLaundryThresholds: map[string]int{}}
+
+	overrides, err := q.ListCategoryLaundryThresholds(ctx)
+	if err != nil {
+		return service.ExportUser{}, service.ExportSettings{}, fmt.Errorf("failed to export category laundry thresholds: %w", err)
+	}
+	for _, o := range overrides {
+		settings.CategoryLaundryThresholds[o.Category] = int(o.Threshold)
+	}
 
 	rows, err := q.ExportSettings(ctx)
 	if err != nil {

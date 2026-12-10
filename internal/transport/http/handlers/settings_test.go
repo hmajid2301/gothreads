@@ -42,6 +42,26 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 			wantInBody: []string{"No location set", `href="/settings/export"`, `hx-boost="false"`, "download", "Download my data"},
 		},
 		{
+			name:       "laundry thresholds",
+			settings:   service.Settings{Laundry: service.LaundryThresholds{Default: 7, ByCategory: map[string]int{"Bottoms": 12}}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{
+				`hx-put="/settings/laundry-threshold"`, `name="laundry_threshold"`, `value="7"`, `min="1"`, `max="30"`,
+				`name="laundry_threshold_bottoms" value="12" placeholder="7"`, `name="laundry_threshold_tops" value="" placeholder="7"`,
+			},
+		},
+		{
+			name:       "danger zone asks for the account email",
+			settings:   service.Settings{AccountEmail: "me@example.com"},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Danger zone", `hx-post="/account/delete"`, "me@example.com", "fresh, empty account"},
+		},
+		{
+			name:       "danger zone asks for DELETE without an email",
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"&#34;phrase&#34;:&#34;DELETE&#34;"},
+		},
+		{
 			name:       "service error",
 			err:        assert.AnError,
 			wantStatus: http.StatusInternalServerError,
@@ -137,6 +157,75 @@ func TestUnitSettingsHandler_SetLocation(t *testing.T) {
 	}
 }
 
+func TestUnitSettingsHandler_SetLaundryThresholds(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		body       string
+		saves      *service.LaundryThresholds
+		saveErr    error
+		wantStatus int
+		wantInBody []string
+	}{
+		{
+			name:       "saves default only",
+			body:       `{"laundry_threshold":"12","laundry_threshold_tops":"","laundry_threshold_bottoms":" "}`,
+			saves:      &service.LaundryThresholds{Default: 12, ByCategory: map[string]int{}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="laundry-threshold"`, `value="12"`, "Laundry thresholds saved"},
+		},
+		{
+			name:       "saves category overrides",
+			body:       `{"laundry_threshold":"5","laundry_threshold_bottoms":"10","laundry_threshold_outerwear":"30","laundry_threshold_shoes":"1"}`,
+			saves:      &service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Bottoms": 10, "Outerwear": 30, "Shoes": 1}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`name="laundry_threshold_bottoms" value="10"`},
+		},
+		{
+			name:       "ignores unknown categories",
+			body:       `{"laundry_threshold":"5","laundry_threshold_hats":"9"}`,
+			saves:      &service.LaundryThresholds{Default: 5, ByCategory: map[string]int{}},
+			wantStatus: http.StatusOK,
+		},
+		{name: "default zero", body: `{"laundry_threshold":"0"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Wears per wash must be between 1 and 30"}},
+		{name: "default too high", body: `{"laundry_threshold":"31"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"between 1 and 30"}},
+		{name: "default not a number", body: `{"laundry_threshold":"five"}`, wantStatus: http.StatusBadRequest},
+		{name: "default missing", body: `{}`, wantStatus: http.StatusBadRequest},
+		{name: "category zero", body: `{"laundry_threshold":"5","laundry_threshold_bottoms":"0"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Bottoms must be between 1 and 30"}},
+		{name: "category too high", body: `{"laundry_threshold":"5","laundry_threshold_shoes":"99"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Shoes must be between 1 and 30"}},
+		{name: "category not a number", body: `{"laundry_threshold":"5","laundry_threshold_tops":"lots"}`, wantStatus: http.StatusBadRequest},
+		{name: "invalid json", body: `{`, wantStatus: http.StatusBadRequest},
+		{
+			name:       "store error",
+			body:       `{"laundry_threshold":"6"}`,
+			saves:      &service.LaundryThresholds{Default: 6, ByCategory: map[string]int{}},
+			saveErr:    assert.AnError,
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Failed to save laundry thresholds"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupSettingsTest(t)
+			if tt.saves != nil {
+				svc.EXPECT().SetLaundryThresholds(mock.Anything, *tt.saves).Return(tt.saveErr)
+			}
+
+			w := httptest.NewRecorder()
+			handler.SetLaundryThresholds(w, authedRequest(t, http.MethodPut, "/settings/laundry-threshold", strings.NewReader(tt.body), uuid.Must(uuid.NewV7())))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func TestUnitSettingsHandler_ClearLocation(t *testing.T) {
 	t.Parallel()
 
@@ -215,6 +304,73 @@ func TestUnitSettingsHandler_Export(t *testing.T) {
 	})
 }
 
+func TestUnitSettingsHandler_DeleteAccount(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name         string
+		body         string
+		deleteErr    error
+		callsDelete  bool
+		wantStatus   int
+		wantRedirect string
+		wantInBody   string
+	}{
+		{
+			name:         "deletes and ends the session",
+			body:         `{"confirm":"me@example.com"}`,
+			callsDelete:  true,
+			wantStatus:   http.StatusNoContent,
+			wantRedirect: "https://issuer.example.com/end",
+		},
+		{
+			name:        "mismatch keeps the account",
+			body:        `{"confirm":"nope"}`,
+			deleteErr:   service.ErrConfirmMismatch,
+			callsDelete: true,
+			wantStatus:  http.StatusUnprocessableEntity,
+			wantInBody:  "was not deleted",
+		},
+		{
+			name:        "store failure",
+			body:        `{"confirm":"me@example.com"}`,
+			deleteErr:   assert.AnError,
+			callsDelete: true,
+			wantStatus:  http.StatusInternalServerError,
+			wantInBody:  "Couldn&#39;t delete your account",
+		},
+		{name: "missing confirm", body: `{"confirm":""}`, wantStatus: http.StatusBadRequest, wantInBody: "Confirm is required"},
+		{name: "invalid json", body: `{`, wantStatus: http.StatusBadRequest},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := setupSettingsDeleteTest(t)
+			if tt.callsDelete {
+				returned := userID
+				if tt.deleteErr != nil {
+					returned = uuid.Nil
+				}
+				env.deleter.EXPECT().Delete(mock.Anything, mock.Anything).Return(returned, tt.deleteErr)
+			}
+			if tt.wantRedirect != "" {
+				env.sessions.EXPECT().EndSession(mock.Anything, mock.Anything).Return(tt.wantRedirect)
+			}
+
+			w := httptest.NewRecorder()
+			env.handler.DeleteAccount(w, authedRequest(t, http.MethodPost, "/account/delete", strings.NewReader(tt.body), userID))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantRedirect, w.Header().Get("HX-Redirect"))
+			assert.Contains(t, w.Body.String(), tt.wantInBody)
+		})
+	}
+}
+
 func setupSettingsTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService) {
 	t.Helper()
 
@@ -233,4 +389,24 @@ func setupSettingsExportTest(t *testing.T) (*handlers.SettingsHandler, *mocks.Mo
 		Exporter: exporter,
 	})
 	return handler, svc, exporter
+}
+
+type settingsDeleteEnv struct {
+	handler  *handlers.SettingsHandler
+	deleter  *mocks.MockAccountDeleter
+	sessions *mocks.MockSessionEnder
+}
+
+func setupSettingsDeleteTest(t *testing.T) settingsDeleteEnv {
+	t.Helper()
+
+	env := settingsDeleteEnv{deleter: mocks.NewMockAccountDeleter(t), sessions: mocks.NewMockSessionEnder(t)}
+	env.handler = handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Settings: mocks.NewMockSettingsService(t),
+		Exporter: mocks.NewMockAccountExporter(t),
+		Deleter:  env.deleter,
+		Sessions: env.sessions,
+	})
+	return env
 }

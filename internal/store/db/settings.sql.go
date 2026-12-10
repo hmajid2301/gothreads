@@ -28,6 +28,66 @@ func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
 	return i, err
 }
 
+const listCategoryLaundryThresholds = `-- name: ListCategoryLaundryThresholds :many
+SELECT category, threshold FROM category_laundry_thresholds ORDER BY category
+`
+
+type ListCategoryLaundryThresholdsRow struct {
+	Category  string `json:"category"`
+	Threshold int32  `json:"threshold"`
+}
+
+func (q *Queries) ListCategoryLaundryThresholds(ctx context.Context) ([]ListCategoryLaundryThresholdsRow, error) {
+	rows, err := q.db.Query(ctx, listCategoryLaundryThresholds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCategoryLaundryThresholdsRow
+	for rows.Next() {
+		var i ListCategoryLaundryThresholdsRow
+		if err := rows.Scan(&i.Category, &i.Threshold); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setCurrentUserLaundryThresholds = `-- name: SetCurrentUserLaundryThresholds :one
+WITH u AS (
+    UPDATE users SET laundry_threshold = $1::int, updated_at = now()
+    WHERE id = app_current_user_id()
+    RETURNING id
+), removed AS (
+    DELETE FROM category_laundry_thresholds c
+    USING u
+    WHERE c.user_id = u.id AND NOT (c.category = ANY ($2::text[]))
+), upserted AS (
+    INSERT INTO category_laundry_thresholds (user_id, category, threshold)
+    SELECT u.id, ($2::text[])[n], ($3::int[])[n]
+    FROM u, generate_subscripts($2::text[], 1) AS n
+    ON CONFLICT (user_id, category) DO UPDATE SET threshold = EXCLUDED.threshold
+)
+SELECT count(*) FROM u
+`
+
+type SetCurrentUserLaundryThresholdsParams struct {
+	Threshold          int32    `json:"threshold"`
+	Categories         []string `json:"categories"`
+	CategoryThresholds []int32  `json:"category_thresholds"`
+}
+
+func (q *Queries) SetCurrentUserLaundryThresholds(ctx context.Context, arg SetCurrentUserLaundryThresholdsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setCurrentUserLaundryThresholds, arg.Threshold, arg.Categories, arg.CategoryThresholds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const upsertUserLocation = `-- name: UpsertUserLocation :exec
 INSERT INTO user_settings (user_id, location_name, latitude, longitude)
 VALUES ($1, $2, $3, $4)

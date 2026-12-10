@@ -24,6 +24,7 @@ func TestIntegrationSettingsStore_Location(t *testing.T) {
 	got, err := settings.GetSettings(ownerCtx)
 	require.NoError(t, err)
 	assert.Nil(t, got.Location, "no row yet")
+	assert.Equal(t, ownerID.String()+"@test.com", got.AccountEmail)
 
 	london := service.Location{Name: "London, England, United Kingdom", Latitude: 51.50853, Longitude: -0.12574}
 	require.NoError(t, settings.SetLocation(ownerCtx, ownerID, &london))
@@ -46,4 +47,42 @@ func TestIntegrationSettingsStore_Location(t *testing.T) {
 	got, err = settings.GetSettings(ownerCtx)
 	require.NoError(t, err)
 	assert.Nil(t, got.Location)
+}
+
+func TestIntegrationSettingsStore_LaundryThresholds(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	settings := store.NewSettingsStore(db.New(pool))
+	ownerCtx := authContext(t.Context(), createUser(t, pool))
+	otherCtx := authContext(t.Context(), createUser(t, pool))
+
+	got, err := settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, service.LaundryThresholds{Default: 5, ByCategory: map[string]int{}}, got.Laundry, "defaults")
+
+	saved := service.LaundryThresholds{Default: 12, ByCategory: map[string]int{"Bottoms": 10, "Outerwear": 20}}
+	require.NoError(t, settings.SetLaundryThresholds(ownerCtx, saved))
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, saved, got.Laundry)
+
+	replaced := service.LaundryThresholds{Default: 4, ByCategory: map[string]int{"Bottoms": 8, "Shoes": 25}}
+	require.NoError(t, settings.SetLaundryThresholds(ownerCtx, replaced))
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, replaced, got.Laundry, "updates, adds and drops overrides")
+
+	require.NoError(t, settings.SetLaundryThresholds(ownerCtx, service.LaundryThresholds{Default: 4}))
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.Empty(t, got.Laundry.ByCategory, "clearing every override")
+
+	other, err := settings.GetSettings(otherCtx)
+	require.NoError(t, err)
+	assert.Equal(t, service.LaundryThresholds{Default: 5, ByCategory: map[string]int{}}, other.Laundry, "only the current user is updated")
+
+	require.Error(t, settings.SetLaundryThresholds(ownerCtx, service.LaundryThresholds{Default: 0}), "CHECK on default")
+	require.Error(t, settings.SetLaundryThresholds(ownerCtx, service.LaundryThresholds{Default: 3, ByCategory: map[string]int{"Tops": 0}}), "CHECK on override")
+	require.ErrorIs(t, settings.SetLaundryThresholds(t.Context(), service.LaundryThresholds{Default: 7}), service.ErrNotFound, "no current user")
 }

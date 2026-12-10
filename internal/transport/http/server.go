@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"mime"
 	"net/http"
 	"time"
 
@@ -101,6 +102,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 		}
 	})
 
+	if err := mime.AddExtensionType(".webmanifest", "application/manifest+json"); err != nil {
+		s.logger.Error("failed to register webmanifest mime type", slog.Any("error", err))
+	}
 	s.serveStaticFiles(router)
 	s.registerDebugRoutes(mux)
 
@@ -168,8 +172,10 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	authed.HandleFunc("GET /settings", s.handlers.Settings.ShowSettings)
 	authed.HandleFunc("GET /settings/export", s.handlers.Settings.Export)
+	authed.HandleFunc("POST /account/delete", s.handlers.Settings.DeleteAccount)
 	authed.HandleFunc("PUT /settings/location", s.handlers.Settings.SetLocation)
 	authed.HandleFunc("DELETE /settings/location", s.handlers.Settings.ClearLocation)
+	authed.HandleFunc("PUT /settings/laundry-threshold", s.handlers.Settings.SetLaundryThresholds)
 	authed.HandleFunc("GET /weather/today", s.handlers.Weather.ShowToday)
 	authed.HandleFunc("GET /sharing", s.handlers.Sharing.ShowSharing)
 	authed.HandleFunc("POST /sharing/links", s.handlers.Sharing.CreateLink)

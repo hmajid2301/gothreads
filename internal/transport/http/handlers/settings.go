@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
@@ -24,20 +26,40 @@ type SettingsService interface {
 	GetSettings(ctx context.Context) (service.Settings, error)
 	SetLocation(ctx context.Context, userID uuid.UUID, query string) (service.Location, error)
 	ClearLocation(ctx context.Context, userID uuid.UUID) error
+	SetLaundryThresholds(ctx context.Context, thresholds service.LaundryThresholds) error
 }
 
 type AccountExporter interface {
 	Export(ctx context.Context) (service.Export, error)
 }
 
+type AccountDeleter interface {
+	Delete(ctx context.Context, confirm string) (uuid.UUID, error)
+}
+
+type SessionEnder interface {
+	EndSession(w http.ResponseWriter, r *http.Request) string
+}
+
+type deleteAccountRequest struct {
+	Confirm string `json:"confirm" validate:"required,max=320"`
+}
+
 type setLocationRequest struct {
 	Location string `json:"location" validate:"required,max=100"`
+}
+
+type setLaundryThresholdsRequest struct {
+	Threshold  string            `json:"laundry_threshold" validate:"required,number"`
+	ByCategory map[string]string `json:"by_category" validate:"dive,omitempty,number"`
 }
 
 type SettingsHandler struct {
 	logger   *slog.Logger
 	settings SettingsService
 	exporter AccountExporter
+	deleter  AccountDeleter
+	sessions SessionEnder
 	validate *validator.Validate
 }
 
@@ -45,10 +67,53 @@ type NewSettingsHandlerInput struct {
 	Logger   *slog.Logger
 	Settings SettingsService
 	Exporter AccountExporter
+	Deleter  AccountDeleter
+	Sessions SessionEnder
 }
 
 func NewSettingsHandler(input NewSettingsHandlerInput) *SettingsHandler {
-	return &SettingsHandler{logger: input.Logger, settings: input.Settings, exporter: input.Exporter, validate: validator.New()}
+	return &SettingsHandler{
+		logger:   input.Logger,
+		settings: input.Settings,
+		exporter: input.Exporter,
+		deleter:  input.Deleter,
+		sessions: input.Sessions,
+		validate: validator.New(),
+	}
+}
+
+func (h *SettingsHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var req deleteAccountRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var errs validator.ValidationErrors
+		if errors.As(err, &errs) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
+		return
+	}
+
+	userID, err := h.deleter.Delete(ctx, req.Confirm)
+	if err != nil {
+		if errors.Is(err, service.ErrConfirmMismatch) {
+			response.ErrorWithToast(w, r, http.StatusUnprocessableEntity, "That doesn't match. Your account was not deleted.")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to delete account", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Couldn't delete your account. Try again later.")
+		return
+	}
+
+	h.logger.InfoContext(ctx, "account deleted", slog.String("user_id", userID.String()))
+	w.Header().Set("HX-Redirect", h.sessions.EndSession(w, r))
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *SettingsHandler) Export(w http.ResponseWriter, r *http.Request) {
@@ -134,4 +199,73 @@ func (h *SettingsHandler) ClearLocation(w http.ResponseWriter, r *http.Request) 
 		pages.WeatherLocation(nil),
 		components.Toast("Location cleared", components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+func (h *SettingsHandler) SetLaundryThresholds(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var fields map[string]string
+	if err := json.NewDecoder(r.Body).Decode(&fields); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	req := setLaundryThresholdsRequest{Threshold: fields["laundry_threshold"], ByCategory: map[string]string{}}
+	for _, category := range service.ItemCategories {
+		req.ByCategory[category] = strings.TrimSpace(fields[categoryThresholdField(category)])
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var errs validator.ValidationErrors
+		if errors.As(err, &errs) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
+		return
+	}
+
+	thresholds, problem := parseLaundryThresholds(req)
+	if problem != "" {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, problem)
+		return
+	}
+
+	if err := h.settings.SetLaundryThresholds(ctx, thresholds); err != nil {
+		h.logger.ErrorContext(ctx, "failed to set laundry thresholds", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save laundry thresholds")
+		return
+	}
+
+	templ.Handler(templ.Join(
+		pages.LaundryThresholdForm(thresholds),
+		components.Toast("Laundry thresholds saved", components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func categoryThresholdField(category string) string {
+	return fmt.Sprintf("laundry_threshold_%s", strings.ToLower(category))
+}
+
+func parseLaundryThresholds(req setLaundryThresholdsRequest) (service.LaundryThresholds, string) {
+	def, ok := parseThreshold(req.Threshold)
+	if !ok {
+		return service.LaundryThresholds{}, fmt.Sprintf("Wears per wash must be between %d and %d", service.MinLaundryThreshold, service.MaxLaundryThreshold)
+	}
+	thresholds := service.LaundryThresholds{Default: def, ByCategory: map[string]int{}}
+	for _, category := range service.ItemCategories {
+		raw := req.ByCategory[category]
+		if raw == "" {
+			continue
+		}
+		n, ok := parseThreshold(raw)
+		if !ok {
+			return service.LaundryThresholds{}, fmt.Sprintf("%s must be between %d and %d wears", category, service.MinLaundryThreshold, service.MaxLaundryThreshold)
+		}
+		thresholds.ByCategory[category] = n
+	}
+	return thresholds, ""
+}
+
+func parseThreshold(raw string) (int, bool) {
+	n, err := strconv.Atoi(raw)
+	return n, err == nil && n >= service.MinLaundryThreshold && n <= service.MaxLaundryThreshold
 }

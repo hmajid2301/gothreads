@@ -11,6 +11,18 @@ import (
 
 var ErrLocationNotFound = errors.New("location not found")
 
+const (
+	MinLaundryThreshold = 1
+	MaxLaundryThreshold = 30
+)
+
+var ItemCategories = []string{"Tops", "Bottoms", "Shoes", "Outerwear", "Accessories", "Dresses"}
+
+type LaundryThresholds struct {
+	Default    int
+	ByCategory map[string]int
+}
+
 type Location struct {
 	Name      string
 	Latitude  float64
@@ -18,12 +30,22 @@ type Location struct {
 }
 
 type Settings struct {
-	Location *Location
+	Location         *Location
+	AccountEmail string
+	Laundry      LaundryThresholds
+}
+
+func (s Settings) DeleteConfirmPhrase() string {
+	if s.AccountEmail == "" {
+		return AccountDeleteConfirmNoEmail
+	}
+	return s.AccountEmail
 }
 
 type SettingsStore interface {
 	GetSettings(ctx context.Context) (Settings, error)
 	SetLocation(ctx context.Context, userID uuid.UUID, loc *Location) error
+	SetLaundryThresholds(ctx context.Context, thresholds LaundryThresholds) error
 }
 
 type Geocoder interface {
@@ -64,6 +86,13 @@ func (s *SettingsService) SetLocation(ctx context.Context, userID uuid.UUID, que
 func (s *SettingsService) ClearLocation(ctx context.Context, userID uuid.UUID) error {
 	if err := s.store.SetLocation(ctx, userID, nil); err != nil {
 		return fmt.Errorf("failed to clear location: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsService) SetLaundryThresholds(ctx context.Context, thresholds LaundryThresholds) error {
+	if err := s.store.SetLaundryThresholds(ctx, thresholds); err != nil {
+		return fmt.Errorf("failed to set laundry thresholds: %w", err)
 	}
 	return nil
 }

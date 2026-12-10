@@ -376,11 +376,12 @@ func CompletedUploadItemOOB(upload service.ItemUpload) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			templ_7745c5c3_Err = ItemThumb(ItemThumbData{
-				ID:       upload.CreatedItem.ID.String(),
-				Name:     upload.CreatedItem.Name,
-				Category: upload.CreatedItem.Category,
-				Brand:    upload.CreatedItem.Brand,
-				ImageURL: upload.CreatedItem.ImageURL,
+				ID:        upload.CreatedItem.ID.String(),
+				Name:      upload.CreatedItem.Name,
+				Category:  upload.CreatedItem.Category,
+				Brand:     upload.CreatedItem.Brand,
+				ImageURL:  upload.CreatedItem.ImageURL,
+				QuickWear: true,
 			}, 0).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

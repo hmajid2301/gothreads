@@ -27,8 +27,9 @@ type ExportUser struct {
 }
 
 type ExportSettings struct {
-	LaundryThreshold int             `json:"laundry_threshold"`
-	Location         *ExportLocation `json:"location"`
+	LaundryThreshold          int             `json:"laundry_threshold"`
+	CategoryLaundryThresholds map[string]int  `json:"category_laundry_thresholds"`
+	Location                  *ExportLocation `json:"location"`
 }
 
 type ExportLocation struct {

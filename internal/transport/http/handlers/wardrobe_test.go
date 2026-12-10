@@ -271,14 +271,14 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 	}{
 		{
 			name: "closet hides archived and links to them", url: "/wardrobe", archived: archived,
-			want:        []string{"Active Tee", "My closet", `href="/wardrobe?archived=1"`, "Show archived (1)", "60.00"},
+			want:        []string{"Active Tee", "My closet", `href="/wardrobe?archived=1"`, "Show archived (1)", "60.00", `hx-post="/items/` + active[0].ID.String() + `/wear?view=card"`},
 			gridMissing: []string{"Old Coat"},
 		},
 		{
 			name: "archived view lists only archived", url: "/wardrobe?archived=1", archived: archived,
 			want:        []string{"Old Coat", "Archived", `href="/wardrobe"`, `aria-current="page"`, "60.00"},
 			missing:     []string{"My closet"},
-			gridMissing: []string{"Active Tee"},
+			gridMissing: []string{"Active Tee", "Wore it today"},
 		},
 		{
 			name: "no archived items hides the chip", url: "/wardrobe",

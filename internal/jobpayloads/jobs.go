@@ -101,3 +101,7 @@ func MarshalOutfitRateState(payload OutfitRateState) ([]byte, error) {
 type WardrobeAnalyzeJob struct {
 	JobID uuid.UUID `json:"job_id"`
 }
+
+type AccountPurgeStorageJob struct {
+	UserID uuid.UUID `json:"user_id"`
+}

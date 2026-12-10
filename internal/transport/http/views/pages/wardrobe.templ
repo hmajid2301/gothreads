@@ -50,9 +50,14 @@ templ Wardrobe(view WardrobeView) {
 						}
 					</span>
 				</div>
-				<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden cursor-pointer items-center justify-center gap-2 border-3 px-6 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:inline-flex">
-					+ Add Item
-				</button>
+				<div class="flex items-center gap-3">
+					<a href="/items/from-link" class="rounded-btn bg-card text-text border-border shadow-btn hover:shadow-btn-hover hidden cursor-pointer items-center gap-2 border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 md:inline-flex">
+						🔗 Add from link
+					</a>
+					<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden cursor-pointer items-center justify-center gap-2 border-3 px-6 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:inline-flex">
+						+ Add Item
+					</button>
+				</div>
 			</header>
 			if stats.TotalItems > 0 {
 				@WardrobeStats(stats)

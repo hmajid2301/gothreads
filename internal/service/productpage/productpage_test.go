@@ -133,3 +133,63 @@ func TestUnitClient_ScrapeRejects(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitClient_ScrapeExtractsRichFields(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<head>
+			<meta property="og:title" content="Navy Chinos">
+			<meta property="og:description" content="Slim-fit navy chinos.">
+			<meta property="og:image" content="https://cdn.example.com/chinos.jpg">
+			<script type="application/ld+json">{"@type":"Product","name":"Chinos","color":"Navy","material":["Cotton","Elastane"],"image":["https://cdn.example.com/chinos.jpg","https://cdn.example.com/chinos-2.jpg"]}</script>
+		</head>`))
+	}))
+	t.Cleanup(srv.Close)
+
+	client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+	got, err := client.Scrape(t.Context(), srv.URL+"/p/1")
+	require.NoError(t, err)
+	assert.Equal(t, service.ProductDetails{
+		Title:       "Chinos",
+		Description: "Slim-fit navy chinos.",
+		Color:       "Navy",
+		Material:    "Cotton, Elastane",
+		ImageURLs:   []string{"https://cdn.example.com/chinos.jpg", "https://cdn.example.com/chinos-2.jpg"},
+	}, got)
+}
+
+func TestUnitClient_ScrapePageIncludesText(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`<title> Wool Overcoat </title><meta property="product:brand" content="Cos">`))
+	}))
+	t.Cleanup(srv.Close)
+
+	client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+	page, err := client.ScrapePage(t.Context(), srv.URL+"/p/1")
+	require.NoError(t, err)
+	assert.Equal(t, "Wool Overcoat", page.Details.Title)
+	assert.Equal(t, "Cos", page.Details.Brand)
+	assert.Contains(t, page.Text, "Title: Wool Overcoat")
+	assert.Contains(t, page.Text, "Brand: Cos")
+}
+
+func TestUnitClient_FetchImage(t *testing.T) {
+	t.Parallel()
+
+	png := []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(png)
+	}))
+	t.Cleanup(srv.Close)
+
+	client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+	data, ct, err := client.FetchImage(t.Context(), srv.URL+"/img.png")
+	require.NoError(t, err)
+	assert.Equal(t, png, data)
+	assert.Equal(t, "image/png", ct)
+}

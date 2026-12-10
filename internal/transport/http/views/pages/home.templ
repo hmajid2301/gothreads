@@ -20,6 +20,7 @@ templ Home(itemCount, outfitCount int, recentItems []components.ItemThumbData) {
 		@components.SectionLabel("Quick Actions")
 		<div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
 			@quickAction("/wardrobe", "📷", "Upload Item", "Snap a photo of something new")
+			@quickAction("/items/from-link", "🔗", "Add from link", "Paste a shop link to import it")
 		</div>
 		@components.SectionLabel("Recent Items")
 		if len(recentItems) == 0 {

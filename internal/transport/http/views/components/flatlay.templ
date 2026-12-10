@@ -1,0 +1,63 @@
+package components
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
+
+templ FlatLayThumb(items []service.Item, cover string, max int, compact bool) {
+	if cover != "" {
+		<img src={ cover } alt="" class={ flatLayCoverClasses(compact) }/>
+		return
+	}
+	if len(items) == 0 {
+		<div class="border-border bg-surface text-muted flex items-center justify-center rounded-lg border-2 border-dashed">{ CategoryEmoji("Tops") }</div>
+		return
+	}
+	<div class="flex flex-col items-center">
+		{{ shown := items }}
+		if max > 0 && len(items) > max {
+			{{ shown = items[:max] }}
+		}
+		for i, item := range shown {
+			<div class={ templ.KV("-mt-3", i > 0 && compact), templ.KV("-mt-4", i > 0 && !compact) }>
+				@flatLayTile(item, compact)
+			</div>
+		}
+		if max > 0 && len(items) > max {
+			<span class="text-muted -mt-2 text-2xs font-semibold">{ fmt.Sprintf("+%d", len(items)-max) }</span>
+		}
+	</div>
+}
+
+templ flatLayTile(item service.Item, compact bool) {
+	if item.ImageURL != "" {
+		<img
+			src={ item.ImageURL }
+			alt={ item.Name }
+			class={
+				"border-border bg-card object-cover shadow-sm",
+				templ.KV("h-11 w-11 rounded-lg border-2", !compact),
+				templ.KV("h-8 w-8 rounded-md border-2", compact),
+			}
+		/>
+	} else {
+		<div
+			class={
+				"border-border bg-surface flex items-center justify-center shadow-sm",
+				templ.KV("h-11 w-11 rounded-lg border-2 text-xl", !compact),
+				templ.KV("h-8 w-8 rounded-md border-2 text-base", compact),
+			}
+		>
+			{ CategoryEmoji(item.Category) }
+		</div>
+	}
+}
+
+func flatLayCoverClasses(compact bool) string {
+	if compact {
+		return "border-border bg-card h-14 w-14 rounded-lg border-2 object-cover shadow-sm"
+	}
+	return "border-border bg-card h-24 w-24 rounded-xl border-2 object-cover shadow-sm"
+}

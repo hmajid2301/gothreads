@@ -4,7 +4,11 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"io"
+	"log/slog"
 	"net/http"
+
+	"gothreads/internal/transport/http/response"
 )
 
 const (
@@ -35,4 +39,48 @@ func validateImageDimensions(data []byte) error {
 		return fmt.Errorf("failed to validate image dimensions: image too large: %dx%d (max %d pixels)", cfg.Width, cfg.Height, maxPixels)
 	}
 	return nil
+}
+
+func readImageUpload(logger *slog.Logger, w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	ctx := r.Context()
+	if err := parseMultipartForm(r); err != nil {
+		logger.ErrorContext(ctx, "failed to parse multipart form", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
+		return nil, false
+	}
+
+	file, _, err := r.FormFile("image")
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Photo is required")
+		return nil, false
+	}
+	defer func() { _ = file.Close() }()
+
+	imageData, err := io.ReadAll(io.LimitReader(file, maxImageSize+1))
+	if err != nil {
+		logger.ErrorContext(ctx, "failed to read photo", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid photo")
+		return nil, false
+	}
+	if len(imageData) == 0 {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Photo is required")
+		return nil, false
+	}
+	if len(imageData) > maxImageSize {
+		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
+		return nil, false
+	}
+	if len(imageData) < 512 {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "File too small to validate")
+		return nil, false
+	}
+	if err := validateImageType(imageData); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Unsupported image type")
+		return nil, false
+	}
+	if err := validateImageDimensions(imageData); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Image too large")
+		return nil, false
+	}
+	return imageData, true
 }

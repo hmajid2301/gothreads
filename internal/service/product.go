@@ -14,7 +14,7 @@ type ProductDetails struct {
 	Description string
 	Category    string
 	Color       string
-	Material    string
+	Materials   []Material
 	ImageURLs   []string
 }
 
@@ -39,6 +39,6 @@ type CreateItemFromLinkInput struct {
 	Category   string
 	Brand      string
 	Color      string
-	Material   string
+	Materials  []Material
 	Price      *Money
 }

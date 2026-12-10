@@ -29,17 +29,17 @@ func TestUnitProductImportService_Preview(t *testing.T) {
 	}{
 		{
 			name:    "complete page skips ai",
-			details: service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Material: "Cotton"},
+			details: service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Materials: []service.Material{{Name: "Cotton"}}},
 			text:    "Title: Chinos",
-			want:    service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Material: "Cotton"},
+			want:    service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Materials: []service.Material{{Name: "Cotton"}}},
 		},
 		{
 			name:    "ai fills the gaps",
 			details: service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis"},
 			text:    "Title: Chinos\nBrand: Mr Marvis",
-			extract: ai.ProductExtract{Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Material: "Cotton"},
+			extract: ai.ProductExtract{Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Materials: []ai.ProductMaterial{{Name: "Cotton"}}},
 			wantAI:  true,
-			want:    service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Material: "Cotton"},
+			want:    service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Materials: []service.Material{{Name: "Cotton"}}},
 		},
 		{
 			name:       "ai failure keeps deterministic",
@@ -91,7 +91,7 @@ func TestUnitProductImportService_Create(t *testing.T) {
 		Category:    "Bottoms",
 		Brand:       "Mr Marvis",
 		Color:       "Navy",
-		Material:    "Cotton",
+		Materials:   []service.Material{{Name: "Cotton"}},
 		Price:       &service.Money{Minor: 8990, Currency: "EUR"},
 	}
 
@@ -107,7 +107,7 @@ func TestUnitProductImportService_Create(t *testing.T) {
 	}), "image/png").Return(nil)
 	items.EXPECT().CreateItem(mock.Anything, userID, mock.MatchedBy(func(in service.CreateItemInput) bool {
 		return in.Name == "Chinos" && in.Category == "Bottoms" && in.Brand == "Mr Marvis" &&
-			in.Color == "Navy" && in.Material == "Cotton" && in.SourceURL == "https://shop.example/p/1" &&
+			in.Color == "Navy" && len(in.Materials) == 1 && in.Materials[0].Name == "Cotton" && in.SourceURL == "https://shop.example/p/1" &&
 			in.ImageURL != ""
 	})).Return(created, nil)
 

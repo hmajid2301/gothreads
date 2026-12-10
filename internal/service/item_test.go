@@ -256,11 +256,11 @@ func TestUnitItemService_UpdateItemAccessoryType(t *testing.T) {
 
 			svc, store, _, _, _, _, _ := newTestItemService(t)
 			store.EXPECT().UpdateItem(mock.Anything, itemID, service.UpdateItemInput{
-				Name: "Thing", Category: tt.category, AccessoryType: tt.wantType, Material: "Steel",
+				Name: "Thing", Category: tt.category, AccessoryType: tt.wantType, Materials: []service.Material{{Name: "Steel"}},
 			}).Return(service.Item{ID: itemID}, nil)
 
 			_, err := svc.UpdateItem(t.Context(), itemID, service.UpdateItemInput{
-				Name: "Thing", Category: tt.category, AccessoryType: "Watch", Material: "Steel",
+				Name: "Thing", Category: tt.category, AccessoryType: "Watch", Materials: []service.Material{{Name: "Steel"}},
 			})
 			require.NoError(t, err)
 		})
@@ -901,7 +901,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	override := 6
 	src := service.Item{
 		ID: itemID, Name: "Tote", Description: "Canvas", Category: "Accessories", Brand: "B", Color: "Red", Size: "M",
-		ImageURL: "/images/" + srcKey, Price: price, SourceURL: "https://shop.test/tote", AccessoryType: "Bag", Material: "Canvas",
+		ImageURL: "/images/" + srcKey, Price: price, SourceURL: "https://shop.test/tote", AccessoryType: "Bag", Materials: []service.Material{{Name: "Canvas"}},
 		WashingDetails: "Hand wash", AcquiredOn: &acquired, WearCount: 7, Archived: true, LaundryThreshold: &override,
 	}
 	isCopyKey := mock.MatchedBy(func(key string) bool {
@@ -911,7 +911,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 		return mock.MatchedBy(func(in service.CreateItemInput) bool {
 			return in.Name == "Tote (copy)" && in.Description == "Canvas" && in.Category == "Accessories" &&
 				in.Brand == "B" && in.Color == "Red" && in.Size == "M" && in.Price == price &&
-				in.SourceURL == "https://shop.test/tote" && in.AccessoryType == "Bag" && in.Material == "Canvas" &&
+				in.SourceURL == "https://shop.test/tote" && in.AccessoryType == "Bag" && len(in.Materials) == 1 && in.Materials[0].Name == "Canvas" &&
 				in.WashingDetails == "Hand wash" && in.LaundryThreshold != nil && *in.LaundryThreshold == 6 &&
 				(imageURL == "" && in.ImageURL == "" || imageURL == "copy" && strings.HasPrefix(in.ImageURL, "/images/items/") && in.ImageURL != src.ImageURL)
 		})

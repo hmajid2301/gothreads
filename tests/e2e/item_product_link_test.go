@@ -61,7 +61,7 @@ const productPageMocks = `
       Content-Type: text/html; charset=utf-8
     body: >
       <html><head><title>Oxford Shirt | Shop</title>
-      <script type="application/ld+json">{"@type":"Product","name":"Oxford Shirt","brand":{"name":"Uniqlo"},"offers":{"price":"29.90","priceCurrency":"EUR"}}</script>
+      <script type="application/ld+json">{"@type":"Product","name":"Oxford Shirt","brand":{"name":"Uniqlo"},"material":"98% cotton, 2% elastane","offers":{"price":"29.90","priceCurrency":"EUR"}}</script>
       </head><body></body></html>
 - request:
     method: GET

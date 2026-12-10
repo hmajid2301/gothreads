@@ -106,11 +106,11 @@ func TestIntegrationItemStore_CreateItemKeepsAccessoryFields(t *testing.T) {
 	ctx := authContext(t.Context(), userID)
 
 	got, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{
-		Name: "Belt (copy)", Category: "Accessories", AccessoryType: "Belt", Material: "Leather",
+		Name: "Belt (copy)", Category: "Accessories", AccessoryType: "Belt", Materials: []service.Material{{Name: "Leather"}},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "Belt", got.AccessoryType)
-	assert.Equal(t, "Leather", got.Material)
+	assert.Equal(t, []service.Material{{Name: "Leather"}}, got.Materials)
 	assert.Zero(t, got.WearCount)
 	assert.False(t, got.Archived)
 }

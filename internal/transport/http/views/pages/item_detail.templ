@@ -174,10 +174,14 @@ templ itemExtraFacts(item service.Item) {
 			<p class="mt-1 text-lg font-bold">{ item.AccessoryType }</p>
 		</div>
 	}
-	if item.Material != "" {
+	if len(item.Materials) > 0 {
 		<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
 			<p class="text-muted text-xs font-semibold tracking-wider uppercase">Material</p>
-			<p class="mt-1 text-lg font-bold">{ item.Material }</p>
+			<ul class="mt-1 flex flex-col gap-0.5">
+				for _, m := range item.Materials {
+					<li class="text-lg font-bold">{ m.String() }</li>
+				}
+			</ul>
 		</div>
 	}
 	if item.AcquiredOn != nil {

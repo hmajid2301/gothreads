@@ -69,6 +69,11 @@ func (s *ProductImportService) Create(ctx context.Context, userID uuid.UUID, inp
 	if input.Name == "" || input.Category == "" {
 		return Item{}, ErrInvalidItem
 	}
+	materials, err := NormalizeMaterials(input.Materials)
+	if err != nil {
+		return Item{}, err
+	}
+	input.Materials = materials
 
 	imageURL := ""
 	if input.ImageURL != "" {
@@ -98,7 +103,7 @@ func (s *ProductImportService) Create(ctx context.Context, userID uuid.UUID, inp
 		ImageURL:    imageURL,
 		Price:       input.Price,
 		SourceURL:   input.SourceURL,
-		Material:    input.Material,
+		Materials:   input.Materials,
 	})
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to create item: %w", err)
@@ -106,8 +111,16 @@ func (s *ProductImportService) Create(ctx context.Context, userID uuid.UUID, inp
 	return item, nil
 }
 
+func (s *ProductImportService) ListMaterialSuggestions(ctx context.Context) ([]string, error) {
+	used, err := s.items.ListMaterialNames(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list material names: %w", err)
+	}
+	return mergeMaterialNames(CommonMaterials, used), nil
+}
+
 func detailsComplete(d ProductDetails) bool {
-	return d.Title != "" && d.Brand != "" && d.Category != "" && d.Color != "" && d.Description != "" && d.Material != ""
+	return d.Title != "" && d.Brand != "" && d.Category != "" && d.Color != "" && d.Description != "" && len(d.Materials) > 0
 }
 
 func mergeProductExtract(d *ProductDetails, e ai.ProductExtract) {
@@ -126,7 +139,11 @@ func mergeProductExtract(d *ProductDetails, e ai.ProductExtract) {
 	if d.Description == "" && e.Description != "" {
 		d.Description = e.Description
 	}
-	if d.Material == "" && e.Material != "" {
-		d.Material = e.Material
+	if len(d.Materials) == 0 && len(e.Materials) > 0 {
+		materials := make([]Material, len(e.Materials))
+		for i, m := range e.Materials {
+			materials[i] = Material{Name: m.Name, Percent: m.Percent}
+		}
+		d.Materials = SanitizeMaterials(materials)
 	}
 }

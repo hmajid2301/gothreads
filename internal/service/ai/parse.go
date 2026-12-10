@@ -327,7 +327,14 @@ func parseProductExtract(response string) ProductExtract {
 	raw.Category = strings.TrimSpace(raw.Category)
 	raw.Color = strings.TrimSpace(raw.Color)
 	raw.Description = strings.TrimSpace(raw.Description)
-	raw.Material = strings.TrimSpace(raw.Material)
+	materials := raw.Materials[:0]
+	for _, m := range raw.Materials {
+		m.Name = strings.TrimSpace(m.Name)
+		if m.Name != "" {
+			materials = append(materials, m)
+		}
+	}
+	raw.Materials = materials
 	return raw
 }
 

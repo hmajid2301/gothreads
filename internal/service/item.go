@@ -27,6 +27,7 @@ type ItemStore interface {
 	ListArchivedItems(ctx context.Context) ([]Item, error)
 	SearchItems(ctx context.Context, filter ItemFilter) ([]Item, error)
 	ListItemFilterValues(ctx context.Context) (ItemFilterValues, error)
+	ListMaterialNames(ctx context.Context) ([]string, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error)
 	SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error)
@@ -109,7 +110,7 @@ type Item struct {
 	Price       *Money
 	SourceURL   string
 	AccessoryType string
-	Material      string
+	Materials     []Material
 	WashingDetails string
 	AcquiredOn     *time.Time
 	LaundryThreshold *int
@@ -220,7 +221,7 @@ type CreateItemInput struct {
 	Price       *Money
 	SourceURL   string
 	AccessoryType string
-	Material      string
+	Materials     []Material
 	WashingDetails string
 	LaundryThreshold *int
 }
@@ -229,6 +230,11 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 	if input.Name == "" || input.Category == "" {
 		return Item{}, ErrInvalidItem
 	}
+	materials, err := NormalizeMaterials(input.Materials)
+	if err != nil {
+		return Item{}, err
+	}
+	input.Materials = materials
 
 	item, err := s.store.CreateItem(ctx, userID, input)
 	if err != nil {
@@ -323,7 +329,7 @@ type UpdateItemInput struct {
 	Price         *Money
 	SourceURL     string
 	AccessoryType string
-	Material      string
+	Materials     []Material
 	WashingDetails string
 	AcquiredOn     *time.Time
 	LaundryThreshold *int
@@ -333,6 +339,11 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 	if input.Category != "Accessories" {
 		input.AccessoryType = ""
 	}
+	materials, err := NormalizeMaterials(input.Materials)
+	if err != nil {
+		return Item{}, err
+	}
+	input.Materials = materials
 	item, err := s.store.UpdateItem(ctx, itemID, input)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -403,7 +414,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		Price:         src.Price,
 		SourceURL:     src.SourceURL,
 		AccessoryType: src.AccessoryType,
-		Material:      src.Material,
+		Materials:     src.Materials,
 		WashingDetails: src.WashingDetails,
 		LaundryThreshold: src.LaundryThreshold,
 	})

@@ -52,7 +52,7 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 		},
 		{
 			name: "edit form prefills care and acquired",
-			page: pages.EditItem(service.Item{ID: itemID, Name: "Tee", WashingDetails: "Hand wash only", AcquiredOn: &acquired}, false),
+			page: pages.EditItem(service.Item{ID: itemID, Name: "Tee", WashingDetails: "Hand wash only", AcquiredOn: &acquired}, false, nil),
 			want: []string{`name="acquired_on"`, `value="2024-03-15"`, `name="washing_details"`, "Hand wash only"},
 		},
 		{

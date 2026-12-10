@@ -53,7 +53,6 @@ func parse(r io.Reader) (service.ProductDetails, string, error) {
 	d.Brand = strings.TrimSpace(d.Brand)
 	d.Description = strings.TrimSpace(d.Description)
 	d.Color = strings.TrimSpace(d.Color)
-	d.Material = strings.TrimSpace(d.Material)
 	d.ImageURLs = cleanImageURLs(d.ImageURLs)
 	return d, summary(p, d), nil
 }
@@ -103,8 +102,8 @@ func summary(p page, d service.ProductDetails) string {
 	if d.Color != "" {
 		fmt.Fprintf(&b, "Colour: %s\n", d.Color)
 	}
-	if d.Material != "" {
-		fmt.Fprintf(&b, "Material: %s\n", d.Material)
+	if len(d.Materials) > 0 {
+		fmt.Fprintf(&b, "Material: %s\n", service.FormatMaterials(d.Materials))
 	}
 	for _, u := range d.ImageURLs {
 		fmt.Fprintf(&b, "Image: %s\n", u)
@@ -205,7 +204,7 @@ func fromJSONLD(product map[string]any) service.ProductDetails {
 		Title:       str(product["name"]),
 		Description: str(product["description"]),
 		Color:       str(product["color"]),
-		Material:    strings.Join(strList(product["material"]), ", "),
+		Materials:   service.ParseMaterials(strings.Join(strList(product["material"]), ", ")),
 		ImageURLs:   imageURLsFromJSONLD(product["image"]),
 	}
 

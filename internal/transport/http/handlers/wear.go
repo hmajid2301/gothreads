@@ -89,10 +89,18 @@ func (h *WearHandler) LogWear(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html")
 	w.Header().Set("HX-Trigger", wearChanged)
+	toast := components.Toast(fmt.Sprintf("Logged wear #%d", event.WearCount), components.ToastSuccess)
+	if r.URL.Query().Get("view") == "card" {
+		templ.Handler(templ.Join(
+			components.WearSticker(itemID.String(), event.Laundry.WearsSinceWash, event.Laundry.Threshold, true),
+			toast,
+		)).ServeHTTP(w, r)
+		return
+	}
 	templ.Handler(templ.Join(
 		pages.WearCount(event.WearCount, event.Price, true),
 		pages.LaundryStatus(itemID.String(), event.Laundry, true),
-		components.Toast(fmt.Sprintf("Logged wear #%d", event.WearCount), components.ToastSuccess),
+		toast,
 	)).ServeHTTP(w, r)
 }
 

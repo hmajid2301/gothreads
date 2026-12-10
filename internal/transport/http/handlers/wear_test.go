@@ -31,9 +31,10 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 		name       string
 		itemID     string
 		body       string
-		setupMock  func(*mocks.MockWearService)
-		wantStatus int
-		wantInBody []string
+		setupMock     func(*mocks.MockWearService)
+		wantStatus    int
+		wantInBody    []string
+		wantNotInBody []string
 	}{
 		{
 			name:   "logs wear and swaps count",
@@ -44,6 +45,17 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{`id="wear-count"`, `hx-swap-oob="true"`, "3 times", "10.00 GBP / wear", `id="laundry-status"`, "Laundry time", "Mark washed", "Logged wear #3", "toast-container"},
+		},
+		{
+			name:   "card view swaps the card sticker",
+			itemID: itemID.String() + "?view=card",
+			body:   `{"worn_on":"` + today + `"}`,
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 7, Laundry: service.Laundry{WearsSinceWash: 2, Threshold: 5}}, nil)
+			},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{`id="wear-sticker-` + itemID.String() + `"`, `hx-swap-oob="true"`, "2/5", "Logged wear #7"},
+			wantNotInBody: []string{`id="wear-count"`, `id="laundry-status"`},
 		},
 		{
 			name:   "item not found",
@@ -88,8 +100,9 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			}
 			handler := handlers.NewWearHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
 
-			req := authedRequest(t, http.MethodPost, "/items/"+tt.itemID+"/wear", strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
-			req.SetPathValue("id", tt.itemID)
+			id, query, _ := strings.Cut(tt.itemID, "?")
+			req := authedRequest(t, http.MethodPost, "/items/"+id+"/wear?"+query, strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", id)
 			req.Header.Set("Content-Type", "application/json")
 			w := httptest.NewRecorder()
 
@@ -101,6 +114,9 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			}
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNotInBody {
+				assert.NotContains(t, w.Body.String(), s)
 			}
 		})
 	}

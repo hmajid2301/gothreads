@@ -217,7 +217,7 @@ func Wardrobe(view WardrobeView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			for i, item := range items {
-				templ_7745c5c3_Err = components.ItemThumb(components.ThumbFromItem(item), i).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = components.ItemThumb(wardrobeThumb(item, !view.ShowArchived), i).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -647,6 +647,12 @@ func filterChip(value, label string) templ.Component {
 		}
 		return nil
 	})
+}
+
+func wardrobeThumb(item service.Item, quickWear bool) components.ItemThumbData {
+	d := components.ThumbFromItem(item)
+	d.QuickWear = quickWear
+	return d
 }
 
 var _ = templruntime.GeneratedTemplate

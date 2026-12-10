@@ -94,7 +94,7 @@ templ Wardrobe(view WardrobeView) {
 				</div>
 				<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 					for i, item := range items {
-						@components.ItemThumb(components.ThumbFromItem(item), i)
+						@components.ItemThumb(wardrobeThumb(item, !view.ShowArchived), i)
 					}
 				</div>
 			</div>
@@ -303,4 +303,10 @@ templ filterChip(value, label string) {
 	>
 		{ label }
 	</button>
+}
+
+func wardrobeThumb(item service.Item, quickWear bool) components.ItemThumbData {
+	d := components.ThumbFromItem(item)
+	d.QuickWear = quickWear
+	return d
 }

@@ -1,6 +1,10 @@
 package components
 
-import "gothreads/internal/service"
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
 
 type ItemThumbData struct {
 	ID               string
@@ -12,6 +16,7 @@ type ItemThumbData struct {
 	ImageURL         string
 	WearsSinceWash   int
 	LaundryThreshold int
+	QuickWear        bool
 }
 
 func ThumbFromItem(item service.Item) ItemThumbData {
@@ -28,53 +33,83 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 }
 
 templ ItemThumb(item ItemThumbData, index int) {
-	<a
-		href={ templ.SafeURL(item.href()) }
+	<div
 		data-category={ item.Category }
 		x-show="typeof filter === 'undefined' || filter === 'all' || filter === $el.dataset.category"
 		x-cloak
-		class="group rounded-card border-border bg-card shadow-card hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1"
+		class="group relative"
 	>
-		<div class="border-border bg-surface relative aspect-3/4 w-full overflow-hidden border-b-3">
-			if item.ImageURL != "" {
-				<img
-					src={ item.ImageURL }
-					alt={ item.Name }
-					loading="lazy"
-					class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-				/>
-			} else {
-				<div class="flex h-full w-full flex-col items-center justify-center gap-2">
-					<span class="text-5xl transition-transform duration-300 group-hover:scale-110">
-						{ CategoryEmoji(item.Category) }
-					</span>
-					<span class="text-muted text-xs">No photo yet</span>
-				</div>
-			}
-			if item.LaundryThreshold > 0 && item.WearsSinceWash > 0 {
-				<div class="absolute top-2.5 right-2.5 -rotate-6">
-					if item.WearsSinceWash >= item.LaundryThreshold {
-						<span class="text-2xs border-border bg-accent text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">
-							wash me!
+		<a
+			href={ templ.SafeURL(item.href()) }
+			class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1"
+		>
+			<div class="border-border bg-surface relative aspect-3/4 w-full overflow-hidden border-b-3">
+				if item.ImageURL != "" {
+					<img
+						src={ item.ImageURL }
+						alt={ item.Name }
+						loading="lazy"
+						class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+					/>
+				} else {
+					<div class="flex h-full w-full flex-col items-center justify-center gap-2">
+						<span class="text-5xl transition-transform duration-300 group-hover:scale-110">
+							{ CategoryEmoji(item.Category) }
 						</span>
-					} else {
-						<span class="text-2xs border-border bg-card text-text inline-flex items-center rounded-full border-2 px-2 py-0.5 font-semibold shadow-sm">
-							{ countFmt(item.WearsSinceWash) }/{ countFmt(item.LaundryThreshold) }
-						</span>
+						<span class="text-muted text-xs">No photo yet</span>
+					</div>
+				}
+				@WearSticker(item.ID, item.WearsSinceWash, item.LaundryThreshold, false)
+			</div>
+			<div class="flex flex-col items-start gap-2 p-3">
+				<div class="w-full min-w-0">
+					<p class="text-text truncate text-sm font-semibold">{ item.Name }</p>
+					if sub := item.subtitle(); sub != "" {
+						<p class="text-muted mt-0.5 truncate text-xs">{ sub }</p>
 					}
 				</div>
-			}
-		</div>
-		<div class="flex flex-col items-start gap-2 p-3">
-			<div class="w-full min-w-0">
-				<p class="text-text truncate text-sm font-semibold">{ item.Name }</p>
-				if sub := item.subtitle(); sub != "" {
-					<p class="text-muted mt-0.5 truncate text-xs">{ sub }</p>
-				}
+				@ChipCategory(item.Category)
 			</div>
-			@ChipCategory(item.Category)
-		</div>
-	</a>
+		</a>
+		if item.QuickWear {
+			<div class="pointer-events-none absolute inset-x-0.75 top-0.75 aspect-3/4 transition-transform duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1">
+				<button
+					type="button"
+					x-data
+					:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
+					hx-post={ fmt.Sprintf("/items/%s/wear?view=card", item.ID) }
+					hx-swap="none"
+					aria-label={ fmt.Sprintf("Wore %s today", item.Name) }
+					title="Wore it today"
+					class="border-border bg-highlight text-ink hover:shadow-btn-hover pointer-events-auto absolute right-2.5 bottom-2.5 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 text-sm shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+				>
+					<span aria-hidden="true">👕+</span>
+				</button>
+			</div>
+		}
+	</div>
+}
+
+templ WearSticker(itemID string, wearsSinceWash, threshold int, oob bool) {
+	<div
+		id={ fmt.Sprintf("wear-sticker-%s", itemID) }
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="absolute top-2.5 right-2.5 -rotate-6"
+	>
+		if threshold > 0 && wearsSinceWash > 0 {
+			if wearsSinceWash >= threshold {
+				<span class="text-2xs border-border bg-accent text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">
+					wash me!
+				</span>
+			} else {
+				<span class="text-2xs border-border bg-card text-text inline-flex items-center rounded-full border-2 px-2 py-0.5 font-semibold shadow-sm">
+					{ countFmt(wearsSinceWash) }/{ countFmt(threshold) }
+				</span>
+			}
+		}
+	</div>
 }
 
 func (d ItemThumbData) subtitle() string {

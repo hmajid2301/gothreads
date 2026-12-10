@@ -1,6 +1,8 @@
 package pages
 
 import (
+	"strconv"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -38,6 +40,11 @@ templ Settings(settings service.Settings) {
 					@components.ButtonPrimary("Save location", templ.Attributes{"type": "submit"})
 				</form>
 			</section>
+			<section aria-labelledby="laundry-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
+				<h2 id="laundry-heading" class="text-text mb-1 text-lg font-semibold">Laundry</h2>
+				<p class="text-muted mb-4 text-sm">How many wears before an item shows as due for a wash.</p>
+				@LaundryThresholdForm(settings.LaundryThreshold)
+			</section>
 			<section aria-labelledby="data-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
 				<h2 id="data-heading" class="text-text mb-1 text-lg font-semibold">Your data</h2>
 				<p class="text-muted mb-4 text-sm">Download your items, outfits, wear history, calendar and settings as JSON. Photos are listed by their storage key.</p>
@@ -53,6 +60,31 @@ templ Settings(settings service.Settings) {
 			@DangerZone(settings.DeleteConfirmPhrase())
 		</div>
 	}
+}
+
+templ LaundryThresholdForm(threshold int) {
+	<form
+		id="laundry-threshold"
+		hx-put="/settings/laundry-threshold"
+		hx-swap="outerHTML"
+		class="flex flex-wrap items-end gap-3"
+	>
+		<label class="w-32">
+			<span class="text-text mb-1.5 block text-sm font-medium">Wears per wash</span>
+			<input
+				type="number"
+				name="laundry_threshold"
+				value={ strconv.Itoa(threshold) }
+				required
+				min={ strconv.Itoa(service.MinLaundryThreshold) }
+				max={ strconv.Itoa(service.MaxLaundryThreshold) }
+				step="1"
+				inputmode="numeric"
+				class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+			/>
+		</label>
+		@components.ButtonPrimary("Save threshold", templ.Attributes{"type": "submit"})
+	</form>
 }
 
 templ WeatherLocation(loc *service.Location) {

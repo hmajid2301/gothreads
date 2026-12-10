@@ -7,5 +7,5 @@ WHERE id = app_current_user_id()
   )
 RETURNING id;
 
--- name: GetCurrentUserEmail :one
-SELECT email FROM users WHERE id = app_current_user_id();
+-- name: GetCurrentUserAccount :one
+SELECT email, laundry_threshold FROM users WHERE id = app_current_user_id();

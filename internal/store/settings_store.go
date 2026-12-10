@@ -20,11 +20,11 @@ func NewSettingsStore(queries *db.Queries) *SettingsStore {
 }
 
 func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, error) {
-	email, err := s.queries.GetCurrentUserEmail(ctx)
+	account, err := s.queries.GetCurrentUserAccount(ctx)
 	if err != nil && !errors.Is(mapNotFound(err), service.ErrNotFound) {
-		return service.Settings{}, fmt.Errorf("failed to get account email: %w", err)
+		return service.Settings{}, fmt.Errorf("failed to get account: %w", err)
 	}
-	settings := service.Settings{AccountEmail: email}
+	settings := service.Settings{AccountEmail: account.Email, LaundryThreshold: int(account.LaundryThreshold)}
 
 	row, err := s.queries.GetUserSettings(ctx)
 	if err != nil {
@@ -49,6 +49,17 @@ func (s *SettingsStore) SetLocation(ctx context.Context, userID uuid.UUID, loc *
 	}
 	if err := s.queries.UpsertUserLocation(ctx, params); err != nil {
 		return fmt.Errorf("failed to set user location: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsStore) SetLaundryThreshold(ctx context.Context, threshold int) error {
+	n, err := s.queries.SetCurrentUserLaundryThreshold(ctx, int32(threshold))
+	if err != nil {
+		return fmt.Errorf("failed to set laundry threshold: %w", err)
+	}
+	if n == 0 {
+		return service.ErrNotFound
 	}
 	return nil
 }

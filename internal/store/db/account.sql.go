@@ -28,13 +28,18 @@ func (q *Queries) DeleteCurrentUser(ctx context.Context, confirm string) (uuid.U
 	return id, err
 }
 
-const getCurrentUserEmail = `-- name: GetCurrentUserEmail :one
-SELECT email FROM users WHERE id = app_current_user_id()
+const getCurrentUserAccount = `-- name: GetCurrentUserAccount :one
+SELECT email, laundry_threshold FROM users WHERE id = app_current_user_id()
 `
 
-func (q *Queries) GetCurrentUserEmail(ctx context.Context) (string, error) {
-	row := q.db.QueryRow(ctx, getCurrentUserEmail)
-	var email string
-	err := row.Scan(&email)
-	return email, err
+type GetCurrentUserAccountRow struct {
+	Email            string `json:"email"`
+	LaundryThreshold int32  `json:"laundry_threshold"`
+}
+
+func (q *Queries) GetCurrentUserAccount(ctx context.Context) (GetCurrentUserAccountRow, error) {
+	row := q.db.QueryRow(ctx, getCurrentUserAccount)
+	var i GetCurrentUserAccountRow
+	err := row.Scan(&i.Email, &i.LaundryThreshold)
+	return i, err
 }

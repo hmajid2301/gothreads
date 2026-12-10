@@ -81,6 +81,36 @@ func TestUnitSettingsService_SetLocation(t *testing.T) {
 	}
 }
 
+func TestUnitSettingsService_SetLaundryThreshold(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		err     error
+		wantErr bool
+	}{
+		{name: "saves"},
+		{name: "store failure", err: assert.AnError, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockSettingsStore(t)
+			store.EXPECT().SetLaundryThreshold(mock.Anything, 8).Return(tt.err)
+
+			err := service.NewSettingsService(store, mocks.NewMockGeocoder(t)).SetLaundryThreshold(t.Context(), 8)
+
+			if tt.wantErr {
+				require.ErrorIs(t, err, assert.AnError)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestUnitSettingsService_ClearLocation(t *testing.T) {
 	t.Parallel()
 

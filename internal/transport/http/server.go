@@ -175,6 +175,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /account/delete", s.handlers.Settings.DeleteAccount)
 	authed.HandleFunc("PUT /settings/location", s.handlers.Settings.SetLocation)
 	authed.HandleFunc("DELETE /settings/location", s.handlers.Settings.ClearLocation)
+	authed.HandleFunc("PUT /settings/laundry-threshold", s.handlers.Settings.SetLaundryThreshold)
 	authed.HandleFunc("GET /weather/today", s.handlers.Weather.ShowToday)
 	authed.HandleFunc("GET /sharing", s.handlers.Sharing.ShowSharing)
 	authed.HandleFunc("POST /sharing/links", s.handlers.Sharing.CreateLink)

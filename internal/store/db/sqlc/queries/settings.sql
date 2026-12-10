@@ -9,3 +9,7 @@ SET location_name = EXCLUDED.location_name,
     latitude = EXCLUDED.latitude,
     longitude = EXCLUDED.longitude,
     updated_at = now();
+
+-- name: SetCurrentUserLaundryThreshold :execrows
+UPDATE users SET laundry_threshold = $1, updated_at = now()
+WHERE id = app_current_user_id();

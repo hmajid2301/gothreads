@@ -108,6 +108,63 @@ func (_c *MockSettingsStore_GetSettings_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// SetLaundryThreshold provides a mock function for the type MockSettingsStore
+func (_mock *MockSettingsStore) SetLaundryThreshold(ctx context.Context, threshold int) error {
+	ret := _mock.Called(ctx, threshold)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetLaundryThreshold")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) error); ok {
+		r0 = returnFunc(ctx, threshold)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSettingsStore_SetLaundryThreshold_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetLaundryThreshold'
+type MockSettingsStore_SetLaundryThreshold_Call struct {
+	*mock.Call
+}
+
+// SetLaundryThreshold is a helper method to define mock.On call
+//   - ctx context.Context
+//   - threshold int
+func (_e *MockSettingsStore_Expecter) SetLaundryThreshold(ctx any, threshold any) *MockSettingsStore_SetLaundryThreshold_Call {
+	return &MockSettingsStore_SetLaundryThreshold_Call{Call: _e.mock.On("SetLaundryThreshold", ctx, threshold)}
+}
+
+func (_c *MockSettingsStore_SetLaundryThreshold_Call) Run(run func(ctx context.Context, threshold int)) *MockSettingsStore_SetLaundryThreshold_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSettingsStore_SetLaundryThreshold_Call) Return(err error) *MockSettingsStore_SetLaundryThreshold_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSettingsStore_SetLaundryThreshold_Call) RunAndReturn(run func(ctx context.Context, threshold int) error) *MockSettingsStore_SetLaundryThreshold_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetLocation provides a mock function for the type MockSettingsStore
 func (_mock *MockSettingsStore) SetLocation(ctx context.Context, userID uuid.UUID, loc *service.Location) error {
 	ret := _mock.Called(ctx, userID, loc)

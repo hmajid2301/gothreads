@@ -28,6 +28,19 @@ func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
 	return i, err
 }
 
+const setCurrentUserLaundryThreshold = `-- name: SetCurrentUserLaundryThreshold :execrows
+UPDATE users SET laundry_threshold = $1, updated_at = now()
+WHERE id = app_current_user_id()
+`
+
+func (q *Queries) SetCurrentUserLaundryThreshold(ctx context.Context, laundryThreshold int32) (int64, error) {
+	result, err := q.db.Exec(ctx, setCurrentUserLaundryThreshold, laundryThreshold)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const upsertUserLocation = `-- name: UpsertUserLocation :exec
 INSERT INTO user_settings (user_id, location_name, latitude, longitude)
 VALUES ($1, $2, $3, $4)

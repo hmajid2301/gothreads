@@ -136,7 +136,7 @@ templ DayCell(in DayCellInput) {
 		if in.OOB {
 			hx-swap-oob="true"
 		}
-		class={ templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("min-h-32 md:min-h-40", in.Week), templ.KV("opacity-40", !in.InMonth) }
+		class={ templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("min-h-32 md:min-h-40", in.Week) }
 	>
 		<button
 			type="button"
@@ -154,7 +154,7 @@ templ DayCell(in DayCellInput) {
 			}
 		>
 			if od == nil {
-				<span class={ "font-bold", templ.KV("text-text", !day.After(today)), templ.KV("text-muted", day.After(today)) }>{ day.Format("2") }</span>
+				<span class={ "font-bold", templ.KV("text-text", in.InMonth && !day.After(today)), templ.KV("text-muted", !in.InMonth || day.After(today)) }>{ day.Format("2") }</span>
 			} else if od.Status == service.OutfitDayPlanned {
 				<span class="text-text font-bold">{ day.Format("2") }</span>
 				<span class={ "text-muted mt-1 block font-semibold", templ.KV("line-clamp-2", !in.Week) }>{ od.OutfitName }</span>

@@ -104,7 +104,7 @@ func Base(title string, activePage string) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "><span aria-hidden=\"true\">⚙️</span></a> <button @click=\"dark = !dark\" class=\"border-border bg-card hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 transition-colors\" title=\"Toggle theme\"><span x-text=\"dark ? '☀️' : '🌙'\"></span></button> <a href=\"/logout\" class=\"text-muted hover:text-text ml-2 text-sm font-medium transition-colors\">Logout</a></div></header><main class=\"mx-auto max-w-6xl px-4 py-6 pb-24 md:pt-24 md:pb-8\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "><span aria-hidden=\"true\">⚙️</span></a> <button @click=\"dark = !dark\" class=\"border-border bg-card hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 transition-colors\" title=\"Toggle theme\" aria-label=\"Toggle theme\"><span x-text=\"dark ? '☀️' : '🌙'\"></span></button> <a href=\"/logout\" class=\"text-muted hover:text-text ml-2 text-sm font-medium transition-colors\">Logout</a></div></header><main class=\"mx-auto max-w-6xl px-4 py-6 pb-24 md:pt-24 md:pb-8\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

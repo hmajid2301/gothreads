@@ -3,7 +3,7 @@ package components
 templ EmptyState(v GopherVariant, title, description string) {
 	<div class="rounded-card border-border bg-card shadow-card flex flex-col items-center justify-center border-3 border-dashed px-6 py-12 text-center">
 		@Gopher(v, "mb-4 h-40 w-auto")
-		<h3 class="text-text mb-2 text-xl font-semibold">{ title }</h3>
+		<h2 class="text-text mb-2 text-xl font-semibold">{ title }</h2>
 		<p class="text-muted mb-6 max-w-sm text-sm">{ description }</p>
 		<div class="flex flex-wrap justify-center gap-3">
 			{ children... }

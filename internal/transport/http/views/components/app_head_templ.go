@@ -26,7 +26,7 @@ func AppHead() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<meta name=\"theme-color\" content=\"#FF9A4D\" media=\"(prefers-color-scheme: light)\"><meta name=\"theme-color\" content=\"#221726\" media=\"(prefers-color-scheme: dark)\"><link rel=\"manifest\" href=\"/static/manifest.webmanifest\"><link rel=\"icon\" type=\"image/svg+xml\" href=\"/static/favicon.svg\"><link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/static/favicon-32x32.png\"><link rel=\"apple-touch-icon\" href=\"/static/apple-touch-icon.png\"><meta name=\"apple-mobile-web-app-title\" content=\"Threads\"><meta name=\"mobile-web-app-capable\" content=\"yes\"><meta name=\"apple-mobile-web-app-status-bar-style\" content=\"default\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<meta name=\"description\" content=\"Your digital wardrobe: track clothes, plan outfits, wear more of what you own.\"><meta name=\"theme-color\" content=\"#FF9A4D\" media=\"(prefers-color-scheme: light)\"><meta name=\"theme-color\" content=\"#221726\" media=\"(prefers-color-scheme: dark)\"><link rel=\"manifest\" href=\"/static/manifest.webmanifest\"><link rel=\"icon\" type=\"image/svg+xml\" href=\"/static/favicon.svg\"><link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/static/favicon-32x32.png\"><link rel=\"apple-touch-icon\" href=\"/static/apple-touch-icon.png\"><meta name=\"apple-mobile-web-app-title\" content=\"Threads\"><meta name=\"mobile-web-app-capable\" content=\"yes\"><meta name=\"apple-mobile-web-app-status-bar-style\" content=\"default\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

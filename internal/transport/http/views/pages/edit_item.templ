@@ -64,17 +64,19 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 									@components.InputFieldAI("name", "Name", item.Name, aiSource && item.Name != "")
 								</div>
 								<div class="col-span-2">
-									@components.FieldLabel("Description", aiSource && item.Description != "")
+									@components.FieldLabel("description", "Description", aiSource && item.Description != "")
 									<textarea
 										name="description"
+										id="description"
 										rows="2"
 										class="placeholder:text-muted border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									>{ item.Description }</textarea>
 								</div>
 								<div>
-									@components.FieldLabel("Category", aiSource && item.Category != "")
+									@components.FieldLabel("category", "Category", aiSource && item.Category != "")
 									<select
 										name="category"
+										id="category"
 										x-model="category"
 										class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									>
@@ -126,7 +128,7 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 									<p class="text-muted mt-1.5 text-xs">Leave blank to inherit from the category or your default.</p>
 								</div>
 								<div>
-									@components.FieldLabel("Price", false)
+									@components.FieldLabel("price", "Price", false)
 									<div class="flex gap-2">
 										<input
 											type="text"
@@ -143,7 +145,7 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 									</div>
 								</div>
 								<div class="col-span-2">
-									@components.FieldLabel("Shop link", false)
+									@components.FieldLabel("source_url", "Shop link", false)
 									<div class="flex gap-2">
 										<input
 											type="url"

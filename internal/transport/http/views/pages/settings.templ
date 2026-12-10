@@ -17,7 +17,7 @@ templ Settings(settings service.Settings) {
 			}
 			<section aria-labelledby="weather-heading" class="rounded-card border-border bg-card shadow-card border-3 p-5">
 				<h2 id="weather-heading" class="text-text mb-1 text-lg font-semibold">Weather location</h2>
-				<p class="text-muted mb-4 text-sm">Used to show the weather in the outfit builder and to suggest outfits for it.</p>
+				<p class="text-muted mb-4 text-sm">Used for the weather in the outfit builder and calendar, and to suggest outfits for it.</p>
 				@WeatherLocation(settings.Location)
 				<form
 					hx-put="/settings/location"

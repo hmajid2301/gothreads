@@ -124,7 +124,9 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	recentItems := make([]components.ItemThumbData, 0, len(items))
 	limit := min(len(items), 6)
 	for i := len(items) - 1; i >= 0 && len(recentItems) < limit; i-- {
-		recentItems = append(recentItems, components.ThumbFromItem(items[i]))
+		thumb := components.ThumbFromItem(items[i])
+		thumb.QuickWear = true
+		recentItems = append(recentItems, thumb)
 	}
 
 	templ.Handler(pages.Home(len(items), len(outfits), recentItems)).ServeHTTP(w, r)

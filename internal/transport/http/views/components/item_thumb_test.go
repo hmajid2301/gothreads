@@ -3,6 +3,7 @@ package components_test
 import (
 	"bytes"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -110,6 +111,28 @@ func TestUnitItemThumb(t *testing.T) {
 				t.Helper()
 				assert.Contains(t, html, "2/5")
 				assert.NotContains(t, html, "wash me")
+			},
+		},
+		{
+			name: "no quick wear button by default",
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.NotContains(t, html, "hx-post")
+				assert.Contains(t, html, `id="wear-sticker-item-1"`)
+			},
+		},
+		{
+			name: "quick wear button sits outside the link",
+			modify: func(d *components.ItemThumbData) {
+				d.QuickWear = true
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				_, afterLink, ok := strings.Cut(html, "</a>")
+				require.True(t, ok)
+				assert.Contains(t, afterLink, `hx-post="/items/item-1/wear?view=card"`)
+				assert.Contains(t, afterLink, `aria-label="Wore Blue Tee today"`)
+				assert.Contains(t, afterLink, "worn_on")
 			},
 		},
 		{

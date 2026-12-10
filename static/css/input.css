@@ -136,3 +136,29 @@
 button.htmx-request {
   pointer-events: none;
 }
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+.sticker-float {
+  animation: float-slow 6s ease-in-out infinite;
+}
+.sticker-float:nth-child(2n) {
+  animation-duration: 7.5s;
+  animation-delay: -2s;
+}
+.sticker-float:nth-child(3n) {
+  animation-duration: 8.5s;
+  animation-delay: -4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticker-float {
+    animation: none;
+  }
+}

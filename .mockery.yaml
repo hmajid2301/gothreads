@@ -29,6 +29,8 @@ packages:
       WardrobeAnalyzer:
       WardrobeAnalysisJobStore:
       WardrobeAnalysisDispatcher:
+      PageScraper:
+      ProductExtractor:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:
@@ -44,6 +46,7 @@ packages:
       SessionEnder:
       WeatherReporter:
       ProductScraper:
+      ProductImportService:
       WardrobeAnalysisService:
   gothreads/internal/transport/sse:
     interfaces:

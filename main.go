@@ -116,6 +116,17 @@ func mainLogic() error {
 		},
 		Jobs: itemJobEnqueuer,
 	})
+	productPageClient := productpage.NewClient(productpage.NewClientInput{
+		Timeout:      conf.ProductPage.Timeout,
+		AllowPrivate: conf.ProductPage.AllowPrivate,
+	})
+	productImportService := service.NewProductImportService(service.NewProductImportServiceInput{
+		Logger:    logger,
+		Scraper:   productPageClient,
+		Extractor: aiClient,
+		Photos:    s3Client,
+		Items:     itemStore,
+	})
 	authService := service.NewAuthService(userStore)
 	shareService := service.NewShareService(shareStore)
 	weatherClient := weather.NewClient(weather.NewClientInput{
@@ -200,10 +211,8 @@ func mainLogic() error {
 			Sessions: authHandler,
 		}),
 		Weather: handlers.NewWeatherHandler(logger, weatherService),
-		ProductPage: handlers.NewProductPageHandler(logger, productpage.NewClient(productpage.NewClientInput{
-			Timeout:      conf.ProductPage.Timeout,
-			AllowPrivate: conf.ProductPage.AllowPrivate,
-		})),
+		ProductPage:   handlers.NewProductPageHandler(logger, productPageClient),
+		ProductImport: handlers.NewProductImportHandler(logger, productImportService),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
 			Logger: logger, Resolver: shareService, Items: itemService, Outfits: outfitService,
 		}),

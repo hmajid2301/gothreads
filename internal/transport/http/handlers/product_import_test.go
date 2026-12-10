@@ -1,0 +1,208 @@
+package handlers_test
+
+import (
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/handlers"
+	"gothreads/internal/transport/http/handlers/mocks"
+)
+
+func TestUnitProductImportHandler_Preview(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		form       url.Values
+		setup      func(*mocks.MockProductImportService)
+		wantStatus int
+		wantInBody []string
+	}{
+		{
+			name: "renders prefilled preview",
+			form: url.Values{"url": {"https://shop.example/p/1"}},
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().Preview(mock.Anything, "https://shop.example/p/1").Return(service.ProductLinkPreview{
+					Details: service.ProductDetails{
+						Title:       "Navy Chinos",
+						Brand:       "Mr Marvis",
+						Category:    "Bottoms",
+						Description: "Slim chinos.",
+						ImageURLs:   []string{"https://cdn.example.com/a.jpg"},
+					},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`value="Navy Chinos"`, `value="Mr Marvis"`, "Slim chinos.", "https://cdn.example.com/a.jpg"},
+		},
+		{
+			name:       "empty link",
+			form:       url.Values{"url": {"  "}},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"Add a shop link first"},
+		},
+		{
+			name: "invalid url",
+			form: url.Values{"url": {"::nope"}},
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().Preview(mock.Anything, "::nope").Return(service.ProductLinkPreview{}, service.ErrInvalidProductURL)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"doesn&#39;t look like a web link"},
+		},
+		{
+			name: "page unavailable",
+			form: url.Values{"url": {"https://shop.example/p/1"}},
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().Preview(mock.Anything, "https://shop.example/p/1").Return(service.ProductLinkPreview{}, assert.AnError)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Couldn&#39;t read that page"},
+		},
+		{
+			name: "nothing found",
+			form: url.Values{"url": {"https://shop.example/p/1"}},
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().Preview(mock.Anything, "https://shop.example/p/1").Return(service.ProductLinkPreview{}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"No product details found"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockProductImportService(t)
+			if tt.setup != nil {
+				tt.setup(svc)
+			}
+			handler := handlers.NewProductImportHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
+
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/items/from-link/preview", strings.NewReader(tt.form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			handler.Preview(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitProductImportHandler_Create(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Chinos", Category: "Bottoms"}
+
+	tests := []struct {
+		name       string
+		form       url.Values
+		setup      func(*mocks.MockProductImportService)
+		wantStatus int
+		wantInBody []string
+	}{
+		{
+			name: "creates the item",
+			form: url.Values{
+				"name":        {"Navy Chinos"},
+				"category":    {"Bottoms"},
+				"brand":       {"Mr Marvis"},
+				"color":       {"Navy"},
+				"material":    {"Cotton"},
+				"price":       {"89.90"},
+				"currency":    {"EUR"},
+				"source_url":  {"https://shop.example/p/1"},
+				"image_url":   {"https://cdn.example.com/a.jpg"},
+				"description": {"Slim chinos."},
+			},
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().Create(mock.Anything, userID, mock.MatchedBy(func(in service.CreateItemFromLinkInput) bool {
+					return in.Name == "Navy Chinos" && in.Category == "Bottoms" && in.Brand == "Mr Marvis" &&
+						in.Price != nil && in.Price.Minor == 8990 && in.Price.Currency == "EUR"
+				})).Return(item, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Item Added", "Navy Chinos"},
+		},
+		{
+			name:       "invalid category",
+			form:       url.Values{"name": {"X"}, "category": {"Hats"}},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"Pick a category"},
+		},
+		{
+			name:       "invalid price",
+			form:       url.Values{"name": {"X"}, "category": {"Tops"}, "price": {"abc"}},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"Price must be a positive amount"},
+		},
+		{
+			name: "missing name",
+			form: url.Values{"category": {"Tops"}},
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().Create(mock.Anything, userID, mock.Anything).Return(service.Item{}, service.ErrInvalidItem)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"Give the item a name"},
+		},
+		{
+			name: "service failure",
+			form: url.Values{"name": {"X"}, "category": {"Tops"}},
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().Create(mock.Anything, userID, mock.Anything).Return(service.Item{}, assert.AnError)
+			},
+			wantStatus: http.StatusBadGateway,
+			wantInBody: []string{"Couldn&#39;t save that item"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockProductImportService(t)
+			if tt.setup != nil {
+				tt.setup(svc)
+			}
+			handler := handlers.NewProductImportHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
+
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/items/from-link", strings.NewReader(tt.form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+			handler.Create(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitProductImportHandler_ShowFromLink(t *testing.T) {
+	t.Parallel()
+
+	handler := handlers.NewProductImportHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), mocks.NewMockProductImportService(t))
+	w := httptest.NewRecorder()
+	handler.ShowFromLink(w, httptest.NewRequest(http.MethodGet, "/items/from-link", nil))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "Add from a link")
+}

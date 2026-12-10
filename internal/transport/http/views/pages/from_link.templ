@@ -1,0 +1,198 @@
+package pages
+
+import (
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+templ FromLink() {
+	@layouts.Base("Add from link", "wardrobe") {
+		<div class="max-w-2xl">
+			<div class="mb-5">
+				<h1 class="text-text text-2xl font-bold">Add from a link</h1>
+				<p class="text-muted mt-0.5 text-sm">Paste a shop link and we'll pull the product details and photo for you.</p>
+			</div>
+			<form
+				hx-post="/items/from-link/preview"
+				hx-target="#import-result"
+				hx-swap="innerHTML"
+				hx-indicator="#import-spinner"
+				hx-ext="ignore:json-enc"
+				class="border-border bg-card shadow-card rounded-card flex flex-col gap-3 border-3 p-5"
+			>
+				<label class="min-w-0 flex-1">
+					<span class="text-text mb-1.5 block text-sm font-medium">Shop link</span>
+					<input
+						type="url"
+						name="url"
+						required
+						maxlength="2048"
+						placeholder="https://www.mr-marvis.com/…"
+						autocomplete="off"
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					/>
+				</label>
+				<div>
+					@components.ButtonPrimary("Fetch details", templ.Attributes{"type": "submit"})
+				</div>
+			</form>
+			<div id="import-spinner" class="htmx-indicator py-6 text-center">
+				<svg class="text-primary inline h-6 w-6 animate-spin" viewBox="0 0 24 24" fill="none">
+					<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+					<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+				</svg>
+				<p class="text-muted mt-2 text-sm">Reading that page…</p>
+			</div>
+			<div id="import-result" class="mt-6"></div>
+		</div>
+	}
+}
+
+templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
+	<div class="border-border bg-card shadow-card rounded-card border-3 p-5" x-data={ templ.JSONString(map[string]string{"image": firstImage(d)}) }>
+		if len(d.ImageURLs) > 0 {
+			<div class="mb-4">
+				<p class="text-text mb-2 text-sm font-medium">Photo</p>
+				<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
+					for _, url := range d.ImageURLs {
+						<button
+							type="button"
+							@click={ "image = '" + url + "'" }
+							:class={ "image === '" + url + "' ? 'border-primary ring-2 ring-primary' : 'border-border' " }
+							class="border-border aspect-3/4 cursor-pointer overflow-hidden rounded-xl border-2"
+						>
+							<img src={ templ.SafeURL(url) } alt="" loading="lazy" referrerpolicy="no-referrer" class="h-full w-full object-cover"/>
+						</button>
+					}
+				</div>
+			</div>
+		}
+		<form
+			hx-post="/items/from-link"
+			hx-target="#import-result"
+			hx-swap="innerHTML"
+			hx-indicator="#import-spinner"
+			hx-ext="ignore:json-enc"
+			class="flex flex-col gap-4"
+		>
+			<input type="hidden" name="source_url" value={ sourceURL }/>
+			<input type="hidden" name="image_url" :value="image"/>
+			<div class="grid grid-cols-2 gap-4">
+				<div class="col-span-2">
+					@components.FieldLabel("Name", true)
+					<input
+						type="text"
+						name="name"
+						required
+						maxlength="255"
+						value={ d.Title }
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					/>
+				</div>
+				<div>
+					@components.FieldLabel("Category", true)
+					<select
+						name="category"
+						required
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					>
+						<option value="" selected?={ d.Category == "" }>Pick one</option>
+						for _, cat := range categories {
+							<option value={ cat } selected?={ cat == d.Category }>{ cat }</option>
+						}
+					</select>
+				</div>
+				<div>
+					@components.FieldLabel("Brand", true)
+					<input
+						type="text"
+						name="brand"
+						maxlength="100"
+						value={ d.Brand }
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					/>
+				</div>
+				<div>
+					@components.FieldLabel("Color", true)
+					<input
+						type="text"
+						name="color"
+						maxlength="50"
+						value={ d.Color }
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					/>
+				</div>
+				<div>
+					@components.FieldLabel("Material", true)
+					<input
+						type="text"
+						name="material"
+						maxlength="100"
+						placeholder="e.g. Cotton"
+						value={ d.Material }
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					/>
+				</div>
+				<div>
+					@components.FieldLabel("Price", false)
+					<div class="flex gap-2">
+						<input
+							type="text"
+							inputmode="decimal"
+							pattern="[0-9]+(\.[0-9]{1,2})?"
+							name="price"
+							aria-label="Price"
+							placeholder="79.99"
+							value={ priceValue(d.Price) }
+							class="border-border bg-card text-text shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+						/>
+						@currencySelect(priceCurrency(d.Price), false)
+					</div>
+				</div>
+				<div class="col-span-2">
+					@components.FieldLabel("Description", true)
+					<textarea
+						name="description"
+						rows="2"
+						maxlength="1000"
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					>{ d.Description }</textarea>
+				</div>
+			</div>
+			<div class="flex flex-wrap gap-3">
+				@components.ButtonPrimary("Add item", templ.Attributes{"type": "submit"})
+				<button type="button" hx-get="/items/from-link" hx-target="body" hx-swap="outerHTML" class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+					Start over
+				</button>
+			</div>
+		</form>
+	</div>
+}
+
+templ FromLinkDone(item service.Item) {
+	@components.Card() {
+		<div class="mb-4 flex items-center gap-3">
+			<div class="text-ink bg-secondary flex h-10 w-10 items-center justify-center rounded-xl text-lg">✓</div>
+			<div>
+				<p class="text-text font-semibold">Item Added!</p>
+				<p class="text-muted text-sm">{ item.Name } saved to your wardrobe</p>
+			</div>
+		</div>
+		<div class="flex gap-3">
+			<a href={ "/items/" + item.ID.String() } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-flex cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+				View item
+			</a>
+			<a href="/items/from-link" class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+				Add another
+			</a>
+		</div>
+	}
+}
+
+func firstImage(d service.ProductDetails) string {
+	if len(d.ImageURLs) == 0 {
+		return ""
+	}
+	return d.ImageURLs[0]
+}

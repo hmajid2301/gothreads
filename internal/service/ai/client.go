@@ -347,3 +347,50 @@ Give 2-4 entries for each list. Keep every entry to one short sentence.`, len(it
 	}
 	return result, nil
 }
+
+type ProductExtract struct {
+	Name        string `json:"name"`
+	Brand       string `json:"brand"`
+	Category    string `json:"category"`
+	Color       string `json:"color"`
+	Description string `json:"description"`
+	Material    string `json:"material"`
+}
+
+const extractProductPrompt = `Extract the clothing product details from the page summary below.
+
+PAGE SUMMARY:
+%s
+
+Return ONLY JSON with these fields (use "" when you can't infer a value):
+{"name": "short product name", "brand": "brand name", "category": "one of Tops, Bottoms, Shoes, Outerwear, Accessories, Dresses", "color": "short colour", "description": "1-2 sentences", "material": "fabric, e.g. Cotton"}
+
+Rules:
+- category must be exactly one of: Tops, Bottoms, Shoes, Outerwear, Accessories, Dresses
+- keep color and material short (a few words)
+- only fill fields you can infer; use "" otherwise`
+
+func (c *AIClient) ExtractProduct(ctx context.Context, pageText string) (ProductExtract, error) {
+	prompt := fmt.Sprintf(extractProductPrompt, pageText)
+
+	params := openai.ChatCompletionNewParams{
+		Model: c.textModel,
+		Messages: []openai.ChatCompletionMessageParamUnion{
+			openai.SystemMessage("You are a helpful fashion catalogue assistant."),
+			openai.UserMessage(prompt),
+		},
+	}
+
+	resp, err := c.client.Chat.Completions.New(ctx, params)
+	if err != nil {
+		return ProductExtract{}, fmt.Errorf("failed to ai chat: %w", err)
+	}
+	if len(resp.Choices) == 0 {
+		return ProductExtract{}, fmt.Errorf("failed to extract product: %w", ErrUnparsableResponse)
+	}
+
+	responseText := resp.Choices[0].Message.Content
+	c.logger.DebugContext(ctx, "ai product extract raw response", "model", c.textModel, "response", responseText)
+
+	return parseProductExtract(responseText), nil
+}

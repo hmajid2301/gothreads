@@ -18,10 +18,10 @@ type page struct {
 	title  string
 }
 
-func parse(r io.Reader) (service.ProductDetails, error) {
+func parse(r io.Reader) (service.ProductDetails, string, error) {
 	p, err := collect(r)
 	if err != nil {
-		return service.ProductDetails{}, err
+		return service.ProductDetails{}, "", err
 	}
 
 	var d service.ProductDetails
@@ -38,15 +38,78 @@ func parse(r io.Reader) (service.ProductDetails, error) {
 	if d.Brand == "" {
 		d.Brand = firstNonEmpty(p.meta["product:brand"], p.meta["og:brand"])
 	}
+	if d.Description == "" {
+		d.Description = firstNonEmpty(p.meta["og:description"], p.meta["description"], p.meta["twitter:description"])
+	}
 	if d.Price == nil {
 		d.Price = parseMoney(
 			firstNonEmpty(p.meta["product:price:amount"], p.meta["og:price:amount"]),
 			firstNonEmpty(p.meta["product:price:currency"], p.meta["og:price:currency"]),
 		)
 	}
+	d.ImageURLs = append(d.ImageURLs, imageURLsFromMeta(p.meta)...)
+
 	d.Title = strings.TrimSpace(d.Title)
 	d.Brand = strings.TrimSpace(d.Brand)
-	return d, nil
+	d.Description = strings.TrimSpace(d.Description)
+	d.Color = strings.TrimSpace(d.Color)
+	d.Material = strings.TrimSpace(d.Material)
+	d.ImageURLs = cleanImageURLs(d.ImageURLs)
+	return d, summary(p, d), nil
+}
+
+func imageURLsFromMeta(meta map[string]string) []string {
+	keys := []string{"og:image", "og:image:url", "og:image:secure_url", "twitter:image", "twitter:image:src"}
+	var out []string
+	for _, k := range keys {
+		if v := strings.TrimSpace(meta[k]); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+func cleanImageURLs(urls []string) []string {
+	seen := map[string]struct{}{}
+	var out []string
+	for _, u := range urls {
+		u = strings.TrimSpace(u)
+		if u == "" || !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+			continue
+		}
+		if _, ok := seen[u]; ok {
+			continue
+		}
+		seen[u] = struct{}{}
+		out = append(out, u)
+	}
+	return out
+}
+
+func summary(p page, d service.ProductDetails) string {
+	var b strings.Builder
+	if d.Title != "" {
+		fmt.Fprintf(&b, "Title: %s\n", d.Title)
+	}
+	if d.Brand != "" {
+		fmt.Fprintf(&b, "Brand: %s\n", d.Brand)
+	}
+	if d.Description != "" {
+		fmt.Fprintf(&b, "Description: %s\n", d.Description)
+	}
+	if d.Price != nil {
+		fmt.Fprintf(&b, "Price: %s %s\n", d.Price.Decimal(), d.Price.Currency)
+	}
+	if d.Color != "" {
+		fmt.Fprintf(&b, "Colour: %s\n", d.Color)
+	}
+	if d.Material != "" {
+		fmt.Fprintf(&b, "Material: %s\n", d.Material)
+	}
+	for _, u := range d.ImageURLs {
+		fmt.Fprintf(&b, "Image: %s\n", u)
+	}
+	return strings.TrimSpace(b.String())
 }
 
 func collect(r io.Reader) (page, error) {
@@ -138,7 +201,13 @@ func hasType(v any, want string) bool {
 }
 
 func fromJSONLD(product map[string]any) service.ProductDetails {
-	d := service.ProductDetails{Title: str(product["name"])}
+	d := service.ProductDetails{
+		Title:       str(product["name"]),
+		Description: str(product["description"]),
+		Color:       str(product["color"]),
+		Material:    strings.Join(strList(product["material"]), ", "),
+		ImageURLs:   imageURLsFromJSONLD(product["image"]),
+	}
 
 	switch b := product["brand"].(type) {
 	case string:
@@ -169,6 +238,48 @@ func fromJSONLD(product map[string]any) service.ProductDetails {
 		}
 	}
 	return d
+}
+
+func imageURLsFromJSONLD(v any) []string {
+	var out []string
+	switch t := v.(type) {
+	case string:
+		out = append(out, t)
+	case []any:
+		for _, el := range t {
+			switch img := el.(type) {
+			case string:
+				out = append(out, img)
+			case map[string]any:
+				if u := str(img["url"]); u != "" {
+					out = append(out, u)
+				} else {
+					out = append(out, str(img["contentUrl"]))
+				}
+			}
+		}
+	case map[string]any:
+		if u := firstNonEmpty(str(t["url"]), str(t["contentUrl"])); u != "" {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+func strList(v any) []string {
+	switch t := v.(type) {
+	case string:
+		return []string{t}
+	case []any:
+		out := make([]string, 0, len(t))
+		for _, el := range t {
+			if s := str(el); s != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 func str(v any) string {

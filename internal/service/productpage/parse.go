@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -18,7 +19,7 @@ type page struct {
 	title  string
 }
 
-func parse(r io.Reader) (service.ProductDetails, string, error) {
+func parse(r io.Reader, base *url.URL) (service.ProductDetails, string, error) {
 	p, err := collect(r)
 	if err != nil {
 		return service.ProductDetails{}, "", err
@@ -53,7 +54,7 @@ func parse(r io.Reader) (service.ProductDetails, string, error) {
 	d.Brand = strings.TrimSpace(d.Brand)
 	d.Description = strings.TrimSpace(d.Description)
 	d.Color = strings.TrimSpace(d.Color)
-	d.ImageURLs = cleanImageURLs(d.ImageURLs)
+	d.ImageURLs = cleanImageURLs(d.ImageURLs, base)
 	return d, summary(p, d), nil
 }
 
@@ -68,18 +69,28 @@ func imageURLsFromMeta(meta map[string]string) []string {
 	return out
 }
 
-func cleanImageURLs(urls []string) []string {
-	seen := map[string]struct{}{}
+func cleanImageURLs(urls []string, base *url.URL) []string {
+	seen := map[string]int{}
 	var out []string
-	for _, u := range urls {
-		u = strings.TrimSpace(u)
-		if u == "" || !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+	for _, raw := range urls {
+		raw = strings.TrimSpace(raw)
+		ref, err := url.Parse(raw)
+		if raw == "" || err != nil {
 			continue
 		}
-		if _, ok := seen[u]; ok {
+		resolved := base.ResolveReference(ref)
+		if resolved.Scheme != "http" && resolved.Scheme != "https" {
 			continue
 		}
-		seen[u] = struct{}{}
+		u := resolved.String()
+		key := strings.TrimPrefix(u, fmt.Sprintf("%s:", resolved.Scheme))
+		if i, ok := seen[key]; ok {
+			if resolved.Scheme == "https" {
+				out[i] = u
+			}
+			continue
+		}
+		seen[key] = len(out)
 		out = append(out, u)
 	}
 	return out
@@ -175,7 +186,7 @@ func searchProduct(v any) (map[string]any, bool) {
 			}
 		}
 	case map[string]any:
-		if hasType(t["@type"], "Product") {
+		if hasType(t["@type"], "Product") || hasType(t["@type"], "ProductGroup") {
 			return t, true
 		}
 		if graph, ok := t["@graph"]; ok {
@@ -200,9 +211,20 @@ func hasType(v any, want string) bool {
 }
 
 func fromJSONLD(product map[string]any) service.ProductDetails {
+	if variants, ok := product["hasVariant"].([]any); ok && len(variants) > 0 {
+		if variant, ok := variants[0].(map[string]any); ok {
+			for _, key := range []string{"offers", "image", "color", "material"} {
+				if _, ok := product[key]; !ok {
+					product[key] = variant[key]
+				}
+			}
+		}
+	}
+
 	d := service.ProductDetails{
 		Title:       str(product["name"]),
 		Description: str(product["description"]),
+		Category:    itemCategory(str(product["category"])),
 		Color:       str(product["color"]),
 		Materials:   service.ParseMaterials(strings.Join(strList(product["material"]), ", ")),
 		ImageURLs:   imageURLsFromJSONLD(product["image"]),
@@ -237,6 +259,15 @@ func fromJSONLD(product map[string]any) service.ProductDetails {
 		}
 	}
 	return d
+}
+
+func itemCategory(category string) string {
+	for _, c := range service.ItemCategories {
+		if strings.EqualFold(c, category) {
+			return c
+		}
+	}
+	return ""
 }
 
 func imageURLsFromJSONLD(v any) []string {

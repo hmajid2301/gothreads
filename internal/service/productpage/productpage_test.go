@@ -194,6 +194,128 @@ func TestUnitClient_FetchImage(t *testing.T) {
 	assert.Equal(t, "image/png", ct)
 }
 
+func TestUnitClient_ScrapeOEmbedFallback(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		pageStatus int
+		oembed     string
+		want       service.ProductDetails
+		wantErr    error
+	}{
+		{
+			name:       "blocked page falls back to shopify oembed",
+			pageStatus: http.StatusTooManyRequests,
+			oembed: `{"title":"Alnö Monochrome II – Dark Brown Suede","brand":"Myrqvist","description":"<p>Soft suede\nsneaker.</p><p>Slip-on.</p>",
+				"offers":[{"price":249.0,"currency_code":"EUR"}],"thumbnail_url":"//cdn.shopify.com/files/alno.jpg?v=1"}`,
+			want: service.ProductDetails{
+				Title:       "Alnö Monochrome II – Dark Brown Suede",
+				Brand:       "Myrqvist",
+				Description: "Soft suede sneaker. Slip-on.",
+				Price:       &service.Money{Minor: 24900, Currency: "EUR"},
+				ImageURLs:   []string{"http://cdn.shopify.com/files/alno.jpg?v=1"},
+			},
+		},
+		{name: "no oembed keeps page error", pageStatus: http.StatusForbidden, wantErr: service.ErrProductPageUnavailable},
+		{name: "empty oembed keeps page error", pageStatus: http.StatusForbidden, oembed: `{}`, wantErr: service.ErrProductPageUnavailable},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/products/alno.oembed" && tt.oembed != "" {
+					w.Header().Set("Content-Type", "text/plain")
+					_, _ = w.Write([]byte(tt.oembed))
+					return
+				}
+				w.WriteHeader(tt.pageStatus)
+			}))
+			t.Cleanup(srv.Close)
+
+			client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+			got, err := client.ScrapePage(t.Context(), srv.URL+"/products/alno?variant=1")
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.Details)
+			assert.Contains(t, got.Text, "Brand: Myrqvist")
+		})
+	}
+}
+
+func TestUnitClient_ParsePage(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		sourceURL string
+		html      string
+		want      service.ProductDetails
+		wantErr   error
+	}{
+		{
+			name:      "pasted json-ld with relative images",
+			sourceURL: "https://shop.example/en/products/alno",
+			html: `<head><meta property="og:image" content="//cdn.example.com/a.jpg"><script type="application/ld+json">
+				{"@type":"Product","name":"Alnö","brand":"Myrqvist","image":"/files/b.jpg","offers":{"price":"249.00","priceCurrency":"EUR"}}</script></head>`,
+			want: service.ProductDetails{
+				Title:     "Alnö",
+				Brand:     "Myrqvist",
+				Price:     &service.Money{Minor: 24900, Currency: "EUR"},
+				ImageURLs: []string{"https://shop.example/files/b.jpg", "https://cdn.example.com/a.jpg"},
+			},
+		},
+		{
+			name:      "shopify product group takes offer and image from first variant",
+			sourceURL: "https://shop.example/p",
+			html: `<script type="application/ld+json">{"@type":"ProductGroup","name":"Alnö","brand":{"@type":"Brand","name":"Myrqvist"},"category":"shoes",
+				"hasVariant":[{"@type":"Product","name":"Alnö - UK 6","image":"https://shop.example/a.jpg","offers":{"price":"249.00","priceCurrency":"EUR"}}]}</script>`,
+			want: service.ProductDetails{
+				Title:     "Alnö",
+				Brand:     "Myrqvist",
+				Category:  "Shoes",
+				Price:     &service.Money{Minor: 24900, Currency: "EUR"},
+				ImageURLs: []string{"https://shop.example/a.jpg"},
+			},
+		},
+		{
+			name:      "unknown json-ld category is dropped",
+			sourceURL: "https://shop.example/p",
+			html:      `<script type="application/ld+json">{"@type":"Product","name":"Mug","category":"Kitchen"}</script>`,
+			want:      service.ProductDetails{Title: "Mug"},
+		},
+		{
+			name:      "http and https copies of an image keep https",
+			sourceURL: "https://shop.example/p",
+			html:      `<title>Tee</title><meta property="og:image" content="http://shop.example/a.jpg"><meta name="twitter:image" content="https://shop.example/a.jpg">`,
+			want:      service.ProductDetails{Title: "Tee", ImageURLs: []string{"https://shop.example/a.jpg"}},
+		},
+		{name: "bad source url", sourceURL: "::nope", html: "<title>x</title>", wantErr: service.ErrInvalidProductURL},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			client := productpage.NewClient(productpage.NewClientInput{Timeout: time.Second})
+			got, err := client.ParsePage(tt.sourceURL, tt.html)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.Details)
+		})
+	}
+}
+
 func ptr(n int) *int {
 	return &n
 }

@@ -2,7 +2,7 @@ package components
 
 templ InputField(name, label, value string, required bool) {
 	<div class="mb-4">
-		@FieldLabel(label, false)
+		@FieldLabel(name, label, false)
 		<input
 			type="text"
 			name={ name }
@@ -16,7 +16,7 @@ templ InputField(name, label, value string, required bool) {
 
 templ InputFieldAI(name, label, value string, aiDetected bool) {
 	<div class="mb-4">
-		@FieldLabel(label, aiDetected)
+		@FieldLabel(name, label, aiDetected)
 		<input
 			type="text"
 			name={ name }
@@ -33,7 +33,7 @@ templ InputFieldAI(name, label, value string, aiDetected bool) {
 
 templ TextArea(name, label, value string) {
 	<div class="mb-4">
-		@FieldLabel(label, false)
+		@FieldLabel(name, label, false)
 		<textarea
 			name={ name }
 			id={ name }
@@ -45,7 +45,7 @@ templ TextArea(name, label, value string) {
 
 templ Select(name, label string, options []string, selected string) {
 	<div class="mb-4">
-		@FieldLabel(label, false)
+		@FieldLabel(name, label, false)
 		<select
 			name={ name }
 			id={ name }
@@ -58,8 +58,13 @@ templ Select(name, label string, options []string, selected string) {
 	</div>
 }
 
-templ FieldLabel(label string, aiDetected bool) {
-	<label class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">
+templ FieldLabel(id, label string, aiDetected bool) {
+	<label
+		if id != "" {
+			for={ id }
+		}
+		class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium"
+	>
 		<span>{ label }</span>
 		if aiDetected {
 			@AIBadge()

@@ -75,7 +75,7 @@ templ outfitCard(outfit service.Outfit, href string) {
 		<div class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out">
 			<div class="p-5">
 				<div class="mb-3 flex items-start justify-between">
-					<h3 class="text-text text-lg font-semibold">{ outfit.Name }</h3>
+					<h2 class="text-text text-lg font-semibold">{ outfit.Name }</h2>
 					<span class="text-muted text-xs">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
 				</div>
 				if outfit.Occasion != "" {

@@ -156,10 +156,11 @@ templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
 			<input type="hidden" name="image_url" :value="image"/>
 			<div class="grid grid-cols-2 gap-4">
 				<div class="col-span-2">
-					@components.FieldLabel("Name", true)
+					@components.FieldLabel("", "Name", true)
 					<input
 						type="text"
 						name="name"
+						aria-label="Name"
 						required
 						maxlength="255"
 						value={ d.Title }
@@ -167,9 +168,10 @@ templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
 					/>
 				</div>
 				<div>
-					@components.FieldLabel("Category", true)
+					@components.FieldLabel("", "Category", true)
 					<select
 						name="category"
+						aria-label="Category"
 						required
 						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 					>
@@ -180,27 +182,29 @@ templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
 					</select>
 				</div>
 				<div>
-					@components.FieldLabel("Brand", true)
+					@components.FieldLabel("", "Brand", true)
 					<input
 						type="text"
 						name="brand"
+						aria-label="Brand"
 						maxlength="100"
 						value={ d.Brand }
 						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 					/>
 				</div>
 				<div>
-					@components.FieldLabel("Color", true)
+					@components.FieldLabel("", "Color", true)
 					<input
 						type="text"
 						name="color"
+						aria-label="Color"
 						maxlength="50"
 						value={ d.Color }
 						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 					/>
 				</div>
 				<div>
-					@components.FieldLabel("Price", false)
+					@components.FieldLabel("", "Price", false)
 					<div class="flex gap-2">
 						<input
 							type="text"
@@ -219,9 +223,10 @@ templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
 					@MaterialsField(d.Materials)
 				</div>
 				<div class="col-span-2">
-					@components.FieldLabel("Description", true)
+					@components.FieldLabel("", "Description", true)
 					<textarea
 						name="description"
+						aria-label="Description"
 						rows="2"
 						maxlength="1000"
 						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"

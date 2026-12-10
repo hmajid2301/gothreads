@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -51,18 +52,43 @@ func (h *ProductImportHandler) Preview(w http.ResponseWriter, r *http.Request) {
 	preview, err := h.service.Preview(ctx, link)
 	switch {
 	case errors.Is(err, service.ErrInvalidProductURL):
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "That doesn't look like a web link")
+		templ.Handler(pages.FromLinkFailed(link, "That doesn't look like a web link")).ServeHTTP(w, r)
 		return
 	case err != nil:
 		h.logger.WarnContext(ctx, "failed to read product page", "url", link, "error", err)
-		response.WarningWithToast(w, r, "Couldn't read that page. Try another link.")
+		templ.Handler(pages.FromLinkFailed(link, "Couldn't read that page")).ServeHTTP(w, r)
 		return
 	case previewEmpty(preview.Details):
-		response.WarningWithToast(w, r, "No product details found on that page.")
+		templ.Handler(pages.FromLinkFailed(link, "No product details found on that page")).ServeHTTP(w, r)
 		return
 	}
 
 	templ.Handler(pages.FromLinkPreview(preview.Details, link)).ServeHTTP(w, r)
+}
+
+const maxImportLinks = 10
+
+func (h *ProductImportHandler) Batch(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+
+	links := uniqueLinks(r.FormValue("urls"))
+	switch {
+	case len(links) == 0:
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Add a shop link first")
+		return
+	case len(links) > maxImportLinks:
+		response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Add up to %d links at a time", maxImportLinks))
+		return
+	}
+
+	cards := make([]templ.Component, 0, len(links))
+	for _, link := range links {
+		cards = append(cards, pages.FromLinkPending(link))
+	}
+	templ.Handler(templ.Join(cards...)).ServeHTTP(w, r)
 }
 
 func (h *ProductImportHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -111,6 +137,18 @@ func (h *ProductImportHandler) Create(w http.ResponseWriter, r *http.Request) {
 		pages.FromLinkDone(item),
 		components.Toast("Added to your wardrobe", components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+func uniqueLinks(raw string) []string {
+	seen := map[string]bool{}
+	var links []string
+	for _, link := range strings.Fields(raw) {
+		if !seen[link] {
+			seen[link] = true
+			links = append(links, link)
+		}
+	}
+	return links
 }
 
 func previewEmpty(d service.ProductDetails) bool {

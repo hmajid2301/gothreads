@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"mime"
 	"net/http"
 	"time"
 
@@ -101,6 +102,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 		}
 	})
 
+	if err := mime.AddExtensionType(".webmanifest", "application/manifest+json"); err != nil {
+		s.logger.Error("failed to register webmanifest mime type", slog.Any("error", err))
+	}
 	s.serveStaticFiles(router)
 	s.registerDebugRoutes(mux)
 

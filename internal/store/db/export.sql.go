@@ -13,7 +13,7 @@ import (
 )
 
 const exportItems = `-- name: ExportItems :many
-SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, material, archived_at, washing_details, acquired_on, laundry_threshold FROM items ORDER BY created_at, id
+SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials FROM items ORDER BY created_at, id
 `
 
 func (q *Queries) ExportItems(ctx context.Context) ([]Item, error) {
@@ -43,11 +43,11 @@ func (q *Queries) ExportItems(ctx context.Context) ([]Item, error) {
 			&i.Currency,
 			&i.SourceUrl,
 			&i.AccessoryType,
-			&i.Material,
 			&i.ArchivedAt,
 			&i.WashingDetails,
 			&i.AcquiredOn,
 			&i.LaundryThreshold,
+			&i.Materials,
 		); err != nil {
 			return nil, err
 		}

@@ -33,6 +33,7 @@ type ItemService interface {
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
+	ListMaterialSuggestions(ctx context.Context) ([]string, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
 	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error)
@@ -65,7 +66,7 @@ type updateItemRequest struct {
 	Currency    string `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
 	SourceURL   string `json:"source_url" validate:"omitempty,http_url,max=2048"`
 	AccessoryType string `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
-	Material      string `json:"material" validate:"max=100"`
+	Materials     []materialRequest `json:"materials" validate:"max=10"`
 	WashingDetails string `json:"washing_details" validate:"max=2000"`
 	AcquiredOn     string `json:"acquired_on" validate:"omitempty,datetime=2006-01-02"`
 	LaundryThreshold string `json:"laundry_threshold" validate:"omitempty,number"`
@@ -204,7 +205,7 @@ func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.EditItem(item, r.URL.Query().Get("source") == "ai")).ServeHTTP(w, r)
+	templ.Handler(pages.EditItem(item, r.URL.Query().Get("source") == "ai", materialSuggestions(ctx, h.logger, h.service))).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) ListItems(w http.ResponseWriter, r *http.Request) {
@@ -234,7 +235,8 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var reqBody updateItemRequest
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+	isJSON := strings.HasPrefix(r.Header.Get("Content-Type"), "application/json")
+	if isJSON {
 		if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 			return
@@ -256,11 +258,21 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			Currency:    r.FormValue("currency"),
 			SourceURL:   r.FormValue("source_url"),
 			AccessoryType: r.FormValue("accessory_type"),
-			Material:      strings.TrimSpace(r.FormValue("material")),
 			WashingDetails: strings.TrimSpace(r.FormValue("washing_details")),
 			AcquiredOn:     r.FormValue("acquired_on"),
 			LaundryThreshold: strings.TrimSpace(r.FormValue("laundry_threshold")),
 		}
+	}
+
+	materials := materialsFromRequest(reqBody.Materials)
+	if !isJSON {
+		formMaterials, err := materialsFromForm(r)
+		if err != nil {
+			msg, _ := materialErrorMessage(err)
+			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+			return
+		}
+		materials = formMaterials
 	}
 
 	if err := h.validate.Struct(reqBody); err != nil {
@@ -301,7 +313,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		Price:       price,
 		SourceURL:   reqBody.SourceURL,
 		AccessoryType: reqBody.AccessoryType,
-		Material:      reqBody.Material,
+		Materials:     materials,
 		WashingDetails: reqBody.WashingDetails,
 		AcquiredOn:     acquiredOn,
 		LaundryThreshold: laundryThreshold,
@@ -309,6 +321,10 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return
+		}
+		if msg, ok := materialErrorMessage(err); ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
 			return
 		}
 		h.logger.ErrorContext(ctx, "failed to update item", slog.Any("error", err))

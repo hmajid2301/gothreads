@@ -143,7 +143,7 @@ func TestUnitClient_ScrapeExtractsRichFields(t *testing.T) {
 			<meta property="og:title" content="Navy Chinos">
 			<meta property="og:description" content="Slim-fit navy chinos.">
 			<meta property="og:image" content="https://cdn.example.com/chinos.jpg">
-			<script type="application/ld+json">{"@type":"Product","name":"Chinos","color":"Navy","material":["Cotton","Elastane"],"image":["https://cdn.example.com/chinos.jpg","https://cdn.example.com/chinos-2.jpg"]}</script>
+			<script type="application/ld+json">{"@type":"Product","name":"Chinos","color":"Navy","material":["98% cotton","2% elastane"],"image":["https://cdn.example.com/chinos.jpg","https://cdn.example.com/chinos-2.jpg"]}</script>
 		</head>`))
 	}))
 	t.Cleanup(srv.Close)
@@ -155,7 +155,7 @@ func TestUnitClient_ScrapeExtractsRichFields(t *testing.T) {
 		Title:       "Chinos",
 		Description: "Slim-fit navy chinos.",
 		Color:       "Navy",
-		Material:    "Cotton, Elastane",
+		Materials:   []service.Material{{Name: "Cotton", Percent: ptr(98)}, {Name: "Elastane", Percent: ptr(2)}},
 		ImageURLs:   []string{"https://cdn.example.com/chinos.jpg", "https://cdn.example.com/chinos-2.jpg"},
 	}, got)
 }
@@ -192,4 +192,8 @@ func TestUnitClient_FetchImage(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, png, data)
 	assert.Equal(t, "image/png", ct)
+}
+
+func ptr(n int) *int {
+	return &n
 }

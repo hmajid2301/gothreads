@@ -987,6 +987,7 @@ func TestEditItem(t *testing.T) {
 					Name:     "Test Shirt",
 					Category: "Tops",
 				}, nil)
+				svc.EXPECT().ListMaterialSuggestions(mock.Anything).Return(service.CommonMaterials, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: "AI analysed",
@@ -1001,6 +1002,7 @@ func TestEditItem(t *testing.T) {
 					Name:     "Test Shirt",
 					Category: "Tops",
 				}, nil)
+				svc.EXPECT().ListMaterialSuggestions(mock.Anything).Return(service.CommonMaterials, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: "Test Shirt",

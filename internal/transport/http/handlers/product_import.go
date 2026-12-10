@@ -21,6 +21,7 @@ import (
 type ProductImportService interface {
 	Preview(ctx context.Context, rawURL string) (service.ProductLinkPreview, error)
 	Create(ctx context.Context, userID uuid.UUID, input service.CreateItemFromLinkInput) (service.Item, error)
+	ListMaterialSuggestions(ctx context.Context) ([]string, error)
 }
 
 type ProductImportHandler struct {
@@ -33,7 +34,7 @@ func NewProductImportHandler(logger *slog.Logger, service ProductImportService) 
 }
 
 func (h *ProductImportHandler) ShowFromLink(w http.ResponseWriter, r *http.Request) {
-	templ.Handler(pages.FromLink()).ServeHTTP(w, r)
+	templ.Handler(pages.FromLink(materialSuggestions(r.Context(), h.logger, h.service))).ServeHTTP(w, r)
 }
 
 func (h *ProductImportHandler) Preview(w http.ResponseWriter, r *http.Request) {
@@ -112,6 +113,13 @@ func (h *ProductImportHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	materials, err := materialsFromForm(r)
+	if err != nil {
+		msg, _ := materialErrorMessage(err)
+		response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+		return
+	}
+
 	item, err := h.service.Create(ctx, user.UserID, service.CreateItemFromLinkInput{
 		SourceURL:   strings.TrimSpace(r.FormValue("source_url")),
 		ImageURL:    strings.TrimSpace(r.FormValue("image_url")),
@@ -120,12 +128,16 @@ func (h *ProductImportHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Category:    category,
 		Brand:       strings.TrimSpace(r.FormValue("brand")),
 		Color:       strings.TrimSpace(r.FormValue("color")),
-		Material:    strings.TrimSpace(r.FormValue("material")),
+		Materials:   materials,
 		Price:       price,
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidItem) {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Give the item a name")
+			return
+		}
+		if msg, ok := materialErrorMessage(err); ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
 			return
 		}
 		h.logger.ErrorContext(ctx, "failed to create item from link", "error", err)
@@ -153,7 +165,7 @@ func uniqueLinks(raw string) []string {
 
 func previewEmpty(d service.ProductDetails) bool {
 	return d.Title == "" && d.Brand == "" && d.Price == nil &&
-		d.Description == "" && d.Category == "" && d.Color == "" && d.Material == "" &&
+		d.Description == "" && d.Category == "" && d.Color == "" && len(d.Materials) == 0 &&
 		len(d.ImageURLs) == 0
 }
 

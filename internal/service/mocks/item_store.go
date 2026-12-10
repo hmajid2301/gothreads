@@ -427,6 +427,68 @@ func (_c *MockItemStore_ListItems_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// ListMaterialNames provides a mock function for the type MockItemStore
+func (_mock *MockItemStore) ListMaterialNames(ctx context.Context) ([]string, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListMaterialNames")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]string, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []string); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemStore_ListMaterialNames_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListMaterialNames'
+type MockItemStore_ListMaterialNames_Call struct {
+	*mock.Call
+}
+
+// ListMaterialNames is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockItemStore_Expecter) ListMaterialNames(ctx any) *MockItemStore_ListMaterialNames_Call {
+	return &MockItemStore_ListMaterialNames_Call{Call: _e.mock.On("ListMaterialNames", ctx)}
+}
+
+func (_c *MockItemStore_ListMaterialNames_Call) Run(run func(ctx context.Context)) *MockItemStore_ListMaterialNames_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemStore_ListMaterialNames_Call) Return(strings []string, err error) *MockItemStore_ListMaterialNames_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockItemStore_ListMaterialNames_Call) RunAndReturn(run func(ctx context.Context) ([]string, error)) *MockItemStore_ListMaterialNames_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SearchItems provides a mock function for the type MockItemStore
 func (_mock *MockItemStore) SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error) {
 	ret := _mock.Called(ctx, filter)

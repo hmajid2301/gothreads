@@ -1,5 +1,7 @@
 package layouts
 
+import "gothreads/internal/transport/http/views/components"
+
 templ Base(title string, activePage string) {
 	<!DOCTYPE html>
 	<html lang="en" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }" :data-theme="dark ? 'dark' : 'light'" x-effect="localStorage.setItem('theme', dark ? 'dark' : 'light')">
@@ -85,13 +87,11 @@ templ head(title string) {
 		<meta charset="UTF-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 		<title>{ title } - Go Threads</title>
-		<meta name="theme-color" content="#FF9A4D"/>
+		@components.AppHead()
 		<meta
 			name="htmx-config"
 			content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true},{"code":"...","swap":false}]}'
 		/>
-		<link rel="icon" type="image/svg+xml" href="/static/favicon.svg"/>
-		<link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png"/>
 		<link rel="preconnect" href="https://fonts.googleapis.com"/>
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap"/>

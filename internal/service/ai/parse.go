@@ -304,3 +304,37 @@ func parseWardrobeAnalysis(response string) (WardrobeAnalysis, bool) {
 	}
 	return raw, true
 }
+
+func parseProductExtract(response string) ProductExtract {
+	cleaned := stripCodeFences(response)
+
+	start := strings.Index(cleaned, "{")
+	end := strings.LastIndex(cleaned, "}")
+	if start == -1 || end == -1 || end < start {
+		return ProductExtract{}
+	}
+
+	var raw ProductExtract
+	if err := json.Unmarshal([]byte(cleaned[start:end+1]), &raw); err != nil {
+		return ProductExtract{}
+	}
+
+	if !validCategory(raw.Category) {
+		raw.Category = ""
+	}
+	raw.Name = strings.TrimSpace(raw.Name)
+	raw.Brand = strings.TrimSpace(raw.Brand)
+	raw.Category = strings.TrimSpace(raw.Category)
+	raw.Color = strings.TrimSpace(raw.Color)
+	raw.Description = strings.TrimSpace(raw.Description)
+	raw.Material = strings.TrimSpace(raw.Material)
+	return raw
+}
+
+func validCategory(category string) bool {
+	switch category {
+	case "Tops", "Bottoms", "Shoes", "Outerwear", "Accessories", "Dresses":
+		return true
+	}
+	return false
+}

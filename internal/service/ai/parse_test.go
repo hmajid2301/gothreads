@@ -448,3 +448,41 @@ func TestParseOutfitRating(t *testing.T) {
 		})
 	}
 }
+
+func TestParseProductExtract(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		input string
+		want  ProductExtract
+	}{
+		{
+			name:  "full extract",
+			input: `{"name": "Navy Chinos", "brand": "Mr Marvis", "category": "Bottoms", "color": "Navy", "description": "Slim chinos.", "material": "Cotton"}`,
+			want:  ProductExtract{Name: "Navy Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Material: "Cotton"},
+		},
+		{
+			name:  "invalid category is dropped",
+			input: `{"name": "Scarf", "category": "Hats", "color": "Red"}`,
+			want:  ProductExtract{Name: "Scarf", Color: "Red"},
+		},
+		{
+			name:  "code fence",
+			input: "```json\n{\"category\": \"Outerwear\", \"material\": \"Wool\"}\n```",
+			want:  ProductExtract{Category: "Outerwear", Material: "Wool"},
+		},
+		{
+			name:  "garbage",
+			input: "no json here",
+			want:  ProductExtract{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, parseProductExtract(tt.input))
+		})
+	}
+}

@@ -898,10 +898,11 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	srcKey := fmt.Sprintf("items/%s/src.webp", userID)
 	acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 	price := &service.Money{Minor: 4500, Currency: "GBP"}
+	override := 6
 	src := service.Item{
 		ID: itemID, Name: "Tote", Description: "Canvas", Category: "Accessories", Brand: "B", Color: "Red", Size: "M",
 		ImageURL: "/images/" + srcKey, Price: price, SourceURL: "https://shop.test/tote", AccessoryType: "Bag", Material: "Canvas",
-		WashingDetails: "Hand wash", AcquiredOn: &acquired, WearCount: 7, Archived: true,
+		WashingDetails: "Hand wash", AcquiredOn: &acquired, WearCount: 7, Archived: true, LaundryThreshold: &override,
 	}
 	isCopyKey := mock.MatchedBy(func(key string) bool {
 		return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".webp") && key != srcKey
@@ -911,7 +912,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 			return in.Name == "Tote (copy)" && in.Description == "Canvas" && in.Category == "Accessories" &&
 				in.Brand == "B" && in.Color == "Red" && in.Size == "M" && in.Price == price &&
 				in.SourceURL == "https://shop.test/tote" && in.AccessoryType == "Bag" && in.Material == "Canvas" &&
-				in.WashingDetails == "Hand wash" &&
+				in.WashingDetails == "Hand wash" && in.LaundryThreshold != nil && *in.LaundryThreshold == 6 &&
 				(imageURL == "" && in.ImageURL == "" || imageURL == "copy" && strings.HasPrefix(in.ImageURL, "/images/items/") && in.ImageURL != src.ImageURL)
 		})
 	}

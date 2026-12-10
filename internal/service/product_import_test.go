@@ -1,0 +1,144 @@
+package service_test
+
+import (
+	"io"
+	"log/slog"
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
+	"gothreads/internal/service/mocks"
+)
+
+func TestUnitProductImportService_Preview(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		details     service.ProductDetails
+		text        string
+		extract     ai.ProductExtract
+		extractErr  error
+		wantAI      bool
+		want        service.ProductDetails
+	}{
+		{
+			name:    "complete page skips ai",
+			details: service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Material: "Cotton"},
+			text:    "Title: Chinos",
+			want:    service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Material: "Cotton"},
+		},
+		{
+			name:    "ai fills the gaps",
+			details: service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis"},
+			text:    "Title: Chinos\nBrand: Mr Marvis",
+			extract: ai.ProductExtract{Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Material: "Cotton"},
+			wantAI:  true,
+			want:    service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Material: "Cotton"},
+		},
+		{
+			name:       "ai failure keeps deterministic",
+			details:    service.ProductDetails{Title: "Chinos"},
+			text:       "Title: Chinos",
+			extractErr: assert.AnError,
+			wantAI:     true,
+			want:       service.ProductDetails{Title: "Chinos"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			scraper := mocks.NewMockPageScraper(t)
+			extractor := mocks.NewMockProductExtractor(t)
+			scraper.EXPECT().ScrapePage(mock.Anything, "https://shop.example/p/1").Return(service.ProductPage{Details: tt.details, Text: tt.text}, nil)
+			if tt.wantAI {
+				extractor.EXPECT().ExtractProduct(mock.Anything, tt.text).Return(tt.extract, tt.extractErr)
+			}
+
+			svc := service.NewProductImportService(service.NewProductImportServiceInput{
+				Logger:    discardLogger(),
+				Scraper:   scraper,
+				Extractor: extractor,
+				Photos:    mocks.NewMockImageStorage(t),
+				Items:     mocks.NewMockItemStore(t),
+			})
+
+			got, err := svc.Preview(t.Context(), "https://shop.example/p/1")
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.Details)
+		})
+	}
+}
+
+func TestUnitProductImportService_Create(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	png := []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4}
+
+	input := service.CreateItemFromLinkInput{
+		SourceURL:   "https://shop.example/p/1",
+		ImageURL:    "https://cdn.example.com/img.png",
+		Name:        "Chinos",
+		Description: "Slim chinos.",
+		Category:    "Bottoms",
+		Brand:       "Mr Marvis",
+		Color:       "Navy",
+		Material:    "Cotton",
+		Price:       &service.Money{Minor: 8990, Currency: "EUR"},
+	}
+
+	created := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chinos", Category: "Bottoms"}
+
+	scraper := mocks.NewMockPageScraper(t)
+	photos := mocks.NewMockImageStorage(t)
+	items := mocks.NewMockItemStore(t)
+
+	scraper.EXPECT().FetchImage(mock.Anything, "https://cdn.example.com/img.png").Return(png, "image/png", nil)
+	photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, mock.MatchedBy(func(key string) bool {
+		return len(key) > 0
+	}), "image/png").Return(nil)
+	items.EXPECT().CreateItem(mock.Anything, userID, mock.MatchedBy(func(in service.CreateItemInput) bool {
+		return in.Name == "Chinos" && in.Category == "Bottoms" && in.Brand == "Mr Marvis" &&
+			in.Color == "Navy" && in.Material == "Cotton" && in.SourceURL == "https://shop.example/p/1" &&
+			in.ImageURL != ""
+	})).Return(created, nil)
+
+	svc := service.NewProductImportService(service.NewProductImportServiceInput{
+		Logger:    discardLogger(),
+		Scraper:   scraper,
+		Extractor: mocks.NewMockProductExtractor(t),
+		Photos:    photos,
+		Items:     items,
+	})
+
+	got, err := svc.Create(t.Context(), userID, input)
+	require.NoError(t, err)
+	assert.Equal(t, created, got)
+}
+
+func TestUnitProductImportService_CreateValidation(t *testing.T) {
+	t.Parallel()
+
+	svc := service.NewProductImportService(service.NewProductImportServiceInput{
+		Logger:    discardLogger(),
+		Scraper:   mocks.NewMockPageScraper(t),
+		Extractor: mocks.NewMockProductExtractor(t),
+		Photos:    mocks.NewMockImageStorage(t),
+		Items:     mocks.NewMockItemStore(t),
+	})
+
+	_, err := svc.Create(t.Context(), uuid.Must(uuid.NewV7()), service.CreateItemFromLinkInput{})
+	require.ErrorIs(t, err, service.ErrInvalidItem)
+}
+
+func discardLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}

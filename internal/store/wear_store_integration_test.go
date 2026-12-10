@@ -141,6 +141,71 @@ func TestIntegrationWearStore_CategoryLaundryThreshold(t *testing.T) {
 	assert.Equal(t, 3, washed.Threshold)
 }
 
+func TestIntegrationWearStore_ItemLaundryThreshold(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+
+	require.NoError(t, store.NewSettingsStore(db.New(env.pool)).SetLaundryThresholds(ctx, service.LaundryThresholds{Default: 3, ByCategory: map[string]int{"Bottoms": 10}}))
+
+	shirt, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Shirt", Category: "Tops"})
+	require.NoError(t, err)
+	jeans, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Jeans", Category: "Bottoms"})
+	require.NoError(t, err)
+
+	listed, err := env.items.ListItems(ctx)
+	require.NoError(t, err)
+	thresholds := map[string]int{}
+	for _, item := range listed {
+		thresholds[item.Name] = item.Laundry.Threshold
+	}
+	assert.Equal(t, map[string]int{"Shirt": 3, "Jeans": 10}, thresholds, "item without override falls back to category/global")
+
+	override := 7
+	updated, err := env.items.UpdateItem(ctx, jeans.ID, service.UpdateItemInput{Name: "Jeans", Category: "Bottoms", LaundryThreshold: &override})
+	require.NoError(t, err)
+	require.NotNil(t, updated.LaundryThreshold)
+	assert.Equal(t, 7, *updated.LaundryThreshold)
+
+	event, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: jeans.ID, WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Source: service.WearSourceManual})
+	require.NoError(t, err)
+	assert.Equal(t, 7, event.Laundry.Threshold, "item override on log")
+
+	got, err := env.items.GetItem(ctx, jeans.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 7, got.Laundry.Threshold, "item override on get")
+	require.NotNil(t, got.LaundryThreshold)
+	assert.Equal(t, 7, *got.LaundryThreshold)
+
+	searched, err := env.items.SearchItems(ctx, service.ItemFilter{Category: "Bottoms"})
+	require.NoError(t, err)
+	require.Len(t, searched, 1)
+	assert.Equal(t, 7, searched[0].Laundry.Threshold, "item override on search")
+
+	laundry, err := env.wear.MarkItemWashed(ctx, jeans.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 7, laundry.Threshold, "item override on wash")
+
+	totals, err := env.wear.DeleteWearEvent(ctx, service.DeleteWearEventInput{ItemID: jeans.ID, WearID: event.ID})
+	require.NoError(t, err)
+	assert.Equal(t, 7, totals.Laundry.Threshold, "item override on delete")
+
+	shirtEvent, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: shirt.ID, WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Source: service.WearSourceManual})
+	require.NoError(t, err)
+	assert.Equal(t, 3, shirtEvent.Laundry.Threshold, "shirt keeps the global default")
+
+	cleared, err := env.items.UpdateItem(ctx, jeans.ID, service.UpdateItemInput{Name: "Jeans", Category: "Bottoms"})
+	require.NoError(t, err)
+	assert.Nil(t, cleared.LaundryThreshold, "clearing the override")
+
+	refetched, err := env.items.GetItem(ctx, jeans.ID)
+	require.NoError(t, err)
+	assert.Nil(t, refetched.LaundryThreshold)
+	assert.Equal(t, 10, refetched.Laundry.Threshold, "falls back to the category override")
+}
+
 func TestIntegrationWearStore_MarkItemWashed(t *testing.T) {
 	t.Parallel()
 

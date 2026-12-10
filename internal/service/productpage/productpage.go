@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	maxPageBytes = 2 << 20
-	maxRedirects = 5
-	userAgent    = "Mozilla/5.0 (compatible; gothreads/1.0; +https://gothreads.haseebmajid.dev)"
+	maxPageBytes  = 2 << 20
+	maxImageBytes = 10 << 20
+	maxRedirects  = 5
+	userAgent     = "Mozilla/5.0 (compatible; gothreads/1.0; +https://gothreads.haseebmajid.dev)"
 )
 
 var errBlockedAddress = errors.New("address is not public")
@@ -70,14 +71,22 @@ func NewClient(input NewClientInput) *Client {
 }
 
 func (c *Client) Scrape(ctx context.Context, rawURL string) (service.ProductDetails, error) {
+	page, err := c.ScrapePage(ctx, rawURL)
+	if err != nil {
+		return service.ProductDetails{}, err
+	}
+	return page.Details, nil
+}
+
+func (c *Client) ScrapePage(ctx context.Context, rawURL string) (service.ProductPage, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return service.ProductDetails{}, service.ErrInvalidProductURL
+		return service.ProductPage{}, service.ErrInvalidProductURL
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return service.ProductDetails{}, fmt.Errorf("failed to build product page request: %w", err)
+		return service.ProductPage{}, fmt.Errorf("failed to build product page request: %w", err)
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml")
@@ -85,22 +94,72 @@ func (c *Client) Scrape(ctx context.Context, rawURL string) (service.ProductDeta
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return service.ProductDetails{}, fmt.Errorf("failed to fetch product page: %w: %w", service.ErrProductPageUnavailable, err)
+		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: %w", service.ErrProductPageUnavailable, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return service.ProductDetails{}, fmt.Errorf("failed to fetch product page: %w: status %d", service.ErrProductPageUnavailable, resp.StatusCode)
+		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: status %d", service.ErrProductPageUnavailable, resp.StatusCode)
 	}
 	if ct := resp.Header.Get("Content-Type"); ct != "" && !strings.Contains(ct, "html") {
-		return service.ProductDetails{}, fmt.Errorf("failed to fetch product page: %w: content type %q", service.ErrProductPageUnavailable, ct)
+		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: content type %q", service.ErrProductPageUnavailable, ct)
 	}
 
-	details, err := parse(io.LimitReader(resp.Body, maxPageBytes))
+	details, text, err := parse(io.LimitReader(resp.Body, maxPageBytes))
 	if err != nil {
-		return service.ProductDetails{}, fmt.Errorf("failed to parse product page: %w: %w", service.ErrProductPageUnavailable, err)
+		return service.ProductPage{}, fmt.Errorf("failed to parse product page: %w: %w", service.ErrProductPageUnavailable, err)
 	}
-	return details, nil
+	return service.ProductPage{Details: details, Text: text}, nil
+}
+
+func (c *Client) FetchImage(ctx context.Context, rawURL string) ([]byte, string, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, "", service.ErrInvalidProductURL
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to build image request: %w", err)
+	}
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("Accept", "image/jpeg,image/png,image/webp,image/avif,image/*")
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to fetch product image: %w: %w", service.ErrProductPageUnavailable, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, "", fmt.Errorf("failed to fetch product image: %w: status %d", service.ErrProductPageUnavailable, resp.StatusCode)
+	}
+
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes))
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to read product image: %w", err)
+	}
+
+	contentType := resp.Header.Get("Content-Type")
+	if i := strings.IndexByte(contentType, ';'); i >= 0 {
+		contentType = contentType[:i]
+	}
+	contentType = strings.TrimSpace(strings.ToLower(contentType))
+	if !supportedImageType(contentType) {
+		contentType = http.DetectContentType(data)
+	}
+	if !supportedImageType(contentType) {
+		return nil, "", fmt.Errorf("failed to fetch product image: %w: unsupported content type %q", service.ErrProductPageUnavailable, contentType)
+	}
+	return data, contentType, nil
+}
+
+func supportedImageType(contentType string) bool {
+	switch contentType {
+	case "image/jpeg", "image/png", "image/webp":
+		return true
+	}
+	return false
 }
 
 func isPublic(ip net.IP) bool {

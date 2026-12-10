@@ -35,6 +35,22 @@ func ptrToInt64(p *int64) int64 {
 	return *p
 }
 
+func int32Ptr(n *int) *int32 {
+	if n == nil {
+		return nil
+	}
+	v := int32(*n)
+	return &v
+}
+
+func intFromInt32Ptr(n *int32) *int {
+	if n == nil {
+		return nil
+	}
+	v := int(*n)
+	return &v
+}
+
 func timeFromTimestamptz(ts pgtype.Timestamptz) time.Time {
 	if !ts.Valid {
 		return time.Time{}
@@ -87,6 +103,7 @@ func toItem(item db.Item) service.Item {
 		Material:      ptrToString(item.Material),
 		WashingDetails: ptrToString(item.WashingDetails),
 		AcquiredOn:     ptrFromDate(item.AcquiredOn),
+		LaundryThreshold: intFromInt32Ptr(item.LaundryThreshold),
 		Archived:      item.ArchivedAt.Valid,
 	}
 }

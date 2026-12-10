@@ -1,0 +1,132 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service/ai"
+	"gothreads/internal/service/imageprocessing"
+)
+
+type PageScraper interface {
+	ScrapePage(ctx context.Context, rawURL string) (ProductPage, error)
+	FetchImage(ctx context.Context, rawURL string) ([]byte, string, error)
+}
+
+type ProductExtractor interface {
+	ExtractProduct(ctx context.Context, pageText string) (ai.ProductExtract, error)
+}
+
+type ProductImportService struct {
+	logger    *slog.Logger
+	scraper   PageScraper
+	extractor ProductExtractor
+	photos    ImageStorage
+	items     ItemStore
+}
+
+type NewProductImportServiceInput struct {
+	Logger    *slog.Logger
+	Scraper   PageScraper
+	Extractor ProductExtractor
+	Photos    ImageStorage
+	Items     ItemStore
+}
+
+func NewProductImportService(input NewProductImportServiceInput) *ProductImportService {
+	return &ProductImportService{
+		logger:    input.Logger,
+		scraper:   input.Scraper,
+		extractor: input.Extractor,
+		photos:    input.Photos,
+		items:     input.Items,
+	}
+}
+
+func (s *ProductImportService) Preview(ctx context.Context, rawURL string) (ProductLinkPreview, error) {
+	page, err := s.scraper.ScrapePage(ctx, rawURL)
+	if err != nil {
+		return ProductLinkPreview{}, err
+	}
+
+	details := page.Details
+	if s.extractor != nil && !detailsComplete(details) {
+		extract, err := s.extractor.ExtractProduct(ctx, page.Text)
+		if err != nil {
+			s.logger.WarnContext(ctx, "failed to extract product with ai", "error", err)
+		} else {
+			mergeProductExtract(&details, extract)
+		}
+	}
+
+	return ProductLinkPreview{Details: details}, nil
+}
+
+func (s *ProductImportService) Create(ctx context.Context, userID uuid.UUID, input CreateItemFromLinkInput) (Item, error) {
+	if input.Name == "" || input.Category == "" {
+		return Item{}, ErrInvalidItem
+	}
+
+	imageURL := ""
+	if input.ImageURL != "" {
+		data, _, err := s.scraper.FetchImage(ctx, input.ImageURL)
+		if err != nil {
+			return Item{}, fmt.Errorf("failed to fetch product image: %w", err)
+		}
+
+		processed, err := imageprocessing.ProcessImage(data)
+		if err != nil {
+			processed = data
+		}
+		media := imageprocessing.DetectMedia(processed)
+		key := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+		if err := s.photos.UploadImage(ctx, userID, processed, key, media.ContentType); err != nil {
+			return Item{}, fmt.Errorf("failed to upload product image: %w", err)
+		}
+		imageURL = imageProxyURLOrEmpty(key)
+	}
+
+	item, err := s.items.CreateItem(ctx, userID, CreateItemInput{
+		Name:        input.Name,
+		Description: input.Description,
+		Category:    input.Category,
+		Brand:       input.Brand,
+		Color:       input.Color,
+		ImageURL:    imageURL,
+		Price:       input.Price,
+		SourceURL:   input.SourceURL,
+		Material:    input.Material,
+	})
+	if err != nil {
+		return Item{}, fmt.Errorf("failed to create item: %w", err)
+	}
+	return item, nil
+}
+
+func detailsComplete(d ProductDetails) bool {
+	return d.Title != "" && d.Brand != "" && d.Category != "" && d.Color != "" && d.Description != "" && d.Material != ""
+}
+
+func mergeProductExtract(d *ProductDetails, e ai.ProductExtract) {
+	if d.Title == "" && e.Name != "" {
+		d.Title = e.Name
+	}
+	if d.Brand == "" && e.Brand != "" {
+		d.Brand = e.Brand
+	}
+	if d.Category == "" && e.Category != "" {
+		d.Category = e.Category
+	}
+	if d.Color == "" && e.Color != "" {
+		d.Color = e.Color
+	}
+	if d.Description == "" && e.Description != "" {
+		d.Description = e.Description
+	}
+	if d.Material == "" && e.Material != "" {
+		d.Material = e.Material
+	}
+}

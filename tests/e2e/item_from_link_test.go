@@ -43,3 +43,52 @@ func TestE2EItem_AddFromLink(t *testing.T) {
 	require.NoError(t, expect.Locator(queue).ToContainText("Item Added"))
 	require.NoError(t, expect.Locator(queue).ToContainText("Oxford Shirt"))
 }
+
+func TestE2EItem_AddFromLinkBlockedPage(t *testing.T) {
+	page := setupTestWithLogin(t, "item-from-link-blocked@example.com")
+	registerSmockerMocks(t, blockedProductPageMocks)
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/items/from-link", webappURL))
+	waitForAlpine(t, page)
+
+	links := smockerURL("/products/alno") + "\n" + smockerURL("/products/walled")
+	require.NoError(t, page.Locator(`textarea[name="urls"]`).Fill(links))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Fetch details"}).Click())
+
+	queue := page.Locator("#import-queue")
+	require.NoError(t, expect.Locator(queue.Locator(`input[name="name"]`)).ToHaveValue("Alnö Monochrome II"))
+	require.NoError(t, expect.Locator(queue.Locator(`input[name="brand"]`)).ToHaveValue("Myrqvist"))
+
+	failed := queue.Locator("article", playwright.LocatorLocatorOptions{HasText: "Couldn't read that page"})
+	require.NoError(t, failed.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Paste page source"}).Click())
+	require.NoError(t, failed.Locator(`textarea[name="page_html"]`).Fill(
+		`<html><head><script type="application/ld+json">{"@type":"Product","name":"Walled Jacket","brand":"Fortress","category":"Outerwear"}</script></head></html>`,
+	))
+	require.NoError(t, failed.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Read pasted page"}).Click())
+
+	require.NoError(t, expect.Locator(queue.Locator(`input[name="name"]`).Nth(1)).ToHaveValue("Walled Jacket"))
+	require.NoError(t, expect.Locator(queue.Locator(`input[name="brand"]`).Nth(1)).ToHaveValue("Fortress"))
+}
+
+const blockedProductPageMocks = `
+- request:
+    method: GET
+    path: /products/alno
+  response:
+    status: 429
+    body: local_rate_limited
+- request:
+    method: GET
+    path: /products/alno.oembed
+  response:
+    status: 200
+    headers:
+      Content-Type: text/plain
+    body: '{"title":"Alnö Monochrome II","brand":"Myrqvist","description":"<p>Suede sneaker.</p>","offers":[{"price":249.0,"currency_code":"EUR"}]}'
+- request:
+    method: GET
+    path: /products/walled
+  response:
+    status: 403
+    body: blocked
+`

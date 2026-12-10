@@ -69,7 +69,7 @@ func TestUnitProductImportHandler_Preview(t *testing.T) {
 				s.EXPECT().Preview(mock.Anything, "https://shop.example/p/1").Return(service.ProductLinkPreview{}, assert.AnError)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Couldn&#39;t read that page", "Retry"},
+			wantInBody: []string{"Couldn&#39;t read that page", "Retry", "Paste page source", `name="page_html"`},
 		},
 		{
 			name: "nothing found",
@@ -79,6 +79,35 @@ func TestUnitProductImportHandler_Preview(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"No product details found", "Retry"},
+		},
+		{
+			name: "pasted page source",
+			form: url.Values{"url": {"https://shop.example/p/1"}, "page_html": {"<html>Alnö</html>"}},
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().PreviewPastedPage(mock.Anything, "https://shop.example/p/1", "<html>Alnö</html>").Return(service.ProductLinkPreview{
+					Details: service.ProductDetails{Title: "Alnö", Brand: "Myrqvist"},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`value="Alnö"`, `value="Myrqvist"`},
+		},
+		{
+			name: "pasted page source unreadable",
+			form: url.Values{"url": {"https://shop.example/p/1"}, "page_html": {"junk"}},
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().PreviewPastedPage(mock.Anything, "https://shop.example/p/1", "junk").Return(service.ProductLinkPreview{}, assert.AnError)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Couldn&#39;t read that page source", "Paste page source"},
+		},
+		{
+			name: "pasted page source without details",
+			form: url.Values{"url": {"https://shop.example/p/1"}, "page_html": {"<p>hi</p>"}},
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().PreviewPastedPage(mock.Anything, "https://shop.example/p/1", "<p>hi</p>").Return(service.ProductLinkPreview{}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"No product details found in that page source"},
 		},
 	}
 

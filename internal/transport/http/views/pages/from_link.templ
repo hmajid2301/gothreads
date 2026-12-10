@@ -1,6 +1,8 @@
 package pages
 
 import (
+	"fmt"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -10,47 +12,90 @@ templ FromLink() {
 	@layouts.Base("Add from link", "wardrobe") {
 		<div class="max-w-2xl">
 			<div class="mb-5">
-				<h1 class="text-text text-2xl font-bold">Add from a link</h1>
-				<p class="text-muted mt-0.5 text-sm">Paste a shop link and we'll pull the product details and photo for you.</p>
+				<h1 class="text-text text-2xl font-bold">Add from links</h1>
+				<p class="text-muted mt-0.5 text-sm">Paste up to 10 shop links, one per line. We'll pull each product's details and photo for you to check.</p>
 			</div>
 			<form
-				hx-post="/items/from-link/preview"
-				hx-target="#import-result"
-				hx-swap="innerHTML"
-				hx-indicator="#import-spinner"
+				hx-post="/items/from-link/batch"
+				hx-target="#import-queue"
+				hx-swap="beforeend"
 				hx-ext="ignore:json-enc"
+				x-data
+				@htmx:after-request="if ($event.detail.successful) $el.reset()"
 				class="border-border bg-card shadow-card rounded-card flex flex-col gap-3 border-3 p-5"
 			>
 				<label class="min-w-0 flex-1">
-					<span class="text-text mb-1.5 block text-sm font-medium">Shop link</span>
-					<input
-						type="url"
-						name="url"
+					<span class="text-text mb-1.5 block text-sm font-medium">Shop links</span>
+					<textarea
+						name="urls"
 						required
-						maxlength="2048"
+						rows="3"
 						placeholder="https://www.mr-marvis.com/…"
 						autocomplete="off"
 						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-					/>
+					></textarea>
 				</label>
 				<div>
 					@components.ButtonPrimary("Fetch details", templ.Attributes{"type": "submit"})
 				</div>
 			</form>
-			<div id="import-spinner" class="htmx-indicator py-6 text-center">
-				<svg class="text-primary inline h-6 w-6 animate-spin" viewBox="0 0 24 24" fill="none">
-					<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-					<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-				</svg>
-				<p class="text-muted mt-2 text-sm">Reading that page…</p>
-			</div>
-			<div id="import-result" class="mt-6"></div>
+			<div id="import-queue" class="mt-6 flex flex-col gap-4"></div>
 		</div>
 	}
 }
 
+templ FromLinkPending(sourceURL string) {
+	<article
+		hx-post="/items/from-link/preview"
+		hx-vals={ templ.JSONString(map[string]string{"url": sourceURL}) }
+		hx-trigger="load"
+		hx-target="this"
+		hx-swap="outerHTML"
+		hx-sync="#import-queue:queue all"
+		hx-ext="ignore:json-enc"
+		class="border-border bg-card shadow-card rounded-card flex items-center gap-3 border-3 p-4"
+	>
+		<svg class="htmx-indicator text-primary h-5 w-5 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+			<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+			<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+		</svg>
+		<div class="min-w-0">
+			<p class="text-muted truncate text-sm">{ sourceURL }</p>
+			<p class="text-text text-sm font-medium">Waiting…</p>
+		</div>
+	</article>
+}
+
+templ FromLinkFailed(sourceURL, message string) {
+	<article x-data hx-ext="ignore:json-enc" class="border-border bg-card shadow-card rounded-card flex flex-wrap items-center gap-3 border-3 p-4">
+		<div class="text-ink bg-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg" aria-hidden="true">✗</div>
+		<div class="min-w-0 flex-1">
+			<p class="text-text text-sm font-semibold">{ message }</p>
+			<p class="text-muted truncate text-sm">{ sourceURL }</p>
+		</div>
+		<div class="flex gap-2">
+			<button
+				type="button"
+				hx-post="/items/from-link/preview"
+				hx-vals={ templ.JSONString(map[string]string{"url": sourceURL}) }
+				hx-target="closest article"
+				hx-swap="outerHTML"
+				hx-sync="#import-queue:queue all"
+				hx-disabled-elt="this"
+				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold"
+			>
+				Retry
+			</button>
+			<button type="button" @click="$root.remove()" class="border-border rounded-btn bg-card text-text cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm">
+				Remove
+			</button>
+		</div>
+	</article>
+}
+
 templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
-	<div class="border-border bg-card shadow-card rounded-card border-3 p-5" x-data={ templ.JSONString(map[string]string{"image": firstImage(d)}) }>
+	<article class="border-border bg-card shadow-card rounded-card border-3 p-5" hx-ext="ignore:json-enc" x-data={ templ.JSONString(map[string]string{"image": firstImage(d)}) }>
+		<p class="text-muted mb-3 truncate text-sm">{ sourceURL }</p>
 		if len(d.ImageURLs) > 0 {
 			<div class="mb-4">
 				<p class="text-text mb-2 text-sm font-medium">Photo</p>
@@ -70,10 +115,9 @@ templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
 		}
 		<form
 			hx-post="/items/from-link"
-			hx-target="#import-result"
-			hx-swap="innerHTML"
-			hx-indicator="#import-spinner"
-			hx-ext="ignore:json-enc"
+			hx-target="closest article"
+			hx-swap="outerHTML"
+			hx-disabled-elt="find button"
 			class="flex flex-col gap-4"
 		>
 			<input type="hidden" name="source_url" value={ sourceURL }/>
@@ -162,32 +206,25 @@ templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
 			</div>
 			<div class="flex flex-wrap gap-3">
 				@components.ButtonPrimary("Add item", templ.Attributes{"type": "submit"})
-				<button type="button" hx-get="/items/from-link" hx-target="body" hx-swap="outerHTML" class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-					Start over
+				<button type="button" @click="$root.remove()" class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+					Skip
 				</button>
 			</div>
 		</form>
-	</div>
+	</article>
 }
 
 templ FromLinkDone(item service.Item) {
-	@components.Card() {
-		<div class="mb-4 flex items-center gap-3">
-			<div class="text-ink bg-secondary flex h-10 w-10 items-center justify-center rounded-xl text-lg">✓</div>
-			<div>
-				<p class="text-text font-semibold">Item Added!</p>
-				<p class="text-muted text-sm">{ item.Name } saved to your wardrobe</p>
-			</div>
+	<article class="border-border bg-card shadow-card rounded-card flex flex-wrap items-center gap-3 border-3 p-4">
+		<div class="text-ink bg-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg" aria-hidden="true">✓</div>
+		<div class="min-w-0 flex-1">
+			<p class="text-text text-sm font-semibold">Item Added!</p>
+			<p class="text-muted truncate text-sm">{ item.Name } saved to your wardrobe</p>
 		</div>
-		<div class="flex gap-3">
-			<a href={ "/items/" + item.ID.String() } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-flex cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-				View item
-			</a>
-			<a href="/items/from-link" class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-				Add another
-			</a>
-		</div>
-	}
+		<a href={ fmt.Sprintf("/items/%s", item.ID) } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover inline-flex cursor-pointer border-3 px-4 py-2 text-sm font-semibold">
+			View item
+		</a>
+	</article>
 }
 
 func firstImage(d service.ProductDetails) string {

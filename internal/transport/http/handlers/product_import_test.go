@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -58,8 +59,8 @@ func TestUnitProductImportHandler_Preview(t *testing.T) {
 			setup: func(s *mocks.MockProductImportService) {
 				s.EXPECT().Preview(mock.Anything, "::nope").Return(service.ProductLinkPreview{}, service.ErrInvalidProductURL)
 			},
-			wantStatus: http.StatusBadRequest,
-			wantInBody: []string{"doesn&#39;t look like a web link"},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"doesn&#39;t look like a web link", "Retry"},
 		},
 		{
 			name: "page unavailable",
@@ -68,7 +69,7 @@ func TestUnitProductImportHandler_Preview(t *testing.T) {
 				s.EXPECT().Preview(mock.Anything, "https://shop.example/p/1").Return(service.ProductLinkPreview{}, assert.AnError)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Couldn&#39;t read that page"},
+			wantInBody: []string{"Couldn&#39;t read that page", "Retry"},
 		},
 		{
 			name: "nothing found",
@@ -77,7 +78,7 @@ func TestUnitProductImportHandler_Preview(t *testing.T) {
 				s.EXPECT().Preview(mock.Anything, "https://shop.example/p/1").Return(service.ProductLinkPreview{}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"No product details found"},
+			wantInBody: []string{"No product details found", "Retry"},
 		},
 	}
 
@@ -100,6 +101,65 @@ func TestUnitProductImportHandler_Preview(t *testing.T) {
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}
+		})
+	}
+}
+
+func TestUnitProductImportHandler_Batch(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		urls        string
+		wantStatus  int
+		wantInBody  []string
+		wantPending int
+	}{
+		{
+			name:        "one card per link",
+			urls:        "https://shop.example/p/1\nhttps://shop.example/p/2",
+			wantStatus:  http.StatusOK,
+			wantInBody:  []string{"https://shop.example/p/1", "https://shop.example/p/2"},
+			wantPending: 2,
+		},
+		{
+			name:        "drops blanks and duplicates",
+			urls:        "\n  https://shop.example/p/1  \n\nhttps://shop.example/p/1\n",
+			wantStatus:  http.StatusOK,
+			wantInBody:  []string{"https://shop.example/p/1"},
+			wantPending: 1,
+		},
+		{
+			name:       "no links",
+			urls:       " \n ",
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"Add a shop link first"},
+		},
+		{
+			name:       "too many links",
+			urls:       manyLinks(11),
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"Add up to 10 links at a time"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler := handlers.NewProductImportHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), mocks.NewMockProductImportService(t))
+
+			w := httptest.NewRecorder()
+			form := url.Values{"urls": {tt.urls}}
+			req := httptest.NewRequest(http.MethodPost, "/items/from-link/batch", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			handler.Batch(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			assert.Equal(t, tt.wantPending, strings.Count(w.Body.String(), "Waiting…"))
 		})
 	}
 }
@@ -204,5 +264,13 @@ func TestUnitProductImportHandler_ShowFromLink(t *testing.T) {
 	handler.ShowFromLink(w, httptest.NewRequest(http.MethodGet, "/items/from-link", nil))
 
 	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "Add from a link")
+	assert.Contains(t, w.Body.String(), "Add from links")
+}
+
+func manyLinks(n int) string {
+	links := make([]string, n)
+	for i := range links {
+		links[i] = fmt.Sprintf("https://shop.example/p/%d", i)
+	}
+	return strings.Join(links, "\n")
 }

@@ -15,19 +15,27 @@ func TestE2EItem_AddFromLink(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/items/from-link", webappURL))
 	waitForAlpine(t, page)
 
-	urlInput := page.Locator(`input[name="url"]`)
-	require.NoError(t, urlInput.Fill(smockerURL("/products/oxford-shirt")))
+	links := smockerURL("/products/oxford-shirt") + "\n" + smockerURL("/products/missing")
+	require.NoError(t, page.Locator(`textarea[name="urls"]`).Fill(links))
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Fetch details"}).Click())
 
-	name := page.Locator(`input[name="name"]`)
-	require.NoError(t, expect.Locator(name).ToHaveValue("Oxford Shirt"))
-	require.NoError(t, expect.Locator(page.Locator(`input[name="brand"]`)).ToHaveValue("Uniqlo"))
-	require.NoError(t, expect.Locator(page.Locator(`input[name="price"]`)).ToHaveValue("29.90"))
+	queue := page.Locator("#import-queue")
+	failed := queue.Locator("article", playwright.LocatorLocatorOptions{HasText: "Couldn't read that page"})
+	require.NoError(t, expect.Locator(failed).ToBeVisible())
+	require.NoError(t, expect.Locator(failed.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Retry"})).ToBeVisible())
 
-	_, err := page.Locator(`select[name="category"]`).SelectOption(playwright.SelectOptionValues{Values: &[]string{"Bottoms"}})
+	name := queue.Locator(`input[name="name"]`)
+	require.NoError(t, expect.Locator(name).ToHaveValue("Oxford Shirt"))
+	require.NoError(t, expect.Locator(queue.Locator(`input[name="brand"]`)).ToHaveValue("Uniqlo"))
+	require.NoError(t, expect.Locator(queue.Locator(`input[name="price"]`)).ToHaveValue("29.90"))
+
+	require.NoError(t, failed.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove"}).Click())
+	require.NoError(t, expect.Locator(failed).ToHaveCount(0))
+
+	_, err := queue.Locator(`select[name="category"]`).SelectOption(playwright.SelectOptionValues{Values: &[]string{"Bottoms"}})
 	require.NoError(t, err)
 
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Add item"}).Click())
-	require.NoError(t, expect.Locator(page.Locator("#import-result")).ToContainText("Item Added"))
-	require.NoError(t, expect.Locator(page.Locator("#import-result")).ToContainText("Oxford Shirt"))
+	require.NoError(t, queue.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Add item"}).Click())
+	require.NoError(t, expect.Locator(queue).ToContainText("Item Added"))
+	require.NoError(t, expect.Locator(queue).ToContainText("Oxford Shirt"))
 }

@@ -112,6 +112,7 @@ type Item struct {
 	Material      string
 	WashingDetails string
 	AcquiredOn     *time.Time
+	LaundryThreshold *int
 	Archived bool
 }
 
@@ -221,6 +222,7 @@ type CreateItemInput struct {
 	AccessoryType string
 	Material      string
 	WashingDetails string
+	LaundryThreshold *int
 }
 
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
@@ -324,6 +326,7 @@ type UpdateItemInput struct {
 	Material      string
 	WashingDetails string
 	AcquiredOn     *time.Time
+	LaundryThreshold *int
 }
 
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {
@@ -402,6 +405,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		AccessoryType: src.AccessoryType,
 		Material:      src.Material,
 		WashingDetails: src.WashingDetails,
+		LaundryThreshold: src.LaundryThreshold,
 	})
 	if err != nil {
 		if copiedKey != "" {

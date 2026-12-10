@@ -38,6 +38,27 @@ func TestUnitNormalizeMaterials(t *testing.T) {
 		{name: "duplicate ignoring case", in: []service.Material{{Name: "Cotton"}, {Name: "cotton"}}, wantErr: service.ErrMaterialDuplicate},
 		{name: "name too long", in: []service.Material{{Name: strings.Repeat("x", 51)}}, wantErr: service.ErrMaterialNameTooLong},
 		{name: "too many", in: manyMaterials(11), wantErr: service.ErrTooManyMaterials},
+		{
+			name: "same material allowed in different parts",
+			in:   []service.Material{{Name: "Cotton", Part: "Outer"}, {Name: "Cotton", Part: "Lining"}},
+			want: []service.Material{{Name: "Cotton", Part: "Outer"}, {Name: "Cotton", Part: "Lining"}},
+		},
+		{
+			name:    "duplicate material in same part",
+			in:      []service.Material{{Name: "Cotton", Part: "Outer"}, {Name: "cotton", Part: " outer "}},
+			wantErr: service.ErrMaterialDuplicate,
+		},
+		{
+			name:    "per part totals over 100",
+			in:      []service.Material{{Name: "Cotton", Part: "Outer", Percent: pct(60)}, {Name: "Linen", Part: "Outer", Percent: pct(50)}},
+			wantErr: service.ErrMaterialsOver100,
+		},
+		{
+			name: "parts total independently",
+			in:   []service.Material{{Name: "Cotton", Part: "Outer", Percent: pct(100)}, {Name: "Linen", Part: "Lining", Percent: pct(100)}},
+			want: []service.Material{{Name: "Cotton", Part: "Outer", Percent: pct(100)}, {Name: "Linen", Part: "Lining", Percent: pct(100)}},
+		},
+		{name: "part too long", in: []service.Material{{Name: "Cotton", Part: strings.Repeat("x", 31)}}, wantErr: service.ErrMaterialPartTooLong},
 	}
 
 	for _, tt := range tests {
@@ -95,6 +116,16 @@ func TestUnitFormatMaterials(t *testing.T) {
 
 	got := service.FormatMaterials([]service.Material{{Name: "Polyester", Percent: pct(70)}, {Name: "Leather"}})
 	assert.Equal(t, "70% Polyester, Leather", got)
+}
+
+func TestUnitMaterialStringWithPart(t *testing.T) {
+	t.Parallel()
+
+	got := service.FormatMaterials([]service.Material{
+		{Name: "Cotton", Percent: pct(60), Part: "Outer"},
+		{Name: "Fleece", Part: "Lining"},
+	})
+	assert.Equal(t, "Outer: 60% Cotton, Lining: Fleece", got)
 }
 
 func TestUnitItemService_ListMaterialSuggestions(t *testing.T) {

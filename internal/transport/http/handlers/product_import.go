@@ -20,6 +20,7 @@ import (
 
 type ProductImportService interface {
 	Preview(ctx context.Context, rawURL string) (service.ProductLinkPreview, error)
+	PreviewPastedPage(ctx context.Context, sourceURL, rawHTML string) (service.ProductLinkPreview, error)
 	Create(ctx context.Context, userID uuid.UUID, input service.CreateItemFromLinkInput) (service.Item, error)
 	ListMaterialSuggestions(ctx context.Context) ([]string, error)
 }
@@ -50,14 +51,30 @@ func (h *ProductImportHandler) Preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	preview, err := h.service.Preview(ctx, link)
+	pageHTML := r.FormValue("page_html")
+	pasted := strings.TrimSpace(pageHTML) != ""
+	var preview service.ProductLinkPreview
+	var err error
+	if pasted {
+		preview, err = h.service.PreviewPastedPage(ctx, link, pageHTML)
+	} else {
+		preview, err = h.service.Preview(ctx, link)
+	}
+
 	switch {
 	case errors.Is(err, service.ErrInvalidProductURL):
 		templ.Handler(pages.FromLinkFailed(link, "That doesn't look like a web link")).ServeHTTP(w, r)
 		return
+	case err != nil && pasted:
+		h.logger.WarnContext(ctx, "failed to read pasted product page", "url", link, "error", err)
+		templ.Handler(pages.FromLinkFailed(link, "Couldn't read that page source")).ServeHTTP(w, r)
+		return
 	case err != nil:
 		h.logger.WarnContext(ctx, "failed to read product page", "url", link, "error", err)
 		templ.Handler(pages.FromLinkFailed(link, "Couldn't read that page")).ServeHTTP(w, r)
+		return
+	case previewEmpty(preview.Details) && pasted:
+		templ.Handler(pages.FromLinkFailed(link, "No product details found in that page source")).ServeHTTP(w, r)
 		return
 	case previewEmpty(preview.Details):
 		templ.Handler(pages.FromLinkFailed(link, "No product details found on that page")).ServeHTTP(w, r)

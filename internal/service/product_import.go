@@ -13,6 +13,7 @@ import (
 
 type PageScraper interface {
 	ScrapePage(ctx context.Context, rawURL string) (ProductPage, error)
+	ParsePage(sourceURL, rawHTML string) (ProductPage, error)
 	FetchImage(ctx context.Context, rawURL string) ([]byte, string, error)
 }
 
@@ -51,7 +52,18 @@ func (s *ProductImportService) Preview(ctx context.Context, rawURL string) (Prod
 	if err != nil {
 		return ProductLinkPreview{}, err
 	}
+	return s.preview(ctx, page), nil
+}
 
+func (s *ProductImportService) PreviewPastedPage(ctx context.Context, sourceURL, rawHTML string) (ProductLinkPreview, error) {
+	page, err := s.scraper.ParsePage(sourceURL, rawHTML)
+	if err != nil {
+		return ProductLinkPreview{}, err
+	}
+	return s.preview(ctx, page), nil
+}
+
+func (s *ProductImportService) preview(ctx context.Context, page ProductPage) ProductLinkPreview {
 	details := page.Details
 	if s.extractor != nil && !detailsComplete(details) {
 		extract, err := s.extractor.ExtractProduct(ctx, page.Text)
@@ -61,8 +73,7 @@ func (s *ProductImportService) Preview(ctx context.Context, rawURL string) (Prod
 			mergeProductExtract(&details, extract)
 		}
 	}
-
-	return ProductLinkPreview{Details: details}, nil
+	return ProductLinkPreview{Details: details}
 }
 
 func (s *ProductImportService) Create(ctx context.Context, userID uuid.UUID, input CreateItemFromLinkInput) (Item, error) {

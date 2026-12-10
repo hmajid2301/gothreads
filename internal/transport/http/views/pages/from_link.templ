@@ -68,29 +68,60 @@ templ FromLinkPending(sourceURL string) {
 }
 
 templ FromLinkFailed(sourceURL, message string) {
-	<article x-data hx-ext="ignore:json-enc" class="border-border bg-card shadow-card rounded-card flex flex-wrap items-center gap-3 border-3 p-4">
-		<div class="text-ink bg-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg" aria-hidden="true">✗</div>
-		<div class="min-w-0 flex-1">
-			<p class="text-text text-sm font-semibold">{ message }</p>
-			<p class="text-muted truncate text-sm">{ sourceURL }</p>
+	<article x-data="{ paste: false }" hx-ext="ignore:json-enc" class="border-border bg-card shadow-card rounded-card flex flex-col gap-3 border-3 p-4">
+		<div class="flex flex-wrap items-center gap-3">
+			<div class="text-ink bg-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg" aria-hidden="true">✗</div>
+			<div class="min-w-0 flex-1">
+				<p class="text-text text-sm font-semibold">{ message }</p>
+				<p class="text-muted truncate text-sm">{ sourceURL }</p>
+			</div>
+			<div class="flex flex-wrap gap-2">
+				<button
+					type="button"
+					hx-post="/items/from-link/preview"
+					hx-vals={ templ.JSONString(map[string]string{"url": sourceURL}) }
+					hx-target="closest article"
+					hx-swap="outerHTML"
+					hx-sync="#import-queue:queue all"
+					hx-disabled-elt="this"
+					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold"
+				>
+					Retry
+				</button>
+				<button type="button" @click="paste = !paste" :aria-expanded="paste" class="border-border rounded-btn bg-card text-text cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm">
+					Paste page source
+				</button>
+				<button type="button" @click="$root.remove()" class="border-border rounded-btn bg-card text-text cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm">
+					Remove
+				</button>
+			</div>
 		</div>
-		<div class="flex gap-2">
-			<button
-				type="button"
-				hx-post="/items/from-link/preview"
-				hx-vals={ templ.JSONString(map[string]string{"url": sourceURL}) }
-				hx-target="closest article"
-				hx-swap="outerHTML"
-				hx-sync="#import-queue:queue all"
-				hx-disabled-elt="this"
-				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold"
-			>
-				Retry
-			</button>
-			<button type="button" @click="$root.remove()" class="border-border rounded-btn bg-card text-text cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm">
-				Remove
-			</button>
-		</div>
+		<form
+			x-show="paste"
+			x-cloak
+			hx-post="/items/from-link/preview"
+			hx-target="closest article"
+			hx-swap="outerHTML"
+			hx-disabled-elt="find button"
+			class="flex flex-col gap-3"
+		>
+			<input type="hidden" name="url" value={ sourceURL }/>
+			<label>
+				<span class="text-text mb-1.5 block text-sm font-medium">Page source</span>
+				<span class="text-muted mb-1.5 block text-sm">Some shops block us. Open the link in your browser, view the page source (Ctrl+U or ⌘⌥U), select all, copy and paste it here.</span>
+				<textarea
+					name="page_html"
+					required
+					rows="4"
+					autocomplete="off"
+					spellcheck="false"
+					class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 font-mono text-xs focus:ring-3 focus:outline-none"
+				></textarea>
+			</label>
+			<div>
+				@components.ButtonPrimary("Read pasted page", templ.Attributes{"type": "submit"})
+			</div>
+		</form>
 	</article>
 }
 

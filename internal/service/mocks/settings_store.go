@@ -108,44 +108,44 @@ func (_c *MockSettingsStore_GetSettings_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
-// SetLaundryThreshold provides a mock function for the type MockSettingsStore
-func (_mock *MockSettingsStore) SetLaundryThreshold(ctx context.Context, threshold int) error {
-	ret := _mock.Called(ctx, threshold)
+// SetLaundryThresholds provides a mock function for the type MockSettingsStore
+func (_mock *MockSettingsStore) SetLaundryThresholds(ctx context.Context, thresholds service.LaundryThresholds) error {
+	ret := _mock.Called(ctx, thresholds)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SetLaundryThreshold")
+		panic("no return value specified for SetLaundryThresholds")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int) error); ok {
-		r0 = returnFunc(ctx, threshold)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.LaundryThresholds) error); ok {
+		r0 = returnFunc(ctx, thresholds)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// MockSettingsStore_SetLaundryThreshold_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetLaundryThreshold'
-type MockSettingsStore_SetLaundryThreshold_Call struct {
+// MockSettingsStore_SetLaundryThresholds_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetLaundryThresholds'
+type MockSettingsStore_SetLaundryThresholds_Call struct {
 	*mock.Call
 }
 
-// SetLaundryThreshold is a helper method to define mock.On call
+// SetLaundryThresholds is a helper method to define mock.On call
 //   - ctx context.Context
-//   - threshold int
-func (_e *MockSettingsStore_Expecter) SetLaundryThreshold(ctx any, threshold any) *MockSettingsStore_SetLaundryThreshold_Call {
-	return &MockSettingsStore_SetLaundryThreshold_Call{Call: _e.mock.On("SetLaundryThreshold", ctx, threshold)}
+//   - thresholds service.LaundryThresholds
+func (_e *MockSettingsStore_Expecter) SetLaundryThresholds(ctx any, thresholds any) *MockSettingsStore_SetLaundryThresholds_Call {
+	return &MockSettingsStore_SetLaundryThresholds_Call{Call: _e.mock.On("SetLaundryThresholds", ctx, thresholds)}
 }
 
-func (_c *MockSettingsStore_SetLaundryThreshold_Call) Run(run func(ctx context.Context, threshold int)) *MockSettingsStore_SetLaundryThreshold_Call {
+func (_c *MockSettingsStore_SetLaundryThresholds_Call) Run(run func(ctx context.Context, thresholds service.LaundryThresholds)) *MockSettingsStore_SetLaundryThresholds_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 int
+		var arg1 service.LaundryThresholds
 		if args[1] != nil {
-			arg1 = args[1].(int)
+			arg1 = args[1].(service.LaundryThresholds)
 		}
 		run(
 			arg0,
@@ -155,12 +155,12 @@ func (_c *MockSettingsStore_SetLaundryThreshold_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *MockSettingsStore_SetLaundryThreshold_Call) Return(err error) *MockSettingsStore_SetLaundryThreshold_Call {
+func (_c *MockSettingsStore_SetLaundryThresholds_Call) Return(err error) *MockSettingsStore_SetLaundryThresholds_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockSettingsStore_SetLaundryThreshold_Call) RunAndReturn(run func(ctx context.Context, threshold int) error) *MockSettingsStore_SetLaundryThreshold_Call {
+func (_c *MockSettingsStore_SetLaundryThresholds_Call) RunAndReturn(run func(ctx context.Context, thresholds service.LaundryThresholds) error) *MockSettingsStore_SetLaundryThresholds_Call {
 	_c.Call.Return(run)
 	return _c
 }

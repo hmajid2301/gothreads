@@ -10,6 +10,22 @@ SET location_name = EXCLUDED.location_name,
     longitude = EXCLUDED.longitude,
     updated_at = now();
 
--- name: SetCurrentUserLaundryThreshold :execrows
-UPDATE users SET laundry_threshold = $1, updated_at = now()
-WHERE id = app_current_user_id();
+-- name: ListCategoryLaundryThresholds :many
+SELECT category, threshold FROM category_laundry_thresholds ORDER BY category;
+
+-- name: SetCurrentUserLaundryThresholds :one
+WITH u AS (
+    UPDATE users SET laundry_threshold = sqlc.arg(threshold)::int, updated_at = now()
+    WHERE id = app_current_user_id()
+    RETURNING id
+), removed AS (
+    DELETE FROM category_laundry_thresholds c
+    USING u
+    WHERE c.user_id = u.id AND NOT (c.category = ANY (sqlc.arg(categories)::text[]))
+), upserted AS (
+    INSERT INTO category_laundry_thresholds (user_id, category, threshold)
+    SELECT u.id, (sqlc.arg(categories)::text[])[n], (sqlc.arg(category_thresholds)::int[])[n]
+    FROM u, generate_subscripts(sqlc.arg(categories)::text[], 1) AS n
+    ON CONFLICT (user_id, category) DO UPDATE SET threshold = EXCLUDED.threshold
+)
+SELECT count(*) FROM u;

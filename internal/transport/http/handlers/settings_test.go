@@ -42,10 +42,13 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 			wantInBody: []string{"No location set", `href="/settings/export"`, `hx-boost="false"`, "download", "Download my data"},
 		},
 		{
-			name:       "laundry threshold",
-			settings:   service.Settings{LaundryThreshold: 7},
+			name:       "laundry thresholds",
+			settings:   service.Settings{Laundry: service.LaundryThresholds{Default: 7, ByCategory: map[string]int{"Bottoms": 12}}},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`hx-put="/settings/laundry-threshold"`, `name="laundry_threshold"`, `value="7"`, `min="1"`, `max="30"`},
+			wantInBody: []string{
+				`hx-put="/settings/laundry-threshold"`, `name="laundry_threshold"`, `value="7"`, `min="1"`, `max="30"`,
+				`name="laundry_threshold_bottoms" value="12" placeholder="7"`, `name="laundry_threshold_tops" value="" placeholder="7"`,
+			},
 		},
 		{
 			name:       "danger zone asks for the account email",
@@ -154,39 +157,52 @@ func TestUnitSettingsHandler_SetLocation(t *testing.T) {
 	}
 }
 
-func TestUnitSettingsHandler_SetLaundryThreshold(t *testing.T) {
+func TestUnitSettingsHandler_SetLaundryThresholds(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name       string
 		body       string
-		saves      int
+		saves      *service.LaundryThresholds
 		saveErr    error
 		wantStatus int
 		wantInBody []string
 	}{
 		{
-			name:       "saves",
-			body:       `{"laundry_threshold":"12"}`,
-			saves:      12,
+			name:       "saves default only",
+			body:       `{"laundry_threshold":"12","laundry_threshold_tops":"","laundry_threshold_bottoms":" "}`,
+			saves:      &service.LaundryThresholds{Default: 12, ByCategory: map[string]int{}},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="laundry-threshold"`, `value="12"`, "Laundry threshold saved"},
+			wantInBody: []string{`id="laundry-threshold"`, `value="12"`, "Laundry thresholds saved"},
 		},
-		{name: "minimum", body: `{"laundry_threshold":"1"}`, saves: 1, wantStatus: http.StatusOK},
-		{name: "maximum", body: `{"laundry_threshold":"30"}`, saves: 30, wantStatus: http.StatusOK},
-		{name: "zero", body: `{"laundry_threshold":"0"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"between 1 and 30"}},
-		{name: "too high", body: `{"laundry_threshold":"31"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"between 1 and 30"}},
-		{name: "not a number", body: `{"laundry_threshold":"five"}`, wantStatus: http.StatusBadRequest},
-		{name: "negative", body: `{"laundry_threshold":"-3"}`, wantStatus: http.StatusBadRequest},
-		{name: "missing", body: `{}`, wantStatus: http.StatusBadRequest},
+		{
+			name:       "saves category overrides",
+			body:       `{"laundry_threshold":"5","laundry_threshold_bottoms":"10","laundry_threshold_outerwear":"30","laundry_threshold_shoes":"1"}`,
+			saves:      &service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Bottoms": 10, "Outerwear": 30, "Shoes": 1}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`name="laundry_threshold_bottoms" value="10"`},
+		},
+		{
+			name:       "ignores unknown categories",
+			body:       `{"laundry_threshold":"5","laundry_threshold_hats":"9"}`,
+			saves:      &service.LaundryThresholds{Default: 5, ByCategory: map[string]int{}},
+			wantStatus: http.StatusOK,
+		},
+		{name: "default zero", body: `{"laundry_threshold":"0"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Wears per wash must be between 1 and 30"}},
+		{name: "default too high", body: `{"laundry_threshold":"31"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"between 1 and 30"}},
+		{name: "default not a number", body: `{"laundry_threshold":"five"}`, wantStatus: http.StatusBadRequest},
+		{name: "default missing", body: `{}`, wantStatus: http.StatusBadRequest},
+		{name: "category zero", body: `{"laundry_threshold":"5","laundry_threshold_bottoms":"0"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Bottoms must be between 1 and 30"}},
+		{name: "category too high", body: `{"laundry_threshold":"5","laundry_threshold_shoes":"99"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Shoes must be between 1 and 30"}},
+		{name: "category not a number", body: `{"laundry_threshold":"5","laundry_threshold_tops":"lots"}`, wantStatus: http.StatusBadRequest},
 		{name: "invalid json", body: `{`, wantStatus: http.StatusBadRequest},
 		{
 			name:       "store error",
 			body:       `{"laundry_threshold":"6"}`,
-			saves:      6,
+			saves:      &service.LaundryThresholds{Default: 6, ByCategory: map[string]int{}},
 			saveErr:    assert.AnError,
 			wantStatus: http.StatusInternalServerError,
-			wantInBody: []string{"Failed to save laundry threshold"},
+			wantInBody: []string{"Failed to save laundry thresholds"},
 		},
 	}
 
@@ -195,12 +211,12 @@ func TestUnitSettingsHandler_SetLaundryThreshold(t *testing.T) {
 			t.Parallel()
 
 			handler, svc := setupSettingsTest(t)
-			if tt.saves != 0 {
-				svc.EXPECT().SetLaundryThreshold(mock.Anything, tt.saves).Return(tt.saveErr)
+			if tt.saves != nil {
+				svc.EXPECT().SetLaundryThresholds(mock.Anything, *tt.saves).Return(tt.saveErr)
 			}
 
 			w := httptest.NewRecorder()
-			handler.SetLaundryThreshold(w, authedRequest(t, http.MethodPut, "/settings/laundry-threshold", strings.NewReader(tt.body), uuid.Must(uuid.NewV7())))
+			handler.SetLaundryThresholds(w, authedRequest(t, http.MethodPut, "/settings/laundry-threshold", strings.NewReader(tt.body), uuid.Must(uuid.NewV7())))
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			for _, s := range tt.wantInBody {

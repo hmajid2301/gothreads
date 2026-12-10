@@ -57,12 +57,15 @@ func TestE2ESettings_LaundryThreshold(t *testing.T) {
 
 	threshold := page.GetByLabel("Wears per wash")
 	require.NoError(t, expect.Locator(threshold).ToHaveValue("5"))
-	require.NoError(t, threshold.Fill("2"))
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save threshold"}).Click())
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Laundry threshold saved"))
+	require.NoError(t, threshold.Fill("9"))
+	require.NoError(t, page.GetByLabel("Tops", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("2"))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save thresholds"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Laundry thresholds saved"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
-	require.NoError(t, expect.Locator(page.GetByLabel("Wears per wash")).ToHaveValue("2"))
+	require.NoError(t, expect.Locator(page.GetByLabel("Wears per wash")).ToHaveValue("9"))
+	require.NoError(t, expect.Locator(page.GetByLabel("Tops", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})).ToHaveValue("2"))
+	require.NoError(t, expect.Locator(page.GetByLabel("Bottoms", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})).ToHaveValue(""))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")

@@ -13,6 +13,7 @@ import (
 const (
 	MaxMaterials          = 10
 	MaxMaterialNameLength = 50
+	MaxMaterialPartLength = 30
 )
 
 var (
@@ -22,6 +23,7 @@ var (
 	ErrMaterialPercentInvalid = errors.New("material percent out of range")
 	ErrMaterialDuplicate      = errors.New("duplicate material")
 	ErrMaterialsOver100       = errors.New("material percentages over 100")
+	ErrMaterialPartTooLong    = errors.New("material part name too long")
 )
 
 var CommonMaterials = sortedMaterials(
@@ -33,16 +35,23 @@ var CommonMaterials = sortedMaterials(
 	"Denim", "Corduroy", "Velvet", "Velour", "Jersey", "Fleece", "Tweed", "Twill", "Canvas", "Chambray", "Satin", "Chiffon", "Lace", "Mesh", "Gore-Tex",
 )
 
+var CommonMaterialParts = []string{"Outer", "Inner", "Lining", "Shell", "Sleeves", "Filling", "Collar", "Cuffs", "Hood", "Trims"}
+
 type Material struct {
 	Name    string `json:"name"`
 	Percent *int   `json:"percent,omitempty"`
+	Part    string `json:"part,omitempty"`
 }
 
 func (m Material) String() string {
-	if m.Percent == nil {
-		return m.Name
+	s := m.Name
+	if m.Percent != nil {
+		s = fmt.Sprintf("%d%% %s", *m.Percent, m.Name)
 	}
-	return fmt.Sprintf("%d%% %s", *m.Percent, m.Name)
+	if m.Part != "" {
+		return fmt.Sprintf("%s: %s", m.Part, s)
+	}
+	return s
 }
 
 func FormatMaterials(materials []Material) string {
@@ -56,9 +65,10 @@ func FormatMaterials(materials []Material) string {
 func NormalizeMaterials(in []Material) ([]Material, error) {
 	out := make([]Material, 0, len(in))
 	seen := map[string]bool{}
-	total := 0
+	totals := map[string]int{}
 	for _, m := range in {
 		m.Name = strings.TrimSpace(m.Name)
+		m.Part = strings.TrimSpace(m.Part)
 		switch {
 		case m.Name == "" && m.Percent == nil:
 			continue
@@ -66,22 +76,25 @@ func NormalizeMaterials(in []Material) ([]Material, error) {
 			return nil, ErrMaterialNameMissing
 		case len([]rune(m.Name)) > MaxMaterialNameLength:
 			return nil, ErrMaterialNameTooLong
+		case len([]rune(m.Part)) > MaxMaterialPartLength:
+			return nil, ErrMaterialPartTooLong
 		case m.Percent != nil && (*m.Percent < 1 || *m.Percent > 100):
 			return nil, ErrMaterialPercentInvalid
-		case seen[strings.ToLower(m.Name)]:
+		case seen[materialKey(m)]:
 			return nil, ErrMaterialDuplicate
 		}
-		seen[strings.ToLower(m.Name)] = true
+		seen[materialKey(m)] = true
 		if m.Percent != nil {
-			total += *m.Percent
+			part := strings.ToLower(m.Part)
+			totals[part] += *m.Percent
+			if totals[part] > 100 {
+				return nil, ErrMaterialsOver100
+			}
 		}
 		out = append(out, m)
 	}
 	if len(out) > MaxMaterials {
 		return nil, ErrTooManyMaterials
-	}
-	if total > 100 {
-		return nil, ErrMaterialsOver100
 	}
 	return out, nil
 }
@@ -89,30 +102,39 @@ func NormalizeMaterials(in []Material) ([]Material, error) {
 func SanitizeMaterials(in []Material) []Material {
 	var out []Material
 	seen := map[string]bool{}
-	total := 0
+	totals := map[string]int{}
 	for _, m := range in {
 		m.Name = strings.TrimSpace(m.Name)
-		if m.Name == "" || len([]rune(m.Name)) > MaxMaterialNameLength || seen[strings.ToLower(m.Name)] {
+		m.Part = strings.TrimSpace(m.Part)
+		if m.Name == "" || len([]rune(m.Name)) > MaxMaterialNameLength || len([]rune(m.Part)) > MaxMaterialPartLength || seen[materialKey(m)] {
 			continue
 		}
 		if m.Percent != nil && (*m.Percent < 1 || *m.Percent > 100) {
 			m.Percent = nil
 		}
-		seen[strings.ToLower(m.Name)] = true
+		seen[materialKey(m)] = true
 		if m.Percent != nil {
-			total += *m.Percent
+			totals[strings.ToLower(m.Part)] += *m.Percent
 		}
 		out = append(out, m)
 		if len(out) == MaxMaterials {
 			break
 		}
 	}
-	if total > 100 {
-		for i := range out {
-			out[i].Percent = nil
+	for part, total := range totals {
+		if total > 100 {
+			for i := range out {
+				if strings.ToLower(out[i].Part) == part {
+					out[i].Percent = nil
+				}
+			}
 		}
 	}
 	return out
+}
+
+func materialKey(m Material) string {
+	return strings.ToLower(m.Part) + "\x00" + strings.ToLower(m.Name)
 }
 
 var (

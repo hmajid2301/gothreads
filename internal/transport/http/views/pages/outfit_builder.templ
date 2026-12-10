@@ -11,7 +11,7 @@ import (
 templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 	@layouts.Base(builderTitle(outfit), "outfits") {
 		<form
-			x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, toggleItem({ id, name, category, imageUrl }) { this.isSelected(id) ? this.removeItem(id) : this.selectedItems.push({ id, name, category, imageUrl }) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items) { this.selectedItems = items } }"
+			x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, dragIndex: null, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer }) { this.isSelected(id) ? this.removeItem(id) : (this.selectedItems.push({ id, name, category, imageUrl, layer: Number(layer ?? 99) }), this.sortByLayer()) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99) })); this.sortByLayer() }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null } }"
 			if outfit == nil {
 				hx-post="/outfits"
 			} else {
@@ -78,26 +78,37 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 				}
 				<div class="mt-4" id="selected-items">
 					@components.Card() {
-						<h2 class="text-text mb-1 text-lg font-semibold">Selected Items</h2>
-						<p class="text-muted mb-4 text-xs">Select items from your wardrobe to add them.</p>
-						<div id="selected-items-list" class="flex flex-col gap-2" aria-live="polite">
+						<h2 class="text-text mb-1 text-lg font-semibold">Flat Lay</h2>
+						<p class="text-muted mb-4 text-xs">Arrange your outfit — drag to reorder.</p>
+						<div id="selected-items-list" class="flex flex-col items-center gap-1" aria-live="polite">
 							<template x-if="selectedItems.length === 0">
-								<p class="text-muted py-4 text-center text-sm">No items selected yet.</p>
+								<p class="text-muted py-6 text-center text-sm">No items selected yet.</p>
 							</template>
-							<template x-for="item in selectedItems" :key="item.id">
-								<div :id="'selected-item-' + item.id" class="border-border bg-surface flex items-center gap-3 rounded-xl border-2 p-2">
+							<template x-for="(item, i) in selectedItems" :key="item.id">
+								<div
+									draggable="true"
+									@dragstart="dragIndex = i"
+									@dragover.prevent
+									@drop.prevent="dropAt(i)"
+									@dragend="dragIndex = null"
+									:class="dragIndex === i ? 'opacity-40' : ''"
+									class="border-border bg-surface w-44 cursor-grab rounded-xl border-2 p-2 transition-opacity"
+								>
 									<input type="hidden" name="item_ids" :value="item.id"/>
-									<template x-if="item.imageUrl && item.imageUrl.trim() !== ''">
-										<img :src="item.imageUrl" :alt="item.name" class="h-10 w-10 rounded-lg object-cover"/>
-									</template>
-									<template x-if="!item.imageUrl || item.imageUrl.trim() === ''">
-										<div class="bg-card flex h-10 w-10 items-center justify-center rounded-lg text-lg">🛍️</div>
-									</template>
-									<div class="min-w-0 flex-1">
-										<p class="text-text truncate text-sm font-medium" x-text="item.name"></p>
-										<p class="text-muted text-xs" x-text="item.category"></p>
+									<div class="flex items-center gap-2">
+										<span class="text-ink bg-primary border-border flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold" x-text="i + 1"></span>
+										<template x-if="item.imageUrl && item.imageUrl.trim() !== ''">
+											<img :src="item.imageUrl" :alt="item.name" class="border-border h-10 w-10 rounded-lg border-2 object-cover"/>
+										</template>
+										<template x-if="!item.imageUrl || item.imageUrl.trim() === ''">
+											<div class="border-border bg-card flex h-10 w-10 items-center justify-center rounded-lg border-2 text-lg">🛍️</div>
+										</template>
+										<div class="min-w-0 flex-1">
+											<p class="text-text truncate text-sm font-medium" x-text="item.name"></p>
+											<p class="text-muted text-xs" x-text="item.category"></p>
+										</div>
+										<button type="button" @click="removeItem(item.id)" :aria-label="'Remove ' + item.name" class="text-muted hover:text-error hover:bg-surface flex h-6 w-6 cursor-pointer items-center justify-center rounded-md">✕</button>
 									</div>
-									<button type="button" @click="removeItem(item.id)" :aria-label="'Remove ' + item.name" class="text-muted hover:text-error hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg">✕</button>
 								</div>
 							</template>
 						</div>
@@ -183,6 +194,7 @@ templ builderItemCard(item service.Item) {
 		data-name={ item.Name }
 		data-category={ item.Category }
 		data-image-url={ item.ImageURL }
+		data-layer={ fmt.Sprintf("%d", service.FlatLayLayer(item)) }
 		@click="toggleItem($el.dataset)"
 		:aria-pressed={ fmt.Sprintf("isSelected('%s').toString()", item.ID.String()) }
 		aria-pressed="false"

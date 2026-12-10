@@ -229,11 +229,21 @@ type OutfitDay struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 	Status    string             `json:"status"`
+	PhotoUrl  *string            `json:"photo_url"`
 }
 
 type OutfitItem struct {
 	OutfitID uuid.UUID `json:"outfit_id"`
 	ItemID   uuid.UUID `json:"item_id"`
+	Position int32     `json:"position"`
+}
+
+type OutfitPhoto struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	OutfitID  uuid.UUID          `json:"outfit_id"`
+	ImageUrl  string             `json:"image_url"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type RiverJob struct {

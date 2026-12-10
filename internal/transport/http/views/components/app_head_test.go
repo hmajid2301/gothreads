@@ -25,6 +25,7 @@ func TestUnitAppHead(t *testing.T) {
 	html := buf.String()
 
 	for _, want := range []string{
+		`<meta name="description" content="Your digital wardrobe: track clothes, plan outfits, wear more of what you own.">`,
 		`<link rel="manifest" href="/static/manifest.webmanifest">`,
 		`<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">`,
 		`content="#FF9A4D" media="(prefers-color-scheme: light)"`,

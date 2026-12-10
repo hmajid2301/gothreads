@@ -28,8 +28,9 @@ templ NewItem() {
 			class="bg-card border-border shadow-card rounded-xl border p-6"
 		>
 			<div class="mb-6">
-				<label class="text-text mb-2 block text-sm font-medium">Photo</label>
+				<label for="new-item-photo" class="text-text mb-2 block text-sm font-medium">Photo</label>
 				<input
+					id="new-item-photo"
 					type="file"
 					name="image"
 					x-ref="photo"
@@ -137,17 +138,19 @@ templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 							@components.InputFieldAI("name", "Name", item.Name, analysis.Name != "")
 						</div>
 						<div class="col-span-2">
-							@components.FieldLabel("Description", analysis.Description != "")
+							@components.FieldLabel("description", "Description", analysis.Description != "")
 							<textarea
 								name="description"
+								id="description"
 								rows="2"
 								class="placeholder:text-muted border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 							>{ analysis.Description }</textarea>
 						</div>
 						<div>
-							@components.FieldLabel("Category", analysis.Category != "")
+							@components.FieldLabel("category", "Category", analysis.Category != "")
 							<select
 								name="category"
+								id="category"
 								class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 							>
 								for _, cat := range categories {

@@ -17,6 +17,7 @@ var errMaterialPercent = errors.New("material percent is not a whole number")
 type materialRequest struct {
 	Name    string `json:"name"`
 	Percent *int   `json:"percent"`
+	Part    string `json:"part"`
 }
 
 type materialSuggester interface {
@@ -26,9 +27,13 @@ type materialSuggester interface {
 func materialsFromForm(r *http.Request) ([]service.Material, error) {
 	names := r.Form["material_name"]
 	percents := r.Form["material_percent"]
+	parts := r.Form["material_part"]
 	var materials []service.Material
 	for i, name := range names {
 		material := service.Material{Name: strings.TrimSpace(name)}
+		if i < len(parts) {
+			material.Part = strings.TrimSpace(parts[i])
+		}
 		if i < len(percents) && strings.TrimSpace(percents[i]) != "" {
 			p, err := strconv.Atoi(strings.TrimSpace(percents[i]))
 			if err != nil {
@@ -47,7 +52,7 @@ func materialsFromRequest(in []materialRequest) []service.Material {
 	}
 	materials := make([]service.Material, len(in))
 	for i, m := range in {
-		materials[i] = service.Material{Name: m.Name, Percent: m.Percent}
+		materials[i] = service.Material{Name: m.Name, Percent: m.Percent, Part: m.Part}
 	}
 	return materials
 }
@@ -62,6 +67,8 @@ func materialErrorMessage(err error) (string, bool) {
 		return "Give each material percentage a material name", true
 	case errors.Is(err, service.ErrMaterialNameTooLong):
 		return fmt.Sprintf("Material names must be at most %d characters", service.MaxMaterialNameLength), true
+	case errors.Is(err, service.ErrMaterialPartTooLong):
+		return fmt.Sprintf("Material part names must be at most %d characters", service.MaxMaterialPartLength), true
 	case errors.Is(err, service.ErrMaterialDuplicate):
 		return "Each material can only be listed once", true
 	case errors.Is(err, service.ErrTooManyMaterials):

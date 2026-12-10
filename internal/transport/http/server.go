@@ -174,6 +174,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("PUT /calendar/days/{date}", s.handlers.Calendar.SetDay)
 	authed.HandleFunc("DELETE /calendar/days/{date}", s.handlers.Calendar.ClearDay)
 	authed.HandleFunc("POST /calendar/days/{date}/worn", s.handlers.Calendar.ConfirmDay)
+	authed.HandleFunc("POST /calendar/days/{date}/photo", s.handlers.Calendar.SetDayPhoto)
+	authed.HandleFunc("DELETE /calendar/days/{date}/photo", s.handlers.Calendar.ClearDayPhoto)
 
 	authed.HandleFunc("GET /settings", s.handlers.Settings.ShowSettings)
 	authed.HandleFunc("GET /settings/export", s.handlers.Settings.Export)
@@ -193,6 +195,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /outfits/{id}/edit", s.handlers.Outfit.ShowEditOutfit)
 	authed.HandleFunc("PUT /outfits/{id}", s.handlers.Outfit.UpdateOutfit)
 	authed.HandleFunc("DELETE /outfits/{id}", s.handlers.Outfit.DeleteOutfit)
+	authed.HandleFunc("POST /outfits/{id}/photos", s.handlers.Outfit.UploadPhoto)
+	authed.HandleFunc("DELETE /outfits/{id}/photos/{photoID}", s.handlers.Outfit.DeletePhoto)
 	authed.HandleFunc("GET /outfits/ai/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {
 		s.handlers.SSEOutfit.StreamAIEvents(w, r, user.UserID)
 	}))

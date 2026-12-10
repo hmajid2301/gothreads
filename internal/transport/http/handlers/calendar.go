@@ -14,6 +14,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
@@ -25,6 +26,8 @@ type CalendarService interface {
 	SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)
 	ConfirmOutfitDay(ctx context.Context, day, today time.Time) (service.OutfitDay, error)
 	ClearOutfitDay(ctx context.Context, day time.Time) error
+	SetOutfitDayPhoto(ctx context.Context, userID uuid.UUID, day time.Time, imageData []byte) error
+	ClearOutfitDayPhoto(ctx context.Context, day time.Time) error
 }
 
 const calendarDayChanged = "calendar-day-changed"
@@ -231,6 +234,70 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(templ.Join(
 		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), InMonth: true, OOB: true, Week: isWeekView(r)}),
 		components.Toast("Day cleared", components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) SetDayPhoto(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+	day, ok := h.parseDay(w, r)
+	if !ok {
+		return
+	}
+
+	imageData, ok := readImageUpload(h.logger, w, r)
+	if !ok {
+		return
+	}
+
+	if err := h.calendar.SetOutfitDayPhoto(ctx, user.UserID, day, imageData); err != nil {
+		switch {
+		case errors.Is(err, service.ErrOutfitDayNotFound):
+			response.ErrorWithToast(w, r, http.StatusNotFound, "No outfit planned for this day")
+		default:
+			h.logger.ErrorContext(ctx, "failed to set day photo", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to upload photo")
+		}
+		return
+	}
+
+	h.renderDayPhoto(ctx, w, r, day, "Photo added")
+}
+
+func (h *CalendarHandler) ClearDayPhoto(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	day, ok := h.parseDay(w, r)
+	if !ok {
+		return
+	}
+
+	if err := h.calendar.ClearOutfitDayPhoto(ctx, day); err != nil {
+		h.logger.ErrorContext(ctx, "failed to clear day photo", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to clear photo")
+		return
+	}
+
+	h.renderDayPhoto(ctx, w, r, day, "Photo removed")
+}
+
+func (h *CalendarHandler) renderDayPhoto(ctx context.Context, w http.ResponseWriter, r *http.Request, day time.Time, toast string) {
+	od, err := h.calendar.GetDay(ctx, day)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to reload day photo", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload day")
+		return
+	}
+
+	cover := ""
+	if od != nil {
+		cover = od.Cover
+	}
+
+	w.Header().Set("HX-Trigger", calendarDayChanged)
+	templ.Handler(templ.Join(
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: od, InMonth: true, OOB: true, Week: isWeekView(r)}),
+		pages.DayPhoto(day, cover),
+		components.Toast(toast, components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
 

@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service/imageprocessing"
 )
 
 var (
@@ -26,6 +29,8 @@ type OutfitDay struct {
 	OutfitID   uuid.UUID
 	OutfitName string
 	Status     OutfitDayStatus
+	Items      []Item
+	Cover      string
 }
 
 type SetOutfitDayParams struct {
@@ -39,14 +44,22 @@ type CalendarStore interface {
 	SetOutfitDay(ctx context.Context, params SetOutfitDayParams) (OutfitDay, error)
 	ConfirmOutfitDay(ctx context.Context, day time.Time) (OutfitDay, error)
 	ClearOutfitDay(ctx context.Context, day time.Time) error
+	SetOutfitDayPhoto(ctx context.Context, day time.Time, photoURL string) error
+	ClearOutfitDayPhoto(ctx context.Context, day time.Time) error
 }
 
 type CalendarService struct {
-	store CalendarStore
+	store  CalendarStore
+	photos ImageStorage
 }
 
 func NewCalendarService(store CalendarStore) *CalendarService {
 	return &CalendarService{store: store}
+}
+
+func (s *CalendarService) WithPhotoStorage(photos ImageStorage) *CalendarService {
+	s.photos = photos
+	return s
 }
 
 func (s *CalendarService) ListRange(ctx context.Context, from, to time.Time) ([]OutfitDay, error) {
@@ -100,6 +113,51 @@ func (s *CalendarService) ConfirmOutfitDay(ctx context.Context, day, today time.
 func (s *CalendarService) ClearOutfitDay(ctx context.Context, day time.Time) error {
 	if err := s.store.ClearOutfitDay(ctx, day); err != nil {
 		return fmt.Errorf("failed to clear outfit day: %w", err)
+	}
+	return nil
+}
+
+func (s *CalendarService) SetOutfitDayPhoto(ctx context.Context, userID uuid.UUID, day time.Time, imageData []byte) error {
+	if s.photos == nil {
+		return errors.New("photo storage unavailable")
+	}
+
+	processed, err := imageprocessing.ProcessImage(imageData)
+	if err != nil {
+		return fmt.Errorf("failed to process day photo: %w", err)
+	}
+
+	media := imageprocessing.DetectMedia(processed)
+	key := fmt.Sprintf("outfit-days/%s/%s%s", day.Format(time.DateOnly), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	if err := s.photos.UploadImage(ctx, userID, processed, key, media.ContentType); err != nil {
+		return fmt.Errorf("failed to upload day photo: %w", err)
+	}
+
+	if err := s.store.SetOutfitDayPhoto(ctx, day, imageProxyURL(key)); err != nil {
+		_ = s.photos.DeleteImage(ctx, key)
+		if errors.Is(err, ErrNotFound) {
+			return ErrOutfitDayNotFound
+		}
+		return fmt.Errorf("failed to set day photo: %w", err)
+	}
+	return nil
+}
+
+func (s *CalendarService) ClearOutfitDayPhoto(ctx context.Context, day time.Time) error {
+	current, err := s.GetDay(ctx, day)
+	if err != nil {
+		return err
+	}
+	if current == nil || current.Cover == "" {
+		return nil
+	}
+	if err := s.store.ClearOutfitDayPhoto(ctx, day); err != nil {
+		return fmt.Errorf("failed to clear day photo: %w", err)
+	}
+	if s.photos != nil {
+		if key, ok := strings.CutPrefix(current.Cover, imageProxyURL("")); ok && key != "" {
+			_ = s.photos.DeleteImage(ctx, key)
+		}
 	}
 	return nil
 }

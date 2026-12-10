@@ -106,6 +106,63 @@ func (_c *MockCalendarService_ClearOutfitDay_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// ClearOutfitDayPhoto provides a mock function for the type MockCalendarService
+func (_mock *MockCalendarService) ClearOutfitDayPhoto(ctx context.Context, day time.Time) error {
+	ret := _mock.Called(ctx, day)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ClearOutfitDayPhoto")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) error); ok {
+		r0 = returnFunc(ctx, day)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCalendarService_ClearOutfitDayPhoto_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClearOutfitDayPhoto'
+type MockCalendarService_ClearOutfitDayPhoto_Call struct {
+	*mock.Call
+}
+
+// ClearOutfitDayPhoto is a helper method to define mock.On call
+//   - ctx context.Context
+//   - day time.Time
+func (_e *MockCalendarService_Expecter) ClearOutfitDayPhoto(ctx any, day any) *MockCalendarService_ClearOutfitDayPhoto_Call {
+	return &MockCalendarService_ClearOutfitDayPhoto_Call{Call: _e.mock.On("ClearOutfitDayPhoto", ctx, day)}
+}
+
+func (_c *MockCalendarService_ClearOutfitDayPhoto_Call) Run(run func(ctx context.Context, day time.Time)) *MockCalendarService_ClearOutfitDayPhoto_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarService_ClearOutfitDayPhoto_Call) Return(err error) *MockCalendarService_ClearOutfitDayPhoto_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCalendarService_ClearOutfitDayPhoto_Call) RunAndReturn(run func(ctx context.Context, day time.Time) error) *MockCalendarService_ClearOutfitDayPhoto_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ConfirmOutfitDay provides a mock function for the type MockCalendarService
 func (_mock *MockCalendarService) ConfirmOutfitDay(ctx context.Context, day time.Time, today time.Time) (service.OutfitDay, error) {
 	ret := _mock.Called(ctx, day, today)
@@ -394,6 +451,75 @@ func (_c *MockCalendarService_SetOutfitDay_Call) Return(outfitDay service.Outfit
 }
 
 func (_c *MockCalendarService_SetOutfitDay_Call) RunAndReturn(run func(ctx context.Context, day time.Time, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)) *MockCalendarService_SetOutfitDay_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetOutfitDayPhoto provides a mock function for the type MockCalendarService
+func (_mock *MockCalendarService) SetOutfitDayPhoto(ctx context.Context, userID uuid.UUID, day time.Time, imageData []byte) error {
+	ret := _mock.Called(ctx, userID, day, imageData)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetOutfitDayPhoto")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, time.Time, []byte) error); ok {
+		r0 = returnFunc(ctx, userID, day, imageData)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCalendarService_SetOutfitDayPhoto_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetOutfitDayPhoto'
+type MockCalendarService_SetOutfitDayPhoto_Call struct {
+	*mock.Call
+}
+
+// SetOutfitDayPhoto is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - day time.Time
+//   - imageData []byte
+func (_e *MockCalendarService_Expecter) SetOutfitDayPhoto(ctx any, userID any, day any, imageData any) *MockCalendarService_SetOutfitDayPhoto_Call {
+	return &MockCalendarService_SetOutfitDayPhoto_Call{Call: _e.mock.On("SetOutfitDayPhoto", ctx, userID, day, imageData)}
+}
+
+func (_c *MockCalendarService_SetOutfitDayPhoto_Call) Run(run func(ctx context.Context, userID uuid.UUID, day time.Time, imageData []byte)) *MockCalendarService_SetOutfitDayPhoto_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		var arg3 []byte
+		if args[3] != nil {
+			arg3 = args[3].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarService_SetOutfitDayPhoto_Call) Return(err error) *MockCalendarService_SetOutfitDayPhoto_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCalendarService_SetOutfitDayPhoto_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, day time.Time, imageData []byte) error) *MockCalendarService_SetOutfitDayPhoto_Call {
 	_c.Call.Return(run)
 	return _c
 }

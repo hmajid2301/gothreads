@@ -59,6 +59,23 @@ func TestUnitItemHandler_UpdateAccessoryTypeAndMaterial(t *testing.T) {
 			wantInBody: "add up to more than 100%",
 		},
 		{
+			name: "saves material parts from the form",
+			form: url.Values{
+				"name": {"Coat"}, "category": {"Outerwear"},
+				"material_name": {"Cotton", "Polyester"}, "material_percent": {"60", "100"}, "material_part": {"Outer", "Lining"},
+			},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().UpdateItem(mock.Anything, itemID, service.UpdateItemInput{
+					Name: "Coat", Category: "Outerwear",
+					Materials: []service.Material{
+						{Name: "Cotton", Percent: intPtr(60), Part: "Outer"},
+						{Name: "Polyester", Percent: intPtr(100), Part: "Lining"},
+					},
+				}).Return(service.Item{ID: itemID}, nil)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
 			name:       "unknown accessory type",
 			form:       url.Values{"name": {"Pin"}, "category": {"Accessories"}, "accessory_type": {"Brooch"}},
 			wantStatus: http.StatusBadRequest,
@@ -109,12 +126,17 @@ func TestUnitItemHandler_AccessoryTypeAndMaterialRendering(t *testing.T) {
 			name:       "edit page preselects type and fills material",
 			item:       watch,
 			edit:       true,
-			wantInBody: []string{`x-show="category === 'Accessories'"`, `<option value="Watch" selected>`, `name="material_name"`, `&#34;name&#34;:&#34;Steel&#34;,&#34;percent&#34;:&#34;90&#34;`, `list="material-suggestions"`, `<option value="Bamboo">`, "+ Add material"},
+			wantInBody: []string{`x-show="category === 'Accessories'"`, `<option value="Watch" selected>`, `name="material_name"`, `name="material_part"`, `&#34;name&#34;:&#34;Steel&#34;,&#34;percent&#34;:&#34;90&#34;`, `list="material-suggestions"`, `list="material-part-suggestions"`, `<option value="Bamboo">`, `<option value="Outer">`, "+ Add material", "+ Add material parts"},
 		},
 		{
 			name:       "detail page shows both",
 			item:       watch,
 			wantInBody: []string{"Accessory</p>", "Material</p>", "90% Steel", ">Leather</li>"},
+		},
+		{
+			name: "detail page shows material parts",
+			item: service.Item{ID: itemID, Name: "Coat", Category: "Outerwear", Materials: []service.Material{{Name: "Cotton", Percent: intPtr(60), Part: "Outer"}, {Name: "Fleece", Part: "Lining"}}},
+			wantInBody: []string{"Outer: 60% Cotton", "Lining: Fleece"},
 		},
 		{
 			name:      "detail page hides empty tiles",

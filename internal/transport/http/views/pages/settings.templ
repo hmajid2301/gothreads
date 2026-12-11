@@ -47,6 +47,7 @@ templ Settings(settings service.Settings) {
 				<p class="text-muted mb-4 text-sm">How many wears before an item shows as due for a wash. Leave a category blank to use the default, or set 0 for things that never need washing, like belts and watches.</p>
 				@LaundryThresholdForm(settings.Laundry)
 			</section>
+			@AppearanceSettings()
 			<section aria-labelledby="data-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
 				<h2 id="data-heading" class="text-text mb-1 text-lg font-semibold">Your data</h2>
 				<p class="text-muted mb-4 text-sm">Download your items, outfits, wear history, calendar and settings as JSON. Photos are listed by their storage key.</p>
@@ -59,6 +60,7 @@ templ Settings(settings service.Settings) {
 					Download my data
 				</a>
 			</section>
+			@AccountSettings()
 			@DangerZone(settings.DeleteConfirmPhrase())
 		</div>
 	}
@@ -203,5 +205,38 @@ templ DangerZone(phrase string) {
 				</div>
 			</form>
 		</div>
+	</section>
+}
+
+templ AppearanceSettings() {
+	<section aria-labelledby="appearance-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
+		<h2 id="appearance-heading" class="text-text mb-1 text-lg font-semibold">Appearance</h2>
+		<p class="text-muted mb-4 text-sm">Auto follows your device's light or dark setting.</p>
+		<div role="radiogroup" aria-labelledby="appearance-heading" class="flex flex-wrap gap-2">
+			@themeOption("light", "☀️ Light")
+			@themeOption("dark", "🌙 Dark")
+			@themeOption("auto", "🌗 Auto")
+		</div>
+	</section>
+}
+
+templ themeOption(value, label string) {
+	<label class="relative cursor-pointer">
+		<input type="radio" name="theme" value={ value } x-model="theme" class="peer sr-only"/>
+		<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-text peer-checked:text-canvas peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ label }</span>
+	</label>
+}
+
+templ AccountSettings() {
+	<section aria-labelledby="account-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
+		<h2 id="account-heading" class="text-text mb-1 text-lg font-semibold">Account</h2>
+		<p class="text-muted mb-4 text-sm">Sign out of gothreads on this device.</p>
+		<a
+			href="/logout"
+			hx-boost="false"
+			class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover inline-flex cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+		>
+			Log out
+		</a>
 	</section>
 }

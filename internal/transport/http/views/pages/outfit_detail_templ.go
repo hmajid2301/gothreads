@@ -207,11 +207,11 @@ func outfitSummary(outfit service.Outfit) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if len(outfit.Items) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<div class=\"mb-4\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<div class=\"border-border bg-surface mb-4 flex justify-center rounded-xl border-2 py-6\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = components.FlatLayThumb(outfit.Items, outfit.Cover, 0, false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = components.FlatLayThumb(components.FlatLayInput{Items: outfit.Items, Size: components.FlatLayLarge}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

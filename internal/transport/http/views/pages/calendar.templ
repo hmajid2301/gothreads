@@ -132,9 +132,9 @@ func dayURL(day time.Time, suffix string, week bool) string {
 templ dayFlatLay(items []service.Item, cover string, week bool) {
 	if len(items) > 0 {
 		if week {
-			@components.FlatLayThumb(items, cover, 5, false)
+			@components.FlatLayThumb(components.FlatLayInput{Items: items, Cover: cover, Max: 5, Size: components.FlatLayMedium})
 		} else {
-			@components.FlatLayThumb(items, cover, 3, true)
+			@components.FlatLayThumb(components.FlatLayInput{Items: items, Cover: cover, Max: 3, Size: components.FlatLaySmall})
 		}
 	}
 }

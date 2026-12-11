@@ -127,6 +127,17 @@ func (s *ItemStore) SetItemArchived(ctx context.Context, itemID uuid.UUID, archi
 	return toItem(item), nil
 }
 
+func (s *ItemStore) SetItemCareAI(ctx context.Context, itemID uuid.UUID, care string) error {
+	n, err := s.queries.SetItemCareAI(ctx, db.SetItemCareAIParams{ID: itemID, CareAi: firstNonEmptyPtr(care)})
+	if err != nil {
+		return fmt.Errorf("failed to set item care ai: %w", err)
+	}
+	if n == 0 {
+		return service.ErrNotFound
+	}
+	return nil
+}
+
 func (s *ItemStore) DeleteItem(ctx context.Context, itemID uuid.UUID) error {
 	return s.queries.DeleteItem(ctx, itemID)
 }

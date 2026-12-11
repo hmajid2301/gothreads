@@ -91,7 +91,7 @@ func (q *Queries) GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error) {
 }
 
 const getOutfitItems = `-- name: GetOutfitItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY oi.position ASC, i.id ASC
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY oi.position ASC, i.id ASC
 `
 
 func (q *Queries) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error) {
@@ -126,6 +126,7 @@ func (q *Queries) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Ite
 			&i.AcquiredOn,
 			&i.LaundryThreshold,
 			&i.Materials,
+			&i.CareAi,
 		); err != nil {
 			return nil, err
 		}

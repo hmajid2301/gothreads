@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -72,6 +73,41 @@ func TestIntegrationItemStore_ListMaterialNames(t *testing.T) {
 	got, err := env.items.ListMaterialNames(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Bamboo", "Cotton"}, got)
+}
+
+func TestIntegrationItemStore_CareAI(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	suede := []service.Material{{Name: "Suede"}}
+	item, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Shoe", Category: "Shoes", Materials: suede})
+	require.NoError(t, err)
+
+	require.NoError(t, env.items.SetItemCareAI(ctx, item.ID, "Brush when dry\nAvoid rain"))
+	got, err := env.items.GetItem(ctx, item.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Brush when dry\nAvoid rain", got.CareAI)
+
+	tests := []struct {
+		name      string
+		materials []service.Material
+		want      string
+	}{
+		{name: "other edits keep the tips", materials: suede, want: "Brush when dry\nAvoid rain"},
+		{name: "changing materials clears the tips", materials: []service.Material{{Name: "Leather"}}, want: ""},
+	}
+	for _, tt := range tests {
+		updated, err := env.items.UpdateItem(ctx, item.ID, service.UpdateItemInput{Name: "Shoe v2", Category: "Shoes", Materials: tt.materials})
+		require.NoError(t, err, tt.name)
+		assert.Equal(t, tt.want, updated.CareAI, tt.name)
+	}
+
+	strangerID := createUser(t, env.pool)
+	err = env.items.SetItemCareAI(authContext(t.Context(), strangerID), item.ID, "hijack")
+	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, env.items.SetItemCareAI(ctx, uuid.Must(uuid.NewV7()), "x"), service.ErrNotFound)
 }
 
 func intPtr(n int) *int {

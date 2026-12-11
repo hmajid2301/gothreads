@@ -93,7 +93,7 @@ templ SharedItemDetail(view layouts.ShareView, item service.Item) {
 							<p class="text-xs font-semibold tracking-wider uppercase">Size</p>
 							<p class="mt-1 text-lg font-bold">{ orDash(item.Size) }</p>
 						</div>
-						@itemExtraFacts(item)
+						@itemExtraFacts(item, false)
 					</div>
 				</div>
 			</div>

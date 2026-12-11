@@ -400,3 +400,51 @@ func (c *AIClient) ExtractProduct(ctx context.Context, pageText string) (Product
 
 	return parseProductExtract(responseText), nil
 }
+
+type CareItem struct {
+	Name      string
+	Category  string
+	Materials []string
+}
+
+const suggestCarePrompt = `Give short care advice for this clothing item.
+
+Name: %s
+Category: %s
+Materials: %s
+
+Return ONLY JSON: {"tips": ["tip", "tip"]}
+
+Rules:
+- 2 to 4 tips, each under 90 characters
+- cover washing or cleaning, drying, and weather or storage when relevant
+- base the advice on the item type and every material listed
+- no brand names, no markdown`
+
+func (c *AIClient) SuggestCare(ctx context.Context, item CareItem) ([]string, error) {
+	materials := strings.Join(item.Materials, ", ")
+	if materials == "" {
+		materials = "unknown"
+	}
+	prompt := fmt.Sprintf(suggestCarePrompt, item.Name, item.Category, materials)
+
+	resp, err := c.client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+		Model: c.textModel,
+		Messages: []openai.ChatCompletionMessageParamUnion{
+			openai.SystemMessage("You are a helpful garment care assistant."),
+			openai.UserMessage(prompt),
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to ai chat: %w", err)
+	}
+	if len(resp.Choices) == 0 {
+		return nil, fmt.Errorf("failed to suggest care: %w", ErrUnparsableResponse)
+	}
+
+	tips, err := parseCareTips(resp.Choices[0].Message.Content)
+	if err != nil {
+		return nil, fmt.Errorf("failed to suggest care: %w", err)
+	}
+	return tips, nil
+}

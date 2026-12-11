@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"net/url"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -16,6 +17,77 @@ type WardrobeView struct {
 	ArchivedCount int
 	Filter        service.ItemFilter
 	FilterValues  service.ItemFilterValues
+}
+
+type activeFilter struct {
+	Label     string
+	RemoveURL string
+}
+
+func (v WardrobeView) activeFilters() []activeFilter {
+	f := v.Filter
+	facets := []struct {
+		key, label, value string
+		on                bool
+	}{
+		{key: "due", label: "Due for a wash", value: "1", on: f.Due},
+		{key: "brand", label: fmt.Sprintf("Brand: %s", f.Brand), value: f.Brand, on: f.Brand != ""},
+		{key: "color", label: fmt.Sprintf("Colour: %s", f.Color), value: f.Color, on: f.Color != ""},
+		{key: "size", label: fmt.Sprintf("Size: %s", f.Size), value: f.Size, on: f.Size != ""},
+		{key: "material", label: fmt.Sprintf("Material: %s", f.Material), value: f.Material, on: f.Material != ""},
+	}
+	var out []activeFilter
+	for _, facet := range facets {
+		if facet.on {
+			out = append(out, activeFilter{Label: facet.label, RemoveURL: v.urlWithout(facet.key)})
+		}
+	}
+	return out
+}
+
+func (v WardrobeView) urlWithout(key string) string {
+	f := v.Filter
+	vals := url.Values{}
+	for k, val := range map[string]string{
+		"q": f.Query, "category": f.Category, "brand": f.Brand, "color": f.Color,
+		"size": f.Size, "material": f.Material,
+	} {
+		if val != "" && k != key {
+			vals.Set(k, val)
+		}
+	}
+	if (f.Archived || v.ShowArchived) && key != "archived" {
+		vals.Set("archived", "1")
+	}
+	if f.Due && key != "due" {
+		vals.Set("due", "1")
+	}
+	if len(vals) == 0 {
+		return "/wardrobe"
+	}
+	return fmt.Sprintf("/wardrobe?%s", vals.Encode())
+}
+
+func (v WardrobeView) facetCount() int {
+	n := 0
+	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Size, v.Filter.Material} {
+		if val != "" {
+			n++
+		}
+	}
+	return n
+}
+
+func (v WardrobeView) hasFacets() bool {
+	fv := v.FilterValues
+	return len(fv.Brands)+len(fv.Colors)+len(fv.Sizes)+len(fv.Materials) > 0 || v.facetCount() > 0
+}
+
+func (v WardrobeView) filtersLabel() string {
+	if n := v.facetCount(); n > 0 {
+		return fmt.Sprintf("Filters (%d)", n)
+	}
+	return "Filters"
 }
 
 func (v WardrobeView) clearFiltersURL() string {
@@ -216,10 +288,12 @@ templ wardrobeFilters(view WardrobeView) {
 		hx-select="#wardrobe-results"
 		hx-target="#wardrobe-results"
 		hx-swap="outerHTML"
-		hx-select-oob="#wardrobe-count"
+		hx-select-oob="#wardrobe-count, #active-filters, #filters-count"
 		hx-push-url="true"
 		hx-ext="ignore:json-enc"
 		hx-sync="this:replace"
+		x-data="{ sheetOpen: false, desktop: matchMedia('(min-width: 48rem)').matches }"
+		x-init="matchMedia('(min-width: 48rem)').addEventListener('change', e => desktop = e.matches)"
 		class="mb-6 flex flex-col gap-3"
 	>
 		if view.ShowArchived {
@@ -245,18 +319,47 @@ templ wardrobeFilters(view WardrobeView) {
 					<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
 				</span>
 			</div>
-			@facetSelect("brand", "Any brand", view.FilterValues.Brands, view.Filter.Brand)
-			@facetSelect("color", "Any colour", view.FilterValues.Colors, view.Filter.Color)
-			@facetSelect("size", "Any size", view.FilterValues.Sizes, view.Filter.Size)
-			@facetSelect("material", "Any material", view.FilterValues.Materials, view.Filter.Material)
+			if view.hasFacets() {
+				<button
+					type="button"
+					aria-label="Open filters"
+					@click="sheetOpen = true"
+					class="border-border bg-card text-text hover:bg-surface rounded-btn inline-flex shrink-0 cursor-pointer items-center gap-2 border-2 px-4 py-2.5 text-sm font-semibold md:hidden"
+				>
+					<span id="filters-count">{ view.filtersLabel() }</span>
+				</button>
+				<div x-show="sheetOpen" x-cloak @click="sheetOpen = false" class="fixed inset-0 z-50 bg-black/50 md:hidden"></div>
+				<div
+					x-show="sheetOpen || desktop"
+					x-cloak
+					role="dialog"
+					:role="desktop ? 'group' : 'dialog'"
+					aria-label="Filters"
+					@keydown.escape.window="sheetOpen = false"
+					class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 z-50 flex flex-col gap-3 rounded-t-card border-t-3 p-5 md:contents"
+				>
+					<h2 class="text-text text-lg font-bold md:hidden">Filters</h2>
+					@facetSelect("brand", "Any brand", view.FilterValues.Brands, view.Filter.Brand)
+					@facetSelect("color", "Any colour", view.FilterValues.Colors, view.Filter.Color)
+					@facetSelect("size", "Any size", view.FilterValues.Sizes, view.Filter.Size)
+					@facetSelect("material", "Any material", view.FilterValues.Materials, view.Filter.Material)
+					<button type="button" @click="sheetOpen = false" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold md:hidden">Done</button>
+				</div>
+			}
+		</div>
+		<div id="active-filters" class="flex flex-wrap items-center gap-2 empty:hidden">
+			for _, f := range view.activeFilters() {
+				<a
+					href={ templ.SafeURL(f.RemoveURL) }
+					aria-label={ fmt.Sprintf("Remove filter: %s", f.Label) }
+					class="border-border bg-accent text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold shadow-sm"
+				>{ f.Label } ✕</a>
+			}
 			if view.Filter.Active() {
 				<a class="text-muted hover:text-text text-sm font-semibold underline" href={ templ.SafeURL(view.clearFiltersURL()) }>Clear filters</a>
 			}
 		</div>
 		<div class="scrollbar-hide flex gap-2 overflow-x-auto pt-1 pb-2">
-			if view.Filter.Due {
-				<a href="/wardrobe" aria-label="Remove filter: due for a wash" class="border-border bg-accent text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm">Due for a wash ✕</a>
-			}
 			@categoryChip("", "All", view.Filter.Category)
 			for _, cat := range categories {
 				@categoryChip(cat, cat, view.Filter.Category)
@@ -273,7 +376,7 @@ templ facetSelect(name, anyLabel string, values []string, selected string) {
 		<select
 			name={ name }
 			aria-label={ anyLabel }
-			class="border-border bg-card text-text focus:ring-primary rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-text focus:ring-primary w-full rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none md:w-auto"
 		>
 			<option value="">{ anyLabel }</option>
 			for _, v := range values {

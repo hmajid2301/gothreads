@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -65,6 +66,17 @@ func TestE2EAuth_CrossUserIsolation(t *testing.T) {
 
 func createItemViaAPI(t *testing.T, page playwright.Page, name, category string) {
 	t.Helper()
+	createItemWithBrandViaAPI(t, page, itemSeed{Name: name, Category: category})
+}
+
+type itemSeed struct {
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Brand    string `json:"brand,omitempty"`
+}
+
+func createItemWithBrandViaAPI(t *testing.T, page playwright.Page, item itemSeed) {
+	t.Helper()
 
 	cookies, err := page.Context().Cookies()
 	require.NoError(t, err)
@@ -78,14 +90,16 @@ func createItemViaAPI(t *testing.T, page playwright.Page, name, category string)
 	}
 	require.NotEmpty(t, accessToken, "expected access_token cookie")
 
+	body, err := json.Marshal(item)
+	require.NoError(t, err)
 	js := fmt.Sprintf(`async () => {
 		const resp = await fetch('%s/items', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ name: %q, category: %q })
+			body: %q
 		});
 		return resp.status;
-	}`, webappURL, name, category)
+	}`, webappURL, body)
 
 	result, err := page.Evaluate(js)
 	require.NoError(t, err)

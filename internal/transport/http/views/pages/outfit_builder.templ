@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"strings"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -11,7 +12,7 @@ import (
 templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 	@layouts.Base(builderTitle(outfit), "outfits") {
 		<form
-			x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, naming: false, dragIndex: null, query: '', category: '', matches(el) { const q = this.query.trim().toLowerCase(); return (this.category === '' || el.dataset.category === this.category) && (q === '' || q.split(/\s+/).every(t => el.dataset.search.includes(t))) }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer }) { this.isSelected(id) ? this.removeItem(id) : (this.selectedItems.push({ id, name, category, imageUrl, layer: Number(layer ?? 99) }), this.sortByLayer()) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99) })); this.sortByLayer() }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null } }"
+			x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, naming: false, dragIndex: null, dragItem: null, overLay: false, view: 'lay', query: '', category: '', matches(el) { const q = this.query.trim().toLowerCase(); return (this.category === '' || el.dataset.category === this.category) && (q === '' || q.split(/\s+/).every(t => el.dataset.search.includes(t))) }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, inCat(c) { return this.selectedItems.filter(i => i.category === c) }, tileClass(c) { return { Outerwear: 'size-tile-xl', Tops: 'size-tile-lg', Dresses: 'size-tile-lg', Bottoms: 'size-tile-lg', Shoes: 'size-tile-md' }[c] || 'size-tile-sm' }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer }) { this.isSelected(id) ? this.removeItem(id) : (this.selectedItems.push({ id, name, category, imageUrl, layer: Number(layer ?? 99) }), this.sortByLayer()) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99) })); this.sortByLayer() }, pick(c) { this.category = c; this.$nextTick(() => this.$refs.wardrobe.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) }, dropOnLay() { if (this.dragItem && !this.isSelected(this.dragItem.id)) this.toggleItem(this.dragItem); this.dragItem = null; this.overLay = false }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null } }"
 			if outfit == nil {
 				hx-post="/outfits"
 			} else {
@@ -22,41 +23,55 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 			hx-ext="ignore:json-enc"
 			hx-target="#toast-container"
 			hx-swap="innerHTML"
-			class="grid gap-6 lg:grid-cols-5"
+			class="grid gap-6 lg:grid-cols-builder"
 		>
-			<div class="min-w-0 lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
-				<div class="mb-6 flex items-center gap-4">
-					<a href={ templ.SafeURL(builderBackURL(outfit)) } aria-label={ builderBackLabel(outfit) } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
-						←
-					</a>
-					<h1 class="text-text text-2xl font-bold">{ builderTitle(outfit) }</h1>
+			<div hx-ext="sse" sse-connect="/outfits/ai/events" sse-swap="message" class="hidden"></div>
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-3 lg:col-span-2">
+				<a href={ templ.SafeURL(builderBackURL(outfit)) } aria-label={ builderBackLabel(outfit) } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+					←
+				</a>
+				<h1 class="text-text text-2xl font-bold">{ builderTitle(outfit) }</h1>
+				<div class="flex flex-wrap items-center gap-2 lg:ml-auto">
+					<button
+						@click="aiLoading = true"
+						hx-post="/outfits/suggest"
+						hx-swap="none"
+						hx-include="[name='occasion']"
+						type="button"
+						title="Uses the occasion from Details, or Casual if none."
+						class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex cursor-pointer items-center gap-1.5 border-3 px-3 py-1.5 text-xs font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+					>
+						<span x-show="!aiLoading">✨ Dress with AI</span>
+						<span x-show="aiLoading" x-cloak>Thinking…</span>
+					</button>
+					<button
+						@click="ratingLoading = true"
+						hx-post="/outfits/rate"
+						hx-swap="none"
+						hx-include="#selected-items-list input[name='item_ids']"
+						:disabled="selectedItems.length === 0"
+						type="button"
+						class="text-text bg-card border-border rounded-btn shadow-btn hover:bg-surface inline-flex cursor-pointer items-center gap-1.5 border-3 px-3 py-1.5 text-xs font-semibold transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+					>
+						<span x-show="!ratingLoading">Rate This Outfit</span>
+						<span x-show="ratingLoading" x-cloak>Rating…</span>
+					</button>
+					@components.WeatherBadgeLoader()
 				</div>
+			</div>
+			<div class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
 				<div id="selected-items">
 					@components.Card() {
-						<div class="mb-3 flex items-baseline justify-between gap-2">
-							<h2 class="text-text text-lg font-semibold">Flat Lay</h2>
+						<div class="mb-3 flex items-center justify-between gap-2">
+							<h2 class="text-text text-lg font-semibold">Your outfit</h2>
 							<p class="text-muted text-xs" x-text="selectedItems.length === 1 ? '1 item' : selectedItems.length + ' items'"></p>
 						</div>
-						<div id="flatlay-canvas" class="border-border bg-surface mb-3 flex min-h-56 flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6" aria-hidden="true">
-							<template x-if="selectedItems.length === 0">
-								<div class="text-center">
-									<p class="text-4xl">🧺</p>
-									<p class="text-muted mt-2 text-sm">Pick items on the right to lay out your outfit.</p>
-								</div>
-							</template>
-							<template x-for="(item, i) in selectedItems" :key="'canvas-' + item.id">
-								<div :class="i > 0 ? '-mt-5' : ''" class="relative" :style="'z-index:' + (selectedItems.length - i)">
-									<template x-if="item.imageUrl && item.imageUrl.trim() !== ''">
-										<img :src="item.imageUrl" alt="" class="border-border bg-card h-24 w-24 rounded-xl border-2 object-cover shadow-sm"/>
-									</template>
-									<template x-if="!item.imageUrl || item.imageUrl.trim() === ''">
-										<div class="border-border bg-card flex h-24 w-24 items-center justify-center rounded-xl border-2 text-4xl shadow-sm">🛍️</div>
-									</template>
-								</div>
-							</template>
+						<div class="bg-surface border-border mb-3 inline-flex rounded-full border-2 p-0.5 text-xs font-semibold" role="group" aria-label="Outfit view">
+							<button type="button" @click="view = 'lay'" :aria-pressed="(view === 'lay').toString()" class="text-muted aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">Flat lay</button>
+							<button type="button" @click="view = 'order'" :aria-pressed="(view === 'order').toString()" class="text-muted aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">Order</button>
 						</div>
-						<p class="text-muted mb-2 text-xs" x-show="selectedItems.length > 1" x-cloak>Drag to reorder, top to bottom.</p>
-						<ol id="selected-items-list" class="flex flex-col gap-1.5" aria-live="polite" aria-label="Selected items">
+						@builderFlatLay(builderSlots(items))
+						<ol id="selected-items-list" x-show="view === 'order'" x-cloak class="flex flex-col gap-1.5" aria-live="polite" aria-label="Selected items">
 							<template x-for="(item, i) in selectedItems" :key="item.id">
 								<li
 									draggable="true"
@@ -65,67 +80,82 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 									@drop.prevent="dropAt(i)"
 									@dragend="dragIndex = null"
 									:class="dragIndex === i ? 'opacity-40' : ''"
-									class="border-border bg-surface flex cursor-grab items-center gap-2 rounded-xl border-2 px-2 py-1.5 transition-opacity"
+									class="border-border bg-surface flex cursor-grab items-center gap-2 rounded-xl border-2 p-1.5 transition-opacity"
 								>
 									<input type="hidden" name="item_ids" :value="item.id"/>
 									<span class="text-ink bg-primary border-border text-2xs flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border-2 font-bold" x-text="i + 1"></span>
-									<p class="text-text min-w-0 flex-1 truncate text-sm font-medium" x-text="item.name"></p>
-									<span class="text-muted text-xs" x-text="item.category"></span>
+									<template x-if="item.imageUrl">
+										<img :src="item.imageUrl" alt="" class="border-border bg-card h-10 w-10 flex-shrink-0 rounded-lg border-2 object-cover dark:brightness-90"/>
+									</template>
+									<div class="min-w-0 flex-1">
+										<p class="text-text truncate text-sm font-medium" x-text="item.name"></p>
+										<p class="text-muted text-xs" x-text="item.category"></p>
+									</div>
 									<button type="button" @click="removeItem(item.id)" :aria-label="'Remove ' + item.name" class="text-muted hover:text-error hover:bg-card flex h-6 w-6 cursor-pointer items-center justify-center rounded-md">✕</button>
 								</li>
 							</template>
+							<li x-show="selectedItems.length === 0" x-cloak class="text-muted py-4 text-center text-sm">Nothing picked yet.</li>
 						</ol>
+						<p class="text-muted mt-3 text-xs" x-show="view === 'lay'">Tap a slot to pick from that category, or drag clothes onto the lay.</p>
+						<p class="text-muted mt-3 text-xs" x-show="view === 'order'" x-cloak>Drag to reorder, top to bottom.</p>
 					}
 				</div>
-				<div class="mt-4">
-					@components.Card() {
-						<h2 class="text-text mb-1 text-lg font-semibold">Details</h2>
-						<p class="text-muted mb-4 text-xs">Give your outfit a name, and optionally a description and occasion.</p>
-						<div class="flex flex-col gap-4">
-							<div>
-								<div class="mb-1.5 flex items-center justify-between gap-2">
-									<label for="outfit-name" class="text-muted block text-xs font-medium">Name</label>
-									<button
-										type="button"
-										hx-post="/outfits/name"
-										hx-include="#selected-items-list input[name='item_ids'], #outfit-description"
-										hx-swap="none"
-										@click="naming = true"
-										@htmx:after-request="naming = false"
-										:disabled="selectedItems.length === 0 || naming"
-										aria-label="Name with AI"
-										title="Pick some items, then let AI name the outfit"
-										class="border-border bg-card text-text hover:bg-surface inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold shadow-sm transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50"
-									>
-										<span x-show="!naming">✨ Name it</span>
-										<span x-show="naming" x-cloak>Naming…</span>
-									</button>
-								</div>
-								@OutfitNameInput(builderName(outfit), false)
-							</div>
-							<div>
-								<label for="outfit-description" class="text-muted mb-1.5 block text-xs font-medium">Description</label>
-								@OutfitDescriptionInput(builderDescription(outfit), false)
-							</div>
-							<div>
-								<label for="outfit-occasion" class="text-muted mb-1.5 block text-xs font-medium">Occasion</label>
-								<select
-									id="outfit-occasion"
-									name="occasion"
-									class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+				<div id="ai-spinner" class="hidden"></div>
+				<div id="rating-spinner" class="hidden"></div>
+				<div id="rating-result" class="empty:hidden"></div>
+				<details id="outfit-details" class="rounded-card border-border bg-card shadow-card group border-3 p-5" open?={ builderName(outfit) == "" }>
+					<summary class="text-text flex cursor-pointer list-none items-center gap-2 text-lg font-semibold">
+						<span aria-hidden="true" class="text-muted text-xs transition-transform group-open:rotate-90">▶</span>
+						Details
+						if name := builderName(outfit); name != "" {
+							<span class="text-muted min-w-0 truncate text-sm font-normal">· { name }</span>
+						}
+					</summary>
+					<p class="text-muted mt-1 mb-4 text-xs">Give your outfit a name, and optionally a description and occasion.</p>
+					<div class="flex flex-col gap-4">
+						<div>
+							<div class="mb-1.5 flex items-center justify-between gap-2">
+								<label for="outfit-name" class="text-muted block text-xs font-medium">Name</label>
+								<button
+									type="button"
+									hx-post="/outfits/name"
+									hx-include="#selected-items-list input[name='item_ids'], #outfit-description"
+									hx-swap="none"
+									@click="naming = true"
+									@htmx:after-request="naming = false"
+									:disabled="selectedItems.length === 0 || naming"
+									aria-label="Name with AI"
+									title="Pick some items, then let AI name the outfit"
+									class="border-border bg-card text-text hover:bg-surface inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold shadow-sm transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50"
 								>
-									<option value="" selected?={ builderOccasion(outfit) == "" }>None</option>
-									for _, o := range service.Occasions {
-										<option value={ o } selected?={ builderOccasion(outfit) == o }>{ o }</option>
-									}
-								</select>
+									<span x-show="!naming">✨ Name it</span>
+									<span x-show="naming" x-cloak>Naming…</span>
+								</button>
 							</div>
+							@OutfitNameInput(builderName(outfit), false)
 						</div>
-					}
-				</div>
+						<div>
+							<label for="outfit-description" class="text-muted mb-1.5 block text-xs font-medium">Description</label>
+							@OutfitDescriptionInput(builderDescription(outfit), false)
+						</div>
+						<div>
+							<label for="outfit-occasion" class="text-muted mb-1.5 block text-xs font-medium">Occasion</label>
+							<select
+								id="outfit-occasion"
+								name="occasion"
+								class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+							>
+								<option value="" selected?={ builderOccasion(outfit) == "" }>None</option>
+								for _, o := range service.Occasions {
+									<option value={ o } selected?={ builderOccasion(outfit) == o }>{ o }</option>
+								}
+							</select>
+						</div>
+					</div>
+				</details>
 				<button
 					type="submit"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active mt-6 inline-flex cursor-pointer items-center justify-center gap-2 border-3 px-8 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex w-full cursor-pointer items-center justify-center gap-2 border-3 px-8 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
 				>
 					if outfit == nil {
 						Create Outfit
@@ -134,66 +164,26 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 					}
 				</button>
 			</div>
-			<div class="min-w-0 lg:col-span-3">
-				<div hx-ext="sse" sse-connect="/outfits/ai/events" sse-swap="message" class="hidden"></div>
-				<div class="lg:sticky lg:top-24 lg:z-10">
-					<div class="rounded-card border-border bg-card shadow-card border-3 p-4">
-						<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-							<h2 class="text-text text-lg font-semibold">Your Wardrobe</h2>
-							<div class="flex flex-wrap items-center gap-2">
-								<button
-									@click="aiLoading = true"
-									hx-post="/outfits/suggest"
-									hx-swap="none"
-									hx-include="[name='occasion']"
-									type="button"
-									title="Uses the occasion from Details, or Casual if none."
-									class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex cursor-pointer items-center gap-1.5 border-3 px-3 py-1.5 text-xs font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-								>
-									<span x-show="!aiLoading">✨ Dress with AI</span>
-									<span x-show="aiLoading" x-cloak>Thinking…</span>
-								</button>
-								<button
-									@click="ratingLoading = true"
-									hx-post="/outfits/rate"
-									hx-swap="none"
-									hx-include="#selected-items-list input[name='item_ids']"
-									:disabled="selectedItems.length === 0"
-									type="button"
-									class="text-text bg-card border-border rounded-btn shadow-btn hover:bg-surface inline-flex cursor-pointer items-center gap-1.5 border-3 px-3 py-1.5 text-xs font-semibold transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
-								>
-									<span x-show="!ratingLoading">Rate This Outfit</span>
-									<span x-show="ratingLoading" x-cloak>Rating…</span>
-								</button>
-							</div>
-						</div>
-						<div class="mb-3">
-							@components.WeatherBadgeLoader()
-						</div>
-						<div class="relative mb-3">
-							<input
-								type="search"
-								x-model="query"
-								@keydown.escape="query = ''"
-								placeholder="Search name, brand, colour, material…"
-								aria-label="Search wardrobe items"
-								aria-controls="builder-items"
-								autocomplete="off"
-								class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-							/>
-						</div>
-						<div class="scrollbar-hide flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter by category">
-							@builderCategoryTab("", "All")
-							for _, c := range builderCategories(items) {
-								@builderCategoryTab(c, c)
-							}
-						</div>
+			<div class="min-w-0">
+				<div class="bg-canvas flex flex-col gap-3 pb-4 lg:sticky lg:top-16 lg:z-10 lg:-mt-8 lg:pt-8">
+					<input
+						type="search"
+						x-model="query"
+						@keydown.escape="query = ''"
+						placeholder="Search name, brand, colour, material…"
+						aria-label="Search wardrobe items"
+						aria-controls="builder-items"
+						autocomplete="off"
+						class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					/>
+					<div class="scrollbar-hide flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter by category">
+						@builderCategoryTab("", "All")
+						for _, c := range builderCategories(items) {
+							@builderCategoryTab(c, c)
+						}
 					</div>
-					<div id="ai-spinner" class="hidden"></div>
-					<div id="rating-spinner" class="hidden"></div>
-					<div id="rating-result"></div>
 				</div>
-				<div id="builder-items" role="group" aria-label="Wardrobe items" class="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
+				<div id="builder-items" x-ref="wardrobe" role="group" aria-label="Wardrobe items" class="grid scroll-mt-40 grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-tiles">
 					for _, item := range items {
 						@builderItemCard(item)
 					}
@@ -206,9 +196,76 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 	}
 }
 
+templ builderFlatLay(slots builderSlotRows) {
+	<div
+		id="flatlay"
+		x-show="view === 'lay'"
+		@dragover.prevent="overLay = true"
+		@dragleave.self="overLay = false"
+		@drop.prevent="dropOnLay()"
+		:class="overLay ? 'ring-3 ring-primary bg-primary-light' : 'bg-surface'"
+		class="border-border relative flex min-h-40 items-start justify-center gap-4 rounded-xl border-2 border-dashed p-4 transition-colors"
+	>
+		if len(slots.Body) == 0 && len(slots.Side) == 0 {
+			<p class="text-muted self-center text-center text-sm">Add clothes to your wardrobe to build an outfit.</p>
+		}
+		if len(slots.Body) > 0 {
+			<div class="flex flex-col items-center gap-2">
+				for _, row := range slots.Body {
+					<div class="flex items-center gap-2" data-row={ strings.Join(row, " ") }>
+						for _, c := range row {
+							@builderSlot(c)
+						}
+					</div>
+				}
+			</div>
+		}
+		for _, c := range slots.Side {
+			<div class="flex flex-col items-center gap-2 pt-1" data-side={ c }>
+				@builderSlot(c)
+			</div>
+		}
+		<p x-show="overLay" x-cloak class="text-ink bg-primary border-border pointer-events-none absolute bottom-2 rounded-full border-2 px-3 py-0.5 text-xs font-semibold">Drop to add</p>
+	</div>
+}
+
+templ builderSlot(category string) {
+	<div class="flex items-center justify-center gap-1" x-data={ fmt.Sprintf("{ slot: '%s' }", category) }>
+		<template x-for="(item, k) in inCat(slot)" :key="'lay-' + item.id">
+			<div class="group relative" :class="k % 2 ? 'rotate-2' : '-rotate-2'">
+				<template x-if="item.imageUrl">
+					<img :src="item.imageUrl" :alt="item.name" :title="item.name" :class="tileClass(slot)" class="border-border bg-card rounded-xl border-2 object-cover shadow-sm dark:brightness-90"/>
+				</template>
+				<template x-if="!item.imageUrl">
+					<div :class="tileClass(slot)" :title="item.name" class="border-border bg-card flex items-center justify-center rounded-xl border-2 text-2xl shadow-sm">🛍️</div>
+				</template>
+				<button
+					type="button"
+					@click="removeItem(item.id)"
+					:aria-label="'Take off ' + item.name"
+					class="bg-card border-border text-text absolute -top-2 -right-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 text-xs opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+				>✕</button>
+			</div>
+		</template>
+		<button
+			type="button"
+			@click="pick(slot)"
+			aria-label={ fmt.Sprintf("Pick %s", category) }
+			:class="[inCat(slot).length ? 'size-6 border-transparent text-sm' : tileClass(slot) + ' border-dashed text-2xs', category === slot ? 'border-primary text-text bg-card' : 'border-border-soft text-muted']"
+			class="hover:border-border hover:text-text flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 leading-tight font-semibold"
+		>
+			<span aria-hidden="true">+</span>
+			<span x-show="!inCat(slot).length">{ category }</span>
+		</button>
+	</div>
+}
+
 templ builderItemCard(item service.Item) {
 	<button
 		type="button"
+		draggable="true"
+		@dragstart="dragItem = { ...$el.dataset }"
+		@dragend="dragItem = null; overLay = false"
 		data-id={ item.ID.String() }
 		data-name={ item.Name }
 		data-category={ item.Category }

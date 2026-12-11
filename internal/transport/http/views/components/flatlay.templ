@@ -21,18 +21,6 @@ type FlatLayInput struct {
 	Size  FlatLaySize
 }
 
-templ OutfitPreview(items []service.Item, cover string) {
-	<div class="bg-surface flex h-56 w-full items-center justify-center overflow-hidden">
-		if cover != "" {
-			<img src={ cover } alt="" class="h-full w-full object-cover object-top dark:brightness-90"/>
-		} else if len(items) == 0 {
-			<span class="text-4xl" aria-hidden="true">🧺</span>
-		} else {
-			@flatLayStack(FlatLayInput{Items: items, Max: 3, Size: FlatLayLarge})
-		}
-	</div>
-}
-
 templ FlatLayThumb(in FlatLayInput) {
 	if in.Cover != "" {
 		<img src={ in.Cover } alt="" class={ "border-border bg-card rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(in.Size) }/>

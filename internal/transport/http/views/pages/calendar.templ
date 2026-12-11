@@ -151,13 +151,6 @@ func dayURL(day time.Time, suffix string, week bool) string {
 	return u
 }
 
-func monthTiles(items []service.Item) ([]service.Item, int) {
-	if len(items) <= 4 {
-		return items, 0
-	}
-	return items[:3], len(items) - 3
-}
-
 func peekAlign(day time.Time) string {
 	switch day.Weekday() {
 	case time.Friday, time.Saturday, time.Sunday:
@@ -192,7 +185,7 @@ templ dayPreview(od *service.OutfitDay, week bool, color string) {
 	} else {
 		@dayName(od.OutfitName, color)
 		if len(od.Items) > 0 {
-			@dayTiles(od.Items, "mt-1 grid w-full grid-cols-2 gap-1")
+			@components.ItemTiles(od.Items, "mt-1 grid w-full grid-cols-2 gap-1")
 		}
 	}
 }
@@ -230,18 +223,6 @@ templ dayCover(od *service.OutfitDay) {
 	</span>
 }
 
-templ dayTiles(items []service.Item, class string) {
-	{{ tiles, hidden := monthTiles(items) }}
-	<span class={ class }>
-		for _, item := range tiles {
-			@dayTile(item)
-		}
-		if hidden > 0 {
-			<span class="text-ink bg-highlight border-border flex aspect-square items-center justify-center rounded-lg border-2 text-xs font-bold">{ fmt.Sprintf("+%d", hidden) }</span>
-		}
-	</span>
-}
-
 templ weekDayRow(day, today time.Time, od *service.OutfitDay, inMonth bool) {
 	{{ planned := od != nil && od.Status == service.OutfitDayPlanned }}
 	{{ worn := od != nil && !planned }}
@@ -266,7 +247,7 @@ templ weekDayRow(day, today time.Time, od *service.OutfitDay, inMonth bool) {
 		if od.Cover != "" {
 			<img src={ od.Cover } alt="" class="border-border bg-card aspect-square w-20 shrink-0 rounded-lg border-2 object-cover md:hidden dark:brightness-90"/>
 		} else if len(od.Items) > 0 {
-			@dayTiles(od.Items, "grid w-20 shrink-0 grid-cols-2 gap-1 md:hidden")
+			@components.ItemTiles(od.Items, "grid w-20 shrink-0 grid-cols-2 gap-1 md:hidden")
 		}
 		<span class="hidden w-full md:block">
 			@dayPreview(od, true, color)
@@ -277,14 +258,6 @@ templ weekDayRow(day, today time.Time, od *service.OutfitDay, inMonth bool) {
 				@ForecastBadge(day, nil, false)
 			</span>
 		}
-	}
-}
-
-templ dayTile(item service.Item) {
-	if item.ImageURL != "" {
-		<img src={ item.ImageURL } alt={ item.Name } class="border-border bg-card aspect-square w-full rounded-lg border-2 object-cover"/>
-	} else {
-		<span class="border-border bg-card flex aspect-square w-full items-center justify-center rounded-lg border-2 text-base">{ components.CategoryEmoji(item.Category) }</span>
 	}
 }
 

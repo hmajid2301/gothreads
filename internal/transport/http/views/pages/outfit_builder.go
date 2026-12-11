@@ -3,6 +3,7 @@ package pages
 import (
 	"fmt"
 	"net/url"
+	"strings"
 
 	"gothreads/internal/service"
 )
@@ -63,4 +64,26 @@ func builderOccasion(outfit *service.Outfit) string {
 		return ""
 	}
 	return outfit.Occasion
+}
+
+func builderSearchText(item service.Item) string {
+	parts := []string{item.Name, item.Brand, item.Color, item.Category, item.AccessoryType, item.Size}
+	for _, m := range item.Materials {
+		parts = append(parts, m.Name)
+	}
+	return strings.ToLower(strings.Join(parts, " "))
+}
+
+func builderCategories(items []service.Item) []string {
+	present := map[string]bool{}
+	for _, item := range items {
+		present[item.Category] = true
+	}
+	out := make([]string, 0, len(service.ItemCategories))
+	for _, c := range service.ItemCategories {
+		if present[c] {
+			out = append(out, c)
+		}
+	}
+	return out
 }

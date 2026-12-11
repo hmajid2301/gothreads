@@ -225,6 +225,9 @@ templ wardrobeFilters(view WardrobeView) {
 		if view.ShowArchived {
 			<input name="archived" value="1" type="hidden"/>
 		}
+		if view.Filter.Due {
+			<input name="due" value="1" type="hidden"/>
+		}
 		<div class="flex flex-wrap items-center gap-3">
 			<div class="relative min-w-48 flex-1" x-data @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
 				<input
@@ -251,6 +254,9 @@ templ wardrobeFilters(view WardrobeView) {
 			}
 		</div>
 		<div class="scrollbar-hide flex gap-2 overflow-x-auto pt-1 pb-2">
+			if view.Filter.Due {
+				<a href="/wardrobe" aria-label="Remove filter: due for a wash" class="border-border bg-accent text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm">Due for a wash ✕</a>
+			}
 			@categoryChip("", "All", view.Filter.Category)
 			for _, cat := range categories {
 				@categoryChip(cat, cat, view.Filter.Category)

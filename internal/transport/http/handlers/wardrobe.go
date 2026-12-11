@@ -86,6 +86,9 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
+		if filter.Due {
+			items = service.DueForWash(items, len(items))
+		}
 	}
 
 	user := auth.MustGetFromContext(ctx)
@@ -120,6 +123,7 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		Size:     strings.TrimSpace(q.Get("size")),
 		Material: strings.TrimSpace(q.Get("material")),
 		Archived: q.Get("archived") == "1",
+		Due:      q.Get("due") == "1",
 	}
 }
 
@@ -149,6 +153,13 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 
 	today := todayUTC()
 	view := pages.HomeView{Today: today, HasOutfits: len(outfits) > 0, Recently: recentItems}
+	view.DueWash = service.DueForWash(items, service.HomeListLimit)
+	view.LastWorn, err = h.lastWorn.ListLastWornDates(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list last worn dates", slog.Any("error", err))
+	} else {
+		view.NotWorn = service.NotWornSince(items, view.LastWorn, today.AddDate(0, 0, -service.NotWornDays), service.HomeListLimit)
+	}
 	view.Day, err = h.calendar.GetDay(ctx, today)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to get today's outfit", slog.Any("error", err))

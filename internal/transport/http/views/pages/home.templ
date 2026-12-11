@@ -1,7 +1,10 @@
 package pages
 
 import (
+	"fmt"
 	"time"
+
+	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -15,6 +18,7 @@ type HomeView struct {
 	HasOutfits bool
 	DueWash    []service.Item
 	NotWorn    []service.Item
+	LastWorn   map[uuid.UUID]time.Time
 	Recently   []components.ItemThumbData
 }
 
@@ -25,6 +29,40 @@ templ Home(view HomeView) {
 			<p class="text-muted mt-1">What are you wearing today?</p>
 		</div>
 		@TodayCard(view)
+		if len(view.DueWash) > 0 || len(view.NotWorn) > 0 {
+			<div class="mb-8 grid gap-4 md:grid-cols-2">
+				if len(view.DueWash) > 0 {
+					@homeList("Due for a wash", "/wardrobe?due=1") {
+						for _, item := range view.DueWash {
+							<li x-data="{ done: false }" x-show="!done" x-cloak class="flex items-center gap-3">
+								@homeThumb(item)
+								<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class="text-text min-w-0 flex-1 truncate text-sm font-medium hover:underline">{ item.Name }</a>
+								<button
+									type="button"
+									hx-post={ fmt.Sprintf("/items/%s/wash", item.ID) }
+									hx-swap="none"
+									@htmx:after-request="if ($event.detail.successful) done = true"
+									class="rounded-btn border-border bg-secondary text-ink hover:shadow-btn shrink-0 cursor-pointer border-2 px-3 py-1 text-xs font-semibold shadow-sm transition-all duration-150 ease-out"
+								>🫧 Washed</button>
+							</li>
+						}
+					}
+				}
+				if len(view.NotWorn) > 0 {
+					@homeList("Not worn in 30+ days", "") {
+						for _, item := range view.NotWorn {
+							<li>
+								<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class="group flex items-center gap-3">
+									@homeThumb(item)
+									<span class="text-text min-w-0 flex-1 truncate text-sm font-medium group-hover:underline">{ item.Name }</span>
+									<span class="text-muted shrink-0 text-xs">{ lastWornLabel(view.LastWorn, item) }</span>
+								</a>
+							</li>
+						}
+					}
+				}
+			</div>
+		}
 		@components.SectionLabel("Quick Actions")
 		<div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
 			@quickAction("/wardrobe", "📷", "Upload Item", "Snap a photo of something new")
@@ -122,4 +160,34 @@ templ TodayCard(view HomeView) {
 			<a href="/outfits/new" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-block border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">Build your first outfit</a>
 		}
 	</section>
+}
+
+func lastWornLabel(lastWorn map[uuid.UUID]time.Time, item service.Item) string {
+	last, ok := lastWorn[item.ID]
+	if !ok {
+		return "Never worn"
+	}
+	return fmt.Sprintf("Last worn %s", last.Format("2 Jan"))
+}
+
+templ homeList(title, seeAll string) {
+	<section class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<div class="mb-3 flex items-center justify-between gap-2">
+			<h2 class="text-muted text-xs font-semibold tracking-widest uppercase">{ title }</h2>
+			if seeAll != "" {
+				<a href={ templ.SafeURL(seeAll) } class="text-text text-xs font-semibold underline">See all</a>
+			}
+		</div>
+		<ul class="space-y-2">
+			{ children... }
+		</ul>
+	</section>
+}
+
+templ homeThumb(item service.Item) {
+	if item.ImageURL != "" {
+		<img src={ item.ImageURL } alt="" class="border-border bg-card h-10 w-10 shrink-0 rounded-lg border-2 object-cover dark:brightness-90"/>
+	} else {
+		<span class="border-border bg-card flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 text-base" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
+	}
 }

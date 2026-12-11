@@ -127,7 +127,21 @@
 - [ ] **Step 4:** Run the tests and `TestUnitThemeTokens`. All pass.
 - [ ] **Step 5:** Commit `feat(home): due for a wash and not worn lately`.
 
-### Task 4: AI outfit naming
+### Task 4: Readable quick-action icons on Home
+
+The user reported that the 📷 and 🔗 icons in the Home quick actions are hard to see on the orange chip.
+
+**Files:**
+- Modify: `internal/transport/http/views/pages/home.templ`: `quickAction` icon chip.
+- Test: `internal/transport/http/views/pages/home_test.go`
+
+- [ ] **Step 1: Write the failing test.** `TestUnitQuickActionIcons` renders `pages.Home(pages.HomeView{})`. The icon chip for `Upload Item` and `Add from link` uses `bg-highlight` (butter) with no `bg-primary`, and the emoji span has `text-2xl`.
+- [ ] **Step 2:** Run the test. It fails.
+- [ ] **Step 3: Implement.** In `quickAction`, change the chip from `bg-primary` to `bg-highlight` and the emoji from `text-xl` to `text-2xl`. Keep `text-ink` and `border-border`. The orange stays on the primary buttons only, which matches the palette rules (butter is used for sticker tiles).
+- [ ] **Step 4:** Run the tests and `TestUnitThemeTokens`. Check light and dark at 390px.
+- [ ] **Step 5:** Commit `fix(home): readable quick action icons`.
+
+### Task 5: AI outfit naming
 
 **Files:**
 - Modify: `internal/service/ai/client.go`:
@@ -182,7 +196,7 @@
   - Stop the AI endpoint (or point `GOTHREADS_AI_BASE_URL` at a closed port). It falls back to `"<A> + <B>"` with the toast.
 - [ ] **Step 6:** Commit `feat(outfits): name an outfit with AI`.
 
-### Task 5: Verify, PR, screenshots
+### Task 6: Verify, PR, screenshots
 
 - [ ] Run `nix develop -c task generate`. The diff is clean apart from intended files.
 - [ ] Run `task lint`, `task unit:tests` and `task integration:tests`. All green.

@@ -25,6 +25,8 @@ func TestIntegrationItemStore_SearchItems(t *testing.T) {
 	jeans := create(service.CreateItemInput{Name: "501 Jeans", Category: "Bottoms", Brand: "Levi's", Color: "Blue", Size: "32", Materials: []service.Material{{Name: "Cotton", Percent: intPtr(98)}, {Name: "Elastane", Percent: intPtr(2)}}})
 	shirt := create(service.CreateItemInput{Name: "Oxford", Category: "Tops", Brand: "Uniqlo", Color: "blue", Description: "Crisp cotton shirts for work", Materials: []service.Material{{Name: "cotton"}}})
 	nikeNote := create(service.CreateItemInput{Name: "Plain hoodie", Category: "Tops", Description: "Gift from the nike store"})
+	overshirt := create(service.CreateItemInput{Name: "The Wool Overshirt", Category: "Outerwear", Brand: "Deeps", Color: "Navy", Materials: []service.Material{{Name: "Wool"}}})
+	belt := create(service.CreateItemInput{Name: "Leather belt", Category: "Accessories", AccessoryType: "Belt", Color: "Brown"})
 	archived := create(service.CreateItemInput{Name: "Old Nike jacket", Category: "Outerwear", Brand: "Nike"})
 	_, err := env.items.SetItemArchived(ctx, archived.ID, true)
 	require.NoError(t, err)
@@ -39,12 +41,20 @@ func TestIntegrationItemStore_SearchItems(t *testing.T) {
 		filter service.ItemFilter
 		want   []service.Item
 	}{
-		{name: "no filter lists all active newest first", filter: service.ItemFilter{}, want: []service.Item{nikeNote, shirt, jeans, tee}},
+		{name: "no filter lists all active newest first", filter: service.ItemFilter{}, want: []service.Item{belt, overshirt, nikeNote, shirt, jeans, tee}},
 		{name: "prefix matches partial word", filter: service.ItemFilter{Query: "nik"}, want: []service.Item{tee, nikeNote}},
-		{name: "stemming matches plural", filter: service.ItemFilter{Query: "shirt"}, want: []service.Item{shirt}},
+		{name: "stemming matches plural, substring finds compounds", filter: service.ItemFilter{Query: "shirt"}, want: []service.Item{shirt, overshirt}},
 		{name: "terms are and-ed", filter: service.ItemFilter{Query: "nike tee"}, want: []service.Item{tee}},
 		{name: "apostrophes are tolerated", filter: service.ItemFilter{Query: "levi's"}, want: []service.Item{jeans}},
-		{name: "stopword-only query matches everything", filter: service.ItemFilter{Query: "the"}, want: []service.Item{nikeNote, shirt, jeans, tee}},
+		{name: "stopword-only query matches everything", filter: service.ItemFilter{Query: "the"}, want: []service.Item{belt, overshirt, nikeNote, shirt, jeans, tee}},
+		{name: "colour is searchable", filter: service.ItemFilter{Query: "navy"}, want: []service.Item{overshirt}},
+		{name: "material is searchable", filter: service.ItemFilter{Query: "wool"}, want: []service.Item{overshirt}},
+		{name: "category is searchable", filter: service.ItemFilter{Query: "outerwear"}, want: []service.Item{overshirt}},
+		{name: "accessory type is searchable", filter: service.ItemFilter{Query: "belts"}, want: []service.Item{belt}},
+		{name: "typo tolerated", filter: service.ItemFilter{Query: "overshrit"}, want: []service.Item{overshirt}},
+		{name: "colour plus category across fields", filter: service.ItemFilter{Query: "blue jeans"}, want: []service.Item{jeans}},
+		{name: "name match ranks above description match", filter: service.ItemFilter{Query: "nike"}, want: []service.Item{tee, nikeNote}},
+		{name: "mid-word fragment matches", filter: service.ItemFilter{Query: "max"}, want: []service.Item{tee}},
 		{name: "no match", filter: service.ItemFilter{Query: "sandals"}, want: []service.Item{}},
 		{name: "category exact", filter: service.ItemFilter{Category: "Bottoms"}, want: []service.Item{jeans}},
 		{name: "colour is case-insensitive", filter: service.ItemFilter{Color: "BLUE"}, want: []service.Item{shirt, jeans}},
@@ -52,7 +62,7 @@ func TestIntegrationItemStore_SearchItems(t *testing.T) {
 		{name: "material matches any listed material case-insensitively", filter: service.ItemFilter{Material: "COTTON"}, want: []service.Item{shirt, jeans}},
 		{name: "material matches a minor material", filter: service.ItemFilter{Material: "elastane"}, want: []service.Item{jeans}},
 		{name: "material and category combine", filter: service.ItemFilter{Material: "cotton", Category: "Tops"}, want: []service.Item{shirt}},
-		{name: "query and category combine", filter: service.ItemFilter{Query: "blue", Category: "Tops"}, want: []service.Item{}},
+		{name: "query and category combine", filter: service.ItemFilter{Query: "blue", Category: "Tops"}, want: []service.Item{shirt}},
 		{name: "archived scope", filter: service.ItemFilter{Query: "nike", Archived: true}, want: []service.Item{archived}},
 	}
 

@@ -26,14 +26,28 @@ SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM cat
 FROM items i
 JOIN users u ON u.id = i.user_id,
 LATERAL (
+    SELECT item_search_document(i) AS document, item_search_text(i) AS haystack
+) s,
+LATERAL (
     SELECT
-        setweight(to_tsvector('english', i.name), 'A')
-        || setweight(to_tsvector('english', coalesce(i.brand, '')), 'B')
-        || setweight(to_tsvector('english', coalesce(i.description, '')), 'C') AS document,
-        to_tsquery('english', coalesce(sqlc.narg(query)::text, '')) AS query
-) s
+        count(*) FILTER (WHERE NOT m.matched) AS misses,
+        coalesce(sum(m.score), 0) AS score
+    FROM unnest(sqlc.arg(terms)::text[]) AS t(term),
+    LATERAL (
+        SELECT to_tsquery('english', t.term || ':*') AS tsq
+    ) q,
+    LATERAL (
+        SELECT
+            numnode(q.tsq) = 0
+            OR s.document @@ q.tsq
+            OR strpos(s.haystack, t.term) > 0
+            OR (char_length(t.term) >= 4 AND word_similarity(t.term, s.haystack) >= 0.45) AS matched,
+            CASE WHEN numnode(q.tsq) = 0 THEN 0 ELSE ts_rank(s.document, q.tsq) END
+            + CASE WHEN char_length(t.term) >= 4 THEN word_similarity(t.term, s.haystack) * 0.1 ELSE 0 END AS score
+    ) m
+) hit
 WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
-  AND (numnode(s.query) = 0 OR s.document @@ s.query)
+  AND hit.misses = 0
   AND (sqlc.narg(category)::text IS NULL OR i.category = sqlc.narg(category))
   AND (sqlc.narg(brand)::text IS NULL OR lower(i.brand) = lower(sqlc.narg(brand)))
   AND (sqlc.narg(color)::text IS NULL OR lower(i.color) = lower(sqlc.narg(color)))
@@ -41,7 +55,7 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (sqlc.narg(material)::text IS NULL OR EXISTS (
     SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower(sqlc.narg(material))
   ))
-ORDER BY ts_rank(s.document, s.query) DESC, i.created_at DESC;
+ORDER BY hit.score DESC, i.created_at DESC;
 
 -- name: ListItemFilterValues :many
 SELECT v.facet::text AS facet, min(v.value COLLATE "C")::text AS value

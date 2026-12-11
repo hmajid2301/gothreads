@@ -129,13 +129,106 @@ func dayURL(day time.Time, suffix string, week bool) string {
 	return u
 }
 
-templ dayFlatLay(items []service.Item, cover string, week bool) {
-	if len(items) > 0 {
-		if week {
-			@components.FlatLayThumb(components.FlatLayInput{Items: items, Cover: cover, Max: 5, Size: components.FlatLayMedium})
-		} else {
-			@components.FlatLayThumb(components.FlatLayInput{Items: items, Cover: cover, Max: 3, Size: components.FlatLaySmall})
+func monthTiles(items []service.Item) ([]service.Item, int) {
+	if len(items) <= 4 {
+		return items, 0
+	}
+	return items[:3], len(items) - 3
+}
+
+func peekAlign(day time.Time) string {
+	switch day.Weekday() {
+	case time.Friday, time.Saturday, time.Sunday:
+		return "right-0"
+	default:
+		return "left-0"
+	}
+}
+
+templ dayName(name, color string) {
+	<span class={ color, "mt-1 line-clamp-2 text-xs font-semibold md:text-sm" }>{ name }</span>
+}
+
+templ dayPreview(od *service.OutfitDay, week bool, color string) {
+	if od.Cover != "" {
+		<span class="relative mt-1 block w-full">
+			<img src={ od.Cover } alt="" class="border-border bg-card aspect-square w-full rounded-lg border-2 object-cover shadow-sm"/>
+			<span class="border-border bg-card text-text line-clamp-2 absolute right-1 bottom-1 left-1 rounded-md border-2 px-1 text-xs font-semibold">{ od.OutfitName }</span>
+		</span>
+	} else if week {
+		@dayName(od.OutfitName, color)
+		if len(od.Items) > 0 {
+			<span class="mt-2 flex w-full justify-center">
+				@components.FlatLayThumb(components.FlatLayInput{Items: od.Items, Max: 3, Size: components.FlatLayLarge})
+			</span>
+			<ul class={ color, "mt-2 w-full space-y-0.5 text-xs" }>
+				for _, item := range od.Items {
+					<li class="truncate">{ item.Name }</li>
+				}
+			</ul>
 		}
+	} else {
+		@dayName(od.OutfitName, color)
+		if len(od.Items) > 0 {
+			{{ tiles, hidden := monthTiles(od.Items) }}
+			<span class="mt-1 grid w-full grid-cols-2 gap-1">
+				for _, item := range tiles {
+					@dayTile(item)
+				}
+				if hidden > 0 {
+					<span class="text-ink bg-highlight border-border flex aspect-square items-center justify-center rounded-lg border-2 text-xs font-bold">{ fmt.Sprintf("+%d", hidden) }</span>
+				}
+			</span>
+		}
+	}
+}
+
+templ dayTile(item service.Item) {
+	if item.ImageURL != "" {
+		<img src={ item.ImageURL } alt={ item.Name } class="border-border bg-card aspect-square w-full rounded-lg border-2 object-cover"/>
+	} else {
+		<span class="border-border bg-card flex aspect-square w-full items-center justify-center rounded-lg border-2 text-base">{ components.CategoryEmoji(item.Category) }</span>
+	}
+}
+
+templ dayPeek(od *service.OutfitDay) {
+	<div
+		x-show="peek"
+		x-cloak
+		x-transition.opacity
+		role="tooltip"
+		class={ "absolute top-full z-30 w-56 pt-1", peekAlign(od.Day) }
+	>
+		<div class="border-border bg-card shadow-card rounded-2xl border-3 p-3">
+			<div class="flex items-start justify-between gap-2">
+				<p class="text-text text-sm font-bold">{ od.OutfitName }</p>
+				@forecastSlot(fmt.Sprintf("peek-forecast-%s", od.Day.Format(time.DateOnly)), nil, false)
+			</div>
+			<p class="text-muted text-xs">
+				if od.Status == service.OutfitDayPlanned {
+					Planned for { od.Day.Format("Monday 2 January") }
+				} else {
+					Worn { od.Day.Format("Monday 2 January") }
+				}
+			</p>
+			<ul class="mt-2 space-y-1">
+				for _, item := range od.Items {
+					<li class="flex items-center gap-2">
+						@dayPeekThumb(item)
+						<p class="text-text min-w-0 flex-1 truncate text-xs font-medium">{ item.Name }</p>
+					</li>
+				}
+			</ul>
+			<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", od.OutfitID)) } class="text-text hover:text-primary mt-2 block text-xs font-semibold">View outfit →</a>
+		</div>
+	</div>
+}
+
+templ dayPeekThumb(item service.Item) {
+	if item.ImageURL != "" {
+		<img src={ item.ImageURL } alt="" class="border-border bg-card h-8 w-8 rounded-md border-2 object-cover"/>
+	} else {
+		<span class="border-border bg-card flex h-8 w-8 items-center justify-center rounded-md border-2 text-sm" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
 	}
 }
 
@@ -180,7 +273,15 @@ templ DayCell(in DayCellInput) {
 		if in.OOB {
 			hx-swap-oob="true"
 		}
-		class={ templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("min-h-32 md:min-h-40", in.Week) }
+		if od != nil {
+			x-data="{ peek: false }"
+			@mouseenter="peek = true"
+			@mouseleave="peek = false"
+			@focusin="peek = true"
+			@focusout="peek = false"
+			@keydown.escape="peek = false"
+		}
+		class={ "relative", templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("min-h-32 md:min-h-40", in.Week) }
 	>
 		<button
 			type="button"
@@ -201,24 +302,29 @@ templ DayCell(in DayCellInput) {
 				<span class={ "font-bold", templ.KV("text-text", in.InMonth && !day.After(today)), templ.KV("text-muted", !in.InMonth || day.After(today)) }>{ day.Format("2") }</span>
 			} else if od.Status == service.OutfitDayPlanned {
 				<span class="text-text font-bold">{ day.Format("2") }</span>
-				<span class={ "text-muted mt-1 block font-semibold", templ.KV("line-clamp-2", !in.Week) }>{ od.OutfitName }</span>
-				@dayFlatLay(od.Items, od.Cover, in.Week)
-				<span class="mt-auto flex w-full flex-wrap items-center justify-between gap-1">
+				@dayPreview(od, in.Week, "text-text")
+				<span class="mt-auto flex w-full flex-wrap items-center justify-between gap-1 pt-1">
 					<span class="text-muted hidden text-xs italic md:inline">Planned</span>
 					@ForecastBadge(day, nil, false)
 				</span>
 			} else {
 				<span class="text-ink font-bold">{ day.Format("2") }</span>
-				<span class={ "text-ink mt-1 block font-semibold", templ.KV("line-clamp-2", !in.Week) }>{ od.OutfitName }</span>
-				@dayFlatLay(od.Items, od.Cover, in.Week)
+				@dayPreview(od, in.Week, "text-ink")
 			}
 		</button>
+		if od != nil {
+			@dayPeek(od)
+		}
 	</div>
 }
 
 templ ForecastBadge(day time.Time, w *service.Weather, oob bool) {
+	@forecastSlot(fmt.Sprintf("forecast-%s", day.Format(time.DateOnly)), w, oob)
+}
+
+templ forecastSlot(id string, w *service.Weather, oob bool) {
 	<span
-		id={ "forecast-" + day.Format(time.DateOnly) }
+		id={ id }
 		if oob {
 			hx-swap-oob="true"
 		}
@@ -233,6 +339,7 @@ templ ForecastBadges(days []service.OutfitDay, forecast map[string]service.Weath
 	for _, od := range days {
 		if w, ok := forecast[od.Day.Format(time.DateOnly)]; ok && od.Status == service.OutfitDayPlanned {
 			@ForecastBadge(od.Day, &w, true)
+			@forecastSlot(fmt.Sprintf("peek-forecast-%s", od.Day.Format(time.DateOnly)), &w, true)
 		}
 	}
 }

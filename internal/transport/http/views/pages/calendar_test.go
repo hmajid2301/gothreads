@@ -1,11 +1,16 @@
 package pages_test
 
 import (
+	"bytes"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -81,6 +86,95 @@ func TestUnitWeekTitle(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, pages.WeekTitle(pages.WeekGrid(tt.day)))
+		})
+	}
+}
+
+func TestUnitDayCell(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	items := []service.Item{
+		{Name: "Oat Knit", Category: "Tops", ImageURL: "/images/knit.png"},
+		{Name: "Olive Beanie", Category: "Accessories", ImageURL: "/images/beanie.png"},
+		{Name: "Grey Scarf", Category: "Accessories", ImageURL: "/images/scarf.png"},
+		{Name: "Dark Jeans", Category: "Bottoms", ImageURL: "/images/jeans.png"},
+		{Name: "Desert Boots", Category: "Shoes"},
+	}
+	worn := service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Cold Morning Walk", Status: service.OutfitDayWorn, Items: items}
+	planned := worn
+	planned.Status = service.OutfitDayPlanned
+	photo := worn
+	photo.Cover = "/images/day.png"
+
+	tests := []struct {
+		name    string
+		in      pages.DayCellInput
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "empty day has no preview or popover",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true},
+			want:    []string{`aria-label="Edit Tuesday 1 December"`},
+			missing: []string{"x-data", "/outfits/"},
+		},
+		{
+			name: "month shows readable name above a two by two grid",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
+			want: []string{
+				`aria-label="Edit Tuesday 1 December"`,
+				`line-clamp-2 text-xs font-semibold md:text-sm">Cold Morning Walk</span>`,
+				"grid w-full grid-cols-2",
+				`src="/images/knit.png"`, `src="/images/scarf.png"`,
+				">+2</span>",
+			},
+			missing: []string{`src="/images/jeans.png" alt="Dark Jeans" class="border-border bg-card aspect-square`},
+		},
+		{
+			name:    "planned day keeps dashed border and label",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &planned},
+			want:    []string{"border-dashed", "Planned", "Cold Morning Walk"},
+			missing: []string{"bg-secondary"},
+		},
+		{
+			name: "week shows a centred flat lay and item names",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
+			want: []string{"h-16 w-16", "<li class=\"truncate\">Oat Knit</li>", "<li class=\"truncate\">Desert Boots</li>"},
+			missing: []string{"grid w-full grid-cols-2"},
+		},
+		{
+			name:    "day photo replaces thumbnails and carries the name chip",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &photo},
+			want:    []string{`src="/images/day.png"`, "bg-card text-text", "Cold Morning Walk"},
+			missing: []string{"grid w-full grid-cols-2"},
+		},
+		{
+			name: "popover lists every item and links to the outfit",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
+			want: []string{
+				`role="tooltip"`, "x-cloak", `x-show="peek"`,
+				fmt.Sprintf(`href="/outfits/%s"`, outfitID),
+				">Dark Jeans</p>", ">Desert Boots</p>",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, pages.DayCell(tt.in).Render(t.Context(), &buf))
+			html := buf.String()
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
 		})
 	}
 }

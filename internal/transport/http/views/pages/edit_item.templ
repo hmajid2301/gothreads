@@ -117,7 +117,7 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 										type="number"
 										name="laundry_threshold"
 										id="laundry_threshold"
-										min={ strconv.Itoa(service.MinLaundryThreshold) }
+										min={ strconv.Itoa(service.NeverWashThreshold) }
 										max={ strconv.Itoa(service.MaxLaundryThreshold) }
 										step="1"
 										inputmode="numeric"
@@ -125,7 +125,7 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 										value={ laundryThresholdValue(item) }
 										class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									/>
-									<p class="text-muted mt-1.5 text-xs">Leave blank to inherit from the category or your default.</p>
+									<p class="text-muted mt-1.5 text-xs">Leave blank to inherit from the category or your default. Set 0 if it never needs washing.</p>
 								</div>
 								<div>
 									@components.FieldLabel("price", "Price", false)

@@ -326,7 +326,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 
 	laundryThreshold, err := parseOptionalLaundryThreshold(reqBody.LaundryThreshold)
 	if err != nil {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Wears per wash must be between %d and %d", service.MinLaundryThreshold, service.MaxLaundryThreshold))
+		response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Wears per wash must be between %d (never wash) and %d", service.NeverWashThreshold, service.MaxLaundryThreshold))
 		return
 	}
 
@@ -592,7 +592,7 @@ func parseOptionalLaundryThreshold(value string) (*int, error) {
 		return nil, nil
 	}
 	n, err := strconv.Atoi(value)
-	if err != nil || n < service.MinLaundryThreshold || n > service.MaxLaundryThreshold {
+	if err != nil || n < service.NeverWashThreshold || n > service.MaxLaundryThreshold {
 		return nil, errInvalidLaundryThreshold
 	}
 	return &n, nil

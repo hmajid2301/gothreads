@@ -44,7 +44,7 @@ templ Settings(settings service.Settings) {
 			</section>
 			<section aria-labelledby="laundry-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
 				<h2 id="laundry-heading" class="text-text mb-1 text-lg font-semibold">Laundry</h2>
-				<p class="text-muted mb-4 text-sm">How many wears before an item shows as due for a wash. Leave a category blank to use the default.</p>
+				<p class="text-muted mb-4 text-sm">How many wears before an item shows as due for a wash. Leave a category blank to use the default, or set 0 for things that never need washing, like belts and watches.</p>
 				@LaundryThresholdForm(settings.Laundry)
 			</section>
 			<section aria-labelledby="data-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
@@ -73,7 +73,7 @@ templ LaundryThresholdForm(t service.LaundryThresholds) {
 	>
 		<label class="w-32">
 			<span class="text-text mb-1.5 block text-sm font-medium">Wears per wash</span>
-			@thresholdInput("laundry_threshold", strconv.Itoa(t.Default), "", true)
+			@thresholdInput("laundry_threshold", strconv.Itoa(t.Default), "", service.MinLaundryThreshold)
 		</label>
 		<fieldset>
 			<legend class="text-text mb-1.5 text-sm font-medium">Per category</legend>
@@ -81,7 +81,7 @@ templ LaundryThresholdForm(t service.LaundryThresholds) {
 				for _, category := range service.ItemCategories {
 					<label>
 						<span class="text-muted mb-1 block text-xs font-medium">{ category }</span>
-						@thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), strconv.Itoa(t.Default), false)
+						@thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), strconv.Itoa(t.Default), service.NeverWashThreshold)
 					</label>
 				}
 			</div>
@@ -92,14 +92,14 @@ templ LaundryThresholdForm(t service.LaundryThresholds) {
 	</form>
 }
 
-templ thresholdInput(name, value, placeholder string, required bool) {
+templ thresholdInput(name, value, placeholder string, minimum int) {
 	<input
 		type="number"
 		name={ name }
 		value={ value }
 		placeholder={ placeholder }
-		required?={ required }
-		min={ strconv.Itoa(service.MinLaundryThreshold) }
+		required?={ minimum > service.NeverWashThreshold }
+		min={ strconv.Itoa(minimum) }
 		max={ strconv.Itoa(service.MaxLaundryThreshold) }
 		step="1"
 		inputmode="numeric"

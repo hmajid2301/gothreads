@@ -47,6 +47,17 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			want: []string{"Acquired", "Mar 2024", "Care", "Hand wash only", "whitespace-pre-line"},
 		},
 		{
+			name:    "never-wash item hides laundry count and mark washed",
+			page:    pages.ItemDetail(service.Item{ID: itemID, Name: "Belt", Laundry: service.Laundry{WearsSinceWash: 4, Threshold: 0}}),
+			want:    []string{"No wash needed"},
+			missing: []string{"Mark washed", "4/0", "Laundry time"},
+		},
+		{
+			name: "washable item shows count and mark washed",
+			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Tee", Laundry: service.Laundry{WearsSinceWash: 2, Threshold: 5}}),
+			want: []string{"2/5 wears", "Mark washed"},
+		},
+		{
 			name:    "empty care still offers ai to the owner",
 			page:    pages.ItemDetail(active),
 			want:    []string{`aria-label="Care"`, "Ask AI for care tips"},

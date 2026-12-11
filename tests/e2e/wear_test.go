@@ -49,7 +49,7 @@ func TestE2EWear_QuickWearFromWardrobeCard(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	waitForAlpine(t, page)
 
-	wore := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fmt.Sprintf("Wore %s today", itemName)})
+	wore := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fmt.Sprintf("Wear %s today", itemName)})
 	require.NoError(t, wore.Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged wear #1"))
 	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#wardrobe-grid > div:has-text('%s')", itemName))).ToContainText("1/5"))

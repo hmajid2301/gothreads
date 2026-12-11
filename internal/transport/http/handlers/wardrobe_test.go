@@ -106,8 +106,8 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"Item 7", "Item 2", `aria-label="Wore Item 2 today"`},
-			missing:    []string{`aria-label="Wore Item 1 today"`, `aria-label="Wore Item 0 today"`},
+			want:       []string{"Item 7", "Item 2", `aria-label="Wear Item 2 today"`},
+			missing:    []string{`aria-label="Wear Item 1 today"`, `aria-label="Wear Item 0 today"`},
 		},
 		{
 			name: "due and unworn items are listed",
@@ -310,7 +310,7 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 			name: "archived view lists only archived", url: "/wardrobe?archived=1", archived: archived,
 			want:        []string{"Old Coat", "Archived", `href="/wardrobe"`, `aria-current="page"`, "60.00"},
 			missing:     []string{"My closet"},
-			gridMissing: []string{"Active Tee", "Wore it today"},
+			gridMissing: []string{"Active Tee", "Wear it today"},
 		},
 		{
 			name: "no archived items hides the chip", url: "/wardrobe",

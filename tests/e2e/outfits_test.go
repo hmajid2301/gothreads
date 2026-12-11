@@ -156,6 +156,7 @@ func TestE2EOutfits_EditOutfit(t *testing.T) {
 	require.NoError(t, tee.Click())
 	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
 
+	require.NoError(t, page.Locator("#outfit-details summary").Click())
 	name := page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})
 	require.NoError(t, expect.Locator(name).ToHaveValue(outfitName))
 	require.NoError(t, name.Fill(renamed))

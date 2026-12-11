@@ -123,17 +123,19 @@ type ItemFilter struct {
 	Brand    string
 	Color    string
 	Size     string
+	Material string
 	Archived bool
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != ""
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != "" || f.Material != ""
 }
 
 type ItemFilterValues struct {
 	Brands []string
 	Colors []string
-	Sizes  []string
+	Sizes     []string
+	Materials []string
 }
 
 var AccessoryTypes = []string{"Bag", "Belt", "Hat", "Scarf", "Jewellery", "Watch", "Sunglasses", "Gloves", "Tie", "Socks", "Other"}

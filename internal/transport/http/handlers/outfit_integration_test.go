@@ -1,13 +1,12 @@
 package handlers_test
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -83,17 +82,15 @@ func TestIntegrationOutfitHandler_CreateOutfit(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	reqBody := map[string]any{
-		"name":        "Weekend Casual",
-		"description": "A relaxed weekend look",
-		"occasion":    "Weekend",
-		"item_ids":    []string{item.ID.String()},
-	}
-	body, err := json.Marshal(reqBody)
-	require.NoError(t, err)
+	body := url.Values{
+		"name":        {"Weekend Casual"},
+		"description": {"A relaxed weekend look"},
+		"occasion":    {"Weekend"},
+		"item_ids":    {item.ID.String()},
+	}.Encode()
 
-	req := httptest.NewRequest(http.MethodPost, "/outfits", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
+	req := httptest.NewRequest(http.MethodPost, "/outfits", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req = req.WithContext(ctx)
 	w := httptest.NewRecorder()
 
@@ -134,7 +131,7 @@ func TestIntegrationOutfitHandler_UpdateOutfit(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	body := fmt.Sprintf(`{"name":"Office","description":"","item_ids":["%s","%s"]}`, jeans.ID, boots.ID)
+	body := url.Values{"name": {"Office"}, "description": {""}, "item_ids": {jeans.ID.String(), boots.ID.String()}}.Encode()
 
 	tests := []struct {
 		name       string
@@ -147,7 +144,7 @@ func TestIntegrationOutfitHandler_UpdateOutfit(t *testing.T) {
 
 	for _, tt := range tests {
 		req := httptest.NewRequest(http.MethodPut, "/outfits/"+outfit.ID.String(), strings.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.SetPathValue("id", outfit.ID.String())
 		req = req.WithContext(tt.ctx)
 		w := httptest.NewRecorder()

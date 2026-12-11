@@ -60,8 +60,8 @@ templ outfitSummary(outfit service.Outfit) {
 			}
 		</div>
 		if len(outfit.Items) > 0 {
-			<div class="mb-4">
-				@components.FlatLayThumb(outfit.Items, outfit.Cover, 0, false)
+			<div class="border-border bg-surface mb-4 flex justify-center rounded-xl border-2 py-6">
+				@components.FlatLayThumb(components.FlatLayInput{Items: outfit.Items, Size: components.FlatLayLarge})
 			</div>
 		}
 		<div class="mb-4 flex flex-wrap gap-2">

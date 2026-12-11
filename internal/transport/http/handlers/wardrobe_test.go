@@ -340,8 +340,8 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 	}{
 		{
 			name:        "query params filter the grid",
-			url:         "/wardrobe?q=+nike+&category=Tops&brand=Nike&color=Black&size=M",
-			wantFilter:  service.ItemFilter{Query: "nike", Category: "Tops", Brand: "Nike", Color: "Black", Size: "M"},
+			url:         "/wardrobe?q=+nike+&category=Tops&brand=Nike&color=Black&size=M&material=Wool",
+			wantFilter:  service.ItemFilter{Query: "nike", Category: "Tops", Brand: "Nike", Color: "Black", Size: "M", Material: "Wool"},
 			results:     match,
 			want:        []string{"Nike Tee", "1 item", `id="wardrobe-stats"`, "Jeans"},
 			gridMissing: []string{"Jeans"},
@@ -411,7 +411,7 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	items := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Nike Tee", Category: "Tops"}}
-	values := service.ItemFilterValues{Brands: []string{"Levi's", "Nike"}, Colors: []string{"Blue"}}
+	values := service.ItemFilterValues{Brands: []string{"Levi's", "Nike"}, Colors: []string{"Blue"}, Materials: []string{"Cotton", "Wool"}}
 
 	tests := []struct {
 		name    string
@@ -429,15 +429,17 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 				`hx-push-url="true"`, `id="wardrobe-results"`, `name="q"`, `type="search"`,
 				`name="category" value="" checked`, `name="category" value="Dresses"`,
 				`name="brand"`, `<option value="Levi&#39;s">Levi&#39;s</option>`, `name="color"`,
+				`name="material"`, `<option value="">Any material</option>`, `<option value="Wool">Wool</option>`,
 			},
 			missing: []string{`name="size"`, `name="archived"`, "Clear filters", "filter = &#39;", `x-data="{ showUpload: false, selectedFiles: [], activeIndex: 0, filter:`},
 		},
 		{
 			name:   "reflects the active filters",
-			url:    "/wardrobe?q=nike&category=Tops&brand=Nike",
+			url:    "/wardrobe?q=nike&category=Tops&brand=Nike&material=Wool",
 			values: values,
 			want: []string{
 				`value="nike"`, `name="category" value="Tops" checked`, `<option value="Nike" selected>Nike</option>`,
+				`<option value="Wool" selected>Wool</option>`,
 				`href="/wardrobe">Clear filters`,
 			},
 			missing: []string{`name="category" value="" checked`},
@@ -447,7 +449,7 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			url:    "/wardrobe?archived=1",
 			values: service.ItemFilterValues{},
 			want:   []string{`name="archived" value="1" type="hidden"`},
-			missing: []string{`name="brand"`, `name="color"`, `name="size"`},
+			missing: []string{`name="brand"`, `name="color"`, `name="size"`, `name="material"`},
 		},
 	}
 

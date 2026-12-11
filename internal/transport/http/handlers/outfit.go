@@ -1,16 +1,12 @@
 package handlers
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"slices"
-	"net/url"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -122,30 +118,21 @@ type createOutfitRequest struct {
 	ItemIDs     []string `json:"item_ids" validate:"required,min=1,dive,required,uuid"`
 }
 
-type rawCreateOutfitRequest struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	Occasion    string          `json:"occasion"`
-	ItemIDs     json.RawMessage `json:"item_ids"`
-}
-
 func (h *OutfitHandler) decodeOutfitRequest(w http.ResponseWriter, r *http.Request) (service.CreateOutfitInput, bool) {
 	ctx := r.Context()
 
-	var raw rawCreateOutfitRequest
-	if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
-		h.logger.ErrorContext(ctx, "failed to decode outfit request", slog.Any("error", err))
+	if err := r.ParseForm(); err != nil {
+		h.logger.ErrorContext(ctx, "failed to parse outfit form", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 		return service.CreateOutfitInput{}, false
 	}
 
-	itemIDStrs, err := decodeItemIDs(raw.ItemIDs)
-	if err != nil {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
-		return service.CreateOutfitInput{}, false
+	req := createOutfitRequest{
+		Name:        strings.TrimSpace(r.PostFormValue("name")),
+		Description: r.PostFormValue("description"),
+		Occasion:    r.PostFormValue("occasion"),
+		ItemIDs:     nonEmpty(r.PostForm["item_ids"]),
 	}
-
-	req := createOutfitRequest{Name: strings.TrimSpace(raw.Name), Description: raw.Description, Occasion: raw.Occasion, ItemIDs: itemIDStrs}
 	if err := h.validate.Struct(req); err != nil {
 		var validationErrs validator.ValidationErrors
 		if errors.As(err, &validationErrs) {
@@ -364,94 +351,27 @@ type rateOutfitRequest struct {
 	ItemIDs []string `json:"item_ids" validate:"required,min=1,dive,required,uuid"`
 }
 
-type rawRateOutfitRequest struct {
-	ItemIDs json.RawMessage `json:"item_ids"`
-}
-
-func parseItemIDsRequest(r *http.Request) (rateOutfitRequest, error) {
-	var req rateOutfitRequest
-
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		return req, fmt.Errorf("read request body: %w", err)
-	}
-
-	contentType := r.Header.Get("Content-Type")
-	switch {
-	case strings.HasPrefix(contentType, "application/json") || (contentType == "" && len(bytes.TrimSpace(body)) > 0 && bytes.TrimSpace(body)[0] == '{'):
-		var rawReq rawRateOutfitRequest
-		if err := json.Unmarshal(body, &rawReq); err != nil {
-			return req, fmt.Errorf("failed to decode json body: %w", err)
-		}
-		if req.ItemIDs, err = decodeItemIDs(rawReq.ItemIDs); err != nil {
-			return req, err
-		}
-	case strings.HasPrefix(contentType, "multipart/form-data"):
-		r.Body = io.NopCloser(bytes.NewReader(body))
-		if err := parseMultipartForm(r); err != nil {
-			return req, fmt.Errorf("parse multipart form: %w", err)
-		}
-		req.ItemIDs = r.Form["item_ids"]
-	default:
-		values, err := url.ParseQuery(string(body))
-		if err != nil {
-			return req, fmt.Errorf("parse form body: %w", err)
-		}
-		req.ItemIDs = values["item_ids"]
-	}
-
-	filtered := req.ItemIDs[:0]
-	for _, itemID := range req.ItemIDs {
-		if itemID == "" {
-			continue
-		}
-		filtered = append(filtered, itemID)
-	}
-	if filtered == nil {
-		filtered = []string{}
-	}
-	req.ItemIDs = filtered
-
-	return req, nil
-}
-
-func decodeItemIDs(raw json.RawMessage) ([]string, error) {
-	var ids []string
-	switch trimmed := bytes.TrimSpace(raw); {
-	case len(trimmed) == 0, bytes.Equal(trimmed, []byte("null")):
-	case trimmed[0] == '[':
-		if err := json.Unmarshal(trimmed, &ids); err != nil {
-			return nil, fmt.Errorf("failed to decode json item_ids array: %w", err)
-		}
-	case trimmed[0] == '"':
-		var id string
-		if err := json.Unmarshal(trimmed, &id); err != nil {
-			return nil, fmt.Errorf("failed to decode json item_ids string: %w", err)
-		}
-		ids = []string{id}
-	default:
-		return nil, errors.New("failed to decode json item_ids: unexpected type")
-	}
-
-	filtered := make([]string, 0, len(ids))
-	for _, id := range ids {
-		if id != "" {
-			filtered = append(filtered, id)
+func nonEmpty(values []string) []string {
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		if v != "" {
+			out = append(out, v)
 		}
 	}
-	return filtered, nil
+	return out
 }
 
 func (h *OutfitHandler) RateOutfit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
-	req, err := parseItemIDsRequest(r)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to parse rate outfit request", slog.Any("error", err))
+	if err := r.ParseForm(); err != nil {
+		h.logger.ErrorContext(ctx, "failed to parse rate outfit form", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 		return
 	}
+
+	req := rateOutfitRequest{ItemIDs: nonEmpty(r.PostForm["item_ids"])}
 
 	if err := h.validate.Struct(req); err != nil {
 		var validationErrs validator.ValidationErrors

@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -717,6 +718,105 @@ func TestRateOutfit(t *testing.T) {
 				return
 			}
 			assert.Empty(t, w.Body.String())
+		})
+	}
+}
+
+func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
+	t.Parallel()
+
+	coatID := uuid.Must(uuid.NewV7())
+	teeID := uuid.Must(uuid.NewV7())
+	ids := []uuid.UUID{coatID, teeID}
+
+	tests := []struct {
+		name        string
+		form        url.Values
+		setupMock   func(*mocks.MockOutfitService)
+		wantStatus  int
+		want        []string
+		missing     []string
+	}{
+		{
+			name: "ai fills name and empty description",
+			form: url.Values{"item_ids": {coatID.String(), teeID.String()}, "description": {""}},
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().NameOutfit(mock.Anything, ids).Return(ai.OutfitName{Name: "Rainy Commute", Description: "Warm layers."}, true, nil)
+			},
+			wantStatus: http.StatusOK,
+			want: []string{
+				`id="outfit-name"`, `value="Rainy Commute"`, `hx-swap-oob="true"`,
+				`id="outfit-description"`, "Warm layers.",
+			},
+			missing: []string{"toast-container"},
+		},
+		{
+			name: "existing description is kept",
+			form: url.Values{"item_ids": {coatID.String(), teeID.String()}, "description": {"Mine"}},
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().NameOutfit(mock.Anything, ids).Return(ai.OutfitName{Name: "Rainy Commute", Description: "Warm layers."}, true, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{`value="Rainy Commute"`},
+			missing:    []string{`id="outfit-description"`},
+		},
+		{
+			name: "fallback name says so",
+			form: url.Values{"item_ids": {coatID.String(), teeID.String()}},
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().NameOutfit(mock.Anything, ids).Return(ai.OutfitName{Name: "Rain Coat + Tee"}, false, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{`value="Rain Coat + Tee"`, "toast-container", "Used a simple name"},
+			missing:    []string{`id="outfit-description"`},
+		},
+		{
+			name:       "no items",
+			form:       url.Values{},
+			setupMock:  func(svc *mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+			want:       []string{"Pick some items first"},
+		},
+		{
+			name: "items gone",
+			form: url.Values{"item_ids": {coatID.String(), teeID.String()}},
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().NameOutfit(mock.Anything, ids).Return(ai.OutfitName{}, false, service.ErrNoItemsSelected)
+			},
+			wantStatus: http.StatusBadRequest,
+			want:       []string{"Pick some items first"},
+		},
+		{
+			name: "service error",
+			form: url.Values{"item_ids": {coatID.String(), teeID.String()}},
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().NameOutfit(mock.Anything, ids).Return(ai.OutfitName{}, false, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			want:       []string{"Failed to name outfit"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupOutfitMockTest(t)
+			tt.setupMock(svc)
+
+			req := authedRequest(t, http.MethodPost, "/outfits/name", strings.NewReader(tt.form.Encode()), uuid.Must(uuid.NewV7()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			w := httptest.NewRecorder()
+
+			handler.NameOutfit(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, w.Body.String(), s)
+			}
 		})
 	}
 }

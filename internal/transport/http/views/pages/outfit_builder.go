@@ -66,6 +66,20 @@ func builderOccasion(outfit *service.Outfit) string {
 	return outfit.Occasion
 }
 
+func builderName(outfit *service.Outfit) string {
+	if outfit == nil {
+		return ""
+	}
+	return outfit.Name
+}
+
+func builderDescription(outfit *service.Outfit) string {
+	if outfit == nil {
+		return ""
+	}
+	return outfit.Description
+}
+
 func builderSearchText(item service.Item) string {
 	parts := []string{item.Name, item.Brand, item.Color, item.Category, item.AccessoryType, item.Size}
 	for _, m := range item.Materials {

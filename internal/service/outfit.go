@@ -1,10 +1,12 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,7 +19,12 @@ import (
 var (
 	ErrOutfitNotFound = errors.New("outfit not found")
 	ErrInvalidOutfit  = errors.New("invalid outfit data")
+	ErrNoItemsSelected = errors.New("no items selected")
 )
+
+const nameOutfitTimeout = 10 * time.Second
+
+var nameCategoryOrder = []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories"}
 
 var Occasions = []string{"Casual", "Business Casual", "Date Night", "Formal", "Athletic", "Weekend", "Travel"}
 
@@ -89,6 +96,10 @@ type TodayWeather interface {
 	Today(ctx context.Context) (WeatherReport, error)
 }
 
+type OutfitNamer interface {
+	NameOutfit(ctx context.Context, items []ai.ItemSummary) (ai.OutfitName, error)
+}
+
 type OutfitRater interface {
 	RateOutfit(ctx context.Context, items []ai.ItemSummary) (ai.OutfitRating, error)
 }
@@ -103,6 +114,7 @@ type OutfitService struct {
 	dispatcher OutfitJobDispatcher
 	weather    TodayWeather
 	photos     ImageStorage
+	namer      OutfitNamer
 }
 
 func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLister, suggester OutfitSuggester, rater OutfitRater, jobs OutfitJobStore, dispatcher OutfitJobDispatcher) *OutfitService {
@@ -432,6 +444,57 @@ func (s *OutfitService) RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai
 
 	s.logger.DebugContext(ctx, "ai outfit rating complete", "score", result.Score)
 	return result, nil
+}
+
+func (s *OutfitService) WithNamer(namer OutfitNamer) *OutfitService {
+	s.namer = namer
+	return s
+}
+
+func DefaultOutfitName(items []Item) string {
+	rank := func(item Item) int {
+		if i := slices.Index(nameCategoryOrder, item.Category); i >= 0 {
+			return i
+		}
+		return len(nameCategoryOrder)
+	}
+	sorted := slices.Clone(items)
+	slices.SortStableFunc(sorted, func(a, b Item) int { return cmp.Compare(rank(a), rank(b)) })
+
+	names := make([]string, 0, 2)
+	for _, item := range sorted[:min(len(sorted), 2)] {
+		names = append(names, item.Name)
+	}
+	return strings.Join(names, " + ")
+}
+
+func (s *OutfitService) NameOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitName, bool, error) {
+	items, err := s.itemLister.ListItemsByID(ctx, itemIDs)
+	if err != nil {
+		return ai.OutfitName{}, false, fmt.Errorf("failed to list items for naming: %w", err)
+	}
+	if len(items) == 0 {
+		return ai.OutfitName{}, false, ErrNoItemsSelected
+	}
+
+	fallback := ai.OutfitName{Name: DefaultOutfitName(items)}
+	if s.namer == nil {
+		return fallback, false, nil
+	}
+
+	summaries := make([]ai.ItemSummary, len(items))
+	for i, item := range items {
+		summaries[i] = ai.ItemSummary{ID: item.ID.String(), Name: item.Name, Category: item.Category, Color: item.Color}
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, nameOutfitTimeout)
+	defer cancel()
+	name, err := s.namer.NameOutfit(ctx, summaries)
+	if err != nil {
+		s.logger.WarnContext(ctx, "ai outfit naming failed, using fallback", slog.Any("error", err))
+		return fallback, false, nil
+	}
+	return name, true, nil
 }
 
 func (s *OutfitService) getOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error) {

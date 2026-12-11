@@ -207,6 +207,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	}))
 	authed.HandleFunc("POST /outfits/suggest", s.handlers.Outfit.SuggestOutfit)
 	authed.HandleFunc("POST /outfits/rate", s.handlers.Outfit.RateOutfit)
+	authed.HandleFunc("POST /outfits/name", s.handlers.Outfit.NameOutfit)
 
 	return recoveryMW.Middleware(loggingMW.Middleware(router))
 }

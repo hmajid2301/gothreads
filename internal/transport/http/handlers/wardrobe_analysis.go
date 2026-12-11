@@ -30,6 +30,11 @@ func NewWardrobeAnalysisHandler(logger *slog.Logger, service WardrobeAnalysisSer
 }
 
 func (h *WardrobeAnalysisHandler) Show(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("HX-Request") != "true" {
+		http.Redirect(w, r, "/wardrobe", http.StatusSeeOther)
+		return
+	}
+
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 

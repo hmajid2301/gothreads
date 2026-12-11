@@ -402,6 +402,10 @@ func (h *CalendarHandler) wornCutoff() time.Time {
 }
 
 func (h *CalendarHandler) today() time.Time {
+	return todayUTC()
+}
+
+func todayUTC() time.Time {
 	y, m, d := time.Now().UTC().Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }

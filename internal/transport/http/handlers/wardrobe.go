@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -28,17 +29,33 @@ type OutfitLister interface {
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
 }
 
+type LastWornLister interface {
+	ListLastWornDates(ctx context.Context) (map[uuid.UUID]time.Time, error)
+}
+
 type WardrobeHandler struct {
 	logger       *slog.Logger
 	service      WardrobeService
 	outfitLister OutfitLister
+	calendar     CalendarService
+	lastWorn     LastWornLister
 }
 
-func NewWardrobeHandler(logger *slog.Logger, service WardrobeService, outfitLister OutfitLister) *WardrobeHandler {
+type NewWardrobeHandlerInput struct {
+	Logger   *slog.Logger
+	Service  WardrobeService
+	Outfits  OutfitLister
+	Calendar CalendarService
+	LastWorn LastWornLister
+}
+
+func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
 	return &WardrobeHandler{
-		logger:       logger,
-		service:      service,
-		outfitLister: outfitLister,
+		logger:       input.Logger,
+		service:      input.Service,
+		outfitLister: input.Outfits,
+		calendar:     input.Calendar,
+		lastWorn:     input.LastWorn,
 	}
 }
 
@@ -130,5 +147,19 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		recentItems = append(recentItems, thumb)
 	}
 
-	templ.Handler(pages.Home(len(items), len(outfits), recentItems)).ServeHTTP(w, r)
+	today := todayUTC()
+	view := pages.HomeView{Today: today, HasOutfits: len(outfits) > 0, Recently: recentItems}
+	view.Day, err = h.calendar.GetDay(ctx, today)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get today's outfit", slog.Any("error", err))
+	}
+	if view.Day == nil && view.HasOutfits {
+		days, err := h.calendar.ListRange(ctx, today.AddDate(0, 0, -recentOutfitDays), today)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list recent outfit days", slog.Any("error", err))
+		}
+		view.Recent = service.RecentOutfits(days, recentOutfitLimit)
+	}
+
+	templ.Handler(pages.Home(view)).ServeHTTP(w, r)
 }

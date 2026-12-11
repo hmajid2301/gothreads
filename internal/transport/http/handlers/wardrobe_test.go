@@ -1,12 +1,14 @@
 package handlers_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -18,126 +20,121 @@ import (
 	"gothreads/internal/transport/http/handlers/mocks"
 )
 
-func setupWardrobeTest(t *testing.T) (*handlers.WardrobeHandler, *mocks.MockItemService, *mocks.MockOutfitService) {
-	t.Helper()
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	itemSvc := mocks.NewMockItemService(t)
-	outfitSvc := mocks.NewMockOutfitService(t)
-	handler := handlers.NewWardrobeHandler(logger, itemSvc, outfitSvc)
-	return handler, itemSvc, outfitSvc
-}
-
-func TestShowHome(t *testing.T) {
+func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 	t.Parallel()
 
+	today := todayUTC()
 	userID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+	outfits := []service.Outfit{{ID: outfitID, Name: "City Commute"}}
+	planned := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayPlanned}
+	var eight []service.Item
+	for i := range 8 {
+		eight = append(eight, service.Item{ID: uuid.Must(uuid.NewV7()), Name: fmt.Sprintf("Item %d", i), Category: "Tops"})
+	}
 
-	t.Run("shows empty state when no items or outfits", func(t *testing.T) {
-		t.Parallel()
+	tests := []struct {
+		name       string
+		setup      func(m wardrobeMocks)
+		wantStatus int
+		want       []string
+		missing    []string
+	}{
+		{
+			name: "empty wardrobe",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{"Upload your first item", "Build your first outfit"},
+			missing:    []string{"Total Items"},
+		},
+		{
+			name: "planned today offers mark as worn",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(planned, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{"City Commute", "Mark as worn"},
+		},
+		{
+			name: "nothing today lists recent outfits from the last 30 days",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, -30), today).
+					Return([]service.OutfitDay{{Day: today.AddDate(0, 0, -2), OutfitID: outfitID, OutfitName: "City Commute"}}, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{`aria-label="Recent outfits"`, ">City Commute</button>"},
+		},
+		{
+			name: "calendar errors still render the page",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, assert.AnError)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, assert.AnError)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{`id="today-card"`, "Dress with AI"},
+			missing:    []string{"Mark as worn", `aria-label="Recent outfits"`},
+		},
+		{
+			name: "outfit list error still renders the page",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, assert.AnError)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{"Upload your first item"},
+		},
+		{
+			name: "recent items are the newest six",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(eight, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{"Item 7", "Item 2"},
+			missing:    []string{"Item 1<", "Item 0<"},
+		},
+		{
+			name: "item list error is a 500",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
 
-		handler, itemSvc, outfitSvc := setupWardrobeTest(t)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-		itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
-		outfitSvc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
+			handler, m := setupWardrobeHandler(t)
+			tt.setup(m)
 
-		req := authedRequest(t, http.MethodGet, "/", nil, userID)
-		w := httptest.NewRecorder()
+			req := authedRequest(t, http.MethodGet, "/", nil, userID)
+			w := httptest.NewRecorder()
+			handler.ShowHome(w, req)
 
-		handler.ShowHome(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-		body := w.Body.String()
-		assert.Contains(t, body, "Total Items")
-		assert.Contains(t, body, "Outfits")
-		assert.Contains(t, body, "Upload your first item")
-	})
-
-	t.Run("shows items and outfit count", func(t *testing.T) {
-		t.Parallel()
-
-		handler, itemSvc, outfitSvc := setupWardrobeTest(t)
-
-		items := []service.Item{
-			{ID: uuid.Must(uuid.NewV7()), Name: "Blue Shirt", Category: "Tops", ImageURL: "/images/test.png"},
-			{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms", Brand: "Levi's"},
-		}
-		outfits := []service.Outfit{
-			{ID: uuid.Must(uuid.NewV7()), Name: "Casual Friday"},
-		}
-
-		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
-		outfitSvc.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
-
-		req := authedRequest(t, http.MethodGet, "/", nil, userID)
-		w := httptest.NewRecorder()
-
-		handler.ShowHome(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-		body := w.Body.String()
-		assert.Contains(t, body, "2")
-		assert.Contains(t, body, "1")
-		assert.Contains(t, body, "Blue Shirt")
-		assert.Contains(t, body, "Jeans")
-	})
-
-	t.Run("shows only last 6 items as recent", func(t *testing.T) {
-		t.Parallel()
-
-		handler, itemSvc, outfitSvc := setupWardrobeTest(t)
-
-		var items []service.Item
-		for range 8 {
-			items = append(items, service.Item{
-				ID:       uuid.Must(uuid.NewV7()),
-				Name:     "Item",
-				Category: "Tops",
-			})
-		}
-
-		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
-		outfitSvc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
-
-		req := authedRequest(t, http.MethodGet, "/", nil, userID)
-		w := httptest.NewRecorder()
-
-		handler.ShowHome(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-		assert.Contains(t, w.Body.String(), "8")
-	})
-
-	t.Run("continues when outfit list fails", func(t *testing.T) {
-		t.Parallel()
-
-		handler, itemSvc, outfitSvc := setupWardrobeTest(t)
-
-		itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
-		outfitSvc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, assert.AnError)
-
-		req := authedRequest(t, http.MethodGet, "/", nil, userID)
-		w := httptest.NewRecorder()
-
-		handler.ShowHome(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-		assert.Contains(t, w.Body.String(), "Upload your first item")
-	})
-
-	t.Run("returns 500 when items list fails", func(t *testing.T) {
-		t.Parallel()
-
-		handler, itemSvc, _ := setupWardrobeTest(t)
-
-		itemSvc.EXPECT().ListItems(mock.Anything).Return(nil, assert.AnError)
-
-		req := authedRequest(t, http.MethodGet, "/", nil, userID)
-		w := httptest.NewRecorder()
-
-		handler.ShowHome(w, req)
-
-		assert.Equal(t, http.StatusInternalServerError, w.Code)
-	})
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
 }
 
 func TestShowWardrobe(t *testing.T) {
@@ -518,13 +515,14 @@ func TestShowHome_RecentItemsContainImageURL(t *testing.T) {
 	t.Parallel()
 
 	userID := uuid.Must(uuid.NewV7())
-	handler, itemSvc, outfitSvc := setupWardrobeTest(t)
+	handler, m := setupWardrobeHandler(t)
 
 	items := []service.Item{
 		{ID: uuid.Must(uuid.NewV7()), Name: "Hat", Category: "Accessories", ImageURL: "/images/hat.png", Brand: "Nike"},
 	}
-	itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
-	outfitSvc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
+	m.items.EXPECT().ListItems(mock.Anything).Return(items, nil)
+	m.outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
+	m.calendar.EXPECT().GetDay(mock.Anything, mock.Anything).Return(nil, nil)
 
 	req := authedRequest(t, http.MethodGet, "/", nil, userID)
 	w := httptest.NewRecorder()
@@ -549,9 +547,10 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 			name: "home",
 			render: func(t *testing.T) string {
 				t.Helper()
-				handler, itemSvc, outfitSvc := setupWardrobeTest(t)
-				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
-				outfitSvc.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
+				handler, m := setupWardrobeHandler(t)
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, mock.Anything).Return(nil, nil)
 				w := httptest.NewRecorder()
 				handler.ShowHome(w, authedRequest(t, http.MethodGet, "/", nil, userID))
 				require.Equal(t, http.StatusOK, w.Code)
@@ -611,4 +610,42 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 			}
 		})
 	}
+}
+
+type wardrobeMocks struct {
+	items    *mocks.MockItemService
+	outfits  *mocks.MockOutfitService
+	calendar *mocks.MockCalendarService
+	lastWorn *mocks.MockLastWornLister
+}
+
+func setupWardrobeHandler(t *testing.T) (*handlers.WardrobeHandler, wardrobeMocks) {
+	t.Helper()
+
+	m := wardrobeMocks{
+		items:    mocks.NewMockItemService(t),
+		outfits:  mocks.NewMockOutfitService(t),
+		calendar: mocks.NewMockCalendarService(t),
+		lastWorn: mocks.NewMockLastWornLister(t),
+	}
+	handler := handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Service:  m.items,
+		Outfits:  m.outfits,
+		Calendar: m.calendar,
+		LastWorn: m.lastWorn,
+	})
+	return handler, m
+}
+
+func setupWardrobeTest(t *testing.T) (*handlers.WardrobeHandler, *mocks.MockItemService, *mocks.MockOutfitService) {
+	t.Helper()
+
+	handler, m := setupWardrobeHandler(t)
+	return handler, m.items, m.outfits
+}
+
+func todayUTC() time.Time {
+	y, mo, d := time.Now().UTC().Date()
+	return time.Date(y, mo, d, 0, 0, 0, 0, time.UTC)
 }

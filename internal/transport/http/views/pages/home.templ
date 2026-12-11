@@ -1,35 +1,43 @@
 package pages
 
 import (
-	"fmt"
+	"time"
 
+	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Home(itemCount, outfitCount int, recentItems []components.ItemThumbData) {
+type HomeView struct {
+	Today      time.Time
+	Day        *service.OutfitDay
+	Recent     []service.Outfit
+	HasOutfits bool
+	DueWash    []service.Item
+	NotWorn    []service.Item
+	Recently   []components.ItemThumbData
+}
+
+templ Home(view HomeView) {
 	@layouts.Base("Home", "home") {
 		<div class="mb-6">
 			<h1 class="text-text text-3xl font-bold">Hey there 👋</h1>
 			<p class="text-muted mt-1">What are you wearing today?</p>
 		</div>
-		<div class="mb-8 grid grid-cols-2 gap-4 md:max-w-md">
-			@components.StatCard("Total Items", fmt.Sprintf("%d", itemCount), "")
-			@components.StatCard("Outfits", fmt.Sprintf("%d", outfitCount), "")
-		</div>
+		@TodayCard(view)
 		@components.SectionLabel("Quick Actions")
 		<div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
 			@quickAction("/wardrobe", "📷", "Upload Item", "Snap a photo of something new")
 			@quickAction("/items/from-link", "🔗", "Add from link", "Paste a shop link to import it")
 		</div>
 		@components.SectionLabel("Recent Items")
-		if len(recentItems) == 0 {
+		if len(view.Recently) == 0 {
 			<div class="rounded-card border-border bg-card shadow-card border-3 border-dashed p-8 text-center">
 				<p class="text-muted text-sm">Upload your first item to see it here.</p>
 			</div>
 		} else {
 			<div class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-				for i, item := range recentItems {
+				for i, item := range view.Recently {
 					@components.ItemThumb(item, i)
 				}
 			</div>
@@ -50,4 +58,68 @@ templ quickAction(href, icon, title, subtitle string) {
 			<p class="text-muted text-xs">{ subtitle }</p>
 		</div>
 	</a>
+}
+
+templ TodayCard(view HomeView) {
+	{{ od := view.Day }}
+	<section
+		id="today-card"
+		aria-labelledby="today-heading"
+		hx-get="/"
+		hx-select="#today-card"
+		hx-swap="outerHTML"
+		hx-trigger="calendar-day-changed from:body"
+		hx-disinherit="*"
+		class="rounded-card border-border bg-card shadow-card mb-8 border-3 p-5"
+	>
+		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+			<h2 id="today-heading" class="text-text text-lg font-bold">Today · { view.Today.Format("Monday 2 January") }</h2>
+			@components.WeatherBadgeLoader()
+		</div>
+		if od != nil {
+			<div class="flex items-center gap-4">
+				if od.Cover != "" {
+					<img src={ od.Cover } alt="" class="border-border bg-card aspect-square w-24 shrink-0 rounded-lg border-2 object-cover dark:brightness-90"/>
+				} else if len(od.Items) > 0 {
+					@dayTiles(od.Items, "grid w-24 shrink-0 grid-cols-2 gap-1")
+				}
+				<div class="min-w-0 flex-1">
+					<p class="text-text text-lg font-semibold">{ od.OutfitName }</p>
+					if od.Status == service.OutfitDayPlanned {
+						<p class="text-muted mb-3 text-sm">Planned for today</p>
+						<button
+							type="button"
+							hx-post={ dayURL(view.Today, "/worn", false) }
+							hx-swap="none"
+							class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
+						>Mark as worn</button>
+					} else {
+						<p class="text-ink bg-secondary border-border inline-flex items-center rounded-full border-2 px-3 py-1 text-xs font-semibold">Worn today</p>
+					}
+				</div>
+			</div>
+		} else if view.HasOutfits {
+			if len(view.Recent) > 0 {
+				<p class="text-muted mb-2 text-sm">Wearing one of these again?</p>
+				<div role="group" aria-label="Recent outfits" class="mb-4 flex flex-wrap gap-2">
+					for _, o := range view.Recent {
+						<button
+							type="button"
+							hx-put={ dayURL(view.Today, "", false) }
+							hx-vals={ outfitVals(o.ID) }
+							hx-swap="none"
+							class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
+						>{ o.Name }</button>
+					}
+				</div>
+			}
+			<div class="flex flex-wrap gap-3">
+				<a href="/outfits/new" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">✨ Dress with AI</a>
+				<a href="/calendar" class="border-border rounded-btn bg-card text-text hover:shadow-btn border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out">Pick from calendar</a>
+			</div>
+		} else {
+			<p class="text-muted mb-3 text-sm">Put a few items together and you can log them here in one tap.</p>
+			<a href="/outfits/new" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-block border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">Build your first outfit</a>
+		}
+	</section>
 }

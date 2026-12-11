@@ -32,7 +32,7 @@ func OutfitPhotos(outfit service.Outfit) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"outfit-photos\" class=\"mt-6\"><h2 class=\"text-text mb-3 text-lg font-semibold\">Photos of You in This</h2><div class=\"grid gap-3 sm:grid-cols-2 lg:grid-cols-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"outfit-photos\" class=\"mt-6\"><h2 class=\"text-text mb-3 text-lg font-semibold\">Photos of You in This</h2><div class=\"grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -63,7 +63,7 @@ func OutfitPhotos(outfit service.Outfit) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" class=\"aspect-3/4 w-full rounded-xl object-cover\"> <button hx-delete=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" class=\"aspect-square w-full rounded-xl object-cover\"> <button hx-delete=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -94,7 +94,7 @@ func OutfitPhotos(outfit service.Outfit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-target=\"#outfit-photos\" hx-swap=\"outerHTML\" class=\"border-border bg-surface flex aspect-3/4 flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-4 text-center\"><span class=\"text-3xl\">📸</span><p class=\"text-muted text-xs\">Add a snapshot of you wearing this outfit.</p><input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp\" class=\"text-muted w-full text-xs\" required> <button type=\"submit\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold\">Upload Photo</button></form></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change\" hx-target=\"#outfit-photos\" hx-swap=\"outerHTML\"><label class=\"border-border bg-surface hover:bg-card focus-within:ring-primary flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-4 text-center transition-colors focus-within:ring-3\"><span class=\"text-3xl\" aria-hidden=\"true\">📸</span> <span class=\"text-text text-sm font-semibold\">Add photo</span> <span class=\"text-muted text-xs\">A snapshot of you wearing this.</span> <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp\" class=\"sr-only\"></label></form></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

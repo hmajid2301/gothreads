@@ -6,58 +6,97 @@ import (
 	"gothreads/internal/service"
 )
 
-templ FlatLayThumb(items []service.Item, cover string, max int, compact bool) {
-	if cover != "" {
-		<img src={ cover } alt="" class={ flatLayCoverClasses(compact) }/>
-		return
-	}
-	if len(items) == 0 {
-		<div class="border-border bg-surface text-muted flex items-center justify-center rounded-lg border-2 border-dashed">{ CategoryEmoji("Tops") }</div>
-		return
-	}
-	<div class="flex flex-col items-center">
-		{{ shown := items }}
-		if max > 0 && len(items) > max {
-			{{ shown = items[:max] }}
-		}
-		for i, item := range shown {
-			<div class={ templ.KV("-mt-3", i > 0 && compact), templ.KV("-mt-4", i > 0 && !compact) }>
-				@flatLayTile(item, compact)
-			</div>
-		}
-		if max > 0 && len(items) > max {
-			<span class="text-muted -mt-2 text-2xs font-semibold">{ fmt.Sprintf("+%d", len(items)-max) }</span>
+type FlatLaySize int
+
+const (
+	FlatLaySmall FlatLaySize = iota
+	FlatLayMedium
+	FlatLayLarge
+)
+
+type FlatLayInput struct {
+	Items []service.Item
+	Cover string
+	Max   int
+	Size  FlatLaySize
+}
+
+templ OutfitPreview(items []service.Item, cover string) {
+	<div class="bg-surface flex h-56 w-full items-center justify-center overflow-hidden">
+		if cover != "" {
+			<img src={ cover } alt="" class="h-full w-full object-cover object-top"/>
+		} else if len(items) == 0 {
+			<span class="text-4xl" aria-hidden="true">🧺</span>
+		} else {
+			@flatLayStack(FlatLayInput{Items: items, Max: 3, Size: FlatLayLarge})
 		}
 	</div>
 }
 
-templ flatLayTile(item service.Item, compact bool) {
+templ FlatLayThumb(in FlatLayInput) {
+	if in.Cover != "" {
+		<img src={ in.Cover } alt="" class={ "border-border bg-card rounded-lg border-2 object-cover shadow-sm", flatLayTileSize(in.Size) }/>
+	} else if len(in.Items) > 0 {
+		@flatLayStack(in)
+	}
+}
+
+templ flatLayStack(in FlatLayInput) {
+	{{ shown := in.Items }}
+	if in.Max > 0 && len(shown) > in.Max {
+		{{ shown = shown[:in.Max] }}
+	}
+	<div class="flex flex-col items-center">
+		for i, item := range shown {
+			<div class={ templ.KV(flatLayOverlap(in.Size), i > 0) }>
+				@flatLayTile(item, in.Size)
+			</div>
+		}
+		if hidden := len(in.Items) - len(shown); hidden > 0 {
+			<span class="text-ink bg-highlight border-border -mt-2 rounded-full border-2 px-2 text-xs font-bold">{ fmt.Sprintf("+%d", hidden) }</span>
+		}
+	</div>
+}
+
+templ flatLayTile(item service.Item, size FlatLaySize) {
 	if item.ImageURL != "" {
-		<img
-			src={ item.ImageURL }
-			alt={ item.Name }
-			class={
-				"border-border bg-card object-cover shadow-sm",
-				templ.KV("h-11 w-11 rounded-lg border-2", !compact),
-				templ.KV("h-8 w-8 rounded-md border-2", compact),
-			}
-		/>
+		<img src={ item.ImageURL } alt={ item.Name } class={ "border-border bg-card rounded-lg border-2 object-cover shadow-sm", flatLayTileSize(size) }/>
 	} else {
-		<div
-			class={
-				"border-border bg-surface flex items-center justify-center shadow-sm",
-				templ.KV("h-11 w-11 rounded-lg border-2 text-xl", !compact),
-				templ.KV("h-8 w-8 rounded-md border-2 text-base", compact),
-			}
-		>
+		<div class={ "border-border bg-card flex items-center justify-center rounded-lg border-2 shadow-sm", flatLayTileSize(size), flatLayEmojiSize(size) }>
 			{ CategoryEmoji(item.Category) }
 		</div>
 	}
 }
 
-func flatLayCoverClasses(compact bool) string {
-	if compact {
-		return "border-border bg-card h-14 w-14 rounded-lg border-2 object-cover shadow-sm"
+func flatLayTileSize(size FlatLaySize) string {
+	switch size {
+	case FlatLayLarge:
+		return "h-16 w-16"
+	case FlatLayMedium:
+		return "h-11 w-11"
+	default:
+		return "h-8 w-8"
 	}
-	return "border-border bg-card h-24 w-24 rounded-xl border-2 object-cover shadow-sm"
+}
+
+func flatLayEmojiSize(size FlatLaySize) string {
+	switch size {
+	case FlatLayLarge:
+		return "text-3xl"
+	case FlatLayMedium:
+		return "text-xl"
+	default:
+		return "text-base"
+	}
+}
+
+func flatLayOverlap(size FlatLaySize) string {
+	switch size {
+	case FlatLayLarge:
+		return "-mt-4"
+	case FlatLayMedium:
+		return "-mt-3"
+	default:
+		return "-mt-2"
+	}
 }

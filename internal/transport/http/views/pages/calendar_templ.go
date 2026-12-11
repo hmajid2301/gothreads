@@ -414,12 +414,12 @@ func dayFlatLay(items []service.Item, cover string, week bool) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		if len(items) > 0 {
 			if week {
-				templ_7745c5c3_Err = components.FlatLayThumb(items, cover, 5, false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = components.FlatLayThumb(components.FlatLayInput{Items: items, Cover: cover, Max: 5, Size: components.FlatLayMedium}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = components.FlatLayThumb(items, cover, 3, true).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = components.FlatLayThumb(components.FlatLayInput{Items: items, Cover: cover, Max: 3, Size: components.FlatLaySmall}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

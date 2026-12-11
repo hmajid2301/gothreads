@@ -19,6 +19,7 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 				data-selected={ templ.JSONString(selectedBuilderItems(outfit.Items)) }
 				x-init="setSelectedItems(JSON.parse($el.dataset.selected))"
 			}
+			hx-ext="ignore:json-enc"
 			hx-target="#toast-container"
 			hx-swap="innerHTML"
 			class="grid gap-6 lg:grid-cols-2"
@@ -92,7 +93,7 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 									@drop.prevent="dropAt(i)"
 									@dragend="dragIndex = null"
 									:class="dragIndex === i ? 'opacity-40' : ''"
-									class="border-border bg-surface w-44 cursor-grab rounded-xl border-2 p-2 transition-opacity"
+									class="border-border bg-surface w-full max-w-xs cursor-grab rounded-xl border-2 p-2 transition-opacity"
 								>
 									<input type="hidden" name="item_ids" :value="item.id"/>
 									<div class="flex items-center gap-2">

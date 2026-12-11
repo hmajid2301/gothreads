@@ -1,7 +1,6 @@
 package handlers_test
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -166,7 +165,7 @@ func TestCreateOutfit(t *testing.T) {
 	}{
 		{
 			name: "success",
-			body: fmt.Sprintf(`{"name":"Weekend","item_ids":["%s"]}`, itemID.String()),
+			body: url.Values{"name": {"Weekend"}, "item_ids": {itemID.String()}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().CreateOutfit(mock.Anything, userID, mock.MatchedBy(func(input service.CreateOutfitInput) bool {
 					return input.Name == "Weekend"
@@ -180,22 +179,22 @@ func TestCreateOutfit(t *testing.T) {
 			wantStatus: http.StatusOK,
 		},
 		{
-			name:       "invalid json",
-			body:       `{invalid`,
+			name:       "malformed form",
+			body:       "name=%zz",
 			setupMock:  func(svc *mocks.MockOutfitService) {},
 			wantStatus: http.StatusBadRequest,
 			wantToast:  true,
 		},
 		{
 			name:       "validation error empty name",
-			body:       `{"name":"  ","item_ids":["` + itemID.String() + `"]}`,
+			body:       url.Values{"name": {"  "}, "item_ids": {itemID.String()}}.Encode(),
 			setupMock:  func(svc *mocks.MockOutfitService) {},
 			wantStatus: http.StatusBadRequest,
 			wantToast:  true,
 		},
 		{
-			name: "single item id as string",
-			body: fmt.Sprintf(`{"name":"Weekend","item_ids":"%s"}`, itemID.String()),
+			name: "empty item ids are ignored",
+			body: url.Values{"name": {"Weekend"}, "item_ids": {"", itemID.String()}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().CreateOutfit(mock.Anything, userID, mock.MatchedBy(func(input service.CreateOutfitInput) bool {
 					return len(input.ItemIDs) == 1 && input.ItemIDs[0] == itemID
@@ -204,22 +203,15 @@ func TestCreateOutfit(t *testing.T) {
 			wantStatus: http.StatusOK,
 		},
 		{
-			name:       "item_ids wrong type",
-			body:       `{"name":"Test","item_ids":42}`,
-			setupMock:  func(svc *mocks.MockOutfitService) {},
-			wantStatus: http.StatusBadRequest,
-			wantToast:  true,
-		},
-		{
 			name:       "validation error no items",
-			body:       `{"name":"Test","item_ids":[]}`,
+			body:       url.Values{"name": {"Test"}}.Encode(),
 			setupMock:  func(svc *mocks.MockOutfitService) {},
 			wantStatus: http.StatusBadRequest,
 			wantToast:  true,
 		},
 		{
 			name: "invalid item id",
-			body: `{"name":"Test","item_ids":["not-a-uuid"]}`,
+			body: url.Values{"name": {"Test"}, "item_ids": {"not-a-uuid"}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
 			},
 			wantStatus: http.StatusBadRequest,
@@ -227,7 +219,7 @@ func TestCreateOutfit(t *testing.T) {
 		},
 		{
 			name: "service invalid outfit error",
-			body: fmt.Sprintf(`{"name":"Weekend","item_ids":["%s"]}`, itemID.String()),
+			body: url.Values{"name": {"Weekend"}, "item_ids": {itemID.String()}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).Return(service.Outfit{}, service.ErrInvalidOutfit)
 			},
@@ -236,7 +228,7 @@ func TestCreateOutfit(t *testing.T) {
 		},
 		{
 			name: "service internal error",
-			body: fmt.Sprintf(`{"name":"Weekend","item_ids":["%s"]}`, itemID.String()),
+			body: url.Values{"name": {"Weekend"}, "item_ids": {itemID.String()}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).Return(service.Outfit{}, assert.AnError)
 			},
@@ -253,7 +245,7 @@ func TestCreateOutfit(t *testing.T) {
 			tt.setupMock(svc)
 
 			req := authedRequest(t, http.MethodPost, "/outfits", strings.NewReader(tt.body), userID)
-			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			req.SetPathValue("id", "")
 			w := httptest.NewRecorder()
 
@@ -272,7 +264,7 @@ func TestUnitUpdateOutfit(t *testing.T) {
 
 	itemID := uuid.Must(uuid.NewV7())
 	outfitID := uuid.Must(uuid.NewV7())
-	validBody := fmt.Sprintf(`{"name":" Office ","description":"Smart","occasion":"Business Casual","item_ids":["%s"]}`, itemID.String())
+	validBody := url.Values{"name": {" Office "}, "description": {"Smart"}, "occasion": {"Business Casual"}, "item_ids": {itemID.String()}}.Encode()
 
 	tests := []struct {
 		name         string
@@ -297,7 +289,7 @@ func TestUnitUpdateOutfit(t *testing.T) {
 		{
 			name:   "no occasion",
 			pathID: outfitID.String(),
-			body:   fmt.Sprintf(`{"name":"Office","occasion":"","item_ids":["%s"]}`, itemID.String()),
+			body:   url.Values{"name": {"Office"}, "occasion": {""}, "item_ids": {itemID.String()}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
 					Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
@@ -308,7 +300,7 @@ func TestUnitUpdateOutfit(t *testing.T) {
 		{
 			name:       "unknown occasion",
 			pathID:     outfitID.String(),
-			body:       fmt.Sprintf(`{"name":"Office","occasion":"Pyjamas","item_ids":["%s"]}`, itemID.String()),
+			body:       url.Values{"name": {"Office"}, "occasion": {"Pyjamas"}, "item_ids": {itemID.String()}}.Encode(),
 			setupMock:  func(*mocks.MockOutfitService) {},
 			wantStatus: http.StatusBadRequest,
 		},
@@ -322,7 +314,7 @@ func TestUnitUpdateOutfit(t *testing.T) {
 		{
 			name:       "no items",
 			pathID:     outfitID.String(),
-			body:       `{"name":"Office","item_ids":[]}`,
+			body:       url.Values{"name": {"Office"}}.Encode(),
 			setupMock:  func(*mocks.MockOutfitService) {},
 			wantStatus: http.StatusBadRequest,
 		},
@@ -354,7 +346,7 @@ func TestUnitUpdateOutfit(t *testing.T) {
 			tt.setupMock(svc)
 
 			req := authedRequest(t, http.MethodPut, "/outfits/"+tt.pathID, strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
-			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			req.SetPathValue("id", tt.pathID)
 			w := httptest.NewRecorder()
 
@@ -380,11 +372,11 @@ func TestUnitShowEditOutfit(t *testing.T) {
 	}
 
 	tests := []struct {
-		name        string
-		pathID      string
-		setupMock   func(*mocks.MockOutfitService)
-		wantStatus  int
-		wantInBody  []string
+		name       string
+		pathID     string
+		setupMock  func(*mocks.MockOutfitService)
+		wantStatus int
+		wantInBody []string
 	}{
 		{
 			name:   "renders builder pre-filled",
@@ -674,41 +666,17 @@ func TestRateOutfit(t *testing.T) {
 	tests := []struct {
 		name       string
 		itemIDs    []string
-		asJSON     bool
-		jsonBody   string
 		setupMock  func(*mocks.MockOutfitService)
 		wantStatus int
 		wantToast  bool
 	}{
 		{
-			name:       "success form",
+			name:       "success",
 			itemIDs:    []string{item1ID.String(), item2ID.String()},
 			wantStatus: http.StatusNoContent,
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().EnqueueRateOutfit(mock.Anything, mock.Anything, mock.MatchedBy(func(ids []uuid.UUID) bool {
 					return len(ids) == 2 && ids[0] == item1ID && ids[1] == item2ID
-				})).Return(jobID, nil)
-			},
-		},
-		{
-			name:       "success json",
-			itemIDs:    []string{item1ID.String()},
-			asJSON:     true,
-			wantStatus: http.StatusNoContent,
-			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().EnqueueRateOutfit(mock.Anything, mock.Anything, mock.MatchedBy(func(ids []uuid.UUID) bool {
-					return len(ids) == 1 && ids[0] == item1ID
-				})).Return(jobID, nil)
-			},
-		},
-		{
-			name:       "success json single string",
-			jsonBody:   fmt.Sprintf(`{"item_ids":"%s"}`, item1ID.String()),
-			asJSON:     true,
-			wantStatus: http.StatusNoContent,
-			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().EnqueueRateOutfit(mock.Anything, mock.Anything, mock.MatchedBy(func(ids []uuid.UUID) bool {
-					return len(ids) == 1 && ids[0] == item1ID
 				})).Return(jobID, nil)
 			},
 		},
@@ -735,25 +703,9 @@ func TestRateOutfit(t *testing.T) {
 			handler, svc := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
-			req := func() *http.Request {
-				if tt.asJSON {
-					body := tt.jsonBody
-					if body == "" {
-						body = fmt.Sprintf(`{"item_ids":%s}`, mustJSONMarshal(t, tt.itemIDs))
-					}
-					r := authedRequest(t, http.MethodPost, "/outfits/rate", strings.NewReader(body), uuid.Must(uuid.NewV7()))
-					r.Header.Set("Content-Type", "application/json")
-					return r
-				}
-
-				form := url.Values{}
-				for _, id := range tt.itemIDs {
-					form.Add("item_ids", id)
-				}
-				r := authedRequest(t, http.MethodPost, "/outfits/rate", strings.NewReader(form.Encode()), uuid.Must(uuid.NewV7()))
-				r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-				return r
-			}()
+			form := url.Values{"item_ids": tt.itemIDs}
+			req := authedRequest(t, http.MethodPost, "/outfits/rate", strings.NewReader(form.Encode()), uuid.Must(uuid.NewV7()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 			w := httptest.NewRecorder()
 
@@ -767,13 +719,6 @@ func TestRateOutfit(t *testing.T) {
 			assert.Empty(t, w.Body.String())
 		})
 	}
-}
-
-func mustJSONMarshal(t *testing.T, v any) string {
-	t.Helper()
-	b, err := json.Marshal(v)
-	assert.NoError(t, err)
-	return string(b)
 }
 
 func TestRateOutfit_ParseBodyError(t *testing.T) {

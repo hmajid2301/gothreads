@@ -313,7 +313,7 @@ func quickAction(href, icon, title, subtitle string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\" class=\"rounded-card border-border bg-card shadow-card group hover:shadow-card-hover flex cursor-pointer items-center gap-4 border-3 p-4 transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5\"><div class=\"border-border bg-primary text-ink flex h-12 w-12 items-center justify-center rounded-xl border-2 text-xl transition-transform duration-200 group-hover:scale-110\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\" class=\"rounded-card border-border bg-card shadow-card group hover:shadow-card-hover flex cursor-pointer items-center gap-4 border-3 p-4 transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5\"><div class=\"border-border bg-highlight text-ink flex h-12 w-12 items-center justify-center rounded-xl border-2 text-2xl transition-transform duration-200 group-hover:scale-110\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

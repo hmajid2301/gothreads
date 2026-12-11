@@ -135,3 +135,17 @@ func TestUnitHomeLists(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitQuickActionIcons(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.Home(pages.HomeView{}))
+	for _, icon := range []string{"📷", "🔗"} {
+		t.Run(icon, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Regexp(t, `class="[^"]*\bbg-highlight\b[^"]*\btext-2xl\b[^"]*">`+icon+`</div>`, html)
+			assert.NotRegexp(t, `class="[^"]*\bbg-primary\b[^"]*">`+icon+`</div>`, html)
+		})
+	}
+}

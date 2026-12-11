@@ -18,6 +18,7 @@ func (s *ItemStore) SearchItems(ctx context.Context, filter service.ItemFilter) 
 		Brand:    firstNonEmptyPtr(filter.Brand),
 		Color:    firstNonEmptyPtr(filter.Color),
 		Size:     firstNonEmptyPtr(filter.Size),
+		Material: firstNonEmptyPtr(filter.Material),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to search items: %w", err)
@@ -43,6 +44,8 @@ func (s *ItemStore) ListItemFilterValues(ctx context.Context) (service.ItemFilte
 			values.Colors = append(values.Colors, row.Value)
 		case "size":
 			values.Sizes = append(values.Sizes, row.Value)
+		case "material":
+			values.Materials = append(values.Materials, row.Value)
 		}
 	}
 	return values, nil

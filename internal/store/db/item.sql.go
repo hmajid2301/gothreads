@@ -148,6 +148,8 @@ FROM (
     SELECT 'color', btrim(color) FROM items WHERE archived_at IS NULL
     UNION ALL
     SELECT 'size', btrim(size) FROM items WHERE archived_at IS NULL
+    UNION ALL
+    SELECT 'material', btrim(m.name) FROM items, jsonb_to_recordset(items.materials) AS m(name text) WHERE archived_at IS NULL
 ) v
 WHERE v.value <> ''
 GROUP BY v.facet, lower(v.value)
@@ -281,6 +283,9 @@ WHERE (i.archived_at IS NOT NULL) = $2::boolean
   AND ($4::text IS NULL OR lower(i.brand) = lower($4))
   AND ($5::text IS NULL OR lower(i.color) = lower($5))
   AND ($6::text IS NULL OR lower(i.size) = lower($6))
+  AND ($7::text IS NULL OR EXISTS (
+    SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower($7)
+  ))
 ORDER BY ts_rank(s.document, s.query) DESC, i.created_at DESC
 `
 
@@ -291,6 +296,7 @@ type SearchItemsParams struct {
 	Brand    *string `json:"brand"`
 	Color    *string `json:"color"`
 	Size     *string `json:"size"`
+	Material *string `json:"material"`
 }
 
 type SearchItemsRow struct {
@@ -306,6 +312,7 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 		arg.Brand,
 		arg.Color,
 		arg.Size,
+		arg.Material,
 	)
 	if err != nil {
 		return nil, err

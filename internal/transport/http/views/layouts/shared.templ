@@ -12,14 +12,21 @@ templ Shared(title string, view ShareView, activePage string) {
 						go threads
 					</span>
 					<p class="text-text text-sm">
-						Viewing <span class="font-bold">{ view.OwnerName }</span>'s wardrobe
+						Viewing <span class="font-bold">{ view.OwnerName }</span>'s
+						if view.OutfitOnly() {
+							outfit
+						} else {
+							wardrobe
+						}
 						<span class="border-border bg-info text-ink ml-1 inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">read-only</span>
 					</p>
 					<div class="flex-1"></div>
-					<nav class="flex items-center gap-2" aria-label="Shared wardrobe">
-						@navLink(view.URL("/wardrobe"), "wardrobe", activePage, "Wardrobe")
-						@navLink(view.URL("/outfits"), "outfits", activePage, "Outfits")
-					</nav>
+					if !view.OutfitOnly() {
+						<nav class="flex items-center gap-2" aria-label="Shared wardrobe">
+							@navLink(view.URL("/wardrobe"), "wardrobe", activePage, "Wardrobe")
+							@navLink(view.URL("/outfits"), "outfits", activePage, "Outfits")
+						</nav>
+					}
 				</div>
 			</header>
 			<main class="mx-auto max-w-6xl px-4 py-6">

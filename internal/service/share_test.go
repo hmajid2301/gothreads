@@ -70,6 +70,99 @@ func TestUnitShareService_CreateShareLink(t *testing.T) {
 	}
 }
 
+func TestUnitShareService_CreateShareLinkScopeAndPassword(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name     string
+		input    service.CreateShareLinkInput
+		storeErr error
+		check    func(t *testing.T, p service.CreateShareLinkParams)
+		wantErr  error
+	}{
+		{
+			name:  "no password stores no hash",
+			input: service.CreateShareLinkInput{},
+			check: func(t *testing.T, p service.CreateShareLinkParams) {
+				t.Helper()
+				assert.Nil(t, p.PasswordHash)
+				assert.Nil(t, p.OutfitID)
+			},
+		},
+		{
+			name:  "password is bcrypt hashed, never stored raw",
+			input: service.CreateShareLinkInput{Password: "hunter2", OutfitID: &outfitID},
+			check: func(t *testing.T, p service.CreateShareLinkParams) {
+				t.Helper()
+				require.NotEmpty(t, p.PasswordHash)
+				assert.NotContains(t, string(p.PasswordHash), "hunter2")
+				owner := service.ShareOwner{PasswordHash: p.PasswordHash}
+				assert.True(t, owner.CheckPassword("hunter2"))
+				assert.False(t, owner.CheckPassword("hunter3"))
+				assert.Equal(t, &outfitID, p.OutfitID)
+			},
+		},
+		{
+			name:     "outfit not visible to owner",
+			input:    service.CreateShareLinkInput{OutfitID: &outfitID},
+			storeErr: service.ErrNotFound,
+			wantErr:  service.ErrShareOutfitNotFound,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockShareStore(t)
+			var got service.CreateShareLinkParams
+			store.EXPECT().CreateShareLink(mock.Anything, mock.Anything).
+				RunAndReturn(func(_ context.Context, p service.CreateShareLinkParams) (service.ShareLink, error) {
+					got = p
+					return service.ShareLink{}, tt.storeErr
+				})
+
+			_, _, err := service.NewShareService(store).CreateShareLink(t.Context(), tt.input)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			tt.check(t, got)
+		})
+	}
+}
+
+func TestUnitShareOwner_UnlockProof(t *testing.T) {
+	t.Parallel()
+
+	a := service.ShareOwner{PasswordHash: []byte("hash-a")}
+	b := service.ShareOwner{PasswordHash: []byte("hash-b")}
+
+	tests := []struct {
+		name  string
+		owner service.ShareOwner
+		token string
+		proof string
+		want  bool
+	}{
+		{name: "matching proof", owner: a, token: "tok", proof: a.UnlockProof("tok"), want: true},
+		{name: "other token", owner: a, token: "other", proof: a.UnlockProof("tok")},
+		{name: "password changed", owner: b, token: "tok", proof: a.UnlockProof("tok")},
+		{name: "unprotected link never valid", owner: service.ShareOwner{}, token: "tok", proof: service.ShareOwner{}.UnlockProof("tok")},
+		{name: "garbage", owner: a, token: "tok", proof: "nope"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.owner.ValidUnlockProof(tt.token, tt.proof))
+		})
+	}
+}
+
 func TestUnitShareService_CreateShareLinkUniqueTokens(t *testing.T) {
 	t.Parallel()
 

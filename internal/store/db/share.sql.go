@@ -13,16 +13,19 @@ import (
 )
 
 const createShareLink = `-- name: CreateShareLink :one
-INSERT INTO share_links (user_id, token_hash, label, expires_at)
-VALUES ($1, $2, $3, $4)
-RETURNING id, user_id, token_hash, label, expires_at, created_at
+INSERT INTO share_links (user_id, token_hash, label, expires_at, outfit_id, password_hash)
+SELECT $1, $2, $3, $4, $5, $6
+WHERE $5::uuid IS NULL OR EXISTS (SELECT 1 FROM outfits o WHERE o.id = $5::uuid)
+RETURNING id, user_id, token_hash, label, expires_at, created_at, outfit_id, password_hash
 `
 
 type CreateShareLinkParams struct {
-	UserID    uuid.UUID          `json:"user_id"`
-	TokenHash []byte             `json:"token_hash"`
-	Label     *string            `json:"label"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	UserID       uuid.UUID          `json:"user_id"`
+	TokenHash    []byte             `json:"token_hash"`
+	Label        *string            `json:"label"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	OutfitID     uuid.NullUUID      `json:"outfit_id"`
+	PasswordHash []byte             `json:"password_hash"`
 }
 
 func (q *Queries) CreateShareLink(ctx context.Context, arg CreateShareLinkParams) (ShareLink, error) {
@@ -31,6 +34,8 @@ func (q *Queries) CreateShareLink(ctx context.Context, arg CreateShareLinkParams
 		arg.TokenHash,
 		arg.Label,
 		arg.ExpiresAt,
+		arg.OutfitID,
+		arg.PasswordHash,
 	)
 	var i ShareLink
 	err := row.Scan(
@@ -40,6 +45,8 @@ func (q *Queries) CreateShareLink(ctx context.Context, arg CreateShareLinkParams
 		&i.Label,
 		&i.ExpiresAt,
 		&i.CreatedAt,
+		&i.OutfitID,
+		&i.PasswordHash,
 	)
 	return i, err
 }
@@ -56,42 +63,76 @@ func (q *Queries) DeleteShareLink(ctx context.Context, id uuid.UUID) (int64, err
 	return result.RowsAffected(), nil
 }
 
+const getOutfitName = `-- name: GetOutfitName :one
+SELECT name FROM outfits WHERE id = $1
+`
+
+func (q *Queries) GetOutfitName(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getOutfitName, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const getShareOwner = `-- name: GetShareOwner :one
-SELECT id, name FROM users WHERE id = app_share_owner_id()
+SELECT u.id, u.name, s.outfit_id, s.password_hash
+FROM share_links s
+JOIN users u ON u.id = s.user_id
+WHERE s.token_hash = sha256(convert_to(NULLIF(current_setting('app.share_token', true), ''), 'UTF8'))
+  AND (s.expires_at IS NULL OR s.expires_at > now())
 `
 
 type GetShareOwnerRow struct {
-	ID   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
+	ID           uuid.UUID     `json:"id"`
+	Name         string        `json:"name"`
+	OutfitID     uuid.NullUUID `json:"outfit_id"`
+	PasswordHash []byte        `json:"password_hash"`
 }
 
 func (q *Queries) GetShareOwner(ctx context.Context) (GetShareOwnerRow, error) {
 	row := q.db.QueryRow(ctx, getShareOwner)
 	var i GetShareOwnerRow
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.OutfitID,
+		&i.PasswordHash,
+	)
 	return i, err
 }
 
 const listShareLinks = `-- name: ListShareLinks :many
-SELECT id, user_id, token_hash, label, expires_at, created_at FROM share_links ORDER BY created_at DESC
+SELECT s.id, s.user_id, s.token_hash, s.label, s.expires_at, s.created_at, s.outfit_id, s.password_hash, o.name AS outfit_name
+FROM share_links s
+LEFT JOIN outfits o ON o.id = s.outfit_id
+WHERE s.user_id = app_current_user_id()
+ORDER BY s.created_at DESC
 `
 
-func (q *Queries) ListShareLinks(ctx context.Context) ([]ShareLink, error) {
+type ListShareLinksRow struct {
+	ShareLink  ShareLink `json:"share_link"`
+	OutfitName *string   `json:"outfit_name"`
+}
+
+func (q *Queries) ListShareLinks(ctx context.Context) ([]ListShareLinksRow, error) {
 	rows, err := q.db.Query(ctx, listShareLinks)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ShareLink
+	var items []ListShareLinksRow
 	for rows.Next() {
-		var i ShareLink
+		var i ListShareLinksRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.TokenHash,
-			&i.Label,
-			&i.ExpiresAt,
-			&i.CreatedAt,
+			&i.ShareLink.ID,
+			&i.ShareLink.UserID,
+			&i.ShareLink.TokenHash,
+			&i.ShareLink.Label,
+			&i.ShareLink.ExpiresAt,
+			&i.ShareLink.CreatedAt,
+			&i.ShareLink.OutfitID,
+			&i.ShareLink.PasswordHash,
+			&i.OutfitName,
 		); err != nil {
 			return nil, err
 		}

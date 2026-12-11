@@ -110,7 +110,11 @@ func TestIntegrationShareRLS_TokenCannotWrite(t *testing.T) {
 
 	links, err := env.shares.ListShareLinks(ctx)
 	require.NoError(t, err)
-	assert.Len(t, links, 1)
+	assert.Empty(t, links, "share viewers cannot list links")
+
+	links, err = env.shares.ListShareLinks(env.ownerCtx)
+	require.NoError(t, err)
+	assert.Len(t, links, 2, "nothing was revoked")
 
 	require.NoError(t, env.items.DeleteItem(ctx, env.item.ID))
 	got, err := env.items.GetItem(env.ownerCtx, env.item.ID)

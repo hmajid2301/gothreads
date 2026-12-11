@@ -1,13 +1,25 @@
 -- name: CreateShareLink :one
-INSERT INTO share_links (user_id, token_hash, label, expires_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO share_links (user_id, token_hash, label, expires_at, outfit_id, password_hash)
+SELECT sqlc.arg(user_id), sqlc.arg(token_hash), sqlc.narg(label), sqlc.narg(expires_at), sqlc.narg(outfit_id), sqlc.narg(password_hash)
+WHERE sqlc.narg(outfit_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM outfits o WHERE o.id = sqlc.narg(outfit_id)::uuid)
 RETURNING *;
 
+-- name: GetOutfitName :one
+SELECT name FROM outfits WHERE id = $1;
+
 -- name: ListShareLinks :many
-SELECT * FROM share_links ORDER BY created_at DESC;
+SELECT sqlc.embed(s), o.name AS outfit_name
+FROM share_links s
+LEFT JOIN outfits o ON o.id = s.outfit_id
+WHERE s.user_id = app_current_user_id()
+ORDER BY s.created_at DESC;
 
 -- name: DeleteShareLink :execrows
 DELETE FROM share_links WHERE id = $1;
 
 -- name: GetShareOwner :one
-SELECT id, name FROM users WHERE id = app_share_owner_id();
+SELECT u.id, u.name, s.outfit_id, s.password_hash
+FROM share_links s
+JOIN users u ON u.id = s.user_id
+WHERE s.token_hash = sha256(convert_to(NULLIF(current_setting('app.share_token', true), ''), 'UTF8'))
+  AND (s.expires_at IS NULL OR s.expires_at > now());

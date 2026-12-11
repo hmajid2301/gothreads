@@ -122,6 +122,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	shared := router.Group()
 	shared.Use(s.handlers.Shared.Middleware)
+	shared.HandleFunc("POST /s/{token}/unlock", s.handlers.Shared.Unlocked)
 	shared.HandleFunc("GET /s/{token}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, fmt.Sprintf("/s/%s/wardrobe", r.PathValue("token")), http.StatusFound)
 	})

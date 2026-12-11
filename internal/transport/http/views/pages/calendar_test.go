@@ -3,14 +3,17 @@ package pages_test
 import (
 	"bytes"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -90,6 +93,120 @@ func TestUnitWeekTitle(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarDrawer(t *testing.T) {
+	t.Parallel()
+
+	month := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		view    pages.CalendarView
+		want    []string
+		missing []string
+	}{
+		{
+			name: "month view renders the editor drawer",
+			view: pages.CalendarView{Anchor: month, Today: today, Grid: pages.MonthGrid(month)},
+			want: []string{
+				`id="day-editor"`, `role="dialog"`, `aria-modal="true"`, `aria-labelledby="day-editor-title"`,
+				`x-show="open"`, `@keydown.escape.window="open = false"`, "md:right-0", "rounded-t-card",
+			},
+			missing: []string{"show:#day-editor:top"},
+		},
+		{
+			name: "week view stacks days on mobile",
+			view: pages.CalendarView{Anchor: today, Today: today, Week: true, Grid: pages.WeekGrid(today)},
+			want: []string{`id="calendar-grid"`, "md:grid-cols-7", `hidden md:block">Mon</div>`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Calendar(tt.view))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitDayEditor(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	cutoff := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	outfits := []service.Outfit{{ID: outfitID, Name: "Work"}}
+	planned := &service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Work", Status: service.OutfitDayPlanned}
+	worn := &service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Work", Status: service.OutfitDayWorn}
+
+	tests := []struct {
+		name        string
+		in          pages.DayEditorInput
+		want        []string
+		missing     []string
+		wantSubmits int
+	}{
+		{
+			name:        "planned past day closes the drawer on success",
+			in:          pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: planned},
+			want:        []string{`id="day-editor-title"`, "if ($event.detail.successful) open = false", "Wore it"},
+			missing:     []string{`x-data="{ open: true }"`},
+			wantSubmits: 1,
+		},
+		{
+			name:        "photo uploads on pick without a second submit button",
+			in:          pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: worn},
+			want:        []string{`hx-trigger="change"`, `name="image"`},
+			missing:     []string{">Upload</button>"},
+			wantSubmits: 1,
+		},
+		{
+			name: "chips put the outfit in one tap",
+			in:   pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: worn, Recent: outfits},
+			want: []string{
+				`aria-label="Recent outfits"`,
+				`hx-put="/calendar/days/2026-12-01"`,
+				fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;}"`, outfitID),
+				`aria-pressed="true"`,
+			},
+			wantSubmits: 1,
+		},
+		{
+			name:        "no recent outfits means no chips",
+			in:          pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits},
+			missing:     []string{`aria-label="Recent outfits"`},
+			wantSubmits: 1,
+		},
+		{
+			name: "no outfits links to the builder",
+			in:   pages.DayEditorInput{Day: day, WornCutoff: cutoff},
+			want: []string{"/outfits/new"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.DayEditor(tt.in))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+			assert.Equal(t, tt.wantSubmits, strings.Count(html, `type="submit"`))
+		})
+	}
+}
+
 func TestUnitDayCell(t *testing.T) {
 	t.Parallel()
 
@@ -108,12 +225,16 @@ func TestUnitDayCell(t *testing.T) {
 	planned.Status = service.OutfitDayPlanned
 	photo := worn
 	photo.Cover = "/images/day.png"
+	bare := worn
+	bare.Items = []service.Item{{Name: "Plain Tee", Category: "Tops"}}
 
 	tests := []struct {
-		name    string
-		in      pages.DayCellInput
-		want    []string
-		missing []string
+		name      string
+		in        pages.DayCellInput
+		want      []string
+		missing   []string
+		wantMatch []string
+		wantOnce  []string
 	}{
 		{
 			name:    "empty day has no preview or popover",
@@ -143,13 +264,69 @@ func TestUnitDayCell(t *testing.T) {
 			name: "week shows a centred flat lay and item names",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
 			want: []string{"h-16 w-16", "<li class=\"truncate\">Oat Knit</li>", "<li class=\"truncate\">Desert Boots</li>"},
-			missing: []string{"grid w-full grid-cols-2"},
+		},
+		{
+			name: "week is an agenda row on mobile",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
+			want: []string{"flex-row", "md:flex-col", "md:min-h-40", "Cold Morning Walk"},
+			wantMatch: []string{
+				`class="[^"]*\bmd:hidden\b[^"]*">Tue</span>`,
+				`class="[^"]*\bgrid-cols-2\b[^"]*\bmd:hidden\b[^"]*"><img src="/images/knit.png"`,
+				`class="[^"]*\bhidden\b[^"]*\bmd:block\b[^"]*">(?s:.*)h-16 w-16`,
+			},
+			missing: []string{"min-h-32"},
+		},
+		{
+			name:     "planned week day renders its forecast once",
+			in:       pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &planned},
+			want:     []string{"Planned"},
+			wantOnce: []string{`id="forecast-2026-12-01"`, `id="peek-forecast-2026-12-01"`},
+		},
+		{
+			name: "empty past week day says nothing was logged",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true},
+			want: []string{"Nothing logged"},
+		},
+		{
+			name: "empty future week day says nothing is planned",
+			in:   pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Week: true},
+			want: []string{"Nothing planned"},
 		},
 		{
 			name:    "day photo replaces thumbnails and carries the name chip",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &photo},
 			want:    []string{`src="/images/day.png"`, "bg-card text-text", "Cold Morning Walk"},
 			missing: []string{"grid w-full grid-cols-2"},
+		},
+		{
+			name:      "mobile month uses the day photo as cover",
+			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &photo},
+			wantMatch: []string{`md:hidden"><img src="/images/day.png"`},
+		},
+		{
+			name:      "mobile month falls back to the first item image",
+			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
+			wantMatch: []string{`md:hidden"><img src="/images/knit.png"`},
+		},
+		{
+			name:      "mobile month without images shows the category emoji",
+			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &bare},
+			wantMatch: []string{`md:hidden"><span[^>]*>` + components.CategoryEmoji("Tops") + `</span>`},
+		},
+		{
+			name:      "desktop preview hides on mobile",
+			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
+			wantMatch: []string{`hidden w-full md:block"><span class="[^"]*line-clamp-2[^"]*">Cold Morning Walk</span>\s*<span class="mt-1 grid w-full grid-cols-2`},
+		},
+		{
+			name:     "planned forecast renders once",
+			in:       pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &planned},
+			wantOnce: []string{`id="forecast-2026-12-01"`, `id="peek-forecast-2026-12-01"`},
+		},
+		{
+			name:      "popover is desktop only",
+			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
+			wantMatch: []string{`role="tooltip" class="[^"]*\bhidden\b[^"]*\bmd:block\b`},
 		},
 		{
 			name: "popover lists every item and links to the outfit",
@@ -175,6 +352,20 @@ func TestUnitDayCell(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
 			}
+			for _, re := range tt.wantMatch {
+				assert.Regexp(t, re, html)
+			}
+			for _, s := range tt.wantOnce {
+				assert.Equal(t, 1, strings.Count(html, s), s)
+			}
 		})
 	}
+}
+
+func render(t *testing.T, c templ.Component) string {
+	t.Helper()
+
+	var buf bytes.Buffer
+	require.NoError(t, c.Render(t.Context(), &buf))
+	return buf.String()
 }

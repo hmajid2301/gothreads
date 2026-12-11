@@ -57,7 +57,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				"28 December 2026 – 3 January 2027", "New Year Fit", `id="day-2027-01-03"`,
 				`href="/calendar?view=week&amp;date=2026-12-21"`, `href="/calendar?view=week&amp;date=2027-01-04"`,
 				`aria-label="Previous week"`, `href="/calendar?month=2026-12"`, `href="/calendar?view=week&amp;date=2026-12-31" aria-current="page"`,
-				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?view=week"`, "min-h-32",
+				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?view=week"`, "md:min-h-40", `id="calendar-grid"`,
 			},
 		},
 		{name: "invalid week date", query: "?view=week&date=nope", wantStatus: http.StatusBadRequest},
@@ -386,6 +386,7 @@ func TestUnitCalendarHandler_EditDayForecast(t *testing.T) {
 
 			handler, cal, outfits, weather := setupCalendarTest(t)
 			cal.EXPECT().GetDay(mock.Anything, inWindow).Return(nil, nil)
+			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 			outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
 			weather.EXPECT().Forecast(mock.Anything).Return(tt.forecast, tt.err)
 
@@ -407,6 +408,74 @@ func TestUnitCalendarHandler_EditDayForecast(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarHandler_EditDayRecent(t *testing.T) {
+	t.Parallel()
+
+	y, m, d := time.Now().UTC().Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	ids := make([]uuid.UUID, 7)
+	for i := range ids {
+		ids[i] = uuid.Must(uuid.NewV7())
+	}
+	outfitDay := func(n int, id int, name string) service.OutfitDay {
+		return service.OutfitDay{Day: day.AddDate(0, 0, n), OutfitID: ids[id], OutfitName: name}
+	}
+
+	tests := []struct {
+		name      string
+		days      []service.OutfitDay
+		err       error
+		wantOrder []string
+		wantChips int
+	}{
+		{
+			name:      "newest first and distinct",
+			days:      []service.OutfitDay{outfitDay(0, 0, "A"), outfitDay(1, 1, "B"), outfitDay(2, 0, "A"), outfitDay(3, 2, "C")},
+			wantOrder: []string{">C</button>", ">A</button>", ">B</button>"},
+			wantChips: 3,
+		},
+		{
+			name: "capped at five",
+			days: []service.OutfitDay{
+				outfitDay(0, 0, "A"), outfitDay(1, 1, "B"), outfitDay(2, 2, "C"), outfitDay(3, 3, "D"),
+				outfitDay(4, 4, "E"), outfitDay(5, 5, "F"), outfitDay(6, 6, "G"),
+			},
+			wantOrder: []string{">G</button>", ">C</button>"},
+			wantChips: 5,
+		},
+		{name: "list error still renders", err: assert.AnError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, _ := setupCalendarTest(t)
+			cal.EXPECT().GetDay(mock.Anything, day).Return(nil, nil)
+			cal.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, -30), today).Return(tt.days, tt.err)
+			outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: ids[0], Name: "A"}}, nil)
+
+			req := authedRequest(t, http.MethodGet, "/calendar/days/2026-12-01/edit", nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("date", "2026-12-01")
+			w := httptest.NewRecorder()
+
+			handler.EditDay(w, req)
+
+			body := w.Body.String()
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Contains(t, body, "Save")
+			assert.Equal(t, tt.wantChips, strings.Count(body, "hx-vals="))
+			if tt.wantChips == 0 {
+				assert.NotContains(t, body, `aria-label="Recent outfits"`)
+			}
+			for i := 1; i < len(tt.wantOrder); i++ {
+				assert.Less(t, strings.Index(body, tt.wantOrder[i-1]), strings.Index(body, tt.wantOrder[i]))
+			}
+		})
+	}
+}
+
 func TestUnitCalendarHandler_WeekView(t *testing.T) {
 	t.Parallel()
 
@@ -420,8 +489,8 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 		want    []string
 		missing []string
 	}{
-		{name: "week keeps tall cells", query: "?view=week", want: []string{"min-h-32", "/edit?view=week"}, missing: []string{"min-h-16"}},
-		{name: "month keeps small cells", query: "", want: []string{"min-h-16"}, missing: []string{"min-h-32", "view=week"}},
+		{name: "week keeps tall cells", query: "?view=week", want: []string{"md:min-h-40", "/edit?view=week"}, missing: []string{"min-h-16"}},
+		{name: "month keeps small cells", query: "", want: []string{"min-h-16"}, missing: []string{"md:min-h-40", "view=week"}},
 	}
 
 	for _, tt := range tests {
@@ -431,6 +500,7 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 			t.Run("edit", func(t *testing.T) {
 				handler, cal, outfits, _ := setupCalendarTest(t)
 				cal.EXPECT().GetDay(mock.Anything, day).Return(&od, nil)
+				cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: outfitID, Name: "Office Fit"}}, nil)
 
 				req := authedRequest(t, http.MethodGet, "/calendar/days/2026-12-01/edit"+tt.query, nil, uuid.Must(uuid.NewV7()))
@@ -624,6 +694,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 
 			handler, cal, outfits, _ := setupCalendarTest(t)
 			tt.setupMock(cal, outfits)
+			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 
 			req := authedRequest(t, http.MethodGet, "/calendar/days/"+tt.date+"/edit", nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("date", tt.date)

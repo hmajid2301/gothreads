@@ -2,7 +2,13 @@ package layouts
 
 templ Shared(title string, view ShareView, activePage string) {
 	<!DOCTYPE html>
-	<html lang="en" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }" :data-theme="dark ? 'dark' : 'light'" x-effect="localStorage.setItem('theme', dark ? 'dark' : 'light')">
+	<html
+		lang="en"
+		x-data="{ theme: localStorage.getItem('theme') || 'auto', sysDark: matchMedia('(prefers-color-scheme: dark)').matches, get dark() { return this.theme === 'dark' || (this.theme === 'auto' && this.sysDark) } }"
+		x-init="matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => sysDark = e.matches)"
+		:data-theme="dark ? 'dark' : 'light'"
+		x-effect="localStorage.setItem('theme', theme)"
+	>
 		@head(title)
 		<body hx-boost="true" class="bg-canvas text-text min-h-screen font-sans antialiased">
 			<header class="border-border bg-card border-b-3 px-4 py-3 md:px-6">
@@ -39,7 +45,13 @@ templ Shared(title string, view ShareView, activePage string) {
 
 templ Bare(title string) {
 	<!DOCTYPE html>
-	<html lang="en" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }" :data-theme="dark ? 'dark' : 'light'" x-effect="localStorage.setItem('theme', dark ? 'dark' : 'light')">
+	<html
+		lang="en"
+		x-data="{ theme: localStorage.getItem('theme') || 'auto', sysDark: matchMedia('(prefers-color-scheme: dark)').matches, get dark() { return this.theme === 'dark' || (this.theme === 'auto' && this.sysDark) } }"
+		x-init="matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => sysDark = e.matches)"
+		:data-theme="dark ? 'dark' : 'light'"
+		x-effect="localStorage.setItem('theme', theme)"
+	>
 		@head(title)
 		<body class="bg-canvas text-text min-h-screen font-sans antialiased">
 			<main class="mx-auto max-w-6xl px-4 py-6">

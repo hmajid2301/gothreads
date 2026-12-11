@@ -114,6 +114,11 @@ func TestUnitCalendarDrawer(t *testing.T) {
 			},
 			missing: []string{"show:#day-editor:top"},
 		},
+		{
+			name: "week view stacks days on mobile",
+			view: pages.CalendarView{Anchor: today, Today: today, Week: true, Grid: pages.WeekGrid(today)},
+			want: []string{`id="calendar-grid"`, "md:grid-cols-7", `hidden md:block">Mon</div>`},
+		},
 	}
 
 	for _, tt := range tests {
@@ -259,7 +264,33 @@ func TestUnitDayCell(t *testing.T) {
 			name: "week shows a centred flat lay and item names",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
 			want: []string{"h-16 w-16", "<li class=\"truncate\">Oat Knit</li>", "<li class=\"truncate\">Desert Boots</li>"},
-			missing: []string{"grid w-full grid-cols-2"},
+		},
+		{
+			name: "week is an agenda row on mobile",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
+			want: []string{"flex-row", "md:flex-col", "md:min-h-40", "Cold Morning Walk"},
+			wantMatch: []string{
+				`class="[^"]*\bmd:hidden\b[^"]*">Tue</span>`,
+				`class="[^"]*\bgrid-cols-2\b[^"]*\bmd:hidden\b[^"]*"><img src="/images/knit.png"`,
+				`class="[^"]*\bhidden\b[^"]*\bmd:block\b[^"]*">(?s:.*)h-16 w-16`,
+			},
+			missing: []string{"min-h-32"},
+		},
+		{
+			name:     "planned week day renders its forecast once",
+			in:       pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &planned},
+			want:     []string{"Planned"},
+			wantOnce: []string{`id="forecast-2026-12-01"`, `id="peek-forecast-2026-12-01"`},
+		},
+		{
+			name: "empty past week day says nothing was logged",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true},
+			want: []string{"Nothing logged"},
+		},
+		{
+			name: "empty future week day says nothing is planned",
+			in:   pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Week: true},
+			want: []string{"Nothing planned"},
 		},
 		{
 			name:    "day photo replaces thumbnails and carries the name chip",

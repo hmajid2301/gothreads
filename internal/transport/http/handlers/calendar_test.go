@@ -57,7 +57,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				"28 December 2026 – 3 January 2027", "New Year Fit", `id="day-2027-01-03"`,
 				`href="/calendar?view=week&amp;date=2026-12-21"`, `href="/calendar?view=week&amp;date=2027-01-04"`,
 				`aria-label="Previous week"`, `href="/calendar?month=2026-12"`, `href="/calendar?view=week&amp;date=2026-12-31" aria-current="page"`,
-				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?view=week"`, "min-h-32",
+				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?view=week"`, "md:min-h-40", `id="calendar-grid"`,
 			},
 		},
 		{name: "invalid week date", query: "?view=week&date=nope", wantStatus: http.StatusBadRequest},
@@ -489,8 +489,8 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 		want    []string
 		missing []string
 	}{
-		{name: "week keeps tall cells", query: "?view=week", want: []string{"min-h-32", "/edit?view=week"}, missing: []string{"min-h-16"}},
-		{name: "month keeps small cells", query: "", want: []string{"min-h-16"}, missing: []string{"min-h-32", "view=week"}},
+		{name: "week keeps tall cells", query: "?view=week", want: []string{"md:min-h-40", "/edit?view=week"}, missing: []string{"min-h-16"}},
+		{name: "month keeps small cells", query: "", want: []string{"min-h-16"}, missing: []string{"md:min-h-40", "view=week"}},
 	}
 
 	for _, tt := range tests {

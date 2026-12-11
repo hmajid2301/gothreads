@@ -34,6 +34,16 @@ func TestUnitThemeAndLogoutReachable(t *testing.T) {
 			page: layouts.Base("T", "home"),
 			want: []string{"localStorage.getItem('theme') || 'auto'", "matchMedia('(prefers-color-scheme: dark)')", `x-effect="localStorage.setItem('theme', theme)"`},
 		},
+		{
+			name: "shared layout keeps auto instead of overwriting it",
+			page: layouts.Shared("T", layouts.ShareView{Token: "tok"}, "wardrobe"),
+			want: []string{"localStorage.getItem('theme') || 'auto'", `x-effect="localStorage.setItem('theme', theme)"`},
+		},
+		{
+			name: "bare layout keeps auto instead of overwriting it",
+			page: layouts.Bare("T"),
+			want: []string{"localStorage.getItem('theme') || 'auto'", `x-effect="localStorage.setItem('theme', theme)"`},
+		},
 	}
 
 	for _, tt := range tests {

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -219,12 +220,16 @@ func TestUnitDayCell(t *testing.T) {
 	planned.Status = service.OutfitDayPlanned
 	photo := worn
 	photo.Cover = "/images/day.png"
+	bare := worn
+	bare.Items = []service.Item{{Name: "Plain Tee", Category: "Tops"}}
 
 	tests := []struct {
-		name    string
-		in      pages.DayCellInput
-		want    []string
-		missing []string
+		name      string
+		in        pages.DayCellInput
+		want      []string
+		missing   []string
+		wantMatch []string
+		wantOnce  []string
 	}{
 		{
 			name:    "empty day has no preview or popover",
@@ -263,6 +268,36 @@ func TestUnitDayCell(t *testing.T) {
 			missing: []string{"grid w-full grid-cols-2"},
 		},
 		{
+			name:      "mobile month uses the day photo as cover",
+			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &photo},
+			wantMatch: []string{`md:hidden"><img src="/images/day.png"`},
+		},
+		{
+			name:      "mobile month falls back to the first item image",
+			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
+			wantMatch: []string{`md:hidden"><img src="/images/knit.png"`},
+		},
+		{
+			name:      "mobile month without images shows the category emoji",
+			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &bare},
+			wantMatch: []string{`md:hidden"><span[^>]*>` + components.CategoryEmoji("Tops") + `</span>`},
+		},
+		{
+			name:      "desktop preview hides on mobile",
+			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
+			wantMatch: []string{`hidden w-full md:block"><span class="[^"]*line-clamp-2[^"]*">Cold Morning Walk</span>\s*<span class="mt-1 grid w-full grid-cols-2`},
+		},
+		{
+			name:     "planned forecast renders once",
+			in:       pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &planned},
+			wantOnce: []string{`id="forecast-2026-12-01"`, `id="peek-forecast-2026-12-01"`},
+		},
+		{
+			name:      "popover is desktop only",
+			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
+			wantMatch: []string{`role="tooltip" class="[^"]*\bhidden\b[^"]*\bmd:block\b`},
+		},
+		{
 			name: "popover lists every item and links to the outfit",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
 			want: []string{
@@ -285,6 +320,12 @@ func TestUnitDayCell(t *testing.T) {
 			}
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
+			}
+			for _, re := range tt.wantMatch {
+				assert.Regexp(t, re, html)
+			}
+			for _, s := range tt.wantOnce {
+				assert.Equal(t, 1, strings.Count(html, s), s)
 			}
 		})
 	}

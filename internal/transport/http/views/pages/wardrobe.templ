@@ -241,6 +241,7 @@ templ wardrobeFilters(view WardrobeView) {
 			@facetSelect("brand", "Any brand", view.FilterValues.Brands, view.Filter.Brand)
 			@facetSelect("color", "Any colour", view.FilterValues.Colors, view.Filter.Color)
 			@facetSelect("size", "Any size", view.FilterValues.Sizes, view.Filter.Size)
+			@facetSelect("material", "Any material", view.FilterValues.Materials, view.Filter.Material)
 			if view.Filter.Active() {
 				<a class="text-muted hover:text-text text-sm font-semibold underline" href={ templ.SafeURL(view.clearFiltersURL()) }>Clear filters</a>
 			}

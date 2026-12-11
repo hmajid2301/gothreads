@@ -101,6 +101,7 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		Brand:    strings.TrimSpace(q.Get("brand")),
 		Color:    strings.TrimSpace(q.Get("color")),
 		Size:     strings.TrimSpace(q.Get("size")),
+		Material: strings.TrimSpace(q.Get("material")),
 		Archived: q.Get("archived") == "1",
 	}
 }

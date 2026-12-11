@@ -38,6 +38,9 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (sqlc.narg(brand)::text IS NULL OR lower(i.brand) = lower(sqlc.narg(brand)))
   AND (sqlc.narg(color)::text IS NULL OR lower(i.color) = lower(sqlc.narg(color)))
   AND (sqlc.narg(size)::text IS NULL OR lower(i.size) = lower(sqlc.narg(size)))
+  AND (sqlc.narg(material)::text IS NULL OR EXISTS (
+    SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower(sqlc.narg(material))
+  ))
 ORDER BY ts_rank(s.document, s.query) DESC, i.created_at DESC;
 
 -- name: ListItemFilterValues :many
@@ -48,6 +51,8 @@ FROM (
     SELECT 'color', btrim(color) FROM items WHERE archived_at IS NULL
     UNION ALL
     SELECT 'size', btrim(size) FROM items WHERE archived_at IS NULL
+    UNION ALL
+    SELECT 'material', btrim(m.name) FROM items, jsonb_to_recordset(items.materials) AS m(name text) WHERE archived_at IS NULL
 ) v
 WHERE v.value <> ''
 GROUP BY v.facet, lower(v.value)

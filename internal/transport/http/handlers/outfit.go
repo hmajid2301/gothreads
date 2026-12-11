@@ -114,7 +114,7 @@ func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
 }
 
 type createOutfitRequest struct {
-	Name        string   `json:"name" validate:"required,max=255"`
+	Name        string   `json:"name" validate:"max=255"`
 	Description string   `json:"description" validate:"max=1000"`
 	Occasion    string   `json:"occasion" validate:"omitempty,oneof='Casual' 'Business Casual' 'Date Night' 'Formal' 'Athletic' 'Weekend' 'Travel'"`
 	ItemIDs     []string `json:"item_ids" validate:"required,min=1,dive,required,uuid"`

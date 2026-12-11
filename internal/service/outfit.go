@@ -24,7 +24,7 @@ var (
 
 const nameOutfitTimeout = 10 * time.Second
 
-var nameCategoryOrder = []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories"}
+var NameCategoryOrder = []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories"}
 
 var Occasions = []string{"Casual", "Business Casual", "Date Night", "Formal", "Athletic", "Weekend", "Travel"}
 
@@ -172,11 +172,9 @@ type CreateOutfitInput struct {
 }
 
 func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
-	if input.Name == "" {
-		return Outfit{}, ErrInvalidOutfit
-	}
-	if len(input.ItemIDs) == 0 {
-		return Outfit{}, ErrInvalidOutfit
+	input, err := s.withDefaultName(ctx, input)
+	if err != nil {
+		return Outfit{}, err
 	}
 
 	outfit, err := s.store.CreateOutfit(ctx, CreateOutfitParams{
@@ -209,8 +207,9 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 }
 
 func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
-	if input.Name == "" || len(input.ItemIDs) == 0 {
-		return Outfit{}, ErrInvalidOutfit
+	input, err := s.withDefaultName(ctx, input)
+	if err != nil {
+		return Outfit{}, err
 	}
 
 	positions := make([]int32, len(input.ItemIDs))
@@ -458,12 +457,31 @@ func (s *OutfitService) WithNamer(namer OutfitNamer) *OutfitService {
 	return s
 }
 
+func (s *OutfitService) withDefaultName(ctx context.Context, input CreateOutfitInput) (CreateOutfitInput, error) {
+	if len(input.ItemIDs) == 0 {
+		return input, ErrInvalidOutfit
+	}
+	input.Name = strings.TrimSpace(input.Name)
+	if input.Name != "" {
+		return input, nil
+	}
+	items, err := s.itemLister.ListItemsByID(ctx, input.ItemIDs)
+	if err != nil {
+		return input, fmt.Errorf("failed to list items for default name: %w", err)
+	}
+	input.Name = DefaultOutfitName(items)
+	if input.Name == "" {
+		return input, ErrInvalidOutfit
+	}
+	return input, nil
+}
+
 func DefaultOutfitName(items []Item) string {
 	rank := func(item Item) int {
-		if i := slices.Index(nameCategoryOrder, item.Category); i >= 0 {
+		if i := slices.Index(NameCategoryOrder, item.Category); i >= 0 {
 			return i
 		}
-		return len(nameCategoryOrder)
+		return len(NameCategoryOrder)
 	}
 	sorted := slices.Clone(items)
 	slices.SortStableFunc(sorted, func(a, b Item) int { return cmp.Compare(rank(a), rank(b)) })

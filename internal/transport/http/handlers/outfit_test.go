@@ -187,11 +187,14 @@ func TestCreateOutfit(t *testing.T) {
 			wantToast:  true,
 		},
 		{
-			name:       "validation error empty name",
-			body:       url.Values{"name": {"  "}, "item_ids": {itemID.String()}}.Encode(),
-			setupMock:  func(svc *mocks.MockOutfitService) {},
-			wantStatus: http.StatusBadRequest,
-			wantToast:  true,
+			name: "empty name lets the service name it",
+			body: url.Values{"name": {"  "}, "item_ids": {itemID.String()}}.Encode(),
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().CreateOutfit(mock.Anything, userID, mock.MatchedBy(func(input service.CreateOutfitInput) bool {
+					return input.Name == ""
+				})).Return(service.Outfit{ID: outfitID, Name: "Coat + Tee"}, nil)
+			},
+			wantStatus: http.StatusOK,
 		},
 		{
 			name: "empty item ids are ignored",

@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/a-h/templ"
 	"github.com/stretchr/testify/assert"
 
 	"gothreads/internal/service"
@@ -80,14 +81,14 @@ func TestUnitOutfitBuilderLayout(t *testing.T) {
 			notWant: []string{`aria-label="Pick Shoes"`, `aria-label="Pick Outerwear"`, `aria-label="Pick Dresses"`},
 		},
 		{
-			name:  "dresses share the top row",
-			items: builderItems("Dresses", "Tops", "Shoes"),
+			name:    "dresses share the top row",
+			items:   builderItems("Dresses", "Tops", "Shoes"),
 			want:    []string{`data-row="Tops Dresses"`, `data-row="Shoes"`},
 			notWant: []string{`data-row="Tops"`, `data-row="Dresses"`},
 		},
 		{
-			name:  "accessories sit in the side column",
-			items: builderItems("Accessories"),
+			name:    "accessories sit in the side column",
+			items:   builderItems("Accessories"),
 			want:    []string{`data-side="Accessories"`},
 			notWant: []string{`data-row=`},
 		},
@@ -119,6 +120,56 @@ func TestUnitOutfitBuilderLayout(t *testing.T) {
 			}
 			for _, re := range tt.match {
 				assert.Regexp(t, re, html)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitBuilderNamePrefill(t *testing.T) {
+	t.Parallel()
+
+	order := `[&#34;Outerwear&#34;,&#34;Tops&#34;,&#34;Dresses&#34;,&#34;Bottoms&#34;,&#34;Shoes&#34;,&#34;Accessories&#34;]`
+	prefill := []string{`x-effect="if (!nameEdited) $el.value = defaultName()"`, `@input="nameEdited = true"`}
+
+	tests := []struct {
+		name    string
+		page    templ.Component
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "new outfit prefills until the name is edited",
+			page: pages.OutfitBuilder(nil, nil),
+			want: append([]string{"nameEdited: false", order, "defaultName()"}, prefill...),
+		},
+		{
+			name:    "editing never overwrites the saved name",
+			page:    pages.OutfitBuilder(nil, &service.Outfit{Name: "Office Fit"}),
+			want:    append([]string{"nameEdited: true", `value="Office Fit"`}, prefill...),
+			notWant: []string{"nameEdited: false"},
+		},
+		{
+			name: "AI name sticks",
+			page: pages.OutfitNameInput("Rainy Commute", true),
+			want: []string{`x-init="nameEdited = true"`, `hx-swap-oob="true"`, `value="Rainy Commute"`},
+		},
+		{
+			name: "AI suggestion reuses the shared inputs",
+			page: pages.OutfitAISuggestAppliedEvent(nil, "Rainy Commute", "Layers", nil),
+			want: append([]string{`x-init="nameEdited = true"`, `id="outfit-name"`, `id="outfit-description"`, `placeholder="What's the vibe?"`}, prefill...),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, tt.page)
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
 			}
 		})
 	}

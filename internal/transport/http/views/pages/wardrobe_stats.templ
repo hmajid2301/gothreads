@@ -8,44 +8,61 @@ import (
 )
 
 templ WardrobeStats(stats service.WardrobeStats) {
-	<section id="wardrobe-stats" aria-label="Wardrobe stats" class="mb-8">
-		<div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-			@components.StatCard("Items", fmt.Sprintf("%d", stats.TotalItems), "")
-			@components.StatCard("Total wears", fmt.Sprintf("%d", stats.TotalWears), wearsHint(stats.TotalWears))
-			if len(stats.Spend) == 0 {
-				@components.StatCard("Spent", "—", "Add prices to your items")
-			} else {
-				@moneyCard("Spent", spentAmounts(stats.Spend))
-			}
-			if avg := avgPerWearAmounts(stats.Spend); len(avg) > 0 {
-				@moneyCard("Avg cost / wear", avg)
-			} else {
-				@components.StatCard("Avg cost / wear", "—", avgPerWearHint(stats.Spend))
-			}
-		</div>
-		<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-			@statsList("Most worn") {
-				if len(stats.MostWorn) == 0 {
-					<p class="text-muted text-sm">Log a wear or use the calendar to see favourites.</p>
+	<section
+		id="wardrobe-stats"
+		aria-label="Wardrobe stats"
+		class="mb-6"
+		x-data="{ open: localStorage.getItem('wardrobeInsightsOpen') === null ? matchMedia('(min-width: 48rem)').matches : localStorage.getItem('wardrobeInsightsOpen') === '1' }"
+	>
+		<button
+			type="button"
+			aria-controls="wardrobe-insights"
+			:aria-expanded="open"
+			@click="open = !open; localStorage.setItem('wardrobeInsightsOpen', open ? '1' : '0')"
+			class="text-text hover:bg-surface rounded-btn mb-3 inline-flex cursor-pointer items-center gap-2 px-2 py-1 text-lg font-bold"
+		>
+			Insights
+			<svg class="h-4 w-4 transition-transform duration-150" :class="open && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+		</button>
+		<div id="wardrobe-insights" x-show="open" x-cloak>
+			<div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+				@components.StatCard("Items", fmt.Sprintf("%d", stats.TotalItems), "")
+				@components.StatCard("Total wears", fmt.Sprintf("%d", stats.TotalWears), wearsHint(stats.TotalWears))
+				if len(stats.Spend) == 0 {
+					@components.StatCard("Spent", "—", "Add prices to your items")
 				} else {
-					@rankedItems(stats.MostWorn)
+					@moneyCard("Spent", spentAmounts(stats.Spend))
 				}
-			}
-			@statsList("Least worn") {
-				@rankedItems(stats.LeastWorn)
-			}
-			@statsList("By category") {
-				<ul class="space-y-1.5">
-					for _, c := range stats.Categories {
-						<li class="flex items-center justify-between gap-2 text-sm">
-							<span class="text-text font-medium">{ c.Category }</span>
-							<span class="text-muted">{ plural(c.Items, "item") } · { plural(c.Wears, "wear") }</span>
-						</li>
+				if avg := avgPerWearAmounts(stats.Spend); len(avg) > 0 {
+					@moneyCard("Avg cost / wear", avg)
+				} else {
+					@components.StatCard("Avg cost / wear", "—", avgPerWearHint(stats.Spend))
+				}
+			</div>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+				@statsList("Most worn") {
+					if len(stats.MostWorn) == 0 {
+						<p class="text-muted text-sm">Log a wear or use the calendar to see favourites.</p>
+					} else {
+						@rankedItems(stats.MostWorn)
 					}
-				</ul>
-			}
+				}
+				@statsList("Least worn") {
+					@rankedItems(stats.LeastWorn)
+				}
+				@statsList("By category") {
+					<ul class="space-y-1.5">
+						for _, c := range stats.Categories {
+							<li class="flex items-center justify-between gap-2 text-sm">
+								<span class="text-text font-medium">{ c.Category }</span>
+								<span class="text-muted">{ plural(c.Items, "item") } · { plural(c.Wears, "wear") }</span>
+							</li>
+						}
+					</ul>
+				}
+			</div>
+			<div id="wardrobe-analysis" hx-get="/wardrobe/analysis" hx-trigger="load" hx-swap="outerHTML"></div>
 		</div>
-		<div id="wardrobe-analysis" hx-get="/wardrobe/analysis" hx-trigger="load" hx-swap="outerHTML"></div>
 	</section>
 }
 
@@ -68,12 +85,25 @@ templ statsList(title string) {
 templ rankedItems(items []service.Item) {
 	<ol class="space-y-1.5">
 		for _, item := range items {
-			<li class="flex items-center justify-between gap-2 text-sm">
-				<a href={ templ.SafeURL("/items/" + item.ID.String()) } class="text-text truncate font-medium hover:underline">{ item.Name }</a>
-				<span class="text-muted shrink-0">{ plural(item.WearCount, "wear") }</span>
-			</li>
+			@rankedItem(item)
 		}
 	</ol>
+}
+
+templ rankedItem(item service.Item) {
+	<li class="flex items-center justify-between gap-2 text-sm">
+		<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class="group flex min-w-0 items-center gap-2">
+			<span class="border-border bg-surface flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md border-2">
+				if item.ImageURL != "" {
+					<img src={ item.ImageURL } alt="" loading="lazy" class="h-full w-full object-cover"/>
+				} else {
+					<span class="text-xs" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
+				}
+			</span>
+			<span class="text-text truncate font-medium group-hover:underline">{ item.Name }</span>
+		</a>
+		<span class="text-muted shrink-0">{ plural(item.WearCount, "wear") }</span>
+	</li>
 }
 
 func wearsHint(wears int) string {

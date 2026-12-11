@@ -24,7 +24,7 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 			hx-swap="innerHTML"
 			class="grid gap-6 lg:grid-cols-5"
 		>
-			<div class="lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
+			<div class="min-w-0 lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
 				<div class="mb-6 flex items-center gap-4">
 					<a href={ templ.SafeURL(builderBackURL(outfit)) } aria-label={ builderBackLabel(outfit) } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 						←
@@ -136,7 +136,7 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 					}
 				</button>
 			</div>
-			<div class="lg:col-span-3">
+			<div class="min-w-0 lg:col-span-3">
 				<div hx-ext="sse" sse-connect="/outfits/ai/events" sse-swap="message" class="hidden"></div>
 				<div class="lg:sticky lg:top-24 lg:z-10">
 					<div class="rounded-card border-border bg-card shadow-card border-3 p-4">

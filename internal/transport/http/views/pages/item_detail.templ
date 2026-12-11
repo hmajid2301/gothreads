@@ -19,16 +19,7 @@ templ ItemDetail(item service.Item) {
 				<h1 class="text-text text-2xl font-bold">Item Details</h1>
 			</div>
 			<div class="grid gap-8 md:grid-cols-2">
-				<div class="rounded-card border-border bg-card shadow-card overflow-hidden border-3">
-					if item.ImageURL != "" {
-						<img src={ item.ImageURL } alt={ item.Name } class="aspect-3/4 w-full object-cover"/>
-					} else {
-						<div class="bg-surface flex aspect-3/4 w-full flex-col items-center justify-center">
-							<span class="text-6xl">{ components.CategoryEmoji(item.Category) }</span>
-							<p class="text-muted mt-2 text-sm">No photo</p>
-						</div>
-					}
-				</div>
+				@ItemGallery(item, true)
 				<div class="flex flex-col gap-5">
 					<div>
 						<div class="flex flex-wrap items-center gap-3">

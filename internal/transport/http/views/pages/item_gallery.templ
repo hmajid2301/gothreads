@@ -1,0 +1,131 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type galleryImage struct {
+	URL     string `json:"url"`
+	PhotoID string `json:"photoId"`
+}
+
+func galleryImages(item service.Item) []galleryImage {
+	images := make([]galleryImage, 0, len(item.Photos)+1)
+	if item.ImageURL != "" {
+		images = append(images, galleryImage{URL: item.ImageURL})
+	}
+	for _, p := range item.Photos {
+		images = append(images, galleryImage{URL: p.ImageURL, PhotoID: p.ID.String()})
+	}
+	return images
+}
+
+templ ItemGallery(item service.Item, editable bool) {
+	{{ images := galleryImages(item) }}
+	<div
+		id="item-gallery"
+		data-images={ templ.JSONString(images) }
+		x-data="{ images: JSON.parse($el.dataset.images), active: 0, zoom: false, prev() { this.active = (this.active - 1 + this.images.length) % this.images.length }, next() { this.active = (this.active + 1) % this.images.length } }"
+		@keydown.escape.window="zoom = false"
+		class="flex flex-col gap-3"
+	>
+		<div class="rounded-card border-border bg-card shadow-card relative overflow-hidden border-3">
+			if len(images) == 0 {
+				<div class="bg-surface flex aspect-3/4 w-full flex-col items-center justify-center">
+					<span class="text-6xl">{ components.CategoryEmoji(item.Category) }</span>
+					<p class="text-muted mt-2 text-sm">No photo</p>
+				</div>
+			} else {
+				<button type="button" @click="zoom = true" class="block w-full cursor-zoom-in" aria-label="View photo full size">
+					<img src={ images[0].URL } :src="images[active].url" alt={ item.Name } class="aspect-3/4 w-full object-cover"/>
+				</button>
+				if len(images) > 1 {
+					<button type="button" @click="prev()" aria-label="Previous photo" class="border-border bg-card text-text absolute top-1/2 left-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm">‹</button>
+					<button type="button" @click="next()" aria-label="Next photo" class="border-border bg-card text-text absolute top-1/2 right-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm">›</button>
+					<span class="border-border bg-card text-text absolute bottom-3 left-3 rounded-full border-2 px-2 py-0.5 text-xs font-semibold" x-text="`${active + 1} / ${images.length}`">1 / { fmt.Sprint(len(images)) }</span>
+				}
+			}
+		</div>
+		if len(images) > 1 || editable {
+			<ul class="flex flex-wrap gap-2" aria-label="Item photos">
+				for i, img := range images {
+					<li class="relative">
+						<button
+							type="button"
+							@click={ fmt.Sprintf("active = %d", i) }
+							:class={ fmt.Sprintf("active === %d ? 'border-primary ring-2 ring-primary' : 'border-border'", i) }
+							class="border-border block h-16 w-16 cursor-pointer overflow-hidden rounded-xl border-2"
+							aria-label={ fmt.Sprintf("Show photo %d", i+1) }
+						>
+							<img src={ img.URL } alt="" class="h-full w-full object-cover"/>
+						</button>
+						if i == 0 && img.PhotoID == "" {
+							<span class="border-border bg-highlight text-ink text-3xs absolute -top-2 -left-2 rounded-full border-2 px-1.5 font-bold uppercase">Cover</span>
+						}
+						if editable && img.PhotoID != "" {
+							<div class="absolute -top-2 -right-2 flex gap-1">
+								<button
+									type="button"
+									hx-post={ fmt.Sprintf("/items/%s/photos/%s/cover", item.ID.String(), img.PhotoID) }
+									hx-target="#item-gallery"
+									hx-swap="outerHTML"
+									aria-label="Make cover photo"
+									title="Make cover"
+									class="border-border bg-highlight text-ink flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 text-xs shadow-sm"
+								>★</button>
+								<button
+									type="button"
+									hx-delete={ fmt.Sprintf("/items/%s/photos/%s", item.ID.String(), img.PhotoID) }
+									hx-confirm="Remove this photo?"
+									hx-target="#item-gallery"
+									hx-swap="outerHTML"
+									aria-label="Remove photo"
+									title="Remove"
+									class="border-border bg-accent text-ink flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 text-xs shadow-sm"
+								>✕</button>
+							</div>
+						}
+					</li>
+				}
+				if editable && len(item.Photos) < service.MaxItemPhotos {
+					<li>
+						<form
+							hx-post={ fmt.Sprintf("/items/%s/photos", item.ID.String()) }
+							hx-encoding="multipart/form-data"
+							hx-ext="ignore:json-enc"
+							hx-trigger="change"
+							hx-target="#item-gallery"
+							hx-swap="outerHTML"
+						>
+							<label class="border-border bg-surface hover:bg-card focus-within:ring-primary text-muted flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3" title="Add a photo, e.g. the back or a detail">
+								<span class="text-lg" aria-hidden="true">＋</span>
+								Add
+								<input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="sr-only" aria-label="Add photo"/>
+							</label>
+						</form>
+					</li>
+				}
+			</ul>
+		}
+		if len(images) > 0 {
+			<div
+				x-show="zoom"
+				x-cloak
+				x-transition.opacity
+				@click.self="zoom = false"
+				@keydown.left.window="zoom && prev()"
+				@keydown.right.window="zoom && next()"
+				role="dialog"
+				aria-modal="true"
+				aria-label="Photo viewer"
+				class="bg-ink/80 fixed inset-0 z-50 flex items-center justify-center p-4"
+			>
+				<img :src="images[active].url" alt={ item.Name } class="border-border bg-card max-h-full max-w-full rounded-2xl border-3 object-contain"/>
+				<button type="button" @click="zoom = false" aria-label="Close" class="border-border bg-card text-text absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2">✕</button>
+			</div>
+		}
+	</div>
+}

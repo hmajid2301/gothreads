@@ -33,6 +33,9 @@ type ItemStore interface {
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error)
 	SetItemCareAI(ctx context.Context, itemID uuid.UUID, care string) error
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
+	CreateItemPhoto(ctx context.Context, params CreateItemPhotoParams) (ItemPhoto, error)
+	DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.UUID) (string, error)
+	SwapItemPhotoWithCover(ctx context.Context, itemID, photoID uuid.UUID) error
 }
 
 type ImageStorage interface {
@@ -124,6 +127,7 @@ type Item struct {
 	LaundryThreshold *int
 	CareAI           string
 	Archived bool
+	Photos   []ItemPhoto
 }
 
 type ItemFilter struct {

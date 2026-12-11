@@ -19,6 +19,7 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 	t.Parallel()
 
 	itemID := uuid.Must(uuid.NewV7())
+	photoID := uuid.Must(uuid.NewV7())
 	active := service.Item{ID: itemID, Name: "Tee", Category: "Tops"}
 	archived := service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true}
 	acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
@@ -45,6 +46,17 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			name: "care and acquired shown when set",
 			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Tee", WashingDetails: "Hand wash only", AcquiredOn: &acquired}),
 			want: []string{"Acquired", "Mar 2024", "Care", "Hand wash only", "whitespace-pre-line"},
+		},
+		{
+			name: "gallery shows extra photos with owner controls",
+			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: photoID, ImageURL: "/images/back.png"}}}),
+			want: []string{`id="item-gallery"`, `src="/images/back.png"`, "1 / 2", `/photos/` + photoID.String() + `/cover"`, `hx-delete="/items/` + itemID.String() + `/photos/` + photoID.String() + `"`, `hx-post="/items/` + itemID.String() + `/photos"`},
+		},
+		{
+			name:    "shared gallery is read-only",
+			page:    pages.SharedItemDetail(layouts.ShareView{Token: "tok"}, service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: photoID, ImageURL: "/images/back.png"}}}),
+			want:    []string{`src="/images/back.png"`, "1 / 2"},
+			missing: []string{"/cover\"", "hx-delete", `/photos"`},
 		},
 		{
 			name:    "never-wash item hides laundry count and mark washed",

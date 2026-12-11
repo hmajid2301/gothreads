@@ -107,3 +107,11 @@ These rules ensure maintainability, safety, and developer velocity.
 - Use `HX-Trigger` response header pattern: server sets `HX-Trigger: {"add-toast": {"message": "...", "type": "success"}}`.
 - Alpine toast component in base layout listens via `@add-toast.window`.
 - Never write custom JS `showToast()` functions.
+
+---
+
+### 10 — Pull Requests
+- **PR-1 (MUST)** PRs that change UI include screenshots of every affected page (light mode, 1440px wide), uploaded as attachments to a PR comment or the PR body. Retake them whenever a later commit changes the UI, and replace the stale images instead of appending new ones.
+- **PR-2 (MUST)** Seed realistic data before taking screenshots: items with images, outfits with several items, and populated calendar days. Never screenshot empty states, emoji placeholders or `Keyboard Tee 185332.173`-style test data unless the empty state is the change.
+- **PR-3 (SHOULD)** Look at each screenshot before posting it. If it shows broken layout, stray text or truncated labels, fix the UI first.
+- **PR-4 (CAN)** Use `fj` for PR status, comments and edits. Upload attachments with `POST /api/v1/repos/{owner}/{repo}/issues/comments/{id}/assets` using the `fj` token.

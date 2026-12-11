@@ -1,0 +1,53 @@
+-- name: CreateItemPhoto :one
+INSERT INTO item_photos (user_id, item_id, image_url)
+SELECT i.user_id, i.id, @image_url
+FROM items i
+WHERE i.id = @item_id
+  AND (SELECT count(*) FROM item_photos p WHERE p.item_id = i.id) < sqlc.arg(max_photos)::int
+RETURNING id, image_url, created_at;
+
+-- name: ListItemPhotos :many
+SELECT id, image_url, created_at
+FROM item_photos
+WHERE item_id = @item_id
+ORDER BY created_at, id;
+
+-- name: CountItemPhotos :one
+SELECT count(*)::int FROM item_photos WHERE item_id = @item_id;
+
+-- name: DeleteItemPhoto :one
+DELETE FROM item_photos
+WHERE id = @id AND item_id = @item_id
+RETURNING image_url;
+
+-- name: SwapItemPhotoWithCover :one
+WITH target AS (
+    SELECT p.id, p.image_url AS photo_url, i.image_url AS cover_url
+    FROM item_photos p
+    JOIN items i ON i.id = p.item_id
+    WHERE p.id = @id AND p.item_id = @item_id
+    FOR UPDATE
+),
+cover AS (
+    UPDATE items i
+    SET image_url = t.photo_url, updated_at = NOW()
+    FROM target t
+    WHERE i.id = @item_id
+    RETURNING i.id
+),
+removed AS (
+    DELETE FROM item_photos p
+    USING target t
+    WHERE p.id = t.id AND (t.cover_url IS NULL OR t.cover_url = '')
+    RETURNING p.id
+),
+swapped AS (
+    UPDATE item_photos p
+    SET image_url = t.cover_url
+    FROM target t
+    WHERE p.id = t.id AND t.cover_url IS NOT NULL AND t.cover_url <> ''
+    RETURNING p.id
+)
+SELECT t.photo_url::text AS new_cover_url
+FROM target t
+WHERE EXISTS (SELECT 1 FROM cover);

@@ -51,7 +51,13 @@ func (s *ItemStore) GetItem(ctx context.Context, itemID uuid.UUID) (service.Item
 	if err != nil {
 		return service.Item{}, mapNotFound(err)
 	}
-	return toItemWithThreshold(row.Item, row.LaundryThreshold), nil
+	item := toItemWithThreshold(row.Item, row.LaundryThreshold)
+	photos, err := s.listItemPhotos(ctx, itemID)
+	if err != nil {
+		return service.Item{}, err
+	}
+	item.Photos = photos
+	return item, nil
 }
 
 func (s *ItemStore) ListItems(ctx context.Context) ([]service.Item, error) {

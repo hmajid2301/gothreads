@@ -122,6 +122,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	shared := router.Group()
 	shared.Use(s.handlers.Shared.Middleware)
+	shared.HandleFunc("POST /s/{token}/unlock", s.handlers.Shared.Unlocked)
 	shared.HandleFunc("GET /s/{token}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, fmt.Sprintf("/s/%s/wardrobe", r.PathValue("token")), http.StatusFound)
 	})
@@ -159,6 +160,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /items/{id}/edit", s.handlers.Item.EditItem)
 	authed.HandleFunc("PUT /items/{id}", s.handlers.Item.UpdateItem)
 	authed.HandleFunc("PUT /items/{id}/image", s.handlers.Item.ReplaceImage)
+	authed.HandleFunc("POST /items/{id}/photos", s.handlers.Item.AddPhoto)
+	authed.HandleFunc("DELETE /items/{id}/photos/{photoID}", s.handlers.Item.DeletePhoto)
+	authed.HandleFunc("POST /items/{id}/photos/{photoID}/cover", s.handlers.Item.SetPhotoAsCover)
 	authed.HandleFunc("DELETE /items/{id}", s.handlers.Item.DeleteItem)
 	authed.HandleFunc("POST /items/{id}/archive", s.handlers.Item.ArchiveItem)
 	authed.HandleFunc("POST /items/{id}/unarchive", s.handlers.Item.UnarchiveItem)

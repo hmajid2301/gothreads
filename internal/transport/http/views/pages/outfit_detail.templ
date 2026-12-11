@@ -42,8 +42,18 @@ templ OutfitDetail(outfit service.Outfit) {
 				@outfitItemList(outfit.Items, layouts.ShareView{})
 			</div>
 			@OutfitPhotos(outfit)
+			@outfitSharePanel(outfit)
 		</div>
 	}
+}
+
+templ outfitSharePanel(outfit service.Outfit) {
+	<section id="share-outfit" aria-labelledby="share-outfit-heading" class="mt-6">
+		<h2 id="share-outfit-heading" class="text-text mb-1 text-lg font-semibold">Share this outfit</h2>
+		<p class="text-muted mb-3 text-sm">The link only shows this outfit and its items, nothing else from your wardrobe.</p>
+		@ShareLinkForm(&outfit)
+		<ul id="share-links" class="flex flex-col gap-3"></ul>
+	</section>
 }
 
 templ outfitSummary(outfit service.Outfit) {
@@ -78,28 +88,38 @@ templ outfitItemList(items []service.Item, view layouts.ShareView) {
 		<h2 class="text-text mb-3 text-lg font-semibold">Items in this Outfit</h2>
 		<div class="flex flex-col gap-3">
 			for _, item := range items {
-				<a href={ templ.SafeURL(view.URL("/items/" + item.ID.String())) } class={ "block transition-all duration-200 ease-out hover:-translate-y-0.5", templ.KV("opacity-50", item.Archived) }>
-					<div class="border-border bg-card shadow-card rounded-card hover:shadow-card-hover flex items-center gap-4 border-3 p-3">
-						if item.ImageURL != "" {
-							<img src={ item.ImageURL } alt={ item.Name } class="h-16 w-16 rounded-xl object-cover"/>
-						} else {
-							<div class="bg-surface flex h-16 w-16 items-center justify-center rounded-xl text-2xl">
-								{ components.CategoryEmoji(item.Category) }
-							</div>
-						}
-						<div class="min-w-0 flex-1">
-							<p class="text-text font-semibold">{ item.Name }</p>
-							<div class="flex flex-wrap gap-2">
-								@components.ChipCategory(item.Category)
-								if item.Archived {
-									@components.Chip("Archived")
-								}
-							</div>
-						</div>
-						<span class="text-muted">→</span>
-					</div>
-				</a>
+				if view.OutfitOnly() {
+					@outfitItemRow(item, false)
+				} else {
+					<a href={ templ.SafeURL(view.URL("/items/" + item.ID.String())) } class={ "block transition-all duration-200 ease-out hover:-translate-y-0.5", templ.KV("opacity-50", item.Archived) }>
+						@outfitItemRow(item, true)
+					</a>
+				}
 			}
 		</div>
+	</div>
+}
+
+templ outfitItemRow(item service.Item, linked bool) {
+	<div class={ "border-border bg-card shadow-card rounded-card flex items-center gap-4 border-3 p-3", templ.KV("hover:shadow-card-hover", linked) }>
+		if item.ImageURL != "" {
+			<img src={ item.ImageURL } alt={ item.Name } class="h-16 w-16 rounded-xl object-cover"/>
+		} else {
+			<div class="bg-surface flex h-16 w-16 items-center justify-center rounded-xl text-2xl">
+				{ components.CategoryEmoji(item.Category) }
+			</div>
+		}
+		<div class="min-w-0 flex-1">
+			<p class="text-text font-semibold">{ item.Name }</p>
+			<div class="flex flex-wrap gap-2">
+				@components.ChipCategory(item.Category)
+				if item.Archived {
+					@components.Chip("Archived")
+				}
+			</div>
+		</div>
+		if linked {
+			<span class="text-muted">→</span>
+		}
 	</div>
 }

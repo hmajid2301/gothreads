@@ -278,7 +278,7 @@ templ facetSelect(name, anyLabel string, values []string, selected string) {
 }
 
 templ categoryChip(value, label, selected string) {
-	<label class="flex-shrink-0 cursor-pointer">
+	<label class="relative flex-shrink-0 cursor-pointer">
 		<input type="radio" name="category" value={ value } checked?={ value == selected } class="peer sr-only"/>
 		<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-text peer-checked:text-canvas peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
 			{ label }

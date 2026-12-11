@@ -11,7 +11,7 @@ import (
 templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 	@layouts.Base(builderTitle(outfit), "outfits") {
 		<form
-			x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, dragIndex: null, query: '', category: '', matches(el) { const q = this.query.trim().toLowerCase(); return (this.category === '' || el.dataset.category === this.category) && (q === '' || q.split(/\s+/).every(t => el.dataset.search.includes(t))) }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer }) { this.isSelected(id) ? this.removeItem(id) : (this.selectedItems.push({ id, name, category, imageUrl, layer: Number(layer ?? 99) }), this.sortByLayer()) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99) })); this.sortByLayer() }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null } }"
+			x-data="{ selectedItems: [], aiLoading: false, ratingLoading: false, naming: false, dragIndex: null, query: '', category: '', matches(el) { const q = this.query.trim().toLowerCase(); return (this.category === '' || el.dataset.category === this.category) && (q === '' || q.split(/\s+/).every(t => el.dataset.search.includes(t))) }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer }) { this.isSelected(id) ? this.removeItem(id) : (this.selectedItems.push({ id, name, category, imageUrl, layer: Number(layer ?? 99) }), this.sortByLayer()) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99) })); this.sortByLayer() }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null } }"
 			if outfit == nil {
 				hx-post="/outfits"
 			} else {
@@ -83,31 +83,29 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 						<p class="text-muted mb-4 text-xs">Give your outfit a name, and optionally a description and occasion.</p>
 						<div class="flex flex-col gap-4">
 							<div>
-								<label for="outfit-name" class="text-muted mb-1.5 block text-xs font-medium">Name</label>
-								<input
-									type="text"
-									id="outfit-name"
-									name="name"
-									placeholder="e.g. Weekend Casual"
-									if outfit != nil {
-										value={ outfit.Name }
-									}
-									class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-								/>
+								<div class="mb-1.5 flex items-center justify-between gap-2">
+									<label for="outfit-name" class="text-muted block text-xs font-medium">Name</label>
+									<button
+										type="button"
+										hx-post="/outfits/name"
+										hx-include="#selected-items-list input[name='item_ids'], #outfit-description"
+										hx-swap="none"
+										@click="naming = true"
+										@htmx:after-request="naming = false"
+										:disabled="selectedItems.length === 0 || naming"
+										aria-label="Name with AI"
+										title="Pick some items, then let AI name the outfit"
+										class="border-border bg-card text-text hover:bg-surface inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold shadow-sm transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50"
+									>
+										<span x-show="!naming">✨ Name it</span>
+										<span x-show="naming" x-cloak>Naming…</span>
+									</button>
+								</div>
+								@OutfitNameInput(builderName(outfit), false)
 							</div>
 							<div>
 								<label for="outfit-description" class="text-muted mb-1.5 block text-xs font-medium">Description</label>
-								<textarea
-									id="outfit-description"
-									name="description"
-									placeholder="What's the vibe?"
-									rows="3"
-									class="border-border bg-card text-text shadow-inset focus:ring-primary w-full resize-none rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-								>
-									if outfit != nil {
-										{ outfit.Description }
-									}
-								</textarea>
+								@OutfitDescriptionInput(builderDescription(outfit), false)
 							</div>
 							<div>
 								<label for="outfit-occasion" class="text-muted mb-1.5 block text-xs font-medium">Occasion</label>
@@ -255,4 +253,31 @@ templ builderCategoryTab(value, label string) {
 		:class={ fmt.Sprintf("category === '%s' ? 'bg-secondary text-ink border-border' : 'bg-card text-muted border-transparent hover:text-text'", value) }
 		class="shrink-0 cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap"
 	>{ label }</button>
+}
+
+templ OutfitNameInput(value string, oob bool) {
+	<input
+		type="text"
+		id="outfit-name"
+		name="name"
+		placeholder="e.g. Weekend Casual"
+		value={ value }
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+	/>
+}
+
+templ OutfitDescriptionInput(value string, oob bool) {
+	<textarea
+		id="outfit-description"
+		name="description"
+		placeholder="What's the vibe?"
+		rows="3"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="border-border bg-card text-text shadow-inset focus:ring-primary w-full resize-none rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+	>{ value }</textarea>
 }

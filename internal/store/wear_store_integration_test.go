@@ -444,6 +444,38 @@ func TestIntegrationWearStore_DeleteWearEventNotFound(t *testing.T) {
 	assert.Equal(t, 1, got.WearCount)
 }
 
+func TestIntegrationWearStore_ListLastWornDates(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	shirt := createItem(t, ctx, env.items, userID)
+	jeans := createItem(t, ctx, env.items, userID)
+	unworn := createItem(t, ctx, env.items, userID)
+
+	wears := []struct {
+		item uuid.UUID
+		day  time.Time
+	}{
+		{shirt.ID, time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)},
+		{shirt.ID, time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)},
+		{jeans.ID, time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)},
+	}
+	for _, w := range wears {
+		_, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: w.item, WornOn: w.day, Source: service.WearSourceManual})
+		require.NoError(t, err)
+	}
+
+	got, err := env.wear.ListLastWornDates(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, map[uuid.UUID]time.Time{
+		shirt.ID: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC),
+		jeans.ID: time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC),
+	}, got)
+	assert.NotContains(t, got, unworn.ID)
+}
+
 type wearStoreEnv struct {
 	pool  *pgxpool.Pool
 	items *store.ItemStore

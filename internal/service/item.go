@@ -138,10 +138,11 @@ type ItemFilter struct {
 	Size     string
 	Material string
 	Archived bool
+	Due      bool
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != "" || f.Material != ""
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != "" || f.Material != "" || f.Due
 }
 
 type ItemFilterValues struct {

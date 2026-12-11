@@ -97,6 +97,18 @@ func (s *WearStore) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (servi
 	}, nil
 }
 
+func (s *WearStore) ListLastWornDates(ctx context.Context) (map[uuid.UUID]time.Time, error) {
+	rows, err := s.queries.ListLastWornDates(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list last worn dates: %w", err)
+	}
+	out := make(map[uuid.UUID]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.ItemID] = r.LastWorn.Time
+	}
+	return out, nil
+}
+
 func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]service.OutfitDay, error) {
 	rows, err := s.queries.ListOutfitDays(ctx, db.ListOutfitDaysParams{
 		FromDay: pgtype.Date{Time: from, Valid: true},

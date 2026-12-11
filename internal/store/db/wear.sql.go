@@ -232,6 +232,37 @@ func (q *Queries) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]W
 	return items, nil
 }
 
+const listLastWornDates = `-- name: ListLastWornDates :many
+SELECT item_id, MAX(worn_on)::date AS last_worn
+FROM wear_history
+GROUP BY item_id
+`
+
+type ListLastWornDatesRow struct {
+	ItemID   uuid.UUID   `json:"item_id"`
+	LastWorn pgtype.Date `json:"last_worn"`
+}
+
+func (q *Queries) ListLastWornDates(ctx context.Context) ([]ListLastWornDatesRow, error) {
+	rows, err := q.db.Query(ctx, listLastWornDates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLastWornDatesRow
+	for rows.Next() {
+		var i ListLastWornDatesRow
+		if err := rows.Scan(&i.ItemID, &i.LastWorn); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutfitDayItems = `-- name: ListOutfitDayItems :many
 SELECT od.worn_on, i.id, i.name, i.category, i.image_url
 FROM outfit_days od

@@ -17,6 +17,7 @@ packages:
       ItemLister:
       OutfitSuggester:
       OutfitRater:
+      OutfitNamer:
       WearStore:
       CalendarStore:
       ShareStore:
@@ -39,6 +40,7 @@ packages:
       WearService:
       CalendarService:
       CalendarForecaster:
+      LastWornLister:
       ShareService:
       ShareResolver:
       SettingsService:

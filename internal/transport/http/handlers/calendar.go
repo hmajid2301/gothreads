@@ -145,21 +145,7 @@ func (h *CalendarHandler) recentOutfits(ctx context.Context) []service.Outfit {
 		h.logger.ErrorContext(ctx, "failed to list recent outfit days", slog.Any("error", err))
 		return nil
 	}
-	return recentOutfits(days, recentOutfitLimit)
-}
-
-func recentOutfits(days []service.OutfitDay, limit int) []service.Outfit {
-	seen := make(map[uuid.UUID]bool, limit)
-	var out []service.Outfit
-	for i := len(days) - 1; i >= 0 && len(out) < limit; i-- {
-		d := days[i]
-		if seen[d.OutfitID] {
-			continue
-		}
-		seen[d.OutfitID] = true
-		out = append(out, service.Outfit{ID: d.OutfitID, Name: d.OutfitName})
-	}
-	return out
+	return service.RecentOutfits(days, recentOutfitLimit)
 }
 
 func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
@@ -416,6 +402,10 @@ func (h *CalendarHandler) wornCutoff() time.Time {
 }
 
 func (h *CalendarHandler) today() time.Time {
+	return todayUTC()
+}
+
+func todayUTC() time.Time {
 	y, m, d := time.Now().UTC().Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }

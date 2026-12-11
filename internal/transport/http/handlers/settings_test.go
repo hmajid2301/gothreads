@@ -192,8 +192,13 @@ func TestUnitSettingsHandler_SetLaundryThresholds(t *testing.T) {
 		{name: "default too high", body: `{"laundry_threshold":"31"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"between 1 and 30"}},
 		{name: "default not a number", body: `{"laundry_threshold":"five"}`, wantStatus: http.StatusBadRequest},
 		{name: "default missing", body: `{}`, wantStatus: http.StatusBadRequest},
-		{name: "category zero", body: `{"laundry_threshold":"5","laundry_threshold_bottoms":"0"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Bottoms must be between 1 and 30"}},
-		{name: "category too high", body: `{"laundry_threshold":"5","laundry_threshold_shoes":"99"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Shoes must be between 1 and 30"}},
+		{
+			name:       "category zero means never wash",
+			body:       `{"laundry_threshold":"5","laundry_threshold_accessories":"0"}`,
+			wantStatus: http.StatusOK,
+			saves:      &service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Accessories": 0}},
+		},
+		{name: "category too high", body: `{"laundry_threshold":"5","laundry_threshold_shoes":"99"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Shoes must be between 0 (never wash) and 30"}},
 		{name: "category not a number", body: `{"laundry_threshold":"5","laundry_threshold_tops":"lots"}`, wantStatus: http.StatusBadRequest},
 		{name: "invalid json", body: `{`, wantStatus: http.StatusBadRequest},
 		{

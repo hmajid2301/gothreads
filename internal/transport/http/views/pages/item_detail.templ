@@ -284,10 +284,12 @@ templ LaundryStatus(itemID string, laundry service.Laundry, oob bool) {
 		}
 		class="flex flex-wrap items-center gap-3"
 	>
-		if laundry.Threshold > 0 {
+		if laundry.Threshold == service.NeverWashThreshold {
+			<span class="border-border bg-card text-muted inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold">No wash needed</span>
+		} else {
 			@components.WearBadge(laundry.WearsSinceWash, laundry.Threshold)
 		}
-		if laundry.WearsSinceWash > 0 {
+		if laundry.Threshold > service.NeverWashThreshold && laundry.WearsSinceWash > 0 {
 			<button
 				type="button"
 				hx-post={ "/items/" + itemID + "/wash" }

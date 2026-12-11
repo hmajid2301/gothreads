@@ -209,9 +209,12 @@ func TestUnitItemHandler_UpdateItemLaundryThreshold(t *testing.T) {
 			wantStatus: http.StatusOK,
 		},
 		{
-			name:       "zero rejected",
-			form:       url.Values{"name": {"Tee"}, "category": {"Tops"}, "laundry_threshold": {"0"}},
-			wantStatus: http.StatusBadRequest,
+			name: "zero means never wash",
+			form: url.Values{"name": {"Belt"}, "category": {"Tops"}, "laundry_threshold": {"0"}},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().UpdateItem(mock.Anything, itemID, service.UpdateItemInput{Name: "Belt", Category: "Tops", LaundryThreshold: intPtr(0)}).Return(service.Item{ID: itemID}, nil)
+			},
+			wantStatus: http.StatusOK,
 		},
 		{
 			name:       "over max rejected",

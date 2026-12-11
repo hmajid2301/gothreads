@@ -246,7 +246,7 @@ func categoryThresholdField(category string) string {
 }
 
 func parseLaundryThresholds(req setLaundryThresholdsRequest) (service.LaundryThresholds, string) {
-	def, ok := parseThreshold(req.Threshold)
+	def, ok := parseThreshold(req.Threshold, service.MinLaundryThreshold)
 	if !ok {
 		return service.LaundryThresholds{}, fmt.Sprintf("Wears per wash must be between %d and %d", service.MinLaundryThreshold, service.MaxLaundryThreshold)
 	}
@@ -256,16 +256,16 @@ func parseLaundryThresholds(req setLaundryThresholdsRequest) (service.LaundryThr
 		if raw == "" {
 			continue
 		}
-		n, ok := parseThreshold(raw)
+		n, ok := parseThreshold(raw, service.NeverWashThreshold)
 		if !ok {
-			return service.LaundryThresholds{}, fmt.Sprintf("%s must be between %d and %d wears", category, service.MinLaundryThreshold, service.MaxLaundryThreshold)
+			return service.LaundryThresholds{}, fmt.Sprintf("%s must be between %d (never wash) and %d wears", category, service.NeverWashThreshold, service.MaxLaundryThreshold)
 		}
 		thresholds.ByCategory[category] = n
 	}
 	return thresholds, ""
 }
 
-func parseThreshold(raw string) (int, bool) {
+func parseThreshold(raw string, minimum int) (int, bool) {
 	n, err := strconv.Atoi(raw)
-	return n, err == nil && n >= service.MinLaundryThreshold && n <= service.MaxLaundryThreshold
+	return n, err == nil && n >= minimum && n <= service.MaxLaundryThreshold
 }

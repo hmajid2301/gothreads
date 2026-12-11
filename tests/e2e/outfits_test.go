@@ -97,6 +97,36 @@ func TestE2EOutfits_BuilderKeyboardSelectAndCreate(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(teeName))
 }
 
+func TestE2EOutfits_BuilderSlotFilters(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, "outfits-builder-slots@example.com")
+	suffix := time.Now().Format("150405.000")
+	teeName := fmt.Sprintf("Slot Tee %s", suffix)
+	jeansName := fmt.Sprintf("Slot Jeans %s", suffix)
+	createItemViaAPI(t, page, teeName, "Tops")
+	createItemViaAPI(t, page, jeansName, "Bottoms")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
+
+	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
+	tee := wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName})
+	jeans := wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName})
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Pick Bottoms"}).Click())
+	require.NoError(t, expect.Locator(jeans).ToBeVisible())
+	require.NoError(t, expect.Locator(tee).ToBeHidden())
+
+	require.NoError(t, jeans.Click())
+	require.NoError(t, expect.Locator(page.Locator("#flatlay").GetByRole("img", playwright.LocatorGetByRoleOptions{Name: jeansName})).ToHaveCount(1))
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Order"}).Click())
+	list := page.Locator("#selected-items-list")
+	require.NoError(t, expect.Locator(list).ToBeVisible())
+	require.NoError(t, expect.Locator(list).ToContainText(jeansName))
+	require.NoError(t, expect.Locator(list.Locator("input[name='item_ids']")).ToHaveCount(1))
+}
+
 func TestE2EOutfits_EditOutfit(t *testing.T) {
 	t.Parallel()
 

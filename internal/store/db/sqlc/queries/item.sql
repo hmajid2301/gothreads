@@ -80,6 +80,7 @@ SET
     source_url = $11,
     accessory_type = sqlc.narg(accessory_type),
     materials = sqlc.arg(materials),
+    care_ai = CASE WHEN materials = sqlc.arg(materials)::jsonb THEN care_ai END,
     washing_details = sqlc.narg(washing_details),
     acquired_on = sqlc.narg(acquired_on),
     laundry_threshold = sqlc.narg(laundry_threshold),
@@ -93,6 +94,10 @@ SET image_url = sqlc.arg(image_url)::text, updated_at = NOW()
 FROM items old
 WHERE i.id = sqlc.arg(id)::uuid AND old.id = i.id
 RETURNING old.image_url AS old_image_url;
+
+-- name: SetItemCareAI :execrows
+UPDATE items SET care_ai = sqlc.narg(care_ai), updated_at = NOW()
+WHERE id = sqlc.arg(id)::uuid;
 
 -- name: SetItemArchived :one
 UPDATE items

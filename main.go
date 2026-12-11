@@ -113,6 +113,7 @@ func mainLogic() error {
 		AI: service.ItemAI{
 			Analyzer: aiClient,
 			Matcher:  aiClient,
+			Care:     aiClient,
 		},
 		Jobs: itemJobEnqueuer,
 	})

@@ -629,6 +629,69 @@ func (_c *MockItemStore_SetItemArchived_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// SetItemCareAI provides a mock function for the type MockItemStore
+func (_mock *MockItemStore) SetItemCareAI(ctx context.Context, itemID uuid.UUID, care string) error {
+	ret := _mock.Called(ctx, itemID, care)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetItemCareAI")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) error); ok {
+		r0 = returnFunc(ctx, itemID, care)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemStore_SetItemCareAI_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetItemCareAI'
+type MockItemStore_SetItemCareAI_Call struct {
+	*mock.Call
+}
+
+// SetItemCareAI is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemID uuid.UUID
+//   - care string
+func (_e *MockItemStore_Expecter) SetItemCareAI(ctx any, itemID any, care any) *MockItemStore_SetItemCareAI_Call {
+	return &MockItemStore_SetItemCareAI_Call{Call: _e.mock.On("SetItemCareAI", ctx, itemID, care)}
+}
+
+func (_c *MockItemStore_SetItemCareAI_Call) Run(run func(ctx context.Context, itemID uuid.UUID, care string)) *MockItemStore_SetItemCareAI_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemStore_SetItemCareAI_Call) Return(err error) *MockItemStore_SetItemCareAI_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemStore_SetItemCareAI_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID, care string) error) *MockItemStore_SetItemCareAI_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetItemImage provides a mock function for the type MockItemStore
 func (_mock *MockItemStore) SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error) {
 	ret := _mock.Called(ctx, itemID, imageURL)

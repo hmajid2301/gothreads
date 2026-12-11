@@ -106,6 +106,7 @@ func toItem(item db.Item) service.Item {
 		WashingDetails: ptrToString(item.WashingDetails),
 		AcquiredOn:     ptrFromDate(item.AcquiredOn),
 		LaundryThreshold: intFromInt32Ptr(item.LaundryThreshold),
+		CareAI:           ptrToString(item.CareAi),
 		Archived:      item.ArchivedAt.Valid,
 	}
 }

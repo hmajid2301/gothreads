@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"strings"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -72,7 +73,7 @@ templ ItemDetail(item service.Item) {
 							<p class="text-xs font-semibold tracking-wider uppercase">Size</p>
 							<p class="mt-1 text-lg font-bold">{ orDash(item.Size) }</p>
 						</div>
-						@itemExtraFacts(item)
+						@itemExtraFacts(item, true)
 					</div>
 					@LaundryStatus(item.ID.String(), item.Laundry, false)
 					<div class="flex flex-wrap gap-3">
@@ -167,7 +168,7 @@ func wearSourceLabel(s service.WearSource) string {
 	return "Manual"
 }
 
-templ itemExtraFacts(item service.Item) {
+templ itemExtraFacts(item service.Item, owner bool) {
 	if item.AccessoryType != "" {
 		<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
 			<p class="text-muted text-xs font-semibold tracking-wider uppercase">Accessory</p>
@@ -190,10 +191,58 @@ templ itemExtraFacts(item service.Item) {
 			<p class="mt-1 text-lg font-bold">{ item.AcquiredOn.Format("Jan 2006") }</p>
 		</div>
 	}
-	if item.WashingDetails != "" {
-		<section aria-label="Care" class="border-border bg-card text-text col-span-2 rounded-2xl border-3 p-4">
+	@ItemCare(item, owner)
+}
+
+templ ItemCare(item service.Item, editable bool) {
+	{{ hints := service.CareHints(item.Materials) }}
+	if editable || item.WashingDetails != "" || len(hints) > 0 || item.CareAI != "" {
+		<section id="item-care" aria-label="Care" class="border-border bg-card text-text col-span-2 flex flex-col gap-3 rounded-2xl border-3 p-4">
 			<p class="text-muted text-xs font-semibold tracking-wider uppercase">Care</p>
-			<p class="mt-1 text-sm whitespace-pre-line">{ item.WashingDetails }</p>
+			if item.WashingDetails != "" {
+				<p class="text-sm whitespace-pre-line">{ item.WashingDetails }</p>
+			}
+			for _, hint := range hints {
+				<div>
+					<p class="text-muted text-xs font-semibold">{ fmt.Sprintf("General care for %s", strings.ToLower(hint.Material)) }</p>
+					<ul class="text-muted mt-0.5 list-disc pl-5 text-sm">
+						for _, tip := range hint.Tips {
+							<li>{ tip }</li>
+						}
+					</ul>
+				</div>
+			}
+			if item.CareAI != "" {
+				<div>
+					<p class="text-muted flex items-center gap-2 text-xs font-semibold">
+						<span class="bg-accent text-ink border-border rounded-full border-2 px-2 py-0.5 text-xs font-bold">AI</span>
+						Care tips for this item
+					</p>
+					<ul class="mt-1 list-disc pl-5 text-sm">
+						for _, tip := range strings.Split(item.CareAI, "\n") {
+							<li>{ tip }</li>
+						}
+					</ul>
+				</div>
+			}
+			if editable {
+				<div>
+					<button
+						type="button"
+						hx-post={ fmt.Sprintf("/items/%s/care", item.ID) }
+						hx-target="#item-care"
+						hx-swap="outerHTML"
+						hx-disabled-elt="this"
+						class="border-border rounded-btn bg-card text-text cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm disabled:cursor-wait disabled:opacity-50"
+					>
+						if item.CareAI == "" {
+							Ask AI for care tips
+						} else {
+							Refresh AI tips
+						}
+					</button>
+				</div>
+			}
 		</section>
 	}
 }

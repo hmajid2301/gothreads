@@ -2,6 +2,7 @@ package ai
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -344,4 +345,38 @@ func validCategory(category string) bool {
 		return true
 	}
 	return false
+}
+
+const maxCareTips = 4
+
+func parseCareTips(response string) ([]string, error) {
+	cleaned := stripCodeFences(response)
+	start := strings.Index(cleaned, "{")
+	end := strings.LastIndex(cleaned, "}")
+	if start == -1 || end < start {
+		return nil, ErrUnparsableResponse
+	}
+
+	var raw struct {
+		Tips []string `json:"tips"`
+	}
+	if err := json.Unmarshal([]byte(cleaned[start:end+1]), &raw); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnparsableResponse, err)
+	}
+
+	tips := make([]string, 0, maxCareTips)
+	for _, tip := range raw.Tips {
+		tip = strings.Join(strings.Fields(tip), " ")
+		if tip == "" {
+			continue
+		}
+		tips = append(tips, tip)
+		if len(tips) == maxCareTips {
+			break
+		}
+	}
+	if len(tips) == 0 {
+		return nil, ErrUnparsableResponse
+	}
+	return tips, nil
 }

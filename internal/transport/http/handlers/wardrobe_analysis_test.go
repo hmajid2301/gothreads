@@ -49,8 +49,10 @@ func TestUnitWardrobeAnalysisHandler_Show(t *testing.T) {
 			handler, svc := setupWardrobeAnalysisTest(t)
 			svc.EXPECT().LatestWardrobeAnalysis(mock.Anything, userID).Return(tt.state, tt.err)
 
+			req := authedRequest(t, http.MethodGet, "/wardrobe/analysis", nil, userID)
+			req.Header.Set("HX-Request", "true")
 			w := httptest.NewRecorder()
-			handler.Show(w, authedRequest(t, http.MethodGet, "/wardrobe/analysis", nil, userID))
+			handler.Show(w, req)
 
 			assert.Equal(t, tt.wantCode, w.Code)
 			for _, s := range tt.want {
@@ -58,6 +60,18 @@ func TestUnitWardrobeAnalysisHandler_Show(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnitWardrobeAnalysisHandler_ShowFullPage(t *testing.T) {
+	t.Parallel()
+
+	handler, _ := setupWardrobeAnalysisTest(t)
+
+	w := httptest.NewRecorder()
+	handler.Show(w, authedRequest(t, http.MethodGet, "/wardrobe/analysis", nil, uuid.Must(uuid.NewV7())))
+
+	assert.Equal(t, http.StatusSeeOther, w.Code)
+	assert.Equal(t, "/wardrobe", w.Header().Get("Location"))
 }
 
 func TestUnitWardrobeAnalysisHandler_Analyse(t *testing.T) {

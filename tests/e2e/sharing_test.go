@@ -113,8 +113,7 @@ func createOutfitViaUI(t *testing.T, page playwright.Page, name, itemName string
 	result, err := page.Evaluate(fmt.Sprintf(`async () => {
 		const resp = await fetch('%s/outfits', {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ name: %q, item_ids: [%q] })
+			body: new URLSearchParams({ name: %q, item_ids: %q })
 		});
 		return resp.status;
 	}`, webappURL, name, itemID))

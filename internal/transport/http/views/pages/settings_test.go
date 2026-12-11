@@ -1,0 +1,54 @@
+package pages_test
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/a-h/templ"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/layouts"
+	"gothreads/internal/transport/http/views/pages"
+)
+
+func TestUnitThemeAndLogoutReachable(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		page  templ.Component
+		want  []string
+		count map[string]int
+	}{
+		{
+			name: "settings offers appearance and log out",
+			page: pages.Settings(service.Settings{}),
+			want: []string{`aria-labelledby="appearance-heading"`, `value="light"`, `value="dark"`, `value="auto"`, `aria-labelledby="account-heading"`, `href="/logout"`, "Log out"},
+			count: map[string]int{`x-model="theme"`: 3},
+		},
+		{
+			name: "layout keeps one theme state that follows the system in auto",
+			page: layouts.Base("T", "home"),
+			want: []string{"localStorage.getItem('theme') || 'auto'", "matchMedia('(prefers-color-scheme: dark)')", `x-effect="localStorage.setItem('theme', theme)"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, tt.page.Render(t.Context(), &buf))
+			html := buf.String()
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for s, n := range tt.count {
+				assert.Equal(t, n, strings.Count(html, s), s)
+			}
+		})
+	}
+}

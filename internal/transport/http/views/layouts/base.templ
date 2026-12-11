@@ -4,7 +4,13 @@ import "gothreads/internal/transport/http/views/components"
 
 templ Base(title string, activePage string) {
 	<!DOCTYPE html>
-	<html lang="en" x-data="{ dark: document.documentElement.dataset.theme === 'dark' }" :data-theme="dark ? 'dark' : 'light'" x-effect="localStorage.setItem('theme', dark ? 'dark' : 'light')">
+	<html
+		lang="en"
+		x-data="{ theme: localStorage.getItem('theme') || 'auto', sysDark: matchMedia('(prefers-color-scheme: dark)').matches, get dark() { return this.theme === 'dark' || (this.theme === 'auto' && this.sysDark) } }"
+		x-init="matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => sysDark = e.matches)"
+		:data-theme="dark ? 'dark' : 'light'"
+		x-effect="localStorage.setItem('theme', theme)"
+	>
 		@head(title)
 		<body hx-boost="true" hx-ext="json-enc" class="bg-canvas text-text min-h-screen font-sans antialiased">
 			<header class="border-border bg-card fixed top-0 right-0 left-0 z-40 hidden h-16 items-center border-b-3 px-6 md:flex">
@@ -33,7 +39,7 @@ templ Base(title string, activePage string) {
 					>
 						<span aria-hidden="true">⚙️</span>
 					</a>
-					<button @click="dark = !dark" class="border-border bg-card hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 transition-colors" title="Toggle theme" aria-label="Toggle theme">
+					<button @click="theme = dark ? 'light' : 'dark'" class="border-border bg-card hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 transition-colors" title="Toggle theme" aria-label="Toggle theme">
 						<span x-text="dark ? '☀️' : '🌙'"></span>
 					</button>
 					<a href="/logout" class="text-muted hover:text-text ml-2 text-sm font-medium transition-colors">Logout</a>

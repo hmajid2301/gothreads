@@ -6,6 +6,8 @@
   display: none !important;
 }
 
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 @theme {
   --color-canvas: #FFF4EC;
   --color-card: #FFFFFF;
@@ -93,7 +95,7 @@
   --color-wear-due: #FFC76B;
   --color-wear-overdue: #FF8FA3;
 
-  --color-shadow: #FF9A4D;
+  --color-shadow: #120B14;
 
   color-scheme: dark;
 }
@@ -109,12 +111,6 @@
 }
 .card-tilt > :hover {
   rotate: 0deg;
-}
-[data-theme="dark"] .card-tilt > :nth-child(3n + 2) {
-  --color-shadow: var(--color-accent);
-}
-[data-theme="dark"] .card-tilt > :nth-child(3n) {
-  --color-shadow: var(--color-info);
 }
 @media (prefers-reduced-motion: reduce) {
   .card-tilt > *,

@@ -40,7 +40,7 @@ templ ItemGallery(item service.Item, editable bool) {
 				</div>
 			} else {
 				<button type="button" @click="zoom = true" class="block w-full cursor-zoom-in" aria-label="View photo full size">
-					<img src={ images[0].URL } :src="images[active].url" alt={ item.Name } class="aspect-3/4 w-full object-cover"/>
+					<img src={ images[0].URL } :src="images[active].url" alt={ item.Name } class="aspect-3/4 w-full object-cover dark:brightness-90"/>
 				</button>
 				if len(images) > 1 {
 					<button type="button" @click="prev()" aria-label="Previous photo" class="border-border bg-card text-text absolute top-1/2 left-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm">‹</button>
@@ -60,7 +60,7 @@ templ ItemGallery(item service.Item, editable bool) {
 							class="border-border block h-16 w-16 cursor-pointer overflow-hidden rounded-xl border-2"
 							aria-label={ fmt.Sprintf("Show photo %d", i+1) }
 						>
-							<img src={ img.URL } alt="" class="h-full w-full object-cover"/>
+							<img src={ img.URL } alt="" class="h-full w-full object-cover dark:brightness-90"/>
 						</button>
 						if i == 0 && img.PhotoID == "" {
 							<span class="border-border bg-highlight text-ink text-3xs absolute -top-2 -left-2 rounded-full border-2 px-1.5 font-bold uppercase">Cover</span>
@@ -123,7 +123,7 @@ templ ItemGallery(item service.Item, editable bool) {
 				aria-label="Photo viewer"
 				class="bg-ink/80 fixed inset-0 z-50 flex items-center justify-center p-4"
 			>
-				<img :src="images[active].url" alt={ item.Name } class="border-border bg-card max-h-full max-w-full rounded-2xl border-3 object-contain"/>
+				<img :src="images[active].url" alt={ item.Name } class="border-border bg-card max-h-full max-w-full rounded-2xl border-3 object-contain dark:brightness-90"/>
 				<button type="button" @click="zoom = false" aria-label="Close" class="border-border bg-card text-text absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2">✕</button>
 			</div>
 		}

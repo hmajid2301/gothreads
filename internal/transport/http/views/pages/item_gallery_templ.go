@@ -112,7 +112,7 @@ func ItemGallery(item service.Item, editable bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" class=\"aspect-3/4 w-full object-cover\"></button> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" class=\"aspect-3/4 w-full object-cover dark:brightness-90\"></button> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -198,7 +198,7 @@ func ItemGallery(item service.Item, editable bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" alt=\"\" class=\"h-full w-full object-cover\"></button> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" alt=\"\" class=\"h-full w-full object-cover dark:brightness-90\"></button> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -283,7 +283,7 @@ func ItemGallery(item service.Item, editable bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\" class=\"border-border bg-card max-h-full max-w-full rounded-2xl border-3 object-contain\"> <button type=\"button\" @click=\"zoom = false\" aria-label=\"Close\" class=\"border-border bg-card text-text absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2\">✕</button></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\" class=\"border-border bg-card max-h-full max-w-full rounded-2xl border-3 object-contain dark:brightness-90\"> <button type=\"button\" @click=\"zoom = false\" aria-label=\"Close\" class=\"border-border bg-card text-text absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2\">✕</button></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

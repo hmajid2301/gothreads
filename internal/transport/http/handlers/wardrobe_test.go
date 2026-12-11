@@ -28,6 +28,8 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 	outfitID := uuid.Must(uuid.NewV7())
 	outfits := []service.Outfit{{ID: outfitID, Name: "City Commute"}}
 	planned := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayPlanned}
+	dirty := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3}}
+	unworn := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rain Coat", Category: "Outerwear"}
 	var eight []service.Item
 	for i := range 8 {
 		eight = append(eight, service.Item{ID: uuid.Must(uuid.NewV7()), Name: fmt.Sprintf("Item %d", i), Category: "Tops"})
@@ -36,6 +38,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 	tests := []struct {
 		name       string
 		setup      func(m wardrobeMocks)
+		lastWorn   func(m wardrobeMocks)
 		wantStatus int
 		want       []string
 		missing    []string
@@ -103,8 +106,35 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"Item 7", "Item 2"},
-			missing:    []string{"Item 1<", "Item 0<"},
+			want:       []string{"Item 7", "Item 2", `aria-label="Wore Item 2 today"`},
+			missing:    []string{`aria-label="Wore Item 1 today"`, `aria-label="Wore Item 0 today"`},
+		},
+		{
+			name: "due and unworn items are listed",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{dirty, unworn}, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+			},
+			lastWorn: func(m wardrobeMocks) {
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{dirty.ID: today}, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{"Due for a wash", "Not worn in 30+ days", "Never worn"},
+		},
+		{
+			name: "last worn error hides the unworn list",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{dirty, unworn}, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+			},
+			lastWorn: func(m wardrobeMocks) {
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, assert.AnError)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{"Due for a wash"},
+			missing:    []string{"Not worn in 30+ days"},
 		},
 		{
 			name: "item list error is a 500",
@@ -120,6 +150,11 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			t.Parallel()
 
 			handler, m := setupWardrobeHandler(t)
+			if tt.lastWorn == nil {
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil).Maybe()
+			} else {
+				tt.lastWorn(m)
+			}
 			tt.setup(m)
 
 			req := authedRequest(t, http.MethodGet, "/", nil, userID)
@@ -322,7 +357,7 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	active := []service.Item{
-		{ID: uuid.Must(uuid.NewV7()), Name: "Nike Tee", Category: "Tops"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Nike Tee", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3}},
 		{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms"},
 	}
 	match := []service.Item{active[0]}
@@ -341,6 +376,14 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			wantFilter:  service.ItemFilter{Query: "nike", Category: "Tops", Brand: "Nike", Color: "Black", Size: "M", Material: "Wool"},
 			results:     match,
 			want:        []string{"Nike Tee", "1 item", `id="wardrobe-stats"`, "Jeans"},
+			gridMissing: []string{"Jeans"},
+		},
+		{
+			name:       "due filter keeps items due for a wash",
+			url:        "/wardrobe?due=1",
+			wantFilter: service.ItemFilter{Due: true},
+			results:    active,
+			want:       []string{"Due for a wash", "Nike Tee", "1 item", `name="due" value="1"`},
 			gridMissing: []string{"Jeans"},
 		},
 		{
@@ -515,7 +558,7 @@ func TestShowHome_RecentItemsContainImageURL(t *testing.T) {
 	t.Parallel()
 
 	userID := uuid.Must(uuid.NewV7())
-	handler, m := setupWardrobeHandler(t)
+	handler, m := setupHomeHandler(t)
 
 	items := []service.Item{
 		{ID: uuid.Must(uuid.NewV7()), Name: "Hat", Category: "Accessories", ImageURL: "/images/hat.png", Brand: "Nike"},
@@ -547,7 +590,7 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 			name: "home",
 			render: func(t *testing.T) string {
 				t.Helper()
-				handler, m := setupWardrobeHandler(t)
+				handler, m := setupHomeHandler(t)
 				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 				m.outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
 				m.calendar.EXPECT().GetDay(mock.Anything, mock.Anything).Return(nil, nil)
@@ -635,6 +678,14 @@ func setupWardrobeHandler(t *testing.T) (*handlers.WardrobeHandler, wardrobeMock
 		Calendar: m.calendar,
 		LastWorn: m.lastWorn,
 	})
+	return handler, m
+}
+
+func setupHomeHandler(t *testing.T) (*handlers.WardrobeHandler, wardrobeMocks) {
+	t.Helper()
+
+	handler, m := setupWardrobeHandler(t)
+	m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil).Maybe()
 	return handler, m
 }
 

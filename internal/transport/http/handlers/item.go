@@ -40,6 +40,9 @@ type ItemService interface {
 	CloneItem(ctx context.Context, userID, itemID uuid.UUID) (service.Item, error)
 	SuggestCare(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
+	AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemPhoto, error)
+	DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.UUID) error
+	SetItemPhotoAsCover(ctx context.Context, itemID, photoID uuid.UUID) error
 }
 
 type createItemRequest struct {

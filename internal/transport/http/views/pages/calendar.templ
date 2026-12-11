@@ -93,9 +93,31 @@ templ Calendar(view CalendarView) {
 				hx-trigger="load, calendar-day-changed from:body"
 				hx-swap="none"
 			></div>
-			<div id="day-editor" class="mt-6"></div>
+			@dayEditorDrawer()
 		</div>
 	}
+}
+
+templ dayEditorDrawer() {
+	<div
+		x-data="{ open: false }"
+		@keydown.escape.window="open = false"
+		@htmx:after-swap="if ($event.detail.target.id === 'day-editor') open = true"
+	>
+		<div x-show="open" x-cloak x-transition.opacity @click="open = false" class="bg-ink/50 fixed inset-0 z-50"></div>
+		<div
+			x-show="open"
+			x-cloak
+			x-transition
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="day-editor-title"
+			class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 z-50 max-h-11/12 overflow-y-auto rounded-t-card border-3 p-5 md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-full md:max-w-md md:rounded-none"
+		>
+			<button type="button" @click="open = false" aria-label="Close" class="text-muted hover:text-text hover:bg-surface absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg">✕</button>
+			<div id="day-editor"></div>
+		</div>
+	</div>
 }
 
 templ viewToggle(label, href string, active bool) {
@@ -253,14 +275,14 @@ templ DayPhoto(day time.Time, cover string) {
 				hx-ext="ignore:json-enc"
 				hx-target="#day-photo"
 				hx-swap="outerHTML"
+				hx-trigger="change"
 				class="flex w-full items-center gap-3"
 			>
 				<div class="min-w-0 flex-1">
 					<p class="text-text text-sm font-semibold">Add a photo</p>
 					<p class="text-muted text-xs">Snapshot of you wearing this outfit.</p>
 				</div>
-				<input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="text-muted w-full max-w-40 text-xs" required/>
-				<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn cursor-pointer border-3 px-3 py-1.5 text-xs font-semibold">Upload</button>
+				<input type="file" name="image" accept="image/jpeg,image/png,image/webp" aria-label="Add a photo" class="text-muted w-full max-w-40 text-xs" required/>
 			</form>
 		}
 	</div>
@@ -287,7 +309,7 @@ templ DayCell(in DayCellInput) {
 			type="button"
 			hx-get={ dayURL(day, "/edit", in.Week) }
 			hx-target="#day-editor"
-			hx-swap="innerHTML show:#day-editor:top"
+			hx-swap="innerHTML"
 			aria-label={ "Edit " + day.Format("Monday 2 January") }
 			class={
 				"flex h-full w-full cursor-pointer flex-col items-start justify-start rounded-xl border-2 p-1.5 text-left text-xs transition-all duration-150 md:p-2",
@@ -356,8 +378,8 @@ type DayEditorInput struct {
 templ DayEditor(in DayEditorInput) {
 	{{ day, outfits, current := in.Day, in.Outfits, in.Current }}
 	{{ planning := day.After(in.WornCutoff) }}
-	<div x-data="{ open: true }" x-show="open" x-cloak class="rounded-card border-border bg-card shadow-card border-3 p-5">
-		<h3 class="text-text mb-4 text-lg font-bold">{ day.Format("Monday 2 January") }</h3>
+	<div>
+		<h3 id="day-editor-title" class="text-text mb-4 pr-10 text-lg font-bold">{ day.Format("Monday 2 January") }</h3>
 		if in.Forecast != nil {
 			{{ emoji, _ := in.Forecast.Condition() }}
 			<p class="text-muted mb-4 text-sm"><span aria-hidden="true">{ emoji }</span> Forecast: { in.Forecast.Summary() }</p>
@@ -386,7 +408,7 @@ templ DayEditor(in DayEditorInput) {
 				@htmx:after-request="if ($event.detail.successful) open = false"
 				class="flex flex-wrap items-end gap-3"
 			>
-				<label class="min-w-0 flex-1">
+				<label class="w-full">
 					<span class="text-text mb-1.5 block text-sm font-medium">
 						if planning {
 							Outfit planned

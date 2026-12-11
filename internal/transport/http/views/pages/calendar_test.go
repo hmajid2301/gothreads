@@ -3,9 +3,11 @@ package pages_test
 import (
 	"bytes"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -86,6 +88,98 @@ func TestUnitWeekTitle(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, pages.WeekTitle(pages.WeekGrid(tt.day)))
+		})
+	}
+}
+
+func TestUnitCalendarDrawer(t *testing.T) {
+	t.Parallel()
+
+	month := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		view    pages.CalendarView
+		want    []string
+		missing []string
+	}{
+		{
+			name: "month view renders the editor drawer",
+			view: pages.CalendarView{Anchor: month, Today: today, Grid: pages.MonthGrid(month)},
+			want: []string{
+				`id="day-editor"`, `role="dialog"`, `aria-modal="true"`, `aria-labelledby="day-editor-title"`,
+				`x-show="open"`, `@keydown.escape.window="open = false"`, "md:right-0", "rounded-t-card",
+			},
+			missing: []string{"show:#day-editor:top"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Calendar(tt.view))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitDayEditor(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	cutoff := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	outfits := []service.Outfit{{ID: outfitID, Name: "Work"}}
+	planned := &service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Work", Status: service.OutfitDayPlanned}
+	worn := &service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Work", Status: service.OutfitDayWorn}
+
+	tests := []struct {
+		name        string
+		in          pages.DayEditorInput
+		want        []string
+		missing     []string
+		wantSubmits int
+	}{
+		{
+			name:        "planned past day closes the drawer on success",
+			in:          pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: planned},
+			want:        []string{`id="day-editor-title"`, "if ($event.detail.successful) open = false", "Wore it"},
+			missing:     []string{`x-data="{ open: true }"`},
+			wantSubmits: 1,
+		},
+		{
+			name:        "photo uploads on pick without a second submit button",
+			in:          pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: worn},
+			want:        []string{`hx-trigger="change"`, `name="image"`},
+			missing:     []string{">Upload</button>"},
+			wantSubmits: 1,
+		},
+		{
+			name: "no outfits links to the builder",
+			in:   pages.DayEditorInput{Day: day, WornCutoff: cutoff},
+			want: []string{"/outfits/new"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.DayEditor(tt.in))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+			assert.Equal(t, tt.wantSubmits, strings.Count(html, `type="submit"`))
 		})
 	}
 }
@@ -177,4 +271,12 @@ func TestUnitDayCell(t *testing.T) {
 			}
 		})
 	}
+}
+
+func render(t *testing.T, c templ.Component) string {
+	t.Helper()
+
+	var buf bytes.Buffer
+	require.NoError(t, c.Render(t.Context(), &buf))
+	return buf.String()
 }

@@ -138,6 +138,24 @@ func (q *Queries) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Ite
 	return items, nil
 }
 
+const getOutfitWearStats = `-- name: GetOutfitWearStats :one
+SELECT COUNT(*)::int AS worn_count, MAX(worn_on)::date AS last_worn
+FROM outfit_days
+WHERE outfit_id = $1 AND status = 'worn'
+`
+
+type GetOutfitWearStatsRow struct {
+	WornCount int32       `json:"worn_count"`
+	LastWorn  pgtype.Date `json:"last_worn"`
+}
+
+func (q *Queries) GetOutfitWearStats(ctx context.Context, outfitID uuid.UUID) (GetOutfitWearStatsRow, error) {
+	row := q.db.QueryRow(ctx, getOutfitWearStats, outfitID)
+	var i GetOutfitWearStatsRow
+	err := row.Scan(&i.WornCount, &i.LastWorn)
+	return i, err
+}
+
 const listOutfits = `-- name: ListOutfits :many
 SELECT id, user_id, name, description, created_at, updated_at, occasion FROM outfits
 WHERE $1::text IS NULL OR occasion = $1::text

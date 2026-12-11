@@ -2,13 +2,14 @@ package pages
 
 import (
 	"fmt"
+	"time"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ OutfitDetail(outfit service.Outfit) {
+templ OutfitDetail(outfit service.Outfit, today time.Time) {
 	@layouts.Base(outfit.Name, "outfits") {
 		<div>
 			<div class="mb-6 flex items-center gap-4">
@@ -20,9 +21,16 @@ templ OutfitDetail(outfit service.Outfit) {
 			<div class="grid gap-6 md:grid-cols-2">
 				<div>
 					@outfitSummary(outfit)
+					@outfitWorn(outfit)
 					<div class="mt-4 flex gap-3">
-						<button class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
-							Wear Today
+						<button
+							type="button"
+							hx-put={ dayURL(today, "", false) }
+							hx-vals={ templ.JSONString(map[string]string{"outfit_id": outfit.ID.String()}) }
+							hx-swap="none"
+							class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+						>
+							Wear today
 						</button>
 						<a
 							href={ templ.SafeURL(fmt.Sprintf("/outfits/%s/edit", outfit.ID.String())) }
@@ -44,6 +52,31 @@ templ OutfitDetail(outfit service.Outfit) {
 			@OutfitPhotos(outfit)
 			@outfitSharePanel(outfit)
 		</div>
+	}
+}
+
+templ outfitWorn(outfit service.Outfit) {
+	<p
+		id="outfit-worn"
+		hx-get={ fmt.Sprintf("/outfits/%s", outfit.ID) }
+		hx-select="#outfit-worn"
+		hx-swap="outerHTML"
+		hx-trigger="calendar-day-changed from:body"
+		hx-disinherit="*"
+		class="text-muted mt-3 text-sm font-medium"
+	>
+		{ wornLine(outfit) }
+	</p>
+}
+
+func wornLine(outfit service.Outfit) string {
+	switch outfit.WornCount {
+	case 0:
+		return "Never worn"
+	case 1:
+		return fmt.Sprintf("Worn once · last %s", outfit.LastWorn.Format("2 Jan"))
+	default:
+		return fmt.Sprintf("Worn %d times · last %s", outfit.WornCount, outfit.LastWorn.Format("2 Jan"))
 	}
 }
 

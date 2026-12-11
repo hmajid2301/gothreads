@@ -77,6 +77,7 @@ type OutfitStore interface {
 	UpdateOutfit(ctx context.Context, params UpdateOutfitParams) (Outfit, error)
 	AddItemToOutfit(ctx context.Context, params AddItemToOutfitParams) error
 	GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error)
+	GetOutfitWearStats(ctx context.Context, outfitID uuid.UUID) (int, time.Time, error)
 	CreateOutfitPhoto(ctx context.Context, params CreateOutfitPhotoParams) (OutfitPhoto, error)
 	ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]OutfitPhoto, error)
 	DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) (string, error)
@@ -148,6 +149,8 @@ type Outfit struct {
 	Items       []Item
 	Photos      []OutfitPhoto
 	CreatedAt   time.Time
+	WornCount   int
+	LastWorn    time.Time
 }
 
 type OutfitPhoto struct {
@@ -287,6 +290,10 @@ func (s *OutfitService) GetOutfit(ctx context.Context, outfitID uuid.UUID) (Outf
 	photos, err := s.store.ListOutfitPhotos(ctx, outfit.ID)
 	if err != nil {
 		return Outfit{}, fmt.Errorf("get outfit photos: %w", err)
+	}
+	outfit.WornCount, outfit.LastWorn, err = s.store.GetOutfitWearStats(ctx, outfit.ID)
+	if err != nil {
+		return Outfit{}, fmt.Errorf("failed to get outfit wear stats: %w", err)
 	}
 	outfit.Items = items
 	outfit.Cover = cover

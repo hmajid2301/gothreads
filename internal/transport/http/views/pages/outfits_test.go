@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -76,10 +77,50 @@ func TestUnitOutfitDetailHeader(t *testing.T) {
 		},
 	}
 
-	html := render(t, pages.OutfitDetail(outfit))
+	html := render(t, pages.OutfitDetail(outfit, time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)))
 	_, body, ok := strings.Cut(html, "<main")
 	require.True(t, ok)
 	assert.Equal(t, 1, strings.Count(body, "Cold Morning Walk"))
 	assert.Contains(t, body, "2× Accessories")
 	assert.Contains(t, body, "grid-cols-2")
+}
+
+func TestUnitOutfitDetailWear(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	outfitID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name   string
+		outfit service.Outfit
+		want   string
+	}{
+		{name: "worn several times", outfit: service.Outfit{WornCount: 3, LastWorn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}, want: "Worn 3 times · last 1 Dec"},
+		{name: "worn once", outfit: service.Outfit{WornCount: 1, LastWorn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)}, want: "Worn once · last 20 Nov"},
+		{name: "never worn", outfit: service.Outfit{}, want: "Never worn"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			tt.outfit.ID = outfitID
+			tt.outfit.Name = "Walk"
+			html := render(t, pages.OutfitDetail(tt.outfit, today))
+			for _, s := range []string{
+				tt.want,
+				`id="outfit-worn"`,
+				`hx-trigger="calendar-day-changed from:body"`,
+				`hx-select="#outfit-worn"`,
+				`hx-disinherit="*"`,
+				`hx-put="/calendar/days/2026-12-11"`,
+				fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;}"`, outfitID),
+				`hx-swap="none"`,
+				"Wear today",
+			} {
+				assert.Contains(t, html, s)
+			}
+		})
+	}
 }

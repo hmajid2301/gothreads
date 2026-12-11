@@ -224,20 +224,29 @@ templ wardrobeFilters(view WardrobeView) {
 		hx-select-oob="#wardrobe-count"
 		hx-push-url="true"
 		hx-ext="ignore:json-enc"
+		hx-sync="this:replace"
 		class="mb-6 flex flex-col gap-3"
 	>
 		if view.ShowArchived {
 			<input name="archived" value="1" type="hidden"/>
 		}
 		<div class="flex flex-wrap items-center gap-3">
-			<input
-				type="search"
-				name="q"
-				value={ view.Filter.Query }
-				placeholder="Search name, brand, notes…"
-				aria-label="Search wardrobe"
-				class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-48 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-			/>
+			<div class="relative min-w-48 flex-1" x-data @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
+				<input
+					type="search"
+					name="q"
+					x-ref="q"
+					value={ view.Filter.Query }
+					placeholder="Search name, brand, colour, material…"
+					aria-label="Search wardrobe"
+					aria-keyshortcuts="/"
+					autocomplete="off"
+					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 py-2.5 pr-10 pl-3.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+				/>
+				<span class="htmx-indicator absolute top-1/2 right-3 -translate-y-1/2" aria-hidden="true">
+					<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+				</span>
+			</div>
 			@facetSelect("brand", "Any brand", view.FilterValues.Brands, view.Filter.Brand)
 			@facetSelect("color", "Any colour", view.FilterValues.Colors, view.Filter.Color)
 			@facetSelect("size", "Any size", view.FilterValues.Sizes, view.Filter.Size)

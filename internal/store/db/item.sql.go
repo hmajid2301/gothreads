@@ -274,14 +274,28 @@ SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.s
 FROM items i
 JOIN users u ON u.id = i.user_id,
 LATERAL (
+    SELECT item_search_document(i) AS document, item_search_text(i) AS haystack
+) s,
+LATERAL (
     SELECT
-        setweight(to_tsvector('english', i.name), 'A')
-        || setweight(to_tsvector('english', coalesce(i.brand, '')), 'B')
-        || setweight(to_tsvector('english', coalesce(i.description, '')), 'C') AS document,
-        to_tsquery('english', coalesce($1::text, '')) AS query
-) s
+        count(*) FILTER (WHERE NOT m.matched) AS misses,
+        coalesce(sum(m.score), 0) AS score
+    FROM unnest($1::text[]) AS t(term),
+    LATERAL (
+        SELECT to_tsquery('english', t.term || ':*') AS tsq
+    ) q,
+    LATERAL (
+        SELECT
+            numnode(q.tsq) = 0
+            OR s.document @@ q.tsq
+            OR strpos(s.haystack, t.term) > 0
+            OR (char_length(t.term) >= 4 AND word_similarity(t.term, s.haystack) >= 0.45) AS matched,
+            CASE WHEN numnode(q.tsq) = 0 THEN 0 ELSE ts_rank(s.document, q.tsq) END
+            + CASE WHEN char_length(t.term) >= 4 THEN word_similarity(t.term, s.haystack) * 0.1 ELSE 0 END AS score
+    ) m
+) hit
 WHERE (i.archived_at IS NOT NULL) = $2::boolean
-  AND (numnode(s.query) = 0 OR s.document @@ s.query)
+  AND hit.misses = 0
   AND ($3::text IS NULL OR i.category = $3)
   AND ($4::text IS NULL OR lower(i.brand) = lower($4))
   AND ($5::text IS NULL OR lower(i.color) = lower($5))
@@ -289,17 +303,17 @@ WHERE (i.archived_at IS NOT NULL) = $2::boolean
   AND ($7::text IS NULL OR EXISTS (
     SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower($7)
   ))
-ORDER BY ts_rank(s.document, s.query) DESC, i.created_at DESC
+ORDER BY hit.score DESC, i.created_at DESC
 `
 
 type SearchItemsParams struct {
-	Query    *string `json:"query"`
-	Archived bool    `json:"archived"`
-	Category *string `json:"category"`
-	Brand    *string `json:"brand"`
-	Color    *string `json:"color"`
-	Size     *string `json:"size"`
-	Material *string `json:"material"`
+	Terms    []string `json:"terms"`
+	Archived bool     `json:"archived"`
+	Category *string  `json:"category"`
+	Brand    *string  `json:"brand"`
+	Color    *string  `json:"color"`
+	Size     *string  `json:"size"`
+	Material *string  `json:"material"`
 }
 
 type SearchItemsRow struct {
@@ -309,7 +323,7 @@ type SearchItemsRow struct {
 
 func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]SearchItemsRow, error) {
 	rows, err := q.db.Query(ctx, searchItems,
-		arg.Query,
+		arg.Terms,
 		arg.Archived,
 		arg.Category,
 		arg.Brand,

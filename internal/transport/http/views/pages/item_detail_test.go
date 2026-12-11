@@ -93,12 +93,12 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 		},
 		{
 			name:    "outfit dims archived item",
-			page:    pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{archived}}),
+			page:    pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{archived}}, time.Time{}),
 			want:    []string{"hover:-translate-y-0.5 opacity-50", "Archived"},
 		},
 		{
 			name:    "outfit shows active item normally",
-			page:    pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{active}}),
+			page:    pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{active}}, time.Time{}),
 			missing: []string{"hover:-translate-y-0.5 opacity-50", "Archived"},
 		},
 	}

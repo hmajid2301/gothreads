@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -11,6 +12,50 @@ import (
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 )
+
+func TestIntegrationOutfitStore_WearStats(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	outfits := store.NewOutfitStore(db.New(env.pool))
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	shirt := createItem(t, ctx, env.items, userID)
+	work := createOutfitWith(t, ctx, outfits, userID, "Work", shirt.ID)
+	gym := createOutfitWith(t, ctx, outfits, userID, "Gym", shirt.ID)
+	never := createOutfitWith(t, ctx, outfits, userID, "Never", shirt.ID)
+
+	first := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	last := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	_, err := env.wear.SetOutfitDay(ctx, worn(first, work.ID))
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDay(ctx, worn(last, work.ID))
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: last.AddDate(0, 0, 5), OutfitID: work.ID, Status: service.OutfitDayPlanned})
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDay(ctx, worn(first.AddDate(0, 0, 1), gym.ID))
+	require.NoError(t, err)
+
+	tests := []struct {
+		name      string
+		outfitID  uuid.UUID
+		wantCount int
+		wantLast  time.Time
+	}{
+		{name: "planned days do not count", outfitID: work.ID, wantCount: 2, wantLast: last},
+		{name: "one wear", outfitID: gym.ID, wantCount: 1, wantLast: first.AddDate(0, 0, 1)},
+		{name: "never worn", outfitID: never.ID},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			count, lastWorn, err := outfits.GetOutfitWearStats(ctx, tt.outfitID)
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantCount, count)
+			assert.True(t, tt.wantLast.Equal(lastWorn), "last worn %s, want %s", lastWorn, tt.wantLast)
+		})
+	}
+}
 
 func TestIntegrationOutfitStore_Occasion(t *testing.T) {
 	t.Parallel()

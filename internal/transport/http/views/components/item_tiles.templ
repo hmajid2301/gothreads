@@ -1,0 +1,65 @@
+package components
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
+
+type CategoryCount struct {
+	Category string
+	N        int
+}
+
+func CategoryCounts(items []service.Item) []CategoryCount {
+	var out []CategoryCount
+	index := map[string]int{}
+	for _, item := range items {
+		if i, ok := index[item.Category]; ok {
+			out[i].N++
+			continue
+		}
+		index[item.Category] = len(out)
+		out = append(out, CategoryCount{Category: item.Category, N: 1})
+	}
+	return out
+}
+
+func tileItems(items []service.Item) ([]service.Item, int) {
+	if len(items) <= 4 {
+		return items, 0
+	}
+	return items[:3], len(items) - 3
+}
+
+templ ItemTiles(items []service.Item, class string) {
+	{{ tiles, hidden := tileItems(items) }}
+	<span class={ class }>
+		for _, item := range tiles {
+			@itemTile(item)
+		}
+		if hidden > 0 {
+			<span class="text-ink bg-highlight border-border flex aspect-square items-center justify-center rounded-lg border-2 text-xs font-bold">{ fmt.Sprintf("+%d", hidden) }</span>
+		}
+	</span>
+}
+
+templ itemTile(item service.Item) {
+	if item.ImageURL != "" {
+		<img src={ item.ImageURL } alt={ item.Name } class="border-border bg-card aspect-square w-full rounded-lg border-2 object-cover dark:brightness-90"/>
+	} else {
+		<span class="border-border bg-card flex aspect-square w-full items-center justify-center rounded-lg border-2 text-base">{ CategoryEmoji(item.Category) }</span>
+	}
+}
+
+templ ChipCategoryCount(c CategoryCount) {
+	<span
+		class={ "inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", categoryChipClasses(c.Category) }
+	>
+		if c.N > 1 {
+			{ fmt.Sprintf("%d× %s", c.N, c.Category) }
+		} else {
+			{ c.Category }
+		}
+	</span>
+}

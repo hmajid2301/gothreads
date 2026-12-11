@@ -34,6 +34,7 @@ type ProductLinkPreview struct {
 type CreateItemFromLinkInput struct {
 	SourceURL  string
 	ImageURL   string
+	ImageData  []byte
 	Name       string
 	Description string
 	Category   string

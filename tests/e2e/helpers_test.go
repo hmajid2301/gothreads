@@ -85,7 +85,10 @@ func dumpPageDebug(t *testing.T, page playwright.Page, dir, name string) {
 func interactiveLogin(t *testing.T, page playwright.Page, email string) {
 	t.Helper()
 
-	gotoAndWait(t, page, webappURL)
+	_, err := page.Goto(webappURL, playwright.PageGotoOptions{
+		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
+	})
+	require.NoError(t, err)
 
 	signIn := page.Locator("a[href='/auth/login']")
 	require.NoError(t, expect.Locator(signIn).ToBeVisible())
@@ -101,7 +104,7 @@ func interactiveLogin(t *testing.T, page playwright.Page, email string) {
 	claimsInput := page.Locator("textarea[name='claims']")
 	require.NoError(t, expect.Locator(claimsInput).ToBeVisible())
 
-	_, err := page.Evaluate(`(args) => {
+	_, err = page.Evaluate(`(args) => {
 		const input = document.querySelector("input[name='username']");
 		if (!input) {
 			throw new Error("username input not found");

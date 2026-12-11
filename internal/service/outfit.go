@@ -24,7 +24,7 @@ var (
 
 const nameOutfitTimeout = 10 * time.Second
 
-var nameCategoryOrder = []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories"}
+var NameCategoryOrder = []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories"}
 
 var Occasions = []string{"Casual", "Business Casual", "Date Night", "Formal", "Athletic", "Weekend", "Travel"}
 
@@ -77,6 +77,7 @@ type OutfitStore interface {
 	UpdateOutfit(ctx context.Context, params UpdateOutfitParams) (Outfit, error)
 	AddItemToOutfit(ctx context.Context, params AddItemToOutfitParams) error
 	GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error)
+	GetOutfitWearStats(ctx context.Context, outfitID uuid.UUID) (int, time.Time, error)
 	CreateOutfitPhoto(ctx context.Context, params CreateOutfitPhotoParams) (OutfitPhoto, error)
 	ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]OutfitPhoto, error)
 	DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) (string, error)
@@ -148,6 +149,8 @@ type Outfit struct {
 	Items       []Item
 	Photos      []OutfitPhoto
 	CreatedAt   time.Time
+	WornCount   int
+	LastWorn    time.Time
 }
 
 type OutfitPhoto struct {
@@ -169,11 +172,9 @@ type CreateOutfitInput struct {
 }
 
 func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
-	if input.Name == "" {
-		return Outfit{}, ErrInvalidOutfit
-	}
-	if len(input.ItemIDs) == 0 {
-		return Outfit{}, ErrInvalidOutfit
+	input, err := s.withDefaultName(ctx, input)
+	if err != nil {
+		return Outfit{}, err
 	}
 
 	outfit, err := s.store.CreateOutfit(ctx, CreateOutfitParams{
@@ -206,8 +207,9 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 }
 
 func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
-	if input.Name == "" || len(input.ItemIDs) == 0 {
-		return Outfit{}, ErrInvalidOutfit
+	input, err := s.withDefaultName(ctx, input)
+	if err != nil {
+		return Outfit{}, err
 	}
 
 	positions := make([]int32, len(input.ItemIDs))
@@ -287,6 +289,10 @@ func (s *OutfitService) GetOutfit(ctx context.Context, outfitID uuid.UUID) (Outf
 	photos, err := s.store.ListOutfitPhotos(ctx, outfit.ID)
 	if err != nil {
 		return Outfit{}, fmt.Errorf("get outfit photos: %w", err)
+	}
+	outfit.WornCount, outfit.LastWorn, err = s.store.GetOutfitWearStats(ctx, outfit.ID)
+	if err != nil {
+		return Outfit{}, fmt.Errorf("failed to get outfit wear stats: %w", err)
 	}
 	outfit.Items = items
 	outfit.Cover = cover
@@ -451,12 +457,31 @@ func (s *OutfitService) WithNamer(namer OutfitNamer) *OutfitService {
 	return s
 }
 
+func (s *OutfitService) withDefaultName(ctx context.Context, input CreateOutfitInput) (CreateOutfitInput, error) {
+	if len(input.ItemIDs) == 0 {
+		return input, ErrInvalidOutfit
+	}
+	input.Name = strings.TrimSpace(input.Name)
+	if input.Name != "" {
+		return input, nil
+	}
+	items, err := s.itemLister.ListItemsByID(ctx, input.ItemIDs)
+	if err != nil {
+		return input, fmt.Errorf("failed to list items for default name: %w", err)
+	}
+	input.Name = DefaultOutfitName(items)
+	if input.Name == "" {
+		return input, ErrInvalidOutfit
+	}
+	return input, nil
+}
+
 func DefaultOutfitName(items []Item) string {
 	rank := func(item Item) int {
-		if i := slices.Index(nameCategoryOrder, item.Category); i >= 0 {
+		if i := slices.Index(NameCategoryOrder, item.Category); i >= 0 {
 			return i
 		}
-		return len(nameCategoryOrder)
+		return len(NameCategoryOrder)
 	}
 	sorted := slices.Clone(items)
 	slices.SortStableFunc(sorted, func(a, b Item) int { return cmp.Compare(rank(a), rank(b)) })

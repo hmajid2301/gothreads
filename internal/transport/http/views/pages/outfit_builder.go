@@ -101,3 +101,33 @@ func builderCategories(items []service.Item) []string {
 	}
 	return out
 }
+
+type builderSlotRows struct {
+	Body [][]string
+	Side []string
+}
+
+var builderBodyRows = [][]string{{"Outerwear", "Tops", "Dresses"}, {"Bottoms"}, {"Shoes"}}
+
+func builderSlots(items []service.Item) builderSlotRows {
+	present := map[string]bool{}
+	for _, item := range items {
+		present[item.Category] = true
+	}
+	var rows builderSlotRows
+	for _, row := range builderBodyRows {
+		var kept []string
+		for _, c := range row {
+			if present[c] {
+				kept = append(kept, c)
+			}
+		}
+		if len(kept) > 0 {
+			rows.Body = append(rows.Body, kept)
+		}
+	}
+	if present["Accessories"] {
+		rows.Side = []string{"Accessories"}
+	}
+	return rows
+}

@@ -34,8 +34,8 @@ func TestUnitMobileLayoutDoesNotOverflow(t *testing.T) {
 			name: "outfit builder columns can shrink",
 			page: pages.OutfitBuilder(items, nil),
 			want: []*regexp.Regexp{
-				regexp.MustCompile(`<div class="[^"]*\bmin-w-0\b[^"]*\blg:col-span-2\b`),
-				regexp.MustCompile(`<div class="[^"]*\bmin-w-0\b[^"]*\blg:col-span-3\b`),
+				regexp.MustCompile(`<div class="[^"]*\bmin-w-0\b[^"]*\blg:sticky\b`),
+				regexp.MustCompile(`<div class="min-w-0"><div class="[^"]*\bflex-col\b`),
 			},
 		},
 	}

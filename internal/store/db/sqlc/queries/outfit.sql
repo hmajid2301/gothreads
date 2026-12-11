@@ -39,3 +39,8 @@ WITH updated AS (
     ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = EXCLUDED.position
 )
 SELECT * FROM updated;
+
+-- name: GetOutfitWearStats :one
+SELECT COUNT(*)::int AS worn_count, MAX(worn_on)::date AS last_worn
+FROM outfit_days
+WHERE outfit_id = @outfit_id AND status = 'worn';

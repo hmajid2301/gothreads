@@ -232,7 +232,7 @@ func (h *OutfitHandler) GetOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.OutfitDetail(outfit)).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitDetail(outfit, todayUTC())).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) DeleteOutfit(w http.ResponseWriter, r *http.Request) {

@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
@@ -134,4 +136,12 @@ func (s *OutfitStore) GetOutfitCover(ctx context.Context, outfitID uuid.UUID) (s
 		return "", err
 	}
 	return imageURL, nil
+}
+
+func (s *OutfitStore) GetOutfitWearStats(ctx context.Context, outfitID uuid.UUID) (int, time.Time, error) {
+	row, err := s.queries.GetOutfitWearStats(ctx, outfitID)
+	if err != nil {
+		return 0, time.Time{}, fmt.Errorf("failed to get outfit wear stats: %w", err)
+	}
+	return int(row.WornCount), row.LastWorn.Time, nil
 }

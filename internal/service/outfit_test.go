@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"time"
 	"errors"
 	"log/slog"
 	"os"
@@ -267,12 +268,16 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 
 		store.EXPECT().GetOutfitCover(mock.Anything, outfitID).Return("", nil)
 		store.EXPECT().ListOutfitPhotos(mock.Anything, outfitID).Return([]service.OutfitPhoto(nil), nil)
+		lastWorn := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+		store.EXPECT().GetOutfitWearStats(mock.Anything, outfitID).Return(3, lastWorn, nil)
 
 		result, err := svc.GetOutfit(ctx, outfitID)
 
 		require.NoError(t, err)
 		assert.Equal(t, "Date Night", result.Name)
 		assert.Len(t, result.Items, 1)
+		assert.Equal(t, 3, result.WornCount)
+		assert.Equal(t, lastWorn, result.LastWorn)
 	})
 
 	t.Run("should return not found", func(t *testing.T) {

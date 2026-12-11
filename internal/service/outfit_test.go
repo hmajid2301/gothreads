@@ -66,19 +66,6 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 		assert.Len(t, result.Items, 1)
 	})
 
-	t.Run("should return error when name is empty", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := t.Context()
-		svc, _, _, _, _ := newTestOutfitService(t)
-
-		_, err := svc.CreateOutfit(ctx, uuid.Must(uuid.NewV7()), service.CreateOutfitInput{
-			Name:    "",
-			ItemIDs: []uuid.UUID{uuid.Must(uuid.NewV7())},
-		})
-
-		assert.ErrorIs(t, err, service.ErrInvalidOutfit)
-	})
 
 	t.Run("should return error when no items", func(t *testing.T) {
 		t.Parallel()
@@ -198,12 +185,6 @@ func TestUnitOutfitService_UpdateOutfit(t *testing.T) {
 			wantItems: 1,
 		},
 		{
-			name:    "empty name",
-			input:   service.CreateOutfitInput{ItemIDs: []uuid.UUID{itemID}},
-			setup:   func(*mocks.MockOutfitStore) {},
-			wantErr: service.ErrInvalidOutfit,
-		},
-		{
 			name:    "no items",
 			input:   service.CreateOutfitInput{Name: "Office"},
 			setup:   func(*mocks.MockOutfitStore) {},
@@ -242,6 +223,75 @@ func TestUnitOutfitService_UpdateOutfit(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Len(t, got.Items, tt.wantItems)
+		})
+	}
+}
+
+func TestUnitOutfitService_DefaultNameOnSave(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}
+	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Coat", Category: "Outerwear"}
+	ids := []uuid.UUID{tee.ID, coat.ID}
+
+	tests := []struct {
+		name     string
+		input    service.CreateOutfitInput
+		listed   []service.Item
+		wantName string
+		wantErr  error
+	}{
+		{name: "empty name uses the first two items by category", input: service.CreateOutfitInput{ItemIDs: ids}, listed: []service.Item{tee, coat}, wantName: "Coat + Tee"},
+		{name: "blank name is treated as empty", input: service.CreateOutfitInput{Name: "   ", ItemIDs: ids}, listed: []service.Item{tee, coat}, wantName: "Coat + Tee"},
+		{name: "no items found is invalid", input: service.CreateOutfitInput{ItemIDs: ids}, listed: nil, wantErr: service.ErrInvalidOutfit},
+		{name: "given name is kept", input: service.CreateOutfitInput{Name: "Office", ItemIDs: ids}, wantName: "Office"},
+	}
+
+	for _, tt := range tests {
+		t.Run("create/"+tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, items, _, _ := newTestOutfitService(t)
+			if tt.input.Name == "" || tt.listed != nil || tt.wantErr != nil {
+				items.EXPECT().ListItemsByID(mock.Anything, ids).Return(tt.listed, nil).Maybe()
+			}
+			if tt.wantErr == nil {
+				store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(p service.CreateOutfitParams) bool { return p.Name == tt.wantName })).
+					Return(service.Outfit{ID: outfitID, Name: tt.wantName}, nil)
+				store.EXPECT().AddItemToOutfit(mock.Anything, mock.Anything).Return(nil)
+				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]service.Item{tee, coat}, nil)
+			}
+
+			got, err := svc.CreateOutfit(t.Context(), uuid.Must(uuid.NewV7()), tt.input)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantName, got.Name)
+		})
+
+		t.Run("update/"+tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, items, _, _ := newTestOutfitService(t)
+			if tt.input.Name == "" || tt.listed != nil || tt.wantErr != nil {
+				items.EXPECT().ListItemsByID(mock.Anything, ids).Return(tt.listed, nil).Maybe()
+			}
+			if tt.wantErr == nil {
+				store.EXPECT().UpdateOutfit(mock.Anything, mock.MatchedBy(func(p service.UpdateOutfitParams) bool { return p.Name == tt.wantName })).
+					Return(service.Outfit{ID: outfitID, Name: tt.wantName}, nil)
+				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]service.Item{tee, coat}, nil)
+			}
+
+			got, err := svc.UpdateOutfit(t.Context(), outfitID, tt.input)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantName, got.Name)
 		})
 	}
 }

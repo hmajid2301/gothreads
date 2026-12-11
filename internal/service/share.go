@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -10,9 +11,18 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"golang.org/x/crypto/bcrypt"
 )
 
-var ErrShareLinkNotFound = errors.New("share link not found")
+var (
+	ErrShareLinkNotFound   = errors.New("share link not found")
+	ErrShareOutfitNotFound = errors.New("share outfit not found")
+)
+
+const (
+	MinSharePasswordLength = 4
+	MaxSharePasswordLength = 72
+)
 
 type ShareExpiry string
 
@@ -23,10 +33,13 @@ const (
 )
 
 type ShareLink struct {
-	ID        uuid.UUID
-	Label     string
-	ExpiresAt *time.Time
-	CreatedAt time.Time
+	ID          uuid.UUID
+	Label       string
+	ExpiresAt   *time.Time
+	CreatedAt   time.Time
+	OutfitID    *uuid.UUID
+	OutfitName  string
+	HasPassword bool
 }
 
 func (l ShareLink) Expired(now time.Time) bool {
@@ -34,16 +47,20 @@ func (l ShareLink) Expired(now time.Time) bool {
 }
 
 type CreateShareLinkParams struct {
-	UserID    uuid.UUID
-	TokenHash []byte
-	Label     string
-	ExpiresAt *time.Time
+	UserID       uuid.UUID
+	TokenHash    []byte
+	Label        string
+	ExpiresAt    *time.Time
+	OutfitID     *uuid.UUID
+	PasswordHash []byte
 }
 
 type CreateShareLinkInput struct {
-	UserID uuid.UUID
-	Label  string
-	Expiry ShareExpiry
+	UserID   uuid.UUID
+	Label    string
+	Expiry   ShareExpiry
+	OutfitID *uuid.UUID
+	Password string
 }
 
 type ShareStore interface {
@@ -54,8 +71,28 @@ type ShareStore interface {
 }
 
 type ShareOwner struct {
-	ID   uuid.UUID
-	Name string
+	ID           uuid.UUID
+	Name         string
+	OutfitID     *uuid.UUID
+	PasswordHash []byte
+}
+
+func (o ShareOwner) PasswordProtected() bool { return len(o.PasswordHash) > 0 }
+
+func (o ShareOwner) CheckPassword(password string) bool {
+	return o.PasswordProtected() && bcrypt.CompareHashAndPassword(o.PasswordHash, []byte(password)) == nil
+}
+
+// UnlockProof binds the unlock cookie to this token and password hash, so it
+// cannot be forged without the hash and dies when the link is revoked.
+func (o ShareOwner) UnlockProof(token string) string {
+	mac := hmac.New(sha256.New, o.PasswordHash)
+	mac.Write([]byte(token))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func (o ShareOwner) ValidUnlockProof(token, proof string) bool {
+	return o.PasswordProtected() && hmac.Equal([]byte(o.UnlockProof(token)), []byte(proof))
 }
 
 type ShareService struct {
@@ -72,6 +109,14 @@ func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLin
 		return ShareLink{}, "", err
 	}
 
+	var passwordHash []byte
+	if input.Password != "" {
+		passwordHash, err = bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
+		if err != nil {
+			return ShareLink{}, "", fmt.Errorf("failed to hash share password: %w", err)
+		}
+	}
+
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return ShareLink{}, "", fmt.Errorf("failed to generate share token: %w", err)
@@ -81,10 +126,15 @@ func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLin
 	link, err := s.store.CreateShareLink(ctx, CreateShareLinkParams{
 		UserID:    input.UserID,
 		TokenHash: HashShareToken(token),
-		Label:     input.Label,
-		ExpiresAt: expiresAt,
+		Label:        input.Label,
+		ExpiresAt:    expiresAt,
+		OutfitID:     input.OutfitID,
+		PasswordHash: passwordHash,
 	})
 	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return ShareLink{}, "", ErrShareOutfitNotFound
+		}
 		return ShareLink{}, "", fmt.Errorf("failed to create share link: %w", err)
 	}
 	return link, token, nil

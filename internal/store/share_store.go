@@ -25,15 +25,24 @@ func (s *ShareStore) CreateShareLink(ctx context.Context, params service.CreateS
 		expiresAt = pgtype.Timestamptz{Time: *params.ExpiresAt, Valid: true}
 	}
 	row, err := s.queries.CreateShareLink(ctx, db.CreateShareLinkParams{
-		UserID:    params.UserID,
-		TokenHash: params.TokenHash,
-		Label:     firstNonEmptyPtr(params.Label),
-		ExpiresAt: expiresAt,
+		UserID:       params.UserID,
+		TokenHash:    params.TokenHash,
+		Label:        firstNonEmptyPtr(params.Label),
+		ExpiresAt:    expiresAt,
+		OutfitID:     nullUUID(params.OutfitID),
+		PasswordHash: params.PasswordHash,
 	})
 	if err != nil {
-		return service.ShareLink{}, fmt.Errorf("failed to create share link: %w", err)
+		return service.ShareLink{}, fmt.Errorf("failed to create share link: %w", mapNotFound(err))
 	}
-	return toShareLink(row), nil
+	outfitName := ""
+	if row.OutfitID.Valid {
+		outfitName, err = s.queries.GetOutfitName(ctx, row.OutfitID.UUID)
+		if err != nil {
+			return service.ShareLink{}, fmt.Errorf("failed to get shared outfit name: %w", err)
+		}
+	}
+	return toShareLink(row, outfitName), nil
 }
 
 func (s *ShareStore) ListShareLinks(ctx context.Context) ([]service.ShareLink, error) {
@@ -43,7 +52,7 @@ func (s *ShareStore) ListShareLinks(ctx context.Context) ([]service.ShareLink, e
 	}
 	links := make([]service.ShareLink, len(rows))
 	for i, r := range rows {
-		links[i] = toShareLink(r)
+		links[i] = toShareLink(r.ShareLink, ptrToString(r.OutfitName))
 	}
 	return links, nil
 }
@@ -64,17 +73,34 @@ func (s *ShareStore) GetShareOwner(ctx context.Context) (service.ShareOwner, err
 	if err != nil {
 		return service.ShareOwner{}, fmt.Errorf("failed to get share owner: %w", mapNotFound(err))
 	}
-	return service.ShareOwner{ID: row.ID, Name: row.Name}, nil
+	return service.ShareOwner{ID: row.ID, Name: row.Name, OutfitID: uuidPtr(row.OutfitID), PasswordHash: row.PasswordHash}, nil
 }
 
-func toShareLink(row db.ShareLink) service.ShareLink {
+func toShareLink(row db.ShareLink, outfitName string) service.ShareLink {
 	link := service.ShareLink{
-		ID:        row.ID,
-		Label:     ptrToString(row.Label),
-		CreatedAt: timeFromTimestamptz(row.CreatedAt),
+		ID:          row.ID,
+		Label:       ptrToString(row.Label),
+		CreatedAt:   timeFromTimestamptz(row.CreatedAt),
+		OutfitID:    uuidPtr(row.OutfitID),
+		OutfitName:  outfitName,
+		HasPassword: len(row.PasswordHash) > 0,
 	}
 	if row.ExpiresAt.Valid {
 		link.ExpiresAt = toPtr(row.ExpiresAt.Time)
 	}
 	return link
+}
+
+func nullUUID(id *uuid.UUID) uuid.NullUUID {
+	if id == nil {
+		return uuid.NullUUID{}
+	}
+	return uuid.NullUUID{UUID: *id, Valid: true}
+}
+
+func uuidPtr(id uuid.NullUUID) *uuid.UUID {
+	if !id.Valid {
+		return nil
+	}
+	return &id.UUID
 }

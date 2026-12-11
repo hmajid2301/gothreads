@@ -305,12 +305,14 @@ type RiverQueue struct {
 }
 
 type ShareLink struct {
-	ID        uuid.UUID          `json:"id"`
-	UserID    uuid.UUID          `json:"user_id"`
-	TokenHash []byte             `json:"token_hash"`
-	Label     *string            `json:"label"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	TokenHash    []byte             `json:"token_hash"`
+	Label        *string            `json:"label"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	OutfitID     uuid.NullUUID      `json:"outfit_id"`
+	PasswordHash []byte             `json:"password_hash"`
 }
 
 type User struct {

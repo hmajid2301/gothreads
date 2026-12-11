@@ -27,8 +27,10 @@ type ShareService interface {
 }
 
 type createShareLinkRequest struct {
-	Label  string `json:"label" validate:"max=60"`
-	Expiry string `json:"expiry" validate:"omitempty,oneof=7d 30d never"`
+	Label    string `json:"label" validate:"max=60"`
+	Expiry   string `json:"expiry" validate:"omitempty,oneof=7d 30d never"`
+	OutfitID string `json:"outfit_id" validate:"omitempty,uuid"`
+	Password string `json:"password" validate:"omitempty,min=4,max=72"`
 }
 
 type SharingHandler struct {
@@ -71,11 +73,23 @@ func (h *SharingHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var outfitID *uuid.UUID
+	if req.OutfitID != "" {
+		id := uuid.FromStringOrNil(req.OutfitID)
+		outfitID = &id
+	}
+
 	link, token, err := h.shares.CreateShareLink(ctx, service.CreateShareLinkInput{
-		UserID: user.UserID,
-		Label:  strings.TrimSpace(req.Label),
-		Expiry: service.ShareExpiry(req.Expiry),
+		UserID:   user.UserID,
+		Label:    strings.TrimSpace(req.Label),
+		Expiry:   service.ShareExpiry(req.Expiry),
+		OutfitID: outfitID,
+		Password: req.Password,
 	})
+	if errors.Is(err, service.ErrShareOutfitNotFound) {
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+		return
+	}
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to create share link", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to create link")

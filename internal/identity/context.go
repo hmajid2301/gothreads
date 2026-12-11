@@ -49,6 +49,7 @@ var shareContextKey = contextKey("identity.share")
 type Share struct {
 	Token     string
 	OwnerName string
+	OutfitID  *uuid.UUID
 }
 
 func SetShareInContext(ctx context.Context, share Share) context.Context {

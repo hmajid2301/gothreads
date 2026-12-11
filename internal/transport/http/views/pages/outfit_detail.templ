@@ -58,25 +58,24 @@ templ outfitSharePanel(outfit service.Outfit) {
 
 templ outfitSummary(outfit service.Outfit) {
 	@components.Card() {
-		<div class="mb-4">
-			<h2 class="text-text text-xl font-bold">{ outfit.Name }</h2>
-			if outfit.Occasion != "" {
-				<div class="mt-2">
+		if outfit.Occasion != "" || outfit.Description != "" {
+			<div class="mb-4">
+				if outfit.Occasion != "" {
 					@components.ChipPrimary(outfit.Occasion)
-				</div>
-			}
-			if outfit.Description != "" {
-				<p class="text-muted mt-1 text-sm">{ outfit.Description }</p>
-			}
-		</div>
+				}
+				if outfit.Description != "" {
+					<p class="text-muted mt-2 text-sm">{ outfit.Description }</p>
+				}
+			</div>
+		}
 		if len(outfit.Items) > 0 {
-			<div class="border-border bg-surface mb-4 flex justify-center rounded-xl border-2 py-6">
-				@components.FlatLayThumb(components.FlatLayInput{Items: outfit.Items, Size: components.FlatLayLarge})
+			<div class="border-border bg-surface mb-4 flex justify-center rounded-xl border-2 p-4">
+				@components.ItemTiles(outfit.Items, "grid w-56 grid-cols-2 gap-2")
 			</div>
 		}
 		<div class="mb-4 flex flex-wrap gap-2">
-			for _, item := range outfit.Items {
-				@components.ChipCategory(item.Category)
+			for _, c := range components.CategoryCounts(outfit.Items) {
+				@components.ChipCategoryCount(c)
 			}
 		</div>
 		<p class="text-muted text-xs">{ fmt.Sprintf("%d items · Created %s", len(outfit.Items), outfit.CreatedAt.Format("Jan 2, 2006")) }</p>

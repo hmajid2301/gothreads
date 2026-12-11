@@ -68,6 +68,13 @@
   --radius-card-tail: 10px;
   --radius-btn: 16px;
 
+  --grid-template-columns-builder: 22rem minmax(0, 1fr);
+  --grid-template-columns-tiles: repeat(auto-fill, minmax(9rem, 1fr));
+  --spacing-tile-xl: 4.75rem;
+  --spacing-tile-lg: 4rem;
+  --spacing-tile-md: 3.25rem;
+  --spacing-tile-sm: 2.75rem;
+
   --text-2xs: 0.65rem;
   --text-3xs: 0.6rem;
   --font-sans: "Fredoka", ui-rounded, system-ui, sans-serif;

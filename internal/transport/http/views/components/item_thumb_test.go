@@ -131,7 +131,11 @@ func TestUnitItemThumb(t *testing.T) {
 				_, afterLink, ok := strings.Cut(html, "</a>")
 				require.True(t, ok)
 				assert.Contains(t, afterLink, `hx-post="/items/item-1/wear?view=card"`)
-				assert.Contains(t, afterLink, `aria-label="Wore Blue Tee today"`)
+				assert.Contains(t, afterLink, `aria-label="Wear Blue Tee today"`)
+				assert.Contains(t, afterLink, `title="Wear it today"`)
+				assert.Contains(t, afterLink, "h-11 w-11")
+				assert.Contains(t, afterLink, "md:h-9 md:w-9")
+				assert.NotContains(t, html, "Wore Blue Tee")
 				assert.Contains(t, afterLink, "worn_on")
 			},
 		},

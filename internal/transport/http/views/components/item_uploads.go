@@ -1,0 +1,94 @@
+package components
+
+import (
+	"fmt"
+	"time"
+
+	"gothreads/internal/service"
+)
+
+const uploadDockWindow = 24 * time.Hour
+
+type uploadSummary struct {
+	Total        int
+	Active       int
+	Done         int
+	Failed       int
+	LatestUpdate int64
+}
+
+func (s uploadSummary) Headline() string {
+	switch {
+	case s.Active > 0:
+		return fmt.Sprintf("processing %d of %d", s.Active, s.Total)
+	case s.Failed > 0:
+		return fmt.Sprintf("%d done, %d failed", s.Total-s.Failed, s.Failed)
+	case s.Total == 1:
+		return "1 item ready"
+	default:
+		return fmt.Sprintf("%d items ready", s.Total)
+	}
+}
+
+func dockUploads(uploads []service.ItemUpload, now time.Time) []service.ItemUpload {
+	cutoff := now.Add(-uploadDockWindow)
+	out := make([]service.ItemUpload, 0, len(uploads))
+	for _, u := range uploads {
+		if isActiveUpload(u.Status) || u.UpdatedAt.After(cutoff) {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+func summariseUploads(uploads []service.ItemUpload) uploadSummary {
+	s := uploadSummary{Total: len(uploads)}
+	for _, u := range uploads {
+		switch {
+		case isActiveUpload(u.Status):
+			s.Active++
+		case u.Status == service.ItemUploadStatusFailed:
+			s.Failed++
+			s.Done++
+		default:
+			s.Done++
+		}
+		if ms := u.UpdatedAt.UnixMilli(); ms > s.LatestUpdate {
+			s.LatestUpdate = ms
+		}
+	}
+	return s
+}
+
+func isActiveUpload(status service.ItemUploadStatus) bool {
+	switch status {
+	case service.ItemUploadStatusPending, service.ItemUploadStatusQueued, service.ItemUploadStatusProcessing:
+		return true
+	default:
+		return false
+	}
+}
+
+func progressWidth(s uploadSummary) string {
+	if s.Total == 0 {
+		return "w-0"
+	}
+	switch pct := s.Done * 100 / s.Total; {
+	case pct >= 100:
+		return "w-full"
+	case pct >= 75:
+		return "w-3/4"
+	case pct >= 66:
+		return "w-2/3"
+	case pct >= 50:
+		return "w-1/2"
+	case pct >= 33:
+		return "w-1/3"
+	case pct >= 25:
+		return "w-1/4"
+	case pct > 0:
+		return "w-1/6"
+	default:
+		return "w-1/12"
+	}
+}

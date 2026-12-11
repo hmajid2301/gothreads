@@ -73,9 +73,9 @@ templ Calendar(view CalendarView) {
 						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, 1, 0))) } aria-label="Next month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
 					</nav>
 				}
-				<div class="grid grid-cols-7 gap-1.5 md:gap-2">
+				<div id="calendar-grid" class={ "grid gap-1.5 md:grid-cols-7 md:gap-2", templ.KV("grid-cols-7", !view.Week), templ.KV("grid-cols-1", view.Week) }>
 					for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
-						<div class="text-muted text-center text-xs font-semibold tracking-wider uppercase">{ wd }</div>
+						<div class={ "text-muted text-center text-xs font-semibold tracking-wider uppercase", templ.KV("hidden md:block", view.Week) }>{ wd }</div>
 					}
 					for _, d := range view.Grid {
 						{{ in := DayCellInput{Day: d, Today: view.Today, InMonth: view.inRange(d), Week: view.Week} }}
@@ -192,28 +192,16 @@ templ dayPreview(od *service.OutfitDay, week bool, color string) {
 	} else {
 		@dayName(od.OutfitName, color)
 		if len(od.Items) > 0 {
-			{{ tiles, hidden := monthTiles(od.Items) }}
-			<span class="mt-1 grid w-full grid-cols-2 gap-1">
-				for _, item := range tiles {
-					@dayTile(item)
-				}
-				if hidden > 0 {
-					<span class="text-ink bg-highlight border-border flex aspect-square items-center justify-center rounded-lg border-2 text-xs font-bold">{ fmt.Sprintf("+%d", hidden) }</span>
-				}
-			</span>
+			@dayTiles(od.Items, "mt-1 grid w-full grid-cols-2 gap-1")
 		}
 	}
 }
 
-templ dayContent(od *service.OutfitDay, week bool, color string) {
-	if week {
-		@dayPreview(od, week, color)
-	} else {
-		@dayCover(od)
-		<span class="hidden w-full md:block">
-			@dayPreview(od, week, color)
-		</span>
-	}
+templ dayContent(od *service.OutfitDay, color string) {
+	@dayCover(od)
+	<span class="hidden w-full md:block">
+		@dayPreview(od, false, color)
+	</span>
 }
 
 func coverImage(od *service.OutfitDay) (string, service.Item) {
@@ -240,6 +228,56 @@ templ dayCover(od *service.OutfitDay) {
 			<span class="border-border bg-card flex aspect-square w-full items-center justify-center rounded-lg border-2 text-base" aria-hidden="true">{ components.CategoryEmoji(fallback.Category) }</span>
 		}
 	</span>
+}
+
+templ dayTiles(items []service.Item, class string) {
+	{{ tiles, hidden := monthTiles(items) }}
+	<span class={ class }>
+		for _, item := range tiles {
+			@dayTile(item)
+		}
+		if hidden > 0 {
+			<span class="text-ink bg-highlight border-border flex aspect-square items-center justify-center rounded-lg border-2 text-xs font-bold">{ fmt.Sprintf("+%d", hidden) }</span>
+		}
+	</span>
+}
+
+templ weekDayRow(day, today time.Time, od *service.OutfitDay, inMonth bool) {
+	{{ planned := od != nil && od.Status == service.OutfitDayPlanned }}
+	{{ worn := od != nil && !planned }}
+	<span class="flex w-10 shrink-0 flex-col items-center md:w-auto md:items-start">
+		<span class={ "text-xs font-semibold uppercase md:hidden", templ.KV("text-ink", worn), templ.KV("text-muted", !worn) }>{ day.Format("Mon") }</span>
+		<span class={ "font-bold", templ.KV("text-ink", worn), templ.KV("text-text", planned || (od == nil && inMonth && !day.After(today))), templ.KV("text-muted", od == nil && (!inMonth || day.After(today))) }>{ day.Format("2") }</span>
+	</span>
+	if od == nil {
+		<span class="text-muted text-sm md:hidden">
+			if day.After(today) {
+				Nothing planned
+			} else {
+				Nothing logged
+			}
+		</span>
+	} else {
+		{{ color := "text-text" }}
+		if worn {
+			{{ color = "text-ink" }}
+		}
+		<span class={ color, "line-clamp-2 min-w-0 flex-1 text-sm font-semibold md:hidden" }>{ od.OutfitName }</span>
+		if od.Cover != "" {
+			<img src={ od.Cover } alt="" class="border-border bg-card aspect-square w-20 shrink-0 rounded-lg border-2 object-cover md:hidden dark:brightness-90"/>
+		} else if len(od.Items) > 0 {
+			@dayTiles(od.Items, "grid w-20 shrink-0 grid-cols-2 gap-1 md:hidden")
+		}
+		<span class="hidden w-full md:block">
+			@dayPreview(od, true, color)
+		</span>
+		if planned {
+			<span class="flex shrink-0 items-center gap-1 md:mt-auto md:w-full md:flex-wrap md:justify-between md:pt-1">
+				<span class="text-muted hidden text-xs italic md:inline">Planned</span>
+				@ForecastBadge(day, nil, false)
+			</span>
+		}
+	}
 }
 
 templ dayTile(item service.Item) {
@@ -340,7 +378,7 @@ templ DayCell(in DayCellInput) {
 			@focusout="peek = false"
 			@keydown.escape="peek = false"
 		}
-		class={ "relative", templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("min-h-32 md:min-h-40", in.Week) }
+		class={ "relative", templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("md:min-h-40", in.Week) }
 	>
 		<button
 			type="button"
@@ -349,7 +387,9 @@ templ DayCell(in DayCellInput) {
 			hx-swap="innerHTML"
 			aria-label={ "Edit " + day.Format("Monday 2 January") }
 			class={
-				"flex h-full w-full cursor-pointer flex-col items-start justify-start rounded-xl border-2 p-1.5 text-left text-xs transition-all duration-150 md:p-2",
+				"flex h-full w-full cursor-pointer rounded-xl border-2 text-left text-xs transition-all duration-150 md:p-2",
+				templ.KV("flex-col items-start justify-start p-1.5", !in.Week),
+				templ.KV("flex-row items-center gap-3 p-2.5 md:flex-col md:items-start md:justify-start md:gap-0", in.Week),
 				templ.KV("border-border bg-secondary shadow-sm", od != nil && od.Status != service.OutfitDayPlanned),
 				templ.KV("border-border bg-surface border-dashed", od != nil && od.Status == service.OutfitDayPlanned),
 				templ.KV("border-border-soft bg-card hover:border-border", od == nil),
@@ -357,18 +397,20 @@ templ DayCell(in DayCellInput) {
 				templ.KV("ring-primary ring-2", day.Equal(today)),
 			}
 		>
-			if od == nil {
+			if in.Week {
+				@weekDayRow(day, today, od, in.InMonth)
+			} else if od == nil {
 				<span class={ "font-bold", templ.KV("text-text", in.InMonth && !day.After(today)), templ.KV("text-muted", !in.InMonth || day.After(today)) }>{ day.Format("2") }</span>
 			} else if od.Status == service.OutfitDayPlanned {
 				<span class="text-text font-bold">{ day.Format("2") }</span>
-				@dayContent(od, in.Week, "text-text")
-				<span class={ "mt-auto w-full flex-wrap items-center justify-between gap-1 pt-1", templ.KV("flex", in.Week), templ.KV("hidden md:flex", !in.Week) }>
+				@dayContent(od, "text-text")
+				<span class="mt-auto hidden w-full flex-wrap items-center justify-between gap-1 pt-1 md:flex">
 					<span class="text-muted hidden text-xs italic md:inline">Planned</span>
 					@ForecastBadge(day, nil, false)
 				</span>
 			} else {
 				<span class="text-ink font-bold">{ day.Format("2") }</span>
-				@dayContent(od, in.Week, "text-ink")
+				@dayContent(od, "text-ink")
 			}
 		</button>
 		if od != nil {

@@ -103,7 +103,7 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Week", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?view=week&date=%s", month.Format(time.DateOnly))))
-	cells := page.Locator(".grid-cols-7 > div[id^='day-']")
+	cells := page.Locator("#calendar-grid > div[id^='day-']")
 	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
 
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Next week"}).Click())
@@ -120,7 +120,7 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 
 	cell := page.Locator(cellID)
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
-	require.NoError(t, expect.Locator(cell).ToHaveClass(regexp.MustCompile(`min-h-32`)))
+	require.NoError(t, expect.Locator(cell).ToHaveClass(regexp.MustCompile(`md:min-h-40`)))
 	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
 
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Month", Exact: playwright.Bool(true)}).Click())

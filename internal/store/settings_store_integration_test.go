@@ -83,6 +83,12 @@ func TestIntegrationSettingsStore_LaundryThresholds(t *testing.T) {
 	assert.Equal(t, service.LaundryThresholds{Default: 5, ByCategory: map[string]int{}}, other.Laundry, "only the current user is updated")
 
 	require.Error(t, settings.SetLaundryThresholds(ownerCtx, service.LaundryThresholds{Default: 0}), "CHECK on default")
-	require.Error(t, settings.SetLaundryThresholds(ownerCtx, service.LaundryThresholds{Default: 3, ByCategory: map[string]int{"Tops": 0}}), "CHECK on override")
+	require.Error(t, settings.SetLaundryThresholds(ownerCtx, service.LaundryThresholds{Default: 3, ByCategory: map[string]int{"Tops": -1}}), "CHECK on override")
+
+	neverWash := service.LaundryThresholds{Default: 4, ByCategory: map[string]int{"Accessories": 0}}
+	require.NoError(t, settings.SetLaundryThresholds(ownerCtx, neverWash), "zero override means never wash")
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, neverWash, got.Laundry)
 	require.ErrorIs(t, settings.SetLaundryThresholds(t.Context(), service.LaundryThresholds{Default: 7}), service.ErrNotFound, "no current user")
 }

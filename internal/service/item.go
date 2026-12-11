@@ -31,6 +31,7 @@ type ItemStore interface {
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error)
 	SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error)
+	SetItemCareAI(ctx context.Context, itemID uuid.UUID, care string) error
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
@@ -48,6 +49,10 @@ type ImageDescriber interface {
 	AnalyzeImage(ctx context.Context, imageBase64 string) (ai.AnalyzeResult, error)
 }
 
+type CareAdvisor interface {
+	SuggestCare(ctx context.Context, item ai.CareItem) ([]string, error)
+}
+
 type StyleMatcher interface {
 	FindStyleMatches(ctx context.Context, baseItem ai.ItemSummary, allItems []ai.ItemSummary, maxItems int) (ai.StyleMatchResult, error)
 }
@@ -60,6 +65,7 @@ type ItemService struct {
 	rembg    BgRemover
 	analyzer ImageDescriber
 	matcher  StyleMatcher
+	care     CareAdvisor
 	jobs     ItemJobDispatcher
 }
 
@@ -71,6 +77,7 @@ type ItemImagePipeline struct {
 type ItemAI struct {
 	Analyzer ImageDescriber
 	Matcher  StyleMatcher
+	Care     CareAdvisor
 }
 
 type NewItemServiceInput struct {
@@ -91,6 +98,7 @@ func NewItemService(input NewItemServiceInput) *ItemService {
 		rembg:    input.Images.BackgroundRemover,
 		analyzer: input.AI.Analyzer,
 		matcher:  input.AI.Matcher,
+		care:     input.AI.Care,
 		jobs:     input.Jobs,
 	}
 }
@@ -114,6 +122,7 @@ type Item struct {
 	WashingDetails string
 	AcquiredOn     *time.Time
 	LaundryThreshold *int
+	CareAI           string
 	Archived bool
 }
 

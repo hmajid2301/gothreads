@@ -86,7 +86,7 @@ func Settings(settings service.Settings) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</form></section><section aria-labelledby=\"laundry-heading\" class=\"rounded-card border-border bg-card shadow-card mt-6 border-3 p-5\"><h2 id=\"laundry-heading\" class=\"text-text mb-1 text-lg font-semibold\">Laundry</h2><p class=\"text-muted mb-4 text-sm\">How many wears before an item shows as due for a wash. Leave a category blank to use the default.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</form></section><section aria-labelledby=\"laundry-heading\" class=\"rounded-card border-border bg-card shadow-card mt-6 border-3 p-5\"><h2 id=\"laundry-heading\" class=\"text-text mb-1 text-lg font-semibold\">Laundry</h2><p class=\"text-muted mb-4 text-sm\">How many wears before an item shows as due for a wash. Leave a category blank to use the default, or set 0 for things that never need washing, like belts and watches.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -137,7 +137,7 @@ func LaundryThresholdForm(t service.LaundryThresholds) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = thresholdInput("laundry_threshold", strconv.Itoa(t.Default), "", true).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = thresholdInput("laundry_threshold", strconv.Itoa(t.Default), "", service.MinLaundryThreshold).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -163,7 +163,7 @@ func LaundryThresholdForm(t service.LaundryThresholds) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), strconv.Itoa(t.Default), false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), strconv.Itoa(t.Default), service.NeverWashThreshold).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -188,7 +188,7 @@ func LaundryThresholdForm(t service.LaundryThresholds) templ.Component {
 	})
 }
 
-func thresholdInput(name, value, placeholder string, required bool) templ.Component {
+func thresholdInput(name, value, placeholder string, minimum int) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -248,7 +248,7 @@ func thresholdInput(name, value, placeholder string, required bool) templ.Compon
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if required {
+		if minimum > service.NeverWashThreshold {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " required")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -259,9 +259,9 @@ func thresholdInput(name, value, placeholder string, required bool) templ.Compon
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var10 string
-		templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.Itoa(service.MinLaundryThreshold)).Resolve(ctx)
+		templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.Itoa(minimum)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 102, Col: 49}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/settings.templ`, Line: 102, Col: 29}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 		if templ_7745c5c3_Err != nil {

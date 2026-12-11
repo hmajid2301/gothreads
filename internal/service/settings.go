@@ -12,6 +12,7 @@ import (
 var ErrLocationNotFound = errors.New("location not found")
 
 const (
+	NeverWashThreshold  = 0
 	MinLaundryThreshold = 1
 	MaxLaundryThreshold = 30
 )

@@ -12,6 +12,7 @@ packages:
       ImageStorage:
       BgRemover:
       ImageDescriber:
+      CareAdvisor:
       OutfitStore:
       ItemLister:
       OutfitSuggester:

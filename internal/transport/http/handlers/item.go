@@ -38,6 +38,7 @@ type ItemService interface {
 	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error)
 	CloneItem(ctx context.Context, userID, itemID uuid.UUID) (service.Item, error)
+	SuggestCare(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 }
 
@@ -183,6 +184,33 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.ItemDetail(item)).ServeHTTP(w, r)
 }
 
+func (h *ItemHandler) SuggestCare(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	item, err := h.service.SuggestCare(ctx, itemID)
+	switch {
+	case errors.Is(err, service.ErrItemNotFound):
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+		return
+	case errors.Is(err, service.ErrCareUnavailable):
+		h.logger.WarnContext(ctx, "failed to suggest care", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusBadGateway, "Couldn't get care tips right now. Try again later.")
+		return
+	case err != nil:
+		h.logger.ErrorContext(ctx, "failed to suggest care", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get care tips")
+		return
+	}
+
+	templ.Handler(pages.ItemCare(item, true)).ServeHTTP(w, r)
+}
+
 func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -298,7 +326,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 
 	laundryThreshold, err := parseOptionalLaundryThreshold(reqBody.LaundryThreshold)
 	if err != nil {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Wears per wash must be between %d and %d", service.MinLaundryThreshold, service.MaxLaundryThreshold))
+		response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Wears per wash must be between %d (never wash) and %d", service.NeverWashThreshold, service.MaxLaundryThreshold))
 		return
 	}
 
@@ -564,7 +592,7 @@ func parseOptionalLaundryThreshold(value string) (*int, error) {
 		return nil, nil
 	}
 	n, err := strconv.Atoi(value)
-	if err != nil || n < service.MinLaundryThreshold || n > service.MaxLaundryThreshold {
+	if err != nil || n < service.NeverWashThreshold || n > service.MaxLaundryThreshold {
 		return nil, errInvalidLaundryThreshold
 	}
 	return &n, nil

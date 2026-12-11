@@ -179,6 +179,7 @@ type Item struct {
 	AcquiredOn       pgtype.Date        `json:"acquired_on"`
 	LaundryThreshold *int32             `json:"laundry_threshold"`
 	Materials        []byte             `json:"materials"`
+	CareAi           *string            `json:"care_ai"`
 }
 
 type ItemUpload struct {

@@ -373,6 +373,11 @@ type DayEditorInput struct {
 	Outfits    []service.Outfit
 	Current    *service.OutfitDay
 	Forecast   *service.Weather
+	Recent     []service.Outfit
+}
+
+func outfitVals(id fmt.Stringer) string {
+	return fmt.Sprintf(`{"outfit_id":%q}`, id.String())
 }
 
 templ DayEditor(in DayEditorInput) {
@@ -402,6 +407,22 @@ templ DayEditor(in DayEditorInput) {
 			<p class="text-muted mb-4 text-sm">You have no outfits yet.</p>
 			@components.ButtonLink("Build an Outfit", "/outfits/new")
 		} else {
+			if len(in.Recent) > 0 {
+				<div role="group" aria-label="Recent outfits" class="mb-4 flex flex-wrap gap-2">
+					for _, o := range in.Recent {
+						{{ pressed := current != nil && current.OutfitID == o.ID }}
+						<button
+							type="button"
+							hx-put={ dayURL(day, "", in.Week) }
+							hx-vals={ outfitVals(o.ID) }
+							hx-swap="none"
+							@htmx:after-request="if ($event.detail.successful) open = false"
+							aria-pressed={ fmt.Sprint(pressed) }
+							class="border-border bg-card text-text hover:bg-surface aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full border-2 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
+						>{ o.Name }</button>
+					}
+				</div>
+			}
 			<form
 				hx-put={ dayURL(day, "", in.Week) }
 				hx-swap="none"

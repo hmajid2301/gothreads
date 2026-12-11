@@ -36,6 +36,11 @@ const forecastWindowDays = 7
 
 const maxForecastRangeDays = 42
 
+const (
+	recentOutfitDays  = 30
+	recentOutfitLimit = 5
+)
+
 type CalendarForecaster interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 }
@@ -129,7 +134,32 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		Outfits:    outfits,
 		Current:    current,
 		Forecast:   h.dayForecast(ctx, day),
+		Recent:     h.recentOutfits(ctx),
 	})).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) recentOutfits(ctx context.Context) []service.Outfit {
+	today := h.today()
+	days, err := h.calendar.ListRange(ctx, today.AddDate(0, 0, -recentOutfitDays), today)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list recent outfit days", slog.Any("error", err))
+		return nil
+	}
+	return recentOutfits(days, recentOutfitLimit)
+}
+
+func recentOutfits(days []service.OutfitDay, limit int) []service.Outfit {
+	seen := make(map[uuid.UUID]bool, limit)
+	var out []service.Outfit
+	for i := len(days) - 1; i >= 0 && len(out) < limit; i-- {
+		d := days[i]
+		if seen[d.OutfitID] {
+			continue
+		}
+		seen[d.OutfitID] = true
+		out = append(out, service.Outfit{ID: d.OutfitID, Name: d.OutfitName})
+	}
+	return out
 }
 
 func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {

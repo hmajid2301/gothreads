@@ -162,6 +162,23 @@ func TestUnitDayEditor(t *testing.T) {
 			wantSubmits: 1,
 		},
 		{
+			name: "chips put the outfit in one tap",
+			in:   pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: worn, Recent: outfits},
+			want: []string{
+				`aria-label="Recent outfits"`,
+				`hx-put="/calendar/days/2026-12-01"`,
+				fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;}"`, outfitID),
+				`aria-pressed="true"`,
+			},
+			wantSubmits: 1,
+		},
+		{
+			name:        "no recent outfits means no chips",
+			in:          pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits},
+			missing:     []string{`aria-label="Recent outfits"`},
+			wantSubmits: 1,
+		},
+		{
 			name: "no outfits links to the builder",
 			in:   pages.DayEditorInput{Day: day, WornCutoff: cutoff},
 			want: []string{"/outfits/new"},

@@ -14,6 +14,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
@@ -31,6 +32,7 @@ type OutfitService interface {
 
 	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, occasion string) (uuid.UUID, error)
 	EnqueueRateOutfit(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) (uuid.UUID, error)
+	NameOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitName, bool, error)
 	CreateOutfitPhoto(ctx context.Context, userID, outfitID uuid.UUID, imageData []byte) (service.OutfitPhoto, error)
 	ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]service.OutfitPhoto, error)
 	DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) error
@@ -345,6 +347,54 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *OutfitHandler) NameOutfit(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	if err := r.ParseForm(); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+
+	itemIDs, ok := h.parseItemIDs(r.PostForm["item_ids"])
+	if !ok {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick some items first")
+		return
+	}
+
+	name, byAI, err := h.service.NameOutfit(ctx, itemIDs)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrNoItemsSelected):
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick some items first")
+		default:
+			h.logger.ErrorContext(ctx, "failed to name outfit", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to name outfit")
+		}
+		return
+	}
+
+	parts := []templ.Component{pages.OutfitNameInput(name.Name, true)}
+	if strings.TrimSpace(r.PostForm.Get("description")) == "" && name.Description != "" {
+		parts = append(parts, pages.OutfitDescriptionInput(name.Description, true))
+	}
+	if !byAI {
+		parts = append(parts, components.Toast("Used a simple name, AI isn't available right now", components.ToastWarning))
+	}
+	templ.Handler(templ.Join(parts...)).ServeHTTP(w, r)
+}
+
+func (h *OutfitHandler) parseItemIDs(values []string) ([]uuid.UUID, bool) {
+	req := rateOutfitRequest{ItemIDs: nonEmpty(values)}
+	if err := h.validate.Struct(req); err != nil {
+		return nil, false
+	}
+	ids := make([]uuid.UUID, len(req.ItemIDs))
+	for i, v := range req.ItemIDs {
+		ids[i] = uuid.FromStringOrNil(v)
+	}
+	return ids, true
 }
 
 type rateOutfitRequest struct {

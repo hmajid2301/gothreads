@@ -17,6 +17,7 @@ packages:
       ItemLister:
       OutfitSuggester:
       OutfitRater:
+      OutfitNamer:
       WearStore:
       CalendarStore:
       ShareStore:

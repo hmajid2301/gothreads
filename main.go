@@ -139,7 +139,8 @@ func mainLogic() error {
 	weatherService := service.NewWeatherService(logger, settingsStore, weatherClient)
 	outfitService := service.NewOutfitService(logger, outfitStore, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer).
 		WithWeather(weatherService).
-		WithPhotoStorage(s3Client)
+		WithPhotoStorage(s3Client).
+		WithNamer(aiClient)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})

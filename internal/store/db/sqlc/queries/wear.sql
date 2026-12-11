@@ -16,6 +16,11 @@ SELECT inserted.id, inserted.user_id, inserted.item_id, inserted.worn_on, insert
     bumped.wear_count, bumped.wears_since_wash, bumped.laundry_threshold, bumped.price_minor, bumped.currency
 FROM inserted, bumped;
 
+-- name: ListLastWornDates :many
+SELECT item_id, MAX(worn_on)::date AS last_worn
+FROM wear_history
+GROUP BY item_id;
+
 -- name: ListItemWearEvents :many
 SELECT id, user_id, item_id, worn_on, source, notes, created_at
 FROM wear_history

@@ -65,7 +65,7 @@ func OutfitPreview(items []service.Item, cover string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" alt=\"\" class=\"h-full w-full object-cover object-top\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" alt=\"\" class=\"h-full w-full object-cover object-top dark:brightness-90\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -127,7 +127,7 @@ func FlatLayThumb(in FlatLayInput) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var5 = []any{"border-border bg-card rounded-lg border-2 object-cover shadow-sm", flatLayTileSize(in.Size)}
+				var templ_7745c5c3_Var5 = []any{"border-border bg-card rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(in.Size)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var5...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -323,7 +323,7 @@ func flatLayTile(item service.Item, size FlatLaySize) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var14 = []any{"border-border bg-card rounded-lg border-2 object-cover shadow-sm", flatLayTileSize(size)}
+				var templ_7745c5c3_Var14 = []any{"border-border bg-card rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(size)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var14...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

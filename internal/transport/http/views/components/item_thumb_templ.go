@@ -115,7 +115,7 @@ func ItemThumb(item ItemThumbData, index int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" loading=\"lazy\" class=\"h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" loading=\"lazy\" class=\"h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 dark:brightness-90\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

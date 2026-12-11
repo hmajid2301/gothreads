@@ -127,6 +127,34 @@ func isBuiltinUtility(_ string, name string) bool {
 	return builtinNames[name] || svgStrokeAttributes[name] || builtinPatterns.MatchString(name)
 }
 
+func TestUnitDarkModeIsQuiet(t *testing.T) {
+	t.Parallel()
+
+	css := []byte(readThemeCSS(t))
+	darkBlock := regexp.MustCompile(`(?s)\[data-theme="dark"\] \{(.*?)\n\}`).FindStringSubmatch(string(css))
+	require.Len(t, darkBlock, 2)
+	templates := readTemplates(t)
+
+	tests := []struct {
+		name string
+		ok   bool
+	}{
+		{name: "dark shadow is not sherbet orange", ok: !strings.Contains(darkBlock[1], "--color-shadow: #FF9A4D")},
+		{name: "tilted cards keep one shadow colour", ok: !regexp.MustCompile(`\.card-tilt[^{]*\{\s*--color-shadow`).Match(css)},
+		{name: "dark variant follows data-theme", ok: strings.Contains(string(css), "@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));")},
+		{name: "item card photos dim in dark mode", ok: strings.Contains(templates["components/item_thumb.templ"], "dark:brightness-90")},
+		{name: "flat lay photos dim in dark mode", ok: strings.Count(templates["components/flatlay.templ"], "dark:brightness-90") >= 3},
+		{name: "item gallery photos dim in dark mode", ok: strings.Count(templates["pages/item_gallery.templ"], "dark:brightness-90") >= 3},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.True(t, tt.ok)
+		})
+	}
+}
+
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)

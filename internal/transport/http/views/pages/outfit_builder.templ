@@ -162,7 +162,7 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit) {
 									hx-include="#selected-items-list input[name='item_ids']"
 									:disabled="selectedItems.length === 0"
 									type="button"
-									class="text-ink bg-accent border-border rounded-btn inline-flex cursor-pointer items-center gap-1.5 border-3 px-3 py-1.5 text-xs font-semibold shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+									class="text-text bg-card border-border rounded-btn shadow-btn hover:bg-surface inline-flex cursor-pointer items-center gap-1.5 border-3 px-3 py-1.5 text-xs font-semibold transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
 								>
 									<span x-show="!ratingLoading">Rate This Outfit</span>
 									<span x-show="ratingLoading" x-cloak>Rating…</span>

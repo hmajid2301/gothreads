@@ -45,6 +45,11 @@ func TestUnitOutfitCard(t *testing.T) {
 			want:   []string{"#rainy", "#work"},
 		},
 		{
+			name:   "cards stretch to the row height with chips on the bottom edge",
+			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee}},
+			want:   []string{`class="group flex h-full flex-col`, `flex h-full flex-1 flex-col`, `class="mt-auto flex flex-wrap gap-1.5"`},
+		},
+		{
 			name:    "duplicate categories collapse into a count",
 			outfit:  service.Outfit{Name: "Walk", Items: []service.Item{tee, beanie, scarf}},
 			want:    []string{"2× Accessories"},

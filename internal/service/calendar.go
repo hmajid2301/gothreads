@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -108,6 +109,23 @@ func (s *CalendarService) ConfirmOutfitDay(ctx context.Context, day, today time.
 			return OutfitDay{}, ErrOutfitDayNotFound
 		}
 		return OutfitDay{}, fmt.Errorf("failed to confirm outfit day: %w", err)
+	}
+	return od, nil
+}
+
+func (s *CalendarService) SetDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (OutfitDay, error) {
+	ids := make([]uuid.UUID, 0, len(itemIDs))
+	for _, id := range itemIDs {
+		if id != uuid.Nil && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	od, err := s.store.SetOutfitDayItems(ctx, day, ids)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return OutfitDay{}, ErrOutfitDayNotFound
+		}
+		return OutfitDay{}, fmt.Errorf("failed to set day items: %w", err)
 	}
 	return od, nil
 }

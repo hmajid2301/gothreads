@@ -86,23 +86,9 @@ func (s *ProductImportService) Create(ctx context.Context, userID uuid.UUID, inp
 	}
 	input.Materials = materials
 
-	imageURL := ""
-	if input.ImageURL != "" {
-		data, _, err := s.scraper.FetchImage(ctx, input.ImageURL)
-		if err != nil {
-			return Item{}, fmt.Errorf("failed to fetch product image: %w", err)
-		}
-
-		processed, err := imageprocessing.ProcessImage(data)
-		if err != nil {
-			processed = data
-		}
-		media := imageprocessing.DetectMedia(processed)
-		key := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
-		if err := s.photos.UploadImage(ctx, userID, processed, key, media.ContentType); err != nil {
-			return Item{}, fmt.Errorf("failed to upload product image: %w", err)
-		}
-		imageURL = imageProxyURLOrEmpty(key)
+	imageURL, err := s.storeImage(ctx, userID, input)
+	if err != nil {
+		return Item{}, err
 	}
 
 	item, err := s.items.CreateItem(ctx, userID, CreateItemInput{
@@ -120,6 +106,34 @@ func (s *ProductImportService) Create(ctx context.Context, userID uuid.UUID, inp
 		return Item{}, fmt.Errorf("failed to create item: %w", err)
 	}
 	return item, nil
+}
+
+func (s *ProductImportService) storeImage(ctx context.Context, userID uuid.UUID, input CreateItemFromLinkInput) (string, error) {
+	data := input.ImageData
+	if data == nil {
+		if input.ImageURL == "" {
+			return "", nil
+		}
+		fetched, _, err := s.scraper.FetchImage(ctx, input.ImageURL)
+		if err != nil {
+			return "", fmt.Errorf("failed to fetch product image: %w", err)
+		}
+		data = fetched
+	}
+
+	processed, err := imageprocessing.ProcessImage(data)
+	if err != nil {
+		if input.ImageData != nil {
+			return "", fmt.Errorf("failed to process uploaded image: %w", err)
+		}
+		processed = data
+	}
+	media := imageprocessing.DetectMedia(processed)
+	key := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	if err := s.photos.UploadImage(ctx, userID, processed, key, media.ContentType); err != nil {
+		return "", fmt.Errorf("failed to upload product image: %w", err)
+	}
+	return imageProxyURLOrEmpty(key), nil
 }
 
 func (s *ProductImportService) ListMaterialSuggestions(ctx context.Context) ([]string, error) {

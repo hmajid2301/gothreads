@@ -126,32 +126,49 @@ templ FromLinkFailed(sourceURL, message string) {
 }
 
 templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
-	<article class="border-border bg-card shadow-card rounded-card border-3 p-5" hx-ext="ignore:json-enc" x-data={ templ.JSONString(map[string]string{"image": firstImage(d)}) }>
+	<article class="border-border bg-card shadow-card rounded-card border-3 p-5" hx-ext="ignore:json-enc" x-data={ templ.JSONString(map[string]string{"image": firstImage(d), "upload": ""}) }>
 		<p class="text-muted mb-3 truncate text-sm">{ sourceURL }</p>
-		if len(d.ImageURLs) > 0 {
-			<div class="mb-4">
+		<form
+			hx-post="/items/from-link"
+			hx-encoding="multipart/form-data"
+			hx-target="closest article"
+			hx-swap="outerHTML"
+			hx-disabled-elt="find button[type='submit']"
+			class="flex flex-col gap-4"
+		>
+			<div>
 				<p class="text-text mb-2 text-sm font-medium">Photo</p>
 				<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
 					for _, url := range d.ImageURLs {
 						<button
 							type="button"
-							@click={ "image = '" + url + "'" }
-							:class={ "image === '" + url + "' ? 'border-primary ring-2 ring-primary' : 'border-border' " }
+							@click={ "image = '" + url + "'; upload = ''; $refs.file.value = ''" }
+							:class={ "!upload && image === '" + url + "' ? 'border-primary ring-2 ring-primary' : 'border-border' " }
 							class="border-border aspect-3/4 cursor-pointer overflow-hidden rounded-xl border-2"
 						>
 							<img src={ templ.SafeURL(url) } alt="" loading="lazy" referrerpolicy="no-referrer" class="h-full w-full object-cover"/>
 						</button>
 					}
+					<label
+						:class="upload ? 'border-primary ring-2 ring-primary' : 'border-border'"
+						class="border-border bg-surface hover:bg-card focus-within:ring-primary text-muted relative flex aspect-3/4 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 border-dashed p-2 text-center text-xs font-semibold focus-within:ring-3"
+						title="Use your own photo instead"
+					>
+						<img x-show="upload" x-cloak :src="upload" alt="" class="absolute inset-0 h-full w-full object-cover"/>
+						<span x-show="!upload" class="text-lg" aria-hidden="true">＋</span>
+						<span x-show="!upload">Upload your own</span>
+						<input
+							type="file"
+							name="image"
+							accept="image/jpeg,image/png,image/webp"
+							x-ref="file"
+							@change="upload = $event.target.files.length ? URL.createObjectURL($event.target.files[0]) : ''"
+							class="sr-only"
+							aria-label="Upload your own photo"
+						/>
+					</label>
 				</div>
 			</div>
-		}
-		<form
-			hx-post="/items/from-link"
-			hx-target="closest article"
-			hx-swap="outerHTML"
-			hx-disabled-elt="find button"
-			class="flex flex-col gap-4"
-		>
 			<input type="hidden" name="source_url" value={ sourceURL }/>
 			<input type="hidden" name="image_url" :value="image"/>
 			<div class="grid grid-cols-2 gap-4">

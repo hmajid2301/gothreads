@@ -44,7 +44,7 @@ func TestUnitItemUploadDock(t *testing.T) {
 		{
 			name:    "finished uploads stop polling and offer review and clear",
 			uploads: []service.ItemUpload{done},
-			want:    []string{"Uploads · 1 item ready", "Oxford Shirt", `href="/items/` + itemID.String() + `/edit"`, "Review", `src="/images/oxford.png"`, "Clear finished uploads"},
+			want:    []string{"Uploads · 1 item ready", "Oxford Shirt", `href="/items/` + itemID.String() + `/edit"`, "Review", `src="/images/oxford.png?w=480"`, "Clear finished uploads"},
 			missing: []string{"every 2s"},
 		},
 		{

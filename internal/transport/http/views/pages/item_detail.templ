@@ -59,6 +59,9 @@ templ ItemDetail(item service.Item) {
 							<div class="mt-1 text-lg font-bold">
 								@WearCount(item.WearCount, item.Price, false)
 							</div>
+							<div class="mt-2">
+								@LaundryStatus(item.ID.String(), item.Laundry, false)
+							</div>
 						</div>
 						<div class="border-border bg-highlight text-ink rounded-2xl border-3 p-4">
 							<p class="text-xs font-semibold tracking-wider uppercase">Size</p>
@@ -66,7 +69,6 @@ templ ItemDetail(item service.Item) {
 						</div>
 						@itemExtraFacts(item, true)
 					</div>
-					@LaundryStatus(item.ID.String(), item.Laundry, false)
 					<div class="flex flex-wrap gap-3">
 						<button
 							type="button"
@@ -81,38 +83,7 @@ templ ItemDetail(item service.Item) {
 						<a href={ "/items/" + item.ID.String() + "/edit" } class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 							Edit
 						</a>
-						<button
-							hx-post={ "/items/" + item.ID.String() + "/clone" }
-							hx-swap="none"
-							class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-						>
-							Clone
-						</button>
-						if item.Archived {
-							<button
-								hx-post={ "/items/" + item.ID.String() + "/unarchive" }
-								hx-swap="none"
-								class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-							>
-								Unarchive
-							</button>
-						} else {
-							<button
-								hx-post={ "/items/" + item.ID.String() + "/archive" }
-								hx-confirm="Archive this item? It will be hidden from your wardrobe, outfit builder, suggestions and share links."
-								hx-swap="none"
-								class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-							>
-								Archive
-							</button>
-						}
-						<button
-							hx-delete={ "/items/" + item.ID.String() }
-							hx-confirm="Delete this item?"
-							class="rounded-btn border-border bg-card text-text shadow-btn hover:text-error hover:border-error hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-						>
-							Delete
-						</button>
+						@itemMoreMenu(item)
 					</div>
 					<div
 						hx-get={ "/items/" + item.ID.String() + "/wears" }
@@ -122,6 +93,35 @@ templ ItemDetail(item service.Item) {
 			</div>
 		</div>
 	}
+}
+
+templ itemMoreMenu(item service.Item) {
+	<div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+		<button
+			type="button"
+			@click="open = !open"
+			aria-label="More actions"
+			aria-haspopup="menu"
+			:aria-expanded="open.toString()"
+			class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover h-full cursor-pointer border-3 px-4 py-3 text-sm font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+		>⋯</button>
+		<div
+			x-show="open"
+			x-cloak
+			x-transition.opacity
+			role="menu"
+			aria-label="More actions"
+			class="border-border bg-card shadow-card absolute right-0 bottom-full z-30 mb-2 flex w-44 flex-col overflow-hidden rounded-2xl border-3 py-1 md:top-full md:bottom-auto md:mt-2 md:mb-0"
+		>
+			<button type="button" role="menuitem" hx-post={ "/items/" + item.ID.String() + "/clone" } hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Clone</button>
+			if item.Archived {
+				<button type="button" role="menuitem" hx-post={ "/items/" + item.ID.String() + "/unarchive" } hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Unarchive</button>
+			} else {
+				<button type="button" role="menuitem" hx-post={ "/items/" + item.ID.String() + "/archive" } hx-confirm="Archive this item? It will be hidden from your wardrobe, outfit builder, suggestions and share links." hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Archive</button>
+			}
+			<button type="button" role="menuitem" hx-delete={ "/items/" + item.ID.String() } hx-confirm="Delete this item?" @click="open = false" class="text-error hover:bg-surface border-border-soft cursor-pointer border-t-2 px-4 py-2.5 text-left text-sm font-semibold">Delete</button>
+		</div>
+	</div>
 }
 
 templ WearHistory(itemID string, events []service.WearEvent) {

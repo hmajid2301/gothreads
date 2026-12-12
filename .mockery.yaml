@@ -51,6 +51,7 @@ packages:
       ProductScraper:
       ProductImportService:
       WardrobeAnalysisService:
+      ImageStore:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:

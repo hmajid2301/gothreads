@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
 )
 
 templ OutfitPhotos(outfit service.Outfit) {
@@ -12,7 +13,7 @@ templ OutfitPhotos(outfit service.Outfit) {
 		<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
 			for _, photo := range outfit.Photos {
 				<div class="border-border bg-card shadow-card rounded-card relative border-3 p-2">
-					<img src={ photo.ImageURL } alt={ outfit.Name } class="aspect-square w-full rounded-xl object-cover"/>
+					<img src={ components.Thumb(photo.ImageURL) } alt={ outfit.Name } class="aspect-square w-full rounded-xl object-cover"/>
 					<button
 						hx-delete={ fmt.Sprintf("/outfits/%s/photos/%s", outfit.ID.String(), photo.ID.String()) }
 						hx-target="#outfit-photos"

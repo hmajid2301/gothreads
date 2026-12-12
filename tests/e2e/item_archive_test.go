@@ -23,9 +23,10 @@ func TestE2EItem_ArchiveAndUnarchive(t *testing.T) {
 	require.NoError(t, err)
 
 	gotoAndWait(t, page, webappURL+href)
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Archive", Exact: playwright.Bool(true)}).Click())
-	unarchive := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Unarchive"})
-	require.NoError(t, expect.Locator(unarchive).ToBeVisible())
+	openItemMenu(t, page)
+	require.NoError(t, page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Archive", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(page.Locator("main")).ToContainText("Archived"))
+	unarchive := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Unarchive"})
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	require.NoError(t, expect.Locator(card).ToHaveCount(0))
@@ -37,8 +38,21 @@ func TestE2EItem_ArchiveAndUnarchive(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("body")).Not().ToContainText(name))
 
 	gotoAndWait(t, page, webappURL+href)
+	openItemMenu(t, page)
 	require.NoError(t, unarchive.Click())
-	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Archive", Exact: playwright.Bool(true)})).ToBeVisible())
+	openItemMenu(t, page)
+	require.NoError(t, expect.Locator(page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Archive", Exact: playwright.Bool(true)})).ToBeVisible())
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	require.NoError(t, expect.Locator(card).ToHaveCount(1))
+}
+
+func openItemMenu(t *testing.T, page playwright.Page) {
+	t.Helper()
+
+	waitForAlpine(t, page)
+	trigger := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "More actions"})
+	if expanded, _ := trigger.GetAttribute("aria-expanded"); expanded != "true" {
+		require.NoError(t, trigger.Click())
+	}
+	require.NoError(t, expect.Locator(page.GetByRole("menu", playwright.PageGetByRoleOptions{Name: "More actions"})).ToBeVisible())
 }

@@ -155,7 +155,8 @@ func TestE2EItem_EditPage(t *testing.T) {
 			require.NoError(t, dialog.Accept())
 		})
 
-		deleteBtn := page.Locator("button[hx-delete]")
+		openItemMenu(t, page)
+		deleteBtn := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Delete"})
 		require.NoError(t, expect.Locator(deleteBtn).ToBeVisible())
 		require.NoError(t, deleteBtn.Click())
 

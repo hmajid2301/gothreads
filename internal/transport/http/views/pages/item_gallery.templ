@@ -60,7 +60,7 @@ templ ItemGallery(item service.Item, editable bool) {
 							class="border-border block h-16 w-16 cursor-pointer overflow-hidden rounded-xl border-2"
 							aria-label={ fmt.Sprintf("Show photo %d", i+1) }
 						>
-							<img src={ img.URL } alt="" class="h-full w-full object-cover dark:brightness-90"/>
+							<img src={ components.Thumb(img.URL) } alt="" class="h-full w-full object-cover dark:brightness-90"/>
 						</button>
 						if i == 0 && img.PhotoID == "" {
 							<span class="border-border bg-highlight text-ink text-3xs absolute -top-2 -left-2 rounded-full border-2 px-1.5 font-bold uppercase">Cover</span>

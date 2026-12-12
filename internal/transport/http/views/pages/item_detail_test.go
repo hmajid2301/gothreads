@@ -2,6 +2,7 @@ package pages_test
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,12 +51,12 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 		{
 			name: "gallery shows extra photos with owner controls",
 			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: photoID, ImageURL: "/images/back.png"}}}),
-			want: []string{`id="item-gallery"`, `src="/images/back.png"`, "1 / 2", `/photos/` + photoID.String() + `/cover"`, `hx-delete="/items/` + itemID.String() + `/photos/` + photoID.String() + `"`, `hx-post="/items/` + itemID.String() + `/photos"`},
+			want: []string{`id="item-gallery"`, `src="/images/back.png?w=480"`, `src="/images/front.png" :src`, "1 / 2", `/photos/` + photoID.String() + `/cover"`, `hx-delete="/items/` + itemID.String() + `/photos/` + photoID.String() + `"`, `hx-post="/items/` + itemID.String() + `/photos"`},
 		},
 		{
 			name:    "shared gallery is read-only",
 			page:    pages.SharedItemDetail(layouts.ShareView{Token: "tok"}, service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: photoID, ImageURL: "/images/back.png"}}}),
-			want:    []string{`src="/images/back.png"`, "1 / 2"},
+			want:    []string{`src="/images/back.png?w=480"`, "1 / 2"},
 			missing: []string{"/cover\"", "hx-delete", `/photos"`},
 		},
 		{
@@ -116,6 +117,60 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
 			}
+		})
+	}
+}
+
+func TestUnitItemDetailActions(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	laundry := service.Laundry{WearsSinceWash: 2, Threshold: 5}
+
+	tests := []struct {
+		name    string
+		item    service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name: "active item keeps wear and edit up front and the rest in a menu",
+			item: service.Item{ID: itemID, Name: "Tee", Category: "Tops", Laundry: laundry},
+			want: []string{
+				"Wear It Today", `href="/items/` + itemID.String() + `/edit"`,
+				`aria-label="More actions"`, `aria-haspopup="menu"`, `role="menu"`, `@click.outside="open = false"`, `@keydown.escape="open = false"`,
+				`role="menuitem" hx-post="/items/` + itemID.String() + `/clone"`,
+				`role="menuitem" hx-post="/items/` + itemID.String() + `/archive"`,
+				`role="menuitem" hx-delete="/items/` + itemID.String() + `"`,
+				`hx-confirm="Delete this item?"`, `hx-confirm="Archive this item?`,
+			},
+			missing: []string{"/unarchive"},
+		},
+		{
+			name:    "archived item offers unarchive in the menu",
+			item:    service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true, Laundry: laundry},
+			want:    []string{`role="menuitem" hx-post="/items/` + itemID.String() + `/unarchive"`},
+			missing: []string{`/archive"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.ItemDetail(tt.item))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+
+			worn := html[strings.Index(html, ">Worn<"):]
+			worn = worn[:strings.Index(worn, ">Size<")]
+			assert.Contains(t, worn, `id="wear-count"`)
+			assert.Contains(t, worn, `id="laundry-status"`, "laundry sits inside the worn tile")
+			assert.Equal(t, 1, strings.Count(html, `id="laundry-status"`))
 		})
 	}
 }

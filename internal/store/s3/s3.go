@@ -16,6 +16,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	cfg "gothreads/internal/config"
+	"gothreads/internal/service/imageprocessing"
 )
 
 type S3Client struct {
@@ -66,6 +67,10 @@ func (s *S3Client) UploadImage(ctx context.Context, userID uuid.UUID, data []byt
 	return nil
 }
 
+func (s *S3Client) PutImage(ctx context.Context, key string, data []byte, contentType string) error {
+	return s.UploadImage(ctx, uuid.Nil, data, key, contentType)
+}
+
 func (s *S3Client) GetImage(ctx context.Context, key string) ([]byte, string, error) {
 	resp, err := s.client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(s.bucket),
@@ -91,6 +96,14 @@ func (s *S3Client) DeleteImage(ctx context.Context, key string) error {
 	})
 	if err != nil {
 		return fmt.Errorf("failed to delete object %s: %w", key, err)
+	}
+
+	thumbKey := imageprocessing.ThumbnailKey(key, imageprocessing.ThumbnailWidth)
+	if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(thumbKey),
+	}); err != nil {
+		s.logger.WarnContext(ctx, "failed to delete thumbnail", "key", thumbKey, "error", err)
 	}
 
 	s.logger.DebugContext(ctx, "deleted image", "key", key)

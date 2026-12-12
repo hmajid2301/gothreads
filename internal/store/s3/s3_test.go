@@ -15,6 +15,7 @@ import (
 
 	"gothreads/internal/config"
 	"gothreads/internal/gothreadstest"
+	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store/s3"
 )
 
@@ -102,6 +103,24 @@ func TestIntegrationS3Client_DeleteImage(t *testing.T) {
 		require.NoError(t, err)
 
 		_, _, err = client.GetImage(ctx, key)
+		assert.Error(t, err)
+	})
+
+	t.Run("deletes the thumbnail with the original", func(t *testing.T) {
+		t.Parallel()
+
+		client := newTestS3Client(t)
+		ctx := t.Context()
+		userID := uuid.Must(uuid.NewV7())
+
+		key := s3.GenerateItemKey(userID, "thumbed.png")
+		thumbKey := imageprocessing.ThumbnailKey(key, imageprocessing.ThumbnailWidth)
+		require.NoError(t, client.UploadImage(ctx, userID, mustCreateTestPNG(t), key, "image/png"))
+		require.NoError(t, client.UploadImage(ctx, userID, mustCreateTestPNG(t), thumbKey, "image/png"))
+
+		require.NoError(t, client.DeleteImage(ctx, key))
+
+		_, _, err := client.GetImage(ctx, thumbKey)
 		assert.Error(t, err)
 	})
 

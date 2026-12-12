@@ -77,7 +77,7 @@ templ outfitCard(outfit service.Outfit, href string) {
 		<div class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover flex h-full flex-1 flex-col overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out">
 			<div class="border-border bg-surface flex h-56 items-center justify-center overflow-hidden border-b-3">
 				if outfit.Cover != "" {
-					<img src={ outfit.Cover } alt="" class="h-full w-full object-cover object-top dark:brightness-90"/>
+					<img src={ components.Thumb(outfit.Cover) } alt="" class="h-full w-full object-cover object-top dark:brightness-90"/>
 				} else if len(outfit.Items) == 0 {
 					<span class="text-4xl" aria-hidden="true">🧺</span>
 				} else {

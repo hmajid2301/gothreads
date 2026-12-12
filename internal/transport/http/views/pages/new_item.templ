@@ -23,21 +23,35 @@ templ NewItem() {
 			hx-swap="innerHTML"
 			hx-indicator="#upload-spinner"
 			hx-ext="ignore:json-enc"
-			hx-on::after-request="this.reset()"
-			x-data
+			@htmx:after-request="$el.reset(); preview = ''"
+			x-data="{ preview: '', over: false, pick(files) { const file = [...(files || [])].find(f => f.type.startsWith('image/')); if (!file) return; const dt = new DataTransfer(); dt.items.add(file); $refs.photo.files = dt.files; if (this.preview) URL.revokeObjectURL(this.preview); this.preview = URL.createObjectURL(file) } }"
 			class="bg-card border-border shadow-card rounded-xl border p-6"
 		>
 			<div class="mb-6">
-				<label for="new-item-photo" class="text-text mb-2 block text-sm font-medium">Photo</label>
-				<input
-					id="new-item-photo"
-					type="file"
-					name="image"
-					x-ref="photo"
-					accept="image/jpeg,image/png,image/webp"
-					required
-					class="text-muted file:bg-primary file:text-ink block w-full text-sm file:mr-4 file:cursor-pointer file:rounded-xl file:border-0 file:px-4 file:py-2 file:text-sm file:font-semibold"
-				/>
+				<p class="text-text mb-2 text-sm font-medium">Photo</p>
+				<label
+					for="new-item-photo"
+					@dragover.prevent="over = true"
+					@dragleave="over = false"
+					@drop.prevent="over = false; pick($event.dataTransfer.files)"
+					:class="over ? 'bg-secondary border-solid' : 'bg-surface border-dashed'"
+					class="border-border focus-within:ring-primary flex min-h-56 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-3 p-4 text-center transition-colors focus-within:ring-3"
+				>
+					<img x-show="preview" x-cloak :src="preview" alt="Chosen photo" class="border-border bg-card max-h-64 rounded-xl border-2 object-contain"/>
+					<span x-show="!preview" class="text-4xl" aria-hidden="true">🖼️</span>
+					<span class="text-text text-sm font-semibold" x-text="preview ? 'Drop or click to change the photo' : 'Drop a photo here or click to choose'">Drop a photo here or click to choose</span>
+					<span class="text-muted text-xs">JPG, PNG, WebP up to 10MB.</span>
+					<input
+						id="new-item-photo"
+						type="file"
+						name="image"
+						x-ref="photo"
+						accept="image/jpeg,image/png,image/webp"
+						required
+						class="sr-only"
+						@change="pick($event.target.files)"
+					/>
+				</label>
 				<div class="mt-3">
 					<label class="border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 						📷 Take photo
@@ -46,13 +60,12 @@ templ NewItem() {
 							accept="image/jpeg,image/png,image/webp"
 							capture="environment"
 							class="hidden"
-							@change="$refs.photo.files = $event.target.files; $refs.photo.dispatchEvent(new Event('change'))"
+							@change="pick($event.target.files)"
 						/>
 					</label>
 				</div>
-				<p class="text-muted mt-2 text-xs">JPG, PNG, WebP up to 10MB.</p>
 			</div>
-			<div class="flex gap-3">
+			<div class="flex flex-wrap gap-3 whitespace-nowrap">
 				<button
 					type="submit"
 					hx-post="/items/upload"
@@ -77,6 +90,16 @@ templ NewItem() {
 					Cancel
 				</a>
 			</div>
+			<dl class="text-muted mt-4 flex flex-col gap-1 text-xs">
+				<div class="flex gap-1.5">
+					<dt class="text-text shrink-0 font-semibold">AI Analyse:</dt>
+					<dd>AI fills in the name, category, colour and more.</dd>
+				</div>
+				<div class="flex gap-1.5">
+					<dt class="text-text shrink-0 font-semibold">Quick Add:</dt>
+					<dd>Save the photo now and fill in the details later.</dd>
+				</div>
+			</dl>
 		</form>
 		<div id="upload-spinner" class="htmx-indicator py-6 text-center">
 			<svg class="text-primary inline h-6 w-6 animate-spin" viewBox="0 0 24 24" fill="none">

@@ -90,6 +90,7 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []
 									<div class="min-w-0 flex-1">
 										<p class="text-text truncate text-sm font-medium" x-text="item.name"></p>
 										<p class="text-muted text-xs" x-text="item.category"></p>
+										<p x-show="item.reason" x-cloak class="text-muted text-xs" x-text="item.reason"></p>
 									</div>
 									<button type="button" @click="removeItem(item.id)" :aria-label="'Remove ' + item.name" class="text-muted hover:text-error hover:bg-card flex h-6 w-6 cursor-pointer items-center justify-center rounded-md">✕</button>
 								</li>
@@ -98,6 +99,14 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []
 						</ol>
 						<p class="text-muted mt-3 text-xs" x-show="view === 'lay'">Tap a slot to pick from that category, or drag clothes onto the lay.</p>
 						<p class="text-muted mt-3 text-xs" x-show="view === 'order'" x-cloak>Drag to reorder, top to bottom.</p>
+						<details x-show="view === 'lay' && selectedItems.some(i => i.reason)" x-cloak class="border-border-soft mt-3 border-t-2 pt-3 text-xs">
+							<summary class="text-text cursor-pointer font-semibold">✨ Why these picks</summary>
+							<ul class="mt-2 flex flex-col gap-1.5">
+								<template x-for="item in selectedItems.filter(i => i.reason)" :key="'why-' + item.id">
+									<li class="text-muted"><span class="text-text font-semibold" x-text="item.name"></span>: <span x-text="item.reason"></span></li>
+								</template>
+							</ul>
+						</details>
 					}
 				</div>
 				<div id="ai-spinner" class="hidden"></div>

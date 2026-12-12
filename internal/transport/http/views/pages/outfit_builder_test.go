@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/a-h/templ"
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 
 	"gothreads/internal/service"
@@ -214,6 +215,55 @@ func TestUnitOutfitBuilderLayout(t *testing.T) {
 			}
 			for _, re := range tt.match {
 				assert.Regexp(t, re, html)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitBuilderAIReasons(t *testing.T) {
+	t.Parallel()
+
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Tee", Category: "Tops"}
+	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans", Category: "Bottoms"}
+
+	tests := []struct {
+		name    string
+		page    templ.Component
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "applied suggestion carries each item's reason",
+			page: pages.OutfitAISuggestAppliedEvent([]service.Item{tee, jeans}, "Easy", "", map[string]string{tee.ID.String(): "Clean base layer"}),
+			want: []string{`&#34;reason&#34;:&#34;Clean base layer&#34;`},
+		},
+		{
+			name:    "items without a reason leave it out",
+			page:    pages.OutfitAISuggestAppliedEvent([]service.Item{jeans}, "Easy", "", nil),
+			notWant: []string{`reason`},
+		},
+		{
+			name: "builder shows reasons in the order list and under the lay",
+			page: pages.OutfitBuilder(builderItems("Tops"), nil, nil),
+			want: []string{
+				`<p x-show="item.reason" x-cloak class="text-muted text-xs" x-text="item.reason"></p>`,
+				`x-show="view === 'lay' && selectedItems.some(i => i.reason)"`,
+				"✨ Why these picks",
+				`x-for="item in selectedItems.filter(i => i.reason)"`,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, tt.page)
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
 			}
 		})
 	}

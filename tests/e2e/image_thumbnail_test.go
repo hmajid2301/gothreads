@@ -27,7 +27,7 @@ func TestE2EImage_HomeLoadsThumbnails(t *testing.T) {
 	waitForAlpine(t, page)
 
 	require.NoError(t, page.Locator("input[type='file'][name='image']:not([capture])").SetInputFiles([]playwright.InputFile{
-		{Name: "coat.png", MimeType: "image/png", Buffer: largeNoisyPNG(1600, 2000)},
+		{Name: "coat.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
 	}))
 	editImg := page.Locator("#item-photo img")
 	require.NoError(t, expect.Locator(editImg).ToHaveAttribute("src", regexp.MustCompile(`^/images/items/[^?]+$`)))
@@ -47,11 +47,11 @@ func TestE2EImage_HomeLoadsThumbnails(t *testing.T) {
 	require.NoError(t, err)
 	smallCfg, err := png.DecodeConfig(bytes.NewReader(small))
 	require.NoError(t, err)
-	require.Equal(t, 1600, fullCfg.Width)
+	require.Equal(t, 1200, fullCfg.Width)
 	require.Equal(t, 480, smallCfg.Width)
 	require.Less(t, len(small)*4, len(full), "thumbnail should be far fewer bytes than the original")
 
-	require.Equal(t, small, fetchImage(t, page, thumb), "stored thumbnail is served on the next request")
+	require.True(t, bytes.Equal(small, fetchImage(t, page, thumb)), "stored thumbnail is served on the next request")
 }
 
 func fetchImage(t *testing.T, page playwright.Page, src string) []byte {

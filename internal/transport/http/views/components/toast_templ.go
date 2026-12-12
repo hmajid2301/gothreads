@@ -35,7 +35,7 @@ func Toast(message string, t ToastType) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"toast-container\" hx-swap-oob=\"true\" class=\"pointer-events-none fixed right-4 bottom-24 z-50 flex flex-col gap-2 md:bottom-4\"><div x-data=\"{ show: true }\" x-show=\"show\" x-init=\"setTimeout(() => { show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300) }, 5000)\" class=\"border-border bg-card shadow-card pointer-events-auto flex max-w-sm items-stretch overflow-hidden rounded-xl border-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"toast-container\" hx-swap-oob=\"true\" class=\"pointer-events-none fixed top-16 right-4 left-4 z-50 flex flex-col items-end gap-2 md:top-auto md:bottom-4 md:left-auto\"><div x-data=\"{ show: true }\" x-show=\"show\" x-init=\"setTimeout(() => { show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300) }, 5000)\" class=\"border-border bg-card shadow-card pointer-events-auto flex max-w-sm items-stretch overflow-hidden rounded-xl border-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

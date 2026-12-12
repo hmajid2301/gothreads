@@ -127,7 +127,7 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 									/>
 									<p class="text-muted mt-1.5 text-xs">Leave blank to inherit from the category or your default. Set 0 if it never needs washing.</p>
 								</div>
-								<div>
+								<div class="col-span-2 sm:col-span-1">
 									@components.FieldLabel("price", "Price", false)
 									<div class="flex gap-2">
 										<input
@@ -193,7 +193,7 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 									>{ item.WashingDetails }</textarea>
 								</div>
 							</div>
-							<div class="mt-6 flex gap-3">
+							<div class="mt-6 flex flex-wrap gap-3">
 								<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
 									Update Item
 								</button>

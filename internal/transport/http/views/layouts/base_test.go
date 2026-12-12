@@ -62,6 +62,72 @@ func TestUnitBaseThemeToggleHasAccessibleName(t *testing.T) {
 	assert.Contains(t, buf.String(), `aria-label="Toggle theme"`)
 }
 
+func TestUnitBaseMobileNav(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	require.NoError(t, layouts.Base("Outfits", "outfits").Render(t.Context(), &buf))
+	html := buf.String()
+
+	tests := []struct {
+		name    string
+		want    []string
+		missing []string
+		match   []string
+	}{
+		{
+			name:    "no bottom tab bar",
+			missing: []string{"fixed right-0 bottom-0 left-0 z-40"},
+		},
+		{
+			name: "menu button opens a drawer",
+			want: []string{`aria-label="Open menu"`, `aria-controls="mobile-nav"`, `:aria-expanded="navOpen.toString()"`, `@keydown.escape.window="navOpen = false"`, `@htmx:before-request.window="navOpen = false"`, `aria-label="Close menu"`},
+			match: []string{
+				`<nav aria-label="Main"[^>]*x-show="navOpen"[^>]*x-cloak`,
+				`<div x-show="navOpen" x-cloak[^>]*@click="navOpen = false"[^>]*class="[^"]*\bfixed inset-0\b`,
+			},
+		},
+		{
+			name:  "drawer marks the current page",
+			match: []string{`<a href="/outfits" aria-current="page"`},
+			want:  []string{`href="/settings"`, `href="/logout"`, `href="/sharing"`},
+		},
+		{
+			name: "toasts sit at the top on phones",
+			match: []string{`id="toast-container" class="[^"]*\btop-16\b[^"]*\bmd:top-auto\b[^"]*\bmd:bottom-4\b`},
+		},
+		{
+			name: "logo text hides until there is room",
+			want: []string{`<span class="hidden lg:inline">go threads</span>`},
+		},
+		{
+			name:  "id sits on the wrapper so htmx settle never resets the drawer's x-show style",
+			match: []string{`<div id="mobile-nav" x-data="\{ navOpen: false \}"[^>]*class="md:hidden">`},
+			missing: []string{`<body hx-boost="true" hx-ext="json-enc" x-data`},
+		},
+		{
+			name:  "page never scrolls sideways",
+			match: []string{`<body[^>]*class="[^"]*\boverflow-x-clip\b`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+			for _, re := range tt.match {
+				assert.Regexp(t, re, html)
+			}
+		})
+	}
+}
+
 func repoPath(t *testing.T, href string) string {
 	t.Helper()
 

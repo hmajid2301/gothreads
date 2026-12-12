@@ -268,7 +268,7 @@ templ weekDayRow(day, today time.Time, od *service.OutfitDay, inMonth bool) {
 		<span class="hidden w-full md:block">
 			@dayPreview(od, true, color)
 		</span>
-		@swappedMark(od)
+		@swappedChip(od)
 		if planned {
 			<span class="flex shrink-0 items-center gap-1 md:mt-auto md:w-full md:flex-wrap md:justify-between md:pt-1">
 				<span class="text-muted hidden text-xs italic md:inline">Planned</span>

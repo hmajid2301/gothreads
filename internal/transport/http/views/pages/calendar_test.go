@@ -395,6 +395,12 @@ func TestUnitDayCell(t *testing.T) {
 			},
 		},
 		{
+			name:    "week row has room for the swapped chip",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &swapped},
+			want:    []string{`inline-flex items-center rounded-full border-2 px-1.5 font-semibold">swapped</span>`},
+			missing: []string{`aria-label="Swapped"`},
+		},
+		{
 			name:     "planned forecast renders once",
 			in:       pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &planned},
 			wantOnce: []string{`id="forecast-2026-12-01"`, `id="peek-forecast-2026-12-01"`},

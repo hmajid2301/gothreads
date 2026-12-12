@@ -223,7 +223,7 @@ func TestUnitOutfitBuilderLayout(t *testing.T) {
 func TestUnitOutfitBuilderMobileBar(t *testing.T) {
 	t.Parallel()
 
-	bar := regexp.MustCompile(`<div class="[^"]*\bfixed\b[^"]*\bbottom-16\b[^"]*\bmd:bottom-0\b[^"]*\blg:hidden\b[^"]*"><button type="submit"[^>]*><span x-text=`)
+	bar := regexp.MustCompile(`<div class="[^"]*\bfixed\b[^"]*\bbottom-0\b[^"]*\blg:hidden\b[^"]*"><button type="submit"[^>]*><span x-text=`)
 	inline := regexp.MustCompile(`<button type="submit" class="[^"]*\bhidden\b[^"]*\blg:inline-flex\b[^"]*">\s*(Create Outfit|Save Changes)`)
 
 	tests := []struct {

@@ -284,3 +284,44 @@ func TestE2EOutfits_NamePrefill(t *testing.T) {
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*", webappURL)))
 	require.NoError(t, expect.Locator(page.Locator("h1")).ToHaveText(want))
 }
+
+func TestE2EOutfits_ReorderPersists(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, "outfits-reorder@example.com")
+	suffix := time.Now().Format("150405.000")
+	teeName := fmt.Sprintf("Order Tee %s", suffix)
+	jeansName := fmt.Sprintf("Order Jeans %s", suffix)
+	shoesName := fmt.Sprintf("Order Shoes %s", suffix)
+	createItemViaAPI(t, page, teeName, "Tops")
+	createItemViaAPI(t, page, jeansName, "Bottoms")
+	createItemViaAPI(t, page, shoesName, "Shoes")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
+	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
+	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName}).Click())
+	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Order", Exact: playwright.Bool(true)}).Click())
+	rows := page.Locator("#selected-items-list li[draggable='true']")
+	require.NoError(t, expect.Locator(rows.Locator("p:first-child")).ToHaveText([]string{teeName, jeansName}))
+
+	// Drag the jeans above the tee.
+	require.NoError(t, rows.Nth(1).DragTo(rows.Nth(0)))
+	require.NoError(t, expect.Locator(rows.Locator("p:first-child")).ToHaveText([]string{jeansName, teeName}))
+
+	// Adding an item keeps the manual order and slots the new one in by layer.
+	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: shoesName}).Click())
+	require.NoError(t, expect.Locator(rows.Locator("p:first-child")).ToHaveText([]string{jeansName, teeName, shoesName}))
+
+	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("Order " + suffix))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
+
+	// The edit page shows the saved order, not the default layering.
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+/edit$`)))
+	waitForAlpine(t, page)
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Order", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(rows.Locator("p:first-child")).ToHaveText([]string{jeansName, teeName, shoesName}))
+}

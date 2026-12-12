@@ -36,5 +36,8 @@ func Thumbnail(data []byte, width int) ([]byte, bool, error) {
 	if err := imaging.Encode(&buf, imaging.Resize(img, width, 0, imaging.Lanczos), imaging.PNG, imaging.PNGCompressionLevel(png.BestCompression)); err != nil {
 		return nil, false, fmt.Errorf("failed to encode thumbnail: %w", err)
 	}
+	if buf.Len() >= len(data) {
+		return nil, false, nil
+	}
 	return buf.Bytes(), true, nil
 }

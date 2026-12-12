@@ -128,6 +128,8 @@ func mainLogic() error {
 		Photos:    s3Client,
 		Items:     itemStore,
 	})
+	wishlistStore := store.NewWishlistStore(pool)
+	wishlistService := service.NewWishlistService(wishlistStore, productPageClient)
 	authService := service.NewAuthService(userStore)
 	shareService := service.NewShareService(shareStore)
 	weatherClient := weather.NewClient(weather.NewClientInput{
@@ -177,9 +179,9 @@ func mainLogic() error {
 	}
 
 	authHandler := handlers.NewAuthHandler(logger, authService, handlers.AuthConfig{
-		ClientID:     conf.OAuth.ClientID,
-		ClientSecret: conf.OAuth.ClientSecret,
-		AuthorizeURL: oidcProvider.Endpoint().AuthURL,
+		ClientID:      conf.OAuth.ClientID,
+		ClientSecret:  conf.OAuth.ClientSecret,
+		AuthorizeURL:  oidcProvider.Endpoint().AuthURL,
 		TokenURL:      oidcProvider.Endpoint().TokenURL,
 		EndSessionURL: providerClaims.EndSessionEndpoint,
 		OIDCVerifier:  oidcProvider.Verifier(oidcConfig),
@@ -194,8 +196,8 @@ func mainLogic() error {
 	})
 
 	httpHandlers := httptransport.Handlers{
-		Auth:     authHandler,
-		Item:     handlers.NewItemHandler(logger, itemService),
+		Auth: authHandler,
+		Item: handlers.NewItemHandler(logger, itemService),
 		Wardrobe: handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
 			Logger:   logger,
 			Service:  itemService,
@@ -203,8 +205,11 @@ func mainLogic() error {
 			Calendar: service.NewCalendarService(wearStore),
 			LastWorn: wearStore,
 		}),
-		Outfit:   handlers.NewOutfitHandler(logger, outfitService),
-		Wear:     handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
+		Wishlist: handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
+			Logger: logger, Store: wishlistStore, Prices: wishlistService, Validate: httptransport.NewRequestValidator(),
+		}),
+		Outfit: handlers.NewOutfitHandler(logger, outfitService),
+		Wear:   handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:   logger,
 			Calendar: service.NewCalendarService(wearStore).WithPhotoStorage(s3Client),
@@ -219,7 +224,7 @@ func mainLogic() error {
 			Deleter:  accountService,
 			Sessions: authHandler,
 		}),
-		Weather: handlers.NewWeatherHandler(logger, weatherService),
+		Weather:       handlers.NewWeatherHandler(logger, weatherService),
 		ProductPage:   handlers.NewProductPageHandler(logger, productPageClient),
 		ProductImport: handlers.NewProductImportHandler(logger, productImportService),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{

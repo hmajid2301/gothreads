@@ -3,12 +3,16 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 )
 
-var ErrInvalidWant = errors.New("invalid wishlist entry")
+var (
+	ErrInvalidWant          = errors.New("invalid wishlist entry")
+	ErrWantPriceUnavailable = errors.New("wishlist price unavailable")
+)
 
 type WantKind string
 
@@ -63,4 +67,32 @@ type WishlistStore interface {
 	RemoveWantLink(context.Context, WantLinkKey) error
 	GetWantLink(context.Context, WantLinkKey) (WantLink, error)
 	SetWantLinkPrice(context.Context, SetWantLinkPriceInput) error
+}
+
+type WishlistProductReader interface {
+	Scrape(context.Context, string) (ProductDetails, error)
+}
+
+type WishlistService struct {
+	store  WishlistStore
+	reader WishlistProductReader
+}
+
+func NewWishlistService(store WishlistStore, reader WishlistProductReader) *WishlistService {
+	return &WishlistService{store: store, reader: reader}
+}
+
+func (s *WishlistService) CheckPrice(ctx context.Context, key WantLinkKey) error {
+	link, err := s.store.GetWantLink(ctx, key)
+	if err != nil {
+		return fmt.Errorf("failed to resolve wishlist link: %w", err)
+	}
+	details, err := s.reader.Scrape(ctx, link.URL)
+	if err != nil {
+		return fmt.Errorf("failed to read wishlist price: %w: %w", ErrWantPriceUnavailable, err)
+	}
+	if details.Price == nil {
+		return ErrWantPriceUnavailable
+	}
+	return s.store.SetWantLinkPrice(ctx, SetWantLinkPriceInput{Key: key, URL: link.URL, Price: *details.Price})
 }

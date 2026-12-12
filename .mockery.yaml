@@ -33,6 +33,7 @@ packages:
       WardrobeAnalysisDispatcher:
       PageScraper:
       ProductExtractor:
+      WishlistStore:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:

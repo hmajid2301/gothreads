@@ -39,26 +39,26 @@ type ExportLocation struct {
 }
 
 type ExportItem struct {
-	ID             uuid.UUID    `json:"id"`
-	Name           string       `json:"name"`
-	Description    string       `json:"description,omitempty"`
-	Category       string       `json:"category"`
-	AccessoryType  string       `json:"accessory_type,omitempty"`
-	Brand          string       `json:"brand,omitempty"`
-	Color          string       `json:"color,omitempty"`
-	Size           string       `json:"size,omitempty"`
-	Materials      []Material   `json:"materials,omitempty"`
-	WashingDetails string       `json:"washing_details,omitempty"`
-	Price          *ExportMoney `json:"price"`
-	SourceURL      string       `json:"source_url,omitempty"`
-	AcquiredOn     string       `json:"acquired_on,omitempty"`
-	WearCount      int          `json:"wear_count"`
-	WearsSinceWash int          `json:"wears_since_wash"`
-	LaundryThreshold *int       `json:"laundry_threshold,omitempty"`
-	Image          *ExportImage `json:"image"`
-	ArchivedAt     *time.Time   `json:"archived_at"`
-	CreatedAt      time.Time    `json:"created_at"`
-	UpdatedAt      time.Time    `json:"updated_at"`
+	ID               uuid.UUID    `json:"id"`
+	Name             string       `json:"name"`
+	Description      string       `json:"description,omitempty"`
+	Category         string       `json:"category"`
+	AccessoryType    string       `json:"accessory_type,omitempty"`
+	Brand            string       `json:"brand,omitempty"`
+	Color            string       `json:"color,omitempty"`
+	Size             string       `json:"size,omitempty"`
+	Materials        []Material   `json:"materials,omitempty"`
+	WashingDetails   string       `json:"washing_details,omitempty"`
+	Price            *ExportMoney `json:"price"`
+	SourceURL        string       `json:"source_url,omitempty"`
+	AcquiredOn       string       `json:"acquired_on,omitempty"`
+	WearCount        int          `json:"wear_count"`
+	WearsSinceWash   int          `json:"wears_since_wash"`
+	LaundryThreshold *int         `json:"laundry_threshold,omitempty"`
+	Image            *ExportImage `json:"image"`
+	ArchivedAt       *time.Time   `json:"archived_at"`
+	CreatedAt        time.Time    `json:"created_at"`
+	UpdatedAt        time.Time    `json:"updated_at"`
 }
 
 type ExportMoney struct {
@@ -89,9 +89,10 @@ type ExportWear struct {
 }
 
 type ExportCalendarDay struct {
-	Date     string    `json:"date"`
-	OutfitID uuid.UUID `json:"outfit_id"`
-	Status   string    `json:"status"`
+	Date     string      `json:"date"`
+	OutfitID uuid.UUID   `json:"outfit_id"`
+	Status   string      `json:"status"`
+	ItemIDs  []uuid.UUID `json:"item_ids,omitempty"`
 }
 
 type ExportStore interface {

@@ -240,6 +240,13 @@ type OutfitDay struct {
 	PhotoUrl  *string            `json:"photo_url"`
 }
 
+type OutfitDayItem struct {
+	UserID   uuid.UUID   `json:"user_id"`
+	WornOn   pgtype.Date `json:"worn_on"`
+	ItemID   uuid.UUID   `json:"item_id"`
+	Position int32       `json:"position"`
+}
+
 type OutfitItem struct {
 	OutfitID uuid.UUID `json:"outfit_id"`
 	ItemID   uuid.UUID `json:"item_id"`

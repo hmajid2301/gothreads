@@ -189,8 +189,6 @@ func TestIntegrationMigration_OccasionToTags(t *testing.T) {
 	require.NotNil(t, dinner)
 	assert.Equal(t, "Date Night", *dinner)
 	assert.Nil(t, plain, "a tag outside the old occasions is dropped on the way down")
-
-	gothreadstest.MigrateUpTo(t, pool, 20261211000006)
 }
 
 func outfitIDs(outfits []service.Outfit) []uuid.UUID {

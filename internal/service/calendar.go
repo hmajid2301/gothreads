@@ -31,6 +31,7 @@ type OutfitDay struct {
 	Status     OutfitDayStatus
 	Items      []Item
 	Cover      string
+	Swapped    bool
 }
 
 type SetOutfitDayParams struct {
@@ -44,6 +45,7 @@ type CalendarStore interface {
 	SetOutfitDay(ctx context.Context, params SetOutfitDayParams) (OutfitDay, error)
 	ConfirmOutfitDay(ctx context.Context, day time.Time) (OutfitDay, error)
 	ClearOutfitDay(ctx context.Context, day time.Time) error
+	SetOutfitDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (OutfitDay, error)
 	SetOutfitDayPhoto(ctx context.Context, day time.Time, photoURL string) error
 	ClearOutfitDayPhoto(ctx context.Context, day time.Time) error
 }

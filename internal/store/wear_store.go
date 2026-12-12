@@ -141,6 +141,7 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 			Status:     service.OutfitDayStatus(r.Status),
 			Items:      itemsByDay[r.WornOn.Time.Format(time.DateOnly)],
 			Cover:      ptrToString(r.PhotoUrl),
+			Swapped:    r.Swapped,
 		}
 	}
 	return days, nil
@@ -155,7 +156,19 @@ func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDa
 	if err != nil {
 		return service.OutfitDay{}, fmt.Errorf("failed to set outfit day: %w", mapNotFound(err))
 	}
-	od := service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status)}
+	od := service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status), Swapped: row.Swapped}
+	return od, nil
+}
+
+func (s *WearStore) SetOutfitDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (service.OutfitDay, error) {
+	if itemIDs == nil {
+		itemIDs = []uuid.UUID{}
+	}
+	row, err := s.queries.SetOutfitDayItems(ctx, db.SetOutfitDayItemsParams{WornOn: pgtype.Date{Time: day, Valid: true}, ItemIds: itemIDs})
+	if err != nil {
+		return service.OutfitDay{}, fmt.Errorf("failed to set outfit day items: %w", mapNotFound(err))
+	}
+	od := service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status), Swapped: row.Swapped}
 	return od, nil
 }
 
@@ -164,7 +177,7 @@ func (s *WearStore) ConfirmOutfitDay(ctx context.Context, day time.Time) (servic
 	if err != nil {
 		return service.OutfitDay{}, fmt.Errorf("failed to confirm outfit day: %w", mapNotFound(err))
 	}
-	od := service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status)}
+	od := service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status), Swapped: row.Swapped}
 	return od, nil
 }
 

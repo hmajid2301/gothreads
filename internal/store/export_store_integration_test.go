@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -36,6 +37,11 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
 	require.NoError(t, err)
+	swapDay := day.AddDate(0, 0, 2)
+	_, err = env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: swapDay, OutfitID: work.ID, Status: service.OutfitDayPlanned})
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDayItems(ctx, swapDay, []uuid.UUID{shirt.ID})
+	require.NoError(t, err)
 	_, err = env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: shirt.ID, WornOn: day.AddDate(0, 0, 1), Source: service.WearSourceManual, Notes: "gym"})
 	require.NoError(t, err)
 	require.NoError(t, store.NewSettingsStore(queries).SetLocation(ctx, userID, &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}))
@@ -67,7 +73,10 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	assert.Equal(t, "Work", got.Outfits[0].Name)
 	assert.ElementsMatch(t, []any{shirt.ID, coat.ID}, []any{got.Outfits[0].ItemIDs[0], got.Outfits[0].ItemIDs[1]})
 
-	assert.Equal(t, []service.ExportCalendarDay{{Date: "2026-12-01", OutfitID: work.ID, Status: "worn"}}, got.Calendar)
+	assert.Equal(t, []service.ExportCalendarDay{
+		{Date: "2026-12-01", OutfitID: work.ID, Status: "worn"},
+		{Date: "2026-12-03", OutfitID: work.ID, Status: "planned", ItemIDs: []uuid.UUID{shirt.ID}},
+	}, got.Calendar)
 
 	require.Len(t, got.WearHistory, 3)
 	last := got.WearHistory[2]

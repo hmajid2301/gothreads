@@ -2,6 +2,7 @@ package pages_test
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -116,6 +117,60 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
 			}
+		})
+	}
+}
+
+func TestUnitItemDetailActions(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	laundry := service.Laundry{WearsSinceWash: 2, Threshold: 5}
+
+	tests := []struct {
+		name    string
+		item    service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name: "active item keeps wear and edit up front and the rest in a menu",
+			item: service.Item{ID: itemID, Name: "Tee", Category: "Tops", Laundry: laundry},
+			want: []string{
+				"Wear It Today", `href="/items/` + itemID.String() + `/edit"`,
+				`aria-label="More actions"`, `aria-haspopup="menu"`, `role="menu"`, `@click.outside="open = false"`, `@keydown.escape="open = false"`,
+				`role="menuitem" hx-post="/items/` + itemID.String() + `/clone"`,
+				`role="menuitem" hx-post="/items/` + itemID.String() + `/archive"`,
+				`role="menuitem" hx-delete="/items/` + itemID.String() + `"`,
+				`hx-confirm="Delete this item?"`, `hx-confirm="Archive this item?`,
+			},
+			missing: []string{"/unarchive"},
+		},
+		{
+			name:    "archived item offers unarchive in the menu",
+			item:    service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true, Laundry: laundry},
+			want:    []string{`role="menuitem" hx-post="/items/` + itemID.String() + `/unarchive"`},
+			missing: []string{`/archive"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.ItemDetail(tt.item))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+
+			worn := html[strings.Index(html, ">Worn<"):]
+			worn = worn[:strings.Index(worn, ">Size<")]
+			assert.Contains(t, worn, `id="wear-count"`)
+			assert.Contains(t, worn, `id="laundry-status"`, "laundry sits inside the worn tile")
+			assert.Equal(t, 1, strings.Count(html, `id="laundry-status"`))
 		})
 	}
 }

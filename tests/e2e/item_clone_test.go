@@ -31,7 +31,8 @@ func TestE2EItem_Clone(t *testing.T) {
 	require.NoError(t, err)
 
 	gotoAndWait(t, page, webappURL+href)
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Clone"}).Click())
+	openItemMenu(t, page)
+	require.NoError(t, page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Clone"}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/items/[^/]+/edit$`)))
 	require.NotContains(t, page.URL(), href)
 	require.NoError(t, expect.Locator(page.Locator("#name")).ToHaveValue(name + " (copy)"))

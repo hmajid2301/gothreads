@@ -1,0 +1,94 @@
+package store_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/gothreadstest"
+	"gothreads/internal/service"
+	"gothreads/internal/store"
+	"gothreads/internal/store/db"
+)
+
+func TestIntegrationWishlistStoreLifecycle(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	ctx := authContext(t.Context(), createUser(t, pool))
+	wants := store.NewWishlistStore(pool)
+	_, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantProduct, Name: "Missing URL"})
+	require.Error(t, err)
+	style, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantStyle, Name: "Olive chore jacket"})
+	require.NoError(t, err)
+	require.NoError(t, wants.UpdateWant(ctx, service.UpdateWantInput{ID: style.ID, Name: style.Name, Notes: "Size M"}))
+	for _, link := range []string{"https://shop.example/first", "https://shop.example/second"} {
+		require.NoError(t, wants.AddWantLink(ctx, service.AddWantLinkInput{WantID: style.ID, URL: link}))
+	}
+	list, err := wants.ListWants(ctx)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	require.Equal(t, service.WantStyle, list[0].Kind)
+	require.Equal(t, "Size M", list[0].Notes)
+	require.Len(t, list[0].Links, 2)
+	require.NoError(t, wants.RemoveWantLink(ctx, service.WantLinkKey{WantID: style.ID, LinkID: list[0].Links[1].ID}))
+
+	product, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantProduct, Name: "Loafers", URL: "https://shop.example/loafers"})
+	require.NoError(t, err)
+	require.Len(t, product.Links, 1)
+	link := product.Links[0]
+	key := service.WantLinkKey{WantID: product.ID, LinkID: link.ID}
+	quote := service.SetWantLinkPriceInput{Key: key, URL: link.URL, Price: service.Money{Minor: 7500, Currency: "GBP"}}
+	require.NoError(t, wants.SetWantLinkPrice(ctx, quote))
+	stored, err := wants.GetWantLink(ctx, key)
+	require.NoError(t, err)
+	require.Equal(t, &quote.Price, stored.Price)
+	require.NotNil(t, stored.CheckedAt)
+	require.NoError(t, wants.UpdateWant(ctx, service.UpdateWantInput{ID: product.ID, Name: product.Name, URL: "https://other.example/loafers"}))
+	require.ErrorIs(t, wants.SetWantLinkPrice(ctx, quote), service.ErrNotFound)
+	stored, err = wants.GetWantLink(ctx, key)
+	require.NoError(t, err)
+	require.Equal(t, "https://other.example/loafers", stored.URL)
+	require.Nil(t, stored.Price)
+	require.Nil(t, stored.CheckedAt)
+	require.ErrorIs(t, wants.RemoveWantLink(ctx, key), service.ErrNotFound)
+	require.ErrorIs(t, wants.AddWantLink(ctx, service.AddWantLinkInput{WantID: product.ID, URL: link.URL}), service.ErrNotFound)
+	require.NoError(t, wants.DeleteWant(ctx, product.ID))
+	_, err = wants.GetWantLink(ctx, key)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	items, err := store.NewItemStore(db.New(pool)).ListItems(ctx)
+	require.NoError(t, err)
+	require.Empty(t, items)
+}
+
+func TestIntegrationWishlistStorePrivacy(t *testing.T) {
+	env := setupShareRLS(t)
+	wants := store.NewWishlistStore(env.pool)
+	want, err := wants.CreateWant(env.ownerCtx, service.CreateWantInput{Kind: service.WantStyle, Name: "Private", URL: "https://shop.example/jacket"})
+	require.NoError(t, err)
+	require.Len(t, want.Links, 1)
+	key := service.WantLinkKey{WantID: want.ID, LinkID: want.Links[0].ID}
+	for name, check := range map[string]func(*testing.T){
+		"other account": func(t *testing.T) {
+			other := authContext(t.Context(), createUser(t, env.pool))
+			list, err := wants.ListWants(other)
+			require.NoError(t, err)
+			require.Empty(t, list)
+			require.ErrorIs(t, wants.UpdateWant(other, service.UpdateWantInput{ID: want.ID, Name: "Changed"}), service.ErrNotFound)
+			require.ErrorIs(t, wants.DeleteWant(other, want.ID), service.ErrNotFound)
+			require.ErrorIs(t, wants.AddWantLink(other, service.AddWantLinkInput{WantID: want.ID, URL: want.Links[0].URL}), service.ErrNotFound)
+			require.ErrorIs(t, wants.RemoveWantLink(other, key), service.ErrNotFound)
+			require.ErrorIs(t, wants.SetWantLinkPrice(other, service.SetWantLinkPriceInput{Key: key, URL: want.Links[0].URL, Price: service.Money{Minor: 1, Currency: "GBP"}}), service.ErrNotFound)
+		},
+		"share token": func(t *testing.T) {
+			_, err := env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{UserID: env.ownerID, TokenHash: service.HashShareToken("wishlist-token")})
+			require.NoError(t, err)
+			list, err := wants.ListWants(shareContext(t.Context(), "wishlist-token"))
+			require.NoError(t, err)
+			require.Empty(t, list)
+		},
+	} {
+		t.Run(name, check)
+	}
+	list, err := wants.ListWants(env.ownerCtx)
+	require.NoError(t, err)
+	require.Equal(t, []service.Want{want}, list)
+}

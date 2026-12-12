@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -113,8 +114,8 @@ func (h *ProductImportHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
-	if err := r.ParseForm(); err != nil {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+	imageData, ok := readOptionalImage(w, r)
+	if !ok {
 		return
 	}
 
@@ -140,6 +141,7 @@ func (h *ProductImportHandler) Create(w http.ResponseWriter, r *http.Request) {
 	item, err := h.service.Create(ctx, user.UserID, service.CreateItemFromLinkInput{
 		SourceURL:   strings.TrimSpace(r.FormValue("source_url")),
 		ImageURL:    strings.TrimSpace(r.FormValue("image_url")),
+		ImageData:   imageData,
 		Name:        strings.TrimSpace(r.FormValue("name")),
 		Description: strings.TrimSpace(r.FormValue("description")),
 		Category:    category,
@@ -166,6 +168,51 @@ func (h *ProductImportHandler) Create(w http.ResponseWriter, r *http.Request) {
 		pages.FromLinkDone(item),
 		components.Toast("Added to your wardrobe", components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+func readOptionalImage(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		if err := r.ParseForm(); err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+			return nil, false
+		}
+		return nil, true
+	}
+
+	if err := parseMultipartForm(r); err != nil {
+		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File larger than 15MB")
+		return nil, false
+	}
+	file, _, err := r.FormFile("image")
+	if errors.Is(err, http.ErrMissingFile) {
+		return nil, true
+	}
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid photo")
+		return nil, false
+	}
+	defer func() { _ = file.Close() }()
+
+	data, err := io.ReadAll(io.LimitReader(file, maxImageSize+1))
+	switch {
+	case err != nil:
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid photo")
+		return nil, false
+	case len(data) == 0:
+		return nil, true
+	case len(data) > maxImageSize:
+		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File larger than 15MB")
+		return nil, false
+	}
+	if err := validateImageType(data); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Only JPEG, PNG, WEBP allowed")
+		return nil, false
+	}
+	if err := validateImageDimensions(data); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Image too large")
+		return nil, false
+	}
+	return data, true
 }
 
 func uniqueLinks(raw string) []string {

@@ -1,9 +1,11 @@
 package handlers_test
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +15,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
@@ -274,6 +277,86 @@ func TestUnitProductImportHandler_Create(t *testing.T) {
 			w := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodPost, "/items/from-link", strings.NewReader(tt.form.Encode()))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+			handler.Create(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitProductImportHandler_CreateWithUpload(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Chinos", Category: "Bottoms"}
+
+	tests := []struct {
+		name       string
+		file       []byte
+		setup      func(*mocks.MockProductImportService)
+		wantStatus int
+		wantInBody []string
+	}{
+		{
+			name: "passes the uploaded webp to the service",
+			file: testWebPBytes,
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().Create(mock.Anything, userID, mock.MatchedBy(func(in service.CreateItemFromLinkInput) bool {
+					return in.Name == "Navy Chinos" && in.ImageURL == "https://cdn.example.com/a.jpg" &&
+						bytes.Equal(in.ImageData, testWebPBytes)
+				})).Return(item, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Item Added"},
+		},
+		{
+			name: "multipart without a file keeps the scraped photo",
+			setup: func(s *mocks.MockProductImportService) {
+				s.EXPECT().Create(mock.Anything, userID, mock.MatchedBy(func(in service.CreateItemFromLinkInput) bool {
+					return in.ImageURL == "https://cdn.example.com/a.jpg" && in.ImageData == nil
+				})).Return(item, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Item Added"},
+		},
+		{
+			name:       "rejects a file that is not an image",
+			file:       []byte("hello"),
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"Only JPEG, PNG, WEBP allowed"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockProductImportService(t)
+			if tt.setup != nil {
+				tt.setup(svc)
+			}
+			handler := handlers.NewProductImportHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
+
+			var body bytes.Buffer
+			writer := multipart.NewWriter(&body)
+			for k, v := range map[string]string{"name": "Navy Chinos", "category": "Bottoms", "image_url": "https://cdn.example.com/a.jpg"} {
+				require.NoError(t, writer.WriteField(k, v))
+			}
+			if tt.file != nil {
+				part, err := writer.CreateFormFile("image", "mine.webp")
+				require.NoError(t, err)
+				_, err = part.Write(tt.file)
+				require.NoError(t, err)
+			}
+			require.NoError(t, writer.Close())
+
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/items/from-link", &body)
+			req.Header.Set("Content-Type", writer.FormDataContentType())
 			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
 			handler.Create(w, req)
 

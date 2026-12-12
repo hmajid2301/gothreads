@@ -1,8 +1,12 @@
 package service_test
 
 import (
+	"bytes"
+	"image"
+	"image/jpeg"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -174,6 +178,58 @@ func TestUnitProductImportService_Create(t *testing.T) {
 	assert.Equal(t, created, got)
 }
 
+func TestUnitProductImportService_CreateWithUploadedImage(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	uploaded := testJPEG(t)
+	created := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chinos"}
+
+	tests := []struct {
+		name     string
+		imageURL string
+	}{
+		{name: "no scraped photo", imageURL: ""},
+		{name: "upload wins over scraped photo", imageURL: "https://cdn.example.com/img.png"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			photos := mocks.NewMockImageStorage(t)
+			items := mocks.NewMockItemStore(t)
+
+			photos.EXPECT().UploadImage(mock.Anything, userID, mock.MatchedBy(func(data []byte) bool {
+				return bytes.HasPrefix(data, []byte("\x89PNG"))
+			}), mock.MatchedBy(func(key string) bool {
+				return strings.HasPrefix(key, "items/"+userID.String()+"/") && strings.HasSuffix(key, ".png")
+			}), "image/png").Return(nil)
+			items.EXPECT().CreateItem(mock.Anything, userID, mock.MatchedBy(func(in service.CreateItemInput) bool {
+				return in.ImageURL != "" && in.SourceURL == "https://shop.example/p/1"
+			})).Return(created, nil)
+
+			svc := service.NewProductImportService(service.NewProductImportServiceInput{
+				Logger:    discardLogger(),
+				Scraper:   mocks.NewMockPageScraper(t),
+				Extractor: mocks.NewMockProductExtractor(t),
+				Photos:    photos,
+				Items:     items,
+			})
+
+			got, err := svc.Create(t.Context(), userID, service.CreateItemFromLinkInput{
+				SourceURL: "https://shop.example/p/1",
+				ImageURL:  tt.imageURL,
+				ImageData: uploaded,
+				Name:      "Chinos",
+				Category:  "Bottoms",
+			})
+			require.NoError(t, err)
+			assert.Equal(t, created, got)
+		})
+	}
+}
+
 func TestUnitProductImportService_CreateValidation(t *testing.T) {
 	t.Parallel()
 
@@ -187,6 +243,13 @@ func TestUnitProductImportService_CreateValidation(t *testing.T) {
 
 	_, err := svc.Create(t.Context(), uuid.Must(uuid.NewV7()), service.CreateItemFromLinkInput{})
 	require.ErrorIs(t, err, service.ErrInvalidItem)
+}
+
+func testJPEG(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	require.NoError(t, jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 4, 4)), nil))
+	return buf.Bytes()
 }
 
 func discardLogger() *slog.Logger {

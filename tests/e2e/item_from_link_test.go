@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"os"
 	"testing"
 
 	"github.com/mxschmitt/playwright-go"
@@ -68,6 +69,42 @@ func TestE2EItem_AddFromLinkBlockedPage(t *testing.T) {
 
 	require.NoError(t, expect.Locator(queue.Locator(`input[name="name"]`).Nth(1)).ToHaveValue("Walled Jacket"))
 	require.NoError(t, expect.Locator(queue.Locator(`input[name="brand"]`).Nth(1)).ToHaveValue("Fortress"))
+}
+
+func TestE2EItem_AddFromLinkWithOwnPhoto(t *testing.T) {
+	page := setupTestWithLogin(t, "item-from-link-own-photo@example.com")
+	registerSmockerMocks(t, productPageMocks)
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/items/from-link", webappURL))
+	waitForAlpine(t, page)
+
+	require.NoError(t, page.Locator(`textarea[name="urls"]`).Fill(smockerURL("/products/oxford-shirt")))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Fetch details"}).Click())
+
+	queue := page.Locator("#import-queue")
+	require.NoError(t, expect.Locator(queue.Locator(`input[name="name"]`)).ToHaveValue("Oxford Shirt"))
+	require.NoError(t, expect.Locator(queue.GetByText("Upload your own")).ToBeVisible())
+
+	webp, err := os.ReadFile(testdataPath("..", "internal", "transport", "http", "handlers", "testdata", "photo.webp"))
+	require.NoError(t, err)
+	require.NoError(t, queue.GetByLabel("Upload your own photo").SetInputFiles([]playwright.InputFile{
+		{Name: "mine.webp", MimeType: "image/webp", Buffer: webp},
+	}))
+
+	_, err = queue.Locator(`select[name="category"]`).SelectOption(playwright.SelectOptionValues{Values: &[]string{"Tops"}})
+	require.NoError(t, err)
+	require.NoError(t, queue.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Add item"}).Click())
+	require.NoError(t, expect.Locator(queue).ToContainText("Item Added"))
+
+	href, err := queue.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "View item"}).GetAttribute("href")
+	require.NoError(t, err)
+	gotoAndWait(t, page, webappURL+href)
+	src, err := page.Locator(`img[src^="/images/items/"]`).First().GetAttribute("src")
+	require.NoError(t, err)
+	resp, err := page.Request().Get(webappURL + src)
+	require.NoError(t, err)
+	require.Equal(t, 200, resp.Status())
+	require.Equal(t, "image/png", resp.Headers()["content-type"])
 }
 
 const blockedProductPageMocks = `

@@ -197,12 +197,19 @@ templ dayContent(od *service.OutfitDay, color string) {
 	<span class="hidden w-full md:block">
 		@dayPreview(od, false, color)
 	</span>
-	@swappedChip(od)
+	@swappedMark(od)
 }
 
 templ swappedChip(od *service.OutfitDay) {
 	if od.Swapped {
 		<span class="border-border bg-accent text-ink text-2xs mt-1 inline-flex items-center rounded-full border-2 px-1.5 font-semibold">swapped</span>
+	}
+}
+
+templ swappedMark(od *service.OutfitDay) {
+	if od.Swapped {
+		<span role="img" aria-label="Swapped" class="border-border bg-accent mt-1 inline-block size-2.5 shrink-0 rounded-full border-2 sm:hidden"></span>
+		<span class="border-border bg-accent text-ink text-2xs mt-1 hidden items-center rounded-full border-2 px-1.5 font-semibold sm:inline-flex">swapped</span>
 	}
 }
 
@@ -261,7 +268,7 @@ templ weekDayRow(day, today time.Time, od *service.OutfitDay, inMonth bool) {
 		<span class="hidden w-full md:block">
 			@dayPreview(od, true, color)
 		</span>
-		@swappedChip(od)
+		@swappedMark(od)
 		if planned {
 			<span class="flex shrink-0 items-center gap-1 md:mt-auto md:w-full md:flex-wrap md:justify-between md:pt-1">
 				<span class="text-muted hidden text-xs italic md:inline">Planned</span>

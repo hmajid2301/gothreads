@@ -35,7 +35,7 @@ func TestUnitTodayCard(t *testing.T) {
 			name: "planned today offers mark as worn",
 			view: pages.HomeView{Today: today, Day: planned, HasOutfits: true},
 			want: []string{
-				`id="today-card"`, "Cold Morning Walk", `src="/images/knit.png"`, `src="/images/jeans.png"`,
+				`id="today-card"`, "Cold Morning Walk", `src="/images/knit.png?w=480"`, `src="/images/jeans.png?w=480"`,
 				`hx-post="/calendar/days/2026-12-11/worn"`, "Mark as worn",
 			},
 		},
@@ -97,7 +97,7 @@ func TestUnitHomeLists(t *testing.T) {
 			name: "due for a wash lists items with mark washed and a see all link",
 			view: pages.HomeView{Today: today, DueWash: []service.Item{shirt, socks}},
 			want: []string{
-				"Due for a wash", "Oxford Shirt", "Wool Socks", `src="/images/shirt.png"`,
+				"Due for a wash", "Oxford Shirt", "Wool Socks", `src="/images/shirt.png?w=480"`,
 				fmt.Sprintf(`hx-post="/items/%s/wash"`, shirt.ID), `href="/wardrobe?due=1"`, "See all",
 				`x-show="!done"`, "x-cloak",
 			},

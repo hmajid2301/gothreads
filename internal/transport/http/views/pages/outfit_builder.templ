@@ -269,7 +269,7 @@ templ builderItemCard(item service.Item) {
 		data-id={ item.ID.String() }
 		data-name={ item.Name }
 		data-category={ item.Category }
-		data-image-url={ item.ImageURL }
+		data-image-url={ components.Thumb(item.ImageURL) }
 		data-layer={ fmt.Sprintf("%d", service.FlatLayLayer(item)) }
 		data-search={ builderSearchText(item) }
 		x-show="matches($el)"
@@ -283,7 +283,7 @@ templ builderItemCard(item service.Item) {
 	>
 		<div class="bg-surface relative aspect-square w-full">
 			if item.ImageURL != "" {
-				<img src={ item.ImageURL } alt="" loading="lazy" class="h-full w-full object-cover"/>
+				<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-cover"/>
 			} else {
 				<div class="flex h-full w-full items-center justify-center text-3xl" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
 			}

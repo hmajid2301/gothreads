@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
 )
 
 type builderItem struct {
@@ -19,7 +20,7 @@ type builderItem struct {
 func selectedBuilderItems(items []service.Item) []builderItem {
 	out := make([]builderItem, len(items))
 	for i, item := range items {
-		out[i] = builderItem{ID: item.ID.String(), Name: item.Name, Category: item.Category, ImageURL: item.ImageURL, Layer: service.FlatLayLayer(item)}
+		out[i] = builderItem{ID: item.ID.String(), Name: item.Name, Category: item.Category, ImageURL: components.Thumb(item.ImageURL), Layer: service.FlatLayLayer(item)}
 	}
 	return out
 }

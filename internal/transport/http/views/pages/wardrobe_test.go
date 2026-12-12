@@ -27,7 +27,7 @@ func TestUnitWardrobeInsights(t *testing.T) {
 			name:  "most worn row has an image thumbnail",
 			stats: service.WardrobeStats{TotalItems: 2, MostWorn: []service.Item{tee}},
 			want: []string{
-				fmt.Sprintf(`href="/items/%s"`, tee.ID), `<img src="/images/tee.png" alt=""`, "h-6 w-6", "Blue Tee",
+				fmt.Sprintf(`href="/items/%s"`, tee.ID), `<img src="/images/tee.png?w=480" alt=""`, "h-6 w-6", "Blue Tee",
 			},
 		},
 		{

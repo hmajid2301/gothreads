@@ -117,7 +117,7 @@ templ TodayCard(view HomeView) {
 		if od != nil {
 			<div class="flex items-center gap-4">
 				if od.Cover != "" {
-					<img src={ od.Cover } alt="" class="border-border bg-card aspect-square w-24 shrink-0 rounded-lg border-2 object-cover dark:brightness-90"/>
+					<img src={ components.Thumb(od.Cover) } alt="" class="border-border bg-card aspect-square w-24 shrink-0 rounded-lg border-2 object-cover dark:brightness-90"/>
 				} else if len(od.Items) > 0 {
 					@dayTiles(od.Items, "grid w-24 shrink-0 grid-cols-2 gap-1")
 				}
@@ -186,7 +186,7 @@ templ homeList(title, seeAll string) {
 
 templ homeThumb(item service.Item) {
 	if item.ImageURL != "" {
-		<img src={ item.ImageURL } alt="" class="border-border bg-card h-10 w-10 shrink-0 rounded-lg border-2 object-cover dark:brightness-90"/>
+		<img src={ components.Thumb(item.ImageURL) } alt="" class="border-border bg-card h-10 w-10 shrink-0 rounded-lg border-2 object-cover dark:brightness-90"/>
 	} else {
 		<span class="border-border bg-card flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 text-base" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
 	}

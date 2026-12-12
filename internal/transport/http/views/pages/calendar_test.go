@@ -249,10 +249,10 @@ func TestUnitDayCell(t *testing.T) {
 				`aria-label="Edit Tuesday 1 December"`,
 				`line-clamp-2 text-xs font-semibold md:text-sm">Cold Morning Walk</span>`,
 				"grid w-full grid-cols-2",
-				`src="/images/knit.png"`, `src="/images/scarf.png"`,
+				`src="/images/knit.png?w=480"`, `src="/images/scarf.png?w=480"`,
 				">+2</span>",
 			},
-			missing: []string{`src="/images/jeans.png" alt="Dark Jeans" class="border-border bg-card aspect-square`},
+			missing: []string{`src="/images/jeans.png?w=480" alt="Dark Jeans" class="border-border bg-card aspect-square`},
 		},
 		{
 			name:    "planned day keeps dashed border and label",
@@ -271,7 +271,7 @@ func TestUnitDayCell(t *testing.T) {
 			want: []string{"flex-row", "md:flex-col", "md:min-h-40", "Cold Morning Walk"},
 			wantMatch: []string{
 				`class="[^"]*\bmd:hidden\b[^"]*">Tue</span>`,
-				`class="[^"]*\bgrid-cols-2\b[^"]*\bmd:hidden\b[^"]*"><img src="/images/knit.png"`,
+				`class="[^"]*\bgrid-cols-2\b[^"]*\bmd:hidden\b[^"]*"><img src="/images/knit.png\?w=480"`,
 				`class="[^"]*\bhidden\b[^"]*\bmd:block\b[^"]*">(?s:.*)h-16 w-16`,
 			},
 			missing: []string{"min-h-32"},
@@ -295,18 +295,18 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:    "day photo replaces thumbnails and carries the name chip",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &photo},
-			want:    []string{`src="/images/day.png"`, "bg-card text-text", "Cold Morning Walk"},
+			want:    []string{`src="/images/day.png?w=480"`, "bg-card text-text", "Cold Morning Walk"},
 			missing: []string{"grid w-full grid-cols-2"},
 		},
 		{
 			name:      "mobile month uses the day photo as cover",
 			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &photo},
-			wantMatch: []string{`md:hidden"><img src="/images/day.png"`},
+			wantMatch: []string{`md:hidden"><img src="/images/day.png\?w=480"`},
 		},
 		{
 			name:      "mobile month falls back to the first item image",
 			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
-			wantMatch: []string{`md:hidden"><img src="/images/knit.png"`},
+			wantMatch: []string{`md:hidden"><img src="/images/knit.png\?w=480"`},
 		},
 		{
 			name:      "mobile month without images shows the category emoji",

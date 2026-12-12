@@ -103,7 +103,7 @@ templ outfitItemList(items []service.Item, view layouts.ShareView) {
 templ outfitItemRow(item service.Item, linked bool) {
 	<div class={ "border-border bg-card shadow-card rounded-card flex items-center gap-4 border-3 p-3", templ.KV("hover:shadow-card-hover", linked) }>
 		if item.ImageURL != "" {
-			<img src={ item.ImageURL } alt={ item.Name } class="h-16 w-16 rounded-xl object-cover"/>
+			<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="h-16 w-16 rounded-xl object-cover"/>
 		} else {
 			<div class="bg-surface flex h-16 w-16 items-center justify-center rounded-xl text-2xl">
 				{ components.CategoryEmoji(item.Category) }

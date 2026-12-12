@@ -307,7 +307,7 @@ func OutfitAIRateErrorEvent(message string) templ.Component {
 func toSelectedItems(items []service.Item) []outfitBuilderSelectedItem {
 	result := make([]outfitBuilderSelectedItem, 0, len(items))
 	for _, item := range items {
-		imageURL := item.ImageURL
+		imageURL := components.Thumb(item.ImageURL)
 		result = append(result, outfitBuilderSelectedItem{
 			ID:       item.ID.String(),
 			Name:     item.Name,

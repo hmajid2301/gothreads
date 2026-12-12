@@ -46,7 +46,7 @@ templ ItemThumb(item ItemThumbData, index int) {
 			<div class="border-border bg-surface relative aspect-3/4 w-full overflow-hidden border-b-3">
 				if item.ImageURL != "" {
 					<img
-						src={ item.ImageURL }
+						src={ Thumb(item.ImageURL) }
 						alt={ item.Name }
 						loading="lazy"
 						class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 dark:brightness-90"

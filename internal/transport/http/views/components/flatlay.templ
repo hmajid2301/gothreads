@@ -24,7 +24,7 @@ type FlatLayInput struct {
 templ OutfitPreview(items []service.Item, cover string) {
 	<div class="bg-surface flex h-56 w-full items-center justify-center overflow-hidden">
 		if cover != "" {
-			<img src={ cover } alt="" class="h-full w-full object-cover object-top dark:brightness-90"/>
+			<img src={ Thumb(cover) } alt="" class="h-full w-full object-cover object-top dark:brightness-90"/>
 		} else if len(items) == 0 {
 			<span class="text-4xl" aria-hidden="true">🧺</span>
 		} else {
@@ -35,7 +35,7 @@ templ OutfitPreview(items []service.Item, cover string) {
 
 templ FlatLayThumb(in FlatLayInput) {
 	if in.Cover != "" {
-		<img src={ in.Cover } alt="" class={ "border-border bg-card rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(in.Size) }/>
+		<img src={ Thumb(in.Cover) } alt="" class={ "border-border bg-card rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(in.Size) }/>
 	} else if len(in.Items) > 0 {
 		@flatLayStack(in)
 	}
@@ -60,7 +60,7 @@ templ flatLayStack(in FlatLayInput) {
 
 templ flatLayTile(item service.Item, size FlatLaySize) {
 	if item.ImageURL != "" {
-		<img src={ item.ImageURL } alt={ item.Name } class={ "border-border bg-card rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(size) }/>
+		<img src={ Thumb(item.ImageURL) } alt={ item.Name } class={ "border-border bg-card rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(size) }/>
 	} else {
 		<div class={ "border-border bg-card flex items-center justify-center rounded-lg border-2 shadow-sm", flatLayTileSize(size), flatLayEmojiSize(size) }>
 			{ CategoryEmoji(item.Category) }

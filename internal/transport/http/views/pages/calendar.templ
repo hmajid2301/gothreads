@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -195,6 +197,13 @@ templ dayContent(od *service.OutfitDay, color string) {
 	<span class="hidden w-full md:block">
 		@dayPreview(od, false, color)
 	</span>
+	@swappedChip(od)
+}
+
+templ swappedChip(od *service.OutfitDay) {
+	if od.Swapped {
+		<span class="border-border bg-accent text-ink text-2xs mt-1 inline-flex items-center rounded-full border-2 px-1.5 font-semibold">swapped</span>
+	}
 }
 
 func coverImage(od *service.OutfitDay) (string, service.Item) {
@@ -252,6 +261,7 @@ templ weekDayRow(day, today time.Time, od *service.OutfitDay, inMonth bool) {
 		<span class="hidden w-full md:block">
 			@dayPreview(od, true, color)
 		</span>
+		@swappedChip(od)
 		if planned {
 			<span class="flex shrink-0 items-center gap-1 md:mt-auto md:w-full md:flex-wrap md:justify-between md:pt-1">
 				<span class="text-muted hidden text-xs italic md:inline">Planned</span>
@@ -426,6 +436,21 @@ type DayEditorInput struct {
 	Current    *service.OutfitDay
 	Forecast   *service.Weather
 	Recent     []service.Outfit
+	Items      []service.Item
+}
+
+func swapOptions(current service.Item, day []service.Item, all []service.Item) []service.Item {
+	taken := map[uuid.UUID]bool{}
+	for _, item := range day {
+		taken[item.ID] = true
+	}
+	options := []service.Item{current}
+	for _, item := range all {
+		if item.Category == current.Category && !item.Archived && !taken[item.ID] {
+			options = append(options, item)
+		}
+	}
+	return options
 }
 
 func outfitVals(id fmt.Stringer) string {
@@ -522,11 +547,68 @@ templ DayEditor(in DayEditorInput) {
 			} else {
 				<p class="text-muted mt-3 text-xs">Saving logs a wear for each item in the outfit. Changing or clearing the day later keeps those wears.</p>
 			}
+			if current != nil && len(current.Items) > 0 {
+				@daySwaps(day, current, in.Items, in.Week)
+			}
 			if current != nil {
 				@DayPhoto(day, current.Cover)
 			}
 		}
 	</div>
+}
+
+templ daySwaps(day time.Time, current *service.OutfitDay, items []service.Item, week bool) {
+	<section aria-labelledby="day-swaps-title" class="border-border-soft mt-5 border-t-2 pt-4">
+		<div class="mb-2 flex items-center justify-between gap-2">
+			<h4 id="day-swaps-title" class="text-text text-sm font-bold">Items for this day</h4>
+			@swappedChip(current)
+		</div>
+		<p class="text-muted mb-3 text-xs">Swap an item for another of the same kind, or remove it. The outfit itself stays the same.</p>
+		<div hx-ext="ignore:json-enc" class="flex flex-col gap-2">
+			<ul class="flex flex-col gap-2">
+				for _, item := range current.Items {
+					<li class="flex items-center gap-2">
+						@dayPeekThumb(item)
+						<select
+							name="item_ids"
+							aria-label={ "Swap " + item.Name }
+							class="border-border bg-card text-text shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+						>
+							for i, option := range swapOptions(item, current.Items, items) {
+								<option value={ option.ID.String() } selected?={ i == 0 }>{ option.Name }</option>
+							}
+							<option value="">Remove</option>
+						</select>
+					</li>
+				}
+			</ul>
+			<div class="flex flex-wrap items-center gap-2">
+				<button
+					type="button"
+					hx-put={ dayURL(day, "/items", week) }
+					hx-include="closest section"
+					hx-swap="none"
+					@htmx:after-request="if ($event.detail.successful) open = false"
+					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out"
+				>Save swaps</button>
+				if current.Swapped {
+					<button
+						type="button"
+						hx-delete={ dayURL(day, "/items", week) }
+						hx-swap="none"
+						@htmx:after-request="if ($event.detail.successful) open = false"
+						class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
+					>Reset to outfit</button>
+					<button
+						type="button"
+						hx-post={ dayURL(day, "/save-outfit", week) }
+						hx-swap="none"
+						class="text-text hover:text-ink cursor-pointer px-2 py-2 text-sm font-semibold underline"
+					>Save as new outfit</button>
+				}
+			</div>
+		</div>
+	</section>
 }
 
 func MonthGrid(month time.Time) []time.Time {

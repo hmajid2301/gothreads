@@ -28,6 +28,14 @@ type CalendarService interface {
 	ClearOutfitDay(ctx context.Context, day time.Time) error
 	SetOutfitDayPhoto(ctx context.Context, userID uuid.UUID, day time.Time, imageData []byte) error
 	ClearOutfitDayPhoto(ctx context.Context, day time.Time) error
+	SetDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (service.OutfitDay, error)
+}
+
+type CalendarOutfits interface {
+	ListOutfits(ctx context.Context) ([]service.Outfit, error)
+	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
+	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
+	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
 }
 
 const calendarDayChanged = "calendar-day-changed"
@@ -49,10 +57,14 @@ type setOutfitDayRequest struct {
 	OutfitID string `json:"outfit_id" validate:"required,uuid"`
 }
 
+type setDayItemsRequest struct {
+	ItemIDs []string `json:"item_ids" validate:"required,min=1,dive,uuid"`
+}
+
 type CalendarHandler struct {
 	logger   *slog.Logger
 	calendar CalendarService
-	outfits  OutfitLister
+	outfits  CalendarOutfits
 	weather  CalendarForecaster
 	validate *validator.Validate
 }
@@ -60,7 +72,7 @@ type CalendarHandler struct {
 type NewCalendarHandlerInput struct {
 	Logger   *slog.Logger
 	Calendar CalendarService
-	Outfits  OutfitLister
+	Outfits  CalendarOutfits
 	Weather  CalendarForecaster
 }
 
@@ -127,7 +139,15 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var items []service.Item
+	if current != nil {
+		if items, err = h.outfits.ListItemsForBuilder(ctx); err != nil {
+			h.logger.ErrorContext(ctx, "failed to list items for swaps", slog.Any("error", err))
+		}
+	}
+
 	templ.Handler(pages.DayEditor(pages.DayEditorInput{
+		Items:      items,
 		Week:       isWeekView(r),
 		Day:        day,
 		WornCutoff: h.wornCutoff(),
@@ -231,6 +251,117 @@ func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r)}),
 		components.Toast(setDayToast(od), components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) SetDayItems(w http.ResponseWriter, r *http.Request) {
+	day, ok := h.parseDay(w, r)
+	if !ok {
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	req := setDayItemsRequest{ItemIDs: nonEmpty(r.PostForm["item_ids"])}
+	if err := h.validate.Struct(req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Keep at least one item")
+		return
+	}
+	ids := make([]uuid.UUID, len(req.ItemIDs))
+	for i, id := range req.ItemIDs {
+		ids[i] = uuid.FromStringOrNil(id)
+	}
+	h.saveDayItems(w, r, day, ids)
+}
+
+func (h *CalendarHandler) ResetDayItems(w http.ResponseWriter, r *http.Request) {
+	day, ok := h.parseDay(w, r)
+	if !ok {
+		return
+	}
+	h.saveDayItems(w, r, day, nil)
+}
+
+func (h *CalendarHandler) saveDayItems(w http.ResponseWriter, r *http.Request, day time.Time, ids []uuid.UUID) {
+	ctx := r.Context()
+	od, err := h.calendar.SetDayItems(ctx, day, ids)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrOutfitDayNotFound):
+			response.ErrorWithToast(w, r, http.StatusNotFound, "No outfit on this day")
+		default:
+			h.logger.ErrorContext(ctx, "failed to save day swaps", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save swaps")
+		}
+		return
+	}
+
+	if full, err := h.calendar.GetDay(ctx, day); err != nil {
+		h.logger.ErrorContext(ctx, "failed to reload calendar day", slog.Any("error", err))
+	} else if full != nil {
+		od = *full
+	}
+
+	toast := fmt.Sprintf("Back to %s", od.OutfitName)
+	if od.Swapped {
+		toast = "Swapped for this day"
+	}
+	w.Header().Set("HX-Trigger", calendarDayChanged)
+	templ.Handler(templ.Join(
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r)}),
+		components.Toast(toast, components.ToastSuccess),
+	)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) SaveDayAsOutfit(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+	day, ok := h.parseDay(w, r)
+	if !ok {
+		return
+	}
+
+	current, err := h.calendar.GetDay(ctx, day)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get calendar day", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save outfit")
+		return
+	}
+	if current == nil {
+		response.ErrorWithToast(w, r, http.StatusNotFound, "No outfit on this day")
+		return
+	}
+	if !current.Swapped {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "No swaps to save")
+		return
+	}
+
+	source, err := h.outfits.GetOutfit(ctx, current.OutfitID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get day outfit", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save outfit")
+		return
+	}
+	ids := make([]uuid.UUID, len(current.Items))
+	for i, item := range current.Items {
+		ids[i] = item.ID
+	}
+	outfit, err := h.outfits.CreateOutfit(ctx, user.UserID, service.CreateOutfitInput{
+		Name:    fmt.Sprintf("%s (swap)", source.Name),
+		Tags:    source.Tags,
+		ItemIDs: ids,
+	})
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to save day as outfit", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save outfit")
+		return
+	}
+	if _, err := h.calendar.SetOutfitDay(ctx, day, h.wornCutoff(), outfit.ID); err != nil {
+		h.logger.ErrorContext(ctx, "failed to point day at saved outfit", slog.Any("error", err))
+	}
+
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/outfits/%s", outfit.ID))
+	w.WriteHeader(http.StatusOK)
 }
 
 func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {

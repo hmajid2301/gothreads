@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
@@ -32,6 +33,14 @@ var testPNGBytes = func() []byte {
 	img.Set(0, 0, color.RGBA{255, 0, 0, 255})
 	_ = png.Encode(&buf, img)
 	return buf.Bytes()
+}()
+
+var testWebPBytes = func() []byte {
+	data, err := os.ReadFile("testdata/photo.webp")
+	if err != nil {
+		panic(err)
+	}
+	return data
 }()
 
 var testLargePNGBytes = func() []byte {
@@ -709,6 +718,44 @@ func TestUploadAndAnalyze(t *testing.T) {
 			wantInBody: "Uploads queued for analysis",
 		},
 		{
+			name: "webp photo",
+			buildReq: func() *http.Request {
+				var buf bytes.Buffer
+				writer := multipart.NewWriter(&buf)
+				part, _ := writer.CreateFormFile("image", "photo.webp")
+				_, _ = part.Write(testWebPBytes)
+				_ = writer.Close()
+				req := authedRequest(t, http.MethodPost, "/items/upload", &buf, userID)
+				req.Header.Set("Content-Type", writer.FormDataContentType())
+				return req
+			},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().UploadAndAnalyzeMany(mock.Anything, mock.Anything, mock.Anything).Return(service.UploadAndAnalyzeManyResult{}, nil)
+				svc.EXPECT().ListRecentItemUploads(mock.Anything, mock.Anything, int32(20)).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Uploads queued for analysis",
+		},
+		{
+			name: "photo smaller than 512 bytes",
+			buildReq: func() *http.Request {
+				var buf bytes.Buffer
+				writer := multipart.NewWriter(&buf)
+				part, _ := writer.CreateFormFile("image", "tiny.png")
+				_, _ = part.Write(testPNGBytes)
+				_ = writer.Close()
+				req := authedRequest(t, http.MethodPost, "/items/upload", &buf, userID)
+				req.Header.Set("Content-Type", writer.FormDataContentType())
+				return req
+			},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().UploadAndAnalyzeMany(mock.Anything, mock.Anything, mock.Anything).Return(service.UploadAndAnalyzeManyResult{}, nil)
+				svc.EXPECT().ListRecentItemUploads(mock.Anything, mock.Anything, int32(20)).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Uploads queued for analysis",
+		},
+		{
 			name: "no image file",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
@@ -723,12 +770,12 @@ func TestUploadAndAnalyze(t *testing.T) {
 			wantToast:  true,
 		},
 		{
-			name: "file too small",
+			name: "short non-image",
 			buildReq: func() *http.Request {
 				var buf bytes.Buffer
 				writer := multipart.NewWriter(&buf)
 				part, _ := writer.CreateFormFile("image", "tiny.png")
-				_, _ = part.Write(testPNGBytes)
+				_, _ = part.Write([]byte("hello"))
 				_ = writer.Close()
 				req := authedRequest(t, http.MethodPost, "/items/upload", &buf, userID)
 				req.Header.Set("Content-Type", writer.FormDataContentType())
@@ -736,7 +783,7 @@ func TestUploadAndAnalyze(t *testing.T) {
 			},
 			setupMock:  func(svc *mocks.MockItemService) {},
 			wantStatus: http.StatusBadRequest,
-			wantInBody: "too small",
+			wantInBody: "Only JPEG, PNG, WEBP allowed",
 		},
 		{
 			name: "service error",

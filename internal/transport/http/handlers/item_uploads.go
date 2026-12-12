@@ -130,10 +130,6 @@ func (h *ItemHandler) readImageFiles(w http.ResponseWriter, r *http.Request) ([]
 			response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File larger than 15MB")
 			return nil, fmt.Errorf("failed to validate upload file %q: file is too large", fileHeader.Filename)
 		}
-		if len(imageBytes) < 512 {
-			response.ErrorWithToast(w, r, http.StatusBadRequest, "File too small to validate")
-			return nil, fmt.Errorf("failed to validate upload file %q: file is too small", fileHeader.Filename)
-		}
 		if err := validateImageType(imageBytes); err != nil {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Only JPEG, PNG, WEBP allowed")
 			return nil, fmt.Errorf("failed to validate upload file %q type: %w", fileHeader.Filename, err)

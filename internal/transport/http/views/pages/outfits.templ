@@ -8,24 +8,26 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Outfits(outfits []service.Outfit, occasion string) {
+templ Outfits(outfits []service.Outfit, tags []service.TagCount, active string) {
 	@layouts.Base("Outfits", "outfits") {
 		<div>
-			@components.PageHeader("Outfits", outfitsSubtitle(len(outfits), occasion)) {
+			@components.PageHeader("Outfits", outfitsSubtitle(len(outfits), active)) {
 				@components.ButtonLink("+ New Outfit", "/outfits/new")
 			}
 			<div id="outfits-list">
-				<nav aria-label="Filter by occasion" class="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pt-1 pb-2">
-					@occasionFilterChip("", "All", occasion == "")
-					for _, o := range service.Occasions {
-						@occasionFilterChip(o, o, occasion == o)
-					}
-				</nav>
-				if len(outfits) == 0 && occasion != "" {
+				if len(tags) > 0 {
+					<nav aria-label="Filter by tag" class="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pt-1 pb-2">
+						@tagFilterChip("", "All", active == "")
+						for _, t := range tags {
+							@tagFilterChip(t.Tag, "#"+t.Tag, active == t.Tag)
+						}
+					</nav>
+				}
+				if len(outfits) == 0 && active != "" {
 					@components.EmptyState(
 						components.GopherEmptyOutfits,
-						"No "+occasion+" outfits",
-						"Pick this occasion when you build or edit an outfit.",
+						fmt.Sprintf("No #%s outfits", active),
+						"Add this tag when you build or edit an outfit.",
 					) {
 						@components.ButtonLink("Show all outfits", "/outfits")
 					}
@@ -49,10 +51,10 @@ templ Outfits(outfits []service.Outfit, occasion string) {
 	}
 }
 
-templ occasionFilterChip(value, label string, active bool) {
+templ tagFilterChip(value, label string, active bool) {
 	<a
-		href={ templ.SafeURL(occasionFilterURL(value)) }
-		hx-get={ occasionFilterURL(value) }
+		href={ templ.SafeURL(tagFilterURL(value)) }
+		hx-get={ tagFilterURL(value) }
 		hx-select="#outfits-list"
 		hx-target="#outfits-list"
 		hx-swap="outerHTML"
@@ -87,9 +89,11 @@ templ outfitCard(outfit service.Outfit, href string) {
 					<h2 class="text-text text-lg font-semibold">{ outfit.Name }</h2>
 					<span class="text-muted flex-shrink-0 text-xs">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
 				</div>
-				if outfit.Occasion != "" {
-					<div class="mb-3">
-						@components.ChipPrimary(outfit.Occasion)
+				if len(outfit.Tags) > 0 {
+					<div class="mb-3 flex flex-wrap gap-1.5">
+						for _, tag := range outfit.Tags {
+							@components.ChipTag(tag)
+						}
 					</div>
 				}
 				if outfit.Description != "" {

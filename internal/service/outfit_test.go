@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"slices"
 	"time"
 	"errors"
 	"log/slog"
@@ -225,6 +226,85 @@ func TestUnitOutfitService_UpdateOutfit(t *testing.T) {
 			assert.Len(t, got.Items, tt.wantItems)
 		})
 	}
+}
+
+func TestUnitOutfitService_Tags(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	ids := []uuid.UUID{uuid.Must(uuid.NewV7())}
+	nine := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"}
+
+	tests := []struct {
+		name    string
+		tags    []string
+		want    []string
+		wantErr error
+	}{
+		{name: "tags reach the store normalized", tags: []string{" Work", "work", "Rainy  Day"}, want: []string{"work", "rainy day"}},
+		{name: "no tags", tags: nil, want: nil},
+		{name: "too many tags is invalid", tags: nine, wantErr: service.ErrInvalidOutfit},
+	}
+
+	for _, tt := range tests {
+		t.Run("create/"+tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _ := newTestOutfitService(t)
+			if tt.wantErr == nil {
+				store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(p service.CreateOutfitParams) bool { return slices.Equal(p.Tags, tt.want) })).
+					Return(service.Outfit{ID: outfitID, Name: "Office", Tags: tt.want}, nil)
+				store.EXPECT().AddItemToOutfit(mock.Anything, mock.Anything).Return(nil)
+				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return(nil, nil)
+			}
+
+			got, err := svc.CreateOutfit(t.Context(), uuid.Must(uuid.NewV7()), service.CreateOutfitInput{Name: "Office", Tags: tt.tags, ItemIDs: ids})
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.Tags)
+		})
+
+		t.Run("update/"+tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _ := newTestOutfitService(t)
+			if tt.wantErr == nil {
+				store.EXPECT().UpdateOutfit(mock.Anything, mock.MatchedBy(func(p service.UpdateOutfitParams) bool { return slices.Equal(p.Tags, tt.want) })).
+					Return(service.Outfit{ID: outfitID, Name: "Office", Tags: tt.want}, nil)
+				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return(nil, nil)
+			}
+
+			_, err := svc.UpdateOutfit(t.Context(), outfitID, service.CreateOutfitInput{Name: "Office", Tags: tt.tags, ItemIDs: ids})
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+
+	t.Run("list by tag passes the tag to the store", func(t *testing.T) {
+		t.Parallel()
+
+		svc, store, _, _, _ := newTestOutfitService(t)
+		store.EXPECT().ListOutfits(mock.Anything, "work").Return(nil, nil)
+		got, err := svc.ListOutfitsByTag(t.Context(), "work")
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+
+	t.Run("tag counts come from the store", func(t *testing.T) {
+		t.Parallel()
+
+		svc, store, _, _, _ := newTestOutfitService(t)
+		store.EXPECT().ListTagCounts(mock.Anything).Return([]service.TagCount{{Tag: "work", N: 2}}, nil)
+		got, err := svc.ListTagCounts(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, []service.TagCount{{Tag: "work", N: 2}}, got)
+	})
 }
 
 func TestUnitOutfitService_DefaultNameOnSave(t *testing.T) {
@@ -465,10 +545,10 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 			Reasoning: "Classic look",
 		}
 		suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
-			return in.Occasion == "Casual" && len(in.Items) == 1 && in.Items[0].ID == itemID.String() && in.Items[0].Color == "Blue" && in.Weather == ""
+			return slices.Equal(in.Tags, []string{"casual"}) && len(in.Items) == 1 && in.Items[0].ID == itemID.String() && in.Items[0].Color == "Blue" && in.Weather == ""
 		})).Return(want, nil)
 
-		got, err := svc.SuggestOutfit(ctx, "Casual")
+		got, err := svc.SuggestOutfit(ctx, []string{"casual"})
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -486,10 +566,10 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 		}, nil)
 
 		suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
-			return in.Occasion == "Formal" && in.Items[0].Color == ""
+			return slices.Equal(in.Tags, []string{"formal", "evening"}) && in.Items[0].Color == ""
 		})).Return(ai.OutfitSuggestion{}, nil)
 
-		_, err := svc.SuggestOutfit(ctx, "Formal")
+		_, err := svc.SuggestOutfit(ctx, []string{"formal", "evening"})
 
 		require.NoError(t, err)
 	})
@@ -502,7 +582,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 
 		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item(nil), errors.New("db error"))
 
-		_, err := svc.SuggestOutfit(ctx, "Casual")
+		_, err := svc.SuggestOutfit(ctx, []string{"casual"})
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "list items for suggestion")
@@ -520,7 +600,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 
 		suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{}, errors.New("ai error"))
 
-		_, err := svc.SuggestOutfit(ctx, "Casual")
+		_, err := svc.SuggestOutfit(ctx, []string{"casual"})
 
 		require.Error(t, err)
 		assert.Equal(t, "ai error", err.Error())
@@ -538,7 +618,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 			return len(in.Items) == 0
 		})).Return(ai.OutfitSuggestion{Items: []ai.SuggestedItem{}}, nil)
 
-		got, err := svc.SuggestOutfit(ctx, "Casual")
+		got, err := svc.SuggestOutfit(ctx, []string{"casual"})
 
 		require.NoError(t, err)
 		assert.Empty(t, got.Items)
@@ -577,7 +657,7 @@ func TestOutfitService_SuggestOutfitWeather(t *testing.T) {
 				return in.Weather == tt.wantWeather
 			})).Return(ai.OutfitSuggestion{}, nil)
 
-			_, err := svc.SuggestOutfit(t.Context(), "Casual")
+			_, err := svc.SuggestOutfit(t.Context(), []string{"casual"})
 			require.NoError(t, err)
 		})
 	}

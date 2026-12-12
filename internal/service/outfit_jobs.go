@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -25,24 +26,28 @@ type OutfitJobDispatcher interface {
 }
 
 type EnqueueOutfitSuggestInput struct {
-	UserID   uuid.UUID
-	JobID    uuid.UUID
-	Occasion string
+	UserID uuid.UUID
+	JobID  uuid.UUID
+	Tags   []string
 }
 
-func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, occasion string) (uuid.UUID, error) {
-	payload, err := jobpayloads.MarshalOutfitSuggestState(jobpayloads.OutfitSuggestState{Occasion: occasion})
+func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, rawTags []string) (uuid.UUID, error) {
+	tags, err := NormalizeTags(rawTags)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	payload, err := jobpayloads.MarshalOutfitSuggestState(jobpayloads.OutfitSuggestState{Tags: tags})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("failed to marshal suggest payload: %w", err)
 	}
 
 	workflow := newJobWorkflow(s.jobs)
-	jobRow, err := workflow.createPending(ctx, userID, OutfitSuggestJobKind, occasion, payload)
+	jobRow, err := workflow.createPending(ctx, userID, OutfitSuggestJobKind, strings.Join(tags, ", "), payload)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("failed to create suggest job: %w", err)
 	}
 
-	riverJobID, err := s.dispatcher.EnqueueOutfitSuggest(ctx, EnqueueOutfitSuggestInput{UserID: userID, JobID: jobRow.ID, Occasion: occasion})
+	riverJobID, err := s.dispatcher.EnqueueOutfitSuggest(ctx, EnqueueOutfitSuggestInput{UserID: userID, JobID: jobRow.ID, Tags: tags})
 	if err != nil {
 		_, _ = workflow.markFailed(ctx, jobRow.ID, err.Error())
 		return uuid.Nil, fmt.Errorf("failed to enqueue suggest job: %w", err)
@@ -87,8 +92,8 @@ func (s *OutfitService) EnqueueRateOutfit(ctx context.Context, userID uuid.UUID,
 }
 
 type ProcessSuggestOutfitJobInput struct {
-	JobID    uuid.UUID
-	Occasion string
+	JobID uuid.UUID
+	Tags  []string
 }
 
 func (s *OutfitService) ProcessSuggestOutfitJob(ctx context.Context, input ProcessSuggestOutfitJobInput) (err error) {
@@ -104,7 +109,7 @@ func (s *OutfitService) ProcessSuggestOutfitJob(ctx context.Context, input Proce
 		_, _ = workflow.markFailed(ctx, input.JobID, err.Error())
 	}()
 
-	suggestion, err := s.SuggestOutfit(ctx, input.Occasion)
+	suggestion, err := s.SuggestOutfit(ctx, input.Tags)
 	if err != nil {
 		return err
 	}

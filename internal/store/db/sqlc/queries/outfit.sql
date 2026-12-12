@@ -1,11 +1,19 @@
 -- name: CreateOutfit :one
-INSERT INTO outfits (user_id, name, description, occasion)
-VALUES (@user_id, @name, @description, sqlc.narg(occasion))
-RETURNING *;
+WITH created AS (
+    INSERT INTO outfits (user_id, name, description)
+    VALUES (@user_id, @name, @description)
+    RETURNING *
+), tagged AS (
+    INSERT INTO outfit_tags (user_id, outfit_id, tag)
+    SELECT created.user_id, created.id, t.tag
+    FROM created, unnest(@tags::text[]) AS t(tag)
+)
+SELECT * FROM created;
 
 -- name: ListOutfits :many
 SELECT * FROM outfits
-WHERE sqlc.narg(occasion)::text IS NULL OR occasion = sqlc.narg(occasion)::text
+WHERE sqlc.narg(tag)::text IS NULL
+    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = sqlc.narg(tag)::text)
 ORDER BY created_at DESC;
 
 -- name: GetOutfit :one
@@ -25,7 +33,7 @@ SELECT i.* FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfi
 -- name: UpdateOutfit :one
 WITH updated AS (
     UPDATE outfits
-    SET name = @name, description = @description, occasion = sqlc.narg(occasion), updated_at = now()
+    SET name = @name, description = @description, updated_at = now()
     WHERE id = @id
     RETURNING *
 ), removed AS (
@@ -37,6 +45,15 @@ WITH updated AS (
     SELECT updated.id, unnest(@item_ids::uuid[]), unnest(@positions::int[])
     FROM updated
     ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = EXCLUDED.position
+), untagged AS (
+    DELETE FROM outfit_tags ot
+    USING updated
+    WHERE ot.outfit_id = updated.id AND ot.tag <> ALL(@tags::text[])
+), tagged AS (
+    INSERT INTO outfit_tags (user_id, outfit_id, tag)
+    SELECT updated.user_id, updated.id, t.tag
+    FROM updated, unnest(@tags::text[]) AS t(tag)
+    ON CONFLICT (outfit_id, tag) DO NOTHING
 )
 SELECT * FROM updated;
 
@@ -44,3 +61,13 @@ SELECT * FROM updated;
 SELECT COUNT(*)::int AS worn_count, MAX(worn_on)::date AS last_worn
 FROM outfit_days
 WHERE outfit_id = @outfit_id AND status = 'worn';
+
+-- name: ListOutfitTags :many
+SELECT outfit_id, tag FROM outfit_tags
+WHERE outfit_id = ANY(@outfit_ids::uuid[])
+ORDER BY outfit_id, tag;
+
+-- name: ListTagCounts :many
+SELECT tag, COUNT(*)::int AS n FROM outfit_tags
+GROUP BY tag
+ORDER BY n DESC, tag;

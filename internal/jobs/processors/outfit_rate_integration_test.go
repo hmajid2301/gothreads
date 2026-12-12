@@ -33,9 +33,9 @@ func TestIntegrationJobEnqueuer_EnqueueOutfitSuggest(t *testing.T) {
 	jobUUID := uuid.Must(uuid.NewV7())
 
 	jobID, err := enqueuer.EnqueueOutfitSuggest(ctx, service.EnqueueOutfitSuggestInput{
-		UserID:   userID,
-		JobID:    jobUUID,
-		Occasion: "Casual",
+		UserID: userID,
+		JobID:  jobUUID,
+		Tags:   []string{"casual"},
 	})
 	require.NoError(t, err)
 	require.Positive(t, jobID)
@@ -49,7 +49,7 @@ func TestIntegrationJobEnqueuer_EnqueueOutfitSuggest(t *testing.T) {
 	require.Equal(t, service.OutfitSuggestJobKind, envelope.Kind)
 	require.Equal(t, userID.String(), envelope.UserID)
 	require.Equal(t, jobUUID.String(), envelope.Payload["job_id"])
-	require.Equal(t, "Casual", envelope.Payload["occasion"])
+	require.Equal(t, []any{"casual"}, envelope.Payload["tags"])
 	require.NotContains(t, envelope.Payload, "user_id")
 }
 

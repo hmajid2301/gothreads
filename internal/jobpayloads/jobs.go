@@ -17,11 +17,19 @@ type AnalyzeUploadJob struct {
 
 type OutfitSuggestJob struct {
 	JobID    uuid.UUID `json:"job_id"`
-	Occasion string    `json:"occasion"`
+	Tags     []string  `json:"tags"`
+	Occasion string    `json:"occasion,omitempty"`
+}
+
+func (j OutfitSuggestJob) AllTags() []string {
+	if len(j.Tags) == 0 && j.Occasion != "" {
+		return []string{j.Occasion}
+	}
+	return j.Tags
 }
 
 type OutfitSuggestState struct {
-	Occasion string `json:"occasion"`
+	Tags []string `json:"tags"`
 }
 
 type OutfitRateJob struct {

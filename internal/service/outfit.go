@@ -26,8 +26,6 @@ const nameOutfitTimeout = 10 * time.Second
 
 var NameCategoryOrder = []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories"}
 
-var Occasions = []string{"Casual", "Business Casual", "Date Night", "Formal", "Athletic", "Weekend", "Travel"}
-
 func FlatLayLayer(item Item) int {
 	switch {
 	case item.Category == "Accessories" && item.AccessoryType == "Hat":
@@ -51,14 +49,14 @@ type CreateOutfitParams struct {
 	UserID      uuid.UUID
 	Name        string
 	Description string
-	Occasion string
+	Tags        []string
 }
 
 type UpdateOutfitParams struct {
 	ID          uuid.UUID
 	Name        string
 	Description string
-	Occasion    string
+	Tags        []string
 	ItemIDs     []uuid.UUID
 	Positions   []int32
 }
@@ -71,7 +69,8 @@ type AddItemToOutfitParams struct {
 
 type OutfitStore interface {
 	CreateOutfit(ctx context.Context, params CreateOutfitParams) (Outfit, error)
-	ListOutfits(ctx context.Context, occasion string) ([]Outfit, error)
+	ListOutfits(ctx context.Context, tag string) ([]Outfit, error)
+	ListTagCounts(ctx context.Context) ([]TagCount, error)
 	GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error)
 	DeleteOutfit(ctx context.Context, id uuid.UUID) error
 	UpdateOutfit(ctx context.Context, params UpdateOutfitParams) (Outfit, error)
@@ -144,7 +143,7 @@ type Outfit struct {
 	ID          uuid.UUID
 	Name        string
 	Description string
-	Occasion    string
+	Tags        []string
 	Cover       string
 	Items       []Item
 	Photos      []OutfitPhoto
@@ -167,8 +166,13 @@ type CreateOutfitPhotoParams struct {
 type CreateOutfitInput struct {
 	Name        string
 	Description string
-	Occasion    string
+	Tags        []string
 	ItemIDs     []uuid.UUID
+}
+
+type TagCount struct {
+	Tag string
+	N   int
 }
 
 func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
@@ -181,7 +185,7 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 		UserID:      userID,
 		Name:        input.Name,
 		Description: input.Description,
-		Occasion:    input.Occasion,
+		Tags:        input.Tags,
 	})
 	if err != nil {
 		return Outfit{}, fmt.Errorf("create outfit: %w", err)
@@ -221,7 +225,7 @@ func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, in
 		ID:          outfitID,
 		Name:        input.Name,
 		Description: input.Description,
-		Occasion:    input.Occasion,
+		Tags:        input.Tags,
 		ItemIDs:     input.ItemIDs,
 		Positions:   positions,
 	})
@@ -242,11 +246,19 @@ func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, in
 }
 
 func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
-	return s.ListOutfitsByOccasion(ctx, "")
+	return s.ListOutfitsByTag(ctx, "")
 }
 
-func (s *OutfitService) ListOutfitsByOccasion(ctx context.Context, occasion string) ([]Outfit, error) {
-	outfits, err := s.store.ListOutfits(ctx, occasion)
+func (s *OutfitService) ListTagCounts(ctx context.Context) ([]TagCount, error) {
+	counts, err := s.store.ListTagCounts(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list tag counts: %w", err)
+	}
+	return counts, nil
+}
+
+func (s *OutfitService) ListOutfitsByTag(ctx context.Context, tag string) ([]Outfit, error) {
+	outfits, err := s.store.ListOutfits(ctx, tag)
 	if err != nil {
 		return nil, fmt.Errorf("list outfits: %w", err)
 	}
@@ -373,8 +385,8 @@ func (s *OutfitService) ListItemsForBuilder(ctx context.Context) ([]Item, error)
 	return items, nil
 }
 
-func (s *OutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.OutfitSuggestion, error) {
-	s.logger.DebugContext(ctx, "ai outfit suggestion started", "occasion", occasion)
+func (s *OutfitService) SuggestOutfit(ctx context.Context, tags []string) (ai.OutfitSuggestion, error) {
+	s.logger.DebugContext(ctx, "ai outfit suggestion started", "tags", tags)
 
 	items, err := s.itemLister.ListItems(ctx)
 	if err != nil {
@@ -393,10 +405,10 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, occasion string) (ai.
 	}
 
 	weather := s.weatherSummary(ctx)
-	s.logger.DebugContext(ctx, "ai generating outfit suggestion", "item_count", len(summaries), "occasion", occasion, "weather", weather)
-	result, err := s.suggester.SuggestOutfit(ctx, ai.SuggestOutfitInput{Occasion: occasion, Items: summaries, Weather: weather})
+	s.logger.DebugContext(ctx, "ai generating outfit suggestion", "item_count", len(summaries), "tags", tags, "weather", weather)
+	result, err := s.suggester.SuggestOutfit(ctx, ai.SuggestOutfitInput{Tags: tags, Items: summaries, Weather: weather})
 	if err != nil {
-		s.logger.WarnContext(ctx, "ai outfit suggestion failed", "error", err, "occasion", occasion)
+		s.logger.WarnContext(ctx, "ai outfit suggestion failed", "error", err, "tags", tags)
 		return ai.OutfitSuggestion{}, err
 	}
 
@@ -461,6 +473,11 @@ func (s *OutfitService) withDefaultName(ctx context.Context, input CreateOutfitI
 	if len(input.ItemIDs) == 0 {
 		return input, ErrInvalidOutfit
 	}
+	tags, err := NormalizeTags(input.Tags)
+	if err != nil {
+		return input, err
+	}
+	input.Tags = tags
 	input.Name = strings.TrimSpace(input.Name)
 	if input.Name != "" {
 		return input, nil

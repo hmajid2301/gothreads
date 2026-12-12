@@ -40,9 +40,103 @@ func TestUnitOutfitBuilderNameButton(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitBuilder(nil, tt.outfit))
+			html := render(t, pages.OutfitBuilder(nil, tt.outfit, nil))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitBuilderNamePrefill(t *testing.T) {
+	t.Parallel()
+
+	order := `[&#34;Outerwear&#34;,&#34;Tops&#34;,&#34;Dresses&#34;,&#34;Bottoms&#34;,&#34;Shoes&#34;,&#34;Accessories&#34;]`
+	prefill := []string{`x-effect="if (!nameEdited) $el.value = defaultName()"`, `@input="nameEdited = true"`}
+
+	tests := []struct {
+		name    string
+		page    templ.Component
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "new outfit prefills until the name is edited",
+			page: pages.OutfitBuilder(nil, nil, nil),
+			want: append([]string{"nameEdited: false", order, "defaultName()"}, prefill...),
+		},
+		{
+			name:    "editing never overwrites the saved name",
+			page:    pages.OutfitBuilder(nil, &service.Outfit{Name: "Office Fit"}, nil),
+			want:    append([]string{"nameEdited: true", `value="Office Fit"`}, prefill...),
+			notWant: []string{"nameEdited: false"},
+		},
+		{
+			name: "AI name sticks",
+			page: pages.OutfitNameInput("Rainy Commute", true),
+			want: []string{`x-init="nameEdited = true"`, `hx-swap-oob="true"`, `value="Rainy Commute"`},
+		},
+		{
+			name: "AI suggestion reuses the shared inputs",
+			page: pages.OutfitAISuggestAppliedEvent(nil, "Rainy Commute", "Layers", nil),
+			want: append([]string{`x-init="nameEdited = true"`, `id="outfit-name"`, `id="outfit-description"`, `placeholder="What's the vibe?"`}, prefill...),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, tt.page)
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitBuilderTags(t *testing.T) {
+	t.Parallel()
+
+	suggestions := []string{"casual", "date night", "work"}
+
+	tests := []struct {
+		name    string
+		outfit  *service.Outfit
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "new outfit has a tag input with suggestions",
+			want: []string{
+				`id="outfit-tags"`, `<label for="outfit-tags"`, `x-model="tagDraft"`,
+				`@keydown.enter.prevent="addTag(tagDraft)"`, `@keydown.comma.prevent="addTag(tagDraft)"`, `@blur="addTag(tagDraft)"`,
+				`maxlength="24"`, `type="hidden" name="tags" :value="t"`, `:aria-label="'Remove tag ' + t"`,
+				`@click="addTag(&#34;date night&#34;)"`, `x-show="!tags.includes(&#34;date night&#34;) &amp;&amp; tags.length &lt; 8"`,
+				`hx-include="[name='tags']"`, "tags: []", "tagDraft: &#39;&#39;",
+			},
+			notWant: []string{`name="occasion"`, "Occasion"},
+		},
+		{
+			name:   "editing seeds the saved tags",
+			outfit: &service.Outfit{Name: "Office", Tags: []string{"work", "rainy"}},
+			want:   []string{`tags: [&#34;work&#34;,&#34;rainy&#34;]`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitBuilder(nil, tt.outfit, suggestions))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
 			}
 		})
 	}
@@ -111,7 +205,7 @@ func TestUnitOutfitBuilderLayout(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitBuilder(tt.items, tt.outfit))
+			html := render(t, pages.OutfitBuilder(tt.items, tt.outfit, nil))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -120,56 +214,6 @@ func TestUnitOutfitBuilderLayout(t *testing.T) {
 			}
 			for _, re := range tt.match {
 				assert.Regexp(t, re, html)
-			}
-		})
-	}
-}
-
-func TestUnitOutfitBuilderNamePrefill(t *testing.T) {
-	t.Parallel()
-
-	order := `[&#34;Outerwear&#34;,&#34;Tops&#34;,&#34;Dresses&#34;,&#34;Bottoms&#34;,&#34;Shoes&#34;,&#34;Accessories&#34;]`
-	prefill := []string{`x-effect="if (!nameEdited) $el.value = defaultName()"`, `@input="nameEdited = true"`}
-
-	tests := []struct {
-		name    string
-		page    templ.Component
-		want    []string
-		notWant []string
-	}{
-		{
-			name: "new outfit prefills until the name is edited",
-			page: pages.OutfitBuilder(nil, nil),
-			want: append([]string{"nameEdited: false", order, "defaultName()"}, prefill...),
-		},
-		{
-			name:    "editing never overwrites the saved name",
-			page:    pages.OutfitBuilder(nil, &service.Outfit{Name: "Office Fit"}),
-			want:    append([]string{"nameEdited: true", `value="Office Fit"`}, prefill...),
-			notWant: []string{"nameEdited: false"},
-		},
-		{
-			name: "AI name sticks",
-			page: pages.OutfitNameInput("Rainy Commute", true),
-			want: []string{`x-init="nameEdited = true"`, `hx-swap-oob="true"`, `value="Rainy Commute"`},
-		},
-		{
-			name: "AI suggestion reuses the shared inputs",
-			page: pages.OutfitAISuggestAppliedEvent(nil, "Rainy Commute", "Layers", nil),
-			want: append([]string{`x-init="nameEdited = true"`, `id="outfit-name"`, `id="outfit-description"`, `placeholder="What's the vibe?"`}, prefill...),
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			html := render(t, tt.page)
-			for _, s := range tt.want {
-				assert.Contains(t, html, s)
-			}
-			for _, s := range tt.notWant {
-				assert.NotContains(t, html, s)
 			}
 		})
 	}

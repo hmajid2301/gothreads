@@ -91,7 +91,8 @@ func (q *Queries) ExportOutfitDays(ctx context.Context) ([]ExportOutfitDaysRow, 
 }
 
 const exportOutfits = `-- name: ExportOutfits :many
-SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.occasion, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids,
+    coalesce((SELECT array_agg(t.tag ORDER BY t.tag) FROM outfit_tags t WHERE t.outfit_id = o.id), '{}')::text[] AS tags
 FROM outfits o
 LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
 GROUP BY o.id
@@ -105,8 +106,8 @@ type ExportOutfitsRow struct {
 	Description *string            `json:"description"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-	Occasion    *string            `json:"occasion"`
 	ItemIds     []uuid.UUID        `json:"item_ids"`
+	Tags        []string           `json:"tags"`
 }
 
 func (q *Queries) ExportOutfits(ctx context.Context) ([]ExportOutfitsRow, error) {
@@ -125,8 +126,8 @@ func (q *Queries) ExportOutfits(ctx context.Context) ([]ExportOutfitsRow, error)
 			&i.Description,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Occasion,
 			&i.ItemIds,
+			&i.Tags,
 		); err != nil {
 			return nil, err
 		}

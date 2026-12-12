@@ -25,8 +25,8 @@ func (p *OutfitSuggest) Process(ctx context.Context, raw json.RawMessage) error 
 	}
 
 	if err := p.Svc.ProcessSuggestOutfitJob(ctx, service.ProcessSuggestOutfitJobInput{
-		JobID:    payload.JobID,
-		Occasion: payload.Occasion,
+		JobID: payload.JobID,
+		Tags:  payload.AllTags(),
 	}); err != nil {
 		return err
 	}
@@ -38,8 +38,8 @@ func (d *JobEnqueuer) EnqueueOutfitSuggest(ctx context.Context, input service.En
 	result, err := d.store.Enqueue(ctx, storequeue.EnqueueInput{
 		Kind: service.OutfitSuggestJobKind,
 		Payload: jobpayloads.OutfitSuggestJob{
-			JobID:    input.JobID,
-			Occasion: input.Occasion,
+			JobID: input.JobID,
+			Tags:  input.Tags,
 		},
 		UserID: input.UserID.String(),
 		Options: storequeue.EnqueueOptions{

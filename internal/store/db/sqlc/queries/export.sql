@@ -8,7 +8,8 @@ SELECT location_name, latitude, longitude FROM user_settings;
 SELECT * FROM items ORDER BY created_at, id;
 
 -- name: ExportOutfits :many
-SELECT o.*, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids
+SELECT o.*, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids,
+    coalesce((SELECT array_agg(t.tag ORDER BY t.tag) FROM outfit_tags t WHERE t.outfit_id = o.id), '{}')::text[] AS tags
 FROM outfits o
 LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
 GROUP BY o.id

@@ -132,7 +132,7 @@ func exportOutfits(ctx context.Context, q *db.Queries) ([]service.ExportOutfit, 
 			ID:          row.ID,
 			Name:        row.Name,
 			Description: ptrToString(row.Description),
-			Occasion:    ptrToString(row.Occasion),
+			Tags:        row.Tags,
 			ItemIDs:     row.ItemIds,
 			CreatedAt:   timeFromTimestamptz(row.CreatedAt),
 		}

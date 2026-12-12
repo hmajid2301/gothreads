@@ -44,6 +44,7 @@ templ Base(title string, activePage string) {
 					</div>
 					@drawerLink("/", "home", activePage, "🏠", "Home")
 					@drawerLink("/wardrobe", "wardrobe", activePage, "👕", "Wardrobe")
+					@drawerLink("/wishlist", "wishlist", activePage, "♡", "Wishlist")
 					@drawerLink("/outfits", "outfits", activePage, "👗", "Outfits")
 					@drawerLink("/calendar", "calendar", activePage, "📅", "Calendar")
 					@drawerLink("/sharing", "sharing", activePage, "🔗", "Sharing")
@@ -63,6 +64,7 @@ templ Base(title string, activePage string) {
 				<nav class="flex items-center gap-2">
 					@navLink("/", "home", activePage, "Home")
 					@navLink("/wardrobe", "wardrobe", activePage, "Wardrobe")
+					@navLink("/wishlist", "wishlist", activePage, "Wishlist")
 					@navLink("/outfits", "outfits", activePage, "Outfits")
 					@navLink("/calendar", "calendar", activePage, "Calendar")
 					@navLink("/sharing", "sharing", activePage, "Sharing")

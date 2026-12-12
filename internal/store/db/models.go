@@ -348,6 +348,25 @@ type UserSetting struct {
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Want struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	Kind      string             `json:"kind"`
+	Name      string             `json:"name"`
+	Notes     string             `json:"notes"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type WantLink struct {
+	ID         uuid.UUID          `json:"id"`
+	WantID     uuid.UUID          `json:"want_id"`
+	Url        string             `json:"url"`
+	PriceMinor *int64             `json:"price_minor"`
+	Currency   *string            `json:"currency"`
+	CheckedAt  pgtype.Timestamptz `json:"checked_at"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
 type WearHistory struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`

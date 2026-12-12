@@ -8,9 +8,12 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"reflect"
+	"strings"
 	"time"
 
 	"github.com/go-pkgz/routegroup"
+	"github.com/go-playground/validator/v10"
 
 	"gothreads/internal/config"
 	"gothreads/internal/store/s3"
@@ -22,20 +25,21 @@ import (
 )
 
 type Handlers struct {
-	Item      *handlers.ItemHandler
-	Wardrobe  *handlers.WardrobeHandler
-	Auth      *handlers.AuthHandler
-	Outfit    *handlers.OutfitHandler
-	Wear      *handlers.WearHandler
-	Calendar  *handlers.CalendarHandler
-	Sharing   *handlers.SharingHandler
-	Settings  *handlers.SettingsHandler
-	Weather   *handlers.WeatherHandler
-	ProductPage   *handlers.ProductPageHandler
-	ProductImport *handlers.ProductImportHandler
-	Shared        *handlers.SharedHandler
-	SSEItem   *transport_sse.ItemHandler
-	SSEOutfit *transport_sse.OutfitHandler
+	Item                *handlers.ItemHandler
+	Wardrobe            *handlers.WardrobeHandler
+	Wishlist            *handlers.WishlistHandler
+	Auth                *handlers.AuthHandler
+	Outfit              *handlers.OutfitHandler
+	Wear                *handlers.WearHandler
+	Calendar            *handlers.CalendarHandler
+	Sharing             *handlers.SharingHandler
+	Settings            *handlers.SettingsHandler
+	Weather             *handlers.WeatherHandler
+	ProductPage         *handlers.ProductPageHandler
+	ProductImport       *handlers.ProductImportHandler
+	Shared              *handlers.SharedHandler
+	SSEItem             *transport_sse.ItemHandler
+	SSEOutfit           *transport_sse.OutfitHandler
 	WardrobeAnalysis    *handlers.WardrobeAnalysisHandler
 	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
 }
@@ -90,6 +94,15 @@ func NewServer(
 	return s
 }
 
+func NewRequestValidator() *validator.Validate {
+	v := validator.New()
+	v.RegisterTagNameFunc(func(field reflect.StructField) string {
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		return name
+	})
+	return v
+}
+
 func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	loggingMW := middleware.NewLoggingMiddleware(s.logger)
 	recoveryMW := middleware.NewRecoveryMiddleware(s.logger)
@@ -141,6 +154,14 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /wardrobe/analysis/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {
 		s.handlers.SSEWardrobeAnalysis.StreamEvents(w, r, user.UserID)
 	}))
+
+	authed.HandleFunc("GET /wishlist", s.handlers.Wishlist.Show)
+	authed.HandleFunc("POST /wishlist", s.handlers.Wishlist.Create)
+	authed.HandleFunc("POST /wishlist/{id}/edit", s.handlers.Wishlist.Edit)
+	authed.HandleFunc("POST /wishlist/{id}/remove", s.handlers.Wishlist.Remove)
+	authed.HandleFunc("POST /wishlist/{id}/links", s.handlers.Wishlist.AddLink)
+	authed.HandleFunc("POST /wishlist/{id}/links/{linkID}/remove", s.handlers.Wishlist.RemoveLink)
+	authed.HandleFunc("POST /wishlist/{id}/links/{linkID}/check-price", s.handlers.Wishlist.CheckPrice)
 
 	authed.HandleFunc("GET /items", s.handlers.Item.ListItems)
 	authed.HandleFunc("GET /items/new", s.handlers.Item.ShowNewItem)

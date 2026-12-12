@@ -17,7 +17,7 @@ templ MaterialSuggestionList(names []string) {
 }
 
 templ MaterialsField(materials []service.Material) {
-	<fieldset x-data={ materialsState(materials) } class="flex flex-col gap-2">
+	<fieldset x-data={ materialsState(materials) } class="flex min-w-0 flex-col gap-2">
 		<legend class="text-text mb-1.5 text-sm font-medium">Materials</legend>
 		<datalist id="material-part-suggestions">
 			for _, name := range service.CommonMaterialParts {
@@ -36,7 +36,7 @@ templ MaterialsField(materials []service.Material) {
 					maxlength={ strconv.Itoa(service.MaxMaterialPartLength) }
 					placeholder="Part"
 					:aria-label="`Material ${i + 1} part`"
-					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-28 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-24 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-28"
 				/>
 				<input
 					type="text"
@@ -56,7 +56,7 @@ templ MaterialsField(materials []service.Material) {
 					max="100"
 					placeholder="%"
 					:aria-label="`Material ${i + 1} percent`"
-					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-20 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-16 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-20"
 				/>
 				<button
 					type="button"

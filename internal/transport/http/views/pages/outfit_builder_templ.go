@@ -254,7 +254,7 @@ func OutfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []s
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</button></div><div class=\"border-border bg-card fixed right-0 bottom-16 left-0 z-30 border-t-3 px-4 py-2 md:bottom-0 lg:hidden\"><button type=\"submit\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn active:shadow-btn-active flex w-full cursor-pointer items-center justify-center border-3 px-6 py-2.5 text-sm font-semibold active:translate-x-0.5 active:translate-y-0.5\"><span x-text=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</button></div><div class=\"border-border bg-card fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 py-2 lg:hidden\"><button type=\"submit\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn active:shadow-btn-active flex w-full cursor-pointer items-center justify-center border-3 px-6 py-2.5 text-sm font-semibold active:translate-x-0.5 active:translate-y-0.5\"><span x-text=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

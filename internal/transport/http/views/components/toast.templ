@@ -10,7 +10,7 @@ const (
 )
 
 templ Toast(message string, t ToastType) {
-	<div id="toast-container" hx-swap-oob="true" class="pointer-events-none fixed right-4 bottom-24 z-50 flex flex-col gap-2 md:bottom-4">
+	<div id="toast-container" hx-swap-oob="true" class="pointer-events-none fixed top-16 right-4 left-4 z-50 flex flex-col items-end gap-2 md:top-auto md:bottom-4 md:left-auto">
 		<div
 			x-data="{ show: true }"
 			x-show="show"

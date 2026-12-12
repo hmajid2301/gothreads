@@ -220,6 +220,34 @@ func TestUnitOutfitBuilderLayout(t *testing.T) {
 	}
 }
 
+func TestUnitOutfitBuilderMobileBar(t *testing.T) {
+	t.Parallel()
+
+	bar := regexp.MustCompile(`<div class="[^"]*\bfixed\b[^"]*\bbottom-16\b[^"]*\bmd:bottom-0\b[^"]*\blg:hidden\b[^"]*"><button type="submit"[^>]*><span x-text=`)
+	inline := regexp.MustCompile(`<button type="submit" class="[^"]*\bhidden\b[^"]*\blg:inline-flex\b[^"]*">\s*(Create Outfit|Save Changes)`)
+
+	tests := []struct {
+		name   string
+		outfit *service.Outfit
+		want   string
+	}{
+		{name: "new outfit bar counts items", want: `x-text="&#39;Create outfit (&#39; + selectedItems.length + (selectedItems.length === 1 ? &#39; item)&#39; : &#39; items)&#39;)"`},
+		{name: "edit bar saves changes", outfit: &service.Outfit{Name: "Office"}, want: `x-text="&#39;Save changes (&#39; + selectedItems.length + (selectedItems.length === 1 ? &#39; item)&#39; : &#39; items)&#39;)"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitBuilder(builderItems("Tops"), tt.outfit, nil))
+			assert.Regexp(t, bar, html)
+			assert.Regexp(t, inline, html)
+			assert.Contains(t, html, tt.want)
+			assert.Contains(t, html, "pb-24 lg:grid-cols-builder lg:pb-0")
+		})
+	}
+}
+
 func TestUnitOutfitBuilderAIReasons(t *testing.T) {
 	t.Parallel()
 

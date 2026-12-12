@@ -47,6 +47,17 @@ func builderBackLabel(outfit *service.Outfit) string {
 	return "Back to outfit"
 }
 
+func builderSubmitFallback(outfit *service.Outfit) string {
+	if outfit == nil {
+		return "Create outfit"
+	}
+	return "Save changes"
+}
+
+func builderSubmitLabel(outfit *service.Outfit) string {
+	return fmt.Sprintf("'%s (' + selectedItems.length + (selectedItems.length === 1 ? ' item)' : ' items)')", builderSubmitFallback(outfit))
+}
+
 func outfitsSubtitle(count int, tag string) string {
 	if tag == "" {
 		return fmt.Sprintf("%d outfits saved", count)

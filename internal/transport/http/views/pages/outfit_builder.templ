@@ -23,7 +23,7 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []
 			hx-ext="ignore:json-enc"
 			hx-target="#toast-container"
 			hx-swap="innerHTML"
-			class="grid gap-6 lg:grid-cols-builder"
+			class="grid gap-6 pb-24 lg:grid-cols-builder lg:pb-0"
 		>
 			<div hx-ext="sse" sse-connect="/outfits/ai/events" sse-swap="message" class="hidden"></div>
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-3 lg:col-span-2">
@@ -152,13 +152,21 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []
 				</details>
 				<button
 					type="submit"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex w-full cursor-pointer items-center justify-center gap-2 border-3 px-8 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden w-full cursor-pointer items-center justify-center gap-2 border-3 px-8 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 lg:inline-flex"
 				>
 					if outfit == nil {
 						Create Outfit
 					} else {
 						Save Changes
 					}
+				</button>
+			</div>
+			<div class="border-border bg-card fixed right-0 bottom-16 left-0 z-30 border-t-3 px-4 py-2 md:bottom-0 lg:hidden">
+				<button
+					type="submit"
+					class="text-ink bg-primary border-border rounded-btn shadow-btn active:shadow-btn-active flex w-full cursor-pointer items-center justify-center border-3 px-6 py-2.5 text-sm font-semibold active:translate-x-0.5 active:translate-y-0.5"
+				>
+					<span x-text={ builderSubmitLabel(outfit) }>{ builderSubmitFallback(outfit) }</span>
 				</button>
 			</div>
 			<div class="min-w-0">

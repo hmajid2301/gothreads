@@ -170,9 +170,16 @@ Respond ONLY with JSON:
 }
 
 type SuggestOutfitInput struct {
-	Occasion string
-	Items    []ItemSummary
+	Tags    []string
+	Items   []ItemSummary
 	Weather string
+}
+
+func suggestFor(tags []string) string {
+	if len(tags) == 0 {
+		return "casual"
+	}
+	return strings.Join(tags, ", ")
 }
 
 func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) (OutfitSuggestion, error) {
@@ -201,7 +208,7 @@ RULES:
 Output ONE line starting with JSON: followed by ONE object like this:
 JSON:{"items":[{"id":"actual-id","name":"actual name","category":"Tops","reason":"why it fits"}],"reasoning":"one sentence","name":"outfit name","description":"one sentence"}
 
-Nothing else after the JSON object.`, input.Occasion, weather, itemList.String())
+Nothing else after the JSON object.`, suggestFor(input.Tags), weather, itemList.String())
 
 	params := openai.ChatCompletionNewParams{
 		Model: c.textModel,

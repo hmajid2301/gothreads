@@ -37,43 +37,59 @@ func setupOutfitMockTest(t *testing.T) (*handlers.OutfitHandler, *mocks.MockOutf
 func TestShowOutfits(t *testing.T) {
 	t.Parallel()
 
+	counts := []service.TagCount{{Tag: "work", N: 2}, {Tag: "date night", N: 1}}
+
 	tests := []struct {
-		name         string
-		query        string
-		wantOccasion string
-		outfits      []service.Outfit
-		err          error
-		wantStatus   int
-		wantInBody   []string
-		notInBody    []string
+		name       string
+		query      string
+		wantTag    string
+		outfits    []service.Outfit
+		counts     []service.TagCount
+		countsErr  error
+		err        error
+		wantStatus int
+		wantInBody []string
+		notInBody  []string
 	}{
 		{
-			name:       "lists all outfits",
-			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit", Occasion: "Business Casual"}},
+			name:       "lists all outfits with a tag filter row",
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit", Tags: []string{"work"}}},
+			counts:     counts,
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Office Fit", "1 outfits saved", `href="/outfits" hx-get="/outfits"`, `aria-current="page"`, "/outfits?occasion=Date+Night", "Business Casual"},
+			wantInBody: []string{"Office Fit", "1 outfits saved", `aria-label="Filter by tag"`, `href="/outfits" hx-get="/outfits"`, `aria-current="page"`, `href="/outfits?tag=date+night"`, "#work"},
 		},
 		{
-			name:         "filters by occasion",
-			query:        "?occasion=Date+Night",
-			wantOccasion: "Date Night",
-			outfits:      []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Dinner", Occasion: "Date Night"}},
-			wantStatus:   http.StatusOK,
-			wantInBody:   []string{"Dinner", "1 Date Night outfits", `hx-select="#outfits-list"`, `hx-push-url="true"`},
+			name:       "filters by a lowercased tag",
+			query:      "?tag=Work",
+			wantTag:    "work",
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Tags: []string{"work"}}},
+			counts:     counts,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Office", "1 #work outfits", `hx-select="#outfits-list"`, `hx-push-url="true"`},
 		},
 		{
-			name:         "empty filter offers all outfits",
-			query:        "?occasion=Travel",
-			wantOccasion: "Travel",
-			wantStatus:   http.StatusOK,
-			wantInBody:   []string{"No Travel outfits", "Show all outfits"},
-			notInBody:    []string{"No outfits yet"},
+			name:       "empty filter offers all outfits",
+			query:      "?tag=travel",
+			wantTag:    "travel",
+			counts:     counts,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"No #travel outfits", "Show all outfits"},
+			notInBody:  []string{"No outfits yet"},
 		},
 		{
-			name:       "unknown occasion lists all",
-			query:      "?occasion=Pyjamas",
+			name:       "old occasion param is ignored",
+			query:      "?occasion=Date+Night",
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"No outfits yet"},
+			notInBody:  []string{`aria-label="Filter by tag"`},
+		},
+		{
+			name:       "tag counts failing still renders the list",
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit"}},
+			countsErr:  assert.AnError,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Office Fit"},
+			notInBody:  []string{`aria-label="Filter by tag"`},
 		},
 		{name: "service error", err: assert.AnError, wantStatus: http.StatusInternalServerError},
 	}
@@ -83,7 +99,8 @@ func TestShowOutfits(t *testing.T) {
 			t.Parallel()
 
 			handler, svc := setupOutfitMockTest(t)
-			svc.EXPECT().ListOutfitsByOccasion(mock.Anything, tt.wantOccasion).Return(tt.outfits, tt.err)
+			svc.EXPECT().ListOutfitsByTag(mock.Anything, tt.wantTag).Return(tt.outfits, tt.err)
+			svc.EXPECT().ListTagCounts(mock.Anything).Return(tt.counts, tt.countsErr).Maybe()
 
 			req := authedRequest(t, http.MethodGet, "/outfits"+tt.query, nil, uuid.Must(uuid.NewV7()))
 			w := httptest.NewRecorder()
@@ -112,6 +129,7 @@ func TestShowOutfitBuilder(t *testing.T) {
 		svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]service.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}, nil)
+		svc.EXPECT().ListTagCounts(mock.Anything).Return([]service.TagCount{{Tag: "work", N: 3}, {Tag: "casual", N: 1}}, nil)
 
 		req := authedRequest(t, http.MethodGet, "/outfits/new", nil, uuid.Must(uuid.NewV7()))
 		w := httptest.NewRecorder()
@@ -126,7 +144,9 @@ func TestShowOutfitBuilder(t *testing.T) {
 			`role="group" aria-label="Wardrobe items"`,
 			`for="outfit-name"`,
 			`for="outfit-description"`,
-			`for="outfit-occasion"`,
+			`for="outfit-tags"`,
+			`addTag(&#34;work&#34;)`,
+			`addTag(&#34;date night&#34;)`,
 			`aria-label="Back to outfits"`,
 			`hx-get="/weather/today"`,
 		} {
@@ -268,7 +288,7 @@ func TestUnitUpdateOutfit(t *testing.T) {
 
 	itemID := uuid.Must(uuid.NewV7())
 	outfitID := uuid.Must(uuid.NewV7())
-	validBody := url.Values{"name": {" Office "}, "description": {"Smart"}, "occasion": {"Business Casual"}, "item_ids": {itemID.String()}}.Encode()
+	validBody := url.Values{"name": {" Office "}, "description": {"Smart"}, "tags": {"Work", "rainy"}, "item_ids": {itemID.String()}}.Encode()
 
 	tests := []struct {
 		name         string
@@ -284,16 +304,16 @@ func TestUnitUpdateOutfit(t *testing.T) {
 			body:   validBody,
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{
-					Name: "Office", Description: "Smart", Occasion: "Business Casual", ItemIDs: []uuid.UUID{itemID},
+					Name: "Office", Description: "Smart", Tags: []string{"Work", "rainy"}, ItemIDs: []uuid.UUID{itemID},
 				}).Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
 			},
 			wantStatus:   http.StatusOK,
 			wantRedirect: fmt.Sprintf("/outfits/%s", outfitID.String()),
 		},
 		{
-			name:   "no occasion",
+			name:   "blank tags are dropped",
 			pathID: outfitID.String(),
-			body:   url.Values{"name": {"Office"}, "occasion": {""}, "item_ids": {itemID.String()}}.Encode(),
+			body:   url.Values{"name": {"Office"}, "tags": {""}, "item_ids": {itemID.String()}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
 					Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
@@ -302,9 +322,16 @@ func TestUnitUpdateOutfit(t *testing.T) {
 			wantRedirect: fmt.Sprintf("/outfits/%s", outfitID.String()),
 		},
 		{
-			name:       "unknown occasion",
+			name:       "too many tags",
 			pathID:     outfitID.String(),
-			body:       url.Values{"name": {"Office"}, "occasion": {"Pyjamas"}, "item_ids": {itemID.String()}}.Encode(),
+			body:       url.Values{"name": {"Office"}, "tags": {"a", "b", "c", "d", "e", "f", "g", "h", "i"}, "item_ids": {itemID.String()}}.Encode(),
+			setupMock:  func(*mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "tag too long",
+			pathID:     outfitID.String(),
+			body:       url.Values{"name": {"Office"}, "tags": {strings.Repeat("a", 25)}, "item_ids": {itemID.String()}}.Encode(),
 			setupMock:  func(*mocks.MockOutfitService) {},
 			wantStatus: http.StatusBadRequest,
 		},
@@ -371,7 +398,7 @@ func TestUnitShowEditOutfit(t *testing.T) {
 		ID:          outfitID,
 		Name:        "Office",
 		Description: "Smart look",
-		Occasion:    "Formal",
+		Tags:        []string{"formal"},
 		Items:       []service.Item{{ID: itemID, Name: "Blazer", Category: "Outerwear"}},
 	}
 
@@ -388,6 +415,7 @@ func TestUnitShowEditOutfit(t *testing.T) {
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(outfit, nil)
 				svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(outfit.Items, nil)
+				svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, assert.AnError)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
@@ -397,7 +425,7 @@ func TestUnitShowEditOutfit(t *testing.T) {
 				itemID.String(),
 				"Save Changes",
 				"Edit Outfit",
-				`value="Formal" selected`,
+				`tags: [&#34;formal&#34;]`,
 			},
 		},
 		{
@@ -585,33 +613,32 @@ func TestSuggestOutfit(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		occasion   string
+		tags       []string
 		setupMock  func(*mocks.MockOutfitService)
 		wantStatus int
 		wantToast  bool
 	}{
 		{
-			name:     "success",
-			occasion: "Date Night",
+			name: "sends every tag",
+			tags: []string{"work", "rainy"},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, "Date Night").Return(jobID, nil)
+				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, []string{"work", "rainy"}).Return(jobID, nil)
 			},
 			wantStatus: http.StatusNoContent,
 		},
 		{
-			name:     "enqueue error",
-			occasion: "Casual",
+			name: "enqueue error",
+			tags: []string{"casual"},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, "Casual").Return(uuid.Nil, assert.AnError)
+				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, []string{"casual"}).Return(uuid.Nil, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 			wantToast:  true,
 		},
 		{
-			name:     "defaults to casual when empty occasion",
-			occasion: "",
+			name: "no tags is left to the AI default",
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, "Casual").Return(jobID, nil)
+				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, []string(nil)).Return(jobID, nil)
 			},
 			wantStatus: http.StatusNoContent,
 		},
@@ -624,11 +651,7 @@ func TestSuggestOutfit(t *testing.T) {
 			handler, svc := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
-			form := url.Values{}
-			if tt.occasion != "" {
-				form.Set("occasion", tt.occasion)
-			}
-
+			form := url.Values{"tags": tt.tags}
 			req := authedRequest(t, http.MethodPost, "/outfits/suggest", strings.NewReader(form.Encode()), uuid.Must(uuid.NewV7()))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			w := httptest.NewRecorder()

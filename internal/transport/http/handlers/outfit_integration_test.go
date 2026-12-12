@@ -85,7 +85,7 @@ func TestIntegrationOutfitHandler_CreateOutfit(t *testing.T) {
 	body := url.Values{
 		"name":        {"Weekend Casual"},
 		"description": {"A relaxed weekend look"},
-		"occasion":    {"Weekend"},
+		"tags":        {"Weekend", "rainy"},
 		"item_ids":    {item.ID.String()},
 	}.Encode()
 
@@ -99,10 +99,10 @@ func TestIntegrationOutfitHandler_CreateOutfit(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Header().Get("HX-Redirect"), "/outfits/")
 
-	outfits, err := outfitSvc.ListOutfitsByOccasion(ctx, "Weekend")
+	outfits, err := outfitSvc.ListOutfitsByTag(ctx, "weekend")
 	require.NoError(t, err)
 	require.Len(t, outfits, 1)
-	assert.Equal(t, "Weekend", outfits[0].Occasion)
+	assert.Equal(t, []string{"rainy", "weekend"}, outfits[0].Tags)
 }
 
 func TestIntegrationOutfitHandler_UpdateOutfit(t *testing.T) {
@@ -363,7 +363,7 @@ func TestIntegrationOutfitHandler_SuggestOutfit(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	body := strings.NewReader("occasion=Date+Night")
+	body := strings.NewReader("tags=Date+Night&tags=work")
 	req := httptest.NewRequest(http.MethodPost, "/outfits/suggest", body)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req = req.WithContext(ctx)

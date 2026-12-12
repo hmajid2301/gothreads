@@ -228,7 +228,6 @@ type Outfit struct {
 	Description *string            `json:"description"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-	Occasion    *string            `json:"occasion"`
 }
 
 type OutfitDay struct {
@@ -253,6 +252,12 @@ type OutfitPhoto struct {
 	OutfitID  uuid.UUID          `json:"outfit_id"`
 	ImageUrl  string             `json:"image_url"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type OutfitTag struct {
+	UserID   uuid.UUID `json:"user_id"`
+	OutfitID uuid.UUID `json:"outfit_id"`
+	Tag      string    `json:"tag"`
 }
 
 type RiverJob struct {

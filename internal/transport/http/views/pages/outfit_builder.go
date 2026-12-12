@@ -46,25 +46,18 @@ func builderBackLabel(outfit *service.Outfit) string {
 	return "Back to outfit"
 }
 
-func outfitsSubtitle(count int, occasion string) string {
-	if occasion == "" {
+func outfitsSubtitle(count int, tag string) string {
+	if tag == "" {
 		return fmt.Sprintf("%d outfits saved", count)
 	}
-	return fmt.Sprintf("%d %s outfits", count, occasion)
+	return fmt.Sprintf("%d #%s outfits", count, tag)
 }
 
-func occasionFilterURL(occasion string) string {
-	if occasion == "" {
+func tagFilterURL(tag string) string {
+	if tag == "" {
 		return "/outfits"
 	}
-	return fmt.Sprintf("/outfits?occasion=%s", url.QueryEscape(occasion))
-}
-
-func builderOccasion(outfit *service.Outfit) string {
-	if outfit == nil {
-		return ""
-	}
-	return outfit.Occasion
+	return fmt.Sprintf("/outfits?tag=%s", url.QueryEscape(tag))
 }
 
 func builderName(outfit *service.Outfit) string {
@@ -135,9 +128,25 @@ func builderSlots(items []service.Item) builderSlotRows {
 
 const builderState = `selectedItems: [], aiLoading: false, ratingLoading: false, naming: false, dragIndex: null, dragItem: null, overLay: false, view: 'lay', query: '', category: '', matches(el) { const q = this.query.trim().toLowerCase(); return (this.category === '' || el.dataset.category === this.category) && (q === '' || q.split(/\s+/).every(t => el.dataset.search.includes(t))) }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, inCat(c) { return this.selectedItems.filter(i => i.category === c) }, tileClass(c) { return { Outerwear: 'size-tile-xl', Tops: 'size-tile-lg', Dresses: 'size-tile-lg', Bottoms: 'size-tile-lg', Shoes: 'size-tile-md' }[c] || 'size-tile-sm' }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer }) { this.isSelected(id) ? this.removeItem(id) : (this.selectedItems.push({ id, name, category, imageUrl, layer: Number(layer ?? 99) }), this.sortByLayer()) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99) })); this.sortByLayer() }, pick(c) { this.category = c; this.$nextTick(() => this.$refs.wardrobe.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) }, dropOnLay() { if (this.dragItem && !this.isSelected(this.dragItem.id)) this.toggleItem(this.dragItem); this.dragItem = null; this.overLay = false }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null }`
 
+const builderTags = `tags: %s, tagDraft: '', tagError: '', addTag(raw) { const t = String(raw ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean).join(' '); this.tagDraft = ''; if (t === '' || this.tags.includes(t)) return; if ([...t].length > %d) { this.tagError = 'Tags can be at most %d characters'; return } if (this.tags.length >= %d) { this.tagError = 'At most %d tags'; return } this.tagError = ''; this.tags.push(t) }, removeTag(t) { this.tags = this.tags.filter(x => x !== t); this.tagError = '' }`
+
 const builderNaming = `nameEdited: %t, defaultName() { const order = %s; const rank = c => { const i = order.indexOf(c); return i < 0 ? order.length : i }; return [...this.selectedItems].sort((a, b) => rank(a.category) - rank(b.category)).slice(0, 2).map(i => i.name).join(' + ') }`
 
 func builderXData(outfit *service.Outfit) string {
 	order, _ := json.Marshal(service.NameCategoryOrder)
-	return fmt.Sprintf("{ %s, %s }", builderState, fmt.Sprintf(builderNaming, outfit != nil, order))
+	tags := []string{}
+	if outfit != nil && outfit.Tags != nil {
+		tags = outfit.Tags
+	}
+	tagsJSON, _ := json.Marshal(tags)
+	return fmt.Sprintf("{ %s, %s, %s }",
+		builderState,
+		fmt.Sprintf(builderTags, tagsJSON, service.MaxTagLen, service.MaxTagLen, service.MaxTags, service.MaxTags),
+		fmt.Sprintf(builderNaming, outfit != nil, order),
+	)
+}
+
+func jsString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }

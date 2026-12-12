@@ -12,6 +12,12 @@ templ ChipPrimary(label string) {
 	</span>
 }
 
+templ ChipTag(tag string) {
+	<span class="border-border bg-primary-light text-ink inline-flex items-center gap-1 rounded-full border-2 px-3 py-1 text-xs font-semibold">
+		{ "#" + tag }
+	</span>
+}
+
 templ ChipAccent(label string) {
 	<span class="border-border bg-accent-light text-ink inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold">
 		{ label }

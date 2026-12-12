@@ -75,7 +75,7 @@ type ExportOutfit struct {
 	ID          uuid.UUID   `json:"id"`
 	Name        string      `json:"name"`
 	Description string      `json:"description,omitempty"`
-	Occasion    string      `json:"occasion,omitempty"`
+	Tags        []string    `json:"tags,omitempty"`
 	ItemIDs     []uuid.UUID `json:"item_ids"`
 	CreatedAt   time.Time   `json:"created_at"`
 }

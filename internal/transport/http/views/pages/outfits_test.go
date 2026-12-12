@@ -40,6 +40,11 @@ func TestUnitOutfitCard(t *testing.T) {
 			want:   []string{`src="/img/tee.jpg"`, `src="/img/jeans.jpg"`, "grid-cols-2"},
 		},
 		{
+			name:   "tags show as hashtag chips",
+			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee}, Tags: []string{"rainy", "work"}},
+			want:   []string{"#rainy", "#work"},
+		},
+		{
 			name:    "duplicate categories collapse into a count",
 			outfit:  service.Outfit{Name: "Walk", Items: []service.Item{tee, beanie, scarf}},
 			want:    []string{"2× Accessories"},
@@ -52,7 +57,7 @@ func TestUnitOutfitCard(t *testing.T) {
 			t.Parallel()
 
 			tt.outfit.ID = uuid.Must(uuid.NewV7())
-			html := render(t, pages.Outfits([]service.Outfit{tt.outfit}, ""))
+			html := render(t, pages.Outfits([]service.Outfit{tt.outfit}, nil, ""))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -120,6 +125,62 @@ func TestUnitOutfitDetailWear(t *testing.T) {
 				"Wear today",
 			} {
 				assert.Contains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitsTagFilter(t *testing.T) {
+	t.Parallel()
+
+	counts := []service.TagCount{{Tag: "work", N: 2}, {Tag: "r&b", N: 1}}
+	walk := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Walk", Tags: []string{"work"}}
+
+	tests := []struct {
+		name    string
+		outfits []service.Outfit
+		counts  []service.TagCount
+		active  string
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "active tag is marked and others are links",
+			outfits: []service.Outfit{walk},
+			counts:  counts,
+			active:  "work",
+			want: []string{
+				`aria-label="Filter by tag"`,
+				`href="/outfits?tag=work" hx-get="/outfits?tag=work" hx-select="#outfits-list" hx-target="#outfits-list" hx-swap="outerHTML" hx-push-url="true" aria-current="page"`,
+				`href="/outfits?tag=r%26b"`,
+				"#r&amp;b",
+				"1 #work outfits",
+			},
+		},
+		{
+			name:    "no tags hides the filter row",
+			outfits: []service.Outfit{walk},
+			notWant: []string{`aria-label="Filter by tag"`},
+		},
+		{
+			name:    "empty result for an active tag",
+			counts:  counts,
+			active:  "travel",
+			want:    []string{"No #travel outfits", "Show all outfits"},
+			notWant: []string{"No outfits yet"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Outfits(tt.outfits, tt.counts, tt.active))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
 			}
 		})
 	}

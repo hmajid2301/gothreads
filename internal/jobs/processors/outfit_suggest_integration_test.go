@@ -43,8 +43,8 @@ func TestIntegrationOutfitSuggest_Process(t *testing.T) {
 	_, err = itemStore.CreateItem(ctx, userID, service.CreateItemInput{Name: "Chinos", Category: "Bottoms"})
 	require.NoError(t, err)
 
-	jobID := createProcessorJob(t, ctx, queries, userID, service.OutfitSuggestJobKind, "Date Night")
-	raw := mustJSON(t, jobpayloads.OutfitSuggestJob{JobID: jobID, Occasion: "Date Night"})
+	jobID := createProcessorJob(t, ctx, queries, userID, service.OutfitSuggestJobKind, "date night")
+	raw := mustJSON(t, jobpayloads.OutfitSuggestJob{JobID: jobID, Tags: []string{"date night"}})
 
 	err = processor.Process(ctx, raw)
 	require.NoError(t, err)
@@ -54,8 +54,8 @@ func TestIntegrationOutfitSuggest_Process(t *testing.T) {
 
 	var result ai.OutfitSuggestion
 	require.NoError(t, json.Unmarshal(job.Result, &result))
-	require.Equal(t, "Date Night Fit", result.Name)
-	require.Equal(t, "Picked for Date Night", result.Description)
+	require.Equal(t, "date night Fit", result.Name)
+	require.Equal(t, "Picked for date night", result.Description)
 	require.Equal(t, "Works well together", result.Reasoning)
 	require.Len(t, result.Items, 2)
 	names := []string{result.Items[0].Name, result.Items[1].Name}

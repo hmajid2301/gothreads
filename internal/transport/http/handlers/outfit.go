@@ -24,13 +24,14 @@ import (
 type OutfitService interface {
 	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
-	ListOutfitsByOccasion(ctx context.Context, occasion string) ([]service.Outfit, error)
+	ListOutfitsByTag(ctx context.Context, tag string) ([]service.Outfit, error)
+	ListTagCounts(ctx context.Context) ([]service.TagCount, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
 	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
 
-	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, occasion string) (uuid.UUID, error)
+	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, tags []string) (uuid.UUID, error)
 	EnqueueRateOutfit(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) (uuid.UUID, error)
 	NameOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitName, bool, error)
 	CreateOutfitPhoto(ctx context.Context, userID, outfitID uuid.UUID, imageData []byte) (service.OutfitPhoto, error)
@@ -55,19 +56,22 @@ func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler
 func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	occasion := r.URL.Query().Get("occasion")
-	if !slices.Contains(service.Occasions, occasion) {
-		occasion = ""
-	}
+	tag := strings.ToLower(strings.Join(strings.Fields(r.URL.Query().Get("tag")), " "))
 
-	outfits, err := h.service.ListOutfitsByOccasion(ctx, occasion)
+	outfits, err := h.service.ListOutfitsByTag(ctx, tag)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list outfits", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
-	templ.Handler(pages.Outfits(outfits, occasion)).ServeHTTP(w, r)
+	counts, err := h.service.ListTagCounts(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list tag counts", slog.Any("error", err))
+		counts = nil
+	}
+
+	templ.Handler(pages.Outfits(outfits, counts, tag)).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request) {
@@ -80,7 +84,7 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	templ.Handler(pages.OutfitBuilder(items, nil)).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitBuilder(items, nil, h.tagSuggestions(ctx))).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
@@ -110,13 +114,13 @@ func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.OutfitBuilder(items, &outfit)).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitBuilder(items, &outfit, h.tagSuggestions(ctx))).ServeHTTP(w, r)
 }
 
 type createOutfitRequest struct {
 	Name        string   `json:"name" validate:"max=255"`
 	Description string   `json:"description" validate:"max=1000"`
-	Occasion    string   `json:"occasion" validate:"omitempty,oneof='Casual' 'Business Casual' 'Date Night' 'Formal' 'Athletic' 'Weekend' 'Travel'"`
+	Tags        []string `json:"tags" validate:"max=8,dive,max=24"`
 	ItemIDs     []string `json:"item_ids" validate:"required,min=1,dive,required,uuid"`
 }
 
@@ -132,7 +136,7 @@ func (h *OutfitHandler) decodeOutfitRequest(w http.ResponseWriter, r *http.Reque
 	req := createOutfitRequest{
 		Name:        strings.TrimSpace(r.PostFormValue("name")),
 		Description: r.PostFormValue("description"),
-		Occasion:    r.PostFormValue("occasion"),
+		Tags:        formTags(r.PostForm["tags"]),
 		ItemIDs:     nonEmpty(r.PostForm["item_ids"]),
 	}
 	if err := h.validate.Struct(req); err != nil {
@@ -151,7 +155,7 @@ func (h *OutfitHandler) decodeOutfitRequest(w http.ResponseWriter, r *http.Reque
 		itemIDs = append(itemIDs, uuid.FromStringOrNil(idStr))
 	}
 
-	return service.CreateOutfitInput{Name: req.Name, Description: req.Description, Occasion: req.Occasion, ItemIDs: itemIDs}, true
+	return service.CreateOutfitInput{Name: req.Name, Description: req.Description, Tags: req.Tags, ItemIDs: itemIDs}, true
 }
 
 func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
@@ -335,12 +339,7 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	occasion := r.FormValue("occasion")
-	if occasion == "" {
-		occasion = "Casual"
-	}
-
-	if _, err := h.service.EnqueueSuggestOutfit(ctx, user.UserID, occasion); err != nil {
+	if _, err := h.service.EnqueueSuggestOutfit(ctx, user.UserID, formTags(r.Form["tags"])); err != nil {
 		h.logger.ErrorContext(ctx, "failed to enqueue suggest outfit", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to start AI suggestion")
 		return
@@ -399,6 +398,29 @@ func (h *OutfitHandler) parseItemIDs(values []string) ([]uuid.UUID, bool) {
 
 type rateOutfitRequest struct {
 	ItemIDs []string `json:"item_ids" validate:"required,min=1,dive,required,uuid"`
+}
+
+func (h *OutfitHandler) tagSuggestions(ctx context.Context) []string {
+	suggestions := slices.Clone(service.SuggestedTags)
+	counts, err := h.service.ListTagCounts(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list tag counts", slog.Any("error", err))
+		return suggestions
+	}
+	for _, c := range counts {
+		if !slices.Contains(suggestions, c.Tag) {
+			suggestions = append(suggestions, c.Tag)
+		}
+	}
+	return suggestions
+}
+
+func formTags(values []string) []string {
+	tags := nonEmpty(values)
+	if len(tags) == 0 {
+		return nil
+	}
+	return tags
 }
 
 func nonEmpty(values []string) []string {

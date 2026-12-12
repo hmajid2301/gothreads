@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -26,23 +27,34 @@ func (s *OutfitStore) CreateOutfit(ctx context.Context, params service.CreateOut
 		UserID:      params.UserID,
 		Name:        params.Name,
 		Description: firstNonEmptyPtr(params.Description),
-		Occasion:    firstNonEmptyPtr(params.Occasion),
+		Tags:        nonNilTags(params.Tags),
 	})
 	if err != nil {
 		return service.Outfit{}, err
 	}
-	return toOutfit(outfit), nil
+	out := toOutfit(db.Outfit(outfit))
+	out.Tags = sortedTags(params.Tags)
+	return out, nil
 }
 
-func (s *OutfitStore) ListOutfits(ctx context.Context, occasion string) ([]service.Outfit, error) {
-	outfits, err := s.queries.ListOutfits(ctx, firstNonEmptyPtr(occasion))
+func (s *OutfitStore) ListOutfits(ctx context.Context, tag string) ([]service.Outfit, error) {
+	outfits, err := s.queries.ListOutfits(ctx, firstNonEmptyPtr(tag))
 	if err != nil {
 		return nil, err
 	}
 
 	out := make([]service.Outfit, len(outfits))
+	ids := make([]uuid.UUID, len(outfits))
 	for i, o := range outfits {
 		out[i] = toOutfit(o)
+		ids[i] = o.ID
+	}
+	tags, err := s.listTags(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Tags = tags[out[i].ID]
 	}
 	return out, nil
 }
@@ -52,7 +64,51 @@ func (s *OutfitStore) GetOutfit(ctx context.Context, id uuid.UUID) (service.Outf
 	if err != nil {
 		return service.Outfit{}, mapNotFound(err)
 	}
-	return toOutfit(outfit), nil
+	out := toOutfit(outfit)
+	tags, err := s.listTags(ctx, []uuid.UUID{id})
+	if err != nil {
+		return service.Outfit{}, err
+	}
+	out.Tags = tags[id]
+	return out, nil
+}
+
+func (s *OutfitStore) ListTagCounts(ctx context.Context) ([]service.TagCount, error) {
+	rows, err := s.queries.ListTagCounts(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list tag counts: %w", err)
+	}
+	out := make([]service.TagCount, len(rows))
+	for i, r := range rows {
+		out[i] = service.TagCount{Tag: r.Tag, N: int(r.N)}
+	}
+	return out, nil
+}
+
+func nonNilTags(tags []string) []string {
+	if tags == nil {
+		return []string{}
+	}
+	return tags
+}
+
+func sortedTags(tags []string) []string {
+	if len(tags) == 0 {
+		return nil
+	}
+	return slices.Sorted(slices.Values(tags))
+}
+
+func (s *OutfitStore) listTags(ctx context.Context, outfitIDs []uuid.UUID) (map[uuid.UUID][]string, error) {
+	rows, err := s.queries.ListOutfitTags(ctx, outfitIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit tags: %w", err)
+	}
+	out := make(map[uuid.UUID][]string, len(outfitIDs))
+	for _, r := range rows {
+		out[r.OutfitID] = append(out[r.OutfitID], r.Tag)
+	}
+	return out, nil
 }
 
 func (s *OutfitStore) DeleteOutfit(ctx context.Context, id uuid.UUID) error {
@@ -85,14 +141,16 @@ func (s *OutfitStore) UpdateOutfit(ctx context.Context, params service.UpdateOut
 		ID:          params.ID,
 		Name:        params.Name,
 		Description: firstNonEmptyPtr(params.Description),
-		Occasion:    firstNonEmptyPtr(params.Occasion),
 		ItemIds:     params.ItemIDs,
 		Positions:   positions,
+		Tags:        nonNilTags(params.Tags),
 	})
 	if err != nil {
 		return service.Outfit{}, mapNotFound(err)
 	}
-	return toOutfit(db.Outfit(row)), nil
+	out := toOutfit(db.Outfit(row))
+	out.Tags = sortedTags(params.Tags)
+	return out, nil
 }
 
 func (s *OutfitStore) CreateOutfitPhoto(ctx context.Context, params service.CreateOutfitPhotoParams) (service.OutfitPhoto, error) {

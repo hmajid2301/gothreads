@@ -91,10 +91,14 @@ templ outfitSharePanel(outfit service.Outfit) {
 
 templ outfitSummary(outfit service.Outfit) {
 	@components.Card() {
-		if outfit.Occasion != "" || outfit.Description != "" {
+		if len(outfit.Tags) > 0 || outfit.Description != "" {
 			<div class="mb-4">
-				if outfit.Occasion != "" {
-					@components.ChipPrimary(outfit.Occasion)
+				if len(outfit.Tags) > 0 {
+					<div class="flex flex-wrap gap-1.5">
+						for _, tag := range outfit.Tags {
+							@components.ChipTag(tag)
+						}
+					</div>
 				}
 				if outfit.Description != "" {
 					<p class="text-muted mt-2 text-sm">{ outfit.Description }</p>

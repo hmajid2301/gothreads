@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
 )
@@ -18,10 +19,11 @@ func TestE2EImage_HomeLoadsThumbnails(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, "image-thumbnails@example.com")
-	createItemViaAPI(t, page, "Thumbnail Coat", "Outerwear")
+	name := fmt.Sprintf("Thumbnail Coat %s", uuid.Must(uuid.NewV7()).String()[:8])
+	createItemViaAPI(t, page, name, "Outerwear")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-	href, err := page.Locator("#wardrobe-grid a[href*='/items/']:has-text('Thumbnail Coat')").First().GetAttribute("href")
+	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", name)).First().GetAttribute("href")
 	require.NoError(t, err)
 	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
 	waitForAlpine(t, page)
@@ -35,10 +37,9 @@ func TestE2EImage_HomeLoadsThumbnails(t *testing.T) {
 	require.NoError(t, err)
 
 	gotoAndWait(t, page, webappURL+"/")
-	card := page.Locator("a:has-text('Thumbnail Coat') img")
-	require.NoError(t, expect.Locator(card).ToHaveAttribute("src", original+"?w=480"))
-	thumb, err := card.GetAttribute("src")
-	require.NoError(t, err)
+	thumb := original + "?w=480"
+	card := page.Locator(fmt.Sprintf("img[alt='%s']", name))
+	require.NoError(t, expect.Locator(card).ToHaveAttribute("src", thumb))
 
 	full := fetchImage(t, page, original)
 	small := fetchImage(t, page, thumb)

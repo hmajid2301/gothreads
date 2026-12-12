@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
@@ -277,6 +278,152 @@ func TestIntegrationWearStore_SetOutfitDayOtherUsersOutfit(t *testing.T) {
 	assert.Empty(t, days)
 }
 
+func TestIntegrationWearStore_SetOutfitDayItems(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		status   service.OutfitDayStatus
+		wantSwap map[string]int
+		wantBack map[string]int
+	}{
+		{name: "worn day moves wears to the swapped item", status: service.OutfitDayWorn, wantSwap: map[string]int{"tee": 1, "jeans": 0, "chinos": 1}, wantBack: map[string]int{"tee": 1, "jeans": 1, "chinos": 0}},
+		{name: "planned day logs no wears", status: service.OutfitDayPlanned, wantSwap: map[string]int{"tee": 0, "jeans": 0, "chinos": 0}, wantBack: map[string]int{"tee": 0, "jeans": 0, "chinos": 0}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := setupWearStore(t)
+			outfits := store.NewOutfitStore(db.New(env.pool))
+			userID := createUser(t, env.pool)
+			ctx := authContext(t.Context(), userID)
+			items := map[string]service.Item{"tee": createItem(t, ctx, env.items, userID), "jeans": createItem(t, ctx, env.items, userID), "chinos": createItem(t, ctx, env.items, userID)}
+			work := createOutfitWith(t, ctx, outfits, userID, "Work", items["tee"].ID, items["jeans"].ID)
+			day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+			_, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: work.ID, Status: tt.status})
+			require.NoError(t, err)
+
+			od, err := env.wear.SetOutfitDayItems(ctx, day, []uuid.UUID{items["tee"].ID, items["chinos"].ID})
+			require.NoError(t, err)
+			assert.True(t, od.Swapped)
+			assertNamedWears(t, env, ctx, items, tt.wantSwap)
+			assert.Equal(t, []uuid.UUID{items["tee"].ID, items["chinos"].ID}, dayItemIDs(t, env, ctx, day))
+
+			od, err = env.wear.SetOutfitDayItems(ctx, day, []uuid.UUID{items["tee"].ID, items["jeans"].ID})
+			require.NoError(t, err)
+			assert.False(t, od.Swapped, "the outfit's own set stores no swap")
+			assertNamedWears(t, env, ctx, items, tt.wantBack)
+			assert.Equal(t, 0, countDayItemRows(t, env, userID))
+		})
+	}
+}
+
+func TestIntegrationWearStore_SwapLifecycle(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	outfits := store.NewOutfitStore(db.New(env.pool))
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	items := map[string]service.Item{"tee": createItem(t, ctx, env.items, userID), "jeans": createItem(t, ctx, env.items, userID), "chinos": createItem(t, ctx, env.items, userID)}
+	work := createOutfitWith(t, ctx, outfits, userID, "Work", items["tee"].ID, items["jeans"].ID)
+	gym := createOutfitWith(t, ctx, outfits, userID, "Gym", items["tee"].ID)
+	day := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
+	swap := []uuid.UUID{items["tee"].ID, items["chinos"].ID}
+
+	_, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: work.ID, Status: service.OutfitDayPlanned})
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDayItems(ctx, day, swap)
+	require.NoError(t, err)
+	_, err = env.wear.ConfirmOutfitDay(ctx, day)
+	require.NoError(t, err)
+	assertNamedWears(t, env, ctx, items, map[string]int{"tee": 1, "jeans": 0, "chinos": 1})
+
+	_, err = env.wear.SetOutfitDay(ctx, worn(day, gym.ID))
+	require.NoError(t, err)
+	assertNamedWears(t, env, ctx, items, map[string]int{"tee": 1, "jeans": 0, "chinos": 0})
+	assert.Equal(t, 0, countDayItemRows(t, env, userID), "changing the outfit clears swaps")
+
+	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDayItems(ctx, day, swap)
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
+	require.NoError(t, err)
+	assert.Equal(t, 2, countDayItemRows(t, env, userID), "re-saving the same outfit keeps swaps")
+	assertNamedWears(t, env, ctx, items, map[string]int{"tee": 1, "jeans": 0, "chinos": 1})
+
+	require.NoError(t, env.wear.ClearOutfitDay(ctx, day))
+	assertNamedWears(t, env, ctx, items, map[string]int{"tee": 0, "jeans": 0, "chinos": 0})
+	assert.Equal(t, 0, countDayItemRows(t, env, userID))
+
+	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDayItems(ctx, day, swap)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(t.Context(), "DELETE FROM items WHERE id = ANY($1)", []uuid.UUID{items["chinos"].ID, items["tee"].ID})
+	require.NoError(t, err)
+	days, err := env.wear.ListOutfitDays(ctx, day, day)
+	require.NoError(t, err)
+	require.Len(t, days, 1)
+	assert.False(t, days[0].Swapped, "a day whose swapped items are all gone falls back to the outfit")
+	assert.Equal(t, []uuid.UUID{items["jeans"].ID}, itemIDs(days[0].Items))
+}
+
+func TestIntegrationWearStore_SetOutfitDayItemsErrors(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	outfits := store.NewOutfitStore(db.New(env.pool))
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	tee := createItem(t, ctx, env.items, userID)
+	work := createOutfitWith(t, ctx, outfits, userID, "Work", tee.ID)
+	day := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	_, err := env.wear.SetOutfitDay(ctx, worn(day, work.ID))
+	require.NoError(t, err)
+
+	strangerID := createUser(t, env.pool)
+	strangerCtx := authContext(t.Context(), strangerID)
+	strangerItem := createItem(t, strangerCtx, env.items, strangerID)
+
+	tests := []struct {
+		name  string
+		ctx   context.Context
+		day   time.Time
+		items []uuid.UUID
+	}{
+		{name: "a day with no outfit", ctx: ctx, day: day.AddDate(0, 0, 1), items: []uuid.UUID{tee.ID}},
+		{name: "another user's day", ctx: strangerCtx, day: day, items: []uuid.UUID{strangerItem.ID}},
+		{name: "another user's item", ctx: ctx, day: day, items: []uuid.UUID{strangerItem.ID}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := env.wear.SetOutfitDayItems(tt.ctx, tt.day, tt.items)
+			require.ErrorIs(t, err, service.ErrNotFound)
+		})
+	}
+	assert.Equal(t, 0, countDayItemRows(t, env, userID))
+	assertWears(t, env, ctx, map[uuid.UUID]int{tee.ID: 1})
+}
+
+func TestIntegrationMigration_OutfitDayItems(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	gothreadstest.MigrateDownTo(t, pool, 20261211000006)
+	var exists bool
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT to_regclass('outfit_day_items') IS NOT NULL").Scan(&exists))
+	assert.False(t, exists)
+
+	gothreadstest.MigrateUpTo(t, pool, 20261212000001)
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT to_regclass('outfit_day_items') IS NOT NULL").Scan(&exists))
+	assert.True(t, exists)
+}
+
 func createOutfitWith(t *testing.T, ctx context.Context, outfits *store.OutfitStore, userID uuid.UUID, name string, itemIDs ...uuid.UUID) service.Outfit {
 	t.Helper()
 
@@ -309,4 +456,32 @@ func assertWears(t *testing.T, env wearStoreEnv, ctx context.Context, want map[u
 		assert.Equal(t, count, got.WearCount, "wear_count for %s", id)
 		assert.Equal(t, count, got.Laundry.WearsSinceWash, "wears_since_wash for %s", id)
 	}
+}
+
+func assertNamedWears(t *testing.T, env wearStoreEnv, ctx context.Context, items map[string]service.Item, want map[string]int) {
+	t.Helper()
+
+	for name, count := range want {
+		got, err := env.items.GetItem(ctx, items[name].ID)
+		require.NoError(t, err)
+		assert.Equal(t, count, got.WearCount, "wear_count for %s", name)
+		assert.Equal(t, count, got.Laundry.WearsSinceWash, "wears_since_wash for %s", name)
+	}
+}
+
+func dayItemIDs(t *testing.T, env wearStoreEnv, ctx context.Context, day time.Time) []uuid.UUID {
+	t.Helper()
+
+	days, err := env.wear.ListOutfitDays(ctx, day, day)
+	require.NoError(t, err)
+	require.Len(t, days, 1)
+	return itemIDs(days[0].Items)
+}
+
+func countDayItemRows(t *testing.T, env wearStoreEnv, userID uuid.UUID) int {
+	t.Helper()
+
+	var n int
+	require.NoError(t, env.pool.QueryRow(t.Context(), `SELECT count(*) FROM outfit_day_items WHERE user_id = $1`, userID).Scan(&n))
+	return n
 }

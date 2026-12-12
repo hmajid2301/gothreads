@@ -118,7 +118,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 		http.Redirect(w, r, "/static/favicon-32x32.png", http.StatusMovedPermanently)
 	})
 
-	router.HandleFunc("GET /images/{key...}", s.handleImageProxy)
+	router.HandleFunc("GET /images/{key...}", handlers.NewImageProxyHandler(s.logger, s.s3Client).Serve)
 
 	shared := router.Group()
 	shared.Use(s.handlers.Shared.Middleware)
@@ -210,29 +210,6 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /outfits/name", s.handlers.Outfit.NameOutfit)
 
 	return recoveryMW.Middleware(loggingMW.Middleware(router))
-}
-
-func (s *Server) handleImageProxy(w http.ResponseWriter, r *http.Request) {
-	key := r.PathValue("key")
-	if key == "" {
-		http.NotFound(w, r)
-		return
-	}
-
-	data, contentType, err := s.s3Client.GetImage(r.Context(), key)
-	if err != nil {
-		s.logger.WarnContext(r.Context(), "image not found", slog.String("key", key), slog.Any("error", err))
-		http.NotFound(w, r)
-		return
-	}
-
-	if contentType != "" {
-		w.Header().Set("Content-Type", contentType)
-	}
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {

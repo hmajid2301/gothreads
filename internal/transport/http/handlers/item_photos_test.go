@@ -41,7 +41,7 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 				svc.EXPECT().GetItem(mock.Anything, itemID).Return(reloaded, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="item-gallery"`, `src="/images/back.png"`, "Photo added"},
+			wantInBody: []string{`id="item-gallery"`, `src="/images/back.png?w=480"`, "Photo added"},
 		},
 		{
 			name:   "limit reached",

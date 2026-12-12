@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/a-h/templ"
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 
 	"gothreads/internal/service"
@@ -214,6 +215,83 @@ func TestUnitOutfitBuilderLayout(t *testing.T) {
 			}
 			for _, re := range tt.match {
 				assert.Regexp(t, re, html)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitBuilderMobileBar(t *testing.T) {
+	t.Parallel()
+
+	bar := regexp.MustCompile(`<div class="[^"]*\bfixed\b[^"]*\bbottom-16\b[^"]*\bmd:bottom-0\b[^"]*\blg:hidden\b[^"]*"><button type="submit"[^>]*><span x-text=`)
+	inline := regexp.MustCompile(`<button type="submit" class="[^"]*\bhidden\b[^"]*\blg:inline-flex\b[^"]*">\s*(Create Outfit|Save Changes)`)
+
+	tests := []struct {
+		name   string
+		outfit *service.Outfit
+		want   string
+	}{
+		{name: "new outfit bar counts items", want: `x-text="&#39;Create outfit (&#39; + selectedItems.length + (selectedItems.length === 1 ? &#39; item)&#39; : &#39; items)&#39;)"`},
+		{name: "edit bar saves changes", outfit: &service.Outfit{Name: "Office"}, want: `x-text="&#39;Save changes (&#39; + selectedItems.length + (selectedItems.length === 1 ? &#39; item)&#39; : &#39; items)&#39;)"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitBuilder(builderItems("Tops"), tt.outfit, nil))
+			assert.Regexp(t, bar, html)
+			assert.Regexp(t, inline, html)
+			assert.Contains(t, html, tt.want)
+			assert.Contains(t, html, "pb-24 lg:grid-cols-builder lg:pb-0")
+		})
+	}
+}
+
+func TestUnitOutfitBuilderAIReasons(t *testing.T) {
+	t.Parallel()
+
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Tee", Category: "Tops"}
+	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans", Category: "Bottoms"}
+
+	tests := []struct {
+		name    string
+		page    templ.Component
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "applied suggestion carries each item's reason",
+			page: pages.OutfitAISuggestAppliedEvent([]service.Item{tee, jeans}, "Easy", "", map[string]string{tee.ID.String(): "Clean base layer"}),
+			want: []string{`&#34;reason&#34;:&#34;Clean base layer&#34;`},
+		},
+		{
+			name:    "items without a reason leave it out",
+			page:    pages.OutfitAISuggestAppliedEvent([]service.Item{jeans}, "Easy", "", nil),
+			notWant: []string{`reason`},
+		},
+		{
+			name: "builder shows reasons in the order list and under the lay",
+			page: pages.OutfitBuilder(builderItems("Tops"), nil, nil),
+			want: []string{
+				`<p x-show="item.reason" x-cloak class="text-muted text-xs" x-text="item.reason"></p>`,
+				`x-show="view === 'lay' && selectedItems.some(i => i.reason)"`,
+				"✨ Why these picks",
+				`x-for="item in selectedItems.filter(i => i.reason)"`,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, tt.page)
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
 			}
 		})
 	}

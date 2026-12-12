@@ -293,6 +293,8 @@ func TestUnitDayCell(t *testing.T) {
 	photo.Cover = "/images/day.png"
 	bare := worn
 	bare.Items = []service.Item{{Name: "Plain Tee", Category: "Tops"}}
+	swapped := worn
+	swapped.Swapped = true
 
 	tests := []struct {
 		name      string
@@ -383,6 +385,14 @@ func TestUnitDayCell(t *testing.T) {
 			name:      "desktop preview hides on mobile",
 			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
 			wantMatch: []string{`hidden w-full md:block"><span class="[^"]*line-clamp-2[^"]*">Cold Morning Walk</span>\s*<span class="mt-1 grid w-full grid-cols-2`},
+		},
+		{
+			name: "swapped chip is a dot on mobile",
+			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &swapped},
+			wantMatch: []string{
+				`<span role="img" aria-label="Swapped" class="[^"]*\brounded-full\b[^"]*\bsm:hidden\b[^"]*"></span>`,
+				`<span class="[^"]*\bhidden\b[^"]*\bsm:inline-flex\b[^"]*">swapped</span>`,
+			},
 		},
 		{
 			name:     "planned forecast renders once",

@@ -78,12 +78,13 @@ templ LaundryThresholdForm(t service.LaundryThresholds) {
 			@thresholdInput("laundry_threshold", strconv.Itoa(t.Default), "", service.MinLaundryThreshold)
 		</label>
 		<fieldset>
-			<legend class="text-text mb-1.5 text-sm font-medium">Per category</legend>
+			<legend class="text-text mb-0.5 text-sm font-medium">Per category</legend>
+			<p class="text-muted mb-2 text-xs">Blank means it inherits the default.</p>
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
 				for _, category := range service.ItemCategories {
 					<label>
 						<span class="text-muted mb-1 block text-xs font-medium">{ category }</span>
-						@thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), strconv.Itoa(t.Default), service.NeverWashThreshold)
+						@thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), fmt.Sprintf("Default (%d)", t.Default), service.NeverWashThreshold)
 					</label>
 				}
 			</div>

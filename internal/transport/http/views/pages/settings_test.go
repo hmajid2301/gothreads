@@ -62,3 +62,40 @@ func TestUnitThemeAndLogoutReachable(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitLaundryThresholdForm(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		in   service.LaundryThresholds
+		want []string
+	}{
+		{
+			name: "blank categories show the default they inherit",
+			in:   service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Tops": 3}},
+			want: []string{
+				`name="laundry_threshold" value="5"`,
+				`name="laundry_threshold_tops" value="3"`,
+				`name="laundry_threshold_shoes" value="" placeholder="Default (5)"`,
+				"Blank means it inherits the default.",
+			},
+		},
+		{
+			name: "placeholder follows a changed default",
+			in:   service.LaundryThresholds{Default: 8},
+			want: []string{`name="laundry_threshold_bottoms" value="" placeholder="Default (8)"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.LaundryThresholdForm(tt.in))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+		})
+	}
+}

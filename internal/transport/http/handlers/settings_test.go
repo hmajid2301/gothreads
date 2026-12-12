@@ -47,7 +47,7 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
 				`hx-put="/settings/laundry-threshold"`, `name="laundry_threshold"`, `value="7"`, `min="1"`, `max="30"`,
-				`name="laundry_threshold_bottoms" value="12" placeholder="7"`, `name="laundry_threshold_tops" value="" placeholder="7"`,
+				`name="laundry_threshold_bottoms" value="12" placeholder="Default (7)"`, `name="laundry_threshold_tops" value="" placeholder="Default (7)"`,
 			},
 		},
 		{

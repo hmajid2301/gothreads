@@ -18,7 +18,7 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []
 			} else {
 				hx-put={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
 				data-selected={ templ.JSONString(selectedBuilderItems(outfit.Items)) }
-				x-init="setSelectedItems(JSON.parse($el.dataset.selected))"
+				x-init="setSelectedItems(JSON.parse($el.dataset.selected), true)"
 			}
 			hx-ext="ignore:json-enc"
 			hx-target="#toast-container"

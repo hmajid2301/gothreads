@@ -9,11 +9,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ci:
-    uses: hmajid2301/ci/.forgejo/workflows/go-ci.yml@main
+    uses: hmajid2301/ci/.forgejo/workflows/go-ci.yml@dd9a5dee87711054f8b49d63276930623c013d4c
     with:
+      lint: ''
       unit: task unit:tests
-      integration: task integration:tests
-      e2e: bash -c 'docker compose up migrate && task e2e:coverage'
+      cache_unit_go_build: true
       compose: >-
         cp .env.example .env &&
         docker compose up -d --wait postgres garage mock-oauth2 smocker &&

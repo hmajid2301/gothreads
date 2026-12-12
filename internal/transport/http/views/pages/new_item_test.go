@@ -41,6 +41,10 @@ func TestUnitNewItemDropZone(t *testing.T) {
 			want: []string{"AI fills in the name, category, colour and more.", "Save the photo now and fill in the details later."},
 		},
 		{
+			name:  "action buttons stay on one row at phone width",
+			match: regexp.MustCompile(`<a href="/wardrobe" class="[^"]*\bpx-3\b[^"]*\bsm:px-5\b[^"]*">\s*Cancel`),
+		},
+		{
 			name:    "form reset clears the preview",
 			want:    []string{`@htmx:after-request="$el.reset(); preview = ''"`},
 			missing: []string{"hx-on::after-request"},

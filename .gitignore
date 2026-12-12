@@ -91,3 +91,6 @@ logs/
 
 # codegraph index
 .codegraph/
+
+# Agent plans and specs (local only)
+docs/superpowers/

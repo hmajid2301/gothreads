@@ -622,7 +622,8 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 			render: func(t *testing.T) string {
 				t.Helper()
 				handler, svc := setupOutfitMockTest(t)
-				svc.EXPECT().ListOutfitsByOccasion(mock.Anything, "").Return([]service.Outfit{}, nil)
+				svc.EXPECT().ListOutfitsByTag(mock.Anything, "").Return([]service.Outfit{}, nil)
+				svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
 				w := httptest.NewRecorder()
 				handler.ShowOutfits(w, authedRequest(t, http.MethodGet, "/outfits", nil, userID))
 				require.Equal(t, http.StatusOK, w.Code)

@@ -207,6 +207,72 @@ func TestUnitDayEditor(t *testing.T) {
 	}
 }
 
+func TestUnitDayEditorSwaps(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	cutoff := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Black Tee", Category: "Tops"}
+	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans", Category: "Bottoms"}
+	chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chinos", Category: "Bottoms"}
+	shorts := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Old Shorts", Category: "Bottoms", Archived: true}
+	shirt := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops"}
+	all := []service.Item{tee, jeans, chinos, shorts, shirt}
+	outfits := []service.Outfit{{ID: outfitID, Name: "Work"}}
+	day1 := func(swapped bool) *service.OutfitDay {
+		return &service.OutfitDay{Day: day, OutfitID: outfitID, OutfitName: "Work", Status: service.OutfitDayWorn, Items: []service.Item{tee, jeans}, Swapped: swapped}
+	}
+
+	tests := []struct {
+		name    string
+		in      pages.DayEditorInput
+		want    []string
+		missing []string
+	}{
+		{
+			name: "each item swaps within its category",
+			in:   pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: day1(false), Items: all},
+			want: []string{
+				`hx-put="/calendar/days/2026-12-01/items"`, `hx-ext="ignore:json-enc"`,
+				`aria-label="Swap Dark Jeans"`, `aria-label="Swap Black Tee"`,
+				fmt.Sprintf(`<option value="%s" selected>Dark Jeans</option>`, jeans.ID),
+				fmt.Sprintf(`<option value="%s">Chinos</option>`, chinos.ID),
+				fmt.Sprintf(`<option value="%s">Oxford Shirt</option>`, shirt.ID),
+				`<option value="">Remove</option>`, "Save swaps",
+			},
+			missing: []string{"Old Shorts", "Reset to outfit", "Save as new outfit"},
+		},
+		{
+			name: "a swapped day can reset or be saved as an outfit",
+			in:   pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: day1(true), Items: all},
+			want: []string{
+				`hx-delete="/calendar/days/2026-12-01/items"`, "Reset to outfit",
+				`hx-post="/calendar/days/2026-12-01/save-outfit"`, "Save as new outfit",
+			},
+		},
+		{
+			name:    "an empty day has nothing to swap",
+			in:      pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Items: all},
+			missing: []string{"Save swaps", "/items"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.DayEditor(tt.in))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
 func TestUnitDayCell(t *testing.T) {
 	t.Parallel()
 

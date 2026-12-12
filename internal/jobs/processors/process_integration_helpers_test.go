@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -44,7 +45,7 @@ type storedProcessorObject struct {
 }
 
 func (integrationOutfitSuggester) SuggestOutfit(_ context.Context, input ai.SuggestOutfitInput) (ai.OutfitSuggestion, error) {
-	occasion, items := input.Occasion, input.Items
+	occasion, items := strings.Join(input.Tags, ", "), input.Items
 	return ai.OutfitSuggestion{
 		Name:        fmt.Sprintf("%s Fit", occasion),
 		Description: fmt.Sprintf("Picked for %s", occasion),

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -502,6 +503,7 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 				cal.EXPECT().GetDay(mock.Anything, day).Return(&od, nil)
 				cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: outfitID, Name: "Office Fit"}}, nil)
+				outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil)
 
 				req := authedRequest(t, http.MethodGet, "/calendar/days/2026-12-01/edit"+tt.query, nil, uuid.Must(uuid.NewV7()))
 				req.SetPathValue("date", "2026-12-01")
@@ -695,6 +697,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			handler, cal, outfits, _ := setupCalendarTest(t)
 			tt.setupMock(cal, outfits)
 			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
 
 			req := authedRequest(t, http.MethodGet, "/calendar/days/"+tt.date+"/edit", nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("date", tt.date)
@@ -708,6 +711,182 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			}
 			for _, s := range tt.notInBody {
 				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitCalendarHandler_SetDayItems(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	tee, chinos := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	swapped := service.OutfitDay{Day: day, OutfitName: "Work", Status: service.OutfitDayWorn, Swapped: true, Items: []service.Item{{ID: tee, Name: "Tee", Category: "Tops"}}}
+
+	tests := []struct {
+		name       string
+		method     string
+		form       url.Values
+		setupMock  func(*mocks.MockCalendarService)
+		wantStatus int
+		wantInBody []string
+	}{
+		{
+			name:   "saves the swapped set and redraws the day with its items",
+			method: http.MethodPut,
+			form:   url.Values{"item_ids": {tee.String(), chinos.String()}},
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().SetDayItems(mock.Anything, day, []uuid.UUID{tee, chinos}).Return(service.OutfitDay{Day: day, OutfitName: "Work", Swapped: true}, nil)
+				cal.EXPECT().GetDay(mock.Anything, day).Return(&swapped, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="day-2026-12-01"`, `hx-swap-oob="true"`, "swapped", "Swapped for this day", "Tee"},
+		},
+		{
+			name:   "removed rows are skipped",
+			method: http.MethodPut,
+			form:   url.Values{"item_ids": {tee.String(), ""}},
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().SetDayItems(mock.Anything, day, []uuid.UUID{tee}).Return(swapped, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Swapped for this day"},
+		},
+		{
+			name:   "reset goes back to the outfit",
+			method: http.MethodDelete,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().SetDayItems(mock.Anything, day, []uuid.UUID(nil)).Return(service.OutfitDay{Day: day, OutfitName: "Work", Status: service.OutfitDayWorn}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Back to Work"},
+		},
+		{name: "removing every item is rejected", method: http.MethodPut, form: url.Values{"item_ids": {""}}, wantStatus: http.StatusBadRequest, wantInBody: []string{"Keep at least one item"}},
+		{name: "item id not a uuid", method: http.MethodPut, form: url.Values{"item_ids": {"nope"}}, wantStatus: http.StatusBadRequest, wantInBody: []string{"Keep at least one item"}},
+		{
+			name:   "no outfit on the day",
+			method: http.MethodPut,
+			form:   url.Values{"item_ids": {tee.String()}},
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().SetDayItems(mock.Anything, day, []uuid.UUID{tee}).Return(service.OutfitDay{}, service.ErrOutfitDayNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"No outfit on this day"},
+		},
+		{
+			name:   "service error",
+			method: http.MethodPut,
+			form:   url.Values{"item_ids": {tee.String()}},
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().SetDayItems(mock.Anything, day, []uuid.UUID{tee}).Return(service.OutfitDay{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Failed to save swaps"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, _, _ := setupCalendarTest(t)
+			if tt.setupMock != nil {
+				tt.setupMock(cal)
+			}
+			cal.EXPECT().GetDay(mock.Anything, day).Return(nil, nil).Maybe()
+
+			req := authedRequest(t, tt.method, "/calendar/days/2026-12-01/items", strings.NewReader(tt.form.Encode()), uuid.Must(uuid.NewV7()))
+			req.SetPathValue("date", "2026-12-01")
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			w := httptest.NewRecorder()
+
+			if tt.method == http.MethodDelete {
+				handler.ResetDayItems(w, req)
+			} else {
+				handler.SetDayItems(w, req)
+			}
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitCalendarHandler_SaveDayAsOutfit(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	userID := uuid.Must(uuid.NewV7())
+	tee, chinos := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	newID := uuid.Must(uuid.NewV7())
+	swappedDay := &service.OutfitDay{Day: day, OutfitName: "Work", Status: service.OutfitDayWorn, Swapped: true, Items: []service.Item{{ID: tee}, {ID: chinos}}}
+
+	tests := []struct {
+		name       string
+		setupMock  func(*mocks.MockCalendarService, *mocks.MockOutfitService)
+		wantStatus int
+		wantHeader string
+		wantInBody []string
+	}{
+		{
+			name: "creates the outfit and points the day at it",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
+				cal.EXPECT().GetDay(mock.Anything, day).Return(swappedDay, nil)
+				outfits.EXPECT().GetOutfit(mock.Anything, swappedDay.OutfitID).Return(service.Outfit{Name: "Work", Tags: []string{"work"}}, nil)
+				outfits.EXPECT().CreateOutfit(mock.Anything, userID, service.CreateOutfitInput{Name: "Work (swap)", Tags: []string{"work"}, ItemIDs: []uuid.UUID{tee, chinos}}).
+					Return(service.Outfit{ID: newID, Name: "Work (swap)"}, nil)
+				cal.EXPECT().SetOutfitDay(mock.Anything, day, mock.Anything, newID).Return(service.OutfitDay{}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantHeader: "/outfits/" + newID.String(),
+		},
+		{
+			name: "a day without swaps is rejected",
+			setupMock: func(cal *mocks.MockCalendarService, _ *mocks.MockOutfitService) {
+				cal.EXPECT().GetDay(mock.Anything, day).Return(&service.OutfitDay{Day: day, OutfitName: "Work"}, nil)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"No swaps to save"},
+		},
+		{
+			name: "an empty day is not found",
+			setupMock: func(cal *mocks.MockCalendarService, _ *mocks.MockOutfitService) {
+				cal.EXPECT().GetDay(mock.Anything, day).Return(nil, nil)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"No outfit on this day"},
+		},
+		{
+			name: "create error",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
+				cal.EXPECT().GetDay(mock.Anything, day).Return(swappedDay, nil)
+				outfits.EXPECT().GetOutfit(mock.Anything, swappedDay.OutfitID).Return(service.Outfit{Name: "Work"}, nil)
+				outfits.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).Return(service.Outfit{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Failed to save outfit"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, _ := setupCalendarTest(t)
+			tt.setupMock(cal, outfits)
+
+			req := authedRequest(t, http.MethodPost, "/calendar/days/2026-12-01/save-outfit", nil, userID)
+			req.SetPathValue("date", "2026-12-01")
+			w := httptest.NewRecorder()
+
+			handler.SaveDayAsOutfit(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantHeader, w.Header().Get("HX-Redirect"))
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
 			}
 		})
 	}

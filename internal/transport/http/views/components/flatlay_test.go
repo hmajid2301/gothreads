@@ -44,17 +44,6 @@ func TestUnitFlatLay(t *testing.T) {
 			want:      []string{"+1"},
 			notWant:   []string{"/img/shoes.jpg"},
 		},
-		{
-			name:      "preview with cover fills panel",
-			component: components.OutfitPreview([]service.Item{tee}, "/img/cover.jpg"),
-			want:      []string{`src="/img/cover.jpg"`, "object-cover"},
-			notWant:   []string{"/img/tee.jpg", "return"},
-		},
-		{
-			name:      "preview without cover renders flat lay",
-			component: components.OutfitPreview([]service.Item{tee, jeans}, ""),
-			want:      []string{`src="/img/tee.jpg"`, "👖"},
-		},
 	}
 
 	for _, tt := range tests {

@@ -257,3 +257,30 @@ func waitForText(t *testing.T, page playwright.Page, selector, text string) {
 	)
 	require.NoError(t, err)
 }
+
+func TestE2EOutfits_NamePrefill(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, "outfits-name-prefill@example.com")
+	suffix := time.Now().Format("150405.000")
+	teeName := fmt.Sprintf("Prefill Tee %s", suffix)
+	jeansName := fmt.Sprintf("Prefill Jeans %s", suffix)
+	createItemViaAPI(t, page, teeName, "Tops")
+	createItemViaAPI(t, page, jeansName, "Bottoms")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
+	waitForAlpine(t, page)
+
+	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
+	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
+	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName}).Click())
+
+	name := page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})
+	want := fmt.Sprintf("%s + %s", teeName, jeansName)
+	require.NoError(t, expect.Locator(name).ToHaveValue(want))
+
+	require.NoError(t, name.Fill(""))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
+	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*", webappURL)))
+	require.NoError(t, expect.Locator(page.Locator("h1")).ToHaveText(want))
+}

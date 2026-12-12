@@ -73,7 +73,7 @@ func TestUnitOutfitCardHeadingFollowsPageTitle(t *testing.T) {
 	outfits := []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Brunch"}}
 
 	var buf bytes.Buffer
-	require.NoError(t, pages.Outfits(outfits, "").Render(t.Context(), &buf))
+	require.NoError(t, pages.Outfits(outfits, nil, "").Render(t.Context(), &buf))
 	html := buf.String()
 
 	assert.Contains(t, html, `font-semibold">Brunch</h2>`)

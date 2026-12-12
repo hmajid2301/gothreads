@@ -179,6 +179,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("PUT /calendar/days/{date}", s.handlers.Calendar.SetDay)
 	authed.HandleFunc("DELETE /calendar/days/{date}", s.handlers.Calendar.ClearDay)
 	authed.HandleFunc("POST /calendar/days/{date}/worn", s.handlers.Calendar.ConfirmDay)
+	authed.HandleFunc("PUT /calendar/days/{date}/items", s.handlers.Calendar.SetDayItems)
+	authed.HandleFunc("DELETE /calendar/days/{date}/items", s.handlers.Calendar.ResetDayItems)
+	authed.HandleFunc("POST /calendar/days/{date}/save-outfit", s.handlers.Calendar.SaveDayAsOutfit)
 	authed.HandleFunc("POST /calendar/days/{date}/photo", s.handlers.Calendar.SetDayPhoto)
 	authed.HandleFunc("DELETE /calendar/days/{date}/photo", s.handlers.Calendar.ClearDayPhoto)
 

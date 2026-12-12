@@ -61,13 +61,17 @@ func (q *Queries) ExportItems(ctx context.Context) ([]Item, error) {
 }
 
 const exportOutfitDays = `-- name: ExportOutfitDays :many
-SELECT worn_on, outfit_id, status FROM outfit_days ORDER BY worn_on
+SELECT d.worn_on, d.outfit_id, d.status,
+    coalesce((SELECT array_agg(di.item_id ORDER BY di.position, di.item_id) FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on), '{}')::uuid[] AS item_ids
+FROM outfit_days d
+ORDER BY d.worn_on
 `
 
 type ExportOutfitDaysRow struct {
 	WornOn   pgtype.Date `json:"worn_on"`
 	OutfitID uuid.UUID   `json:"outfit_id"`
 	Status   string      `json:"status"`
+	ItemIds  []uuid.UUID `json:"item_ids"`
 }
 
 func (q *Queries) ExportOutfitDays(ctx context.Context) ([]ExportOutfitDaysRow, error) {
@@ -79,7 +83,12 @@ func (q *Queries) ExportOutfitDays(ctx context.Context) ([]ExportOutfitDaysRow, 
 	var items []ExportOutfitDaysRow
 	for rows.Next() {
 		var i ExportOutfitDaysRow
-		if err := rows.Scan(&i.WornOn, &i.OutfitID, &i.Status); err != nil {
+		if err := rows.Scan(
+			&i.WornOn,
+			&i.OutfitID,
+			&i.Status,
+			&i.ItemIds,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -91,7 +100,8 @@ func (q *Queries) ExportOutfitDays(ctx context.Context) ([]ExportOutfitDaysRow, 
 }
 
 const exportOutfits = `-- name: ExportOutfits :many
-SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.occasion, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids,
+    coalesce((SELECT array_agg(t.tag ORDER BY t.tag) FROM outfit_tags t WHERE t.outfit_id = o.id), '{}')::text[] AS tags
 FROM outfits o
 LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
 GROUP BY o.id
@@ -105,8 +115,8 @@ type ExportOutfitsRow struct {
 	Description *string            `json:"description"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-	Occasion    *string            `json:"occasion"`
 	ItemIds     []uuid.UUID        `json:"item_ids"`
+	Tags        []string           `json:"tags"`
 }
 
 func (q *Queries) ExportOutfits(ctx context.Context) ([]ExportOutfitsRow, error) {
@@ -125,8 +135,8 @@ func (q *Queries) ExportOutfits(ctx context.Context) ([]ExportOutfitsRow, error)
 			&i.Description,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.Occasion,
 			&i.ItemIds,
+			&i.Tags,
 		); err != nil {
 			return nil, err
 		}

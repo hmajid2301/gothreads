@@ -30,21 +30,8 @@ templ OutfitAISuggestAppliedEvent(items []service.Item, name string, description
 		class="hidden"
 		x-init={ fmt.Sprintf("aiLoading=false; setSelectedItems(%s)", mustJSON(toSelectedItems(items))) }
 	></div>
-	<input
-		type="text"
-		id="outfit-name"
-		name="name"
-		value={ name }
-		hx-swap-oob="true"
-		class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-	/>
-	<textarea
-		id="outfit-description"
-		name="description"
-		rows="3"
-		hx-swap-oob="true"
-		class="border-border bg-card text-text shadow-inset focus:ring-primary w-full resize-none rounded-xl border-2 px-4 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-	>{ description }</textarea>
+	@OutfitNameInput(name, true)
+	@OutfitDescriptionInput(description, true)
 	@components.Toast("AI outfit suggested", components.ToastSuccess)
 }
 

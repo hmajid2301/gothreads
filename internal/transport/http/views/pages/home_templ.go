@@ -427,7 +427,7 @@ func TodayCard(view HomeView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else if len(od.Items) > 0 {
-				templ_7745c5c3_Err = dayTiles(od.Items, "grid w-24 shrink-0 grid-cols-2 gap-1").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = components.ItemTiles(od.Items, "grid w-24 shrink-0 grid-cols-2 gap-1").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

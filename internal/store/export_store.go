@@ -132,7 +132,7 @@ func exportOutfits(ctx context.Context, q *db.Queries) ([]service.ExportOutfit, 
 			ID:          row.ID,
 			Name:        row.Name,
 			Description: ptrToString(row.Description),
-			Occasion:    ptrToString(row.Occasion),
+			Tags:        row.Tags,
 			ItemIDs:     row.ItemIds,
 			CreatedAt:   timeFromTimestamptz(row.CreatedAt),
 		}
@@ -166,6 +166,9 @@ func exportCalendar(ctx context.Context, q *db.Queries) ([]service.ExportCalenda
 	days := make([]service.ExportCalendarDay, len(rows))
 	for i, row := range rows {
 		days[i] = service.ExportCalendarDay{Date: row.WornOn.Time.Format(time.DateOnly), OutfitID: row.OutfitID, Status: row.Status}
+		if len(row.ItemIds) > 0 {
+			days[i].ItemIDs = row.ItemIds
+		}
 	}
 	return days, nil
 }

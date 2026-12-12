@@ -696,13 +696,13 @@ func TestItemService_UploadManual(t *testing.T) {
 			Category: "Bottoms",
 		}, nil)
 
-		photos.EXPECT().UploadImage(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		cleanKey := fmt.Sprintf("items/%s/%s.png", userID.String(), itemID.String())
+		photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, cleanKey, "image/png").
 			Return(nil).Twice()
 
 		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 
 		cleanURL := fmt.Sprintf("/images/items/%s/%s.png", userID.String(), itemID.String())
-		photos.EXPECT().DeleteImage(mock.Anything, mock.MatchedBy(func(key string) bool { return strings.HasSuffix(key, ".webp") })).Return(nil)
 
 		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(input service.UpdateItemInput) bool {
 			return input.ImageURL == cleanURL

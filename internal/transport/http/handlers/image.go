@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	_ "golang.org/x/image/webp"
+
 	"gothreads/internal/transport/http/response"
 )
 
@@ -23,7 +25,7 @@ var allowedContentTypes = map[string]bool{
 }
 
 func validateImageType(data []byte) error {
-	ct := http.DetectContentType(data[:512])
+	ct := http.DetectContentType(data)
 	if !allowedContentTypes[ct] {
 		return fmt.Errorf("invalid content type: %s", ct)
 	}
@@ -68,10 +70,6 @@ func readImageUpload(logger *slog.Logger, w http.ResponseWriter, r *http.Request
 	}
 	if len(imageData) > maxImageSize {
 		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
-		return nil, false
-	}
-	if len(imageData) < 512 {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "File too small to validate")
 		return nil, false
 	}
 	if err := validateImageType(imageData); err != nil {

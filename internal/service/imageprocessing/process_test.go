@@ -6,6 +6,8 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -38,6 +40,22 @@ func TestProcessImage(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotEmpty(t, result)
 	})
+
+	for _, name := range []string{"lossy.webp", "lossless.webp", "alpha.webp"} {
+		t.Run("processes webp "+name, func(t *testing.T) {
+			t.Parallel()
+
+			data, err := os.ReadFile(filepath.Join("testdata", name))
+			require.NoError(t, err)
+
+			result, err := imageprocessing.ProcessImage(data)
+			require.NoError(t, err)
+
+			decoded, err := png.Decode(bytes.NewReader(result))
+			require.NoError(t, err)
+			assert.Equal(t, image.Pt(12, 8), decoded.Bounds().Size())
+		})
+	}
 
 	t.Run("rejects invalid data", func(t *testing.T) {
 		t.Parallel()

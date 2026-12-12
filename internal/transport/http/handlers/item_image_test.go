@@ -61,6 +61,29 @@ func TestUnitItemHandler_ReplaceImage(t *testing.T) {
 			wantStatus: http.StatusInternalServerError,
 			wantInBody: []string{"Failed to replace photo"},
 		},
+		{
+			name:   "replaces with a webp photo",
+			pathID: itemID.String(),
+			files:  [][]byte{testWebPBytes},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().ReplaceItemImage(mock.Anything, userID, itemID, testWebPBytes).
+					Return(service.Item{ID: itemID, Name: "Shirt", ImageURL: "/images/items/new.png"}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Photo replaced"},
+		},
+		{
+			name:   "replaces with a photo smaller than 512 bytes",
+			pathID: itemID.String(),
+			files:  [][]byte{testPNGBytes},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().ReplaceItemImage(mock.Anything, userID, itemID, testPNGBytes).
+					Return(service.Item{ID: itemID, Name: "Shirt", ImageURL: "/images/items/new.png"}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Photo replaced"},
+		},
+		{name: "short non-image", pathID: itemID.String(), files: [][]byte{[]byte("hello")}, wantStatus: http.StatusBadRequest, wantInBody: []string{"Only JPEG, PNG, WEBP allowed"}},
 		{name: "two photos", pathID: itemID.String(), files: [][]byte{testLargePNGBytes, testLargePNGBytes}, wantStatus: http.StatusBadRequest, wantInBody: []string{"Choose one photo"}},
 		{name: "no photo", pathID: itemID.String(), wantStatus: http.StatusBadRequest, wantInBody: []string{"No image provided"}},
 		{name: "not an image", pathID: itemID.String(), files: [][]byte{bytes.Repeat([]byte("text "), 200)}, wantStatus: http.StatusBadRequest, wantInBody: []string{"Only JPEG, PNG, WEBP allowed"}},

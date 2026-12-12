@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/disintegration/imaging"
+	_ "golang.org/x/image/webp"
 )
 
 func ProcessImage(data []byte) ([]byte, error) {

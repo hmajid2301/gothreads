@@ -47,6 +47,7 @@ templ Base(title string, activePage string) {
 					@drawerLink("/wishlist", "wishlist", activePage, "♡", "Wishlist")
 					@drawerLink("/outfits", "outfits", activePage, "👗", "Outfits")
 					@drawerLink("/calendar", "calendar", activePage, "📅", "Calendar")
+					@drawerLink("/trips", "trips", activePage, "🧳", "Trips")
 					@drawerLink("/sharing", "sharing", activePage, "🔗", "Sharing")
 					<hr class="border-border-soft my-2 border-t-2"/>
 					@drawerLink("/settings", "settings", activePage, "⚙️", "Settings")
@@ -67,6 +68,7 @@ templ Base(title string, activePage string) {
 					@navLink("/wishlist", "wishlist", activePage, "Wishlist")
 					@navLink("/outfits", "outfits", activePage, "Outfits")
 					@navLink("/calendar", "calendar", activePage, "Calendar")
+					@navLink("/trips", "trips", activePage, "Trips")
 					@navLink("/sharing", "sharing", activePage, "Sharing")
 				</nav>
 				<div class="flex-1"></div>
@@ -101,7 +103,7 @@ templ navLink(href, page, activePage, label string) {
 	<a
 		href={ templ.SafeURL(href) }
 		class={
-			"rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150",
+			"rounded-full border-2 px-2 py-1.5 text-sm font-semibold transition-all duration-150 lg:px-4",
 			templ.KV("border-border bg-secondary text-ink", page == activePage),
 			templ.KV("border-transparent text-muted hover:text-text hover:bg-surface", page != activePage),
 		}

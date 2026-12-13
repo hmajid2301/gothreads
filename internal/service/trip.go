@@ -129,10 +129,17 @@ type TripStore interface {
 	MoveTripLook(context.Context, MoveTripLookInput) (Trip, error)
 	SetTripExtra(context.Context, SetTripExtraInput) (Trip, error)
 	SetTripPacking(context.Context, SetTripPackingInput) (Trip, error)
+	GetTripDraftJob(ctx context.Context, owner, jobID uuid.UUID) (JobSnapshot, error)
+	SetTripDraftQueued(ctx context.Context, owner, jobID uuid.UUID, riverJobID int64) error
+	ListTripDraftWardrobe(ctx context.Context, owner uuid.UUID) ([]Item, error)
+	ApplyTripDraft(context.Context, ApplyTripDraftInput) (Trip, error)
 }
 
 type TripService struct {
-	store TripStore
+	store           TripStore
+	jobs            jobLifecycleStore
+	draftDispatcher TripDraftDispatcher
+	suggester       TripSuggester
 }
 
 func NewTripService(store TripStore) *TripService {

@@ -32,6 +32,15 @@ type OutfitSuggestState struct {
 	Tags []string `json:"tags"`
 }
 
+type TripSuggestJob struct {
+	JobID uuid.UUID `json:"job_id"`
+}
+
+type TripSuggestState struct {
+	TripID      uuid.UUID `json:"trip_id"`
+	PlanVersion int64     `json:"plan_version"`
+}
+
 type OutfitRateJob struct {
 	JobID   uuid.UUID   `json:"job_id"`
 	ItemIDs []uuid.UUID `json:"item_ids"`

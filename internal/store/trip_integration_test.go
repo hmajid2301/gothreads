@@ -340,14 +340,15 @@ func TestIntegrationTripLooksAndPacking(t *testing.T) {
 }
 
 func TestIntegrationTripLookMutationDuringWardrobeDelete(t *testing.T) {
-	for _, name := range []string{"clear", "shrink", "move"} {
+	for _, name := range []string{"clear", "shrink", "move", "fill-empty draft"} {
 		t.Run(name, func(t *testing.T) {
 			pool := gothreadstest.NewDB(t)
 			owner := createUser(t, pool)
 			ctx := authContext(t.Context(), owner)
 			items := store.NewItemStore(db.New(pool))
 			item := createItem(t, ctx, items, owner)
-			trips := service.NewTripService(store.NewTripStore(pool))
+			tripStore := store.NewTripStore(pool)
+			trips := service.NewTripService(tripStore)
 			depart := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
 			end := depart.AddDate(0, 0, 1)
 			settings := service.TripSettings{Destination: "Lisbon", Depart: depart, Return: end, Bag: service.TripBagCarryOn}
@@ -360,6 +361,18 @@ func TestIntegrationTripLookMutationDuringWardrobeDelete(t *testing.T) {
 				require.NoError(t, err)
 			}
 
+			var draft service.ApplyTripDraftInput
+			if name == "fill-empty draft" {
+				candidate := createItem(t, ctx, items, owner)
+				draft = service.ApplyTripDraftInput{
+					TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion},
+					Plan:         trip.DraftPlan(),
+					Days: []service.TripDay{
+						{Date: depart, ItemIDs: []uuid.UUID{candidate.ID}},
+						{Date: end, ItemIDs: []uuid.UUID{candidate.ID}},
+					},
+				}
+			}
 			raceCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			defer cancel()
 			deletion, err := pool.Begin(raceCtx)
@@ -384,6 +397,8 @@ func TestIntegrationTripLookMutationDuringWardrobeDelete(t *testing.T) {
 					_, err = trips.UpdateSettings(raceCtx, owner, trip.ID, trip.PlanVersion, shorter, true)
 				case "move":
 					_, err = trips.MoveLook(raceCtx, owner, trip.ID, trip.PlanVersion, end, depart)
+				case "fill-empty draft":
+					_, err = tripStore.ApplyTripDraft(raceCtx, draft)
 				}
 				result <- err
 			}()

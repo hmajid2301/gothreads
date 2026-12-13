@@ -201,6 +201,110 @@ func (s *TripStore) SetTripLook(ctx context.Context, input service.SetTripLookIn
 	})
 }
 
+func (s *TripStore) GetTripDraftJob(ctx context.Context, owner, jobID uuid.UUID) (service.JobSnapshot, error) {
+	if !tripOwner(ctx, owner) {
+		return service.JobSnapshot{}, service.ErrNotFound
+	}
+	job, err := s.queries.GetTripDraftJob(ctx, db.GetTripDraftJobParams{ID: jobID, UserID: owner})
+	if err != nil {
+		return service.JobSnapshot{}, mapNotFound(err)
+	}
+	return snapshotFromJob(job), nil
+}
+
+func (s *TripStore) SetTripDraftQueued(ctx context.Context, owner, jobID uuid.UUID, riverJobID int64) error {
+	if !tripOwner(ctx, owner) {
+		return service.ErrNotFound
+	}
+	return s.queries.SetTripDraftQueued(ctx, db.SetTripDraftQueuedParams{ID: jobID, UserID: owner, RiverJobID: &riverJobID})
+}
+
+func (s *TripStore) ListTripDraftWardrobe(ctx context.Context, owner uuid.UUID) ([]service.Item, error) {
+	if !tripOwner(ctx, owner) {
+		return nil, service.ErrNotFound
+	}
+	rows, err := s.queries.ListTripDraftWardrobe(ctx, owner)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]service.Item, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, service.Item{ID: row.ID, Name: row.Name, Category: row.Category, Color: ptrToString(row.Color)})
+	}
+	return items, nil
+}
+
+func (s *TripStore) ApplyTripDraft(ctx context.Context, input service.ApplyTripDraftInput) (service.Trip, error) {
+	return s.mutateTrip(ctx, tripMutation{
+		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,
+		apply: func(q *db.Queries, current db.Trip) error {
+			plan := []service.Trip{toTrip(current)}
+			if err := loadTripPlans(ctx, q, input.Owner, plan); err != nil {
+				return err
+			}
+			if !input.Plan.Equal(plan[0].DraftPlan()) {
+				return service.ErrTripConflict
+			}
+			occupied := make(map[time.Time]bool, len(plan[0].Days))
+			for _, day := range plan[0].Days {
+				occupied[day.Date] = true
+			}
+			mustBeActive := make(map[uuid.UUID]bool)
+			for _, piece := range plan[0].Pieces {
+				mustBeActive[piece.Item.ID] = false
+			}
+			var incoming []uuid.UUID
+			var changes []service.TripDay
+			seen := make(map[time.Time]bool, len(input.Days))
+			for _, day := range input.Days {
+				if !tripIncludesDay(current, day.Date) || day.Date != day.Date.Truncate(24*time.Hour).UTC() || seen[day.Date] || len(day.ItemIDs) == 0 {
+					return service.ErrTripConflict
+				}
+				seen[day.Date] = true
+				for _, id := range day.ItemIDs {
+					mustBeActive[id] = true
+				}
+				if occupied[day.Date] && !input.ReplaceOccupied {
+					continue
+				}
+				incoming = append(incoming, day.ItemIDs...)
+				changes = append(changes, day)
+			}
+			ids := make([]uuid.UUID, 0, len(mustBeActive))
+			for id := range mustBeActive {
+				ids = append(ids, id)
+			}
+			// Lock wardrobe rows before trip child writes: deletes cascade and archiving updates non-key columns.
+			locked, err := q.LockTripDraftWardrobeItems(ctx, db.LockTripDraftWardrobeItemsParams{UserID: input.Owner, ItemIds: ids})
+			if err != nil {
+				return err
+			}
+			if len(locked) != len(ids) {
+				return service.ErrTripConflict
+			}
+			for _, item := range locked {
+				if mustBeActive[item.ID] && !item.Active {
+					return service.ErrTripConflict
+				}
+			}
+			if len(changes) == 0 {
+				return service.ErrNoTripDraftChanges
+			}
+			if err := q.AddTripItems(ctx, db.AddTripItemsParams{TripID: input.TripID, ItemIds: incoming}); err != nil {
+				return err
+			}
+			for _, day := range changes {
+				if err := replaceTripLook(ctx, q, db.AddTripLookItemsParams{
+					TripID: input.TripID, LookDate: pgtype.Date{Time: day.Date, Valid: true}, ItemIds: day.ItemIDs,
+				}, day.Title); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	})
+}
+
 func (s *TripStore) MoveTripLook(ctx context.Context, input service.MoveTripLookInput) (service.Trip, error) {
 	return s.mutateTrip(ctx, tripMutation{
 		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,

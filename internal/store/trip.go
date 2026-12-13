@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
@@ -141,6 +142,180 @@ func (s *TripStore) UpdateTripSettings(ctx context.Context, input service.Update
 		return service.Trip{}, fmt.Errorf("failed to update trip settings: %w", err)
 	}
 	return trips[0], nil
+}
+
+func (s *TripStore) SetTripLook(ctx context.Context, input service.SetTripLookInput) (service.Trip, error) {
+	return s.mutateTrip(ctx, tripMutation{
+		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,
+		apply: func(q *db.Queries, current db.Trip) error {
+			if !tripIncludesDay(current, input.Day) {
+				return service.ErrInvalidTripDay
+			}
+			title, ids := input.Title, input.ItemIDs
+			if input.OutfitID != nil {
+				outfit, err := q.GetTripOutfit(ctx, db.GetTripOutfitParams{OutfitID: *input.OutfitID, UserID: input.Owner})
+				if err != nil {
+					return mapNotFound(err)
+				}
+				title, ids = outfit.Name, outfit.ItemIds
+			}
+			if len(ids) != 0 {
+				owned, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: input.Owner, ItemIds: ids})
+				if err != nil {
+					return err
+				}
+				ids = owned
+				if err := q.AddTripItems(ctx, db.AddTripItemsParams{TripID: input.TripID, ItemIds: ids}); err != nil {
+					return err
+				}
+			}
+			return replaceTripLook(ctx, q, db.AddTripLookItemsParams{
+				TripID: input.TripID, LookDate: pgtype.Date{Time: input.Day, Valid: true}, ItemIds: ids,
+			}, title)
+		},
+	})
+}
+
+func (s *TripStore) MoveTripLook(ctx context.Context, input service.MoveTripLookInput) (service.Trip, error) {
+	return s.mutateTrip(ctx, tripMutation{
+		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,
+		apply: func(q *db.Queries, current db.Trip) error {
+			if !tripIncludesDay(current, input.From) || !tripIncludesDay(current, input.To) {
+				return service.ErrInvalidTripDay
+			}
+			days, err := q.ListTripDays(ctx, db.ListTripDaysParams{UserID: input.Owner, TripIds: []uuid.UUID{input.TripID}})
+			if err != nil {
+				return err
+			}
+			var from, to db.ListTripDaysRow
+			for _, day := range days {
+				if day.LookDate.Time.Equal(input.From) {
+					from = day
+				}
+				if day.LookDate.Time.Equal(input.To) {
+					to = day
+				}
+			}
+			if len(from.ItemIds) == 0 {
+				return service.ErrNotFound
+			}
+			if err := replaceTripLook(ctx, q, db.AddTripLookItemsParams{
+				TripID: input.TripID, LookDate: pgtype.Date{Time: input.To, Valid: true}, ItemIds: from.ItemIds,
+			}, from.Title); err != nil {
+				return err
+			}
+			return replaceTripLook(ctx, q, db.AddTripLookItemsParams{
+				TripID: input.TripID, LookDate: pgtype.Date{Time: input.From, Valid: true}, ItemIds: to.ItemIds,
+			}, to.Title)
+		},
+	})
+}
+
+func (s *TripStore) SetTripExtra(ctx context.Context, input service.SetTripExtraInput) (service.Trip, error) {
+	return s.mutateTrip(ctx, tripMutation{
+		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,
+		apply: func(q *db.Queries, _ db.Trip) error {
+			if _, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: input.Owner, ItemIds: []uuid.UUID{input.ItemID}}); err != nil {
+				return err
+			}
+			return q.SetTripItemExtra(ctx, db.SetTripItemExtraParams{TripID: input.TripID, ItemID: input.ItemID, Extra: input.Extra})
+		},
+	})
+}
+
+func (s *TripStore) SetTripPacking(ctx context.Context, input service.SetTripPackingInput) (service.Trip, error) {
+	return s.mutateTrip(ctx, tripMutation{
+		owner: input.Owner, id: input.TripID,
+		apply: func(q *db.Queries, _ db.Trip) error {
+			count, err := q.SetTripItemPacking(ctx, db.SetTripItemPackingParams{
+				TripID: input.TripID, ItemID: input.ItemID, UserID: input.Owner, Worn: input.Worn, Packed: input.Packed,
+			})
+			if err != nil {
+				return err
+			}
+			if count == 0 {
+				return service.ErrNotFound
+			}
+			return nil
+		},
+	})
+}
+
+type tripMutation struct {
+	owner, id uuid.UUID
+	version   *int64
+	apply     func(*db.Queries, db.Trip) error
+}
+
+func (s *TripStore) mutateTrip(ctx context.Context, mutation tripMutation) (service.Trip, error) {
+	if !tripOwner(ctx, mutation.owner) {
+		return service.Trip{}, service.ErrNotFound
+	}
+	var trips [1]service.Trip
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		current, err := q.LockTrip(ctx, db.LockTripParams{UserID: mutation.owner, ID: mutation.id})
+		if err != nil {
+			return mapNotFound(err)
+		}
+		if mutation.version != nil && current.PlanVersion != *mutation.version {
+			return service.ErrTripConflict
+		}
+		if err := mutation.apply(q, current); err != nil {
+			return err
+		}
+		if mutation.version != nil {
+			if err := q.PruneTripItems(ctx, mutation.id); err != nil {
+				return err
+			}
+			current, err = q.BumpTripPlanVersion(ctx, db.BumpTripPlanVersionParams{ID: mutation.id, UserID: mutation.owner})
+			if err != nil {
+				return mapNotFound(err)
+			}
+		}
+		trips[0] = toTrip(current)
+		return loadTripPlans(ctx, q, mutation.owner, trips[:])
+	})
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "40001" {
+			return service.Trip{}, service.ErrTripConflict
+		}
+		return service.Trip{}, fmt.Errorf("failed to edit trip: %w", err)
+	}
+	return trips[0], nil
+}
+
+func tripIncludesDay(trip db.Trip, day time.Time) bool {
+	return !day.IsZero() && !day.Before(trip.DepartOn.Time) && !day.After(trip.ReturnOn.Time)
+}
+
+func lockTripWardrobe(ctx context.Context, q *db.Queries, params db.LockTripWardrobeItemsParams) ([]uuid.UUID, error) {
+	ids, err := q.LockTripWardrobeItems(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	unique := make(map[uuid.UUID]struct{}, len(params.ItemIds))
+	for _, id := range params.ItemIds {
+		unique[id] = struct{}{}
+	}
+	if len(ids) != len(unique) {
+		return nil, service.ErrNotFound
+	}
+	return ids, nil
+}
+
+func replaceTripLook(ctx context.Context, q *db.Queries, look db.AddTripLookItemsParams, title string) error {
+	if err := q.DeleteTripLook(ctx, db.DeleteTripLookParams{TripID: look.TripID, LookDate: look.LookDate}); err != nil {
+		return err
+	}
+	if len(look.ItemIds) == 0 {
+		return nil
+	}
+	if err := q.AddTripLook(ctx, db.AddTripLookParams{TripID: look.TripID, LookDate: look.LookDate, Title: title}); err != nil {
+		return err
+	}
+	return q.AddTripLookItems(ctx, look)
 }
 
 func (s *TripStore) DeleteTrip(ctx context.Context, owner, id uuid.UUID) error {

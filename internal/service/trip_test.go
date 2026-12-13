@@ -4,8 +4,54 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/require"
 )
+
+func TestUnitTripPacking(t *testing.T) {
+	t.Parallel()
+
+	trainers := TripPiece{Item: Item{ID: uuid.FromStringOrNil("00000000-0000-0000-0000-000000000001"), Name: "Trainers", Category: "Shoes"}, Worn: true}
+	loafers := TripPiece{Item: Item{ID: uuid.FromStringOrNil("00000000-0000-0000-0000-000000000002"), Name: "Loafers", Category: "Shoes"}}
+	sandals := TripPiece{Item: Item{ID: uuid.FromStringOrNil("00000000-0000-0000-0000-000000000003"), Name: "Sandals", Category: "Shoes"}, Extra: true}
+	reclassified := sandals
+	reclassified.Item.Category = "Accessories"
+	reclassified.Packed = true
+	tied := sandals
+	tied.Item.ID = uuid.FromStringOrNil("00000000-0000-0000-0000-000000000004")
+	depart := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		name   string
+		pieces []TripPiece
+		want   Packing
+	}{
+		{
+			name: "a pair counts once even when used on three days", pieces: []TripPiece{trainers, loafers},
+			want: Packing{Rows: []PackingRow{{Piece: loafers, Uses: 1}, {Piece: trainers, Uses: 3}}, CategoryCounts: map[string]int{"Shoes": 2}, ToPack: 1, Worn: 1, Shoes: 2, ShoesWorn: 1, ShoeCap: 2},
+		},
+		{
+			name: "an extra counts toward the shoe cap even with no uses", pieces: []TripPiece{trainers, sandals, loafers},
+			want: Packing{Rows: []PackingRow{{Piece: loafers, Uses: 1}, {Piece: sandals}, {Piece: trainers, Uses: 3}}, CategoryCounts: map[string]int{"Shoes": 3}, ToPack: 2, Worn: 1, Shoes: 3, ShoesWorn: 1, ShoeCap: 2, OverShoeCap: true},
+		},
+		{
+			name: "reclassification changes the shoe count and packed rows need no packing", pieces: []TripPiece{trainers, reclassified, loafers},
+			want: Packing{Rows: []PackingRow{{Piece: reclassified}, {Piece: loafers, Uses: 1}, {Piece: trainers, Uses: 3}}, CategoryCounts: map[string]int{"Accessories": 1, "Shoes": 2}, ToPack: 1, Packed: 1, Worn: 1, Shoes: 2, ShoesWorn: 1, ShoeCap: 2},
+		},
+		{
+			name: "identical category and name sort by item ID", pieces: []TripPiece{tied, trainers, sandals, loafers},
+			want: Packing{Rows: []PackingRow{{Piece: loafers, Uses: 1}, {Piece: sandals}, {Piece: tied}, {Piece: trainers, Uses: 3}}, CategoryCounts: map[string]int{"Shoes": 4}, ToPack: 3, Worn: 1, Shoes: 4, ShoesWorn: 1, ShoeCap: 2, OverShoeCap: true},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			trip := Trip{Settings: TripSettings{Bag: TripBagCarryOn}, Pieces: tt.pieces, Days: []TripDay{
+				{Date: depart, ItemIDs: []uuid.UUID{trainers.Item.ID, trainers.Item.ID}},
+				{Date: depart.AddDate(0, 0, 1), ItemIDs: []uuid.UUID{trainers.Item.ID}},
+				{Date: depart.AddDate(0, 0, 2), Title: "Dinner", ItemIDs: []uuid.UUID{trainers.Item.ID, loafers.Item.ID}},
+			}}
+			require.Equal(t, tt.want, BuildPacking(trip))
+		})
+	}
+}
 
 func TestUnitTripSettings(t *testing.T) {
 	t.Parallel()

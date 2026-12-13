@@ -12,6 +12,79 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addTripItems = `-- name: AddTripItems :exec
+INSERT INTO trip_items (trip_id, item_id)
+SELECT $1, unnest($2::uuid[])
+ON CONFLICT (trip_id, item_id) DO NOTHING
+`
+
+type AddTripItemsParams struct {
+	TripID  uuid.UUID   `json:"trip_id"`
+	ItemIds []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) AddTripItems(ctx context.Context, arg AddTripItemsParams) error {
+	_, err := q.db.Exec(ctx, addTripItems, arg.TripID, arg.ItemIds)
+	return err
+}
+
+const addTripLook = `-- name: AddTripLook :exec
+INSERT INTO trip_looks (trip_id, look_date, title) VALUES ($1, $2, $3)
+`
+
+type AddTripLookParams struct {
+	TripID   uuid.UUID   `json:"trip_id"`
+	LookDate pgtype.Date `json:"look_date"`
+	Title    string      `json:"title"`
+}
+
+func (q *Queries) AddTripLook(ctx context.Context, arg AddTripLookParams) error {
+	_, err := q.db.Exec(ctx, addTripLook, arg.TripID, arg.LookDate, arg.Title)
+	return err
+}
+
+const addTripLookItems = `-- name: AddTripLookItems :exec
+INSERT INTO trip_look_items (trip_id, look_date, item_id)
+SELECT $1, $2, unnest($3::uuid[])
+`
+
+type AddTripLookItemsParams struct {
+	TripID   uuid.UUID   `json:"trip_id"`
+	LookDate pgtype.Date `json:"look_date"`
+	ItemIds  []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) AddTripLookItems(ctx context.Context, arg AddTripLookItemsParams) error {
+	_, err := q.db.Exec(ctx, addTripLookItems, arg.TripID, arg.LookDate, arg.ItemIds)
+	return err
+}
+
+const bumpTripPlanVersion = `-- name: BumpTripPlanVersion :one
+UPDATE trips SET plan_version = plan_version + 1 WHERE id = $1 AND user_id = $2 RETURNING id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version
+`
+
+type BumpTripPlanVersionParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) BumpTripPlanVersion(ctx context.Context, arg BumpTripPlanVersionParams) (Trip, error) {
+	row := q.db.QueryRow(ctx, bumpTripPlanVersion, arg.ID, arg.UserID)
+	var i Trip
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Destination,
+		&i.DepartOn,
+		&i.ReturnOn,
+		&i.Bag,
+		&i.ShoeCap,
+		&i.Prompt,
+		&i.PlanVersion,
+	)
+	return i, err
+}
+
 const createTrip = `-- name: CreateTrip :one
 INSERT INTO trips (user_id, destination, depart_on, return_on, bag, shoe_cap, prompt)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -70,6 +143,20 @@ func (q *Queries) DeleteTrip(ctx context.Context, arg DeleteTripParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const deleteTripLook = `-- name: DeleteTripLook :exec
+DELETE FROM trip_looks WHERE trip_id = $1 AND look_date = $2
+`
+
+type DeleteTripLookParams struct {
+	TripID   uuid.UUID   `json:"trip_id"`
+	LookDate pgtype.Date `json:"look_date"`
+}
+
+func (q *Queries) DeleteTripLook(ctx context.Context, arg DeleteTripLookParams) error {
+	_, err := q.db.Exec(ctx, deleteTripLook, arg.TripID, arg.LookDate)
+	return err
+}
+
 const dropTripLooksOutsideDates = `-- name: DropTripLooksOutsideDates :exec
 DELETE FROM trip_looks
 WHERE trip_looks.trip_id = $1
@@ -110,6 +197,28 @@ func (q *Queries) GetTrip(ctx context.Context, arg GetTripParams) (Trip, error) 
 		&i.Prompt,
 		&i.PlanVersion,
 	)
+	return i, err
+}
+
+const getTripOutfit = `-- name: GetTripOutfit :one
+SELECT o.name, ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id)::uuid[] AS item_ids
+FROM outfits o WHERE o.id = $1 AND o.user_id = $2
+`
+
+type GetTripOutfitParams struct {
+	OutfitID uuid.UUID `json:"outfit_id"`
+	UserID   uuid.UUID `json:"user_id"`
+}
+
+type GetTripOutfitRow struct {
+	Name    string      `json:"name"`
+	ItemIds []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) GetTripOutfit(ctx context.Context, arg GetTripOutfitParams) (GetTripOutfitRow, error) {
+	row := q.db.QueryRow(ctx, getTripOutfit, arg.OutfitID, arg.UserID)
+	var i GetTripOutfitRow
+	err := row.Scan(&i.Name, &i.ItemIds)
 	return i, err
 }
 
@@ -296,6 +405,37 @@ func (q *Queries) LockTrip(ctx context.Context, arg LockTripParams) (Trip, error
 	return i, err
 }
 
+const lockTripWardrobeItems = `-- name: LockTripWardrobeItems :many
+SELECT id FROM items
+WHERE user_id = $1 AND id = ANY($2::uuid[])
+ORDER BY id FOR KEY SHARE
+`
+
+type LockTripWardrobeItemsParams struct {
+	UserID  uuid.UUID   `json:"user_id"`
+	ItemIds []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) LockTripWardrobeItems(ctx context.Context, arg LockTripWardrobeItemsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockTripWardrobeItems, arg.UserID, arg.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pruneTripItems = `-- name: PruneTripItems :exec
 DELETE FROM trip_items ti
 WHERE ti.trip_id = $1 AND NOT ti.extra AND NOT EXISTS (
@@ -306,6 +446,53 @@ WHERE ti.trip_id = $1 AND NOT ti.extra AND NOT EXISTS (
 func (q *Queries) PruneTripItems(ctx context.Context, tripID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, pruneTripItems, tripID)
 	return err
+}
+
+const setTripItemExtra = `-- name: SetTripItemExtra :exec
+INSERT INTO trip_items (trip_id, item_id, extra) VALUES ($1, $2, $3)
+ON CONFLICT (trip_id, item_id) DO UPDATE SET extra = EXCLUDED.extra
+`
+
+type SetTripItemExtraParams struct {
+	TripID uuid.UUID `json:"trip_id"`
+	ItemID uuid.UUID `json:"item_id"`
+	Extra  bool      `json:"extra"`
+}
+
+func (q *Queries) SetTripItemExtra(ctx context.Context, arg SetTripItemExtraParams) error {
+	_, err := q.db.Exec(ctx, setTripItemExtra, arg.TripID, arg.ItemID, arg.Extra)
+	return err
+}
+
+const setTripItemPacking = `-- name: SetTripItemPacking :execrows
+UPDATE trip_items ti SET worn = $1, packed = $2
+WHERE ti.trip_id = $3 AND ti.item_id = $4
+  AND EXISTS (SELECT 1 FROM items i WHERE i.id = ti.item_id AND i.user_id = $5)
+  AND (ti.extra OR EXISTS (
+      SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
+  ))
+`
+
+type SetTripItemPackingParams struct {
+	Worn   bool      `json:"worn"`
+	Packed bool      `json:"packed"`
+	TripID uuid.UUID `json:"trip_id"`
+	ItemID uuid.UUID `json:"item_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) SetTripItemPacking(ctx context.Context, arg SetTripItemPackingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setTripItemPacking,
+		arg.Worn,
+		arg.Packed,
+		arg.TripID,
+		arg.ItemID,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const tripWouldDropLooks = `-- name: TripWouldDropLooks :one

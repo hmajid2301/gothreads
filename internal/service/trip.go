@@ -11,6 +11,7 @@ import (
 
 var (
 	ErrInvalidTripSettings = errors.New("invalid trip settings")
+	ErrInvalidTripDay      = errors.New("look date is outside the trip")
 	ErrTripConflict        = errors.New("trip plan has changed")
 	ErrTripWouldDropLooks  = errors.New("trip dates would drop saved looks")
 )
@@ -51,14 +52,16 @@ func normalizeTripSettings(s TripSettings) (TripSettings, error) {
 	default:
 		return TripSettings{}, ErrInvalidTripSettings
 	}
-	year, month, day := s.Depart.Date()
-	s.Depart = time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
-	year, month, day = s.Return.Date()
-	s.Return = time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	s.Depart, s.Return = tripDate(s.Depart), tripDate(s.Return)
 	if s.Return.Before(s.Depart) || s.Return.After(s.Depart.AddDate(0, 0, 13)) {
 		return TripSettings{}, ErrInvalidTripSettings
 	}
 	return s, nil
+}
+
+func tripDate(date time.Time) time.Time {
+	year, month, day := date.Date()
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }
 
 type TripDay struct {
@@ -87,12 +90,45 @@ type UpdateTripSettingsInput struct {
 	AllowDrop       bool
 }
 
+type TripPlanEdit struct {
+	Owner, TripID   uuid.UUID
+	ExpectedVersion int64
+}
+
+type SetTripLookInput struct {
+	TripPlanEdit
+	Day      time.Time
+	Title    string
+	ItemIDs  []uuid.UUID
+	OutfitID *uuid.UUID
+}
+
+type MoveTripLookInput struct {
+	TripPlanEdit
+	From, To time.Time
+}
+
+type SetTripExtraInput struct {
+	TripPlanEdit
+	ItemID uuid.UUID
+	Extra  bool
+}
+
+type SetTripPackingInput struct {
+	Owner, TripID, ItemID uuid.UUID
+	Worn, Packed          bool
+}
+
 type TripStore interface {
 	CreateTrip(context.Context, uuid.UUID, TripSettings) (Trip, error)
 	ListTrips(context.Context, uuid.UUID) ([]Trip, error)
 	GetTrip(context.Context, uuid.UUID, uuid.UUID) (Trip, error)
 	UpdateTripSettings(context.Context, UpdateTripSettingsInput) (Trip, error)
 	DeleteTrip(context.Context, uuid.UUID, uuid.UUID) error
+	SetTripLook(context.Context, SetTripLookInput) (Trip, error)
+	MoveTripLook(context.Context, MoveTripLookInput) (Trip, error)
+	SetTripExtra(context.Context, SetTripExtraInput) (Trip, error)
+	SetTripPacking(context.Context, SetTripPackingInput) (Trip, error)
 }
 
 type TripService struct {
@@ -127,6 +163,38 @@ func (s *TripService) UpdateSettings(ctx context.Context, owner, tripID uuid.UUI
 	return s.store.UpdateTripSettings(ctx, UpdateTripSettingsInput{
 		Owner: owner, TripID: tripID, ExpectedVersion: expectedVersion, Settings: settings, AllowDrop: allowDrop,
 	})
+}
+
+func (s *TripService) SetLook(ctx context.Context, owner, tripID uuid.UUID, version int64, day time.Time, title string, itemIDs []uuid.UUID) (Trip, error) {
+	return s.store.SetTripLook(ctx, SetTripLookInput{
+		TripPlanEdit: TripPlanEdit{Owner: owner, TripID: tripID, ExpectedVersion: version},
+		Day:          tripDate(day), Title: title, ItemIDs: itemIDs,
+	})
+}
+
+func (s *TripService) SetLookFromOutfit(ctx context.Context, owner, tripID uuid.UUID, version int64, day time.Time, outfitID uuid.UUID) (Trip, error) {
+	return s.store.SetTripLook(ctx, SetTripLookInput{
+		TripPlanEdit: TripPlanEdit{Owner: owner, TripID: tripID, ExpectedVersion: version},
+		Day:          tripDate(day), OutfitID: &outfitID,
+	})
+}
+
+func (s *TripService) MoveLook(ctx context.Context, owner, tripID uuid.UUID, version int64, from, to time.Time) (Trip, error) {
+	return s.store.MoveTripLook(ctx, MoveTripLookInput{
+		TripPlanEdit: TripPlanEdit{Owner: owner, TripID: tripID, ExpectedVersion: version},
+		From:         tripDate(from), To: tripDate(to),
+	})
+}
+
+func (s *TripService) SetExtra(ctx context.Context, owner, tripID uuid.UUID, version int64, itemID uuid.UUID, extra bool) (Trip, error) {
+	return s.store.SetTripExtra(ctx, SetTripExtraInput{
+		TripPlanEdit: TripPlanEdit{Owner: owner, TripID: tripID, ExpectedVersion: version},
+		ItemID:       itemID, Extra: extra,
+	})
+}
+
+func (s *TripService) SetPacking(ctx context.Context, owner, tripID, itemID uuid.UUID, worn, packed bool) (Trip, error) {
+	return s.store.SetTripPacking(ctx, SetTripPackingInput{Owner: owner, TripID: tripID, ItemID: itemID, Worn: worn, Packed: packed && !worn})
 }
 
 func (s *TripService) Delete(ctx context.Context, owner, tripID uuid.UUID) error {

@@ -41,6 +41,45 @@ WHERE ti.trip_id = $1 AND NOT ti.extra AND NOT EXISTS (
     SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
 );
 
+-- name: BumpTripPlanVersion :one
+UPDATE trips SET plan_version = plan_version + 1 WHERE id = $1 AND user_id = $2 RETURNING *;
+
+-- name: GetTripOutfit :one
+SELECT o.name, ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id)::uuid[] AS item_ids
+FROM outfits o WHERE o.id = sqlc.arg(outfit_id) AND o.user_id = sqlc.arg(user_id);
+
+-- name: LockTripWardrobeItems :many
+SELECT id FROM items
+WHERE user_id = sqlc.arg(user_id) AND id = ANY(sqlc.arg(item_ids)::uuid[])
+ORDER BY id FOR KEY SHARE;
+
+-- name: AddTripItems :exec
+INSERT INTO trip_items (trip_id, item_id)
+SELECT sqlc.arg(trip_id), unnest(sqlc.arg(item_ids)::uuid[])
+ON CONFLICT (trip_id, item_id) DO NOTHING;
+
+-- name: DeleteTripLook :exec
+DELETE FROM trip_looks WHERE trip_id = $1 AND look_date = $2;
+
+-- name: AddTripLook :exec
+INSERT INTO trip_looks (trip_id, look_date, title) VALUES ($1, $2, $3);
+
+-- name: AddTripLookItems :exec
+INSERT INTO trip_look_items (trip_id, look_date, item_id)
+SELECT sqlc.arg(trip_id), sqlc.arg(look_date), unnest(sqlc.arg(item_ids)::uuid[]);
+
+-- name: SetTripItemExtra :exec
+INSERT INTO trip_items (trip_id, item_id, extra) VALUES ($1, $2, $3)
+ON CONFLICT (trip_id, item_id) DO UPDATE SET extra = EXCLUDED.extra;
+
+-- name: SetTripItemPacking :execrows
+UPDATE trip_items ti SET worn = sqlc.arg(worn), packed = sqlc.arg(packed)
+WHERE ti.trip_id = sqlc.arg(trip_id) AND ti.item_id = sqlc.arg(item_id)
+  AND EXISTS (SELECT 1 FROM items i WHERE i.id = ti.item_id AND i.user_id = sqlc.arg(user_id))
+  AND (ti.extra OR EXISTS (
+      SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
+  ));
+
 -- name: ListTripDays :many
 SELECT l.trip_id, l.look_date, l.title, array_agg(li.item_id ORDER BY li.item_id)::uuid[] AS item_ids
 FROM trip_looks l

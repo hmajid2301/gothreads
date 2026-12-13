@@ -55,6 +55,7 @@ type ExportItem struct {
 	WearCount        int          `json:"wear_count"`
 	WearsSinceWash   int          `json:"wears_since_wash"`
 	LaundryThreshold *int         `json:"laundry_threshold,omitempty"`
+	OutdoorLayer     *bool        `json:"outdoor_layer,omitempty"`
 	Image            *ExportImage `json:"image"`
 	ArchivedAt       *time.Time   `json:"archived_at"`
 	CreatedAt        time.Time    `json:"created_at"`

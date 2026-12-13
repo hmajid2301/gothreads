@@ -176,6 +176,12 @@ templ itemExtraFacts(item service.Item, owner bool) {
 			</ul>
 		</div>
 	}
+	if service.IsOutdoorLayer(item) {
+		<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
+			<p class="text-muted text-xs font-semibold tracking-wider uppercase">Layer</p>
+			<p class="mt-1 text-lg font-bold">Outdoor layer</p>
+		</div>
+	}
 	if item.AcquiredOn != nil {
 		<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
 			<p class="text-muted text-xs font-semibold tracking-wider uppercase">Acquired</p>

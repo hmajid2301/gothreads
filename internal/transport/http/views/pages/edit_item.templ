@@ -1,6 +1,8 @@
 package pages
 
 import (
+	"encoding/json"
+	"fmt"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -59,7 +61,7 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 							hx-swap="innerHTML"
 							hx-ext="ignore:json-enc"
 						>
-							<div class="grid grid-cols-2 gap-4" x-data={ templ.JSONString(map[string]string{"category": item.Category}) }>
+							<div class="grid grid-cols-2 gap-4" x-data={ editItemXData(item) }>
 								<div class="col-span-2">
 									@components.InputFieldAI("name", "Name", item.Name, aiSource && item.Name != "")
 								</div>
@@ -90,6 +92,7 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 									<select
 										name="accessory_type"
 										id="accessory_type"
+										x-model="accessoryType"
 										class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									>
 										<option value="" selected?={ item.AccessoryType == "" }>Not set</option>
@@ -126,6 +129,17 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 										class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									/>
 									<p class="text-muted mt-1.5 text-xs">Leave blank to inherit from the category or your default. Set 0 if it never needs washing.</p>
+								</div>
+								<div class="col-span-2" x-effect="if (outdoorMode === 'default') outdoor = ruleOutdoor()">
+									<input type="hidden" name="outdoor_layer_mode" :value="outdoorMode" value={ outdoorLayerMode(item) }/>
+									<div class="flex flex-wrap items-center gap-3">
+										<label class="text-text flex cursor-pointer items-center gap-2 text-sm font-medium">
+											<input type="checkbox" name="outdoor_layer" value="true" x-model="outdoor" @change="outdoorMode = 'override'" checked?={ service.IsOutdoorLayer(item) } class="accent-primary h-4 w-4"/>
+											Outdoor layer — taken off indoors
+										</label>
+										<button type="button" x-show="outdoorMode === 'override'" x-cloak @click="outdoorMode = 'default'" class="text-muted hover:text-text cursor-pointer text-xs font-semibold underline">Reset to default</button>
+									</div>
+									<p class="text-muted mt-1.5 text-xs">Take it off once you're inside? e.g. coats, parkas, raincoats, scarves, gloves. Overshirts, blazers and jackets you keep on are part of the outfit. Hidden from "All" in the outfit builder.</p>
 								</div>
 								<div class="col-span-2 sm:col-span-1">
 									@components.FieldLabel("price", "Price", false)
@@ -259,4 +273,17 @@ func laundryThresholdValue(item service.Item) string {
 		return ""
 	}
 	return strconv.Itoa(*item.LaundryThreshold)
+}
+
+func outdoorLayerMode(item service.Item) string {
+	if item.OutdoorLayer == nil {
+		return "default"
+	}
+	return "override"
+}
+
+func editItemXData(item service.Item) string {
+	types, _ := json.Marshal(service.OutdoorAccessoryTypes)
+	return fmt.Sprintf("{ category: %s, accessoryType: %s, outdoorMode: '%s', outdoor: %t, ruleOutdoor() { return this.category === 'Accessories' && %s.includes(this.accessoryType) } }",
+		jsString(item.Category), jsString(item.AccessoryType), outdoorLayerMode(item), service.IsOutdoorLayer(item), types)
 }

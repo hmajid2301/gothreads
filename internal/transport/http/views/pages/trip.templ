@@ -375,7 +375,7 @@ templ tripRejectedEdit(v TripView, days []service.TripDay) {
 	{{ original := v.Form.Get("day") }}
 	{{ source := slices.IndexFunc(days, func(day service.TripDay) bool { return day.Date.Format(time.DateOnly) == original }) }}
 	if v.Action == "move" {
-		<section aria-labelledby="trip-rejected-move-title" class={ tripPanel, "space-y-2" }>
+		<section aria-labelledby="trip-rejected-move-title" tabindex="-1" autofocus class={ tripPanel, "scroll-mt-20 space-y-2" }>
 			<h3 id="trip-rejected-move-title" class="font-bold">Rejected move</h3>
 			<p>Requested move: { original } → { v.Form.Get("to") }.</p>
 			if source < 0 || len(days[source].ItemIDs) == 0 {
@@ -389,7 +389,7 @@ templ tripRejectedEdit(v TripView, days []service.TripDay) {
 			<a href={ templ.SafeURL(TripURL(v.Trip.ID)) } class={ tripLink }>Dismiss move</a>
 		</section>
 	} else {
-		<section aria-labelledby="trip-retry-look-title" class={ tripPanel, "space-y-2" }>
+		<section aria-labelledby="trip-retry-look-title" tabindex="-1" autofocus class={ tripPanel, "scroll-mt-20 space-y-2" }>
 			<h3 id="trip-retry-look-title" class="font-bold">Retry look edit</h3>
 			<p>Original date: { original }.</p>
 			if v.Form.Get("action") == "clear" {

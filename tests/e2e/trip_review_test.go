@@ -20,6 +20,8 @@ func TestE2ETripStaleLookKeepsDraft(t *testing.T) {
 
 	retry := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Retry look edit"})
 	require.NoError(t, expect.Locator(retry).ToContainText("2027-06-15"))
+	require.NoError(t, expect.Locator(retry).ToBeFocused(), "recovery must take focus after the rejected edit")
+	require.NoError(t, expect.Locator(retry).ToBeInViewport())
 	require.NoError(t, expect.Locator(retry.GetByLabel("Look name")).ToHaveValue("Dinner draft"))
 	require.NoError(t, expect.Locator(retry.GetByLabel("Linen shirt")).ToBeChecked())
 	date := retry.GetByLabel("Look date")
@@ -55,6 +57,8 @@ func TestE2ETripStaleMoveExplainsMissingDates(t *testing.T) {
 
 			retry := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Rejected move"})
 			require.NoError(t, expect.Locator(retry).ToContainText(tc.source))
+			require.NoError(t, expect.Locator(retry).ToBeFocused(), "recovery must take focus after the rejected move")
+			require.NoError(t, expect.Locator(retry).ToBeInViewport())
 			require.NoError(t, expect.Locator(retry).ToContainText("2027-06-15"))
 			move := tripReviewButton(retry, "Move look")
 			if tc.removed {

@@ -39,12 +39,12 @@ func TestUnitSchemaStringsMatchDataModels(t *testing.T) {
 			assert.NotEmpty(t, props)
 
 			if ap, ok := schema["additionalProperties"].(bool); ok {
-				assert.False(t, ap, "additionalProperties must be false for strict mode")
+				assert.False(t, ap, "schema must not allow extra fields")
 			}
 
 			required, ok := schema["required"].([]any)
 			require.True(t, ok, "schema must list required fields")
-			assert.Len(t, required, len(props), "every property must be required for strict mode")
+			assert.Len(t, required, len(props), "every property must be required")
 		})
 	}
 }

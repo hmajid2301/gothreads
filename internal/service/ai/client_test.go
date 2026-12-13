@@ -350,6 +350,52 @@ func TestSuggestedItem_Fields(t *testing.T) {
 	assert.Equal(t, "Looks great", item.Reason)
 }
 
+func TestUnitAnalyzeWardrobe_PromptIncludesItemDetails(t *testing.T) {
+	t.Parallel()
+
+	var prompt string
+	aiClient, _ := newTestAIClient(t, func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		prompt = string(body)
+		encodeChatResponse(t, w, `{"summary":"ok"}`)
+	})
+
+	_, err := aiClient.AnalyzeWardrobe(t.Context(), []WardrobeItem{{
+		Name: "Field Jacket", Category: "Outerwear", Color: "Olive", Size: "M", Wears: 2,
+		Materials: []string{"Cotton", "Nylon"}, Description: "Waxed cotton with a corduroy collar.",
+	}})
+	require.NoError(t, err)
+
+	for _, s := range []string{
+		"Field Jacket (category: Outerwear, colour: Olive, size: M, materials: Cotton, Nylon, worn 2 times)",
+		"Waxed cotton with a corduroy collar.",
+		"WARDROBE SUMMARY:",
+		"most worn: Field Jacket (2 wears)",
+	} {
+		assert.Contains(t, prompt, s)
+	}
+	assert.NotContains(t, prompt, "brand:")
+}
+
+func TestUnitSuggestOutfit_PromptUsesSchema(t *testing.T) {
+	t.Parallel()
+
+	var prompt string
+	aiClient, _ := newTestAIClient(t, func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		prompt = string(body)
+		encodeChatResponse(t, w, `{"items":[]}`)
+	})
+
+	_, err := aiClient.SuggestOutfit(t.Context(), SuggestOutfitInput{})
+	require.NoError(t, err)
+	assert.Contains(t, prompt, "matching this schema")
+	assert.Contains(t, prompt, `\"reasoning\"`)
+	assert.NotContains(t, prompt, "JSON:{")
+}
+
 func TestUnitAnalyzeWardrobe(t *testing.T) {
 	t.Parallel()
 

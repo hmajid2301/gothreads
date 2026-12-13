@@ -92,15 +92,16 @@ func (s *ProductImportService) Create(ctx context.Context, userID uuid.UUID, inp
 	}
 
 	item, err := s.items.CreateItem(ctx, userID, CreateItemInput{
-		Name:        input.Name,
-		Description: input.Description,
-		Category:    input.Category,
-		Brand:       input.Brand,
-		Color:       input.Color,
-		ImageURL:    imageURL,
-		Price:       input.Price,
-		SourceURL:   input.SourceURL,
-		Materials:   input.Materials,
+		Name:           input.Name,
+		Description:    input.Description,
+		Category:       input.Category,
+		Brand:          input.Brand,
+		Color:          input.Color,
+		ImageURL:       imageURL,
+		Price:          input.Price,
+		SourceURL:      input.SourceURL,
+		Materials:      input.Materials,
+		WashingDetails: input.WashingDetails,
 	})
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to create item: %w", err)
@@ -164,10 +165,13 @@ func mergeProductExtract(d *ProductDetails, e ai.ProductExtract) {
 	if d.Description == "" && e.Description != "" {
 		d.Description = e.Description
 	}
+	if d.WashingDetails == "" && e.WashingDetails != "" {
+		d.WashingDetails = e.WashingDetails
+	}
 	if len(d.Materials) == 0 && len(e.Materials) > 0 {
 		materials := make([]Material, len(e.Materials))
 		for i, m := range e.Materials {
-			materials[i] = Material{Name: m.Name, Percent: m.Percent}
+			materials[i] = Material{Name: m.Name, Percent: m.Percent, Part: m.Part}
 		}
 		d.Materials = SanitizeMaterials(materials)
 	}

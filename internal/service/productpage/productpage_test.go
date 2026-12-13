@@ -177,6 +177,22 @@ func TestUnitClient_ScrapePageIncludesText(t *testing.T) {
 	assert.Contains(t, page.Text, "Brand: Cos")
 }
 
+func TestUnitClient_ScrapePageCapturesCareText(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`<title> Wool Overcoat </title><body><h1>Wool Overcoat</h1><p>Machine wash cold. Do not tumble dry.</p></body>`))
+	}))
+	t.Cleanup(srv.Close)
+
+	client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+	page, err := client.ScrapePage(t.Context(), srv.URL+"/p/1")
+	require.NoError(t, err)
+	assert.Contains(t, page.Text, "Page text:")
+	assert.Contains(t, page.Text, "Machine wash cold.")
+	assert.Contains(t, page.Text, "Do not tumble dry.")
+}
+
 func TestUnitClient_FetchImage(t *testing.T) {
 	t.Parallel()
 

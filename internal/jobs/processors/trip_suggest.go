@@ -31,7 +31,8 @@ func (d *JobEnqueuer) EnqueueTripSuggest(ctx context.Context, input service.Enqu
 		Kind:    service.TripSuggestJobKind,
 		Payload: jobpayloads.TripSuggestJob{JobID: input.JobID},
 		UserID:  input.UserID.String(),
-		Options: storequeue.EnqueueOptions{Queue: "ai", MaxAttempts: 3},
+		// A failed draft stops polling; the retry button enqueues a new job.
+		Options: storequeue.EnqueueOptions{Queue: "ai", MaxAttempts: 1},
 	})
 	if err != nil {
 		return 0, fmt.Errorf("failed to enqueue trip suggestion: %w", err)

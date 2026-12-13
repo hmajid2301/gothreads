@@ -171,6 +171,9 @@ func (s *TripStore) SetTripLook(ctx context.Context, input service.SetTripLookIn
 				if err != nil {
 					return mapNotFound(err)
 				}
+				if len(outfit.ItemIds) == 0 {
+					return service.ErrEmptyTripOutfit
+				}
 				title, ids = outfit.Name, outfit.ItemIds
 			}
 			days, err := q.ListTripDays(ctx, db.ListTripDaysParams{UserID: input.Owner, TripIds: []uuid.UUID{input.TripID}})
@@ -368,6 +371,24 @@ func (s *TripStore) SetTripPacking(ctx context.Context, input service.SetTripPac
 			}
 			if count == 0 {
 				return service.ErrNotFound
+			}
+			return nil
+		},
+	})
+}
+
+func (s *TripStore) SetTripPacked(ctx context.Context, input service.SetTripPackedInput) (service.Trip, error) {
+	return s.mutateTrip(ctx, tripMutation{
+		owner: input.Owner, id: input.TripID,
+		apply: func(q *db.Queries, _ db.Trip) error {
+			count, err := q.SetTripItemPacked(ctx, db.SetTripItemPackedParams{
+				TripID: input.TripID, ItemID: input.ItemID, UserID: input.Owner, Packed: input.Packed,
+			})
+			if err != nil {
+				return err
+			}
+			if count == 0 {
+				return service.ErrTripConflict
 			}
 			return nil
 		},

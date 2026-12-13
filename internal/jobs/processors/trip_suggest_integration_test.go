@@ -128,11 +128,15 @@ func TestIntegrationTripDraftLifecycle(t *testing.T) {
 	suggestion.Days = []ai.TripSuggestionDay{{Date: "2027-06-12", ItemIDs: []string{foreign.String()}}}
 	require.Error(t, process(ctx, job))
 	require.Equal(t, string(db.JobStatusFailed), fetchProcessorJob(t, ctx, pool, job).Status)
+	var maxAttempts int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT r.max_attempts FROM river_job r JOIN jobs j ON j.river_job_id = r.id WHERE j.id = $1`, job).Scan(&maxAttempts))
+	require.Equal(t, 1, maxAttempts, "River must not rerun a draft whose failure stops polling")
 	after, err = svc.Get(ctx, owner, trip.ID)
 	require.NoError(t, err)
 	require.Equal(t, applied, after)
 	suggestion.Days = []ai.TripSuggestionDay{{Date: "2027-06-16", ItemIDs: []string{generated.String()}}}
 	stale = enqueue()
+	require.NotEqual(t, job, stale, "a manual retry queues a fresh draft")
 	require.NoError(t, process(ctx, stale))
 	_, err = svc.GetDraft(ctx, owner, trip.ID, stale, false)
 	require.NoError(t, err)

@@ -39,6 +39,7 @@ func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input serv
 		Materials:     materials,
 		WashingDetails: firstNonEmptyPtr(input.WashingDetails),
 		LaundryThreshold: int32Ptr(input.LaundryThreshold),
+		OutdoorLayer:     input.OutdoorLayer,
 	})
 	if err != nil {
 		return service.Item{}, err
@@ -102,6 +103,7 @@ func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input serv
 		WashingDetails: firstNonEmptyPtr(input.WashingDetails),
 		AcquiredOn:     dateFromPtr(input.AcquiredOn),
 		LaundryThreshold: int32Ptr(input.LaundryThreshold),
+		OutdoorLayer:     input.OutdoorLayer,
 	})
 	if err != nil {
 		return service.Item{}, mapNotFound(err)

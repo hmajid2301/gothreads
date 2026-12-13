@@ -125,6 +125,7 @@ type Item struct {
 	WashingDetails string
 	AcquiredOn     *time.Time
 	LaundryThreshold *int
+	OutdoorLayer     *bool
 	CareAI           string
 	Archived bool
 	Photos   []ItemPhoto
@@ -240,6 +241,7 @@ type CreateItemInput struct {
 	Materials     []Material
 	WashingDetails string
 	LaundryThreshold *int
+	OutdoorLayer     *bool
 }
 
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
@@ -349,6 +351,7 @@ type UpdateItemInput struct {
 	WashingDetails string
 	AcquiredOn     *time.Time
 	LaundryThreshold *int
+	OutdoorLayer     *bool
 }
 
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {

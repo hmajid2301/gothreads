@@ -180,6 +180,7 @@ type Item struct {
 	LaundryThreshold *int32             `json:"laundry_threshold"`
 	Materials        []byte             `json:"materials"`
 	CareAi           *string            `json:"care_ai"`
+	OutdoorLayer     *bool              `json:"outdoor_layer"`
 }
 
 type ItemPhoto struct {

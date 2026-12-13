@@ -244,6 +244,75 @@ func TestIntegrationWearStore_ConfirmOutfitDay(t *testing.T) {
 	}
 }
 
+func TestIntegrationWearStore_ConfirmOutfitDayLockOrder(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	owner := createUser(t, env.pool)
+	ctx := authContext(t.Context(), owner)
+	low, high := createItem(t, ctx, env.items, owner), createItem(t, ctx, env.items, owner)
+	if low.ID.String() > high.ID.String() {
+		low, high = high, low
+	}
+	outfit := createOutfitWith(t, ctx, store.NewOutfitStore(db.New(env.pool)), owner, "Reverse", high.ID, low.ID)
+	day := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	_, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: outfit.ID, Status: service.OutfitDayPlanned})
+	require.NoError(t, err)
+
+	// Make the unordered UPDATE's heap scan visit the higher UUID first.
+	_, err = env.pool.Exec(t.Context(), `CREATE INDEX items_reverse_id ON items (id DESC)`)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(t.Context(), `CLUSTER items USING items_reverse_id`)
+	require.NoError(t, err)
+
+	raceCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	draft, err := env.pool.Begin(raceCtx)
+	require.NoError(t, err)
+	defer func() { _ = draft.Rollback(ctx) }()
+	locked, err := db.New(draft).LockTripDraftWardrobeItems(raceCtx, db.LockTripDraftWardrobeItemsParams{
+		UserID: owner, ItemIds: []uuid.UUID{low.ID},
+	})
+	require.NoError(t, err)
+	require.Len(t, locked, 1)
+
+	calendar, err := env.pool.Begin(raceCtx)
+	require.NoError(t, err)
+	_, err = calendar.Exec(raceCtx, `SELECT set_config('enable_indexscan', 'off', true),
+		set_config('enable_bitmapscan', 'off', true), set_config('enable_nestloop', 'off', true),
+		set_config('enable_mergejoin', 'off', true)`)
+	if err != nil {
+		_ = calendar.Rollback(ctx)
+	}
+	require.NoError(t, err)
+	calendarPID, draftPID := calendar.Conn().PgConn().PID(), draft.Conn().PgConn().PID()
+	result := make(chan error, 1)
+	go func() {
+		defer func() { _ = calendar.Rollback(ctx) }()
+		_, err := store.NewWearStore(db.New(calendar)).ConfirmOutfitDay(raceCtx, day)
+		if err == nil {
+			err = calendar.Commit(raceCtx)
+		}
+		result <- err
+	}()
+
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		var blocked bool
+		err := env.pool.QueryRow(raceCtx, `SELECT $1::int = ANY(pg_blocking_pids($2::int))`, draftPID, calendarPID).Scan(&blocked)
+		require.NoError(c, err)
+		require.True(c, blocked, "Calendar must be waiting on the lower UUID")
+	}, 5*time.Second, 10*time.Millisecond)
+
+	// Draft apply can advance to the higher UUID without waiting on Calendar.
+	var id uuid.UUID
+	err = draft.QueryRow(raceCtx, `SELECT id FROM items WHERE id = $1 FOR SHARE NOWAIT`, high.ID).Scan(&id)
+	require.NoError(t, err, "Calendar locked the higher UUID before the lower UUID")
+	require.NoError(t, draft.Commit(raceCtx))
+	require.NoError(t, <-result)
+	assertWears(t, env, ctx, map[uuid.UUID]int{low.ID: 1, high.ID: 1})
+	assert.Equal(t, 2, countCalendarWears(t, env, owner))
+}
+
 func TestIntegrationWearStore_SetOutfitDayOtherUsersOutfit(t *testing.T) {
 	t.Parallel()
 

@@ -150,6 +150,8 @@ WITH day AS (
         WHERE NOT kept.swapped AND oi.outfit_id = day.outfit_id
     ) effective ON true
     JOIN items i ON i.id = effective.item_id
+    -- Acquire the counter-update locks in the same UUID order as trip draft apply.
+    ORDER BY i.id FOR NO KEY UPDATE OF i
     RETURNING item_id
 ), bumped AS (
     UPDATE items

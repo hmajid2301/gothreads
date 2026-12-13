@@ -126,13 +126,10 @@ func (c *AIClient) AnalyzeImage(ctx context.Context, imageBase64 string) (Analyz
 		},
 	}
 
-	resp, err := c.client.Chat.Completions.New(ctx, params)
-	if err != nil {
-		return AnalyzeResult{}, fmt.Errorf("failed to ai chat: %w", err)
+	responseText, err := c.completeJSON(ctx, params)
+	if err != nil && !errors.Is(err, ErrUnparsableResponse) {
+		return AnalyzeResult{}, err
 	}
-
-	responseText := resp.Choices[0].Message.Content
-	c.logger.DebugContext(ctx, "ai raw response", "model", c.visionModel, "response", responseText)
 
 	result := parseAnalyzeResult(responseText)
 	c.logger.DebugContext(ctx, "ai parsed result", "name", result.Name, "category", result.Category, "color", result.Color, "brand", result.Brand, "tags", result.Tags)
@@ -169,13 +166,10 @@ func (c *AIClient) FindStyleMatches(ctx context.Context, baseItem ItemSummary, a
 		},
 	}
 
-	resp, err := c.client.Chat.Completions.New(ctx, params)
-	if err != nil {
-		return StyleMatchResult{}, fmt.Errorf("failed to ai chat: %w", err)
+	responseText, err := c.completeJSON(ctx, params)
+	if err != nil && !errors.Is(err, ErrUnparsableResponse) {
+		return StyleMatchResult{}, err
 	}
-
-	responseText := resp.Choices[0].Message.Content
-	c.logger.DebugContext(ctx, "ai style match raw response", "model", c.textModel, "response", responseText)
 
 	result := parseStyleMatchResult(responseText)
 	c.logger.DebugContext(ctx, "ai style match parsed", "count", len(result.MatchingItems))
@@ -209,11 +203,10 @@ RULES:
 - Copy id, name, category EXACTLY from the list above
 - Every item needs: id, name, category, reason (one sentence)
 - Category must be exactly "Tops" or "Bottoms" or "Shoes" etc — no extra words
+- reasoning and description: one sentence each; name: a short outfit name
 
-Output ONE line starting with JSON: followed by ONE object like this:
-JSON:{"items":[{"id":"actual-id","name":"actual name","category":"Tops","reason":"why it fits"}],"reasoning":"one sentence","name":"outfit name","description":"one sentence"}
-
-Nothing else after the JSON object.`
+Respond ONLY with JSON matching this schema:
+%s`
 
 func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) (OutfitSuggestion, error) {
 	var itemList strings.Builder
@@ -230,7 +223,7 @@ func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) 
 		weather = fmt.Sprintf("\nTODAY'S WEATHER: %s\nDress for it (layers, waterproofs, breathable fabrics as needed).\n", input.Weather)
 	}
 
-	prompt := fmt.Sprintf(suggestOutfitPrompt, suggestFor(input.Tags), weather, itemList.String())
+	prompt := fmt.Sprintf(suggestOutfitPrompt, suggestFor(input.Tags), weather, itemList.String(), schemaString(OutfitSuggestion{}))
 
 	params := openai.ChatCompletionNewParams{
 		Model:          c.textModel,
@@ -241,13 +234,10 @@ func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) 
 		},
 	}
 
-	resp, err := c.client.Chat.Completions.New(ctx, params)
-	if err != nil {
-		return OutfitSuggestion{}, fmt.Errorf("failed to ai chat: %w", err)
+	responseText, err := c.completeJSON(ctx, params)
+	if err != nil && !errors.Is(err, ErrUnparsableResponse) {
+		return OutfitSuggestion{}, err
 	}
-
-	responseText := resp.Choices[0].Message.Content
-	c.logger.DebugContext(ctx, "ai outfit suggestion raw response", "model", c.textModel, "response", responseText)
 
 	result := parseOutfitSuggestion(responseText)
 	c.logger.DebugContext(ctx, "ai outfit suggestion parsed", "count", len(result.Items))
@@ -288,13 +278,10 @@ func (c *AIClient) RateOutfit(ctx context.Context, items []ItemSummary) (OutfitR
 		},
 	}
 
-	resp, err := c.client.Chat.Completions.New(ctx, params)
-	if err != nil {
-		return OutfitRating{}, fmt.Errorf("failed to ai chat: %w", err)
+	responseText, err := c.completeJSON(ctx, params)
+	if err != nil && !errors.Is(err, ErrUnparsableResponse) {
+		return OutfitRating{}, err
 	}
-
-	responseText := resp.Choices[0].Message.Content
-	c.logger.DebugContext(ctx, "ai outfit rating raw response", "model", c.textModel, "response", responseText)
 
 	result := parseOutfitRating(responseText)
 	c.logger.DebugContext(ctx, "ai outfit rating parsed", "score", result.Score)
@@ -418,6 +405,9 @@ func (c *AIClient) AnalyzeWardrobe(ctx context.Context, items []WardrobeItem) (W
 			parts = append(parts, fmt.Sprintf("type: %s", item.AccessoryType))
 		}
 		fmt.Fprintf(&itemList, "- %s (%s, worn %d times)\n", item.Name, strings.Join(parts, ", "), item.Wears)
+		if item.Description != "" {
+			fmt.Fprintf(&itemList, "  %s\n", truncateRunes(item.Description, maxItemDescriptionLen))
+		}
 	}
 
 	prompt := fmt.Sprintf(analyzeWardrobePrompt, len(items), summarizeWardrobe(items), itemList.String(), schemaString(WardrobeAnalysis{}))
@@ -496,21 +486,11 @@ func (c *AIClient) ExtractProduct(ctx context.Context, pageText string) (Product
 		},
 	}
 
-	result, err := retryOnce(func() (ProductExtract, error) {
-		resp, err := c.client.Chat.Completions.New(ctx, params)
-		if err != nil {
-			return ProductExtract{}, fmt.Errorf("failed to ai chat: %w", err)
-		}
-		if len(resp.Choices) == 0 {
-			return ProductExtract{}, fmt.Errorf("failed to extract product: %w", ErrUnparsableResponse)
-		}
-
-		responseText := resp.Choices[0].Message.Content
-		c.logger.DebugContext(ctx, "ai product extract raw response", "model", c.textModel, "response", responseText)
-
-		return parseProductExtract(responseText), nil
-	})
-	return result, err
+	responseText, err := c.completeJSON(ctx, params)
+	if err != nil {
+		return ProductExtract{}, fmt.Errorf("failed to extract product: %w", err)
+	}
+	return parseProductExtract(responseText), nil
 }
 
 type CareItem struct {

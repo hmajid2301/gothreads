@@ -1,8 +1,10 @@
 package ai
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -10,8 +12,6 @@ import (
 	"github.com/openai/openai-go"
 )
 
-// schemaString returns a compact JSON Schema for v, derived from the struct's
-// json tags so the response shape always matches the Go data model.
 func schemaString(v any) string {
 	r := &jsonschema.Reflector{Anonymous: true, DoNotReference: true}
 	s := r.Reflect(v)
@@ -37,6 +37,34 @@ func retryOnce[T any](fn func() (T, error)) (T, error) {
 	return v, err
 }
 
+func (c *AIClient) completeJSON(ctx context.Context, params openai.ChatCompletionNewParams) (string, error) {
+	return retryOnce(func() (string, error) {
+		resp, err := c.client.Chat.Completions.New(ctx, params)
+		if err != nil {
+			return "", fmt.Errorf("failed to ai chat: %w", err)
+		}
+		if len(resp.Choices) == 0 {
+			return "", ErrUnparsableResponse
+		}
+		text := resp.Choices[0].Message.Content
+		c.logger.DebugContext(ctx, "ai raw response", "model", params.Model, "response", text)
+		if jsonStr, ok := extractJSONObject(text); !ok || !json.Valid([]byte(jsonStr)) {
+			return text, ErrUnparsableResponse
+		}
+		return text, nil
+	})
+}
+
 func sortedKeys[M ~map[string]V, V any](m M) []string {
 	return slices.Sorted(maps.Keys(m))
+}
+
+const maxItemDescriptionLen = 160
+
+func truncateRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n])
 }

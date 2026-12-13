@@ -412,7 +412,7 @@ func builderFlatLay(slots builderSlotRows) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<div id=\"flatlay\" x-show=\"view === 'lay'\" @dragover.prevent=\"overLay = true\" @dragleave.self=\"overLay = false\" @drop.prevent=\"dropOnLay()\" :class=\"overLay ? 'ring-3 ring-primary bg-primary-light' : 'bg-surface'\" class=\"border-border relative flex min-h-40 items-start justify-center gap-4 rounded-xl border-2 border-dashed p-4 transition-colors\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<div id=\"flatlay\" x-show=\"view === 'lay'\" @dragover.prevent=\"overLay = true\" @dragleave.self=\"overLay = false\" @drop.prevent=\"dropOnLay()\" :class=\"overLay ? 'ring-3 ring-primary bg-primary-light' : 'bg-surface'\" class=\"border-border relative flex min-h-40 flex-wrap items-start justify-center gap-4 rounded-xl border-2 border-dashed p-4 transition-colors\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -489,7 +489,7 @@ func builderFlatLay(slots builderSlotRows) templ.Component {
 			}
 		}
 		if slots.Outdoor {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<div class=\"border-border-soft flex flex-col items-center gap-2 border-l-2 border-dashed pt-1 pl-4\" data-side=\"Outdoor layer\"><p class=\"text-muted text-2xs font-semibold tracking-wider uppercase\">Outdoor layer</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<div class=\"border-border-soft flex basis-full items-center justify-center gap-3 border-t-2 border-dashed pt-3\" data-side=\"Outdoor layer\"><p class=\"text-muted text-2xs font-semibold tracking-wider uppercase\">Outdoor layer</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -565,7 +565,7 @@ func labeledBuilderSlot(category, label string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\"><template x-for=\"(item, k) in inCat(slot)\" :key=\"'lay-' + item.id\"><div class=\"group relative\" :class=\"k % 2 ? 'rotate-2' : '-rotate-2'\"><template x-if=\"item.imageUrl\"><img :src=\"item.imageUrl\" :alt=\"item.name\" :title=\"item.name\" :class=\"tileClass(slot)\" class=\"border-border bg-card rounded-xl border-2 object-cover shadow-sm dark:brightness-90\"></template><template x-if=\"!item.imageUrl\"><div role=\"img\" :aria-label=\"item.name\" :class=\"tileClass(slot)\" :title=\"item.name\" class=\"border-border bg-card flex items-center justify-center rounded-xl border-2 text-2xl shadow-sm\">🛍️</div></template><button type=\"button\" @click=\"removeItem(item.id)\" :aria-label=\"'Remove ' + item.name\" class=\"bg-card border-border text-text absolute -top-2 -right-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 text-xs opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100\">✕</button></div></template><button type=\"button\" @click=\"pick(slot)\" aria-label=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\"><template x-for=\"(item, k) in inCat(slot)\" :key=\"'lay-' + item.id\"><div class=\"group relative shrink-0\" :class=\"k % 2 ? 'rotate-2' : '-rotate-2'\"><template x-if=\"item.imageUrl\"><img :src=\"item.imageUrl\" :alt=\"item.name\" :title=\"item.name\" :class=\"tileClass(slot)\" class=\"border-border bg-card rounded-xl border-2 object-cover shadow-sm dark:brightness-90\"></template><template x-if=\"!item.imageUrl\"><div role=\"img\" :aria-label=\"item.name\" :class=\"tileClass(slot)\" :title=\"item.name\" class=\"border-border bg-card flex items-center justify-center rounded-xl border-2 text-2xl shadow-sm\">🛍️</div></template><button type=\"button\" @click=\"removeItem(item.id)\" :aria-label=\"'Remove ' + item.name\" class=\"bg-card border-border text-text absolute -top-2 -right-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 text-xs opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100\">✕</button></div></template><button type=\"button\" @click=\"pick(slot)\" aria-label=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -171,6 +171,9 @@ func (s *TripStore) SetTripLook(ctx context.Context, input service.SetTripLookIn
 				if err != nil {
 					return mapNotFound(err)
 				}
+				if len(outfit.ItemIds) == 0 {
+					return service.ErrEmptyTripOutfit
+				}
 				title, ids = outfit.Name, outfit.ItemIds
 			}
 			days, err := q.ListTripDays(ctx, db.ListTripDaysParams{UserID: input.Owner, TripIds: []uuid.UUID{input.TripID}})

@@ -14,6 +14,7 @@ var (
 	ErrInvalidTripDay      = errors.New("look date is outside the trip")
 	ErrTripConflict        = errors.New("trip plan has changed")
 	ErrTripWouldDropLooks  = errors.New("trip dates would drop saved looks")
+	ErrEmptyTripOutfit     = errors.New("saved outfit has no pieces")
 )
 
 type TripBag string

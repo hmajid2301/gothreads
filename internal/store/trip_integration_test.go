@@ -233,6 +233,15 @@ func TestIntegrationTripLooksAndPacking(t *testing.T) {
 	}, trip.Days)
 	require.True(t, piece(shoe.ID).Packed, "swapping both occupied dates must preserve packing")
 
+	t.Run("copying an empty outfit preserves the saved look", func(t *testing.T) {
+		empty := createOutfitWith(t, ctx, outfits, owner, "Empty")
+		_, err := trips.SetLookFromOutfit(ctx, owner, id, trip.PlanVersion, middle, empty.ID)
+		assert.ErrorIs(t, err, service.ErrEmptyTripOutfit, "an empty saved outfit is not a request to clear the look")
+		saved, err := trips.Get(ctx, owner, id)
+		require.NoError(t, err)
+		require.Equal(t, trip, saved, "the look, packing tick, and version must all survive")
+	})
+
 	for _, table := range []string{"trip_looks", "trip_items", "trip_look_items"} {
 		var owned, visible int
 		query := `SELECT count(*) FROM ` + table + ` WHERE trip_id = $1`

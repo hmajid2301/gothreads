@@ -426,6 +426,8 @@ func (h *TripHandler) formError(r *http.Request, err error) (int, string) {
 		return http.StatusUnprocessableEntity, "Enter a destination, choose a bag, and set a trip between 1 and 14 days."
 	case errors.Is(err, service.ErrInvalidTripDay):
 		return http.StatusUnprocessableEntity, "Choose a date within this trip."
+	case errors.Is(err, service.ErrEmptyTripOutfit):
+		return http.StatusUnprocessableEntity, "That saved outfit has no pieces. Choose another outfit, or pick pieces directly."
 	case errors.Is(err, service.ErrTripWouldDropLooks):
 		return http.StatusConflict, "These dates would remove looks outside the new range. Confirm dropping looks to save them."
 	case errors.Is(err, service.ErrTripConflict):

@@ -17,6 +17,7 @@ type page struct {
 	jsonLD []string
 	meta   map[string]string
 	title  string
+	text   strings.Builder
 }
 
 func parse(r io.Reader, base *url.URL) (service.ProductDetails, string, error) {
@@ -119,13 +120,24 @@ func summary(p page, d service.ProductDetails) string {
 	for _, u := range d.ImageURLs {
 		fmt.Fprintf(&b, "Image: %s\n", u)
 	}
+	if body := strings.Join(strings.Fields(p.text.String()), " "); body != "" {
+		fmt.Fprintf(&b, "Page text: %s\n", truncateText(body, 4000))
+	}
 	return strings.TrimSpace(b.String())
+}
+
+func truncateText(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n])
 }
 
 func collect(r io.Reader) (page, error) {
 	p := page{meta: map[string]string{}}
 	z := html.NewTokenizer(r)
-	var inJSONLD, inTitle bool
+	var inJSONLD, inTitle, inScript, inStyle bool
 
 	for {
 		switch z.Next() {
@@ -138,7 +150,10 @@ func collect(r io.Reader) (page, error) {
 			tok := z.Token()
 			switch tok.Data {
 			case "script":
+				inScript = true
 				inJSONLD = strings.EqualFold(attr(tok, "type"), "application/ld+json")
+			case "style":
+				inStyle = true
 			case "title":
 				inTitle = p.title == ""
 			case "meta":
@@ -153,9 +168,12 @@ func collect(r io.Reader) (page, error) {
 				p.jsonLD = append(p.jsonLD, string(z.Text()))
 			case inTitle:
 				p.title = html.UnescapeString(string(z.Text()))
+			case !inScript && !inStyle:
+				p.text.WriteString(string(z.Text()))
+				p.text.WriteByte(' ')
 			}
 		case html.EndTagToken:
-			inJSONLD, inTitle = false, false
+			inJSONLD, inTitle, inScript, inStyle = false, false, false, false
 		}
 	}
 }
@@ -350,7 +368,7 @@ func parseMoney(amount, currency string) *service.Money {
 	if len(frac) > 2 {
 		frac = frac[:2]
 	}
-	minor, err := strconv.ParseInt(whole+(frac+"00")[:2], 10, 64)
+	minor, err := strconv.ParseInt(whole+(frac + "00")[:2], 10, 64)
 	if err != nil || minor <= 0 {
 		return nil
 	}

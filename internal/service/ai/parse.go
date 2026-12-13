@@ -41,15 +41,10 @@ func (c color) String() string {
 }
 
 func parseAnalyzeResult(response string) AnalyzeResult {
-	cleaned := stripCodeFences(response)
-
-	start := strings.Index(cleaned, "{")
-	end := strings.LastIndex(cleaned, "}")
-	if start == -1 || end == -1 || end < start {
+	jsonStr, ok := extractJSONObject(response)
+	if !ok {
 		return defaultAnalyzeResult()
 	}
-
-	jsonStr := cleaned[start : end+1]
 
 	var raw analyzeResultJSON
 	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
@@ -79,16 +74,21 @@ func stripCodeFences(s string) string {
 	return strings.TrimSpace(s)
 }
 
-func parseStyleMatchResult(response string) StyleMatchResult {
+func extractJSONObject(response string) (string, bool) {
 	cleaned := stripCodeFences(response)
-
 	start := strings.Index(cleaned, "{")
 	end := strings.LastIndex(cleaned, "}")
 	if start == -1 || end == -1 || end < start {
+		return "", false
+	}
+	return cleaned[start : end+1], true
+}
+
+func parseStyleMatchResult(response string) StyleMatchResult {
+	jsonStr, ok := extractJSONObject(response)
+	if !ok {
 		return StyleMatchResult{MatchingItems: []MatchedItem{}}
 	}
-
-	jsonStr := cleaned[start : end+1]
 
 	var raw struct {
 		MatchingItems []MatchedItem `json:"matching_items"`
@@ -116,15 +116,10 @@ func defaultAnalyzeResult() AnalyzeResult {
 }
 
 func parseOutfitRating(response string) OutfitRating {
-	cleaned := stripCodeFences(response)
-
-	start := strings.Index(cleaned, "{")
-	end := strings.LastIndex(cleaned, "}")
-	if start == -1 || end == -1 || end < start {
+	jsonStr, ok := extractJSONObject(response)
+	if !ok {
 		return defaultOutfitRating()
 	}
-
-	jsonStr := cleaned[start : end+1]
 
 	var raw OutfitRating
 	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
@@ -288,16 +283,13 @@ func findBalancedBrace(s string, start int) int {
 }
 
 func parseWardrobeAnalysis(response string) (WardrobeAnalysis, bool) {
-	cleaned := stripCodeFences(response)
-
-	start := strings.Index(cleaned, "{")
-	end := strings.LastIndex(cleaned, "}")
-	if start == -1 || end == -1 || end < start {
+	jsonStr, ok := extractJSONObject(response)
+	if !ok {
 		return WardrobeAnalysis{}, false
 	}
 
 	var raw WardrobeAnalysis
-	if err := json.Unmarshal([]byte(cleaned[start:end+1]), &raw); err != nil {
+	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
 		return WardrobeAnalysis{}, false
 	}
 	if raw.Summary == "" && len(raw.MissingItems) == 0 && len(raw.Strengths) == 0 && len(raw.Tips) == 0 {
@@ -307,16 +299,13 @@ func parseWardrobeAnalysis(response string) (WardrobeAnalysis, bool) {
 }
 
 func parseProductExtract(response string) ProductExtract {
-	cleaned := stripCodeFences(response)
-
-	start := strings.Index(cleaned, "{")
-	end := strings.LastIndex(cleaned, "}")
-	if start == -1 || end == -1 || end < start {
+	jsonStr, ok := extractJSONObject(response)
+	if !ok {
 		return ProductExtract{}
 	}
 
 	var raw ProductExtract
-	if err := json.Unmarshal([]byte(cleaned[start:end+1]), &raw); err != nil {
+	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
 		return ProductExtract{}
 	}
 
@@ -328,9 +317,11 @@ func parseProductExtract(response string) ProductExtract {
 	raw.Category = strings.TrimSpace(raw.Category)
 	raw.Color = strings.TrimSpace(raw.Color)
 	raw.Description = strings.TrimSpace(raw.Description)
+	raw.WashingDetails = strings.TrimSpace(raw.WashingDetails)
 	materials := raw.Materials[:0]
 	for _, m := range raw.Materials {
 		m.Name = strings.TrimSpace(m.Name)
+		m.Part = strings.TrimSpace(m.Part)
 		if m.Name != "" {
 			materials = append(materials, m)
 		}
@@ -350,17 +341,15 @@ func validCategory(category string) bool {
 const maxCareTips = 4
 
 func parseCareTips(response string) ([]string, error) {
-	cleaned := stripCodeFences(response)
-	start := strings.Index(cleaned, "{")
-	end := strings.LastIndex(cleaned, "}")
-	if start == -1 || end < start {
+	jsonStr, ok := extractJSONObject(response)
+	if !ok {
 		return nil, ErrUnparsableResponse
 	}
 
 	var raw struct {
 		Tips []string `json:"tips"`
 	}
-	if err := json.Unmarshal([]byte(cleaned[start:end+1]), &raw); err != nil {
+	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnparsableResponse, err)
 	}
 

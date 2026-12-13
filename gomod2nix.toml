@@ -81,9 +81,17 @@ schema = 3
     version = 'v1.28.11'
     hash = 'sha256-mE5/60mRgPBRZPiX8yQZQyaklKcQ/AxrZDt6bpFOu/o='
 
+  [mod.'github.com/bahlo/generic-list-go']
+    version = 'v0.2.0'
+    hash = 'sha256-BIzqwG61hnMDknZOn/5+VX09yemzFzMjhPF48XoALto='
+
   [mod.'github.com/bep/debounce']
     version = 'v1.2.1'
     hash = 'sha256-7qHOp4vB0ifEseXXBuSH6W5YNImVcb8PTWSJJAMaGcU='
+
+  [mod.'github.com/buger/jsonparser']
+    version = 'v1.1.2'
+    hash = 'sha256-zyB2AEJX1ZuXyZ6vh45KOe9NSyPNQBrqVs45e3mYjo4='
 
   [mod.'github.com/coreos/go-oidc/v3']
     version = 'v3.22.0'
@@ -145,6 +153,10 @@ schema = 3
     version = 'v1.5.3'
     hash = 'sha256-vTIGEFMEi+30ZdO6ffMNJ/kId6pZs5bbyqov8xe9BM0='
 
+  [mod.'github.com/invopop/jsonschema']
+    version = 'v0.14.0'
+    hash = 'sha256-gndZdk5eUqIsFMDsYjcDEbKpY5XCC4sLLZZ55Z4KCHk='
+
   [mod.'github.com/jackc/pgpassfile']
     version = 'v1.0.0'
     hash = 'sha256-H0nFbC34/3pZUFnuiQk9W7yvAMh6qJDrqvHp+akBPLM='
@@ -184,6 +196,10 @@ schema = 3
   [mod.'github.com/openai/openai-go']
     version = 'v1.12.0'
     hash = 'sha256-JHLlKvDwERPf728GUXBsKU58ODgCxcxEe9TKJTGAG1w='
+
+  [mod.'github.com/pb33f/ordered-map/v2']
+    version = 'v2.3.1'
+    hash = 'sha256-eDCb6p/b7dhOB2YOshY/0EU+Do3eoUXFR9f1EMrCK8E='
 
   [mod.'github.com/peterldowns/pgtestdb']
     version = 'v0.1.1'
@@ -256,6 +272,10 @@ schema = 3
   [mod.'go.yaml.in/yaml/v3']
     version = 'v3.0.5'
     hash = 'sha256-ygho+GU5kE7vPMx+dZYyNfCaeMjNxj66XmrcVf3afFE='
+
+  [mod.'go.yaml.in/yaml/v4']
+    version = 'v4.0.0-rc.2'
+    hash = 'sha256-vLpe6QjO8zGBfBSCkWgrI8uPSABAF+Cc3PJNCcm4ylU='
 
   [mod.'golang.org/x/crypto']
     version = 'v0.58.0'

@@ -139,16 +139,17 @@ func (h *ProductImportHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	item, err := h.service.Create(ctx, user.UserID, service.CreateItemFromLinkInput{
-		SourceURL:   strings.TrimSpace(r.FormValue("source_url")),
-		ImageURL:    strings.TrimSpace(r.FormValue("image_url")),
-		ImageData:   imageData,
-		Name:        strings.TrimSpace(r.FormValue("name")),
-		Description: strings.TrimSpace(r.FormValue("description")),
-		Category:    category,
-		Brand:       strings.TrimSpace(r.FormValue("brand")),
-		Color:       strings.TrimSpace(r.FormValue("color")),
-		Materials:   materials,
-		Price:       price,
+		SourceURL:      strings.TrimSpace(r.FormValue("source_url")),
+		ImageURL:       strings.TrimSpace(r.FormValue("image_url")),
+		ImageData:      imageData,
+		Name:           strings.TrimSpace(r.FormValue("name")),
+		Description:    strings.TrimSpace(r.FormValue("description")),
+		Category:       category,
+		Brand:          strings.TrimSpace(r.FormValue("brand")),
+		Color:          strings.TrimSpace(r.FormValue("color")),
+		Materials:      materials,
+		WashingDetails: strings.TrimSpace(r.FormValue("washing_details")),
+		Price:          price,
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidItem) {

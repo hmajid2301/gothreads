@@ -23,13 +23,13 @@ func TestUnitProductImportService_Preview(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name        string
-		details     service.ProductDetails
-		text        string
-		extract     ai.ProductExtract
-		extractErr  error
-		wantAI      bool
-		want        service.ProductDetails
+		name       string
+		details    service.ProductDetails
+		text       string
+		extract    ai.ProductExtract
+		extractErr error
+		wantAI     bool
+		want       service.ProductDetails
 	}{
 		{
 			name:    "complete page skips ai",
@@ -44,6 +44,14 @@ func TestUnitProductImportService_Preview(t *testing.T) {
 			extract: ai.ProductExtract{Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Materials: []ai.ProductMaterial{{Name: "Cotton"}}},
 			wantAI:  true,
 			want:    service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Materials: []service.Material{{Name: "Cotton"}}},
+		},
+		{
+			name:    "ai fills care and material part",
+			details: service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis"},
+			text:    "Title: Chinos\nBrand: Mr Marvis\nPage text: Machine wash cold.",
+			extract: ai.ProductExtract{Category: "Bottoms", Materials: []ai.ProductMaterial{{Name: "Cotton", Part: "Shell"}}, WashingDetails: "Machine wash cold."},
+			wantAI:  true,
+			want:    service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Materials: []service.Material{{Name: "Cotton", Part: "Shell"}}, WashingDetails: "Machine wash cold."},
 		},
 		{
 			name:       "ai failure keeps deterministic",

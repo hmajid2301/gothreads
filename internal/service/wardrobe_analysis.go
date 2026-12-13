@@ -14,7 +14,7 @@ import (
 
 const (
 	WardrobeAnalyzeJobKind = "wardrobe.analyze"
-	maxAnalysisItems = 200
+	maxAnalysisItems       = 200
 )
 
 var ErrEmptyWardrobe = errors.New("wardrobe is empty")
@@ -173,12 +173,23 @@ func analysisItems(items []Item) []ai.WardrobeItem {
 		if len(out) == maxAnalysisItems {
 			break
 		}
+		var materials []string
+		if len(item.Materials) > 0 {
+			materials = make([]string, 0, len(item.Materials))
+			for _, m := range item.Materials {
+				materials = append(materials, m.Name)
+			}
+		}
 		out = append(out, ai.WardrobeItem{
-			Name:     item.Name,
-			Category: item.Category,
-			Color:    item.Color,
-			Brand:    item.Brand,
-			Wears:    item.WearCount,
+			Name:          item.Name,
+			Category:      item.Category,
+			Color:         item.Color,
+			Brand:         item.Brand,
+			Wears:         item.WearCount,
+			Description:   item.Description,
+			Materials:     materials,
+			Size:          item.Size,
+			AccessoryType: item.AccessoryType,
 		})
 	}
 	return out

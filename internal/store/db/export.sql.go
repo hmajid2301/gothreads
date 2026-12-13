@@ -150,13 +150,14 @@ func (q *Queries) ExportOutfits(ctx context.Context) ([]ExportOutfitsRow, error)
 }
 
 const exportSettings = `-- name: ExportSettings :many
-SELECT location_name, latitude, longitude FROM user_settings
+SELECT location_name, latitude, longitude, builder_hide_accessories FROM user_settings
 `
 
 type ExportSettingsRow struct {
-	LocationName *string  `json:"location_name"`
-	Latitude     *float64 `json:"latitude"`
-	Longitude    *float64 `json:"longitude"`
+	LocationName           *string  `json:"location_name"`
+	Latitude               *float64 `json:"latitude"`
+	Longitude              *float64 `json:"longitude"`
+	BuilderHideAccessories bool     `json:"builder_hide_accessories"`
 }
 
 func (q *Queries) ExportSettings(ctx context.Context) ([]ExportSettingsRow, error) {
@@ -168,7 +169,12 @@ func (q *Queries) ExportSettings(ctx context.Context) ([]ExportSettingsRow, erro
 	var items []ExportSettingsRow
 	for rows.Next() {
 		var i ExportSettingsRow
-		if err := rows.Scan(&i.LocationName, &i.Latitude, &i.Longitude); err != nil {
+		if err := rows.Scan(
+			&i.LocationName,
+			&i.Latitude,
+			&i.Longitude,
+			&i.BuilderHideAccessories,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

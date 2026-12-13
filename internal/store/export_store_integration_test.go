@@ -46,6 +46,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, store.NewSettingsStore(queries).SetLocation(ctx, userID, &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}))
 	require.NoError(t, store.NewSettingsStore(queries).SetLaundryThresholds(ctx, service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Outerwear": 20}}))
+	require.NoError(t, store.NewSettingsStore(queries).SetBuilderHideAccessories(ctx, userID, false))
 
 	strangerID := createUser(t, env.pool)
 	createItem(t, authContext(t.Context(), strangerID), env.items, strangerID)
@@ -54,7 +55,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, service.ExportUser{Email: userID.String() + "@test.com", Name: "Test User"}, got.User)
-	assert.Equal(t, service.ExportSettings{LaundryThreshold: 5, CategoryLaundryThresholds: map[string]int{"Outerwear": 20}, Location: &service.ExportLocation{Name: "London", Latitude: 51.5, Longitude: -0.12}}, got.Settings)
+	assert.Equal(t, service.ExportSettings{LaundryThreshold: 5, CategoryLaundryThresholds: map[string]int{"Outerwear": 20}, Location: &service.ExportLocation{Name: "London", Latitude: 51.5, Longitude: -0.12}, BuilderHideAccessories: false}, got.Settings)
 
 	require.Len(t, got.Items, 2)
 	assert.Equal(t, shirt.ID, got.Items[0].ID)
@@ -94,6 +95,7 @@ func TestIntegrationExportStore_ExportEmptyUser(t *testing.T) {
 	assert.Equal(t, 5, got.Settings.LaundryThreshold)
 	assert.Equal(t, map[string]int{}, got.Settings.CategoryLaundryThresholds)
 	assert.Nil(t, got.Settings.Location)
+	assert.True(t, got.Settings.BuilderHideAccessories, "no settings row exports the default")
 	assert.Empty(t, got.Items)
 	assert.Empty(t, got.Outfits)
 	assert.NotNil(t, got.Items)

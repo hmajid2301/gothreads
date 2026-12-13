@@ -173,6 +173,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /trips/{id}/move", s.handlers.Trip.Move)
 	authed.HandleFunc("POST /trips/{id}/extra", s.handlers.Trip.Extra)
 	authed.HandleFunc("POST /trips/{id}/packing", s.handlers.Trip.Packing)
+	authed.HandleFunc("POST /trips/{id}/draft", s.handlers.Trip.EnqueueDraft)
+	authed.HandleFunc("GET /trips/{id}/draft/{jobID}", s.handlers.Trip.Draft)
+	authed.HandleFunc("POST /trips/{id}/draft/{jobID}/apply", s.handlers.Trip.ApplyDraft)
 
 	authed.HandleFunc("GET /items", s.handlers.Item.ListItems)
 	authed.HandleFunc("GET /items/new", s.handlers.Item.ShowNewItem)

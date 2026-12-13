@@ -61,6 +61,93 @@ func (h *TripHandler) Show(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *TripHandler) EnqueueDraft(w http.ResponseWriter, r *http.Request) {
+	trip, ok := h.loadTrip(w, r)
+	if !ok {
+		return
+	}
+	job, err := h.trips.EnqueueDraft(r.Context(), tripUser(r), trip.ID)
+	if err != nil {
+		h.renderTrip(w, r, http.StatusServiceUnavailable, pages.TripView{Trip: trip, Notice: "Could not queue an AI draft. Try again or keep planning manually."})
+		return
+	}
+	tripRedirect(w, r, pages.TripDraftURL(trip.ID, job, false))
+}
+
+func (h *TripHandler) Draft(w http.ResponseWriter, r *http.Request) {
+	trip, ok := h.loadTrip(w, r)
+	if !ok {
+		return
+	}
+	job, err := uuid.FromString(r.PathValue("jobID"))
+	if err != nil || job == uuid.Nil {
+		http.NotFound(w, r)
+		return
+	}
+	view, err := h.draftView(r, trip, job, r.URL.Query().Get("replace") == "yes")
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "trip-draft" {
+		templ.Handler(pages.TripDraftPanel(view)).ServeHTTP(w, r)
+		return
+	}
+	h.renderTrip(w, r, http.StatusOK, view)
+}
+
+func (h *TripHandler) ApplyDraft(w http.ResponseWriter, r *http.Request) {
+	trip, ok := h.loadTrip(w, r)
+	if !ok || !readTripForm(w, r) {
+		return
+	}
+	job, err := uuid.FromString(r.PathValue("jobID"))
+	if err != nil || job == uuid.Nil {
+		http.NotFound(w, r)
+		return
+	}
+	replace := r.PostForm.Get("replace") == "yes"
+	_, err = h.trips.ApplyDraft(r.Context(), tripUser(r), trip.ID, job, replace)
+	if err == nil {
+		tripRedirect(w, r, pages.TripURL(trip.ID))
+		return
+	}
+	if errors.Is(err, service.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	trip, ok = h.loadTrip(w, r)
+	if !ok {
+		return
+	}
+	view, loadErr := h.draftView(r, trip, job, replace)
+	if loadErr != nil {
+		h.fail(w, r, loadErr)
+		return
+	}
+	if view.DraftNotice == "" {
+		view.DraftNotice = "Could not apply this draft. Review the current plan and try again."
+	}
+	w.Header().Set("HX-Replace-Url", pages.TripDraftURL(trip.ID, job, replace))
+	h.renderTrip(w, r, http.StatusConflict, view)
+}
+
+func (h *TripHandler) draftView(r *http.Request, trip service.Trip, job uuid.UUID, replace bool) (pages.TripView, error) {
+	view := pages.TripView{Trip: trip, DraftID: job, ReplaceOccupied: replace}
+	draft, err := h.trips.GetDraft(r.Context(), tripUser(r), trip.ID, job, replace)
+	switch {
+	case err == nil:
+		view.Draft = draft
+	case errors.Is(err, service.ErrNotFound):
+		return pages.TripView{}, err
+	case errors.Is(err, service.ErrTripConflict):
+		view.DraftNotice = "This trip or wardrobe changed. Generate a new draft for the current plan."
+	default:
+		view.DraftNotice = "Could not load this draft. Try generating a new one."
+	}
+	return view, nil
+}
+
 func (h *TripHandler) Settings(w http.ResponseWriter, r *http.Request) {
 	h.edit(w, r, "settings", func(trip service.Trip) (service.Trip, error) {
 		settings, err := tripSettings(r.PostForm)
@@ -194,11 +281,22 @@ func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string
 	}
 	trip, err := apply(current)
 	if err == nil {
+		view := pages.TripView{Trip: trip}
+		path := pages.TripURL(trip.ID)
+		if action == "packing" {
+			if job, parseErr := uuid.FromString(r.URL.Query().Get("draft")); parseErr == nil && job != uuid.Nil {
+				replace := r.URL.Query().Get("replace") == "yes"
+				if draft, draftErr := h.draftView(r, trip, job, replace); draftErr == nil {
+					view = draft
+					path = pages.TripDraftURL(trip.ID, job, replace)
+				}
+			}
+		}
 		if r.Header.Get("HX-Request") == "true" {
-			w.Header().Set("HX-Replace-Url", pages.TripURL(trip.ID))
-			h.renderTrip(w, r, 200, pages.TripView{Trip: trip})
+			w.Header().Set("HX-Replace-Url", path)
+			h.renderTrip(w, r, 200, view)
 		} else {
-			tripRedirect(w, r, pages.TripURL(trip.ID))
+			tripRedirect(w, r, path)
 		}
 		return
 	}

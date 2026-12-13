@@ -200,6 +200,36 @@ func (q *Queries) GetTrip(ctx context.Context, arg GetTripParams) (Trip, error) 
 	return i, err
 }
 
+const getTripDraftJob = `-- name: GetTripDraftJob :one
+SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at FROM jobs WHERE id = $1 AND user_id = $2 AND kind = 'trip.suggest'
+`
+
+type GetTripDraftJobParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) GetTripDraftJob(ctx context.Context, arg GetTripDraftJobParams) (Job, error) {
+	row := q.db.QueryRow(ctx, getTripDraftJob, arg.ID, arg.UserID)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Label,
+		&i.Status,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorMessage,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getTripOutfit = `-- name: GetTripOutfit :one
 SELECT o.name, ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id)::uuid[] AS item_ids
 FROM outfits o WHERE o.id = $1 AND o.user_id = $2
@@ -258,6 +288,42 @@ func (q *Queries) ListTripDays(ctx context.Context, arg ListTripDaysParams) ([]L
 			&i.LookDate,
 			&i.Title,
 			&i.ItemIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTripDraftWardrobe = `-- name: ListTripDraftWardrobe :many
+SELECT id, name, category, color FROM items WHERE user_id = $1 ORDER BY id
+`
+
+type ListTripDraftWardrobeRow struct {
+	ID       uuid.UUID `json:"id"`
+	Name     string    `json:"name"`
+	Category string    `json:"category"`
+	Color    *string   `json:"color"`
+}
+
+func (q *Queries) ListTripDraftWardrobe(ctx context.Context, userID uuid.UUID) ([]ListTripDraftWardrobeRow, error) {
+	rows, err := q.db.Query(ctx, listTripDraftWardrobe, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTripDraftWardrobeRow
+	for rows.Next() {
+		var i ListTripDraftWardrobeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Category,
+			&i.Color,
 		); err != nil {
 			return nil, err
 		}
@@ -445,6 +511,25 @@ WHERE ti.trip_id = $1 AND NOT ti.extra AND NOT EXISTS (
 
 func (q *Queries) PruneTripItems(ctx context.Context, tripID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, pruneTripItems, tripID)
+	return err
+}
+
+const setTripDraftQueued = `-- name: SetTripDraftQueued :exec
+UPDATE jobs
+SET river_job_id = $1,
+    status = CASE WHEN status = 'pending' THEN 'queued'::job_status ELSE status END,
+    updated_at = NOW()
+WHERE id = $2 AND user_id = $3 AND kind = 'trip.suggest'
+`
+
+type SetTripDraftQueuedParams struct {
+	RiverJobID *int64    `json:"river_job_id"`
+	ID         uuid.UUID `json:"id"`
+	UserID     uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) SetTripDraftQueued(ctx context.Context, arg SetTripDraftQueuedParams) error {
+	_, err := q.db.Exec(ctx, setTripDraftQueued, arg.RiverJobID, arg.ID, arg.UserID)
 	return err
 }
 

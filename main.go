@@ -147,6 +147,8 @@ func mainLogic() error {
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
 	handler.Register(service.OutfitRateJobKind, &jobprocessors.OutfitRate{Svc: outfitService})
+	tripService := service.NewTripService(store.NewTripStore(pool)).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient)
+	handler.Register(service.TripSuggestJobKind, &jobprocessors.TripSuggest{Svc: tripService})
 	analysisService := service.NewWardrobeAnalysisService(service.WardrobeAnalysisServiceInput{
 		Items:      itemService,
 		Analyzer:   aiClient,
@@ -208,7 +210,7 @@ func mainLogic() error {
 		Wishlist: handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
 			Logger: logger, Store: wishlistStore, Prices: wishlistService, Validate: httptransport.NewRequestValidator(),
 		}),
-		Trip:   handlers.NewTripHandler(logger, service.NewTripService(store.NewTripStore(pool)), outfitService),
+		Trip:   handlers.NewTripHandler(logger, tripService, outfitService),
 		Outfit: handlers.NewOutfitHandler(logger, outfitService).WithPrefs(settingsService),
 		Wear:   handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{

@@ -48,6 +48,19 @@ UPDATE trips SET plan_version = plan_version + 1 WHERE id = $1 AND user_id = $2 
 SELECT o.name, ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id)::uuid[] AS item_ids
 FROM outfits o WHERE o.id = sqlc.arg(outfit_id) AND o.user_id = sqlc.arg(user_id);
 
+-- name: GetTripDraftJob :one
+SELECT * FROM jobs WHERE id = $1 AND user_id = $2 AND kind = 'trip.suggest';
+
+-- name: SetTripDraftQueued :exec
+UPDATE jobs
+SET river_job_id = $1,
+    status = CASE WHEN status = 'pending' THEN 'queued'::job_status ELSE status END,
+    updated_at = NOW()
+WHERE id = $2 AND user_id = $3 AND kind = 'trip.suggest';
+
+-- name: ListTripDraftWardrobe :many
+SELECT id, name, category, color FROM items WHERE user_id = $1 ORDER BY id;
+
 -- name: LockTripWardrobeItems :many
 SELECT id FROM items
 WHERE user_id = sqlc.arg(user_id) AND id = ANY(sqlc.arg(item_ids)::uuid[])

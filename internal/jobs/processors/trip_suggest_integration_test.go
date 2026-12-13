@@ -1,0 +1,172 @@
+package processors_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/gothreadstest"
+	"gothreads/internal/identity"
+	"gothreads/internal/jobpayloads"
+	"gothreads/internal/jobs/processors"
+	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
+	"gothreads/internal/store"
+	"gothreads/internal/store/db"
+	"gothreads/internal/store/queue"
+)
+
+func TestIntegrationTripDraftLifecycle(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner, other := createProcessorUser(t, pool), createProcessorUser(t, pool)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+	otherCtx := identity.SetInContext(t.Context(), identity.User{UserID: other, IsAuthenticated: true})
+	queries := db.New(pool)
+	items := store.NewItemStore(queries)
+	makeItem := func(ctx context.Context, user uuid.UUID, name string) uuid.UUID {
+		item, err := items.CreateItem(ctx, user, service.CreateItemInput{Name: name, Category: "Shoes"})
+		require.NoError(t, err)
+		return item.ID
+	}
+	kept := makeItem(ctx, owner, "Kept")
+	worn := makeItem(ctx, owner, "Worn")
+	generated := makeItem(ctx, owner, "Generated")
+	deleted := makeItem(ctx, owner, "Deleted")
+	foreign := makeItem(otherCtx, other, "Foreign")
+	require.NoError(t, items.DeleteItem(ctx, deleted))
+	first := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
+	settings := service.TripSettings{Destination: "Lisbon", Depart: first, Return: first.AddDate(0, 0, 4), Bag: service.TripBagPersonalItem}
+	suggestion := ai.TripSuggestion{Notes: "Rewear", Days: []ai.TripSuggestionDay{
+		{Date: "2027-06-12", Title: "Replacement", ItemIDs: []string{kept.String(), generated.String(), generated.String()}},
+		{Date: "2027-06-13", Title: "Foreign", ItemIDs: []string{generated.String(), foreign.String()}},
+		{Date: "2027-06-14", Title: "Deleted", ItemIDs: []string{deleted.String()}},
+		{Date: "2027-06-15", Title: "Walk", ItemIDs: []string{kept.String(), generated.String()}},
+		{Date: "2027-06-15", Title: "Duplicate", ItemIDs: []string{kept.String()}},
+		{Date: "2027-06-20", Title: "Outside", ItemIDs: []string{kept.String()}},
+	}}
+	calls := 0
+	suggest := tripSuggestionFunc(func(_ context.Context, input ai.SuggestTripInput) (ai.TripSuggestion, error) {
+		calls++
+		if calls == 1 {
+			var ids []string
+			for _, item := range input.Wardrobe {
+				ids = append(ids, item.ID)
+			}
+			require.ElementsMatch(t, []string{kept.String(), worn.String(), generated.String()}, ids)
+			require.Len(t, input.CurrentLooks, 1)
+		}
+		require.Equal(t, []string{worn.String()}, input.Extras)
+		return suggestion, nil
+	})
+	queueStore, err := queue.New(pool)
+	require.NoError(t, err)
+	svc := service.NewTripService(store.NewTripStore(pool)).WithDrafts(store.NewItemUploadStore(queries), processors.NewJobEnqueuer(queueStore), suggest)
+	processor := &processors.TripSuggest{Svc: svc}
+	trip, err := svc.Create(ctx, owner, settings)
+	require.NoError(t, err)
+	trip, err = svc.SetLook(ctx, owner, trip.ID, trip.PlanVersion, first, "Manual", []uuid.UUID{kept})
+	require.NoError(t, err)
+	trip, err = svc.SetExtra(ctx, owner, trip.ID, trip.PlanVersion, worn, true)
+	require.NoError(t, err)
+	otherTrip, err := svc.Create(ctx, owner, settings)
+	require.NoError(t, err)
+	enqueue := func() uuid.UUID { id, err := svc.EnqueueDraft(ctx, owner, trip.ID); require.NoError(t, err); return id }
+	process := func(ctx context.Context, id uuid.UUID) error {
+		return processor.Process(ctx, mustJSON(t, jobpayloads.TripSuggestJob{JobID: id}))
+	}
+	job := enqueue()
+	require.ErrorIs(t, process(otherCtx, job), service.ErrNotFound)
+	crossTrip, err := svc.Create(otherCtx, other, settings)
+	require.NoError(t, err)
+	crossJob, err := svc.EnqueueDraft(otherCtx, other, crossTrip.ID)
+	require.NoError(t, err)
+	_, err = svc.GetDraft(ctx, owner, trip.ID, crossJob, false)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	_, err = svc.GetDraft(otherCtx, other, trip.ID, job, false)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	_, err = svc.ApplyDraft(ctx, owner, otherTrip.ID, job, true)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	wrongKind := createProcessorJob(t, ctx, queries, owner, service.OutfitSuggestJobKind, "")
+	require.ErrorIs(t, process(ctx, wrongKind), service.ErrNotFound)
+	_, err = svc.GetDraft(ctx, owner, trip.ID, wrongKind, false)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	require.NoError(t, process(ctx, job))
+	after, err := svc.Get(ctx, owner, trip.ID)
+	require.NoError(t, err)
+	require.Equal(t, trip, after)
+	preview, err := svc.GetDraft(ctx, owner, trip.ID, job, false)
+	require.NoError(t, err)
+	require.Len(t, preview.Days, 2)
+	require.Len(t, preview.Changes, 1)
+	require.Equal(t, "Walk", preview.Changes[0].Title)
+	require.True(t, preview.Packing.OverShoeCap)
+	_, err = svc.SetPacking(ctx, owner, trip.ID, kept, false, true)
+	require.NoError(t, err)
+	_, err = svc.SetPacking(ctx, owner, trip.ID, worn, true, false)
+	require.NoError(t, err)
+	preview, err = svc.GetDraft(ctx, owner, trip.ID, job, true)
+	require.NoError(t, err)
+	require.Len(t, preview.Changes, 2)
+	require.Equal(t, 1, preview.Packing.Packed)
+	require.Equal(t, 1, preview.Packing.ShoesWorn)
+	stale := enqueue()
+	require.NoError(t, process(ctx, stale))
+	applied, err := svc.ApplyDraft(ctx, owner, trip.ID, job, true)
+	require.NoError(t, err)
+	require.Equal(t, "Replacement", applied.Days[0].Title)
+	require.Len(t, applied.Days[0].ItemIDs, 2)
+	require.Equal(t, preview.Packing.Packed, service.BuildPacking(applied).Packed)
+	require.Equal(t, preview.Packing.ShoesWorn, service.BuildPacking(applied).ShoesWorn)
+	for _, id := range []uuid.UUID{job, stale} {
+		_, err = svc.ApplyDraft(ctx, owner, trip.ID, id, true)
+		require.ErrorIs(t, err, service.ErrTripConflict)
+	}
+	job = enqueue()
+	suggestion.Days = []ai.TripSuggestionDay{{Date: "2027-06-12", ItemIDs: []string{foreign.String()}}}
+	require.Error(t, process(ctx, job))
+	require.Equal(t, string(db.JobStatusFailed), fetchProcessorJob(t, ctx, pool, job).Status)
+	after, err = svc.Get(ctx, owner, trip.ID)
+	require.NoError(t, err)
+	require.Equal(t, applied, after)
+	suggestion.Days = []ai.TripSuggestionDay{{Date: "2027-06-16", ItemIDs: []string{generated.String()}}}
+	stale = enqueue()
+	require.NoError(t, process(ctx, stale))
+	_, err = svc.GetDraft(ctx, owner, trip.ID, stale, false)
+	require.NoError(t, err)
+	// The deleted item is draft-only and on a date the default mode would skip.
+	draftOnly := makeItem(ctx, owner, "Draft only")
+	suggestion.Days = []ai.TripSuggestionDay{
+		{Date: "2027-06-12", ItemIDs: []string{draftOnly.String()}},
+		{Date: "2027-06-16", ItemIDs: []string{generated.String()}},
+	}
+	deletionJob := enqueue()
+	require.NoError(t, process(ctx, deletionJob))
+	_, err = svc.GetDraft(ctx, owner, trip.ID, deletionJob, false)
+	require.NoError(t, err)
+	require.NoError(t, items.DeleteItem(ctx, draftOnly))
+	_, err = svc.GetDraft(ctx, owner, trip.ID, deletionJob, false)
+	require.ErrorIs(t, err, service.ErrTripConflict)
+	_, err = svc.ApplyDraft(ctx, owner, trip.ID, deletionJob, false)
+	require.ErrorIs(t, err, service.ErrTripConflict)
+	after, err = svc.Get(ctx, owner, trip.ID)
+	require.NoError(t, err)
+	require.Equal(t, applied, after)
+	job = enqueue()
+	_, err = svc.SetLook(ctx, owner, trip.ID, after.PlanVersion, first, "New manual look", []uuid.UUID{kept})
+	require.NoError(t, err)
+	_, err = svc.ApplyDraft(ctx, owner, trip.ID, stale, false)
+	require.ErrorIs(t, err, service.ErrTripConflict)
+	require.ErrorIs(t, process(ctx, job), service.ErrTripConflict)
+	require.NoError(t, svc.Delete(ctx, owner, trip.ID))
+	_, err = svc.ApplyDraft(ctx, owner, trip.ID, job, true)
+	require.ErrorIs(t, err, service.ErrNotFound)
+}
+
+type tripSuggestionFunc func(context.Context, ai.SuggestTripInput) (ai.TripSuggestion, error)
+
+func (f tripSuggestionFunc) SuggestTrip(ctx context.Context, input ai.SuggestTripInput) (ai.TripSuggestion, error) {
+	return f(ctx, input)
+}

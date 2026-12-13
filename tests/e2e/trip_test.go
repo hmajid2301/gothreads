@@ -10,6 +10,67 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestE2ETripDraftPreview(t *testing.T) {
+	page := setupTestWithLogin(t, "trip-draft@example.com")
+	createItemViaAPI(t, page, "Trainers", "Shoes")
+	createItemViaAPI(t, page, "Loafers", "Shoes")
+	button := func(name string) playwright.Locator {
+		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
+	}
+	link := func(name string) playwright.Locator {
+		return page.GetByRole("link", playwright.PageGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
+	}
+	gotoAndWait(t, page, webappURL+"/trips")
+	require.NoError(t, page.GetByLabel("Destination").Fill("Lisbon"))
+	require.NoError(t, page.GetByLabel("Departure").Fill("2027-06-12"))
+	require.NoError(t, page.GetByLabel("Return").Fill("2027-06-13"))
+	require.NoError(t, page.GetByLabel("Shoe limit (pairs)").Fill("1"))
+	require.NoError(t, button("Create trip").Click())
+	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/trips/[0-9a-f-]+$`)))
+	tripURL := page.URL()
+	first := page.Locator("#trip-day-2027-06-12")
+	require.NoError(t, first.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Add look"}).Click())
+	loafers, err := first.GetByLabel("Loafers").GetAttribute("value")
+	require.NoError(t, err)
+	require.NoError(t, first.GetByLabel("Trainers").Check())
+	require.NoError(t, page.GetByLabel("Look name").Fill("Manual walk"))
+	require.NoError(t, button("Save look").Click())
+	require.NoError(t, expect.Locator(first).ToContainText("Manual walk"))
+	registerSmockerMocks(t, fmt.Sprintf(`
+- request:
+    method: POST
+    path: /v1/chat/completions
+    body:
+      matcher: ShouldContainSubstring
+      value: trip outfit planner
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {"id":"chatcmpl-trip","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":"{\"days\":[{\"date\":\"2027-06-12\",\"title\":\"Draft dinner\",\"item_ids\":[\"%s\"]},{\"date\":\"2027-06-13\",\"title\":\"Draft walk\",\"item_ids\":[\"%s\"]}]}"},"finish_reason":"stop"}]}
+`, loafers, loafers))
+	require.NoError(t, button("Generate AI draft").Click())
+	preview := page.Locator("#trip-draft")
+	require.NoError(t, expect.Locator(preview).ToContainText("Over shoe limit"))
+	require.NoError(t, page.GetByLabel("Packed Trainers").Check())
+	require.NoError(t, expect.Locator(preview).ToContainText("1 / 2 packed"))
+	require.NoError(t, expect.Locator(first).ToContainText("Manual walk"))
+	require.NoError(t, expect.Locator(page.Locator("#trip-day-2027-06-13")).ToContainText("No look planned"))
+	require.NoError(t, button("Apply to empty dates").Click())
+	require.NoError(t, expect.Locator(first).ToContainText("Manual walk"))
+	require.NoError(t, expect.Locator(page.Locator("#trip-day-2027-06-13")).ToContainText("Draft walk"))
+	require.NoError(t, button("Generate AI draft").Click())
+	require.NoError(t, link("Preview replacing occupied dates").Click())
+	require.NoError(t, expect.Locator(preview).ToContainText("1 / 1 shoe pairs"))
+	require.NoError(t, expect.Locator(first).ToContainText("Manual walk"))
+	_, err = button("Apply and replace occupied dates").Evaluate(`button => HTMLFormElement.prototype.submit.call(button.form)`, nil)
+	require.NoError(t, err)
+	require.NoError(t, expect.Page(page).ToHaveURL(tripURL))
+	gotoAndWait(t, page, tripURL)
+	require.NoError(t, expect.Locator(first).ToContainText("Draft dinner"))
+}
+
 func TestE2ETripManualPlanning(t *testing.T) {
 	owner := setupTestWithLogin(t, "trip-owner@example.com")
 	other := setupSecondUser(t, "trip-other@example.com")

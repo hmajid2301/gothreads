@@ -10,10 +10,7 @@ import (
 )
 
 templ OutfitBuilder(input OutfitBuilderInput) {
-	@outfitBuilder(input.Items, input.Outfit, input.Suggestions, input.HideAccessories)
-}
-
-templ outfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []string, hideAccessories bool) {
+	{{ items, outfit, suggestions, hideAccessories := input.Items, input.Outfit, input.Suggestions, input.HideAccessories }}
 	@layouts.Base(builderTitle(outfit), "outfits") {
 		<form
 			x-data={ builderXData(outfit, hideAccessories) }

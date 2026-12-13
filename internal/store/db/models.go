@@ -328,6 +328,38 @@ type ShareLink struct {
 	PasswordHash []byte             `json:"password_hash"`
 }
 
+type Trip struct {
+	ID          uuid.UUID   `json:"id"`
+	UserID      uuid.UUID   `json:"user_id"`
+	Destination string      `json:"destination"`
+	DepartOn    pgtype.Date `json:"depart_on"`
+	ReturnOn    pgtype.Date `json:"return_on"`
+	Bag         string      `json:"bag"`
+	ShoeCap     *int64      `json:"shoe_cap"`
+	Prompt      string      `json:"prompt"`
+	PlanVersion int64       `json:"plan_version"`
+}
+
+type TripItem struct {
+	TripID uuid.UUID `json:"trip_id"`
+	ItemID uuid.UUID `json:"item_id"`
+	Extra  bool      `json:"extra"`
+	Worn   bool      `json:"worn"`
+	Packed bool      `json:"packed"`
+}
+
+type TripLook struct {
+	TripID   uuid.UUID   `json:"trip_id"`
+	LookDate pgtype.Date `json:"look_date"`
+	Title    string      `json:"title"`
+}
+
+type TripLookItem struct {
+	TripID   uuid.UUID   `json:"trip_id"`
+	LookDate pgtype.Date `json:"look_date"`
+	ItemID   uuid.UUID   `json:"item_id"`
+}
+
 type User struct {
 	ID               uuid.UUID          `json:"id"`
 	Email            string             `json:"email"`

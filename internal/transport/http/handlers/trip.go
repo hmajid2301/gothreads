@@ -57,7 +57,13 @@ func (h *TripHandler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *TripHandler) Show(w http.ResponseWriter, r *http.Request) {
 	trip, ok := h.loadTrip(w, r)
 	if ok {
-		h.renderTrip(w, r, 200, pages.TripView{Trip: trip, EditDay: r.URL.Query().Get("day")})
+		q := r.URL.Query()
+		season, ok := service.ParseSeason(q.Get("season"))
+		if !ok {
+			season = ""
+		}
+		pick := service.OutfitFilter{Favourite: q.Get("fav") == "1", Season: season}
+		h.renderTrip(w, r, 200, pages.TripView{Trip: trip, EditDay: q.Get("day"), Pick: pick})
 	}
 }
 

@@ -19,6 +19,8 @@ func (s *ItemStore) SearchItems(ctx context.Context, filter service.ItemFilter) 
 		Color:    firstNonEmptyPtr(filter.Color),
 		Size:     firstNonEmptyPtr(filter.Size),
 		Material: firstNonEmptyPtr(filter.Material),
+		Favourite: filter.Favourite,
+		Season:    firstNonEmptyPtr(filter.Season),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to search items: %w", err)

@@ -69,18 +69,61 @@ func builderSubmitLabel(outfit *service.Outfit) string {
 	return fmt.Sprintf("'%s (' + selectedItems.length + (selectedItems.length === 1 ? ' item)' : ' items)')", builderSubmitFallback(outfit))
 }
 
-func outfitsSubtitle(count int, tag string) string {
-	if tag == "" {
+func outfitsSubtitle(count int, filter service.OutfitFilter) string {
+	if !filter.Active() {
 		return fmt.Sprintf("%d outfits saved", count)
 	}
-	return fmt.Sprintf("%d #%s outfits", count, tag)
+	var parts []string
+	if filter.Favourite {
+		parts = append(parts, "favourite")
+	}
+	if filter.Season != "" {
+		parts = append(parts, service.SeasonLabel(filter.Season))
+	}
+	if filter.Tag != "" {
+		parts = append(parts, "#"+filter.Tag)
+	}
+	return fmt.Sprintf("%d %s outfits", count, strings.Join(parts, " "))
 }
 
-func tagFilterURL(tag string) string {
-	if tag == "" {
+// outfitsURL builds the list URL for a filter. Every chip keeps the other filters.
+func outfitsURL(filter service.OutfitFilter) string {
+	vals := url.Values{}
+	if filter.Tag != "" {
+		vals.Set("tag", filter.Tag)
+	}
+	if filter.Favourite {
+		vals.Set("fav", "1")
+	}
+	if filter.Season != "" {
+		vals.Set("season", filter.Season)
+	}
+	if len(vals) == 0 {
 		return "/outfits"
 	}
-	return fmt.Sprintf("/outfits?tag=%s", url.QueryEscape(tag))
+	return "/outfits?" + vals.Encode()
+}
+
+func withTag(filter service.OutfitFilter, tag string) service.OutfitFilter {
+	filter.Tag = tag
+	return filter
+}
+
+func withFavourite(filter service.OutfitFilter, favourite bool) service.OutfitFilter {
+	filter.Favourite = favourite
+	return filter
+}
+
+func withSeason(filter service.OutfitFilter, season string) service.OutfitFilter {
+	filter.Season = season
+	return filter
+}
+
+func builderSeasons(outfit *service.Outfit) []string {
+	if outfit == nil {
+		return nil
+	}
+	return outfit.Seasons
 }
 
 func builderName(outfit *service.Outfit) string {

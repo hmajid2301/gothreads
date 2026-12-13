@@ -39,6 +39,8 @@ type TripView struct {
 	Draft                      service.TripDraftPreview
 	DraftNotice                string
 	ReplaceOccupied            bool
+	// Pick filters the look editor's pieces and saved outfits. Tag is unused.
+	Pick service.OutfitFilter
 }
 
 func TripURL(id uuid.UUID) string { return "/trips/" + id.String() }
@@ -106,13 +108,38 @@ func (v TripView) selectedItems(day service.TripDay) []string {
 }
 
 func (v TripView) pickerItems(selected []string) []service.Item {
-	items := slices.Clone(v.Items)
+	// Filters narrow the list but never hide a piece already in the look.
+	items := slices.DeleteFunc(slices.Clone(v.Items), func(item service.Item) bool {
+		return !slices.Contains(selected, item.ID.String()) && !v.pickMatches(item.Favourite, item.Seasons)
+	})
 	for _, piece := range v.Trip.Pieces {
 		if slices.Contains(selected, piece.Item.ID.String()) && !slices.ContainsFunc(items, func(item service.Item) bool { return item.ID == piece.Item.ID }) {
 			items = append(items, piece.Item)
 		}
 	}
 	return items
+}
+
+func (v TripView) pickMatches(favourite bool, seasons []string) bool {
+	return (!v.Pick.Favourite || favourite) && service.MatchesSeason(seasons, v.Pick.Season)
+}
+
+func (v TripView) pickerOutfits() []service.Outfit {
+	return slices.DeleteFunc(slices.Clone(v.Outfits), func(outfit service.Outfit) bool {
+		return outfit.ID.String() != v.Form.Get("outfit_id") && !v.pickMatches(outfit.Favourite, outfit.Seasons)
+	})
+}
+
+// pickURL links to the look editor for date with a picker filter; the anchor keeps the editor in view.
+func (v TripView) pickURL(date string, pick service.OutfitFilter) string {
+	vals := url.Values{"day": {date}}
+	if pick.Favourite {
+		vals.Set("fav", "1")
+	}
+	if pick.Season != "" {
+		vals.Set("season", pick.Season)
+	}
+	return TripURL(v.Trip.ID) + "?" + vals.Encode() + "#trip-day-" + date
 }
 
 func tripBagLabel(bag service.TripBag) string {
@@ -466,6 +493,9 @@ templ tripLookEditor(v TripView, day service.TripDay, retry bool) {
 				<a class={ tripLink, "text-sm" } href={ templ.SafeURL(path + "#trip-day-" + date) } hx-boost="false">Close editor</a>
 			</div>
 		}
+		if !retry && (len(v.Outfits) > 0 || len(v.Items) > 0) {
+			@tripPickFilters(v, date)
+		}
 		if (!retry && len(v.Outfits) > 0) || (retry && v.Form.Get("action") == "copy") {
 			<form method="post" action={ path + "/look" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-end gap-2">
 				@tripVersionField(v.Trip)
@@ -475,7 +505,7 @@ templ tripLookEditor(v TripView, day service.TripDay, retry bool) {
 					Saved outfit
 					<select name="outfit_id" class={ tripField } required>
 						<option value="">Choose an outfit</option>
-						for _, outfit := range v.Outfits {
+						for _, outfit := range v.pickerOutfits() {
 							<option value={ outfit.ID.String() } selected?={ v.Form.Get("outfit_id") == outfit.ID.String() }>{ outfit.Name }</option>
 						}
 					</select>
@@ -515,6 +545,37 @@ templ tripLookEditor(v TripView, day service.TripDay, retry bool) {
 			</form>
 		}
 	</div>
+}
+
+templ tripPickFilters(v TripView, date string) {
+	<nav aria-label="Filter wardrobe pieces and outfits" class="flex flex-wrap items-center gap-1.5 text-sm">
+		@tripPickChip(v.pickURL(date, service.OutfitFilter{Favourite: !v.Pick.Favourite, Season: v.Pick.Season}), "★ Favourites", v.Pick.Favourite)
+		for _, season := range service.Seasons {
+			if v.Pick.Season == season {
+				@tripPickChip(v.pickURL(date, service.OutfitFilter{Favourite: v.Pick.Favourite}), service.SeasonLabel(season), true)
+			} else {
+				@tripPickChip(v.pickURL(date, service.OutfitFilter{Favourite: v.Pick.Favourite, Season: season}), service.SeasonLabel(season), false)
+			}
+		}
+		if v.Pick.Favourite || v.Pick.Season != "" {
+			<small class="text-muted basis-full">Untagged pieces work any season; use no filter to see them all.</small>
+		}
+	</nav>
+}
+
+templ tripPickChip(href, label string, active bool) {
+	<a
+		href={ templ.SafeURL(href) }
+		hx-boost="false"
+		if active {
+			aria-current="true"
+		}
+		class={
+			"border-border-soft rounded-full border px-2.5 py-0.5 font-semibold",
+			templ.KV("bg-text text-canvas", active),
+			templ.KV("bg-surface hover:bg-card", !active),
+		}
+	>{ label }</a>
 }
 
 templ tripPackingStats(p service.Packing) {

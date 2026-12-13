@@ -476,7 +476,7 @@ func SharedOutfits(view layouts.ShareView, outfits []service.Outfit) templ.Compo
 					return templ_7745c5c3_Err
 				}
 				for _, outfit := range outfits {
-					templ_7745c5c3_Err = outfitCard(outfit, view.URL("/outfits/"+outfit.ID.String())).Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = outfitCard(outfit, view.URL("/outfits/"+outfit.ID.String()), false).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

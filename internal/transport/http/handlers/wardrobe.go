@@ -124,7 +124,17 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		Material: strings.TrimSpace(q.Get("material")),
 		Archived: q.Get("archived") == "1",
 		Due:      q.Get("due") == "1",
+		Favourite: q.Get("fav") == "1",
+		Season:    wardrobeSeason(q.Get("season")),
 	}
+}
+
+func wardrobeSeason(value string) string {
+	season, ok := service.ParseSeason(value)
+	if !ok {
+		return ""
+	}
+	return season
 }
 
 func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {

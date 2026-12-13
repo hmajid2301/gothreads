@@ -199,6 +199,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("DELETE /items/{id}/photos/{photoID}", s.handlers.Item.DeletePhoto)
 	authed.HandleFunc("POST /items/{id}/photos/{photoID}/cover", s.handlers.Item.SetPhotoAsCover)
 	authed.HandleFunc("DELETE /items/{id}", s.handlers.Item.DeleteItem)
+	authed.HandleFunc("PUT /items/{id}/favourite", s.handlers.Item.SetFavourite)
+	authed.HandleFunc("DELETE /items/{id}/favourite", s.handlers.Item.SetFavourite)
 	authed.HandleFunc("POST /items/{id}/archive", s.handlers.Item.ArchiveItem)
 	authed.HandleFunc("POST /items/{id}/unarchive", s.handlers.Item.UnarchiveItem)
 	authed.HandleFunc("POST /items/{id}/clone", s.handlers.Item.CloneItem)
@@ -239,6 +241,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /outfits/{id}/edit", s.handlers.Outfit.ShowEditOutfit)
 	authed.HandleFunc("PUT /outfits/{id}", s.handlers.Outfit.UpdateOutfit)
 	authed.HandleFunc("DELETE /outfits/{id}", s.handlers.Outfit.DeleteOutfit)
+	authed.HandleFunc("PUT /outfits/{id}/favourite", s.handlers.Outfit.SetFavourite)
+	authed.HandleFunc("DELETE /outfits/{id}/favourite", s.handlers.Outfit.SetFavourite)
 	authed.HandleFunc("POST /outfits/{id}/photos", s.handlers.Outfit.UploadPhoto)
 	authed.HandleFunc("DELETE /outfits/{id}/photos/{photoID}", s.handlers.Outfit.DeletePhoto)
 	authed.HandleFunc("GET /outfits/ai/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {

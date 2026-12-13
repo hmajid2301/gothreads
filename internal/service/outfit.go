@@ -50,6 +50,7 @@ type CreateOutfitParams struct {
 	Name        string
 	Description string
 	Tags        []string
+	Seasons     []string
 }
 
 type UpdateOutfitParams struct {
@@ -57,8 +58,20 @@ type UpdateOutfitParams struct {
 	Name        string
 	Description string
 	Tags        []string
+	Seasons     []string
 	ItemIDs     []uuid.UUID
 	Positions   []int32
+}
+
+// OutfitFilter narrows the outfit list; every set field must match.
+type OutfitFilter struct {
+	Tag       string
+	Favourite bool
+	Season    string
+}
+
+func (f OutfitFilter) Active() bool {
+	return f.Tag != "" || f.Favourite || f.Season != ""
 }
 
 type AddItemToOutfitParams struct {
@@ -69,7 +82,8 @@ type AddItemToOutfitParams struct {
 
 type OutfitStore interface {
 	CreateOutfit(ctx context.Context, params CreateOutfitParams) (Outfit, error)
-	ListOutfits(ctx context.Context, tag string) ([]Outfit, error)
+	ListOutfits(ctx context.Context, filter OutfitFilter) ([]Outfit, error)
+	SetOutfitFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (Outfit, error)
 	ListTagCounts(ctx context.Context) ([]TagCount, error)
 	GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error)
 	DeleteOutfit(ctx context.Context, id uuid.UUID) error
@@ -144,6 +158,8 @@ type Outfit struct {
 	Name        string
 	Description string
 	Tags        []string
+	Favourite   bool
+	Seasons     []string
 	Cover       string
 	Items       []Item
 	Photos      []OutfitPhoto
@@ -167,6 +183,7 @@ type CreateOutfitInput struct {
 	Name        string
 	Description string
 	Tags        []string
+	Seasons     []string
 	ItemIDs     []uuid.UUID
 }
 
@@ -186,6 +203,7 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 		Name:        input.Name,
 		Description: input.Description,
 		Tags:        input.Tags,
+		Seasons:     input.Seasons,
 	})
 	if err != nil {
 		return Outfit{}, fmt.Errorf("create outfit: %w", err)
@@ -226,6 +244,7 @@ func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, in
 		Name:        input.Name,
 		Description: input.Description,
 		Tags:        input.Tags,
+		Seasons:     input.Seasons,
 		ItemIDs:     input.ItemIDs,
 		Positions:   positions,
 	})
@@ -246,7 +265,7 @@ func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, in
 }
 
 func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
-	return s.ListOutfitsByTag(ctx, "")
+	return s.FilterOutfits(ctx, OutfitFilter{})
 }
 
 func (s *OutfitService) ListTagCounts(ctx context.Context) ([]TagCount, error) {
@@ -257,8 +276,8 @@ func (s *OutfitService) ListTagCounts(ctx context.Context) ([]TagCount, error) {
 	return counts, nil
 }
 
-func (s *OutfitService) ListOutfitsByTag(ctx context.Context, tag string) ([]Outfit, error) {
-	outfits, err := s.store.ListOutfits(ctx, tag)
+func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) ([]Outfit, error) {
+	outfits, err := s.store.ListOutfits(ctx, filter)
 	if err != nil {
 		return nil, fmt.Errorf("list outfits: %w", err)
 	}
@@ -279,6 +298,17 @@ func (s *OutfitService) ListOutfitsByTag(ctx context.Context, tag string) ([]Out
 	}
 
 	return result, nil
+}
+
+func (s *OutfitService) SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (Outfit, error) {
+	outfit, err := s.store.SetOutfitFavourite(ctx, outfitID, favourite)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return Outfit{}, ErrOutfitNotFound
+		}
+		return Outfit{}, fmt.Errorf("failed to set outfit favourite: %w", err)
+	}
+	return outfit, nil
 }
 
 func (s *OutfitService) GetOutfit(ctx context.Context, outfitID uuid.UUID) (Outfit, error) {

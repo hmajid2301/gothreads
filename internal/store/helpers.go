@@ -108,6 +108,8 @@ func toItem(item db.Item) service.Item {
 		LaundryThreshold: intFromInt32Ptr(item.LaundryThreshold),
 		OutdoorLayer:     item.OutdoorLayer,
 		CareAI:           ptrToString(item.CareAi),
+		Favourite:        item.Favourite,
+		Seasons:          nonNilSeasons(item.Seasons),
 		Archived:      item.ArchivedAt.Valid,
 	}
 }
@@ -152,8 +154,14 @@ func toOutfit(o db.Outfit) service.Outfit {
 		ID:          o.ID,
 		Name:        o.Name,
 		Description: ptrToString(o.Description),
+		Favourite:   o.Favourite,
+		Seasons:     nonNilSeasons(o.Seasons),
 		CreatedAt:   timeFromTimestamptz(o.CreatedAt),
 	}
+}
+
+func nonNilSeasons(seasons []string) []string {
+	return service.NormalizeSeasons(seasons)
 }
 
 func toUser(user db.User) service.User {

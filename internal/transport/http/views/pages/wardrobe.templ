@@ -31,6 +31,8 @@ func (v WardrobeView) activeFilters() []activeFilter {
 		on                bool
 	}{
 		{key: "due", label: "Due for a wash", value: "1", on: f.Due},
+		{key: "fav", label: "Favourites", value: "1", on: f.Favourite},
+		{key: "season", label: fmt.Sprintf("Season: %s", service.SeasonLabel(f.Season)), value: f.Season, on: f.Season != ""},
 		{key: "brand", label: fmt.Sprintf("Brand: %s", f.Brand), value: f.Brand, on: f.Brand != ""},
 		{key: "color", label: fmt.Sprintf("Colour: %s", f.Color), value: f.Color, on: f.Color != ""},
 		{key: "size", label: fmt.Sprintf("Size: %s", f.Size), value: f.Size, on: f.Size != ""},
@@ -50,7 +52,7 @@ func (v WardrobeView) urlWithout(key string) string {
 	vals := url.Values{}
 	for k, val := range map[string]string{
 		"q": f.Query, "category": f.Category, "brand": f.Brand, "color": f.Color,
-		"size": f.Size, "material": f.Material,
+		"size": f.Size, "material": f.Material, "season": f.Season,
 	} {
 		if val != "" && k != key {
 			vals.Set(k, val)
@@ -61,6 +63,9 @@ func (v WardrobeView) urlWithout(key string) string {
 	}
 	if f.Due && key != "due" {
 		vals.Set("due", "1")
+	}
+	if f.Favourite && key != "fav" {
+		vals.Set("fav", "1")
 	}
 	if len(vals) == 0 {
 		return "/wardrobe"
@@ -360,10 +365,15 @@ templ wardrobeFilters(view WardrobeView) {
 			}
 		</div>
 		<div class="scrollbar-hide flex gap-2 overflow-x-auto pt-1 pb-2">
+			<label class="relative flex-shrink-0 cursor-pointer">
+				<input type="checkbox" name="fav" value="1" checked?={ view.Filter.Favourite } class="peer sr-only"/>
+				<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-highlight peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">★ Favourites</span>
+			</label>
 			@categoryChip("", "All", view.Filter.Category)
 			for _, cat := range categories {
 				@categoryChip(cat, cat, view.Filter.Category)
 			}
+			@seasonSelect(view.Filter.Season)
 			if view.ShowArchived || view.ArchivedCount > 0 {
 				@archivedChip(view.ShowArchived, view.ArchivedCount)
 			}
@@ -384,6 +394,19 @@ templ facetSelect(name, anyLabel string, values []string, selected string) {
 			}
 		</select>
 	}
+}
+
+templ seasonSelect(selected string) {
+	<select
+		name="season"
+		aria-label="Season"
+		class="border-border bg-card text-text focus:ring-primary flex-shrink-0 rounded-full border-2 px-3 py-1.5 text-sm font-semibold focus:ring-3 focus:outline-none"
+	>
+		<option value="">Any season</option>
+		for _, season := range service.Seasons {
+			<option value={ season } selected?={ season == selected }>{ service.SeasonLabel(season) }</option>
+		}
+	</select>
 }
 
 templ categoryChip(value, label, selected string) {

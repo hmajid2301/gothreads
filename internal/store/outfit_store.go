@@ -28,6 +28,7 @@ func (s *OutfitStore) CreateOutfit(ctx context.Context, params service.CreateOut
 		Name:        params.Name,
 		Description: firstNonEmptyPtr(params.Description),
 		Tags:        nonNilTags(params.Tags),
+		Seasons:     service.NormalizeSeasons(params.Seasons),
 	})
 	if err != nil {
 		return service.Outfit{}, err
@@ -37,8 +38,10 @@ func (s *OutfitStore) CreateOutfit(ctx context.Context, params service.CreateOut
 	return out, nil
 }
 
-func (s *OutfitStore) ListOutfits(ctx context.Context, tag string) ([]service.Outfit, error) {
-	outfits, err := s.queries.ListOutfits(ctx, firstNonEmptyPtr(tag))
+func (s *OutfitStore) ListOutfits(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error) {
+	outfits, err := s.queries.ListOutfits(ctx, db.ListOutfitsParams{
+		Tag: firstNonEmptyPtr(filter.Tag), Favourite: filter.Favourite, Season: firstNonEmptyPtr(filter.Season),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -144,12 +147,27 @@ func (s *OutfitStore) UpdateOutfit(ctx context.Context, params service.UpdateOut
 		ItemIds:     params.ItemIDs,
 		Positions:   positions,
 		Tags:        nonNilTags(params.Tags),
+		Seasons:     service.NormalizeSeasons(params.Seasons),
 	})
 	if err != nil {
 		return service.Outfit{}, mapNotFound(err)
 	}
 	out := toOutfit(db.Outfit(row))
 	out.Tags = sortedTags(params.Tags)
+	return out, nil
+}
+
+func (s *OutfitStore) SetOutfitFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error) {
+	row, err := s.queries.SetOutfitFavourite(ctx, db.SetOutfitFavouriteParams{ID: outfitID, Favourite: favourite})
+	if err != nil {
+		return service.Outfit{}, mapNotFound(err)
+	}
+	out := toOutfit(row)
+	tags, err := s.listTags(ctx, []uuid.UUID{row.ID})
+	if err != nil {
+		return service.Outfit{}, err
+	}
+	out.Tags = tags[row.ID]
 	return out, nil
 }
 

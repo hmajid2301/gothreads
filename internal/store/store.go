@@ -40,6 +40,7 @@ func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input serv
 		WashingDetails: firstNonEmptyPtr(input.WashingDetails),
 		LaundryThreshold: int32Ptr(input.LaundryThreshold),
 		OutdoorLayer:     input.OutdoorLayer,
+		Seasons:          service.NormalizeSeasons(input.Seasons),
 	})
 	if err != nil {
 		return service.Item{}, err
@@ -104,6 +105,7 @@ func (s *ItemStore) UpdateItem(ctx context.Context, itemID uuid.UUID, input serv
 		AcquiredOn:     dateFromPtr(input.AcquiredOn),
 		LaundryThreshold: int32Ptr(input.LaundryThreshold),
 		OutdoorLayer:     input.OutdoorLayer,
+		Seasons:          service.NormalizeSeasons(input.Seasons),
 	})
 	if err != nil {
 		return service.Item{}, mapNotFound(err)
@@ -131,6 +133,14 @@ func (s *ItemStore) SetItemArchived(ctx context.Context, itemID uuid.UUID, archi
 	item, err := s.queries.SetItemArchived(ctx, db.SetItemArchivedParams{ID: itemID, Archived: archived})
 	if err != nil {
 		return service.Item{}, fmt.Errorf("failed to set item archived: %w", mapNotFound(err))
+	}
+	return toItem(item), nil
+}
+
+func (s *ItemStore) SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (service.Item, error) {
+	item, err := s.queries.SetItemFavourite(ctx, db.SetItemFavouriteParams{ID: itemID, Favourite: favourite})
+	if err != nil {
+		return service.Item{}, fmt.Errorf("failed to set item favourite: %w", mapNotFound(err))
 	}
 	return toItem(item), nil
 }

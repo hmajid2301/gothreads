@@ -62,7 +62,7 @@ func TestUnitOutfitCard(t *testing.T) {
 			t.Parallel()
 
 			tt.outfit.ID = uuid.Must(uuid.NewV7())
-			html := render(t, pages.Outfits([]service.Outfit{tt.outfit}, nil, ""))
+			html := render(t, pages.Outfits([]service.Outfit{tt.outfit}, nil, service.OutfitFilter{}))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -180,7 +180,7 @@ func TestUnitOutfitsTagFilter(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.Outfits(tt.outfits, tt.counts, tt.active))
+			html := render(t, pages.Outfits(tt.outfits, tt.counts, service.OutfitFilter{Tag: tt.active}))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}

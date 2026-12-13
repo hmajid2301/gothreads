@@ -27,7 +27,13 @@ templ ItemDetail(item service.Item) {
 							if item.Archived {
 								@components.Chip("Archived")
 							}
+							@components.FavouriteButton("item-favourite", "/items/"+item.ID.String()+"/favourite", item.Favourite)
 						</div>
+						if len(item.Seasons) > 0 {
+							<div class="mt-2">
+								@components.SeasonChips(item.Seasons)
+							</div>
+						}
 						if item.Brand != "" {
 							<p class="text-muted mt-1">{ item.Brand }</p>
 						}

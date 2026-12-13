@@ -1,0 +1,87 @@
+package handlers_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+
+	"gothreads/internal/service"
+)
+
+func TestUnitItemFavourite(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	tests := []struct {
+		name       string
+		method     string
+		path       string
+		want       bool
+		err        error
+		wantStatus int
+		wantBody   []string
+	}{
+		{name: "PUT stars", method: http.MethodPut, path: itemID.String(), want: true, wantStatus: http.StatusOK,
+			wantBody: []string{`aria-pressed="true"`, `hx-delete="/items/` + itemID.String() + `/favourite"`, `id="item-favourite"`}},
+		{name: "DELETE unstars", method: http.MethodDelete, path: itemID.String(), want: false, wantStatus: http.StatusOK,
+			wantBody: []string{`aria-pressed="false"`, `hx-put="/items/` + itemID.String() + `/favourite"`}},
+		{name: "another user's item is not found", method: http.MethodPut, path: itemID.String(), want: true, err: service.ErrItemNotFound, wantStatus: http.StatusNotFound},
+		{name: "invalid id", method: http.MethodPut, path: "nope", wantStatus: http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			if tt.wantStatus != http.StatusBadRequest {
+				svc.EXPECT().SetItemFavourite(mock.Anything, itemID, tt.want).Return(service.Item{ID: itemID, Favourite: tt.want}, tt.err)
+			}
+			req := authedRequest(t, tt.method, "/items/"+tt.path+"/favourite", nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", tt.path)
+			w := httptest.NewRecorder()
+			handler.SetFavourite(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitFavourite(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	tests := []struct {
+		name       string
+		method     string
+		want       bool
+		err        error
+		wantStatus int
+		wantBody   string
+	}{
+		{name: "PUT stars", method: http.MethodPut, want: true, wantStatus: http.StatusOK, wantBody: `aria-pressed="true"`},
+		{name: "DELETE unstars", method: http.MethodDelete, want: false, wantStatus: http.StatusOK, wantBody: `aria-pressed="false"`},
+		{name: "missing outfit", method: http.MethodPut, want: true, err: service.ErrOutfitNotFound, wantStatus: http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupOutfitMockTest(t)
+			svc.EXPECT().SetFavourite(mock.Anything, outfitID, tt.want).Return(service.Outfit{ID: outfitID, Favourite: tt.want}, tt.err)
+			req := authedRequest(t, tt.method, "/outfits/"+outfitID.String()+"/favourite", nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", outfitID.String())
+			w := httptest.NewRecorder()
+			handler.SetFavourite(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Contains(t, w.Body.String(), tt.wantBody)
+		})
+	}
+}

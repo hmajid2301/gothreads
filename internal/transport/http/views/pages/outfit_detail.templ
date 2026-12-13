@@ -16,7 +16,8 @@ templ OutfitDetail(outfit service.Outfit, today time.Time) {
 				<a href="/outfits" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 					←
 				</a>
-				<h1 class="text-text text-2xl font-bold">{ outfit.Name }</h1>
+				<h1 class="text-text min-w-0 flex-1 text-2xl font-bold break-words">{ outfit.Name }</h1>
+				@components.FavouriteButton("outfit-favourite", fmt.Sprintf("/outfits/%s/favourite", outfit.ID.String()), outfit.Favourite)
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
 				<div>
@@ -91,8 +92,9 @@ templ outfitSharePanel(outfit service.Outfit) {
 
 templ outfitSummary(outfit service.Outfit) {
 	@components.Card() {
-		if len(outfit.Tags) > 0 || outfit.Description != "" {
-			<div class="mb-4">
+		if len(outfit.Tags) > 0 || len(outfit.Seasons) > 0 || outfit.Description != "" {
+			<div class="mb-4 space-y-2">
+				@components.SeasonChips(outfit.Seasons)
 				if len(outfit.Tags) > 0 {
 					<div class="flex flex-wrap gap-1.5">
 						for _, tag := range outfit.Tags {

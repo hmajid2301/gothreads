@@ -181,6 +181,8 @@ type Item struct {
 	Materials        []byte             `json:"materials"`
 	CareAi           *string            `json:"care_ai"`
 	OutdoorLayer     *bool              `json:"outdoor_layer"`
+	Favourite        bool               `json:"favourite"`
+	Seasons          []string           `json:"seasons"`
 }
 
 type ItemPhoto struct {
@@ -229,6 +231,8 @@ type Outfit struct {
 	Description *string            `json:"description"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	Favourite   bool               `json:"favourite"`
+	Seasons     []string           `json:"seasons"`
 }
 
 type OutfitDay struct {

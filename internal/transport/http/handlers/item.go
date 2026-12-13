@@ -20,6 +20,7 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -37,6 +38,7 @@ type ItemService interface {
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
 	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error)
+	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (service.Item, error)
 	CloneItem(ctx context.Context, userID, itemID uuid.UUID) (service.Item, error)
 	SuggestCare(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
@@ -76,6 +78,7 @@ type updateItemRequest struct {
 	LaundryThreshold string `json:"laundry_threshold" validate:"omitempty,number"`
 	OutdoorLayer     string `json:"outdoor_layer"`
 	OutdoorLayerMode string `json:"outdoor_layer_mode" validate:"omitempty,oneof=default override"`
+	Seasons          []string `json:"seasons" validate:"max=4,dive,oneof=spring summer autumn winter"`
 }
 
 type itemResponse struct {
@@ -296,6 +299,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			LaundryThreshold: strings.TrimSpace(r.FormValue("laundry_threshold")),
 			OutdoorLayer:     r.FormValue("outdoor_layer"),
 			OutdoorLayerMode: r.FormValue("outdoor_layer_mode"),
+			Seasons:          r.Form["seasons"],
 		}
 	}
 
@@ -353,6 +357,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		AcquiredOn:     acquiredOn,
 		LaundryThreshold: laundryThreshold,
 		OutdoorLayer:     parseOutdoorLayer(reqBody.OutdoorLayerMode, reqBody.OutdoorLayer),
+		Seasons:          reqBody.Seasons,
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
@@ -403,6 +408,27 @@ func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Redirect", "/wardrobe")
 	response.SuccessWithToast(w, r, "Item deleted")
+}
+
+// SetFavourite stars (PUT) or unstars (DELETE) an item and returns the updated button.
+func (h *ItemHandler) SetFavourite(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+	item, err := h.service.SetItemFavourite(ctx, itemID, r.Method == http.MethodPut)
+	if err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to set item favourite", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
+		return
+	}
+	templ.Handler(components.FavouriteButton("item-favourite", "/items/"+item.ID.String()+"/favourite", item.Favourite)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) ArchiveItem(w http.ResponseWriter, r *http.Request) {

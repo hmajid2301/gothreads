@@ -32,8 +32,17 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	coat := createItem(t, ctx, env.items, userID)
 	_, err = env.items.SetItemArchived(ctx, coat.ID, true)
 	require.NoError(t, err)
+	_, err = env.items.SetItemFavourite(ctx, shirt.ID, true)
+	require.NoError(t, err)
+	_, err = env.items.UpdateItem(ctx, shirt.ID, service.UpdateItemInput{
+		Name: "Shirt", Category: "Tops", Brand: "Uniqlo", ImageURL: "/images/items/shirt.png",
+		Price: &service.Money{Minor: 2500, Currency: "GBP"}, LaundryThreshold: &exportOverride, Seasons: []string{"spring", "summer"},
+	})
+	require.NoError(t, err)
 
 	work := createOutfitWith(t, ctx, outfits, userID, "Work", shirt.ID, coat.ID)
+	_, err = outfits.SetOutfitFavourite(ctx, work.ID, true)
+	require.NoError(t, err)
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
 	require.NoError(t, err)
@@ -64,6 +73,10 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	assert.Equal(t, 8, *got.Items[0].LaundryThreshold)
 	assert.Equal(t, &service.ExportImage{Key: "items/shirt.png", URL: "/images/items/shirt.png"}, got.Items[0].Image)
 	assert.Equal(t, 2, got.Items[0].WearCount)
+	assert.True(t, got.Items[0].Favourite)
+	assert.Equal(t, []string{"spring", "summer"}, got.Items[0].Seasons)
+	assert.False(t, got.Items[1].Favourite)
+	assert.Empty(t, got.Items[1].Seasons)
 	assert.Nil(t, got.Items[0].ArchivedAt)
 	assert.Equal(t, coat.ID, got.Items[1].ID)
 	assert.Nil(t, got.Items[1].LaundryThreshold, "item without an override omits the field")
@@ -72,6 +85,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 
 	require.Len(t, got.Outfits, 1)
 	assert.Equal(t, "Work", got.Outfits[0].Name)
+	assert.True(t, got.Outfits[0].Favourite)
 	assert.ElementsMatch(t, []any{shirt.ID, coat.ID}, []any{got.Outfits[0].ItemIDs[0], got.Outfits[0].ItemIDs[1]})
 
 	assert.Equal(t, []service.ExportCalendarDay{

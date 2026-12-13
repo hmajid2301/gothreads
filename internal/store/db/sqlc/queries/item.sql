@@ -1,10 +1,11 @@
 -- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
-    accessory_type, materials, washing_details, laundry_threshold, outdoor_layer
+    accessory_type, materials, washing_details, laundry_threshold, outdoor_layer, seasons
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-    sqlc.narg(accessory_type), sqlc.arg(materials), sqlc.narg(washing_details), sqlc.narg(laundry_threshold), sqlc.narg(outdoor_layer)
+    sqlc.narg(accessory_type), sqlc.arg(materials), sqlc.narg(washing_details), sqlc.narg(laundry_threshold), sqlc.narg(outdoor_layer),
+    sqlc.arg(seasons)::text[]
 )
 RETURNING *;
 
@@ -55,6 +56,8 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (sqlc.narg(material)::text IS NULL OR EXISTS (
     SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower(sqlc.narg(material))
   ))
+  AND (NOT sqlc.arg(favourite)::boolean OR i.favourite)
+  AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(i.seasons))
 ORDER BY hit.score DESC, i.created_at DESC;
 
 -- name: ListItemFilterValues :many
@@ -99,6 +102,7 @@ SET
     acquired_on = sqlc.narg(acquired_on),
     laundry_threshold = sqlc.narg(laundry_threshold),
     outdoor_layer = sqlc.narg(outdoor_layer),
+    seasons = sqlc.arg(seasons)::text[],
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;
@@ -113,6 +117,11 @@ RETURNING old.image_url AS old_image_url;
 -- name: SetItemCareAI :execrows
 UPDATE items SET care_ai = sqlc.narg(care_ai), updated_at = NOW()
 WHERE id = sqlc.arg(id)::uuid;
+
+-- name: SetItemFavourite :one
+UPDATE items SET favourite = sqlc.arg(favourite)::boolean, updated_at = NOW()
+WHERE id = sqlc.arg(id)::uuid
+RETURNING *;
 
 -- name: SetItemArchived :one
 UPDATE items

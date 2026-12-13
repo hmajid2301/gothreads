@@ -31,6 +31,7 @@ type ItemStore interface {
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error)
 	SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error)
+	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (Item, error)
 	SetItemCareAI(ctx context.Context, itemID uuid.UUID, care string) error
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 	CreateItemPhoto(ctx context.Context, params CreateItemPhotoParams) (ItemPhoto, error)
@@ -127,6 +128,8 @@ type Item struct {
 	LaundryThreshold *int
 	OutdoorLayer     *bool
 	CareAI           string
+	Favourite        bool
+	Seasons          []string
 	Archived bool
 	Photos   []ItemPhoto
 }
@@ -140,10 +143,13 @@ type ItemFilter struct {
 	Material string
 	Archived bool
 	Due      bool
+	// Favourite and Season are preferences you browse by, not exclusions; untagged items only drop out while a season is chosen.
+	Favourite bool
+	Season    string
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != "" || f.Material != "" || f.Due
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != "" || f.Material != "" || f.Due || f.Favourite || f.Season != ""
 }
 
 type ItemFilterValues struct {
@@ -242,6 +248,7 @@ type CreateItemInput struct {
 	WashingDetails string
 	LaundryThreshold *int
 	OutdoorLayer     *bool
+	Seasons          []string
 }
 
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
@@ -352,6 +359,18 @@ type UpdateItemInput struct {
 	AcquiredOn     *time.Time
 	LaundryThreshold *int
 	OutdoorLayer     *bool
+	Seasons          []string
+}
+
+func (s *ItemService) SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (Item, error) {
+	item, err := s.store.SetItemFavourite(ctx, itemID, favourite)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return Item{}, ErrItemNotFound
+		}
+		return Item{}, err
+	}
+	return item, nil
 }
 
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {
@@ -437,6 +456,8 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		WashingDetails: src.WashingDetails,
 		LaundryThreshold: src.LaundryThreshold,
 		OutdoorLayer:     src.OutdoorLayer,
+		// Seasons describe the garment, so a copy keeps them; the star is a personal pick and isn't copied.
+		Seasons: src.Seasons,
 	})
 	if err != nil {
 		if copiedKey != "" {

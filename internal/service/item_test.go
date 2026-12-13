@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -904,6 +905,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 		ID: itemID, Name: "Tote", Description: "Canvas", Category: "Accessories", Brand: "B", Color: "Red", Size: "M",
 		ImageURL: "/images/" + srcKey, Price: price, SourceURL: "https://shop.test/tote", AccessoryType: "Bag", Materials: []service.Material{{Name: "Canvas"}},
 		WashingDetails: "Hand wash", AcquiredOn: &acquired, WearCount: 7, Archived: true, LaundryThreshold: &override, OutdoorLayer: &outdoor,
+		Favourite: true, Seasons: []string{"summer", "autumn"},
 	}
 	isCopyKey := mock.MatchedBy(func(key string) bool {
 		return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".webp") && key != srcKey
@@ -914,6 +916,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 				in.Brand == "B" && in.Color == "Red" && in.Size == "M" && in.Price == price &&
 				in.SourceURL == "https://shop.test/tote" && in.AccessoryType == "Bag" && len(in.Materials) == 1 && in.Materials[0].Name == "Canvas" &&
 				in.WashingDetails == "Hand wash" && in.LaundryThreshold != nil && *in.LaundryThreshold == 6 && in.OutdoorLayer != nil && *in.OutdoorLayer &&
+				slices.Equal(in.Seasons, []string{"summer", "autumn"}) &&
 				(imageURL == "" && in.ImageURL == "" || imageURL == "copy" && strings.HasPrefix(in.ImageURL, "/images/items/") && in.ImageURL != src.ImageURL)
 		})
 	}

@@ -436,6 +436,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		Materials:     src.Materials,
 		WashingDetails: src.WashingDetails,
 		LaundryThreshold: src.LaundryThreshold,
+		OutdoorLayer:     src.OutdoorLayer,
 	})
 	if err != nil {
 		if copiedKey != "" {

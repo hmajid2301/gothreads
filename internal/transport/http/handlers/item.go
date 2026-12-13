@@ -74,6 +74,8 @@ type updateItemRequest struct {
 	WashingDetails string `json:"washing_details" validate:"max=2000"`
 	AcquiredOn     string `json:"acquired_on" validate:"omitempty,datetime=2006-01-02"`
 	LaundryThreshold string `json:"laundry_threshold" validate:"omitempty,number"`
+	OutdoorLayer     string `json:"outdoor_layer"`
+	OutdoorLayerMode string `json:"outdoor_layer_mode" validate:"omitempty,oneof=default override"`
 }
 
 type itemResponse struct {
@@ -292,6 +294,8 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			WashingDetails: strings.TrimSpace(r.FormValue("washing_details")),
 			AcquiredOn:     r.FormValue("acquired_on"),
 			LaundryThreshold: strings.TrimSpace(r.FormValue("laundry_threshold")),
+			OutdoorLayer:     r.FormValue("outdoor_layer"),
+			OutdoorLayerMode: r.FormValue("outdoor_layer_mode"),
 		}
 	}
 
@@ -348,6 +352,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		WashingDetails: reqBody.WashingDetails,
 		AcquiredOn:     acquiredOn,
 		LaundryThreshold: laundryThreshold,
+		OutdoorLayer:     parseOutdoorLayer(reqBody.OutdoorLayerMode, reqBody.OutdoorLayer),
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
@@ -599,4 +604,12 @@ func parseOptionalLaundryThreshold(value string) (*int, error) {
 		return nil, errInvalidLaundryThreshold
 	}
 	return &n, nil
+}
+
+func parseOutdoorLayer(mode, checked string) *bool {
+	if mode != "override" {
+		return nil
+	}
+	on := checked == "true"
+	return &on
 }

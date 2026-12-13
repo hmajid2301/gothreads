@@ -24,6 +24,7 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 	active := service.Item{ID: itemID, Name: "Tee", Category: "Tops"}
 	archived := service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true}
 	acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
+	outdoor := true
 
 	tests := []struct {
 		name    string
@@ -91,6 +92,26 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			name: "edit form prefills care and acquired",
 			page: pages.EditItem(service.Item{ID: itemID, Name: "Tee", WashingDetails: "Hand wash only", AcquiredOn: &acquired}, false, nil),
 			want: []string{`name="acquired_on"`, `value="2024-03-15"`, `name="washing_details"`, "Hand wash only"},
+		},
+		{
+			name:    "edit form follows the outdoor rule",
+			page:    pages.EditItem(service.Item{ID: itemID, Name: "Scarf", Category: "Accessories", AccessoryType: "Scarf"}, false, nil),
+			want:    []string{`name="outdoor_layer"`, "Outdoor layer — taken off indoors", `outdoorMode: &#39;default&#39;`, `outdoor: true`, `x-model="accessoryType"`, "Reset to default"},
+		},
+		{
+			name: "edit form shows an override",
+			page: pages.EditItem(service.Item{ID: itemID, Name: "Parka", Category: "Outerwear", OutdoorLayer: &outdoor}, false, nil),
+			want: []string{`outdoorMode: &#39;override&#39;`, `outdoor: true`},
+		},
+		{
+			name: "detail shows outdoor layer",
+			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Parka", Category: "Outerwear", OutdoorLayer: &outdoor}),
+			want: []string{"Outdoor layer</p>"},
+		},
+		{
+			name:    "detail hides outdoor layer for indoor items",
+			page:    pages.ItemDetail(service.Item{ID: itemID, Name: "Watch", Category: "Accessories", AccessoryType: "Watch"}),
+			missing: []string{"Outdoor layer</p>"},
 		},
 		{
 			name:    "outfit dims archived item",

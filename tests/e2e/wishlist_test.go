@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -13,11 +14,19 @@ import (
 )
 
 func TestE2EWishlist(t *testing.T) {
-	shop := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	quoteReady := make(chan struct{})
+	releaseQuote := sync.OnceFunc(func() { close(quoteReady) })
+	shop := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-quoteReady:
+		case <-r.Context().Done():
+			return
+		}
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = io.WriteString(w, `<html><head><script type="application/ld+json">{"@type":"Product","name":"Brown suede loafers","offers":{"@type":"Offer","price":"75.00","priceCurrency":"GBP"}}</script></head></html>`)
 	}))
 	t.Cleanup(shop.Close)
+	t.Cleanup(releaseQuote)
 
 	email := fmt.Sprintf("wishlist-%s@example.com", uuid.Must(uuid.NewV4()))
 	page := setupTestWithLogin(t, email)
@@ -61,8 +70,21 @@ func TestE2EWishlist(t *testing.T) {
 	require.NoError(t, expect.Locator(style.Locator("p", playwright.LocatorLocatorOptions{HasText: "Try on first."})).ToBeVisible())
 
 	product := page.Locator(`section[aria-labelledby="wishlist-products"] article`)
-	require.NoError(t, product.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Check price"}).Click())
+	checkPrice := product.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Check price"})
+	require.NoError(t, checkPrice.Click())
+	require.NoError(t, expect.Locator(checkPrice).ToBeDisabled())
+	require.NoError(t, sibling.GetByText("Edit", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, sibling.GetByLabel("Notes (optional)").Fill("Unsaved draft"))
+	require.NoError(t, style.GetByText("Edit", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, style.GetByLabel("Notes (optional)").Fill("Size M or L."))
+	require.NoError(t, style.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save changes"}).Click())
+	require.NoError(t, expect.Locator(style.Locator("p", playwright.LocatorLocatorOptions{HasText: "Size M or L."})).ToBeVisible())
+	releaseQuote()
 	require.NoError(t, expect.Locator(product.GetByText("75.00 GBP", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
+	require.NoError(t, expect.Locator(sibling.GetByLabel("Notes (optional)")).ToHaveValue("Unsaved draft"))
+	cacheable, err := page.Locator("#wishlist-content").GetAttribute("hx-history")
+	require.NoError(t, err)
+	require.Equal(t, "false", cacheable)
 
 	require.NoError(t, page.SetViewportSize(390, 844))
 	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= innerWidth`)
@@ -70,4 +92,8 @@ func TestE2EWishlist(t *testing.T) {
 	require.Equal(t, true, fits)
 	require.NoError(t, style.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove link"}).Click())
 	require.NoError(t, expect.Locator(style.GetByText("No links yet")).ToBeVisible())
+	page.OnDialog(func(dialog playwright.Dialog) { _ = dialog.Accept() })
+	require.NoError(t, product.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(product).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.GetByText("Add a shop link when you find a specific piece")).ToBeVisible())
 }

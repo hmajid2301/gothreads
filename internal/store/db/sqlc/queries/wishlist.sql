@@ -20,7 +20,7 @@ INSERT INTO want_links (want_id, url) SELECT w.id, sqlc.arg(url)::text FROM want
 WHERE w.id = sqlc.arg(want_id) AND w.kind = sqlc.arg(kind) AND w.user_id = app_current_user_id() RETURNING *;
 
 -- name: ReplaceProductWantLink :execrows
-UPDATE want_links SET url = sqlc.arg(url), price_minor = NULL, currency = NULL, checked_at = NULL
+UPDATE want_links SET id = gen_random_uuid(), url = sqlc.arg(url), price_minor = NULL, currency = NULL, checked_at = NULL
 WHERE want_id = sqlc.arg(want_id) AND url <> sqlc.arg(url);
 
 -- name: DeleteStyleWantLink :execrows

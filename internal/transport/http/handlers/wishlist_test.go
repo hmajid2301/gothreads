@@ -37,6 +37,16 @@ func TestUnitWishlistHandler(t *testing.T) {
 			require.Contains(t, w.Body.String(), `role="alert"`)
 		})
 	}
+	t.Run("native form error links back", func(t *testing.T) {
+		h := wishlistHandlerForTest(mocks.NewMockWishlistStore(t), nil)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/wishlist", strings.NewReader("kind=product&name=Loafers"))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		h.Create(w, r)
+		require.Equal(t, http.StatusBadRequest, w.Code)
+		require.Contains(t, w.Body.String(), `href="/wishlist"`)
+		require.Contains(t, w.Body.String(), "Back to Wishlist")
+	})
 	t.Run("groups entries and preserves quote on failure", func(t *testing.T) {
 		store := mocks.NewMockWishlistStore(t)
 		reader := handlermocks.NewMockProductScraper(t)
@@ -50,7 +60,7 @@ func TestUnitWishlistHandler(t *testing.T) {
 		store.EXPECT().ListWants(ctx).Return([]service.Want{
 			{Kind: service.WantStyle, Name: "Olive chore jacket", Links: []service.WantLink{{URL: "https://shop.example/jacket"}}},
 			{ID: key.WantID, Kind: service.WantProduct, Name: "Brown suede loafers", Links: []service.WantLink{link}},
-		}, nil).Once()
+		}, nil).Twice()
 		r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/wishlist", nil)
 		r.Header.Set("HX-Request", "true")
 		r.SetPathValue("id", key.WantID.String())
@@ -62,6 +72,13 @@ func TestUnitWishlistHandler(t *testing.T) {
 		require.Contains(t, body, "Couldn’t read a price")
 		require.Contains(t, body, "75.00 GBP")
 		require.Contains(t, body, "12 Dec 2026")
+		require.NotContains(t, body, ">Olive chore jacket</h3>")
+
+		w = httptest.NewRecorder()
+		h.Show(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/wishlist", nil))
+		body = w.Body.String()
+		require.Equal(t, http.StatusOK, w.Code)
+		require.Contains(t, body, `hx-history="false"`)
 		style := strings.Index(body, ">Olive chore jacket</h3>")
 		product := strings.Index(body, ">Brown suede loafers</h3>")
 		lookingFor := strings.Index(body, ">Looking for</h2>")

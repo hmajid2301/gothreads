@@ -249,6 +249,16 @@ templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
 						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 					>{ d.Description }</textarea>
 				</div>
+				<div class="col-span-2">
+					@components.FieldLabel("", "Washing / care", true)
+					<textarea
+						name="washing_details"
+						aria-label="Washing / care"
+						rows="2"
+						maxlength="2000"
+						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					>{ d.WashingDetails }</textarea>
+				</div>
 			</div>
 			<div class="flex flex-wrap gap-3">
 				@components.ButtonPrimary("Add item", templ.Attributes{"type": "submit"})

@@ -244,9 +244,16 @@ func TestIntegrationWearStore_ConfirmOutfitDay(t *testing.T) {
 	}
 }
 
-func TestIntegrationWearStore_ConfirmOutfitDayLockOrder(t *testing.T) {
+func TestIntegrationWearStore_CalendarItemLockOrder(t *testing.T) {
 	t.Parallel()
 
+	for _, name := range []string{"confirm", "set", "clear", "swap"} {
+		t.Run(name, func(t *testing.T) { checkCalendarItemLockOrder(t, name) })
+	}
+}
+
+func checkCalendarItemLockOrder(t *testing.T, name string) {
+	t.Helper()
 	env := setupWearStore(t)
 	owner := createUser(t, env.pool)
 	ctx := authContext(t.Context(), owner)
@@ -256,7 +263,16 @@ func TestIntegrationWearStore_ConfirmOutfitDayLockOrder(t *testing.T) {
 	}
 	outfit := createOutfitWith(t, ctx, store.NewOutfitStore(db.New(env.pool)), owner, "Reverse", high.ID, low.ID)
 	day := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
-	_, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: outfit.ID, Status: service.OutfitDayPlanned})
+	var err error
+	switch name {
+	case "confirm":
+		_, err = env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: outfit.ID, Status: service.OutfitDayPlanned})
+	case "clear":
+		_, err = env.wear.SetOutfitDay(ctx, worn(day, outfit.ID))
+	case "swap":
+		highOnly := createOutfitWith(t, ctx, store.NewOutfitStore(db.New(env.pool)), owner, "High", high.ID)
+		_, err = env.wear.SetOutfitDay(ctx, worn(day, highOnly.ID))
+	}
 	require.NoError(t, err)
 
 	// Make the unordered UPDATE's heap scan visit the higher UUID first.
@@ -289,7 +305,18 @@ func TestIntegrationWearStore_ConfirmOutfitDayLockOrder(t *testing.T) {
 	result := make(chan error, 1)
 	go func() {
 		defer func() { _ = calendar.Rollback(ctx) }()
-		_, err := store.NewWearStore(db.New(calendar)).ConfirmOutfitDay(raceCtx, day)
+		wear := store.NewWearStore(db.New(calendar))
+		var err error
+		switch name {
+		case "confirm":
+			_, err = wear.ConfirmOutfitDay(raceCtx, day)
+		case "set":
+			_, err = wear.SetOutfitDay(raceCtx, worn(day, outfit.ID))
+		case "clear":
+			err = wear.ClearOutfitDay(raceCtx, day)
+		case "swap":
+			_, err = wear.SetOutfitDayItems(raceCtx, day, []uuid.UUID{low.ID})
+		}
 		if err == nil {
 			err = calendar.Commit(raceCtx)
 		}
@@ -309,8 +336,15 @@ func TestIntegrationWearStore_ConfirmOutfitDayLockOrder(t *testing.T) {
 	require.NoError(t, err, "Calendar locked the higher UUID before the lower UUID")
 	require.NoError(t, draft.Commit(raceCtx))
 	require.NoError(t, <-result)
-	assertWears(t, env, ctx, map[uuid.UUID]int{low.ID: 1, high.ID: 1})
-	assert.Equal(t, 2, countCalendarWears(t, env, owner))
+	wantLow, wantHigh := 1, 1
+	switch name {
+	case "clear":
+		wantLow, wantHigh = 0, 0
+	case "swap":
+		wantHigh = 0
+	}
+	assertWears(t, env, ctx, map[uuid.UUID]int{low.ID: wantLow, high.ID: wantHigh})
+	assert.Equal(t, wantLow+wantHigh, countCalendarWears(t, env, owner))
 }
 
 func TestIntegrationWearStore_SetOutfitDayOtherUsersOutfit(t *testing.T) {

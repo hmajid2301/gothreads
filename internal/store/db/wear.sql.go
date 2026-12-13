@@ -24,11 +24,14 @@ WITH day AS (
     RETURNING w.item_id
 ), delta AS (
     SELECT item_id, COUNT(*) AS n FROM unworn GROUP BY item_id
+), locked AS MATERIALIZED (
+    SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
+    ORDER BY i.id FOR NO KEY UPDATE OF i
 )
 UPDATE items i
-SET wear_count = GREATEST(i.wear_count - delta.n, 0), wears_since_wash = GREATEST(i.wears_since_wash - delta.n, 0)
-FROM delta
-WHERE i.id = delta.item_id
+SET wear_count = GREATEST(i.wear_count - locked.n, 0), wears_since_wash = GREATEST(i.wears_since_wash - locked.n, 0)
+FROM locked
+WHERE i.id = locked.id
 `
 
 func (q *Queries) ClearOutfitDay(ctx context.Context, wornOn pgtype.Date) error {
@@ -447,11 +450,16 @@ WITH prev AS (
     SELECT item_id, SUM(n) AS n
     FROM (SELECT item_id, 1 AS n FROM worn UNION ALL SELECT item_id, -1 FROM unworn) changes
     GROUP BY item_id
+), locked AS MATERIALIZED (
+    SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
+    WHERE delta.n <> 0
+    -- Match the UUID lock order of trip draft apply.
+    ORDER BY i.id FOR NO KEY UPDATE OF i
 ), bumped AS (
     UPDATE items i
-    SET wear_count = GREATEST(i.wear_count + delta.n, 0), wears_since_wash = GREATEST(i.wears_since_wash + delta.n, 0)
-    FROM delta
-    WHERE i.id = delta.item_id AND delta.n <> 0
+    SET wear_count = GREATEST(i.wear_count + locked.n, 0), wears_since_wash = GREATEST(i.wears_since_wash + locked.n, 0)
+    FROM locked
+    WHERE i.id = locked.id
 )
 SELECT day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, COALESCE(kept.swapped, false)::bool AS swapped
 FROM day
@@ -535,11 +543,15 @@ WITH req AS (
     SELECT item_id, SUM(n) AS n
     FROM (SELECT item_id, 1 AS n FROM worn UNION ALL SELECT item_id, -1 FROM unworn) changes
     GROUP BY item_id
+), locked AS MATERIALIZED (
+    SELECT i.id, delta.n FROM items i JOIN delta ON i.id = delta.item_id
+    WHERE delta.n <> 0
+    ORDER BY i.id FOR NO KEY UPDATE OF i
 ), bumped AS (
     UPDATE items i
-    SET wear_count = GREATEST(i.wear_count + delta.n, 0), wears_since_wash = GREATEST(i.wears_since_wash + delta.n, 0)
-    FROM delta
-    WHERE i.id = delta.item_id AND delta.n <> 0
+    SET wear_count = GREATEST(i.wear_count + locked.n, 0), wears_since_wash = GREATEST(i.wears_since_wash + locked.n, 0)
+    FROM locked
+    WHERE i.id = locked.id
 )
 SELECT day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, COALESCE(NOT same.as_outfit, false)::bool AS swapped
 FROM day

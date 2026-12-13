@@ -260,10 +260,9 @@ func (h *TripHandler) Packing(w http.ResponseWriter, r *http.Request) {
 			case "pack":
 				return h.trips.SetPacking(r.Context(), tripUser(r), trip.ID, id, false, false)
 			default:
-				if !piece.Worn {
-					return h.trips.SetPacking(r.Context(), tripUser(r), trip.ID, id, false, form.Get("packed") == "yes")
-				}
-				return service.Trip{}, tripFormProblem("Move this piece back to the bag before marking it packed.")
+				return h.trips.SetPacked(r.Context(), service.SetTripPackedInput{
+					Owner: tripUser(r), TripID: trip.ID, ItemID: id, Packed: form.Get("packed") == "yes",
+				})
 			}
 		}
 		return service.Trip{}, service.ErrNotFound

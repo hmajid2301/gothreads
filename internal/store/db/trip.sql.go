@@ -593,6 +593,35 @@ func (q *Queries) SetTripItemExtra(ctx context.Context, arg SetTripItemExtraPara
 	return err
 }
 
+const setTripItemPacked = `-- name: SetTripItemPacked :execrows
+UPDATE trip_items ti SET packed = $1
+WHERE ti.trip_id = $2 AND ti.item_id = $3 AND NOT ti.worn
+  AND EXISTS (SELECT 1 FROM items i WHERE i.id = ti.item_id AND i.user_id = $4)
+  AND (ti.extra OR EXISTS (
+      SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
+  ))
+`
+
+type SetTripItemPackedParams struct {
+	Packed bool      `json:"packed"`
+	TripID uuid.UUID `json:"trip_id"`
+	ItemID uuid.UUID `json:"item_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) SetTripItemPacked(ctx context.Context, arg SetTripItemPackedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setTripItemPacked,
+		arg.Packed,
+		arg.TripID,
+		arg.ItemID,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setTripItemPacking = `-- name: SetTripItemPacking :execrows
 UPDATE trip_items ti SET worn = $1, packed = $2
 WHERE ti.trip_id = $3 AND ti.item_id = $4

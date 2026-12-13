@@ -590,17 +590,13 @@ templ tripPackingRow(v TripView, row service.PackingRow) {
 	{{ path := TripURL(v.Trip.ID) }}
 	{{ packingPath := v.packingURL() }}
 	{{ itemID := row.Piece.Item.ID.String() }}
-	{{ packed := row.Piece.Packed }}
-	if v.Action == "packing" && v.Form.Get("item_id") == itemID && v.Form.Get("action") == "tick" {
-		{{ packed = v.Form.Get("packed") == "yes" }}
-	}
 	<li class="bg-surface flex flex-wrap items-center justify-between gap-2 rounded-lg p-2">
 		<div class="min-w-0 flex-1 break-words">
 			if !row.Piece.Worn {
 				<form method="post" action={ packingPath } hx-post={ packingPath } hx-trigger="change, submit" hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-center gap-2">
 					<input type="hidden" name="item_id" value={ itemID }/>
 					<input type="hidden" name="action" value="tick"/>
-					<label class="flex cursor-pointer items-center gap-2 font-semibold"><input id={ "trip-packed-" + itemID } type="checkbox" name="packed" value="yes" checked?={ packed } aria-label={ "Packed " + row.Piece.Item.Name }/> { row.Piece.Item.Name }</label>
+					<label class="flex cursor-pointer items-center gap-2 font-semibold"><input id={ "trip-packed-" + itemID } type="checkbox" name="packed" value="yes" checked?={ row.Piece.Packed } aria-label={ "Packed " + row.Piece.Item.Name }/> { row.Piece.Item.Name }</label>
 					<noscript><button class={ tripButton } type="submit">Save packed</button></noscript>
 				</form>
 			} else {

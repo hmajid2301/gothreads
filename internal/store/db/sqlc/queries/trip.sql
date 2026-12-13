@@ -106,6 +106,14 @@ WHERE ti.trip_id = sqlc.arg(trip_id) AND ti.item_id = sqlc.arg(item_id)
       SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
   ));
 
+-- name: SetTripItemPacked :execrows
+UPDATE trip_items ti SET packed = sqlc.arg(packed)
+WHERE ti.trip_id = sqlc.arg(trip_id) AND ti.item_id = sqlc.arg(item_id) AND NOT ti.worn
+  AND EXISTS (SELECT 1 FROM items i WHERE i.id = ti.item_id AND i.user_id = sqlc.arg(user_id))
+  AND (ti.extra OR EXISTS (
+      SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
+  ));
+
 -- name: ListTripDays :many
 SELECT l.trip_id, l.look_date, l.title, array_agg(li.item_id ORDER BY li.item_id)::uuid[] AS item_ids
 FROM trip_looks l

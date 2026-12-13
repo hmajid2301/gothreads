@@ -374,6 +374,24 @@ func (s *TripStore) SetTripPacking(ctx context.Context, input service.SetTripPac
 	})
 }
 
+func (s *TripStore) SetTripPacked(ctx context.Context, input service.SetTripPackedInput) (service.Trip, error) {
+	return s.mutateTrip(ctx, tripMutation{
+		owner: input.Owner, id: input.TripID,
+		apply: func(q *db.Queries, _ db.Trip) error {
+			count, err := q.SetTripItemPacked(ctx, db.SetTripItemPackedParams{
+				TripID: input.TripID, ItemID: input.ItemID, UserID: input.Owner, Packed: input.Packed,
+			})
+			if err != nil {
+				return err
+			}
+			if count == 0 {
+				return service.ErrTripConflict
+			}
+			return nil
+		},
+	})
+}
+
 type tripMutation struct {
 	owner, id uuid.UUID
 	version   *int64

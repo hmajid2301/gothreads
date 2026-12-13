@@ -119,6 +119,11 @@ type SetTripPackingInput struct {
 	Worn, Packed          bool
 }
 
+type SetTripPackedInput struct {
+	Owner, TripID, ItemID uuid.UUID
+	Packed                bool
+}
+
 type TripStore interface {
 	CreateTrip(context.Context, uuid.UUID, TripSettings) (Trip, error)
 	ListTrips(context.Context, uuid.UUID) ([]Trip, error)
@@ -129,6 +134,7 @@ type TripStore interface {
 	MoveTripLook(context.Context, MoveTripLookInput) (Trip, error)
 	SetTripExtra(context.Context, SetTripExtraInput) (Trip, error)
 	SetTripPacking(context.Context, SetTripPackingInput) (Trip, error)
+	SetTripPacked(context.Context, SetTripPackedInput) (Trip, error)
 	GetTripDraftJob(ctx context.Context, owner, jobID uuid.UUID) (JobSnapshot, error)
 	SetTripDraftQueued(ctx context.Context, owner, jobID uuid.UUID, riverJobID int64) error
 	ListTripDraftWardrobe(ctx context.Context, owner uuid.UUID) ([]Item, error)
@@ -202,6 +208,10 @@ func (s *TripService) SetExtra(ctx context.Context, owner, tripID uuid.UUID, ver
 
 func (s *TripService) SetPacking(ctx context.Context, owner, tripID, itemID uuid.UUID, worn, packed bool) (Trip, error) {
 	return s.store.SetTripPacking(ctx, SetTripPackingInput{Owner: owner, TripID: tripID, ItemID: itemID, Worn: worn, Packed: packed && !worn})
+}
+
+func (s *TripService) SetPacked(ctx context.Context, input SetTripPackedInput) (Trip, error) {
+	return s.store.SetTripPacked(ctx, input)
 }
 
 func (s *TripService) Delete(ctx context.Context, owner, tripID uuid.UUID) error {

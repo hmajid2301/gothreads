@@ -9,10 +9,14 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ OutfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []string) {
+templ OutfitBuilder(input OutfitBuilderInput) {
+	@outfitBuilder(input.Items, input.Outfit, input.Suggestions, input.HideAccessories)
+}
+
+templ outfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []string, hideAccessories bool) {
 	@layouts.Base(builderTitle(outfit), "outfits") {
 		<form
-			x-data={ builderXData(outfit) }
+			x-data={ builderXData(outfit, hideAccessories) }
 			if outfit == nil {
 				hx-post="/outfits"
 			} else {
@@ -70,7 +74,7 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []
 							<button type="button" @click="view = 'lay'" :aria-pressed="(view === 'lay').toString()" class="text-muted aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">Flat lay</button>
 							<button type="button" @click="view = 'order'" :aria-pressed="(view === 'order').toString()" class="text-muted aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">Order</button>
 						</div>
-						@builderFlatLay(builderSlots(items))
+						@builderFlatLay(builderSlots(items, outfit))
 						<ol id="selected-items-list" x-show="view === 'order'" x-cloak class="flex flex-col gap-1.5" aria-live="polite" aria-label="Selected items">
 							<template x-for="(item, i) in selectedItems" :key="item.id">
 								<li
@@ -181,12 +185,35 @@ templ OutfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []
 						autocomplete="off"
 						class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 					/>
-					<div class="scrollbar-hide flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter by category">
-						@builderCategoryTab("", "All")
-						for _, c := range builderCategories(items) {
-							@builderCategoryTab(c, c)
+					<div class="flex items-center gap-2">
+						<div class="scrollbar-hide flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter by category">
+							@builderCategoryTab("", "All")
+							for _, c := range builderCategories(items) {
+								@builderCategoryTab(c, c)
+							}
+							if hasOutdoorLayer(items) {
+								@builderCategoryTab(outdoorFilter, "Outdoor layer")
+							}
+						</div>
+						if hasCategory(items, "Accessories") {
+							<button
+								type="button"
+								hx-put="/settings/builder"
+								hx-trigger="hide-accessories-changed"
+								hx-swap="none"
+								hx-ext="json-enc"
+								hx-params="hide_accessories"
+								:hx-vals="JSON.stringify({ hide_accessories: String(hideAccessories) })"
+								@click="hideAccessories = !hideAccessories; $nextTick(() => $dispatch('hide-accessories-changed'))"
+								:aria-pressed="hideAccessories.toString()"
+								aria-pressed={ fmt.Sprintf("%t", hideAccessories) }
+								class="text-muted border-border aria-pressed:bg-secondary aria-pressed:text-ink shrink-0 cursor-pointer rounded-full border-2 px-3 py-1 pb-1 text-xs font-semibold whitespace-nowrap"
+							>Hide accessories</button>
 						}
 					</div>
+					if hasOutdoorLayer(items) || hasCategory(items, "Accessories") {
+						<p x-show="category === '' && query === ''" x-cloak class="text-muted text-xs">Some items are hidden — use a chip or search</p>
+					}
 				</div>
 				<div id="builder-items" x-ref="wardrobe" role="group" aria-label="Wardrobe items" class="grid scroll-mt-40 grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-tiles">
 					for _, item := range items {
@@ -230,11 +257,21 @@ templ builderFlatLay(slots builderSlotRows) {
 				@builderSlot(c)
 			</div>
 		}
+		if slots.Outdoor {
+			<div class="border-border-soft flex flex-col items-center gap-2 border-l-2 border-dashed pt-1 pl-4" data-side="Outdoor layer">
+				<p class="text-muted text-2xs font-semibold tracking-wider uppercase">Outdoor layer</p>
+				@labeledBuilderSlot(outdoorFilter, "Outdoor")
+			</div>
+		}
 		<p x-show="overLay" x-cloak class="text-ink bg-primary border-border pointer-events-none absolute bottom-2 rounded-full border-2 px-3 py-0.5 text-xs font-semibold">Drop to add</p>
 	</div>
 }
 
 templ builderSlot(category string) {
+	@labeledBuilderSlot(category, category)
+}
+
+templ labeledBuilderSlot(category, label string) {
 	<div class="flex items-center justify-center gap-1" x-data={ fmt.Sprintf("{ slot: '%s' }", category) }>
 		<template x-for="(item, k) in inCat(slot)" :key="'lay-' + item.id">
 			<div class="group relative" :class="k % 2 ? 'rotate-2' : '-rotate-2'">
@@ -255,12 +292,12 @@ templ builderSlot(category string) {
 		<button
 			type="button"
 			@click="pick(slot)"
-			aria-label={ fmt.Sprintf("Pick %s", category) }
+			aria-label={ fmt.Sprintf("Pick %s", label) }
 			:class="[inCat(slot).length ? 'size-6 border-transparent text-sm' : tileClass(slot) + ' border-dashed text-2xs', category === slot ? 'border-primary text-text bg-card' : 'border-border-soft text-muted']"
 			class="hover:border-border hover:text-text flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 leading-tight font-semibold"
 		>
 			<span aria-hidden="true">+</span>
-			<span x-show="!inCat(slot).length">{ category }</span>
+			<span x-show="!inCat(slot).length">{ label }</span>
 		</button>
 	</div>
 }
@@ -277,6 +314,7 @@ templ builderItemCard(item service.Item) {
 		data-image-url={ components.Thumb(item.ImageURL) }
 		data-layer={ fmt.Sprintf("%d", service.FlatLayLayer(item)) }
 		data-search={ builderSearchText(item) }
+		data-outdoor={ fmt.Sprintf("%t", service.IsOutdoorLayer(item)) }
 		x-show="matches($el)"
 		@click="toggleItem($el.dataset)"
 		:aria-pressed={ fmt.Sprintf("isSelected('%s').toString()", item.ID.String()) }

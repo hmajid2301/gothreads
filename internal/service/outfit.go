@@ -500,7 +500,10 @@ func DefaultOutfitName(items []Item) string {
 		}
 		return len(NameCategoryOrder)
 	}
-	sorted := slices.Clone(items)
+	sorted := slices.DeleteFunc(slices.Clone(items), IsOutdoorLayer)
+	if len(sorted) == 0 {
+		sorted = slices.Clone(items)
+	}
 	slices.SortStableFunc(sorted, func(a, b Item) int { return cmp.Compare(rank(a), rank(b)) })
 
 	names := make([]string, 0, 2)

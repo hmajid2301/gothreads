@@ -41,7 +41,7 @@ func TestUnitOutfitBuilderNameButton(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitBuilder(nil, tt.outfit, nil))
+			html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Outfit: tt.outfit}))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -63,12 +63,12 @@ func TestUnitOutfitBuilderNamePrefill(t *testing.T) {
 	}{
 		{
 			name: "new outfit prefills until the name is edited",
-			page: pages.OutfitBuilder(nil, nil, nil),
+			page: pages.OutfitBuilder(pages.OutfitBuilderInput{}),
 			want: append([]string{"nameEdited: false", order, "defaultName()"}, prefill...),
 		},
 		{
 			name:    "editing never overwrites the saved name",
-			page:    pages.OutfitBuilder(nil, &service.Outfit{Name: "Office Fit"}, nil),
+			page:    pages.OutfitBuilder(pages.OutfitBuilderInput{Outfit: &service.Outfit{Name: "Office Fit"}}),
 			want:    append([]string{"nameEdited: true", `value="Office Fit"`}, prefill...),
 			notWant: []string{"nameEdited: false"},
 		},
@@ -132,7 +132,7 @@ func TestUnitOutfitBuilderTags(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitBuilder(nil, tt.outfit, suggestions))
+			html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Outfit: tt.outfit, Suggestions: suggestions}))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -206,7 +206,71 @@ func TestUnitOutfitBuilderLayout(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitBuilder(tt.items, tt.outfit, nil))
+			html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: tt.items, Outfit: tt.outfit}))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+			for _, re := range tt.match {
+				assert.Regexp(t, re, html)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitBuilderOutdoorLayers(t *testing.T) {
+	t.Parallel()
+
+	yes := true
+	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Parka", Category: "Outerwear", OutdoorLayer: &yes}
+	scarf := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Scarf", Category: "Accessories", AccessoryType: "Scarf"}
+	watch := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Watch", Category: "Accessories", AccessoryType: "Watch"}
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}
+
+	tests := []struct {
+		name    string
+		input   pages.OutfitBuilderInput
+		want    []string
+		notWant []string
+		match   []*regexp.Regexp
+	}{
+		{
+			name:  "tiles carry the effective outdoor value",
+			input: pages.OutfitBuilderInput{Items: []service.Item{coat, scarf, watch, tee}, HideAccessories: true},
+			match: []*regexp.Regexp{
+				regexp.MustCompile(`data-name="Parka"[^>]*data-outdoor="true"`),
+				regexp.MustCompile(`data-name="Scarf"[^>]*data-outdoor="true"`),
+				regexp.MustCompile(`data-name="Watch"[^>]*data-outdoor="false"`),
+			},
+			want: []string{
+				`category = &#39;__outdoor&#39;`, ">Outdoor layer</button>",
+				"hideAccessories: true", "Hide accessories", `hx-put="/settings/builder"`, `hx-trigger="hide-accessories-changed"`, `hx-params="hide_accessories"`,
+				"Some items are hidden — use a chip or search",
+				`data-side="Outdoor layer"`,
+				"el.dataset.outdoor === &#39;true&#39;",
+				"el.dataset.outdoor !== &#39;true&#39; &amp;&amp; !(this.hideAccessories &amp;&amp; el.dataset.category === &#39;Accessories&#39;)",
+			},
+		},
+		{
+			name:    "no outdoor items means no outdoor chip or column",
+			input:   pages.OutfitBuilderInput{Items: []service.Item{tee, watch}},
+			want:    []string{"hideAccessories: false"},
+			notWant: []string{">Outdoor layer</button>", `data-side="Outdoor layer"`},
+		},
+		{
+			name:  "editing keeps a selected outdoor coat",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}, Outfit: &service.Outfit{Name: "Winter", Items: []service.Item{tee, coat}}},
+			want:  []string{`&#34;outdoor&#34;:true`, `data-side="Outdoor layer"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitBuilder(tt.input))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -239,7 +303,7 @@ func TestUnitOutfitBuilderMobileBar(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitBuilder(builderItems("Tops"), tt.outfit, nil))
+			html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops"), Outfit: tt.outfit}))
 			assert.Regexp(t, bar, html)
 			assert.Regexp(t, inline, html)
 			assert.Contains(t, html, tt.want)
@@ -272,7 +336,7 @@ func TestUnitOutfitBuilderAIReasons(t *testing.T) {
 		},
 		{
 			name: "builder shows reasons in the order list and under the lay",
-			page: pages.OutfitBuilder(builderItems("Tops"), nil, nil),
+			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
 			want: []string{
 				`<p x-show="item.reason" x-cloak class="text-muted text-xs" x-text="item.reason"></p>`,
 				`x-show="view === 'lay' && selectedItems.some(i => i.reason)"`,

@@ -39,10 +39,32 @@ type OutfitService interface {
 	DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) error
 }
 
+type BuilderPrefs interface {
+	GetSettings(ctx context.Context) (service.Settings, error)
+}
+
 type OutfitHandler struct {
 	logger   *slog.Logger
 	service  OutfitService
+	prefs    BuilderPrefs
 	validate *validator.Validate
+}
+
+func (h *OutfitHandler) WithPrefs(prefs BuilderPrefs) *OutfitHandler {
+	h.prefs = prefs
+	return h
+}
+
+func (h *OutfitHandler) hideAccessories(ctx context.Context) bool {
+	if h.prefs == nil {
+		return true
+	}
+	settings, err := h.prefs.GetSettings(ctx)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to load builder preferences", slog.Any("error", err))
+		return true
+	}
+	return settings.BuilderHideAccessories
 }
 
 func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler {
@@ -84,7 +106,7 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	templ.Handler(pages.OutfitBuilder(items, nil, h.tagSuggestions(ctx))).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{Items: items, Suggestions: h.tagSuggestions(ctx), HideAccessories: h.hideAccessories(ctx)})).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +136,7 @@ func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.OutfitBuilder(items, &outfit, h.tagSuggestions(ctx))).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{Items: items, Outfit: &outfit, Suggestions: h.tagSuggestions(ctx), HideAccessories: h.hideAccessories(ctx)})).ServeHTTP(w, r)
 }
 
 type createOutfitRequest struct {

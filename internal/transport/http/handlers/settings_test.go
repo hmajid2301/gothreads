@@ -242,11 +242,12 @@ func TestUnitSettingsHandler_SetBuilderPrefs(t *testing.T) {
 		saveErr    error
 		wantStatus int
 	}{
-		{name: "shows accessories", body: `{"hide_accessories":false}`, saves: &show, wantStatus: http.StatusNoContent},
-		{name: "hides accessories", body: `{"hide_accessories":true}`, saves: &hide, wantStatus: http.StatusNoContent},
+		{name: "shows accessories", body: `{"hide_accessories":"false"}`, saves: &show, wantStatus: http.StatusNoContent},
+		{name: "hides accessories", body: `{"hide_accessories":"true"}`, saves: &hide, wantStatus: http.StatusNoContent},
 		{name: "missing field", body: `{}`, wantStatus: http.StatusBadRequest},
+		{name: "not a boolean", body: `{"hide_accessories":"maybe"}`, wantStatus: http.StatusBadRequest},
 		{name: "invalid json", body: `nope`, wantStatus: http.StatusBadRequest},
-		{name: "store error", body: `{"hide_accessories":true}`, saves: &hide, saveErr: assert.AnError, wantStatus: http.StatusInternalServerError},
+		{name: "store error", body: `{"hide_accessories":"true"}`, saves: &hide, saveErr: assert.AnError, wantStatus: http.StatusInternalServerError},
 	}
 
 	for _, tt := range tests {

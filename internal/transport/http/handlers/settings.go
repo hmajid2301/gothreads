@@ -272,7 +272,7 @@ func parseThreshold(raw string, minimum int) (int, bool) {
 }
 
 type setBuilderPrefsRequest struct {
-	HideAccessories *bool `json:"hide_accessories" validate:"required"`
+	HideAccessories string `json:"hide_accessories" validate:"required,oneof=true false"`
 }
 
 func (h *SettingsHandler) SetBuilderPrefs(w http.ResponseWriter, r *http.Request) {
@@ -294,7 +294,7 @@ func (h *SettingsHandler) SetBuilderPrefs(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := h.settings.SetBuilderHideAccessories(ctx, user.UserID, *req.HideAccessories); err != nil {
+	if err := h.settings.SetBuilderHideAccessories(ctx, user.UserID, req.HideAccessories == "true"); err != nil {
 		h.logger.ErrorContext(ctx, "failed to set builder preference", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save preference")
 		return

@@ -23,6 +23,9 @@ func TestUnitDefaultOutfitName(t *testing.T) {
 	jeans := service.Item{Name: "Jeans", Category: "Bottoms"}
 	hat := service.Item{Name: "Beanie", Category: "Accessories"}
 	scarf := service.Item{Name: "Scarf", Category: "Accessories"}
+	yes := true
+	parka := service.Item{Name: "Parka", Category: "Outerwear", OutdoorLayer: &yes}
+	wool := service.Item{Name: "Wool Scarf", Category: "Accessories", AccessoryType: "Scarf"}
 
 	tests := []struct {
 		name  string
@@ -33,6 +36,8 @@ func TestUnitDefaultOutfitName(t *testing.T) {
 		{name: "one item", items: []service.Item{jeans}, want: "Jeans"},
 		{name: "outerwear before tops", items: []service.Item{jeans, tee, coat}, want: "Rain Coat + White Tee"},
 		{name: "accessories only keep their order", items: []service.Item{hat, scarf}, want: "Beanie + Scarf"},
+		{name: "outdoor layers go after the outfit", items: []service.Item{parka, jeans, tee}, want: "White Tee + Jeans"},
+		{name: "only outdoor layers still name", items: []service.Item{parka, wool}, want: "Parka + Wool Scarf"},
 		{name: "unknown category goes last", items: []service.Item{{Name: "Thing", Category: "Other"}, hat}, want: "Beanie + Thing"},
 	}
 

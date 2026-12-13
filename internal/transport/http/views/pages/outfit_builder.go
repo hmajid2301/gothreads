@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"gothreads/internal/service"
@@ -16,12 +17,22 @@ type builderItem struct {
 	Category string `json:"category"`
 	ImageURL string `json:"imageUrl"`
 	Layer    int    `json:"layer"`
+	Outdoor  bool   `json:"outdoor"`
 }
+
+type OutfitBuilderInput struct {
+	Items           []service.Item
+	Outfit          *service.Outfit
+	Suggestions     []string
+	HideAccessories bool
+}
+
+const outdoorFilter = "__outdoor"
 
 func selectedBuilderItems(items []service.Item) []builderItem {
 	out := make([]builderItem, len(items))
 	for i, item := range items {
-		out[i] = builderItem{ID: item.ID.String(), Name: item.Name, Category: item.Category, ImageURL: components.Thumb(item.ImageURL), Layer: service.FlatLayLayer(item)}
+		out[i] = builderItem{ID: item.ID.String(), Name: item.Name, Category: item.Category, ImageURL: components.Thumb(item.ImageURL), Layer: service.FlatLayLayer(item), Outdoor: service.IsOutdoorLayer(item)}
 	}
 	return out
 }
@@ -109,18 +120,28 @@ func builderCategories(items []service.Item) []string {
 }
 
 type builderSlotRows struct {
-	Body [][]string
-	Side []string
+	Body    [][]string
+	Side    []string
+	Outdoor bool
+}
+
+func hasOutdoorLayer(items []service.Item) bool {
+	return slices.ContainsFunc(items, service.IsOutdoorLayer)
+}
+
+func hasCategory(items []service.Item, category string) bool {
+	return slices.ContainsFunc(items, func(item service.Item) bool { return item.Category == category })
 }
 
 var builderBodyRows = [][]string{{"Outerwear", "Tops", "Dresses"}, {"Bottoms"}, {"Shoes"}}
 
-func builderSlots(items []service.Item) builderSlotRows {
+func builderSlots(items []service.Item, outfit *service.Outfit) builderSlotRows {
 	present := map[string]bool{}
 	for _, item := range items {
 		present[item.Category] = true
 	}
 	var rows builderSlotRows
+	rows.Outdoor = hasOutdoorLayer(items) || outfit != nil && hasOutdoorLayer(outfit.Items)
 	for _, row := range builderBodyRows {
 		var kept []string
 		for _, c := range row {
@@ -138,20 +159,21 @@ func builderSlots(items []service.Item) builderSlotRows {
 	return rows
 }
 
-const builderState = `selectedItems: [], aiLoading: false, ratingLoading: false, naming: false, dragIndex: null, dragItem: null, overLay: false, view: 'lay', query: '', category: '', matches(el) { const q = this.query.trim().toLowerCase(); return (this.category === '' || el.dataset.category === this.category) && (q === '' || q.split(/\s+/).every(t => el.dataset.search.includes(t))) }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, inCat(c) { return this.selectedItems.filter(i => i.category === c) }, tileClass(c) { return { Outerwear: 'size-tile-xl', Tops: 'size-tile-lg', Dresses: 'size-tile-lg', Bottoms: 'size-tile-lg', Shoes: 'size-tile-md' }[c] || 'size-tile-sm' }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer }) { if (this.isSelected(id)) return this.removeItem(id); const item = { id, name, category, imageUrl, layer: Number(layer ?? 99) }; const at = this.selectedItems.findIndex(i => (i.layer ?? 99) > item.layer); at === -1 ? this.selectedItems.push(item) : this.selectedItems.splice(at, 0, item) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items, keepOrder = false) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99) })); if (!keepOrder) this.sortByLayer() }, pick(c) { this.category = c; this.$nextTick(() => this.$refs.wardrobe.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) }, dropOnLay() { if (this.dragItem && !this.isSelected(this.dragItem.id)) this.toggleItem(this.dragItem); this.dragItem = null; this.overLay = false }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null }`
+const builderState = `selectedItems: [], aiLoading: false, ratingLoading: false, naming: false, dragIndex: null, dragItem: null, overLay: false, view: 'lay', query: '', category: '', matches(el) { const q = this.query.trim().toLowerCase(); if (q !== '') return q.split(/\s+/).every(t => el.dataset.search.includes(t)); if (this.category === '__outdoor') return el.dataset.outdoor === 'true'; if (this.category === '') return el.dataset.outdoor !== 'true' && !(this.hideAccessories && el.dataset.category === 'Accessories'); return el.dataset.category === this.category }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, inCat(c) { return this.selectedItems.filter(i => c === '__outdoor' ? i.outdoor : i.category === c && !i.outdoor) }, tileClass(c) { return { Outerwear: 'size-tile-xl', __outdoor: 'size-tile-lg', Tops: 'size-tile-lg', Dresses: 'size-tile-lg', Bottoms: 'size-tile-lg', Shoes: 'size-tile-md' }[c] || 'size-tile-sm' }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer, outdoor }) { if (this.isSelected(id)) return this.removeItem(id); const item = { id, name, category, imageUrl, layer: Number(layer ?? 99), outdoor: outdoor === true || outdoor === 'true' }; const at = this.selectedItems.findIndex(i => (i.layer ?? 99) > item.layer); at === -1 ? this.selectedItems.push(item) : this.selectedItems.splice(at, 0, item) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items, keepOrder = false) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99), outdoor: i.outdoor === true })); if (!keepOrder) this.sortByLayer() }, pick(c) { this.category = c; this.$nextTick(() => this.$refs.wardrobe.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) }, dropOnLay() { if (this.dragItem && !this.isSelected(this.dragItem.id)) this.toggleItem(this.dragItem); this.dragItem = null; this.overLay = false }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null }`
 
 const builderTags = `tags: %s, tagDraft: '', tagError: '', addTag(raw) { const t = String(raw ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean).join(' '); this.tagDraft = ''; if (t === '' || this.tags.includes(t)) return; if ([...t].length > %d) { this.tagError = 'Tags can be at most %d characters'; return } if (this.tags.length >= %d) { this.tagError = 'At most %d tags'; return } this.tagError = ''; this.tags.push(t) }, removeTag(t) { this.tags = this.tags.filter(x => x !== t); this.tagError = '' }`
 
-const builderNaming = `nameEdited: %t, defaultName() { const order = %s; const rank = c => { const i = order.indexOf(c); return i < 0 ? order.length : i }; return [...this.selectedItems].sort((a, b) => rank(a.category) - rank(b.category)).slice(0, 2).map(i => i.name).join(' + ') }`
+const builderNaming = `nameEdited: %t, defaultName() { const order = %s; const rank = c => { const i = order.indexOf(c); return i < 0 ? order.length : i }; const core = this.selectedItems.filter(i => !i.outdoor); return [...(core.length ? core : this.selectedItems)].sort((a, b) => rank(a.category) - rank(b.category)).slice(0, 2).map(i => i.name).join(' + ') }`
 
-func builderXData(outfit *service.Outfit) string {
+func builderXData(outfit *service.Outfit, hideAccessories bool) string {
 	order, _ := json.Marshal(service.NameCategoryOrder)
 	tags := []string{}
 	if outfit != nil && outfit.Tags != nil {
 		tags = outfit.Tags
 	}
 	tagsJSON, _ := json.Marshal(tags)
-	return fmt.Sprintf("{ %s, %s, %s }",
+	return fmt.Sprintf("{ hideAccessories: %t, %s, %s, %s }",
+		hideAccessories,
 		builderState,
 		fmt.Sprintf(builderTags, tagsJSON, service.MaxTagLen, service.MaxTagLen, service.MaxTags, service.MaxTags),
 		fmt.Sprintf(builderNaming, outfit != nil, order),

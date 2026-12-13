@@ -59,7 +59,12 @@ SET river_job_id = $1,
 WHERE id = $2 AND user_id = $3 AND kind = 'trip.suggest';
 
 -- name: ListTripDraftWardrobe :many
-SELECT id, name, category, color FROM items WHERE user_id = $1 ORDER BY id;
+SELECT id, name, category, color FROM items WHERE user_id = $1 AND archived_at IS NULL ORDER BY id;
+
+-- name: LockTripDraftWardrobeItems :many
+SELECT id, (archived_at IS NULL)::boolean AS active FROM items
+WHERE user_id = sqlc.arg(user_id) AND id = ANY(sqlc.arg(item_ids)::uuid[])
+ORDER BY id FOR SHARE;
 
 -- name: LockTripWardrobeItems :many
 SELECT id FROM items

@@ -238,15 +238,22 @@ func (s *TripStore) ApplyTripDraft(ctx context.Context, input service.ApplyTripD
 	return s.mutateTrip(ctx, tripMutation{
 		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,
 		apply: func(q *db.Queries, current db.Trip) error {
-			existing, err := q.ListTripDays(ctx, db.ListTripDaysParams{UserID: input.Owner, TripIds: []uuid.UUID{input.TripID}})
-			if err != nil {
+			plan := []service.Trip{toTrip(current)}
+			if err := loadTripPlans(ctx, q, input.Owner, plan); err != nil {
 				return err
 			}
-			occupied := make(map[time.Time][]uuid.UUID, len(existing))
-			for _, day := range existing {
-				occupied[day.LookDate.Time.UTC()] = day.ItemIds
+			if !input.Plan.Equal(plan[0].DraftPlan()) {
+				return service.ErrTripConflict
 			}
-			var affected, incoming []uuid.UUID
+			occupied := make(map[time.Time]bool, len(plan[0].Days))
+			for _, day := range plan[0].Days {
+				occupied[day.Date] = true
+			}
+			mustBeActive := make(map[uuid.UUID]bool)
+			for _, piece := range plan[0].Pieces {
+				mustBeActive[piece.Item.ID] = false
+			}
+			var incoming []uuid.UUID
 			var changes []service.TripDay
 			seen := make(map[time.Time]bool, len(input.Days))
 			for _, day := range input.Days {
@@ -254,19 +261,31 @@ func (s *TripStore) ApplyTripDraft(ctx context.Context, input service.ApplyTripD
 					return service.ErrTripConflict
 				}
 				seen[day.Date] = true
-				affected = append(affected, day.ItemIDs...)
-				if len(occupied[day.Date]) > 0 && !input.ReplaceOccupied {
+				for _, id := range day.ItemIDs {
+					mustBeActive[id] = true
+				}
+				if occupied[day.Date] && !input.ReplaceOccupied {
 					continue
 				}
-				affected = append(affected, occupied[day.Date]...)
 				incoming = append(incoming, day.ItemIDs...)
 				changes = append(changes, day)
 			}
-			if _, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: input.Owner, ItemIds: affected}); err != nil {
-				if errors.Is(err, service.ErrNotFound) {
+			ids := make([]uuid.UUID, 0, len(mustBeActive))
+			for id := range mustBeActive {
+				ids = append(ids, id)
+			}
+			// Lock wardrobe rows before trip child writes: deletes cascade and archiving updates non-key columns.
+			locked, err := q.LockTripDraftWardrobeItems(ctx, db.LockTripDraftWardrobeItemsParams{UserID: input.Owner, ItemIds: ids})
+			if err != nil {
+				return err
+			}
+			if len(locked) != len(ids) {
+				return service.ErrTripConflict
+			}
+			for _, item := range locked {
+				if mustBeActive[item.ID] && !item.Active {
 					return service.ErrTripConflict
 				}
-				return err
 			}
 			if len(changes) == 0 {
 				return service.ErrNoTripDraftChanges

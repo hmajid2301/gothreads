@@ -165,6 +165,94 @@ func TestIntegrationTripDraftLifecycle(t *testing.T) {
 	require.ErrorIs(t, err, service.ErrNotFound)
 }
 
+func TestIntegrationTripDraftWardrobeChanges(t *testing.T) {
+	for _, scenario := range []string{"deleted last look item", "deleted one of two look items", "deleted extra", "already archived", "archived after preview"} {
+		t.Run(scenario, func(t *testing.T) {
+			pool := gothreadstest.NewDB(t)
+			owner := createProcessorUser(t, pool)
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+			queries := db.New(pool)
+			items := store.NewItemStore(queries)
+			makeItem := func(name string) uuid.UUID {
+				item, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: name, Category: "Shoes"})
+				require.NoError(t, err)
+				return item.ID
+			}
+			manual, extra, proposed, alternative := makeItem("Manual"), makeItem("Extra"), makeItem("Proposed"), makeItem("Alternative")
+			first := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
+			second := first.AddDate(0, 0, 1)
+			var candidates []string
+			suggest := tripSuggestionFunc(func(_ context.Context, input ai.SuggestTripInput) (ai.TripSuggestion, error) {
+				for _, item := range input.Wardrobe {
+					candidates = append(candidates, item.ID)
+				}
+				return ai.TripSuggestion{Days: []ai.TripSuggestionDay{
+					{Date: first.Format(time.DateOnly), ItemIDs: []string{proposed.String()}},
+					{Date: second.Format(time.DateOnly), ItemIDs: []string{alternative.String()}},
+				}}, nil
+			})
+			queueStore, err := queue.New(pool)
+			require.NoError(t, err)
+			svc := service.NewTripService(store.NewTripStore(pool)).WithDrafts(store.NewItemUploadStore(queries), processors.NewJobEnqueuer(queueStore), suggest)
+			trip, err := svc.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: first, Return: second, Bag: service.TripBagPersonalItem})
+			require.NoError(t, err)
+			look := []uuid.UUID{manual}
+			if scenario == "deleted one of two look items" {
+				look = append(look, alternative)
+			}
+			trip, err = svc.SetLook(ctx, owner, trip.ID, trip.PlanVersion, first, "Manual", look)
+			require.NoError(t, err)
+			trip, err = svc.SetExtra(ctx, owner, trip.ID, trip.PlanVersion, extra, true)
+			require.NoError(t, err)
+			if scenario == "already archived" {
+				for _, id := range []uuid.UUID{manual, extra, proposed} {
+					_, err := items.SetItemArchived(ctx, id, true)
+					require.NoError(t, err)
+				}
+			}
+			job, err := svc.EnqueueDraft(ctx, owner, trip.ID)
+			require.NoError(t, err)
+			processor := &processors.TripSuggest{Svc: svc}
+			require.NoError(t, processor.Process(ctx, mustJSON(t, jobpayloads.TripSuggestJob{JobID: job})))
+			preview, err := svc.GetDraft(ctx, owner, trip.ID, job, false)
+			require.NoError(t, err)
+			require.Len(t, preview.Changes, 1)
+			require.Equal(t, second, preview.Changes[0].Date)
+
+			switch scenario {
+			case "already archived":
+				require.Equal(t, []string{alternative.String()}, candidates)
+				require.Len(t, preview.Days, 1)
+				require.Equal(t, 3, preview.Packing.Shoes)
+				applied, err := svc.ApplyDraft(ctx, owner, trip.ID, job, false)
+				require.NoError(t, err)
+				require.Equal(t, trip.Days[0], applied.Days[0])
+				require.Len(t, applied.Days, 2)
+				require.Equal(t, 3, service.BuildPacking(applied).Shoes)
+				return
+			case "archived after preview":
+				// Validate even a proposed item on a date fill-empty would skip.
+				_, err := items.SetItemArchived(ctx, proposed, true)
+				require.NoError(t, err)
+			case "deleted extra":
+				require.NoError(t, items.DeleteItem(ctx, extra))
+			default:
+				require.NoError(t, items.DeleteItem(ctx, manual))
+			}
+			beforeApply, err := svc.Get(ctx, owner, trip.ID)
+			require.NoError(t, err)
+			require.Equal(t, trip.PlanVersion, beforeApply.PlanVersion)
+			_, err = svc.ApplyDraft(ctx, owner, trip.ID, job, false)
+			require.ErrorIs(t, err, service.ErrTripConflict)
+			_, err = svc.GetDraft(ctx, owner, trip.ID, job, false)
+			require.ErrorIs(t, err, service.ErrTripConflict)
+			afterApply, err := svc.Get(ctx, owner, trip.ID)
+			require.NoError(t, err)
+			require.Equal(t, beforeApply, afterApply)
+		})
+	}
+}
+
 type tripSuggestionFunc func(context.Context, ai.SuggestTripInput) (ai.TripSuggestion, error)
 
 func (f tripSuggestionFunc) SuggestTrip(ctx context.Context, input ai.SuggestTripInput) (ai.TripSuggestion, error) {

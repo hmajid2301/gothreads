@@ -300,7 +300,7 @@ func (q *Queries) ListTripDays(ctx context.Context, arg ListTripDaysParams) ([]L
 }
 
 const listTripDraftWardrobe = `-- name: ListTripDraftWardrobe :many
-SELECT id, name, category, color FROM items WHERE user_id = $1 ORDER BY id
+SELECT id, name, category, color FROM items WHERE user_id = $1 AND archived_at IS NULL ORDER BY id
 `
 
 type ListTripDraftWardrobeRow struct {
@@ -469,6 +469,42 @@ func (q *Queries) LockTrip(ctx context.Context, arg LockTripParams) (Trip, error
 		&i.PlanVersion,
 	)
 	return i, err
+}
+
+const lockTripDraftWardrobeItems = `-- name: LockTripDraftWardrobeItems :many
+SELECT id, (archived_at IS NULL)::boolean AS active FROM items
+WHERE user_id = $1 AND id = ANY($2::uuid[])
+ORDER BY id FOR SHARE
+`
+
+type LockTripDraftWardrobeItemsParams struct {
+	UserID  uuid.UUID   `json:"user_id"`
+	ItemIds []uuid.UUID `json:"item_ids"`
+}
+
+type LockTripDraftWardrobeItemsRow struct {
+	ID     uuid.UUID `json:"id"`
+	Active bool      `json:"active"`
+}
+
+func (q *Queries) LockTripDraftWardrobeItems(ctx context.Context, arg LockTripDraftWardrobeItemsParams) ([]LockTripDraftWardrobeItemsRow, error) {
+	rows, err := q.db.Query(ctx, lockTripDraftWardrobeItems, arg.UserID, arg.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockTripDraftWardrobeItemsRow
+	for rows.Next() {
+		var i LockTripDraftWardrobeItemsRow
+		if err := rows.Scan(&i.ID, &i.Active); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockTripWardrobeItems = `-- name: LockTripWardrobeItems :many

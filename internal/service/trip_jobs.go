@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -36,8 +37,30 @@ type EnqueueTripSuggestInput struct{ UserID, JobID uuid.UUID }
 
 type ApplyTripDraftInput struct {
 	TripPlanEdit
+	Plan            TripDraftPlan
 	Days            []TripDay
 	ReplaceOccupied bool
+}
+
+type TripDraftPlan struct {
+	Days   []TripDay              `json:"days"`
+	Extras map[uuid.UUID]struct{} `json:"extras"`
+}
+
+func (trip Trip) DraftPlan() TripDraftPlan {
+	plan := TripDraftPlan{Days: trip.Days, Extras: make(map[uuid.UUID]struct{})}
+	for _, piece := range trip.Pieces {
+		if piece.Extra {
+			plan.Extras[piece.Item.ID] = struct{}{}
+		}
+	}
+	return plan
+}
+
+func (plan TripDraftPlan) Equal(other TripDraftPlan) bool {
+	return maps.Equal(plan.Extras, other.Extras) && slices.EqualFunc(plan.Days, other.Days, func(a, b TripDay) bool {
+		return a.Date.Equal(b.Date) && a.Title == b.Title && slices.Equal(a.ItemIDs, b.ItemIDs)
+	})
 }
 
 type TripDraftPreview struct {
@@ -118,8 +141,13 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 	if err != nil {
 		return ErrTripDraftFailed
 	}
-	if _, err := s.tripAtDraftVersion(ctx, owner, state); err != nil {
+	plan := trip.DraftPlan()
+	live, err := s.tripAtDraftVersion(ctx, owner, state)
+	if err != nil {
 		return err
+	}
+	if !plan.Equal(live.DraftPlan()) {
+		return ErrTripConflict
 	}
 	current, err := s.store.ListTripDraftWardrobe(ctx, owner)
 	if err != nil {
@@ -131,7 +159,7 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 	if len(days) == 0 {
 		return ErrTripDraftFailed
 	}
-	result, err := json.Marshal(tripDraftResult{Days: days, Notes: shortTripDraftText(suggestion.Notes, 280)})
+	result, err := json.Marshal(tripDraftResult{Plan: &plan, Days: days, Notes: shortTripDraftText(suggestion.Notes, 280)})
 	if err != nil {
 		return ErrTripDraftFailed
 	}
@@ -150,8 +178,9 @@ func (s *TripService) tripAtDraftVersion(ctx context.Context, owner uuid.UUID, s
 }
 
 type tripDraftResult struct {
-	Days  []TripDay `json:"days"`
-	Notes string    `json:"notes,omitempty"`
+	Plan  *TripDraftPlan `json:"plan"`
+	Days  []TripDay      `json:"days"`
+	Notes string         `json:"notes,omitempty"`
 }
 
 func (s *TripService) loadTripDraft(ctx context.Context, owner, tripID, jobID uuid.UUID) (Trip, JobSnapshot, error) {
@@ -178,6 +207,9 @@ func (s *TripService) GetDraft(ctx context.Context, owner, tripID, jobID uuid.UU
 	result, err := readTripDraftResult(job)
 	if err != nil {
 		return TripDraftPreview{}, err
+	}
+	if !result.Plan.Equal(trip.DraftPlan()) {
+		return TripDraftPreview{}, ErrTripConflict
 	}
 	wardrobe, err := s.store.ListTripDraftWardrobe(ctx, owner)
 	if err != nil {
@@ -206,7 +238,8 @@ func (s *TripService) ApplyDraft(ctx context.Context, owner, tripID, jobID uuid.
 		return Trip{}, err
 	}
 	return s.store.ApplyTripDraft(ctx, ApplyTripDraftInput{
-		TripPlanEdit: TripPlanEdit{Owner: owner, TripID: tripID, ExpectedVersion: trip.PlanVersion}, Days: result.Days, ReplaceOccupied: replaceOccupied,
+		TripPlanEdit: TripPlanEdit{Owner: owner, TripID: tripID, ExpectedVersion: trip.PlanVersion},
+		Plan:         *result.Plan, Days: result.Days, ReplaceOccupied: replaceOccupied,
 	})
 }
 
@@ -217,6 +250,9 @@ func readTripDraftResult(job JobSnapshot) (tripDraftResult, error) {
 	var result tripDraftResult
 	if json.Unmarshal(job.Result, &result) != nil || len(result.Days) == 0 {
 		return tripDraftResult{}, ErrTripDraftFailed
+	}
+	if result.Plan == nil {
+		return tripDraftResult{}, ErrTripConflict
 	}
 	return result, nil
 }

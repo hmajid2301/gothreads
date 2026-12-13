@@ -10,10 +10,18 @@ SELECT * FROM trips WHERE user_id = $1 ORDER BY depart_on DESC, id;
 SELECT * FROM trips WHERE id = $1 AND user_id = $2;
 
 -- name: LockTrip :one
-SELECT * FROM trips WHERE id = $1 AND user_id = $2 FOR UPDATE;
+-- Account deletion locks the owner before cascading through wardrobe items and trips.
+WITH owner AS MATERIALIZED (
+    SELECT u.id FROM users u WHERE u.id = sqlc.arg(user_id) AND u.id = app_current_user_id() FOR KEY SHARE
+)
+SELECT t.* FROM trips t JOIN owner ON t.user_id = owner.id
+WHERE t.id = sqlc.arg(id) FOR UPDATE OF t;
 
 -- name: DeleteTrip :execrows
-DELETE FROM trips WHERE id = $1 AND user_id = $2;
+WITH owner AS MATERIALIZED (
+    SELECT u.id FROM users u WHERE u.id = sqlc.arg(user_id) AND u.id = app_current_user_id() FOR KEY SHARE
+)
+DELETE FROM trips t USING owner WHERE t.id = sqlc.arg(id) AND t.user_id = owner.id;
 
 -- name: UpdateTripSettings :one
 UPDATE trips

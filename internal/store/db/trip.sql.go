@@ -127,7 +127,10 @@ func (q *Queries) CreateTrip(ctx context.Context, arg CreateTripParams) (Trip, e
 }
 
 const deleteTrip = `-- name: DeleteTrip :execrows
-DELETE FROM trips WHERE id = $1 AND user_id = $2
+WITH owner AS MATERIALIZED (
+    SELECT u.id FROM users u WHERE u.id = $2 AND u.id = app_current_user_id() FOR KEY SHARE
+)
+DELETE FROM trips t USING owner WHERE t.id = $1 AND t.user_id = owner.id
 `
 
 type DeleteTripParams struct {
@@ -446,7 +449,11 @@ func (q *Queries) ListTrips(ctx context.Context, userID uuid.UUID) ([]Trip, erro
 }
 
 const lockTrip = `-- name: LockTrip :one
-SELECT id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version FROM trips WHERE id = $1 AND user_id = $2 FOR UPDATE
+WITH owner AS MATERIALIZED (
+    SELECT u.id FROM users u WHERE u.id = $2 AND u.id = app_current_user_id() FOR KEY SHARE
+)
+SELECT t.id, t.user_id, t.destination, t.depart_on, t.return_on, t.bag, t.shoe_cap, t.prompt, t.plan_version FROM trips t JOIN owner ON t.user_id = owner.id
+WHERE t.id = $1 FOR UPDATE OF t
 `
 
 type LockTripParams struct {
@@ -454,6 +461,7 @@ type LockTripParams struct {
 	UserID uuid.UUID `json:"user_id"`
 }
 
+// Account deletion locks the owner before cascading through wardrobe items and trips.
 func (q *Queries) LockTrip(ctx context.Context, arg LockTripParams) (Trip, error) {
 	row := q.db.QueryRow(ctx, lockTrip, arg.ID, arg.UserID)
 	var i Trip

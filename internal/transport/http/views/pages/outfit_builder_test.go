@@ -256,7 +256,7 @@ func TestUnitOutfitBuilderOutdoorLayers(t *testing.T) {
 		{
 			name:    "no outdoor items means no outdoor chip or column",
 			input:   pages.OutfitBuilderInput{Items: []service.Item{tee, watch}},
-			want:    []string{"hideAccessories: false"},
+			want:    []string{"hideAccessories: false", `x-show="category === &#39;&#39; &amp;&amp; query === &#39;&#39; &amp;&amp; (false || hideAccessories)"`},
 			notWant: []string{">Outdoor layer</button>", `data-side="Outdoor layer"`},
 		},
 		{

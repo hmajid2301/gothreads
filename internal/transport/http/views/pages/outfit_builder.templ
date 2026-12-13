@@ -212,7 +212,7 @@ templ outfitBuilder(items []service.Item, outfit *service.Outfit, suggestions []
 						}
 					</div>
 					if hasOutdoorLayer(items) || hasCategory(items, "Accessories") {
-						<p x-show="category === '' && query === ''" x-cloak class="text-muted text-xs">Some items are hidden — use a chip or search</p>
+						<p x-show={ fmt.Sprintf("category === '' && query === '' && (%t || hideAccessories)", hasOutdoorLayer(items)) } x-cloak class="text-muted text-xs">Some items are hidden — use a chip or search</p>
 					}
 				</div>
 				<div id="builder-items" x-ref="wardrobe" role="group" aria-label="Wardrobe items" class="grid scroll-mt-40 grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-tiles">

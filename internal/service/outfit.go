@@ -401,6 +401,7 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, tags []string) (ai.Ou
 			Category: item.Category,
 			Color:    item.Color,
 			ImageURL: item.ImageURL,
+			OutdoorLayer: IsOutdoorLayer(item),
 		}
 	}
 

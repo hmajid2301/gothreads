@@ -184,6 +184,52 @@ func TestSuggestOutfit_PromptWeather(t *testing.T) {
 	}
 }
 
+func TestUnitSuggestOutfit_PromptOutdoorLayers(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		item    ItemSummary
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "marks outdoor layers as optional",
+			item: ItemSummary{ID: "1", Name: "Parka", Category: "Outerwear", Color: "Green", OutdoorLayer: true},
+			want: []string{"Parka (Outerwear, Green, image: ) [outdoor layer]", "Items marked [outdoor layer] are optional", "The 3-5 item count excludes outdoor layers"},
+		},
+		{
+			name:    "core items stay unmarked",
+			item:    ItemSummary{ID: "1", Name: "Tee", Category: "Tops", Color: "White"},
+			want:    []string{"Tee (Tops, White, image: )\\n"},
+			notWant: []string{"Tee (Tops, White, image: ) [outdoor layer]"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var prompt string
+			aiClient, _ := newTestAIClient(t, func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				prompt = string(body)
+				encodeChatResponse(t, w, `{"items":[]}`)
+			})
+
+			_, err := aiClient.SuggestOutfit(t.Context(), SuggestOutfitInput{Items: []ItemSummary{tt.item}})
+			require.NoError(t, err)
+			for _, s := range tt.want {
+				assert.Contains(t, prompt, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, prompt, s)
+			}
+		})
+	}
+}
+
 func TestUnitSuggestOutfit_PromptTags(t *testing.T) {
 	t.Parallel()
 

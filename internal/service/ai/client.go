@@ -40,6 +40,7 @@ type ItemSummary struct {
 	Color    string `json:"color"`
 	Brand    string `json:"brand"`
 	ImageURL string `json:"image_url"`
+	OutdoorLayer bool `json:"outdoor_layer,omitempty"`
 }
 
 type StyleMatchResult struct {
@@ -185,7 +186,11 @@ func suggestFor(tags []string) string {
 func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) (OutfitSuggestion, error) {
 	var itemList strings.Builder
 	for _, item := range input.Items {
-		fmt.Fprintf(&itemList, "- ID %s: %s (%s, %s, image: %s)\n", item.ID, item.Name, item.Category, item.Color, item.ImageURL)
+		marker := ""
+		if item.OutdoorLayer {
+			marker = " [outdoor layer]"
+		}
+		fmt.Fprintf(&itemList, "- ID %s: %s (%s, %s, image: %s)%s\n", item.ID, item.Name, item.Category, item.Color, item.ImageURL, marker)
 	}
 
 	weather := ""
@@ -201,6 +206,8 @@ AVAILABLE WARDROBE:
 RULES:
 - Pick 3-5 items total
 - MUST include at least one Top, one Bottom, one pair of Shoes
+- Items marked [outdoor layer] are optional; include one only if the weather is cold or wet
+- The 3-5 item count excludes outdoor layers
 - Copy id, name, category EXACTLY from the list above
 - Every item needs: id, name, category, reason (one sentence)
 - Category must be exactly "Tops" or "Bottoms" or "Shoes" etc — no extra words

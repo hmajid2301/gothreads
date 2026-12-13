@@ -56,7 +56,7 @@ templ WishlistContent(view WishlistView) {
     if len(view.Styles) == 0 {
      @wishlistEmpty("Save a style you’re looking for. You can add candidate links later.")
     }
-    <div class="grid gap-4 sm:grid-cols-2">
+    <div class="grid items-start gap-4 sm:grid-cols-2">
      for _, want := range view.Styles {
       @wantCard(want)
      }
@@ -67,7 +67,7 @@ templ WishlistContent(view WishlistView) {
     if len(view.Products) == 0 {
      @wishlistEmpty("Add a shop link when you find a specific piece you want to remember.")
     }
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+    <div class="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-1">
      for _, want := range view.Products {
       @wantCard(want)
      }

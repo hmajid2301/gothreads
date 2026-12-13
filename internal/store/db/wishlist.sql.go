@@ -183,7 +183,7 @@ func (q *Queries) ListWants(ctx context.Context) ([]Want, error) {
 }
 
 const replaceProductWantLink = `-- name: ReplaceProductWantLink :execrows
-UPDATE want_links SET url = $1, price_minor = NULL, currency = NULL, checked_at = NULL
+UPDATE want_links SET id = gen_random_uuid(), url = $1, price_minor = NULL, currency = NULL, checked_at = NULL
 WHERE want_id = $2 AND url <> $1
 `
 

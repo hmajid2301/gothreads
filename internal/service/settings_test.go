@@ -121,3 +121,34 @@ func TestUnitSettingsService_ClearLocation(t *testing.T) {
 
 	require.NoError(t, service.NewSettingsService(store, mocks.NewMockGeocoder(t)).ClearLocation(t.Context(), userID))
 }
+
+func TestUnitSettingsService_SetBuilderHideAccessories(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		err     error
+		wantErr bool
+	}{
+		{name: "saves"},
+		{name: "store failure", err: assert.AnError, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			store := mocks.NewMockSettingsStore(t)
+			store.EXPECT().SetBuilderHideAccessories(mock.Anything, userID, false).Return(tt.err)
+
+			err := service.NewSettingsService(store, mocks.NewMockGeocoder(t)).SetBuilderHideAccessories(t.Context(), userID, false)
+
+			if tt.wantErr {
+				require.ErrorIs(t, err, assert.AnError)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}

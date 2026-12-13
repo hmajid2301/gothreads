@@ -38,6 +38,7 @@ packages:
     interfaces:
       ItemService:
       OutfitService:
+      BuilderPrefs:
       WearService:
       CalendarService:
       CalendarForecaster:

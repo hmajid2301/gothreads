@@ -108,6 +108,69 @@ func (_c *MockSettingsStore_GetSettings_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// SetBuilderHideAccessories provides a mock function for the type MockSettingsStore
+func (_mock *MockSettingsStore) SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error {
+	ret := _mock.Called(ctx, userID, hide)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetBuilderHideAccessories")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool) error); ok {
+		r0 = returnFunc(ctx, userID, hide)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSettingsStore_SetBuilderHideAccessories_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetBuilderHideAccessories'
+type MockSettingsStore_SetBuilderHideAccessories_Call struct {
+	*mock.Call
+}
+
+// SetBuilderHideAccessories is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - hide bool
+func (_e *MockSettingsStore_Expecter) SetBuilderHideAccessories(ctx any, userID any, hide any) *MockSettingsStore_SetBuilderHideAccessories_Call {
+	return &MockSettingsStore_SetBuilderHideAccessories_Call{Call: _e.mock.On("SetBuilderHideAccessories", ctx, userID, hide)}
+}
+
+func (_c *MockSettingsStore_SetBuilderHideAccessories_Call) Run(run func(ctx context.Context, userID uuid.UUID, hide bool)) *MockSettingsStore_SetBuilderHideAccessories_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 bool
+		if args[2] != nil {
+			arg2 = args[2].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSettingsStore_SetBuilderHideAccessories_Call) Return(err error) *MockSettingsStore_SetBuilderHideAccessories_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSettingsStore_SetBuilderHideAccessories_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, hide bool) error) *MockSettingsStore_SetBuilderHideAccessories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetLaundryThresholds provides a mock function for the type MockSettingsStore
 func (_mock *MockSettingsStore) SetLaundryThresholds(ctx context.Context, thresholds service.LaundryThresholds) error {
 	ret := _mock.Called(ctx, thresholds)

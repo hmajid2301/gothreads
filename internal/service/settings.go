@@ -34,6 +34,7 @@ type Settings struct {
 	Location         *Location
 	AccountEmail string
 	Laundry      LaundryThresholds
+	BuilderHideAccessories bool
 }
 
 func (s Settings) DeleteConfirmPhrase() string {
@@ -47,6 +48,7 @@ type SettingsStore interface {
 	GetSettings(ctx context.Context) (Settings, error)
 	SetLocation(ctx context.Context, userID uuid.UUID, loc *Location) error
 	SetLaundryThresholds(ctx context.Context, thresholds LaundryThresholds) error
+	SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error
 }
 
 type Geocoder interface {
@@ -94,6 +96,13 @@ func (s *SettingsService) ClearLocation(ctx context.Context, userID uuid.UUID) e
 func (s *SettingsService) SetLaundryThresholds(ctx context.Context, thresholds LaundryThresholds) error {
 	if err := s.store.SetLaundryThresholds(ctx, thresholds); err != nil {
 		return fmt.Errorf("failed to set laundry thresholds: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsService) SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error {
+	if err := s.store.SetBuilderHideAccessories(ctx, userID, hide); err != nil {
+		return fmt.Errorf("failed to set builder preference: %w", err)
 	}
 	return nil
 }

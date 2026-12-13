@@ -554,6 +554,22 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 		assert.Equal(t, want, got)
 	})
 
+	t.Run("flags outdoor layers for the suggester", func(t *testing.T) {
+		t.Parallel()
+
+		svc, _, itemLister, suggester, _ := newTestOutfitService(t)
+		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{
+			{ID: uuid.Must(uuid.NewV7()), Name: "Scarf", Category: "Accessories", AccessoryType: "Scarf"},
+			{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"},
+		}, nil)
+		suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
+			return len(in.Items) == 2 && in.Items[0].OutdoorLayer && !in.Items[1].OutdoorLayer
+		})).Return(ai.OutfitSuggestion{}, nil)
+
+		_, err := svc.SuggestOutfit(t.Context(), nil)
+		require.NoError(t, err)
+	})
+
 	t.Run("should handle items with null color", func(t *testing.T) {
 		t.Parallel()
 

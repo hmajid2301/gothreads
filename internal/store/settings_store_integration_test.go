@@ -92,3 +92,40 @@ func TestIntegrationSettingsStore_LaundryThresholds(t *testing.T) {
 	assert.Equal(t, neverWash, got.Laundry)
 	require.ErrorIs(t, settings.SetLaundryThresholds(t.Context(), service.LaundryThresholds{Default: 7}), service.ErrNotFound, "no current user")
 }
+
+func TestIntegrationSettingsStore_BuilderHideAccessories(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	settings := store.NewSettingsStore(db.New(pool))
+	ownerID := createUser(t, pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	otherCtx := authContext(t.Context(), createUser(t, pool))
+
+	got, err := settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.True(t, got.BuilderHideAccessories, "no row defaults to hidden")
+
+	london := service.Location{Name: "London", Latitude: 51.5, Longitude: -0.1}
+	require.NoError(t, settings.SetLocation(ownerCtx, ownerID, &london))
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.True(t, got.BuilderHideAccessories, "location row defaults to hidden")
+
+	require.NoError(t, settings.SetBuilderHideAccessories(ownerCtx, ownerID, false))
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.False(t, got.BuilderHideAccessories)
+	require.NotNil(t, got.Location, "keeps the location")
+	assert.Equal(t, london, *got.Location)
+
+	require.NoError(t, settings.SetBuilderHideAccessories(ownerCtx, ownerID, true))
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.True(t, got.BuilderHideAccessories)
+
+	require.NoError(t, settings.SetBuilderHideAccessories(ownerCtx, ownerID, false))
+	other, err := settings.GetSettings(otherCtx)
+	require.NoError(t, err)
+	assert.True(t, other.BuilderHideAccessories, "only the current user is updated")
+}

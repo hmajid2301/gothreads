@@ -114,14 +114,18 @@ func TestIntegrationS3Client_DeleteImage(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 
 		key := s3.GenerateItemKey(userID, "thumbed.png")
-		thumbKey := imageprocessing.ThumbnailKey(key, imageprocessing.ThumbnailWidth)
+		thumbKeys := imageprocessing.ThumbnailKeys(key, imageprocessing.ThumbnailWidth)
 		require.NoError(t, client.UploadImage(ctx, userID, mustCreateTestPNG(t), key, "image/png"))
-		require.NoError(t, client.UploadImage(ctx, userID, mustCreateTestPNG(t), thumbKey, "image/png"))
+		for _, thumbKey := range thumbKeys {
+			require.NoError(t, client.UploadImage(ctx, userID, mustCreateTestPNG(t), thumbKey, "image/png"))
+		}
 
 		require.NoError(t, client.DeleteImage(ctx, key))
 
-		_, _, err := client.GetImage(ctx, thumbKey)
-		assert.Error(t, err)
+		for _, thumbKey := range thumbKeys {
+			_, _, err := client.GetImage(ctx, thumbKey)
+			assert.Error(t, err, thumbKey)
+		}
 	})
 
 	t.Run("does not fail when deleting non-existent key", func(t *testing.T) {

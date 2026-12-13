@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"bytes"
 	"image"
+	_ "image/jpeg"
 	"image/png"
 	"io"
 	"log/slog"
@@ -22,9 +23,10 @@ func TestUnitImageProxy_Serve(t *testing.T) {
 	t.Parallel()
 
 	const key = "items/u/shirt.png"
-	const thumbKey = "items/u/shirt.png.w480.png"
+	const thumbKey = "items/u/shirt.png.thumb480"
 	large := pngOfWidth(t, 1200)
 	small := pngOfWidth(t, 200)
+	photo := opaquePhotoPNG(t, 1200)
 
 	tests := []struct {
 		name      string
@@ -33,6 +35,7 @@ func TestUnitImageProxy_Serve(t *testing.T) {
 		wantCode  int
 		wantBody  []byte
 		wantWidth int
+		wantType  string
 	}{
 		{
 			name: "serves the original without w",
@@ -51,6 +54,7 @@ func TestUnitImageProxy_Serve(t *testing.T) {
 			},
 			wantCode: http.StatusOK,
 			wantBody: small,
+			wantType: "image/png",
 		},
 		{
 			name: "creates and stores a missing thumbnail",
@@ -62,6 +66,7 @@ func TestUnitImageProxy_Serve(t *testing.T) {
 			},
 			wantCode:  http.StatusOK,
 			wantWidth: 480,
+			wantType:  "image/png",
 		},
 		{
 			name: "serves the original when it is already small",
@@ -93,6 +98,19 @@ func TestUnitImageProxy_Serve(t *testing.T) {
 			},
 			wantCode:  http.StatusOK,
 			wantWidth: 480,
+			wantType:  "image/png",
+		},
+		{
+			name: "creates a jpeg thumbnail for an opaque photo",
+			url:  "/images/" + key + "?w=480",
+			setup: func(s *mocks.MockImageStore) {
+				s.EXPECT().GetImage(mock.Anything, thumbKey).Return(nil, "", assert.AnError)
+				s.EXPECT().GetImage(mock.Anything, key).Return(photo, "image/png", nil)
+				s.EXPECT().PutImage(mock.Anything, thumbKey, mock.Anything, "image/jpeg").Return(nil)
+			},
+			wantCode:  http.StatusOK,
+			wantWidth: 480,
+			wantType:  "image/jpeg",
 		},
 		{
 			name: "ignores unsupported widths",
@@ -135,9 +153,11 @@ func TestUnitImageProxy_Serve(t *testing.T) {
 			if tt.wantBody != nil {
 				assert.Equal(t, tt.wantBody, w.Body.Bytes())
 			}
+			if tt.wantType != "" {
+				assert.Equal(t, tt.wantType, w.Header().Get("Content-Type"))
+			}
 			if tt.wantWidth != 0 {
-				assert.Equal(t, "image/png", w.Header().Get("Content-Type"))
-				cfg, err := png.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
+				cfg, _, err := image.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
 				require.NoError(t, err)
 				assert.Equal(t, tt.wantWidth, cfg.Width)
 			}
@@ -149,5 +169,23 @@ func pngOfWidth(t *testing.T, width int) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, width, width/2))))
+	return buf.Bytes()
+}
+
+func opaquePhotoPNG(t *testing.T, width int) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, width, width*4/3))
+	seed := uint32(7)
+	for i := range img.Pix {
+		seed ^= seed << 13
+		seed ^= seed >> 17
+		seed ^= seed << 5
+		img.Pix[i] = uint8(96 + seed%64)
+		if i%4 == 3 {
+			img.Pix[i] = 255
+		}
+	}
+	var buf bytes.Buffer
+	require.NoError(t, png.Encode(&buf, img))
 	return buf.Bytes()
 }

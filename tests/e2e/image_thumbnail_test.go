@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	_ "image/jpeg"
 	"image/png"
 	"regexp"
 	"strings"
@@ -37,33 +38,73 @@ func TestE2EImage_HomeLoadsThumbnails(t *testing.T) {
 	require.NoError(t, err)
 
 	gotoAndWait(t, page, webappURL+"/")
-	thumb := original + "?w=480"
 	card := page.Locator(fmt.Sprintf("img[alt='%s']", name))
-	require.NoError(t, expect.Locator(card).ToHaveAttribute("src", thumb))
+	require.NoError(t, expect.Locator(card).ToHaveAttribute("src", original+"?w=480"))
 
-	full := fetchImage(t, page, original)
-	small := fetchImage(t, page, thumb)
-
-	fullCfg, err := png.DecodeConfig(bytes.NewReader(full))
-	require.NoError(t, err)
-	smallCfg, err := png.DecodeConfig(bytes.NewReader(small))
-	require.NoError(t, err)
-	require.Equal(t, 1200, fullCfg.Width)
-	require.Equal(t, 480, smallCfg.Width)
-	require.Less(t, len(small)*4, len(full), "thumbnail should be far fewer bytes than the original")
-
-	require.True(t, bytes.Equal(small, fetchImage(t, page, thumb)), "stored thumbnail is served on the next request")
+	requireThumbnail(t, page, original, 1200)
 }
 
-func fetchImage(t *testing.T, page playwright.Page, src string) []byte {
+func TestE2EImage_OutfitPhotosLoadThumbnails(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, "image-outfit-thumbnails@example.com")
+	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	itemName := "Outfit Thumb Shirt " + suffix
+	outfitName := "Outfit Thumb Fit " + suffix
+	createItemViaAPI(t, page, itemName, "Tops")
+	createOutfitViaUI(t, page, outfitName, itemName)
+
+	gotoAndWait(t, page, webappURL+"/outfits")
+	href, err := page.Locator(fmt.Sprintf("a[href^='/outfits/']:has-text('%s')", outfitName)).First().GetAttribute("href")
+	require.NoError(t, err)
+	gotoAndWait(t, page, webappURL+href)
+	require.NoError(t, page.Locator("#outfit-photos input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
+		{Name: "me.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
+	}))
+	detailImg := page.Locator(fmt.Sprintf("#outfit-photos img[alt='%s']", outfitName))
+	require.NoError(t, expect.Locator(detailImg).ToHaveAttribute("src", regexp.MustCompile(`^/images/[^?]+\?w=480$`)))
+	thumb, err := detailImg.GetAttribute("src")
+	require.NoError(t, err)
+	original := strings.TrimSuffix(thumb, "?w=480")
+
+	gotoAndWait(t, page, webappURL+"/outfits")
+	cover := page.Locator(fmt.Sprintf("a[href='%s'] img", href))
+	require.NoError(t, expect.Locator(cover).ToHaveAttribute("src", thumb), "the grid cover must use the thumbnail")
+
+	requireThumbnail(t, page, original, 1200)
+}
+
+// requireThumbnail checks that ?w=480 serves a small resized image, that the original stays available, and that the stored thumbnail is reused.
+func requireThumbnail(t *testing.T, page playwright.Page, original string, originalWidth int) {
+	t.Helper()
+	thumb := original + "?w=480"
+	full, fullType := fetchImage(t, page, original)
+	small, smallType := fetchImage(t, page, thumb)
+
+	fullCfg, _, err := image.DecodeConfig(bytes.NewReader(full))
+	require.NoError(t, err)
+	smallCfg, _, err := image.DecodeConfig(bytes.NewReader(small))
+	require.NoError(t, err)
+	require.Equal(t, originalWidth, fullCfg.Width)
+	require.Equal(t, "image/png", fullType, "the original is still served in full")
+	require.Equal(t, 480, smallCfg.Width)
+	require.Equal(t, "image/jpeg", smallType, "an opaque photo gets a jpeg thumbnail")
+	require.Less(t, len(small)*4, len(full), "thumbnail should be far fewer bytes than the original")
+
+	again, _ := fetchImage(t, page, thumb)
+	require.True(t, bytes.Equal(small, again), "stored thumbnail is served on the next request")
+}
+
+func fetchImage(t *testing.T, page playwright.Page, src string) ([]byte, string) {
 	t.Helper()
 	resp, err := page.Request().Get(webappURL + src)
 	require.NoError(t, err)
 	require.Equal(t, 200, resp.Status())
-	require.True(t, strings.HasPrefix(resp.Headers()["content-type"], "image/png"))
+	contentType := resp.Headers()["content-type"]
+	require.True(t, strings.HasPrefix(contentType, "image/"), contentType)
 	body, err := resp.Body()
 	require.NoError(t, err)
-	return body
+	return body, contentType
 }
 
 func largeNoisyPNG(w, h int) []byte {

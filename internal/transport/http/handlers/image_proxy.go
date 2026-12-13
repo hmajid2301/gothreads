@@ -49,25 +49,25 @@ func (h *ImageProxyHandler) Serve(w http.ResponseWriter, r *http.Request) {
 
 	if thumb {
 		if small, ok := h.createThumbnail(ctx, key, data); ok {
-			writeImage(w, small, "image/png")
+			writeImage(w, small.Data, small.ContentType)
 			return
 		}
 	}
 	writeImage(w, data, contentType)
 }
 
-func (h *ImageProxyHandler) createThumbnail(ctx context.Context, key string, data []byte) ([]byte, bool) {
+func (h *ImageProxyHandler) createThumbnail(ctx context.Context, key string, data []byte) (imageprocessing.Thumb, bool) {
 	small, resized, err := imageprocessing.Thumbnail(data, imageprocessing.ThumbnailWidth)
 	if err != nil {
 		h.logger.WarnContext(ctx, "failed to create thumbnail", slog.String("key", key), slog.Any("error", err))
-		return nil, false
+		return imageprocessing.Thumb{}, false
 	}
 	if !resized {
-		return nil, false
+		return imageprocessing.Thumb{}, false
 	}
 
 	thumbKey := imageprocessing.ThumbnailKey(key, imageprocessing.ThumbnailWidth)
-	if err := h.store.PutImage(ctx, thumbKey, small, "image/png"); err != nil {
+	if err := h.store.PutImage(ctx, thumbKey, small.Data, small.ContentType); err != nil {
 		h.logger.WarnContext(ctx, "failed to store thumbnail", slog.String("key", thumbKey), slog.Any("error", err))
 	}
 	return small, true

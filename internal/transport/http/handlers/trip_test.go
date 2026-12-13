@@ -10,12 +10,30 @@ import (
 	"testing"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/views/pages"
 )
+
+func TestUnitTripPagesOptOutOfHTMXHistory(t *testing.T) {
+	for _, tc := range []struct {
+		root string
+		page templ.Component
+	}{
+		{"trip-list", pages.TripList(pages.TripListView{})},
+		{"trip-workspace", pages.TripPage(pages.TripView{})},
+	} {
+		t.Run(tc.root, func(t *testing.T) {
+			var body strings.Builder
+			require.NoError(t, tc.page.Render(t.Context(), &body))
+			require.Regexp(t, `<div id="`+tc.root+`"[^>]* hx-history="false"`, body.String())
+		})
+	}
+}
 
 func TestUnitTripHandlerForms(t *testing.T) {
 	owner := uuid.Must(uuid.NewV7())

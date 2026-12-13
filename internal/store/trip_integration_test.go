@@ -429,6 +429,77 @@ func TestIntegrationTripLookMutationDuringWardrobeDelete(t *testing.T) {
 	}
 }
 
+func TestIntegrationTripWritesWaitForAccountDeletionBeforeLockingTrip(t *testing.T) {
+	for _, name := range []string{"clear look", "shrink dates", "delete trip"} {
+		t.Run(name, func(t *testing.T) {
+			pool := gothreadstest.NewDB(t)
+			owner := createUser(t, pool)
+			ctx := authContext(t.Context(), owner)
+			item := createItem(t, ctx, store.NewItemStore(db.New(pool)), owner)
+			trips := service.NewTripService(store.NewTripStore(pool))
+			depart := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+			end := depart.AddDate(0, 0, 1)
+			settings := service.TripSettings{Destination: "Lisbon", Depart: depart, Return: end, Bag: service.TripBagCarryOn}
+			trip, err := trips.Create(ctx, owner, settings)
+			require.NoError(t, err)
+			trip, err = trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, end, "Dinner", []uuid.UUID{item.ID})
+			require.NoError(t, err)
+
+			raceCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			deletion, err := pool.Begin(raceCtx)
+			defer cancel()
+			require.NoError(t, err)
+			defer func() { _ = deletion.Rollback(ctx) }()
+			// Simulate the cascade in progress: the owner, wardrobe, and canonical piece are locked, but not the trip.
+			var email string
+			require.NoError(t, deletion.QueryRow(raceCtx, `SELECT email FROM users WHERE id = $1 FOR UPDATE`, owner).Scan(&email))
+			_, err = deletion.Exec(raceCtx, `SELECT id FROM items WHERE id = $1 FOR UPDATE`, item.ID)
+			require.NoError(t, err)
+			_, err = deletion.Exec(raceCtx, `SELECT item_id FROM trip_items WHERE trip_id = $1 AND item_id = $2 FOR UPDATE`, trip.ID, item.ID)
+			require.NoError(t, err)
+			pid := deletion.Conn().PgConn().PID()
+			result := make(chan error, 1)
+			go func() {
+				var err error
+				switch name {
+				case "clear look":
+					_, err = trips.SetLook(raceCtx, owner, trip.ID, trip.PlanVersion, end, "", nil)
+				case "shrink dates":
+					shorter := settings
+					shorter.Return = depart
+					_, err = trips.UpdateSettings(raceCtx, owner, trip.ID, trip.PlanVersion, shorter, true)
+				case "delete trip":
+					err = trips.Delete(raceCtx, owner, trip.ID)
+				}
+				result <- err
+			}()
+			require.EventuallyWithT(t, func(c *assert.CollectT) {
+				var blocked bool
+				err := pool.QueryRow(t.Context(), `SELECT EXISTS (
+					SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))
+				)`, pid).Scan(&blocked)
+				require.NoError(c, err)
+				require.True(c, blocked, "trip write must be waiting on the account delete transaction")
+			}, 5*time.Second, 10*time.Millisecond)
+
+			var id uuid.UUID
+			err = deletion.QueryRow(raceCtx, `SELECT id FROM trips WHERE id = $1 FOR UPDATE NOWAIT`, trip.ID).Scan(&id)
+			require.NoError(t, err, "trip write locked the trip before the owner")
+			deleted, err := db.New(deletion).DeleteCurrentUser(raceCtx, email)
+			require.NoError(t, err)
+			require.Equal(t, owner, deleted)
+			require.NoError(t, deletion.Commit(raceCtx))
+			if name == "delete trip" {
+				require.ErrorIs(t, <-result, service.ErrNotFound)
+			} else {
+				require.ErrorIs(t, <-result, service.ErrTripConflict)
+			}
+			_, err = trips.Get(ctx, owner, trip.ID)
+			require.ErrorIs(t, err, service.ErrNotFound)
+		})
+	}
+}
+
 func TestIntegrationTripChildConstraints(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	owner := createUser(t, pool)

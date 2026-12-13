@@ -188,6 +188,10 @@ func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string
 	if !ok || !readTripForm(w, r) {
 		return
 	}
+	if action == "settings" && r.PostForm.Get("edit_settings") == "yes" {
+		h.renderTrip(w, r, 200, pages.TripView{Trip: current, Action: action, Form: r.PostForm})
+		return
+	}
 	trip, err := apply(current)
 	if err == nil {
 		if r.Header.Get("HX-Request") == "true" {
@@ -209,9 +213,6 @@ func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string
 	}
 	status, message := h.formError(r, err)
 	view := pages.TripView{Trip: current, Action: action, Form: r.PostForm, Notice: message, ConfirmDrop: confirmDrop}
-	if action == "look" {
-		view.EditDay = r.PostForm.Get("day")
-	}
 	h.renderTrip(w, r, status, view)
 }
 
@@ -268,7 +269,7 @@ func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status 
 	view.Packing = service.BuildPacking(view.Trip)
 	var err error
 	view.Items, err = h.wardrobe.ListItemsForBuilder(r.Context())
-	if err == nil && view.EditDay != "" {
+	if err == nil && (view.EditDay != "" || (view.Action == "look" && view.Form.Get("action") == "copy")) {
 		view.Outfits, err = h.wardrobe.ListOutfits(r.Context())
 	}
 	if err != nil {

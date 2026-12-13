@@ -10,6 +10,13 @@ SET location_name = EXCLUDED.location_name,
     longitude = EXCLUDED.longitude,
     updated_at = now();
 
+-- name: UpsertBuilderHideAccessories :exec
+INSERT INTO user_settings (user_id, builder_hide_accessories)
+VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE
+SET builder_hide_accessories = EXCLUDED.builder_hide_accessories,
+    updated_at = now();
+
 -- name: ListCategoryLaundryThresholds :many
 SELECT category, threshold FROM category_laundry_thresholds ORDER BY category;
 

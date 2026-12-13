@@ -342,11 +342,12 @@ type User struct {
 }
 
 type UserSetting struct {
-	UserID       uuid.UUID          `json:"user_id"`
-	LocationName *string            `json:"location_name"`
-	Latitude     *float64           `json:"latitude"`
-	Longitude    *float64           `json:"longitude"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	UserID                 uuid.UUID          `json:"user_id"`
+	LocationName           *string            `json:"location_name"`
+	Latitude               *float64           `json:"latitude"`
+	Longitude              *float64           `json:"longitude"`
+	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
+	BuilderHideAccessories bool               `json:"builder_hide_accessories"`
 }
 
 type Want struct {

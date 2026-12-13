@@ -231,6 +231,42 @@ func TestUnitSettingsHandler_SetLaundryThresholds(t *testing.T) {
 	}
 }
 
+func TestUnitSettingsHandler_SetBuilderPrefs(t *testing.T) {
+	t.Parallel()
+
+	hide, show := true, false
+	tests := []struct {
+		name       string
+		body       string
+		saves      *bool
+		saveErr    error
+		wantStatus int
+	}{
+		{name: "shows accessories", body: `{"hide_accessories":false}`, saves: &show, wantStatus: http.StatusNoContent},
+		{name: "hides accessories", body: `{"hide_accessories":true}`, saves: &hide, wantStatus: http.StatusNoContent},
+		{name: "missing field", body: `{}`, wantStatus: http.StatusBadRequest},
+		{name: "invalid json", body: `nope`, wantStatus: http.StatusBadRequest},
+		{name: "store error", body: `{"hide_accessories":true}`, saves: &hide, saveErr: assert.AnError, wantStatus: http.StatusInternalServerError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			handler, svc := setupSettingsTest(t)
+			if tt.saves != nil {
+				svc.EXPECT().SetBuilderHideAccessories(mock.Anything, userID, *tt.saves).Return(tt.saveErr)
+			}
+
+			w := httptest.NewRecorder()
+			handler.SetBuilderPrefs(w, authedRequest(t, http.MethodPut, "/settings/builder", strings.NewReader(tt.body), userID))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+		})
+	}
+}
+
 func TestUnitSettingsHandler_ClearLocation(t *testing.T) {
 	t.Parallel()
 

@@ -12,7 +12,7 @@ import (
 )
 
 const getUserSettings = `-- name: GetUserSettings :one
-SELECT user_id, location_name, latitude, longitude, updated_at FROM user_settings
+SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories FROM user_settings
 `
 
 func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
@@ -24,6 +24,7 @@ func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
 		&i.Latitude,
 		&i.Longitude,
 		&i.UpdatedAt,
+		&i.BuilderHideAccessories,
 	)
 	return i, err
 }
@@ -86,6 +87,24 @@ func (q *Queries) SetCurrentUserLaundryThresholds(ctx context.Context, arg SetCu
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const upsertBuilderHideAccessories = `-- name: UpsertBuilderHideAccessories :exec
+INSERT INTO user_settings (user_id, builder_hide_accessories)
+VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE
+SET builder_hide_accessories = EXCLUDED.builder_hide_accessories,
+    updated_at = now()
+`
+
+type UpsertBuilderHideAccessoriesParams struct {
+	UserID                 uuid.UUID `json:"user_id"`
+	BuilderHideAccessories bool      `json:"builder_hide_accessories"`
+}
+
+func (q *Queries) UpsertBuilderHideAccessories(ctx context.Context, arg UpsertBuilderHideAccessoriesParams) error {
+	_, err := q.db.Exec(ctx, upsertBuilderHideAccessories, arg.UserID, arg.BuilderHideAccessories)
+	return err
 }
 
 const upsertUserLocation = `-- name: UpsertUserLocation :exec

@@ -27,6 +27,7 @@ type SettingsService interface {
 	SetLocation(ctx context.Context, userID uuid.UUID, query string) (service.Location, error)
 	ClearLocation(ctx context.Context, userID uuid.UUID) error
 	SetLaundryThresholds(ctx context.Context, thresholds service.LaundryThresholds) error
+	SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error
 }
 
 type AccountExporter interface {
@@ -268,4 +269,35 @@ func parseLaundryThresholds(req setLaundryThresholdsRequest) (service.LaundryThr
 func parseThreshold(raw string, minimum int) (int, bool) {
 	n, err := strconv.Atoi(raw)
 	return n, err == nil && n >= minimum && n <= service.MaxLaundryThreshold
+}
+
+type setBuilderPrefsRequest struct {
+	HideAccessories *bool `json:"hide_accessories" validate:"required"`
+}
+
+func (h *SettingsHandler) SetBuilderPrefs(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	var req setBuilderPrefsRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var errs validator.ValidationErrors
+		if errors.As(err, &errs) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
+		return
+	}
+
+	if err := h.settings.SetBuilderHideAccessories(ctx, user.UserID, *req.HideAccessories); err != nil {
+		h.logger.ErrorContext(ctx, "failed to set builder preference", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save preference")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

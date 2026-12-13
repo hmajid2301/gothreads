@@ -27,6 +27,7 @@ func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, erro
 	settings := service.Settings{
 		AccountEmail: account.Email,
 		Laundry:      service.LaundryThresholds{Default: int(account.LaundryThreshold), ByCategory: map[string]int{}},
+		BuilderHideAccessories: true,
 	}
 
 	overrides, err := s.queries.ListCategoryLaundryThresholds(ctx)
@@ -45,6 +46,7 @@ func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, erro
 		return service.Settings{}, fmt.Errorf("failed to get user settings: %w", err)
 	}
 
+	settings.BuilderHideAccessories = row.BuilderHideAccessories
 	if row.LocationName != nil && row.Latitude != nil && row.Longitude != nil {
 		settings.Location = &service.Location{Name: *row.LocationName, Latitude: *row.Latitude, Longitude: *row.Longitude}
 	}
@@ -80,6 +82,14 @@ func (s *SettingsStore) SetLaundryThresholds(ctx context.Context, thresholds ser
 	}
 	if n == 0 {
 		return service.ErrNotFound
+	}
+	return nil
+}
+
+func (s *SettingsStore) SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error {
+	err := s.queries.UpsertBuilderHideAccessories(ctx, db.UpsertBuilderHideAccessoriesParams{UserID: userID, BuilderHideAccessories: hide})
+	if err != nil {
+		return fmt.Errorf("failed to set builder hide accessories: %w", err)
 	}
 	return nil
 }

@@ -31,21 +31,22 @@ func (q *Queries) AddItemToOutfit(ctx context.Context, arg AddItemToOutfitParams
 
 const createOutfit = `-- name: CreateOutfit :one
 WITH created AS (
-    INSERT INTO outfits (user_id, name, description)
-    VALUES ($1, $2, $3)
-    RETURNING id, user_id, name, description, created_at, updated_at
+    INSERT INTO outfits (user_id, name, description, seasons)
+    VALUES ($1, $2, $3, $4::text[])
+    RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons
 ), tagged AS (
     INSERT INTO outfit_tags (user_id, outfit_id, tag)
     SELECT created.user_id, created.id, t.tag
-    FROM created, unnest($4::text[]) AS t(tag)
+    FROM created, unnest($5::text[]) AS t(tag)
 )
-SELECT id, user_id, name, description, created_at, updated_at FROM created
+SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons FROM created
 `
 
 type CreateOutfitParams struct {
 	UserID      uuid.UUID `json:"user_id"`
 	Name        string    `json:"name"`
 	Description *string   `json:"description"`
+	Seasons     []string  `json:"seasons"`
 	Tags        []string  `json:"tags"`
 }
 
@@ -56,6 +57,8 @@ type CreateOutfitRow struct {
 	Description *string            `json:"description"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	Favourite   bool               `json:"favourite"`
+	Seasons     []string           `json:"seasons"`
 }
 
 func (q *Queries) CreateOutfit(ctx context.Context, arg CreateOutfitParams) (CreateOutfitRow, error) {
@@ -63,6 +66,7 @@ func (q *Queries) CreateOutfit(ctx context.Context, arg CreateOutfitParams) (Cre
 		arg.UserID,
 		arg.Name,
 		arg.Description,
+		arg.Seasons,
 		arg.Tags,
 	)
 	var i CreateOutfitRow
@@ -73,6 +77,8 @@ func (q *Queries) CreateOutfit(ctx context.Context, arg CreateOutfitParams) (Cre
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Favourite,
+		&i.Seasons,
 	)
 	return i, err
 }
@@ -87,7 +93,7 @@ func (q *Queries) DeleteOutfit(ctx context.Context, id uuid.UUID) error {
 }
 
 const getOutfit = `-- name: GetOutfit :one
-SELECT id, user_id, name, description, created_at, updated_at FROM outfits WHERE id = $1
+SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons FROM outfits WHERE id = $1
 `
 
 func (q *Queries) GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error) {
@@ -100,12 +106,14 @@ func (q *Queries) GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error) {
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Favourite,
+		&i.Seasons,
 	)
 	return i, err
 }
 
 const getOutfitItems = `-- name: GetOutfitItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY oi.position ASC, i.id ASC
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY oi.position ASC, i.id ASC
 `
 
 func (q *Queries) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error) {
@@ -142,6 +150,8 @@ func (q *Queries) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Ite
 			&i.Materials,
 			&i.CareAi,
 			&i.OutdoorLayer,
+			&i.Favourite,
+			&i.Seasons,
 		); err != nil {
 			return nil, err
 		}
@@ -203,14 +213,22 @@ func (q *Queries) ListOutfitTags(ctx context.Context, outfitIds []uuid.UUID) ([]
 }
 
 const listOutfits = `-- name: ListOutfits :many
-SELECT id, user_id, name, description, created_at, updated_at FROM outfits
-WHERE $1::text IS NULL
-    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = $1::text)
+SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons FROM outfits
+WHERE ($1::text IS NULL
+    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = $1::text))
+  AND (NOT $2::boolean OR favourite)
+  AND ($3::text IS NULL OR $3::text = ANY(seasons))
 ORDER BY created_at DESC
 `
 
-func (q *Queries) ListOutfits(ctx context.Context, tag *string) ([]Outfit, error) {
-	rows, err := q.db.Query(ctx, listOutfits, tag)
+type ListOutfitsParams struct {
+	Tag       *string `json:"tag"`
+	Favourite bool    `json:"favourite"`
+	Season    *string `json:"season"`
+}
+
+func (q *Queries) ListOutfits(ctx context.Context, arg ListOutfitsParams) ([]Outfit, error) {
+	rows, err := q.db.Query(ctx, listOutfits, arg.Tag, arg.Favourite, arg.Season)
 	if err != nil {
 		return nil, err
 	}
@@ -225,6 +243,8 @@ func (q *Queries) ListOutfits(ctx context.Context, tag *string) ([]Outfit, error
 			&i.Description,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Favourite,
+			&i.Seasons,
 		); err != nil {
 			return nil, err
 		}
@@ -267,37 +287,65 @@ func (q *Queries) ListTagCounts(ctx context.Context) ([]ListTagCountsRow, error)
 	return items, nil
 }
 
+const setOutfitFavourite = `-- name: SetOutfitFavourite :one
+UPDATE outfits SET favourite = $1::boolean, updated_at = now()
+WHERE id = $2::uuid
+RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons
+`
+
+type SetOutfitFavouriteParams struct {
+	Favourite bool      `json:"favourite"`
+	ID        uuid.UUID `json:"id"`
+}
+
+func (q *Queries) SetOutfitFavourite(ctx context.Context, arg SetOutfitFavouriteParams) (Outfit, error) {
+	row := q.db.QueryRow(ctx, setOutfitFavourite, arg.Favourite, arg.ID)
+	var i Outfit
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Favourite,
+		&i.Seasons,
+	)
+	return i, err
+}
+
 const updateOutfit = `-- name: UpdateOutfit :one
 WITH updated AS (
     UPDATE outfits
-    SET name = $1, description = $2, updated_at = now()
-    WHERE id = $3
-    RETURNING id, user_id, name, description, created_at, updated_at
+    SET name = $1, description = $2, seasons = $3::text[], updated_at = now()
+    WHERE id = $4
+    RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons
 ), removed AS (
     DELETE FROM outfit_items oi
     USING updated
-    WHERE oi.outfit_id = updated.id AND NOT (oi.item_id = ANY($4::uuid[]))
+    WHERE oi.outfit_id = updated.id AND NOT (oi.item_id = ANY($5::uuid[]))
 ), added AS (
     INSERT INTO outfit_items (outfit_id, item_id, position)
-    SELECT updated.id, unnest($4::uuid[]), unnest($5::int[])
+    SELECT updated.id, unnest($5::uuid[]), unnest($6::int[])
     FROM updated
     ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = EXCLUDED.position
 ), untagged AS (
     DELETE FROM outfit_tags ot
     USING updated
-    WHERE ot.outfit_id = updated.id AND ot.tag <> ALL($6::text[])
+    WHERE ot.outfit_id = updated.id AND ot.tag <> ALL($7::text[])
 ), tagged AS (
     INSERT INTO outfit_tags (user_id, outfit_id, tag)
     SELECT updated.user_id, updated.id, t.tag
-    FROM updated, unnest($6::text[]) AS t(tag)
+    FROM updated, unnest($7::text[]) AS t(tag)
     ON CONFLICT (outfit_id, tag) DO NOTHING
 )
-SELECT id, user_id, name, description, created_at, updated_at FROM updated
+SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons FROM updated
 `
 
 type UpdateOutfitParams struct {
 	Name        string      `json:"name"`
 	Description *string     `json:"description"`
+	Seasons     []string    `json:"seasons"`
 	ID          uuid.UUID   `json:"id"`
 	ItemIds     []uuid.UUID `json:"item_ids"`
 	Positions   []int32     `json:"positions"`
@@ -311,12 +359,15 @@ type UpdateOutfitRow struct {
 	Description *string            `json:"description"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	Favourite   bool               `json:"favourite"`
+	Seasons     []string           `json:"seasons"`
 }
 
 func (q *Queries) UpdateOutfit(ctx context.Context, arg UpdateOutfitParams) (UpdateOutfitRow, error) {
 	row := q.db.QueryRow(ctx, updateOutfit,
 		arg.Name,
 		arg.Description,
+		arg.Seasons,
 		arg.ID,
 		arg.ItemIds,
 		arg.Positions,
@@ -330,6 +381,8 @@ func (q *Queries) UpdateOutfit(ctx context.Context, arg UpdateOutfitParams) (Upd
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Favourite,
+		&i.Seasons,
 	)
 	return i, err
 }

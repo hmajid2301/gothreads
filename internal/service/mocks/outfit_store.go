@@ -708,8 +708,8 @@ func (_c *MockOutfitStore_ListOutfitPhotos_Call) RunAndReturn(run func(ctx conte
 }
 
 // ListOutfits provides a mock function for the type MockOutfitStore
-func (_mock *MockOutfitStore) ListOutfits(ctx context.Context, tag string) ([]service.Outfit, error) {
-	ret := _mock.Called(ctx, tag)
+func (_mock *MockOutfitStore) ListOutfits(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error) {
+	ret := _mock.Called(ctx, filter)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListOutfits")
@@ -717,18 +717,18 @@ func (_mock *MockOutfitStore) ListOutfits(ctx context.Context, tag string) ([]se
 
 	var r0 []service.Outfit
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]service.Outfit, error)); ok {
-		return returnFunc(ctx, tag)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.OutfitFilter) ([]service.Outfit, error)); ok {
+		return returnFunc(ctx, filter)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []service.Outfit); ok {
-		r0 = returnFunc(ctx, tag)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.OutfitFilter) []service.Outfit); ok {
+		r0 = returnFunc(ctx, filter)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]service.Outfit)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(ctx, tag)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.OutfitFilter) error); ok {
+		r1 = returnFunc(ctx, filter)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -742,20 +742,20 @@ type MockOutfitStore_ListOutfits_Call struct {
 
 // ListOutfits is a helper method to define mock.On call
 //   - ctx context.Context
-//   - tag string
-func (_e *MockOutfitStore_Expecter) ListOutfits(ctx any, tag any) *MockOutfitStore_ListOutfits_Call {
-	return &MockOutfitStore_ListOutfits_Call{Call: _e.mock.On("ListOutfits", ctx, tag)}
+//   - filter service.OutfitFilter
+func (_e *MockOutfitStore_Expecter) ListOutfits(ctx any, filter any) *MockOutfitStore_ListOutfits_Call {
+	return &MockOutfitStore_ListOutfits_Call{Call: _e.mock.On("ListOutfits", ctx, filter)}
 }
 
-func (_c *MockOutfitStore_ListOutfits_Call) Run(run func(ctx context.Context, tag string)) *MockOutfitStore_ListOutfits_Call {
+func (_c *MockOutfitStore_ListOutfits_Call) Run(run func(ctx context.Context, filter service.OutfitFilter)) *MockOutfitStore_ListOutfits_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 service.OutfitFilter
 		if args[1] != nil {
-			arg1 = args[1].(string)
+			arg1 = args[1].(service.OutfitFilter)
 		}
 		run(
 			arg0,
@@ -770,7 +770,7 @@ func (_c *MockOutfitStore_ListOutfits_Call) Return(outfits []service.Outfit, err
 	return _c
 }
 
-func (_c *MockOutfitStore_ListOutfits_Call) RunAndReturn(run func(ctx context.Context, tag string) ([]service.Outfit, error)) *MockOutfitStore_ListOutfits_Call {
+func (_c *MockOutfitStore_ListOutfits_Call) RunAndReturn(run func(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error)) *MockOutfitStore_ListOutfits_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -833,6 +833,78 @@ func (_c *MockOutfitStore_ListTagCounts_Call) Return(tagCounts []service.TagCoun
 }
 
 func (_c *MockOutfitStore_ListTagCounts_Call) RunAndReturn(run func(ctx context.Context) ([]service.TagCount, error)) *MockOutfitStore_ListTagCounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetOutfitFavourite provides a mock function for the type MockOutfitStore
+func (_mock *MockOutfitStore) SetOutfitFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error) {
+	ret := _mock.Called(ctx, outfitID, favourite)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetOutfitFavourite")
+	}
+
+	var r0 service.Outfit
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool) (service.Outfit, error)); ok {
+		return returnFunc(ctx, outfitID, favourite)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool) service.Outfit); ok {
+		r0 = returnFunc(ctx, outfitID, favourite)
+	} else {
+		r0 = ret.Get(0).(service.Outfit)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, bool) error); ok {
+		r1 = returnFunc(ctx, outfitID, favourite)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitStore_SetOutfitFavourite_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetOutfitFavourite'
+type MockOutfitStore_SetOutfitFavourite_Call struct {
+	*mock.Call
+}
+
+// SetOutfitFavourite is a helper method to define mock.On call
+//   - ctx context.Context
+//   - outfitID uuid.UUID
+//   - favourite bool
+func (_e *MockOutfitStore_Expecter) SetOutfitFavourite(ctx any, outfitID any, favourite any) *MockOutfitStore_SetOutfitFavourite_Call {
+	return &MockOutfitStore_SetOutfitFavourite_Call{Call: _e.mock.On("SetOutfitFavourite", ctx, outfitID, favourite)}
+}
+
+func (_c *MockOutfitStore_SetOutfitFavourite_Call) Run(run func(ctx context.Context, outfitID uuid.UUID, favourite bool)) *MockOutfitStore_SetOutfitFavourite_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 bool
+		if args[2] != nil {
+			arg2 = args[2].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitStore_SetOutfitFavourite_Call) Return(outfit service.Outfit, err error) *MockOutfitStore_SetOutfitFavourite_Call {
+	_c.Call.Return(outfit, err)
+	return _c
+}
+
+func (_c *MockOutfitStore_SetOutfitFavourite_Call) RunAndReturn(run func(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error)) *MockOutfitStore_SetOutfitFavourite_Call {
 	_c.Call.Return(run)
 	return _c
 }

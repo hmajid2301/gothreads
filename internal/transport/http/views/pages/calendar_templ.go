@@ -88,7 +88,7 @@ func Calendar(view CalendarView) templ.Component {
 			}
 			ctx = templ.InitializeContext(ctx)
 			byDay := outfitsByDay(view.Days)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"calendar-page\" hx-history=\"false\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

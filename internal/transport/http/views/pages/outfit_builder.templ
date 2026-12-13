@@ -149,6 +149,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 							@OutfitDescriptionInput(builderDescription(outfit), false)
 						</div>
 						@outfitTagsInput(suggestions)
+						@components.SeasonFields(builderSeasons(outfit))
 					</div>
 				</details>
 				<button

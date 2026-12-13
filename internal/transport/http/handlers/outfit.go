@@ -24,7 +24,8 @@ import (
 type OutfitService interface {
 	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
-	ListOutfitsByTag(ctx context.Context, tag string) ([]service.Outfit, error)
+	FilterOutfits(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error)
+	SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error)
 	ListTagCounts(ctx context.Context) ([]service.TagCount, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
@@ -78,9 +79,9 @@ func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler
 func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	tag := strings.ToLower(strings.Join(strings.Fields(r.URL.Query().Get("tag")), " "))
+	filter := outfitFilter(r)
 
-	outfits, err := h.service.ListOutfitsByTag(ctx, tag)
+	outfits, err := h.service.FilterOutfits(ctx, filter)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list outfits", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
@@ -93,7 +94,20 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 		counts = nil
 	}
 
-	templ.Handler(pages.Outfits(outfits, counts, tag)).ServeHTTP(w, r)
+	templ.Handler(pages.Outfits(outfits, counts, filter)).ServeHTTP(w, r)
+}
+
+func outfitFilter(r *http.Request) service.OutfitFilter {
+	q := r.URL.Query()
+	season, ok := service.ParseSeason(q.Get("season"))
+	if !ok {
+		season = ""
+	}
+	return service.OutfitFilter{
+		Tag:       strings.ToLower(strings.Join(strings.Fields(q.Get("tag")), " ")),
+		Favourite: q.Get("fav") == "1",
+		Season:    season,
+	}
 }
 
 func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +157,7 @@ type createOutfitRequest struct {
 	Name        string   `json:"name" validate:"max=255"`
 	Description string   `json:"description" validate:"max=1000"`
 	Tags        []string `json:"tags" validate:"max=8,dive,max=24"`
+	Seasons     []string `json:"seasons" validate:"max=4,dive,oneof=spring summer autumn winter"`
 	ItemIDs     []string `json:"item_ids" validate:"required,min=1,dive,required,uuid"`
 }
 
@@ -159,6 +174,7 @@ func (h *OutfitHandler) decodeOutfitRequest(w http.ResponseWriter, r *http.Reque
 		Name:        strings.TrimSpace(r.PostFormValue("name")),
 		Description: r.PostFormValue("description"),
 		Tags:        formTags(r.PostForm["tags"]),
+		Seasons:     r.PostForm["seasons"],
 		ItemIDs:     nonEmpty(r.PostForm["item_ids"]),
 	}
 	if err := h.validate.Struct(req); err != nil {
@@ -177,7 +193,7 @@ func (h *OutfitHandler) decodeOutfitRequest(w http.ResponseWriter, r *http.Reque
 		itemIDs = append(itemIDs, uuid.FromStringOrNil(idStr))
 	}
 
-	return service.CreateOutfitInput{Name: req.Name, Description: req.Description, Tags: req.Tags, ItemIDs: itemIDs}, true
+	return service.CreateOutfitInput{Name: req.Name, Description: req.Description, Tags: req.Tags, Seasons: req.Seasons, ItemIDs: itemIDs}, true
 }
 
 func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
@@ -259,6 +275,27 @@ func (h *OutfitHandler) GetOutfit(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html")
 	templ.Handler(pages.OutfitDetail(outfit, todayUTC())).ServeHTTP(w, r)
+}
+
+// SetFavourite stars (PUT) or unstars (DELETE) an outfit and returns the updated button.
+func (h *OutfitHandler) SetFavourite(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	outfitID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit ID")
+		return
+	}
+	outfit, err := h.service.SetFavourite(ctx, outfitID, r.Method == http.MethodPut)
+	if err != nil {
+		if errors.Is(err, service.ErrOutfitNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to set outfit favourite", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update outfit")
+		return
+	}
+	templ.Handler(components.FavouriteButton("outfit-favourite", "/outfits/"+outfit.ID.String()+"/favourite", outfit.Favourite)).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) DeleteOutfit(w http.ResponseWriter, r *http.Request) {

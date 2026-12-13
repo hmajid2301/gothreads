@@ -57,6 +57,8 @@ type ExportItem struct {
 	WearsSinceWash   int          `json:"wears_since_wash"`
 	LaundryThreshold *int         `json:"laundry_threshold,omitempty"`
 	OutdoorLayer     *bool        `json:"outdoor_layer,omitempty"`
+	Favourite        bool         `json:"favourite,omitempty"`
+	Seasons          []string     `json:"seasons,omitempty"`
 	Image            *ExportImage `json:"image"`
 	ArchivedAt       *time.Time   `json:"archived_at"`
 	CreatedAt        time.Time    `json:"created_at"`
@@ -78,6 +80,8 @@ type ExportOutfit struct {
 	Name        string      `json:"name"`
 	Description string      `json:"description,omitempty"`
 	Tags        []string    `json:"tags,omitempty"`
+	Favourite   bool        `json:"favourite,omitempty"`
+	Seasons     []string    `json:"seasons,omitempty"`
 	ItemIDs     []uuid.UUID `json:"item_ids"`
 	CreatedAt   time.Time   `json:"created_at"`
 }

@@ -98,12 +98,13 @@ func (s *S3Client) DeleteImage(ctx context.Context, key string) error {
 		return fmt.Errorf("failed to delete object %s: %w", key, err)
 	}
 
-	thumbKey := imageprocessing.ThumbnailKey(key, imageprocessing.ThumbnailWidth)
-	if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
-		Bucket: aws.String(s.bucket),
-		Key:    aws.String(thumbKey),
-	}); err != nil {
-		s.logger.WarnContext(ctx, "failed to delete thumbnail", "key", thumbKey, "error", err)
+	for _, thumbKey := range imageprocessing.ThumbnailKeys(key, imageprocessing.ThumbnailWidth) {
+		if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+			Bucket: aws.String(s.bucket),
+			Key:    aws.String(thumbKey),
+		}); err != nil {
+			s.logger.WarnContext(ctx, "failed to delete thumbnail", "key", thumbKey, "error", err)
+		}
 	}
 
 	s.logger.DebugContext(ctx, "deleted image", "key", key)

@@ -29,7 +29,7 @@ func TestIntegrationShareRLS_OutfitScopedLink(t *testing.T) {
 	assert.Equal(t, env.outfit.ID, *owner.OutfitID)
 	assert.False(t, owner.PasswordProtected())
 
-	outfits, err := env.outfits.ListOutfits(ctx, "")
+	outfits, err := env.outfits.ListOutfits(ctx, service.OutfitFilter{})
 	require.NoError(t, err)
 	require.Len(t, outfits, 1)
 	assert.Equal(t, env.outfit.ID, outfits[0].ID)

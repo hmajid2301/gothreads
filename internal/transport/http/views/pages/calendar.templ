@@ -52,7 +52,7 @@ func (v CalendarView) inRange(day time.Time) bool {
 templ Calendar(view CalendarView) {
 	@layouts.Base("Calendar", "calendar") {
 		{{ byDay := outfitsByDay(view.Days) }}
-		<div>
+		<div id="calendar-page" hx-history="false">
 			@components.PageHeader("Calendar", "Log what you wore and plan what's next") {
 			}
 			<div class="rounded-card border-border bg-card shadow-card border-3 p-4 md:p-6">

@@ -1,7 +1,7 @@
 -- name: CreateOutfit :one
 WITH created AS (
-    INSERT INTO outfits (user_id, name, description)
-    VALUES (@user_id, @name, @description)
+    INSERT INTO outfits (user_id, name, description, seasons)
+    VALUES (@user_id, @name, @description, @seasons::text[])
     RETURNING *
 ), tagged AS (
     INSERT INTO outfit_tags (user_id, outfit_id, tag)
@@ -12,9 +12,16 @@ SELECT * FROM created;
 
 -- name: ListOutfits :many
 SELECT * FROM outfits
-WHERE sqlc.narg(tag)::text IS NULL
-    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = sqlc.narg(tag)::text)
+WHERE (sqlc.narg(tag)::text IS NULL
+    OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = sqlc.narg(tag)::text))
+  AND (NOT sqlc.arg(favourite)::boolean OR favourite)
+  AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(seasons))
 ORDER BY created_at DESC;
+
+-- name: SetOutfitFavourite :one
+UPDATE outfits SET favourite = sqlc.arg(favourite)::boolean, updated_at = now()
+WHERE id = sqlc.arg(id)::uuid
+RETURNING *;
 
 -- name: GetOutfit :one
 SELECT * FROM outfits WHERE id = $1;
@@ -33,7 +40,7 @@ SELECT i.* FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfi
 -- name: UpdateOutfit :one
 WITH updated AS (
     UPDATE outfits
-    SET name = @name, description = @description, updated_at = now()
+    SET name = @name, description = @description, seasons = @seasons::text[], updated_at = now()
     WHERE id = @id
     RETURNING *
 ), removed AS (

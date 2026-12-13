@@ -109,6 +109,7 @@ func TestUnitCalendarDrawer(t *testing.T) {
 			name: "month view renders the editor drawer",
 			view: pages.CalendarView{Anchor: month, Today: today, Grid: pages.MonthGrid(month)},
 			want: []string{
+				`<div id="calendar-page" hx-history="false">`,
 				`id="day-editor"`, `role="dialog"`, `aria-modal="true"`, `aria-labelledby="day-editor-title"`,
 				`x-show="open"`, `@keydown.escape.window="open = false"`, "md:right-0", "rounded-t-card",
 			},

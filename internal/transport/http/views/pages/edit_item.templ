@@ -130,6 +130,9 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 									/>
 									<p class="text-muted mt-1.5 text-xs">Leave blank to inherit from the category or your default. Set 0 if it never needs washing.</p>
 								</div>
+								<div class="col-span-2">
+									@components.SeasonFields(item.Seasons)
+								</div>
 								<div class="col-span-2" x-effect="if (outdoorMode === 'default') outdoor = ruleOutdoor()">
 									<input type="hidden" name="outdoor_layer_mode" :value="outdoorMode" value={ outdoorLayerMode(item) }/>
 									<div class="flex flex-wrap items-center gap-3">

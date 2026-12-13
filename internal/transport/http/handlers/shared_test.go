@@ -340,10 +340,10 @@ func TestUnitSharedHandler_ShowOutfits(t *testing.T) {
 	}{
 		{
 			name:          "read-only list linking to shared outfit pages",
-			outfits:       []service.Outfit{{ID: outfitID, Name: "Weekend", Items: []service.Item{{Category: "Tops"}}}},
+			outfits:       []service.Outfit{{ID: outfitID, Name: "Weekend", Favourite: true, Seasons: []string{"summer"}, Items: []service.Item{{Category: "Tops"}}}},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"Sam&#39;s outfits", "Weekend", "/s/tok/outfits/" + outfitID.String()},
-			wantNotInBody: []string{`href="/outfits/`, "New Outfit", "/outfits/new"},
+			wantInBody:    []string{"Sam&#39;s outfits", "Weekend", "/s/tok/outfits/" + outfitID.String(), "Summer"},
+			wantNotInBody: []string{`href="/outfits/`, "New Outfit", "/outfits/new", `aria-label="Favourite"`, "★"},
 		},
 		{name: "empty", wantStatus: http.StatusOK, wantInBody: []string{"no outfits yet"}},
 		{name: "error", err: assert.AnError, wantStatus: http.StatusInternalServerError},
@@ -375,7 +375,7 @@ func TestUnitSharedHandler_ShowOutfit(t *testing.T) {
 
 	outfitID := uuid.Must(uuid.NewV7())
 	itemID := uuid.Must(uuid.NewV7())
-	outfit := service.Outfit{ID: outfitID, Name: "Weekend", Items: []service.Item{{ID: itemID, Name: "Blue Shirt", Category: "Tops"}}}
+	outfit := service.Outfit{ID: outfitID, Name: "Weekend", Favourite: true, Items: []service.Item{{ID: itemID, Name: "Blue Shirt", Category: "Tops", Favourite: true}}}
 
 	tests := []struct {
 		name          string
@@ -390,7 +390,7 @@ func TestUnitSharedHandler_ShowOutfit(t *testing.T) {
 			name: "items link to shared item pages, no actions", pathID: outfitID.String(), callSvc: true,
 			wantStatus:    http.StatusOK,
 			wantInBody:    []string{"Weekend", "Blue Shirt", "/s/tok/items/" + itemID.String(), "/s/tok/outfits"},
-			wantNotInBody: []string{`href="/items/`, "Wear Today", "Delete", "hx-delete"},
+			wantNotInBody: []string{`href="/items/`, "Wear Today", "Delete", "hx-delete", `aria-label="Favourite"`, "/favourite"},
 		},
 		{name: "not visible", pathID: outfitID.String(), callSvc: true, err: service.ErrOutfitNotFound, wantStatus: http.StatusNotFound},
 		{name: "error", pathID: outfitID.String(), callSvc: true, err: assert.AnError, wantStatus: http.StatusInternalServerError},

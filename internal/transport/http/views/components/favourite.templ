@@ -1,0 +1,77 @@
+package components
+
+import (
+	"slices"
+
+	"gothreads/internal/service"
+)
+
+// FavouriteButton toggles a private star: PUT stars, DELETE unstars. The response swaps the button in place.
+templ FavouriteButton(id, action string, favourite bool) {
+	<button
+		type="button"
+		id={ id }
+		if favourite {
+			hx-delete={ action }
+		} else {
+			hx-put={ action }
+		}
+		hx-target={ "#" + id }
+		hx-swap="outerHTML"
+		aria-pressed={ favouritePressed(favourite) }
+		aria-label="Favourite"
+		title={ favouriteTitle(favourite) }
+		class={
+			"border-border flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-3 text-lg shadow-sm transition-colors",
+			templ.KV("bg-highlight text-ink", favourite),
+			templ.KV("bg-card text-muted hover:text-text", !favourite),
+		}
+	>
+		if favourite {
+			<span aria-hidden="true">★</span>
+		} else {
+			<span aria-hidden="true">☆</span>
+		}
+	</button>
+}
+
+// SeasonChips shows season tags. It renders nothing when untagged: untagged means "any season".
+templ SeasonChips(seasons []string) {
+	if len(seasons) > 0 {
+		<ul class="flex flex-wrap gap-1.5" aria-label="Seasons">
+			for _, season := range seasons {
+				<li class="border-border-soft bg-surface text-text rounded-full border px-2.5 py-0.5 text-xs font-semibold">{ service.SeasonLabel(season) }</li>
+			}
+		</ul>
+	}
+}
+
+// SeasonFields is a multi-select for seasons. Leaving every box unticked means the piece isn't tied to a season.
+templ SeasonFields(selected []string) {
+	<fieldset>
+		<legend class="text-muted mb-1.5 block text-xs font-medium">Seasons (optional)</legend>
+		<div class="flex flex-wrap gap-2">
+			for _, season := range service.Seasons {
+				<label class="border-border bg-card has-checked:bg-text has-checked:text-canvas flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-sm font-semibold">
+					<input type="checkbox" name="seasons" value={ season } checked?={ slices.Contains(selected, season) } class="accent-primary h-4 w-4"/>
+					{ service.SeasonLabel(season) }
+				</label>
+			}
+		</div>
+		<p class="text-muted mt-1 text-xs">Leave blank if it works any time of year.</p>
+	</fieldset>
+}
+
+func favouritePressed(favourite bool) string {
+	if favourite {
+		return "true"
+	}
+	return "false"
+}
+
+func favouriteTitle(favourite bool) string {
+	if favourite {
+		return "Remove from favourites"
+	}
+	return "Add to favourites"
+}

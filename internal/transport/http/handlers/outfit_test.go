@@ -43,6 +43,7 @@ func TestShowOutfits(t *testing.T) {
 		name       string
 		query      string
 		wantTag    string
+		wantFilter *service.OutfitFilter
 		outfits    []service.Outfit
 		counts     []service.TagCount
 		countsErr  error
@@ -91,6 +92,36 @@ func TestShowOutfits(t *testing.T) {
 			wantInBody: []string{"Office Fit"},
 			notInBody:  []string{`aria-label="Filter by tag"`},
 		},
+		{
+			name:       "favourites and season combine with the tag",
+			query:      "?tag=work&fav=1&season=Winter",
+			wantFilter: &service.OutfitFilter{Tag: "work", Favourite: true, Season: "winter"},
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Favourite: true, Seasons: []string{"winter"}}},
+			counts:     counts,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{
+				"Office", `aria-label="Filter outfits by favourites and season"`,
+				`href="/outfits?season=winter&amp;tag=work"`, // unstar keeps tag+season
+				`href="/outfits?fav=1&amp;season=winter"`,    // "All" tag keeps fav+season
+				`aria-label="Favourite"`,
+			},
+		},
+		{
+			name:       "unknown season is ignored",
+			query:      "?season=monsoon",
+			wantFilter: &service.OutfitFilter{},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"No outfits yet"},
+		},
+		{
+			name:       "empty favourites filter explains itself",
+			query:      "?fav=1",
+			wantFilter: &service.OutfitFilter{Favourite: true},
+			counts:     counts,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"No matching outfits", "Show all outfits"},
+			notInBody:  []string{"No outfits yet"},
+		},
 		{name: "service error", err: assert.AnError, wantStatus: http.StatusInternalServerError},
 	}
 
@@ -99,7 +130,11 @@ func TestShowOutfits(t *testing.T) {
 			t.Parallel()
 
 			handler, svc := setupOutfitMockTest(t)
-			svc.EXPECT().ListOutfitsByTag(mock.Anything, tt.wantTag).Return(tt.outfits, tt.err)
+			filter := service.OutfitFilter{Tag: tt.wantTag}
+			if tt.wantFilter != nil {
+				filter = *tt.wantFilter
+			}
+			svc.EXPECT().FilterOutfits(mock.Anything, filter).Return(tt.outfits, tt.err)
 			svc.EXPECT().ListTagCounts(mock.Anything).Return(tt.counts, tt.countsErr).Maybe()
 
 			req := authedRequest(t, http.MethodGet, "/outfits"+tt.query, nil, uuid.Must(uuid.NewV7()))

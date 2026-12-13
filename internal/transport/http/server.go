@@ -28,6 +28,7 @@ type Handlers struct {
 	Item                *handlers.ItemHandler
 	Wardrobe            *handlers.WardrobeHandler
 	Wishlist            *handlers.WishlistHandler
+	Trip                *handlers.TripHandler
 	Auth                *handlers.AuthHandler
 	Outfit              *handlers.OutfitHandler
 	Wear                *handlers.WearHandler
@@ -162,6 +163,16 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /wishlist/{id}/links", s.handlers.Wishlist.AddLink)
 	authed.HandleFunc("POST /wishlist/{id}/links/{linkID}/remove", s.handlers.Wishlist.RemoveLink)
 	authed.HandleFunc("POST /wishlist/{id}/links/{linkID}/check-price", s.handlers.Wishlist.CheckPrice)
+
+	authed.HandleFunc("GET /trips", s.handlers.Trip.List)
+	authed.HandleFunc("POST /trips", s.handlers.Trip.Create)
+	authed.HandleFunc("GET /trips/{id}", s.handlers.Trip.Show)
+	authed.HandleFunc("POST /trips/{id}/settings", s.handlers.Trip.Settings)
+	authed.HandleFunc("POST /trips/{id}/delete", s.handlers.Trip.Delete)
+	authed.HandleFunc("POST /trips/{id}/look", s.handlers.Trip.Look)
+	authed.HandleFunc("POST /trips/{id}/move", s.handlers.Trip.Move)
+	authed.HandleFunc("POST /trips/{id}/extra", s.handlers.Trip.Extra)
+	authed.HandleFunc("POST /trips/{id}/packing", s.handlers.Trip.Packing)
 
 	authed.HandleFunc("GET /items", s.handlers.Item.ListItems)
 	authed.HandleFunc("GET /items/new", s.handlers.Item.ShowNewItem)

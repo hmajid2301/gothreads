@@ -1,0 +1,462 @@
+package pages
+
+import (
+	"fmt"
+	"maps"
+	"net/url"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+const tripPanel = "min-w-0 rounded-2xl border-2 border-border bg-card p-4 shadow-sm"
+const tripField = "block w-full min-w-0 rounded-lg border-2 border-border bg-canvas p-2 text-sm text-text"
+const tripButton = "cursor-pointer rounded-lg border-2 border-border bg-card px-3 py-1.5 text-sm font-semibold text-text hover:bg-surface"
+const tripPrimary = "cursor-pointer rounded-lg border-2 border-border bg-primary px-3 py-1.5 text-sm font-bold text-ink hover:brightness-95"
+const tripLink = "font-semibold underline underline-offset-4"
+
+type TripListView struct {
+	Trips  []service.Trip
+	Form   url.Values
+	Notice string
+}
+
+type TripView struct {
+	Trip                       service.Trip
+	Packing                    service.Packing
+	Items                      []service.Item
+	Outfits                    []service.Outfit
+	Form                       url.Values
+	Action, Notice, EditDay    string
+	ConfirmDrop, ConfirmDelete bool
+}
+
+func TripURL(id uuid.UUID) string { return "/trips/" + id.String() }
+
+func (v TripView) days() []service.TripDay {
+	var days []service.TripDay
+	for date := v.Trip.Settings.Depart; !date.After(v.Trip.Settings.Return); date = date.AddDate(0, 0, 1) {
+		day := service.TripDay{Date: date}
+		if i := slices.IndexFunc(v.Trip.Days, func(d service.TripDay) bool { return d.Date.Equal(date) }); i >= 0 {
+			day = v.Trip.Days[i]
+		}
+		days = append(days, day)
+	}
+	return days
+}
+
+func (v TripView) settings() url.Values {
+	if v.Action == "settings" {
+		return v.Form
+	}
+	s := v.Trip.Settings
+	form := url.Values{"destination": {s.Destination}, "depart": {s.Depart.Format(time.DateOnly)}, "return": {s.Return.Format(time.DateOnly)}, "bag": {string(s.Bag)}, "prompt": {s.Prompt}}
+	if s.ShoeCap != nil {
+		form.Set("shoe_cap", strconv.Itoa(*s.ShoeCap))
+	}
+	return form
+}
+
+func (v TripView) title(day service.TripDay) string {
+	if v.Action == "look" && v.Form.Get("action") == "save" {
+		return v.Form.Get("title")
+	}
+	return day.Title
+}
+
+func (v TripView) selectedItems(day service.TripDay) []string {
+	if v.Action == "look" && v.Form.Get("action") == "save" {
+		return v.Form["item_ids"]
+	}
+	var selected []string
+	for _, id := range day.ItemIDs {
+		selected = append(selected, id.String())
+	}
+	return selected
+}
+
+func (v TripView) pickerItems(selected []string) []service.Item {
+	items := slices.Clone(v.Items)
+	for _, piece := range v.Trip.Pieces {
+		if slices.Contains(selected, piece.Item.ID.String()) && !slices.ContainsFunc(items, func(item service.Item) bool { return item.ID == piece.Item.ID }) {
+			items = append(items, piece.Item)
+		}
+	}
+	return items
+}
+
+func tripBagLabel(bag service.TripBag) string {
+	switch bag {
+	case service.TripBagPersonalItem:
+		return "Personal item"
+	case service.TripBagChecked:
+		return "Checked bag"
+	default:
+		return "Carry-on"
+	}
+}
+
+func tripDates(settings service.TripSettings) string {
+	return settings.Depart.Format("2 Jan 2006") + " – " + settings.Return.Format("2 Jan 2006")
+}
+
+templ TripList(v TripListView) {
+	@layouts.Base("Trips", "trips") {
+		@TripListContent(v)
+	}
+}
+
+templ TripListContent(v TripListView) {
+	<div id="trip-list" hx-ext="ignore:json-enc" class="space-y-5">
+		<header>
+			<h1 class="text-3xl font-bold">Trips</h1>
+			<p class="text-muted">Plan your outfits, then pack what you need.</p>
+		</header>
+		<div class="grid gap-4 md:grid-cols-2">
+			<section class={ tripPanel } aria-labelledby="trip-saved-title">
+				<h2 id="trip-saved-title" class="text-xl font-bold">Saved trips</h2>
+				if len(v.Trips) == 0 {
+					<p class="text-muted mt-2">No trips yet.</p>
+				}
+				<ul class="mt-2 space-y-2">
+					for _, trip := range v.Trips {
+						<li>
+							<a class="border-border hover:bg-surface block rounded-lg border-2 p-3 break-words" href={ templ.SafeURL(TripURL(trip.ID)) }>
+								<strong>{ trip.Settings.Destination }</strong>
+								<span class="text-muted block text-sm">{ tripDates(trip.Settings) } · { tripBagLabel(trip.Settings.Bag) }</span>
+							</a>
+						</li>
+					}
+				</ul>
+			</section>
+			<form method="post" action="/trips" hx-target="#trip-list" hx-swap="outerHTML" class={ tripPanel, "space-y-3" }>
+				<h2 class="text-xl font-bold">New trip</h2>
+				if v.Notice != "" {
+					@components.FormError(v.Notice)
+				}
+				@tripSettingsFields(v.Form)
+				<button class={ tripPrimary } type="submit">Create trip</button>
+			</form>
+		</div>
+	</div>
+}
+
+templ tripSettingsFields(form url.Values) {
+	<div class="grid gap-3 sm:grid-cols-2">
+		<label class="min-w-0 font-semibold sm:col-span-2">Destination <input class={ tripField } name="destination" value={ form.Get("destination") } required/></label>
+		<label class="min-w-0 font-semibold">Departure <input class={ tripField } type="date" name="depart" value={ form.Get("depart") } required/></label>
+		<label class="min-w-0 font-semibold">Return <input class={ tripField } type="date" name="return" value={ form.Get("return") } required/></label>
+		<label class="min-w-0 font-semibold">
+			Bag
+			<select class={ tripField } name="bag" required>
+				<option value="" disabled selected?={ form.Get("bag") == "" }>Choose a bag</option>
+				for _, bag := range []service.TripBag{service.TripBagPersonalItem, service.TripBagCarryOn, service.TripBagChecked} {
+					<option value={ string(bag) } selected?={ form.Get("bag") == string(bag) }>{ tripBagLabel(bag) }</option>
+				}
+			</select>
+		</label>
+		<label class="min-w-0 font-semibold">Shoe limit (pairs) <input class={ tripField } type="number" min="1" name="shoe_cap" value={ form.Get("shoe_cap") } placeholder="Use bag suggestion"/></label>
+		<label class="min-w-0 font-semibold sm:col-span-2">Trip notes (optional) <textarea class={ tripField } name="prompt" rows="2" placeholder="Activities, weather or preferences…">{ form.Get("prompt") }</textarea></label>
+	</div>
+}
+
+templ TripPage(v TripView) {
+	@layouts.Base(v.Trip.Settings.Destination+" · Trips", "trips") {
+		@TripWorkspace(v)
+	}
+}
+
+templ TripWorkspace(v TripView) {
+	{{ path := TripURL(v.Trip.ID) }}
+	{{ days := v.days() }}
+	<div id="trip-workspace" hx-ext="ignore:json-enc" hx-sync="#trip-workspace:drop" class="space-y-4">
+		<header class="space-y-1">
+			<a class={ tripLink, "text-sm" } href="/trips">← All trips</a>
+			<p class="text-muted text-sm font-bold tracking-wider uppercase">Trip planner</p>
+			<h1 class="text-3xl font-extrabold break-words">{ v.Trip.Settings.Destination }</h1>
+			<p class="text-muted">{ tripDates(v.Trip.Settings) } · { tripBagLabel(v.Trip.Settings.Bag) }</p>
+		</header>
+		if v.Notice != "" {
+			@components.FormError(v.Notice)
+		}
+		<details class={ tripPanel } open?={ v.Action == "settings" || v.ConfirmDelete }>
+			<summary class="cursor-pointer font-bold">Trip settings</summary>
+			<form method="post" action={ path + "/settings" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="mt-3 space-y-3">
+				@tripVersionField(v.Trip)
+				@tripSettingsFields(v.settings())
+				<button class={ tripPrimary } type="submit">Save settings</button>
+			</form>
+			if v.ConfirmDrop {
+				<form method="post" action={ path + "/settings" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="mt-3 flex flex-wrap items-center gap-2">
+					@tripVersionField(v.Trip)
+					for _, name := range []string{"destination", "depart", "return", "bag", "shoe_cap", "prompt"} {
+						<input type="hidden" name={ name } value={ v.Form.Get(name) }/>
+					}
+					<button class={ tripButton } type="submit" name="confirm_drop" value="yes">Confirm dropping looks</button>
+					<a href={ templ.SafeURL(path) } class={ tripLink }>Cancel date change</a>
+				</form>
+			}
+			<form method="post" action={ path + "/delete" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="border-border-soft mt-4 border-t-2 pt-3">
+				if v.ConfirmDelete {
+					<p role="alert" class="mb-2">Delete this trip and its looks and checklist? This cannot be undone.</p>
+					<button class={ tripButton } type="submit" name="confirm_delete" value="yes">Confirm delete trip</button>
+					<a href={ templ.SafeURL(path) } class={ tripLink, "ml-2" }>Keep trip</a>
+				} else {
+					<button class={ tripButton } type="submit">Delete trip…</button>
+				}
+			</form>
+		</details>
+		<section class={ tripPanel, "lg:hidden" } aria-label="Packing summary">
+			@tripPackingStats(v.Packing)
+			<a href="#trip-packing" hx-boost="false" class={ tripLink, "mt-2 inline-block" }>Go to packing checklist</a>
+		</section>
+		<div class="grid items-start gap-4 lg:grid-cols-5">
+			<section class={ tripPanel, "space-y-3 lg:col-span-3" } aria-labelledby="trip-days-title">
+				<h2 id="trip-days-title" class="text-xl font-bold">Outfits by date</h2>
+				for _, day := range days {
+					@tripDay(v, day, days)
+				}
+			</section>
+			@tripPacking(v)
+		</div>
+	</div>
+}
+
+templ tripVersionField(trip service.Trip) {
+	<input type="hidden" name="version" value={ strconv.FormatInt(trip.PlanVersion, 10) }/>
+}
+
+templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
+	{{ date := day.Date.Format(time.DateOnly) }}
+	{{ path := TripURL(v.Trip.ID) }}
+	{{ moveChosen := v.Action == "move" && v.Form.Get("day") == date }}
+	<article id={ "trip-day-" + date } class="border-border-soft bg-surface scroll-mt-20 space-y-2 rounded-xl border-2 p-3">
+		<h3 class="font-bold"><time datetime={ date }>{ day.Date.Format("Mon, 2 Jan") }</time></h3>
+		if len(day.ItemIDs) == 0 {
+			<p class="text-muted">No look planned</p>
+		} else {
+			<p class="font-bold break-words">{ tripLookTitle(day.Title) }</p>
+			<ul class="flex flex-wrap gap-1.5">
+				for _, id := range day.ItemIDs {
+					if i := slices.IndexFunc(v.Trip.Pieces, func(piece service.TripPiece) bool { return piece.Item.ID == id }); i >= 0 {
+						<li class="border-border-soft bg-card max-w-full rounded-full border px-2.5 py-0.5 text-sm break-words">{ v.Trip.Pieces[i].Item.Name }</li>
+					}
+				}
+			</ul>
+		}
+		if v.EditDay == date {
+			@tripLookEditor(v, day)
+		} else {
+			<a href={ templ.SafeURL(path + "?day=" + date + "#trip-day-" + date) } hx-boost="false" class={ tripLink, "inline-block text-sm" }>
+				if len(day.ItemIDs) == 0 {
+					Add look
+				} else {
+					Edit look
+				}
+			</a>
+		}
+		if (len(day.ItemIDs) > 0 && len(days) > 1) || moveChosen {
+			<form method="post" action={ path + "/move" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-end gap-2">
+				@tripVersionField(v.Trip)
+				<input type="hidden" name="day" value={ date }/>
+				<label class="text-sm font-semibold">
+					Move to
+					<select class={ tripField } name="to" required>
+						<option value="">Pick a date</option>
+						for _, target := range days {
+							if !target.Date.Equal(day.Date) {
+								<option value={ target.Date.Format(time.DateOnly) } selected?={ moveChosen && target.Date.Format(time.DateOnly) == v.Form.Get("to") }>{ target.Date.Format("Mon, 2 Jan") }</option>
+							}
+						}
+					</select>
+				</label>
+				<button class={ tripButton } type="submit">Move look</button>
+				<small class="text-muted basis-full">Swaps looks if the date already has one.</small>
+			</form>
+		}
+	</article>
+}
+
+func tripLookTitle(title string) string {
+	if title == "" {
+		return "Planned look"
+	}
+	return title
+}
+
+templ tripLookEditor(v TripView, day service.TripDay) {
+	{{ date := day.Date.Format(time.DateOnly) }}
+	{{ path := TripURL(v.Trip.ID) }}
+	{{ selected := v.selectedItems(day) }}
+	<div class="bg-card space-y-3 rounded-lg p-3">
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<strong>Plan this look</strong>
+			<a class={ tripLink, "text-sm" } href={ templ.SafeURL(path + "#trip-day-" + date) } hx-boost="false">Close editor</a>
+		</div>
+		if len(v.Outfits) > 0 {
+			<form method="post" action={ path + "/look" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-end gap-2">
+				@tripVersionField(v.Trip)
+				<input type="hidden" name="day" value={ date }/>
+				<input type="hidden" name="action" value="copy"/>
+				<label class="min-w-0 flex-1 text-sm font-semibold">
+					Saved outfit
+					<select name="outfit_id" class={ tripField } required>
+						<option value="">Choose an outfit</option>
+						for _, outfit := range v.Outfits {
+							<option value={ outfit.ID.String() } selected?={ v.Form.Get("outfit_id") == outfit.ID.String() }>{ outfit.Name }</option>
+						}
+					</select>
+				</label>
+				<button class={ tripButton } type="submit">Copy outfit</button>
+				<small class="text-muted basis-full">Replaces this day’s pieces without changing your saved outfit.</small>
+			</form>
+		}
+		<form method="post" action={ path + "/look" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="space-y-2">
+			@tripVersionField(v.Trip)
+			<input type="hidden" name="day" value={ date }/>
+			<label class="block text-sm font-semibold">Look name <input class={ tripField } name="title" value={ v.title(day) } placeholder="e.g. Dinner out"/></label>
+			<fieldset class="min-w-0">
+				<legend class="text-sm font-semibold">Wardrobe pieces</legend>
+				<div class="mt-1 grid max-h-80 gap-1 overflow-y-auto sm:grid-cols-2">
+					for _, item := range v.pickerItems(selected) {
+						<label class="border-border-soft hover:bg-surface flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm">
+							<input type="checkbox" name="item_ids" value={ item.ID.String() } checked?={ slices.Contains(selected, item.ID.String()) }/>
+							if item.ImageURL != "" {
+								<img loading="lazy" src={ components.Thumb(item.ImageURL) } alt="" class="h-9 w-9 shrink-0 rounded object-cover"/>
+							}
+							<span class="min-w-0 break-words">{ item.Name }</span>
+						</label>
+					}
+				</div>
+				if len(v.Items) == 0 && len(selected) == 0 {
+					<p class="text-muted text-sm">Add items to your wardrobe to plan a look.</p>
+				}
+			</fieldset>
+			<div class="flex flex-wrap gap-2">
+				<button type="submit" class={ tripPrimary } name="action" value="save">Save look</button>
+				if len(day.ItemIDs) > 0 {
+					<button type="submit" class={ tripButton } name="action" value="clear">Clear look</button>
+				}
+			</div>
+		</form>
+	</div>
+}
+
+templ tripPackingStats(p service.Packing) {
+	<div class="space-y-1" role="status">
+		<p class="text-lg font-extrabold">{ fmt.Sprintf("%d / %d shoe pairs", p.Shoes, p.ShoeCap) }</p>
+		if p.OverShoeCap {
+			<p class="bg-secondary text-ink w-fit rounded-md px-2 py-1 text-sm font-bold">Over shoe limit</p>
+		}
+		<p class="text-sm">{ fmt.Sprintf("%d worn + %d to pack", p.ShoesWorn, p.Shoes-p.ShoesWorn) }</p>
+		<p class="text-muted text-sm">{ fmt.Sprintf("%d / %d packed · %d wear on departure", p.Packed, p.Packed+p.ToPack, p.Worn) }</p>
+	</div>
+}
+
+templ tripPacking(v TripView) {
+	{{ path := TripURL(v.Trip.ID) }}
+	<section id="trip-packing" tabindex="-1" aria-labelledby="trip-packing-title" class={ tripPanel, "scroll-mt-20 space-y-4 lg:col-span-2" }>
+		<header class="flex flex-wrap items-center justify-between gap-2">
+			<h2 id="trip-packing-title" class="text-xl font-bold">Packing checklist</h2>
+			<span class="border-border-soft bg-surface rounded-full border px-2 py-0.5 text-sm font-semibold">{ tripBagLabel(v.Trip.Settings.Bag) }</span>
+		</header>
+		@tripPackingStats(v.Packing)
+		if len(v.Packing.CategoryCounts) > 0 {
+			<ul class="text-muted flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Item counts by category">
+				for _, category := range slices.Sorted(maps.Keys(v.Packing.CategoryCounts)) {
+					<li>{ fmt.Sprintf("%s: %d", category, v.Packing.CategoryCounts[category]) }</li>
+				}
+			</ul>
+		}
+		if len(v.Packing.Rows) == 0 {
+			<p class="text-muted text-sm">Plan a look or add an extra to start your checklist.</p>
+		}
+		for _, worn := range []bool{false, true} {
+			if slices.ContainsFunc(v.Packing.Rows, func(row service.PackingRow) bool { return row.Piece.Worn == worn }) {
+				<div class="border-border-soft border-t-2 pt-2">
+					<p class="font-bold">
+						if worn {
+							Wear on departure
+						} else {
+							In the bag
+						}
+					</p>
+					<ul class="space-y-2">
+						for _, row := range v.Packing.Rows {
+							if row.Piece.Worn == worn {
+								@tripPackingRow(v, row)
+							}
+						}
+					</ul>
+				</div>
+			}
+		}
+		if len(v.Items) > 0 {
+			<form id="trip-extra-form" method="post" action={ path + "/extra" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="border-border-soft flex flex-wrap items-end gap-2 border-t-2 pt-3">
+				@tripVersionField(v.Trip)
+				<label class="min-w-0 flex-1 text-sm font-semibold">
+					Extra item
+					<select name="item_id" class={ tripField } required>
+						<option value="">Choose from wardrobe</option>
+						for _, item := range v.Items {
+							if !slices.ContainsFunc(v.Trip.Pieces, func(piece service.TripPiece) bool { return piece.Item.ID == item.ID && piece.Extra }) {
+								<option value={ item.ID.String() } selected?={ v.Action == "extra" && v.Form.Get("item_id") == item.ID.String() }>{ item.Name }</option>
+							}
+						}
+					</select>
+				</label>
+				<button class={ tripButton } type="submit">Add extra</button>
+			</form>
+		}
+	</section>
+}
+
+templ tripPackingRow(v TripView, row service.PackingRow) {
+	{{ path := TripURL(v.Trip.ID) }}
+	{{ itemID := row.Piece.Item.ID.String() }}
+	{{ packed := row.Piece.Packed }}
+	if v.Action == "packing" && v.Form.Get("item_id") == itemID && v.Form.Get("action") == "tick" {
+		{{ packed = v.Form.Get("packed") == "yes" }}
+	}
+	<li class="bg-surface flex flex-wrap items-center justify-between gap-2 rounded-lg p-2">
+		<div class="min-w-0 flex-1 break-words">
+			if !row.Piece.Worn {
+				<form method="post" action={ path + "/packing" } hx-post={ path + "/packing" } hx-trigger="change, submit" hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-center gap-2">
+					<input type="hidden" name="item_id" value={ itemID }/>
+					<input type="hidden" name="action" value="tick"/>
+					<label class="flex cursor-pointer items-center gap-2 font-semibold"><input id={ "trip-packed-" + itemID } type="checkbox" name="packed" value="yes" checked?={ packed } aria-label={ "Packed " + row.Piece.Item.Name }/> { row.Piece.Item.Name }</label>
+					<noscript><button class={ tripButton } type="submit">Save packed</button></noscript>
+				</form>
+			} else {
+				<strong>{ row.Piece.Item.Name }</strong>
+			}
+			<small class="text-muted">
+				if row.Piece.Extra {
+					Extra ·
+				}
+				{ fmt.Sprintf("Used in %d looks", row.Uses) }
+			</small>
+		</div>
+		<form method="post" action={ path + "/packing" } hx-target="#trip-workspace" hx-swap="outerHTML show:none">
+			<input type="hidden" name="item_id" value={ itemID }/>
+			if row.Piece.Worn {
+				<button class={ tripButton } type="submit" name="action" value="pack">Put in bag</button>
+			} else {
+				<button class={ tripButton } type="submit" name="action" value="wear">Wear on departure</button>
+			}
+		</form>
+		if row.Piece.Extra {
+			<form method="post" action={ path + "/extra" } hx-target="#trip-workspace" hx-swap="outerHTML show:none">
+				@tripVersionField(v.Trip)
+				<input type="hidden" name="item_id" value={ itemID }/>
+				<button class={ tripButton } type="submit" name="remove" value="yes">Remove extra</button>
+			</form>
+		}
+	</li>
+}

@@ -1,11 +1,13 @@
 package store_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
@@ -335,6 +337,81 @@ func TestIntegrationTripLooksAndPacking(t *testing.T) {
 	require.Equal(t, []service.TripDay{{Date: middle, Title: "Keep", ItemIDs: []uuid.UUID{shoe.ID}}}, trip.Days)
 	require.Len(t, trip.Pieces, 1)
 	require.True(t, piece(shoe.ID).Worn)
+}
+
+func TestIntegrationTripLookMutationDuringWardrobeDelete(t *testing.T) {
+	for _, name := range []string{"clear", "shrink", "move"} {
+		t.Run(name, func(t *testing.T) {
+			pool := gothreadstest.NewDB(t)
+			owner := createUser(t, pool)
+			ctx := authContext(t.Context(), owner)
+			items := store.NewItemStore(db.New(pool))
+			item := createItem(t, ctx, items, owner)
+			trips := service.NewTripService(store.NewTripStore(pool))
+			depart := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+			end := depart.AddDate(0, 0, 1)
+			settings := service.TripSettings{Destination: "Lisbon", Depart: depart, Return: end, Bag: service.TripBagCarryOn}
+			trip, err := trips.Create(ctx, owner, settings)
+			require.NoError(t, err)
+			trip, err = trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, end, "Dinner", []uuid.UUID{item.ID})
+			require.NoError(t, err)
+			if name == "move" {
+				trip, err = trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, depart, "Lunch", []uuid.UUID{item.ID})
+				require.NoError(t, err)
+			}
+
+			raceCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+			deletion, err := pool.Begin(raceCtx)
+			require.NoError(t, err)
+			defer func() { _ = deletion.Rollback(ctx) }()
+			// Pause the delete after the wardrobe and canonical rows are locked, before cascading to look links.
+			_, err = deletion.Exec(raceCtx, `SELECT id FROM items WHERE id = $1 FOR UPDATE`, item.ID)
+			require.NoError(t, err)
+			_, err = deletion.Exec(raceCtx, `SELECT item_id FROM trip_items WHERE trip_id = $1 AND item_id = $2 FOR UPDATE`, trip.ID, item.ID)
+			require.NoError(t, err)
+			pid := deletion.Conn().PgConn().PID()
+
+			result := make(chan error, 1)
+			go func() {
+				var err error
+				switch name {
+				case "clear":
+					_, err = trips.SetLook(raceCtx, owner, trip.ID, trip.PlanVersion, end, "", nil)
+				case "shrink":
+					shorter := settings
+					shorter.Return = depart
+					_, err = trips.UpdateSettings(raceCtx, owner, trip.ID, trip.PlanVersion, shorter, true)
+				case "move":
+					_, err = trips.MoveLook(raceCtx, owner, trip.ID, trip.PlanVersion, end, depart)
+				}
+				result <- err
+			}()
+			require.EventuallyWithT(t, func(c *assert.CollectT) {
+				var blocked bool
+				err := pool.QueryRow(t.Context(), `SELECT EXISTS (
+					SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))
+				)`, pid).Scan(&blocked)
+				require.NoError(c, err)
+				require.True(c, blocked, "trip mutation must be waiting on the delete transaction")
+			}, 5*time.Second, 10*time.Millisecond)
+
+			deleteErr := db.New(deletion).DeleteItem(raceCtx, item.ID)
+			if deleteErr == nil {
+				deleteErr = deletion.Commit(raceCtx)
+			} else {
+				require.NoError(t, deletion.Rollback(ctx))
+			}
+			editErr := <-result
+			require.NoError(t, deleteErr, "concurrent trip mutation returned %v", editErr)
+			require.ErrorIs(t, editErr, service.ErrTripConflict)
+			after, err := trips.Get(ctx, owner, trip.ID)
+			require.NoError(t, err)
+			require.Equal(t, trip.PlanVersion, after.PlanVersion)
+			require.Empty(t, after.Days)
+			require.Empty(t, after.Pieces)
+		})
+	}
 }
 
 func TestIntegrationTripChildConstraints(t *testing.T) {

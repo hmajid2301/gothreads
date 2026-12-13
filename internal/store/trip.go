@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -117,6 +118,19 @@ func (s *TripStore) UpdateTripSettings(ctx context.Context, input service.Update
 					return service.ErrTripWouldDropLooks
 				}
 			}
+			days, err := q.ListTripDays(ctx, db.ListTripDaysParams{UserID: input.Owner, TripIds: []uuid.UUID{input.TripID}})
+			if err != nil {
+				return err
+			}
+			var ids []uuid.UUID
+			for _, day := range days {
+				if day.LookDate.Time.Before(depart.Time) || day.LookDate.Time.After(ret.Time) {
+					ids = append(ids, day.ItemIds...)
+				}
+			}
+			if _, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: input.Owner, ItemIds: ids}); err != nil {
+				return err
+			}
 			if err := q.DropTripLooksOutsideDates(ctx, db.DropTripLooksOutsideDatesParams{TripID: input.TripID, DepartOn: depart, ReturnOn: ret}); err != nil {
 				return err
 			}
@@ -159,12 +173,23 @@ func (s *TripStore) SetTripLook(ctx context.Context, input service.SetTripLookIn
 				}
 				title, ids = outfit.Name, outfit.ItemIds
 			}
-			if len(ids) != 0 {
-				owned, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: input.Owner, ItemIds: ids})
-				if err != nil {
-					return err
+			days, err := q.ListTripDays(ctx, db.ListTripDaysParams{UserID: input.Owner, TripIds: []uuid.UUID{input.TripID}})
+			if err != nil {
+				return err
+			}
+			affected := ids
+			for _, day := range days {
+				if day.LookDate.Time.Equal(input.Day) {
+					affected = slices.Concat(ids, day.ItemIds)
+					break
 				}
-				ids = owned
+			}
+			owned, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: input.Owner, ItemIds: affected})
+			if err != nil {
+				return err
+			}
+			if len(ids) != 0 {
+				ids = slices.DeleteFunc(owned, func(id uuid.UUID) bool { return !slices.Contains(ids, id) })
 				if err := q.AddTripItems(ctx, db.AddTripItemsParams{TripID: input.TripID, ItemIds: ids}); err != nil {
 					return err
 				}
@@ -198,6 +223,10 @@ func (s *TripStore) MoveTripLook(ctx context.Context, input service.MoveTripLook
 			}
 			if len(from.ItemIds) == 0 {
 				return service.ErrNotFound
+			}
+			ids := slices.Concat(from.ItemIds, to.ItemIds)
+			if _, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: input.Owner, ItemIds: ids}); err != nil {
+				return err
 			}
 			if err := replaceTripLook(ctx, q, db.AddTripLookItemsParams{
 				TripID: input.TripID, LookDate: pgtype.Date{Time: input.To, Valid: true}, ItemIds: from.ItemIds,
@@ -291,6 +320,10 @@ func tripIncludesDay(trip db.Trip, day time.Time) bool {
 }
 
 func lockTripWardrobe(ctx context.Context, q *db.Queries, params db.LockTripWardrobeItemsParams) ([]uuid.UUID, error) {
+	if len(params.ItemIds) == 0 {
+		return nil, nil
+	}
+	// Wardrobe deletes cascade from items to canonical trip pieces to look links.
 	ids, err := q.LockTripWardrobeItems(ctx, params)
 	if err != nil {
 		return nil, err

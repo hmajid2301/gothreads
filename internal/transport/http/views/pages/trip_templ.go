@@ -205,7 +205,7 @@ func TripListContent(v TripListView) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"trip-list\" hx-ext=\"ignore:json-enc\" class=\"space-y-5\"><header><h1 class=\"text-3xl font-bold\">Trips</h1><p class=\"text-muted\">Plan your outfits, then pack what you need.</p></header><div class=\"grid gap-4 md:grid-cols-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"trip-list\" hx-history=\"false\" hx-ext=\"ignore:json-enc\" class=\"space-y-5\"><header><h1 class=\"text-3xl font-bold\">Trips</h1><p class=\"text-muted\">Plan your outfits, then pack what you need.</p></header><div class=\"grid gap-4 md:grid-cols-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -863,7 +863,7 @@ func TripWorkspace(v TripView) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		path := TripURL(v.Trip.ID)
 		days := v.days()
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<div id=\"trip-workspace\" hx-ext=\"ignore:json-enc\" hx-sync=\"#trip-workspace:drop\" hx-disabled-elt=\"#trip-packing input[type=checkbox], #trip-packing select, #trip-packing button\" class=\"space-y-4\"><header class=\"space-y-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<div id=\"trip-workspace\" hx-history=\"false\" hx-ext=\"ignore:json-enc\" hx-sync=\"#trip-workspace:drop\" hx-disabled-elt=\"#trip-packing input[type=checkbox], #trip-packing select, #trip-packing button\" class=\"space-y-4\"><header class=\"space-y-1\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

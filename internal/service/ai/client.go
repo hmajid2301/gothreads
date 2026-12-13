@@ -85,17 +85,26 @@ type AnalyzeResult struct {
 	Tags        []string `json:"tags"`
 }
 
+const (
+	systemFashionConsultant    = "You are a helpful fashion consultant and wardrobe assistant."
+	systemHonestWardrobeAdvice = "You are a helpful fashion consultant and wardrobe assistant. Give honest, practical wardrobe advice."
+	systemOutfitRater          = "You are a helpful fashion consultant and wardrobe assistant. Provide honest, constructive outfit ratings."
+	systemFashionCatalogue     = "You are a helpful fashion catalogue assistant."
+	systemGarmentCare          = "You are a helpful garment care assistant."
+	systemOutfitNamer          = "You are a helpful fashion stylist who names outfits."
+)
+
 const analyzeImagePrompt = `Look at this clothing item. Tell me:
 
-1. What type is it? (Tops, Bottoms, Outerwear, Shoes, or Accessories)
+1. What type is it? (Tops, Bottoms, Outerwear, Shoes, Accessories, or Dresses)
 2. What color is it?
 3. Read any text on labels or tags - what brand name do you see?
 4. Give a SHORT name (2-5 words, e.g. "Blue Denim Jeans", "White Cotton T-Shirt")
 5. Give a DETAILED description (1-3 sentences covering fit, material, style, notable features)
 6. List 3-5 style tags
 
-Respond ONLY with JSON:
-{"name": "Beige Cable-Knit Sweater", "description": "A warm cable-knit sweater...", "category": "Tops", "color": "Beige", "brand": "MR MARVIS", "tags": ["casual", "knitwear", "warm"]}
+Respond ONLY with JSON matching this schema:
+%s
 
 If no brand text visible, use "brand": ""`
 
@@ -104,11 +113,12 @@ func (c *AIClient) AnalyzeImage(ctx context.Context, imageBase64 string) (Analyz
 	dataURL := "data:image/jpeg;base64," + imageBase64
 
 	params := openai.ChatCompletionNewParams{
-		Model: c.visionModel,
+		Model:          c.visionModel,
+		ResponseFormat: jsonObjectResponseFormat(),
 		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage("You are a helpful fashion consultant and wardrobe assistant."),
+			openai.SystemMessage(systemFashionConsultant),
 			openai.UserMessage([]openai.ChatCompletionContentPartUnionParam{
-				openai.TextContentPart(analyzeImagePrompt),
+				openai.TextContentPart(fmt.Sprintf(analyzeImagePrompt, schemaString(AnalyzeResult{}))),
 				openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{
 					URL: dataURL,
 				}),
@@ -130,13 +140,7 @@ func (c *AIClient) AnalyzeImage(ctx context.Context, imageBase64 string) (Analyz
 	return result, nil
 }
 
-func (c *AIClient) FindStyleMatches(ctx context.Context, baseItem ItemSummary, allItems []ItemSummary, maxItems int) (StyleMatchResult, error) {
-	var candidates strings.Builder
-	for _, item := range allItems {
-		fmt.Fprintf(&candidates, "- ID %s: %s (%s, %s)\n", item.ID, item.Name, item.Category, item.Color)
-	}
-
-	prompt := fmt.Sprintf(`I have this clothing item:
+const styleMatchPrompt = `I have this clothing item:
 %s (%s, %s)
 
 Find the top %d items from this wardrobe that would match well:
@@ -145,13 +149,22 @@ Consider color coordination, style compatibility, formality level, and seasonal 
 
 For each matching item, give a score (0-100) and explain why it matches.
 
-Respond ONLY with JSON:
-{"matching_items": [{"id": "...", "name": "...", "reason": "...", "score": 85}]}`, baseItem.Name, baseItem.Category, baseItem.Color, maxItems, candidates.String())
+Respond ONLY with JSON matching this schema:
+%s`
+
+func (c *AIClient) FindStyleMatches(ctx context.Context, baseItem ItemSummary, allItems []ItemSummary, maxItems int) (StyleMatchResult, error) {
+	var candidates strings.Builder
+	for _, item := range allItems {
+		fmt.Fprintf(&candidates, "- ID %s: %s (%s, %s)\n", item.ID, item.Name, item.Category, item.Color)
+	}
+
+	prompt := fmt.Sprintf(styleMatchPrompt, baseItem.Name, baseItem.Category, baseItem.Color, maxItems, candidates.String(), schemaString(StyleMatchResult{}))
 
 	params := openai.ChatCompletionNewParams{
-		Model: c.textModel,
+		Model:          c.textModel,
+		ResponseFormat: jsonObjectResponseFormat(),
 		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage("You are a helpful fashion consultant and wardrobe assistant."),
+			openai.SystemMessage(systemFashionConsultant),
 			openai.UserMessage(prompt),
 		},
 	}
@@ -183,22 +196,7 @@ func suggestFor(tags []string) string {
 	return strings.Join(tags, ", ")
 }
 
-func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) (OutfitSuggestion, error) {
-	var itemList strings.Builder
-	for _, item := range input.Items {
-		marker := ""
-		if item.OutdoorLayer {
-			marker = " [outdoor layer]"
-		}
-		fmt.Fprintf(&itemList, "- ID %s: %s (%s, %s, image: %s)%s\n", item.ID, item.Name, item.Category, item.Color, item.ImageURL, marker)
-	}
-
-	weather := ""
-	if input.Weather != "" {
-		weather = fmt.Sprintf("\nTODAY'S WEATHER: %s\nDress for it (layers, waterproofs, breathable fabrics as needed).\n", input.Weather)
-	}
-
-	prompt := fmt.Sprintf(`Suggest a complete outfit for "%s" from the wardrobe below.
+const suggestOutfitPrompt = `Suggest a complete outfit for "%s" from the wardrobe below.
 %s
 AVAILABLE WARDROBE:
 %s
@@ -215,12 +213,30 @@ RULES:
 Output ONE line starting with JSON: followed by ONE object like this:
 JSON:{"items":[{"id":"actual-id","name":"actual name","category":"Tops","reason":"why it fits"}],"reasoning":"one sentence","name":"outfit name","description":"one sentence"}
 
-Nothing else after the JSON object.`, suggestFor(input.Tags), weather, itemList.String())
+Nothing else after the JSON object.`
+
+func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) (OutfitSuggestion, error) {
+	var itemList strings.Builder
+	for _, item := range input.Items {
+		marker := ""
+		if item.OutdoorLayer {
+			marker = " [outdoor layer]"
+		}
+		fmt.Fprintf(&itemList, "- ID %s: %s (%s, %s, image: %s)%s\n", item.ID, item.Name, item.Category, item.Color, item.ImageURL, marker)
+	}
+
+	weather := ""
+	if input.Weather != "" {
+		weather = fmt.Sprintf("\nTODAY'S WEATHER: %s\nDress for it (layers, waterproofs, breathable fabrics as needed).\n", input.Weather)
+	}
+
+	prompt := fmt.Sprintf(suggestOutfitPrompt, suggestFor(input.Tags), weather, itemList.String())
 
 	params := openai.ChatCompletionNewParams{
-		Model: c.textModel,
+		Model:          c.textModel,
+		ResponseFormat: jsonObjectResponseFormat(),
 		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage("You are a helpful fashion consultant and wardrobe assistant."),
+			openai.SystemMessage(systemFashionConsultant),
 			openai.UserMessage(prompt),
 		},
 	}
@@ -239,13 +255,7 @@ Nothing else after the JSON object.`, suggestFor(input.Tags), weather, itemList.
 	return result, nil
 }
 
-func (c *AIClient) RateOutfit(ctx context.Context, items []ItemSummary) (OutfitRating, error) {
-	var itemList strings.Builder
-	for _, item := range items {
-		fmt.Fprintf(&itemList, "- %s (%s, %s)\n", item.Name, item.Category, item.Color)
-	}
-
-	prompt := fmt.Sprintf(`Rate this outfit combination on a scale of 0-10:
+const rateOutfitPrompt = `Rate this outfit combination on a scale of 0-10:
 
 ITEMS:
 %s
@@ -256,15 +266,24 @@ Consider:
 - Seasonal appropriateness
 - Overall aesthetic balance
 
-Respond ONLY with JSON:
-{"score": 8, "feedback": "A well-balanced casual outfit with good color coordination.", "strengths": ["Great color palette", "Versatile pieces"], "improvements": ["Consider adding a layering piece", "Try a contrasting accessory"]}
+Respond ONLY with JSON matching this schema:
+%s
 
-Provide 2-3 strengths and 2-3 improvements. Score should be 0-10.`, itemList.String())
+Provide 2-3 strengths and 2-3 improvements. Score should be 0-10.`
+
+func (c *AIClient) RateOutfit(ctx context.Context, items []ItemSummary) (OutfitRating, error) {
+	var itemList strings.Builder
+	for _, item := range items {
+		fmt.Fprintf(&itemList, "- %s (%s, %s)\n", item.Name, item.Category, item.Color)
+	}
+
+	prompt := fmt.Sprintf(rateOutfitPrompt, itemList.String(), schemaString(OutfitRating{}))
 
 	params := openai.ChatCompletionNewParams{
-		Model: c.textModel,
+		Model:          c.textModel,
+		ResponseFormat: jsonObjectResponseFormat(),
 		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage("You are a helpful fashion consultant and wardrobe assistant. Provide honest, constructive outfit ratings."),
+			openai.SystemMessage(systemOutfitRater),
 			openai.UserMessage(prompt),
 		},
 	}
@@ -298,11 +317,15 @@ func stripDataURIPrefix(s string) string {
 }
 
 type WardrobeItem struct {
-	Name     string
-	Category string
-	Color    string
-	Brand    string
-	Wears    int
+	Name          string
+	Category      string
+	Color         string
+	Brand         string
+	Wears         int
+	Description   string
+	Materials     []string
+	Size          string
+	AccessoryType string
 }
 
 type WardrobeAnalysis struct {
@@ -314,66 +337,135 @@ type WardrobeAnalysis struct {
 
 var ErrUnparsableResponse = errors.New("unparsable ai response")
 
+const analyzeWardrobePrompt = `Analyse this wardrobe of %d items.
+
+WARDROBE SUMMARY:
+%s
+WARDROBE:
+%s
+Use the wear counts: call out pieces that are clearly over-used or sitting unworn, and tie gaps to what would make the existing pieces more wearable.
+
+Respond ONLY with JSON matching this schema:
+%s
+
+Rules:
+- summary: 2-3 sentences
+- missing_items: only true gaps (pieces that unlock multiple outfits); 2-4 entries
+- strengths: what already works; 2-4 entries
+- tips: concrete styling steps using items they already own (not shopping); 2-4 entries
+- each entry one short sentence; no invented brands or prices`
+
+func summarizeWardrobe(items []WardrobeItem) string {
+	if len(items) == 0 {
+		return "No items."
+	}
+
+	counts := make(map[string]int)
+	colors := make(map[string]bool)
+	materials := make(map[string]bool)
+	most, least := &items[0], &items[0]
+	for i := range items {
+		it := &items[i]
+		counts[it.Category]++
+		if it.Color != "" {
+			colors[it.Color] = true
+		}
+		for _, m := range it.Materials {
+			materials[m] = true
+		}
+		if it.Wears > most.Wears {
+			most = it
+		}
+		if it.Wears < least.Wears {
+			least = it
+		}
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "- %d items", len(items))
+	for _, cat := range sortedKeys(counts) {
+		fmt.Fprintf(&b, ", %d %s", counts[cat], cat)
+	}
+	b.WriteString("\n")
+	fmt.Fprintf(&b, "- most worn: %s (%d wears)\n", most.Name, most.Wears)
+	fmt.Fprintf(&b, "- least worn: %s (%d wears)\n", least.Name, least.Wears)
+	if len(colors) > 0 {
+		fmt.Fprintf(&b, "- colours: %s\n", strings.Join(sortedKeys(colors), ", "))
+	}
+	if len(materials) > 0 {
+		fmt.Fprintf(&b, "- materials: %s\n", strings.Join(sortedKeys(materials), ", "))
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
 func (c *AIClient) AnalyzeWardrobe(ctx context.Context, items []WardrobeItem) (WardrobeAnalysis, error) {
 	var itemList strings.Builder
 	for _, item := range items {
-		fmt.Fprintf(&itemList, "- %s (category: %s, colour: %s, brand: %s, worn %d times)\n", item.Name, item.Category, item.Color, item.Brand, item.Wears)
+		parts := []string{
+			fmt.Sprintf("category: %s", item.Category),
+			fmt.Sprintf("colour: %s", item.Color),
+		}
+		if item.Brand != "" {
+			parts = append(parts, fmt.Sprintf("brand: %s", item.Brand))
+		}
+		if item.Size != "" {
+			parts = append(parts, fmt.Sprintf("size: %s", item.Size))
+		}
+		if len(item.Materials) > 0 {
+			parts = append(parts, fmt.Sprintf("materials: %s", strings.Join(item.Materials, ", ")))
+		}
+		if item.AccessoryType != "" {
+			parts = append(parts, fmt.Sprintf("type: %s", item.AccessoryType))
+		}
+		fmt.Fprintf(&itemList, "- %s (%s, worn %d times)\n", item.Name, strings.Join(parts, ", "), item.Wears)
 	}
 
-	prompt := fmt.Sprintf(`Analyse this wardrobe of %d items.
-
-WARDROBE:
-%s
-Answer three questions:
-- What gaps exist (missing pieces that would unlock more outfits)?
-- What strengths does it already have?
-- What concrete next steps would make it more versatile?
-
-If the wardrobe is small, say in the summary that advice is based on limited coverage.
-
-Respond ONLY with JSON:
-{"summary": "Two or three sentences.", "missing_items": ["A neutral knit jumper"], "strengths": ["Strong denim basics"], "tips": ["Wear the blazer with jeans for smart-casual days"]}
-
-Give 2-4 entries for each list. Keep every entry to one short sentence.`, len(items), itemList.String())
+	prompt := fmt.Sprintf(analyzeWardrobePrompt, len(items), summarizeWardrobe(items), itemList.String(), schemaString(WardrobeAnalysis{}))
 
 	params := openai.ChatCompletionNewParams{
-		Model: c.textModel,
+		Model:          c.textModel,
+		ResponseFormat: jsonObjectResponseFormat(),
 		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage("You are a helpful fashion consultant and wardrobe assistant. Give honest, practical wardrobe advice."),
+			openai.SystemMessage(systemHonestWardrobeAdvice),
 			openai.UserMessage(prompt),
 		},
 	}
 
-	resp, err := c.client.Chat.Completions.New(ctx, params)
-	if err != nil {
-		return WardrobeAnalysis{}, fmt.Errorf("failed to ai chat: %w", err)
-	}
-	if len(resp.Choices) == 0 {
-		return WardrobeAnalysis{}, fmt.Errorf("failed to analyse wardrobe: %w", ErrUnparsableResponse)
-	}
+	result, err := retryOnce(func() (WardrobeAnalysis, error) {
+		resp, err := c.client.Chat.Completions.New(ctx, params)
+		if err != nil {
+			return WardrobeAnalysis{}, fmt.Errorf("failed to ai chat: %w", err)
+		}
+		if len(resp.Choices) == 0 {
+			return WardrobeAnalysis{}, fmt.Errorf("failed to analyse wardrobe: %w", ErrUnparsableResponse)
+		}
 
-	responseText := resp.Choices[0].Message.Content
-	c.logger.DebugContext(ctx, "ai wardrobe analysis raw response", "model", c.textModel, "response", responseText)
+		responseText := resp.Choices[0].Message.Content
+		c.logger.DebugContext(ctx, "ai wardrobe analysis raw response", "model", c.textModel, "response", responseText)
 
-	result, ok := parseWardrobeAnalysis(responseText)
-	if !ok {
-		return WardrobeAnalysis{}, fmt.Errorf("failed to analyse wardrobe: %w", ErrUnparsableResponse)
-	}
-	return result, nil
+		result, ok := parseWardrobeAnalysis(responseText)
+		if !ok {
+			return WardrobeAnalysis{}, fmt.Errorf("failed to analyse wardrobe: %w", ErrUnparsableResponse)
+		}
+		return result, nil
+	})
+	return result, err
 }
 
 type ProductExtract struct {
-	Name        string `json:"name"`
-	Brand       string `json:"brand"`
-	Category    string `json:"category"`
-	Color       string `json:"color"`
-	Description string `json:"description"`
-	Materials   []ProductMaterial `json:"materials"`
+	Name           string            `json:"name"`
+	Brand          string            `json:"brand"`
+	Category       string            `json:"category"`
+	Color          string            `json:"color"`
+	Description    string            `json:"description"`
+	Materials      []ProductMaterial `json:"materials"`
+	WashingDetails string            `json:"washing_details"`
 }
 
 type ProductMaterial struct {
 	Name    string `json:"name"`
 	Percent *int   `json:"percent,omitempty"`
+	Part    string `json:"part,omitempty"`
 }
 
 const extractProductPrompt = `Extract the clothing product details from the page summary below.
@@ -381,38 +473,44 @@ const extractProductPrompt = `Extract the clothing product details from the page
 PAGE SUMMARY:
 %s
 
-Return ONLY JSON with these fields (use "" when you can't infer a value):
-{"name": "short product name", "brand": "brand name", "category": "one of Tops, Bottoms, Shoes, Outerwear, Accessories, Dresses", "color": "short colour", "description": "1-2 sentences", "materials": [{"name": "Polyester", "percent": 70}, {"name": "Elastane", "percent": 30}]}
+Return ONLY JSON matching this schema:
+%s
 
 Rules:
 - category must be exactly one of: Tops, Bottoms, Shoes, Outerwear, Accessories, Dresses
 - keep color short (a few words)
 - materials: one entry per fibre or material in the composition, with its percentage when the page gives one (omit "percent" otherwise); use [] when unknown
+- for each material, set "part" to the garment part it applies to (Outer, Lining, Shell, Sleeves, etc) when the page says so, otherwise ""
+- washing_details: the care or washing instructions (machine wash, dry clean, tumble dry, iron, etc) as a few short sentences; use "" when the page has none
 - only fill fields you can infer; use "" otherwise`
 
 func (c *AIClient) ExtractProduct(ctx context.Context, pageText string) (ProductExtract, error) {
-	prompt := fmt.Sprintf(extractProductPrompt, pageText)
+	prompt := fmt.Sprintf(extractProductPrompt, pageText, schemaString(ProductExtract{}))
 
 	params := openai.ChatCompletionNewParams{
-		Model: c.textModel,
+		Model:          c.textModel,
+		ResponseFormat: jsonObjectResponseFormat(),
 		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage("You are a helpful fashion catalogue assistant."),
+			openai.SystemMessage(systemFashionCatalogue),
 			openai.UserMessage(prompt),
 		},
 	}
 
-	resp, err := c.client.Chat.Completions.New(ctx, params)
-	if err != nil {
-		return ProductExtract{}, fmt.Errorf("failed to ai chat: %w", err)
-	}
-	if len(resp.Choices) == 0 {
-		return ProductExtract{}, fmt.Errorf("failed to extract product: %w", ErrUnparsableResponse)
-	}
+	result, err := retryOnce(func() (ProductExtract, error) {
+		resp, err := c.client.Chat.Completions.New(ctx, params)
+		if err != nil {
+			return ProductExtract{}, fmt.Errorf("failed to ai chat: %w", err)
+		}
+		if len(resp.Choices) == 0 {
+			return ProductExtract{}, fmt.Errorf("failed to extract product: %w", ErrUnparsableResponse)
+		}
 
-	responseText := resp.Choices[0].Message.Content
-	c.logger.DebugContext(ctx, "ai product extract raw response", "model", c.textModel, "response", responseText)
+		responseText := resp.Choices[0].Message.Content
+		c.logger.DebugContext(ctx, "ai product extract raw response", "model", c.textModel, "response", responseText)
 
-	return parseProductExtract(responseText), nil
+		return parseProductExtract(responseText), nil
+	})
+	return result, err
 }
 
 type CareItem struct {
@@ -421,13 +519,18 @@ type CareItem struct {
 	Materials []string
 }
 
+type careTips struct {
+	Tips []string `json:"tips"`
+}
+
 const suggestCarePrompt = `Give short care advice for this clothing item.
 
 Name: %s
 Category: %s
 Materials: %s
 
-Return ONLY JSON: {"tips": ["tip", "tip"]}
+Return ONLY JSON matching this schema:
+%s
 
 Rules:
 - 2 to 4 tips, each under 90 characters
@@ -440,25 +543,30 @@ func (c *AIClient) SuggestCare(ctx context.Context, item CareItem) ([]string, er
 	if materials == "" {
 		materials = "unknown"
 	}
-	prompt := fmt.Sprintf(suggestCarePrompt, item.Name, item.Category, materials)
+	prompt := fmt.Sprintf(suggestCarePrompt, item.Name, item.Category, materials, schemaString(careTips{}))
 
-	resp, err := c.client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
-		Model: c.textModel,
+	params := openai.ChatCompletionNewParams{
+		Model:          c.textModel,
+		ResponseFormat: jsonObjectResponseFormat(),
 		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage("You are a helpful garment care assistant."),
+			openai.SystemMessage(systemGarmentCare),
 			openai.UserMessage(prompt),
 		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("failed to ai chat: %w", err)
-	}
-	if len(resp.Choices) == 0 {
-		return nil, fmt.Errorf("failed to suggest care: %w", ErrUnparsableResponse)
 	}
 
-	tips, err := parseCareTips(resp.Choices[0].Message.Content)
-	if err != nil {
-		return nil, fmt.Errorf("failed to suggest care: %w", err)
-	}
-	return tips, nil
+	tips, err := retryOnce(func() ([]string, error) {
+		resp, err := c.client.Chat.Completions.New(ctx, params)
+		if err != nil {
+			return nil, fmt.Errorf("failed to ai chat: %w", err)
+		}
+		if len(resp.Choices) == 0 {
+			return nil, fmt.Errorf("failed to suggest care: %w", ErrUnparsableResponse)
+		}
+		tips, err := parseCareTips(resp.Choices[0].Message.Content)
+		if err != nil {
+			return nil, fmt.Errorf("failed to suggest care: %w", err)
+		}
+		return tips, nil
+	})
+	return tips, err
 }

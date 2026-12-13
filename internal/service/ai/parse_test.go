@@ -463,6 +463,11 @@ func TestParseProductExtract(t *testing.T) {
 			want:  ProductExtract{Name: "Navy Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim chinos.", Materials: []ProductMaterial{{Name: "Cotton", Percent: intPtr(98)}, {Name: "Elastane", Percent: intPtr(2)}}},
 		},
 		{
+			name:  "care and material part",
+			input: `{"name": "Chinos", "materials": [{"name": "Cotton", "part": " Shell "}], "washing_details": " Machine wash cold. "}`,
+			want:  ProductExtract{Name: "Chinos", Materials: []ProductMaterial{{Name: "Cotton", Part: "Shell"}}, WashingDetails: "Machine wash cold."},
+		},
+		{
 			name:  "invalid category is dropped",
 			input: `{"name": "Scarf", "category": "Hats", "color": "Red"}`,
 			want:  ProductExtract{Name: "Scarf", Color: "Red"},

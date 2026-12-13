@@ -1,9 +1,9 @@
 package ai
 
 import (
-	"io"
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"

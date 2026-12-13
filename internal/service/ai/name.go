@@ -12,15 +12,16 @@ import (
 const maxOutfitNameLen = 40
 
 type OutfitName struct {
-	Name        string
-	Description string
+	Name        string `json:"name"`
+	Description string `json:"description"`
 }
 
 const nameOutfitPrompt = `Name this outfit.
 
 ITEMS:
 %s
-Return ONLY JSON: {"name": "...", "description": "..."}
+Return ONLY JSON matching this schema:
+%s
 
 Rules:
 - name: 2 to 5 words, at most 40 characters, title case
@@ -33,32 +34,36 @@ func (c *AIClient) NameOutfit(ctx context.Context, items []ItemSummary) (OutfitN
 		fmt.Fprintf(&list, "- %s (%s, %s)\n", item.Name, item.Category, item.Color)
 	}
 
-	resp, err := c.client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
-		Model: c.textModel,
+	params := openai.ChatCompletionNewParams{
+		Model:          c.textModel,
+		ResponseFormat: jsonObjectResponseFormat(),
 		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage("You are a helpful fashion stylist who names outfits."),
-			openai.UserMessage(fmt.Sprintf(nameOutfitPrompt, list.String())),
+			openai.SystemMessage(systemOutfitNamer),
+			openai.UserMessage(fmt.Sprintf(nameOutfitPrompt, list.String(), schemaString(OutfitName{}))),
 		},
-	})
-	if err != nil {
-		return OutfitName{}, fmt.Errorf("failed to ai chat: %w", err)
-	}
-	if len(resp.Choices) == 0 {
-		return OutfitName{}, fmt.Errorf("failed to name outfit: %w", ErrUnparsableResponse)
 	}
 
-	name, err := parseOutfitName(resp.Choices[0].Message.Content)
-	if err != nil {
-		return OutfitName{}, fmt.Errorf("failed to name outfit: %w", err)
-	}
-	return name, nil
+	name, err := retryOnce(func() (OutfitName, error) {
+		resp, err := c.client.Chat.Completions.New(ctx, params)
+		if err != nil {
+			return OutfitName{}, fmt.Errorf("failed to ai chat: %w", err)
+		}
+		if len(resp.Choices) == 0 {
+			return OutfitName{}, fmt.Errorf("failed to name outfit: %w", ErrUnparsableResponse)
+		}
+
+		name, err := parseOutfitName(resp.Choices[0].Message.Content)
+		if err != nil {
+			return OutfitName{}, fmt.Errorf("failed to name outfit: %w", err)
+		}
+		return name, nil
+	})
+	return name, err
 }
 
 func parseOutfitName(response string) (OutfitName, error) {
-	cleaned := stripCodeFences(response)
-	start := strings.Index(cleaned, "{")
-	end := strings.LastIndex(cleaned, "}")
-	if start == -1 || end < start {
+	jsonStr, ok := extractJSONObject(response)
+	if !ok {
 		return OutfitName{}, ErrUnparsableResponse
 	}
 
@@ -66,7 +71,7 @@ func parseOutfitName(response string) (OutfitName, error) {
 		Name        string `json:"name"`
 		Description string `json:"description"`
 	}
-	if err := json.Unmarshal([]byte(cleaned[start:end+1]), &raw); err != nil {
+	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
 		return OutfitName{}, fmt.Errorf("%w: %w", ErrUnparsableResponse, err)
 	}
 

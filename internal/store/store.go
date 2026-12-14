@@ -146,6 +146,14 @@ func (s *ItemStore) SetItemFavourite(ctx context.Context, itemID uuid.UUID, favo
 	return toItem(item), nil
 }
 
+func (s *ItemStore) SetItemDraft(ctx context.Context, itemID uuid.UUID, draft bool) (service.Item, error) {
+	item, err := s.queries.SetItemDraft(ctx, db.SetItemDraftParams{ID: itemID, IsDraft: draft})
+	if err != nil {
+		return service.Item{}, fmt.Errorf("failed to set item draft: %w", mapNotFound(err))
+	}
+	return toItem(item), nil
+}
+
 func (s *ItemStore) SetItemCareAI(ctx context.Context, itemID uuid.UUID, care string) error {
 	n, err := s.queries.SetItemCareAI(ctx, db.SetItemCareAIParams{ID: itemID, CareAi: firstNonEmptyPtr(care)})
 	if err != nil {

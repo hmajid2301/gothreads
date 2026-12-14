@@ -35,6 +35,18 @@ func TestE2EItem_AddFromLink(t *testing.T) {
 
 	require.NoError(t, expect.Locator(page.Locator(`input[name="name"]`)).ToHaveValue("Oxford Shirt"))
 	require.NoError(t, expect.Locator(page.Locator(`input[name="brand"]`)).ToHaveValue("Uniqlo"))
+	require.NoError(t, expect.Locator(page.GetByText("This item was imported and hasn't been checked yet")).ToBeVisible())
+
+	category := page.Locator(`select[name="category"]`)
+	if value, err := category.InputValue(); err == nil && value == "" {
+		_, err := category.SelectOption(playwright.SelectOptionValues{Values: &[]string{"Tops"}})
+		require.NoError(t, err)
+		require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Update Item"}).Click())
+	} else {
+		require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Mark as done"}).Click())
+	}
+	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Oxford Shirt"})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("main").GetByText("Draft", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToHaveCount(0))
 }
 
 func TestE2EItem_AddFromLinkBlockedPage(t *testing.T) {

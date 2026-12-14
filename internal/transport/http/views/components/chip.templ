@@ -25,11 +25,13 @@ templ ChipAccent(label string) {
 }
 
 templ ChipCategory(category string) {
-	<span
-		class={ "inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", categoryChipClasses(category) }
-	>
-		{ category }
-	</span>
+	if category != "" {
+		<span
+			class={ "inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", categoryChipClasses(category) }
+		>
+			{ category }
+		</span>
+	}
 }
 
 func categoryChipClasses(category string) string {

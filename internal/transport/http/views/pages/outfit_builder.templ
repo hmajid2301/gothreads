@@ -336,7 +336,12 @@ templ builderItemCard(item service.Item) {
 			>✓</span>
 		</div>
 		<div class="px-2 py-1.5">
-			<p class="text-text truncate text-xs font-semibold">{ item.Name }</p>
+			<div class="flex items-center gap-1">
+				<p class="text-text min-w-0 flex-1 truncate text-xs font-semibold">{ item.Name }</p>
+				if item.IsDraft {
+					@components.DraftBadge()
+				}
+			</div>
 			<p class="text-muted text-2xs truncate">{ item.Category }</p>
 		</div>
 	</button>

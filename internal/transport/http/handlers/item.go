@@ -39,6 +39,8 @@ type ItemService interface {
 	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error)
 	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (service.Item, error)
+	SetItemDraft(ctx context.Context, itemID uuid.UUID, draft bool) (service.Item, error)
+	PublishItem(ctx context.Context, itemID uuid.UUID) error
 	CloneItem(ctx context.Context, userID, itemID uuid.UUID) (service.Item, error)
 	SuggestCare(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
@@ -373,6 +375,14 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if item.IsDraft {
+		if _, err := h.service.SetItemDraft(ctx, itemID, false); err != nil {
+			h.logger.ErrorContext(ctx, "failed to clear item draft", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
+			return
+		}
+	}
+
 	if r.Header.Get("HX-Request") == "true" {
 		w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s", item.ID.String()))
 		response.SuccessWithToast(w, r, "Item updated")
@@ -383,6 +393,31 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(toItemResponse(item)); err != nil {
 		h.logger.ErrorContext(ctx, "failed to encode response", slog.Any("error", err))
 	}
+}
+
+func (h *ItemHandler) PublishItem(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	if err := h.service.PublishItem(ctx, itemID); err != nil {
+		switch {
+		case errors.Is(err, service.ErrItemNotFound):
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+		case errors.Is(err, service.ErrInvalidItem):
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick a category")
+		default:
+			h.logger.ErrorContext(ctx, "failed to publish item", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
+		}
+		return
+	}
+
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s", itemID.String()))
+	response.SuccessWithToast(w, r, "Item marked as done")
 }
 
 func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {

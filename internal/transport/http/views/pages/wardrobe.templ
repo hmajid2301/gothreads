@@ -32,6 +32,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 	}{
 		{key: "due", label: "Due for a wash", value: "1", on: f.Due},
 		{key: "fav", label: "Favourites", value: "1", on: f.Favourite},
+		{key: "filter", label: "Drafts", value: "drafts", on: f.DraftsOnly},
 		{key: "season", label: fmt.Sprintf("Season: %s", service.SeasonLabel(f.Season)), value: f.Season, on: f.Season != ""},
 		{key: "brand", label: fmt.Sprintf("Brand: %s", f.Brand), value: f.Brand, on: f.Brand != ""},
 		{key: "color", label: fmt.Sprintf("Colour: %s", f.Color), value: f.Color, on: f.Color != ""},
@@ -66,6 +67,9 @@ func (v WardrobeView) urlWithout(key string) string {
 	}
 	if f.Favourite && key != "fav" {
 		vals.Set("fav", "1")
+	}
+	if f.DraftsOnly && key != "filter" {
+		vals.Set("filter", "drafts")
 	}
 	if len(vals) == 0 {
 		return "/wardrobe"
@@ -321,6 +325,9 @@ templ wardrobeFilters(view WardrobeView) {
 		if view.Filter.Due {
 			<input name="due" value="1" type="hidden"/>
 		}
+		if view.Filter.DraftsOnly {
+			<input name="filter" value="drafts" type="hidden"/>
+		}
 		<div class="flex flex-wrap items-center gap-3">
 			<div class="relative min-w-48 flex-1" x-data @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
 				<input
@@ -383,6 +390,7 @@ templ wardrobeFilters(view WardrobeView) {
 				<input type="checkbox" name="fav" value="1" checked?={ view.Filter.Favourite } class="peer sr-only"/>
 				<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-highlight peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">★ Favourites</span>
 			</label>
+			@draftsChip(view.Filter.DraftsOnly)
 			@categoryChip("", "All", view.Filter.Category)
 			for _, cat := range categories {
 				@categoryChip(cat, cat, view.Filter.Category)
@@ -430,6 +438,25 @@ templ categoryChip(value, label, selected string) {
 			{ label }
 		</span>
 	</label>
+}
+
+templ draftsChip(active bool) {
+	if active {
+		<a
+			href="/wardrobe"
+			aria-current="page"
+			class="border-border bg-highlight text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
+		>
+			Drafts
+		</a>
+	} else {
+		<a
+			href="/wardrobe?filter=drafts"
+			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+		>
+			Drafts
+		</a>
+	}
 }
 
 templ archivedChip(active bool, count int) {

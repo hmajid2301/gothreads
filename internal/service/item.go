@@ -32,6 +32,7 @@ type ItemStore interface {
 	SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error)
 	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error)
 	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (Item, error)
+	SetItemDraft(ctx context.Context, itemID uuid.UUID, draft bool) (Item, error)
 	SetItemCareAI(ctx context.Context, itemID uuid.UUID, care string) error
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 	CreateItemPhoto(ctx context.Context, params CreateItemPhotoParams) (ItemPhoto, error)
@@ -148,10 +149,11 @@ type ItemFilter struct {
 	// Favourite and Season are preferences you browse by, not exclusions; untagged items only drop out while a season is chosen.
 	Favourite bool
 	Season    string
+	DraftsOnly bool
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != "" || f.Material != "" || f.Due || f.Favourite || f.Season != ""
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != "" || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly
 }
 
 type ItemFilterValues struct {
@@ -374,6 +376,29 @@ func (s *ItemService) SetItemFavourite(ctx context.Context, itemID uuid.UUID, fa
 		return Item{}, err
 	}
 	return item, nil
+}
+
+func (s *ItemService) SetItemDraft(ctx context.Context, itemID uuid.UUID, draft bool) (Item, error) {
+	item, err := s.store.SetItemDraft(ctx, itemID, draft)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return Item{}, ErrItemNotFound
+		}
+		return Item{}, err
+	}
+	return item, nil
+}
+
+func (s *ItemService) PublishItem(ctx context.Context, itemID uuid.UUID) error {
+	item, err := s.GetItem(ctx, itemID)
+	if err != nil {
+		return err
+	}
+	if item.Category == "" {
+		return ErrInvalidItem
+	}
+	_, err = s.SetItemDraft(ctx, itemID, false)
+	return err
 }
 
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {

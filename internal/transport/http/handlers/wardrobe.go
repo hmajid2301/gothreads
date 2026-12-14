@@ -126,6 +126,7 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		Due:      q.Get("due") == "1",
 		Favourite: q.Get("fav") == "1",
 		Season:    wardrobeSeason(q.Get("season")),
+		DraftsOnly: q.Get("filter") == "drafts",
 	}
 }
 

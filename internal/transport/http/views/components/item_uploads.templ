@@ -100,7 +100,7 @@ templ ItemUploadRow(upload service.ItemUpload) {
 				}
 			</div>
 			if upload.CreatedItem != nil && upload.Status == service.ItemUploadStatusCompleted && upload.Kind == service.ItemImportLinkJobKind {
-				<span class="bg-highlight text-ink shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold">Draft</span>
+				@DraftBadge()
 			}
 			if upload.CreatedItem != nil {
 				<a

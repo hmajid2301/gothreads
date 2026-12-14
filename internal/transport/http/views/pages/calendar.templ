@@ -303,6 +303,9 @@ templ dayPeek(od *service.OutfitDay) {
 					<li class="flex items-center gap-2">
 						@dayPeekThumb(item)
 						<p class="text-text min-w-0 flex-1 truncate text-xs font-medium">{ item.Name }</p>
+						if item.IsDraft {
+							@components.DraftBadge()
+						}
 					</li>
 				}
 			</ul>

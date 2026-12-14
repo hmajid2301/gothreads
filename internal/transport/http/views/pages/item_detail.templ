@@ -24,6 +24,9 @@ templ ItemDetail(item service.Item) {
 					<div>
 						<div class="flex flex-wrap items-center gap-3">
 							<h2 class="text-text text-3xl font-bold">{ item.Name }</h2>
+							if item.IsDraft {
+								@components.DraftBadge()
+							}
 							if item.Archived {
 								@components.Chip("Archived")
 							}
@@ -54,7 +57,13 @@ templ ItemDetail(item service.Item) {
 					<div class="grid grid-cols-2 gap-3">
 						<div class="border-border bg-secondary text-ink rounded-2xl border-3 p-4">
 							<p class="text-xs font-semibold tracking-wider uppercase">Category</p>
-							<p class="mt-1 text-lg font-bold">{ item.Category }</p>
+							<p class="mt-1 text-lg font-bold">
+								if item.Category == "" {
+									—
+								} else {
+									{ item.Category }
+								}
+							</p>
 						</div>
 						<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
 							<p class="text-muted text-xs font-semibold tracking-wider uppercase">Color</p>

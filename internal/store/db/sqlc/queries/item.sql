@@ -58,6 +58,7 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   ))
   AND (NOT sqlc.arg(favourite)::boolean OR i.favourite)
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(i.seasons))
+  AND (NOT sqlc.arg(drafts_only)::boolean OR i.is_draft)
 ORDER BY hit.score DESC, i.created_at DESC;
 
 -- name: ListItemFilterValues :many

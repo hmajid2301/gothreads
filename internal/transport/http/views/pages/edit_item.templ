@@ -25,6 +25,22 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 					</span>
 				}
 			</div>
+			if item.IsDraft {
+				<div class="border-border bg-highlight text-ink rounded-card flex flex-wrap items-center gap-3 border-3 px-4 py-3 shadow-sm">
+					@components.DraftBadge()
+					<p class="min-w-0 flex-1 text-sm font-medium">This item was imported and hasn't been checked yet</p>
+					<button
+						type="button"
+						hx-post={ "/items/" + item.ID.String() + "/publish" }
+						hx-target="#toast-container"
+						hx-swap="innerHTML"
+						hx-ext="ignore:json-enc"
+						class="text-ink bg-primary border-border rounded-btn shadow-btn cursor-pointer border-3 px-4 py-1.5 text-sm font-semibold"
+					>
+						Mark as done
+					</button>
+				</div>
+			}
 			<div class="grid gap-6 md:grid-cols-2">
 				<div class="flex flex-col gap-3">
 					@ItemPhoto(item)
@@ -82,6 +98,9 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 										x-model="category"
 										class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									>
+										if item.Category == "" {
+											<option value="" disabled selected>Pick a category</option>
+										}
 										for _, cat := range categories {
 											<option value={ cat } selected?={ cat == item.Category }>{ cat }</option>
 										}

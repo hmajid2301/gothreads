@@ -170,6 +170,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /trips/{id}/settings", s.handlers.Trip.Settings)
 	authed.HandleFunc("POST /trips/{id}/delete", s.handlers.Trip.Delete)
 	authed.HandleFunc("POST /trips/{id}/look", s.handlers.Trip.Look)
+	authed.HandleFunc("POST /trips/{id}/fill-calendar", s.handlers.Trip.FillCalendar)
 	authed.HandleFunc("POST /trips/{id}/move", s.handlers.Trip.Move)
 	authed.HandleFunc("POST /trips/{id}/extra", s.handlers.Trip.Extra)
 	authed.HandleFunc("POST /trips/{id}/packing", s.handlers.Trip.Packing)

@@ -113,20 +113,8 @@ templ ItemUploadRow(upload service.ItemUpload) {
 	</li>
 }
 
-templ CompletedUploadItemOOB(upload service.ItemUpload) {
-	if upload.CreatedItem != nil {
-		<div id="wardrobe-empty-state" hx-swap-oob="outerHTML"></div>
-		<div hx-swap-oob="afterbegin:#wardrobe-grid">
-			@ItemThumb(ItemThumbData{
-				ID:        upload.CreatedItem.ID.String(),
-				Name:      upload.CreatedItem.Name,
-				Category:  upload.CreatedItem.Category,
-				Brand:     upload.CreatedItem.Brand,
-				ImageURL:  upload.CreatedItem.ImageURL,
-				QuickWear: true,
-			}, 0)
-		</div>
-	}
+templ UploadCompletedSignal() {
+	<div x-init="$dispatch('item-upload-completed')" class="hidden"></div>
 }
 
 templ UploadQueuedSignal() {

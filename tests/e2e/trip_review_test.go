@@ -14,7 +14,8 @@ func TestE2ETripStaleLookKeepsDraft(t *testing.T) {
 	createItemViaAPI(t, page, "Linen shirt", "Tops")
 	gotoAndWait(t, page, tripURL+"?day=2027-06-15")
 	require.NoError(t, page.GetByLabel("Look name").Fill("Dinner draft"))
-	require.NoError(t, page.GetByRole("checkbox", playwright.PageGetByRoleOptions{Name: "Linen shirt", Exact: playwright.Bool(true)}).Check())
+	pieces := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe pieces"})
+	require.NoError(t, pieces.GetByLabel("Linen shirt").Check())
 	reviewTripShrinkInOtherTab(t, page, tripURL, "2027-06-14", false)
 	require.NoError(t, tripReviewButton(page.Locator("main"), "Save look").Click())
 
@@ -46,7 +47,8 @@ func TestE2ETripStaleMoveExplainsMissingDates(t *testing.T) {
 			createItemViaAPI(t, page, "Linen shirt", "Tops")
 			gotoAndWait(t, page, tripURL+"?day="+tc.source)
 			require.NoError(t, page.GetByLabel("Look name").Fill("Dinner"))
-			require.NoError(t, page.GetByRole("checkbox", playwright.PageGetByRoleOptions{Name: "Linen shirt", Exact: playwright.Bool(true)}).Check())
+			pieces := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe pieces"})
+			require.NoError(t, pieces.GetByLabel("Linen shirt").Check())
 			require.NoError(t, tripReviewButton(page.Locator("main"), "Save look").Click())
 			from := page.Locator("#trip-day-" + tc.source)
 			to := from.GetByLabel("Move to")
@@ -83,9 +85,8 @@ func TestE2ETripPackingDisablesControlsWhileSaving(t *testing.T) {
 	for _, name := range []string{"Linen shirt", "Cotton shirt"} {
 		createItemViaAPI(t, page, name, "Tops")
 		gotoAndWait(t, page, tripURL)
-		_, err := packing.GetByLabel("Extra item").SelectOption(playwright.SelectOptionValues{Labels: &[]string{name}})
-		require.NoError(t, err)
-		require.NoError(t, tripReviewButton(packing, "Add extra").Click())
+		require.NoError(t, packing.Locator("#trip-extra-form").GetByLabel(name).Check())
+		require.NoError(t, tripReviewButton(packing, "Add 1").Click())
 		require.NoError(t, expect.Locator(packing.GetByLabel("Packed "+name)).ToBeVisible())
 	}
 	started, release, finished := make(chan struct{}), make(chan struct{}), make(chan error, 1)
@@ -111,6 +112,7 @@ func TestE2ETripPackingDisablesControlsWhileSaving(t *testing.T) {
 	require.NoError(t, second.Click(playwright.LocatorClickOptions{Force: playwright.Bool(true)}))
 	require.NoError(t, expect.Locator(second).Not().ToBeChecked())
 	require.NoError(t, expect.Locator(second).ToBeDisabled())
+	require.NoError(t, expect.Locator(packing.GetByLabel("Search clothes")).ToBeDisabled())
 	require.NoError(t, expect.Locator(tripReviewButton(packing, "Wear on departure").First()).ToBeDisabled())
 	close(release)
 	released = true

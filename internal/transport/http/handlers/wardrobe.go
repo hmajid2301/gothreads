@@ -153,22 +153,26 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		outfits = nil
 	}
 
-	recentItems := make([]components.ItemThumbData, 0, len(items))
-	limit := min(len(items), 6)
-	for i := len(items) - 1; i >= 0 && len(recentItems) < limit; i-- {
-		thumb := components.ThumbFromItem(items[i])
+	newest := slices.Clone(items)
+	slices.SortStableFunc(newest, func(a, b service.Item) int {
+		return b.CreatedAt.Compare(a.CreatedAt)
+	})
+	limit := min(len(newest), 6)
+	recentItems := make([]components.ItemThumbData, 0, limit)
+	for _, item := range newest[:limit] {
+		thumb := components.ThumbFromItem(item)
 		thumb.QuickWear = true
 		recentItems = append(recentItems, thumb)
 	}
 
 	today := todayUTC()
 	view := pages.HomeView{Today: today, HasOutfits: len(outfits) > 0, Recently: recentItems}
-	view.DueWash = service.DueForWash(items, service.HomeListLimit)
+	view.DueWash = service.DueForWash(newest, service.HomeListLimit)
 	view.LastWorn, err = h.lastWorn.ListLastWornDates(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list last worn dates", slog.Any("error", err))
 	} else {
-		view.NotWorn = service.NotWornSince(items, view.LastWorn, today.AddDate(0, 0, -service.NotWornDays), service.HomeListLimit)
+		view.NotWorn = service.NotWornSince(newest, view.LastWorn, today.AddDate(0, 0, -service.NotWornDays), service.HomeListLimit)
 	}
 	view.Day, err = h.calendar.GetDay(ctx, today)
 	if err != nil {

@@ -1,13 +1,13 @@
 package service
 
 import (
-	"time"
-	"path"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"path"
 	"strings"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -108,30 +108,31 @@ func NewItemService(input NewItemServiceInput) *ItemService {
 }
 
 type Item struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	Name        string
-	Description string
-	Category    string
-	Brand       string
-	Color       string
-	Size        string
-	ImageURL    string
-	WearCount   int
-	Laundry     Laundry
-	Price       *Money
-	SourceURL   string
-	AccessoryType string
-	Materials     []Material
-	WashingDetails string
-	AcquiredOn     *time.Time
+	ID               uuid.UUID
+	UserID           uuid.UUID
+	Name             string
+	Description      string
+	Category         string
+	Brand            string
+	Color            string
+	Size             string
+	ImageURL         string
+	WearCount        int
+	Laundry          Laundry
+	Price            *Money
+	SourceURL        string
+	AccessoryType    string
+	Materials        []Material
+	WashingDetails   string
+	AcquiredOn       *time.Time
 	LaundryThreshold *int
 	OutdoorLayer     *bool
 	CareAI           string
 	Favourite        bool
 	Seasons          []string
-	Archived bool
-	Photos   []ItemPhoto
+	Archived         bool
+	CreatedAt        time.Time
+	Photos           []ItemPhoto
 }
 
 type ItemFilter struct {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -168,11 +169,13 @@ func (s *WardrobeAnalysisService) ProcessWardrobeAnalysisJob(ctx context.Context
 }
 
 func analysisItems(items []Item) []ai.WardrobeItem {
-	out := make([]ai.WardrobeItem, 0, min(len(items), maxAnalysisItems))
-	for _, item := range items {
-		if len(out) == maxAnalysisItems {
-			break
-		}
+	newest := slices.Clone(items)
+	slices.SortStableFunc(newest, func(a, b Item) int {
+		return b.CreatedAt.Compare(a.CreatedAt)
+	})
+	limit := min(len(newest), maxAnalysisItems)
+	out := make([]ai.WardrobeItem, 0, limit)
+	for _, item := range newest[:limit] {
 		var materials []string
 		if len(item.Materials) > 0 {
 			materials = make([]string, 0, len(item.Materials))

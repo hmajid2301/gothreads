@@ -102,7 +102,7 @@ func OutfitBuilder(input OutfitBuilderInput) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, " hx-ext=\"ignore:json-enc\" hx-target=\"#toast-container\" hx-swap=\"innerHTML\" class=\"grid gap-6 pb-24 lg:grid-cols-builder lg:pb-0\"><div hx-ext=\"sse\" sse-connect=\"/outfits/ai/events\" sse-swap=\"message\" class=\"hidden\"></div><div class=\"flex flex-wrap items-center gap-x-4 gap-y-3 lg:col-span-2\"><a href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, " hx-ext=\"ignore:json-enc\" hx-target=\"#toast-container\" hx-swap=\"innerHTML\" class=\"grid gap-6 pb-24 lg:grid-cols-builder lg:pb-0\"><div hx-ext=\"sse\" sse-connect=\"/outfits/ai/events\" sse-swap=\"message\" hx-target=\"this\" class=\"hidden\"></div><div class=\"flex flex-wrap items-center gap-x-4 gap-y-3 lg:col-span-2\"><a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

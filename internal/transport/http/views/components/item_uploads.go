@@ -2,6 +2,7 @@ package components
 
 import (
 	"fmt"
+	"net/url"
 	"time"
 
 	"gothreads/internal/service"
@@ -14,7 +15,15 @@ type uploadSummary struct {
 	Active       int
 	Done         int
 	Failed       int
+	Links        int
 	LatestUpdate int64
+}
+
+func (s uploadSummary) Title() string {
+	if s.Links > 0 {
+		return "Adding items"
+	}
+	return "Uploads"
 }
 
 func (s uploadSummary) Headline() string {
@@ -52,6 +61,9 @@ func summariseUploads(uploads []service.ItemUpload) uploadSummary {
 			s.Done++
 		default:
 			s.Done++
+		}
+		if u.Kind == service.ItemImportLinkJobKind {
+			s.Links++
 		}
 		if ms := u.UpdatedAt.UnixMilli(); ms > s.LatestUpdate {
 			s.LatestUpdate = ms
@@ -91,4 +103,41 @@ func progressWidth(s uploadSummary) string {
 	default:
 		return "w-1/12"
 	}
+}
+
+func uploadTitle(u service.ItemUpload) string {
+	if u.CreatedItem != nil && u.CreatedItem.Name != "" {
+		return u.CreatedItem.Name
+	}
+	if u.Kind == service.ItemImportLinkJobKind {
+		if parsed, err := url.Parse(u.SourceURL); err == nil && parsed.Host != "" {
+			return parsed.Host
+		}
+		return u.SourceURL
+	}
+	return u.SourceFilename
+}
+
+func uploadDescription(u service.ItemUpload) string {
+	if u.Kind != service.ItemImportLinkJobKind {
+		return statusDescription(u.Status)
+	}
+	if u.Status == service.ItemUploadStatusCompleted {
+		return "Done"
+	}
+	switch u.Stage {
+	case service.ImportStageFetching:
+		return "Fetching page"
+	case service.ImportStageReading:
+		return "Reading details"
+	case service.ImportStageSavingPhoto:
+		return "Saving photo"
+	case service.ImportStageDone:
+		return "Done"
+	}
+	return "Fetching page"
+}
+
+func canRetryImport(u service.ItemUpload) bool {
+	return u.Kind == service.ItemImportLinkJobKind && u.Status == service.ItemUploadStatusFailed && !u.RetriedAs
 }

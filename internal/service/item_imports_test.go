@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -452,4 +454,8 @@ func importStatePayload(t *testing.T, state jobpayloads.ImportLinkState) []byte 
 	payload, err := json.Marshal(state)
 	require.NoError(t, err)
 	return payload
+}
+
+func discardLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }

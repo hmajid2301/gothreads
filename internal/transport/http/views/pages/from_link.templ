@@ -1,9 +1,6 @@
 package pages
 
 import (
-	"fmt"
-
-	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
@@ -13,12 +10,11 @@ templ FromLink(materialSuggestions []string) {
 		<div class="max-w-2xl">
 			<div class="mb-5">
 				<h1 class="text-text text-2xl font-bold">Add from links</h1>
-				<p class="text-muted mt-0.5 text-sm">Paste up to 10 shop links, one per line. We'll pull each product's details and photo for you to check.</p>
+				<p class="text-muted mt-0.5 text-sm">Paste up to 10 shop links, one per line. We'll pull each product's details and photo into a draft for you to check.</p>
 			</div>
 			<form
 				hx-post="/items/from-link/batch"
-				hx-target="#import-queue"
-				hx-swap="beforeend"
+				hx-swap="none"
 				hx-ext="ignore:json-enc"
 				x-data
 				@htmx:after-request="if ($event.detail.successful) $el.reset()"
@@ -39,253 +35,8 @@ templ FromLink(materialSuggestions []string) {
 					@components.ButtonPrimary("Fetch details", templ.Attributes{"type": "submit"})
 				</div>
 			</form>
-			<div id="import-queue" class="mt-6 flex flex-col gap-4"></div>
+			<p class="text-muted mt-4 text-sm">You can leave this page — progress shows in the uploads panel.</p>
 			@MaterialSuggestionList(materialSuggestions)
 		</div>
 	}
-}
-
-templ FromLinkPending(sourceURL string) {
-	<article
-		hx-post="/items/from-link/preview"
-		hx-vals={ templ.JSONString(map[string]string{"url": sourceURL}) }
-		hx-trigger="load"
-		hx-target="this"
-		hx-swap="outerHTML"
-		hx-sync="#import-queue:queue all"
-		hx-ext="ignore:json-enc"
-		class="border-border bg-card shadow-card rounded-card flex items-center gap-3 border-3 p-4"
-	>
-		<svg class="htmx-indicator text-primary h-5 w-5 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-			<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-			<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-		</svg>
-		<div class="min-w-0">
-			<p class="text-muted truncate text-sm">{ sourceURL }</p>
-			<p class="text-text text-sm font-medium">Waiting…</p>
-		</div>
-	</article>
-}
-
-templ FromLinkFailed(sourceURL, message string) {
-	<article x-data="{ paste: false }" hx-ext="ignore:json-enc" class="border-border bg-card shadow-card rounded-card flex flex-col gap-3 border-3 p-4">
-		<div class="flex flex-wrap items-center gap-3">
-			<div class="text-ink bg-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg" aria-hidden="true">✗</div>
-			<div class="min-w-0 flex-1">
-				<p class="text-text text-sm font-semibold">{ message }</p>
-				<p class="text-muted truncate text-sm">{ sourceURL }</p>
-			</div>
-			<div class="flex flex-wrap gap-2">
-				<button
-					type="button"
-					hx-post="/items/from-link/preview"
-					hx-vals={ templ.JSONString(map[string]string{"url": sourceURL}) }
-					hx-target="closest article"
-					hx-swap="outerHTML"
-					hx-sync="#import-queue:queue all"
-					hx-disabled-elt="this"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold"
-				>
-					Retry
-				</button>
-				<button type="button" @click="paste = !paste" :aria-expanded="paste" class="border-border rounded-btn bg-card text-text cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm">
-					Paste page source
-				</button>
-				<button type="button" @click="$root.remove()" class="border-border rounded-btn bg-card text-text cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm">
-					Remove
-				</button>
-			</div>
-		</div>
-		<form
-			x-show="paste"
-			x-cloak
-			hx-post="/items/from-link/preview"
-			hx-target="closest article"
-			hx-swap="outerHTML"
-			hx-disabled-elt="find button"
-			class="flex flex-col gap-3"
-		>
-			<input type="hidden" name="url" value={ sourceURL }/>
-			<label>
-				<span class="text-text mb-1.5 block text-sm font-medium">Page source</span>
-				<span class="text-muted mb-1.5 block text-sm">Some shops block us. Open the link in your browser, view the page source (Ctrl+U or ⌘⌥U), select all, copy and paste it here.</span>
-				<textarea
-					name="page_html"
-					required
-					rows="4"
-					autocomplete="off"
-					spellcheck="false"
-					class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 font-mono text-xs focus:ring-3 focus:outline-none"
-				></textarea>
-			</label>
-			<div>
-				@components.ButtonPrimary("Read pasted page", templ.Attributes{"type": "submit"})
-			</div>
-		</form>
-	</article>
-}
-
-templ FromLinkPreview(d service.ProductDetails, sourceURL string) {
-	<article class="border-border bg-card shadow-card rounded-card border-3 p-5" hx-ext="ignore:json-enc" x-data={ templ.JSONString(map[string]string{"image": firstImage(d), "upload": ""}) }>
-		<p class="text-muted mb-3 truncate text-sm">{ sourceURL }</p>
-		<form
-			hx-post="/items/from-link"
-			hx-encoding="multipart/form-data"
-			hx-target="closest article"
-			hx-swap="outerHTML"
-			hx-disabled-elt="find button[type='submit']"
-			class="flex flex-col gap-4"
-		>
-			<div>
-				<p class="text-text mb-2 text-sm font-medium">Photo</p>
-				<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
-					for _, url := range d.ImageURLs {
-						<button
-							type="button"
-							@click={ "image = '" + url + "'; upload = ''; $refs.file.value = ''" }
-							:class={ "!upload && image === '" + url + "' ? 'border-primary ring-2 ring-primary' : 'border-border' " }
-							class="border-border aspect-3/4 cursor-pointer overflow-hidden rounded-xl border-2"
-						>
-							<img src={ templ.SafeURL(url) } alt="" loading="lazy" referrerpolicy="no-referrer" class="h-full w-full object-cover"/>
-						</button>
-					}
-					<label
-						:class="upload ? 'border-primary ring-2 ring-primary' : 'border-border'"
-						class="border-border bg-surface hover:bg-card focus-within:ring-primary text-muted relative flex aspect-3/4 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 border-dashed p-2 text-center text-xs font-semibold focus-within:ring-3"
-						title="Use your own photo instead"
-					>
-						<img x-show="upload" x-cloak :src="upload" alt="" class="absolute inset-0 h-full w-full object-cover"/>
-						<span x-show="!upload" class="text-lg" aria-hidden="true">＋</span>
-						<span x-show="!upload">Upload your own</span>
-						<input
-							type="file"
-							name="image"
-							accept="image/jpeg,image/png,image/webp"
-							x-ref="file"
-							@change="upload = $event.target.files.length ? URL.createObjectURL($event.target.files[0]) : ''"
-							class="sr-only"
-							aria-label="Upload your own photo"
-						/>
-					</label>
-				</div>
-			</div>
-			<input type="hidden" name="source_url" value={ sourceURL }/>
-			<input type="hidden" name="image_url" :value="image"/>
-			<div class="grid grid-cols-2 gap-4">
-				<div class="col-span-2">
-					@components.FieldLabel("", "Name", true)
-					<input
-						type="text"
-						name="name"
-						aria-label="Name"
-						required
-						maxlength="255"
-						value={ d.Title }
-						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-					/>
-				</div>
-				<div>
-					@components.FieldLabel("", "Category", true)
-					<select
-						name="category"
-						aria-label="Category"
-						required
-						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-					>
-						<option value="" selected?={ d.Category == "" }>Pick one</option>
-						for _, cat := range categories {
-							<option value={ cat } selected?={ cat == d.Category }>{ cat }</option>
-						}
-					</select>
-				</div>
-				<div>
-					@components.FieldLabel("", "Brand", true)
-					<input
-						type="text"
-						name="brand"
-						aria-label="Brand"
-						maxlength="100"
-						value={ d.Brand }
-						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-					/>
-				</div>
-				<div>
-					@components.FieldLabel("", "Color", true)
-					<input
-						type="text"
-						name="color"
-						aria-label="Color"
-						maxlength="50"
-						value={ d.Color }
-						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-					/>
-				</div>
-				<div>
-					@components.FieldLabel("", "Price", false)
-					<div class="flex gap-2">
-						<input
-							type="text"
-							inputmode="decimal"
-							pattern="[0-9]+(\.[0-9]{1,2})?"
-							name="price"
-							aria-label="Price"
-							placeholder="79.99"
-							value={ priceValue(d.Price) }
-							class="border-border bg-card text-text shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-						/>
-						@currencySelect(priceCurrency(d.Price), false)
-					</div>
-				</div>
-				<div class="col-span-2">
-					@MaterialsField(d.Materials)
-				</div>
-				<div class="col-span-2">
-					@components.FieldLabel("", "Description", true)
-					<textarea
-						name="description"
-						aria-label="Description"
-						rows="2"
-						maxlength="1000"
-						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-					>{ d.Description }</textarea>
-				</div>
-				<div class="col-span-2">
-					@components.FieldLabel("", "Washing / care", true)
-					<textarea
-						name="washing_details"
-						aria-label="Washing / care"
-						rows="2"
-						maxlength="2000"
-						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-					>{ d.WashingDetails }</textarea>
-				</div>
-			</div>
-			<div class="flex flex-wrap gap-3">
-				@components.ButtonPrimary("Add item", templ.Attributes{"type": "submit"})
-				<button type="button" @click="$root.remove()" class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-					Skip
-				</button>
-			</div>
-		</form>
-	</article>
-}
-
-templ FromLinkDone(item service.Item) {
-	<article class="border-border bg-card shadow-card rounded-card flex flex-wrap items-center gap-3 border-3 p-4">
-		<div class="text-ink bg-secondary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg" aria-hidden="true">✓</div>
-		<div class="min-w-0 flex-1">
-			<p class="text-text text-sm font-semibold">Item Added!</p>
-			<p class="text-muted truncate text-sm">{ item.Name } saved to your wardrobe</p>
-		</div>
-		<a href={ fmt.Sprintf("/items/%s", item.ID) } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover inline-flex cursor-pointer border-3 px-4 py-2 text-sm font-semibold">
-			View item
-		</a>
-	</article>
-}
-
-func firstImage(d service.ProductDetails) string {
-	if len(d.ImageURLs) == 0 {
-		return ""
-	}
-	return d.ImageURLs[0]
 }

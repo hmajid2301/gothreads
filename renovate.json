@@ -102,6 +102,20 @@
             }
         },
         {
+            "description": "Group every minor and patch update into one PR. Packages whose post-upgrade scripts take a single {{newVersion}} keep their own PRs.",
+            "matchUpdateTypes": [
+                "minor",
+                "patch"
+            ],
+            "matchPackageNames": [
+                "!github.com/a-h/templ",
+                "!@playwright/cli",
+                "!github.com/mxschmitt/playwright-go"
+            ],
+            "groupName": "non-major dependencies",
+            "groupSlug": "non-major"
+        },
+        {
             "description": "Automerge minor and patch updates",
             "matchUpdateTypes": [
                 "minor",
@@ -111,11 +125,12 @@
             "platformAutomerge": true
         },
         {
-            "description": "Require approval for major updates",
+            "description": "Major updates need dashboard approval and are never automerged",
             "matchUpdateTypes": [
                 "major"
             ],
-            "dependencyDashboardApproval": true
+            "dependencyDashboardApproval": true,
+            "automerge": false
         },
         {
             "description": "templ's CLI comes from nixpkgs: bump nixpkgs with the module so generate runs a matching CLI",

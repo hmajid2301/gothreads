@@ -53,13 +53,15 @@ templ itemTile(item service.Item) {
 }
 
 templ ChipCategoryCount(c CategoryCount) {
-	<span
-		class={ "inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", categoryChipClasses(c.Category) }
-	>
-		if c.N > 1 {
-			{ fmt.Sprintf("%d× %s", c.N, c.Category) }
-		} else {
-			{ c.Category }
-		}
-	</span>
+	if c.Category != "" {
+		<span
+			class={ "inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", categoryChipClasses(c.Category) }
+		>
+			if c.N > 1 {
+				{ fmt.Sprintf("%d× %s", c.N, c.Category) }
+			} else {
+				{ c.Category }
+			}
+		</span>
+	}
 }

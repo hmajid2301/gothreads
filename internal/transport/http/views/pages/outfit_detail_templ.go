@@ -621,6 +621,12 @@ func outfitItemRow(item service.Item, linked bool) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if item.IsDraft {
+			templ_7745c5c3_Err = components.DraftBadge().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		if item.Archived {
 			templ_7745c5c3_Err = components.Chip("Archived").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {

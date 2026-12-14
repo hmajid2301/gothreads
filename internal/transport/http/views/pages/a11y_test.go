@@ -43,14 +43,6 @@ func TestUnitFormControlsHaveAccessibleNames(t *testing.T) {
 				`for="brand"`, `for="color"`, `for="size"`, `for="price"`, `for="source_url"`,
 			},
 		},
-		{
-			name:      "from link preview",
-			component: pages.FromLinkPreview(service.ProductDetails{}, "https://example.com"),
-			want: []string{
-				`aria-label="Name"`, `aria-label="Category"`, `aria-label="Brand"`,
-				`aria-label="Color"`, `aria-label="Price"`, `aria-label="Description"`,
-			},
-		},
 	}
 
 	for _, tc := range tests {

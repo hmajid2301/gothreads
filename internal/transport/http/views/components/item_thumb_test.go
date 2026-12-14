@@ -77,6 +77,33 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
+			name:   "draft shows badge",
+			modify: func(d *components.ItemThumbData) { d.IsDraft = true },
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, ">Draft<")
+			},
+		},
+		{
+			name: "non draft has no badge",
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.NotContains(t, html, ">Draft<")
+			},
+		},
+		{
+			name: "empty category has no chip and falls back to neutral emoji",
+			modify: func(d *components.ItemThumbData) {
+				d.ImageURL = ""
+				d.Category = ""
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.NotContains(t, html, "rounded-full border-2 border-border px-3 py-1")
+				assert.Contains(t, html, components.CategoryEmoji(""))
+			},
+		},
+		{
 			name: "no overlay gradient",
 			check: func(t *testing.T, html string) {
 				t.Helper()

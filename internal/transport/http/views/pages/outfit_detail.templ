@@ -151,6 +151,9 @@ templ outfitItemRow(item service.Item, linked bool) {
 			<p class="text-text font-semibold">{ item.Name }</p>
 			<div class="flex flex-wrap gap-2">
 				@components.ChipCategory(item.Category)
+				if item.IsDraft {
+					@components.DraftBadge()
+				}
 				if item.Archived {
 					@components.Chip("Archived")
 				}

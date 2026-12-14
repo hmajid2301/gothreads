@@ -1,11 +1,11 @@
 -- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
-    accessory_type, materials, washing_details, laundry_threshold, outdoor_layer, seasons
+    accessory_type, materials, washing_details, laundry_threshold, outdoor_layer, seasons, is_draft
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
     sqlc.narg(accessory_type), sqlc.arg(materials), sqlc.narg(washing_details), sqlc.narg(laundry_threshold), sqlc.narg(outdoor_layer),
-    sqlc.arg(seasons)::text[]
+    sqlc.arg(seasons)::text[], sqlc.arg(is_draft)
 )
 RETURNING *;
 
@@ -58,6 +58,7 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   ))
   AND (NOT sqlc.arg(favourite)::boolean OR i.favourite)
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(i.seasons))
+  AND (NOT sqlc.arg(drafts_only)::boolean OR i.is_draft)
 ORDER BY hit.score DESC, i.created_at DESC;
 
 -- name: ListItemFilterValues :many
@@ -103,6 +104,7 @@ SET
     laundry_threshold = sqlc.narg(laundry_threshold),
     outdoor_layer = sqlc.narg(outdoor_layer),
     seasons = sqlc.arg(seasons)::text[],
+    is_draft = false,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

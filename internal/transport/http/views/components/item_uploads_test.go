@@ -75,3 +75,83 @@ func TestUnitItemUploadDock(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitUploadDock(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	itemID := uuid.Must(uuid.NewV7())
+	jobID := uuid.Must(uuid.NewV7())
+	link := func(status service.ItemUploadStatus, stage service.ImportStage) service.ItemUpload {
+		return service.ItemUpload{
+			ID: jobID, Kind: service.ItemImportLinkJobKind, SourceURL: "https://www.mr-marvis.com/p/1",
+			Status: status, Stage: stage, UpdatedAt: now,
+		}
+	}
+	done := link(service.ItemUploadStatusCompleted, service.ImportStageDone)
+	done.CreatedItem = &service.ItemUploadCreatedItem{ID: itemID, Name: "Navy Chinos"}
+	failed := link(service.ItemUploadStatusFailed, service.ImportStageFetching)
+	failed.ErrorMessage = "Couldn't read that page"
+	retried := failed
+	retried.RetriedAs = true
+
+	tests := []struct {
+		name    string
+		uploads []service.ItemUpload
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "active link row shows host and stage",
+			uploads: []service.ItemUpload{link(service.ItemUploadStatusProcessing, service.ImportStageFetching)},
+			want:    []string{"Adding items · processing 1 of 1", "www.mr-marvis.com", "Fetching page", `hx-trigger="every 2s"`},
+			missing: []string{"Retry"},
+		},
+		{
+			name:    "reading stage",
+			uploads: []service.ItemUpload{link(service.ItemUploadStatusProcessing, service.ImportStageReading)},
+			want:    []string{"Reading details"},
+		},
+		{
+			name:    "saving photo stage",
+			uploads: []service.ItemUpload{link(service.ItemUploadStatusProcessing, service.ImportStageSavingPhoto)},
+			want:    []string{"Saving photo"},
+		},
+		{
+			name:    "done row offers review and draft chip",
+			uploads: []service.ItemUpload{done},
+			want:    []string{"Navy Chinos", "Done", `href="/items/` + itemID.String() + `/edit"`, "Review", "Draft"},
+			missing: []string{"every 2s"},
+		},
+		{
+			name:    "failed row offers retry and paste",
+			uploads: []service.ItemUpload{failed},
+			want: []string{
+				"Couldn&#39;t read that page", "Retry", `hx-post="/items/imports/` + jobID.String() + `/retry"`,
+				"Paste page source", `x-show="paste"`, "x-cloak", `name="page_html"`,
+			},
+		},
+		{
+			name:    "retried failure hides retry",
+			uploads: []service.ItemUpload{retried},
+			want:    []string{"Couldn&#39;t read that page"},
+			missing: []string{"Retry", "Paste page source"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, components.ItemUploadQueuePanel(tt.uploads).Render(t.Context(), &buf))
+			html := buf.String()
+			for _, w := range tt.want {
+				assert.Contains(t, html, w)
+			}
+			for _, m := range tt.missing {
+				assert.NotContains(t, html, m)
+			}
+		})
+	}
+}

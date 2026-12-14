@@ -197,7 +197,10 @@ func builderSlots(items []service.Item, outfit *service.Outfit) builderSlotRows 
 		}
 	}
 	if present["Accessories"] {
-		rows.Side = []string{"Accessories"}
+		rows.Side = append(rows.Side, "Accessories")
+	}
+	if present[""] {
+		rows.Side = append(rows.Side, "")
 	}
 	return rows
 }

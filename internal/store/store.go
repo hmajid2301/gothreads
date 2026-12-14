@@ -41,6 +41,7 @@ func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input serv
 		LaundryThreshold: int32Ptr(input.LaundryThreshold),
 		OutdoorLayer:     input.OutdoorLayer,
 		Seasons:          service.NormalizeSeasons(input.Seasons),
+		IsDraft:          input.IsDraft,
 	})
 	if err != nil {
 		return service.Item{}, err
@@ -141,6 +142,14 @@ func (s *ItemStore) SetItemFavourite(ctx context.Context, itemID uuid.UUID, favo
 	item, err := s.queries.SetItemFavourite(ctx, db.SetItemFavouriteParams{ID: itemID, Favourite: favourite})
 	if err != nil {
 		return service.Item{}, fmt.Errorf("failed to set item favourite: %w", mapNotFound(err))
+	}
+	return toItem(item), nil
+}
+
+func (s *ItemStore) SetItemDraft(ctx context.Context, itemID uuid.UUID, draft bool) (service.Item, error) {
+	item, err := s.queries.SetItemDraft(ctx, db.SetItemDraftParams{ID: itemID, IsDraft: draft})
+	if err != nil {
+		return service.Item{}, fmt.Errorf("failed to set item draft: %w", mapNotFound(err))
 	}
 	return toItem(item), nil
 }

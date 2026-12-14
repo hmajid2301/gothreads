@@ -251,9 +251,15 @@ templ builderFlatLay(slots builderSlotRows) {
 			</div>
 		}
 		for _, c := range slots.Side {
-			<div class="flex flex-col items-center gap-2 pt-1" data-side={ c }>
-				@builderSlot(c)
-			</div>
+			if c == "" {
+				<div class="flex flex-col items-center gap-2 pt-1" data-side="Other">
+					@labeledBuilderSlot("", "Other")
+				</div>
+			} else {
+				<div class="flex flex-col items-center gap-2 pt-1" data-side={ c }>
+					@builderSlot(c)
+				</div>
+			}
 		}
 		if slots.Outdoor {
 			<div class="border-border-soft flex basis-full items-center justify-center gap-3 border-t-2 border-dashed pt-3" data-side="Outdoor layer">
@@ -336,7 +342,12 @@ templ builderItemCard(item service.Item) {
 			>✓</span>
 		</div>
 		<div class="px-2 py-1.5">
-			<p class="text-text truncate text-xs font-semibold">{ item.Name }</p>
+			<div class="flex items-center gap-1">
+				<p class="text-text min-w-0 flex-1 truncate text-xs font-semibold">{ item.Name }</p>
+				if item.IsDraft {
+					@components.DraftBadge()
+				}
+			</div>
 			<p class="text-muted text-2xs truncate">{ item.Category }</p>
 		</div>
 	</button>

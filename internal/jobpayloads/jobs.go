@@ -122,3 +122,40 @@ type WardrobeAnalyzeJob struct {
 type AccountPurgeStorageJob struct {
 	UserID uuid.UUID `json:"user_id"`
 }
+
+type ImportLinkJob struct {
+	JobID     uuid.UUID  `json:"job_id"`
+	SourceURL string     `json:"source_url"`
+	PageHTML  string     `json:"page_html,omitempty"`
+	OutfitID  *uuid.UUID `json:"outfit_id,omitempty"`
+}
+
+type ImportLinkState struct {
+	BatchID   string `json:"batch_id"`
+	SourceURL string `json:"source_url"`
+	OutfitID  string `json:"outfit_id,omitempty"`
+	Stage     string `json:"stage"`
+	RetriedAs string `json:"retried_as,omitempty"`
+}
+
+func MarshalImportLinkState(state ImportLinkState) ([]byte, error) {
+	payload, err := json.Marshal(state)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal import link state: %w", err)
+	}
+
+	return payload, nil
+}
+
+func UnmarshalImportLinkState(payload []byte) (ImportLinkState, error) {
+	var state ImportLinkState
+	if len(payload) == 0 {
+		return state, nil
+	}
+
+	if err := json.Unmarshal(payload, &state); err != nil {
+		return ImportLinkState{}, fmt.Errorf("failed to unmarshal import link state: %w", err)
+	}
+
+	return state, nil
+}

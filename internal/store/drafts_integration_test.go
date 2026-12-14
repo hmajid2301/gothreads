@@ -22,6 +22,7 @@ func TestIntegrationDrafts(t *testing.T) {
 	queries := db.New(env.pool)
 	outfits := store.NewOutfitStore(queries)
 	uploads := store.NewItemUploadStore(queries)
+	appender := store.NewOutfitItemAppender(queries)
 
 	tests := []struct {
 		name  string
@@ -99,6 +100,61 @@ func TestIntegrationDrafts(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, got, 1)
 			assert.JSONEq(t, `{"stage":"fetching"}`, string(got[0].Payload))
+		}},
+		{name: "create draft item with empty category", check: func(t *testing.T) {
+			item, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Imported", IsDraft: true})
+			require.NoError(t, err)
+			assert.True(t, item.IsDraft)
+			assert.Empty(t, item.Category)
+		}},
+		{name: "update item clears draft", check: func(t *testing.T) {
+			item, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Imported", IsDraft: true})
+			require.NoError(t, err)
+			updated, err := env.items.UpdateItem(ctx, item.ID, service.UpdateItemInput{Name: "Imported", Category: "Tops"})
+			require.NoError(t, err)
+			assert.False(t, updated.IsDraft)
+		}},
+		{name: "get job by id for owner", check: func(t *testing.T) {
+			created, err := uploads.CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: "item.import_link", Label: "x", Status: "queued", Payload: []byte(`{}`)})
+			require.NoError(t, err)
+			got, err := uploads.GetJob(ctx, userID, created.ID)
+			require.NoError(t, err)
+			assert.Equal(t, created.ID, got.ID)
+			_, err = uploads.GetJob(ctx, userID, uuid.Must(uuid.NewV7()))
+			require.ErrorIs(t, err, service.ErrNotFound)
+		}},
+		{name: "append item to outfit goes last", check: func(t *testing.T) {
+			first := createItem(t, ctx, env.items, userID)
+			second := createItem(t, ctx, env.items, userID)
+			outfit, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Append"})
+			require.NoError(t, err)
+			require.NoError(t, outfits.AddItemToOutfit(ctx, service.AddItemToOutfitParams{OutfitID: outfit.ID, ItemID: first.ID, Position: 3}))
+			require.NoError(t, appender.AddItemToOutfit(ctx, outfit.ID, second.ID))
+			require.NoError(t, appender.AddItemToOutfit(ctx, outfit.ID, second.ID))
+			items, err := outfits.GetOutfitItems(ctx, outfit.ID)
+			require.NoError(t, err)
+			require.Len(t, items, 2)
+			assert.Equal(t, second.ID, items[1].ID)
+		}},
+		{name: "append to another user's outfit is not found", check: func(t *testing.T) {
+			ownerID := createUser(t, env.pool)
+			ownerCtx := authContext(t.Context(), ownerID)
+			outfit, err := outfits.CreateOutfit(ownerCtx, service.CreateOutfitParams{UserID: ownerID, Name: "Theirs"})
+			require.NoError(t, err)
+			mine := createItem(t, ctx, env.items, userID)
+
+			exists, err := appender.OutfitExists(ctx, outfit.ID)
+			require.NoError(t, err)
+			assert.False(t, exists)
+			exists, err = appender.OutfitExists(ownerCtx, outfit.ID)
+			require.NoError(t, err)
+			assert.True(t, exists)
+
+			err = appender.AddItemToOutfit(ctx, outfit.ID, mine.ID)
+			require.ErrorIs(t, err, service.ErrOutfitNotFound)
+			var count int
+			require.NoError(t, env.pool.QueryRow(t.Context(), `SELECT count(*) FROM outfit_items WHERE outfit_id = $1`, outfit.ID).Scan(&count))
+			assert.Zero(t, count)
 		}},
 		{name: "share link requires outfit", check: func(t *testing.T) {
 			_, err := env.pool.Exec(ctx, `INSERT INTO share_links (user_id, token_hash) VALUES ($1, $2)`, userID, []byte("hash"))

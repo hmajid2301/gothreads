@@ -41,6 +41,7 @@ func (s *ItemStore) CreateItem(ctx context.Context, userID uuid.UUID, input serv
 		LaundryThreshold: int32Ptr(input.LaundryThreshold),
 		OutdoorLayer:     input.OutdoorLayer,
 		Seasons:          service.NormalizeSeasons(input.Seasons),
+		IsDraft:          input.IsDraft,
 	})
 	if err != nil {
 		return service.Item{}, err

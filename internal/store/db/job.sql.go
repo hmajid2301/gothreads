@@ -56,6 +56,36 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, erro
 	return i, err
 }
 
+const getJob = `-- name: GetJob :one
+SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at FROM jobs WHERE id = $1 AND user_id = $2
+`
+
+type GetJobParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) GetJob(ctx context.Context, arg GetJobParams) (Job, error) {
+	row := q.db.QueryRow(ctx, getJob, arg.ID, arg.UserID)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Label,
+		&i.Status,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorMessage,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listRecentJobsByKind = `-- name: ListRecentJobsByKind :many
 SELECT
     j.id,

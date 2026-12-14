@@ -122,11 +122,14 @@ func mainLogic() error {
 		AllowPrivate: conf.ProductPage.AllowPrivate,
 	})
 	productImportService := service.NewProductImportService(service.NewProductImportServiceInput{
-		Logger:    logger,
-		Scraper:   productPageClient,
-		Extractor: aiClient,
-		Photos:    s3Client,
-		Items:     itemStore,
+		Logger:     logger,
+		Scraper:    productPageClient,
+		Extractor:  aiClient,
+		Photos:     s3Client,
+		Items:      itemStore,
+		Jobs:       itemUploadStore,
+		Dispatcher: itemJobEnqueuer,
+		Outfits:    store.NewOutfitItemAppender(queries),
 	})
 	wishlistStore := store.NewWishlistStore(pool)
 	wishlistService := service.NewWishlistService(wishlistStore, productPageClient)
@@ -145,6 +148,7 @@ func mainLogic() error {
 		WithNamer(aiClient)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
+	handler.Register(service.ItemImportLinkJobKind, &jobprocessors.ImportLink{Svc: productImportService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
 	handler.Register(service.OutfitRateJobKind, &jobprocessors.OutfitRate{Svc: outfitService})
 	tripService := service.NewTripService(store.NewTripStore(pool)).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient)

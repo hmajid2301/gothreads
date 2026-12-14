@@ -15,11 +15,11 @@ import (
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
-    accessory_type, materials, washing_details, laundry_threshold, outdoor_layer, seasons
+    accessory_type, materials, washing_details, laundry_threshold, outdoor_layer, seasons, is_draft
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
     $12, $13, $14, $15, $16,
-    $17::text[]
+    $17::text[], $18
 )
 RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft
 `
@@ -42,6 +42,7 @@ type CreateItemParams struct {
 	LaundryThreshold *int32    `json:"laundry_threshold"`
 	OutdoorLayer     *bool     `json:"outdoor_layer"`
 	Seasons          []string  `json:"seasons"`
+	IsDraft          bool      `json:"is_draft"`
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
@@ -63,6 +64,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.LaundryThreshold,
 		arg.OutdoorLayer,
 		arg.Seasons,
+		arg.IsDraft,
 	)
 	var i Item
 	err := row.Scan(

@@ -1,11 +1,11 @@
 -- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
-    accessory_type, materials, washing_details, laundry_threshold, outdoor_layer, seasons
+    accessory_type, materials, washing_details, laundry_threshold, outdoor_layer, seasons, is_draft
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
     sqlc.narg(accessory_type), sqlc.arg(materials), sqlc.narg(washing_details), sqlc.narg(laundry_threshold), sqlc.narg(outdoor_layer),
-    sqlc.arg(seasons)::text[]
+    sqlc.arg(seasons)::text[], sqlc.arg(is_draft)
 )
 RETURNING *;
 

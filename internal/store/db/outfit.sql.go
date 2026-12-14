@@ -29,6 +29,22 @@ func (q *Queries) AddItemToOutfit(ctx context.Context, arg AddItemToOutfitParams
 	return err
 }
 
+const appendItemToOutfit = `-- name: AppendItemToOutfit :exec
+INSERT INTO outfit_items (outfit_id, item_id, position)
+SELECT $1, $2, COALESCE(MAX(position) + 1, 0) FROM outfit_items WHERE outfit_id = $1
+ON CONFLICT (outfit_id, item_id) DO NOTHING
+`
+
+type AppendItemToOutfitParams struct {
+	OutfitID uuid.UUID `json:"outfit_id"`
+	ItemID   uuid.UUID `json:"item_id"`
+}
+
+func (q *Queries) AppendItemToOutfit(ctx context.Context, arg AppendItemToOutfitParams) error {
+	_, err := q.db.Exec(ctx, appendItemToOutfit, arg.OutfitID, arg.ItemID)
+	return err
+}
+
 const createOutfit = `-- name: CreateOutfit :one
 WITH created AS (
     INSERT INTO outfits (user_id, name, description, seasons)

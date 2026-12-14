@@ -83,6 +83,20 @@ func TestItemService_CreateItem(t *testing.T) {
 		assert.ErrorIs(t, err, service.ErrInvalidItem)
 	})
 
+	t.Run("should allow empty category for drafts", func(t *testing.T) {
+		t.Parallel()
+
+		svc, store, _, _, _, _, _ := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+		input := service.CreateItemInput{Name: "Imported", IsDraft: true}
+		store.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{Name: "Imported", IsDraft: true}, nil)
+
+		got, err := svc.CreateItem(t.Context(), userID, input)
+
+		require.NoError(t, err)
+		assert.True(t, got.IsDraft)
+	})
+
 	t.Run("should return error when store fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -550,7 +564,7 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 		now := time.Now().UTC()
 
-		uploads.EXPECT().ListRecentJobsByKind(mock.Anything, userID, service.ItemAnalyzeUploadJobKind, int32(20)).Return([]service.JobSnapshot{{
+		uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind}, int32(20)).Return([]service.JobSnapshot{{
 			ID:           uuid.Must(uuid.NewV7()),
 			UserID:       userID,
 			Kind:         service.ItemAnalyzeUploadJobKind,
@@ -579,6 +593,32 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 		assert.Equal(t, "Oxford Shirt", result[0].CreatedItem.Name)
 	})
 
+	t.Run("should map link import jobs", func(t *testing.T) {
+		t.Parallel()
+
+		svc, _, uploads, _, _, _, _ := newTestItemService(t)
+		userID := uuid.Must(uuid.NewV7())
+		outfitID := uuid.Must(uuid.NewV7())
+
+		uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind}, int32(20)).Return([]service.JobSnapshot{{
+			ID:      uuid.Must(uuid.NewV7()),
+			Kind:    service.ItemImportLinkJobKind,
+			Label:   "https://shop.example/p/1",
+			Status:  service.JobStatusProcessing,
+			Payload: fmt.Appendf(nil, `{"source_url":"https://shop.example/p/1","outfit_id":"%s","stage":"reading"}`, outfitID),
+		}}, nil)
+
+		result, err := svc.ListRecentItemUploads(t.Context(), userID, 0)
+
+		require.NoError(t, err)
+		require.Len(t, result, 1)
+		assert.Equal(t, service.ItemImportLinkJobKind, result[0].Kind)
+		assert.Equal(t, "https://shop.example/p/1", result[0].SourceURL)
+		assert.Equal(t, service.ImportStageReading, result[0].Stage)
+		require.NotNil(t, result[0].OutfitID)
+		assert.Equal(t, outfitID, *result[0].OutfitID)
+	})
+
 	t.Run("should return wrapped error when list fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -586,11 +626,11 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 		svc, _, uploads, _, _, _, _ := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
 
-		uploads.EXPECT().ListRecentJobsByKind(mock.Anything, userID, service.ItemAnalyzeUploadJobKind, int32(5)).Return(nil, errors.New("db error"))
+		uploads.EXPECT().ListRecentJobsByKinds(mock.Anything, userID, []string{service.ItemAnalyzeUploadJobKind, service.ItemImportLinkJobKind}, int32(5)).Return(nil, errors.New("db error"))
 
 		_, err := svc.ListRecentItemUploads(ctx, userID, 5)
 
-		require.EqualError(t, err, "failed to list item uploads: failed to list jobs by kind \"item.analyze_upload\": db error")
+		require.EqualError(t, err, "failed to list item uploads: db error")
 	})
 }
 

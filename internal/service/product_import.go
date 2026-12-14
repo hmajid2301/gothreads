@@ -22,28 +22,37 @@ type ProductExtractor interface {
 }
 
 type ProductImportService struct {
-	logger    *slog.Logger
-	scraper   PageScraper
-	extractor ProductExtractor
-	photos    ImageStorage
-	items     ItemStore
+	logger     *slog.Logger
+	scraper    PageScraper
+	extractor  ProductExtractor
+	photos     ImageStorage
+	items      ItemStore
+	jobs       ItemUploadStore
+	dispatcher ImportJobDispatcher
+	outfits    OutfitItemAppender
 }
 
 type NewProductImportServiceInput struct {
-	Logger    *slog.Logger
-	Scraper   PageScraper
-	Extractor ProductExtractor
-	Photos    ImageStorage
-	Items     ItemStore
+	Logger     *slog.Logger
+	Scraper    PageScraper
+	Extractor  ProductExtractor
+	Photos     ImageStorage
+	Items      ItemStore
+	Jobs       ItemUploadStore
+	Dispatcher ImportJobDispatcher
+	Outfits    OutfitItemAppender
 }
 
 func NewProductImportService(input NewProductImportServiceInput) *ProductImportService {
 	return &ProductImportService{
-		logger:    input.Logger,
-		scraper:   input.Scraper,
-		extractor: input.Extractor,
-		photos:    input.Photos,
-		items:     input.Items,
+		logger:     input.Logger,
+		scraper:    input.Scraper,
+		extractor:  input.Extractor,
+		photos:     input.Photos,
+		items:      input.Items,
+		jobs:       input.Jobs,
+		dispatcher: input.Dispatcher,
+		outfits:    input.Outfits,
 	}
 }
 

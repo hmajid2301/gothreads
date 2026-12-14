@@ -105,3 +105,11 @@ func (s *ItemUploadStore) ListRecentJobsByKinds(ctx context.Context, userID uuid
 func (s *ItemUploadStore) UpdateJobPayload(ctx context.Context, jobID uuid.UUID, payload []byte) error {
 	return s.queries.UpdateJobPayload(ctx, db.UpdateJobPayloadParams{ID: jobID, Payload: payload})
 }
+
+func (s *ItemUploadStore) GetJob(ctx context.Context, userID, jobID uuid.UUID) (service.JobSnapshot, error) {
+	job, err := s.queries.GetJob(ctx, db.GetJobParams{ID: jobID, UserID: userID})
+	if err != nil {
+		return service.JobSnapshot{}, mapNotFound(err)
+	}
+	return snapshotFromJob(job), nil
+}

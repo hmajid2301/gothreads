@@ -9,6 +9,8 @@ packages:
       ItemStore:
       ItemUploadStore:
       ItemJobDispatcher:
+      ImportJobDispatcher:
+      OutfitItemAppender:
       ImageStorage:
       BgRemover:
       ImageDescriber:

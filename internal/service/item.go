@@ -251,10 +251,11 @@ type CreateItemInput struct {
 	LaundryThreshold *int
 	OutdoorLayer     *bool
 	Seasons          []string
+	IsDraft          bool
 }
 
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
-	if input.Name == "" || input.Category == "" {
+	if input.Name == "" || (input.Category == "" && !input.IsDraft) {
 		return Item{}, ErrInvalidItem
 	}
 	materials, err := NormalizeMaterials(input.Materials)

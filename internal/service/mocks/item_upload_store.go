@@ -114,6 +114,78 @@ func (_c *MockItemUploadStore_CreateJob_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// GetJob provides a mock function for the type MockItemUploadStore
+func (_mock *MockItemUploadStore) GetJob(ctx context.Context, userID uuid.UUID, jobID uuid.UUID) (service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, userID, jobID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetJob")
+	}
+
+	var r0 service.JobSnapshot
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, userID, jobID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, userID, jobID)
+	} else {
+		r0 = ret.Get(0).(service.JobSnapshot)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, jobID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemUploadStore_GetJob_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetJob'
+type MockItemUploadStore_GetJob_Call struct {
+	*mock.Call
+}
+
+// GetJob is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - jobID uuid.UUID
+func (_e *MockItemUploadStore_Expecter) GetJob(ctx any, userID any, jobID any) *MockItemUploadStore_GetJob_Call {
+	return &MockItemUploadStore_GetJob_Call{Call: _e.mock.On("GetJob", ctx, userID, jobID)}
+}
+
+func (_c *MockItemUploadStore_GetJob_Call) Run(run func(ctx context.Context, userID uuid.UUID, jobID uuid.UUID)) *MockItemUploadStore_GetJob_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemUploadStore_GetJob_Call) Return(jobSnapshot service.JobSnapshot, err error) *MockItemUploadStore_GetJob_Call {
+	_c.Call.Return(jobSnapshot, err)
+	return _c
+}
+
+func (_c *MockItemUploadStore_GetJob_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, jobID uuid.UUID) (service.JobSnapshot, error)) *MockItemUploadStore_GetJob_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListRecentJobsByKind provides a mock function for the type MockItemUploadStore
 func (_mock *MockItemUploadStore) ListRecentJobsByKind(ctx context.Context, userID uuid.UUID, kind string, limit int32) ([]service.JobSnapshot, error) {
 	ret := _mock.Called(ctx, userID, kind, limit)
@@ -190,6 +262,86 @@ func (_c *MockItemUploadStore_ListRecentJobsByKind_Call) Return(jobSnapshots []s
 }
 
 func (_c *MockItemUploadStore_ListRecentJobsByKind_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, kind string, limit int32) ([]service.JobSnapshot, error)) *MockItemUploadStore_ListRecentJobsByKind_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListRecentJobsByKinds provides a mock function for the type MockItemUploadStore
+func (_mock *MockItemUploadStore) ListRecentJobsByKinds(ctx context.Context, userID uuid.UUID, kinds []string, limit int32) ([]service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, userID, kinds, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRecentJobsByKinds")
+	}
+
+	var r0 []service.JobSnapshot
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string, int32) ([]service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, userID, kinds, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string, int32) []service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, userID, kinds, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.JobSnapshot)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []string, int32) error); ok {
+		r1 = returnFunc(ctx, userID, kinds, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemUploadStore_ListRecentJobsByKinds_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRecentJobsByKinds'
+type MockItemUploadStore_ListRecentJobsByKinds_Call struct {
+	*mock.Call
+}
+
+// ListRecentJobsByKinds is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - kinds []string
+//   - limit int32
+func (_e *MockItemUploadStore_Expecter) ListRecentJobsByKinds(ctx any, userID any, kinds any, limit any) *MockItemUploadStore_ListRecentJobsByKinds_Call {
+	return &MockItemUploadStore_ListRecentJobsByKinds_Call{Call: _e.mock.On("ListRecentJobsByKinds", ctx, userID, kinds, limit)}
+}
+
+func (_c *MockItemUploadStore_ListRecentJobsByKinds_Call) Run(run func(ctx context.Context, userID uuid.UUID, kinds []string, limit int32)) *MockItemUploadStore_ListRecentJobsByKinds_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		var arg3 int32
+		if args[3] != nil {
+			arg3 = args[3].(int32)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemUploadStore_ListRecentJobsByKinds_Call) Return(jobSnapshots []service.JobSnapshot, err error) *MockItemUploadStore_ListRecentJobsByKinds_Call {
+	_c.Call.Return(jobSnapshots, err)
+	return _c
+}
+
+func (_c *MockItemUploadStore_ListRecentJobsByKinds_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, kinds []string, limit int32) ([]service.JobSnapshot, error)) *MockItemUploadStore_ListRecentJobsByKinds_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -448,6 +600,69 @@ func (_c *MockItemUploadStore_SetJobQueued_Call) Return(jobSnapshot service.JobS
 }
 
 func (_c *MockItemUploadStore_SetJobQueued_Call) RunAndReturn(run func(ctx context.Context, jobID uuid.UUID, riverJobID int64) (service.JobSnapshot, error)) *MockItemUploadStore_SetJobQueued_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateJobPayload provides a mock function for the type MockItemUploadStore
+func (_mock *MockItemUploadStore) UpdateJobPayload(ctx context.Context, jobID uuid.UUID, payload []byte) error {
+	ret := _mock.Called(ctx, jobID, payload)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateJobPayload")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []byte) error); ok {
+		r0 = returnFunc(ctx, jobID, payload)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemUploadStore_UpdateJobPayload_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateJobPayload'
+type MockItemUploadStore_UpdateJobPayload_Call struct {
+	*mock.Call
+}
+
+// UpdateJobPayload is a helper method to define mock.On call
+//   - ctx context.Context
+//   - jobID uuid.UUID
+//   - payload []byte
+func (_e *MockItemUploadStore_Expecter) UpdateJobPayload(ctx any, jobID any, payload any) *MockItemUploadStore_UpdateJobPayload_Call {
+	return &MockItemUploadStore_UpdateJobPayload_Call{Call: _e.mock.On("UpdateJobPayload", ctx, jobID, payload)}
+}
+
+func (_c *MockItemUploadStore_UpdateJobPayload_Call) Run(run func(ctx context.Context, jobID uuid.UUID, payload []byte)) *MockItemUploadStore_UpdateJobPayload_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []byte
+		if args[2] != nil {
+			arg2 = args[2].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemUploadStore_UpdateJobPayload_Call) Return(err error) *MockItemUploadStore_UpdateJobPayload_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemUploadStore_UpdateJobPayload_Call) RunAndReturn(run func(ctx context.Context, jobID uuid.UUID, payload []byte) error) *MockItemUploadStore_UpdateJobPayload_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -31,8 +31,12 @@ type ItemUploadCreatedItem struct {
 
 type ItemUpload struct {
 	ID             uuid.UUID
+	Kind           string
 	BatchID        uuid.UUID
 	SourceFilename string
+	SourceURL      string
+	Stage          ImportStage
+	OutfitID       *uuid.UUID
 	Status         ItemUploadStatus
 	ErrorMessage   string
 	CreatedItem    *ItemUploadCreatedItem
@@ -42,6 +46,9 @@ type ItemUpload struct {
 
 type ItemUploadStore interface {
 	jobLifecycleStore
+	GetJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
+	UpdateJobPayload(ctx context.Context, jobID uuid.UUID, payload []byte) error
+	ListRecentJobsByKinds(ctx context.Context, userID uuid.UUID, kinds []string, limit int32) ([]JobSnapshot, error)
 }
 
 type UploadFileInput struct {
@@ -84,7 +91,7 @@ func (s *ItemService) ListRecentItemUploads(ctx context.Context, userID uuid.UUI
 		limit = 20
 	}
 
-	rows, err := newJobWorkflow(s.uploads).listRecentByKind(ctx, userID, ItemAnalyzeUploadJobKind, limit)
+	rows, err := s.uploads.ListRecentJobsByKinds(ctx, userID, []string{ItemAnalyzeUploadJobKind, ItemImportLinkJobKind}, limit)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list item uploads: %w", err)
 	}
@@ -171,26 +178,33 @@ func (s *ItemService) failItemUpload(ctx context.Context, jobID uuid.UUID, messa
 }
 
 func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
-	p, err := jobpayloads.UnmarshalAnalyzeUploadState(row.Payload)
-	if err != nil {
-		p = jobpayloads.AnalyzeUploadState{}
-	}
-
-	batchID := uuid.Nil
-	if p.BatchID != "" {
-		if parsed, err := uuid.FromString(p.BatchID); err == nil {
-			batchID = parsed
-		}
-	}
-
 	upload := ItemUpload{
-		ID:             row.ID,
-		BatchID:        batchID,
-		SourceFilename: firstNonEmpty(p.SourceFilename, row.Label),
-		Status:         ItemUploadStatus(row.Status),
-		ErrorMessage:   row.ErrorMessage,
-		CreatedAt:      row.CreatedAt,
-		UpdatedAt:      row.UpdatedAt,
+		ID:           row.ID,
+		Kind:         row.Kind,
+		Status:       ItemUploadStatus(row.Status),
+		ErrorMessage: row.ErrorMessage,
+		CreatedAt:    row.CreatedAt,
+		UpdatedAt:    row.UpdatedAt,
+	}
+
+	if row.Kind == ItemImportLinkJobKind {
+		p, err := jobpayloads.UnmarshalImportLinkState(row.Payload)
+		if err != nil {
+			p = jobpayloads.ImportLinkState{}
+		}
+		upload.BatchID = parseUUIDOrNil(p.BatchID)
+		upload.SourceURL = firstNonEmpty(p.SourceURL, row.Label)
+		upload.Stage = ImportStage(p.Stage)
+		if id, err := parseOptionalUUID(p.OutfitID); err == nil {
+			upload.OutfitID = id
+		}
+	} else {
+		p, err := jobpayloads.UnmarshalAnalyzeUploadState(row.Payload)
+		if err != nil {
+			p = jobpayloads.AnalyzeUploadState{}
+		}
+		upload.BatchID = parseUUIDOrNil(p.BatchID)
+		upload.SourceFilename = firstNonEmpty(p.SourceFilename, row.Label)
 	}
 
 	if row.HasResource {
@@ -204,4 +218,12 @@ func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 	}
 
 	return upload
+}
+
+func parseUUIDOrNil(raw string) uuid.UUID {
+	parsed, err := uuid.FromString(raw)
+	if err != nil {
+		return uuid.Nil
+	}
+	return parsed
 }

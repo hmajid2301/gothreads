@@ -98,3 +98,6 @@ LIMIT sqlc.arg(row_limit)::int;
 
 -- name: UpdateJobPayload :exec
 UPDATE jobs SET payload = $2, updated_at = now() WHERE id = $1;
+
+-- name: GetJob :one
+SELECT * FROM jobs WHERE id = $1 AND user_id = $2;

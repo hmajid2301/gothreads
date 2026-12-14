@@ -107,6 +107,7 @@ templ Wardrobe(view WardrobeView) {
 	@layouts.Base("Wardrobe", "wardrobe") {
 		<div
 			x-data="{ showUpload: false, selectedFiles: [], activeIndex: 0 }"
+			x-init="if (new URLSearchParams(location.search).has('upload')) { showUpload = true; $nextTick(() => $refs.fileInput?.focus()) }"
 			@item-uploads-queued.window="showUpload = false; selectedFiles.forEach(f => URL.revokeObjectURL(f.url)); selectedFiles = []; activeIndex = 0; if ($refs.fileInput) { $refs.fileInput.value = '' }"
 		>
 			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>

@@ -30,14 +30,14 @@ func TestItemHandler_StreamUploadEvents_UnsupportedWriter(t *testing.T) {
 	require.Contains(t, w.body.String(), "streaming unsupported")
 }
 
-func TestItemHandler_RenderUploadEventHTML(t *testing.T) {
+func TestUnitItemHandler_RenderUploadEventHTML(t *testing.T) {
 	t.Parallel()
 
 	handler := NewItemHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
 	uploadID := uuid.Must(uuid.NewV7())
 	now := time.Now().UTC()
 
-	t.Run("renders completed upload toast and replacement row", func(t *testing.T) {
+	t.Run("completed upload requests a closet refresh instead of prepending a card", func(t *testing.T) {
 		t.Parallel()
 
 		previous := map[string]service.ItemUpload{
@@ -53,15 +53,17 @@ func TestItemHandler_RenderUploadEventHTML(t *testing.T) {
 			Status:         service.ItemUploadStatusCompleted,
 			UpdatedAt:      now.Add(time.Second),
 			CreatedItem: &service.ItemUploadCreatedItem{
-				Name: "Oxford Shirt",
+				Name:     "New Boots",
+				Category: "Shoes",
 			},
 		}}
 
 		html, err := handler.renderUploadEventHTML(t.Context(), previous, current)
 		require.NoError(t, err)
 		require.Contains(t, html, `id="item-upload-queue-panel"`)
-		require.Contains(t, html, "Oxford Shirt added to wardrobe")
-		require.Contains(t, html, `id="item-upload-`)
+		require.Contains(t, html, "New Boots added to wardrobe")
+		require.NotContains(t, html, `hx-swap-oob="afterbegin:#wardrobe-grid"`)
+		require.Contains(t, html, `x-init="$dispatch('item-upload-completed')"`)
 	})
 
 	t.Run("renders failed upload toast", func(t *testing.T) {
@@ -84,6 +86,7 @@ func TestItemHandler_RenderUploadEventHTML(t *testing.T) {
 		html, err := handler.renderUploadEventHTML(t.Context(), previous, current)
 		require.NoError(t, err)
 		require.Contains(t, html, "shirt.png failed")
+		require.NotContains(t, html, "item-upload-completed")
 	})
 
 	t.Run("no status change only renders queue panel", func(t *testing.T) {
@@ -108,6 +111,7 @@ func TestItemHandler_RenderUploadEventHTML(t *testing.T) {
 		require.Contains(t, html, `id="item-upload-queue-panel"`)
 		require.NotContains(t, html, "added to wardrobe")
 		require.NotContains(t, html, " failed")
+		require.NotContains(t, html, "item-upload-completed")
 	})
 }
 

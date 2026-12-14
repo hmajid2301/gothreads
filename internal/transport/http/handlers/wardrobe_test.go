@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,18 +32,28 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 	planned := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayPlanned}
 	dirty := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3}}
 	unworn := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rain Coat", Category: "Outerwear"}
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	var eight []service.Item
-	for i := range 8 {
-		eight = append(eight, service.Item{ID: uuid.Must(uuid.NewV7()), Name: fmt.Sprintf("Item %d", i), Category: "Tops"})
+	for _, i := range []int{6, 4, 2, 0, 7, 5, 3, 1} {
+		category := "Tops"
+		if i%2 == 1 {
+			category = "Shoes"
+		}
+		eight = append(eight, service.Item{
+			ID: uuid.Must(uuid.NewV7()), Name: fmt.Sprintf("Item %d", i), Category: category,
+			CreatedAt: base.Add(time.Duration(i) * time.Hour),
+		})
 	}
 
 	tests := []struct {
-		name       string
-		setup      func(m wardrobeMocks)
-		lastWorn   func(m wardrobeMocks)
-		wantStatus int
-		want       []string
-		missing    []string
+		name          string
+		setup         func(m wardrobeMocks)
+		lastWorn      func(m wardrobeMocks)
+		wantStatus    int
+		want          []string
+		missing       []string
+		wantRecent    []string
+		wantReminders []string
 	}{
 		{
 			name: "empty wardrobe",
@@ -106,8 +118,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"Item 7", "Item 2", `aria-label="Wear Item 2 today"`},
-			missing:    []string{`aria-label="Wear Item 1 today"`, `aria-label="Wear Item 0 today"`},
+			wantRecent: []string{"Item 7", "Item 6", "Item 5", "Item 4", "Item 3", "Item 2"},
 		},
 		{
 			name: "due and unworn items are listed",
@@ -121,6 +132,23 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want:       []string{"Due for a wash", "Not worn in 30+ days", "Never worn"},
+		},
+		{
+			name: "tied reminders keep the newest six in each list",
+			setup: func(m wardrobeMocks) {
+				items := slices.Clone(eight)
+				for i := range items {
+					items[i].Laundry = service.Laundry{WearsSinceWash: 3, Threshold: 3}
+				}
+				m.items.EXPECT().ListItems(mock.Anything).Return(items, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+			},
+			lastWorn: func(m wardrobeMocks) {
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+			},
+			wantStatus:    http.StatusOK,
+			wantReminders: []string{"Item 7", "Item 6", "Item 5", "Item 4", "Item 3", "Item 2"},
 		},
 		{
 			name: "last worn error hides the unworn list",
@@ -167,6 +195,27 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			}
 			for _, s := range tt.missing {
 				assert.NotContains(t, w.Body.String(), s)
+			}
+			if tt.wantRecent != nil {
+				matches := regexp.MustCompile(`aria-label="Wear ([^"]+) today"`).FindAllStringSubmatch(w.Body.String(), -1)
+				names := make([]string, len(matches))
+				for i, match := range matches {
+					names[i] = match[1]
+				}
+				assert.Equal(t, tt.wantRecent, names)
+			}
+			if tt.wantReminders != nil {
+				for _, title := range []string{"Due for a wash", "Not worn in 30+ days"} {
+					_, rest, found := strings.Cut(w.Body.String(), title+"</h2>")
+					require.True(t, found, "missing reminder section %q", title)
+					section, _, _ := strings.Cut(rest, "</section>")
+					matches := regexp.MustCompile(`>(Item \d+)</(?:a|span)>`).FindAllStringSubmatch(section, -1)
+					var names []string
+					for _, match := range matches {
+						names = append(names, match[1])
+					}
+					assert.Equal(t, tt.wantReminders, names, title)
+				}
 			}
 		})
 	}
@@ -294,8 +343,8 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 	archived := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Old Coat", Category: "Outerwear", Archived: true, Price: &service.Money{Minor: 5000, Currency: "GBP"}}}
 
 	tests := []struct {
-		name     string
-		url      string
+		name        string
+		url         string
 		archived    []service.Item
 		want        []string
 		missing     []string
@@ -379,11 +428,11 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			gridMissing: []string{"Jeans"},
 		},
 		{
-			name:       "due filter keeps items due for a wash",
-			url:        "/wardrobe?due=1",
-			wantFilter: service.ItemFilter{Due: true},
-			results:    active,
-			want:       []string{"Due for a wash", "Nike Tee", "1 item", `name="due" value="1"`},
+			name:        "due filter keeps items due for a wash",
+			url:         "/wardrobe?due=1",
+			wantFilter:  service.ItemFilter{Due: true},
+			results:     active,
+			want:        []string{"Due for a wash", "Nike Tee", "1 item", `name="due" value="1"`},
 			gridMissing: []string{"Jeans"},
 		},
 		{
@@ -466,7 +515,9 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			values: values,
 			want: []string{
 				`id="wardrobe-filters"`, `hx-get="/wardrobe"`, `hx-select="#wardrobe-results"`, `hx-target="#wardrobe-results"`,
-				`hx-push-url="true"`, `hx-select-oob="#wardrobe-count, #active-filters, #filters-count"`, `id="wardrobe-results"`, `name="q"`, `type="search"`,
+				`hx-push-url="true"`, `hx-select-oob="#wardrobe-count, #active-filters, #filters-count"`,
+				`@item-upload-completed.window=`, `hx-push-url="false"`, `hx-include="closest form"`, `hx-sync="closest form:abort"`,
+				`id="wardrobe-results"`, `name="q"`, `type="search"`,
 				`name="category" value="" checked`, `name="category" value="Dresses"`,
 				`name="brand"`, `<option value="Levi&#39;s">Levi&#39;s</option>`, `name="color"`,
 				`name="material"`, `<option value="">Any material</option>`, `<option value="Wool">Wool</option>`,
@@ -485,10 +536,10 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			missing: []string{`name="category" value="" checked`},
 		},
 		{
-			name:   "archived view keeps archived in the form",
-			url:    "/wardrobe?archived=1",
-			values: service.ItemFilterValues{},
-			want:   []string{`name="archived" value="1" type="hidden"`},
+			name:    "archived view keeps archived in the form",
+			url:     "/wardrobe?archived=1",
+			values:  service.ItemFilterValues{},
+			want:    []string{`name="archived" value="1" type="hidden"`},
 			missing: []string{`name="brand"`, `name="color"`, `name="size"`, `name="material"`},
 		},
 	}

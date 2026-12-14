@@ -1,8 +1,10 @@
 package service_test
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -124,13 +126,26 @@ func TestUnitWardrobeAnalysisService_Process(t *testing.T) {
 	wantItems := []ai.WardrobeItem{{Name: "Tee", Category: "Tops", Color: "White", Brand: "Uniqlo", Wears: 3}}
 	analysis := ai.WardrobeAnalysis{Summary: "Solid basics."}
 
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	categoryOrdered := []service.Item{{Name: "Newest Coat", Category: "Outerwear", CreatedAt: base.Add(2 * time.Hour)}}
+	for range 198 {
+		categoryOrdered = append(categoryOrdered, service.Item{Name: "Coat", Category: "Outerwear", CreatedAt: base.Add(time.Hour)})
+	}
+	categoryOrdered = append(categoryOrdered,
+		service.Item{Name: "Oldest Coat", Category: "Outerwear", CreatedAt: base},
+		service.Item{Name: "New Boots", Category: "Shoes", CreatedAt: base.Add(3 * time.Hour)},
+	)
+
 	tests := []struct {
-		name    string
-		aiErr   error
-		wantErr bool
+		name       string
+		items      []service.Item
+		aiErr      error
+		wantErr    bool
+		wantCapped bool
 	}{
-		{name: "stores the analysis"},
-		{name: "ai failure marks the job failed", aiErr: assert.AnError, wantErr: true},
+		{name: "stores the analysis", items: items},
+		{name: "ai failure marks the job failed", items: items, aiErr: assert.AnError, wantErr: true},
+		{name: "caps analysis at the newest 200 across categories", items: categoryOrdered, wantCapped: true},
 	}
 
 	for _, tt := range tests {
@@ -139,8 +154,18 @@ func TestUnitWardrobeAnalysisService_Process(t *testing.T) {
 
 			svc, deps := newTestWardrobeAnalysisService(t)
 			deps.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
-			deps.items.EXPECT().ListItems(mock.Anything).Return(items, nil)
-			deps.analyzer.EXPECT().AnalyzeWardrobe(mock.Anything, wantItems).Return(analysis, tt.aiErr)
+			deps.items.EXPECT().ListItems(mock.Anything).Return(tt.items, nil)
+			deps.analyzer.EXPECT().AnalyzeWardrobe(mock.Anything, mock.Anything).
+				Run(func(_ context.Context, got []ai.WardrobeItem) {
+					if !tt.wantCapped {
+						assert.Equal(t, wantItems, got)
+						return
+					}
+					require.Len(t, got, 200)
+					assert.Equal(t, "New Boots", got[0].Name)
+					assert.Equal(t, "Newest Coat", got[1].Name)
+					assert.Equal(t, "Coat", got[199].Name)
+				}).Return(analysis, tt.aiErr)
 			if tt.wantErr {
 				deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, mock.Anything).Return(service.JobSnapshot{}, nil)
 			} else {

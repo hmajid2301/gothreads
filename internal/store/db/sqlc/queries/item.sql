@@ -20,7 +20,7 @@ SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM cat
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
-ORDER BY i.created_at DESC;
+ORDER BY array_position(ARRAY['Outerwear','Tops','Bottoms','Dresses','Shoes','Accessories']::text[], i.category) NULLS LAST, i.category, i.created_at DESC, i.id;
 
 -- name: SearchItems :many
 SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold

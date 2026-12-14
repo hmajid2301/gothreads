@@ -137,7 +137,8 @@ func TestUnitWardrobeFilterSheet(t *testing.T) {
 	for _, s := range []string{
 		`aria-label="Open filters"`,
 		`@click="sheetOpen = true"`,
-		`x-data="{ sheetOpen: false, desktop: matchMedia('(min-width: 48rem)').matches }"`,
+		`sheetOpen: false`,
+		`desktop: matchMedia('(min-width: 48rem)').matches`,
 		`x-show="sheetOpen || desktop"`,
 		`role="dialog"`,
 		`aria-label="Filters"`,

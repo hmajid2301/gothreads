@@ -12,6 +12,35 @@ import (
 	"gothreads/internal/service"
 )
 
+func TestIntegrationItemStore_ListItemsCategoryOrder(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	for _, input := range []service.CreateItemInput{
+		{Name: "Tee", Category: "Tops"},
+		{Name: "Boots", Category: "Shoes"},
+		{Name: "Parka", Category: "Outerwear"},
+		{Name: "Chinos", Category: "Bottoms"},
+		{Name: "Cap", Category: "Accessories"},
+		{Name: "Scarf", Category: "Zzz"},
+		{Name: "Polo", Category: "Tops"},
+	} {
+		_, err := env.items.CreateItem(ctx, userID, input)
+		require.NoError(t, err)
+	}
+
+	items, err := env.items.ListItems(ctx)
+	require.NoError(t, err)
+	names := make([]string, len(items))
+	for i, item := range items {
+		names[i] = item.Name
+		assert.False(t, item.CreatedAt.IsZero(), "%s has no creation time", item.Name)
+	}
+	assert.Equal(t, []string{"Parka", "Polo", "Tee", "Chinos", "Boots", "Cap", "Scarf"}, names)
+}
+
 func TestIntegrationItemStore_SetItemArchived(t *testing.T) {
 	t.Parallel()
 

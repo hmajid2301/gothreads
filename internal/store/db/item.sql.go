@@ -199,7 +199,7 @@ SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.s
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = $1::boolean
-ORDER BY i.created_at DESC
+ORDER BY array_position(ARRAY['Outerwear','Tops','Bottoms','Dresses','Shoes','Accessories']::text[], i.category) NULLS LAST, i.category, i.created_at DESC, i.id
 `
 
 type ListItemsRow struct {

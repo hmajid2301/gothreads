@@ -21,12 +21,11 @@ func renderUploadEventsHTML(ctx context.Context, previousByID map[string]service
 		return "", fmt.Errorf("failed to render upload queue panel: %w", err)
 	}
 
+	completed := false
 	for _, event := range update.Events {
 		switch event.Type {
 		case service.ItemUploadFeedEventCompleted:
-			if err := components.CompletedUploadItemOOB(event.Upload).Render(ctx, &buf); err != nil {
-				return "", fmt.Errorf("failed to render completed upload item: %w", err)
-			}
+			completed = true
 			if err := components.Toast(event.Message, components.ToastSuccess).Render(ctx, &buf); err != nil {
 				return "", fmt.Errorf("failed to render completed upload toast: %w", err)
 			}
@@ -34,6 +33,12 @@ func renderUploadEventsHTML(ctx context.Context, previousByID map[string]service
 			if err := components.Toast(event.Message, components.ToastWarning).Render(ctx, &buf); err != nil {
 				return "", fmt.Errorf("failed to render failed upload toast: %w", err)
 			}
+		}
+	}
+
+	if completed {
+		if err := components.UploadCompletedSignal().Render(ctx, &buf); err != nil {
+			return "", fmt.Errorf("failed to render upload completion signal: %w", err)
 		}
 	}
 

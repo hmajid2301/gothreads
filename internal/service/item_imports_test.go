@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -229,11 +230,13 @@ func TestUnitQueueImports(t *testing.T) {
 	}
 
 	tests := []struct {
-		name     string
-		links    []string
-		outfitID *uuid.UUID
-		wantErr  error
-		wantURLs []string
+		name          string
+		links         []string
+		outfitID      *uuid.UUID
+		outfitMissing bool
+		enqueueErr    error
+		wantErr       error
+		wantURLs      []string
 	}{
 		{name: "no links", links: nil, wantErr: service.ErrNoLinks},
 		{name: "blank links", links: []string{" ", ""}, wantErr: service.ErrNoLinks},
@@ -249,6 +252,19 @@ func TestUnitQueueImports(t *testing.T) {
 			outfitID: &outfitID,
 			wantURLs: []string{"https://a.example/1"},
 		},
+		{
+			name:          "outfit not owned",
+			links:         []string{"https://a.example/1"},
+			outfitID:      &outfitID,
+			outfitMissing: true,
+			wantErr:       service.ErrOutfitNotFound,
+		},
+		{
+			name:       "enqueue failure returns failed upload",
+			links:      []string{"https://a.example/1"},
+			enqueueErr: errors.New("queue down"),
+			wantURLs:   []string{"https://a.example/1"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -257,6 +273,9 @@ func TestUnitQueueImports(t *testing.T) {
 
 			userID := uuid.Must(uuid.NewV7())
 			deps := newImportDeps(t)
+			if tt.outfitID != nil {
+				deps.outfits.EXPECT().OutfitExists(mock.Anything, *tt.outfitID).Return(!tt.outfitMissing, nil).Once()
+			}
 
 			wantOutfit := ""
 			if tt.outfitID != nil {
@@ -281,7 +300,14 @@ func TestUnitQueueImports(t *testing.T) {
 				})).Return(service.JobSnapshot{ID: jobID, Kind: service.ItemImportLinkJobKind}, nil).Once()
 				deps.dispatcher.EXPECT().EnqueueImportLink(mock.Anything, service.EnqueueImportLinkInput{
 					UserID: userID, JobID: jobID, SourceURL: url, OutfitID: tt.outfitID,
-				}).Return(riverID, nil).Once()
+				}).Return(riverID, tt.enqueueErr).Once()
+				if tt.enqueueErr != nil {
+					deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, "Couldn't start that import").Return(service.JobSnapshot{
+						ID: jobID, Kind: service.ItemImportLinkJobKind, Status: service.JobStatusFailed, ErrorMessage: "Couldn't start that import",
+						Payload: importStatePayload(t, jobpayloads.ImportLinkState{SourceURL: url, Stage: "queued"}),
+					}, nil).Once()
+					continue
+				}
 				deps.jobs.EXPECT().SetJobQueued(mock.Anything, jobID, riverID).Return(service.JobSnapshot{
 					ID: jobID, Kind: service.ItemImportLinkJobKind, Status: service.JobStatusQueued,
 					Payload: importStatePayload(t, jobpayloads.ImportLinkState{SourceURL: url, OutfitID: wantOutfit, Stage: "queued"}),
@@ -298,8 +324,13 @@ func TestUnitQueueImports(t *testing.T) {
 			for i, upload := range got {
 				assert.Equal(t, tt.wantURLs[i], upload.SourceURL)
 				assert.Equal(t, service.ItemImportLinkJobKind, upload.Kind)
-				assert.Equal(t, service.ImportStageQueued, upload.Stage)
 				assert.Equal(t, tt.outfitID, upload.OutfitID)
+				if tt.enqueueErr != nil {
+					assert.Equal(t, service.ItemUploadStatusFailed, upload.Status)
+					assert.Equal(t, "Couldn't start that import", upload.ErrorMessage)
+					continue
+				}
+				assert.Equal(t, service.ImportStageQueued, upload.Stage)
 			}
 			for _, id := range batchIDs {
 				assert.Equal(t, batchIDs[0], id, "one batch for all links")

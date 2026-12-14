@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/service"
 	"gothreads/internal/store/db"
 )
 
@@ -17,9 +18,21 @@ func NewOutfitItemAppender(queries *db.Queries) *OutfitItemAppender {
 	return &OutfitItemAppender{queries: queries}
 }
 
+func (s *OutfitItemAppender) OutfitExists(ctx context.Context, outfitID uuid.UUID) (bool, error) {
+	exists, err := s.queries.OutfitExists(ctx, outfitID)
+	if err != nil {
+		return false, fmt.Errorf("failed to check outfit %s exists: %w", outfitID, err)
+	}
+	return exists, nil
+}
+
 func (s *OutfitItemAppender) AddItemToOutfit(ctx context.Context, outfitID, itemID uuid.UUID) error {
-	if err := s.queries.AppendItemToOutfit(ctx, db.AppendItemToOutfitParams{OutfitID: outfitID, ItemID: itemID}); err != nil {
+	rows, err := s.queries.AppendItemToOutfit(ctx, db.AppendItemToOutfitParams{OutfitID: outfitID, ItemID: itemID})
+	if err != nil {
 		return fmt.Errorf("failed to append item to outfit: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("failed to append item to outfit %s: %w", outfitID, service.ErrOutfitNotFound)
 	}
 	return nil
 }

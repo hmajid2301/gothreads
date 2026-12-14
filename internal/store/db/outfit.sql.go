@@ -29,20 +29,25 @@ func (q *Queries) AddItemToOutfit(ctx context.Context, arg AddItemToOutfitParams
 	return err
 }
 
-const appendItemToOutfit = `-- name: AppendItemToOutfit :exec
+const appendItemToOutfit = `-- name: AppendItemToOutfit :execrows
 INSERT INTO outfit_items (outfit_id, item_id, position)
-SELECT $1, $2, COALESCE(MAX(position) + 1, 0) FROM outfit_items WHERE outfit_id = $1
-ON CONFLICT (outfit_id, item_id) DO NOTHING
+SELECT o.id, $1, COALESCE((SELECT MAX(oi.position) + 1 FROM outfit_items oi WHERE oi.outfit_id = o.id), 0)
+FROM outfits o
+WHERE o.id = $2
+ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = outfit_items.position
 `
 
 type AppendItemToOutfitParams struct {
-	OutfitID uuid.UUID `json:"outfit_id"`
 	ItemID   uuid.UUID `json:"item_id"`
+	OutfitID uuid.UUID `json:"outfit_id"`
 }
 
-func (q *Queries) AppendItemToOutfit(ctx context.Context, arg AppendItemToOutfitParams) error {
-	_, err := q.db.Exec(ctx, appendItemToOutfit, arg.OutfitID, arg.ItemID)
-	return err
+func (q *Queries) AppendItemToOutfit(ctx context.Context, arg AppendItemToOutfitParams) (int64, error) {
+	result, err := q.db.Exec(ctx, appendItemToOutfit, arg.ItemID, arg.OutfitID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const createOutfit = `-- name: CreateOutfit :one
@@ -356,6 +361,17 @@ func (q *Queries) ListTagCounts(ctx context.Context) ([]ListTagCountsRow, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const outfitExists = `-- name: OutfitExists :one
+SELECT EXISTS (SELECT 1 FROM outfits WHERE id = $1)
+`
+
+func (q *Queries) OutfitExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, outfitExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setOutfitDraft = `-- name: SetOutfitDraft :one

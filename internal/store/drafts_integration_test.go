@@ -129,6 +129,26 @@ func TestIntegrationDrafts(t *testing.T) {
 			require.Len(t, items, 2)
 			assert.Equal(t, second.ID, items[1].ID)
 		}},
+		{name: "append to another user's outfit is not found", check: func(t *testing.T) {
+			ownerID := createUser(t, env.pool)
+			ownerCtx := authContext(t.Context(), ownerID)
+			outfit, err := outfits.CreateOutfit(ownerCtx, service.CreateOutfitParams{UserID: ownerID, Name: "Theirs"})
+			require.NoError(t, err)
+			mine := createItem(t, ctx, env.items, userID)
+
+			exists, err := appender.OutfitExists(ctx, outfit.ID)
+			require.NoError(t, err)
+			assert.False(t, exists)
+			exists, err = appender.OutfitExists(ownerCtx, outfit.ID)
+			require.NoError(t, err)
+			assert.True(t, exists)
+
+			err = appender.AddItemToOutfit(ctx, outfit.ID, mine.ID)
+			require.ErrorIs(t, err, service.ErrOutfitNotFound)
+			var count int
+			require.NoError(t, env.pool.QueryRow(t.Context(), `SELECT count(*) FROM outfit_items WHERE outfit_id = $1`, outfit.ID).Scan(&count))
+			assert.Zero(t, count)
+		}},
 		{name: "share link requires outfit", check: func(t *testing.T) {
 			_, err := env.pool.Exec(ctx, `INSERT INTO share_links (user_id, token_hash) VALUES ($1, $2)`, userID, []byte("hash"))
 			assertCheckViolation(t, err, "share_links_outfit_required")

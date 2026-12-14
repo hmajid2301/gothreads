@@ -70,6 +70,7 @@ type ImportJobDispatcher interface {
 }
 
 type OutfitItemAppender interface {
+	OutfitExists(ctx context.Context, outfitID uuid.UUID) (bool, error)
 	AddItemToOutfit(ctx context.Context, outfitID, itemID uuid.UUID) error
 }
 
@@ -101,6 +102,15 @@ func (s *ProductImportService) QueueImports(ctx context.Context, userID uuid.UUI
 		return nil, ErrNoLinks
 	case len(links) > MaxImportLinks:
 		return nil, ErrTooManyLinks
+	}
+	if input.OutfitID != nil {
+		exists, err := s.outfits.OutfitExists(ctx, *input.OutfitID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to check import outfit %s: %w", input.OutfitID, err)
+		}
+		if !exists {
+			return nil, ErrOutfitNotFound
+		}
 	}
 
 	batchID := uuid.Must(uuid.NewV7()).String()
@@ -244,7 +254,7 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 	}()
 
 	pasted := input.PageHTML != ""
-	if err := s.setImportStage(ctx, input.JobID, &state, ImportStageFetching); err != nil {
+	if err := s.setImportStage(ctx, setImportStageInput{JobID: input.JobID, State: &state, Stage: ImportStageFetching}); err != nil {
 		return Item{}, err
 	}
 	page, err := s.fetchImportPage(ctx, input)
@@ -255,7 +265,7 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 		return Item{}, &ImportFailedError{Message: importFailedFetch, Err: err}
 	}
 
-	if err := s.setImportStage(ctx, input.JobID, &state, ImportStageReading); err != nil {
+	if err := s.setImportStage(ctx, setImportStageInput{JobID: input.JobID, State: &state, Stage: ImportStageReading}); err != nil {
 		return Item{}, err
 	}
 	details := s.preview(ctx, page).Details
@@ -266,7 +276,7 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 		return Item{}, &ImportFailedError{Message: importFailedNoDetails}
 	}
 
-	if err := s.setImportStage(ctx, input.JobID, &state, ImportStageSavingPhoto); err != nil {
+	if err := s.setImportStage(ctx, setImportStageInput{JobID: input.JobID, State: &state, Stage: ImportStageSavingPhoto}); err != nil {
 		return Item{}, err
 	}
 	imageURL := ""
@@ -318,9 +328,15 @@ func (s *ProductImportService) fetchImportPage(ctx context.Context, input Proces
 	return s.scraper.ScrapePage(ctx, input.SourceURL)
 }
 
-func (s *ProductImportService) setImportStage(ctx context.Context, jobID uuid.UUID, state *jobpayloads.ImportLinkState, stage ImportStage) error {
-	state.Stage = string(stage)
-	return s.saveImportState(ctx, jobID, *state)
+type setImportStageInput struct {
+	JobID uuid.UUID
+	State *jobpayloads.ImportLinkState
+	Stage ImportStage
+}
+
+func (s *ProductImportService) setImportStage(ctx context.Context, input setImportStageInput) error {
+	input.State.Stage = string(input.Stage)
+	return s.saveImportState(ctx, input.JobID, *input.State)
 }
 
 func (s *ProductImportService) saveImportState(ctx context.Context, jobID uuid.UUID, state jobpayloads.ImportLinkState) error {

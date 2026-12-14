@@ -66,6 +66,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 		page         service.ProductPage
 		pageErr      error
 		withOutfit   bool
+		otherOwner   bool
 		wantStatus   string
 		wantCategory string
 		wantError    string
@@ -74,6 +75,14 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			name:         "creates draft item in outfit",
 			page:         service.ProductPage{Details: service.ProductDetails{Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy", Description: "Slim.", Materials: []service.Material{{Name: "Cotton"}}}},
 			withOutfit:   true,
+			wantStatus:   string(db.JobStatusCompleted),
+			wantCategory: "Bottoms",
+		},
+		{
+			name:         "does not append to another user's outfit",
+			page:         service.ProductPage{Details: service.ProductDetails{Title: "Chinos", Category: "Bottoms"}},
+			withOutfit:   true,
+			otherOwner:   true,
 			wantStatus:   string(db.JobStatusCompleted),
 			wantCategory: "Bottoms",
 		},
@@ -114,8 +123,13 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			jobID := createProcessorJob(t, ctx, queries, userID, service.ItemImportLinkJobKind, "https://shop.example/p/1")
 
 			var outfitID *uuid.UUID
+			outfitOwner, outfitCtx := userID, ctx
+			if tt.otherOwner {
+				outfitOwner = createProcessorUser(t, pool)
+				outfitCtx = identity.SetInContext(t.Context(), identity.User{UserID: outfitOwner, IsAuthenticated: true})
+			}
 			if tt.withOutfit {
-				outfit, err := appstore.NewOutfitStore(queries).CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Draft"})
+				outfit, err := appstore.NewOutfitStore(queries).CreateOutfit(outfitCtx, service.CreateOutfitParams{UserID: outfitOwner, Name: "Draft"})
 				require.NoError(t, err)
 				outfitID = &outfit.ID
 			}
@@ -143,6 +157,12 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			require.Equal(t, tt.wantCategory, drafts[0].Category)
 
 			if outfitID != nil {
+				var count int
+				require.NoError(t, pool.QueryRow(t.Context(), `SELECT count(*) FROM outfit_items WHERE outfit_id = $1`, *outfitID).Scan(&count))
+				if tt.otherOwner {
+					require.Zero(t, count, "import must not touch another user's outfit")
+					return
+				}
 				items, err := appstore.NewOutfitStore(queries).GetOutfitItems(ctx, *outfitID)
 				require.NoError(t, err)
 				require.Len(t, items, 1)

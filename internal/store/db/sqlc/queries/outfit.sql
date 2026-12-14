@@ -35,10 +35,15 @@ INSERT INTO outfit_items (outfit_id, item_id, position)
 VALUES ($1, $2, $3)
 ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = EXCLUDED.position;
 
--- name: AppendItemToOutfit :exec
+-- name: AppendItemToOutfit :execrows
 INSERT INTO outfit_items (outfit_id, item_id, position)
-SELECT $1, $2, COALESCE(MAX(position) + 1, 0) FROM outfit_items WHERE outfit_id = $1
-ON CONFLICT (outfit_id, item_id) DO NOTHING;
+SELECT o.id, @item_id, COALESCE((SELECT MAX(oi.position) + 1 FROM outfit_items oi WHERE oi.outfit_id = o.id), 0)
+FROM outfits o
+WHERE o.id = @outfit_id
+ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = outfit_items.position;
+
+-- name: OutfitExists :one
+SELECT EXISTS (SELECT 1 FROM outfits WHERE id = $1);
 
 -- name: GetOutfitItems :many
 SELECT i.* FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY oi.position ASC, i.id ASC;

@@ -144,7 +144,7 @@ services:
           memory: 16G
 
   otelcol:
-    image: otel/opentelemetry-collector-contrib:0.166.0
+    image: otel/opentelemetry-collector-contrib:0.167.0
     profiles:
       - monitoring
     command: ["--config=/etc/otelcol/config.yaml"]

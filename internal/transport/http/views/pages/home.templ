@@ -30,7 +30,7 @@ templ Home(view HomeView) {
 		</div>
 		@TodayCard(view)
 		if len(view.DueWash) > 0 || len(view.NotWorn) > 0 {
-			<div class="mb-8 grid gap-4 md:grid-cols-2">
+			<div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2">
 				if len(view.DueWash) > 0 {
 					@homeList("Due for a wash", "/wardrobe?due=1") {
 						for _, item := range view.DueWash {

@@ -98,6 +98,12 @@ SELECT sqlc.arg(trip_id), sqlc.arg(look_date), unnest(sqlc.arg(item_ids)::uuid[]
 INSERT INTO trip_items (trip_id, item_id, extra) VALUES ($1, $2, $3)
 ON CONFLICT (trip_id, item_id) DO UPDATE SET extra = EXCLUDED.extra;
 
+-- name: AddTripExtras :exec
+INSERT INTO trip_items (trip_id, item_id, extra, packed)
+SELECT @trip_id, unnest(@item_ids::uuid[]), true, @packed
+ON CONFLICT (trip_id, item_id) DO UPDATE
+SET extra = true, packed = trip_items.packed OR (EXCLUDED.packed AND NOT trip_items.worn);
+
 -- name: SetTripItemPacking :execrows
 UPDATE trip_items ti SET worn = sqlc.arg(worn), packed = sqlc.arg(packed)
 WHERE ti.trip_id = sqlc.arg(trip_id) AND ti.item_id = sqlc.arg(item_id)
@@ -122,6 +128,23 @@ JOIN items i ON i.id = li.item_id AND i.user_id = sqlc.arg(user_id)
 WHERE l.trip_id = ANY(sqlc.arg(trip_ids)::uuid[])
 GROUP BY l.trip_id, l.look_date, l.title
 ORDER BY l.trip_id, l.look_date;
+
+-- name: ListTripCalendarLooks :many
+SELECT od.worn_on, o.name AS outfit_name, array_agg(i.id ORDER BY i.id)::uuid[] AS item_ids
+FROM outfit_days od
+JOIN outfits o ON o.id = od.outfit_id
+JOIN LATERAL (
+    SELECT di.item_id FROM outfit_day_items di
+    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    UNION ALL
+    SELECT oi.item_id FROM outfit_items oi
+    WHERE oi.outfit_id = od.outfit_id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+) effective ON true
+JOIN items i ON i.id = effective.item_id AND i.archived_at IS NULL
+WHERE od.worn_on BETWEEN @from_day::date AND @to_day::date
+GROUP BY od.worn_on, o.name
+ORDER BY od.worn_on;
 
 -- name: ListTripPieces :many
 SELECT sqlc.embed(ti), sqlc.embed(i),

@@ -12,6 +12,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addTripExtras = `-- name: AddTripExtras :exec
+INSERT INTO trip_items (trip_id, item_id, extra, packed)
+SELECT $1, unnest($2::uuid[]), true, $3
+ON CONFLICT (trip_id, item_id) DO UPDATE
+SET extra = true, packed = trip_items.packed OR (EXCLUDED.packed AND NOT trip_items.worn)
+`
+
+type AddTripExtrasParams struct {
+	TripID  uuid.UUID   `json:"trip_id"`
+	ItemIds []uuid.UUID `json:"item_ids"`
+	Packed  bool        `json:"packed"`
+}
+
+func (q *Queries) AddTripExtras(ctx context.Context, arg AddTripExtrasParams) error {
+	_, err := q.db.Exec(ctx, addTripExtras, arg.TripID, arg.ItemIds, arg.Packed)
+	return err
+}
+
 const addTripItems = `-- name: AddTripItems :exec
 INSERT INTO trip_items (trip_id, item_id)
 SELECT $1, unnest($2::uuid[])
@@ -253,6 +271,55 @@ func (q *Queries) GetTripOutfit(ctx context.Context, arg GetTripOutfitParams) (G
 	var i GetTripOutfitRow
 	err := row.Scan(&i.Name, &i.ItemIds)
 	return i, err
+}
+
+const listTripCalendarLooks = `-- name: ListTripCalendarLooks :many
+SELECT od.worn_on, o.name AS outfit_name, array_agg(i.id ORDER BY i.id)::uuid[] AS item_ids
+FROM outfit_days od
+JOIN outfits o ON o.id = od.outfit_id
+JOIN LATERAL (
+    SELECT di.item_id FROM outfit_day_items di
+    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    UNION ALL
+    SELECT oi.item_id FROM outfit_items oi
+    WHERE oi.outfit_id = od.outfit_id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+) effective ON true
+JOIN items i ON i.id = effective.item_id AND i.archived_at IS NULL
+WHERE od.worn_on BETWEEN $1::date AND $2::date
+GROUP BY od.worn_on, o.name
+ORDER BY od.worn_on
+`
+
+type ListTripCalendarLooksParams struct {
+	FromDay pgtype.Date `json:"from_day"`
+	ToDay   pgtype.Date `json:"to_day"`
+}
+
+type ListTripCalendarLooksRow struct {
+	WornOn     pgtype.Date `json:"worn_on"`
+	OutfitName string      `json:"outfit_name"`
+	ItemIds    []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) ListTripCalendarLooks(ctx context.Context, arg ListTripCalendarLooksParams) ([]ListTripCalendarLooksRow, error) {
+	rows, err := q.db.Query(ctx, listTripCalendarLooks, arg.FromDay, arg.ToDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTripCalendarLooksRow
+	for rows.Next() {
+		var i ListTripCalendarLooksRow
+		if err := rows.Scan(&i.WornOn, &i.OutfitName, &i.ItemIds); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listTripDays = `-- name: ListTripDays :many

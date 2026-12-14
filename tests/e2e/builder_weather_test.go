@@ -34,6 +34,9 @@ func TestE2EBuilderWeather(t *testing.T) {
 	require.NoError(t, expect.Locator(badge).ToContainText("45% rain"))
 	require.NoError(t, expect.Locator(badge.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "London, England, United Kingdom"})).ToHaveAttribute("href", "/settings"))
 
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Dress with AI"}).Click())
+	dress := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Dress with AI"})
+	require.NoError(t, dress.Click())
 	require.NoError(t, expect.Locator(page.Locator("#outfit-name")).ToHaveValue("Rainy Day Layers"))
+	require.NoError(t, expect.Locator(dress.GetByText("Thinking…")).ToBeHidden(), "suggestion event must reset the loading state inside the builder")
+	require.NoError(t, expect.Locator(dress.GetByText("✨ Dress with AI")).ToBeVisible())
 }

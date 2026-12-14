@@ -207,6 +207,7 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 	waitForText(t, page, "#rating-result", "Smocker says this is a balanced outfit.")
 	waitForText(t, page, "#rating-result", "Strong color harmony")
 	waitForText(t, page, "#rating-result", "Add a textured accessory")
+	require.NoError(t, expect.Locator(rateButton.GetByText("Rating…")).ToBeHidden(), "rating event must reset the loading state inside the builder")
 }
 
 func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {

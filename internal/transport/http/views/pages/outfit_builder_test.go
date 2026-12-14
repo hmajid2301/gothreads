@@ -361,6 +361,30 @@ func TestUnitOutfitBuilderAIReasons(t *testing.T) {
 	}
 }
 
+func TestUnitOutfitBuilderAIEventsSwapInPlace(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		outfit *service.Outfit
+	}{
+		{name: "new outfit"},
+		{name: "editing an outfit", outfit: &service.Outfit{Name: "Office"}},
+	}
+
+	sse := regexp.MustCompile(`<div[^>]*sse-connect="/outfits/ai/events"[^>]*>`)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops"), Outfit: tt.outfit}))
+			tag := sse.FindString(html)
+			assert.Contains(t, tag, `sse-swap="message"`)
+			assert.Contains(t, tag, `hx-target="this"`, "AI events must swap inside the form, not into the inherited toast target")
+		})
+	}
+}
+
 func builderItems(categories ...string) []service.Item {
 	items := make([]service.Item, len(categories))
 	for i, c := range categories {

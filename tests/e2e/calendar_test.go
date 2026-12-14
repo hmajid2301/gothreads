@@ -38,6 +38,11 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
 	require.NoError(t, expect.Locator(cell).ToContainText("Planned"))
 
+	require.NoError(t, cell.Locator("button").Click())
+	require.NoError(t, editor.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("View %s", outfitName)}).Click())
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]{36}$`)))
+	require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText(outfitName))
+
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
 	require.NoError(t, err)

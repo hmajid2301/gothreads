@@ -469,6 +469,9 @@ templ DayEditor(in DayEditorInput) {
 	{{ planning := day.After(in.WornCutoff) }}
 	<div>
 		<h3 id="day-editor-title" class="text-text mb-4 pr-10 text-lg font-bold">{ day.Format("Monday 2 January") }</h3>
+		if current != nil {
+			<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", current.OutfitID)) } class="text-text hover:text-primary -mt-3 mb-4 inline-block text-sm font-semibold">View { current.OutfitName } →</a>
+		}
 		if in.Forecast != nil {
 			{{ emoji, _ := in.Forecast.Condition() }}
 			<p class="text-muted mb-4 text-sm"><span aria-hidden="true">{ emoji }</span> Forecast: { in.Forecast.Summary() }</p>

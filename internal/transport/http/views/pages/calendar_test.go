@@ -186,6 +186,18 @@ func TestUnitDayEditor(t *testing.T) {
 			wantSubmits: 1,
 		},
 		{
+			name:        "day with an outfit links to it",
+			in:          pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: worn},
+			want:        []string{fmt.Sprintf(`href="/outfits/%s"`, outfitID), "View Work →"},
+			wantSubmits: 1,
+		},
+		{
+			name:        "empty day has no outfit link",
+			in:          pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits},
+			missing:     []string{"View Work"},
+			wantSubmits: 1,
+		},
+		{
 			name: "no outfits links to the builder",
 			in:   pages.DayEditorInput{Day: day, WornCutoff: cutoff},
 			want: []string{"/outfits/new"},
@@ -310,6 +322,12 @@ func TestUnitDayCell(t *testing.T) {
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true},
 			want:    []string{`aria-label="Edit Tuesday 1 December"`},
 			missing: []string{"x-data", "/outfits/"},
+		},
+		{
+			name:    "day with an outfit opens the editor",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
+			want:    []string{`hx-get="/calendar/days/2026-12-01/edit"`},
+			missing: []string{`title="View outfit"`},
 		},
 		{
 			name: "month shows readable name above a two by two grid",

@@ -6,6 +6,10 @@
 
 A self-hosted, privacy-first digital wardrobe. Snap a photo of a piece of clothing, let a local AI model tag it, then build outfits and track what you wear.
 
+<a href="https://forgejo.haseebmajid.dev/hmajid2301/gothreads/releases/download/demo/gothreads-demo.mp4">
+  <img src="https://forgejo.haseebmajid.dev/hmajid2301/gothreads/releases/download/demo/gothreads-demo-poster.png" alt="Watch the 1-minute demo" width="800">
+</a>
+
 <img src="docs/screens/wardrobe-light.png" alt="Wardrobe" width="1000">
 
 | Dark | Mobile |

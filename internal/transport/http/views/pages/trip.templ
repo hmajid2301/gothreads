@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -29,6 +30,7 @@ type TripListView struct {
 
 type TripView struct {
 	Trip                       service.Trip
+	Today                      time.Time
 	Packing                    service.Packing
 	Items                      []service.Item
 	Outfits                    []service.Outfit
@@ -233,7 +235,7 @@ templ TripPage(v TripView) {
 templ TripWorkspace(v TripView) {
 	{{ path := TripURL(v.Trip.ID) }}
 	{{ days := v.days() }}
-	<div id="trip-workspace" hx-history="false" hx-ext="ignore:json-enc" hx-sync="#trip-workspace:drop" hx-disabled-elt="#trip-packing input[type=checkbox], #trip-packing select, #trip-packing button" class="space-y-4">
+	<div id="trip-workspace" hx-history="false" hx-ext="ignore:json-enc" hx-sync="#trip-workspace:drop" hx-disabled-elt="#trip-packing input:not([type=hidden]), #trip-packing button" class="space-y-4">
 		<header class="space-y-1">
 			<a class={ tripLink, "text-sm" } href="/trips">← All trips</a>
 			<p class="text-muted text-sm font-bold tracking-wider uppercase">Trip planner</p>
@@ -244,7 +246,7 @@ templ TripWorkspace(v TripView) {
 			@components.FormError(v.Notice)
 		}
 		if v.Status != "" {
-			<p role="status" class="bg-secondary text-ink rounded-lg px-3 py-2 text-sm font-semibold">{ v.Status }</p>
+			<p role="status" class="bg-secondary text-ink rounded-lg px-3 py-2 text-sm font-semibold break-words">{ v.Status }</p>
 		}
 		<details class={ tripPanel } open?={ v.Action == "settings" || v.ConfirmDelete }>
 			<summary class="cursor-pointer font-bold">Trip settings</summary>
@@ -286,7 +288,16 @@ templ TripWorkspace(v TripView) {
 		</section>
 		<div class="grid items-start gap-4 lg:grid-cols-5">
 			<section class={ tripPanel, "space-y-3 lg:col-span-3" } aria-labelledby="trip-days-title">
-				<h2 id="trip-days-title" class="text-xl font-bold">Outfits by date</h2>
+				<header class="space-y-2">
+					<h2 id="trip-days-title" class="text-xl font-bold">Outfits by date</h2>
+					if !v.Today.Before(v.Trip.Settings.Depart) {
+						<form method="post" action={ fmt.Sprintf("%s/fill-calendar", path) } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-center gap-2">
+							@tripVersionField(v.Trip)
+							<button class={ tripButton } type="submit">Fill from calendar</button>
+							<small class="text-muted">Brings in outfits from your calendar for these dates. Days with a look are skipped.</small>
+						</form>
+					}
+				</header>
 				if v.Action == "look" || v.Action == "move" {
 					@tripRejectedEdit(v, days)
 				}
@@ -501,11 +512,11 @@ templ tripLookEditor(v TripView, day service.TripDay, retry bool) {
 			@tripPickFilters(v, date)
 		}
 		if (!retry && len(v.Outfits) > 0) || (retry && v.Form.Get("action") == "copy") {
-			<form method="post" action={ path + "/look" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-end gap-2">
+			<form method="post" action={ path + "/look" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="space-y-2">
 				@tripVersionField(v.Trip)
 				@tripLookDate(v, date)
 				<input type="hidden" name="action" value="copy"/>
-				<label class="min-w-0 flex-1 text-sm font-semibold">
+				<label class="block min-w-0 text-sm font-semibold">
 					Saved outfit
 					<select name="outfit_id" class={ tripField } required>
 						<option value="">Choose an outfit</option>
@@ -514,8 +525,20 @@ templ tripLookEditor(v TripView, day service.TripDay, retry bool) {
 						}
 					</select>
 				</label>
+				<fieldset class="min-w-0">
+					<legend class="text-sm font-semibold">Copy to</legend>
+					<div class="mt-1 flex flex-wrap gap-2">
+						for _, target := range v.days() {
+							{{ value := target.Date.Format(time.DateOnly) }}
+							<label class="border-border-soft hover:bg-surface flex cursor-pointer items-center gap-2 rounded-lg border px-2 py-1 text-sm">
+								<input type="checkbox" name="days" value={ value } checked?={ (!retry && value == date) || (retry && slices.Contains(v.Form["days"], value)) }/>
+								{ target.Date.Format("Mon, 2 Jan") }
+							</label>
+						}
+					</div>
+				</fieldset>
 				<button class={ tripButton } type="submit">Copy outfit</button>
-				<small class="text-muted basis-full">Replaces this day’s pieces without changing your saved outfit.</small>
+				<small class="text-muted block">Replaces this day’s look. Other days that already have a look are skipped.</small>
 			</form>
 		}
 		if !retry || v.Form.Get("action") != "copy" {
@@ -608,6 +631,37 @@ templ tripPacking(v TripView) {
 				}
 			</ul>
 		}
+		if len(v.Items) > 0 {
+			<form id="trip-extra-form" method="post" action={ fmt.Sprintf("%s/extra", path) } hx-target="#trip-workspace" hx-swap="outerHTML show:none" x-data="{ q: '', n: 0 }" class="border-border-soft space-y-3 border-t-2 pt-3">
+				@tripVersionField(v.Trip)
+				<label class="block text-sm font-semibold">
+					Search clothes
+					<input type="search" x-model="q" class={ tripField }/>
+				</label>
+				<div class="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
+					for _, item := range v.Items {
+						if !slices.ContainsFunc(v.Trip.Pieces, func(piece service.TripPiece) bool { return piece.Item.ID == item.ID && piece.Extra }) {
+							<label x-show="!q || $el.dataset.name.includes(q.toLowerCase())" x-cloak data-name={ strings.ToLower(item.Name) } class="border-border-soft hover:bg-surface has-checked:bg-secondary has-checked:text-ink flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2 text-sm">
+								<input type="checkbox" name="item_ids" value={ item.ID.String() } @change="n += $event.target.checked ? 1 : -1" class="self-end"/>
+								if item.ImageURL != "" {
+									<img loading="lazy" src={ components.Thumb(item.ImageURL) } alt="" class="aspect-square w-full rounded object-cover"/>
+								} else {
+									<span aria-hidden="true" class="bg-surface grid aspect-square place-items-center rounded text-3xl">{ components.CategoryEmoji(item.Category) }</span>
+								}
+								<span class="break-words">{ item.Name }</span>
+							</label>
+						}
+					}
+				</div>
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<label class="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+						<input type="checkbox" name="packed" value="yes"/>
+						Already in my bag
+					</label>
+					<button class={ tripPrimary } type="submit" x-text="n ? 'Add ' + n : 'Add clothes'">Add clothes</button>
+				</div>
+			</form>
+		}
 		if len(v.Packing.Rows) == 0 {
 			<p class="text-muted text-sm">Plan a look or add an extra to start your checklist.</p>
 		}
@@ -631,23 +685,6 @@ templ tripPacking(v TripView) {
 				</div>
 			}
 		}
-		if len(v.Items) > 0 {
-			<form id="trip-extra-form" method="post" action={ path + "/extra" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="border-border-soft flex flex-wrap items-end gap-2 border-t-2 pt-3">
-				@tripVersionField(v.Trip)
-				<label class="min-w-0 flex-1 text-sm font-semibold">
-					Extra item
-					<select name="item_id" class={ tripField } required>
-						<option value="">Choose from wardrobe</option>
-						for _, item := range v.Items {
-							if !slices.ContainsFunc(v.Trip.Pieces, func(piece service.TripPiece) bool { return piece.Item.ID == item.ID && piece.Extra }) {
-								<option value={ item.ID.String() } selected?={ v.Action == "extra" && v.Form.Get("item_id") == item.ID.String() }>{ item.Name }</option>
-							}
-						}
-					</select>
-				</label>
-				<button class={ tripButton } type="submit">Add extra</button>
-			</form>
-		}
 	</section>
 }
 
@@ -656,7 +693,7 @@ templ tripPackingRow(v TripView, row service.PackingRow) {
 	{{ packingPath := v.packingURL() }}
 	{{ itemID := row.Piece.Item.ID.String() }}
 	<li class="bg-surface flex flex-wrap items-center justify-between gap-2 rounded-lg p-2">
-		<div class="min-w-0 flex-1 break-words">
+		<div class="min-w-40 flex-1 break-words">
 			if !row.Piece.Worn {
 				<form method="post" action={ packingPath } hx-post={ packingPath } hx-trigger="change, submit" hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-center gap-2">
 					<input type="hidden" name="item_id" value={ itemID }/>

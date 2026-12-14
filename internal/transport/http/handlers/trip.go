@@ -436,6 +436,7 @@ func (h *TripHandler) renderList(w http.ResponseWriter, r *http.Request, status 
 
 func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status int, view pages.TripView) {
 	view.Packing = service.BuildPacking(view.Trip)
+	view.Today = todayUTC()
 	var err error
 	view.Items, err = h.wardrobe.ListItemsForBuilder(r.Context())
 	if err == nil && (view.EditDay != "" || (view.Action == "look" && view.Form.Get("action") == "copy")) {

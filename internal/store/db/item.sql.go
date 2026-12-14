@@ -660,6 +660,7 @@ SET
     laundry_threshold = $16,
     outdoor_layer = $17,
     seasons = $18::text[],
+    is_draft = false,
     updated_at = NOW()
 WHERE id = $1
 RETURNING id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft

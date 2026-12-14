@@ -3,7 +3,6 @@ package handlers_test
 import (
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -13,44 +12,6 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
-
-func TestUnitUpdateItem_ClearsDraft(t *testing.T) {
-	t.Parallel()
-
-	userID := uuid.Must(uuid.NewV7())
-	itemID := uuid.Must(uuid.NewV7())
-
-	tests := []struct {
-		name      string
-		isDraft   bool
-		wantClear bool
-	}{
-		{name: "draft is cleared", isDraft: true, wantClear: true},
-		{name: "finished item untouched", isDraft: false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			handler, svc := setupMockTest(t)
-			svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.Anything).
-				Return(service.Item{ID: itemID, Name: "Tee", Category: "Tops", IsDraft: tt.isDraft}, nil)
-			if tt.wantClear {
-				svc.EXPECT().SetItemDraft(mock.Anything, itemID, false).Return(service.Item{ID: itemID}, nil)
-			}
-
-			req := authedRequest(t, http.MethodPut, "/items/"+itemID.String(), strings.NewReader(`{"name":"Tee","category":"Tops"}`), userID)
-			req.Header.Set("Content-Type", "application/json")
-			req.SetPathValue("id", itemID.String())
-			w := httptest.NewRecorder()
-
-			handler.UpdateItem(w, req)
-
-			assert.Equal(t, http.StatusOK, w.Code)
-		})
-	}
-}
 
 func TestUnitPublishItem(t *testing.T) {
 	t.Parallel()

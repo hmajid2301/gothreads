@@ -21,6 +21,34 @@ func TestUnitDraftBadge(t *testing.T) {
 	assert.Contains(t, html, "bg-highlight text-ink")
 }
 
+func TestUnitBuilderShowsUncategorisedSelectedItem(t *testing.T) {
+	t.Parallel()
+
+	noCategory := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Imported Tee", IsDraft: true}
+	tests := []struct {
+		name  string
+		items []service.Item
+		want  []string
+	}{
+		{name: "only uncategorised", items: []service.Item{noCategory}, want: []string{`data-side="Other"`, `slot: &#39;&#39;`}},
+		{name: "mixed", items: []service.Item{noCategory, {Name: "Tee", Category: "Tops"}}, want: []string{`data-side="Other"`, `data-row="Tops"`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: tt.items}))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			assert.NotContains(t, html, "Add clothes to your wardrobe")
+		})
+	}
+
+	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{{Name: "Tee", Category: "Tops"}}}))
+	assert.NotContains(t, html, `data-side="Other"`)
+}
+
 func TestUnitDraftItemPages(t *testing.T) {
 	t.Parallel()
 

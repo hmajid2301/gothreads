@@ -251,9 +251,15 @@ templ builderFlatLay(slots builderSlotRows) {
 			</div>
 		}
 		for _, c := range slots.Side {
-			<div class="flex flex-col items-center gap-2 pt-1" data-side={ c }>
-				@builderSlot(c)
-			</div>
+			if c == "" {
+				<div class="flex flex-col items-center gap-2 pt-1" data-side="Other">
+					@labeledBuilderSlot("", "Other")
+				</div>
+			} else {
+				<div class="flex flex-col items-center gap-2 pt-1" data-side={ c }>
+					@builderSlot(c)
+				</div>
+			}
 		}
 		if slots.Outdoor {
 			<div class="border-border-soft flex basis-full items-center justify-center gap-3 border-t-2 border-dashed pt-3" data-side="Outdoor layer">

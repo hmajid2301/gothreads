@@ -375,14 +375,6 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if item.IsDraft {
-		if _, err := h.service.SetItemDraft(ctx, itemID, false); err != nil {
-			h.logger.ErrorContext(ctx, "failed to clear item draft", slog.Any("error", err))
-			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
-			return
-		}
-	}
-
 	if r.Header.Get("HX-Request") == "true" {
 		w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s", item.ID.String()))
 		response.SuccessWithToast(w, r, "Item updated")

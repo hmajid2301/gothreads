@@ -77,6 +77,14 @@ func (v WardrobeView) urlWithout(key string) string {
 	return fmt.Sprintf("/wardrobe?%s", vals.Encode())
 }
 
+func (v WardrobeView) urlWith(key, value string) string {
+	base := v.urlWithout(key)
+	if base == "/wardrobe" {
+		return fmt.Sprintf("/wardrobe?%s=%s", key, value)
+	}
+	return fmt.Sprintf("%s&%s=%s", base, key, value)
+}
+
 func (v WardrobeView) facetCount() int {
 	n := 0
 	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Size, v.Filter.Material} {
@@ -390,7 +398,7 @@ templ wardrobeFilters(view WardrobeView) {
 				<input type="checkbox" name="fav" value="1" checked?={ view.Filter.Favourite } class="peer sr-only"/>
 				<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-highlight peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">★ Favourites</span>
 			</label>
-			@draftsChip(view.Filter.DraftsOnly)
+			@draftsChip(view.Filter.DraftsOnly, view.urlWithout("filter"), view.urlWith("filter", "drafts"))
 			@categoryChip("", "All", view.Filter.Category)
 			for _, cat := range categories {
 				@categoryChip(cat, cat, view.Filter.Category)
@@ -440,10 +448,10 @@ templ categoryChip(value, label, selected string) {
 	</label>
 }
 
-templ draftsChip(active bool) {
+templ draftsChip(active bool, offURL, onURL string) {
 	if active {
 		<a
-			href="/wardrobe"
+			href={ templ.SafeURL(offURL) }
 			aria-current="page"
 			class="border-border bg-highlight text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
 		>
@@ -451,7 +459,7 @@ templ draftsChip(active bool) {
 		</a>
 	} else {
 		<a
-			href="/wardrobe?filter=drafts"
+			href={ templ.SafeURL(onURL) }
 			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 		>
 			Drafts

@@ -104,6 +104,7 @@ SET
     laundry_threshold = sqlc.narg(laundry_threshold),
     outdoor_layer = sqlc.narg(outdoor_layer),
     seasons = sqlc.arg(seasons)::text[],
+    is_draft = false,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

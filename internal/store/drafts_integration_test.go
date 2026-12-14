@@ -107,6 +107,13 @@ func TestIntegrationDrafts(t *testing.T) {
 			assert.True(t, item.IsDraft)
 			assert.Empty(t, item.Category)
 		}},
+		{name: "update item clears draft", check: func(t *testing.T) {
+			item, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Imported", IsDraft: true})
+			require.NoError(t, err)
+			updated, err := env.items.UpdateItem(ctx, item.ID, service.UpdateItemInput{Name: "Imported", Category: "Tops"})
+			require.NoError(t, err)
+			assert.False(t, updated.IsDraft)
+		}},
 		{name: "get job by id for owner", check: func(t *testing.T) {
 			created, err := uploads.CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: "item.import_link", Label: "x", Status: "queued", Payload: []byte(`{}`)})
 			require.NoError(t, err)

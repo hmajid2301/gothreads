@@ -3,12 +3,14 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -63,7 +65,11 @@ func (h *TripHandler) Show(w http.ResponseWriter, r *http.Request) {
 			season = ""
 		}
 		pick := service.OutfitFilter{Favourite: q.Get("fav") == "1", Season: season}
-		h.renderTrip(w, r, 200, pages.TripView{Trip: trip, EditDay: q.Get("day"), Pick: pick})
+		status := q.Get("status")
+		if utf8.RuneCountInString(status) > 200 {
+			status = ""
+		}
+		h.renderTrip(w, r, 200, pages.TripView{Trip: trip, EditDay: q.Get("day"), Pick: pick, Status: status})
 	}
 }
 
@@ -155,16 +161,17 @@ func (h *TripHandler) draftView(r *http.Request, trip service.Trip, job uuid.UUI
 }
 
 func (h *TripHandler) Settings(w http.ResponseWriter, r *http.Request) {
-	h.edit(w, r, "settings", func(trip service.Trip) (service.Trip, error) {
+	h.edit(w, r, "settings", func(trip service.Trip) (service.Trip, string, error) {
 		settings, err := tripSettings(r.PostForm)
 		if err != nil {
-			return service.Trip{}, err
+			return service.Trip{}, "", err
 		}
 		version, err := tripVersion(r.PostForm)
 		if err != nil {
-			return service.Trip{}, err
+			return service.Trip{}, "", err
 		}
-		return h.trips.UpdateSettings(r.Context(), tripUser(r), trip.ID, version, settings, r.PostForm.Get("confirm_drop") == "yes")
+		updated, err := h.trips.UpdateSettings(r.Context(), tripUser(r), trip.ID, version, settings, r.PostForm.Get("confirm_drop") == "yes")
+		return updated, "", err
 	})
 }
 
@@ -185,97 +192,152 @@ func (h *TripHandler) Delete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TripHandler) Look(w http.ResponseWriter, r *http.Request) {
-	h.edit(w, r, "look", func(trip service.Trip) (service.Trip, error) {
+	h.edit(w, r, "look", func(trip service.Trip) (service.Trip, string, error) {
 		form := r.PostForm
 		version, err := tripVersion(form)
 		if err != nil {
-			return service.Trip{}, err
+			return service.Trip{}, "", err
+		}
+		if form.Get("action") == "copy" {
+			return h.copyOutfitToDays(r, service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version})
 		}
 		day, err := time.Parse(time.DateOnly, form.Get("day"))
 		if err != nil {
-			return service.Trip{}, service.ErrInvalidTripDay
-		}
-		if form.Get("action") == "copy" {
-			id, err := tripItemID(form.Get("outfit_id"))
-			if err != nil {
-				return service.Trip{}, err
-			}
-			return h.trips.SetLookFromOutfit(r.Context(), tripUser(r), trip.ID, version, day, id)
+			return service.Trip{}, "", service.ErrInvalidTripDay
 		}
 		var ids []uuid.UUID
 		if form.Get("action") != "clear" {
-			for _, value := range form["item_ids"] {
-				id, err := tripItemID(value)
-				if err != nil {
-					return service.Trip{}, err
-				}
-				ids = append(ids, id)
+			ids, err = tripItemIDs(form["item_ids"])
+			if err != nil {
+				return service.Trip{}, "", err
 			}
 			if len(ids) == 0 {
-				return service.Trip{}, tripFormProblem("Choose at least one wardrobe piece, or use Clear look.")
+				return service.Trip{}, "", tripFormProblem("Choose at least one wardrobe piece, or use Clear look.")
 			}
 		}
-		return h.trips.SetLook(r.Context(), tripUser(r), trip.ID, version, day, strings.TrimSpace(form.Get("title")), ids)
+		updated, err := h.trips.SetLook(r.Context(), tripUser(r), trip.ID, version, day, strings.TrimSpace(form.Get("title")), ids)
+		return updated, "", err
+	})
+}
+
+func (h *TripHandler) copyOutfitToDays(r *http.Request, edit service.TripPlanEdit) (service.Trip, string, error) {
+	form := r.PostForm
+	targets := form["days"]
+	if len(targets) == 0 {
+		return service.Trip{}, "", tripFormProblem("Choose at least one day to copy to.")
+	}
+	editDay, err := time.Parse(time.DateOnly, form.Get("day"))
+	if err != nil {
+		return service.Trip{}, "", service.ErrInvalidTripDay
+	}
+	id, err := tripItemID(form.Get("outfit_id"))
+	if err != nil {
+		return service.Trip{}, "", err
+	}
+	days := make([]time.Time, 0, len(targets))
+	for _, value := range targets {
+		day, err := time.Parse(time.DateOnly, value)
+		if err != nil {
+			return service.Trip{}, "", service.ErrInvalidTripDay
+		}
+		days = append(days, day)
+	}
+	trip, result, err := h.trips.CopyOutfitToDays(r.Context(), service.CopyOutfitToDaysInput{
+		TripPlanEdit: edit, OutfitID: id, EditDay: editDay, Days: days,
+	})
+	return trip, tripBatchStatus(result, false), err
+}
+
+func (h *TripHandler) FillCalendar(w http.ResponseWriter, r *http.Request) {
+	h.edit(w, r, "fill-calendar", func(trip service.Trip) (service.Trip, string, error) {
+		version, err := tripVersion(r.PostForm)
+		if err != nil {
+			return service.Trip{}, "", err
+		}
+		updated, result, err := h.trips.FillTripFromCalendar(r.Context(), service.FillTripFromCalendarInput{
+			TripPlanEdit: service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version},
+		})
+		return updated, tripBatchStatus(result, true), err
 	})
 }
 
 func (h *TripHandler) Move(w http.ResponseWriter, r *http.Request) {
-	h.edit(w, r, "move", func(trip service.Trip) (service.Trip, error) {
+	h.edit(w, r, "move", func(trip service.Trip) (service.Trip, string, error) {
 		form := r.PostForm
 		version, err := tripVersion(form)
 		if err != nil {
-			return service.Trip{}, err
+			return service.Trip{}, "", err
 		}
 		from, fromErr := time.Parse(time.DateOnly, form.Get("day"))
 		to, toErr := time.Parse(time.DateOnly, form.Get("to"))
 		if fromErr != nil || toErr != nil || from.Equal(to) {
-			return service.Trip{}, tripFormProblem("Choose a different trip date to move this look to.")
+			return service.Trip{}, "", tripFormProblem("Choose a different trip date to move this look to.")
 		}
-		return h.trips.MoveLook(r.Context(), tripUser(r), trip.ID, version, from, to)
+		updated, err := h.trips.MoveLook(r.Context(), tripUser(r), trip.ID, version, from, to)
+		return updated, "", err
 	})
 }
 
 func (h *TripHandler) Extra(w http.ResponseWriter, r *http.Request) {
-	h.edit(w, r, "extra", func(trip service.Trip) (service.Trip, error) {
-		version, err := tripVersion(r.PostForm)
+	h.edit(w, r, "extra", func(trip service.Trip) (service.Trip, string, error) {
+		form := r.PostForm
+		version, err := tripVersion(form)
 		if err != nil {
-			return service.Trip{}, err
+			return service.Trip{}, "", err
 		}
-		id, err := tripItemID(r.PostForm.Get("item_id"))
+		if len(form["item_ids"]) > 0 {
+			ids, err := tripItemIDs(form["item_ids"])
+			if err != nil {
+				return service.Trip{}, "", err
+			}
+			updated, err := h.trips.AddTripExtras(r.Context(), service.AddTripExtrasInput{
+				TripPlanEdit: service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version},
+				ItemIDs:      ids, Packed: form.Get("packed") == "yes",
+			})
+			return updated, "", err
+		}
+		value := form.Get("item_id")
+		if value == "" {
+			return service.Trip{}, "", tripFormProblem("Choose at least one item to add.")
+		}
+		id, err := tripItemID(value)
 		if err != nil {
-			return service.Trip{}, err
+			return service.Trip{}, "", err
 		}
-		return h.trips.SetExtra(r.Context(), tripUser(r), trip.ID, version, id, r.PostForm.Get("remove") != "yes")
+		updated, err := h.trips.SetExtra(r.Context(), tripUser(r), trip.ID, version, id, form.Get("remove") != "yes")
+		return updated, "", err
 	})
 }
 
 func (h *TripHandler) Packing(w http.ResponseWriter, r *http.Request) {
-	h.edit(w, r, "packing", func(trip service.Trip) (service.Trip, error) {
+	h.edit(w, r, "packing", func(trip service.Trip) (service.Trip, string, error) {
 		form := r.PostForm
 		id, err := tripItemID(form.Get("item_id"))
 		if err != nil {
-			return service.Trip{}, err
+			return service.Trip{}, "", err
 		}
 		for _, piece := range trip.Pieces {
 			if piece.Item.ID != id {
 				continue
 			}
+			var updated service.Trip
 			switch form.Get("action") {
 			case "wear":
-				return h.trips.SetPacking(r.Context(), tripUser(r), trip.ID, id, true, false)
+				updated, err = h.trips.SetPacking(r.Context(), tripUser(r), trip.ID, id, true, false)
 			case "pack":
-				return h.trips.SetPacking(r.Context(), tripUser(r), trip.ID, id, false, false)
+				updated, err = h.trips.SetPacking(r.Context(), tripUser(r), trip.ID, id, false, false)
 			default:
-				return h.trips.SetPacked(r.Context(), service.SetTripPackedInput{
+				updated, err = h.trips.SetPacked(r.Context(), service.SetTripPackedInput{
 					Owner: tripUser(r), TripID: trip.ID, ItemID: id, Packed: form.Get("packed") == "yes",
 				})
 			}
+			return updated, "", err
 		}
-		return service.Trip{}, service.ErrNotFound
+		return service.Trip{}, "", service.ErrNotFound
 	})
 }
 
-func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string, apply func(service.Trip) (service.Trip, error)) {
+func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string, apply func(service.Trip) (service.Trip, string, error)) {
 	current, ok := h.loadTrip(w, r)
 	if !ok || !readTripForm(w, r) {
 		return
@@ -284,7 +346,7 @@ func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string
 		h.renderTrip(w, r, 200, pages.TripView{Trip: current, Action: action, Form: r.PostForm})
 		return
 	}
-	trip, err := apply(current)
+	trip, statusNotice, err := apply(current)
 	if err == nil {
 		view := pages.TripView{Trip: trip}
 		path := pages.TripURL(trip.ID)
@@ -299,8 +361,12 @@ func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string
 		}
 		if r.Header.Get("HX-Request") == "true" {
 			w.Header().Set("HX-Replace-Url", path)
+			view.Status = statusNotice
 			h.renderTrip(w, r, 200, view)
 		} else {
+			if statusNotice != "" {
+				path = fmt.Sprintf("%s?status=%s", path, url.QueryEscape(statusNotice))
+			}
 			tripRedirect(w, r, path)
 		}
 		return
@@ -421,6 +487,36 @@ func tripItemID(value string) (uuid.UUID, error) {
 		return uuid.Nil, tripFormProblem("Choose an item or saved outfit from your wardrobe.")
 	}
 	return id, nil
+}
+
+func tripItemIDs(values []string) ([]uuid.UUID, error) {
+	ids := make([]uuid.UUID, 0, len(values))
+	for _, value := range values {
+		id, err := tripItemID(value)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+func tripBatchStatus(r service.TripBatchResult, fill bool) string {
+	if fill && r.Added == 0 && r.Skipped == 0 {
+		return "No calendar outfits to bring in for these dates."
+	}
+	message := fmt.Sprintf("Added %d %s.", r.Added, plural(r.Added, "look", "looks"))
+	if r.Skipped > 0 {
+		message += fmt.Sprintf(" Skipped %d %s that already had one.", r.Skipped, plural(r.Skipped, "day", "days"))
+	}
+	return message
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 func (h *TripHandler) formError(r *http.Request, err error) (int, string) {

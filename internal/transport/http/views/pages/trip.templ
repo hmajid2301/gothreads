@@ -34,6 +34,7 @@ type TripView struct {
 	Outfits                    []service.Outfit
 	Form                       url.Values
 	Action, Notice, EditDay    string
+	Status                     string
 	ConfirmDrop, ConfirmDelete bool
 	DraftID                    uuid.UUID
 	Draft                      service.TripDraftPreview
@@ -241,6 +242,9 @@ templ TripWorkspace(v TripView) {
 		</header>
 		if v.Notice != "" {
 			@components.FormError(v.Notice)
+		}
+		if v.Status != "" {
+			<p role="status" class="bg-secondary text-ink rounded-lg px-3 py-2 text-sm font-semibold">{ v.Status }</p>
 		}
 		<details class={ tripPanel } open?={ v.Action == "settings" || v.ConfirmDelete }>
 			<summary class="cursor-pointer font-bold">Trip settings</summary>

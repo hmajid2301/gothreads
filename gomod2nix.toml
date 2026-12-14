@@ -186,8 +186,8 @@ schema = 3
     hash = 'sha256-tJO991B11vUvoWnGvyF8j0Dp89V/3WYCcYRcY5XuwKc='
 
   [mod.'github.com/mfridman/interpolate']
-    version = 'v0.0.2'
-    hash = 'sha256-3u04CYOy7PLMctdkum5pltSTkYya8EfXJexbW7j0KB8='
+    version = 'v0.2.0'
+    hash = 'sha256-4y5mXiKllPQis+FsxkFLmoRv/EP4RUTJg6S5+Qg+9nQ='
 
   [mod.'github.com/mxschmitt/playwright-go']
     version = 'v0.6401.0'
@@ -210,8 +210,8 @@ schema = 3
     hash = 'sha256-2ncLcugumQN+eLr98hXVZJBlx59qeKhAPnzAJb6WfAY='
 
   [mod.'github.com/pressly/goose/v3']
-    version = 'v3.22.1'
-    hash = 'sha256-ibCYmKkhW1sEagYunBwSqQG9i1ZonkkGSPWRz7okfks='
+    version = 'v3.30.2'
+    hash = 'sha256-4dV5nrYjk/vyFxlRPQ0XikmOKG9pPgXHr68dWWKCEgU='
 
   [mod.'github.com/riverqueue/river']
     version = 'v0.51.2'
@@ -236,10 +236,6 @@ schema = 3
   [mod.'github.com/sethvargo/go-envconfig']
     version = 'v1.4.3'
     hash = 'sha256-M7kdw72Qb9zwz3Gu74sF9f1It5SwFt9JccYQylFOV4U='
-
-  [mod.'github.com/sethvargo/go-retry']
-    version = 'v0.3.0'
-    hash = 'sha256-1ZnFRHAaQjralGKVRoCbiwCXXB3w4kS3f+2hK9S8lbU='
 
   [mod.'github.com/stretchr/objx']
     version = 'v0.5.3'
@@ -270,8 +266,8 @@ schema = 3
     hash = 'sha256-Lb6rHHfR62Ozg2j2JZy3MKOMKdsfzd1IYTR57r3Mhp0='
 
   [mod.'go.yaml.in/yaml/v3']
-    version = 'v3.0.5'
-    hash = 'sha256-ygho+GU5kE7vPMx+dZYyNfCaeMjNxj66XmrcVf3afFE='
+    version = 'v3.0.6'
+    hash = 'sha256-4XBaZyVp0pU1FzRY+M/juXISzENKJ+v189aVvU0mvqM='
 
   [mod.'go.yaml.in/yaml/v4']
     version = 'v4.0.0-rc.2'
@@ -280,10 +276,6 @@ schema = 3
   [mod.'golang.org/x/crypto']
     version = 'v0.58.0'
     hash = 'sha256-33ioL7suoYfgBIEQDAeqy+lwhbCgy885BkcXavowffo='
-
-  [mod.'golang.org/x/exp']
-    version = 'v0.0.0-20250218142911-aa4b98e5adaa'
-    hash = 'sha256-dVJsCwfBlJuhQxNy4xlsXzDDEA9eTOKlt1UNMww7iXA='
 
   [mod.'golang.org/x/image']
     version = 'v0.22.0'
@@ -306,5 +298,5 @@ schema = 3
     hash = 'sha256-3T1I5T5pgbQBxRhN9Q2Ajvsy1kJW9WM/uddR9cOUVNA='
 
   [mod.'golang.org/x/text']
-    version = 'v0.43.0'
-    hash = 'sha256-gykmMKFe61Tc4tblLPd3IyMKCqL0MSTQpgb6yE5EnDA='
+    version = 'v0.44.0'
+    hash = 'sha256-dTeEJZSwSLJ5jumnR+JjT4gSpXW6E22IxT0aCrcf2vQ='

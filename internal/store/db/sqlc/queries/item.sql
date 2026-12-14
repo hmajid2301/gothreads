@@ -133,3 +133,14 @@ RETURNING *;
 -- name: DeleteItem :exec
 DELETE FROM items
 WHERE id = $1;
+
+-- name: SetItemDraft :one
+UPDATE items SET is_draft = sqlc.arg(is_draft)::boolean, updated_at = now()
+WHERE id = sqlc.arg(id)::uuid
+RETURNING *;
+
+-- name: ListDraftItems :many
+SELECT * FROM items
+WHERE is_draft AND archived_at IS NULL
+ORDER BY created_at DESC, id
+LIMIT sqlc.arg(row_limit)::int;

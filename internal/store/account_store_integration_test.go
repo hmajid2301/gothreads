@@ -142,7 +142,7 @@ func seedAccountData(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) {
 	require.NoError(t, err)
 	_, err = wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: item.ID, WornOn: day.AddDate(0, 0, 1), Source: service.WearSourceManual})
 	require.NoError(t, err)
-	_, err = store.NewShareStore(queries).CreateShareLink(ctx, service.CreateShareLinkParams{UserID: userID, TokenHash: userID.Bytes(), Label: "friends"})
+	_, err = store.NewShareStore(queries).CreateShareLink(ctx, service.CreateShareLinkParams{UserID: userID, TokenHash: userID.Bytes(), Label: "friends", OutfitID: &outfit.ID})
 	require.NoError(t, err)
 	require.NoError(t, store.NewSettingsStore(queries).SetLocation(ctx, userID, &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}))
 	_, err = store.NewItemUploadStore(queries).CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: service.ItemAnalyzeUploadJobKind, Status: "queued", Payload: []byte(`{}`)})

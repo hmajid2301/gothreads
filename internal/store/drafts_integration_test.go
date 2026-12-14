@@ -1,0 +1,122 @@
+package store_test
+
+import (
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/store"
+	"gothreads/internal/store/db"
+)
+
+func TestIntegrationDrafts(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	queries := db.New(env.pool)
+	outfits := store.NewOutfitStore(queries)
+	uploads := store.NewItemUploadStore(queries)
+
+	tests := []struct {
+		name  string
+		check func(t *testing.T)
+	}{
+		{name: "draft item with empty category inserts", check: func(t *testing.T) {
+			_, err := env.pool.Exec(ctx, `INSERT INTO items (user_id, name, category, is_draft) VALUES ($1, 'Imported', '', true)`, userID)
+			require.NoError(t, err)
+			drafts, err := queries.ListDraftItems(ctx, 10)
+			require.NoError(t, err)
+			require.Len(t, drafts, 1)
+			assert.True(t, drafts[0].IsDraft)
+		}},
+		{name: "finished item with empty category fails", check: func(t *testing.T) {
+			_, err := env.pool.Exec(ctx, `INSERT INTO items (user_id, name, category) VALUES ($1, 'Bad', '')`, userID)
+			assertCheckViolation(t, err, "items_category_unless_draft")
+		}},
+		{name: "set item draft toggles flag", check: func(t *testing.T) {
+			item := createItem(t, ctx, env.items, userID)
+			got, err := queries.SetItemDraft(ctx, db.SetItemDraftParams{ID: item.ID, IsDraft: true})
+			require.NoError(t, err)
+			assert.True(t, got.IsDraft)
+			got, err = queries.SetItemDraft(ctx, db.SetItemDraftParams{ID: item.ID, IsDraft: false})
+			require.NoError(t, err)
+			assert.False(t, got.IsDraft)
+		}},
+		{name: "draft outfit lists only as draft", check: func(t *testing.T) {
+			finished, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Finished"})
+			require.NoError(t, err)
+			var draftID uuid.UUID
+			require.NoError(t, env.pool.QueryRow(ctx, `INSERT INTO outfits (user_id, name, is_draft) VALUES ($1, '', true) RETURNING id`, userID).Scan(&draftID))
+
+			listed, err := outfits.ListOutfits(ctx, service.OutfitFilter{})
+			require.NoError(t, err)
+			require.Len(t, listed, 1)
+			assert.Equal(t, finished.ID, listed[0].ID)
+			assert.False(t, listed[0].IsDraft)
+
+			drafts, err := queries.ListDraftOutfits(ctx, 10)
+			require.NoError(t, err)
+			require.Len(t, drafts, 1)
+			assert.Equal(t, draftID, drafts[0].ID)
+
+			n, err := queries.DeleteOutfitDraft(ctx, finished.ID)
+			require.NoError(t, err)
+			assert.Zero(t, n, "finished outfits are not deleted as drafts")
+			n, err = queries.DeleteOutfitDraft(ctx, draftID)
+			require.NoError(t, err)
+			assert.EqualValues(t, 1, n)
+		}},
+		{name: "finished outfit with empty name fails", check: func(t *testing.T) {
+			_, err := env.pool.Exec(ctx, `INSERT INTO outfits (user_id, name) VALUES ($1, '')`, userID)
+			assertCheckViolation(t, err, "outfits_name_unless_draft")
+		}},
+		{name: "set outfit draft publishes", check: func(t *testing.T) {
+			var id uuid.UUID
+			require.NoError(t, env.pool.QueryRow(ctx, `INSERT INTO outfits (user_id, name, is_draft) VALUES ($1, 'Soon', true) RETURNING id`, userID).Scan(&id))
+			got, err := queries.SetOutfitDraft(ctx, db.SetOutfitDraftParams{ID: id, IsDraft: false})
+			require.NoError(t, err)
+			assert.False(t, got.IsDraft)
+		}},
+		{name: "recent jobs by kinds newest first", check: func(t *testing.T) {
+			for _, kind := range []string{"item.analyze_upload", "item.import_link", "outfit.suggest"} {
+				_, err := uploads.CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: kind, Label: kind, Status: "queued", Payload: []byte(`{}`)})
+				require.NoError(t, err)
+			}
+			got, err := uploads.ListRecentJobsByKinds(ctx, userID, []string{"item.analyze_upload", "item.import_link"}, 10)
+			require.NoError(t, err)
+			require.Len(t, got, 2)
+			assert.Equal(t, "item.import_link", got[0].Kind)
+			assert.Equal(t, "item.analyze_upload", got[1].Kind)
+
+			require.NoError(t, uploads.UpdateJobPayload(ctx, got[0].ID, []byte(`{"stage":"fetching"}`)))
+			got, err = uploads.ListRecentJobsByKinds(ctx, userID, []string{"item.import_link"}, 10)
+			require.NoError(t, err)
+			require.Len(t, got, 1)
+			assert.JSONEq(t, `{"stage":"fetching"}`, string(got[0].Payload))
+		}},
+		{name: "share link requires outfit", check: func(t *testing.T) {
+			_, err := env.pool.Exec(ctx, `INSERT INTO share_links (user_id, token_hash) VALUES ($1, $2)`, userID, []byte("hash"))
+			assertCheckViolation(t, err, "share_links_outfit_required")
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.check(t)
+		})
+	}
+}
+
+func assertCheckViolation(t *testing.T, err error, constraint string) {
+	t.Helper()
+
+	var pgErr *pgconn.PgError
+	require.ErrorAs(t, err, &pgErr)
+	assert.Equal(t, "23514", pgErr.Code)
+	assert.Equal(t, constraint, pgErr.ConstraintName)
+}

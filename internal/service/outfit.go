@@ -159,6 +159,7 @@ type Outfit struct {
 	Description string
 	Tags        []string
 	Favourite   bool
+	IsDraft     bool
 	Seasons     []string
 	Cover       string
 	Items       []Item

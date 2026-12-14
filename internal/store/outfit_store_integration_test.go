@@ -137,8 +137,6 @@ func TestIntegrationOutfitTags_RLS(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, strangerCounts, "another user sees no tags")
 
-	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{UserID: env.ownerID, TokenHash: service.HashShareToken("whole")})
-	require.NoError(t, err)
 	outfitID := env.outfit.ID
 	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{UserID: env.ownerID, TokenHash: service.HashShareToken("one"), OutfitID: &outfitID})
 	require.NoError(t, err)
@@ -148,7 +146,6 @@ func TestIntegrationOutfitTags_RLS(t *testing.T) {
 		token string
 		want  []service.TagCount
 	}{
-		{name: "wardrobe link sees every outfit's tags", token: "whole", want: []service.TagCount{{Tag: "weekend", N: 1}, {Tag: "work", N: 1}}},
 		{name: "outfit link sees only that outfit's tags", token: "one", want: []service.TagCount{{Tag: "weekend", N: 1}}},
 	}
 

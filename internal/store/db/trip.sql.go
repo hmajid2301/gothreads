@@ -406,7 +406,7 @@ func (q *Queries) ListTripDraftWardrobe(ctx context.Context, userID uuid.UUID) (
 }
 
 const listTripPieces = `-- name: ListTripPieces :many
-SELECT ti.trip_id, ti.item_id, ti.extra, ti.worn, ti.packed, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons,
+SELECT ti.trip_id, ti.item_id, ti.extra, ti.worn, ti.packed, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.size, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft,
     COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
 FROM trip_items ti
 JOIN items i ON i.id = ti.item_id AND i.user_id = $1
@@ -471,6 +471,7 @@ func (q *Queries) ListTripPieces(ctx context.Context, arg ListTripPiecesParams) 
 			&i.Item.OutdoorLayer,
 			&i.Item.Favourite,
 			&i.Item.Seasons,
+			&i.Item.IsDraft,
 			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err

@@ -12,7 +12,8 @@ SELECT * FROM created;
 
 -- name: ListOutfits :many
 SELECT * FROM outfits
-WHERE (sqlc.narg(tag)::text IS NULL
+WHERE NOT is_draft
+  AND (sqlc.narg(tag)::text IS NULL
     OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = sqlc.narg(tag)::text))
   AND (NOT sqlc.arg(favourite)::boolean OR favourite)
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(seasons))
@@ -78,3 +79,17 @@ ORDER BY outfit_id, tag;
 SELECT tag, COUNT(*)::int AS n FROM outfit_tags
 GROUP BY tag
 ORDER BY n DESC, tag;
+
+-- name: SetOutfitDraft :one
+UPDATE outfits SET is_draft = sqlc.arg(is_draft)::boolean, updated_at = now()
+WHERE id = sqlc.arg(id)::uuid
+RETURNING *;
+
+-- name: ListDraftOutfits :many
+SELECT * FROM outfits
+WHERE is_draft
+ORDER BY updated_at DESC
+LIMIT sqlc.arg(row_limit)::int;
+
+-- name: DeleteOutfitDraft :execrows
+DELETE FROM outfits WHERE id = $1 AND is_draft;

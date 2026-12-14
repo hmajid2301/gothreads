@@ -129,6 +129,7 @@ type Item struct {
 	OutdoorLayer     *bool
 	CareAI           string
 	Favourite        bool
+	IsDraft          bool
 	Seasons          []string
 	Archived         bool
 	CreatedAt        time.Time

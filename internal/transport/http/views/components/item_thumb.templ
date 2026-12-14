@@ -16,7 +16,6 @@ type ItemThumbData struct {
 	ImageURL         string
 	WearsSinceWash   int
 	LaundryThreshold int
-	QuickWear        bool
 }
 
 func ThumbFromItem(item service.Item) ItemThumbData {
@@ -71,22 +70,6 @@ templ ItemThumb(item ItemThumbData, index int) {
 				@ChipCategory(item.Category)
 			</div>
 		</a>
-		if item.QuickWear {
-			<div class="pointer-events-none absolute inset-x-0.75 top-0.75 aspect-3/4 transition-transform duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1">
-				<button
-					type="button"
-					x-data
-					:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
-					hx-post={ fmt.Sprintf("/items/%s/wear?view=card", item.ID) }
-					hx-swap="none"
-					aria-label={ fmt.Sprintf("Wear %s today", item.Name) }
-					title="Wear it today"
-					class="border-border bg-highlight text-ink hover:shadow-btn-hover pointer-events-auto absolute right-2 bottom-2 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-2 text-base shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:right-2.5 md:bottom-2.5 md:h-9 md:w-9 md:text-sm"
-				>
-					<span aria-hidden="true">👕+</span>
-				</button>
-			</div>
-		}
 	</div>
 }
 

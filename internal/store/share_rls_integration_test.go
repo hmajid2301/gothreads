@@ -68,7 +68,7 @@ func TestIntegrationShareRLS_TokenReadsOwnersRows(t *testing.T) {
 			assert.Equal(t, env.outfit.ID, outfits[0].ID)
 			require.NoError(t, itemErr)
 			require.NoError(t, ownerErr)
-			assert.Equal(t, service.ShareOwner{ID: env.ownerID, Name: "Test User"}, owner)
+			assert.Equal(t, service.ShareOwner{ID: env.ownerID, Name: "Test User", OutfitID: &env.outfit.ID}, owner)
 		})
 	}
 }
@@ -181,7 +181,7 @@ func (e shareRLSEnv) createLink(t *testing.T, token string, expiresAt *time.Time
 	t.Helper()
 
 	link, err := e.shares.CreateShareLink(e.ownerCtx, service.CreateShareLinkParams{
-		UserID: e.ownerID, TokenHash: service.HashShareToken(token), ExpiresAt: expiresAt,
+		UserID: e.ownerID, TokenHash: service.HashShareToken(token), ExpiresAt: expiresAt, OutfitID: &e.outfit.ID,
 	})
 	require.NoError(t, err)
 	return link

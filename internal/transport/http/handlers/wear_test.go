@@ -47,17 +47,6 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			wantInBody: []string{`id="wear-count"`, `hx-swap-oob="true"`, "3 times", "10.00 GBP / wear", `id="laundry-status"`, "Laundry time", "Mark washed", "Logged wear #3", "toast-container"},
 		},
 		{
-			name:   "card view swaps the card sticker",
-			itemID: itemID.String() + "?view=card",
-			body:   `{"worn_on":"` + today + `"}`,
-			setupMock: func(svc *mocks.MockWearService) {
-				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 7, Laundry: service.Laundry{WearsSinceWash: 2, Threshold: 5}}, nil)
-			},
-			wantStatus:    http.StatusOK,
-			wantInBody:    []string{`id="wear-sticker-` + itemID.String() + `"`, `hx-swap-oob="true"`, "2/5", "Logged wear #7"},
-			wantNotInBody: []string{`id="wear-count"`, `id="laundry-status"`},
-		},
-		{
 			name:   "item not found",
 			itemID: itemID.String(),
 			body:   `{"worn_on":"` + today + `"}`,

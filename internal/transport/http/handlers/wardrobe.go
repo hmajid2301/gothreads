@@ -160,9 +160,7 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	limit := min(len(newest), 6)
 	recentItems := make([]components.ItemThumbData, 0, limit)
 	for _, item := range newest[:limit] {
-		thumb := components.ThumbFromItem(item)
-		thumb.QuickWear = true
-		recentItems = append(recentItems, thumb)
+		recentItems = append(recentItems, components.ThumbFromItem(item))
 	}
 
 	today := todayUTC()

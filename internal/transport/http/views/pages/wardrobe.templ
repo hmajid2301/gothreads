@@ -107,6 +107,7 @@ templ Wardrobe(view WardrobeView) {
 	@layouts.Base("Wardrobe", "wardrobe") {
 		<div
 			x-data="{ showUpload: false, selectedFiles: [], activeIndex: 0 }"
+			x-init="if (new URLSearchParams(location.search).has('upload')) { showUpload = true; $nextTick(() => $refs.fileInput?.focus()) }"
 			@item-uploads-queued.window="showUpload = false; selectedFiles.forEach(f => URL.revokeObjectURL(f.url)); selectedFiles = []; activeIndex = 0; if ($refs.fileInput) { $refs.fileInput.value = '' }"
 		>
 			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>
@@ -176,7 +177,7 @@ templ Wardrobe(view WardrobeView) {
 				</div>
 				<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 					for i, item := range items {
-						@components.ItemThumb(wardrobeThumb(item, !view.ShowArchived), i)
+						@components.ItemThumb(components.ThumbFromItem(item), i)
 					}
 				</div>
 			</div>
@@ -458,10 +459,4 @@ templ filterChip(value, label string) {
 	>
 		{ label }
 	</button>
-}
-
-func wardrobeThumb(item service.Item, quickWear bool) components.ItemThumbData {
-	d := components.ThumbFromItem(item)
-	d.QuickWear = quickWear
-	return d
 }

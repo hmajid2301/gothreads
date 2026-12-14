@@ -28,6 +28,7 @@ func TestIntegrationTripOwnership(t *testing.T) {
 	trip, err := trips.Create(ctx, owner, settings)
 	require.NoError(t, err)
 	require.NotEqual(t, uuid.Nil, trip.ID)
+	sharedOutfit := createOutfitWith(t, ctx, store.NewOutfitStore(db.New(pool)), owner, "Shared")
 	for _, tc := range []struct {
 		name            string
 		actor, supplied uuid.UUID
@@ -44,7 +45,7 @@ func TestIntegrationTripOwnership(t *testing.T) {
 				access = authContext(access, tc.actor)
 			}
 			if tc.shared {
-				_, err := store.NewShareStore(db.New(pool)).CreateShareLink(ctx, service.CreateShareLinkParams{UserID: owner, TokenHash: service.HashShareToken("trip-share")})
+				_, err := store.NewShareStore(db.New(pool)).CreateShareLink(ctx, service.CreateShareLinkParams{UserID: owner, TokenHash: service.HashShareToken("trip-share"), OutfitID: &sharedOutfit.ID})
 				require.NoError(t, err)
 				access = shareContext(access, "trip-share")
 				var visible int

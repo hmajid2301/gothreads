@@ -70,3 +70,31 @@ LEFT JOIN items i ON i.id = j.resource_id
 WHERE j.user_id = $1 AND j.kind = $2
 ORDER BY j.created_at DESC
 LIMIT $3;
+
+-- name: ListRecentJobsByKinds :many
+SELECT
+    j.id,
+    j.user_id,
+    j.kind,
+    j.label,
+    j.status,
+    j.river_job_id,
+    j.payload,
+    j.result,
+    j.error_message,
+    j.resource_type,
+    j.resource_id,
+    j.created_at,
+    j.updated_at,
+    i.name AS item_name,
+    i.category AS item_category,
+    i.brand AS item_brand,
+    i.image_url AS item_image_url
+FROM jobs j
+LEFT JOIN items i ON i.id = j.resource_id
+WHERE j.user_id = $1 AND j.kind = ANY(sqlc.arg(kinds)::text[])
+ORDER BY j.created_at DESC
+LIMIT sqlc.arg(row_limit)::int;
+
+-- name: UpdateJobPayload :exec
+UPDATE jobs SET payload = $2, updated_at = now() WHERE id = $1;

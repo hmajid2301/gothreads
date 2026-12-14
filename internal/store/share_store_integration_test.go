@@ -21,17 +21,18 @@ func TestIntegrationShareStore_Lifecycle(t *testing.T) {
 	shares := store.NewShareStore(db.New(pool))
 	ownerID := createUser(t, pool)
 	ownerCtx := authContext(t.Context(), ownerID)
+	outfit := createOutfitWith(t, ownerCtx, store.NewOutfitStore(db.New(pool)), ownerID, "Weekend")
 	expires := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
 
 	forever, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
-		UserID: ownerID, TokenHash: service.HashShareToken("a"),
+		UserID: ownerID, TokenHash: service.HashShareToken("a"), OutfitID: &outfit.ID,
 	})
 	require.NoError(t, err)
 	assert.Empty(t, forever.Label)
 	assert.Nil(t, forever.ExpiresAt)
 
 	weekly, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
-		UserID: ownerID, TokenHash: service.HashShareToken("b"), Label: "For Sam", ExpiresAt: &expires,
+		UserID: ownerID, TokenHash: service.HashShareToken("b"), Label: "For Sam", ExpiresAt: &expires, OutfitID: &outfit.ID,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "For Sam", weekly.Label)
@@ -57,8 +58,9 @@ func TestIntegrationShareStore_OwnerIsolation(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	shares := store.NewShareStore(db.New(pool))
 	ownerID := createUser(t, pool)
+	outfit := createOutfitWith(t, authContext(t.Context(), ownerID), store.NewOutfitStore(db.New(pool)), ownerID, "Weekend")
 	link, err := shares.CreateShareLink(authContext(t.Context(), ownerID), service.CreateShareLinkParams{
-		UserID: ownerID, TokenHash: service.HashShareToken("a"),
+		UserID: ownerID, TokenHash: service.HashShareToken("a"), OutfitID: &outfit.ID,
 	})
 	require.NoError(t, err)
 
@@ -79,7 +81,7 @@ func TestIntegrationShareStore_OwnerIsolation(t *testing.T) {
 		}},
 		{name: "create for another user is rejected", run: func(t *testing.T) {
 			_, err := shares.CreateShareLink(strangerCtx, service.CreateShareLinkParams{
-				UserID: ownerID, TokenHash: service.HashShareToken("b"),
+				UserID: ownerID, TokenHash: service.HashShareToken("b"), OutfitID: &outfit.ID,
 			})
 			require.Error(t, err)
 		}},

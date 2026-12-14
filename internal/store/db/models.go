@@ -183,6 +183,7 @@ type Item struct {
 	OutdoorLayer     *bool              `json:"outdoor_layer"`
 	Favourite        bool               `json:"favourite"`
 	Seasons          []string           `json:"seasons"`
+	IsDraft          bool               `json:"is_draft"`
 }
 
 type ItemPhoto struct {
@@ -233,6 +234,7 @@ type Outfit struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 	Favourite   bool               `json:"favourite"`
 	Seasons     []string           `json:"seasons"`
+	IsDraft     bool               `json:"is_draft"`
 }
 
 type OutfitDay struct {

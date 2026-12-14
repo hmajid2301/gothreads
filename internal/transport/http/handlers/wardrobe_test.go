@@ -197,7 +197,8 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				assert.NotContains(t, w.Body.String(), s)
 			}
 			if tt.wantRecent != nil {
-				matches := regexp.MustCompile(`aria-label="Wear ([^"]+) today"`).FindAllStringSubmatch(w.Body.String(), -1)
+				_, recent, _ := strings.Cut(w.Body.String(), "Recent Items")
+				matches := regexp.MustCompile(`text-text truncate text-sm font-semibold">([^<]+)</p>`).FindAllStringSubmatch(recent, -1)
 				names := make([]string, len(matches))
 				for i, match := range matches {
 					names[i] = match[1]
@@ -352,7 +353,7 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 	}{
 		{
 			name: "closet hides archived and links to them", url: "/wardrobe", archived: archived,
-			want:        []string{"Active Tee", "My closet", `href="/wardrobe?archived=1"`, "Show archived (1)", "60.00", `hx-post="/items/` + active[0].ID.String() + `/wear?view=card"`},
+			want:        []string{"Active Tee", "My closet", `href="/wardrobe?archived=1"`, "Show archived (1)", "60.00"},
 			gridMissing: []string{"Old Coat"},
 		},
 		{

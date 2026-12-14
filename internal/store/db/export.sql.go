@@ -13,7 +13,7 @@ import (
 )
 
 const exportItems = `-- name: ExportItems :many
-SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons FROM items ORDER BY created_at, id
+SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft FROM items ORDER BY created_at, id
 `
 
 func (q *Queries) ExportItems(ctx context.Context) ([]Item, error) {
@@ -52,6 +52,7 @@ func (q *Queries) ExportItems(ctx context.Context) ([]Item, error) {
 			&i.OutdoorLayer,
 			&i.Favourite,
 			&i.Seasons,
+			&i.IsDraft,
 		); err != nil {
 			return nil, err
 		}
@@ -103,7 +104,7 @@ func (q *Queries) ExportOutfitDays(ctx context.Context) ([]ExportOutfitDaysRow, 
 }
 
 const exportOutfits = `-- name: ExportOutfits :many
-SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids,
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids,
     coalesce((SELECT array_agg(t.tag ORDER BY t.tag) FROM outfit_tags t WHERE t.outfit_id = o.id), '{}')::text[] AS tags
 FROM outfits o
 LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
@@ -120,6 +121,7 @@ type ExportOutfitsRow struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 	Favourite   bool               `json:"favourite"`
 	Seasons     []string           `json:"seasons"`
+	IsDraft     bool               `json:"is_draft"`
 	ItemIds     []uuid.UUID        `json:"item_ids"`
 	Tags        []string           `json:"tags"`
 }
@@ -142,6 +144,7 @@ func (q *Queries) ExportOutfits(ctx context.Context) ([]ExportOutfitsRow, error)
 			&i.UpdatedAt,
 			&i.Favourite,
 			&i.Seasons,
+			&i.IsDraft,
 			&i.ItemIds,
 			&i.Tags,
 		); err != nil {

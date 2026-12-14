@@ -109,6 +109,7 @@ func toItem(item db.Item) service.Item {
 		OutdoorLayer:     item.OutdoorLayer,
 		CareAI:           ptrToString(item.CareAi),
 		Favourite:        item.Favourite,
+		IsDraft:          item.IsDraft,
 		Seasons:          nonNilSeasons(item.Seasons),
 		Archived:         item.ArchivedAt.Valid,
 		CreatedAt:        timeFromTimestamptz(item.CreatedAt),
@@ -156,6 +157,7 @@ func toOutfit(o db.Outfit) service.Outfit {
 		Name:        o.Name,
 		Description: ptrToString(o.Description),
 		Favourite:   o.Favourite,
+		IsDraft:     o.IsDraft,
 		Seasons:     nonNilSeasons(o.Seasons),
 		CreatedAt:   timeFromTimestamptz(o.CreatedAt),
 	}

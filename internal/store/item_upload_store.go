@@ -88,3 +88,20 @@ func (s *ItemUploadStore) ListRecentJobsByKind(ctx context.Context, userID uuid.
 	}
 	return out, nil
 }
+
+func (s *ItemUploadStore) ListRecentJobsByKinds(ctx context.Context, userID uuid.UUID, kinds []string, limit int32) ([]service.JobSnapshot, error) {
+	rows, err := s.queries.ListRecentJobsByKinds(ctx, db.ListRecentJobsByKindsParams{UserID: userID, Kinds: kinds, RowLimit: limit})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]service.JobSnapshot, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, snapshotFromRecentJobRow(db.ListRecentJobsByKindRow(row)))
+	}
+	return out, nil
+}
+
+func (s *ItemUploadStore) UpdateJobPayload(ctx context.Context, jobID uuid.UUID, payload []byte) error {
+	return s.queries.UpdateJobPayload(ctx, db.UpdateJobPayloadParams{ID: jobID, Payload: payload})
+}

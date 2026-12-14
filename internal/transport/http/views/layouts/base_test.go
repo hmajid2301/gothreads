@@ -136,3 +136,79 @@ func repoPath(t *testing.T, href string) string {
 	root := filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "..")
 	return filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(href, "/")))
 }
+
+func TestUnitNavGroups(t *testing.T) {
+	t.Parallel()
+
+	render := func(t *testing.T, page string) string {
+		t.Helper()
+		var buf bytes.Buffer
+		require.NoError(t, layouts.Base("T", page).Render(t.Context(), &buf))
+		return buf.String()
+	}
+	hrefs := regexp.MustCompile(`href="([^"]+)"`)
+	section := func(t *testing.T, html, start, end string) string {
+		t.Helper()
+		i := strings.Index(html, start)
+		require.GreaterOrEqual(t, i, 0, start)
+		j := strings.Index(html[i:], end)
+		require.GreaterOrEqual(t, j, 0, end)
+		return html[i : i+j]
+	}
+	list := func(s string) []string {
+		var out []string
+		for _, m := range hrefs.FindAllStringSubmatch(s, -1) {
+			out = append(out, m[1])
+		}
+		return out
+	}
+
+	t.Run("desktop primary links", func(t *testing.T) {
+		t.Parallel()
+		nav := section(t, render(t, "home"), `<nav class="flex items-center gap-2">`, `</nav>`)
+		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar"}, list(nav))
+	})
+
+	t.Run("add menu", func(t *testing.T) {
+		t.Parallel()
+		html := render(t, "home")
+		menu := section(t, html, `data-menu="add"`, `data-menu="account"`)
+		assert.Contains(t, menu, `aria-haspopup="menu"`)
+		assert.Equal(t, []string{"/wardrobe?upload=1", "/items/from-link", "/items/new"}, list(menu))
+		for _, label := range []string{"Upload photos", "From link", "Manual"} {
+			assert.Contains(t, menu, label)
+		}
+	})
+
+	t.Run("account menu", func(t *testing.T) {
+		t.Parallel()
+		menu := section(t, render(t, "home"), `data-menu="account"`, `</header>`)
+		assert.Contains(t, menu, `aria-haspopup="menu"`)
+		assert.Equal(t, []string{"/wishlist", "/trips", "/sharing", "/settings", "/logout"}, list(menu))
+		assert.NotContains(t, menu, "bg-secondary")
+	})
+
+	t.Run("account button active", func(t *testing.T) {
+		t.Parallel()
+		menu := section(t, render(t, "trips"), `data-menu="account"`, `</header>`)
+		assert.Contains(t, menu, "bg-secondary")
+	})
+
+	t.Run("x-show has x-cloak", func(t *testing.T) {
+		t.Parallel()
+		tag := regexp.MustCompile(`<[^>]*x-show=[^>]*>`)
+		for _, m := range tag.FindAllString(render(t, "home"), -1) {
+			assert.Contains(t, m, "x-cloak")
+		}
+	})
+
+	t.Run("mobile drawer", func(t *testing.T) {
+		t.Parallel()
+		html := render(t, "home")
+		drawer := section(t, html, `aria-label="Main"`, `</nav>`)
+		hr := strings.Index(drawer, "<hr")
+		require.GreaterOrEqual(t, hr, 0)
+		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar"}, list(drawer[:hr]))
+		assert.Equal(t, []string{"/wishlist", "/trips", "/sharing", "/settings", "/logout"}, list(drawer[hr:]))
+	})
+}

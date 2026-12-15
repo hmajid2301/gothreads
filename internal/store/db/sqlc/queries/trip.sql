@@ -54,7 +54,7 @@ UPDATE trips SET plan_version = plan_version + 1 WHERE id = $1 AND user_id = $2 
 
 -- name: GetTripOutfit :one
 SELECT o.name, ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id)::uuid[] AS item_ids
-FROM outfits o WHERE o.id = sqlc.arg(outfit_id) AND o.user_id = sqlc.arg(user_id);
+FROM outfits o WHERE o.id = sqlc.arg(outfit_id) AND o.user_id = sqlc.arg(user_id) AND NOT o.is_draft;
 
 -- name: GetTripDraftJob :one
 SELECT * FROM jobs WHERE id = $1 AND user_id = $2 AND kind = 'trip.suggest';

@@ -18,6 +18,8 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
+const maxPastedPageBytes = 2 << 20
+
 type ProductImportService interface {
 	QueueImports(ctx context.Context, userID uuid.UUID, input service.QueueImportsInput) ([]service.ItemUpload, error)
 	RetryImport(ctx context.Context, userID uuid.UUID, input service.RetryImportInput) (service.ItemUpload, error)
@@ -73,7 +75,13 @@ func (h *ProductImportHandler) Retry(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid import ID")
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxPastedPageBytes)
 	if err := r.ParseForm(); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "That page source is too large")
+			return
+		}
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
 		return
 	}

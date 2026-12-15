@@ -99,6 +99,17 @@ LIMIT sqlc.arg(row_limit)::int;
 -- name: UpdateJobPayload :exec
 UPDATE jobs SET payload = $2, updated_at = now() WHERE id = $1;
 
+-- name: ClaimImportRetry :execrows
+UPDATE jobs
+SET payload = jsonb_set(payload, '{retried_as}', to_jsonb(sqlc.arg(retried_as)::text)), updated_at = now()
+WHERE id = sqlc.arg(id)::uuid
+  AND kind = 'item.import_link'
+  AND status = 'failed'
+  AND coalesce(payload->>'retried_as', '') = '';
+
+-- name: DeleteJob :exec
+DELETE FROM jobs WHERE id = $1;
+
 -- name: GetJob :one
 SELECT * FROM jobs WHERE id = $1 AND user_id = $2;
 

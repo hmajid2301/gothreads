@@ -412,7 +412,7 @@ WITH prev AS (
     INSERT INTO outfit_days (user_id, worn_on, outfit_id, status)
     SELECT o.user_id, $1::date, o.id, $2::text
     FROM outfits o
-    WHERE o.id = $3::uuid
+    WHERE o.id = $3::uuid AND NOT o.is_draft
     ON CONFLICT (user_id, worn_on) DO UPDATE
     SET outfit_id = EXCLUDED.outfit_id, status = EXCLUDED.status, updated_at = NOW()
     RETURNING worn_on, outfit_id, status

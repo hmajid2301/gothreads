@@ -40,7 +40,7 @@ func TestUnitUploadAndAnalyzeManyForOutfit(t *testing.T) {
 			svc, _, uploads, photos, _, _, jobs := newTestItemService(t)
 			outfits := mocks.NewMockOutfitItemAppender(t)
 			svc.WithOutfits(outfits)
-			outfits.EXPECT().OutfitExists(mock.Anything, outfitID).Return(tt.exists, nil)
+			outfits.EXPECT().DraftOutfitExists(mock.Anything, outfitID).Return(tt.exists, nil)
 
 			if tt.wantErr == nil {
 				uploads.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(in service.CreateJobInput) bool {

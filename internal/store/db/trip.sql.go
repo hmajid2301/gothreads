@@ -253,7 +253,7 @@ func (q *Queries) GetTripDraftJob(ctx context.Context, arg GetTripDraftJobParams
 
 const getTripOutfit = `-- name: GetTripOutfit :one
 SELECT o.name, ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id)::uuid[] AS item_ids
-FROM outfits o WHERE o.id = $1 AND o.user_id = $2
+FROM outfits o WHERE o.id = $1 AND o.user_id = $2 AND NOT o.is_draft
 `
 
 type GetTripOutfitParams struct {

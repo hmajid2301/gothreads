@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +22,8 @@ import (
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
+
+const exportWriteTimeout = 10 * time.Minute
 
 type SettingsService interface {
 	GetSettings(ctx context.Context) (service.Settings, error)
@@ -133,12 +136,31 @@ func (h *SettingsHandler) Export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Now().Add(exportWriteTimeout))
+
+	// Build the zip before sending headers so a failure can still return a 500 instead of a truncated download.
+	tmp, err := os.CreateTemp("", "gothreads-export-*.zip")
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to create account export file", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	defer func() {
+		_ = tmp.Close()
+		_ = os.Remove(tmp.Name())
+	}()
+
+	if err := service.WriteExportZip(ctx, tmp, service.WriteExportZipInput{Export: export, Images: h.images, Logger: h.logger}); err != nil {
+		h.logger.ErrorContext(ctx, "failed to write account export zip", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="gothreads-export-%s.zip"`, export.ExportedAt.Format(time.DateOnly)))
-	if err := service.WriteExportZip(ctx, w, service.WriteExportZipInput{Export: export, Images: h.images, Logger: h.logger}); err != nil {
-		h.logger.ErrorContext(ctx, "failed to write account export zip", slog.Any("error", err))
-	}
+	http.ServeContent(w, r, "", time.Time{}, tmp)
 }
 
 func (h *SettingsHandler) ShowSettings(w http.ResponseWriter, r *http.Request) {

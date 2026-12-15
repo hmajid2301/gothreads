@@ -133,11 +133,12 @@ type ImportLinkJob struct {
 }
 
 type ImportLinkState struct {
-	BatchID   string `json:"batch_id"`
-	SourceURL string `json:"source_url"`
-	OutfitID  string `json:"outfit_id,omitempty"`
-	Stage     string `json:"stage"`
-	RetriedAs string `json:"retried_as,omitempty"`
+	BatchID       string `json:"batch_id"`
+	SourceURL     string `json:"source_url"`
+	OutfitID      string `json:"outfit_id,omitempty"`
+	Stage         string `json:"stage"`
+	RetriedAs     string `json:"retried_as,omitempty"`
+	CreatedItemID string `json:"created_item_id,omitempty"`
 }
 
 func MarshalImportLinkState(state ImportLinkState) ([]byte, error) {

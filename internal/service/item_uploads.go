@@ -50,6 +50,8 @@ type ItemUploadStore interface {
 	GetJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
 	GetItemJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
 	UpdateJobPayload(ctx context.Context, jobID uuid.UUID, payload []byte) error
+	ClaimImportRetry(ctx context.Context, jobID, retriedAs uuid.UUID) (bool, error)
+	DeleteJob(ctx context.Context, jobID uuid.UUID) error
 	ListRecentJobsByKinds(ctx context.Context, userID uuid.UUID, kinds []string, limit int32) ([]JobSnapshot, error)
 }
 
@@ -78,7 +80,7 @@ func (s *ItemService) UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID
 		if s.outfits == nil {
 			return UploadAndAnalyzeManyResult{}, ErrOutfitNotFound
 		}
-		exists, err := s.outfits.OutfitExists(ctx, *input.OutfitID)
+		exists, err := s.outfits.DraftOutfitExists(ctx, *input.OutfitID)
 		if err != nil {
 			return UploadAndAnalyzeManyResult{}, fmt.Errorf("failed to check upload outfit %s: %w", input.OutfitID, err)
 		}

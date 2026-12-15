@@ -12,6 +12,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimImportRetry = `-- name: ClaimImportRetry :execrows
+UPDATE jobs
+SET payload = jsonb_set(payload, '{retried_as}', to_jsonb($1::text)), updated_at = now()
+WHERE id = $2::uuid
+  AND kind = 'item.import_link'
+  AND status = 'failed'
+  AND coalesce(payload->>'retried_as', '') = ''
+`
+
+type ClaimImportRetryParams struct {
+	RetriedAs string    `json:"retried_as"`
+	ID        uuid.UUID `json:"id"`
+}
+
+func (q *Queries) ClaimImportRetry(ctx context.Context, arg ClaimImportRetryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimImportRetry, arg.RetriedAs, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createJob = `-- name: CreateJob :one
 INSERT INTO jobs (
     user_id, kind, label, status, payload
@@ -54,6 +76,15 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, erro
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const deleteJob = `-- name: DeleteJob :exec
+DELETE FROM jobs WHERE id = $1
+`
+
+func (q *Queries) DeleteJob(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteJob, id)
+	return err
 }
 
 const getItemJob = `-- name: GetItemJob :one

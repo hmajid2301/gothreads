@@ -216,6 +216,10 @@ templ builderRowCard(row builderRow) {
 		aria-labelledby={ fmt.Sprintf("%s-label", builderRowID(row.Category)) }
 		:class={ fmt.Sprintf("open === '%s' ? 'shadow-card' : 'shadow-sm'", row.Category) }
 		class="rounded-card border-border bg-card scroll-mt-24 border-3 shadow-sm"
+		if !row.AlwaysVisible {
+			x-show={ fmt.Sprintf("%s.length", builderRowCall("rowItems", row.Category)) }
+			x-cloak
+		}
 	>
 		<div class="flex items-center gap-3 p-3 pb-1">
 			<h2 id={ fmt.Sprintf("%s-label", builderRowID(row.Category)) } class="text-muted text-xs font-semibold tracking-wider uppercase">{ row.Label }</h2>

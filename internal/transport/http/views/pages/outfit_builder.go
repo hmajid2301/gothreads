@@ -219,9 +219,10 @@ func builderSearchText(item service.Item) string {
 }
 
 type builderRow struct {
-	Category string
-	Label    string
-	Items    []service.Item
+	Category      string
+	Label         string
+	Items         []service.Item
+	AlwaysVisible bool
 }
 
 var (
@@ -263,12 +264,14 @@ func builderRows(items []service.Item, outfit *service.Outfit) []builderRow {
 			picked[builderRowKey(item)] = true
 		}
 	}
-	var rows []builderRow
+	rows := make([]builderRow, 0, len(builderRowOrder))
 	for _, c := range builderRowOrder {
-		if len(byRow[c]) == 0 && !picked[c] && !slices.Contains(builderAlwaysShown, c) {
-			continue
-		}
-		rows = append(rows, builderRow{Category: c, Label: builderRowLabel(c), Items: byRow[c]})
+		rows = append(rows, builderRow{
+			Category:      c,
+			Label:         builderRowLabel(c),
+			Items:         byRow[c],
+			AlwaysVisible: len(byRow[c]) > 0 || picked[c] || slices.Contains(builderAlwaysShown, c),
+		})
 	}
 	return rows
 }

@@ -180,7 +180,7 @@ func TestUnitOutfitBuilderRows(t *testing.T) {
 			name:     "no outdoor items means no outdoor row",
 			input:    pages.OutfitBuilderInput{Items: []service.Item{tee, watch}},
 			wantRows: []string{"Tops", "Bottoms", "Shoes", "Accessories"},
-			notWant:  []string{`data-row="__outdoor"`},
+			want:     []string{`<section data-row="__outdoor"`},
 		},
 		{
 			name:     "editing shows rows for picked items the wardrobe lacks",
@@ -193,6 +193,16 @@ func TestUnitOutfitBuilderRows(t *testing.T) {
 			input:    pages.OutfitBuilderInput{Items: []service.Item{loose, tee}},
 			wantRows: []string{"Tops", "Bottoms", "Shoes", ""},
 			want:     []string{">Other</h2>"},
+		},
+		{
+			name:  "row for unowned category present but hidden until an item lands in it",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}},
+			want: []string{
+				`<section data-row="Dresses"`,
+				`x-show="rowItems(&#39;Dresses&#39;).length" x-cloak`,
+				`x-show="rowItems(&#39;__outdoor&#39;).length" x-cloak`,
+				`x-show="rowItems(&#39;&#39;).length" x-cloak`,
+			},
 		},
 		{
 			name:    "each wardrobe item rendered once",
@@ -222,18 +232,22 @@ func TestUnitOutfitBuilderRows(t *testing.T) {
 		},
 	}
 
-	rowAttr := regexp.MustCompile(`<section data-row="([^"]*)"`)
+	rowTag := regexp.MustCompile(`<section data-row="([^"]*)"[^>]*>`)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			html := render(t, pages.OutfitBuilder(tt.input))
-			if tt.wantRows != nil {
-				var got []string
-				for _, m := range rowAttr.FindAllStringSubmatch(html, -1) {
-					got = append(got, m[1])
+			var all, visible []string
+			for _, m := range rowTag.FindAllStringSubmatch(html, -1) {
+				all = append(all, m[1])
+				if !strings.Contains(m[0], "x-show=") {
+					visible = append(visible, m[1])
 				}
-				assert.Equal(t, tt.wantRows, got)
+			}
+			assert.Equal(t, []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories", "", "__outdoor"}, all)
+			if tt.wantRows != nil {
+				assert.Equal(t, tt.wantRows, visible)
 			}
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)

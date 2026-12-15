@@ -38,6 +38,7 @@ func TestE2EOutfitBuilder_AddMissingItemFromLink(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(2, playwright.LocatorAssertionsToHaveCountOptions{Timeout: playwright.Float(20000)}))
 	require.NoError(t, expect.Locator(pending).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.Locator("#flatlay").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Change Oxford Shirt"})).ToHaveCount(1))
+	require.NoError(t, expect.Locator(page.Locator("[data-row] ul[data-picked]").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove Oxford Shirt"})).ToBeVisible())
 
 	_, err := page.Reload()
 	require.NoError(t, err)

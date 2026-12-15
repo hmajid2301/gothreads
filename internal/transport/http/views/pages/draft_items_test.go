@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -46,7 +47,9 @@ func TestUnitBuilderShowsUncategorisedSelectedItem(t *testing.T) {
 	}
 
 	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{{Name: "Tee", Category: "Tops"}}}))
-	assert.NotContains(t, html, `<section data-row=""`)
+	_, other, _ := strings.Cut(html, `<section data-row=""`)
+	other, _, _ = strings.Cut(other, ">")
+	assert.Contains(t, other, `x-show="rowItems(&#39;&#39;).length" x-cloak`)
 }
 
 func TestUnitDraftItemPages(t *testing.T) {

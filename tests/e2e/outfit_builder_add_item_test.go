@@ -23,8 +23,7 @@ func TestE2EOutfitBuilder_AddMissingItemFromLink(t *testing.T) {
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "+ Add missing item"}).Click())
 	require.NoError(t, expect.Locator(page.GetByText("Pick an item first")).ToBeVisible())
 
-	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
+	pickBuilderItem(t, page, "Bottoms", jeansName)
 	require.NoError(t, expect.Locator(page.Locator("#draft-status")).ToHaveText("Saved"))
 	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/outfits/[0-9a-f-]+/edit$`)))
 
@@ -38,12 +37,11 @@ func TestE2EOutfitBuilder_AddMissingItemFromLink(t *testing.T) {
 
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(2, playwright.LocatorAssertionsToHaveCountOptions{Timeout: playwright.Float(20000)}))
 	require.NoError(t, expect.Locator(pending).ToHaveCount(0))
-	require.NoError(t, expect.Locator(page.Locator("#flatlay").GetByRole("img", playwright.LocatorGetByRoleOptions{Name: "Oxford Shirt"})).ToHaveCount(1))
+	require.NoError(t, expect.Locator(page.Locator("#flatlay").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Change Oxford Shirt"})).ToHaveCount(1))
 
 	_, err := page.Reload()
 	require.NoError(t, err)
 	waitForAlpine(t, page)
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(2))
-	wardrobe = page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, expect.Locator(wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Oxford Shirt"})).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, expect.Locator(page.Locator("[data-picker] button[data-name='Oxford Shirt']")).ToHaveAttribute("aria-pressed", "true"))
 }

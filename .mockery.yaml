@@ -45,7 +45,6 @@ packages:
       ItemService:
       OutfitGetter:
       OutfitService:
-      BuilderPrefs:
       ExportImages:
       BuilderImporter:
       BuilderUploader:

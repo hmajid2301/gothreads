@@ -176,7 +176,7 @@ func TestShowOutfitBuilder(t *testing.T) {
 		assert.Contains(t, body, "Shirt")
 		for _, want := range []string{
 			`aria-pressed="false"`,
-			`role="group" aria-label="Wardrobe items"`,
+			`role="group" aria-label="Tops items"`,
 			`for="outfit-name"`,
 			`for="outfit-description"`,
 			`for="outfit-tags"`,
@@ -186,39 +186,6 @@ func TestShowOutfitBuilder(t *testing.T) {
 			`hx-get="/weather/today"`,
 		} {
 			assert.Contains(t, body, want)
-		}
-	})
-
-	t.Run("uses the hide accessories preference", func(t *testing.T) {
-		t.Parallel()
-
-		tests := []struct {
-			name     string
-			settings service.Settings
-			err      error
-			want     string
-		}{
-			{name: "shown", settings: service.Settings{BuilderHideAccessories: false}, want: "hideAccessories: false"},
-			{name: "hidden", settings: service.Settings{BuilderHideAccessories: true}, want: "hideAccessories: true"},
-			{name: "settings error defaults to hidden", err: assert.AnError, want: "hideAccessories: true"},
-		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				t.Parallel()
-
-				handler, svc := setupOutfitMockTest(t)
-				prefs := mocks.NewMockBuilderPrefs(t)
-				handler = handler.WithPrefs(prefs)
-				svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil)
-				svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
-				prefs.EXPECT().GetSettings(mock.Anything).Return(tt.settings, tt.err)
-
-				w := httptest.NewRecorder()
-				handler.ShowOutfitBuilder(w, authedRequest(t, http.MethodGet, "/outfits/new", nil, uuid.Must(uuid.NewV7())))
-
-				assert.Equal(t, http.StatusOK, w.Code)
-				assert.Contains(t, w.Body.String(), tt.want)
-			})
 		}
 	})
 

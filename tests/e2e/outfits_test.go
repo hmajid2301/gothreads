@@ -40,7 +40,7 @@ func TestE2EOutfits(t *testing.T) {
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 
-		require.NoError(t, expect.Locator(page.Locator("body")).ToContainText("Build Outfit"))
+		require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText("New outfit"))
 	})
 
 	t.Run("OutfitsListShowsNav", func(t *testing.T) {
@@ -88,15 +88,24 @@ func TestE2EOutfits_BuilderKeyboardSelectAndCreate(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 
-	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	tee := wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName})
+	tee := builderPickerItem(page, "Tops", teeName)
+	require.NoError(t, expect.Locator(tee).ToBeHidden())
+	chooseTops := builderRow(page, "Tops").Locator("button[aria-expanded]")
+	require.NoError(t, expect.Locator(chooseTops).ToHaveText("+ Choose tops"))
+	require.NoError(t, chooseTops.Focus())
+	require.NoError(t, page.Keyboard().Press("Enter"))
+	require.NoError(t, expect.Locator(tee).ToBeVisible())
 	require.NoError(t, expect.Locator(tee).ToHaveAttribute("aria-pressed", "false"))
 
 	require.NoError(t, tee.Focus())
 	require.NoError(t, page.Keyboard().Press("Enter"))
+	require.NoError(t, expect.Locator(tee).ToBeHidden())
 	require.NoError(t, expect.Locator(tee).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, expect.Locator(builderRow(page, "Tops").Locator("ul[data-picked]")).ToContainText(teeName))
 
-	jeans := wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName})
+	jeans := builderPickerItem(page, "Bottoms", jeansName)
+	require.NoError(t, builderRow(page, "Bottoms").Locator("button[aria-expanded]").Click())
+	require.NoError(t, expect.Locator(jeans).ToBeVisible())
 	require.NoError(t, jeans.Focus())
 	require.NoError(t, page.Keyboard().Press("Space"))
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(2))
@@ -113,34 +122,46 @@ func TestE2EOutfits_BuilderKeyboardSelectAndCreate(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(teeName))
 }
 
-func TestE2EOutfits_BuilderSlotFilters(t *testing.T) {
+func TestE2EOutfits_BuilderRows(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, "outfits-builder-slots@example.com")
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Slot Tee %s", suffix)
+	otherTee := fmt.Sprintf("Slot Polo %s", suffix)
 	jeansName := fmt.Sprintf("Slot Jeans %s", suffix)
 	createItemViaAPI(t, page, teeName, "Tops")
+	createItemViaAPI(t, page, otherTee, "Tops")
 	createItemViaAPI(t, page, jeansName, "Bottoms")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 
-	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	tee := wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName})
-	jeans := wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName})
+	bottoms := builderRow(page, "Bottoms")
+	require.NoError(t, bottoms.Locator("button[aria-expanded]").Click())
+	picker := bottoms.Locator("[data-picker]")
+	require.NoError(t, expect.Locator(picker).ToBeVisible())
+	require.NoError(t, expect.Locator(picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName})).ToBeVisible())
+	require.NoError(t, expect.Locator(picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName})).ToHaveCount(0))
+	require.NoError(t, expect.Locator(builderRow(page, "Tops").Locator("[data-picker]")).ToBeHidden())
 
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Pick Bottoms"}).Click())
-	require.NoError(t, expect.Locator(jeans).ToBeVisible())
-	require.NoError(t, expect.Locator(tee).ToBeHidden())
+	require.NoError(t, picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
+	require.NoError(t, expect.Locator(picker).ToBeHidden())
+	require.NoError(t, expect.Locator(bottoms.Locator("ul[data-picked]")).ToContainText(jeansName))
+	require.NoError(t, expect.Locator(bottoms.Locator("button[aria-expanded]")).ToHaveText("+ Add another"))
+	require.NoError(t, expect.Locator(page.Locator("#flatlay").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Change %s", jeansName)})).ToHaveCount(1))
+	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(1))
 
-	require.NoError(t, jeans.Click())
-	require.NoError(t, expect.Locator(page.Locator("#flatlay").GetByRole("img", playwright.LocatorGetByRoleOptions{Name: jeansName})).ToHaveCount(1))
+	require.NoError(t, page.Locator("#flatlay").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Change %s", jeansName)}).Click())
+	require.NoError(t, expect.Locator(picker).ToBeVisible())
 
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Order"}).Click())
-	list := page.Locator("#selected-items-list")
-	require.NoError(t, expect.Locator(list).ToBeVisible())
-	require.NoError(t, expect.Locator(list).ToContainText(jeansName))
-	require.NoError(t, expect.Locator(list.Locator("input[name='item_ids']")).ToHaveCount(1))
+	pickBuilderItem(t, page, "Tops", teeName)
+	tops := builderRow(page, "Tops")
+	require.NoError(t, tops.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Swap %s", teeName)}).Click())
+	require.NoError(t, expect.Locator(tops.Locator("[data-picker]")).ToBeVisible())
+	require.NoError(t, expect.Locator(tops.Locator("ul[data-picked]")).Not().ToContainText(teeName))
+	require.NoError(t, builderPickerItem(page, "Tops", otherTee).Click())
+	require.NoError(t, expect.Locator(tops.Locator("ul[data-picked]")).ToContainText(otherTee))
+	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(2))
 }
 
 func TestE2EOutfits_EditOutfit(t *testing.T) {
@@ -156,8 +177,7 @@ func TestE2EOutfits_EditOutfit(t *testing.T) {
 	createItemViaAPI(t, page, jeansName, "Bottoms")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
-	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName}).Click())
+	pickBuilderItem(t, page, "Tops", teeName)
 	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill(outfitName))
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*", webappURL)))
@@ -166,13 +186,10 @@ func TestE2EOutfits_EditOutfit(t *testing.T) {
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*/edit", webappURL)))
 	waitForAlpine(t, page)
 
-	wardrobe = page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	tee := wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName})
-	require.NoError(t, expect.Locator(tee).ToHaveAttribute("aria-pressed", "true"))
-	require.NoError(t, tee.Click())
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
+	require.NoError(t, expect.Locator(builderPickerItem(page, "Tops", teeName)).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: fmt.Sprintf("Remove %s", teeName)}).Click())
+	pickBuilderItem(t, page, "Bottoms", jeansName)
 
-	require.NoError(t, page.Locator("#outfit-details summary").Click())
 	name := page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})
 	require.NoError(t, expect.Locator(name).ToHaveValue(outfitName))
 	require.NoError(t, name.Fill(renamed))
@@ -192,10 +209,8 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 
-	itemButton := page.Locator("[data-name='Rating Blue Shirt']").First()
-	require.NoError(t, expect.Locator(itemButton).ToBeVisible())
-	require.NoError(t, itemButton.Click())
-	require.NoError(t, expect.Locator(page.Locator("#selected-items-list")).ToContainText("Rating Blue Shirt"))
+	pickBuilderItem(t, page, "Tops", "Rating Blue Shirt")
+	require.NoError(t, expect.Locator(builderRow(page, "Tops").Locator("ul[data-picked]")).ToContainText("Rating Blue Shirt"))
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(1))
 
 	rateButton := page.Locator("button:has-text('Rate This Outfit')")
@@ -217,10 +232,8 @@ func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 
-	itemButton := page.Locator("[data-name='Rating Error Shirt']").First()
-	require.NoError(t, expect.Locator(itemButton).ToBeVisible())
-	require.NoError(t, itemButton.Click())
-	require.NoError(t, expect.Locator(page.Locator("#selected-items-list")).ToContainText("Rating Error Shirt"))
+	pickBuilderItem(t, page, "Tops", "Rating Error Shirt")
+	require.NoError(t, expect.Locator(builderRow(page, "Tops").Locator("ul[data-picked]")).ToContainText("Rating Error Shirt"))
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(1))
 
 	rateButton := page.Locator("button:has-text('Rate This Outfit')")
@@ -288,9 +301,8 @@ func TestE2EOutfits_NamePrefill(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 	waitForAlpine(t, page)
 
-	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName}).Click())
+	pickBuilderItem(t, page, "Bottoms", jeansName)
+	pickBuilderItem(t, page, "Tops", teeName)
 
 	name := page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})
 	want := fmt.Sprintf("%s + %s", teeName, jeansName)
@@ -302,7 +314,7 @@ func TestE2EOutfits_NamePrefill(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("h1")).ToHaveText(want))
 }
 
-func TestE2EOutfits_ReorderPersists(t *testing.T) {
+func TestE2EOutfits_SavedOrderFollowsRows(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, "outfits-reorder@example.com")
@@ -315,31 +327,17 @@ func TestE2EOutfits_ReorderPersists(t *testing.T) {
 	createItemViaAPI(t, page, shoesName, "Shoes")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
-	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName}).Click())
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
-
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Order", Exact: playwright.Bool(true)}).Click())
-	rows := page.Locator("#selected-items-list li[draggable='true']")
-	require.NoError(t, expect.Locator(rows.Locator("p:first-child")).ToHaveText([]string{teeName, jeansName}))
-
-	// Drag the jeans above the tee.
-	require.NoError(t, rows.Nth(1).DragTo(rows.Nth(0)))
-	require.NoError(t, expect.Locator(rows.Locator("p:first-child")).ToHaveText([]string{jeansName, teeName}))
-
-	// Adding an item keeps the manual order and slots the new one in by layer.
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: shoesName}).Click())
-	require.NoError(t, expect.Locator(rows.Locator("p:first-child")).ToHaveText([]string{jeansName, teeName, shoesName}))
+	pickBuilderItem(t, page, "Shoes", shoesName)
+	pickBuilderItem(t, page, "Bottoms", jeansName)
+	pickBuilderItem(t, page, "Tops", teeName)
 
 	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("Order " + suffix))
 	// Autosave can turn the new outfit into a draft mid-test, which relabels the button "Save Outfit".
 	require.NoError(t, page.Locator("#builder-submit").Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 
-	// The edit page shows the saved order, not the default layering.
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+/edit$`)))
-	waitForAlpine(t, page)
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Order", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, expect.Locator(rows.Locator("p:first-child")).ToHaveText([]string{jeansName, teeName, shoesName}))
+	list, err := page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Items in this Outfit"}).Locator("xpath=..").InnerText()
+	require.NoError(t, err)
+	tee, jeans, shoes := strings.Index(list, teeName), strings.Index(list, jeansName), strings.Index(list, shoesName)
+	require.True(t, tee >= 0 && tee < jeans && jeans < shoes, "saved order should follow the rows (Tops, Bottoms, Shoes), got %q", list)
 }

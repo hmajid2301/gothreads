@@ -720,7 +720,7 @@ func builderRowCard(row builderRow, edit bool) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if edit {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, " @click.prevent=\"dirty ? (leaveTo = $el.href) : (location.href = $el.href)\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, " @click.prevent=\"dirty ? (leaveTo = $el.getAttribute('href')) : (location.href = $el.href)\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -32,6 +32,7 @@ func TestUnitOutfitAddItemFromLink(t *testing.T) {
 		name       string
 		pathID     string
 		url        string
+		category   string
 		setup      func(m builderAddMocks)
 		wantStatus int
 		wantInBody []string
@@ -52,6 +53,18 @@ func TestUnitOutfitAddItemFromLink(t *testing.T) {
 				"item-uploads-queued",
 			},
 		},
+		{
+			name:     "chosen row becomes the category hint",
+			pathID:   outfitID.String(),
+			url:      "https://shop.test/p/1",
+			category: "Shoes",
+			setup: func(m builderAddMocks) {
+				m.imports.EXPECT().QueueImports(mock.Anything, mock.Anything, service.QueueImportsInput{Links: []string{"https://shop.test/p/1"}, OutfitID: &outfitID, CategoryHint: "Shoes"}).
+					Return([]service.ItemUpload{{ID: jobID, Kind: service.ItemImportLinkJobKind, Status: service.ItemUploadStatusQueued, OutfitID: &outfitID}}, nil)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{name: "unknown category", pathID: outfitID.String(), url: "https://shop.test/p/1", category: "Hats", setup: func(builderAddMocks) {}, wantStatus: http.StatusBadRequest, wantInBody: []string{"Unknown category"}},
 		{name: "missing link", pathID: outfitID.String(), setup: func(builderAddMocks) {}, wantStatus: http.StatusBadRequest, wantInBody: []string{"Paste a shop link first"}},
 		{name: "not a link", pathID: outfitID.String(), url: "socks", setup: func(builderAddMocks) {}, wantStatus: http.StatusBadRequest},
 		{name: "bad outfit id", pathID: "nope", url: "https://shop.test/p/1", setup: func(builderAddMocks) {}, wantStatus: http.StatusBadRequest},
@@ -82,7 +95,7 @@ func TestUnitOutfitAddItemFromLink(t *testing.T) {
 			handler, m := setupBuilderAddHandler(t)
 			tt.setup(m)
 
-			form := url.Values{"url": {tt.url}}
+			form := url.Values{"url": {tt.url}, "category": {tt.category}}
 			req := authedRequest(t, http.MethodPost, "/outfits/x/add-item/link", strings.NewReader(form.Encode()), uuid.Must(uuid.NewV7()))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			req.SetPathValue("id", tt.pathID)

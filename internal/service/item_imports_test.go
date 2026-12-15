@@ -38,6 +38,7 @@ func TestUnitProcessImport(t *testing.T) {
 		name          string
 		pageHTML      string
 		withOutfit    bool
+		categoryHint  string
 		page          service.ProductPage
 		pageErr       error
 		extract       *ai.ProductExtract
@@ -65,6 +66,21 @@ func TestUnitProcessImport(t *testing.T) {
 			page:         service.ProductPage{Details: service.ProductDetails{Title: "Thing"}, Text: "Title: Thing"},
 			extract:      &ai.ProductExtract{},
 			wantCategory: "",
+			wantStages:   []string{"fetching", "reading", "saving_photo"},
+		},
+		{
+			name:         "missing category falls back to the chosen row",
+			page:         service.ProductPage{Details: service.ProductDetails{Title: "Thing"}, Text: "Title: Thing"},
+			extract:      &ai.ProductExtract{},
+			categoryHint: "Shoes",
+			wantCategory: "Shoes",
+			wantStages:   []string{"fetching", "reading", "saving_photo"},
+		},
+		{
+			name:         "page category beats the chosen row",
+			page:         fullPage,
+			categoryHint: "Shoes",
+			wantCategory: "Bottoms",
 			wantStages:   []string{"fetching", "reading", "saving_photo"},
 		},
 		{
@@ -161,7 +177,7 @@ func TestUnitProcessImport(t *testing.T) {
 
 			deps.jobs.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{
 				ID: jobID, Kind: service.ItemImportLinkJobKind, Status: service.JobStatusQueued,
-				Payload: importStatePayload(t, jobpayloads.ImportLinkState{BatchID: batchID.String(), SourceURL: sourceURL, OutfitID: outfitIDString, Stage: "queued"}),
+				Payload: importStatePayload(t, jobpayloads.ImportLinkState{BatchID: batchID.String(), SourceURL: sourceURL, OutfitID: outfitIDString, CategoryHint: tt.categoryHint, Stage: "queued"}),
 			}, nil)
 			deps.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 
@@ -362,6 +378,7 @@ func TestUnitQueueImports(t *testing.T) {
 		name          string
 		links         []string
 		outfitID      *uuid.UUID
+		categoryHint  string
 		outfitMissing bool
 		enqueueErr    error
 		wantErr       error
@@ -382,10 +399,11 @@ func TestUnitQueueImports(t *testing.T) {
 			wantURLs: []string{"https://a.example/1"},
 		},
 		{
-			name:     "saved outfit accepted",
-			links:    []string{"https://a.example/1"},
-			outfitID: &outfitID,
-			wantURLs: []string{"https://a.example/1"},
+			name:         "category hint stored on the job",
+			links:        []string{"https://a.example/1"},
+			outfitID:     &outfitID,
+			categoryHint: "Shoes",
+			wantURLs:     []string{"https://a.example/1"},
 		},
 		{
 			name:          "outfit not owned",
@@ -424,7 +442,7 @@ func TestUnitQueueImports(t *testing.T) {
 					var state jobpayloads.ImportLinkState
 					return json.Unmarshal(in.Job.Payload, &state) == nil && in.Job.UserID == userID && in.Job.Label == url &&
 						in.SourceURL == url && assert.ObjectsAreEqual(in.OutfitID, tt.outfitID) && state.SourceURL == url && state.OutfitID == wantOutfit &&
-						state.Stage == string(service.ImportStageQueued)
+						state.CategoryHint == tt.categoryHint && state.Stage == string(service.ImportStageQueued)
 				})).RunAndReturn(func(_ context.Context, in service.EnqueueImportLinkInput) (service.JobSnapshot, error) {
 					var state jobpayloads.ImportLinkState
 					require.NoError(t, json.Unmarshal(in.Job.Payload, &state))
@@ -440,7 +458,7 @@ func TestUnitQueueImports(t *testing.T) {
 				}
 			}
 
-			got, err := deps.svc.QueueImports(t.Context(), userID, service.QueueImportsInput{Links: tt.links, OutfitID: tt.outfitID})
+			got, err := deps.svc.QueueImports(t.Context(), userID, service.QueueImportsInput{Links: tt.links, OutfitID: tt.outfitID, CategoryHint: tt.categoryHint})
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				return

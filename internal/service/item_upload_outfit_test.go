@@ -25,12 +25,13 @@ func TestUnitUploadAndAnalyzeManyForOutfit(t *testing.T) {
 	jobID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
-		name    string
-		exists  bool
-		wantErr error
+		name         string
+		exists       bool
+		categoryHint string
+		wantErr      error
 	}{
 		{name: "queues upload bound to the outfit", exists: true},
-		{name: "saved outfit accepted", exists: true},
+		{name: "category hint reaches the job", exists: true, categoryHint: "Shoes"},
 		{name: "unknown outfit is not found", exists: false, wantErr: service.ErrOutfitNotFound},
 	}
 
@@ -47,15 +48,16 @@ func TestUnitUploadAndAnalyzeManyForOutfit(t *testing.T) {
 				photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil)
 				jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.MatchedBy(func(in service.EnqueueAnalyzeUploadInput) bool {
 					state, err := jobpayloads.UnmarshalAnalyzeUploadState(in.Job.Payload)
-					return err == nil && state.OutfitID == outfitID.String() && in.OutfitID != nil && *in.OutfitID == outfitID
+					return err == nil && state.OutfitID == outfitID.String() && in.OutfitID != nil && *in.OutfitID == outfitID && in.CategoryHint == tt.categoryHint
 				})).RunAndReturn(func(_ context.Context, in service.EnqueueAnalyzeUploadInput) (service.JobSnapshot, error) {
 					return service.JobSnapshot{ID: jobID, Kind: in.Job.Kind, Status: service.JobStatusQueued, Payload: in.Job.Payload}, nil
 				})
 			}
 
 			result, err := svc.UploadAndAnalyzeMany(t.Context(), userID, service.UploadAndAnalyzeManyInput{
-				Files:    []service.UploadFileInput{{Filename: "tee.png", ImageData: testPNG}},
-				OutfitID: &outfitID,
+				Files:        []service.UploadFileInput{{Filename: "tee.png", ImageData: testPNG}},
+				OutfitID:     &outfitID,
+				CategoryHint: tt.categoryHint,
 			})
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
@@ -78,13 +80,18 @@ func TestUnitProcessAnalyzeUploadAppendsToOutfit(t *testing.T) {
 	jobID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
-		name      string
-		outfitID  *uuid.UUID
-		appendErr error
+		name         string
+		outfitID     *uuid.UUID
+		appendErr    error
+		analysed     string
+		categoryHint string
+		wantCategory string
 	}{
-		{name: "no outfit does not append"},
-		{name: "outfit appends created item", outfitID: &outfitID},
-		{name: "append failure still completes the job", outfitID: &outfitID, appendErr: assert.AnError},
+		{name: "no outfit does not append", analysed: "Tops", wantCategory: "Tops"},
+		{name: "outfit appends created item", outfitID: &outfitID, analysed: "Tops", wantCategory: "Tops"},
+		{name: "append failure still completes the job", outfitID: &outfitID, appendErr: assert.AnError, analysed: "Tops", wantCategory: "Tops"},
+		{name: "unknown category uses the chosen row", outfitID: &outfitID, categoryHint: "Shoes", wantCategory: "Shoes"},
+		{name: "analysed category beats the chosen row", outfitID: &outfitID, analysed: "Tops", categoryHint: "Shoes", wantCategory: "Tops"},
 	}
 
 	for _, tt := range tests {
@@ -96,16 +103,16 @@ func TestUnitProcessAnalyzeUploadAppendsToOutfit(t *testing.T) {
 			uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{ID: jobID, Status: service.JobStatusQueued}, nil)
 			uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 			photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(testPNG, "image/png", nil)
-			analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{Name: "Tee", Category: "Tops"}, nil)
+			analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{Name: "Tee", Category: tt.analysed}, nil)
 			rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 			photos.EXPECT().UploadImage(mock.Anything, userID, []byte("clean"), mock.Anything, "image/png").Return(nil)
 			store.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.MatchedBy(func(in service.CompleteItemJobInput) bool {
-				return in.JobID == jobID && in.UserID == userID && in.OutfitID == tt.outfitID && in.Item.Name == "Tee"
+				return in.JobID == jobID && in.UserID == userID && in.OutfitID == tt.outfitID && in.Item.Name == "Tee" && in.Item.Category == tt.wantCategory
 			})).Return(service.CompleteItemJobResult{Item: service.Item{ID: itemID, Name: "Tee", Category: "Tops"}, AttachmentErr: tt.appendErr}, nil)
 			photos.EXPECT().DeleteImage(mock.Anything, "items/source.png").Return(nil)
 
 			result, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
-				JobID: jobID, SourceImageKey: "items/source.png", OutfitID: tt.outfitID,
+				JobID: jobID, SourceImageKey: "items/source.png", OutfitID: tt.outfitID, CategoryHint: tt.categoryHint,
 			})
 			require.NoError(t, err)
 			assert.Equal(t, itemID, result.Item.ID)

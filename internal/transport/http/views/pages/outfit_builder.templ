@@ -260,7 +260,7 @@ templ builderRowCard(row builderRow, edit bool) {
 							<a
 								:href="reviewUrls[item.id]"
 								if edit {
-									@click.prevent="dirty ? (leaveTo = $el.href) : (location.href = $el.href)"
+									@click.prevent="dirty ? (leaveTo = $el.getAttribute('href')) : (location.href = $el.href)"
 								}
 								class="text-text cursor-pointer font-semibold underline"
 							>Review details</a>

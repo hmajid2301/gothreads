@@ -22,6 +22,7 @@ type EnqueueAnalyzeUploadInput struct {
 	SourceFilename    string
 	KeepBackground    bool
 	OutfitID          *uuid.UUID
+	CategoryHint      string
 }
 
 type ItemJobDispatcher interface {
@@ -35,6 +36,7 @@ type ProcessAnalyzeUploadInput struct {
 	SourceFilename    string
 	KeepBackground    bool
 	OutfitID          *uuid.UUID
+	CategoryHint      string
 }
 
 type ProcessAnalyzeUploadResult struct {
@@ -143,7 +145,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 		Item: CreateItemInput{
 			Name:        firstNonEmpty(analysis.Name, "Untitled"),
 			Description: analysis.Description,
-			Category:    firstNonEmpty(analysis.Category, "Tops"),
+			Category:    firstNonEmpty(analysis.Category, input.CategoryHint, "Tops"),
 			Brand:       analysis.Brand,
 			Color:       analysis.Color,
 			ImageURL:    imageProxyURL(finalImageKey),

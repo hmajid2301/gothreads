@@ -14,6 +14,7 @@ type AnalyzeUploadJob struct {
 	SourceFilename    string     `json:"source_filename,omitempty"`
 	KeepBackground    bool       `json:"keep_background,omitempty"`
 	OutfitID          *uuid.UUID `json:"outfit_id,omitempty"`
+	CategoryHint      string     `json:"category_hint,omitempty"`
 }
 
 type OutfitSuggestJob struct {
@@ -140,6 +141,7 @@ type ImportLinkState struct {
 	BatchID       string `json:"batch_id"`
 	SourceURL     string `json:"source_url"`
 	OutfitID      string `json:"outfit_id,omitempty"`
+	CategoryHint  string `json:"category_hint,omitempty"`
 	Stage         string `json:"stage"`
 	RetriedAs     string `json:"retried_as,omitempty"`
 	CreatedItemID string `json:"created_item_id,omitempty"`

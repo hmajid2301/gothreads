@@ -3,6 +3,8 @@ package components
 import (
 	"fmt"
 	"net/url"
+	"path"
+	"strings"
 	"time"
 
 	"gothreads/internal/service"
@@ -136,6 +138,9 @@ func uploadTitle(u service.ItemUpload) string {
 	}
 	if u.Kind == service.ItemImportLinkJobKind {
 		if parsed, err := url.Parse(u.SourceURL); err == nil && parsed.Host != "" {
+			if slug := path.Base(strings.TrimSuffix(parsed.Path, "/")); slug != "." && slug != "/" && slug != "" {
+				return fmt.Sprintf("%s · %s", parsed.Host, slug)
+			}
 			return parsed.Host
 		}
 		return u.SourceURL

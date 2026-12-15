@@ -470,7 +470,7 @@ func TestUnitOutfitBuilderFinishWithAI(t *testing.T) {
 			name:  "edit mode guards unsaved changes before reviewing an item",
 			input: pages.OutfitBuilderInput{Items: builderItems("Tops"), Outfit: &service.Outfit{ID: id}},
 			want: []string{
-				`@click.prevent="dirty ? (leaveTo = $el.href) : (location.href = $el.href)"`,
+				`@click.prevent="dirty ? (leaveTo = $el.getAttribute('href')) : (location.href = $el.href)"`,
 				"Save your outfit changes first?",
 				"Save &amp; go",
 				fmt.Sprintf(`hx-put="/outfits/%s"`, id),
@@ -483,7 +483,7 @@ func TestUnitOutfitBuilderFinishWithAI(t *testing.T) {
 			name:    "draft mode autosaves so it links straight through",
 			input:   pages.OutfitBuilderInput{Items: builderItems("Tops"), Outfit: &service.Outfit{ID: id}, Draft: true},
 			want:    []string{"Review details"},
-			notWant: []string{"Save your outfit changes first?", "leaveTo = $el.href"},
+			notWant: []string{"Save your outfit changes first?", "leaveTo ="},
 		},
 	}
 

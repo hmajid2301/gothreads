@@ -228,7 +228,7 @@ func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {
 	require.NoError(t, rateButton.Click())
 
 	waitForText(t, page, "#rating-result", "AI Outfit Rating")
-	waitForText(t, page, "#rating-result", "model unavailable")
+	waitForText(t, page, "#rating-result", "AI couldn't rate this outfit right now.")
 }
 
 func setupSmockerMocks(t *testing.T, path string) {

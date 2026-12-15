@@ -3,7 +3,10 @@ package processors
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+
+	"github.com/riverqueue/river"
 
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
@@ -28,6 +31,9 @@ func (p *OutfitSuggest) Process(ctx context.Context, raw json.RawMessage) error 
 		JobID: payload.JobID,
 		Tags:  payload.AllTags(),
 	}); err != nil {
+		if errors.Is(err, service.ErrEmptySuggestion) {
+			return river.JobCancel(err)
+		}
 		return err
 	}
 

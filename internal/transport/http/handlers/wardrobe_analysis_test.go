@@ -28,7 +28,7 @@ func TestUnitWardrobeAnalysisHandler_Show(t *testing.T) {
 		want     []string
 	}{
 		{name: "never run offers the button", wantCode: http.StatusOK, want: []string{"Analyse my wardrobe", `hx-post="/wardrobe/analysis"`}},
-		{name: "running listens for the result", state: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisRunning}, wantCode: http.StatusOK, want: []string{`sse-connect="/wardrobe/analysis/events"`, "Analysing your wardrobe"}},
+		{name: "running listens for the result", state: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisRunning}, wantCode: http.StatusOK, want: []string{`sse-connect="/wardrobe/analysis/events"`, "Analysing your wardrobe", "usually takes under a minute"}},
 		{
 			name: "done shows all four sections",
 			state: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisDone, Result: ai.WardrobeAnalysis{
@@ -37,7 +37,8 @@ func TestUnitWardrobeAnalysisHandler_Show(t *testing.T) {
 			wantCode: http.StatusOK,
 			want:     []string{"Solid basics.", "Missing items", "Rain jacket", "Strengths", "Denim", "Tips", "Layer more", "Re-analyse"},
 		},
-		{name: "failed offers retry", state: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisFailed}, wantCode: http.StatusOK, want: []string{"Try again"}},
+		{name: "failed offers retry", state: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisFailed}, wantCode: http.StatusOK, want: []string{"Try again", "The last analysis failed."}},
+		{name: "failed shows the reason", state: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisFailed, Message: "AI is busy"}, wantCode: http.StatusOK, want: []string{"AI is busy", "Try again"}},
 		{name: "service error", err: assert.AnError, wantCode: http.StatusInternalServerError},
 	}
 

@@ -72,8 +72,14 @@ const (
 type WardrobeAnalysisState struct {
 	Status    WardrobeAnalysisStatus
 	Result    ai.WardrobeAnalysis
+	Message   string
 	UpdatedAt time.Time
 }
+
+const (
+	wardrobeAnalysisStartFailed = "Couldn't start the analysis. Try again in a moment."
+	wardrobeAnalysisFailed      = "AI couldn't analyse your wardrobe right now. Try again in a moment."
+)
 
 func (s *WardrobeAnalysisService) LatestWardrobeAnalysis(ctx context.Context, userID uuid.UUID) (WardrobeAnalysisState, error) {
 	rows, err := newJobWorkflow(s.jobs).listRecentByKind(ctx, userID, WardrobeAnalyzeJobKind, 1)
@@ -94,6 +100,7 @@ func (s *WardrobeAnalysisService) LatestWardrobeAnalysis(ctx context.Context, us
 		state.Status = WardrobeAnalysisDone
 	case JobStatusFailed:
 		state.Status = WardrobeAnalysisFailed
+		state.Message = row.ErrorMessage
 	default:
 		state.Status = WardrobeAnalysisRunning
 	}
@@ -125,7 +132,7 @@ func (s *WardrobeAnalysisService) EnqueueWardrobeAnalysis(ctx context.Context, u
 
 	riverJobID, err := s.dispatcher.EnqueueWardrobeAnalyze(ctx, EnqueueWardrobeAnalyzeInput{UserID: userID, JobID: job.ID})
 	if err != nil {
-		_, _ = workflow.markFailed(ctx, job.ID, err.Error())
+		_, _ = workflow.markFailed(ctx, job.ID, wardrobeAnalysisStartFailed)
 		return fmt.Errorf("failed to enqueue wardrobe analysis job: %w", err)
 	}
 
@@ -143,7 +150,7 @@ func (s *WardrobeAnalysisService) ProcessWardrobeAnalysisJob(ctx context.Context
 
 	defer func() {
 		if err != nil {
-			_, _ = workflow.markFailed(ctx, jobID, err.Error())
+			_, _ = workflow.markFailed(ctx, jobID, wardrobeAnalysisFailed)
 		}
 	}()
 

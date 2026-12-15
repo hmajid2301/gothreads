@@ -19,7 +19,7 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 				</a>
 				<h1 class="text-text text-2xl font-bold">Edit Item</h1>
 				if aiSource {
-					<span class="bg-accent/10 text-accent flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium">
+					<span class="border-border bg-accent text-ink flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold">
 						<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
 						AI analysed
 					</span>
@@ -28,7 +28,10 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 			if item.IsDraft {
 				<div class="border-border bg-highlight text-ink rounded-card flex flex-wrap items-center gap-3 border-3 px-4 py-3 shadow-sm">
 					@components.DraftBadge()
-					<p class="min-w-0 flex-1 text-sm font-medium">This item was imported and hasn't been checked yet</p>
+					<div class="min-w-0 flex-1">
+						<p class="text-sm font-medium">This item was imported and hasn't been checked yet</p>
+						<p class="text-xs">{ draftSourceNote(item) }</p>
+					</div>
 					<button
 						type="button"
 						hx-post={ "/items/" + item.ID.String() + "/publish" }
@@ -308,4 +311,12 @@ func editItemXData(item service.Item) string {
 	types, _ := json.Marshal(service.OutdoorAccessoryTypes)
 	return fmt.Sprintf("{ category: %s, accessoryType: %s, outdoorMode: '%s', outdoor: %t, ruleOutdoor() { return this.category === 'Accessories' && %s.includes(this.accessoryType) } }",
 		jsString(item.Category), jsString(item.AccessoryType), outdoorLayerMode(item), service.IsOutdoorLayer(item), types)
+}
+
+func draftSourceNote(item service.Item) string {
+	note := "Details were read from the shop page, and AI filled any gaps. Check them before marking as done."
+	if item.ImageURL == "" {
+		note += " We couldn't save the shop's photo, so add your own with Replace photo."
+	}
+	return note
 }

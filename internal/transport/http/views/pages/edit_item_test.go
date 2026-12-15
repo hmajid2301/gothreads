@@ -39,3 +39,53 @@ func TestUnitEditItemActionsWrap(t *testing.T) {
 	assert.Contains(t, html, `<div class="mt-6 flex flex-wrap gap-3">`)
 	assert.Regexp(t, `<div class="col-span-2 sm:col-span-1"><label for="price"`, html)
 }
+
+func TestUnitEditItemDraftNotes(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		item    service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "imported draft explains where details came from",
+			item:    service.Item{Name: "Tee", IsDraft: true, ImageURL: "/images/tee.png"},
+			want:    []string{"Details were read from the shop page, and AI filled any gaps."},
+			missing: []string{"couldn&#39;t save the shop&#39;s photo"},
+		},
+		{
+			name: "imported draft without a photo asks for one",
+			item: service.Item{Name: "Tee", IsDraft: true},
+			want: []string{"couldn&#39;t save the shop&#39;s photo"},
+		},
+		{
+			name:    "checked items have no draft note",
+			item:    service.Item{Name: "Tee"},
+			missing: []string{"Details were read from the shop page"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.EditItem(tt.item, false, nil))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitEditItemAIBadgeUsesInkOnPastel(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.EditItem(service.Item{Name: "Tee"}, true, nil))
+	assert.Contains(t, html, "bg-accent text-ink")
+	assert.NotContains(t, html, "text-accent")
+}

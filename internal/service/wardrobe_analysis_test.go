@@ -30,7 +30,7 @@ func TestUnitWardrobeAnalysisService_Latest(t *testing.T) {
 	}{
 		{name: "never run", rows: nil, want: service.WardrobeAnalysisState{}},
 		{name: "queued is running", rows: []service.JobSnapshot{{Status: service.JobStatusQueued}}, want: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisRunning}},
-		{name: "failed", rows: []service.JobSnapshot{{Status: service.JobStatusFailed}}, want: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisFailed}},
+		{name: "failed", rows: []service.JobSnapshot{{Status: service.JobStatusFailed, ErrorMessage: "AI is down"}}, want: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisFailed, Message: "AI is down"}},
 		{name: "completed decodes result", rows: []service.JobSnapshot{{Status: service.JobStatusCompleted, Result: result}}, want: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisDone, Result: analysis}},
 	}
 
@@ -95,7 +95,7 @@ func TestUnitWardrobeAnalysisService_Enqueue(t *testing.T) {
 				deps.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil)
 				deps.jobs.EXPECT().CreateJob(mock.Anything, mock.Anything).Return(service.JobSnapshot{ID: jobID}, nil)
 				deps.dispatcher.EXPECT().EnqueueWardrobeAnalyze(mock.Anything, mock.Anything).Return(int64(0), assert.AnError)
-				deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, assert.AnError.Error()).Return(service.JobSnapshot{}, nil)
+				deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, "Couldn't start the analysis. Try again in a moment.").Return(service.JobSnapshot{}, nil)
 			},
 			wantErr: assert.AnError,
 		},
@@ -167,7 +167,7 @@ func TestUnitWardrobeAnalysisService_Process(t *testing.T) {
 					assert.Equal(t, "Coat", got[199].Name)
 				}).Return(analysis, tt.aiErr)
 			if tt.wantErr {
-				deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, mock.Anything).Return(service.JobSnapshot{}, nil)
+				deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, "AI couldn't analyse your wardrobe right now. Try again in a moment.").Return(service.JobSnapshot{}, nil)
 			} else {
 				deps.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.MatchedBy(func(in service.MarkJobCompletedInput) bool {
 					return in.ID == jobID && string(in.Result) == `{"summary":"Solid basics.","missing_items":null,"strengths":null,"tips":null}`

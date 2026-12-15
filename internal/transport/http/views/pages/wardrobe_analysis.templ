@@ -21,6 +21,7 @@ templ WardrobeAnalysis(state service.WardrobeAnalysisState) {
 					</svg>
 					Analysing your wardrobe…
 				</p>
+				<p class="text-muted mt-1 text-xs">AI is looking for gaps, strengths and tips. This usually takes under a minute, and you can leave this page.</p>
 			</div>
 		case service.WardrobeAnalysisDone:
 			<div id="wardrobe-analysis" class="rounded-card border-border bg-card shadow-card mt-4 border-3 p-5">
@@ -39,7 +40,7 @@ templ WardrobeAnalysis(state service.WardrobeAnalysisState) {
 		case service.WardrobeAnalysisFailed:
 			<div id="wardrobe-analysis" class="rounded-card border-border bg-card shadow-card mt-4 border-3 p-5">
 				@analysisHeading()
-				<p class="text-muted mb-3 text-sm">The last analysis failed. Please try again.</p>
+				<p class="text-muted mb-3 text-sm">{ analysisFailure(state.Message) }</p>
 				@analyseButton("Try again")
 			</div>
 		default:
@@ -84,4 +85,11 @@ templ analysisList(title string, entries []string) {
 			</ul>
 		}
 	</div>
+}
+
+func analysisFailure(message string) string {
+	if message == "" {
+		return "The last analysis failed. Please try again."
+	}
+	return message
 }

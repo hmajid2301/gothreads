@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -17,7 +18,10 @@ const (
 
 	outfitSuggestFailedMessage = "AI couldn't suggest an outfit right now. Try again in a moment."
 	outfitRateFailedMessage    = "AI couldn't rate this outfit right now. Try again in a moment."
+	outfitSuggestEmptyMessage  = "AI couldn't find a good combination this time. Try again or add a tag."
 )
+
+var ErrEmptySuggestion = errors.New("ai suggested no items")
 
 type OutfitJobStore interface {
 	jobLifecycleStore
@@ -109,12 +113,19 @@ func (s *OutfitService) ProcessSuggestOutfitJob(ctx context.Context, input Proce
 		if err == nil {
 			return
 		}
-		_, _ = workflow.markFailed(ctx, input.JobID, outfitSuggestFailedMessage)
+		message := outfitSuggestFailedMessage
+		if errors.Is(err, ErrEmptySuggestion) {
+			message = outfitSuggestEmptyMessage
+		}
+		_, _ = workflow.markFailed(ctx, input.JobID, message)
 	}()
 
 	suggestion, err := s.SuggestOutfit(ctx, input.Tags)
 	if err != nil {
 		return err
+	}
+	if len(suggestion.Items) == 0 {
+		return ErrEmptySuggestion
 	}
 
 	resultJSON, err := json.Marshal(suggestion)

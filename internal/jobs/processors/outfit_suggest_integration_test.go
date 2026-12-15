@@ -1,11 +1,13 @@
 package processors_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"testing"
 
+	"github.com/riverqueue/river/rivertype"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
@@ -63,6 +65,30 @@ func TestIntegrationOutfitSuggest_Process(t *testing.T) {
 	require.Contains(t, names, "Chinos")
 }
 
+func TestIntegrationOutfitSuggest_ProcessEmptySuggestionCancels(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	queries := db.New(pool)
+	itemUploadStore := appstore.NewItemUploadStore(queries)
+	itemService := service.NewItemService(service.NewItemServiceInput{Logger: logger, Store: appstore.NewItemStore(queries), Uploads: itemUploadStore})
+	outfitService := service.NewOutfitService(logger, appstore.NewOutfitStore(queries), itemService, emptyOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
+	processor := &jobprocessors.OutfitSuggest{Svc: outfitService}
+
+	userID := createProcessorUser(t, pool)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+	jobID := createProcessorJob(t, ctx, queries, userID, service.OutfitSuggestJobKind, "casual")
+
+	err := processor.Process(ctx, mustJSON(t, jobpayloads.OutfitSuggestJob{JobID: jobID}))
+
+	var cancelErr *rivertype.JobCancelError
+	require.ErrorAs(t, err, &cancelErr)
+	require.ErrorIs(t, err, service.ErrEmptySuggestion)
+	job := fetchProcessorJob(t, ctx, pool, jobID)
+	require.Equal(t, string(db.JobStatusFailed), job.Status)
+}
+
 func TestIntegrationOutfitSuggest_ProcessInvalidPayload(t *testing.T) {
 	t.Parallel()
 
@@ -71,4 +97,10 @@ func TestIntegrationOutfitSuggest_ProcessInvalidPayload(t *testing.T) {
 	err := processor.Process(t.Context(), json.RawMessage(`{"job_id":`))
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed to unmarshal outfit suggest payload")
+}
+
+type emptyOutfitSuggester struct{}
+
+func (emptyOutfitSuggester) SuggestOutfit(_ context.Context, _ ai.SuggestOutfitInput) (ai.OutfitSuggestion, error) {
+	return ai.OutfitSuggestion{Name: "Nothing fits"}, nil
 }

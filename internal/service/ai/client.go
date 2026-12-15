@@ -198,10 +198,8 @@ AVAILABLE WARDROBE:
 %s
 
 RULES:
-- Pick 3-5 items total
-- MUST include at least one Top, one Bottom, one pair of Shoes%s
+%s
 - Items marked [outdoor layer] are optional; include one only if the weather is cold or wet
-- The 3-5 item count excludes outdoor layers
 - Copy id, name, category EXACTLY from the list above
 - Every item needs: id, name, category, reason (one sentence)
 - Category must be exactly "Tops" or "Bottoms" or "Shoes" etc — no extra words
@@ -213,23 +211,24 @@ Respond ONLY with JSON matching this schema:
 const OutdoorCategory = "__outdoor"
 
 func suggestKeepSection(input SuggestOutfitInput) (string, string) {
-	var section, rules strings.Builder
+	var section strings.Builder
 	if len(input.Keep) > 0 {
 		section.WriteString("\nALREADY IN THE OUTFIT (keep these, do not repeat them):\n")
 		for _, item := range input.Keep {
 			fmt.Fprintf(&section, "- ID %s: %s (%s, %s)\n", item.ID, item.Name, item.Category, item.Color)
 		}
 		section.WriteString("Only add what is missing. Return only the new items; it is fine to return none if the outfit is already complete.\n")
-		rules.WriteString(" (kept items count toward this)")
 	}
-	switch input.Category {
-	case "":
-	case OutdoorCategory:
-		rules.WriteString("\n- Add exactly one item marked [outdoor layer]")
+	switch {
+	case input.Category == OutdoorCategory:
+		return section.String(), "- Return exactly one item, marked [outdoor layer]"
+	case input.Category != "":
+		return section.String(), fmt.Sprintf("- Return exactly one item, from category %q", input.Category)
+	case len(input.Keep) > 0:
+		return section.String(), "- The finished outfit (kept items plus yours) must include at least one Top, one Bottom, one pair of Shoes\n- Add at most 3 items, excluding outdoor layers"
 	default:
-		fmt.Fprintf(&rules, "\n- Add exactly one item from category %q", input.Category)
+		return "", "- Pick 3-5 items total\n- MUST include at least one Top, one Bottom, one pair of Shoes\n- The 3-5 item count excludes outdoor layers"
 	}
-	return section.String(), rules.String()
 }
 
 func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) (OutfitSuggestion, error) {
@@ -247,9 +246,9 @@ func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) 
 		weather = fmt.Sprintf("\nTODAY'S WEATHER: %s\nDress for it (layers, waterproofs, breathable fabrics as needed).\n", input.Weather)
 	}
 
-	keep, keepRule := suggestKeepSection(input)
+	keep, countRule := suggestKeepSection(input)
 
-	prompt := fmt.Sprintf(suggestOutfitPrompt, suggestFor(input.Tags), weather, keep, itemList.String(), keepRule, schemaString(OutfitSuggestion{}))
+	prompt := fmt.Sprintf(suggestOutfitPrompt, suggestFor(input.Tags), weather, keep, itemList.String(), countRule, schemaString(OutfitSuggestion{}))
 
 	params := openai.ChatCompletionNewParams{
 		Model:          c.textModel,

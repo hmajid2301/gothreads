@@ -544,8 +544,8 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 	}
 
 	var kept []Item
-	if len(req.KeepItemIDs) > 0 {
-		kept, err = s.itemLister.ListItemsByID(ctx, req.KeepItemIDs)
+	if keepIDs := uniqueIDs(req.KeepItemIDs); len(keepIDs) > 0 {
+		kept, err = s.itemLister.ListItemsByID(ctx, keepIDs)
 		if err != nil {
 			return ai.OutfitSuggestion{}, fmt.Errorf("failed to list kept items for suggestion: %w", err)
 		}
@@ -575,6 +575,9 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 		return ai.OutfitSuggestion{}, err
 	}
 
+	if req.Category != "" {
+		result.Items = onlyOneInCategory(result.Items, keptIDs, req.Category)
+	}
 	if len(kept) > 0 {
 		result.Items = withKeptItems(kept, keptIDs, result.Items)
 	}
@@ -592,6 +595,30 @@ func suggestionSummary(item Item) ai.ItemSummary {
 		ImageURL:     item.ImageURL,
 		OutdoorLayer: IsOutdoorLayer(item),
 	}
+}
+
+func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
+	seen := make(map[uuid.UUID]bool, len(ids))
+	out := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func onlyOneInCategory(items []ai.SuggestedItem, keptIDs map[string]bool, category string) []ai.SuggestedItem {
+	for _, item := range items {
+		if keptIDs[item.ID] {
+			continue
+		}
+		if category == ai.OutdoorCategory || item.Category == category {
+			return []ai.SuggestedItem{item}
+		}
+	}
+	return nil
 }
 
 func withKeptItems(kept []Item, keptIDs map[string]bool, suggested []ai.SuggestedItem) []ai.SuggestedItem {

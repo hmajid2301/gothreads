@@ -276,25 +276,28 @@ func TestUnitSuggestOutfit_PromptKeep(t *testing.T) {
 			want: []string{
 				"ALREADY IN THE OUTFIT (keep these, do not repeat them):\\n- ID k1: Oxford Shirt (Tops",
 				"Only add what is missing",
-				"MUST include at least one Top, one Bottom, one pair of Shoes",
-				"kept items count toward this",
+				"The finished outfit (kept items plus yours) must include at least one Top, one Bottom, one pair of Shoes",
+				"Add at most 3 items",
 			},
+			notWant: []string{"Pick 3-5 items total"},
 		},
 		{
-			name:  "scopes to one category",
-			input: SuggestOutfitInput{Category: "Shoes"},
-			want:  []string{`Add exactly one item from category \"Shoes\"`},
+			name:    "scopes to one category",
+			input:   SuggestOutfitInput{Category: "Shoes", Keep: []ItemSummary{{ID: "k1", Name: "Oxford Shirt", Category: "Tops"}}},
+			want:    []string{`Return exactly one item, from category \"Shoes\"`, "ALREADY IN THE OUTFIT"},
+			notWant: []string{"Pick 3-5 items total", "Add at most 3 items"},
 		},
 		{
-			name:  "scopes to an outdoor layer",
-			input: SuggestOutfitInput{Category: OutdoorCategory},
-			want:  []string{"Add exactly one item marked [outdoor layer]"},
+			name:    "scopes to an outdoor layer",
+			input:   SuggestOutfitInput{Category: OutdoorCategory},
+			want:    []string{"Return exactly one item, marked [outdoor layer]"},
+			notWant: []string{"Pick 3-5 items total"},
 		},
 		{
 			name:    "no keep and no category leaves the prompt unchanged",
 			input:   SuggestOutfitInput{},
-			want:    []string{"Pick 3-5 items total"},
-			notWant: []string{"ALREADY IN THE OUTFIT", "Only add what is missing", "Add exactly one item", "kept items count"},
+			want:    []string{"Pick 3-5 items total", "MUST include at least one Top, one Bottom, one pair of Shoes", "The 3-5 item count excludes outdoor layers"},
+			notWant: []string{"ALREADY IN THE OUTFIT", "Only add what is missing", "Return exactly one item", "Add at most 3 items"},
 		},
 	}
 

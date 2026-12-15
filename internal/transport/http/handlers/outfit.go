@@ -381,6 +381,8 @@ func (h *OutfitHandler) renderOutfitPhotos(ctx context.Context, w http.ResponseW
 	templ.Handler(templ.Join(pages.OutfitPhotos(outfit), components.Toast(toast, components.ToastSuccess))).ServeHTTP(w, r)
 }
 
+const maxKeepItems = 50
+
 func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
@@ -399,6 +401,10 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 
 	req := service.SuggestOutfitRequest{Tags: formTags(r.Form["tags"]), Category: category}
 	if keep := nonEmpty(r.Form["keep_item_ids"]); len(keep) > 0 {
+		if len(keep) > maxKeepItems {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Too many items picked")
+			return
+		}
 		ids, ok := h.parseItemIDs(keep)
 		if !ok {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")

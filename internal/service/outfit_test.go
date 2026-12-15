@@ -659,6 +659,8 @@ func TestUnitSuggestOutfitKeep(t *testing.T) {
 	tests := []struct {
 		name      string
 		keepIDs   []uuid.UUID
+		lookupIDs []uuid.UUID
+		category  string
 		found     []service.Item
 		aiItems   []ai.SuggestedItem
 		checkIn   func(in ai.SuggestOutfitInput) bool
@@ -687,9 +689,25 @@ func TestUnitSuggestOutfitKeep(t *testing.T) {
 			wantItems: []ai.SuggestedItem{suggested(a, "")},
 		},
 		{
-			name:    "kept items excluded from wardrobe list",
-			keepIDs: []uuid.UUID{a.ID, b.ID},
-			found:   []service.Item{a, b},
+			name:      "repeated kept ids are looked up once",
+			keepIDs:   []uuid.UUID{a.ID, a.ID, b.ID},
+			lookupIDs: []uuid.UUID{a.ID, b.ID},
+			found:     []service.Item{a, b},
+			wantItems: []ai.SuggestedItem{suggested(a, ""), suggested(b, "")},
+		},
+		{
+			name:      "suggest one keeps a single item from the asked row",
+			keepIDs:   []uuid.UUID{a.ID},
+			category:  "Shoes",
+			found:     []service.Item{a},
+			aiItems:   []ai.SuggestedItem{suggested(b, "Wrong row"), suggested(c, "Right row"), {ID: "x", Name: "Boots", Category: "Shoes", Reason: "Second pair"}},
+			wantItems: []ai.SuggestedItem{suggested(a, ""), suggested(c, "Right row")},
+		},
+		{
+			name:     "kept items excluded from wardrobe list",
+			keepIDs:  []uuid.UUID{a.ID, b.ID},
+			category: "Shoes",
+			found:    []service.Item{a, b},
 			checkIn: func(in ai.SuggestOutfitInput) bool {
 				return len(in.Items) == 1 && in.Items[0].ID == c.ID.String() && in.Category == "Shoes"
 			},
@@ -704,12 +722,16 @@ func TestUnitSuggestOutfitKeep(t *testing.T) {
 
 			svc, _, itemLister, suggester, _ := newTestOutfitService(t)
 			itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{a, b, c}, nil)
-			itemLister.EXPECT().ListItemsByID(mock.Anything, tt.keepIDs).Return(tt.found, nil)
+			lookup := tt.lookupIDs
+			if lookup == nil {
+				lookup = tt.keepIDs
+			}
+			itemLister.EXPECT().ListItemsByID(mock.Anything, lookup).Return(tt.found, nil)
 			suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
 				return tt.checkIn == nil || tt.checkIn(in)
 			})).Return(ai.OutfitSuggestion{Name: "Fit", Items: tt.aiItems}, nil)
 
-			got, err := svc.SuggestOutfit(t.Context(), service.SuggestOutfitRequest{KeepItemIDs: tt.keepIDs, Category: "Shoes"})
+			got, err := svc.SuggestOutfit(t.Context(), service.SuggestOutfitRequest{KeepItemIDs: tt.keepIDs, Category: tt.category})
 
 			require.NoError(t, err)
 			assert.Equal(t, "Fit", got.Name)

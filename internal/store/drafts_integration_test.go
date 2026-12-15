@@ -123,6 +123,19 @@ func TestIntegrationDrafts(t *testing.T) {
 			_, err = uploads.GetJob(ctx, userID, uuid.Must(uuid.NewV7()))
 			require.ErrorIs(t, err, service.ErrNotFound)
 		}},
+		{name: "get item job joins the created item", check: func(t *testing.T) {
+			item := createItem(t, ctx, env.items, userID)
+			created, err := uploads.CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: "item.import_link", Label: "x", Status: "queued", Payload: []byte(`{}`)})
+			require.NoError(t, err)
+			require.NoError(t, uploads.MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: created.ID, Result: []byte(`{}`), ResourceType: "item", ResourceID: item.ID}))
+			got, err := uploads.GetItemJob(ctx, userID, created.ID)
+			require.NoError(t, err)
+			assert.True(t, got.HasResource)
+			assert.Equal(t, item.Name, got.ItemName)
+			assert.Equal(t, item.Category, got.ItemCategory)
+			_, err = uploads.GetItemJob(ctx, userID, uuid.Must(uuid.NewV7()))
+			require.ErrorIs(t, err, service.ErrNotFound)
+		}},
 		{name: "append item to outfit goes last", check: func(t *testing.T) {
 			first := createItem(t, ctx, env.items, userID)
 			second := createItem(t, ctx, env.items, userID)

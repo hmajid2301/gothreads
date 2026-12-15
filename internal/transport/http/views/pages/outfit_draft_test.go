@@ -94,7 +94,8 @@ func TestUnitDraftCreated(t *testing.T) {
 	} {
 		assert.Contains(t, html, w)
 	}
-	assert.Equal(t, 4, countOOB(html))
+	assert.Equal(t, 5, countOOB(html))
+	assert.Contains(t, html, fmt.Sprintf(`hx-post="/outfits/%s/add-item/link"`, id))
 }
 
 func TestUnitOutfitDraftsPage(t *testing.T) {
@@ -175,4 +176,70 @@ func TestUnitOutfitDetailDraft(t *testing.T) {
 
 func countOOB(html string) int {
 	return strings.Count(html, `hx-swap-oob="true"`)
+}
+
+func TestUnitOutfitBuilderAddMissingItem(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.NewV7())
+	tests := []struct {
+		name    string
+		input   pages.OutfitBuilderInput
+		want    []string
+		notWant []string
+	}{
+		{
+			name:  "new builder explains a draft is needed first",
+			input: pages.OutfitBuilderInput{},
+			want: []string{
+				"+ Add missing item",
+				`id="builder-add-item-panel" x-show="addOpen" x-cloak`,
+				"Paste link",
+				"Upload photo",
+				`id="builder-add-item-forms"`,
+				"Pick an item first",
+				`id="builder-pending-items"`,
+			},
+			notWant: []string{"/add-item/link"},
+		},
+		{
+			name:  "draft builder posts link and photo to the outfit",
+			input: pages.OutfitBuilderInput{Outfit: &service.Outfit{ID: id}, Draft: true},
+			want: []string{
+				fmt.Sprintf(`hx-post="/outfits/%s/add-item/link"`, id),
+				fmt.Sprintf(`hx-post="/outfits/%s/add-item/photo"`, id),
+				`hx-target="#builder-pending-items"`,
+				`hx-encoding="multipart/form-data"`,
+				`name="image"`,
+				`name="url"`,
+			},
+			notWant: []string{"Pick an item first"},
+		},
+		{
+			name:    "finished outfit has no add-missing panel",
+			input:   pages.OutfitBuilderInput{Outfit: &service.Outfit{ID: id}},
+			notWant: []string{"+ Add missing item", "/add-item/"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitBuilder(tt.input))
+			for _, w := range tt.want {
+				assert.Contains(t, html, w)
+			}
+			for _, w := range tt.notWant {
+				assert.NotContains(t, html, w)
+			}
+			_, panel, _ := strings.Cut(html, `id="builder-add-item-panel"`)
+			panel, _, _ = strings.Cut(panel, `id="builder-pending-items"`)
+			for _, tag := range strings.Split(panel, "<")[1:] {
+				if strings.Contains(tag, "x-show=") {
+					assert.Contains(t, tag, "x-cloak", "x-show without x-cloak: <%s", tag[:min(len(tag), 120)])
+				}
+			}
+		})
+	}
 }

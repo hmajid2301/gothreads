@@ -17,6 +17,7 @@ templ BuilderAutosave(outfitID string, fresh bool, oob bool) {
 			hx-trigger="draft-change from:closest form delay:1500ms"
 			hx-sync="this:drop"
 			hx-swap="none"
+			@htmx:confirm="if (pendingAdds.length) $event.preventDefault()"
 			if oob {
 				hx-swap-oob="true"
 			}
@@ -33,6 +34,7 @@ templ BuilderAutosave(outfitID string, fresh bool, oob bool) {
 			}
 			hx-sync="this:queue last"
 			hx-swap="none"
+			@htmx:confirm="if (pendingAdds.length) $event.preventDefault()"
 			if oob {
 				hx-swap-oob="true"
 			}
@@ -79,6 +81,7 @@ templ DraftCreated(outfitID string) {
 	@BuilderSubmit(builderModeDraft, outfitID, false, true)
 	@BuilderSubmit(builderModeDraft, outfitID, true, true)
 	@DraftStatus("Saved", true)
+	@BuilderAddItemForms(outfitID, true)
 }
 
 templ draftOutfitCard(outfit service.Outfit) {
@@ -155,4 +158,83 @@ templ outfitTab(href, label string, active bool) {
 			templ.KV("bg-card text-muted hover:text-text", !active),
 		}
 	>{ label }</a>
+}
+
+templ builderAddItem(outfitID string) {
+	<div x-data="{ addOpen: false, addTab: 'link' }" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<button
+			type="button"
+			@click="addOpen = !addOpen"
+			:aria-expanded="addOpen.toString()"
+			aria-expanded="false"
+			aria-controls="builder-add-item-panel"
+			class="text-text flex w-full cursor-pointer items-center justify-between gap-2 text-sm font-semibold"
+		>
+			<span>+ Add missing item</span>
+			<span aria-hidden="true" class="text-muted text-xs" x-text="addOpen ? '▴' : '▾'">▾</span>
+		</button>
+		<div id="builder-add-item-panel" x-show="addOpen" x-cloak class="mt-3 flex flex-col gap-3">
+			<div class="bg-surface border-border inline-flex self-start rounded-full border-2 p-0.5 text-xs font-semibold" role="group" aria-label="Add item from">
+				<button type="button" @click="addTab = 'link'" :aria-pressed="(addTab === 'link').toString()" class="text-muted aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">Paste link</button>
+				<button type="button" @click="addTab = 'photo'" :aria-pressed="(addTab === 'photo').toString()" class="text-muted aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">Upload photo</button>
+			</div>
+			@BuilderAddItemForms(outfitID, false)
+		</div>
+		<ul id="builder-pending-items" aria-live="polite" aria-label="Items being added" class="mt-3 flex flex-col gap-1.5 empty:hidden"></ul>
+	</div>
+}
+
+templ BuilderAddItemForms(outfitID string, oob bool) {
+	<div
+		id="builder-add-item-forms"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		if outfitID == "" {
+			<p class="text-muted text-xs">Pick an item first so we can save your draft, then add anything that's missing.</p>
+		} else {
+			<div x-show="addTab === 'link'" x-cloak class="flex gap-2">
+				<input
+					type="url"
+					id="builder-add-link-url"
+					name="url"
+					x-ref="addLink"
+					placeholder="https://shop.example/product"
+					aria-label="Product link"
+					autocomplete="off"
+					@keydown.enter.prevent="$refs.addLinkButton.click()"
+					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+				/>
+				<button
+					type="button"
+					x-ref="addLinkButton"
+					hx-post={ fmt.Sprintf("/outfits/%s/add-item/link", outfitID) }
+					hx-params="url"
+					hx-target="#builder-pending-items"
+					hx-swap="beforeend"
+					hx-disabled-elt="this"
+					@htmx:after-request="if ($event.detail.successful) $refs.addLink.value = ''"
+					class="text-ink bg-primary border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold"
+				>Add</button>
+			</div>
+			<label x-show="addTab === 'photo'" x-cloak class="border-border bg-surface text-text hover:bg-card flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-4 text-sm font-semibold">
+				<span aria-hidden="true">📷</span>
+				Choose a photo
+				<input
+					type="file"
+					name="image"
+					accept="image/jpeg,image/png,image/webp"
+					hx-post={ fmt.Sprintf("/outfits/%s/add-item/photo", outfitID) }
+					hx-trigger="change"
+					hx-encoding="multipart/form-data"
+					hx-params="image"
+					hx-target="#builder-pending-items"
+					hx-swap="beforeend"
+					@htmx:after-request="$el.value = ''"
+					class="sr-only"
+				/>
+			</label>
+		}
+	</div>
 }

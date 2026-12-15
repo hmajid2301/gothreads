@@ -120,6 +120,9 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 						</details>
 					}
 				</div>
+				if input.mode() != builderModeEdit {
+					@builderAddItem(input.outfitID())
+				}
 				<div id="ai-spinner" class="hidden"></div>
 				<div id="rating-spinner" class="hidden"></div>
 				<div id="rating-result" class="empty:hidden"></div>
@@ -257,6 +260,9 @@ templ builderFlatLay(slots builderSlotRows) {
 				</div>
 			}
 		}
+		for _, c := range slots.Hidden {
+			@lateBuilderSlot(c)
+		}
 		if slots.Outdoor {
 			<div class="border-border-soft flex basis-full items-center justify-center gap-3 border-t-2 border-dashed pt-3" data-side="Outdoor layer">
 				<p class="text-muted text-2xs font-semibold tracking-wider uppercase">Outdoor layer</p>
@@ -264,6 +270,27 @@ templ builderFlatLay(slots builderSlotRows) {
 			</div>
 		}
 		<p x-show="overLay" x-cloak class="text-ink bg-primary border-border pointer-events-none absolute bottom-2 rounded-full border-2 px-3 py-0.5 text-xs font-semibold">Drop to add</p>
+	</div>
+}
+
+templ lateBuilderSlot(category string) {
+	<div x-data={ fmt.Sprintf("{ slot: '%s' }", category) } x-show="inCat(slot).length" x-cloak class="flex items-center justify-center gap-1 pt-1" data-late={ hiddenSlotLabel(category) }>
+		<template x-for="(item, k) in inCat(slot)" :key="'late-' + item.id">
+			<div class="group relative shrink-0" :class="k % 2 ? 'rotate-2' : '-rotate-2'">
+				<template x-if="item.imageUrl">
+					<img :src="item.imageUrl" :alt="item.name" :title="item.name" :class="tileClass(slot)" class="border-border bg-card rounded-xl border-2 object-cover shadow-sm dark:brightness-90"/>
+				</template>
+				<template x-if="!item.imageUrl">
+					<div role="img" :aria-label="item.name" :class="tileClass(slot)" :title="item.name" class="border-border bg-card flex items-center justify-center rounded-xl border-2 text-2xl shadow-sm">🛍️</div>
+				</template>
+				<button
+					type="button"
+					@click="removeItem(item.id)"
+					:aria-label="'Remove ' + item.name"
+					class="bg-card border-border text-text absolute -top-2 -right-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 text-xs opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+				>✕</button>
+			</div>
+		</template>
 	</div>
 }
 

@@ -116,7 +116,7 @@ func mainLogic() error {
 			Care:     aiClient,
 		},
 		Jobs: itemJobEnqueuer,
-	})
+	}).WithOutfits(store.NewOutfitItemAppender(queries))
 	productPageClient := productpage.NewClient(productpage.NewClientInput{
 		Timeout:      conf.ProductPage.Timeout,
 		AllowPrivate: conf.ProductPage.AllowPrivate,
@@ -214,9 +214,10 @@ func mainLogic() error {
 		Wishlist: handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
 			Logger: logger, Store: wishlistStore, Prices: wishlistService, Validate: httptransport.NewRequestValidator(),
 		}),
-		Trip:   handlers.NewTripHandler(logger, tripService, outfitService),
-		Outfit: handlers.NewOutfitHandler(logger, outfitService).WithPrefs(settingsService),
-		Wear:   handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
+		Trip: handlers.NewTripHandler(logger, tripService, outfitService),
+		Outfit: handlers.NewOutfitHandler(logger, outfitService).WithPrefs(settingsService).
+			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}),
+		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:   logger,
 			Calendar: service.NewCalendarService(wearStore).WithPhotoStorage(s3Client),

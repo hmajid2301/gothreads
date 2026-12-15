@@ -48,6 +48,7 @@ type ItemUpload struct {
 type ItemUploadStore interface {
 	jobLifecycleStore
 	GetJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
+	GetItemJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
 	UpdateJobPayload(ctx context.Context, jobID uuid.UUID, payload []byte) error
 	ListRecentJobsByKinds(ctx context.Context, userID uuid.UUID, kinds []string, limit int32) ([]JobSnapshot, error)
 }
@@ -60,6 +61,7 @@ type UploadFileInput struct {
 type UploadAndAnalyzeManyInput struct {
 	Files          []UploadFileInput
 	KeepBackground bool
+	OutfitID       *uuid.UUID
 }
 
 type UploadAndAnalyzeManyResult struct {
@@ -72,11 +74,24 @@ func (s *ItemService) UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID
 		return UploadAndAnalyzeManyResult{}, fmt.Errorf("failed to validate upload batch: at least one file is required")
 	}
 
+	if input.OutfitID != nil {
+		if s.outfits == nil {
+			return UploadAndAnalyzeManyResult{}, ErrOutfitNotFound
+		}
+		exists, err := s.outfits.OutfitExists(ctx, *input.OutfitID)
+		if err != nil {
+			return UploadAndAnalyzeManyResult{}, fmt.Errorf("failed to check upload outfit %s: %w", input.OutfitID, err)
+		}
+		if !exists {
+			return UploadAndAnalyzeManyResult{}, ErrOutfitNotFound
+		}
+	}
+
 	batchID := uuid.Must(uuid.NewV7())
 	uploads := make([]ItemUpload, 0, len(input.Files))
 	for _, file := range input.Files {
 		upload, err := s.queueAnalyzeUpload(ctx, queueAnalyzeUploadInput{
-			UserID: userID, BatchID: batchID, File: file, KeepBackground: input.KeepBackground,
+			UserID: userID, BatchID: batchID, File: file, KeepBackground: input.KeepBackground, OutfitID: input.OutfitID,
 		})
 		if err != nil {
 			return UploadAndAnalyzeManyResult{}, err
@@ -105,11 +120,23 @@ func (s *ItemService) ListRecentItemUploads(ctx context.Context, userID uuid.UUI
 	return uploads, nil
 }
 
+func (s *ItemService) GetItemUpload(ctx context.Context, userID, jobID uuid.UUID) (ItemUpload, error) {
+	row, err := s.uploads.GetItemJob(ctx, userID, jobID)
+	if err != nil {
+		return ItemUpload{}, fmt.Errorf("failed to get item upload %s: %w", jobID, err)
+	}
+	if row.Kind != ItemAnalyzeUploadJobKind && row.Kind != ItemImportLinkJobKind {
+		return ItemUpload{}, fmt.Errorf("failed to find item upload %s: %w", jobID, ErrNotFound)
+	}
+	return itemUploadFromSnapshot(row), nil
+}
+
 type queueAnalyzeUploadInput struct {
 	UserID         uuid.UUID
 	BatchID        uuid.UUID
 	File           UploadFileInput
 	KeepBackground bool
+	OutfitID       *uuid.UUID
 }
 
 func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyzeUploadInput) (ItemUpload, error) {
@@ -119,6 +146,7 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 		SourceFilename:    file.Filename,
 		SourceImageKey:    "",
 		SourceContentType: "",
+		OutfitID:          outfitIDString(input.OutfitID),
 	})
 	if err != nil {
 		return ItemUpload{}, err
@@ -144,6 +172,7 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 		SourceContentType: media.ContentType,
 		SourceFilename:    file.Filename,
 		KeepBackground:    input.KeepBackground,
+		OutfitID:          input.OutfitID,
 	})
 	if err != nil {
 		_ = s.photos.DeleteImage(ctx, sourceImageKey)
@@ -160,6 +189,7 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 		SourceFilename:    file.Filename,
 		SourceImageKey:    sourceImageKey,
 		SourceContentType: media.ContentType,
+		OutfitID:          outfitIDString(input.OutfitID),
 	})
 	if err != nil {
 		return ItemUpload{}, err
@@ -207,6 +237,9 @@ func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 		}
 		upload.BatchID = parseUUIDOrNil(p.BatchID)
 		upload.SourceFilename = firstNonEmpty(p.SourceFilename, row.Label)
+		if id, err := parseOptionalUUID(p.OutfitID); err == nil {
+			upload.OutfitID = id
+		}
 	}
 
 	if row.HasResource {

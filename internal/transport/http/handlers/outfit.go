@@ -53,6 +53,7 @@ type OutfitHandler struct {
 	logger   *slog.Logger
 	service  OutfitService
 	prefs    BuilderPrefs
+	sources  BuilderItemSources
 	validate *validator.Validate
 }
 

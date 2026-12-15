@@ -72,6 +72,12 @@ type ItemService struct {
 	matcher  StyleMatcher
 	care     CareAdvisor
 	jobs     ItemJobDispatcher
+	outfits  OutfitItemAppender
+}
+
+func (s *ItemService) WithOutfits(outfits OutfitItemAppender) *ItemService {
+	s.outfits = outfits
+	return s
 }
 
 type ItemImagePipeline struct {

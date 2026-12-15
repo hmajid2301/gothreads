@@ -101,6 +101,10 @@ func (h *ItemHandler) ListUploads(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ItemHandler) readImageFiles(w http.ResponseWriter, r *http.Request) ([]service.UploadFileInput, error) {
+	return readImageFiles(w, r)
+}
+
+func readImageFiles(w http.ResponseWriter, r *http.Request) ([]service.UploadFileInput, error) {
 	if err := parseMultipartForm(r); err != nil {
 		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
 		return nil, err

@@ -1,0 +1,65 @@
+package components
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
+
+templ BuilderPendingItem(outfitID string, upload service.ItemUpload) {
+	switch  {
+		case upload.Status == service.ItemUploadStatusCompleted && upload.CreatedItem != nil:
+			<li
+				id={ builderPendingID(upload) }
+				data-id={ upload.CreatedItem.ID.String() }
+				data-name={ upload.CreatedItem.Name }
+				data-category={ upload.CreatedItem.Category }
+				data-image-url={ Thumb(upload.CreatedItem.ImageURL) }
+				data-layer={ fmt.Sprint(service.FlatLayLayer(service.Item{Category: upload.CreatedItem.Category})) }
+				data-outdoor="false"
+				x-init="if (!isSelected($el.dataset.id)) toggleItem($el.dataset); donePending($el.id); $nextTick(() => $el.remove())"
+				class="hidden"
+			></li>
+		case upload.Status == service.ItemUploadStatusFailed:
+			<li id={ builderPendingID(upload) } x-init="donePending($el.id)" class="border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-2">
+				<span class="bg-accent text-ink border-border flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2" aria-hidden="true">⚠️</span>
+				<div class="min-w-0 flex-1">
+					<p class="text-text truncate text-sm font-medium">{ uploadTitle(upload) }</p>
+					<p class="text-error truncate text-xs">{ firstNonEmptyString(upload.ErrorMessage, "Couldn't add that item") }</p>
+				</div>
+				<button type="button" @click="$el.closest('li').remove()" aria-label="Dismiss" class="text-muted hover:text-text flex h-6 w-6 cursor-pointer items-center justify-center rounded-md">✕</button>
+			</li>
+		default:
+			<li
+				id={ builderPendingID(upload) }
+				hx-get={ fmt.Sprintf("/outfits/%s/add-item/%s", outfitID, upload.ID.String()) }
+				hx-trigger="every 2s"
+				hx-target="this"
+				hx-swap="outerHTML"
+				aria-busy="true"
+				x-init="addPending($el.id)"
+				class="border-border bg-surface flex items-center gap-2 rounded-xl border-2 border-dashed p-2"
+			>
+				<span class="border-border bg-card flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2" aria-hidden="true">
+					<svg class="text-ink h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+				</span>
+				<div class="min-w-0 flex-1">
+					<p class="text-text truncate text-sm font-medium">{ uploadTitle(upload) }</p>
+					<p class="text-muted truncate text-xs">{ uploadDescription(upload) }</p>
+				</div>
+			</li>
+	}
+}
+
+func builderPendingID(upload service.ItemUpload) string {
+	return fmt.Sprintf("builder-pending-%s", upload.ID.String())
+}
+
+func firstNonEmptyString(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}

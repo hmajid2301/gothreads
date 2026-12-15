@@ -41,6 +41,8 @@ packages:
       ItemService:
       OutfitService:
       BuilderPrefs:
+      BuilderImporter:
+      BuilderUploader:
       WearService:
       CalendarService:
       CalendarForecaster:

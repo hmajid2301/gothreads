@@ -56,6 +56,80 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, erro
 	return i, err
 }
 
+const getItemJob = `-- name: GetItemJob :one
+SELECT
+    j.id,
+    j.user_id,
+    j.kind,
+    j.label,
+    j.status,
+    j.river_job_id,
+    j.payload,
+    j.result,
+    j.error_message,
+    j.resource_type,
+    j.resource_id,
+    j.created_at,
+    j.updated_at,
+    i.name AS item_name,
+    i.category AS item_category,
+    i.brand AS item_brand,
+    i.image_url AS item_image_url
+FROM jobs j
+LEFT JOIN items i ON i.id = j.resource_id
+WHERE j.id = $1 AND j.user_id = $2
+`
+
+type GetItemJobParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+type GetItemJobRow struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	Kind         string             `json:"kind"`
+	Label        string             `json:"label"`
+	Status       JobStatus          `json:"status"`
+	RiverJobID   *int64             `json:"river_job_id"`
+	Payload      []byte             `json:"payload"`
+	Result       []byte             `json:"result"`
+	ErrorMessage *string            `json:"error_message"`
+	ResourceType *string            `json:"resource_type"`
+	ResourceID   uuid.NullUUID      `json:"resource_id"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ItemName     *string            `json:"item_name"`
+	ItemCategory *string            `json:"item_category"`
+	ItemBrand    *string            `json:"item_brand"`
+	ItemImageUrl *string            `json:"item_image_url"`
+}
+
+func (q *Queries) GetItemJob(ctx context.Context, arg GetItemJobParams) (GetItemJobRow, error) {
+	row := q.db.QueryRow(ctx, getItemJob, arg.ID, arg.UserID)
+	var i GetItemJobRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Label,
+		&i.Status,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorMessage,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ItemName,
+		&i.ItemCategory,
+		&i.ItemBrand,
+		&i.ItemImageUrl,
+	)
+	return i, err
+}
+
 const getJob = `-- name: GetJob :one
 SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at FROM jobs WHERE id = $1 AND user_id = $2
 `

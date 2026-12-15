@@ -69,6 +69,7 @@ func TestE2ESharing_OutfitLinkIsReadOnly(t *testing.T) {
 		resp, err := viewer.Goto(fmt.Sprintf("%s/s/%s%s", webappURL, token, path))
 		require.NoError(t, err)
 		require.Equal(t, 404, resp.Status(), path)
+		require.NoError(t, expect.Locator(viewer.Locator("h1")).ToHaveText("This link isn't available"))
 	}
 
 	gotoAndWait(t, owner, fmt.Sprintf("%s/sharing", webappURL))

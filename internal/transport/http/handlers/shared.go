@@ -176,6 +176,10 @@ func (h *SharedHandler) ShowOutfit(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.SharedOutfitDetail(shareView(ctx), outfit)).ServeHTTP(w, r)
 }
 
+func (h *SharedHandler) NotFound(w http.ResponseWriter, r *http.Request) {
+	h.notFound(w, r)
+}
+
 func (h *SharedHandler) notFound(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotFound)
 	templ.Handler(pages.ShareNotFound()).ServeHTTP(w, r)

@@ -283,6 +283,33 @@ func TestUnitSharedHandler_ShowOutfit(t *testing.T) {
 	}
 }
 
+func TestUnitSharedHandler_NotFound(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		path string
+	}{
+		{name: "share root", path: "/s/tok"},
+		{name: "old wardrobe page", path: "/s/tok/wardrobe"},
+		{name: "old item page", path: "/s/tok/items/1"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, _, _ := setupSharedTest(t)
+			w := httptest.NewRecorder()
+			handler.NotFound(w, sharedRequest(t, tt.path))
+
+			assert.Equal(t, http.StatusNotFound, w.Code)
+			assert.Contains(t, w.Body.String(), "This link isn")
+			assert.NotContains(t, w.Body.String(), "/items/uploads")
+		})
+	}
+}
+
 func setupSharedTest(t *testing.T) (*handlers.SharedHandler, *mocks.MockShareResolver, *mocks.MockOutfitService) {
 	t.Helper()
 

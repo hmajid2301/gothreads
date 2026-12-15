@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -30,8 +31,8 @@ func TestUnitBuilderShowsUncategorisedSelectedItem(t *testing.T) {
 		items []service.Item
 		want  []string
 	}{
-		{name: "only uncategorised", items: []service.Item{noCategory}, want: []string{`data-side="Other"`, `slot: &#39;&#39;`}},
-		{name: "mixed", items: []service.Item{noCategory, {Name: "Tee", Category: "Tops"}}, want: []string{`data-side="Other"`, `data-row="Tops"`}},
+		{name: "only uncategorised", items: []service.Item{noCategory}, want: []string{`<section data-row=""`, `rowItems(&#39;&#39;)`, ">Other</h2>"}},
+		{name: "mixed", items: []service.Item{noCategory, {Name: "Tee", Category: "Tops"}}, want: []string{`<section data-row=""`, `<section data-row="Tops"`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -46,7 +47,9 @@ func TestUnitBuilderShowsUncategorisedSelectedItem(t *testing.T) {
 	}
 
 	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{{Name: "Tee", Category: "Tops"}}}))
-	assert.NotContains(t, html, `data-side="Other"`)
+	_, other, _ := strings.Cut(html, `<section data-row=""`)
+	other, _, _ = strings.Cut(other, ">")
+	assert.Contains(t, other, `x-show="rowItems(&#39;&#39;).length || open === &#39;&#39; || rowHasPending(&#39;&#39;)" x-cloak`)
 }
 
 func TestUnitDraftItemPages(t *testing.T) {

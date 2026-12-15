@@ -10,6 +10,7 @@ import (
 	"github.com/a-h/templ"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/views/components"
 )
 
@@ -23,11 +24,10 @@ type builderItem struct {
 }
 
 type OutfitBuilderInput struct {
-	Items           []service.Item
-	Outfit          *service.Outfit
-	Suggestions     []string
-	HideAccessories bool
-	Draft           bool
+	Items       []service.Item
+	Outfit      *service.Outfit
+	Suggestions []string
+	Draft       bool
 }
 
 func (in OutfitBuilderInput) mode() builderMode {
@@ -54,8 +54,6 @@ func draftOutfitName(outfit service.Outfit) string {
 	}
 	return outfit.Name
 }
-
-const outdoorFilter = "__outdoor"
 
 type builderMode int
 
@@ -220,104 +218,177 @@ func builderSearchText(item service.Item) string {
 	return strings.ToLower(strings.Join(parts, " "))
 }
 
-func builderCategories(items []service.Item) []string {
-	present := map[string]bool{}
-	for _, item := range items {
-		present[item.Category] = true
-	}
-	out := make([]string, 0, len(service.ItemCategories))
-	for _, c := range service.ItemCategories {
-		if present[c] {
-			out = append(out, c)
-		}
-	}
-	return out
+type builderRow struct {
+	Category      string
+	Label         string
+	Items         []service.Item
+	AlwaysVisible bool
 }
 
-type builderSlotRows struct {
-	Body    [][]string
-	Side    []string
-	Hidden  []string
-	Outdoor bool
+var (
+	builderRowOrder    = []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories", "", ai.OutdoorCategory}
+	builderAlwaysShown = []string{"Tops", "Bottoms", "Shoes"}
+)
+
+func builderRowKey(item service.Item) string {
+	switch {
+	case service.IsOutdoorLayer(item):
+		return ai.OutdoorCategory
+	case slices.Contains(service.ItemCategories, item.Category):
+		return item.Category
+	default:
+		return ""
+	}
 }
 
-func hiddenSlotLabel(category string) string {
-	if category == "" {
+func builderRowLabel(category string) string {
+	switch category {
+	case "":
 		return "Other"
+	case ai.OutdoorCategory:
+		return "Outdoor layer"
+	default:
+		return category
 	}
-	return category
 }
 
-func hasOutdoorLayer(items []service.Item) bool {
-	return slices.ContainsFunc(items, service.IsOutdoorLayer)
-}
-
-func hasCategory(items []service.Item, category string) bool {
-	return slices.ContainsFunc(items, func(item service.Item) bool { return item.Category == category })
-}
-
-var builderBodyRows = [][]string{{"Outerwear", "Tops", "Dresses"}, {"Bottoms"}, {"Shoes"}}
-
-func builderSlots(items []service.Item, outfit *service.Outfit) builderSlotRows {
-	present := map[string]bool{}
+func builderRows(items []service.Item, outfit *service.Outfit) []builderRow {
+	byRow := map[string][]service.Item{}
 	for _, item := range items {
-		present[item.Category] = true
+		key := builderRowKey(item)
+		byRow[key] = append(byRow[key], item)
 	}
-	var rows builderSlotRows
-	rows.Outdoor = hasOutdoorLayer(items) || outfit != nil && hasOutdoorLayer(outfit.Items)
-	for _, row := range builderBodyRows {
-		var kept []string
-		for _, c := range row {
-			if present[c] {
-				kept = append(kept, c)
-			}
-		}
-		if len(kept) > 0 {
-			rows.Body = append(rows.Body, kept)
+	picked := map[string]bool{}
+	if outfit != nil {
+		for _, item := range outfit.Items {
+			picked[builderRowKey(item)] = true
 		}
 	}
-	if present["Accessories"] {
-		rows.Side = append(rows.Side, "Accessories")
-	}
-	if present[""] {
-		rows.Side = append(rows.Side, "")
-	}
-	for _, c := range append(slices.Clone(service.ItemCategories), "") {
-		if !present[c] {
-			rows.Hidden = append(rows.Hidden, c)
-		}
+	rows := make([]builderRow, 0, len(builderRowOrder))
+	for _, c := range builderRowOrder {
+		rows = append(rows, builderRow{
+			Category:      c,
+			Label:         builderRowLabel(c),
+			Items:         byRow[c],
+			AlwaysVisible: len(byRow[c]) > 0 || picked[c] || slices.Contains(builderAlwaysShown, c),
+		})
 	}
 	return rows
 }
 
-const builderState = `selectedItems: [], pendingAdds: [], addPending(id) { if (!this.pendingAdds.includes(id)) this.pendingAdds.push(id) }, donePending(id) { this.pendingAdds = this.pendingAdds.filter(x => x !== id) }, aiLoading: false, aiNote: '', ratingLoading: false, ratingNote: '', aiTimers: {}, undo: null, ratingKey: '', ratedKey: '', naming: false, itemsKey() { return this.selectedItems.map(i => i.id).sort().join() }, startAI(flag, note) { this[flag] = true; this[note] = ''; clearTimeout(this.aiTimers[flag]); clearTimeout(this.aiTimers[note]); this.aiTimers[flag] = setTimeout(() => { if (this[flag]) this[note] = 'Still working, this can take up to a minute…' }, 15000); this.aiTimers[note] = setTimeout(() => { if (this[flag]) { this[flag] = false; this[note] = 'That took too long. Try again.'; if (flag === 'aiLoading') this.undo = null } }, 90000) }, stopAI(flag, note, message = '') { this[flag] = false; this[note] = message; clearTimeout(this.aiTimers[flag]); clearTimeout(this.aiTimers[note]) }, startSuggest() { const f = this.$root.elements; this.undo = { items: this.selectedItems.map(i => ({ ...i })), name: f.namedItem('name')?.value ?? '', description: f.namedItem('description')?.value ?? '', nameEdited: this.nameEdited }; this.startAI('aiLoading', 'aiNote') }, undoSuggestion() { if (!this.undo) return; const f = this.$root.elements; this.setSelectedItems(this.undo.items, true); this.nameEdited = this.undo.nameEdited; if (f.namedItem('name')) f.namedItem('name').value = this.undo.name; if (f.namedItem('description')) f.namedItem('description').value = this.undo.description; this.undo = null }, startRate() { this.ratingKey = this.itemsKey(); this.startAI('ratingLoading', 'ratingNote') }, ratingArrived(el) { this.stopAI('ratingLoading', 'ratingNote'); this.ratedKey = this.ratingKey; setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }, dragIndex: null, dragItem: null, overLay: false, view: 'lay', query: '', category: '', matches(el) { const q = this.query.trim().toLowerCase(); if (q !== '') return q.split(/\s+/).every(t => el.dataset.search.includes(t)); if (this.category === '__outdoor') return el.dataset.outdoor === 'true'; if (this.category === '') return el.dataset.outdoor !== 'true' && !(this.hideAccessories && el.dataset.category === 'Accessories'); return el.dataset.category === this.category }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, inCat(c) { return this.selectedItems.filter(i => c === '__outdoor' ? i.outdoor : i.category === c && !i.outdoor) }, tileClass(c) { return { Outerwear: 'size-tile-xl', __outdoor: 'size-tile-lg', Tops: 'size-tile-lg', Dresses: 'size-tile-lg', Bottoms: 'size-tile-lg', Shoes: 'size-tile-md' }[c] || 'size-tile-sm' }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer, outdoor }) { if (this.isSelected(id)) return this.removeItem(id); const item = { id, name, category, imageUrl, layer: Number(layer ?? 99), outdoor: outdoor === true || outdoor === 'true' }; const at = this.selectedItems.findIndex(i => (i.layer ?? 99) > item.layer); at === -1 ? this.selectedItems.push(item) : this.selectedItems.splice(at, 0, item) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items, keepOrder = false) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99), outdoor: i.outdoor === true })); if (!keepOrder) this.sortByLayer() }, pick(c) { this.category = c; this.$nextTick(() => this.$refs.wardrobe.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) }, dropOnLay() { if (this.dragItem && !this.isSelected(this.dragItem.id)) this.toggleItem(this.dragItem); this.dragItem = null; this.overLay = false }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null }`
+func builderChooseLabel(row builderRow) string {
+	return fmt.Sprintf("+ Choose %s", strings.ToLower(row.Label))
+}
+
+func builderRowToggleText(row builderRow) string {
+	return fmt.Sprintf("open === '%s' ? 'Close' : (rowItems('%s').length ? '+ Add another' : %s)", row.Category, row.Category, jsString(builderChooseLabel(row)))
+}
+
+func builderEyebrow(mode builderMode) string {
+	switch mode {
+	case builderModeDraft:
+		return "Draft outfit"
+	case builderModeEdit:
+		return "Editing outfit"
+	default:
+		return "New outfit"
+	}
+}
+
+const builderState = `selectedItems: [], pendingAdds: [], pendingCats: {}, addPending(id, cat) { if (cat !== undefined && !(id in this.pendingCats)) this.pendingCats[id] = cat; if (!this.pendingAdds.includes(id)) this.pendingAdds.push(id) }, donePending(id) { this.pendingAdds = this.pendingAdds.filter(x => x !== id) }, forgetPending(id) { delete this.pendingCats[id] }, pendingIn(c) { return this.pendingAdds.some(id => this.pendingCats[id] === c) }, rowHasPending(c) { return Object.values(this.pendingCats).includes(c) }, addOpen: false, addCat: '', addTab: 'link', addFile: '', startAdd(c) { this.addCat = c === '__outdoor' ? 'Outerwear' : c; this.addOpen = true; this.open = '' }, firstEmptyRow() { return ['Tops', 'Bottoms', 'Shoes'].find(c => !this.rowItems(c).length) ?? 'Accessories' }, justAdded: [], reviewUrls: {}, savedIds: [], addJustAdded(d) { if (!this.isSelected(d.id)) this.toggleItem(d); if (!this.savedIds.includes(d.id)) this.savedIds.push(d.id); if (!this.justAdded.includes(d.id)) this.justAdded.push(d.id); this.reviewUrls[d.id] = d.reviewUrl }, leaveTo: '', aiAdded: 0, applySuggestion(items) { const before = new Set((this.undo?.items ?? []).map(i => i.id)); this.setSelectedItems(items.map(i => ({ ...i, ai: !before.has(i.id) && !!i.reason }))); this.aiAdded = this.selectedItems.filter(i => !before.has(i.id)).length; if (before.size && this.aiAdded === 0) { this.undo = null; this.aiNote = 'Your outfit already looks complete' } }, aiLoading: false, aiNote: '', ratingLoading: false, ratingNote: '', aiTimers: {}, undo: null, ratingKey: '', ratedKey: '', naming: false, itemsKey() { return this.selectedItems.map(i => i.id).sort().join() }, startAI(flag, note) { this[flag] = true; this[note] = ''; clearTimeout(this.aiTimers[flag]); clearTimeout(this.aiTimers[note]); this.aiTimers[flag] = setTimeout(() => { if (this[flag]) this[note] = 'Still working, this can take up to a minute…' }, 15000); this.aiTimers[note] = setTimeout(() => { if (this[flag]) { this[flag] = false; this[note] = 'That took too long. Try again.'; if (flag === 'aiLoading') this.undo = null } }, 90000) }, stopAI(flag, note, message = '') { this[flag] = false; this[note] = message; clearTimeout(this.aiTimers[flag]); clearTimeout(this.aiTimers[note]) }, startSuggest() { const f = this.$root.elements; this.undo = { items: this.selectedItems.map(i => ({ ...i })), name: f.namedItem('name')?.value ?? '', description: f.namedItem('description')?.value ?? '', nameEdited: this.nameEdited }; this.startAI('aiLoading', 'aiNote') }, undoSuggestion() { if (!this.undo) return; const f = this.$root.elements; this.setSelectedItems(this.undo.items); this.nameEdited = this.undo.nameEdited; if (f.namedItem('name')) f.namedItem('name').value = this.undo.name; if (f.namedItem('description')) f.namedItem('description').value = this.undo.description; this.undo = null }, startRate() { this.ratingKey = this.itemsKey(); this.startAI('ratingLoading', 'ratingNote') }, ratingArrived(el) { this.stopAI('ratingLoading', 'ratingNote'); this.ratedKey = this.ratingKey; setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }, open: '', initialKey: '', stateKey() { const f = this.$root.elements; return JSON.stringify([this.tags, f.namedItem('name')?.value ?? '', f.namedItem('description')?.value ?? '', [...f].filter(e => e.name === 'seasons' && e.checked).map(e => e.value)]) }, get dirty() { return this.initialKey !== '' && (this.stateKey() !== this.initialKey || this.itemsKey() !== [...this.savedIds].sort().join()) }, matches(el, q) { const t = q.trim().toLowerCase(); return t === '' || t.split(/\s+/).every(w => el.dataset.search.includes(w)) }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, rowOf(i) { if (i.outdoor) return '__outdoor'; return i.category !== '__outdoor' && this.rowOrder.includes(i.category) ? i.category : '' }, rowItems(c) { return this.selectedItems.filter(i => this.rowOf(i) === c) }, sortByRow() { const r = i => this.rowOrder.indexOf(this.rowOf(i)); this.selectedItems = [...this.selectedItems].sort((a, b) => r(a) - r(b)) }, openRow(c) { this.open = c; this.$nextTick(() => this.$refs['row-' + c]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) }, toggleRow(c) { this.open === c ? this.open = '' : this.openRow(c) }, toggleItem({ id, name, category, imageUrl, layer, outdoor }) { if (this.isSelected(id)) return this.removeItem(id); this.selectedItems.push({ id, name, category, imageUrl, layer: Number(layer ?? 99), outdoor: outdoor === true || outdoor === 'true' }); this.sortByRow() }, pickItem(data) { const adding = !this.isSelected(data.id); this.toggleItem(data); if (adding) this.open = '' }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, swap(id) { const item = this.selectedItems.find(i => i.id === id); if (!item) return; this.removeItem(id); this.openRow(this.rowOf(item)) }, setSelectedItems(items) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99), outdoor: i.outdoor === true, ai: i.ai === true })); this.sortByRow() }`
 
 const builderTags = `tags: %s, tagDraft: '', tagError: '', addTag(raw) { const t = String(raw ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean).join(' '); this.tagDraft = ''; if (t === '' || this.tags.includes(t)) return; if ([...t].length > %d) { this.tagError = 'Tags can be at most %d characters'; return } if (this.tags.length >= %d) { this.tagError = 'At most %d tags'; return } this.tagError = ''; this.tags.push(t) }, removeTag(t) { this.tags = this.tags.filter(x => x !== t); this.tagError = '' }`
 
 const builderNaming = `nameEdited: %t, defaultName() { const order = %s; const rank = c => { const i = order.indexOf(c); return i < 0 ? order.length : i }; const core = this.selectedItems.filter(i => !i.outdoor); return [...(core.length ? core : this.selectedItems)].sort((a, b) => rank(a.category) - rank(b.category)).slice(0, 2).map(i => i.name).join(' + ') }`
 
-func builderXData(outfit *service.Outfit, hideAccessories bool) string {
+func builderXData(outfit *service.Outfit) string {
 	order, _ := json.Marshal(service.NameCategoryOrder)
+	rowOrder, _ := json.Marshal(builderRowOrder)
 	tags := []string{}
 	if outfit != nil && outfit.Tags != nil {
 		tags = outfit.Tags
 	}
 	tagsJSON, _ := json.Marshal(tags)
-	return fmt.Sprintf("{ hideAccessories: %t, %s, %s, %s }",
-		hideAccessories,
+	labels := map[string]string{}
+	pendingIDs := map[string]string{}
+	for _, c := range builderRowOrder {
+		labels[c] = builderRowLabel(c)
+		pendingIDs[c] = builderPickedListID(c)
+	}
+	labelsJSON, _ := json.Marshal(labels)
+	pendingJSON, _ := json.Marshal(pendingIDs)
+	return fmt.Sprintf("{ rowOrder: %s, rowLabels: %s, pickedIds: %s, %s, %s, %s }",
+		rowOrder,
+		labelsJSON,
+		pendingJSON,
 		builderState,
 		fmt.Sprintf(builderTags, tagsJSON, service.MaxTagLen, service.MaxTagLen, service.MaxTags, service.MaxTags),
 		fmt.Sprintf(builderNaming, outfit != nil, order),
 	)
 }
 
+const builderSnapshot = "$nextTick(() => { initialKey = stateKey(); savedIds = selectedItems.map(i => i.id) })"
+
+func builderEditInit() string {
+	return "setSelectedItems(JSON.parse($el.dataset.selected)); " + builderSnapshot
+}
+
 func builderDraftInit(existing bool) string {
-	watch := "$nextTick(() => { $watch('selectedItems', () => $dispatch('draft-change')); $watch('tags', () => $dispatch('draft-change')); $watch('pendingAdds', () => $dispatch('draft-change')) })"
+	watch := "$nextTick(() => { $watch('selectedItems', () => $dispatch('draft-change')); $watch('tags', () => $dispatch('draft-change')); $watch('pendingAdds', () => $dispatch('draft-change')) }); " + builderSnapshot
 	if existing {
-		return "setSelectedItems(JSON.parse($el.dataset.selected), true); " + watch
+		return "setSelectedItems(JSON.parse($el.dataset.selected)); " + watch
 	}
 	return watch
 }
+
+var builderTileSizes = map[string]string{
+	"Outerwear":        "size-tile-xl",
+	"Tops":             "size-tile-lg",
+	"Dresses":          "size-tile-lg",
+	"Bottoms":          "size-tile-lg",
+	ai.OutdoorCategory: "size-tile-lg",
+	"Shoes":            "size-tile-md",
+}
+
+func builderTileSize(category string) string {
+	if size, ok := builderTileSizes[category]; ok {
+		return size
+	}
+	return "size-tile-sm"
+}
+
+func builderRowCall(fn, category string) string {
+	return fmt.Sprintf("%s('%s')", fn, category)
+}
+
+func builderRowID(category string) string {
+	if category == "" {
+		return "builder-row-other"
+	}
+	return fmt.Sprintf("builder-row-%s", strings.Trim(strings.ToLower(category), "_"))
+}
+
+func builderPickedListID(category string) string {
+	return fmt.Sprintf("%s-picked", builderRowID(category))
+}
+
+func builderRowVisible(category string) string {
+	return fmt.Sprintf("rowItems('%s').length || open === '%s' || rowHasPending('%s')", category, category, category)
+}
+
+func builderSuggestVals(category string) string {
+	b, _ := json.Marshal(map[string]string{"category": category})
+	return string(b)
+}
+
+const (
+	builderSuggestInclude = "[name='tags'], #selected-items-list input[name='keep_item_ids']"
+	builderSuggestRecover = "if (!$event.detail.successful) { stopAI('aiLoading', 'aiNote'); undo = null }"
+)
+
+const builderAddButtonClass = "text-ink bg-primary border-border rounded-btn shadow-btn mt-4 w-full cursor-pointer border-3 py-2 font-bold disabled:cursor-not-allowed disabled:opacity-50"
+
+var builderAddChoices = []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories", ""}
 
 func jsString(s string) string {
 	b, _ := json.Marshal(s)

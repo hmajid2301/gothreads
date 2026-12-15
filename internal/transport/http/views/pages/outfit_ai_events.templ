@@ -30,7 +30,7 @@ func mustJSON(v any) string {
 templ OutfitAISuggestAppliedEvent(items []service.Item, name string, description string, reasons map[string]string) {
 	<div
 		class="hidden"
-		x-init={ fmt.Sprintf("stopAI('aiLoading', 'aiNote'); setSelectedItems(%s)", mustJSON(toSelectedItems(items, reasons))) }
+		x-init={ fmt.Sprintf("stopAI('aiLoading', 'aiNote'); applySuggestion(%s)", mustJSON(toSelectedItems(items, reasons))) }
 	></div>
 	@OutfitNameInput(name, true)
 	@OutfitDescriptionInput(description, true)

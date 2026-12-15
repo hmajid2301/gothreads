@@ -2,6 +2,7 @@ package components
 
 import (
 	"fmt"
+	"net/url"
 
 	"gothreads/internal/service"
 )
@@ -17,11 +18,12 @@ templ BuilderPendingItem(outfitID string, upload service.ItemUpload) {
 				data-image-url={ Thumb(upload.CreatedItem.ImageURL) }
 				data-layer={ fmt.Sprint(service.FlatLayLayer(service.Item{Category: upload.CreatedItem.Category})) }
 				data-outdoor="false"
-				x-init="if (!isSelected($el.dataset.id)) toggleItem($el.dataset); donePending($el.id); $nextTick(() => $el.remove())"
+				data-review-url={ builderReviewURL(outfitID, upload.CreatedItem.ID.String()) }
+				x-init="addJustAdded($el.dataset); donePending($el.id); forgetPending($el.id); $nextTick(() => $el.remove())"
 				class="hidden"
 			></li>
 		case upload.Status == service.ItemUploadStatusFailed:
-			<li id={ builderPendingID(upload) } x-init="donePending($el.id)" class="border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-2">
+			<li id={ builderPendingID(upload) } x-init="donePending($el.id); forgetPending($el.id)" class="border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-2">
 				<span class="bg-accent text-ink border-border flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2" aria-hidden="true">⚠️</span>
 				<div class="min-w-0 flex-1">
 					<p class="text-text truncate text-sm font-medium">{ uploadTitle(upload) }</p>
@@ -37,7 +39,7 @@ templ BuilderPendingItem(outfitID string, upload service.ItemUpload) {
 				hx-target="this"
 				hx-swap="outerHTML"
 				aria-busy="true"
-				x-init="addPending($el.id)"
+				x-init="addPending($el.id, addCat)"
 				class="border-border bg-surface flex items-center gap-2 rounded-xl border-2 border-dashed p-2"
 			>
 				<span class="border-border bg-card flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2" aria-hidden="true">
@@ -53,6 +55,10 @@ templ BuilderPendingItem(outfitID string, upload service.ItemUpload) {
 
 func builderPendingID(upload service.ItemUpload) string {
 	return fmt.Sprintf("builder-pending-%s", upload.ID.String())
+}
+
+func builderReviewURL(outfitID, itemID string) string {
+	return fmt.Sprintf("/items/%s/edit?return_to=%s", itemID, url.QueryEscape(fmt.Sprintf("/outfits/%s/edit", outfitID)))
 }
 
 func firstNonEmptyString(values ...string) string {

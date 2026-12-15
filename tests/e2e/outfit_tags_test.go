@@ -52,7 +52,6 @@ func TestE2EOutfits_TagFilter(t *testing.T) {
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*/edit", webappURL)))
 	waitForAlpine(t, page)
-	require.NoError(t, page.Locator("#outfit-details summary").Click())
 	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Remove tag date night"})).ToBeVisible())
 	removeRainy := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Remove tag rainy"})
 	require.NoError(t, expect.Locator(removeRainy).ToBeVisible())
@@ -67,8 +66,7 @@ func startOutfit(t *testing.T, page playwright.Page, name, itemName string) {
 	t.Helper()
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
-	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: itemName}).Click())
+	pickBuilderItem(t, page, "Tops", itemName)
 	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill(name))
 }
 

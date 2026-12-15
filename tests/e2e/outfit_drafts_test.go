@@ -25,8 +25,7 @@ func TestE2EOutfitDrafts_AutosaveAndPublish(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 	waitForAlpine(t, page)
 
-	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName}).Click())
+	pickBuilderItem(t, page, "Tops", teeName)
 	require.NoError(t, expect.Locator(page.Locator("#draft-status")).ToHaveText("Saved"))
 	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/outfits/[0-9a-f-]+/edit$`)))
 	editURL := page.URL()
@@ -35,8 +34,7 @@ func TestE2EOutfitDrafts_AutosaveAndPublish(t *testing.T) {
 	_, err := page.Reload()
 	require.NoError(t, err)
 	waitForAlpine(t, page)
-	wardrobe = page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, expect.Locator(wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName})).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, expect.Locator(builderPickerItem(page, "Tops", teeName)).ToHaveAttribute("aria-pressed", "true"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits?tab=drafts", webappURL))
 	draftLink := page.Locator(fmt.Sprintf("a[href='%s']", draftPath))
@@ -45,9 +43,7 @@ func TestE2EOutfitDrafts_AutosaveAndPublish(t *testing.T) {
 	require.NoError(t, page.WaitForURL(editURL))
 	waitForAlpine(t, page)
 
-	wardrobe = page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
-	require.NoError(t, page.Locator("#outfit-details summary").Click())
+	pickBuilderItem(t, page, "Bottoms", jeansName)
 	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill(outfitName))
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save Outfit"}).Click())
 
@@ -74,8 +70,7 @@ func TestE2EOutfitDrafts_FinishedOutfitDoesNotAutosave(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 	waitForAlpine(t, page)
-	wardrobe := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: teeName}).Click())
+	pickBuilderItem(t, page, "Tops", teeName)
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 
@@ -83,16 +78,14 @@ func TestE2EOutfitDrafts_FinishedOutfitDoesNotAutosave(t *testing.T) {
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+/edit$`)))
 	waitForAlpine(t, page)
 
-	wardrobe = page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName}).Click())
+	pickBuilderItem(t, page, "Bottoms", jeansName)
 	require.NoError(t, expect.Locator(page.Locator("#draft-autosave")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.Locator("#draft-status")).ToHaveCount(0))
 	_, err := page.Reload()
 	require.NoError(t, err)
 	waitForAlpine(t, page)
 
-	wardrobe = page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe items"})
-	require.NoError(t, expect.Locator(wardrobe.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: jeansName})).ToHaveAttribute("aria-pressed", "false"))
+	require.NoError(t, expect.Locator(builderPickerItem(page, "Bottoms", jeansName)).ToHaveAttribute("aria-pressed", "false"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits?tab=drafts", webappURL))
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText("No drafts"))

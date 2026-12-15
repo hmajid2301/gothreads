@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"slices"
 	"fmt"
 	"strings"
 	"testing"
@@ -182,6 +183,27 @@ func TestUnitOutfitBuilderAddMissingItem(t *testing.T) {
 	t.Parallel()
 
 	id := uuid.Must(uuid.NewV7())
+	forms := []string{
+		fmt.Sprintf(`hx-post="/outfits/%s/add-item/link"`, id),
+		fmt.Sprintf(`hx-post="/outfits/%s/add-item/photo"`, id),
+		`:hx-target="'#' + pickedIds[addCat]"`,
+		`hx-encoding="multipart/form-data"`,
+		`name="image"`,
+		`name="url"`,
+		"Add to outfit",
+	}
+	shared := []string{
+		"Missing something?",
+		"+ Add item",
+		"Add a missing item",
+		"Goes in",
+		"🔗 Shop link",
+		"📷 Photo",
+		`x-show="addOpen"`,
+		`@click="startAdd(&#39;Shoes&#39;)"`,
+		"New from link or photo",
+		`id="builder-row-shoes-picked"`,
+	}
 	tests := []struct {
 		name    string
 		input   pages.OutfitBuilderInput
@@ -189,36 +211,22 @@ func TestUnitOutfitBuilderAddMissingItem(t *testing.T) {
 		notWant []string
 	}{
 		{
-			name:  "new builder explains a draft is needed first",
-			input: pages.OutfitBuilderInput{},
-			want: []string{
-				"+ Add missing item",
-				`id="builder-add-item-panel" x-show="addOpen" x-cloak`,
-				"Paste link",
-				"Upload photo",
-				`id="builder-add-item-forms"`,
-				"Pick an item first",
-				`id="builder-pending-items"`,
-			},
-			notWant: []string{"/add-item/link"},
+			name:    "new builder explains a draft is needed first",
+			input:   pages.OutfitBuilderInput{},
+			want:    append([]string{`id="builder-add-item-forms"`, "Pick an item first"}, shared...),
+			notWant: []string{"/add-item/link", "Not in wardrobe?"},
 		},
 		{
-			name:  "draft builder posts link and photo to the outfit",
-			input: pages.OutfitBuilderInput{Outfit: &service.Outfit{ID: id}, Draft: true},
-			want: []string{
-				fmt.Sprintf(`hx-post="/outfits/%s/add-item/link"`, id),
-				fmt.Sprintf(`hx-post="/outfits/%s/add-item/photo"`, id),
-				`hx-target="#builder-pending-items"`,
-				`hx-encoding="multipart/form-data"`,
-				`name="image"`,
-				`name="url"`,
-			},
-			notWant: []string{"Pick an item first"},
+			name:    "draft builder posts link and photo to the outfit",
+			input:   pages.OutfitBuilderInput{Outfit: &service.Outfit{ID: id}, Draft: true},
+			want:    append(slices.Clone(forms), shared...),
+			notWant: []string{"Pick an item first", "Not in wardrobe?"},
 		},
 		{
-			name:    "finished outfit has no add-missing panel",
+			name:    "saved outfit can add missing items too",
 			input:   pages.OutfitBuilderInput{Outfit: &service.Outfit{ID: id}},
-			notWant: []string{"+ Add missing item", "/add-item/"},
+			want:    append(slices.Clone(forms), shared...),
+			notWant: []string{"Pick an item first", "Not in wardrobe?"},
 		},
 	}
 
@@ -233,9 +241,8 @@ func TestUnitOutfitBuilderAddMissingItem(t *testing.T) {
 			for _, w := range tt.notWant {
 				assert.NotContains(t, html, w)
 			}
-			_, panel, _ := strings.Cut(html, `id="builder-add-item-panel"`)
-			panel, _, _ = strings.Cut(panel, `id="builder-pending-items"`)
-			for _, tag := range strings.Split(panel, "<")[1:] {
+			assert.Equal(t, 1, strings.Count(html, "Missing something?"))
+			for _, tag := range strings.Split(html, "<")[1:] {
 				if strings.Contains(tag, "x-show=") {
 					assert.Contains(t, tag, "x-cloak", "x-show without x-cloak: <%s", tag[:min(len(tag), 120)])
 				}

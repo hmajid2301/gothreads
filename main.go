@@ -217,7 +217,7 @@ func mainLogic() error {
 			Logger: logger, Store: wishlistStore, Prices: wishlistService, Validate: httptransport.NewRequestValidator(),
 		}),
 		Trip: handlers.NewTripHandler(logger, tripService, outfitService),
-		Outfit: handlers.NewOutfitHandler(logger, outfitService).WithPrefs(settingsService).
+		Outfit: handlers.NewOutfitHandler(logger, outfitService).
 			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}),
 		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{

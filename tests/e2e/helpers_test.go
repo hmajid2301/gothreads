@@ -276,3 +276,21 @@ func setupBrowserWithLogin(t *testing.T, name, email string) playwright.Page {
 
 	return page
 }
+
+func builderRow(page playwright.Page, row string) playwright.Locator {
+	return page.Locator(fmt.Sprintf("section[data-row='%s']", row))
+}
+
+func builderPickerItem(page playwright.Page, row, name string) playwright.Locator {
+	return builderRow(page, row).Locator(fmt.Sprintf("[data-picker] button[data-name=%q]", name))
+}
+
+func pickBuilderItem(t *testing.T, page playwright.Page, row, name string) {
+	t.Helper()
+	section := builderRow(page, row)
+	if visible, err := section.Locator("[data-picker]").IsVisible(); err != nil || !visible {
+		require.NoError(t, section.Locator("button[aria-expanded]").Click())
+	}
+	// Users with fixed emails keep items from earlier runs, so names can repeat.
+	require.NoError(t, builderPickerItem(page, row, name).First().Click())
+}

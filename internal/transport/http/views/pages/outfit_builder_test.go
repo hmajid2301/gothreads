@@ -1,7 +1,9 @@
 package pages_test
 
 import (
+	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/a-h/templ"
@@ -118,7 +120,7 @@ func TestUnitOutfitBuilderTags(t *testing.T) {
 				`@keydown.enter.prevent="addTag(tagDraft)"`, `@keydown.comma.prevent="addTag(tagDraft)"`, `@blur="addTag(tagDraft)"`,
 				`maxlength="24"`, `type="hidden" name="tags" :value="t"`, `:aria-label="'Remove tag ' + t"`,
 				`@click="addTag(&#34;date night&#34;)"`, `x-show="!tags.includes(&#34;date night&#34;) &amp;&amp; tags.length &lt; 8"`,
-				`hx-include="[name='tags']"`, "tags: []", "tagDraft: &#39;&#39;",
+				`hx-include="[name=&#39;tags&#39;], #selected-items-list input[name=&#39;keep_item_ids&#39;]"`, "tags: []", "tagDraft: &#39;&#39;",
 			},
 			notWant: []string{`name="occasion"`, "Occasion"},
 		},
@@ -144,145 +146,136 @@ func TestUnitOutfitBuilderTags(t *testing.T) {
 	}
 }
 
-func TestUnitOutfitBuilderLayout(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		items   []service.Item
-		outfit  *service.Outfit
-		want    []string
-		notWant []string
-		match   []*regexp.Regexp
-	}{
-		{
-			name:  "wide wardrobe and sidebar grid",
-			items: builderItems("Tops", "Bottoms"),
-			want: []string{
-				`lg:grid-cols-builder`, `lg:grid-cols-tiles`, `x-ref="wardrobe"`,
-				`id="flatlay"`, `@drop.prevent="dropOnLay()"`,
-				`x-show="view === 'lay'"`,
-				`id="selected-items-list"`,
-			},
-			notWant: []string{`flatlay-canvas`, `lg:grid-cols-5`, `sm:grid-cols-4`},
-			match: []*regexp.Regexp{
-				regexp.MustCompile(`<ol id="selected-items-list"[^>]*x-show="view === 'order'"`),
-				regexp.MustCompile(`<button type="button" draggable="true" @dragstart="dragItem = \{ \.\.\.\$el\.dataset \}"[^>]*data-name="Tops item"`),
-			},
-		},
-		{
-			name:    "slots only for owned categories",
-			items:   builderItems("Tops", "Bottoms", "Accessories"),
-			want:    []string{`aria-label="Pick Tops"`, `aria-label="Pick Bottoms"`, `aria-label="Pick Accessories"`},
-			notWant: []string{`aria-label="Pick Shoes"`, `aria-label="Pick Outerwear"`, `aria-label="Pick Dresses"`},
-		},
-		{
-			name:    "dresses share the top row",
-			items:   builderItems("Dresses", "Tops", "Shoes"),
-			want:    []string{`data-row="Tops Dresses"`, `data-row="Shoes"`},
-			notWant: []string{`data-row="Tops"`, `data-row="Dresses"`},
-		},
-		{
-			name:    "accessories sit in the side column",
-			items:   builderItems("Accessories"),
-			want:    []string{`data-side="Accessories"`},
-			notWant: []string{`data-row=`},
-		},
-		{
-			name:  "new outfit opens details",
-			items: builderItems("Tops"),
-			match: []*regexp.Regexp{regexp.MustCompile(`<details id="outfit-details"[^>]*\bopen\b`)},
-		},
-		{
-			name:    "named outfit collapses details",
-			items:   builderItems("Tops"),
-			outfit:  &service.Outfit{Name: "Office Fit"},
-			want:    []string{`<details id="outfit-details"`, `Office Fit`},
-			notWant: []string{`<details id="outfit-details" open`},
-			match:   []*regexp.Regexp{regexp.MustCompile(`<details id="outfit-details" class="[^"]*">`)},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: tt.items, Outfit: tt.outfit}))
-			for _, s := range tt.want {
-				assert.Contains(t, html, s)
-			}
-			for _, s := range tt.notWant {
-				assert.NotContains(t, html, s)
-			}
-			for _, re := range tt.match {
-				assert.Regexp(t, re, html)
-			}
-		})
-	}
-}
-
-func TestUnitOutfitBuilderOutdoorLayers(t *testing.T) {
+func TestUnitOutfitBuilderRows(t *testing.T) {
 	t.Parallel()
 
 	yes := true
-	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Parka", Category: "Outerwear", OutdoorLayer: &yes}
+	parka := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Parka", Category: "Outerwear", OutdoorLayer: &yes}
 	scarf := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Scarf", Category: "Accessories", AccessoryType: "Scarf"}
 	watch := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Watch", Category: "Accessories", AccessoryType: "Watch"}
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}
+	dress := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Slip Dress", Category: "Dresses"}
+	loose := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Imported Tee"}
 
 	tests := []struct {
-		name    string
-		input   pages.OutfitBuilderInput
-		want    []string
-		notWant []string
-		match   []*regexp.Regexp
+		name     string
+		input    pages.OutfitBuilderInput
+		wantRows []string
+		want     []string
+		notWant  []string
+		onceIDs  []uuid.UUID
 	}{
 		{
-			name:  "tiles carry the effective outdoor value",
-			input: pages.OutfitBuilderInput{Items: []service.Item{coat, scarf, watch, tee}, HideAccessories: true},
-			match: []*regexp.Regexp{
-				regexp.MustCompile(`data-name="Parka"[^>]*data-outdoor="true"`),
-				regexp.MustCompile(`data-name="Scarf"[^>]*data-outdoor="true"`),
-				regexp.MustCompile(`data-name="Watch"[^>]*data-outdoor="false"`),
-			},
+			name:     "rows in fixed order",
+			input:    pages.OutfitBuilderInput{Items: builderItems("Shoes", "Tops", "Accessories", "Outerwear")},
+			wantRows: []string{"Outerwear", "Tops", "Bottoms", "Shoes", "Accessories"},
+		},
+		{
+			name:     "outdoor row only with outdoor items",
+			input:    pages.OutfitBuilderInput{Items: []service.Item{tee, parka, scarf, watch}},
+			wantRows: []string{"Tops", "Bottoms", "Shoes", "Accessories", "__outdoor"},
+			want:     []string{">Outdoor layer</h2>"},
+		},
+		{
+			name:     "no outdoor items means no outdoor row",
+			input:    pages.OutfitBuilderInput{Items: []service.Item{tee, watch}},
+			wantRows: []string{"Tops", "Bottoms", "Shoes", "Accessories"},
+			want:     []string{`<section data-row="__outdoor"`},
+		},
+		{
+			name:     "editing shows rows for picked items the wardrobe lacks",
+			input:    pages.OutfitBuilderInput{Items: []service.Item{tee}, Outfit: &service.Outfit{Name: "Winter", Items: []service.Item{tee, parka, dress}}},
+			wantRows: []string{"Tops", "Dresses", "Bottoms", "Shoes", "__outdoor"},
+			want:     []string{`&#34;outdoor&#34;:true`},
+		},
+		{
+			name:     "uncategorised items go to the Other row",
+			input:    pages.OutfitBuilderInput{Items: []service.Item{loose, tee}},
+			wantRows: []string{"Tops", "Bottoms", "Shoes", ""},
+			want:     []string{">Other</h2>"},
+		},
+		{
+			name:  "row for unowned category present but hidden until an item lands in it",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}},
 			want: []string{
-				`category = &#39;__outdoor&#39;`, ">Outdoor layer</button>",
-				"hideAccessories: true", "Hide accessories", `hx-put="/settings/builder"`, `hx-trigger="hide-accessories-changed"`, `hx-params="hide_accessories"`,
-				"Some items are hidden — use a chip or search",
-				`data-side="Outdoor layer"`,
-				"el.dataset.outdoor === &#39;true&#39;",
-				"el.dataset.outdoor !== &#39;true&#39; &amp;&amp; !(this.hideAccessories &amp;&amp; el.dataset.category === &#39;Accessories&#39;)",
+				`<section data-row="Dresses"`,
+				`x-show="rowItems(&#39;Dresses&#39;).length || open === &#39;Dresses&#39; || rowHasPending(&#39;Dresses&#39;)" x-cloak`,
+				`x-show="rowItems(&#39;__outdoor&#39;).length || open === &#39;__outdoor&#39; || rowHasPending(&#39;__outdoor&#39;)" x-cloak`,
+				`x-show="rowItems(&#39;&#39;).length || open === &#39;&#39; || rowHasPending(&#39;&#39;)" x-cloak`,
 			},
 		},
 		{
-			name:    "no outdoor items means no outdoor chip or column",
-			input:   pages.OutfitBuilderInput{Items: []service.Item{tee, watch}},
-			want:    []string{"hideAccessories: false", `x-show="category === &#39;&#39; &amp;&amp; query === &#39;&#39; &amp;&amp; (false || hideAccessories)"`},
-			notWant: []string{">Outdoor layer</button>", `data-side="Outdoor layer"`},
+			name:    "each wardrobe item rendered once",
+			input:   pages.OutfitBuilderInput{Items: []service.Item{tee, parka, scarf, watch, dress, loose}, Outfit: &service.Outfit{Name: "Fit", Items: []service.Item{tee, parka}}},
+			onceIDs: []uuid.UUID{tee.ID, parka.ID, scarf.ID, watch.ID, dress.ID, loose.ID},
 		},
 		{
-			name:  "editing keeps a selected outdoor coat",
-			input: pages.OutfitBuilderInput{Items: []service.Item{tee}, Outfit: &service.Outfit{Name: "Winter", Items: []service.Item{tee, coat}}},
-			want:  []string{`&#34;outdoor&#34;:true`, `data-side="Outdoor layer"`},
+			name:    "no wardrobe grid",
+			input:   pages.OutfitBuilderInput{Items: []service.Item{tee, watch, parka}},
+			notWant: []string{`id="builder-items"`, "Hide accessories", "Drag to reorder", `<details id="outfit-details"`, "draggable", "hideAccessories", `view === 'order'`},
+		},
+		{
+			name:    "details always visible",
+			input:   pages.OutfitBuilderInput{Items: []service.Item{tee}, Outfit: &service.Outfit{Name: "Office Fit"}},
+			want:    []string{`id="outfit-name"`, `id="outfit-description"`, `id="outfit-tags"`, `name="seasons"`},
+			notWant: []string{"<details"},
+		},
+		{
+			name:  "empty row CTA",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}},
+			want:  []string{"+ Choose shoes", `x-show="open === &#39;Shoes&#39;" x-cloak`, "<ul data-picked", `id="selected-items-list"`},
+		},
+		{
+			name:  "preview tiles open their row",
+			input: pages.OutfitBuilderInput{Items: []service.Item{tee}},
+			want:  []string{`id="flatlay"`, `@click="openRow(&#39;Tops&#39;)"`, "Tap a piece to change it"},
 		},
 	}
 
+	rowTag := regexp.MustCompile(`<section data-row="([^"]*)"[^>]*>`)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			html := render(t, pages.OutfitBuilder(tt.input))
+			var all, visible []string
+			for _, m := range rowTag.FindAllStringSubmatch(html, -1) {
+				all = append(all, m[1])
+				if !strings.Contains(m[0], "x-show=") {
+					visible = append(visible, m[1])
+				}
+			}
+			assert.Equal(t, []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories", "", "__outdoor"}, all)
+			if tt.wantRows != nil {
+				assert.Equal(t, tt.wantRows, visible)
+			}
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
 			for _, s := range tt.notWant {
 				assert.NotContains(t, html, s)
 			}
-			for _, re := range tt.match {
-				assert.Regexp(t, re, html)
+			for _, id := range tt.onceIDs {
+				assert.Equal(t, 1, strings.Count(html, fmt.Sprintf(`data-id="%s"`, id)), "item %s", id)
 			}
 		})
 	}
+}
+
+func TestUnitOutfitBuilderOutdoorItemsOnlyInOutdoorRow(t *testing.T) {
+	t.Parallel()
+
+	yes := true
+	parka := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Parka", Category: "Outerwear", OutdoorLayer: &yes}
+	jacket := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Jacket", Category: "Outerwear"}
+
+	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{parka, jacket}}))
+	_, outerwear, _ := strings.Cut(html, `<section data-row="Outerwear"`)
+	outerwear, outdoor, _ := strings.Cut(outerwear, `<section data-row="__outdoor"`)
+	assert.Contains(t, outerwear, jacket.ID.String())
+	assert.NotContains(t, outerwear, parka.ID.String())
+	assert.Contains(t, outdoor, parka.ID.String())
+	assert.NotContains(t, outdoor, jacket.ID.String())
 }
 
 func TestUnitOutfitBuilderMobileBar(t *testing.T) {
@@ -308,7 +301,7 @@ func TestUnitOutfitBuilderMobileBar(t *testing.T) {
 			assert.Regexp(t, bar, html)
 			assert.Regexp(t, inline, html)
 			assert.Contains(t, html, tt.want)
-			assert.Contains(t, html, "pb-24 lg:grid-cols-builder lg:pb-0")
+			assert.Contains(t, html, "flex flex-col gap-6 pb-24 lg:pb-0")
 		})
 	}
 }
@@ -336,14 +329,9 @@ func TestUnitOutfitBuilderAIReasons(t *testing.T) {
 			notWant: []string{`reason`},
 		},
 		{
-			name: "builder shows reasons in the order list and under the lay",
+			name: "builder shows each reason in its row",
 			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
-			want: []string{
-				`<p x-show="item.reason" x-cloak class="text-muted text-xs" x-text="item.reason"></p>`,
-				`x-show="view === 'lay' && selectedItems.some(i => i.reason)"`,
-				"✨ Why these picks",
-				`x-for="item in selectedItems.filter(i => i.reason)"`,
-			},
+			want: []string{`<span x-show="item.reason && !item.ai" x-cloak class="text-muted block text-xs" x-text="item.reason"></span>`, "✨ AI pick", `x-show="item.ai"`},
 		},
 	}
 
@@ -401,7 +389,7 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
 			want: []string{
 				`@click="startSuggest()"`,
-				`@htmx:after-request="if (!$event.detail.successful) { stopAI('aiLoading', 'aiNote'); undo = null }"`,
+				`@htmx:after-request="if (!$event.detail.successful) { stopAI(&#39;aiLoading&#39;, &#39;aiNote&#39;); undo = null }"`,
 				`:disabled="aiLoading"`,
 				`@htmx:after-request="if (!$event.detail.successful) stopAI('ratingLoading', 'ratingNote')"`,
 				`:disabled="selectedItems.length === 0 || ratingLoading"`,
@@ -416,7 +404,8 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 			want: []string{
 				"&#39;Picking from 1 items&#39;",
 				"Asking AI how these pieces work together…",
-				"AI replaced your picks",
+				"'AI added ' + aiAdded",
+				"Your outfit already looks complete",
 				`@click="undoSuggestion()"`,
 				"Your outfit changed since this rating.",
 			},
@@ -446,6 +435,81 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnitOutfitBuilderFinishWithAI(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.NewV7())
+	tests := []struct {
+		name    string
+		input   pages.OutfitBuilderInput
+		want    []string
+		notWant []string
+	}{
+		{
+			name:  "label switches once something is picked and keeps the picks",
+			input: pages.OutfitBuilderInput{Items: builderItems("Tops", "Shoes")},
+			want: []string{
+				`x-text="selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI'"`,
+				"picks and fills what's missing.",
+				`<input type="hidden" name="keep_item_ids" :value="item.id">`,
+				`applySuggestion(items)`,
+			},
+		},
+		{
+			name:  "each picker can suggest one item for its row",
+			input: pages.OutfitBuilderInput{Items: builderItems("Tops", "Shoes")},
+			want: []string{
+				"✨ Suggest one",
+				`hx-vals="{&#34;category&#34;:&#34;Shoes&#34;}"`,
+				`hx-vals="{&#34;category&#34;:&#34;Tops&#34;}"`,
+			},
+		},
+		{
+			name:  "edit mode guards unsaved changes before reviewing an item",
+			input: pages.OutfitBuilderInput{Items: builderItems("Tops"), Outfit: &service.Outfit{ID: id}},
+			want: []string{
+				`@click.prevent="dirty ? (leaveTo = $el.href) : (location.href = $el.href)"`,
+				"Save your outfit changes first?",
+				"Save &amp; go",
+				fmt.Sprintf(`hx-put="/outfits/%s"`, id),
+				`name="return_to" :value="leaveTo" :disabled="!leaveTo"`,
+				"Review details",
+				"Just added",
+			},
+		},
+		{
+			name:    "draft mode autosaves so it links straight through",
+			input:   pages.OutfitBuilderInput{Items: builderItems("Tops"), Outfit: &service.Outfit{ID: id}, Draft: true},
+			want:    []string{"Review details"},
+			notWant: []string{"Save your outfit changes first?", "leaveTo = $el.href"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitBuilder(tt.input))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitAISuggestAppliedMarksAdditions(t *testing.T) {
+	t.Parallel()
+
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Tee", Category: "Tops"}
+	html := render(t, pages.OutfitAISuggestAppliedEvent([]service.Item{tee}, "Easy", "", map[string]string{tee.ID.String(): "Clean base"}))
+
+	assert.Contains(t, html, "applySuggestion(")
+	assert.NotContains(t, html, "setSelectedItems(")
 }
 
 func builderItems(categories ...string) []service.Item {

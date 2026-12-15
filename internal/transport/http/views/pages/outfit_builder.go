@@ -295,7 +295,7 @@ func builderEyebrow(mode builderMode) string {
 	}
 }
 
-const builderState = `selectedItems: [], pendingAdds: [], addPending(id) { if (!this.pendingAdds.includes(id)) this.pendingAdds.push(id) }, donePending(id) { this.pendingAdds = this.pendingAdds.filter(x => x !== id) }, aiLoading: false, aiNote: '', ratingLoading: false, ratingNote: '', aiTimers: {}, undo: null, ratingKey: '', ratedKey: '', naming: false, itemsKey() { return this.selectedItems.map(i => i.id).sort().join() }, startAI(flag, note) { this[flag] = true; this[note] = ''; clearTimeout(this.aiTimers[flag]); clearTimeout(this.aiTimers[note]); this.aiTimers[flag] = setTimeout(() => { if (this[flag]) this[note] = 'Still working, this can take up to a minute…' }, 15000); this.aiTimers[note] = setTimeout(() => { if (this[flag]) { this[flag] = false; this[note] = 'That took too long. Try again.'; if (flag === 'aiLoading') this.undo = null } }, 90000) }, stopAI(flag, note, message = '') { this[flag] = false; this[note] = message; clearTimeout(this.aiTimers[flag]); clearTimeout(this.aiTimers[note]) }, startSuggest() { const f = this.$root.elements; this.undo = { items: this.selectedItems.map(i => ({ ...i })), name: f.namedItem('name')?.value ?? '', description: f.namedItem('description')?.value ?? '', nameEdited: this.nameEdited }; this.startAI('aiLoading', 'aiNote') }, undoSuggestion() { if (!this.undo) return; const f = this.$root.elements; this.setSelectedItems(this.undo.items); this.nameEdited = this.undo.nameEdited; if (f.namedItem('name')) f.namedItem('name').value = this.undo.name; if (f.namedItem('description')) f.namedItem('description').value = this.undo.description; this.undo = null }, startRate() { this.ratingKey = this.itemsKey(); this.startAI('ratingLoading', 'ratingNote') }, ratingArrived(el) { this.stopAI('ratingLoading', 'ratingNote'); this.ratedKey = this.ratingKey; setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }, open: '', initialKey: '', stateKey() { return JSON.stringify([this.itemsKey(), this.tags, this.$root.elements.namedItem('name')?.value ?? '']) }, get dirty() { return this.initialKey !== '' && this.stateKey() !== this.initialKey }, matches(el, q) { const t = q.trim().toLowerCase(); return t === '' || t.split(/\s+/).every(w => el.dataset.search.includes(w)) }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, rowOf(i) { if (i.outdoor) return '__outdoor'; return i.category !== '__outdoor' && this.rowOrder.includes(i.category) ? i.category : '' }, rowItems(c) { return this.selectedItems.filter(i => this.rowOf(i) === c) }, sortByRow() { const r = i => this.rowOrder.indexOf(this.rowOf(i)); this.selectedItems = [...this.selectedItems].sort((a, b) => r(a) - r(b)) }, openRow(c) { this.open = c; this.$nextTick(() => this.$refs['row-' + c]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) }, toggleRow(c) { this.open === c ? this.open = '' : this.openRow(c) }, toggleItem({ id, name, category, imageUrl, layer, outdoor }) { if (this.isSelected(id)) return this.removeItem(id); this.selectedItems.push({ id, name, category, imageUrl, layer: Number(layer ?? 99), outdoor: outdoor === true || outdoor === 'true' }); this.sortByRow() }, pickItem(data) { const adding = !this.isSelected(data.id); this.toggleItem(data); if (adding) this.open = '' }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, swap(id) { const item = this.selectedItems.find(i => i.id === id); if (!item) return; this.removeItem(id); this.openRow(this.rowOf(item)) }, setSelectedItems(items) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99), outdoor: i.outdoor === true })); this.sortByRow() }`
+const builderState = `selectedItems: [], pendingAdds: [], pendingCats: {}, addPending(id, cat) { if (cat !== undefined && !(id in this.pendingCats)) this.pendingCats[id] = cat; if (!this.pendingAdds.includes(id)) this.pendingAdds.push(id) }, donePending(id) { this.pendingAdds = this.pendingAdds.filter(x => x !== id) }, forgetPending(id) { delete this.pendingCats[id] }, pendingIn(c) { return this.pendingAdds.some(id => this.pendingCats[id] === c) }, rowHasPending(c) { return Object.values(this.pendingCats).includes(c) }, addOpen: false, addCat: '', addTab: 'link', addFile: '', startAdd(c) { this.addCat = c === '__outdoor' ? 'Outerwear' : c; this.addOpen = true; this.open = '' }, firstEmptyRow() { return ['Tops', 'Bottoms', 'Shoes'].find(c => !this.rowItems(c).length) ?? 'Accessories' }, justAdded: [], reviewUrls: {}, savedIds: [], addJustAdded(d) { if (!this.isSelected(d.id)) this.toggleItem(d); if (!this.savedIds.includes(d.id)) this.savedIds.push(d.id); if (!this.justAdded.includes(d.id)) this.justAdded.push(d.id); this.reviewUrls[d.id] = d.reviewUrl }, leaveTo: '', aiAdded: 0, applySuggestion(items) { const before = new Set((this.undo?.items ?? []).map(i => i.id)); this.setSelectedItems(items.map(i => ({ ...i, ai: !before.has(i.id) && !!i.reason }))); this.aiAdded = this.selectedItems.filter(i => !before.has(i.id)).length; if (before.size && this.aiAdded === 0) { this.undo = null; this.aiNote = 'Your outfit already looks complete' } }, aiLoading: false, aiNote: '', ratingLoading: false, ratingNote: '', aiTimers: {}, undo: null, ratingKey: '', ratedKey: '', naming: false, itemsKey() { return this.selectedItems.map(i => i.id).sort().join() }, startAI(flag, note) { this[flag] = true; this[note] = ''; clearTimeout(this.aiTimers[flag]); clearTimeout(this.aiTimers[note]); this.aiTimers[flag] = setTimeout(() => { if (this[flag]) this[note] = 'Still working, this can take up to a minute…' }, 15000); this.aiTimers[note] = setTimeout(() => { if (this[flag]) { this[flag] = false; this[note] = 'That took too long. Try again.'; if (flag === 'aiLoading') this.undo = null } }, 90000) }, stopAI(flag, note, message = '') { this[flag] = false; this[note] = message; clearTimeout(this.aiTimers[flag]); clearTimeout(this.aiTimers[note]) }, startSuggest() { const f = this.$root.elements; this.undo = { items: this.selectedItems.map(i => ({ ...i })), name: f.namedItem('name')?.value ?? '', description: f.namedItem('description')?.value ?? '', nameEdited: this.nameEdited }; this.startAI('aiLoading', 'aiNote') }, undoSuggestion() { if (!this.undo) return; const f = this.$root.elements; this.setSelectedItems(this.undo.items); this.nameEdited = this.undo.nameEdited; if (f.namedItem('name')) f.namedItem('name').value = this.undo.name; if (f.namedItem('description')) f.namedItem('description').value = this.undo.description; this.undo = null }, startRate() { this.ratingKey = this.itemsKey(); this.startAI('ratingLoading', 'ratingNote') }, ratingArrived(el) { this.stopAI('ratingLoading', 'ratingNote'); this.ratedKey = this.ratingKey; setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100) }, open: '', initialKey: '', stateKey() { const f = this.$root.elements; return JSON.stringify([this.tags, f.namedItem('name')?.value ?? '', f.namedItem('description')?.value ?? '', [...f].filter(e => e.name === 'seasons' && e.checked).map(e => e.value)]) }, get dirty() { return this.initialKey !== '' && (this.stateKey() !== this.initialKey || this.itemsKey() !== [...this.savedIds].sort().join()) }, matches(el, q) { const t = q.trim().toLowerCase(); return t === '' || t.split(/\s+/).every(w => el.dataset.search.includes(w)) }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, rowOf(i) { if (i.outdoor) return '__outdoor'; return i.category !== '__outdoor' && this.rowOrder.includes(i.category) ? i.category : '' }, rowItems(c) { return this.selectedItems.filter(i => this.rowOf(i) === c) }, sortByRow() { const r = i => this.rowOrder.indexOf(this.rowOf(i)); this.selectedItems = [...this.selectedItems].sort((a, b) => r(a) - r(b)) }, openRow(c) { this.open = c; this.$nextTick(() => this.$refs['row-' + c]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) }, toggleRow(c) { this.open === c ? this.open = '' : this.openRow(c) }, toggleItem({ id, name, category, imageUrl, layer, outdoor }) { if (this.isSelected(id)) return this.removeItem(id); this.selectedItems.push({ id, name, category, imageUrl, layer: Number(layer ?? 99), outdoor: outdoor === true || outdoor === 'true' }); this.sortByRow() }, pickItem(data) { const adding = !this.isSelected(data.id); this.toggleItem(data); if (adding) this.open = '' }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, swap(id) { const item = this.selectedItems.find(i => i.id === id); if (!item) return; this.removeItem(id); this.openRow(this.rowOf(item)) }, setSelectedItems(items) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99), outdoor: i.outdoor === true, ai: i.ai === true })); this.sortByRow() }`
 
 const builderTags = `tags: %s, tagDraft: '', tagError: '', addTag(raw) { const t = String(raw ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean).join(' '); this.tagDraft = ''; if (t === '' || this.tags.includes(t)) return; if ([...t].length > %d) { this.tagError = 'Tags can be at most %d characters'; return } if (this.tags.length >= %d) { this.tagError = 'At most %d tags'; return } this.tagError = ''; this.tags.push(t) }, removeTag(t) { this.tags = this.tags.filter(x => x !== t); this.tagError = '' }`
 
@@ -309,15 +309,25 @@ func builderXData(outfit *service.Outfit) string {
 		tags = outfit.Tags
 	}
 	tagsJSON, _ := json.Marshal(tags)
-	return fmt.Sprintf("{ rowOrder: %s, %s, %s, %s }",
+	labels := map[string]string{}
+	pendingIDs := map[string]string{}
+	for _, c := range builderRowOrder {
+		labels[c] = builderRowLabel(c)
+		pendingIDs[c] = builderPickedListID(c)
+	}
+	labelsJSON, _ := json.Marshal(labels)
+	pendingJSON, _ := json.Marshal(pendingIDs)
+	return fmt.Sprintf("{ rowOrder: %s, rowLabels: %s, pickedIds: %s, %s, %s, %s }",
 		rowOrder,
+		labelsJSON,
+		pendingJSON,
 		builderState,
 		fmt.Sprintf(builderTags, tagsJSON, service.MaxTagLen, service.MaxTagLen, service.MaxTags, service.MaxTags),
 		fmt.Sprintf(builderNaming, outfit != nil, order),
 	)
 }
 
-const builderSnapshot = "$nextTick(() => initialKey = stateKey())"
+const builderSnapshot = "$nextTick(() => { initialKey = stateKey(); savedIds = selectedItems.map(i => i.id) })"
 
 func builderEditInit() string {
 	return "setSelectedItems(JSON.parse($el.dataset.selected)); " + builderSnapshot
@@ -357,6 +367,28 @@ func builderRowID(category string) string {
 	}
 	return fmt.Sprintf("builder-row-%s", strings.Trim(strings.ToLower(category), "_"))
 }
+
+func builderPickedListID(category string) string {
+	return fmt.Sprintf("%s-picked", builderRowID(category))
+}
+
+func builderRowVisible(category string) string {
+	return fmt.Sprintf("rowItems('%s').length || open === '%s' || rowHasPending('%s')", category, category, category)
+}
+
+func builderSuggestVals(category string) string {
+	b, _ := json.Marshal(map[string]string{"category": category})
+	return string(b)
+}
+
+const (
+	builderSuggestInclude = "[name='tags'], #selected-items-list input[name='keep_item_ids']"
+	builderSuggestRecover = "if (!$event.detail.successful) { stopAI('aiLoading', 'aiNote'); undo = null }"
+)
+
+const builderAddButtonClass = "text-ink bg-primary border-border rounded-btn shadow-btn mt-4 w-full cursor-pointer border-3 py-2 font-bold disabled:cursor-not-allowed disabled:opacity-50"
+
+var builderAddChoices = []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories", ""}
 
 func jsString(s string) string {
 	b, _ := json.Marshal(s)

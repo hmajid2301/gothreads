@@ -237,7 +237,11 @@ func (h *OutfitHandler) UpdateOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("HX-Redirect", fmt.Sprintf("/outfits/%s", outfit.ID.String()))
+	redirect := fmt.Sprintf("/outfits/%s", outfit.ID.String())
+	if returnTo, ok := safeReturnTo(r.PostFormValue("return_to")); ok {
+		redirect = returnTo
+	}
+	w.Header().Set("HX-Redirect", redirect)
 	response.SuccessWithToast(w, r, fmt.Sprintf("%s outfit updated!", outfit.Name))
 }
 

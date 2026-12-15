@@ -186,7 +186,7 @@ func TestUnitOutfitShowPendingItem(t *testing.T) {
 				CreatedItem: &service.ItemUploadCreatedItem{ID: itemID, Name: "Linen Shirt", Category: "Tops"},
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{fmt.Sprintf(`data-id="%s"`, itemID), `data-name="Linen Shirt"`, "toggleItem($el.dataset)"},
+			wantInBody: []string{fmt.Sprintf(`data-id="%s"`, itemID), `data-name="Linen Shirt"`, "addJustAdded($el.dataset)", fmt.Sprintf(`data-review-url="/items/%s/edit?return_to=%%2Foutfits%%2F%s%%2Fedit"`, itemID, outfitID)},
 			notInBody:  []string{`hx-trigger="every 2s"`},
 		},
 		{

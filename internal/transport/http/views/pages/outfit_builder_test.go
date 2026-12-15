@@ -120,7 +120,7 @@ func TestUnitOutfitBuilderTags(t *testing.T) {
 				`@keydown.enter.prevent="addTag(tagDraft)"`, `@keydown.comma.prevent="addTag(tagDraft)"`, `@blur="addTag(tagDraft)"`,
 				`maxlength="24"`, `type="hidden" name="tags" :value="t"`, `:aria-label="'Remove tag ' + t"`,
 				`@click="addTag(&#34;date night&#34;)"`, `x-show="!tags.includes(&#34;date night&#34;) &amp;&amp; tags.length &lt; 8"`,
-				`hx-include="[name='tags']"`, "tags: []", "tagDraft: &#39;&#39;",
+				`hx-include="[name=&#39;tags&#39;], #selected-items-list input[name=&#39;keep_item_ids&#39;]"`, "tags: []", "tagDraft: &#39;&#39;",
 			},
 			notWant: []string{`name="occasion"`, "Occasion"},
 		},
@@ -199,9 +199,9 @@ func TestUnitOutfitBuilderRows(t *testing.T) {
 			input: pages.OutfitBuilderInput{Items: []service.Item{tee}},
 			want: []string{
 				`<section data-row="Dresses"`,
-				`x-show="rowItems(&#39;Dresses&#39;).length" x-cloak`,
-				`x-show="rowItems(&#39;__outdoor&#39;).length" x-cloak`,
-				`x-show="rowItems(&#39;&#39;).length" x-cloak`,
+				`x-show="rowItems(&#39;Dresses&#39;).length || open === &#39;Dresses&#39; || rowHasPending(&#39;Dresses&#39;)" x-cloak`,
+				`x-show="rowItems(&#39;__outdoor&#39;).length || open === &#39;__outdoor&#39; || rowHasPending(&#39;__outdoor&#39;)" x-cloak`,
+				`x-show="rowItems(&#39;&#39;).length || open === &#39;&#39; || rowHasPending(&#39;&#39;)" x-cloak`,
 			},
 		},
 		{
@@ -331,7 +331,7 @@ func TestUnitOutfitBuilderAIReasons(t *testing.T) {
 		{
 			name: "builder shows each reason in its row",
 			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
-			want: []string{`<span x-show="item.reason" x-cloak class="text-muted block text-xs" x-text="item.reason"></span>`},
+			want: []string{`<span x-show="item.reason && !item.ai" x-cloak class="text-muted block text-xs" x-text="item.reason"></span>`, "✨ AI pick", `x-show="item.ai"`},
 		},
 	}
 
@@ -389,7 +389,7 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
 			want: []string{
 				`@click="startSuggest()"`,
-				`@htmx:after-request="if (!$event.detail.successful) { stopAI('aiLoading', 'aiNote'); undo = null }"`,
+				`@htmx:after-request="if (!$event.detail.successful) { stopAI(&#39;aiLoading&#39;, &#39;aiNote&#39;); undo = null }"`,
 				`:disabled="aiLoading"`,
 				`@htmx:after-request="if (!$event.detail.successful) stopAI('ratingLoading', 'ratingNote')"`,
 				`:disabled="selectedItems.length === 0 || ratingLoading"`,
@@ -404,7 +404,8 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 			want: []string{
 				"&#39;Picking from 1 items&#39;",
 				"Asking AI how these pieces work together…",
-				"AI replaced your picks",
+				"'AI added ' + aiAdded",
+				"Your outfit already looks complete",
 				`@click="undoSuggestion()"`,
 				"Your outfit changed since this rating.",
 			},
@@ -434,6 +435,81 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnitOutfitBuilderFinishWithAI(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.NewV7())
+	tests := []struct {
+		name    string
+		input   pages.OutfitBuilderInput
+		want    []string
+		notWant []string
+	}{
+		{
+			name:  "label switches once something is picked and keeps the picks",
+			input: pages.OutfitBuilderInput{Items: builderItems("Tops", "Shoes")},
+			want: []string{
+				`x-text="selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI'"`,
+				"picks and fills what's missing.",
+				`<input type="hidden" name="keep_item_ids" :value="item.id">`,
+				`applySuggestion(items)`,
+			},
+		},
+		{
+			name:  "each picker can suggest one item for its row",
+			input: pages.OutfitBuilderInput{Items: builderItems("Tops", "Shoes")},
+			want: []string{
+				"✨ Suggest one",
+				`hx-vals="{&#34;category&#34;:&#34;Shoes&#34;}"`,
+				`hx-vals="{&#34;category&#34;:&#34;Tops&#34;}"`,
+			},
+		},
+		{
+			name:  "edit mode guards unsaved changes before reviewing an item",
+			input: pages.OutfitBuilderInput{Items: builderItems("Tops"), Outfit: &service.Outfit{ID: id}},
+			want: []string{
+				`@click.prevent="dirty ? (leaveTo = $el.href) : (location.href = $el.href)"`,
+				"Save your outfit changes first?",
+				"Save &amp; go",
+				fmt.Sprintf(`hx-put="/outfits/%s"`, id),
+				`name="return_to" :value="leaveTo" :disabled="!leaveTo"`,
+				"Review details",
+				"Just added",
+			},
+		},
+		{
+			name:    "draft mode autosaves so it links straight through",
+			input:   pages.OutfitBuilderInput{Items: builderItems("Tops"), Outfit: &service.Outfit{ID: id}, Draft: true},
+			want:    []string{"Review details"},
+			notWant: []string{"Save your outfit changes first?", "leaveTo = $el.href"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitBuilder(tt.input))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitAISuggestAppliedMarksAdditions(t *testing.T) {
+	t.Parallel()
+
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Tee", Category: "Tops"}
+	html := render(t, pages.OutfitAISuggestAppliedEvent([]service.Item{tee}, "Easy", "", map[string]string{tee.ID.String(): "Clean base"}))
+
+	assert.Contains(t, html, "applySuggestion(")
+	assert.NotContains(t, html, "setSelectedItems(")
 }
 
 func builderItems(categories ...string) []service.Item {

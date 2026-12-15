@@ -38,6 +38,9 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 				<template x-for="item in selectedItems" :key="'id-' + item.id">
 					<input type="hidden" name="item_ids" :value="item.id"/>
 				</template>
+				<template x-for="item in selectedItems" :key="'keep-' + item.id">
+					<input type="hidden" name="keep_item_ids" :value="item.id"/>
+				</template>
 			</div>
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
 				<a href={ templ.SafeURL(builderBackURL(input)) } aria-label={ builderBackLabel(input.mode()) } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">
@@ -67,7 +70,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 							title="Pick some items, then let AI name the outfit"
 							class="border-border bg-card text-text hover:bg-surface inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold shadow-sm transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50"
 						>
-							<span x-show="!naming">✨ Name it</span>
+							<span x-show="!naming" x-cloak>✨ Name it</span>
 							<span x-show="naming" x-cloak>Naming…</span>
 						</button>
 					</div>
@@ -84,17 +87,17 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 						<div class="flex flex-wrap items-center gap-2">
 							<button
 								@click="startSuggest()"
-								@htmx:after-request="if (!$event.detail.successful) { stopAI('aiLoading', 'aiNote'); undo = null }"
+								@htmx:after-request={ builderSuggestRecover }
 								hx-post="/outfits/suggest"
 								hx-swap="none"
-								hx-include="[name='tags']"
+								hx-include={ builderSuggestInclude }
 								:disabled="aiLoading"
 								:aria-busy="aiLoading.toString()"
 								type="button"
 								title="Uses your tags, or casual if none."
 								class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-3 px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70"
 							>
-								<span x-show="!aiLoading">✨ Dress with AI</span>
+								<span x-show="!aiLoading" x-cloak x-text="selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI'">✨ Dress with AI</span>
 								<span x-show="aiLoading" x-cloak class="inline-flex items-center gap-1.5">
 									@aiSpinner()
 									Thinking…
@@ -111,12 +114,15 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 								type="button"
 								class="text-text bg-card border-border rounded-btn shadow-btn hover:bg-surface inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-3 px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
 							>
-								<span x-show="!ratingLoading">Rate This Outfit</span>
+								<span x-show="!ratingLoading" x-cloak>Rate This Outfit</span>
 								<span x-show="ratingLoading" x-cloak class="inline-flex items-center gap-1.5">
 									@aiSpinner()
 									Rating…
 								</span>
 							</button>
+							<p x-show="selectedItems.length && !undo && !aiLoading" x-cloak class="text-muted basis-full text-xs">
+								AI keeps your <span x-text="selectedItems.length"></span> picks and fills what's missing.
+							</p>
 							@builderAIStatus(len(items))
 						</div>
 						<div class="relative">
@@ -135,15 +141,16 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 				</div>
 				<div class="min-w-0">
 					<div class="flex flex-col gap-3">
+						@BuilderAddMissing(input.outfitID())
 						for _, row := range builderRows(items, outfit) {
-							@builderRowCard(row)
-						}
-						if input.mode() != builderModeEdit {
-							@builderAddItem(input.outfitID())
+							@builderRowCard(row, input.mode() == builderModeEdit)
 						}
 					</div>
 				</div>
 			</div>
+			if input.mode() == builderModeEdit {
+				@builderLeaveGuard(input.outfitID())
+			}
 			<div class="border-border bg-card fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 py-2 lg:hidden">
 				@BuilderSubmit(input.mode(), input.outfitID(), true, false)
 			</div>
@@ -153,8 +160,8 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 
 templ builderPreview() {
 	<div id="flatlay" class="bg-surface relative flex min-h-96 flex-col items-center justify-center gap-4 rounded-xl p-6 pb-10">
-		<p x-show="selectedItems.length === 0" x-cloak class="text-muted text-center text-sm">Pick pieces from the rows to build your outfit.</p>
-		<div x-show="selectedItems.length > 0" x-cloak class="flex items-start justify-center gap-6">
+		<p x-show="selectedItems.length === 0 && pendingAdds.length === 0" x-cloak class="text-muted text-center text-sm">Pick pieces from the rows to build your outfit.</p>
+		<div x-show="selectedItems.length > 0 || pendingAdds.length > 0" x-cloak class="flex items-start justify-center gap-6">
 			<div class="flex flex-col items-center gap-3">
 				<div class="flex flex-wrap items-center justify-center gap-3">
 					@builderPreviewSlot("Outerwear")
@@ -168,7 +175,7 @@ templ builderPreview() {
 					@builderPreviewSlot("Shoes")
 					<button
 						type="button"
-						x-show="!rowItems('Shoes').length"
+						x-show="!rowItems('Shoes').length && !pendingIn('Shoes')"
 						x-cloak
 						@click="openRow('Shoes')"
 						class="border-border bg-card text-muted hover:text-text flex size-tile-md cursor-pointer items-center justify-center rounded-2xl border-3 border-dashed text-xs font-semibold"
@@ -180,7 +187,7 @@ templ builderPreview() {
 				@builderPreviewSlot("")
 			</div>
 		</div>
-		<div x-show="rowItems('__outdoor').length" x-cloak class="border-border-soft flex items-center justify-center gap-3 self-stretch border-t-2 border-dashed pt-3">
+		<div x-show="rowItems('__outdoor').length || pendingIn('__outdoor')" x-cloak class="border-border-soft flex items-center justify-center gap-3 self-stretch border-t-2 border-dashed pt-3">
 			<p class="text-muted text-2xs font-semibold tracking-wider uppercase">Outdoor layer</p>
 			@builderPreviewSlot("__outdoor")
 		</div>
@@ -206,9 +213,15 @@ templ builderPreviewSlot(category string) {
 			</template>
 		</button>
 	</template>
+	<div
+		x-show={ builderRowCall("pendingIn", category) }
+		x-cloak
+		aria-hidden="true"
+		class={ "border-border bg-card text-muted flex shrink-0 animate-pulse items-center justify-center rounded-2xl border-3 border-dashed text-xs font-semibold", builderTileSize(category) }
+	>Adding…</div>
 }
 
-templ builderRowCard(row builderRow) {
+templ builderRowCard(row builderRow, edit bool) {
 	<section
 		data-row={ row.Category }
 		id={ builderRowID(row.Category) }
@@ -217,17 +230,17 @@ templ builderRowCard(row builderRow) {
 		:class={ fmt.Sprintf("open === '%s' ? 'shadow-card' : 'shadow-sm'", row.Category) }
 		class="rounded-card border-border bg-card scroll-mt-24 border-3 shadow-sm"
 		if !row.AlwaysVisible {
-			x-show={ fmt.Sprintf("%s.length", builderRowCall("rowItems", row.Category)) }
+			x-show={ builderRowVisible(row.Category) }
 			x-cloak
 		}
 	>
 		<div class="flex items-center gap-3 p-3 pb-1">
 			<h2 id={ fmt.Sprintf("%s-label", builderRowID(row.Category)) } class="text-muted text-xs font-semibold tracking-wider uppercase">{ row.Label }</h2>
-			<span x-show={ fmt.Sprintf("!%s.length", builderRowCall("rowItems", row.Category)) } x-cloak class="bg-surface text-muted text-2xs rounded-full px-2 font-semibold">empty</span>
+			<span x-show={ fmt.Sprintf("!%s.length && !%s", builderRowCall("rowItems", row.Category), builderRowCall("rowHasPending", row.Category)) } x-cloak class="bg-surface text-muted text-2xs rounded-full px-2 font-semibold">empty</span>
 		</div>
-		<ul data-picked class="flex flex-col gap-1.5 px-3" aria-live="polite">
+		<ul data-picked id={ builderPickedListID(row.Category) } class="flex flex-col gap-1.5 px-3" aria-live="polite">
 			<template x-for={ fmt.Sprintf("item in %s", builderRowCall("rowItems", row.Category)) } :key="'row-' + item.id">
-				<li class="flex items-center gap-3 rounded-xl p-1">
+				<li class="flex items-center gap-3 rounded-xl p-1" :class="justAdded.includes(item.id) ? 'bg-secondary/40 ring-secondary ring-2' : ''">
 					<template x-if="item.imageUrl">
 						<img :src="item.imageUrl" alt="" class="border-border bg-surface h-12 w-12 shrink-0 rounded-xl border-2 object-cover dark:brightness-90"/>
 					</template>
@@ -236,7 +249,22 @@ templ builderRowCard(row builderRow) {
 					</template>
 					<span class="min-w-0 flex-1">
 						<span class="text-text block truncate text-sm font-semibold" x-text="item.name"></span>
-						<span x-show="item.reason" x-cloak class="text-muted block text-xs" x-text="item.reason"></span>
+						<span x-show="item.ai" x-cloak class="text-muted block text-xs">
+							<span class="border-border bg-accent text-ink rounded-full border px-1.5 font-semibold">✨ AI pick</span>
+							<span x-text="item.reason"></span>
+						</span>
+						<span x-show="item.reason && !item.ai" x-cloak class="text-muted block text-xs" x-text="item.reason"></span>
+						<span x-show="justAdded.includes(item.id)" x-cloak class="text-muted block text-xs">
+							<span class="border-border bg-secondary text-ink rounded-full border px-1.5 font-semibold">Just added</span>
+							Saved to your wardrobe ·
+							<a
+								:href="reviewUrls[item.id]"
+								if edit {
+									@click.prevent="dirty ? (leaveTo = $el.href) : (location.href = $el.href)"
+								}
+								class="text-text cursor-pointer font-semibold underline"
+							>Review details</a>
+						</span>
 					</span>
 					<button type="button" @click="swap(item.id)" :aria-label="'Swap ' + item.name" class="border-border text-text hover:bg-surface cursor-pointer rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">Swap</button>
 					<button type="button" @click="removeItem(item.id)" :aria-label="'Remove ' + item.name" class="text-muted hover:text-error hover:bg-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-full">✕</button>
@@ -255,24 +283,41 @@ templ builderRowCard(row builderRow) {
 			>{ builderChooseLabel(row) }</button>
 		</div>
 		<div data-picker x-show={ fmt.Sprintf("open === '%s'", row.Category) } x-cloak x-data="{ q: '' }" class="border-border-soft border-t-2 p-3">
-			<input
-				type="search"
-				x-model="q"
-				@keydown.escape="q = ''"
-				placeholder={ fmt.Sprintf("Search %s…", strings.ToLower(row.Label)) }
-				aria-label={ fmt.Sprintf("Search %s", strings.ToLower(row.Label)) }
-				autocomplete="off"
-				class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary mb-2 w-full rounded-xl border-2 px-3 py-1.5 text-sm focus:ring-3 focus:outline-none"
-			/>
-			if len(row.Items) == 0 {
-				<p class="text-muted py-4 text-center text-sm">{ fmt.Sprintf("No %s in your wardrobe yet.", strings.ToLower(row.Label)) }</p>
-			} else {
-				<div role="group" aria-label={ fmt.Sprintf("%s items", row.Label) } class="grid grid-cols-3 gap-2 sm:grid-cols-4">
-					for _, item := range row.Items {
-						@builderItemCard(item)
-					}
-				</div>
-			}
+			<div class="mb-2 flex gap-2">
+				<input
+					type="search"
+					x-model="q"
+					@keydown.escape="q = ''"
+					placeholder={ fmt.Sprintf("Search %s…", strings.ToLower(row.Label)) }
+					aria-label={ fmt.Sprintf("Search %s", strings.ToLower(row.Label)) }
+					autocomplete="off"
+					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-1.5 text-sm focus:ring-3 focus:outline-none"
+				/>
+				<button
+					type="button"
+					@click="startSuggest()"
+					@htmx:after-request={ builderSuggestRecover }
+					hx-post="/outfits/suggest"
+					hx-swap="none"
+					hx-include={ builderSuggestInclude }
+					hx-vals={ builderSuggestVals(row.Category) }
+					:disabled="aiLoading"
+					class="border-border bg-card text-text hover:bg-surface shrink-0 cursor-pointer rounded-full border-2 px-2.5 text-xs font-semibold shadow-sm disabled:cursor-wait disabled:opacity-70"
+				>✨ Suggest one</button>
+			</div>
+			<div role="group" aria-label={ fmt.Sprintf("%s items", row.Label) } class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+				<button
+					type="button"
+					@click={ builderRowCall("startAdd", row.Category) }
+					class="border-border bg-highlight text-ink flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-1 text-center text-xs font-semibold"
+				><span aria-hidden="true" class="text-xl">+</span>New from link or photo</button>
+				for _, item := range row.Items {
+					@builderItemCard(item)
+				}
+				if len(row.Items) == 0 {
+					<p class="text-muted col-span-2 self-center text-sm sm:col-span-3">{ fmt.Sprintf("No %s in your wardrobe yet.", strings.ToLower(row.Label)) }</p>
+				}
+			</div>
 		</div>
 	</section>
 }
@@ -288,6 +333,7 @@ templ builderItemCard(item service.Item) {
 		data-search={ builderSearchText(item) }
 		data-outdoor={ fmt.Sprintf("%t", service.IsOutdoorLayer(item)) }
 		x-show="matches($el, q)"
+		x-cloak
 		@click="pickItem($el.dataset)"
 		:aria-pressed={ fmt.Sprintf("isSelected('%s').toString()", item.ID.String()) }
 		aria-pressed="false"
@@ -411,9 +457,34 @@ templ builderAIStatus(itemCount int) {
 		<p x-show="aiNote" x-cloak class="text-muted" role="status" x-text="aiNote"></p>
 		<p x-show="ratingNote" x-cloak class="text-muted" role="status" x-text="ratingNote"></p>
 		<p x-show="undo && !aiLoading" x-cloak class="border-border bg-surface text-text inline-flex items-center gap-2 rounded-full border-2 py-0.5 pr-0.5 pl-3 font-semibold">
-			AI replaced your picks
+			<span x-text="'AI added ' + aiAdded + (aiAdded === 1 ? ' item' : ' items')">AI added items</span>
 			<button type="button" @click="undoSuggestion()" class="border-border bg-card text-text hover:bg-canvas cursor-pointer rounded-full border-2 px-2.5 py-0.5">Undo</button>
 			<button type="button" @click="undo = null" aria-label="Keep AI picks" class="text-muted hover:text-text cursor-pointer px-1.5">✕</button>
 		</p>
+	</div>
+}
+
+templ builderLeaveGuard(outfitID string) {
+	<div
+		x-show="leaveTo"
+		x-cloak
+		@click.self="leaveTo = ''"
+		@keydown.escape.window="leaveTo = ''"
+		class="bg-ink/40 fixed inset-0 z-50 flex items-center justify-center p-4"
+	>
+		<div role="alertdialog" aria-modal="true" aria-labelledby="builder-leave-title" class="rounded-card border-border bg-card shadow-raised w-full max-w-sm border-3 p-5">
+			<h2 id="builder-leave-title" class="text-text text-lg font-bold">Save your outfit changes first?</h2>
+			<p class="text-muted mt-1 text-sm">You have unsaved changes. Save them before reviewing this item.</p>
+			<input type="hidden" name="return_to" :value="leaveTo" :disabled="!leaveTo"/>
+			<div class="mt-4 flex gap-2">
+				<button
+					type="button"
+					hx-put={ fmt.Sprintf("/outfits/%s", outfitID) }
+					hx-disabled-elt="this"
+					class="text-ink bg-primary border-border rounded-btn shadow-btn flex-1 cursor-pointer border-3 py-2 text-sm font-bold"
+				>Save &amp; go</button>
+				<button type="button" @click="leaveTo = ''" class="text-text bg-card border-border rounded-btn shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Cancel</button>
+			</div>
+		</div>
 	</div>
 }

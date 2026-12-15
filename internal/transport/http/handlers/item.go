@@ -258,7 +258,7 @@ func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
 		AISource:            r.URL.Query().Get("source") == "ai",
 		MaterialSuggestions: materialSuggestions(ctx, h.logger, h.service),
 	}
-	if returnTo, ok := safeReturnTo(r.URL.Query().Get("return_to")); ok {
+	if returnTo, ok := safeOutfitReturnTo(r.URL.Query().Get("return_to")); ok {
 		input.ReturnTo = returnTo
 		input.ReturnLabel = h.returnLabel(ctx, returnTo)
 	}
@@ -411,7 +411,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Header.Get("HX-Request") == "true" {
-		if returnTo, ok := safeReturnTo(reqBody.ReturnTo); ok {
+		if returnTo, ok := safeOutfitReturnTo(reqBody.ReturnTo); ok {
 			w.Header().Set("HX-Redirect", returnTo)
 			response.SuccessWithToast(w, r, "Item saved · back to your outfit")
 			return

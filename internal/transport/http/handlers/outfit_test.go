@@ -324,6 +324,7 @@ func TestUnitUpdateOutfit(t *testing.T) {
 	itemID := uuid.Must(uuid.NewV7())
 	outfitID := uuid.Must(uuid.NewV7())
 	validBody := url.Values{"name": {" Office "}, "description": {"Smart"}, "tags": {"Work", "rainy"}, "item_ids": {itemID.String()}}.Encode()
+	returnTo := fmt.Sprintf("/items/%s/edit?return_to=%s", itemID, url.QueryEscape(fmt.Sprintf("/outfits/%s/edit", outfitID)))
 
 	tests := []struct {
 		name         string
@@ -349,6 +350,28 @@ func TestUnitUpdateOutfit(t *testing.T) {
 			name:   "blank tags are dropped",
 			pathID: outfitID.String(),
 			body:   url.Values{"name": {"Office"}, "tags": {""}, "item_ids": {itemID.String()}}.Encode(),
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
+					Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
+			},
+			wantStatus:   http.StatusOK,
+			wantRedirect: fmt.Sprintf("/outfits/%s", outfitID.String()),
+		},
+		{
+			name:   "returns to the item being reviewed",
+			pathID: outfitID.String(),
+			body:   url.Values{"name": {"Office"}, "item_ids": {itemID.String()}, "return_to": {returnTo}}.Encode(),
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
+					Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)
+			},
+			wantStatus:   http.StatusOK,
+			wantRedirect: returnTo,
+		},
+		{
+			name:   "unsafe return falls back to the outfit",
+			pathID: outfitID.String(),
+			body:   url.Values{"name": {"Office"}, "item_ids": {itemID.String()}, "return_to": {"https://evil.example"}}.Encode(),
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().UpdateOutfit(mock.Anything, outfitID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{itemID}}).
 					Return(service.Outfit{ID: outfitID, Name: "Office"}, nil)

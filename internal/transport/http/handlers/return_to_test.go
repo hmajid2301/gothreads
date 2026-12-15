@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -14,6 +15,8 @@ func TestUnitSafeReturnTo(t *testing.T) {
 
 	id := uuid.Must(uuid.NewV7())
 	editPath := fmt.Sprintf("/outfits/%s/edit", id)
+	itemID := uuid.Must(uuid.NewV7())
+	itemEdit := fmt.Sprintf("/items/%s/edit?return_to=%s", itemID, url.QueryEscape(editPath))
 
 	tests := []struct {
 		name   string
@@ -45,6 +48,21 @@ func TestUnitSafeReturnTo(t *testing.T) {
 		{name: "relative path", raw: fmt.Sprintf("outfits/%s/edit", id)},
 		{name: "javascript scheme", raw: "javascript:alert(1)"},
 		{name: "double slash in path", raw: fmt.Sprintf("/outfits//%s/edit", id)},
+		{name: "item edit returning to outfit", raw: itemEdit, want: itemEdit, wantOK: true},
+		{name: "item edit with unencoded return", raw: fmt.Sprintf("/items/%s/edit?return_to=%s", itemID, editPath), want: itemEdit, wantOK: true},
+		{name: "item edit upper case uuid", raw: fmt.Sprintf("/items/%s/edit?return_to=%s", strings.ToUpper(itemID.String()), url.QueryEscape(editPath)), want: itemEdit, wantOK: true},
+		{name: "item edit without return", raw: fmt.Sprintf("/items/%s/edit", itemID)},
+		{name: "item edit returning to evil", raw: fmt.Sprintf("/items/%s/edit?return_to=%s", itemID, url.QueryEscape("https://evil.example"))},
+		{name: "item edit returning protocol relative", raw: fmt.Sprintf("/items/%s/edit?return_to=%s", itemID, url.QueryEscape("//evil.example"+editPath))},
+		{name: "item edit double encoded return", raw: fmt.Sprintf("/items/%s/edit?return_to=%s", itemID, url.QueryEscape(url.QueryEscape(editPath)))},
+		{name: "item edit nested item return", raw: fmt.Sprintf("/items/%s/edit?return_to=%s", itemID, url.QueryEscape(itemEdit))},
+		{name: "item edit extra param", raw: itemEdit + "&x=1"},
+		{name: "item edit repeated return", raw: itemEdit + "&return_to=" + url.QueryEscape(editPath)},
+		{name: "item edit semicolon", raw: itemEdit + ";x=1"},
+		{name: "item edit fragment", raw: itemEdit + "#top"},
+		{name: "item edit bad uuid", raw: fmt.Sprintf("/items/nope/edit?return_to=%s", url.QueryEscape(editPath))},
+		{name: "item view with return", raw: fmt.Sprintf("/items/%s?return_to=%s", itemID, url.QueryEscape(editPath))},
+		{name: "item edit dot dot", raw: fmt.Sprintf("/items/%s/../edit?return_to=%s", itemID, url.QueryEscape(editPath))},
 	}
 
 	for _, tt := range tests {
@@ -52,6 +70,34 @@ func TestUnitSafeReturnTo(t *testing.T) {
 			t.Parallel()
 
 			got, ok := safeReturnTo(tt.raw)
+			assert.Equal(t, tt.wantOK, ok)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestUnitSafeOutfitReturnTo(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.NewV7())
+	editPath := fmt.Sprintf("/outfits/%s/edit", id)
+
+	tests := []struct {
+		name   string
+		raw    string
+		want   string
+		wantOK bool
+	}{
+		{name: "outfit edit path", raw: editPath, want: editPath, wantOK: true},
+		{name: "item edit path is not an outfit", raw: fmt.Sprintf("/items/%s/edit?return_to=%s", uuid.Must(uuid.NewV7()), url.QueryEscape(editPath))},
+		{name: "evil", raw: "https://evil.example"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, ok := safeOutfitReturnTo(tt.raw)
 			assert.Equal(t, tt.wantOK, ok)
 			assert.Equal(t, tt.want, got)
 		})

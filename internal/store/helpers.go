@@ -70,22 +70,6 @@ func toMoney(minor *int64, currency *string) *service.Money {
 	return &service.Money{Minor: *minor, Currency: *currency}
 }
 
-func toOutfit(o db.Outfit) service.Outfit {
-	return service.Outfit{
-		ID:          o.ID,
-		Name:        o.Name,
-		Description: ptrToString(o.Description),
-		Favourite:   o.Favourite,
-		IsDraft:     o.IsDraft,
-		Seasons:     nonNilSeasons(o.Seasons),
-		CreatedAt:   timeFromTimestamptz(o.CreatedAt),
-	}
-}
-
-func nonNilSeasons(seasons []string) []string {
-	return service.NormalizeSeasons(seasons)
-}
-
 func toUser(user db.User) service.User {
 	return service.User{
 		ID:           user.ID,

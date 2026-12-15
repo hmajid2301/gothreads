@@ -14,11 +14,12 @@ import (
 
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/imageprocessing"
+	"gothreads/internal/store/db"
 )
 
 var (
-	ErrOutfitNotFound = errors.New("outfit not found")
-	ErrInvalidOutfit  = errors.New("invalid outfit data")
+	ErrOutfitNotFound  = errors.New("outfit not found")
+	ErrInvalidOutfit   = errors.New("invalid outfit data")
 	ErrNoItemsSelected = errors.New("no items selected")
 	ErrOutfitNotDraft  = errors.New("outfit is not a draft")
 )
@@ -46,27 +47,6 @@ func FlatLayLayer(item Item) int {
 	}
 }
 
-type CreateOutfitParams struct {
-	UserID      uuid.UUID
-	Name        string
-	Description string
-	Tags        []string
-	Seasons     []string
-	IsDraft     bool
-}
-
-type UpdateOutfitParams struct {
-	ID          uuid.UUID
-	Name        string
-	Description string
-	Tags        []string
-	Seasons     []string
-	ItemIDs     []uuid.UUID
-	Positions   []int32
-	OnlyDraft   bool
-	Publish     bool
-}
-
 // OutfitFilter narrows the outfit list; every set field must match.
 type OutfitFilter struct {
 	Tag       string
@@ -76,31 +56,6 @@ type OutfitFilter struct {
 
 func (f OutfitFilter) Active() bool {
 	return f.Tag != "" || f.Favourite || f.Season != ""
-}
-
-type AddItemToOutfitParams struct {
-	OutfitID uuid.UUID
-	ItemID   uuid.UUID
-	Position int32
-}
-
-type OutfitStore interface {
-	CreateOutfit(ctx context.Context, params CreateOutfitParams) (Outfit, error)
-	ListOutfits(ctx context.Context, filter OutfitFilter) ([]Outfit, error)
-	SetOutfitFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (Outfit, error)
-	ListTagCounts(ctx context.Context) ([]TagCount, error)
-	GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error)
-	DeleteOutfit(ctx context.Context, id uuid.UUID) error
-	ListDraftOutfits(ctx context.Context, limit int32) ([]Outfit, error)
-	DeleteOutfitDraft(ctx context.Context, id uuid.UUID) error
-	UpdateOutfit(ctx context.Context, params UpdateOutfitParams) (Outfit, error)
-	AddItemToOutfit(ctx context.Context, params AddItemToOutfitParams) error
-	GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error)
-	GetOutfitWearStats(ctx context.Context, outfitID uuid.UUID) (int, time.Time, error)
-	CreateOutfitPhoto(ctx context.Context, params CreateOutfitPhotoParams) (OutfitPhoto, error)
-	ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]OutfitPhoto, error)
-	DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) (string, error)
-	GetOutfitCover(ctx context.Context, outfitID uuid.UUID) (string, error)
 }
 
 type ItemLister interface {
@@ -126,7 +81,8 @@ type OutfitRater interface {
 
 type OutfitService struct {
 	logger     *slog.Logger
-	store      OutfitStore
+	queries    OutfitQueries
+	drafts     OutfitDraftWriter
 	itemLister ItemLister
 	suggester  OutfitSuggester
 	rater      OutfitRater
@@ -137,16 +93,21 @@ type OutfitService struct {
 	namer      OutfitNamer
 }
 
-func NewOutfitService(logger *slog.Logger, store OutfitStore, itemLister ItemLister, suggester OutfitSuggester, rater OutfitRater, jobs OutfitJobStore, dispatcher OutfitJobDispatcher) *OutfitService {
+func NewOutfitService(logger *slog.Logger, queries OutfitQueries, itemLister ItemLister, suggester OutfitSuggester, rater OutfitRater, jobs OutfitJobStore, dispatcher OutfitJobDispatcher) *OutfitService {
 	return &OutfitService{
 		logger:     logger,
-		store:      store,
+		queries:    queries,
 		itemLister: itemLister,
 		suggester:  suggester,
 		rater:      rater,
 		jobs:       jobs,
 		dispatcher: dispatcher,
 	}
+}
+
+func (s *OutfitService) WithDraftWriter(drafts OutfitDraftWriter) *OutfitService {
+	s.drafts = drafts
+	return s
 }
 
 func (s *OutfitService) WithWeather(weather TodayWeather) *OutfitService {
@@ -181,11 +142,6 @@ type OutfitPhoto struct {
 	CreatedAt time.Time
 }
 
-type CreateOutfitPhotoParams struct {
-	OutfitID uuid.UUID
-	ImageURL string
-}
-
 type CreateOutfitInput struct {
 	Name        string
 	Description string
@@ -205,32 +161,24 @@ func (s *OutfitService) CreateOutfit(ctx context.Context, userID uuid.UUID, inpu
 		return Outfit{}, err
 	}
 
-	outfit, err := s.store.CreateOutfit(ctx, CreateOutfitParams{
+	row, err := s.queries.CreateOutfit(ctx, db.CreateOutfitParams{
 		UserID:      userID,
 		Name:        input.Name,
-		Description: input.Description,
-		Tags:        input.Tags,
-		Seasons:     input.Seasons,
+		Description: optionalStringParam(input.Description),
+		Tags:        nonNilTags(input.Tags),
+		Seasons:     NormalizeSeasons(input.Seasons),
+		ItemIds:     input.ItemIDs,
 	})
 	if err != nil {
-		return Outfit{}, fmt.Errorf("create outfit: %w", err)
+		return Outfit{}, fmt.Errorf("failed to create outfit: %w", err)
 	}
 
-	for i, itemID := range input.ItemIDs {
-		if err := s.store.AddItemToOutfit(ctx, AddItemToOutfitParams{
-			OutfitID: outfit.ID,
-			ItemID:   itemID,
-			Position: int32(i),
-		}); err != nil {
-			return Outfit{}, fmt.Errorf("add item to outfit: %w", err)
-		}
-	}
-
-	items, err := s.getOutfitItems(ctx, outfit.ID)
+	outfit := outfitFromRow(db.Outfit(row))
+	outfit.Tags = slices.Sorted(slices.Values(input.Tags))
+	outfit.Items, err = s.getOutfitItems(ctx, outfit.ID)
 	if err != nil {
-		return Outfit{}, fmt.Errorf("get outfit items: %w", err)
+		return Outfit{}, fmt.Errorf("failed to get outfit items: %w", err)
 	}
-	outfit.Items = items
 
 	return outfit, nil
 }
@@ -249,23 +197,21 @@ func (s *OutfitService) CreateDraft(ctx context.Context, userID uuid.UUID, input
 		return Outfit{}, err
 	}
 
-	outfit, err := s.store.CreateOutfit(ctx, CreateOutfitParams{
+	row, err := s.queries.CreateOutfit(ctx, db.CreateOutfitParams{
 		UserID:      userID,
 		Name:        input.Name,
-		Description: input.Description,
-		Tags:        input.Tags,
-		Seasons:     input.Seasons,
+		Description: optionalStringParam(input.Description),
+		Tags:        nonNilTags(input.Tags),
+		Seasons:     NormalizeSeasons(input.Seasons),
+		ItemIds:     input.ItemIDs,
 		IsDraft:     true,
 	})
 	if err != nil {
 		return Outfit{}, fmt.Errorf("failed to create outfit draft: %w", err)
 	}
 
-	for i, itemID := range input.ItemIDs {
-		if err := s.store.AddItemToOutfit(ctx, AddItemToOutfitParams{OutfitID: outfit.ID, ItemID: itemID, Position: int32(i)}); err != nil {
-			return Outfit{}, fmt.Errorf("failed to add item to outfit draft: %w", err)
-		}
-	}
+	outfit := outfitFromRow(db.Outfit(row))
+	outfit.Tags = slices.Sorted(slices.Values(input.Tags))
 	outfit.Items, err = s.getOutfitItems(ctx, outfit.ID)
 	if err != nil {
 		return Outfit{}, fmt.Errorf("failed to get outfit draft items: %w", err)
@@ -296,33 +242,46 @@ func (s *OutfitService) PublishDraft(ctx context.Context, outfitID uuid.UUID, in
 }
 
 func (s *OutfitService) DeleteDraft(ctx context.Context, outfitID uuid.UUID) error {
-	if err := s.store.DeleteOutfitDraft(ctx, outfitID); err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return ErrOutfitNotFound
-		}
+	n, err := s.queries.DeleteOutfitDraft(ctx, outfitID)
+	if err != nil {
 		return fmt.Errorf("failed to delete outfit draft: %w", err)
+	}
+	if n == 0 {
+		return ErrOutfitNotFound
 	}
 	return nil
 }
 
 func (s *OutfitService) ListDraftOutfits(ctx context.Context, limit int32) ([]Outfit, error) {
-	outfits, err := s.store.ListDraftOutfits(ctx, limit)
+	rows, err := s.queries.ListDraftOutfits(ctx, limit)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list draft outfits: %w", err)
 	}
-	for i := range outfits {
-		outfits[i].Items, err = s.getOutfitItems(ctx, outfits[i].ID)
+	ids := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	tags, err := s.listOutfitTags(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list draft outfits: %w", err)
+	}
+	outfits := make([]Outfit, len(rows))
+	for i, row := range rows {
+		outfit := outfitFromRow(row)
+		outfit.Tags = tags[row.ID]
+		outfit.Items, err = s.getOutfitItems(ctx, row.ID)
 		if err != nil {
-			return nil, fmt.Errorf("failed to get items for draft %s: %w", outfits[i].ID, err)
+			return nil, fmt.Errorf("failed to get items for draft %s: %w", row.ID, err)
 		}
+		outfits[i] = outfit
 	}
 	return outfits, nil
 }
 
 func (s *OutfitService) requireDraft(ctx context.Context, outfitID uuid.UUID) error {
-	outfit, err := s.store.GetOutfit(ctx, outfitID)
+	outfit, err := s.queries.GetOutfit(ctx, outfitID)
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return ErrOutfitNotFound
 		}
 		return fmt.Errorf("failed to get outfit: %w", err)
@@ -357,29 +316,37 @@ func (s *OutfitService) updateOutfit(ctx context.Context, in updateOutfitInput) 
 		positions[i] = int32(i)
 	}
 
-	outfit, err := s.store.UpdateOutfit(ctx, UpdateOutfitParams{
+	update := s.queries.UpdateOutfit
+	if in.OnlyDraft {
+		if s.drafts == nil {
+			return Outfit{}, errors.New("outfit draft writer unavailable")
+		}
+		update = s.drafts.UpdateOutfitDraft
+	}
+	row, err := update(ctx, db.UpdateOutfitParams{
 		ID:          in.ID,
 		Name:        input.Name,
-		Description: input.Description,
-		Tags:        input.Tags,
-		Seasons:     input.Seasons,
-		ItemIDs:     input.ItemIDs,
+		Description: optionalStringParam(input.Description),
+		Tags:        nonNilTags(input.Tags),
+		Seasons:     NormalizeSeasons(input.Seasons),
+		ItemIds:     input.ItemIDs,
 		Positions:   positions,
 		OnlyDraft:   in.OnlyDraft,
 		Publish:     in.Publish,
 	})
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return Outfit{}, ErrOutfitNotFound
 		}
 		return Outfit{}, fmt.Errorf("failed to update outfit: %w", err)
 	}
 
-	items, err := s.getOutfitItems(ctx, outfit.ID)
+	outfit := outfitFromRow(db.Outfit(row))
+	outfit.Tags = slices.Sorted(slices.Values(input.Tags))
+	outfit.Items, err = s.getOutfitItems(ctx, outfit.ID)
 	if err != nil {
 		return Outfit{}, fmt.Errorf("failed to get outfit items: %w", err)
 	}
-	outfit.Items = items
 
 	return outfit, nil
 }
@@ -389,26 +356,42 @@ func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
 }
 
 func (s *OutfitService) ListTagCounts(ctx context.Context) ([]TagCount, error) {
-	counts, err := s.store.ListTagCounts(ctx)
+	rows, err := s.queries.ListTagCounts(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list tag counts: %w", err)
+	}
+	counts := make([]TagCount, len(rows))
+	for i, row := range rows {
+		counts[i] = TagCount{Tag: row.Tag, N: int(row.N)}
 	}
 	return counts, nil
 }
 
 func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) ([]Outfit, error) {
-	outfits, err := s.store.ListOutfits(ctx, filter)
+	rows, err := s.queries.ListOutfits(ctx, db.ListOutfitsParams{
+		Tag: optionalStringParam(filter.Tag), Favourite: filter.Favourite, Season: optionalStringParam(filter.Season),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("list outfits: %w", err)
+		return nil, fmt.Errorf("failed to list outfits: %w", err)
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	tags, err := s.listOutfitTags(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfits: %w", err)
 	}
 
-	result := make([]Outfit, len(outfits))
-	for i, o := range outfits {
+	result := make([]Outfit, len(rows))
+	for i, row := range rows {
+		o := outfitFromRow(row)
+		o.Tags = tags[row.ID]
 		items, err := s.getOutfitItems(ctx, o.ID)
 		if err != nil {
 			return nil, fmt.Errorf("get items for outfit %s: %w", o.ID, err)
 		}
-		cover, err := s.store.GetOutfitCover(ctx, o.ID)
+		cover, err := s.getOutfitCover(ctx, o.ID)
 		if err != nil {
 			return nil, fmt.Errorf("get cover for outfit %s: %w", o.ID, err)
 		}
@@ -421,44 +404,54 @@ func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) 
 }
 
 func (s *OutfitService) SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (Outfit, error) {
-	outfit, err := s.store.SetOutfitFavourite(ctx, outfitID, favourite)
+	row, err := s.queries.SetOutfitFavourite(ctx, db.SetOutfitFavouriteParams{ID: outfitID, Favourite: favourite})
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return Outfit{}, ErrOutfitNotFound
 		}
+		return Outfit{}, fmt.Errorf("failed to set outfit favourite: %w", err)
+	}
+	outfit, err := s.outfitWithTags(ctx, row)
+	if err != nil {
 		return Outfit{}, fmt.Errorf("failed to set outfit favourite: %w", err)
 	}
 	return outfit, nil
 }
 
 func (s *OutfitService) GetOutfit(ctx context.Context, outfitID uuid.UUID) (Outfit, error) {
-	outfit, err := s.store.GetOutfit(ctx, outfitID)
+	row, err := s.queries.GetOutfit(ctx, outfitID)
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return Outfit{}, ErrOutfitNotFound
 		}
-		return Outfit{}, fmt.Errorf("get outfit: %w", err)
+		return Outfit{}, fmt.Errorf("failed to get outfit: %w", err)
+	}
+	outfit, err := s.outfitWithTags(ctx, row)
+	if err != nil {
+		return Outfit{}, fmt.Errorf("failed to get outfit: %w", err)
 	}
 
 	items, err := s.getOutfitItems(ctx, outfit.ID)
 	if err != nil {
 		return Outfit{}, fmt.Errorf("get outfit items: %w", err)
 	}
-	cover, err := s.store.GetOutfitCover(ctx, outfit.ID)
+	cover, err := s.getOutfitCover(ctx, outfit.ID)
 	if err != nil {
-		return Outfit{}, fmt.Errorf("get outfit cover: %w", err)
+		return Outfit{}, fmt.Errorf("failed to get outfit cover: %w", err)
 	}
-	photos, err := s.store.ListOutfitPhotos(ctx, outfit.ID)
+	photos, err := s.ListOutfitPhotos(ctx, outfit.ID)
 	if err != nil {
-		return Outfit{}, fmt.Errorf("get outfit photos: %w", err)
+		return Outfit{}, err
 	}
-	outfit.WornCount, outfit.LastWorn, err = s.store.GetOutfitWearStats(ctx, outfit.ID)
+	stats, err := s.queries.GetOutfitWearStats(ctx, outfit.ID)
 	if err != nil {
 		return Outfit{}, fmt.Errorf("failed to get outfit wear stats: %w", err)
 	}
 	outfit.Items = items
 	outfit.Cover = cover
 	outfit.Photos = photos
+	outfit.WornCount = int(stats.WornCount)
+	outfit.LastWorn = stats.LastWorn.Time
 
 	return outfit, nil
 }
@@ -479,27 +472,34 @@ func (s *OutfitService) CreateOutfitPhoto(ctx context.Context, userID, outfitID 
 		return OutfitPhoto{}, fmt.Errorf("failed to upload outfit photo: %w", err)
 	}
 
-	photo, err := s.store.CreateOutfitPhoto(ctx, CreateOutfitPhotoParams{OutfitID: outfitID, ImageURL: imageProxyURL(key)})
+	row, err := s.queries.CreateOutfitPhoto(ctx, db.CreateOutfitPhotoParams{OutfitID: outfitID, ImageUrl: imageProxyURL(key)})
 	if err != nil {
 		_ = s.photos.DeleteImage(ctx, key)
+		if isRowNotFound(err) {
+			err = ErrNotFound
+		}
 		return OutfitPhoto{}, fmt.Errorf("failed to save outfit photo: %w", err)
 	}
 
-	return photo, nil
+	return OutfitPhoto{ID: row.ID, ImageURL: row.ImageUrl, CreatedAt: rowTimestamp(row.CreatedAt)}, nil
 }
 
 func (s *OutfitService) ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]OutfitPhoto, error) {
-	photos, err := s.store.ListOutfitPhotos(ctx, outfitID)
+	rows, err := s.queries.ListOutfitPhotos(ctx, outfitID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list outfit photos: %w", err)
+	}
+	photos := make([]OutfitPhoto, len(rows))
+	for i, row := range rows {
+		photos[i] = OutfitPhoto{ID: row.ID, ImageURL: row.ImageUrl, CreatedAt: rowTimestamp(row.CreatedAt)}
 	}
 	return photos, nil
 }
 
 func (s *OutfitService) DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) error {
-	imageURL, err := s.store.DeleteOutfitPhoto(ctx, outfitID, photoID)
+	imageURL, err := s.queries.DeleteOutfitPhoto(ctx, db.DeleteOutfitPhotoParams{ID: photoID, OutfitID: outfitID})
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return ErrOutfitNotFound
 		}
 		return fmt.Errorf("failed to delete outfit photo: %w", err)
@@ -517,9 +517,9 @@ func (s *OutfitService) DeleteOutfitPhoto(ctx context.Context, outfitID, photoID
 }
 
 func (s *OutfitService) DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error {
-	err := s.store.DeleteOutfit(ctx, outfitID)
+	err := s.queries.DeleteOutfit(ctx, outfitID)
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return ErrOutfitNotFound
 		}
 		return fmt.Errorf("delete outfit: %w", err)
@@ -546,11 +546,11 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, tags []string) (ai.Ou
 	summaries := make([]ai.ItemSummary, len(items))
 	for i, item := range items {
 		summaries[i] = ai.ItemSummary{
-			ID:       item.ID.String(),
-			Name:     item.Name,
-			Category: item.Category,
-			Color:    item.Color,
-			ImageURL: item.ImageURL,
+			ID:           item.ID.String(),
+			Name:         item.Name,
+			Category:     item.Category,
+			Color:        item.Color,
+			ImageURL:     item.ImageURL,
 			OutdoorLayer: IsOutdoorLayer(item),
 		}
 	}
@@ -691,8 +691,4 @@ func (s *OutfitService) NameOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai
 		return fallback, false, nil
 	}
 	return name, true, nil
-}
-
-func (s *OutfitService) getOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error) {
-	return s.store.GetOutfitItems(ctx, outfitID)
 }

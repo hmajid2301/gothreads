@@ -62,17 +62,27 @@ WITH created AS (
     INSERT INTO outfit_tags (user_id, outfit_id, tag)
     SELECT created.user_id, created.id, t.tag
     FROM created, unnest($6::text[]) AS t(tag)
+), added AS (
+    INSERT INTO outfit_items (outfit_id, item_id, position)
+    SELECT created.id, selected.item_id, selected.position
+    FROM created
+    CROSS JOIN (
+        SELECT item_id, (max(ord) - 1)::int AS position
+        FROM unnest($7::uuid[]) WITH ORDINALITY AS t(item_id, ord)
+        GROUP BY item_id
+    ) selected
 )
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft FROM created
 `
 
 type CreateOutfitParams struct {
-	UserID      uuid.UUID `json:"user_id"`
-	Name        string    `json:"name"`
-	Description *string   `json:"description"`
-	Seasons     []string  `json:"seasons"`
-	IsDraft     bool      `json:"is_draft"`
-	Tags        []string  `json:"tags"`
+	UserID      uuid.UUID   `json:"user_id"`
+	Name        string      `json:"name"`
+	Description *string     `json:"description"`
+	Seasons     []string    `json:"seasons"`
+	IsDraft     bool        `json:"is_draft"`
+	Tags        []string    `json:"tags"`
+	ItemIds     []uuid.UUID `json:"item_ids"`
 }
 
 type CreateOutfitRow struct {
@@ -95,6 +105,7 @@ func (q *Queries) CreateOutfit(ctx context.Context, arg CreateOutfitParams) (Cre
 		arg.Seasons,
 		arg.IsDraft,
 		arg.Tags,
+		arg.ItemIds,
 	)
 	var i CreateOutfitRow
 	err := row.Scan(
@@ -379,6 +390,17 @@ func (q *Queries) ListTagCounts(ctx context.Context) ([]ListTagCountsRow, error)
 	return items, nil
 }
 
+const lockOutfitDraft = `-- name: LockOutfitDraft :one
+SELECT id FROM outfits WHERE id = $1 AND is_draft FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockOutfitDraft(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockOutfitDraft, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const setOutfitDraft = `-- name: SetOutfitDraft :one
 UPDATE outfits SET is_draft = $1::boolean, updated_at = now()
 WHERE id = $2::uuid
@@ -444,7 +466,8 @@ WITH updated AS (
 ), removed AS (
     DELETE FROM outfit_items oi
     USING updated
-    WHERE oi.outfit_id = updated.id AND NOT (oi.item_id = ANY($7::uuid[]))
+    WHERE oi.outfit_id = updated.id
+      AND (NOT (oi.item_id = ANY($7::uuid[])) OR ($6::boolean AND $7::uuid[] IS NULL))
 ), added AS (
     INSERT INTO outfit_items (outfit_id, item_id, position)
     SELECT updated.id, unnest($7::uuid[]), unnest($8::int[])

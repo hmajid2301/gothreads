@@ -535,11 +535,8 @@ func TestIntegrationMigration_OutfitDayItems(t *testing.T) {
 func createOutfitWith(t *testing.T, ctx context.Context, outfits *db.Queries, userID uuid.UUID, name string, itemIDs ...uuid.UUID) db.CreateOutfitRow {
 	t.Helper()
 
-	outfit, err := outfits.CreateOutfit(ctx, db.CreateOutfitParams{UserID: userID, Name: name, Tags: []string{}, Seasons: []string{}})
+	outfit, err := outfits.CreateOutfit(ctx, db.CreateOutfitParams{UserID: userID, Name: name, ItemIds: itemIDs, Tags: []string{}, Seasons: []string{}})
 	require.NoError(t, err)
-	for i, itemID := range itemIDs {
-		require.NoError(t, outfits.AddItemToOutfit(ctx, db.AddItemToOutfitParams{OutfitID: outfit.ID, ItemID: itemID, Position: int32(i)}))
-	}
 	return outfit
 }
 

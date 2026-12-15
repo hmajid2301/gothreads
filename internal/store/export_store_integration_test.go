@@ -63,7 +63,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `UPDATE outfit_days SET photo_url = '/images/days/dec1.jpg' WHERE user_id = $1 AND worn_on = $2`, userID, day)
 	require.NoError(t, err)
-	draft, err := queries.CreateOutfit(ctx, db.CreateOutfitParams{UserID: userID, IsDraft: true, Tags: []string{}, Seasons: []string{}})
+	draft, err := newOutfitService(env.pool).CreateDraft(ctx, userID, service.CreateOutfitInput{})
 	require.NoError(t, err)
 
 	strangerID := createUser(t, env.pool)

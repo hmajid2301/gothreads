@@ -33,7 +33,7 @@ func TestIntegrationOutfitSuggest_Process(t *testing.T) {
 		Transactions: appstore.NewItemTransactions(pool),
 		Uploads:      itemUploadStore,
 	})
-	outfitService := service.NewOutfitService(logger, appstore.NewOutfitStore(queries), itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
+	outfitService := service.NewOutfitService(logger, queries, itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
 	processor := &jobprocessors.OutfitSuggest{Svc: outfitService}
 
 	userID := createProcessorUser(t, pool)
@@ -72,7 +72,7 @@ func TestIntegrationOutfitSuggest_ProcessEmptySuggestionCancels(t *testing.T) {
 	queries := db.New(pool)
 	itemUploadStore := appstore.NewItemUploadStore(queries)
 	itemService := service.NewItemService(service.NewItemServiceInput{Logger: logger, Queries: queries})
-	outfitService := service.NewOutfitService(logger, appstore.NewOutfitStore(queries), itemService, emptyOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
+	outfitService := service.NewOutfitService(logger, queries, itemService, emptyOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
 	processor := &jobprocessors.OutfitSuggest{Svc: outfitService}
 
 	userID := createProcessorUser(t, pool)

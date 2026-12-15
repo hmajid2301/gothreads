@@ -7,6 +7,15 @@ WITH created AS (
     INSERT INTO outfit_tags (user_id, outfit_id, tag)
     SELECT created.user_id, created.id, t.tag
     FROM created, unnest(@tags::text[]) AS t(tag)
+), added AS (
+    INSERT INTO outfit_items (outfit_id, item_id, position)
+    SELECT created.id, selected.item_id, selected.position
+    FROM created
+    CROSS JOIN (
+        SELECT item_id, (max(ord) - 1)::int AS position
+        FROM unnest(@item_ids::uuid[]) WITH ORDINALITY AS t(item_id, ord)
+        GROUP BY item_id
+    ) selected
 )
 SELECT * FROM created;
 
@@ -48,6 +57,9 @@ ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = outfit_items.position;
 -- name: DraftOutfitExists :one
 SELECT EXISTS (SELECT 1 FROM outfits WHERE id = $1 AND is_draft);
 
+-- name: LockOutfitDraft :one
+SELECT id FROM outfits WHERE id = $1 AND is_draft FOR NO KEY UPDATE;
+
 -- name: GetOutfitItems :many
 SELECT i.* FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfit_id = $1 ORDER BY oi.position ASC, i.id ASC;
 
@@ -60,7 +72,8 @@ WITH updated AS (
 ), removed AS (
     DELETE FROM outfit_items oi
     USING updated
-    WHERE oi.outfit_id = updated.id AND NOT (oi.item_id = ANY(@item_ids::uuid[]))
+    WHERE oi.outfit_id = updated.id
+      AND (NOT (oi.item_id = ANY(@item_ids::uuid[])) OR (@only_draft::boolean AND @item_ids::uuid[] IS NULL))
 ), added AS (
     INSERT INTO outfit_items (outfit_id, item_id, position)
     SELECT updated.id, unnest(@item_ids::uuid[]), unnest(@positions::int[])

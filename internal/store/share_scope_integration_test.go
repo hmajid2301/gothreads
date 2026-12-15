@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
-	"gothreads/internal/store/db"
 )
 
 func TestIntegrationShareRLS_OutfitScopedLink(t *testing.T) {
@@ -16,9 +15,10 @@ func TestIntegrationShareRLS_OutfitScopedLink(t *testing.T) {
 
 	env := setupShareRLS(t)
 	other := createItem(t, env.ownerCtx, env.items, env.ownerID)
-	otherOutfit := createOutfitWith(t, env.ownerCtx, db.New(env.pool), env.ownerID, "Office", other.ID)
+	otherOutfit, err := env.outfits.CreateOutfit(env.ownerCtx, env.ownerID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{other.ID}})
+	require.NoError(t, err)
 
-	_, err := env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
+	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
 		UserID: env.ownerID, TokenHash: service.HashShareToken("one"), OutfitID: &env.outfit.ID,
 	})
 	require.NoError(t, err)
@@ -30,13 +30,13 @@ func TestIntegrationShareRLS_OutfitScopedLink(t *testing.T) {
 	assert.Equal(t, env.outfit.ID, *owner.OutfitID)
 	assert.False(t, owner.PasswordProtected())
 
-	outfits, err := env.outfits.ListOutfits(ctx, service.OutfitFilter{})
+	outfits, err := env.outfits.ListOutfits(ctx)
 	require.NoError(t, err)
 	require.Len(t, outfits, 1)
 	assert.Equal(t, env.outfit.ID, outfits[0].ID)
 
 	_, err = env.outfits.GetOutfit(ctx, otherOutfit.ID)
-	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, err, service.ErrOutfitNotFound)
 
 	items, err := env.items.ListItems(ctx)
 	require.NoError(t, err)
@@ -46,9 +46,10 @@ func TestIntegrationShareRLS_OutfitScopedLink(t *testing.T) {
 	_, err = env.items.GetItem(ctx, other.ID)
 	require.ErrorIs(t, err, service.ErrItemNotFound)
 
-	outfitItems, err := env.outfits.GetOutfitItems(ctx, env.outfit.ID)
+	outfit, err := env.outfits.GetOutfit(ctx, env.outfit.ID)
 	require.NoError(t, err)
-	require.Len(t, outfitItems, 1)
+	require.Len(t, outfit.Items, 1)
+	assert.Equal(t, env.item.ID, outfit.Items[0].ID)
 }
 
 func TestIntegrationShareStore_ScopeAndPassword(t *testing.T) {
@@ -86,7 +87,7 @@ func TestIntegrationShareStore_ScopeAndPassword(t *testing.T) {
 	})
 	require.ErrorIs(t, err, service.ErrNotFound)
 
-	draft, err := env.outfits.CreateOutfit(env.ownerCtx, service.CreateOutfitParams{UserID: env.ownerID, IsDraft: true})
+	draft, err := env.outfits.CreateDraft(env.ownerCtx, env.ownerID, service.CreateOutfitInput{})
 	require.NoError(t, err)
 	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
 		UserID: env.ownerID, TokenHash: service.HashShareToken("draft"), OutfitID: &draft.ID,

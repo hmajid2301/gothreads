@@ -78,7 +78,6 @@ func mainLogic() error {
 	itemTransactions := store.NewItemTransactions(pool)
 	itemUploadStore := store.NewItemUploadStore(queries)
 	userStore := store.NewUserStore(queries)
-	outfitStore := store.NewOutfitStore(queries)
 	wearStore := store.NewWearStore(pool)
 	shareStore := store.NewShareStore(queries)
 	settingsStore := store.NewSettingsStore(queries)
@@ -144,7 +143,8 @@ func mainLogic() error {
 	})
 	settingsService := service.NewSettingsService(settingsStore, weatherClient)
 	weatherService := service.NewWeatherService(logger, settingsStore, weatherClient)
-	outfitService := service.NewOutfitService(logger, outfitStore, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer).
+	outfitService := service.NewOutfitService(logger, queries, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer).
+		WithDraftWriter(store.NewOutfitDraftWriter(pool)).
 		WithWeather(weatherService).
 		WithPhotoStorage(s3Client).
 		WithNamer(aiClient)

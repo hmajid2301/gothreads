@@ -8,8 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
-	"gothreads/internal/store"
-	"gothreads/internal/store/db"
 )
 
 func TestIntegrationItemStore_FavouritesAndSeasons(t *testing.T) {
@@ -74,30 +72,30 @@ func TestIntegrationItemStore_FavouritesAndSeasons(t *testing.T) {
 	assert.True(t, fetched.Favourite)
 }
 
-func TestIntegrationOutfitStore_FavouritesAndSeasons(t *testing.T) {
+func TestIntegrationOutfitService_FavouritesAndSeasons(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
-	outfits := store.NewOutfitStore(db.New(env.pool))
+	outfits := newOutfitService(env.pool)
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
 	shirt := createItem(t, ctx, env.items, userID)
 
-	beach, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Beach", Tags: []string{"holiday"}, Seasons: []string{"summer"}})
+	beach, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Beach", Tags: []string{"holiday"}, Seasons: []string{"summer"}, ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"summer"}, beach.Seasons)
-	ski, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Ski", Tags: []string{"holiday"}, Seasons: []string{"winter"}})
+	ski, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Ski", Tags: []string{"holiday"}, Seasons: []string{"winter"}, ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
-	office, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Office"})
+	office, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Office", ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
 
-	starred, err := outfits.SetOutfitFavourite(ctx, beach.ID, true)
+	starred, err := outfits.SetFavourite(ctx, beach.ID, true)
 	require.NoError(t, err)
 	assert.True(t, starred.Favourite)
-	_, err = outfits.SetOutfitFavourite(ctx, office.ID, true)
+	_, err = outfits.SetFavourite(ctx, office.ID, true)
 	require.NoError(t, err)
 
-	updated, err := outfits.UpdateOutfit(ctx, service.UpdateOutfitParams{ID: ski.ID, Name: "Ski", Tags: []string{"holiday"}, Seasons: []string{"autumn", "winter"}, ItemIDs: []uuid.UUID{shirt.ID}})
+	updated, err := outfits.UpdateOutfit(ctx, ski.ID, service.CreateOutfitInput{Name: "Ski", Tags: []string{"holiday"}, Seasons: []string{"autumn", "winter"}, ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"autumn", "winter"}, updated.Seasons)
 
@@ -114,7 +112,7 @@ func TestIntegrationOutfitStore_FavouritesAndSeasons(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := outfits.ListOutfits(ctx, tt.filter)
+			got, err := outfits.FilterOutfits(ctx, tt.filter)
 			require.NoError(t, err)
 			assert.ElementsMatch(t, tt.want, outfitIDs(got))
 		})
@@ -126,6 +124,6 @@ func TestIntegrationOutfitStore_FavouritesAndSeasons(t *testing.T) {
 	assert.Equal(t, []string{"summer"}, got.Seasons)
 
 	stranger := authContext(t.Context(), createUser(t, env.pool))
-	_, err = outfits.SetOutfitFavourite(stranger, beach.ID, false)
-	require.ErrorIs(t, err, service.ErrNotFound, "another user cannot unstar")
+	_, err = outfits.SetFavourite(stranger, beach.ID, false)
+	require.ErrorIs(t, err, service.ErrOutfitNotFound, "another user cannot unstar")
 }

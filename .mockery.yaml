@@ -16,7 +16,8 @@ packages:
       BgRemover:
       ImageDescriber:
       CareAdvisor:
-      OutfitStore:
+      OutfitQueries:
+      OutfitDraftWriter:
       ItemLister:
       OutfitSuggester:
       OutfitRater:

@@ -91,7 +91,7 @@ func TestIntegrationOutfitRate_Process(t *testing.T) {
 		Transactions: appstore.NewItemTransactions(pool),
 		Uploads:      itemUploadStore,
 	})
-	outfitService := service.NewOutfitService(logger, appstore.NewOutfitStore(queries), itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
+	outfitService := service.NewOutfitService(logger, queries, itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
 	processor := &jobprocessors.OutfitRate{Svc: outfitService}
 
 	userID := createProcessorUser(t, pool)

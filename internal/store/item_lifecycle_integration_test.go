@@ -117,14 +117,12 @@ func TestIntegrationShareRLS_HidesArchivedItems(t *testing.T) {
 
 	outfit, err := env.outfits.GetOutfit(ctx, env.outfit.ID)
 	require.NoError(t, err)
-	items, err = env.outfits.GetOutfitItems(ctx, outfit.ID)
-	require.NoError(t, err)
-	assert.Empty(t, items)
+	assert.Empty(t, outfit.Items)
 
-	items, err = env.outfits.GetOutfitItems(env.ownerCtx, env.outfit.ID)
+	outfit, err = env.outfits.GetOutfit(env.ownerCtx, env.outfit.ID)
 	require.NoError(t, err)
-	require.Len(t, items, 1)
-	assert.True(t, items[0].Archived)
+	require.Len(t, outfit.Items, 1)
+	assert.True(t, outfit.Items[0].Archived)
 }
 
 func TestIntegrationItemStore_CreateItemKeepsAccessoryFields(t *testing.T) {

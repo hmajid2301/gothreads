@@ -55,7 +55,8 @@ func setupOutfitIntegration(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service
 		Transactions: store.NewItemTransactions(pool),
 		Uploads:      itemUploadStore,
 	})
-	outfitService := service.NewOutfitService(logger, store.NewOutfitStore(queries), itemService, nil, integrationOutfitRater{}, itemUploadStore, jobEnqueuer)
+	outfitService := service.NewOutfitService(logger, queries, itemService, nil, integrationOutfitRater{}, itemUploadStore, jobEnqueuer).
+		WithDraftWriter(store.NewOutfitDraftWriter(pool))
 
 	teardown := func() {
 		pool.Close()

@@ -16,17 +16,18 @@ import (
 	"gothreads/internal/store/db"
 )
 
-func TestIntegrationOutfitStore_WearStats(t *testing.T) {
+func TestIntegrationOutfitService_WearStats(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
-	outfits := store.NewOutfitStore(db.New(env.pool))
+	queries := db.New(env.pool)
+	outfits := newOutfitService(env.pool)
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
 	shirt := createItem(t, ctx, env.items, userID)
-	work := createOutfitWith(t, ctx, db.New(env.pool), userID, "Work", shirt.ID)
-	gym := createOutfitWith(t, ctx, db.New(env.pool), userID, "Gym", shirt.ID)
-	never := createOutfitWith(t, ctx, db.New(env.pool), userID, "Never", shirt.ID)
+	work := createOutfitWith(t, ctx, queries, userID, "Work", shirt.ID)
+	gym := createOutfitWith(t, ctx, queries, userID, "Gym", shirt.ID)
+	never := createOutfitWith(t, ctx, queries, userID, "Never", shirt.ID)
 
 	first := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
 	last := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -52,30 +53,29 @@ func TestIntegrationOutfitStore_WearStats(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			count, lastWorn, err := outfits.GetOutfitWearStats(ctx, tt.outfitID)
+			outfit, err := outfits.GetOutfit(ctx, tt.outfitID)
 			require.NoError(t, err)
-			assert.Equal(t, tt.wantCount, count)
-			assert.True(t, tt.wantLast.Equal(lastWorn), "last worn %s, want %s", lastWorn, tt.wantLast)
+			assert.Equal(t, tt.wantCount, outfit.WornCount)
+			assert.True(t, tt.wantLast.Equal(outfit.LastWorn), "last worn %s, want %s", outfit.LastWorn, tt.wantLast)
 		})
 	}
 }
 
-func TestIntegrationOutfitStore_Tags(t *testing.T) {
+func TestIntegrationOutfitService_Tags(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
-	queries := db.New(env.pool)
-	outfits := store.NewOutfitStore(queries)
+	outfits := newOutfitService(env.pool)
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
 	shirt := createItem(t, ctx, env.items, userID)
 
-	office, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Office", Tags: []string{"work", "rainy"}})
+	office, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Office", Tags: []string{"work", "rainy"}, ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"rainy", "work"}, office.Tags)
-	gym, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Gym", Tags: []string{"work"}})
+	gym, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Gym", Tags: []string{"work"}, ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
-	plain, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Plain"})
+	plain, err := outfits.CreateOutfit(ctx, userID, service.CreateOutfitInput{Name: "Plain", ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
 	assert.Empty(t, plain.Tags)
 
@@ -95,7 +95,7 @@ func TestIntegrationOutfitStore_Tags(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := outfits.ListOutfits(ctx, service.OutfitFilter{Tag: tt.tag})
+			got, err := outfits.FilterOutfits(ctx, service.OutfitFilter{Tag: tt.tag})
 			require.NoError(t, err)
 			assert.ElementsMatch(t, tt.want, outfitIDs(got))
 			for _, o := range got {
@@ -110,11 +110,11 @@ func TestIntegrationOutfitStore_Tags(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []service.TagCount{{Tag: "work", N: 2}, {Tag: "rainy", N: 1}}, counts)
 
-	updated, err := outfits.UpdateOutfit(ctx, service.UpdateOutfitParams{ID: office.ID, Name: "Office", Tags: []string{"work"}, ItemIDs: []uuid.UUID{shirt.ID}})
+	updated, err := outfits.UpdateOutfit(ctx, office.ID, service.CreateOutfitInput{Name: "Office", Tags: []string{"work"}, ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"work"}, updated.Tags, "saving with fewer tags drops the others")
 
-	updated, err = outfits.UpdateOutfit(ctx, service.UpdateOutfitParams{ID: gym.ID, Name: "Gym", ItemIDs: []uuid.UUID{shirt.ID}})
+	updated, err = outfits.UpdateOutfit(ctx, gym.ID, service.CreateOutfitInput{Name: "Gym", ItemIDs: []uuid.UUID{shirt.ID}})
 	require.NoError(t, err)
 	assert.Empty(t, updated.Tags, "saving without tags clears them")
 
@@ -127,9 +127,9 @@ func TestIntegrationOutfitTags_RLS(t *testing.T) {
 	t.Parallel()
 
 	env := setupShareRLS(t)
-	_, err := env.outfits.UpdateOutfit(env.ownerCtx, service.UpdateOutfitParams{ID: env.outfit.ID, Name: env.outfit.Name, Tags: []string{"weekend"}, ItemIDs: []uuid.UUID{env.item.ID}})
+	_, err := env.outfits.UpdateOutfit(env.ownerCtx, env.outfit.ID, service.CreateOutfitInput{Name: env.outfit.Name, Tags: []string{"weekend"}, ItemIDs: []uuid.UUID{env.item.ID}})
 	require.NoError(t, err)
-	other, err := env.outfits.CreateOutfit(env.ownerCtx, service.CreateOutfitParams{UserID: env.ownerID, Name: "Office", Tags: []string{"work"}})
+	other, err := env.outfits.CreateOutfit(env.ownerCtx, env.ownerID, service.CreateOutfitInput{Name: "Office", Tags: []string{"work"}, ItemIDs: []uuid.UUID{env.item.ID}})
 	require.NoError(t, err)
 
 	stranger := authContext(t.Context(), createUser(t, env.pool))
@@ -158,7 +158,7 @@ func TestIntegrationOutfitTags_RLS(t *testing.T) {
 	}
 
 	_, err = env.outfits.GetOutfit(shareContext(t.Context(), "one"), other.ID)
-	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, err, service.ErrOutfitNotFound)
 }
 
 func TestIntegrationMigration_OccasionToTags(t *testing.T) {
@@ -186,6 +186,11 @@ func TestIntegrationMigration_OccasionToTags(t *testing.T) {
 	require.NotNil(t, dinner)
 	assert.Equal(t, "Date Night", *dinner)
 	assert.Nil(t, plain, "a tag outside the old occasions is dropped on the way down")
+}
+
+func newOutfitService(pool *pgxpool.Pool) *service.OutfitService {
+	return service.NewOutfitService(nil, db.New(pool), nil, nil, nil, nil, nil).
+		WithDraftWriter(store.NewOutfitDraftWriter(pool))
 }
 
 func outfitIDs(outfits []service.Outfit) []uuid.UUID {

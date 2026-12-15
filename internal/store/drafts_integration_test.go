@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,7 +23,7 @@ func TestIntegrationDrafts(t *testing.T) {
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
 	queries := db.New(env.pool)
-	outfits := store.NewOutfitStore(queries)
+	outfits := newOutfitService(env.pool)
 	uploads := store.NewItemUploadStore(queries)
 	appender := store.NewOutfitItemAppender(queries)
 
@@ -52,28 +53,24 @@ func TestIntegrationDrafts(t *testing.T) {
 			assert.False(t, got.IsDraft)
 		}},
 		{name: "draft outfit lists only as draft", check: func(t *testing.T) {
-			finished, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Finished"})
+			finished := createOutfitWith(t, ctx, queries, userID, "Finished")
+			draft, err := outfits.CreateDraft(ctx, userID, service.CreateOutfitInput{})
 			require.NoError(t, err)
-			var draftID uuid.UUID
-			require.NoError(t, env.pool.QueryRow(ctx, `INSERT INTO outfits (user_id, name, is_draft) VALUES ($1, '', true) RETURNING id`, userID).Scan(&draftID))
 
-			listed, err := outfits.ListOutfits(ctx, service.OutfitFilter{})
+			listed, err := outfits.ListOutfits(ctx)
 			require.NoError(t, err)
 			require.Len(t, listed, 1)
 			assert.Equal(t, finished.ID, listed[0].ID)
 			assert.False(t, listed[0].IsDraft)
 
-			drafts, err := queries.ListDraftOutfits(ctx, 10)
+			drafts, err := outfits.ListDraftOutfits(ctx, 10)
 			require.NoError(t, err)
 			require.Len(t, drafts, 1)
-			assert.Equal(t, draftID, drafts[0].ID)
+			assert.Equal(t, draft.ID, drafts[0].ID)
 
-			n, err := queries.DeleteOutfitDraft(ctx, finished.ID)
-			require.NoError(t, err)
-			assert.Zero(t, n, "finished outfits are not deleted as drafts")
-			n, err = queries.DeleteOutfitDraft(ctx, draftID)
-			require.NoError(t, err)
-			assert.EqualValues(t, 1, n)
+			require.ErrorIs(t, outfits.DeleteDraft(ctx, finished.ID), service.ErrOutfitNotFound)
+			require.NoError(t, outfits.DeleteDraft(ctx, draft.ID))
+			require.ErrorIs(t, outfits.DeleteDraft(ctx, draft.ID), service.ErrOutfitNotFound)
 		}},
 		{name: "finished outfit with empty name fails", check: func(t *testing.T) {
 			_, err := env.pool.Exec(ctx, `INSERT INTO outfits (user_id, name) VALUES ($1, '')`, userID)
@@ -141,20 +138,19 @@ func TestIntegrationDrafts(t *testing.T) {
 		{name: "append item to outfit goes last", check: func(t *testing.T) {
 			first := createItem(t, ctx, env.items, userID)
 			second := createItem(t, ctx, env.items, userID)
-			outfit, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Append", IsDraft: true})
+			outfit, err := outfits.CreateDraft(ctx, userID, service.CreateOutfitInput{Name: "Append"})
 			require.NoError(t, err)
-			require.NoError(t, outfits.AddItemToOutfit(ctx, service.AddItemToOutfitParams{OutfitID: outfit.ID, ItemID: first.ID, Position: 3}))
+			require.NoError(t, queries.AddItemToOutfit(ctx, db.AddItemToOutfitParams{OutfitID: outfit.ID, ItemID: first.ID, Position: 3}))
 			require.NoError(t, appender.AddItemToOutfit(ctx, outfit.ID, second.ID))
 			require.NoError(t, appender.AddItemToOutfit(ctx, outfit.ID, second.ID))
-			items, err := outfits.GetOutfitItems(ctx, outfit.ID)
+			items, err := queries.GetOutfitItems(ctx, outfit.ID)
 			require.NoError(t, err)
 			require.Len(t, items, 2)
 			assert.Equal(t, second.ID, items[1].ID)
 		}},
 		{name: "finished outfit is not a draft", check: func(t *testing.T) {
-			finished, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Finished"})
-			require.NoError(t, err)
-			draft, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, IsDraft: true})
+			finished := createOutfitWith(t, ctx, queries, userID, "Finished")
+			draft, err := outfits.CreateDraft(ctx, userID, service.CreateOutfitInput{})
 			require.NoError(t, err)
 
 			exists, err := appender.DraftOutfitExists(ctx, finished.ID)
@@ -167,7 +163,7 @@ func TestIntegrationDrafts(t *testing.T) {
 		{name: "append to another user's outfit is not found", check: func(t *testing.T) {
 			ownerID := createUser(t, env.pool)
 			ownerCtx := authContext(t.Context(), ownerID)
-			outfit, err := outfits.CreateOutfit(ownerCtx, service.CreateOutfitParams{UserID: ownerID, Name: "Theirs", IsDraft: true})
+			outfit, err := outfits.CreateDraft(ownerCtx, ownerID, service.CreateOutfitInput{Name: "Theirs"})
 			require.NoError(t, err)
 			mine := createItem(t, ctx, env.items, userID)
 
@@ -186,21 +182,20 @@ func TestIntegrationDrafts(t *testing.T) {
 		}},
 		{name: "draft-only update skips finished outfits and publish clears flag", check: func(t *testing.T) {
 			item := createItem(t, ctx, env.items, userID)
-			finished, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Done"})
-			require.NoError(t, err)
-			_, err = outfits.UpdateOutfit(ctx, service.UpdateOutfitParams{ID: finished.ID, Name: "", ItemIDs: []uuid.UUID{item.ID}, OnlyDraft: true})
-			require.ErrorIs(t, err, service.ErrNotFound)
+			finished := createOutfitWith(t, ctx, queries, userID, "Done")
+			_, err := queries.UpdateOutfit(ctx, db.UpdateOutfitParams{ID: finished.ID, ItemIds: []uuid.UUID{item.ID}, Positions: []int32{0}, OnlyDraft: true})
+			require.ErrorIs(t, err, pgx.ErrNoRows)
 
-			draft, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, IsDraft: true})
+			draft, err := outfits.CreateDraft(ctx, userID, service.CreateOutfitInput{})
 			require.NoError(t, err)
 			assert.True(t, draft.IsDraft)
-			saved, err := outfits.UpdateOutfit(ctx, service.UpdateOutfitParams{ID: draft.ID, ItemIDs: []uuid.UUID{item.ID}, OnlyDraft: true})
+			saved, err := outfits.SaveDraft(ctx, draft.ID, service.CreateOutfitInput{ItemIDs: []uuid.UUID{item.ID}})
 			require.NoError(t, err)
 			assert.True(t, saved.IsDraft)
-			published, err := outfits.UpdateOutfit(ctx, service.UpdateOutfitParams{ID: draft.ID, Name: "Ready", ItemIDs: []uuid.UUID{item.ID}, OnlyDraft: true, Publish: true})
+			published, err := outfits.PublishDraft(ctx, draft.ID, service.CreateOutfitInput{Name: "Ready", ItemIDs: []uuid.UUID{item.ID}})
 			require.NoError(t, err)
 			assert.False(t, published.IsDraft)
-			require.ErrorIs(t, outfits.DeleteOutfitDraft(ctx, draft.ID), service.ErrNotFound)
+			require.ErrorIs(t, outfits.DeleteDraft(ctx, draft.ID), service.ErrOutfitNotFound)
 		}},
 		{name: "import retry is claimed once", check: func(t *testing.T) {
 			failed, err := uploads.CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: service.ItemImportLinkJobKind, Label: "x", Status: "failed", Payload: []byte(`{"source_url":"https://shop.example/p"}`)})
@@ -219,7 +214,7 @@ func TestIntegrationDrafts(t *testing.T) {
 			assert.JSONEq(t, fmt.Sprintf(`{"source_url":"https://shop.example/p","retried_as":%q}`, first), string(job.Payload))
 		}},
 		{name: "draft outfit cannot go on the calendar", check: func(t *testing.T) {
-			draft, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, IsDraft: true})
+			draft, err := outfits.CreateDraft(ctx, userID, service.CreateOutfitInput{})
 			require.NoError(t, err)
 			_, err = env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), OutfitID: draft.ID, Status: service.OutfitDayPlanned})
 			require.ErrorIs(t, err, service.ErrNotFound)

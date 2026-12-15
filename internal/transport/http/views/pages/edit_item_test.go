@@ -3,6 +3,7 @@ package pages_test
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -118,7 +119,7 @@ func TestUnitEditItemReturnTo(t *testing.T) {
 		{
 			name:     "with return_to but no outfit name",
 			input:    pages.EditItemInput{Item: item, ReturnTo: returnTo},
-			want:     []string{fmt.Sprintf(`<input type="hidden" name="return_to" value="%s">`, returnTo), "Save &amp; back to outfit"},
+			want:     []string{"↩ Editing for an outfit", fmt.Sprintf(`<input type="hidden" name="return_to" value="%s">`, returnTo), "Save &amp; back to outfit"},
 			missing:  []string{"Editing for outfit", "Update Item"},
 			wantBack: true,
 		},
@@ -142,6 +143,13 @@ func TestUnitEditItemReturnTo(t *testing.T) {
 				assert.NotContains(t, html, s)
 			}
 			assert.Equal(t, tt.wantBack, backLink.MatchString(html))
+			leave := fmt.Sprintf(`/items/%s"`, item.ID)
+			if tt.wantBack {
+				assert.NotContains(t, html, `href="`+leave, "arrow and Cancel should go back to the outfit")
+				assert.Equal(t, 3, strings.Count(html, fmt.Sprintf(`href="%s"`, returnTo)))
+			} else {
+				assert.Equal(t, 2, strings.Count(html, `href="`+leave))
+			}
 		})
 	}
 }

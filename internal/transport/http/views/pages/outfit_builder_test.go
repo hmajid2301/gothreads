@@ -301,7 +301,7 @@ func TestUnitOutfitBuilderMobileBar(t *testing.T) {
 			assert.Regexp(t, bar, html)
 			assert.Regexp(t, inline, html)
 			assert.Contains(t, html, tt.want)
-			assert.Contains(t, html, "flex flex-col gap-6 pb-24 lg:pb-0")
+			assert.Regexp(t, `<form [^>]*class="[^"]*\bpb-24\b[^"]*\blg:pb-0\b`, html)
 		})
 	}
 }

@@ -449,7 +449,7 @@ templ aiSpinner() {
 }
 
 templ builderAIStatus(itemCount int) {
-	<div class="flex w-full flex-wrap items-center gap-2 text-xs empty:hidden" aria-live="polite">
+	<div class="flex w-full flex-wrap items-center gap-2 text-xs" aria-live="polite">
 		<p x-show="aiLoading" x-cloak class="text-muted" role="status">
 			<span x-text={ fmt.Sprintf("'Picking from %d items' + (tags.length ? ' for #' + tags.join(', #') : '') + '…'", itemCount) }></span>
 		</p>

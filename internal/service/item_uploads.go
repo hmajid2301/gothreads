@@ -37,6 +37,9 @@ type ItemUpload struct {
 	SourceURL      string
 	Stage          ImportStage
 	RetriedAs      bool
+	Pasted         bool
+	FailReason     ImportFailReason
+	PhotoMissing   bool
 	OutfitID       *uuid.UUID
 	Status         ItemUploadStatus
 	ErrorMessage   string
@@ -229,6 +232,9 @@ func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 		upload.SourceURL = firstNonEmpty(p.SourceURL, row.Label)
 		upload.Stage = ImportStage(p.Stage)
 		upload.RetriedAs = p.RetriedAs != ""
+		upload.Pasted = p.Pasted
+		upload.FailReason = ImportFailReason(p.FailReason)
+		upload.PhotoMissing = p.PhotoMissing
 		if id, err := parseOptionalUUID(p.OutfitID); err == nil {
 			upload.OutfitID = id
 		}

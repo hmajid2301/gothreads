@@ -43,6 +43,7 @@ func TestUnitProcessImport(t *testing.T) {
 		extract      *ai.ProductExtract
 		wantCategory string
 		wantFailure  string
+		wantReason   string
 		wantStages   []string
 	}{
 		{
@@ -72,6 +73,27 @@ func TestUnitProcessImport(t *testing.T) {
 			wantStages:  []string{"fetching"},
 		},
 		{
+			name:        "blocked shop suggests pasting",
+			pageErr:     fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageBlocked),
+			wantFailure: "This shop blocks automatic reading. Paste the page source instead.",
+			wantReason:  "blocked",
+			wantStages:  []string{"fetching"},
+		},
+		{
+			name:        "missing page",
+			pageErr:     fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageNotFound),
+			wantFailure: "Page not found. Check the link is right.",
+			wantReason:  "not_found",
+			wantStages:  []string{"fetching"},
+		},
+		{
+			name:        "slow shop",
+			pageErr:     fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageTimeout),
+			wantFailure: "The shop took too long to respond",
+			wantReason:  "timeout",
+			wantStages:  []string{"fetching"},
+		},
+		{
 			name:        "pasted html parse error",
 			pageHTML:    "<html>",
 			pageErr:     service.ErrInvalidProductURL,
@@ -90,6 +112,7 @@ func TestUnitProcessImport(t *testing.T) {
 			page:        service.ProductPage{Text: "nothing"},
 			extract:     &ai.ProductExtract{},
 			wantFailure: "No product details found on that page",
+			wantReason:  "no_details",
 			wantStages:  []string{"fetching", "reading"},
 		},
 		{
@@ -98,6 +121,7 @@ func TestUnitProcessImport(t *testing.T) {
 			page:        service.ProductPage{Text: "nothing"},
 			extract:     &ai.ProductExtract{},
 			wantFailure: "No product details found in that page source",
+			wantReason:  "no_details",
 			wantStages:  []string{"fetching", "reading"},
 		},
 		{
@@ -134,15 +158,20 @@ func TestUnitProcessImport(t *testing.T) {
 			deps.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 
 			var stages []string
-			var createdRecorded string
+			var createdRecorded, reasonRecorded string
 			deps.jobs.EXPECT().UpdateJobPayload(mock.Anything, jobID, mock.Anything).RunAndReturn(func(_ context.Context, _ uuid.UUID, payload []byte) error {
 				var state jobpayloads.ImportLinkState
 				require.NoError(t, json.Unmarshal(payload, &state))
 				assert.Equal(t, batchID.String(), state.BatchID)
 				assert.Equal(t, sourceURL, state.SourceURL)
 				assert.Equal(t, outfitIDString, state.OutfitID)
+				assert.Equal(t, tt.pageHTML != "", state.Pasted)
 				if state.CreatedItemID != "" {
 					createdRecorded = state.CreatedItemID
+					return nil
+				}
+				if state.FailReason != "" {
+					reasonRecorded = state.FailReason
 					return nil
 				}
 				stages = append(stages, state.Stage)
@@ -186,12 +215,73 @@ func TestUnitProcessImport(t *testing.T) {
 				var importErr *service.ImportFailedError
 				require.ErrorAs(t, err, &importErr)
 				assert.Equal(t, tt.wantFailure, importErr.Message)
+				assert.Equal(t, tt.wantReason, reasonRecorded)
 				return
 			}
 			require.NoError(t, err)
 			assert.True(t, got.IsDraft)
 			assert.Equal(t, tt.wantCategory, got.Category)
 			assert.Equal(t, created.ID.String(), createdRecorded)
+		})
+	}
+}
+
+func TestUnitProcessImportFlagsMissingPhoto(t *testing.T) {
+	t.Parallel()
+
+	const sourceURL = "https://shop.example/p/1"
+	tests := []struct {
+		name      string
+		imageURLs []string
+		imageErr  error
+		want      bool
+	}{
+		{name: "photo saved", imageURLs: []string{"https://cdn.example.com/a.png"}, want: false},
+		{name: "photo download failed", imageURLs: []string{"https://cdn.example.com/a.png"}, imageErr: errors.New("boom"), want: true},
+		{name: "page had no photo", want: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			jobID := uuid.Must(uuid.NewV7())
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+			deps := newImportDeps(t)
+			page := service.ProductPage{Details: service.ProductDetails{Title: "Tee", Brand: "B", Category: "Tops", Color: "Red", ImageURLs: tt.imageURLs}}
+
+			deps.jobs.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{
+				ID: jobID, Kind: service.ItemImportLinkJobKind, Status: service.JobStatusQueued,
+				Payload: importStatePayload(t, jobpayloads.ImportLinkState{SourceURL: sourceURL, Stage: "queued"}),
+			}, nil)
+			deps.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
+			var photoMissing *bool
+			deps.jobs.EXPECT().UpdateJobPayload(mock.Anything, jobID, mock.Anything).RunAndReturn(func(_ context.Context, _ uuid.UUID, payload []byte) error {
+				var state jobpayloads.ImportLinkState
+				require.NoError(t, json.Unmarshal(payload, &state))
+				if state.CreatedItemID != "" {
+					photoMissing = &state.PhotoMissing
+				}
+				return nil
+			})
+			deps.scraper.EXPECT().ScrapePage(mock.Anything, sourceURL).Return(page, nil)
+			deps.extractor.EXPECT().ExtractProduct(mock.Anything, mock.Anything).Return(ai.ProductExtract{}, nil).Maybe()
+			if len(tt.imageURLs) > 0 {
+				if tt.imageErr != nil {
+					deps.scraper.EXPECT().FetchImage(mock.Anything, tt.imageURLs[0]).Return(nil, "", tt.imageErr)
+				} else {
+					deps.scraper.EXPECT().FetchImage(mock.Anything, tt.imageURLs[0]).Return(testPNG, "image/png", nil)
+					deps.photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, mock.Anything, "image/png").Return(nil)
+				}
+			}
+			deps.items.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{ID: uuid.Must(uuid.NewV7()), IsDraft: true}, nil)
+			deps.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).Return(nil)
+
+			_, err := deps.svc.ProcessImport(ctx, service.ProcessImportInput{JobID: jobID, SourceURL: sourceURL})
+			require.NoError(t, err)
+			require.NotNil(t, photoMissing)
+			assert.Equal(t, tt.want, *photoMissing)
 		})
 	}
 }

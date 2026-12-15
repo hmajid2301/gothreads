@@ -406,7 +406,7 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 				`@htmx:after-request="if (!$event.detail.successful) stopAI('ratingLoading', 'ratingNote')"`,
 				`:disabled="selectedItems.length === 0 || ratingLoading"`,
 				"Still working, this can take up to a minute…",
-				"That took too long. Try again.",
+				"That took too long. Try again.&#39;; if (flag === &#39;aiLoading&#39;) this.undo = null",
 			},
 			notWant: []string{`id="ai-spinner"`, `id="rating-spinner"`},
 		},

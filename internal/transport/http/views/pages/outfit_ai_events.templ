@@ -57,7 +57,7 @@ templ OutfitAIRateAppliedEvent(rating ai.OutfitRating) {
 			</div>
 			<div class="mt-4 grid gap-4 md:grid-cols-2">
 				<div>
-					<h4 class="text-secondary mb-2 text-xs font-semibold tracking-wide uppercase">Strengths</h4>
+					<h4 class="text-text mb-2 text-xs font-semibold tracking-wide uppercase">Strengths</h4>
 					if len(rating.Strengths) == 0 {
 						<p class="text-muted text-xs">No strengths provided.</p>
 					} else {
@@ -69,7 +69,7 @@ templ OutfitAIRateAppliedEvent(rating ai.OutfitRating) {
 					}
 				</div>
 				<div>
-					<h4 class="text-primary mb-2 text-xs font-semibold tracking-wide uppercase">Improvements</h4>
+					<h4 class="text-text mb-2 text-xs font-semibold tracking-wide uppercase">Improvements</h4>
 					if len(rating.Improvements) == 0 {
 						<p class="text-muted text-xs">No improvements provided.</p>
 					} else {

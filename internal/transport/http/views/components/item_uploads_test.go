@@ -96,6 +96,8 @@ func TestUnitUploadDock(t *testing.T) {
 	retried.RetriedAs = true
 	blocked := failed
 	blocked.FailReason = service.ImportFailBlocked
+	missing := failed
+	missing.FailReason = service.ImportFailNotFound
 	pasted := link(service.ItemUploadStatusProcessing, service.ImportStageFetching)
 	pasted.Pasted = true
 	noPhoto := done
@@ -110,7 +112,7 @@ func TestUnitUploadDock(t *testing.T) {
 		{
 			name:    "active link row shows host and stage",
 			uploads: []service.ItemUpload{link(service.ItemUploadStatusProcessing, service.ImportStageFetching)},
-			want:    []string{"Adding items · processing 1 of 1", "www.mr-marvis.com", "Fetching page", `hx-trigger="every 2s"`},
+			want:    []string{"Adding items · processing 1 of 1", "www.mr-marvis.com · 1", "Fetching page", `hx-trigger="every 2s"`},
 			missing: []string{"Retry"},
 		},
 		{
@@ -172,6 +174,17 @@ func TestUnitUploadDock(t *testing.T) {
 			name:    "blocked shop leads with paste",
 			uploads: []service.ItemUpload{blocked},
 			want:    []string{`font-semibold bg-primary text-ink">Paste page source</button>`, `font-semibold bg-card text-text">Retry</button>`},
+		},
+		{
+			name:    "missing page does not push retry",
+			uploads: []service.ItemUpload{missing},
+			want:    []string{`font-semibold bg-card text-text">Retry</button>`, `font-semibold bg-card text-text">Paste page source</button>`},
+			missing: []string{"bg-primary text-ink\">Retry"},
+		},
+		{
+			name:    "long errors wrap instead of truncating",
+			uploads: []service.ItemUpload{blocked},
+			want:    []string{`class="text-error line-clamp-2 text-xs"`},
 		},
 		{
 			name:    "retried failure hides retry",

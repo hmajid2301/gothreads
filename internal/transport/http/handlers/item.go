@@ -49,6 +49,10 @@ type ItemService interface {
 	SetItemPhotoAsCover(ctx context.Context, itemID, photoID uuid.UUID) error
 }
 
+type OutfitGetter interface {
+	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
+}
+
 type createItemRequest struct {
 	Name        string `json:"name" validate:"required,min=1,max=255"`
 	Description string `json:"description" validate:"max=1000"`
@@ -81,6 +85,7 @@ type updateItemRequest struct {
 	OutdoorLayer     string `json:"outdoor_layer"`
 	OutdoorLayerMode string `json:"outdoor_layer_mode" validate:"omitempty,oneof=default override"`
 	Seasons          []string `json:"seasons" validate:"max=4,dive,oneof=spring summer autumn winter"`
+	ReturnTo         string   `json:"return_to"`
 }
 
 type itemResponse struct {
@@ -101,7 +106,13 @@ type itemResponse struct {
 type ItemHandler struct {
 	logger   *slog.Logger
 	service  ItemService
+	outfits  OutfitGetter
 	validate *validator.Validate
+}
+
+func (h *ItemHandler) WithOutfits(outfits OutfitGetter) *ItemHandler {
+	h.outfits = outfits
+	return h
 }
 
 func NewItemHandler(
@@ -242,8 +253,31 @@ func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	input := pages.EditItemInput{
+		Item:                item,
+		AISource:            r.URL.Query().Get("source") == "ai",
+		MaterialSuggestions: materialSuggestions(ctx, h.logger, h.service),
+	}
+	if returnTo, ok := safeReturnTo(r.URL.Query().Get("return_to")); ok {
+		input.ReturnTo = returnTo
+		input.ReturnLabel = h.returnLabel(ctx, returnTo)
+	}
+
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.EditItem(item, r.URL.Query().Get("source") == "ai", materialSuggestions(ctx, h.logger, h.service))).ServeHTTP(w, r)
+	templ.Handler(pages.EditItem(input)).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) returnLabel(ctx context.Context, returnTo string) string {
+	outfitID, ok := outfitEditID(strings.Split(strings.TrimPrefix(returnTo, "/"), "/"))
+	if !ok || h.outfits == nil {
+		return ""
+	}
+	outfit, err := h.outfits.GetOutfit(ctx, outfitID)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to get outfit for return link", slog.String("outfit_id", outfitID.String()), slog.Any("error", err))
+		return ""
+	}
+	return outfit.Name
 }
 
 func (h *ItemHandler) ListItems(w http.ResponseWriter, r *http.Request) {
@@ -302,6 +336,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			OutdoorLayer:     r.FormValue("outdoor_layer"),
 			OutdoorLayerMode: r.FormValue("outdoor_layer_mode"),
 			Seasons:          r.Form["seasons"],
+			ReturnTo:         r.FormValue("return_to"),
 		}
 	}
 
@@ -376,6 +411,11 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Header.Get("HX-Request") == "true" {
+		if returnTo, ok := safeReturnTo(reqBody.ReturnTo); ok {
+			w.Header().Set("HX-Redirect", returnTo)
+			response.SuccessWithToast(w, r, "Item saved · back to your outfit")
+			return
+		}
 		w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s", item.ID.String()))
 		response.SuccessWithToast(w, r, "Item updated")
 		return

@@ -10,9 +10,26 @@ import (
 	"time"
 )
 
-templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
+type EditItemInput struct {
+	Item                service.Item
+	AISource            bool
+	MaterialSuggestions []string
+	ReturnTo            string
+	ReturnLabel         string
+}
+
+templ EditItem(input EditItemInput) {
+	{{ item, aiSource, materialSuggestions := input.Item, input.AISource, input.MaterialSuggestions }}
 	@layouts.Base("Edit Item", "wardrobe") {
 		<div class="flex flex-col gap-6">
+			if input.ReturnTo != "" {
+				<div class="border-border bg-secondary text-ink flex items-center gap-3 rounded-full border-2 px-4 py-1.5 text-sm font-semibold">
+					if input.ReturnLabel != "" {
+						<span class="min-w-0 truncate">↩ Editing for outfit <b>{ input.ReturnLabel }</b></span>
+					}
+					<a href={ templ.SafeURL(input.ReturnTo) } class="border-border bg-card text-text ml-auto shrink-0 rounded-full border-2 px-3 py-0.5 text-xs">Back to outfit</a>
+				</div>
+			}
 			<div class="flex items-center gap-4">
 				<a href={ "/items/" + item.ID.String() } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 					←
@@ -80,6 +97,9 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 							hx-swap="innerHTML"
 							hx-ext="ignore:json-enc"
 						>
+							if input.ReturnTo != "" {
+								<input type="hidden" name="return_to" value={ input.ReturnTo }/>
+							}
 							<div class="grid grid-cols-2 gap-4" x-data={ editItemXData(item) }>
 								<div class="col-span-2">
 									@components.InputFieldAI("name", "Name", item.Name, aiSource && item.Name != "")
@@ -234,7 +254,11 @@ templ EditItem(item service.Item, aiSource bool, materialSuggestions []string) {
 							</div>
 							<div class="mt-6 flex flex-wrap gap-3">
 								<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
-									Update Item
+									if input.ReturnTo != "" {
+										Save &amp; back to outfit
+									} else {
+										Update Item
+									}
 								</button>
 								<a href={ "/items/" + item.ID.String() } class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 									Cancel

@@ -105,6 +105,51 @@ func TestE2EOutfitBuilder_ReviewGuardsUnsavedChanges(t *testing.T) {
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/items/[0-9a-f-]+/edit\?return_to=`)))
 }
 
+func TestE2EOutfitBuilder_SuggestOneFillsTheRow(t *testing.T) {
+	page := setupTestWithLogin(t, fmt.Sprintf("builder-suggest-one-%d@example.com", time.Now().UnixNano()))
+	suffix := time.Now().Format("150405.000")
+	teeName := fmt.Sprintf("Suggest Tee %s", suffix)
+	bootsName := fmt.Sprintf("Suggest Boots %s", suffix)
+	createItemViaAPI(t, page, teeName, "Tops")
+	createItemViaAPI(t, page, bootsName, "Shoes")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
+	waitForAlpine(t, page)
+	pickBuilderItem(t, page, "Tops", teeName)
+
+	shoes := builderRow(page, "Shoes")
+	require.NoError(t, shoes.Locator("button[aria-expanded]").Click())
+	bootsID, err := builderPickerItem(page, "Shoes", bootsName).GetAttribute("data-id")
+	require.NoError(t, err)
+	registerSmockerMocks(t, fmt.Sprintf(`
+- request:
+    method: POST
+    path: /v1/chat/completions
+    body:
+      matcher: ShouldContainSubstring
+      value: Return exactly one item, from category
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {"id":"chatcmpl-one","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":"{\"name\":\"Easy\",\"description\":\"\",\"reasoning\":\"\",\"items\":[{\"id\":\"%s\",\"name\":\"%s\",\"category\":\"Shoes\",\"reason\":\"Grounds the tee\"}]}"},"finish_reason":"stop"}]}
+`, bootsID, bootsName))
+
+	require.NoError(t, shoes.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "✨ Suggest one"}).Click())
+	require.NoError(t, expect.Locator(page.GetByText("Thinking…")).ToBeVisible())
+
+	picked := shoes.Locator("ul[data-picked]")
+	require.NoError(t, expect.Locator(picked.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + bootsName})).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(20000)}))
+	require.NoError(t, expect.Locator(picked.GetByText("✨ AI pick")).ToBeVisible())
+	require.NoError(t, expect.Locator(builderRow(page, "Tops").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + teeName})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.GetByText("AI added 1 item")).ToBeVisible())
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Undo"}).Click())
+	require.NoError(t, expect.Locator(picked.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + bootsName})).ToHaveCount(0))
+	require.NoError(t, expect.Locator(builderRow(page, "Tops").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove " + teeName})).ToBeVisible())
+}
+
 func addMissingFromLink(t *testing.T, page playwright.Page, category, link string) {
 	t.Helper()
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Missing something?"}).Click())

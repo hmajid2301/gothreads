@@ -508,6 +508,8 @@ func TestUnitOutfitBuilderNoRowOpenByDefault(t *testing.T) {
 	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}))
 
 	assert.Contains(t, html, "open: null,")
+	assert.Contains(t, html, "formEl() { return this.$el.closest(&#39;form&#39;) }", "nested x-data scopes change $root, so the form is looked up explicitly")
+	assert.NotContains(t, html, "$root.elements")
 	assert.NotContains(t, html, "open: &#39;&#39;,")
 	assert.NotContains(t, html, "this.open = &#39;&#39;")
 }

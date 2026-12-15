@@ -93,8 +93,9 @@ func ImportLinkDedupKey(jobID uuid.UUID, sourceURL string) string {
 }
 
 type QueueImportsInput struct {
-	Links    []string
-	OutfitID *uuid.UUID
+	Links        []string
+	OutfitID     *uuid.UUID
+	CategoryHint string
 }
 
 type RetryImportInput struct {
@@ -135,7 +136,7 @@ func (s *ProductImportService) QueueImports(ctx context.Context, userID uuid.UUI
 	for _, link := range links {
 		upload, err := s.queueImport(ctx, queueImportInput{
 			UserID: userID,
-			State:  jobpayloads.ImportLinkState{BatchID: batchID, SourceURL: link, OutfitID: outfitIDString(input.OutfitID)},
+			State:  jobpayloads.ImportLinkState{BatchID: batchID, SourceURL: link, OutfitID: outfitIDString(input.OutfitID), CategoryHint: input.CategoryHint},
 		})
 		if err != nil {
 			return nil, err
@@ -164,7 +165,7 @@ func (s *ProductImportService) RetryImport(ctx context.Context, userID uuid.UUID
 	return s.queueImport(ctx, queueImportInput{
 		UserID: userID,
 		State: jobpayloads.ImportLinkState{
-			BatchID: state.BatchID, SourceURL: state.SourceURL, OutfitID: state.OutfitID,
+			BatchID: state.BatchID, SourceURL: state.SourceURL, OutfitID: state.OutfitID, CategoryHint: state.CategoryHint,
 			CreatedItemID: state.CreatedItemID, PhotoMissing: state.PhotoMissing,
 		},
 		PageHTML: input.PageHTML,
@@ -297,7 +298,7 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 	completion.Item = CreateItemInput{
 		Name:           firstNonEmpty(details.Title, "Untitled"),
 		Description:    details.Description,
-		Category:       details.Category,
+		Category:       firstNonEmpty(details.Category, state.CategoryHint),
 		Brand:          details.Brand,
 		Color:          details.Color,
 		ImageURL:       imageURL,

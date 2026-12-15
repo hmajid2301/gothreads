@@ -794,7 +794,7 @@ func BuilderAddItemForms(outfitID string, oob bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "\" hx-params=\"url\" :hx-target=\"'#' + pickedIds[addCat]\" hx-swap=\"beforeend\" hx-disabled-elt=\"this\" @htmx:after-request=\"if ($event.detail.successful) { $refs.addLink.value = ''; addOpen = false }\" class=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "\" hx-params=\"url,category\" :hx-vals=\"JSON.stringify({ category: addCat })\" :hx-target=\"'#' + pickedIds[addCat]\" hx-swap=\"beforeend\" hx-disabled-elt=\"this\" @htmx:after-request=\"if ($event.detail.successful) { $refs.addLink.value = ''; addOpen = false }\" class=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -841,13 +841,13 @@ func BuilderAddItemForms(outfitID string, oob bool) templ.Component {
 				var templ_7745c5c3_Var33 string
 				templ_7745c5c3_Var33, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("/outfits/%s/add-item/photo", outfitID)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 263, Col: 65}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_draft.templ`, Line: 264, Col: 65}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var33)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "\" hx-encoding=\"multipart/form-data\" hx-include=\"#builder-add-photo\" hx-params=\"image\" :hx-target=\"'#' + pickedIds[addCat]\" hx-swap=\"beforeend\" hx-disabled-elt=\"this\" :disabled=\"!addFile\" @htmx:after-request=\"if ($event.detail.successful) { $refs.addPhoto.value = ''; addFile = ''; addOpen = false }\" class=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "\" hx-encoding=\"multipart/form-data\" hx-include=\"#builder-add-photo\" hx-params=\"image,category\" :hx-vals=\"JSON.stringify({ category: addCat })\" :hx-target=\"'#' + pickedIds[addCat]\" hx-swap=\"beforeend\" hx-disabled-elt=\"this\" :disabled=\"!addFile\" @htmx:after-request=\"if ($event.detail.successful) { $refs.addPhoto.value = ''; addFile = ''; addOpen = false }\" class=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -39,6 +40,15 @@ type addItemLinkRequest struct {
 	URL string `json:"url" validate:"required,http_url,max=2048"`
 }
 
+func formCategoryHint(w http.ResponseWriter, r *http.Request) (string, bool) {
+	category := strings.TrimSpace(r.FormValue("category"))
+	if category != "" && !slices.Contains(service.ItemCategories, category) {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Unknown category")
+		return "", false
+	}
+	return category, true
+}
+
 func (h *OutfitHandler) AddItemFromLink(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
@@ -56,8 +66,12 @@ func (h *OutfitHandler) AddItemFromLink(w http.ResponseWriter, r *http.Request) 
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Paste a shop link first")
 		return
 	}
+	category, ok := formCategoryHint(w, r)
+	if !ok {
+		return
+	}
 
-	uploads, err := h.sources.Imports.QueueImports(ctx, user.UserID, service.QueueImportsInput{Links: []string{req.URL}, OutfitID: &outfitID})
+	uploads, err := h.sources.Imports.QueueImports(ctx, user.UserID, service.QueueImportsInput{Links: []string{req.URL}, OutfitID: &outfitID, CategoryHint: category})
 	if err != nil || len(uploads) == 0 {
 		h.addItemError(w, r, err)
 		return
@@ -81,8 +95,12 @@ func (h *OutfitHandler) AddItemFromPhoto(w http.ResponseWriter, r *http.Request)
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose one photo")
 		return
 	}
+	category, ok := formCategoryHint(w, r)
+	if !ok {
+		return
+	}
 
-	result, err := h.sources.Uploads.UploadAndAnalyzeMany(ctx, user.UserID, service.UploadAndAnalyzeManyInput{Files: files, OutfitID: &outfitID})
+	result, err := h.sources.Uploads.UploadAndAnalyzeMany(ctx, user.UserID, service.UploadAndAnalyzeManyInput{Files: files, OutfitID: &outfitID, CategoryHint: category})
 	if err != nil || len(result.Uploads) == 0 {
 		h.addItemError(w, r, err)
 		return

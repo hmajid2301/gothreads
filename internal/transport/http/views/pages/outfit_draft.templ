@@ -249,7 +249,8 @@ templ BuilderAddItemForms(outfitID string, oob bool) {
 				x-show="addTab === 'link'"
 				x-cloak
 				hx-post={ fmt.Sprintf("/outfits/%s/add-item/link", outfitID) }
-				hx-params="url"
+				hx-params="url,category"
+				:hx-vals="JSON.stringify({ category: addCat })"
 				:hx-target="'#' + pickedIds[addCat]"
 				hx-swap="beforeend"
 				hx-disabled-elt="this"
@@ -263,7 +264,8 @@ templ BuilderAddItemForms(outfitID string, oob bool) {
 				hx-post={ fmt.Sprintf("/outfits/%s/add-item/photo", outfitID) }
 				hx-encoding="multipart/form-data"
 				hx-include="#builder-add-photo"
-				hx-params="image"
+				hx-params="image,category"
+				:hx-vals="JSON.stringify({ category: addCat })"
 				:hx-target="'#' + pickedIds[addCat]"
 				hx-swap="beforeend"
 				hx-disabled-elt="this"

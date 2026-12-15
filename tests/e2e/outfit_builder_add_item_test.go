@@ -66,14 +66,13 @@ func TestE2EOutfitBuilder_AddMissingToSavedOutfitAndReview(t *testing.T) {
 	require.NoError(t, modal.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Add to outfit"}).First().Click())
 
 	require.NoError(t, expect.Locator(modal).ToBeHidden())
-	review := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Review details"})
+	review := shoes.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Review details"})
 	require.NoError(t, expect.Locator(review).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(20000)}))
 
 	require.NoError(t, review.Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/items/[0-9a-f-]+/edit\?return_to=`)))
 	require.NoError(t, expect.Locator(page.GetByText("Editing for outfit")).ToBeVisible())
-	_, err := page.Locator("#category").SelectOption(playwright.SelectOptionValues{Values: playwright.StringSlice("Shoes")})
-	require.NoError(t, err)
+	require.NoError(t, expect.Locator(page.Locator("#category")).ToHaveValue("Shoes"))
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save & back to outfit"}).Click())
 
 	require.NoError(t, page.WaitForURL(editURL))

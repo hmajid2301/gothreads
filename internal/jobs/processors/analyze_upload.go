@@ -33,6 +33,7 @@ func (p *AnalyzeUpload) Process(ctx context.Context, raw json.RawMessage) error 
 		SourceFilename:    payload.SourceFilename,
 		KeepBackground:    payload.KeepBackground,
 		OutfitID:          payload.OutfitID,
+		CategoryHint:      payload.CategoryHint,
 	})
 	return err
 }
@@ -48,6 +49,7 @@ func (d *JobEnqueuer) EnqueueAnalyzeUpload(ctx context.Context, input service.En
 				SourceFilename:    input.SourceFilename,
 				KeepBackground:    input.KeepBackground,
 				OutfitID:          input.OutfitID,
+				CategoryHint:      input.CategoryHint,
 			},
 			DedupKey: input.SourceImageKey,
 			Options: storequeue.EnqueueOptions{

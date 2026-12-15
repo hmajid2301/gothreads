@@ -66,6 +66,7 @@ type UploadAndAnalyzeManyInput struct {
 	Files          []UploadFileInput
 	KeepBackground bool
 	OutfitID       *uuid.UUID
+	CategoryHint   string
 }
 
 type UploadAndAnalyzeManyResult struct {
@@ -95,7 +96,7 @@ func (s *ItemService) UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID
 	uploads := make([]ItemUpload, 0, len(input.Files))
 	for _, file := range input.Files {
 		upload, err := s.queueAnalyzeUpload(ctx, queueAnalyzeUploadInput{
-			UserID: userID, BatchID: batchID, File: file, KeepBackground: input.KeepBackground, OutfitID: input.OutfitID,
+			UserID: userID, BatchID: batchID, File: file, KeepBackground: input.KeepBackground, OutfitID: input.OutfitID, CategoryHint: input.CategoryHint,
 		})
 		if err != nil {
 			return UploadAndAnalyzeManyResult{}, err
@@ -141,6 +142,7 @@ type queueAnalyzeUploadInput struct {
 	File           UploadFileInput
 	KeepBackground bool
 	OutfitID       *uuid.UUID
+	CategoryHint   string
 }
 
 func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyzeUploadInput) (ItemUpload, error) {
@@ -168,6 +170,7 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 		SourceFilename:    file.Filename,
 		KeepBackground:    input.KeepBackground,
 		OutfitID:          input.OutfitID,
+		CategoryHint:      input.CategoryHint,
 	})
 	if err != nil {
 		if errors.Is(err, ErrJobDispatchCommitUnknown) {

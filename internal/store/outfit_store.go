@@ -29,6 +29,7 @@ func (s *OutfitStore) CreateOutfit(ctx context.Context, params service.CreateOut
 		Description: firstNonEmptyPtr(params.Description),
 		Tags:        nonNilTags(params.Tags),
 		Seasons:     service.NormalizeSeasons(params.Seasons),
+		IsDraft:     params.IsDraft,
 	})
 	if err != nil {
 		return service.Outfit{}, err
@@ -114,6 +115,38 @@ func (s *OutfitStore) listTags(ctx context.Context, outfitIDs []uuid.UUID) (map[
 	return out, nil
 }
 
+func (s *OutfitStore) ListDraftOutfits(ctx context.Context, limit int32) ([]service.Outfit, error) {
+	rows, err := s.queries.ListDraftOutfits(ctx, limit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list draft outfits: %w", err)
+	}
+	out := make([]service.Outfit, len(rows))
+	ids := make([]uuid.UUID, len(rows))
+	for i, o := range rows {
+		out[i] = toOutfit(o)
+		ids[i] = o.ID
+	}
+	tags, err := s.listTags(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Tags = tags[out[i].ID]
+	}
+	return out, nil
+}
+
+func (s *OutfitStore) DeleteOutfitDraft(ctx context.Context, id uuid.UUID) error {
+	n, err := s.queries.DeleteOutfitDraft(ctx, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete outfit draft: %w", err)
+	}
+	if n == 0 {
+		return service.ErrNotFound
+	}
+	return nil
+}
+
 func (s *OutfitStore) DeleteOutfit(ctx context.Context, id uuid.UUID) error {
 	return mapNotFound(s.queries.DeleteOutfit(ctx, id))
 }
@@ -148,6 +181,8 @@ func (s *OutfitStore) UpdateOutfit(ctx context.Context, params service.UpdateOut
 		Positions:   positions,
 		Tags:        nonNilTags(params.Tags),
 		Seasons:     service.NormalizeSeasons(params.Seasons),
+		OnlyDraft:   params.OnlyDraft,
+		Publish:     params.Publish,
 	})
 	if err != nil {
 		return service.Outfit{}, mapNotFound(err)

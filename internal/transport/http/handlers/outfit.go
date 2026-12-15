@@ -31,6 +31,11 @@ type OutfitService interface {
 	DeleteOutfit(ctx context.Context, outfitID uuid.UUID) error
 	UpdateOutfit(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
+	CreateDraft(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
+	SaveDraft(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
+	PublishDraft(ctx context.Context, outfitID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
+	DeleteDraft(ctx context.Context, outfitID uuid.UUID) error
+	ListDraftOutfits(ctx context.Context, limit int32) ([]service.Outfit, error)
 
 	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, tags []string) (uuid.UUID, error)
 	EnqueueRateOutfit(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) (uuid.UUID, error)
@@ -78,6 +83,11 @@ func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler
 
 func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+
+	if r.URL.Query().Get("tab") == "drafts" {
+		h.showDrafts(w, r)
+		return
+	}
 
 	filter := outfitFilter(r)
 
@@ -150,7 +160,7 @@ func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{Items: items, Outfit: &outfit, Suggestions: h.tagSuggestions(ctx), HideAccessories: h.hideAccessories(ctx)})).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{Items: items, Outfit: &outfit, Draft: outfit.IsDraft, Suggestions: h.tagSuggestions(ctx), HideAccessories: h.hideAccessories(ctx)})).ServeHTTP(w, r)
 }
 
 type createOutfitRequest struct {

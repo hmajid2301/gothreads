@@ -10,13 +10,16 @@ import (
 )
 
 templ OutfitDetail(outfit service.Outfit, today time.Time) {
-	@layouts.Base(outfit.Name, "outfits") {
+	@layouts.Base(draftOutfitName(outfit), "outfits") {
 		<div>
 			<div class="mb-6 flex items-center gap-4">
 				<a href="/outfits" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 					←
 				</a>
-				<h1 class="text-text min-w-0 flex-1 text-2xl font-bold break-words">{ outfit.Name }</h1>
+				<h1 class="text-text min-w-0 flex-1 text-2xl font-bold break-words">{ draftOutfitName(outfit) }</h1>
+				if outfit.IsDraft {
+					@components.DraftBadge()
+				}
 				@components.FavouriteButton("outfit-favourite", fmt.Sprintf("/outfits/%s/favourite", outfit.ID.String()), outfit.Favourite)
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
@@ -51,7 +54,9 @@ templ OutfitDetail(outfit service.Outfit, today time.Time) {
 				@outfitItemList(outfit.Items, layouts.ShareView{})
 			</div>
 			@OutfitPhotos(outfit)
-			@outfitSharePanel(outfit)
+			if !outfit.IsDraft {
+				@outfitSharePanel(outfit)
+			}
 		</div>
 	}
 }

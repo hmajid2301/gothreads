@@ -1,0 +1,158 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+templ BuilderAutosave(outfitID string, fresh bool, oob bool) {
+	if outfitID == "" {
+		<div
+			id="draft-autosave"
+			x-ref="autosave"
+			hx-post="/outfits/drafts"
+			hx-trigger="draft-change from:closest form delay:1500ms"
+			hx-sync="this:drop"
+			hx-swap="none"
+			if oob {
+				hx-swap-oob="true"
+			}
+			class="hidden"
+		></div>
+	} else {
+		<div
+			id="draft-autosave"
+			hx-put={ fmt.Sprintf("/outfits/%s/draft", outfitID) }
+			if fresh {
+				hx-trigger="load delay:1500ms, draft-change from:closest form delay:1500ms"
+			} else {
+				hx-trigger="draft-change from:closest form delay:1500ms"
+			}
+			hx-sync="this:queue last"
+			hx-swap="none"
+			if oob {
+				hx-swap-oob="true"
+			}
+			class="hidden"
+		></div>
+	}
+}
+
+templ DraftStatus(text string, oob bool) {
+	<span
+		id="draft-status"
+		role="status"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="text-muted text-xs font-semibold empty:hidden"
+	>{ text }</span>
+}
+
+templ BuilderSubmit(mode builderMode, outfitID string, mobile bool, oob bool) {
+	if mobile {
+		<button
+			type="submit"
+			class="text-ink bg-primary border-border rounded-btn shadow-btn active:shadow-btn-active flex w-full cursor-pointer items-center justify-center border-3 px-6 py-2.5 text-sm font-semibold active:translate-x-0.5 active:translate-y-0.5"
+			id="builder-submit-mobile"
+			{ builderSubmitAttrs(mode, outfitID, oob)... }
+		>
+			<span x-text={ builderSubmitLabel(mode) }>{ builderSubmitFallback(mode) }</span>
+		</button>
+	} else {
+		<button
+			type="submit"
+			class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden w-full cursor-pointer items-center justify-center gap-2 border-3 px-8 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 lg:inline-flex"
+			id="builder-submit"
+			{ builderSubmitAttrs(mode, outfitID, oob)... }
+		>
+			{ builderSubmitInline(mode) }
+		</button>
+	}
+}
+
+templ DraftCreated(outfitID string) {
+	@BuilderAutosave(outfitID, true, true)
+	@BuilderSubmit(builderModeDraft, outfitID, false, true)
+	@BuilderSubmit(builderModeDraft, outfitID, true, true)
+	@DraftStatus("Saved", true)
+}
+
+templ draftOutfitCard(outfit service.Outfit) {
+	<li class="rounded-card border-border bg-card shadow-card flex flex-col overflow-hidden border-3">
+		<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s/edit", outfit.ID.String())) } class="group flex flex-1 flex-col">
+			<div class="border-border bg-surface flex h-40 items-center justify-center overflow-hidden border-b-3">
+				if len(outfit.Items) == 0 {
+					<span class="text-4xl" aria-hidden="true">🧺</span>
+				} else {
+					@components.ItemTiles(outfit.Items, "grid aspect-square h-full grid-cols-2 gap-2 p-3")
+				}
+			</div>
+			<div class="flex items-center gap-2 p-4">
+				<h2 class="text-text min-w-0 flex-1 truncate text-lg font-semibold group-hover:underline">{ draftOutfitName(outfit) }</h2>
+				@components.DraftBadge()
+			</div>
+		</a>
+		<div class="flex items-center justify-between gap-2 px-4 pb-4">
+			<span class="text-muted text-xs">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
+			<button
+				type="button"
+				hx-delete={ fmt.Sprintf("/outfits/%s/draft", outfit.ID.String()) }
+				hx-confirm="Delete this draft?"
+				hx-target="closest li"
+				hx-swap="outerHTML"
+				class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-2 px-3 py-1 text-xs font-semibold shadow-sm"
+			>Delete</button>
+		</div>
+	</li>
+}
+
+templ OutfitDrafts(drafts []service.Outfit) {
+	@layouts.Base("Outfit drafts", "outfits") {
+		<div>
+			@components.PageHeader("Outfits", fmt.Sprintf("%d drafts", len(drafts))) {
+				@components.ButtonLink("+ New Outfit", "/outfits/new")
+			}
+			@outfitTabs(true)
+			if len(drafts) == 0 {
+				@components.EmptyState(
+					components.GopherEmptyOutfits,
+					"No drafts",
+					"Outfits you start building are saved here until you finish them.",
+				) {
+					@components.ButtonLink("Build an outfit", "/outfits/new")
+				}
+			} else {
+				<ul class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Outfit drafts">
+					for _, d := range drafts {
+						@draftOutfitCard(d)
+					}
+				</ul>
+			}
+		</div>
+	}
+}
+
+templ outfitTabs(drafts bool) {
+	<nav aria-label="Outfit lists" class="mb-4 flex gap-2">
+		@outfitTab("/outfits", "All", !drafts)
+		@outfitTab("/outfits?tab=drafts", "Drafts", drafts)
+	</nav>
+}
+
+templ outfitTab(href, label string, active bool) {
+	<a
+		href={ templ.SafeURL(href) }
+		if active {
+			aria-current="page"
+		}
+		class={
+			"border-border rounded-full border-2 px-4 py-1.5 text-sm font-semibold",
+			templ.KV("bg-secondary text-ink", active),
+			templ.KV("bg-card text-muted hover:text-text", !active),
+		}
+	>{ label }</a>
+}

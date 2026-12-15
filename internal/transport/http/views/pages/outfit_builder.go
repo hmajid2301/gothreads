@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/a-h/templ"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 )
@@ -25,9 +27,43 @@ type OutfitBuilderInput struct {
 	Outfit          *service.Outfit
 	Suggestions     []string
 	HideAccessories bool
+	Draft           bool
+}
+
+func (in OutfitBuilderInput) mode() builderMode {
+	switch {
+	case in.Outfit == nil:
+		return builderModeNew
+	case in.Draft:
+		return builderModeDraft
+	default:
+		return builderModeEdit
+	}
+}
+
+func (in OutfitBuilderInput) outfitID() string {
+	if in.Outfit == nil {
+		return ""
+	}
+	return in.Outfit.ID.String()
+}
+
+func draftOutfitName(outfit service.Outfit) string {
+	if outfit.Name == "" {
+		return "Untitled draft"
+	}
+	return outfit.Name
 }
 
 const outdoorFilter = "__outdoor"
+
+type builderMode int
+
+const (
+	builderModeNew builderMode = iota
+	builderModeDraft
+	builderModeEdit
+)
 
 func selectedBuilderItems(items []service.Item) []builderItem {
 	out := make([]builderItem, len(items))
@@ -37,36 +73,72 @@ func selectedBuilderItems(items []service.Item) []builderItem {
 	return out
 }
 
-func builderTitle(outfit *service.Outfit) string {
-	if outfit == nil {
-		return "Build Outfit"
+func builderTitle(mode builderMode) string {
+	if mode == builderModeEdit {
+		return "Edit Outfit"
 	}
-	return "Edit Outfit"
+	return "Build Outfit"
 }
 
-func builderBackURL(outfit *service.Outfit) string {
-	if outfit == nil {
+func builderBackURL(in OutfitBuilderInput) string {
+	switch in.mode() {
+	case builderModeDraft:
+		return "/outfits?tab=drafts"
+	case builderModeEdit:
+		return fmt.Sprintf("/outfits/%s", in.outfitID())
+	default:
 		return "/outfits"
 	}
-	return fmt.Sprintf("/outfits/%s", outfit.ID.String())
 }
 
-func builderBackLabel(outfit *service.Outfit) string {
-	if outfit == nil {
-		return "Back to outfits"
+func builderBackLabel(mode builderMode) string {
+	if mode == builderModeEdit {
+		return "Back to outfit"
 	}
-	return "Back to outfit"
+	return "Back to outfits"
 }
 
-func builderSubmitFallback(outfit *service.Outfit) string {
-	if outfit == nil {
+func builderSubmitFallback(mode builderMode) string {
+	switch mode {
+	case builderModeDraft:
+		return "Save outfit"
+	case builderModeEdit:
+		return "Save changes"
+	default:
 		return "Create outfit"
 	}
-	return "Save changes"
 }
 
-func builderSubmitLabel(outfit *service.Outfit) string {
-	return fmt.Sprintf("'%s (' + selectedItems.length + (selectedItems.length === 1 ? ' item)' : ' items)')", builderSubmitFallback(outfit))
+func builderSubmitAttrs(mode builderMode, outfitID string, oob bool) templ.Attributes {
+	attrs := templ.Attributes{}
+	switch mode {
+	case builderModeNew:
+		attrs["hx-post"] = "/outfits"
+		attrs["@click"] = "$refs.autosave?.remove()"
+	case builderModeDraft:
+		attrs["hx-post"] = fmt.Sprintf("/outfits/%s/publish", outfitID)
+	case builderModeEdit:
+		attrs["hx-put"] = fmt.Sprintf("/outfits/%s", outfitID)
+	}
+	if oob {
+		attrs["hx-swap-oob"] = "true"
+	}
+	return attrs
+}
+
+func builderSubmitInline(mode builderMode) string {
+	switch mode {
+	case builderModeDraft:
+		return "Save Outfit"
+	case builderModeEdit:
+		return "Save Changes"
+	default:
+		return "Create Outfit"
+	}
+}
+
+func builderSubmitLabel(mode builderMode) string {
+	return fmt.Sprintf("'%s (' + selectedItems.length + (selectedItems.length === 1 ? ' item)' : ' items)')", builderSubmitFallback(mode))
 }
 
 func outfitsSubtitle(count int, filter service.OutfitFilter) string {
@@ -224,6 +296,14 @@ func builderXData(outfit *service.Outfit, hideAccessories bool) string {
 		fmt.Sprintf(builderTags, tagsJSON, service.MaxTagLen, service.MaxTagLen, service.MaxTags, service.MaxTags),
 		fmt.Sprintf(builderNaming, outfit != nil, order),
 	)
+}
+
+func builderDraftInit(existing bool) string {
+	watch := "$nextTick(() => { $watch('selectedItems', () => $dispatch('draft-change')); $watch('tags', () => $dispatch('draft-change')) })"
+	if existing {
+		return "setSelectedItems(JSON.parse($el.dataset.selected), true); " + watch
+	}
+	return watch
 }
 
 func jsString(s string) string {

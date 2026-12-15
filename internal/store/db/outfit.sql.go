@@ -52,13 +52,13 @@ func (q *Queries) AppendItemToOutfit(ctx context.Context, arg AppendItemToOutfit
 
 const createOutfit = `-- name: CreateOutfit :one
 WITH created AS (
-    INSERT INTO outfits (user_id, name, description, seasons)
-    VALUES ($1, $2, $3, $4::text[])
+    INSERT INTO outfits (user_id, name, description, seasons, is_draft)
+    VALUES ($1, $2, $3, $4::text[], $5::boolean)
     RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft
 ), tagged AS (
     INSERT INTO outfit_tags (user_id, outfit_id, tag)
     SELECT created.user_id, created.id, t.tag
-    FROM created, unnest($5::text[]) AS t(tag)
+    FROM created, unnest($6::text[]) AS t(tag)
 )
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft FROM created
 `
@@ -68,6 +68,7 @@ type CreateOutfitParams struct {
 	Name        string    `json:"name"`
 	Description *string   `json:"description"`
 	Seasons     []string  `json:"seasons"`
+	IsDraft     bool      `json:"is_draft"`
 	Tags        []string  `json:"tags"`
 }
 
@@ -89,6 +90,7 @@ func (q *Queries) CreateOutfit(ctx context.Context, arg CreateOutfitParams) (Cre
 		arg.Name,
 		arg.Description,
 		arg.Seasons,
+		arg.IsDraft,
 		arg.Tags,
 	)
 	var i CreateOutfitRow
@@ -433,26 +435,26 @@ func (q *Queries) SetOutfitFavourite(ctx context.Context, arg SetOutfitFavourite
 const updateOutfit = `-- name: UpdateOutfit :one
 WITH updated AS (
     UPDATE outfits
-    SET name = $1, description = $2, seasons = $3::text[], updated_at = now()
-    WHERE id = $4
+    SET name = $1, description = $2, seasons = $3::text[], is_draft = is_draft AND NOT $4::boolean, updated_at = now()
+    WHERE id = $5 AND (NOT $6::boolean OR is_draft)
     RETURNING id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft
 ), removed AS (
     DELETE FROM outfit_items oi
     USING updated
-    WHERE oi.outfit_id = updated.id AND NOT (oi.item_id = ANY($5::uuid[]))
+    WHERE oi.outfit_id = updated.id AND NOT (oi.item_id = ANY($7::uuid[]))
 ), added AS (
     INSERT INTO outfit_items (outfit_id, item_id, position)
-    SELECT updated.id, unnest($5::uuid[]), unnest($6::int[])
+    SELECT updated.id, unnest($7::uuid[]), unnest($8::int[])
     FROM updated
     ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = EXCLUDED.position
 ), untagged AS (
     DELETE FROM outfit_tags ot
     USING updated
-    WHERE ot.outfit_id = updated.id AND ot.tag <> ALL($7::text[])
+    WHERE ot.outfit_id = updated.id AND ot.tag <> ALL($9::text[])
 ), tagged AS (
     INSERT INTO outfit_tags (user_id, outfit_id, tag)
     SELECT updated.user_id, updated.id, t.tag
-    FROM updated, unnest($7::text[]) AS t(tag)
+    FROM updated, unnest($9::text[]) AS t(tag)
     ON CONFLICT (outfit_id, tag) DO NOTHING
 )
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft FROM updated
@@ -462,7 +464,9 @@ type UpdateOutfitParams struct {
 	Name        string      `json:"name"`
 	Description *string     `json:"description"`
 	Seasons     []string    `json:"seasons"`
+	Publish     bool        `json:"publish"`
 	ID          uuid.UUID   `json:"id"`
+	OnlyDraft   bool        `json:"only_draft"`
 	ItemIds     []uuid.UUID `json:"item_ids"`
 	Positions   []int32     `json:"positions"`
 	Tags        []string    `json:"tags"`
@@ -485,7 +489,9 @@ func (q *Queries) UpdateOutfit(ctx context.Context, arg UpdateOutfitParams) (Upd
 		arg.Name,
 		arg.Description,
 		arg.Seasons,
+		arg.Publish,
 		arg.ID,
+		arg.OnlyDraft,
 		arg.ItemIds,
 		arg.Positions,
 		arg.Tags,

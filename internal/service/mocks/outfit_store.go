@@ -295,6 +295,63 @@ func (_c *MockOutfitStore_DeleteOutfit_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// DeleteOutfitDraft provides a mock function for the type MockOutfitStore
+func (_mock *MockOutfitStore) DeleteOutfitDraft(ctx context.Context, id uuid.UUID) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteOutfitDraft")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockOutfitStore_DeleteOutfitDraft_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteOutfitDraft'
+type MockOutfitStore_DeleteOutfitDraft_Call struct {
+	*mock.Call
+}
+
+// DeleteOutfitDraft is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+func (_e *MockOutfitStore_Expecter) DeleteOutfitDraft(ctx any, id any) *MockOutfitStore_DeleteOutfitDraft_Call {
+	return &MockOutfitStore_DeleteOutfitDraft_Call{Call: _e.mock.On("DeleteOutfitDraft", ctx, id)}
+}
+
+func (_c *MockOutfitStore_DeleteOutfitDraft_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockOutfitStore_DeleteOutfitDraft_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitStore_DeleteOutfitDraft_Call) Return(err error) *MockOutfitStore_DeleteOutfitDraft_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockOutfitStore_DeleteOutfitDraft_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) error) *MockOutfitStore_DeleteOutfitDraft_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteOutfitPhoto provides a mock function for the type MockOutfitStore
 func (_mock *MockOutfitStore) DeleteOutfitPhoto(ctx context.Context, outfitID uuid.UUID, photoID uuid.UUID) (string, error) {
 	ret := _mock.Called(ctx, outfitID, photoID)
@@ -635,6 +692,74 @@ func (_c *MockOutfitStore_GetOutfitWearStats_Call) Return(n int, time1 time.Time
 }
 
 func (_c *MockOutfitStore_GetOutfitWearStats_Call) RunAndReturn(run func(ctx context.Context, outfitID uuid.UUID) (int, time.Time, error)) *MockOutfitStore_GetOutfitWearStats_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListDraftOutfits provides a mock function for the type MockOutfitStore
+func (_mock *MockOutfitStore) ListDraftOutfits(ctx context.Context, limit int32) ([]service.Outfit, error) {
+	ret := _mock.Called(ctx, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListDraftOutfits")
+	}
+
+	var r0 []service.Outfit
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int32) ([]service.Outfit, error)); ok {
+		return returnFunc(ctx, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int32) []service.Outfit); ok {
+		r0 = returnFunc(ctx, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Outfit)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int32) error); ok {
+		r1 = returnFunc(ctx, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitStore_ListDraftOutfits_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListDraftOutfits'
+type MockOutfitStore_ListDraftOutfits_Call struct {
+	*mock.Call
+}
+
+// ListDraftOutfits is a helper method to define mock.On call
+//   - ctx context.Context
+//   - limit int32
+func (_e *MockOutfitStore_Expecter) ListDraftOutfits(ctx any, limit any) *MockOutfitStore_ListDraftOutfits_Call {
+	return &MockOutfitStore_ListDraftOutfits_Call{Call: _e.mock.On("ListDraftOutfits", ctx, limit)}
+}
+
+func (_c *MockOutfitStore_ListDraftOutfits_Call) Run(run func(ctx context.Context, limit int32)) *MockOutfitStore_ListDraftOutfits_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 int32
+		if args[1] != nil {
+			arg1 = args[1].(int32)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitStore_ListDraftOutfits_Call) Return(outfits []service.Outfit, err error) *MockOutfitStore_ListDraftOutfits_Call {
+	_c.Call.Return(outfits, err)
+	return _c
+}
+
+func (_c *MockOutfitStore_ListDraftOutfits_Call) RunAndReturn(run func(ctx context.Context, limit int32) ([]service.Outfit, error)) *MockOutfitStore_ListDraftOutfits_Call {
 	_c.Call.Return(run)
 	return _c
 }

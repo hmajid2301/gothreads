@@ -11,27 +11,37 @@ import (
 
 templ OutfitBuilder(input OutfitBuilderInput) {
 	{{ items, outfit, suggestions, hideAccessories := input.Items, input.Outfit, input.Suggestions, input.HideAccessories }}
-	@layouts.Base(builderTitle(outfit), "outfits") {
+	@layouts.Base(builderTitle(input.mode()), "outfits") {
 		<form
 			x-data={ builderXData(outfit, hideAccessories) }
-			if outfit == nil {
-				hx-post="/outfits"
-			} else {
-				hx-put={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
+			if outfit != nil {
 				data-selected={ templ.JSONString(selectedBuilderItems(outfit.Items)) }
-				x-init="setSelectedItems(JSON.parse($el.dataset.selected), true)"
 			}
+			if input.mode() == builderModeEdit {
+				x-init="setSelectedItems(JSON.parse($el.dataset.selected), true)"
+			} else {
+				x-init={ builderDraftInit(outfit != nil) }
+				@change="if ($event.target.name) $dispatch('draft-change')"
+				@input="if ($event.target.name) $dispatch('draft-change')"
+			}
+			@submit.prevent
 			hx-ext="ignore:json-enc"
 			hx-target="#toast-container"
 			hx-swap="innerHTML"
 			class="grid gap-6 pb-24 lg:grid-cols-builder lg:pb-0"
 		>
+			if input.mode() != builderModeEdit {
+				@BuilderAutosave(input.outfitID(), false, false)
+			}
 			<div hx-ext="sse" sse-connect="/outfits/ai/events" sse-swap="message" hx-target="this" class="hidden"></div>
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-3 lg:col-span-2">
-				<a href={ templ.SafeURL(builderBackURL(outfit)) } aria-label={ builderBackLabel(outfit) } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+				<a href={ templ.SafeURL(builderBackURL(input)) } aria-label={ builderBackLabel(input.mode()) } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 					←
 				</a>
-				<h1 class="text-text text-2xl font-bold">{ builderTitle(outfit) }</h1>
+				<h1 class="text-text text-2xl font-bold">{ builderTitle(input.mode()) }</h1>
+				if input.mode() != builderModeEdit {
+					@DraftStatus("", false)
+				}
 				<div class="flex flex-wrap items-center gap-2 lg:ml-auto">
 					<button
 						@click="aiLoading = true"
@@ -152,24 +162,10 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 						@components.SeasonFields(builderSeasons(outfit))
 					</div>
 				</details>
-				<button
-					type="submit"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden w-full cursor-pointer items-center justify-center gap-2 border-3 px-8 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 lg:inline-flex"
-				>
-					if outfit == nil {
-						Create Outfit
-					} else {
-						Save Changes
-					}
-				</button>
+				@BuilderSubmit(input.mode(), input.outfitID(), false, false)
 			</div>
 			<div class="border-border bg-card fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 py-2 lg:hidden">
-				<button
-					type="submit"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn active:shadow-btn-active flex w-full cursor-pointer items-center justify-center border-3 px-6 py-2.5 text-sm font-semibold active:translate-x-0.5 active:translate-y-0.5"
-				>
-					<span x-text={ builderSubmitLabel(outfit) }>{ builderSubmitFallback(outfit) }</span>
-				</button>
+				@BuilderSubmit(input.mode(), input.outfitID(), true, false)
 			</div>
 			<div class="min-w-0">
 				<div class="bg-canvas flex flex-col gap-3 pb-4 lg:sticky lg:top-16 lg:z-10 lg:-mt-8 lg:pt-8">

@@ -20,6 +20,7 @@ var (
 	ErrOutfitNotFound = errors.New("outfit not found")
 	ErrInvalidOutfit  = errors.New("invalid outfit data")
 	ErrNoItemsSelected = errors.New("no items selected")
+	ErrOutfitNotDraft  = errors.New("outfit is not a draft")
 )
 
 const nameOutfitTimeout = 10 * time.Second
@@ -51,6 +52,7 @@ type CreateOutfitParams struct {
 	Description string
 	Tags        []string
 	Seasons     []string
+	IsDraft     bool
 }
 
 type UpdateOutfitParams struct {
@@ -61,6 +63,8 @@ type UpdateOutfitParams struct {
 	Seasons     []string
 	ItemIDs     []uuid.UUID
 	Positions   []int32
+	OnlyDraft   bool
+	Publish     bool
 }
 
 // OutfitFilter narrows the outfit list; every set field must match.
@@ -87,6 +91,8 @@ type OutfitStore interface {
 	ListTagCounts(ctx context.Context) ([]TagCount, error)
 	GetOutfit(ctx context.Context, id uuid.UUID) (Outfit, error)
 	DeleteOutfit(ctx context.Context, id uuid.UUID) error
+	ListDraftOutfits(ctx context.Context, limit int32) ([]Outfit, error)
+	DeleteOutfitDraft(ctx context.Context, id uuid.UUID) error
 	UpdateOutfit(ctx context.Context, params UpdateOutfitParams) (Outfit, error)
 	AddItemToOutfit(ctx context.Context, params AddItemToOutfitParams) error
 	GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([]Item, error)
@@ -234,20 +240,133 @@ func (s *OutfitService) UpdateOutfit(ctx context.Context, outfitID uuid.UUID, in
 	if err != nil {
 		return Outfit{}, err
 	}
+	return s.updateOutfit(ctx, updateOutfitInput{ID: outfitID, Input: input})
+}
 
+func (s *OutfitService) CreateDraft(ctx context.Context, userID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
+	input, err := normalizeDraft(input)
+	if err != nil {
+		return Outfit{}, err
+	}
+
+	outfit, err := s.store.CreateOutfit(ctx, CreateOutfitParams{
+		UserID:      userID,
+		Name:        input.Name,
+		Description: input.Description,
+		Tags:        input.Tags,
+		Seasons:     input.Seasons,
+		IsDraft:     true,
+	})
+	if err != nil {
+		return Outfit{}, fmt.Errorf("failed to create outfit draft: %w", err)
+	}
+
+	for i, itemID := range input.ItemIDs {
+		if err := s.store.AddItemToOutfit(ctx, AddItemToOutfitParams{OutfitID: outfit.ID, ItemID: itemID, Position: int32(i)}); err != nil {
+			return Outfit{}, fmt.Errorf("failed to add item to outfit draft: %w", err)
+		}
+	}
+	outfit.Items, err = s.getOutfitItems(ctx, outfit.ID)
+	if err != nil {
+		return Outfit{}, fmt.Errorf("failed to get outfit draft items: %w", err)
+	}
+	return outfit, nil
+}
+
+func (s *OutfitService) SaveDraft(ctx context.Context, outfitID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
+	if err := s.requireDraft(ctx, outfitID); err != nil {
+		return Outfit{}, err
+	}
+	input, err := normalizeDraft(input)
+	if err != nil {
+		return Outfit{}, err
+	}
+	return s.updateOutfit(ctx, updateOutfitInput{ID: outfitID, Input: input, OnlyDraft: true})
+}
+
+func (s *OutfitService) PublishDraft(ctx context.Context, outfitID uuid.UUID, input CreateOutfitInput) (Outfit, error) {
+	if err := s.requireDraft(ctx, outfitID); err != nil {
+		return Outfit{}, err
+	}
+	input, err := s.withDefaultName(ctx, input)
+	if err != nil {
+		return Outfit{}, err
+	}
+	return s.updateOutfit(ctx, updateOutfitInput{ID: outfitID, Input: input, OnlyDraft: true, Publish: true})
+}
+
+func (s *OutfitService) DeleteDraft(ctx context.Context, outfitID uuid.UUID) error {
+	if err := s.store.DeleteOutfitDraft(ctx, outfitID); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return ErrOutfitNotFound
+		}
+		return fmt.Errorf("failed to delete outfit draft: %w", err)
+	}
+	return nil
+}
+
+func (s *OutfitService) ListDraftOutfits(ctx context.Context, limit int32) ([]Outfit, error) {
+	outfits, err := s.store.ListDraftOutfits(ctx, limit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list draft outfits: %w", err)
+	}
+	for i := range outfits {
+		outfits[i].Items, err = s.getOutfitItems(ctx, outfits[i].ID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get items for draft %s: %w", outfits[i].ID, err)
+		}
+	}
+	return outfits, nil
+}
+
+func (s *OutfitService) requireDraft(ctx context.Context, outfitID uuid.UUID) error {
+	outfit, err := s.store.GetOutfit(ctx, outfitID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return ErrOutfitNotFound
+		}
+		return fmt.Errorf("failed to get outfit: %w", err)
+	}
+	if !outfit.IsDraft {
+		return ErrOutfitNotDraft
+	}
+	return nil
+}
+
+func normalizeDraft(input CreateOutfitInput) (CreateOutfitInput, error) {
+	tags, err := NormalizeTags(input.Tags)
+	if err != nil {
+		return input, err
+	}
+	input.Tags = tags
+	input.Name = strings.TrimSpace(input.Name)
+	return input, nil
+}
+
+type updateOutfitInput struct {
+	ID        uuid.UUID
+	Input     CreateOutfitInput
+	OnlyDraft bool
+	Publish   bool
+}
+
+func (s *OutfitService) updateOutfit(ctx context.Context, in updateOutfitInput) (Outfit, error) {
+	input := in.Input
 	positions := make([]int32, len(input.ItemIDs))
 	for i := range input.ItemIDs {
 		positions[i] = int32(i)
 	}
 
 	outfit, err := s.store.UpdateOutfit(ctx, UpdateOutfitParams{
-		ID:          outfitID,
+		ID:          in.ID,
 		Name:        input.Name,
 		Description: input.Description,
 		Tags:        input.Tags,
 		Seasons:     input.Seasons,
 		ItemIDs:     input.ItemIDs,
 		Positions:   positions,
+		OnlyDraft:   in.OnlyDraft,
+		Publish:     in.Publish,
 	})
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {

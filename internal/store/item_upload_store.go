@@ -106,6 +106,14 @@ func (s *ItemUploadStore) UpdateJobPayload(ctx context.Context, jobID uuid.UUID,
 	return s.queries.UpdateJobPayload(ctx, db.UpdateJobPayloadParams{ID: jobID, Payload: payload})
 }
 
+func (s *ItemUploadStore) GetItemJob(ctx context.Context, userID, jobID uuid.UUID) (service.JobSnapshot, error) {
+	row, err := s.queries.GetItemJob(ctx, db.GetItemJobParams{ID: jobID, UserID: userID})
+	if err != nil {
+		return service.JobSnapshot{}, mapNotFound(err)
+	}
+	return snapshotFromRecentJobRow(db.ListRecentJobsByKindRow(row)), nil
+}
+
 func (s *ItemUploadStore) GetJob(ctx context.Context, userID, jobID uuid.UUID) (service.JobSnapshot, error) {
 	job, err := s.queries.GetJob(ctx, db.GetJobParams{ID: jobID, UserID: userID})
 	if err != nil {

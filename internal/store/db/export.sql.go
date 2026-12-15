@@ -12,6 +12,36 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const exportItemPhotos = `-- name: ExportItemPhotos :many
+SELECT id, item_id, image_url FROM item_photos ORDER BY item_id, created_at, id
+`
+
+type ExportItemPhotosRow struct {
+	ID       uuid.UUID `json:"id"`
+	ItemID   uuid.UUID `json:"item_id"`
+	ImageUrl string    `json:"image_url"`
+}
+
+func (q *Queries) ExportItemPhotos(ctx context.Context) ([]ExportItemPhotosRow, error) {
+	rows, err := q.db.Query(ctx, exportItemPhotos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportItemPhotosRow
+	for rows.Next() {
+		var i ExportItemPhotosRow
+		if err := rows.Scan(&i.ID, &i.ItemID, &i.ImageUrl); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportItems = `-- name: ExportItems :many
 SELECT id, user_id, name, description, category, brand, color, size, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft FROM items ORDER BY created_at, id
 `
@@ -65,7 +95,7 @@ func (q *Queries) ExportItems(ctx context.Context) ([]Item, error) {
 }
 
 const exportOutfitDays = `-- name: ExportOutfitDays :many
-SELECT d.worn_on, d.outfit_id, d.status,
+SELECT d.worn_on, d.outfit_id, d.status, d.photo_url,
     coalesce((SELECT array_agg(di.item_id ORDER BY di.position, di.item_id) FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on), '{}')::uuid[] AS item_ids
 FROM outfit_days d
 ORDER BY d.worn_on
@@ -75,6 +105,7 @@ type ExportOutfitDaysRow struct {
 	WornOn   pgtype.Date `json:"worn_on"`
 	OutfitID uuid.UUID   `json:"outfit_id"`
 	Status   string      `json:"status"`
+	PhotoUrl *string     `json:"photo_url"`
 	ItemIds  []uuid.UUID `json:"item_ids"`
 }
 
@@ -91,8 +122,39 @@ func (q *Queries) ExportOutfitDays(ctx context.Context) ([]ExportOutfitDaysRow, 
 			&i.WornOn,
 			&i.OutfitID,
 			&i.Status,
+			&i.PhotoUrl,
 			&i.ItemIds,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportOutfitPhotos = `-- name: ExportOutfitPhotos :many
+SELECT id, outfit_id, image_url FROM outfit_photos ORDER BY outfit_id, created_at, id
+`
+
+type ExportOutfitPhotosRow struct {
+	ID       uuid.UUID `json:"id"`
+	OutfitID uuid.UUID `json:"outfit_id"`
+	ImageUrl string    `json:"image_url"`
+}
+
+func (q *Queries) ExportOutfitPhotos(ctx context.Context) ([]ExportOutfitPhotosRow, error) {
+	rows, err := q.db.Query(ctx, exportOutfitPhotos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportOutfitPhotosRow
+	for rows.Next() {
+		var i ExportOutfitPhotosRow
+		if err := rows.Scan(&i.ID, &i.OutfitID, &i.ImageUrl); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

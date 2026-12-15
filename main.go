@@ -116,7 +116,7 @@ func mainLogic() error {
 			Care:     aiClient,
 		},
 		Jobs: itemJobEnqueuer,
-	})
+	}).WithOutfits(store.NewOutfitItemAppender(queries))
 	productPageClient := productpage.NewClient(productpage.NewClientInput{
 		Timeout:      conf.ProductPage.Timeout,
 		AllowPrivate: conf.ProductPage.AllowPrivate,
@@ -214,9 +214,10 @@ func mainLogic() error {
 		Wishlist: handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
 			Logger: logger, Store: wishlistStore, Prices: wishlistService, Validate: httptransport.NewRequestValidator(),
 		}),
-		Trip:   handlers.NewTripHandler(logger, tripService, outfitService),
-		Outfit: handlers.NewOutfitHandler(logger, outfitService).WithPrefs(settingsService),
-		Wear:   handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
+		Trip: handlers.NewTripHandler(logger, tripService, outfitService),
+		Outfit: handlers.NewOutfitHandler(logger, outfitService).WithPrefs(settingsService).
+			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}),
+		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:   logger,
 			Calendar: service.NewCalendarService(wearStore).WithPhotoStorage(s3Client),
@@ -228,6 +229,7 @@ func mainLogic() error {
 			Logger:   logger,
 			Settings: settingsService,
 			Exporter: service.NewExportService(store.NewExportStore(pool)),
+			Images:   s3Client,
 			Deleter:  accountService,
 			Sessions: authHandler,
 		}),
@@ -235,7 +237,7 @@ func mainLogic() error {
 		ProductPage:   handlers.NewProductPageHandler(logger, productPageClient),
 		ProductImport: handlers.NewProductImportHandler(logger, productImportService),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
-			Logger: logger, Resolver: shareService, Items: itemService, Outfits: outfitService,
+			Logger: logger, Resolver: shareService, Outfits: outfitService,
 		}),
 		SSEItem:             transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit:           transport_sse.NewOutfitHandler(logger, outfitService),

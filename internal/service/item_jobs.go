@@ -22,6 +22,7 @@ type EnqueueAnalyzeUploadInput struct {
 	SourceContentType string
 	SourceFilename    string
 	KeepBackground    bool
+	OutfitID          *uuid.UUID
 }
 
 type ItemJobDispatcher interface {
@@ -34,6 +35,7 @@ type ProcessAnalyzeUploadInput struct {
 	SourceContentType string
 	SourceFilename    string
 	KeepBackground    bool
+	OutfitID          *uuid.UUID
 }
 
 type ProcessAnalyzeUploadResult struct {
@@ -98,6 +100,12 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 	if err != nil {
 		_ = s.photos.DeleteImage(ctx, finalImageKey)
 		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to create analyzed item: %w", err)
+	}
+
+	if input.OutfitID != nil && s.outfits != nil {
+		if err := s.outfits.AddItemToOutfit(ctx, *input.OutfitID, item.ID); err != nil {
+			s.logger.WarnContext(ctx, "failed to add uploaded item to outfit", "outfit_id", input.OutfitID, "item_id", item.ID, "error", err)
+		}
 	}
 
 	resultJSON, err := json.Marshal(map[string]any{"created_item_id": item.ID.String()})

@@ -11,27 +11,37 @@ import (
 
 templ OutfitBuilder(input OutfitBuilderInput) {
 	{{ items, outfit, suggestions, hideAccessories := input.Items, input.Outfit, input.Suggestions, input.HideAccessories }}
-	@layouts.Base(builderTitle(outfit), "outfits") {
+	@layouts.Base(builderTitle(input.mode()), "outfits") {
 		<form
 			x-data={ builderXData(outfit, hideAccessories) }
-			if outfit == nil {
-				hx-post="/outfits"
-			} else {
-				hx-put={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
+			if outfit != nil {
 				data-selected={ templ.JSONString(selectedBuilderItems(outfit.Items)) }
-				x-init="setSelectedItems(JSON.parse($el.dataset.selected), true)"
 			}
+			if input.mode() == builderModeEdit {
+				x-init="setSelectedItems(JSON.parse($el.dataset.selected), true)"
+			} else {
+				x-init={ builderDraftInit(outfit != nil) }
+				@change="if ($event.target.name) $dispatch('draft-change')"
+				@input="if ($event.target.name) $dispatch('draft-change')"
+			}
+			@submit.prevent
 			hx-ext="ignore:json-enc"
 			hx-target="#toast-container"
 			hx-swap="innerHTML"
 			class="grid gap-6 pb-24 lg:grid-cols-builder lg:pb-0"
 		>
+			if input.mode() != builderModeEdit {
+				@BuilderAutosave(input.outfitID(), false, false)
+			}
 			<div hx-ext="sse" sse-connect="/outfits/ai/events" sse-swap="message" hx-target="this" class="hidden"></div>
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-3 lg:col-span-2">
-				<a href={ templ.SafeURL(builderBackURL(outfit)) } aria-label={ builderBackLabel(outfit) } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+				<a href={ templ.SafeURL(builderBackURL(input)) } aria-label={ builderBackLabel(input.mode()) } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 					←
 				</a>
-				<h1 class="text-text text-2xl font-bold">{ builderTitle(outfit) }</h1>
+				<h1 class="text-text text-2xl font-bold">{ builderTitle(input.mode()) }</h1>
+				if input.mode() != builderModeEdit {
+					@DraftStatus("", false)
+				}
 				<div class="flex flex-wrap items-center gap-2 lg:ml-auto">
 					<button
 						@click="aiLoading = true"
@@ -110,6 +120,9 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 						</details>
 					}
 				</div>
+				if input.mode() != builderModeEdit {
+					@builderAddItem(input.outfitID())
+				}
 				<div id="ai-spinner" class="hidden"></div>
 				<div id="rating-spinner" class="hidden"></div>
 				<div id="rating-result" class="empty:hidden"></div>
@@ -152,24 +165,10 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 						@components.SeasonFields(builderSeasons(outfit))
 					</div>
 				</details>
-				<button
-					type="submit"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden w-full cursor-pointer items-center justify-center gap-2 border-3 px-8 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 lg:inline-flex"
-				>
-					if outfit == nil {
-						Create Outfit
-					} else {
-						Save Changes
-					}
-				</button>
+				@BuilderSubmit(input.mode(), input.outfitID(), false, false)
 			</div>
 			<div class="border-border bg-card fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 py-2 lg:hidden">
-				<button
-					type="submit"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn active:shadow-btn-active flex w-full cursor-pointer items-center justify-center border-3 px-6 py-2.5 text-sm font-semibold active:translate-x-0.5 active:translate-y-0.5"
-				>
-					<span x-text={ builderSubmitLabel(outfit) }>{ builderSubmitFallback(outfit) }</span>
-				</button>
+				@BuilderSubmit(input.mode(), input.outfitID(), true, false)
 			</div>
 			<div class="min-w-0">
 				<div class="bg-canvas flex flex-col gap-3 pb-4 lg:sticky lg:top-16 lg:z-10 lg:-mt-8 lg:pt-8">
@@ -261,6 +260,9 @@ templ builderFlatLay(slots builderSlotRows) {
 				</div>
 			}
 		}
+		for _, c := range slots.Hidden {
+			@lateBuilderSlot(c)
+		}
 		if slots.Outdoor {
 			<div class="border-border-soft flex basis-full items-center justify-center gap-3 border-t-2 border-dashed pt-3" data-side="Outdoor layer">
 				<p class="text-muted text-2xs font-semibold tracking-wider uppercase">Outdoor layer</p>
@@ -268,6 +270,27 @@ templ builderFlatLay(slots builderSlotRows) {
 			</div>
 		}
 		<p x-show="overLay" x-cloak class="text-ink bg-primary border-border pointer-events-none absolute bottom-2 rounded-full border-2 px-3 py-0.5 text-xs font-semibold">Drop to add</p>
+	</div>
+}
+
+templ lateBuilderSlot(category string) {
+	<div x-data={ fmt.Sprintf("{ slot: '%s' }", category) } x-show="inCat(slot).length" x-cloak class="flex items-center justify-center gap-1 pt-1" data-late={ hiddenSlotLabel(category) }>
+		<template x-for="(item, k) in inCat(slot)" :key="'late-' + item.id">
+			<div class="group relative shrink-0" :class="k % 2 ? 'rotate-2' : '-rotate-2'">
+				<template x-if="item.imageUrl">
+					<img :src="item.imageUrl" :alt="item.name" :title="item.name" :class="tileClass(slot)" class="border-border bg-card rounded-xl border-2 object-cover shadow-sm dark:brightness-90"/>
+				</template>
+				<template x-if="!item.imageUrl">
+					<div role="img" :aria-label="item.name" :class="tileClass(slot)" :title="item.name" class="border-border bg-card flex items-center justify-center rounded-xl border-2 text-2xl shadow-sm">🛍️</div>
+				</template>
+				<button
+					type="button"
+					@click="removeItem(item.id)"
+					:aria-label="'Remove ' + item.name"
+					class="bg-card border-border text-text absolute -top-2 -right-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 text-xs opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+				>✕</button>
+			</div>
+		</template>
 	</div>
 }
 

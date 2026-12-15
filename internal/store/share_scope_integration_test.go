@@ -85,6 +85,18 @@ func TestIntegrationShareStore_ScopeAndPassword(t *testing.T) {
 	})
 	require.ErrorIs(t, err, service.ErrNotFound)
 
+	draft, err := env.outfits.CreateOutfit(env.ownerCtx, service.CreateOutfitParams{UserID: env.ownerID, IsDraft: true})
+	require.NoError(t, err)
+	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
+		UserID: env.ownerID, TokenHash: service.HashShareToken("draft"), OutfitID: &draft.ID,
+	})
+	require.ErrorIs(t, err, service.ErrNotFound, "drafts cannot be shared")
+
+	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
+		UserID: env.ownerID, TokenHash: service.HashShareToken("wardrobe"),
+	})
+	require.ErrorIs(t, err, service.ErrNotFound, "wardrobe-wide links are gone")
+
 	require.NoError(t, env.outfits.DeleteOutfit(env.ownerCtx, env.outfit.ID))
 	links, err = env.shares.ListShareLinks(env.ownerCtx)
 	require.NoError(t, err)

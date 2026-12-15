@@ -101,3 +101,26 @@ UPDATE jobs SET payload = $2, updated_at = now() WHERE id = $1;
 
 -- name: GetJob :one
 SELECT * FROM jobs WHERE id = $1 AND user_id = $2;
+
+-- name: GetItemJob :one
+SELECT
+    j.id,
+    j.user_id,
+    j.kind,
+    j.label,
+    j.status,
+    j.river_job_id,
+    j.payload,
+    j.result,
+    j.error_message,
+    j.resource_type,
+    j.resource_id,
+    j.created_at,
+    j.updated_at,
+    i.name AS item_name,
+    i.category AS item_category,
+    i.brand AS item_brand,
+    i.image_url AS item_image_url
+FROM jobs j
+LEFT JOIN items i ON i.id = j.resource_id
+WHERE j.id = $1 AND j.user_id = $2;

@@ -123,6 +123,19 @@ func TestIntegrationDrafts(t *testing.T) {
 			_, err = uploads.GetJob(ctx, userID, uuid.Must(uuid.NewV7()))
 			require.ErrorIs(t, err, service.ErrNotFound)
 		}},
+		{name: "get item job joins the created item", check: func(t *testing.T) {
+			item := createItem(t, ctx, env.items, userID)
+			created, err := uploads.CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: "item.import_link", Label: "x", Status: "queued", Payload: []byte(`{}`)})
+			require.NoError(t, err)
+			require.NoError(t, uploads.MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: created.ID, Result: []byte(`{}`), ResourceType: "item", ResourceID: item.ID}))
+			got, err := uploads.GetItemJob(ctx, userID, created.ID)
+			require.NoError(t, err)
+			assert.True(t, got.HasResource)
+			assert.Equal(t, item.Name, got.ItemName)
+			assert.Equal(t, item.Category, got.ItemCategory)
+			_, err = uploads.GetItemJob(ctx, userID, uuid.Must(uuid.NewV7()))
+			require.ErrorIs(t, err, service.ErrNotFound)
+		}},
 		{name: "append item to outfit goes last", check: func(t *testing.T) {
 			first := createItem(t, ctx, env.items, userID)
 			second := createItem(t, ctx, env.items, userID)
@@ -155,6 +168,24 @@ func TestIntegrationDrafts(t *testing.T) {
 			var count int
 			require.NoError(t, env.pool.QueryRow(t.Context(), `SELECT count(*) FROM outfit_items WHERE outfit_id = $1`, outfit.ID).Scan(&count))
 			assert.Zero(t, count)
+		}},
+		{name: "draft-only update skips finished outfits and publish clears flag", check: func(t *testing.T) {
+			item := createItem(t, ctx, env.items, userID)
+			finished, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Done"})
+			require.NoError(t, err)
+			_, err = outfits.UpdateOutfit(ctx, service.UpdateOutfitParams{ID: finished.ID, Name: "", ItemIDs: []uuid.UUID{item.ID}, OnlyDraft: true})
+			require.ErrorIs(t, err, service.ErrNotFound)
+
+			draft, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, IsDraft: true})
+			require.NoError(t, err)
+			assert.True(t, draft.IsDraft)
+			saved, err := outfits.UpdateOutfit(ctx, service.UpdateOutfitParams{ID: draft.ID, ItemIDs: []uuid.UUID{item.ID}, OnlyDraft: true})
+			require.NoError(t, err)
+			assert.True(t, saved.IsDraft)
+			published, err := outfits.UpdateOutfit(ctx, service.UpdateOutfitParams{ID: draft.ID, Name: "Ready", ItemIDs: []uuid.UUID{item.ID}, OnlyDraft: true, Publish: true})
+			require.NoError(t, err)
+			assert.False(t, published.IsDraft)
+			require.ErrorIs(t, outfits.DeleteOutfitDraft(ctx, draft.ID), service.ErrNotFound)
 		}},
 		{name: "share link requires outfit", check: func(t *testing.T) {
 			_, err := env.pool.Exec(ctx, `INSERT INTO share_links (user_id, token_hash) VALUES ($1, $2)`, userID, []byte("hash"))

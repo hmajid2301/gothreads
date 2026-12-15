@@ -8,11 +8,12 @@ import (
 )
 
 type AnalyzeUploadJob struct {
-	JobID             uuid.UUID `json:"job_id"`
-	SourceImageKey    string    `json:"source_image_key"`
-	SourceContentType string    `json:"source_content_type,omitempty"`
-	SourceFilename    string    `json:"source_filename,omitempty"`
-	KeepBackground    bool      `json:"keep_background,omitempty"`
+	JobID             uuid.UUID  `json:"job_id"`
+	SourceImageKey    string     `json:"source_image_key"`
+	SourceContentType string     `json:"source_content_type,omitempty"`
+	SourceFilename    string     `json:"source_filename,omitempty"`
+	KeepBackground    bool       `json:"keep_background,omitempty"`
+	OutfitID          *uuid.UUID `json:"outfit_id,omitempty"`
 }
 
 type OutfitSuggestJob struct {
@@ -55,6 +56,7 @@ type AnalyzeUploadState struct {
 	SourceFilename    string `json:"source_filename"`
 	SourceImageKey    string `json:"source_image_key"`
 	SourceContentType string `json:"source_content_type"`
+	OutfitID          string `json:"outfit_id,omitempty"`
 }
 
 func MarshalAnalyzeUploadState(state AnalyzeUploadState) ([]byte, error) {

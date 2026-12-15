@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -40,8 +41,8 @@ func TestUnitSharingHandler_ShowSharing(t *testing.T) {
 				}, nil)
 			},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"For Sam", "Untitled link", "Never expires", "/sharing/links/" + linkID.String(), `value="7d" selected`},
-			wantNotInBody: []string{"No share links yet", "/s/"},
+			wantInBody:    []string{"For Sam", "Untitled link", "Never expires", "/sharing/links/" + linkID.String(), "Share an outfit from its page."},
+			wantNotInBody: []string{"No share links yet", "/s/", "Whole wardrobe", `hx-post="/sharing/links"`},
 		},
 		{
 			name: "empty state",
@@ -85,6 +86,10 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 	t.Parallel()
 
 	userID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+	withOutfit := func(body string) string {
+		return strings.Replace(body, "{", fmt.Sprintf(`{"outfit_id":%q,`, outfitID), 1)
+	}
 
 	tests := []struct {
 		name       string
@@ -95,9 +100,9 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 	}{
 		{
 			name: "creates link and shows its url once",
-			body: `{"label":"  For Sam ","expiry":"30d"}`,
+			body: withOutfit(`{"label":"  For Sam ","expiry":"30d"}`),
 			setupMock: func(s *mocks.MockShareService) {
-				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, Label: "For Sam", Expiry: service.ShareExpiry30Days}).
+				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, Label: "For Sam", Expiry: service.ShareExpiry30Days, OutfitID: outfitID}).
 					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Label: "For Sam"}, "tok123", nil)
 			},
 			wantStatus: http.StatusOK,
@@ -105,25 +110,36 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 		},
 		{
 			name: "no expiry picked passes empty so service defaults to 7 days",
-			body: `{}`,
+			body: fmt.Sprintf(`{"outfit_id":%q}`, outfitID),
 			setupMock: func(s *mocks.MockShareService) {
-				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID}).
+				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, OutfitID: outfitID}).
 					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7())}, "tok", nil)
 			},
 			wantStatus: http.StatusOK,
 		},
 		{
 			name: "service error",
-			body: `{"expiry":"7d"}`,
+			body: withOutfit(`{"expiry":"7d"}`),
 			setupMock: func(s *mocks.MockShareService) {
 				s.EXPECT().CreateShareLink(mock.Anything, mock.Anything).Return(service.ShareLink{}, "", assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 			wantInBody: []string{"Failed to create link"},
 		},
+		{
+			name: "draft or missing outfit",
+			body: fmt.Sprintf(`{"outfit_id":%q}`, outfitID),
+			setupMock: func(s *mocks.MockShareService) {
+				s.EXPECT().CreateShareLink(mock.Anything, mock.Anything).Return(service.ShareLink{}, "", service.ErrShareOutfitNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"Outfit not found"},
+		},
+		{name: "outfit is required", body: `{"label":"For Sam"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"is required"}},
+		{name: "outfit must be a uuid", body: `{"outfit_id":"nope"}`, wantStatus: http.StatusBadRequest},
 		{name: "invalid json", body: `{`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},
-		{name: "unknown expiry", body: `{"expiry":"1y"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"must be one of"}},
-		{name: "label too long", body: `{"label":"` + strings.Repeat("a", 61) + `"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"at most 60"}},
+		{name: "unknown expiry", body: withOutfit(`{"expiry":"1y"}`), wantStatus: http.StatusBadRequest, wantInBody: []string{"must be one of"}},
+		{name: "label too long", body: withOutfit(`{"label":"` + strings.Repeat("a", 61) + `"}`), wantStatus: http.StatusBadRequest, wantInBody: []string{"at most 60"}},
 	}
 
 	for _, tt := range tests {

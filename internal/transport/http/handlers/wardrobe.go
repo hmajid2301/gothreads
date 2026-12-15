@@ -27,6 +27,7 @@ type WardrobeService interface {
 
 type OutfitLister interface {
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
+	ListDraftOutfits(ctx context.Context, limit int32) ([]service.Outfit, error)
 }
 
 type LastWornLister interface {
@@ -138,6 +139,21 @@ func wardrobeSeason(value string) string {
 	return season
 }
 
+const homeDraftLimit = 8
+
+func draftItems(items []service.Item, limit int) []service.Item {
+	var out []service.Item
+	for _, item := range items {
+		if len(out) == limit {
+			break
+		}
+		if item.IsDraft {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
 func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -166,6 +182,11 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 
 	today := todayUTC()
 	view := pages.HomeView{Today: today, HasOutfits: len(outfits) > 0, Recently: recentItems}
+	view.DraftItems = draftItems(newest, homeDraftLimit)
+	view.DraftOutfits, err = h.outfitLister.ListDraftOutfits(ctx, homeDraftLimit)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list draft outfits", slog.Any("error", err))
+	}
 	view.DueWash = service.DueForWash(newest, service.HomeListLimit)
 	view.LastWorn, err = h.lastWorn.ListLastWornDates(ctx)
 	if err != nil {

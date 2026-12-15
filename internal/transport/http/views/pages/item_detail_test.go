@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
-	"gothreads/internal/transport/http/views/layouts"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -55,12 +54,6 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			want: []string{`id="item-gallery"`, `src="/images/back.png?w=480"`, `src="/images/front.png" :src`, "1 / 2", `/photos/` + photoID.String() + `/cover"`, `hx-delete="/items/` + itemID.String() + `/photos/` + photoID.String() + `"`, `hx-post="/items/` + itemID.String() + `/photos"`},
 		},
 		{
-			name:    "shared gallery is read-only",
-			page:    pages.SharedItemDetail(layouts.ShareView{Token: "tok"}, service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: photoID, ImageURL: "/images/back.png"}}}),
-			want:    []string{`src="/images/back.png?w=480"`, "1 / 2"},
-			missing: []string{"/cover\"", "hx-delete", `/photos"`},
-		},
-		{
 			name:    "never-wash item hides laundry count and mark washed",
 			page:    pages.ItemDetail(service.Item{ID: itemID, Name: "Belt", Laundry: service.Laundry{WearsSinceWash: 4, Threshold: 0}}),
 			want:    []string{"No wash needed"},
@@ -76,17 +69,6 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			page:    pages.ItemDetail(active),
 			want:    []string{`aria-label="Care"`, "Ask AI for care tips"},
 			missing: []string{"Acquired", "General care for"},
-		},
-		{
-			name:    "shared page hides empty care",
-			page:    pages.SharedItemDetail(layouts.ShareView{Token: "tok", OwnerName: "Ann"}, active),
-			missing: []string{`aria-label="Care"`, "Ask AI for care tips"},
-		},
-		{
-			name:    "shared page shows care without the ai button",
-			page:    pages.SharedItemDetail(layouts.ShareView{Token: "tok", OwnerName: "Ann"}, service.Item{ID: itemID, Name: "Shoe", Materials: []service.Material{{Name: "Suede"}}, CareAI: "Brush when dry"}),
-			want:    []string{`aria-label="Care"`, "General care for suede", "<li>Brush when dry</li>"},
-			missing: []string{"Ask AI for care tips", "Refresh AI tips", "/care"},
 		},
 		{
 			name: "edit form prefills care and acquired",

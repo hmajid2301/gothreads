@@ -22,20 +22,13 @@ type ShareResolver interface {
 	ResolveShare(ctx context.Context) (service.ShareOwner, error)
 }
 
-type SharedItemReader interface {
-	ListItems(ctx context.Context) ([]service.Item, error)
-	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
-}
-
 type SharedOutfitReader interface {
-	ListOutfits(ctx context.Context) ([]service.Outfit, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 }
 
 type SharedHandler struct {
 	logger   *slog.Logger
 	resolver ShareResolver
-	items    SharedItemReader
 	outfits  SharedOutfitReader
 	limiter  *attemptLimiter
 }
@@ -43,7 +36,6 @@ type SharedHandler struct {
 type NewSharedHandlerInput struct {
 	Logger   *slog.Logger
 	Resolver ShareResolver
-	Items    SharedItemReader
 	Outfits  SharedOutfitReader
 }
 
@@ -51,7 +43,6 @@ func NewSharedHandler(input NewSharedHandlerInput) *SharedHandler {
 	return &SharedHandler{
 		logger:   input.Logger,
 		resolver: input.Resolver,
-		items:    input.Items,
 		outfits:  input.Outfits,
 		limiter:  newAttemptLimiter(shareUnlockAttempts, time.Minute),
 	}
@@ -85,7 +76,11 @@ func (h *SharedHandler) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		if owner.OutfitID != nil && !outfitScopedPathAllowed(r, *owner.OutfitID) {
+		if owner.OutfitID == nil {
+			h.notFound(w, r)
+			return
+		}
+		if !outfitScopedPathAllowed(r, *owner.OutfitID) {
 			if r.Method == http.MethodGet && r.URL.Path == fmt.Sprintf("/s/%s", token) {
 				http.Redirect(w, r, fmt.Sprintf("/s/%s/outfits/%s", token, owner.OutfitID), http.StatusFound)
 				return
@@ -158,49 +153,6 @@ func outfitScopedPathAllowed(r *http.Request, outfitID uuid.UUID) bool {
 		return id == outfitID.String()
 	}
 	return false
-}
-
-func (h *SharedHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	items, err := h.items.ListItems(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list shared items", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	templ.Handler(pages.SharedWardrobe(shareView(ctx), items)).ServeHTTP(w, r)
-}
-
-func (h *SharedHandler) ShowItem(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	itemID, err := uuid.FromString(r.PathValue("id"))
-	if err != nil {
-		h.notFound(w, r)
-		return
-	}
-
-	item, err := h.items.GetItem(ctx, itemID)
-	if err != nil {
-		if errors.Is(err, service.ErrItemNotFound) {
-			h.notFound(w, r)
-			return
-		}
-		h.logger.ErrorContext(ctx, "failed to get shared item", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	templ.Handler(pages.SharedItemDetail(shareView(ctx), item)).ServeHTTP(w, r)
-}
-
-func (h *SharedHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	outfits, err := h.outfits.ListOutfits(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list shared outfits", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	templ.Handler(pages.SharedOutfits(shareView(ctx), outfits)).ServeHTTP(w, r)
 }
 
 func (h *SharedHandler) ShowOutfit(w http.ResponseWriter, r *http.Request) {

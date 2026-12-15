@@ -1,7 +1,7 @@
 -- name: CreateOutfit :one
 WITH created AS (
-    INSERT INTO outfits (user_id, name, description, seasons)
-    VALUES (@user_id, @name, @description, @seasons::text[])
+    INSERT INTO outfits (user_id, name, description, seasons, is_draft)
+    VALUES (@user_id, @name, @description, @seasons::text[], @is_draft::boolean)
     RETURNING *
 ), tagged AS (
     INSERT INTO outfit_tags (user_id, outfit_id, tag)
@@ -51,8 +51,8 @@ SELECT i.* FROM items i JOIN outfit_items oi ON i.id = oi.item_id WHERE oi.outfi
 -- name: UpdateOutfit :one
 WITH updated AS (
     UPDATE outfits
-    SET name = @name, description = @description, seasons = @seasons::text[], updated_at = now()
-    WHERE id = @id
+    SET name = @name, description = @description, seasons = @seasons::text[], is_draft = is_draft AND NOT @publish::boolean, updated_at = now()
+    WHERE id = @id AND (NOT @only_draft::boolean OR is_draft)
     RETURNING *
 ), removed AS (
     DELETE FROM outfit_items oi

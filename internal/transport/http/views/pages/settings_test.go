@@ -36,7 +36,7 @@ func TestUnitThemeAndLogoutReachable(t *testing.T) {
 		},
 		{
 			name: "shared layout keeps auto instead of overwriting it",
-			page: layouts.Shared("T", layouts.ShareView{Token: "tok"}, "wardrobe"),
+			page: layouts.Shared("T", layouts.ShareView{Token: "tok"}),
 			want: []string{"localStorage.getItem('theme') || 'auto'", `x-effect="localStorage.setItem('theme', theme)"`},
 		},
 		{

@@ -1,6 +1,8 @@
 package handlers_test
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -39,7 +41,7 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 		{
 			name:       "no location",
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"No location set", `href="/settings/export"`, `hx-boost="false"`, "download", "Download my data"},
+			wantInBody: []string{"No location set", `href="/settings/export"`, `hx-boost="false"`, "download", "Download (zip with photos)"},
 		},
 		{
 			name:       "laundry thresholds",
@@ -304,30 +306,40 @@ func TestUnitSettingsHandler_Export(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	exportedAt := time.Date(2026, 12, 9, 22, 30, 0, 0, time.UTC)
+	itemID := uuid.Must(uuid.NewV7())
 	export := service.Export{
-		Version:    1,
+		Version:    2,
 		ExportedAt: exportedAt,
 		User:       service.ExportUser{Email: "me@example.com", Name: "Me"},
-		Items:      []service.ExportItem{{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}},
+		Items:      []service.ExportItem{{ID: itemID, Name: "Tee", Category: "Tops", Image: &service.ExportImage{Key: "items/u/tee.webp"}}},
 	}
 
-	t.Run("downloads the export as a json attachment", func(t *testing.T) {
+	t.Run("downloads a zip with photos and export.json", func(t *testing.T) {
 		t.Parallel()
 
-		handler, _, exporter := setupSettingsExportTest(t)
+		handler, _, exporter, images := setupSettingsExportTest(t)
 		exporter.EXPECT().Export(mock.Anything).Return(export, nil)
+		images.EXPECT().GetImage(mock.Anything, "items/u/tee.webp").Return([]byte("tee"), "image/webp", nil)
 
 		w := httptest.NewRecorder()
 		handler.Export(w, authedRequest(t, http.MethodGet, "/settings/export", nil, userID))
 
 		require.Equal(t, http.StatusOK, w.Code)
-		assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
-		assert.Equal(t, `attachment; filename="gothreads-export-2026-12-09.json"`, w.Header().Get("Content-Disposition"))
+		assert.Equal(t, "application/zip", w.Header().Get("Content-Type"))
+		assert.Equal(t, `attachment; filename="gothreads-export-2026-12-09.zip"`, w.Header().Get("Content-Disposition"))
 		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 
+		zr, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
+		require.NoError(t, err)
+		require.Len(t, zr.File, 2)
+		assert.Equal(t, "photos/items/"+itemID.String()+"/cover.webp", zr.File[0].Name)
+		assert.Equal(t, "export.json", zr.File[1].Name)
+		rc, err := zr.File[1].Open()
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = rc.Close() })
 		var got map[string]any
-		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
-		assert.EqualValues(t, 1, got["version"])
+		require.NoError(t, json.NewDecoder(rc).Decode(&got))
+		assert.EqualValues(t, 2, got["version"])
 		assert.Equal(t, "me@example.com", got["user"].(map[string]any)["email"])
 		assert.Len(t, got["items"], 1)
 	})
@@ -335,7 +347,7 @@ func TestUnitSettingsHandler_Export(t *testing.T) {
 	t.Run("export error returns 500", func(t *testing.T) {
 		t.Parallel()
 
-		handler, _, exporter := setupSettingsExportTest(t)
+		handler, _, exporter, _ := setupSettingsExportTest(t)
 		exporter.EXPECT().Export(mock.Anything).Return(service.Export{}, assert.AnError)
 
 		w := httptest.NewRecorder()
@@ -416,21 +428,23 @@ func TestUnitSettingsHandler_DeleteAccount(t *testing.T) {
 func setupSettingsTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService) {
 	t.Helper()
 
-	handler, svc, _ := setupSettingsExportTest(t)
+	handler, svc, _, _ := setupSettingsExportTest(t)
 	return handler, svc
 }
 
-func setupSettingsExportTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService, *mocks.MockAccountExporter) {
+func setupSettingsExportTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService, *mocks.MockAccountExporter, *mocks.MockExportImages) {
 	t.Helper()
 
 	svc := mocks.NewMockSettingsService(t)
 	exporter := mocks.NewMockAccountExporter(t)
+	images := mocks.NewMockExportImages(t)
 	handler := handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Settings: svc,
 		Exporter: exporter,
+		Images:   images,
 	})
-	return handler, svc, exporter
+	return handler, svc, exporter, images
 }
 
 type settingsDeleteEnv struct {

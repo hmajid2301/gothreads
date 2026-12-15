@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/a-h/templ"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 )
@@ -25,9 +27,43 @@ type OutfitBuilderInput struct {
 	Outfit          *service.Outfit
 	Suggestions     []string
 	HideAccessories bool
+	Draft           bool
+}
+
+func (in OutfitBuilderInput) mode() builderMode {
+	switch {
+	case in.Outfit == nil:
+		return builderModeNew
+	case in.Draft:
+		return builderModeDraft
+	default:
+		return builderModeEdit
+	}
+}
+
+func (in OutfitBuilderInput) outfitID() string {
+	if in.Outfit == nil {
+		return ""
+	}
+	return in.Outfit.ID.String()
+}
+
+func draftOutfitName(outfit service.Outfit) string {
+	if outfit.Name == "" {
+		return "Untitled draft"
+	}
+	return outfit.Name
 }
 
 const outdoorFilter = "__outdoor"
+
+type builderMode int
+
+const (
+	builderModeNew builderMode = iota
+	builderModeDraft
+	builderModeEdit
+)
 
 func selectedBuilderItems(items []service.Item) []builderItem {
 	out := make([]builderItem, len(items))
@@ -37,36 +73,72 @@ func selectedBuilderItems(items []service.Item) []builderItem {
 	return out
 }
 
-func builderTitle(outfit *service.Outfit) string {
-	if outfit == nil {
-		return "Build Outfit"
+func builderTitle(mode builderMode) string {
+	if mode == builderModeEdit {
+		return "Edit Outfit"
 	}
-	return "Edit Outfit"
+	return "Build Outfit"
 }
 
-func builderBackURL(outfit *service.Outfit) string {
-	if outfit == nil {
+func builderBackURL(in OutfitBuilderInput) string {
+	switch in.mode() {
+	case builderModeDraft:
+		return "/outfits?tab=drafts"
+	case builderModeEdit:
+		return fmt.Sprintf("/outfits/%s", in.outfitID())
+	default:
 		return "/outfits"
 	}
-	return fmt.Sprintf("/outfits/%s", outfit.ID.String())
 }
 
-func builderBackLabel(outfit *service.Outfit) string {
-	if outfit == nil {
-		return "Back to outfits"
+func builderBackLabel(mode builderMode) string {
+	if mode == builderModeEdit {
+		return "Back to outfit"
 	}
-	return "Back to outfit"
+	return "Back to outfits"
 }
 
-func builderSubmitFallback(outfit *service.Outfit) string {
-	if outfit == nil {
+func builderSubmitFallback(mode builderMode) string {
+	switch mode {
+	case builderModeDraft:
+		return "Save outfit"
+	case builderModeEdit:
+		return "Save changes"
+	default:
 		return "Create outfit"
 	}
-	return "Save changes"
 }
 
-func builderSubmitLabel(outfit *service.Outfit) string {
-	return fmt.Sprintf("'%s (' + selectedItems.length + (selectedItems.length === 1 ? ' item)' : ' items)')", builderSubmitFallback(outfit))
+func builderSubmitAttrs(mode builderMode, outfitID string, oob bool) templ.Attributes {
+	attrs := templ.Attributes{}
+	switch mode {
+	case builderModeNew:
+		attrs["hx-post"] = "/outfits"
+		attrs["@click"] = "$refs.autosave?.remove()"
+	case builderModeDraft:
+		attrs["hx-post"] = fmt.Sprintf("/outfits/%s/publish", outfitID)
+	case builderModeEdit:
+		attrs["hx-put"] = fmt.Sprintf("/outfits/%s", outfitID)
+	}
+	if oob {
+		attrs["hx-swap-oob"] = "true"
+	}
+	return attrs
+}
+
+func builderSubmitInline(mode builderMode) string {
+	switch mode {
+	case builderModeDraft:
+		return "Save Outfit"
+	case builderModeEdit:
+		return "Save Changes"
+	default:
+		return "Create Outfit"
+	}
+}
+
+func builderSubmitLabel(mode builderMode) string {
+	return fmt.Sprintf("'%s (' + selectedItems.length + (selectedItems.length === 1 ? ' item)' : ' items)')", builderSubmitFallback(mode))
 }
 
 func outfitsSubtitle(count int, filter service.OutfitFilter) string {
@@ -165,7 +237,15 @@ func builderCategories(items []service.Item) []string {
 type builderSlotRows struct {
 	Body    [][]string
 	Side    []string
+	Hidden  []string
 	Outdoor bool
+}
+
+func hiddenSlotLabel(category string) string {
+	if category == "" {
+		return "Other"
+	}
+	return category
 }
 
 func hasOutdoorLayer(items []service.Item) bool {
@@ -202,10 +282,15 @@ func builderSlots(items []service.Item, outfit *service.Outfit) builderSlotRows 
 	if present[""] {
 		rows.Side = append(rows.Side, "")
 	}
+	for _, c := range append(slices.Clone(service.ItemCategories), "") {
+		if !present[c] {
+			rows.Hidden = append(rows.Hidden, c)
+		}
+	}
 	return rows
 }
 
-const builderState = `selectedItems: [], aiLoading: false, ratingLoading: false, naming: false, dragIndex: null, dragItem: null, overLay: false, view: 'lay', query: '', category: '', matches(el) { const q = this.query.trim().toLowerCase(); if (q !== '') return q.split(/\s+/).every(t => el.dataset.search.includes(t)); if (this.category === '__outdoor') return el.dataset.outdoor === 'true'; if (this.category === '') return el.dataset.outdoor !== 'true' && !(this.hideAccessories && el.dataset.category === 'Accessories'); return el.dataset.category === this.category }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, inCat(c) { return this.selectedItems.filter(i => c === '__outdoor' ? i.outdoor : i.category === c && !i.outdoor) }, tileClass(c) { return { Outerwear: 'size-tile-xl', __outdoor: 'size-tile-lg', Tops: 'size-tile-lg', Dresses: 'size-tile-lg', Bottoms: 'size-tile-lg', Shoes: 'size-tile-md' }[c] || 'size-tile-sm' }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer, outdoor }) { if (this.isSelected(id)) return this.removeItem(id); const item = { id, name, category, imageUrl, layer: Number(layer ?? 99), outdoor: outdoor === true || outdoor === 'true' }; const at = this.selectedItems.findIndex(i => (i.layer ?? 99) > item.layer); at === -1 ? this.selectedItems.push(item) : this.selectedItems.splice(at, 0, item) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items, keepOrder = false) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99), outdoor: i.outdoor === true })); if (!keepOrder) this.sortByLayer() }, pick(c) { this.category = c; this.$nextTick(() => this.$refs.wardrobe.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) }, dropOnLay() { if (this.dragItem && !this.isSelected(this.dragItem.id)) this.toggleItem(this.dragItem); this.dragItem = null; this.overLay = false }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null }`
+const builderState = `selectedItems: [], pendingAdds: [], addPending(id) { if (!this.pendingAdds.includes(id)) this.pendingAdds.push(id) }, donePending(id) { this.pendingAdds = this.pendingAdds.filter(x => x !== id) }, aiLoading: false, ratingLoading: false, naming: false, dragIndex: null, dragItem: null, overLay: false, view: 'lay', query: '', category: '', matches(el) { const q = this.query.trim().toLowerCase(); if (q !== '') return q.split(/\s+/).every(t => el.dataset.search.includes(t)); if (this.category === '__outdoor') return el.dataset.outdoor === 'true'; if (this.category === '') return el.dataset.outdoor !== 'true' && !(this.hideAccessories && el.dataset.category === 'Accessories'); return el.dataset.category === this.category }, isSelected(id) { return this.selectedItems.some(i => i.id === id) }, inCat(c) { return this.selectedItems.filter(i => c === '__outdoor' ? i.outdoor : i.category === c && !i.outdoor) }, tileClass(c) { return { Outerwear: 'size-tile-xl', __outdoor: 'size-tile-lg', Tops: 'size-tile-lg', Dresses: 'size-tile-lg', Bottoms: 'size-tile-lg', Shoes: 'size-tile-md' }[c] || 'size-tile-sm' }, sortByLayer() { this.selectedItems.sort((a, b) => (a.layer ?? 99) - (b.layer ?? 99)) }, toggleItem({ id, name, category, imageUrl, layer, outdoor }) { if (this.isSelected(id)) return this.removeItem(id); const item = { id, name, category, imageUrl, layer: Number(layer ?? 99), outdoor: outdoor === true || outdoor === 'true' }; const at = this.selectedItems.findIndex(i => (i.layer ?? 99) > item.layer); at === -1 ? this.selectedItems.push(item) : this.selectedItems.splice(at, 0, item) }, removeItem(id) { this.selectedItems = this.selectedItems.filter(i => i.id !== id) }, setSelectedItems(items, keepOrder = false) { this.selectedItems = items.map(i => ({ ...i, layer: Number(i.layer ?? 99), outdoor: i.outdoor === true })); if (!keepOrder) this.sortByLayer() }, pick(c) { this.category = c; this.$nextTick(() => this.$refs.wardrobe.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) }, dropOnLay() { if (this.dragItem && !this.isSelected(this.dragItem.id)) this.toggleItem(this.dragItem); this.dragItem = null; this.overLay = false }, dropAt(i) { if (this.dragIndex === null || this.dragIndex === i) return; const arr = this.selectedItems; const [moved] = arr.splice(this.dragIndex, 1); arr.splice(i, 0, moved); this.dragIndex = null }`
 
 const builderTags = `tags: %s, tagDraft: '', tagError: '', addTag(raw) { const t = String(raw ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean).join(' '); this.tagDraft = ''; if (t === '' || this.tags.includes(t)) return; if ([...t].length > %d) { this.tagError = 'Tags can be at most %d characters'; return } if (this.tags.length >= %d) { this.tagError = 'At most %d tags'; return } this.tagError = ''; this.tags.push(t) }, removeTag(t) { this.tags = this.tags.filter(x => x !== t); this.tagError = '' }`
 
@@ -224,6 +309,14 @@ func builderXData(outfit *service.Outfit, hideAccessories bool) string {
 		fmt.Sprintf(builderTags, tagsJSON, service.MaxTagLen, service.MaxTagLen, service.MaxTags, service.MaxTags),
 		fmt.Sprintf(builderNaming, outfit != nil, order),
 	)
+}
+
+func builderDraftInit(existing bool) string {
+	watch := "$nextTick(() => { $watch('selectedItems', () => $dispatch('draft-change')); $watch('tags', () => $dispatch('draft-change')); $watch('pendingAdds', () => $dispatch('draft-change')) })"
+	if existing {
+		return "setSelectedItems(JSON.parse($el.dataset.selected), true); " + watch
+	}
+	return watch
 }
 
 func jsString(s string) string {

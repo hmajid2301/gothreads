@@ -1,9 +1,10 @@
 package e2e
 
 import (
+	"archive/zip"
 	"encoding/json"
 	"fmt"
-	"os"
+	"io"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -101,15 +102,24 @@ func TestE2ESettings_ExportData(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
 	download, err := page.ExpectDownload(func() error {
-		return page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Download my data"}).Click()
+		return page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Download (zip with photos)"}).Click()
 	})
 	require.NoError(t, err)
-	require.Regexp(t, `^gothreads-export-\d{4}-\d{2}-\d{2}\.json$`, download.SuggestedFilename())
+	require.Regexp(t, `^gothreads-export-\d{4}-\d{2}-\d{2}\.zip$`, download.SuggestedFilename())
 
 	path, err := download.Path()
 	require.NoError(t, err)
-	raw, err := os.ReadFile(path)
+	zr, err := zip.OpenReader(path)
 	require.NoError(t, err)
+	t.Cleanup(func() { _ = zr.Close() })
+	require.NotEmpty(t, zr.File)
+	last := zr.File[len(zr.File)-1]
+	require.Equal(t, "export.json", last.Name)
+	rc, err := last.Open()
+	require.NoError(t, err)
+	raw, err := io.ReadAll(rc)
+	require.NoError(t, err)
+	require.NoError(t, rc.Close())
 
 	var export struct {
 		Version int `json:"version"`
@@ -118,7 +128,7 @@ func TestE2ESettings_ExportData(t *testing.T) {
 		} `json:"items"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &export))
-	require.Equal(t, 1, export.Version)
+	require.Equal(t, 2, export.Version)
 	require.Len(t, export.Items, 1)
 	require.Equal(t, itemName, export.Items[0].Name)
 }

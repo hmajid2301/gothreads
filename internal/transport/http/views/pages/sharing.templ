@@ -12,9 +12,9 @@ import (
 templ Sharing(links []service.ShareLink) {
 	@layouts.Base("Sharing", "sharing") {
 		<div>
-			@components.PageHeader("Sharing", "Anyone with a link can browse your wardrobe and outfits. They can't change anything, and prices stay private. To share a single outfit, use Share on the outfit's page.") {
+			@components.PageHeader("Sharing", "Links you've made to share outfits. Anyone with a link can see that outfit and its items, but can't change anything.") {
 			}
-			@ShareLinkForm(nil)
+			<p class="text-muted mb-6 text-sm">Share an outfit from its page.</p>
 			<ul id="share-links" class="flex flex-col gap-3">
 				for _, l := range links {
 					@ShareLinkRow(l, "")
@@ -27,7 +27,7 @@ templ Sharing(links []service.ShareLink) {
 	}
 }
 
-templ ShareLinkForm(outfit *service.Outfit) {
+templ ShareLinkForm(outfit service.Outfit) {
 	<form
 		hx-post="/sharing/links"
 		hx-target="#share-links"
@@ -36,9 +36,7 @@ templ ShareLinkForm(outfit *service.Outfit) {
 		@htmx:after-request="if ($event.detail.successful) { $el.reset(); protect = false }"
 		class="rounded-card border-border bg-card shadow-card mb-6 flex flex-wrap items-end gap-3 border-3 p-5"
 	>
-		if outfit != nil {
-			<input type="hidden" name="outfit_id" value={ outfit.ID.String() }/>
-		}
+		<input type="hidden" name="outfit_id" value={ outfit.ID.String() }/>
 		<label class="min-w-0 flex-1">
 			<span class="text-text mb-1.5 block text-sm font-medium">Label (optional)</span>
 			<input
@@ -80,11 +78,7 @@ templ ShareLinkForm(outfit *service.Outfit) {
 				/>
 			</label>
 			<div class="ml-auto">
-				if outfit != nil {
-					@components.ButtonPrimary("Create outfit link", templ.Attributes{"type": "submit"})
-				} else {
-					@components.ButtonPrimary("Create link", templ.Attributes{"type": "submit"})
-				}
+				@components.ButtonPrimary("Create outfit link", templ.Attributes{"type": "submit"})
 			</div>
 		</div>
 	</form>
@@ -107,13 +101,9 @@ templ ShareLinkRow(link service.ShareLink, url string) {
 					}
 				</p>
 				<div class="mt-1 flex flex-wrap items-center gap-2">
-					if link.OutfitID != nil {
-						<span class="border-border bg-info text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">
-							Outfit: { orDefault(link.OutfitName, "deleted outfit") }
-						</span>
-					} else {
-						<span class="border-border bg-secondary text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Whole wardrobe</span>
-					}
+					<span class="border-border bg-info text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">
+						Outfit: { orDefault(link.OutfitName, "deleted outfit") }
+					</span>
 					if link.HasPassword {
 						<span class="border-border bg-highlight text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">🔒 Password</span>
 					}

@@ -57,6 +57,15 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.NoError(t, store.NewSettingsStore(queries).SetLaundryThresholds(ctx, service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Outerwear": 20}}))
 	require.NoError(t, store.NewSettingsStore(queries).SetBuilderHideAccessories(ctx, userID, false))
 
+	_, err = env.pool.Exec(ctx, `INSERT INTO item_photos (user_id, item_id, image_url) VALUES ($1, $2, '/images/items/shirt-back.png')`, userID, shirt.ID)
+	require.NoError(t, err)
+	_, err = outfits.CreateOutfitPhoto(ctx, service.CreateOutfitPhotoParams{OutfitID: work.ID, ImageURL: "/images/outfit-photos/work.jpg"})
+	require.NoError(t, err)
+	_, err = env.pool.Exec(ctx, `UPDATE outfit_days SET photo_url = '/images/days/dec1.jpg' WHERE user_id = $1 AND worn_on = $2`, userID, day)
+	require.NoError(t, err)
+	draft, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, IsDraft: true})
+	require.NoError(t, err)
+
 	strangerID := createUser(t, env.pool)
 	createItem(t, authContext(t.Context(), strangerID), env.items, strangerID)
 
@@ -83,13 +92,23 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	assert.NotNil(t, got.Items[1].ArchivedAt)
 	assert.Nil(t, got.Items[1].Image)
 
-	require.Len(t, got.Outfits, 1)
+	require.Len(t, got.Items[0].Photos, 1)
+	assert.Equal(t, "items/shirt-back.png", got.Items[0].Photos[0].Key)
+	assert.NotEqual(t, uuid.Nil, got.Items[0].Photos[0].ID)
+	assert.Empty(t, got.Items[1].Photos)
+
+	require.Len(t, got.Outfits, 2)
 	assert.Equal(t, "Work", got.Outfits[0].Name)
 	assert.True(t, got.Outfits[0].Favourite)
+	assert.False(t, got.Outfits[0].IsDraft)
 	assert.ElementsMatch(t, []any{shirt.ID, coat.ID}, []any{got.Outfits[0].ItemIDs[0], got.Outfits[0].ItemIDs[1]})
+	require.Len(t, got.Outfits[0].Photos, 1)
+	assert.Equal(t, "outfit-photos/work.jpg", got.Outfits[0].Photos[0].Key)
+	assert.Equal(t, draft.ID, got.Outfits[1].ID)
+	assert.True(t, got.Outfits[1].IsDraft)
 
 	assert.Equal(t, []service.ExportCalendarDay{
-		{Date: "2026-12-01", OutfitID: work.ID, Status: "worn"},
+		{Date: "2026-12-01", OutfitID: work.ID, Status: "worn", Photo: &service.ExportImage{Key: "days/dec1.jpg", URL: "/images/days/dec1.jpg"}},
 		{Date: "2026-12-03", OutfitID: work.ID, Status: "planned", ItemIDs: []uuid.UUID{shirt.ID}},
 	}, got.Calendar)
 

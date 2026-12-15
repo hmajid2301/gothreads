@@ -14,6 +14,7 @@ templ Outfits(outfits []service.Outfit, tags []service.TagCount, filter service.
 			@components.PageHeader("Outfits", outfitsSubtitle(len(outfits), filter)) {
 				@components.ButtonLink("+ New Outfit", "/outfits/new")
 			}
+			@outfitTabs(false)
 			<div id="outfits-list">
 				<nav aria-label="Filter outfits by favourites and season" class="scrollbar-hide mb-3 flex gap-2 overflow-x-auto pt-1 pb-2">
 					@outfitFilterChip(outfitsURL(withFavourite(filter, !filter.Favourite)), "★ Favourites", filter.Favourite)

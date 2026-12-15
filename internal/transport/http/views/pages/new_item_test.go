@@ -45,6 +45,10 @@ func TestUnitNewItemDropZone(t *testing.T) {
 			match: regexp.MustCompile(`<a href="/wardrobe" class="[^"]*\bpx-3\b[^"]*\bsm:px-5\b[^"]*">\s*Cancel`),
 		},
 		{
+			name: "spinner walks through each step",
+			want: []string{"Removing the background…", "AI is tagging your item…", "This usually takes 10 to 30 seconds.", `aria-live="polite"`},
+		},
+		{
 			name:    "form reset clears the preview",
 			want:    []string{`@htmx:after-request="$el.reset(); preview = ''"`},
 			missing: []string{"hx-on::after-request"},

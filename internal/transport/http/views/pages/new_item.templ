@@ -106,7 +106,16 @@ templ NewItem() {
 				<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
 				<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
 			</svg>
-			<p class="text-muted mt-2 text-sm">Uploading &amp; analyzing your item...</p>
+			<p
+				class="text-muted mt-2 text-sm"
+				role="status"
+				aria-live="polite"
+				x-data="{ step: 0, steps: ['Uploading your photo…', 'Removing the background…', 'AI is tagging your item…', 'Almost done…'], timer: null }"
+				@htmx:before-request.window="step = 0; clearInterval(timer); timer = setInterval(() => step = Math.min(step + 1, steps.length - 1), 4000)"
+				@htmx:after-request.window="clearInterval(timer)"
+				x-text="steps[step]"
+			>Uploading your photo…</p>
+			<p class="text-muted mt-1 text-xs">This usually takes 10 to 30 seconds.</p>
 		</div>
 		<div id="upload-result" class="mt-4"></div>
 	}

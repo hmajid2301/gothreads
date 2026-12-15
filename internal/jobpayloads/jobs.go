@@ -17,9 +17,11 @@ type AnalyzeUploadJob struct {
 }
 
 type OutfitSuggestJob struct {
-	JobID    uuid.UUID `json:"job_id"`
-	Tags     []string  `json:"tags"`
-	Occasion string    `json:"occasion,omitempty"`
+	JobID       uuid.UUID   `json:"job_id"`
+	Tags        []string    `json:"tags"`
+	Occasion    string      `json:"occasion,omitempty"`
+	KeepItemIDs []uuid.UUID `json:"keep_item_ids,omitempty"`
+	Category    string      `json:"category,omitempty"`
 }
 
 func (j OutfitSuggestJob) AllTags() []string {
@@ -30,7 +32,9 @@ func (j OutfitSuggestJob) AllTags() []string {
 }
 
 type OutfitSuggestState struct {
-	Tags []string `json:"tags"`
+	Tags        []string    `json:"tags"`
+	KeepItemIDs []uuid.UUID `json:"keep_item_ids,omitempty"`
+	Category    string      `json:"category,omitempty"`
 }
 
 type TripSuggestJob struct {

@@ -37,7 +37,7 @@ type OutfitService interface {
 	DeleteDraft(ctx context.Context, outfitID uuid.UUID) error
 	ListDraftOutfits(ctx context.Context, limit int32) ([]service.Outfit, error)
 
-	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, tags []string) (uuid.UUID, error)
+	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, req service.SuggestOutfitRequest) (uuid.UUID, error)
 	EnqueueRateOutfit(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) (uuid.UUID, error)
 	NameOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitName, bool, error)
 	CreateOutfitPhoto(ctx context.Context, userID, outfitID uuid.UUID, imageData []byte) (service.OutfitPhoto, error)
@@ -409,7 +409,23 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := h.service.EnqueueSuggestOutfit(ctx, user.UserID, formTags(r.Form["tags"])); err != nil {
+	category := r.Form.Get("category")
+	if category != "" && category != ai.OutdoorCategory && !slices.Contains(service.ItemCategories, category) {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Unknown category")
+		return
+	}
+
+	req := service.SuggestOutfitRequest{Tags: formTags(r.Form["tags"]), Category: category}
+	if keep := nonEmpty(r.Form["keep_item_ids"]); len(keep) > 0 {
+		ids, ok := h.parseItemIDs(keep)
+		if !ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+			return
+		}
+		req.KeepItemIDs = ids
+	}
+
+	if _, err := h.service.EnqueueSuggestOutfit(ctx, user.UserID, req); err != nil {
 		h.logger.ErrorContext(ctx, "failed to enqueue suggest outfit", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to start AI suggestion")
 		return

@@ -535,36 +535,77 @@ func (s *OutfitService) ListItemsForBuilder(ctx context.Context) ([]Item, error)
 	return items, nil
 }
 
-func (s *OutfitService) SuggestOutfit(ctx context.Context, tags []string) (ai.OutfitSuggestion, error) {
-	s.logger.DebugContext(ctx, "ai outfit suggestion started", "tags", tags)
+func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequest) (ai.OutfitSuggestion, error) {
+	s.logger.DebugContext(ctx, "ai outfit suggestion started", "tags", req.Tags, "keep_count", len(req.KeepItemIDs), "category", req.Category)
 
 	items, err := s.itemLister.ListItems(ctx)
 	if err != nil {
 		return ai.OutfitSuggestion{}, fmt.Errorf("list items for suggestion: %w", err)
 	}
 
-	summaries := make([]ai.ItemSummary, len(items))
-	for i, item := range items {
-		summaries[i] = ai.ItemSummary{
-			ID:           item.ID.String(),
-			Name:         item.Name,
-			Category:     item.Category,
-			Color:        item.Color,
-			ImageURL:     item.ImageURL,
-			OutdoorLayer: IsOutdoorLayer(item),
+	var kept []Item
+	if len(req.KeepItemIDs) > 0 {
+		kept, err = s.itemLister.ListItemsByID(ctx, req.KeepItemIDs)
+		if err != nil {
+			return ai.OutfitSuggestion{}, fmt.Errorf("failed to list kept items for suggestion: %w", err)
 		}
+	}
+	keptIDs := make(map[string]bool, len(kept))
+	keep := make([]ai.ItemSummary, len(kept))
+	for i, item := range kept {
+		keptIDs[item.ID.String()] = true
+		keep[i] = suggestionSummary(item)
+	}
+
+	summaries := make([]ai.ItemSummary, 0, len(items))
+	for _, item := range items {
+		if keptIDs[item.ID.String()] {
+			continue
+		}
+		summaries = append(summaries, suggestionSummary(item))
 	}
 
 	weather := s.weatherSummary(ctx)
-	s.logger.DebugContext(ctx, "ai generating outfit suggestion", "item_count", len(summaries), "tags", tags, "weather", weather)
-	result, err := s.suggester.SuggestOutfit(ctx, ai.SuggestOutfitInput{Tags: tags, Items: summaries, Weather: weather})
+	s.logger.DebugContext(ctx, "ai generating outfit suggestion", "item_count", len(summaries), "tags", req.Tags, "weather", weather)
+	result, err := s.suggester.SuggestOutfit(ctx, ai.SuggestOutfitInput{
+		Tags: req.Tags, Items: summaries, Weather: weather, Keep: keep, Category: req.Category,
+	})
 	if err != nil {
-		s.logger.WarnContext(ctx, "ai outfit suggestion failed", "error", err, "tags", tags)
+		s.logger.WarnContext(ctx, "ai outfit suggestion failed", "error", err, "tags", req.Tags)
 		return ai.OutfitSuggestion{}, err
+	}
+
+	if len(kept) > 0 {
+		result.Items = withKeptItems(kept, keptIDs, result.Items)
 	}
 
 	s.logger.DebugContext(ctx, "ai outfit suggestion complete", "suggested_items", len(result.Items))
 	return result, nil
+}
+
+func suggestionSummary(item Item) ai.ItemSummary {
+	return ai.ItemSummary{
+		ID:           item.ID.String(),
+		Name:         item.Name,
+		Category:     item.Category,
+		Color:        item.Color,
+		ImageURL:     item.ImageURL,
+		OutdoorLayer: IsOutdoorLayer(item),
+	}
+}
+
+func withKeptItems(kept []Item, keptIDs map[string]bool, suggested []ai.SuggestedItem) []ai.SuggestedItem {
+	out := make([]ai.SuggestedItem, 0, len(kept)+len(suggested))
+	for _, item := range kept {
+		out = append(out, ai.SuggestedItem{ID: item.ID.String(), Name: item.Name, Category: item.Category, ImageURL: item.ImageURL})
+	}
+	for _, item := range suggested {
+		if keptIDs[item.ID] {
+			continue
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 func (s *OutfitService) weatherSummary(ctx context.Context) string {

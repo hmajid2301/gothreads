@@ -33,22 +33,35 @@ type OutfitJobDispatcher interface {
 }
 
 type EnqueueOutfitSuggestInput struct {
-	Job  CreateJobInput
-	Tags []string
+	Job         CreateJobInput
+	Tags        []string
+	KeepItemIDs []uuid.UUID
+	Category    string
 }
 
-func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, rawTags []string) (uuid.UUID, error) {
-	tags, err := NormalizeTags(rawTags)
+type SuggestOutfitRequest struct {
+	Tags        []string
+	KeepItemIDs []uuid.UUID
+	Category    string
+}
+
+func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, req SuggestOutfitRequest) (uuid.UUID, error) {
+	tags, err := NormalizeTags(req.Tags)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	payload, err := jobpayloads.MarshalOutfitSuggestState(jobpayloads.OutfitSuggestState{Tags: tags})
+	payload, err := jobpayloads.MarshalOutfitSuggestState(jobpayloads.OutfitSuggestState{
+		Tags: tags, KeepItemIDs: req.KeepItemIDs, Category: req.Category,
+	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("failed to marshal suggest payload: %w", err)
 	}
 
 	jobRow, err := s.dispatcher.EnqueueOutfitSuggest(ctx, EnqueueOutfitSuggestInput{
-		Job: CreateJobInput{UserID: userID, Label: strings.Join(tags, ", "), Payload: payload}, Tags: tags,
+		Job:         CreateJobInput{UserID: userID, Label: strings.Join(tags, ", "), Payload: payload},
+		Tags:        tags,
+		KeepItemIDs: req.KeepItemIDs,
+		Category:    req.Category,
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("failed to enqueue suggest job: %w", err)
@@ -79,8 +92,8 @@ func (s *OutfitService) EnqueueRateOutfit(ctx context.Context, userID uuid.UUID,
 }
 
 type ProcessSuggestOutfitJobInput struct {
-	JobID uuid.UUID
-	Tags  []string
+	JobID   uuid.UUID
+	Request SuggestOutfitRequest
 }
 
 func (s *OutfitService) ProcessSuggestOutfitJob(ctx context.Context, input ProcessSuggestOutfitJobInput) (err error) {
@@ -103,7 +116,7 @@ func (s *OutfitService) ProcessSuggestOutfitJob(ctx context.Context, input Proce
 		_, _ = workflow.markFailed(ctx, input.JobID, message)
 	}()
 
-	suggestion, err := s.SuggestOutfit(ctx, input.Tags)
+	suggestion, err := s.SuggestOutfit(ctx, input.Request)
 	if err != nil {
 		return err
 	}

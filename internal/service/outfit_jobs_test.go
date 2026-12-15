@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -76,6 +77,57 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 			svc := service.NewOutfitService(logger, nil, lister, suggester, rater, jobs, nil)
 
 			require.Error(t, tt.run(t, svc, jobID))
+		})
+	}
+}
+
+func TestUnitProcessSuggestOutfitJobKeep(t *testing.T) {
+	t.Parallel()
+
+	kept := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}
+
+	tests := []struct {
+		name    string
+		keepIDs []uuid.UUID
+		found   []service.Item
+		wantErr error
+	}{
+		{name: "kept items with nothing new completes", keepIDs: []uuid.UUID{kept.ID}, found: []service.Item{kept}},
+		{name: "every kept item missing still fails empty", keepIDs: []uuid.UUID{uuid.Must(uuid.NewV7())}, wantErr: service.ErrEmptySuggestion},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			lister := mocks.NewMockItemLister(t)
+			suggester := mocks.NewMockOutfitSuggester(t)
+			jobs := mocks.NewMockOutfitJobStore(t)
+			jobID := uuid.Must(uuid.NewV7())
+			lister.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+			lister.EXPECT().ListItemsByID(mock.Anything, tt.keepIDs).Return(tt.found, nil)
+			suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{}, nil)
+			jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
+			if tt.wantErr != nil {
+				jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, mock.Anything).Return(service.JobSnapshot{}, nil)
+			} else {
+				jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.MatchedBy(func(in service.MarkJobCompletedInput) bool {
+					return in.ID == jobID && strings.Contains(string(in.Result), kept.ID.String())
+				})).Return(nil)
+			}
+
+			logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
+			svc := service.NewOutfitService(logger, nil, lister, suggester, nil, jobs, nil)
+
+			err := svc.ProcessSuggestOutfitJob(t.Context(), service.ProcessSuggestOutfitJobInput{
+				JobID:   jobID,
+				Request: service.SuggestOutfitRequest{KeepItemIDs: tt.keepIDs},
+			})
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
 		})
 	}
 }

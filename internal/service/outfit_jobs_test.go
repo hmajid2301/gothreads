@@ -36,6 +36,17 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 			message: "AI couldn't suggest an outfit right now. Try again in a moment.",
 		},
 		{
+			name: "suggest with no items",
+			setup: func(lister *mocks.MockItemLister, suggester *mocks.MockOutfitSuggester, _ *mocks.MockOutfitRater) {
+				lister.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{Name: "Nothing"}, nil)
+			},
+			run: func(t *testing.T, svc *service.OutfitService, jobID uuid.UUID) error {
+				return svc.ProcessSuggestOutfitJob(t.Context(), service.ProcessSuggestOutfitJobInput{JobID: jobID})
+			},
+			message: "AI couldn't find a good combination this time. Try again or add a tag.",
+		},
+		{
 			name: "rate",
 			setup: func(lister *mocks.MockItemLister, _ *mocks.MockOutfitSuggester, rater *mocks.MockOutfitRater) {
 				lister.EXPECT().ListItemsByID(mock.Anything, mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil)

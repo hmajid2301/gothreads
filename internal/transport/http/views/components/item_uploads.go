@@ -8,7 +8,32 @@ import (
 	"gothreads/internal/service"
 )
 
-const uploadDockWindow = 24 * time.Hour
+const (
+	uploadDockWindow   = 24 * time.Hour
+	maxPastedPageBytes = 2 << 20
+)
+
+func dockTrigger(s uploadSummary, oob bool) string {
+	switch {
+	case oob && s.Active > 0:
+		return "load, every 2s"
+	case oob:
+		return "load"
+	default:
+		return "every 2s"
+	}
+}
+
+func rowActionClass(primary bool) string {
+	if primary {
+		return "bg-primary text-ink"
+	}
+	return "bg-card text-text"
+}
+
+func suggestPaste(u service.ItemUpload) bool {
+	return u.FailReason == service.ImportFailBlocked || u.FailReason == service.ImportFailTimeout
+}
 
 type uploadSummary struct {
 	Total        int
@@ -123,19 +148,25 @@ func uploadDescription(u service.ItemUpload) string {
 		return statusDescription(u.Status)
 	}
 	if u.Status == service.ItemUploadStatusCompleted {
+		if u.PhotoMissing {
+			return "Added without a photo, add one when you review"
+		}
 		return "Done"
 	}
 	switch u.Stage {
 	case service.ImportStageFetching:
-		return "Fetching page"
+		if u.Pasted {
+			return "Reading pasted page…"
+		}
+		return "Fetching page…"
 	case service.ImportStageReading:
-		return "Reading details"
+		return "Reading details with AI, usually under 30s…"
 	case service.ImportStageSavingPhoto:
-		return "Saving photo"
+		return "Saving photo…"
 	case service.ImportStageDone:
 		return "Done"
 	}
-	return "Fetching page"
+	return "Waiting in queue…"
 }
 
 func canRetryImport(u service.ItemUpload) bool {

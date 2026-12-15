@@ -94,6 +94,12 @@ func TestUnitUploadDock(t *testing.T) {
 	failed.ErrorMessage = "Couldn't read that page"
 	retried := failed
 	retried.RetriedAs = true
+	blocked := failed
+	blocked.FailReason = service.ImportFailBlocked
+	pasted := link(service.ItemUploadStatusProcessing, service.ImportStageFetching)
+	pasted.Pasted = true
+	noPhoto := done
+	noPhoto.PhotoMissing = true
 
 	tests := []struct {
 		name    string
@@ -127,9 +133,45 @@ func TestUnitUploadDock(t *testing.T) {
 			name:    "failed row offers retry and paste",
 			uploads: []service.ItemUpload{failed},
 			want: []string{
-				"Couldn&#39;t read that page", "Retry", `hx-post="/items/imports/` + jobID.String() + `/retry"`,
+				"Couldn&#39;t read that page", `font-semibold bg-primary text-ink">Retry</button>`, `hx-post="/items/imports/` + jobID.String() + `/retry"`,
 				"Paste page source", `x-show="paste"`, "x-cloak", `name="page_html"`,
 			},
+		},
+		{
+			name:    "queued row says it is waiting",
+			uploads: []service.ItemUpload{link(service.ItemUploadStatusQueued, service.ImportStageQueued)},
+			want:    []string{"Waiting in queue…"},
+			missing: []string{"Fetching page"},
+		},
+		{
+			name:    "pasted retry is not fetched",
+			uploads: []service.ItemUpload{pasted},
+			want:    []string{"Reading pasted page…"},
+			missing: []string{"Fetching page"},
+		},
+		{
+			name:    "reading stage mentions AI",
+			uploads: []service.ItemUpload{link(service.ItemUploadStatusProcessing, service.ImportStageReading)},
+			want:    []string{"Reading details with AI"},
+		},
+		{
+			name:    "missing photo is called out",
+			uploads: []service.ItemUpload{noPhoto},
+			want:    []string{"Added without a photo"},
+		},
+		{
+			name:    "paste form explains each step and guards size",
+			uploads: []service.ItemUpload{failed},
+			want: []string{
+				`href="https://www.mr-marvis.com/p/1"`, "Open the product page", "Ctrl+U", "Ctrl+A",
+				"Needs a desktop browser", "max: 2097152", "MB of 2 MB", "doesn't look like page source",
+				`:disabled="size === 0 || size > max"`,
+			},
+		},
+		{
+			name:    "blocked shop leads with paste",
+			uploads: []service.ItemUpload{blocked},
+			want:    []string{`font-semibold bg-primary text-ink">Paste page source</button>`, `font-semibold bg-card text-text">Retry</button>`},
 		},
 		{
 			name:    "retried failure hides retry",
@@ -152,6 +194,33 @@ func TestUnitUploadDock(t *testing.T) {
 			for _, m := range tt.missing {
 				assert.NotContains(t, html, m)
 			}
+		})
+	}
+}
+
+func TestUnitUploadDockOOBRefreshes(t *testing.T) {
+	t.Parallel()
+
+	upload := service.ItemUpload{ID: uuid.Must(uuid.NewV7()), Kind: service.ItemImportLinkJobKind, SourceURL: "https://shop.example/p", UpdatedAt: time.Now()}
+	tests := []struct {
+		name    string
+		status  service.ItemUploadStatus
+		trigger string
+	}{
+		{name: "active", status: service.ItemUploadStatusQueued, trigger: `hx-trigger="load, every 2s"`},
+		{name: "finished", status: service.ItemUploadStatusFailed, trigger: `hx-trigger="load"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			u := upload
+			u.Status = tt.status
+			var buf bytes.Buffer
+			require.NoError(t, components.ItemUploadQueuePanelOOB([]service.ItemUpload{u}).Render(t.Context(), &buf))
+			assert.Contains(t, buf.String(), tt.trigger)
+			assert.Contains(t, buf.String(), `hx-get="/items/uploads"`)
 		})
 	}
 }

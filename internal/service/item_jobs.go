@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -43,6 +44,30 @@ type ProcessAnalyzeUploadResult struct {
 	Analysis ai.AnalyzeResult
 }
 
+var (
+	errUploadUnreadable = errors.New("upload image unreadable")
+	errUploadAnalysis   = errors.New("upload analysis failed")
+)
+
+const (
+	uploadFailedUnreadable = "Couldn't read that photo. Try a JPG, PNG or WebP."
+	uploadFailedAnalysis   = "AI couldn't tag this photo. Try again, or use Quick Add."
+	uploadFailedGeneric    = "Couldn't add this photo. Try again in a moment."
+	uploadFailedStore      = "Couldn't save this photo. Try again in a moment."
+	uploadFailedQueue      = "Couldn't start tagging this photo. Try again in a moment."
+)
+
+func uploadFailureMessage(err error) string {
+	switch {
+	case errors.Is(err, errUploadUnreadable):
+		return uploadFailedUnreadable
+	case errors.Is(err, errUploadAnalysis):
+		return uploadFailedAnalysis
+	default:
+		return uploadFailedGeneric
+	}
+}
+
 func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAnalyzeUploadInput) (_ ProcessAnalyzeUploadResult, retErr error) {
 	workflow := newJobWorkflow(s.uploads)
 	if err := workflow.markProcessing(ctx, input.JobID); err != nil {
@@ -54,7 +79,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 			return
 		}
 
-		if _, err := workflow.markFailed(ctx, input.JobID, retErr.Error()); err != nil {
+		if _, err := workflow.markFailed(ctx, input.JobID, uploadFailureMessage(retErr)); err != nil {
 			retErr = fmt.Errorf("failed to mark job %s as failed after processing error: %w", input.JobID.String(), err)
 		}
 	}()
@@ -73,7 +98,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 
 	orientedBytes, err := imageprocessing.ProcessImage(sourceBytes)
 	if err != nil {
-		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to process image: %w", err)
+		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to process image: %w: %w", errUploadUnreadable, err)
 	}
 
 	base64Img := base64.StdEncoding.EncodeToString(orientedBytes)
@@ -81,7 +106,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 
 	analysis, err := s.analyzer.AnalyzeImage(ctx, base64Img)
 	if err != nil {
-		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to analyze image: %w", err)
+		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to analyze image: %w: %w", errUploadAnalysis, err)
 	}
 
 	finalImageKey, err := s.uploadFinalAnalyzedImage(ctx, userID, orientedBytes, input.KeepBackground)

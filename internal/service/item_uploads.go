@@ -167,7 +167,8 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 	sourceImageKey := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
 
 	if err := s.photos.UploadImage(ctx, userID, file.ImageData, sourceImageKey, media.ContentType); err != nil {
-		return s.failItemUpload(ctx, jobRow.ID, fmt.Sprintf("failed to upload source image: %v", err))
+		s.logger.ErrorContext(ctx, "failed to upload source image", "job_id", jobRow.ID, "error", err)
+		return s.failItemUpload(ctx, jobRow.ID, uploadFailedStore)
 	}
 
 	jobID, err := s.jobs.EnqueueAnalyzeUpload(ctx, EnqueueAnalyzeUploadInput{
@@ -181,7 +182,8 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 	})
 	if err != nil {
 		_ = s.photos.DeleteImage(ctx, sourceImageKey)
-		return s.failItemUpload(ctx, jobRow.ID, fmt.Sprintf("failed to enqueue analyze upload job: %v", err))
+		s.logger.ErrorContext(ctx, "failed to enqueue analyze upload job", "job_id", jobRow.ID, "error", err)
+		return s.failItemUpload(ctx, jobRow.ID, uploadFailedQueue)
 	}
 
 	queuedJob, err := workflow.markQueued(ctx, jobRow.ID, jobID)

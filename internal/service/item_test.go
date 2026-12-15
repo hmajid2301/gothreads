@@ -449,8 +449,8 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 		})
 		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(errors.New("upload failed"))
 		uploads.EXPECT().MarkJobFailed(mock.Anything, uploadID, mock.MatchedBy(func(message string) bool {
-			return strings.Contains(message, "failed to upload source image")
-		})).Return(service.JobSnapshot{ID: uploadID, Label: "shirt.png", Status: service.JobStatusFailed, ErrorMessage: "failed to upload source image: upload failed"}, nil)
+			return message == "Couldn't save this photo. Try again in a moment."
+		})).Return(service.JobSnapshot{ID: uploadID, Label: "shirt.png", Status: service.JobStatusFailed, ErrorMessage: "Couldn't save this photo. Try again in a moment."}, nil)
 
 		result, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
 			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
@@ -459,7 +459,7 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, result.Uploads, 1)
 		assert.Equal(t, service.ItemUploadStatusFailed, result.Uploads[0].Status)
-		assert.Contains(t, result.Uploads[0].ErrorMessage, "failed to upload source image")
+		assert.Equal(t, "Couldn't save this photo. Try again in a moment.", result.Uploads[0].ErrorMessage)
 	})
 
 	t.Run("should return error when create job fails", func(t *testing.T) {
@@ -495,8 +495,8 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 		})).Return(int64(0), errors.New("queue error"))
 		photos.EXPECT().DeleteImage(mock.Anything, mock.Anything).Return(nil)
 		uploads.EXPECT().MarkJobFailed(mock.Anything, uploadID, mock.MatchedBy(func(message string) bool {
-			return strings.Contains(message, "failed to enqueue analyze upload job")
-		})).Return(service.JobSnapshot{ID: uploadID, Label: "shirt.png", Status: service.JobStatusFailed, ErrorMessage: "failed to enqueue analyze upload job: queue error"}, nil)
+			return message == "Couldn't start tagging this photo. Try again in a moment."
+		})).Return(service.JobSnapshot{ID: uploadID, Label: "shirt.png", Status: service.JobStatusFailed, ErrorMessage: "Couldn't start tagging this photo. Try again in a moment."}, nil)
 
 		result, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
 			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
@@ -634,6 +634,41 @@ func TestItemService_ListRecentItemUploads(t *testing.T) {
 	})
 }
 
+func TestUnitProcessAnalyzeUploadFailureMessages(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		image   []byte
+		aiErr   error
+		message string
+	}{
+		{name: "unreadable photo", image: []byte("not an image"), message: "Couldn't read that photo. Try a JPG, PNG or WebP."},
+		{name: "ai failure", image: testPNG, aiErr: errors.New("openai: 503"), message: "AI couldn't tag this photo. Try again, or use Quick Add."},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+			svc, _, uploads, photos, _, analyzer, _ := newTestItemService(t)
+			jobID := uuid.Must(uuid.NewV7())
+
+			uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
+			photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(tt.image, "image/png", nil)
+			if tt.aiErr != nil {
+				analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{}, tt.aiErr)
+			}
+			uploads.EXPECT().MarkJobFailed(mock.Anything, jobID, tt.message).Return(service.JobSnapshot{}, nil)
+
+			_, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{JobID: jobID, SourceImageKey: "items/source.png"})
+			require.Error(t, err)
+		})
+	}
+}
+
 func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 	t.Parallel()
 
@@ -704,7 +739,7 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 			return key != "items/source.png"
 		})).Return(nil)
 		uploads.EXPECT().MarkJobFailed(mock.Anything, jobID, mock.MatchedBy(func(message string) bool {
-			return strings.Contains(message, "failed to create analyzed item")
+			return message == "Couldn't add this photo. Try again in a moment."
 		})).Return(service.JobSnapshot{ID: jobID, Status: service.JobStatusFailed}, nil)
 
 		_, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{

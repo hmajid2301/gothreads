@@ -44,7 +44,7 @@ func TestUnitProductImportBatch(t *testing.T) {
 				}).Return([]service.ItemUpload{upload}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="item-upload-queue-panel"`, `hx-swap-oob`, "Importing in the background", "www.mr-marvis.com"},
+			wantInBody: []string{`id="item-upload-queue-panel"`, `hx-swap-oob`, "Importing in the background", "www.mr-marvis.com", `id="link-imports-queued"`, "1 link queued."},
 		},
 		{
 			name: "no links",
@@ -121,7 +121,7 @@ func TestUnitProductImportRetry(t *testing.T) {
 				s.EXPECT().RetryImport(mock.Anything, userID, service.RetryImportInput{JobID: jobID, PageHTML: "<html></html>"}).Return(upload, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="item-upload-queue-panel"`, "hx-swap-oob"},
+			wantInBody: []string{`id="item-upload-queue-panel"`, "hx-swap-oob", `hx-trigger="load, every 2s"`},
 		},
 		{
 			name: "not retryable",

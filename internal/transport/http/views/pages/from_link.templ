@@ -1,6 +1,8 @@
 package pages
 
 import (
+	"fmt"
+
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
@@ -35,8 +37,34 @@ templ FromLink(materialSuggestions []string) {
 					@components.ButtonPrimary("Fetch details", templ.Attributes{"type": "submit"})
 				</div>
 			</form>
-			<p class="text-muted mt-4 text-sm">You can leave this page — progress shows in the uploads panel.</p>
+			@FromLinkQueued(0, false)
+			<p class="text-muted mt-4 text-sm">You can leave this page. Progress shows in the panel at the bottom right.</p>
 			@MaterialSuggestionList(materialSuggestions)
 		</div>
 	}
+}
+
+templ FromLinkQueued(count int, oob bool) {
+	<div
+		id="link-imports-queued"
+		role="status"
+		aria-live="polite"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		if count > 0 {
+			<p class="border-border bg-secondary text-ink rounded-card mt-4 flex items-center gap-2 border-3 px-4 py-3 text-sm font-semibold">
+				<span aria-hidden="true">📦</span>
+				{ queuedLinksText(count) }
+			</p>
+		}
+	</div>
+}
+
+func queuedLinksText(count int) string {
+	if count == 1 {
+		return "1 link queued. We'll fetch the page, read the details with AI and save a draft. Watch the panel at the bottom right."
+	}
+	return fmt.Sprintf("%d links queued. We'll fetch each page, read the details with AI and save drafts. Watch the panel at the bottom right.", count)
 }

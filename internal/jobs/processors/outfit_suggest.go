@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/riverqueue/river"
 
 	"gothreads/internal/jobpayloads"
@@ -40,21 +41,18 @@ func (p *OutfitSuggest) Process(ctx context.Context, raw json.RawMessage) error 
 	return nil
 }
 
-func (d *JobEnqueuer) EnqueueOutfitSuggest(ctx context.Context, input service.EnqueueOutfitSuggestInput) (int64, error) {
-	result, err := d.store.Enqueue(ctx, storequeue.EnqueueInput{
-		Kind: service.OutfitSuggestJobKind,
-		Payload: jobpayloads.OutfitSuggestJob{
-			JobID: input.JobID,
-			Tags:  input.Tags,
-		},
-		UserID: input.UserID.String(),
-		Options: storequeue.EnqueueOptions{
-			Queue:       "ai",
-			MaxAttempts: 3,
-		},
-	})
-	if err != nil {
-		return 0, fmt.Errorf("failed to enqueue outfit suggest: %w", err)
-	}
-	return result.JobID, nil
+func (d *JobEnqueuer) EnqueueOutfitSuggest(ctx context.Context, input service.EnqueueOutfitSuggestInput) (service.JobSnapshot, error) {
+	input.Job.Kind = service.OutfitSuggestJobKind
+	return d.dispatch(ctx, dispatchInput{job: input.Job, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
+		return storequeue.EnqueueInput{
+			Payload: jobpayloads.OutfitSuggestJob{
+				JobID: jobID,
+				Tags:  input.Tags,
+			},
+			Options: storequeue.EnqueueOptions{
+				Queue:       "ai",
+				MaxAttempts: 3,
+			},
+		}
+	}})
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
@@ -132,11 +133,11 @@ func seedAccountData(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) {
 
 	queries := db.New(pool)
 	ctx := authContext(t.Context(), userID)
-	items := store.NewItemStore(queries)
+	items := gothreadstest.NewItemService(pool)
 	wear := store.NewWearStore(pool)
 
 	item := createItem(t, ctx, items, userID)
-	outfit := createOutfitWith(t, ctx, store.NewOutfitStore(queries), userID, "Work", item.ID)
+	outfit := createOutfitWith(t, ctx, queries, userID, "Work", item.ID)
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	_, err := wear.SetOutfitDay(ctx, worn(day, outfit.ID))
 	require.NoError(t, err)

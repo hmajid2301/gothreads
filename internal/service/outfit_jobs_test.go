@@ -73,7 +73,7 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 			jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, tt.message).Return(service.JobSnapshot{}, nil)
 
 			logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
-			svc := service.NewOutfitService(logger, mocks.NewMockOutfitStore(t), lister, suggester, rater, jobs, nil)
+			svc := service.NewOutfitService(logger, nil, lister, suggester, rater, jobs, nil)
 
 			require.Error(t, tt.run(t, svc, jobID))
 		})

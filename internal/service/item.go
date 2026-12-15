@@ -13,6 +13,7 @@ import (
 
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/imageprocessing"
+	"gothreads/internal/store/db"
 )
 
 var (
@@ -20,24 +21,28 @@ var (
 	ErrInvalidItem  = errors.New("invalid item data")
 )
 
-type ItemStore interface {
-	CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error)
-	GetItem(ctx context.Context, itemID uuid.UUID) (Item, error)
-	ListItems(ctx context.Context) ([]Item, error)
-	ListArchivedItems(ctx context.Context) ([]Item, error)
-	SearchItems(ctx context.Context, filter ItemFilter) ([]Item, error)
-	ListItemFilterValues(ctx context.Context) (ItemFilterValues, error)
-	ListMaterialNames(ctx context.Context) ([]string, error)
-	UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error)
-	SetItemImage(ctx context.Context, itemID uuid.UUID, imageURL string) (string, error)
-	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error)
-	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (Item, error)
-	SetItemDraft(ctx context.Context, itemID uuid.UUID, draft bool) (Item, error)
-	SetItemCareAI(ctx context.Context, itemID uuid.UUID, care string) error
+type ItemQueries interface {
+	CreateItem(ctx context.Context, input db.CreateItemParams) (db.Item, error)
+	GetItem(ctx context.Context, itemID uuid.UUID) (db.GetItemRow, error)
+	ListItems(ctx context.Context, archived bool) ([]db.ListItemsRow, error)
+	SearchItems(ctx context.Context, filter db.SearchItemsParams) ([]db.SearchItemsRow, error)
+	ListItemFilterValues(ctx context.Context) ([]db.ListItemFilterValuesRow, error)
+	MaterialNameReader
+	UpdateItem(ctx context.Context, input db.UpdateItemParams) (db.Item, error)
+	SetItemImage(ctx context.Context, input db.SetItemImageParams) (*string, error)
+	SetItemArchived(ctx context.Context, input db.SetItemArchivedParams) (db.Item, error)
+	SetItemFavourite(ctx context.Context, input db.SetItemFavouriteParams) (db.Item, error)
+	SetItemDraft(ctx context.Context, input db.SetItemDraftParams) (db.Item, error)
+	SetItemCareAI(ctx context.Context, input db.SetItemCareAIParams) (int64, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
+	DeleteItemPhoto(ctx context.Context, input db.DeleteItemPhotoParams) (string, error)
+	ListItemPhotos(ctx context.Context, itemID uuid.UUID) ([]db.ListItemPhotosRow, error)
+	SwapItemPhotoWithCover(ctx context.Context, input db.SwapItemPhotoWithCoverParams) (string, error)
+}
+
+type ItemTransactions interface {
+	ItemJobCompleter
 	CreateItemPhoto(ctx context.Context, params CreateItemPhotoParams) (ItemPhoto, error)
-	DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.UUID) (string, error)
-	SwapItemPhotoWithCover(ctx context.Context, itemID, photoID uuid.UUID) error
 }
 
 type ImageStorage interface {
@@ -63,16 +68,17 @@ type StyleMatcher interface {
 }
 
 type ItemService struct {
-	logger   *slog.Logger
-	store    ItemStore
-	uploads  ItemUploadStore
-	photos   ImageStorage
-	rembg    BgRemover
-	analyzer ImageDescriber
-	matcher  StyleMatcher
-	care     CareAdvisor
-	jobs     ItemJobDispatcher
-	outfits  OutfitItemAppender
+	logger       *slog.Logger
+	queries      ItemQueries
+	transactions ItemTransactions
+	uploads      ItemUploadStore
+	photos       ImageStorage
+	rembg        BgRemover
+	analyzer     ImageDescriber
+	matcher      StyleMatcher
+	care         CareAdvisor
+	jobs         ItemJobDispatcher
+	outfits      OutfitItemAppender
 }
 
 func (s *ItemService) WithOutfits(outfits OutfitItemAppender) *ItemService {
@@ -92,25 +98,27 @@ type ItemAI struct {
 }
 
 type NewItemServiceInput struct {
-	Logger  *slog.Logger
-	Store   ItemStore
-	Uploads ItemUploadStore
-	Images  ItemImagePipeline
-	AI      ItemAI
-	Jobs    ItemJobDispatcher
+	Logger       *slog.Logger
+	Queries      ItemQueries
+	Transactions ItemTransactions
+	Uploads      ItemUploadStore
+	Images       ItemImagePipeline
+	AI           ItemAI
+	Jobs         ItemJobDispatcher
 }
 
 func NewItemService(input NewItemServiceInput) *ItemService {
 	return &ItemService{
-		logger:   input.Logger,
-		store:    input.Store,
-		uploads:  input.Uploads,
-		photos:   input.Images.Storage,
-		rembg:    input.Images.BackgroundRemover,
-		analyzer: input.AI.Analyzer,
-		matcher:  input.AI.Matcher,
-		care:     input.AI.Care,
-		jobs:     input.Jobs,
+		logger:       input.Logger,
+		queries:      input.Queries,
+		transactions: input.Transactions,
+		uploads:      input.Uploads,
+		photos:       input.Images.Storage,
+		rembg:        input.Images.BackgroundRemover,
+		analyzer:     input.AI.Analyzer,
+		matcher:      input.AI.Matcher,
+		care:         input.AI.Care,
+		jobs:         input.Jobs,
 	}
 }
 
@@ -153,8 +161,8 @@ type ItemFilter struct {
 	Archived bool
 	Due      bool
 	// Favourite and Season are preferences you browse by, not exclusions; untagged items only drop out while a season is chosen.
-	Favourite bool
-	Season    string
+	Favourite  bool
+	Season     string
 	DraftsOnly bool
 }
 
@@ -163,8 +171,8 @@ func (f ItemFilter) Active() bool {
 }
 
 type ItemFilterValues struct {
-	Brands []string
-	Colors []string
+	Brands    []string
+	Colors    []string
 	Sizes     []string
 	Materials []string
 }
@@ -189,13 +197,13 @@ func (m Money) PerWear(wears int) Money {
 }
 
 type UploadManualInput struct {
-	Name        string
-	Description string
-	Category    string
-	Brand       string
-	Color       string
-	Size        string
-	ImageData   []byte
+	Name           string
+	Description    string
+	Category       string
+	Brand          string
+	Color          string
+	Size           string
+	ImageData      []byte
 	KeepBackground bool
 }
 
@@ -244,18 +252,18 @@ func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input 
 }
 
 type CreateItemInput struct {
-	Name        string
-	Description string
-	Category    string
-	Brand       string
-	Color       string
-	Size        string
-	ImageURL    string
-	Price       *Money
-	SourceURL   string
-	AccessoryType string
-	Materials     []Material
-	WashingDetails string
+	Name             string
+	Description      string
+	Category         string
+	Brand            string
+	Color            string
+	Size             string
+	ImageURL         string
+	Price            *Money
+	SourceURL        string
+	AccessoryType    string
+	Materials        []Material
+	WashingDetails   string
 	LaundryThreshold *int
 	OutdoorLayer     *bool
 	Seasons          []string
@@ -272,7 +280,7 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 	}
 	input.Materials = materials
 
-	item, err := s.store.CreateItem(ctx, userID, input)
+	item, err := s.insertItem(ctx, userID, input)
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to create item: %w", err)
 	}
@@ -281,19 +289,28 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 }
 
 func (s *ItemService) GetItem(ctx context.Context, itemID uuid.UUID) (Item, error) {
-	item, err := s.store.GetItem(ctx, itemID)
+	row, err := s.queries.GetItem(ctx, itemID)
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return Item{}, ErrItemNotFound
 		}
 		return Item{}, fmt.Errorf("failed to get item: %w", err)
 	}
-
+	photos, err := s.queries.ListItemPhotos(ctx, itemID)
+	if err != nil {
+		return Item{}, fmt.Errorf("failed to list item photos: %w", err)
+	}
+	item := ItemFromRow(row.Item)
+	item.Laundry.Threshold = int(row.LaundryThreshold)
+	item.Photos = make([]ItemPhoto, len(photos))
+	for i, photo := range photos {
+		item.Photos[i] = ItemPhoto{ID: photo.ID, ImageURL: photo.ImageUrl, CreatedAt: rowTimestamp(photo.CreatedAt)}
+	}
 	return item, nil
 }
 
 func (s *ItemService) ListItems(ctx context.Context) ([]Item, error) {
-	items, err := s.store.ListItems(ctx)
+	items, err := s.listItems(ctx, false)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list items: %w", err)
 	}
@@ -302,23 +319,41 @@ func (s *ItemService) ListItems(ctx context.Context) ([]Item, error) {
 }
 
 func (s *ItemService) SearchItems(ctx context.Context, filter ItemFilter) ([]Item, error) {
-	items, err := s.store.SearchItems(ctx, filter)
+	rows, err := s.queries.SearchItems(ctx, itemSearchParams(filter))
 	if err != nil {
 		return nil, fmt.Errorf("failed to search items: %w", err)
+	}
+	items := make([]Item, len(rows))
+	for i, row := range rows {
+		items[i] = ItemFromRow(row.Item)
+		items[i].Laundry.Threshold = int(row.LaundryThreshold)
 	}
 	return items, nil
 }
 
 func (s *ItemService) ListItemFilterValues(ctx context.Context) (ItemFilterValues, error) {
-	values, err := s.store.ListItemFilterValues(ctx)
+	rows, err := s.queries.ListItemFilterValues(ctx)
 	if err != nil {
 		return ItemFilterValues{}, fmt.Errorf("failed to list item filter values: %w", err)
+	}
+	var values ItemFilterValues
+	for _, row := range rows {
+		switch row.Facet {
+		case "brand":
+			values.Brands = append(values.Brands, row.Value)
+		case "color":
+			values.Colors = append(values.Colors, row.Value)
+		case "size":
+			values.Sizes = append(values.Sizes, row.Value)
+		case "material":
+			values.Materials = append(values.Materials, row.Value)
+		}
 	}
 	return values, nil
 }
 
 func (s *ItemService) ListArchivedItems(ctx context.Context) ([]Item, error) {
-	items, err := s.store.ListArchivedItems(ctx)
+	items, err := s.listItems(ctx, true)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list archived items: %w", err)
 	}
@@ -327,15 +362,14 @@ func (s *ItemService) ListArchivedItems(ctx context.Context) ([]Item, error) {
 }
 
 func (s *ItemService) SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error) {
-	item, err := s.store.SetItemArchived(ctx, itemID, archived)
+	row, err := s.queries.SetItemArchived(ctx, db.SetItemArchivedParams{ID: itemID, Archived: archived})
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return Item{}, ErrItemNotFound
 		}
 		return Item{}, fmt.Errorf("failed to set item archived: %w", err)
 	}
-
-	return item, nil
+	return ItemFromRow(row), nil
 }
 
 func (s *ItemService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]Item, error) {
@@ -355,44 +389,44 @@ func (s *ItemService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([
 }
 
 type UpdateItemInput struct {
-	Name          string
-	Description   string
-	Category      string
-	Brand         string
-	Color         string
-	Size          string
-	ImageURL      string
-	Price         *Money
-	SourceURL     string
-	AccessoryType string
-	Materials     []Material
-	WashingDetails string
-	AcquiredOn     *time.Time
+	Name             string
+	Description      string
+	Category         string
+	Brand            string
+	Color            string
+	Size             string
+	ImageURL         string
+	Price            *Money
+	SourceURL        string
+	AccessoryType    string
+	Materials        []Material
+	WashingDetails   string
+	AcquiredOn       *time.Time
 	LaundryThreshold *int
 	OutdoorLayer     *bool
 	Seasons          []string
 }
 
 func (s *ItemService) SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (Item, error) {
-	item, err := s.store.SetItemFavourite(ctx, itemID, favourite)
+	row, err := s.queries.SetItemFavourite(ctx, db.SetItemFavouriteParams{ID: itemID, Favourite: favourite})
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return Item{}, ErrItemNotFound
 		}
-		return Item{}, err
+		return Item{}, fmt.Errorf("failed to set item favourite: %w", err)
 	}
-	return item, nil
+	return ItemFromRow(row), nil
 }
 
 func (s *ItemService) SetItemDraft(ctx context.Context, itemID uuid.UUID, draft bool) (Item, error) {
-	item, err := s.store.SetItemDraft(ctx, itemID, draft)
+	row, err := s.queries.SetItemDraft(ctx, db.SetItemDraftParams{ID: itemID, IsDraft: draft})
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return Item{}, ErrItemNotFound
 		}
-		return Item{}, err
+		return Item{}, fmt.Errorf("failed to set item draft: %w", err)
 	}
-	return item, nil
+	return ItemFromRow(row), nil
 }
 
 func (s *ItemService) PublishItem(ctx context.Context, itemID uuid.UUID) error {
@@ -416,15 +450,18 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 		return Item{}, err
 	}
 	input.Materials = materials
-	item, err := s.store.UpdateItem(ctx, itemID, input)
+	params, err := itemUpdateParams(itemID, input)
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		return Item{}, err
+	}
+	row, err := s.queries.UpdateItem(ctx, params)
+	if err != nil {
+		if isRowNotFound(err) {
 			return Item{}, ErrItemNotFound
 		}
 		return Item{}, fmt.Errorf("failed to update item: %w", err)
 	}
-
-	return item, nil
+	return ItemFromRow(row), nil
 }
 
 func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (Item, error) {
@@ -441,16 +478,16 @@ func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.
 		return Item{}, fmt.Errorf("failed to upload replacement image: %w", err)
 	}
 
-	oldURL, err := s.store.SetItemImage(ctx, itemID, imageProxyURL(key))
+	oldURL, err := s.queries.SetItemImage(ctx, db.SetItemImageParams{ID: itemID, ImageUrl: imageProxyURL(key)})
 	if err != nil {
 		_ = s.photos.DeleteImage(ctx, key)
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return Item{}, ErrItemNotFound
 		}
 		return Item{}, fmt.Errorf("failed to set item image: %w", err)
 	}
 
-	if oldKey, ok := strings.CutPrefix(oldURL, imageProxyURL("")); ok && oldKey != "" {
+	if oldKey, ok := strings.CutPrefix(rowString(oldURL), imageProxyURL("")); ok && oldKey != "" {
 		if err := s.photos.DeleteImage(ctx, oldKey); err != nil {
 			s.logger.WarnContext(ctx, "failed to delete replaced item image", slog.String("key", oldKey), slog.Any("error", err))
 		}
@@ -475,19 +512,19 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		imageURL = imageProxyURL(copiedKey)
 	}
 
-	clone, err := s.store.CreateItem(ctx, userID, CreateItemInput{
-		Name:          fmt.Sprintf("%s (copy)", src.Name),
-		Description:   src.Description,
-		Category:      src.Category,
-		Brand:         src.Brand,
-		Color:         src.Color,
-		Size:          src.Size,
-		ImageURL:      imageURL,
-		Price:         src.Price,
-		SourceURL:     src.SourceURL,
-		AccessoryType: src.AccessoryType,
-		Materials:     src.Materials,
-		WashingDetails: src.WashingDetails,
+	clone, err := s.insertItem(ctx, userID, CreateItemInput{
+		Name:             fmt.Sprintf("%s (copy)", src.Name),
+		Description:      src.Description,
+		Category:         src.Category,
+		Brand:            src.Brand,
+		Color:            src.Color,
+		Size:             src.Size,
+		ImageURL:         imageURL,
+		Price:            src.Price,
+		SourceURL:        src.SourceURL,
+		AccessoryType:    src.AccessoryType,
+		Materials:        src.Materials,
+		WashingDetails:   src.WashingDetails,
 		LaundryThreshold: src.LaundryThreshold,
 		OutdoorLayer:     src.OutdoorLayer,
 		// Seasons describe the garment, so a copy keeps them; the star is a personal pick and isn't copied.
@@ -516,7 +553,7 @@ func (s *ItemService) copyImage(ctx context.Context, userID uuid.UUID, srcKey st
 }
 
 func (s *ItemService) DeleteItem(ctx context.Context, itemID uuid.UUID) error {
-	err := s.store.DeleteItem(ctx, itemID)
+	err := s.queries.DeleteItem(ctx, itemID)
 	if err != nil {
 		return fmt.Errorf("failed to delete item: %w", err)
 	}

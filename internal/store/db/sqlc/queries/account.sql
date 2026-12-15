@@ -7,5 +7,8 @@ WHERE id = app_current_user_id()
   )
 RETURNING id;
 
+-- name: LockCurrentUserForWrite :one
+SELECT id FROM users WHERE id = app_current_user_id() FOR KEY SHARE;
+
 -- name: GetCurrentUserAccount :one
 SELECT email, laundry_threshold FROM users WHERE id = app_current_user_id();

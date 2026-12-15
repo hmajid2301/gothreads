@@ -21,7 +21,7 @@ func TestIntegrationShareStore_Lifecycle(t *testing.T) {
 	shares := store.NewShareStore(db.New(pool))
 	ownerID := createUser(t, pool)
 	ownerCtx := authContext(t.Context(), ownerID)
-	outfit := createOutfitWith(t, ownerCtx, store.NewOutfitStore(db.New(pool)), ownerID, "Weekend")
+	outfit := createOutfitWith(t, ownerCtx, db.New(pool), ownerID, "Weekend")
 	expires := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
 
 	forever, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
@@ -58,7 +58,7 @@ func TestIntegrationShareStore_OwnerIsolation(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	shares := store.NewShareStore(db.New(pool))
 	ownerID := createUser(t, pool)
-	outfit := createOutfitWith(t, authContext(t.Context(), ownerID), store.NewOutfitStore(db.New(pool)), ownerID, "Weekend")
+	outfit := createOutfitWith(t, authContext(t.Context(), ownerID), db.New(pool), ownerID, "Weekend")
 	link, err := shares.CreateShareLink(authContext(t.Context(), ownerID), service.CreateShareLinkParams{
 		UserID: ownerID, TokenHash: service.HashShareToken("a"), OutfitID: &outfit.ID,
 	})

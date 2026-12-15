@@ -18,7 +18,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 
 	env := setupWearStore(t)
 	queries := db.New(env.pool)
-	outfits := store.NewOutfitStore(queries)
+	outfits := queries
 	exports := store.NewExportStore(env.pool)
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
@@ -41,7 +41,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.NoError(t, err)
 
 	work := createOutfitWith(t, ctx, outfits, userID, "Work", shirt.ID, coat.ID)
-	_, err = outfits.SetOutfitFavourite(ctx, work.ID, true)
+	_, err = outfits.SetOutfitFavourite(ctx, db.SetOutfitFavouriteParams{ID: work.ID, Favourite: true})
 	require.NoError(t, err)
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
@@ -59,11 +59,11 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 
 	_, err = env.pool.Exec(ctx, `INSERT INTO item_photos (user_id, item_id, image_url) VALUES ($1, $2, '/images/items/shirt-back.png')`, userID, shirt.ID)
 	require.NoError(t, err)
-	_, err = outfits.CreateOutfitPhoto(ctx, service.CreateOutfitPhotoParams{OutfitID: work.ID, ImageURL: "/images/outfit-photos/work.jpg"})
+	_, err = outfits.CreateOutfitPhoto(ctx, db.CreateOutfitPhotoParams{OutfitID: work.ID, ImageUrl: "/images/outfit-photos/work.jpg"})
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `UPDATE outfit_days SET photo_url = '/images/days/dec1.jpg' WHERE user_id = $1 AND worn_on = $2`, userID, day)
 	require.NoError(t, err)
-	draft, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, IsDraft: true})
+	draft, err := queries.CreateOutfit(ctx, db.CreateOutfitParams{UserID: userID, IsDraft: true, Tags: []string{}, Seasons: []string{}})
 	require.NoError(t, err)
 
 	strangerID := createUser(t, env.pool)

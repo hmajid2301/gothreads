@@ -1,10 +1,9 @@
 package service
 
 import (
-	"errors"
 	"context"
 	"encoding/base64"
-	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/gofrs/uuid/v5"
@@ -17,8 +16,7 @@ import (
 const ItemAnalyzeUploadJobKind = "item.analyze_upload"
 
 type EnqueueAnalyzeUploadInput struct {
-	UserID            uuid.UUID
-	JobID             uuid.UUID
+	Job               CreateJobInput
 	SourceImageKey    string
 	SourceContentType string
 	SourceFilename    string
@@ -27,7 +25,7 @@ type EnqueueAnalyzeUploadInput struct {
 }
 
 type ItemJobDispatcher interface {
-	EnqueueAnalyzeUpload(ctx context.Context, input EnqueueAnalyzeUploadInput) (int64, error)
+	EnqueueAnalyzeUpload(ctx context.Context, input EnqueueAnalyzeUploadInput) (JobSnapshot, error)
 }
 
 type ProcessAnalyzeUploadInput struct {
@@ -68,10 +66,43 @@ func uploadFailureMessage(err error) string {
 	}
 }
 
+type ItemJobCompleter interface {
+	CompleteItemJob(ctx context.Context, input CompleteItemJobInput) (CompleteItemJobResult, error)
+}
+
+type CompleteItemJobInput struct {
+	JobID, UserID uuid.UUID
+	Kind          string
+	Item          CreateItemInput
+	OutfitID      *uuid.UUID
+}
+
+type CompleteItemJobResult struct {
+	Item          Item
+	AttachmentErr error
+}
+
+var ErrItemJobCommitUnknown = errors.New("item job commit outcome unknown")
+
 func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAnalyzeUploadInput) (_ ProcessAnalyzeUploadResult, retErr error) {
+	user := identity.GetFromContext(ctx)
+	if !user.IsAuthenticated {
+		return ProcessAnalyzeUploadResult{}, errors.New("failed to get authenticated job user from context")
+	}
+	userID := user.UserID
+	job, err := s.uploads.GetJob(ctx, userID, input.JobID)
+	if err != nil {
+		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to get upload job: %w", err)
+	}
+	if job.Status == JobStatusCompleted {
+		return ProcessAnalyzeUploadResult{}, nil
+	}
 	workflow := newJobWorkflow(s.uploads)
 	if err := workflow.markProcessing(ctx, input.JobID); err != nil {
-		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to mark job %s as processing: %w", input.JobID.String(), err)
+		if errors.Is(err, ErrNotFound) || errors.Is(err, ErrJobAlreadyCompleted) {
+			return ProcessAnalyzeUploadResult{}, nil
+		}
+		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to mark job %s as processing: %w", input.JobID, err)
 	}
 
 	defer func() {
@@ -79,17 +110,10 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 			return
 		}
 
-		if _, err := workflow.markFailed(ctx, input.JobID, uploadFailureMessage(retErr)); err != nil {
-			retErr = fmt.Errorf("failed to mark job %s as failed after processing error: %w", input.JobID.String(), err)
+		if _, err := workflow.markFailed(ctx, input.JobID, uploadFailureMessage(retErr)); err != nil && !errors.Is(err, ErrNotFound) {
+			retErr = errors.Join(retErr, fmt.Errorf("failed to mark job %s as failed after processing error: %w", input.JobID, err))
 		}
 	}()
-
-	user := identity.GetFromContext(ctx)
-	if !user.IsAuthenticated {
-		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to get authenticated job user from context")
-	}
-
-	userID := user.UserID
 
 	sourceBytes, _, err := s.photos.GetImage(ctx, input.SourceImageKey)
 	if err != nil {
@@ -114,38 +138,35 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 		return ProcessAnalyzeUploadResult{}, err
 	}
 
-	item, err := s.CreateItem(ctx, userID, CreateItemInput{
-		Name:        firstNonEmpty(analysis.Name, "Untitled"),
-		Description: analysis.Description,
-		Category:    firstNonEmpty(analysis.Category, "Tops"),
-		Brand:       analysis.Brand,
-		Color:       analysis.Color,
-		ImageURL:    imageProxyURL(finalImageKey),
+	result, err := s.transactions.CompleteItemJob(ctx, CompleteItemJobInput{
+		JobID: input.JobID, UserID: userID, Kind: ItemAnalyzeUploadJobKind, OutfitID: input.OutfitID,
+		Item: CreateItemInput{
+			Name:        firstNonEmpty(analysis.Name, "Untitled"),
+			Description: analysis.Description,
+			Category:    firstNonEmpty(analysis.Category, "Tops"),
+			Brand:       analysis.Brand,
+			Color:       analysis.Color,
+			ImageURL:    imageProxyURL(finalImageKey),
+		},
 	})
-	if err != nil {
+	if (err != nil || result.Item.ID == uuid.Nil) && !errors.Is(err, ErrItemJobCommitUnknown) {
 		_ = s.photos.DeleteImage(ctx, finalImageKey)
+	}
+	if err != nil {
 		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to create analyzed item: %w", err)
 	}
-
-	if input.OutfitID != nil && s.outfits != nil {
-		if err := s.outfits.AddItemToOutfit(ctx, *input.OutfitID, item.ID); err != nil {
-			s.logger.WarnContext(ctx, "failed to add uploaded item to outfit", "outfit_id", input.OutfitID, "item_id", item.ID, "error", err)
-		}
+	if result.Item.ID == uuid.Nil {
+		return ProcessAnalyzeUploadResult{}, nil
 	}
-
-	resultJSON, err := json.Marshal(map[string]any{"created_item_id": item.ID.String()})
-	if err != nil {
-		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to marshal job result: %w", err)
-	}
-	if err := workflow.markCompleted(ctx, input.JobID, resultJSON, "item", item.ID); err != nil {
-		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to mark job %s as completed: %w", input.JobID.String(), err)
+	if result.AttachmentErr != nil {
+		s.logger.WarnContext(ctx, "failed to add uploaded item to outfit", "outfit_id", input.OutfitID, "item_id", result.Item.ID, "error", result.AttachmentErr)
 	}
 
 	if err := s.photos.DeleteImage(ctx, input.SourceImageKey); err != nil {
 		s.logger.WarnContext(ctx, "failed to delete source image after analysis", "source_image_key", input.SourceImageKey, "error", err)
 	}
 
-	return ProcessAnalyzeUploadResult{Item: item, Analysis: analysis}, nil
+	return ProcessAnalyzeUploadResult{Item: result.Item, Analysis: analysis}, nil
 }
 
 func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, userID uuid.UUID, orientedBytes []byte, keepBackground bool) (string, error) {

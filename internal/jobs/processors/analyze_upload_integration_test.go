@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
@@ -28,32 +27,27 @@ func TestIntegrationJobEnqueuer_EnqueueAnalyzeUpload(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	store, err := storequeue.New(pool)
 	require.NoError(t, err)
-	enqueuer := jobprocessors.NewJobEnqueuer(store)
-	ctx := testContext(t)
-	userID := uuid.Must(uuid.NewV7())
-
-	itemUploadID := uuid.Must(uuid.NewV7())
-
-	jobID, err := enqueuer.EnqueueAnalyzeUpload(ctx, service.EnqueueAnalyzeUploadInput{
-		UserID:            userID,
-		JobID:             itemUploadID,
+	enqueuer := jobprocessors.NewJobEnqueuer(pool, store)
+	ctx, input := queueTestJob(t, pool)
+	queued, err := enqueuer.EnqueueAnalyzeUpload(ctx, service.EnqueueAnalyzeUploadInput{
+		Job:               input,
 		SourceImageKey:    "items/source.png",
 		SourceContentType: "image/png",
 		KeepBackground:    true,
 	})
 	require.NoError(t, err)
-	require.Positive(t, jobID)
+	require.Positive(t, queued.RiverJobID)
 
-	job := fetchStoredJob(t, ctx, pool, jobID)
+	job := fetchStoredJob(t, ctx, pool, queued.RiverJobID)
 	require.Equal(t, storequeue.JobKind, job.Kind)
 	require.Equal(t, "ai", job.Queue)
 	require.Equal(t, int16(5), job.MaxAttempts)
 
 	envelope := decodeEnvelope(t, job.Args)
 	require.Equal(t, service.ItemAnalyzeUploadJobKind, envelope.Kind)
-	require.Equal(t, userID.String(), envelope.UserID)
+	require.Equal(t, input.UserID.String(), envelope.UserID)
 	require.Equal(t, "items/source.png", envelope.DedupKey)
-	require.Equal(t, itemUploadID.String(), envelope.Payload["job_id"])
+	require.Equal(t, queued.ID.String(), envelope.Payload["job_id"])
 	require.Equal(t, "items/source.png", envelope.Payload["source_image_key"])
 	require.Equal(t, "image/png", envelope.Payload["source_content_type"])
 	require.Equal(t, true, envelope.Payload["keep_background"])
@@ -66,13 +60,13 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	queries := db.New(pool)
-	itemStore := appstore.NewItemStore(queries)
 	itemUploadStore := appstore.NewItemUploadStore(queries)
 	photoStorage := newIntegrationMemoryPhotoStorage()
 	itemService := service.NewItemService(service.NewItemServiceInput{
-		Logger:  logger,
-		Store:   itemStore,
-		Uploads: itemUploadStore,
+		Logger:       logger,
+		Queries:      queries,
+		Transactions: appstore.NewItemTransactions(pool),
+		Uploads:      itemUploadStore,
 		Images: service.ItemImagePipeline{
 			Storage:           photoStorage,
 			BackgroundRemover: integrationBgRemover{},
@@ -89,15 +83,24 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 	sourceImageKey := "items/source.png"
 	require.NoError(t, photoStorage.UploadImage(ctx, userID, mustCreateProcessorTestPNG(t), sourceImageKey, "image/png"))
 
-	err := processor.Process(ctx, mustJSON(t, jobpayloads.AnalyzeUploadJob{
+	args := mustJSON(t, jobpayloads.AnalyzeUploadJob{
 		JobID:             jobID,
 		SourceFilename:    "source.png",
 		SourceImageKey:    sourceImageKey,
 		SourceContentType: "image/png",
-	}))
+	})
+	_, err := pool.Exec(t.Context(), `ALTER TABLE jobs ADD CONSTRAINT reject_completion CHECK (status <> 'completed')`)
 	require.NoError(t, err)
+	require.Error(t, processor.Process(ctx, args))
+	leaked, err := itemService.ListItems(ctx)
+	require.NoError(t, err)
+	require.Empty(t, leaked)
+	_, err = pool.Exec(t.Context(), `ALTER TABLE jobs DROP CONSTRAINT reject_completion`)
+	require.NoError(t, err)
+	require.NoError(t, processor.Process(ctx, args))
+	require.NoError(t, processor.Process(ctx, args))
 
-	items, err := itemStore.ListItems(ctx)
+	items, err := itemService.ListItems(ctx)
 	require.NoError(t, err)
 	require.Len(t, items, 1)
 	require.Equal(t, "Queued Shirt", items[0].Name)
@@ -118,12 +121,12 @@ func TestIntegrationAnalyzeUpload_ProcessKeepBackground(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	queries := db.New(pool)
-	itemStore := appstore.NewItemStore(queries)
 	photoStorage := newIntegrationMemoryPhotoStorage()
 	itemService := service.NewItemService(service.NewItemServiceInput{
-		Logger:  logger,
-		Store:   itemStore,
-		Uploads: appstore.NewItemUploadStore(queries),
+		Logger:       logger,
+		Queries:      queries,
+		Transactions: appstore.NewItemTransactions(pool),
+		Uploads:      appstore.NewItemUploadStore(queries),
 		Images: service.ItemImagePipeline{
 			Storage:           photoStorage,
 			BackgroundRemover: integrationBgRemover{},
@@ -144,7 +147,7 @@ func TestIntegrationAnalyzeUpload_ProcessKeepBackground(t *testing.T) {
 		KeepBackground: true,
 	})))
 
-	items, err := itemStore.ListItems(ctx)
+	items, err := itemService.ListItems(ctx)
 	require.NoError(t, err)
 	require.Len(t, items, 1)
 	key, ok := strings.CutPrefix(items[0].ImageURL, "/images/")
@@ -162,15 +165,6 @@ func TestIntegrationAnalyzeUpload_ProcessInvalidPayload(t *testing.T) {
 	err := processor.Process(t.Context(), json.RawMessage(`{"job_id":`))
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed to unmarshal analyze upload payload")
-}
-
-func testContext(t *testing.T) context.Context {
-	t.Helper()
-
-	userID, err := uuid.NewV7()
-	require.NoError(t, err)
-
-	return identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 }
 
 func fetchStoredJob(t *testing.T, ctx context.Context, pool *pgxpool.Pool, jobID int64) storedJob {

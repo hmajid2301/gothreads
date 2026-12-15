@@ -25,7 +25,7 @@ func TestIntegrationTripDraftLifecycle(t *testing.T) {
 	ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
 	otherCtx := identity.SetInContext(t.Context(), identity.User{UserID: other, IsAuthenticated: true})
 	queries := db.New(pool)
-	items := store.NewItemStore(queries)
+	items := gothreadstest.NewItemService(pool)
 	makeItem := func(ctx context.Context, user uuid.UUID, name string) uuid.UUID {
 		item, err := items.CreateItem(ctx, user, service.CreateItemInput{Name: name, Category: "Shoes"})
 		require.NoError(t, err)
@@ -63,7 +63,7 @@ func TestIntegrationTripDraftLifecycle(t *testing.T) {
 	})
 	queueStore, err := queue.New(pool)
 	require.NoError(t, err)
-	svc := service.NewTripService(store.NewTripStore(pool)).WithDrafts(store.NewItemUploadStore(queries), processors.NewJobEnqueuer(queueStore), suggest)
+	svc := service.NewTripService(store.NewTripStore(pool)).WithDrafts(store.NewItemUploadStore(queries), processors.NewJobEnqueuer(pool, queueStore), suggest)
 	processor := &processors.TripSuggest{Svc: svc}
 	trip, err := svc.Create(ctx, owner, settings)
 	require.NoError(t, err)
@@ -176,7 +176,7 @@ func TestIntegrationTripDraftWardrobeChanges(t *testing.T) {
 			owner := createProcessorUser(t, pool)
 			ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
 			queries := db.New(pool)
-			items := store.NewItemStore(queries)
+			items := gothreadstest.NewItemService(pool)
 			makeItem := func(name string) uuid.UUID {
 				item, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: name, Category: "Shoes"})
 				require.NoError(t, err)
@@ -197,7 +197,7 @@ func TestIntegrationTripDraftWardrobeChanges(t *testing.T) {
 			})
 			queueStore, err := queue.New(pool)
 			require.NoError(t, err)
-			svc := service.NewTripService(store.NewTripStore(pool)).WithDrafts(store.NewItemUploadStore(queries), processors.NewJobEnqueuer(queueStore), suggest)
+			svc := service.NewTripService(store.NewTripStore(pool)).WithDrafts(store.NewItemUploadStore(queries), processors.NewJobEnqueuer(pool, queueStore), suggest)
 			trip, err := svc.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: first, Return: second, Bag: service.TripBagPersonalItem})
 			require.NoError(t, err)
 			look := []uuid.UUID{manual}

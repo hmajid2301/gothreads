@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	storequeue "gothreads/internal/store/queue"
@@ -34,21 +36,18 @@ func (p *OutfitRate) Process(ctx context.Context, raw json.RawMessage) error {
 	return nil
 }
 
-func (d *JobEnqueuer) EnqueueOutfitRate(ctx context.Context, input service.EnqueueOutfitRateInput) (int64, error) {
-	result, err := d.store.Enqueue(ctx, storequeue.EnqueueInput{
-		Kind: service.OutfitRateJobKind,
-		Payload: jobpayloads.OutfitRateJob{
-			JobID:   input.JobID,
-			ItemIDs: input.ItemIDs,
-		},
-		UserID: input.UserID.String(),
-		Options: storequeue.EnqueueOptions{
-			Queue:       "ai",
-			MaxAttempts: 3,
-		},
-	})
-	if err != nil {
-		return 0, fmt.Errorf("failed to enqueue outfit rate: %w", err)
-	}
-	return result.JobID, nil
+func (d *JobEnqueuer) EnqueueOutfitRate(ctx context.Context, input service.EnqueueOutfitRateInput) (service.JobSnapshot, error) {
+	input.Job.Kind = service.OutfitRateJobKind
+	return d.dispatch(ctx, dispatchInput{job: input.Job, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
+		return storequeue.EnqueueInput{
+			Payload: jobpayloads.OutfitRateJob{
+				JobID:   jobID,
+				ItemIDs: input.ItemIDs,
+			},
+			Options: storequeue.EnqueueOptions{
+				Queue:       "ai",
+				MaxAttempts: 3,
+			},
+		}
+	}})
 }

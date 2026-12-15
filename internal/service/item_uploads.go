@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -53,8 +54,6 @@ type ItemUploadStore interface {
 	GetJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
 	GetItemJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
 	UpdateJobPayload(ctx context.Context, jobID uuid.UUID, payload []byte) error
-	ClaimImportRetry(ctx context.Context, jobID, retriedAs uuid.UUID) (bool, error)
-	DeleteJob(ctx context.Context, jobID uuid.UUID) error
 	ListRecentJobsByKinds(ctx context.Context, userID uuid.UUID, kinds []string, limit int32) ([]JobSnapshot, error)
 }
 
@@ -145,35 +144,25 @@ type queueAnalyzeUploadInput struct {
 }
 
 func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyzeUploadInput) (ItemUpload, error) {
-	userID, batchID, file := input.UserID, input.BatchID, input.File
+	userID, file := input.UserID, input.File
+	media := imageprocessing.DetectMedia(file.ImageData)
+	sourceImageKey := fmt.Sprintf("items/%s/%s%s", userID, uuid.Must(uuid.NewV7()), media.Extension)
 	payload, err := jobpayloads.MarshalAnalyzeUploadState(jobpayloads.AnalyzeUploadState{
-		BatchID:           batchID.String(),
-		SourceFilename:    file.Filename,
-		SourceImageKey:    "",
-		SourceContentType: "",
-		OutfitID:          outfitIDString(input.OutfitID),
+		BatchID: input.BatchID.String(), SourceFilename: file.Filename,
+		SourceImageKey: sourceImageKey, SourceContentType: media.ContentType,
+		OutfitID: outfitIDString(input.OutfitID),
 	})
 	if err != nil {
 		return ItemUpload{}, err
 	}
-
-	workflow := newJobWorkflow(s.uploads)
-	jobRow, err := workflow.createPending(ctx, userID, ItemAnalyzeUploadJobKind, file.Filename, payload)
-	if err != nil {
-		return ItemUpload{}, fmt.Errorf("failed to create upload job: %w", err)
-	}
-
-	media := imageprocessing.DetectMedia(file.ImageData)
-	sourceImageKey := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
-
+	job := CreateJobInput{UserID: userID, Kind: ItemAnalyzeUploadJobKind, Label: file.Filename, Payload: payload}
 	if err := s.photos.UploadImage(ctx, userID, file.ImageData, sourceImageKey, media.ContentType); err != nil {
-		s.logger.ErrorContext(ctx, "failed to upload source image", "job_id", jobRow.ID, "error", err)
-		return s.failItemUpload(ctx, jobRow.ID, uploadFailedStore)
+		s.logger.ErrorContext(ctx, "failed to upload source image", "source_image_key", sourceImageKey, "error", err)
+		return failedUpload(ctx, s.uploads, failedUploadInput{job: job, message: uploadFailedStore})
 	}
 
-	jobID, err := s.jobs.EnqueueAnalyzeUpload(ctx, EnqueueAnalyzeUploadInput{
-		UserID:            userID,
-		JobID:             jobRow.ID,
+	queued, err := s.jobs.EnqueueAnalyzeUpload(ctx, EnqueueAnalyzeUploadInput{
+		Job:               job,
 		SourceImageKey:    sourceImageKey,
 		SourceContentType: media.ContentType,
 		SourceFilename:    file.Filename,
@@ -181,38 +170,14 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 		OutfitID:          input.OutfitID,
 	})
 	if err != nil {
+		if errors.Is(err, ErrJobDispatchCommitUnknown) {
+			return ItemUpload{}, err
+		}
 		_ = s.photos.DeleteImage(ctx, sourceImageKey)
-		s.logger.ErrorContext(ctx, "failed to enqueue analyze upload job", "job_id", jobRow.ID, "error", err)
-		return s.failItemUpload(ctx, jobRow.ID, uploadFailedQueue)
+		s.logger.ErrorContext(ctx, "failed to enqueue analyze upload job", "source_image_key", sourceImageKey, "error", err)
+		return failedUpload(ctx, s.uploads, failedUploadInput{job: job, message: uploadFailedQueue})
 	}
-
-	queuedJob, err := workflow.markQueued(ctx, jobRow.ID, jobID)
-	if err != nil {
-		return ItemUpload{}, fmt.Errorf("failed to update queued upload job %s: %w", jobRow.ID.String(), err)
-	}
-
-	updatedPayload, err := jobpayloads.MarshalAnalyzeUploadState(jobpayloads.AnalyzeUploadState{
-		BatchID:           batchID.String(),
-		SourceFilename:    file.Filename,
-		SourceImageKey:    sourceImageKey,
-		SourceContentType: media.ContentType,
-		OutfitID:          outfitIDString(input.OutfitID),
-	})
-	if err != nil {
-		return ItemUpload{}, err
-	}
-
-	queuedJob.Payload = updatedPayload
-	return itemUploadFromSnapshot(queuedJob), nil
-}
-
-func (s *ItemService) failItemUpload(ctx context.Context, jobID uuid.UUID, message string) (ItemUpload, error) {
-	failedRow, err := newJobWorkflow(s.uploads).markFailed(ctx, jobID, message)
-	if err != nil {
-		return ItemUpload{}, fmt.Errorf("failed to update failed upload job %s: %w", jobID.String(), err)
-	}
-
-	return itemUploadFromSnapshot(failedRow), nil
+	return itemUploadFromSnapshot(queued), nil
 }
 
 func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {

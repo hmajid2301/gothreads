@@ -92,7 +92,7 @@ func TestIntegrationItemStore_SetItemArchivedOtherUser(t *testing.T) {
 
 	strangerCtx := authContext(t.Context(), createUser(t, env.pool))
 	_, err := env.items.SetItemArchived(strangerCtx, item.ID, true)
-	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, err, service.ErrItemNotFound)
 }
 
 func TestIntegrationShareRLS_HidesArchivedItems(t *testing.T) {
@@ -113,7 +113,7 @@ func TestIntegrationShareRLS_HidesArchivedItems(t *testing.T) {
 	assert.Empty(t, archived)
 
 	_, err = env.items.GetItem(ctx, env.item.ID)
-	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, err, service.ErrItemNotFound)
 
 	outfit, err := env.outfits.GetOutfit(ctx, env.outfit.ID)
 	require.NoError(t, err)

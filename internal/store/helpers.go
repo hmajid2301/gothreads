@@ -3,7 +3,6 @@ package store
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -37,14 +36,6 @@ func ptrToInt64(p *int64) int64 {
 	return *p
 }
 
-func int32Ptr(n *int) *int32 {
-	if n == nil {
-		return nil
-	}
-	v := int32(*n)
-	return &v
-}
-
 func intFromInt32Ptr(n *int32) *int {
 	if n == nil {
 		return nil
@@ -60,20 +51,6 @@ func timeFromTimestamptz(ts pgtype.Timestamptz) time.Time {
 	return ts.Time
 }
 
-func dateFromPtr(t *time.Time) pgtype.Date {
-	if t == nil {
-		return pgtype.Date{}
-	}
-	return pgtype.Date{Time: *t, Valid: true}
-}
-
-func ptrFromDate(d pgtype.Date) *time.Time {
-	if !d.Valid {
-		return nil
-	}
-	return &d.Time
-}
-
 func mapNotFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) || isRLSViolation(err) {
 		return service.ErrNotFound
@@ -86,69 +63,11 @@ func isRLSViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "42501"
 }
 
-func toItem(item db.Item) service.Item {
-	return service.Item{
-		ID:               item.ID,
-		UserID:           item.UserID,
-		Name:             item.Name,
-		Description:      ptrToString(item.Description),
-		Category:         item.Category,
-		Brand:            ptrToString(item.Brand),
-		Color:            ptrToString(item.Color),
-		Size:             ptrToString(item.Size),
-		ImageURL:         ptrToString(item.ImageUrl),
-		WearCount:        int(item.WearCount),
-		Laundry:          service.Laundry{WearsSinceWash: int(item.WearsSinceWash)},
-		Price:            toMoney(item.PriceMinor, item.Currency),
-		SourceURL:        ptrToString(item.SourceUrl),
-		AccessoryType:    ptrToString(item.AccessoryType),
-		Materials:        unmarshalMaterials(item.Materials),
-		WashingDetails:   ptrToString(item.WashingDetails),
-		AcquiredOn:       ptrFromDate(item.AcquiredOn),
-		LaundryThreshold: intFromInt32Ptr(item.LaundryThreshold),
-		OutdoorLayer:     item.OutdoorLayer,
-		CareAI:           ptrToString(item.CareAi),
-		Favourite:        item.Favourite,
-		IsDraft:          item.IsDraft,
-		Seasons:          nonNilSeasons(item.Seasons),
-		Archived:         item.ArchivedAt.Valid,
-		CreatedAt:        timeFromTimestamptz(item.CreatedAt),
-	}
-}
-
 func toMoney(minor *int64, currency *string) *service.Money {
 	if minor == nil || currency == nil {
 		return nil
 	}
 	return &service.Money{Minor: *minor, Currency: *currency}
-}
-
-func priceMinorPtr(m *service.Money) *int64 {
-	if m == nil {
-		return nil
-	}
-	return &m.Minor
-}
-
-func currencyPtr(m *service.Money) *string {
-	if m == nil {
-		return nil
-	}
-	return &m.Currency
-}
-
-func toItemWithThreshold(item db.Item, threshold int32) service.Item {
-	out := toItem(item)
-	out.Laundry.Threshold = int(threshold)
-	return out
-}
-
-func toItems(items []db.Item) []service.Item {
-	out := make([]service.Item, len(items))
-	for i, item := range items {
-		out[i] = toItem(item)
-	}
-	return out
 }
 
 func toOutfit(o db.Outfit) service.Outfit {
@@ -216,17 +135,6 @@ func snapshotFromRecentJobRow(row db.ListRecentJobsByKindRow) service.JobSnapsho
 		ItemBrand:    ptrToString(row.ItemBrand),
 		ItemImageURL: ptrToString(row.ItemImageUrl),
 	}
-}
-
-func marshalMaterials(materials []service.Material) ([]byte, error) {
-	if materials == nil {
-		materials = []service.Material{}
-	}
-	data, err := json.Marshal(materials)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal materials: %w", err)
-	}
-	return data, nil
 }
 
 func unmarshalMaterials(data []byte) []service.Material {

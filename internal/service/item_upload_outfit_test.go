@@ -37,23 +37,19 @@ func TestUnitUploadAndAnalyzeManyForOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc, _, uploads, photos, _, _, jobs := newTestItemService(t)
+			svc, _, _, photos, _, _, jobs := newTestItemService(t)
 			outfits := mocks.NewMockOutfitItemAppender(t)
 			svc.WithOutfits(outfits)
 			outfits.EXPECT().DraftOutfitExists(mock.Anything, outfitID).Return(tt.exists, nil)
 
 			if tt.wantErr == nil {
-				uploads.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(in service.CreateJobInput) bool {
-					state, err := jobpayloads.UnmarshalAnalyzeUploadState(in.Payload)
-					return err == nil && state.OutfitID == outfitID.String()
-				})).Return(service.JobSnapshot{ID: jobID, Kind: service.ItemAnalyzeUploadJobKind}, nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil)
 				jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.MatchedBy(func(in service.EnqueueAnalyzeUploadInput) bool {
-					return in.OutfitID != nil && *in.OutfitID == outfitID
-				})).Return(int64(7), nil)
-				payload, _ := json.Marshal(jobpayloads.AnalyzeUploadState{OutfitID: outfitID.String()})
-				uploads.EXPECT().SetJobQueued(mock.Anything, jobID, int64(7)).
-					Return(service.JobSnapshot{ID: jobID, Kind: service.ItemAnalyzeUploadJobKind, Status: service.JobStatusQueued, Payload: payload}, nil)
+					state, err := jobpayloads.UnmarshalAnalyzeUploadState(in.Job.Payload)
+					return err == nil && state.OutfitID == outfitID.String() && in.OutfitID != nil && *in.OutfitID == outfitID
+				})).RunAndReturn(func(_ context.Context, in service.EnqueueAnalyzeUploadInput) (service.JobSnapshot, error) {
+					return service.JobSnapshot{ID: jobID, Kind: in.Job.Kind, Status: service.JobStatusQueued, Payload: in.Job.Payload}, nil
+				})
 			}
 
 			result, err := svc.UploadAndAnalyzeMany(t.Context(), userID, service.UploadAndAnalyzeManyInput{
@@ -96,19 +92,15 @@ func TestUnitProcessAnalyzeUploadAppendsToOutfit(t *testing.T) {
 
 			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 			svc, store, uploads, photos, rembg, analyzer, _ := newTestItemService(t)
-			outfits := mocks.NewMockOutfitItemAppender(t)
-			svc.WithOutfits(outfits)
-
+			uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{ID: jobID, Status: service.JobStatusQueued}, nil)
 			uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 			photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(testPNG, "image/png", nil)
 			analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{Name: "Tee", Category: "Tops"}, nil)
 			rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 			photos.EXPECT().UploadImage(mock.Anything, userID, []byte("clean"), mock.Anything, "image/png").Return(nil)
-			store.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{ID: itemID, Name: "Tee", Category: "Tops"}, nil)
-			if tt.outfitID != nil {
-				outfits.EXPECT().AddItemToOutfit(mock.Anything, outfitID, itemID).Return(tt.appendErr)
-			}
-			uploads.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).Return(nil)
+			store.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.MatchedBy(func(in service.CompleteItemJobInput) bool {
+				return in.JobID == jobID && in.UserID == userID && in.OutfitID == tt.outfitID && in.Item.Name == "Tee"
+			})).Return(service.CompleteItemJobResult{Item: service.Item{ID: itemID, Name: "Tee", Category: "Tops"}, AttachmentErr: tt.appendErr}, nil)
 			photos.EXPECT().DeleteImage(mock.Anything, "items/source.png").Return(nil)
 
 			result, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{

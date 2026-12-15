@@ -24,9 +24,9 @@ func TestIntegrationOutfitStore_WearStats(t *testing.T) {
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
 	shirt := createItem(t, ctx, env.items, userID)
-	work := createOutfitWith(t, ctx, outfits, userID, "Work", shirt.ID)
-	gym := createOutfitWith(t, ctx, outfits, userID, "Gym", shirt.ID)
-	never := createOutfitWith(t, ctx, outfits, userID, "Never", shirt.ID)
+	work := createOutfitWith(t, ctx, db.New(env.pool), userID, "Work", shirt.ID)
+	gym := createOutfitWith(t, ctx, db.New(env.pool), userID, "Gym", shirt.ID)
+	never := createOutfitWith(t, ctx, db.New(env.pool), userID, "Never", shirt.ID)
 
 	first := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
 	last := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)

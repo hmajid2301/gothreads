@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -13,6 +14,7 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/mocks"
+	"gothreads/internal/store/db"
 )
 
 func TestUnitCareHints(t *testing.T) {
@@ -59,7 +61,10 @@ func TestUnitItemService_SuggestCare(t *testing.T) {
 	t.Parallel()
 
 	itemID := uuid.Must(uuid.NewV7())
-	shoe := service.Item{ID: itemID, Name: "Alnö", Category: "Shoes", Materials: []service.Material{{Name: "Suede", Part: "Outer"}, {Name: "Leather", Percent: pct(100), Part: "Lining"}}}
+	shoe := db.Item{
+		ID: itemID, Name: "Alnö", Category: "Shoes",
+		Materials: []byte(`[{"name":"Suede","part":"Outer"},{"name":"Leather","percent":100,"part":"Lining"}]`),
+	}
 	wantCareItem := ai.CareItem{Name: "Alnö", Category: "Shoes", Materials: []string{"Outer: Suede", "Lining: 100% Leather"}}
 
 	tests := []struct {
@@ -67,15 +72,15 @@ func TestUnitItemService_SuggestCare(t *testing.T) {
 		getErr  error
 		tips    []string
 		aiErr   error
-		saveErr error
+		deleted bool
 		want    string
 		wantErr error
 	}{
 		{name: "saves joined tips", tips: []string{"Brush when dry", "Avoid rain"}, want: "Brush when dry\nAvoid rain"},
-		{name: "missing item", getErr: service.ErrNotFound, wantErr: service.ErrItemNotFound},
+		{name: "missing item", getErr: pgx.ErrNoRows, wantErr: service.ErrItemNotFound},
 		{name: "ai failure", aiErr: assert.AnError, wantErr: service.ErrCareUnavailable},
 		{name: "ai returns nothing", tips: []string{}, wantErr: service.ErrCareUnavailable},
-		{name: "item deleted before save", tips: []string{"x"}, saveErr: service.ErrNotFound, wantErr: service.ErrItemNotFound},
+		{name: "item deleted before save", tips: []string{"x"}, deleted: true, wantErr: service.ErrItemNotFound},
 	}
 
 	for _, tt := range tests {
@@ -83,12 +88,20 @@ func TestUnitItemService_SuggestCare(t *testing.T) {
 			t.Parallel()
 
 			svc, store, care := newCareTestService(t)
-			store.EXPECT().GetItem(mock.Anything, itemID).Return(shoe, tt.getErr)
-			if tt.getErr == nil {
+			if tt.getErr != nil {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(db.GetItemRow{}, tt.getErr)
+			} else {
+				expectItemWithPhotos(store, shoe, nil)
 				care.EXPECT().SuggestCare(mock.Anything, wantCareItem).Return(tt.tips, tt.aiErr)
 			}
 			if tt.aiErr == nil && len(tt.tips) > 0 {
-				store.EXPECT().SetItemCareAI(mock.Anything, itemID, strings.Join(tt.tips, "\n")).Return(tt.saveErr)
+				rows := int64(1)
+				if tt.deleted {
+					rows = 0
+				}
+				store.EXPECT().SetItemCareAI(mock.Anything, db.SetItemCareAIParams{
+					ID: itemID, CareAi: itemPtr(strings.Join(tt.tips, "\n")),
+				}).Return(rows, nil)
 			}
 
 			got, err := svc.SuggestCare(t.Context(), itemID)
@@ -104,23 +117,23 @@ func TestUnitItemService_SuggestCare(t *testing.T) {
 	t.Run("no ai configured", func(t *testing.T) {
 		t.Parallel()
 
-		store := mocks.NewMockItemStore(t)
-		store.EXPECT().GetItem(mock.Anything, itemID).Return(shoe, nil)
-		svc := service.NewItemService(service.NewItemServiceInput{Logger: slog.New(slog.DiscardHandler), Store: store})
+		store := mocks.NewMockItemQueries(t)
+		expectItemWithPhotos(store, shoe, nil)
+		svc := service.NewItemService(service.NewItemServiceInput{Logger: slog.New(slog.DiscardHandler), Queries: store})
 
 		_, err := svc.SuggestCare(t.Context(), itemID)
 		require.ErrorIs(t, err, service.ErrCareUnavailable)
 	})
 }
 
-func newCareTestService(t *testing.T) (*service.ItemService, *mocks.MockItemStore, *mocks.MockCareAdvisor) {
+func newCareTestService(t *testing.T) (*service.ItemService, *mocks.MockItemQueries, *mocks.MockCareAdvisor) {
 	t.Helper()
 
-	store := mocks.NewMockItemStore(t)
+	store := mocks.NewMockItemQueries(t)
 	care := mocks.NewMockCareAdvisor(t)
 	return service.NewItemService(service.NewItemServiceInput{
-		Logger: slog.New(slog.DiscardHandler),
-		Store:  store,
-		AI:     service.ItemAI{Care: care},
+		Logger:  slog.New(slog.DiscardHandler),
+		Queries: store,
+		AI:      service.ItemAI{Care: care},
 	}), store, care
 }

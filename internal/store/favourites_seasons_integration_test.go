@@ -68,7 +68,7 @@ func TestIntegrationItemStore_FavouritesAndSeasons(t *testing.T) {
 
 	stranger := authContext(t.Context(), createUser(t, env.pool))
 	_, err = env.items.SetItemFavourite(stranger, coat.ID, false)
-	require.ErrorIs(t, err, service.ErrNotFound, "another user cannot unstar")
+	require.ErrorIs(t, err, service.ErrItemNotFound, "another user cannot unstar")
 	fetched, err := env.items.GetItem(ctx, coat.ID)
 	require.NoError(t, err)
 	assert.True(t, fetched.Favourite)

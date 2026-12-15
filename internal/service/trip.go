@@ -157,7 +157,6 @@ type TripStore interface {
 	SetTripPacking(context.Context, SetTripPackingInput) (Trip, error)
 	SetTripPacked(context.Context, SetTripPackedInput) (Trip, error)
 	GetTripDraftJob(ctx context.Context, owner, jobID uuid.UUID) (JobSnapshot, error)
-	SetTripDraftQueued(ctx context.Context, owner, jobID uuid.UUID, riverJobID int64) error
 	ListTripDraftWardrobe(ctx context.Context, owner uuid.UUID) ([]Item, error)
 	ApplyTripDraft(context.Context, ApplyTripDraftInput) (Trip, error)
 }

@@ -215,13 +215,6 @@ func (s *TripStore) GetTripDraftJob(ctx context.Context, owner, jobID uuid.UUID)
 	return snapshotFromJob(job), nil
 }
 
-func (s *TripStore) SetTripDraftQueued(ctx context.Context, owner, jobID uuid.UUID, riverJobID int64) error {
-	if !tripOwner(ctx, owner) {
-		return service.ErrNotFound
-	}
-	return s.queries.SetTripDraftQueued(ctx, db.SetTripDraftQueuedParams{ID: jobID, UserID: owner, RiverJobID: &riverJobID})
-}
-
 func (s *TripStore) ListTripDraftWardrobe(ctx context.Context, owner uuid.UUID) ([]service.Item, error) {
 	if !tripOwner(ctx, owner) {
 		return nil, service.ErrNotFound
@@ -641,8 +634,10 @@ func loadTripPlans(ctx context.Context, q *db.Queries, owner uuid.UUID, trips []
 	}
 	for _, row := range pieces {
 		trip := &trips[positions[row.TripItem.TripID]]
+		item := service.ItemFromRow(row.Item)
+		item.Laundry.Threshold = int(row.LaundryThreshold)
 		trip.Pieces = append(trip.Pieces, service.TripPiece{
-			Item:  toItemWithThreshold(row.Item, row.LaundryThreshold),
+			Item:  item,
 			Extra: row.TripItem.Extra, Worn: row.TripItem.Worn, Packed: row.TripItem.Packed,
 		})
 	}

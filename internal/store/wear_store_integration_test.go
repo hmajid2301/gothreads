@@ -478,7 +478,7 @@ func TestIntegrationWearStore_ListLastWornDates(t *testing.T) {
 
 type wearStoreEnv struct {
 	pool  *pgxpool.Pool
-	items *store.ItemStore
+	items *service.ItemService
 	wear  *store.WearStore
 }
 
@@ -486,11 +486,10 @@ func setupWearStore(t *testing.T) wearStoreEnv {
 	t.Helper()
 
 	pool := gothreadstest.NewDB(t)
-	queries := db.New(pool)
 
 	return wearStoreEnv{
 		pool:  pool,
-		items: store.NewItemStore(queries),
+		items: gothreadstest.NewItemService(pool),
 		wear:  store.NewWearStore(pool),
 	}
 }
@@ -511,7 +510,7 @@ func authContext(ctx context.Context, userID uuid.UUID) context.Context {
 	return identity.SetInContext(ctx, identity.User{UserID: userID, IsAuthenticated: true})
 }
 
-func createItem(t *testing.T, ctx context.Context, items *store.ItemStore, userID uuid.UUID) service.Item {
+func createItem(t *testing.T, ctx context.Context, items *service.ItemService, userID uuid.UUID) service.Item {
 	t.Helper()
 
 	item, err := items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Shirt", Category: "tops"})

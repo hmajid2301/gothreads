@@ -628,25 +628,6 @@ func (q *Queries) PruneTripItems(ctx context.Context, tripID uuid.UUID) error {
 	return err
 }
 
-const setTripDraftQueued = `-- name: SetTripDraftQueued :exec
-UPDATE jobs
-SET river_job_id = $1,
-    status = CASE WHEN status = 'pending' THEN 'queued'::job_status ELSE status END,
-    updated_at = NOW()
-WHERE id = $2 AND user_id = $3 AND kind = 'trip.suggest'
-`
-
-type SetTripDraftQueuedParams struct {
-	RiverJobID *int64    `json:"river_job_id"`
-	ID         uuid.UUID `json:"id"`
-	UserID     uuid.UUID `json:"user_id"`
-}
-
-func (q *Queries) SetTripDraftQueued(ctx context.Context, arg SetTripDraftQueuedParams) error {
-	_, err := q.db.Exec(ctx, setTripDraftQueued, arg.RiverJobID, arg.ID, arg.UserID)
-	return err
-}
-
 const setTripItemExtra = `-- name: SetTripItemExtra :exec
 INSERT INTO trip_items (trip_id, item_id, extra) VALUES ($1, $2, $3)
 ON CONFLICT (trip_id, item_id) DO UPDATE SET extra = EXCLUDED.extra

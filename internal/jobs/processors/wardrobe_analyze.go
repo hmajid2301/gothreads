@@ -28,18 +28,15 @@ func (p *WardrobeAnalyze) Process(ctx context.Context, raw json.RawMessage) erro
 	return p.Svc.ProcessWardrobeAnalysisJob(ctx, payload.JobID)
 }
 
-func (d *JobEnqueuer) EnqueueWardrobeAnalyze(ctx context.Context, input service.EnqueueWardrobeAnalyzeInput) (int64, error) {
-	result, err := d.store.Enqueue(ctx, storequeue.EnqueueInput{
-		Kind:    service.WardrobeAnalyzeJobKind,
-		Payload: jobpayloads.WardrobeAnalyzeJob{JobID: input.JobID},
-		UserID:  input.UserID.String(),
-		Options: storequeue.EnqueueOptions{
-			Queue: "ai",
-			MaxAttempts: 1,
-		},
-	})
-	if err != nil {
-		return 0, fmt.Errorf("failed to enqueue wardrobe analyze: %w", err)
-	}
-	return result.JobID, nil
+func (d *JobEnqueuer) EnqueueWardrobeAnalyze(ctx context.Context, input service.EnqueueWardrobeAnalyzeInput) (service.JobSnapshot, error) {
+	input.Job.Kind = service.WardrobeAnalyzeJobKind
+	return d.dispatch(ctx, dispatchInput{job: input.Job, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
+		return storequeue.EnqueueInput{
+			Payload: jobpayloads.WardrobeAnalyzeJob{JobID: jobID},
+			Options: storequeue.EnqueueOptions{
+				Queue:       "ai",
+				MaxAttempts: 1,
+			},
+		}
+	}})
 }

@@ -29,12 +29,11 @@ type WardrobeAnalysisJobStore interface {
 }
 
 type WardrobeAnalysisDispatcher interface {
-	EnqueueWardrobeAnalyze(ctx context.Context, input EnqueueWardrobeAnalyzeInput) (int64, error)
+	EnqueueWardrobeAnalyze(ctx context.Context, input EnqueueWardrobeAnalyzeInput) (JobSnapshot, error)
 }
 
 type EnqueueWardrobeAnalyzeInput struct {
-	UserID uuid.UUID
-	JobID  uuid.UUID
+	Job CreateJobInput
 }
 
 type WardrobeAnalysisServiceInput struct {
@@ -76,10 +75,7 @@ type WardrobeAnalysisState struct {
 	UpdatedAt time.Time
 }
 
-const (
-	wardrobeAnalysisStartFailed = "Couldn't start the analysis. Try again in a moment."
-	wardrobeAnalysisFailed      = "AI couldn't analyse your wardrobe right now. Try again in a moment."
-)
+const wardrobeAnalysisFailed = "AI couldn't analyse your wardrobe right now. Try again in a moment."
 
 func (s *WardrobeAnalysisService) LatestWardrobeAnalysis(ctx context.Context, userID uuid.UUID) (WardrobeAnalysisState, error) {
 	rows, err := newJobWorkflow(s.jobs).listRecentByKind(ctx, userID, WardrobeAnalyzeJobKind, 1)
@@ -124,20 +120,10 @@ func (s *WardrobeAnalysisService) EnqueueWardrobeAnalysis(ctx context.Context, u
 		return ErrEmptyWardrobe
 	}
 
-	workflow := newJobWorkflow(s.jobs)
-	job, err := workflow.createPending(ctx, userID, WardrobeAnalyzeJobKind, "analyze", []byte(`{}`))
-	if err != nil {
-		return fmt.Errorf("failed to create wardrobe analysis job: %w", err)
-	}
-
-	riverJobID, err := s.dispatcher.EnqueueWardrobeAnalyze(ctx, EnqueueWardrobeAnalyzeInput{UserID: userID, JobID: job.ID})
-	if err != nil {
-		_, _ = workflow.markFailed(ctx, job.ID, wardrobeAnalysisStartFailed)
+	if _, err := s.dispatcher.EnqueueWardrobeAnalyze(ctx, EnqueueWardrobeAnalyzeInput{
+		Job: CreateJobInput{UserID: userID, Label: "analyze", Payload: []byte(`{}`)},
+	}); err != nil {
 		return fmt.Errorf("failed to enqueue wardrobe analysis job: %w", err)
-	}
-
-	if _, err := workflow.markQueued(ctx, job.ID, riverJobID); err != nil {
-		return fmt.Errorf("failed to mark wardrobe analysis job queued: %w", err)
 	}
 	return nil
 }
@@ -145,6 +131,9 @@ func (s *WardrobeAnalysisService) EnqueueWardrobeAnalysis(ctx context.Context, u
 func (s *WardrobeAnalysisService) ProcessWardrobeAnalysisJob(ctx context.Context, jobID uuid.UUID) (err error) {
 	workflow := newJobWorkflow(s.jobs)
 	if err := workflow.markProcessing(ctx, jobID); err != nil {
+		if errors.Is(err, ErrJobAlreadyCompleted) {
+			return nil
+		}
 		return fmt.Errorf("failed to mark wardrobe analysis job processing: %w", err)
 	}
 

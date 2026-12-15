@@ -26,29 +26,21 @@ func TestIntegrationJobEnqueuer_EnqueueOutfitSuggest(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	store, err := storequeue.New(pool)
 	require.NoError(t, err)
-	enqueuer := jobprocessors.NewJobEnqueuer(store)
-	ctx := testContext(t)
-	userID := uuid.Must(uuid.NewV7())
-
-	jobUUID := uuid.Must(uuid.NewV7())
-
-	jobID, err := enqueuer.EnqueueOutfitSuggest(ctx, service.EnqueueOutfitSuggestInput{
-		UserID: userID,
-		JobID:  jobUUID,
-		Tags:   []string{"casual"},
-	})
+	enqueuer := jobprocessors.NewJobEnqueuer(pool, store)
+	ctx, input := queueTestJob(t, pool)
+	queued, err := enqueuer.EnqueueOutfitSuggest(ctx, service.EnqueueOutfitSuggestInput{Job: input, Tags: []string{"casual"}})
 	require.NoError(t, err)
-	require.Positive(t, jobID)
+	require.Positive(t, queued.RiverJobID)
 
-	job := fetchStoredJob(t, ctx, pool, jobID)
+	job := fetchStoredJob(t, ctx, pool, queued.RiverJobID)
 	require.Equal(t, storequeue.JobKind, job.Kind)
 	require.Equal(t, "ai", job.Queue)
 	require.Equal(t, int16(3), job.MaxAttempts)
 
 	envelope := decodeEnvelope(t, job.Args)
 	require.Equal(t, service.OutfitSuggestJobKind, envelope.Kind)
-	require.Equal(t, userID.String(), envelope.UserID)
-	require.Equal(t, jobUUID.String(), envelope.Payload["job_id"])
+	require.Equal(t, input.UserID.String(), envelope.UserID)
+	require.Equal(t, queued.ID.String(), envelope.Payload["job_id"])
 	require.Equal(t, []any{"casual"}, envelope.Payload["tags"])
 	require.NotContains(t, envelope.Payload, "user_id")
 }
@@ -59,31 +51,24 @@ func TestIntegrationJobEnqueuer_EnqueueOutfitRate(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	store, err := storequeue.New(pool)
 	require.NoError(t, err)
-	enqueuer := jobprocessors.NewJobEnqueuer(store)
-	ctx := testContext(t)
-	userID := uuid.Must(uuid.NewV7())
-
-	jobUUID := uuid.Must(uuid.NewV7())
+	enqueuer := jobprocessors.NewJobEnqueuer(pool, store)
+	ctx, input := queueTestJob(t, pool)
 	item1 := uuid.Must(uuid.NewV7())
 	item2 := uuid.Must(uuid.NewV7())
 
-	jobID, err := enqueuer.EnqueueOutfitRate(ctx, service.EnqueueOutfitRateInput{
-		UserID:  userID,
-		JobID:   jobUUID,
-		ItemIDs: []uuid.UUID{item1, item2},
-	})
+	queued, err := enqueuer.EnqueueOutfitRate(ctx, service.EnqueueOutfitRateInput{Job: input, ItemIDs: []uuid.UUID{item1, item2}})
 	require.NoError(t, err)
-	require.Positive(t, jobID)
+	require.Positive(t, queued.RiverJobID)
 
-	job := fetchStoredJob(t, ctx, pool, jobID)
+	job := fetchStoredJob(t, ctx, pool, queued.RiverJobID)
 	require.Equal(t, storequeue.JobKind, job.Kind)
 	require.Equal(t, "ai", job.Queue)
 	require.Equal(t, int16(3), job.MaxAttempts)
 
 	envelope := decodeEnvelope(t, job.Args)
 	require.Equal(t, service.OutfitRateJobKind, envelope.Kind)
-	require.Equal(t, userID.String(), envelope.UserID)
-	require.Equal(t, jobUUID.String(), envelope.Payload["job_id"])
+	require.Equal(t, input.UserID.String(), envelope.UserID)
+	require.Equal(t, queued.ID.String(), envelope.Payload["job_id"])
 	require.NotContains(t, envelope.Payload, "user_id")
 
 	ids, ok := envelope.Payload["item_ids"].([]any)
@@ -99,23 +84,22 @@ func TestIntegrationOutfitRate_Process(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	queries := db.New(pool)
-	itemStore := appstore.NewItemStore(queries)
 	itemUploadStore := appstore.NewItemUploadStore(queries)
-	outfitStore := appstore.NewOutfitStore(queries)
 	itemService := service.NewItemService(service.NewItemServiceInput{
-		Logger:  logger,
-		Store:   itemStore,
-		Uploads: itemUploadStore,
+		Logger:       logger,
+		Queries:      queries,
+		Transactions: appstore.NewItemTransactions(pool),
+		Uploads:      itemUploadStore,
 	})
-	outfitService := service.NewOutfitService(logger, outfitStore, itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
+	outfitService := service.NewOutfitService(logger, appstore.NewOutfitStore(queries), itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
 	processor := &jobprocessors.OutfitRate{Svc: outfitService}
 
 	userID := createProcessorUser(t, pool)
 	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 
-	item1, err := itemStore.CreateItem(ctx, userID, service.CreateItemInput{Name: "Oxford Shirt", Category: "Tops"})
+	item1, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{Name: "Oxford Shirt", Category: "Tops"})
 	require.NoError(t, err)
-	item2, err := itemStore.CreateItem(ctx, userID, service.CreateItemInput{Name: "Chinos", Category: "Bottoms"})
+	item2, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{Name: "Chinos", Category: "Bottoms"})
 	require.NoError(t, err)
 
 	jobID := createProcessorJob(t, ctx, queries, userID, service.OutfitRateJobKind, "rate")

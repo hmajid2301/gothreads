@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/store/db"
 )
 
 func TestIntegrationShareRLS_OutfitScopedLink(t *testing.T) {
@@ -15,7 +16,7 @@ func TestIntegrationShareRLS_OutfitScopedLink(t *testing.T) {
 
 	env := setupShareRLS(t)
 	other := createItem(t, env.ownerCtx, env.items, env.ownerID)
-	otherOutfit := createOutfitWith(t, env.ownerCtx, env.outfits, env.ownerID, "Office", other.ID)
+	otherOutfit := createOutfitWith(t, env.ownerCtx, db.New(env.pool), env.ownerID, "Office", other.ID)
 
 	_, err := env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
 		UserID: env.ownerID, TokenHash: service.HashShareToken("one"), OutfitID: &env.outfit.ID,
@@ -43,7 +44,7 @@ func TestIntegrationShareRLS_OutfitScopedLink(t *testing.T) {
 	assert.Equal(t, env.item.ID, items[0].ID)
 
 	_, err = env.items.GetItem(ctx, other.ID)
-	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, err, service.ErrItemNotFound)
 
 	outfitItems, err := env.outfits.GetOutfitItems(ctx, env.outfit.ID)
 	require.NoError(t, err)

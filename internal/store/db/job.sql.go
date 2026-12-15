@@ -16,6 +16,7 @@ const claimImportRetry = `-- name: ClaimImportRetry :execrows
 UPDATE jobs
 SET payload = jsonb_set(payload, '{retried_as}', to_jsonb($1::text)), updated_at = now()
 WHERE id = $2::uuid
+  AND user_id = $3::uuid
   AND kind = 'item.import_link'
   AND status = 'failed'
   AND coalesce(payload->>'retried_as', '') = ''
@@ -24,10 +25,11 @@ WHERE id = $2::uuid
 type ClaimImportRetryParams struct {
 	RetriedAs string    `json:"retried_as"`
 	ID        uuid.UUID `json:"id"`
+	UserID    uuid.UUID `json:"user_id"`
 }
 
 func (q *Queries) ClaimImportRetry(ctx context.Context, arg ClaimImportRetryParams) (int64, error) {
-	result, err := q.db.Exec(ctx, claimImportRetry, arg.RetriedAs, arg.ID)
+	result, err := q.db.Exec(ctx, claimImportRetry, arg.RetriedAs, arg.ID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -36,19 +38,20 @@ func (q *Queries) ClaimImportRetry(ctx context.Context, arg ClaimImportRetryPara
 
 const createJob = `-- name: CreateJob :one
 INSERT INTO jobs (
-    user_id, kind, label, status, payload
+    user_id, kind, label, status, payload, error_message
 ) VALUES (
-    $1, $2, $3, $4, $5
+    $1, $2, $3, $4, $5, $6
 )
 RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
 `
 
 type CreateJobParams struct {
-	UserID  uuid.UUID `json:"user_id"`
-	Kind    string    `json:"kind"`
-	Label   string    `json:"label"`
-	Status  JobStatus `json:"status"`
-	Payload []byte    `json:"payload"`
+	UserID       uuid.UUID `json:"user_id"`
+	Kind         string    `json:"kind"`
+	Label        string    `json:"label"`
+	Status       JobStatus `json:"status"`
+	Payload      []byte    `json:"payload"`
+	ErrorMessage *string   `json:"error_message"`
 }
 
 func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, error) {
@@ -58,6 +61,7 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, erro
 		arg.Label,
 		arg.Status,
 		arg.Payload,
+		arg.ErrorMessage,
 	)
 	var i Job
 	err := row.Scan(
@@ -371,6 +375,39 @@ func (q *Queries) ListRecentJobsByKinds(ctx context.Context, arg ListRecentJobsB
 	return items, nil
 }
 
+const lockItemJob = `-- name: LockItemJob :one
+SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at FROM jobs
+WHERE id = $1 AND user_id = $2 AND kind = $3
+FOR UPDATE
+`
+
+type LockItemJobParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+	Kind   string    `json:"kind"`
+}
+
+func (q *Queries) LockItemJob(ctx context.Context, arg LockItemJobParams) (Job, error) {
+	row := q.db.QueryRow(ctx, lockItemJob, arg.ID, arg.UserID, arg.Kind)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Label,
+		&i.Status,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorMessage,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const markJobCompleted = `-- name: MarkJobCompleted :one
 UPDATE jobs
 SET
@@ -423,7 +460,7 @@ SET
     status = 'failed',
     error_message = $2,
     updated_at = NOW()
-WHERE id = $1
+WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
 `
 
@@ -459,7 +496,7 @@ SET
     status = 'processing',
     error_message = NULL,
     updated_at = NOW()
-WHERE id = $1
+WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
 `
 
@@ -488,8 +525,8 @@ const setJobQueued = `-- name: SetJobQueued :one
 UPDATE jobs
 SET
     river_job_id = $2,
-    status = 'queued',
-    error_message = NULL,
+    status = CASE WHEN status = 'pending' THEN 'queued'::job_status ELSE status END,
+    error_message = CASE WHEN status = 'pending' THEN NULL ELSE error_message END,
     updated_at = NOW()
 WHERE id = $1
 RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
@@ -522,7 +559,8 @@ func (q *Queries) SetJobQueued(ctx context.Context, arg SetJobQueuedParams) (Job
 }
 
 const updateJobPayload = `-- name: UpdateJobPayload :exec
-UPDATE jobs SET payload = $2, updated_at = now() WHERE id = $1
+UPDATE jobs SET payload = jobs.payload || $2::jsonb, updated_at = now()
+WHERE id = $1 AND status <> 'completed' AND COALESCE(jobs.payload->>'retried_as', '') = ''
 `
 
 type UpdateJobPayloadParams struct {

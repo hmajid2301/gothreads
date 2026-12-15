@@ -11,11 +11,15 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service/imageprocessing"
+	"gothreads/internal/store/db"
 )
 
 const MaxItemPhotos = 8
 
-var ErrItemPhotoLimit = errors.New("item photo limit reached")
+var (
+	ErrItemPhotoLimit         = errors.New("item photo limit reached")
+	ErrItemPhotoCommitUnknown = errors.New("item photo commit outcome is unknown")
+)
 
 type ItemPhoto struct {
 	ID        uuid.UUID
@@ -55,9 +59,11 @@ func (s *ItemService) AddItemPhoto(ctx context.Context, input AddItemPhotoInput)
 		return ItemPhoto{}, fmt.Errorf("failed to upload item photo: %w", err)
 	}
 
-	photo, err := s.store.CreateItemPhoto(ctx, CreateItemPhotoParams{ItemID: input.ItemID, ImageURL: imageProxyURL(key), MaxPhotos: MaxItemPhotos})
+	photo, err := s.transactions.CreateItemPhoto(ctx, CreateItemPhotoParams{ItemID: input.ItemID, ImageURL: imageProxyURL(key), MaxPhotos: MaxItemPhotos})
 	if err != nil {
-		_ = s.photos.DeleteImage(ctx, key)
+		if !errors.Is(err, ErrItemPhotoCommitUnknown) {
+			_ = s.photos.DeleteImage(ctx, key)
+		}
 		if errors.Is(err, ErrNotFound) {
 			return ItemPhoto{}, ErrItemPhotoLimit
 		}
@@ -67,9 +73,9 @@ func (s *ItemService) AddItemPhoto(ctx context.Context, input AddItemPhotoInput)
 }
 
 func (s *ItemService) DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.UUID) error {
-	imageURL, err := s.store.DeleteItemPhoto(ctx, itemID, photoID)
+	imageURL, err := s.queries.DeleteItemPhoto(ctx, db.DeleteItemPhotoParams{ItemID: itemID, ID: photoID})
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if isRowNotFound(err) {
 			return ErrItemNotFound
 		}
 		return fmt.Errorf("failed to delete item photo: %w", err)
@@ -84,8 +90,8 @@ func (s *ItemService) DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.
 }
 
 func (s *ItemService) SetItemPhotoAsCover(ctx context.Context, itemID, photoID uuid.UUID) error {
-	if err := s.store.SwapItemPhotoWithCover(ctx, itemID, photoID); err != nil {
-		if errors.Is(err, ErrNotFound) {
+	if _, err := s.queries.SwapItemPhotoWithCover(ctx, db.SwapItemPhotoWithCoverParams{ItemID: itemID, ID: photoID}); err != nil {
+		if isRowNotFound(err) {
 			return ErrItemNotFound
 		}
 		return fmt.Errorf("failed to set item photo as cover: %w", err)

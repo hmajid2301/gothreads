@@ -58,7 +58,7 @@ func TestIntegrationShareRLS_TokenReadsOwnersRows(t *testing.T) {
 			if !tt.wantSee {
 				assert.Empty(t, items)
 				assert.Empty(t, outfits)
-				require.ErrorIs(t, itemErr, service.ErrNotFound)
+				require.ErrorIs(t, itemErr, service.ErrItemNotFound)
 				require.ErrorIs(t, ownerErr, service.ErrNotFound)
 				return
 			}
@@ -140,7 +140,7 @@ func TestIntegrationShareRLS_TokenDoesNotLeakOtherUsers(t *testing.T) {
 	assert.Equal(t, env.item.ID, items[0].ID)
 
 	_, err = env.items.GetItem(ctx, strangerItem.ID)
-	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, err, service.ErrItemNotFound)
 
 	items, err = env.items.ListItems(strangerCtx)
 	require.NoError(t, err)
@@ -150,13 +150,13 @@ func TestIntegrationShareRLS_TokenDoesNotLeakOtherUsers(t *testing.T) {
 
 type shareRLSEnv struct {
 	pool     *pgxpool.Pool
-	items    *store.ItemStore
+	items    *service.ItemService
 	outfits  *store.OutfitStore
 	shares   *store.ShareStore
 	ownerID  uuid.UUID
 	ownerCtx context.Context
 	item     service.Item
-	outfit   service.Outfit
+	outfit   db.CreateOutfitRow
 }
 
 func setupShareRLS(t *testing.T) shareRLSEnv {
@@ -166,14 +166,14 @@ func setupShareRLS(t *testing.T) shareRLSEnv {
 	queries := db.New(pool)
 	env := shareRLSEnv{
 		pool:    pool,
-		items:   store.NewItemStore(queries),
+		items:   gothreadstest.NewItemService(pool),
 		outfits: store.NewOutfitStore(queries),
 		shares:  store.NewShareStore(queries),
 		ownerID: createUser(t, pool),
 	}
 	env.ownerCtx = authContext(t.Context(), env.ownerID)
 	env.item = createItem(t, env.ownerCtx, env.items, env.ownerID)
-	env.outfit = createOutfitWith(t, env.ownerCtx, env.outfits, env.ownerID, "Weekend", env.item.ID)
+	env.outfit = createOutfitWith(t, env.ownerCtx, queries, env.ownerID, "Weekend", env.item.ID)
 	return env
 }
 

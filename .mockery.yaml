@@ -6,7 +6,8 @@ packages:
   gothreads/internal/service:
     interfaces:
       UserStore:
-      ItemStore:
+      ItemQueries:
+      ItemTransactions:
       ItemUploadStore:
       ItemJobDispatcher:
       ImportJobDispatcher:

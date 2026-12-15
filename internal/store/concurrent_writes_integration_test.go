@@ -31,7 +31,7 @@ func TestIntegrationCalendarConcurrentMutations(t *testing.T) {
 			ctx, cancel := context.WithTimeout(authContext(t.Context(), owner), 8*time.Second)
 			defer cancel()
 			item := createItem(t, ctx, env.items, owner)
-			outfit := createOutfitWith(t, ctx, store.NewOutfitStore(db.New(env.pool)), owner, "Audit", item.ID)
+			outfit := createOutfitWith(t, ctx, db.New(env.pool), owner, "Audit", item.ID)
 			day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 			date := pgtype.Date{Time: day, Valid: true}
 			if tt.clear {
@@ -64,6 +64,81 @@ func TestIntegrationCalendarConcurrentMutations(t *testing.T) {
 			require.Len(t, days, tt.want)
 			require.Equal(t, tt.want, countCalendarWears(t, env, owner))
 			assertWears(t, env, ctx, map[uuid.UUID]int{item.ID: tt.want})
+		})
+	}
+}
+
+func TestIntegrationItemPhotoConcurrentLimit(t *testing.T) {
+	t.Parallel()
+	env := setupWearStore(t)
+	owner := createUser(t, env.pool)
+	ctx, cancel := context.WithTimeout(authContext(t.Context(), owner), 8*time.Second)
+	defer cancel()
+	item := createItem(t, ctx, env.items, owner)
+	other := createItem(t, ctx, env.items, owner)
+	transactions := store.NewItemTransactions(env.pool)
+	first, err := env.pool.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = first.Rollback(t.Context()) }()
+	_, err = first.Exec(ctx, `SELECT id FROM items WHERE id = $1 FOR NO KEY UPDATE`, item.ID)
+	require.NoError(t, err)
+	_, err = db.New(first).CreateItemPhoto(ctx, db.CreateItemPhotoParams{ItemID: item.ID, ImageUrl: "first", MaxPhotos: 1})
+	require.NoError(t, err)
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := transactions.CreateItemPhoto(ctx, service.CreateItemPhotoParams{ItemID: item.ID, ImageURL: "second", MaxPhotos: 1})
+		done <- err
+	}()
+	waitForWriter(t, ctx, env.pool, first.Conn().PgConn().PID(), done)
+	_, err = transactions.CreateItemPhoto(ctx, service.CreateItemPhotoParams{ItemID: other.ID, ImageURL: "other", MaxPhotos: 1})
+	require.NoError(t, err)
+	require.NoError(t, first.Commit(ctx))
+	require.ErrorIs(t, <-done, service.ErrNotFound)
+	count, err := db.New(env.pool).CountItemPhotos(ctx, item.ID)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
+}
+
+func TestIntegrationItemWritesWaitForOwnerBeforeLockingRows(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"photo", "job completion"} {
+		t.Run(name, func(t *testing.T) {
+			env := setupWearStore(t)
+			owner := createUser(t, env.pool)
+			ctx, cancel := context.WithTimeout(authContext(t.Context(), owner), 8*time.Second)
+			defer cancel()
+			item := createItem(t, ctx, env.items, owner)
+			jobs := store.NewItemUploadStore(db.New(env.pool))
+			transactions := store.NewItemTransactions(env.pool)
+			job, err := jobs.CreateJob(ctx, service.CreateJobInput{UserID: owner, Kind: "import_link", Label: "Import", Status: service.JobStatusProcessing, Payload: []byte(`{}`)})
+			require.NoError(t, err)
+
+			first, err := env.pool.Begin(ctx)
+			require.NoError(t, err)
+			defer func() { _ = first.Rollback(t.Context()) }()
+			_, err = first.Exec(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, owner)
+			require.NoError(t, err)
+
+			done := make(chan error, 1)
+			go func() {
+				if name == "photo" {
+					_, err := transactions.CreateItemPhoto(ctx, service.CreateItemPhotoParams{ItemID: item.ID, ImageURL: "photo", MaxPhotos: 1})
+					done <- err
+					return
+				}
+				_, err := transactions.CompleteItemJob(ctx, service.CompleteItemJobInput{JobID: job.ID, UserID: owner, Kind: job.Kind, Item: service.CreateItemInput{Name: "Imported tee", Category: "tops"}})
+				done <- err
+			}()
+			waitForWriter(t, ctx, env.pool, first.Conn().PgConn().PID(), done)
+			if name == "photo" {
+				_, err = first.Exec(ctx, `SELECT id FROM items WHERE id = $1 FOR UPDATE NOWAIT`, item.ID)
+			} else {
+				_, err = first.Exec(ctx, `SELECT id FROM jobs WHERE id = $1 FOR UPDATE NOWAIT`, job.ID)
+			}
+			require.NoError(t, err, "the waiting writer must not hold a lock needed to cascade account deletion")
+			require.NoError(t, first.Commit(ctx))
+			require.NoError(t, <-done)
 		})
 	}
 }

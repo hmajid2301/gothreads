@@ -161,7 +161,11 @@ func (s *OutfitStore) GetOutfitItems(ctx context.Context, outfitID uuid.UUID) ([
 	if err != nil {
 		return nil, err
 	}
-	return toItems(items), nil
+	out := make([]service.Item, len(items))
+	for i, item := range items {
+		out[i] = service.ItemFromRow(item)
+	}
+	return out, nil
 }
 
 func (s *OutfitStore) UpdateOutfit(ctx context.Context, params service.UpdateOutfitParams) (service.Outfit, error) {

@@ -26,16 +26,13 @@ func (p *TripSuggest) Process(ctx context.Context, raw json.RawMessage) error {
 	return p.Svc.ProcessSuggestTripJob(ctx, payload.JobID)
 }
 
-func (d *JobEnqueuer) EnqueueTripSuggest(ctx context.Context, input service.EnqueueTripSuggestInput) (int64, error) {
-	result, err := d.store.Enqueue(ctx, storequeue.EnqueueInput{
-		Kind:    service.TripSuggestJobKind,
-		Payload: jobpayloads.TripSuggestJob{JobID: input.JobID},
-		UserID:  input.UserID.String(),
-		// A failed draft stops polling; the retry button enqueues a new job.
-		Options: storequeue.EnqueueOptions{Queue: "ai", MaxAttempts: 1},
-	})
-	if err != nil {
-		return 0, fmt.Errorf("failed to enqueue trip suggestion: %w", err)
-	}
-	return result.JobID, nil
+func (d *JobEnqueuer) EnqueueTripSuggest(ctx context.Context, input service.EnqueueTripSuggestInput) (service.JobSnapshot, error) {
+	input.Job.Kind = service.TripSuggestJobKind
+	return d.dispatch(ctx, dispatchInput{job: input.Job, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
+		return storequeue.EnqueueInput{
+			Payload: jobpayloads.TripSuggestJob{JobID: jobID},
+			// A failed draft stops polling; the retry button enqueues a new job.
+			Options: storequeue.EnqueueOptions{Queue: "ai", MaxAttempts: 1},
+		}
+	}})
 }

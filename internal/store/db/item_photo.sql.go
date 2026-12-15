@@ -102,6 +102,17 @@ func (q *Queries) ListItemPhotos(ctx context.Context, itemID uuid.UUID) ([]ListI
 	return items, nil
 }
 
+const lockItemForPhoto = `-- name: LockItemForPhoto :one
+SELECT id FROM items WHERE id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockItemForPhoto(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockItemForPhoto, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const swapItemPhotoWithCover = `-- name: SwapItemPhotoWithCover :one
 WITH target AS (
     SELECT p.id, p.image_url AS photo_url, i.image_url AS cover_url

@@ -36,10 +36,13 @@ VALUES ($1, $2, $3)
 ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = EXCLUDED.position;
 
 -- name: AppendItemToOutfit :execrows
+WITH draft AS (
+    SELECT id FROM outfits WHERE id = @outfit_id AND is_draft
+    FOR NO KEY UPDATE
+)
 INSERT INTO outfit_items (outfit_id, item_id, position)
-SELECT o.id, @item_id, COALESCE((SELECT MAX(oi.position) + 1 FROM outfit_items oi WHERE oi.outfit_id = o.id), 0)
-FROM outfits o
-WHERE o.id = @outfit_id
+SELECT d.id, @item_id, COALESCE((SELECT MAX(oi.position) + 1 FROM outfit_items oi WHERE oi.outfit_id = d.id), 0)
+FROM draft d
 ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = outfit_items.position;
 
 -- name: DraftOutfitExists :one

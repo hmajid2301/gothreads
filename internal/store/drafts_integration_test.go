@@ -141,7 +141,7 @@ func TestIntegrationDrafts(t *testing.T) {
 		{name: "append item to outfit goes last", check: func(t *testing.T) {
 			first := createItem(t, ctx, env.items, userID)
 			second := createItem(t, ctx, env.items, userID)
-			outfit, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Append"})
+			outfit, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Append", IsDraft: true})
 			require.NoError(t, err)
 			require.NoError(t, outfits.AddItemToOutfit(ctx, service.AddItemToOutfitParams{OutfitID: outfit.ID, ItemID: first.ID, Position: 3}))
 			require.NoError(t, appender.AddItemToOutfit(ctx, outfit.ID, second.ID))

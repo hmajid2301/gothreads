@@ -53,7 +53,6 @@ func TestUnitWardrobeAnalysisService_Enqueue(t *testing.T) {
 	t.Parallel()
 
 	userID := uuid.Must(uuid.NewV7())
-	jobID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
 		name    string
@@ -81,21 +80,17 @@ func TestUnitWardrobeAnalysisService_Enqueue(t *testing.T) {
 				deps.jobs.EXPECT().ListRecentJobsByKind(mock.Anything, userID, service.WardrobeAnalyzeJobKind, int32(1)).
 					Return([]service.JobSnapshot{{Status: service.JobStatusCompleted, Result: []byte(`{}`)}}, nil)
 				deps.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil)
-				deps.jobs.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(in service.CreateJobInput) bool {
-					return in.UserID == userID && in.Kind == service.WardrobeAnalyzeJobKind && in.Status == service.JobStatusPending
-				})).Return(service.JobSnapshot{ID: jobID}, nil)
-				deps.dispatcher.EXPECT().EnqueueWardrobeAnalyze(mock.Anything, service.EnqueueWardrobeAnalyzeInput{UserID: userID, JobID: jobID}).Return(int64(42), nil)
-				deps.jobs.EXPECT().SetJobQueued(mock.Anything, jobID, int64(42)).Return(service.JobSnapshot{}, nil)
+				deps.dispatcher.EXPECT().EnqueueWardrobeAnalyze(mock.Anything, service.EnqueueWardrobeAnalyzeInput{
+					Job: service.CreateJobInput{UserID: userID, Label: "analyze", Payload: []byte(`{}`)},
+				}).Return(service.JobSnapshot{Status: service.JobStatusQueued}, nil)
 			},
 		},
 		{
-			name: "dispatch failure marks the job failed",
+			name: "dispatch failure is returned",
 			setup: func(deps wardrobeAnalysisDeps) {
 				deps.jobs.EXPECT().ListRecentJobsByKind(mock.Anything, userID, service.WardrobeAnalyzeJobKind, int32(1)).Return(nil, nil)
 				deps.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil)
-				deps.jobs.EXPECT().CreateJob(mock.Anything, mock.Anything).Return(service.JobSnapshot{ID: jobID}, nil)
-				deps.dispatcher.EXPECT().EnqueueWardrobeAnalyze(mock.Anything, mock.Anything).Return(int64(0), assert.AnError)
-				deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, "Couldn't start the analysis. Try again in a moment.").Return(service.JobSnapshot{}, nil)
+				deps.dispatcher.EXPECT().EnqueueWardrobeAnalyze(mock.Anything, mock.Anything).Return(service.JobSnapshot{}, assert.AnError)
 			},
 			wantErr: assert.AnError,
 		},

@@ -1,3 +1,6 @@
+-- name: LockItemForPhoto :one
+SELECT id FROM items WHERE id = $1 FOR NO KEY UPDATE;
+
 -- name: CreateItemPhoto :one
 INSERT INTO item_photos (user_id, item_id, image_url)
 SELECT i.user_id, i.id, @image_url

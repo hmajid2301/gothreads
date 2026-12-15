@@ -59,13 +59,6 @@ FROM outfits o WHERE o.id = sqlc.arg(outfit_id) AND o.user_id = sqlc.arg(user_id
 -- name: GetTripDraftJob :one
 SELECT * FROM jobs WHERE id = $1 AND user_id = $2 AND kind = 'trip.suggest';
 
--- name: SetTripDraftQueued :exec
-UPDATE jobs
-SET river_job_id = $1,
-    status = CASE WHEN status = 'pending' THEN 'queued'::job_status ELSE status END,
-    updated_at = NOW()
-WHERE id = $2 AND user_id = $3 AND kind = 'trip.suggest';
-
 -- name: ListTripDraftWardrobe :many
 SELECT id, name, category, color FROM items WHERE user_id = $1 AND archived_at IS NULL ORDER BY id;
 

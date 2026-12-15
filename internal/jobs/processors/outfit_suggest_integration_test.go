@@ -26,23 +26,22 @@ func TestIntegrationOutfitSuggest_Process(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	queries := db.New(pool)
-	itemStore := appstore.NewItemStore(queries)
 	itemUploadStore := appstore.NewItemUploadStore(queries)
-	outfitStore := appstore.NewOutfitStore(queries)
 	itemService := service.NewItemService(service.NewItemServiceInput{
-		Logger:  logger,
-		Store:   itemStore,
-		Uploads: itemUploadStore,
+		Logger:       logger,
+		Queries:      queries,
+		Transactions: appstore.NewItemTransactions(pool),
+		Uploads:      itemUploadStore,
 	})
-	outfitService := service.NewOutfitService(logger, outfitStore, itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
+	outfitService := service.NewOutfitService(logger, appstore.NewOutfitStore(queries), itemService, integrationOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
 	processor := &jobprocessors.OutfitSuggest{Svc: outfitService}
 
 	userID := createProcessorUser(t, pool)
 	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
 
-	_, err := itemStore.CreateItem(ctx, userID, service.CreateItemInput{Name: "Oxford Shirt", Category: "Tops"})
+	_, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{Name: "Oxford Shirt", Category: "Tops"})
 	require.NoError(t, err)
-	_, err = itemStore.CreateItem(ctx, userID, service.CreateItemInput{Name: "Chinos", Category: "Bottoms"})
+	_, err = itemService.CreateItem(ctx, userID, service.CreateItemInput{Name: "Chinos", Category: "Bottoms"})
 	require.NoError(t, err)
 
 	jobID := createProcessorJob(t, ctx, queries, userID, service.OutfitSuggestJobKind, "date night")
@@ -72,7 +71,7 @@ func TestIntegrationOutfitSuggest_ProcessEmptySuggestionCancels(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	queries := db.New(pool)
 	itemUploadStore := appstore.NewItemUploadStore(queries)
-	itemService := service.NewItemService(service.NewItemServiceInput{Logger: logger, Store: appstore.NewItemStore(queries), Uploads: itemUploadStore})
+	itemService := service.NewItemService(service.NewItemServiceInput{Logger: logger, Queries: queries})
 	outfitService := service.NewOutfitService(logger, appstore.NewOutfitStore(queries), itemService, emptyOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
 	processor := &jobprocessors.OutfitSuggest{Svc: outfitService}
 

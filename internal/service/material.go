@@ -172,8 +172,12 @@ func materialName(name string) string {
 	return strings.ToUpper(name[:1]) + name[1:]
 }
 
+type MaterialNameReader interface {
+	ListMaterialNames(ctx context.Context) ([]string, error)
+}
+
 func (s *ItemService) ListMaterialSuggestions(ctx context.Context) ([]string, error) {
-	used, err := s.store.ListMaterialNames(ctx)
+	used, err := s.queries.ListMaterialNames(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list material names: %w", err)
 	}

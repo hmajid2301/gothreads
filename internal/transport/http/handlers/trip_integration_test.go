@@ -32,7 +32,7 @@ func TestIntegrationTripPackedTickDoesNotUndoConcurrentDepartureWear(t *testing.
 			owner := createUser(t, pool)
 			ctx := authContext(t.Context(), owner)
 			queries := db.New(pool)
-			items := store.NewItemStore(queries)
+			items := gothreadstest.NewItemService(pool)
 			item, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Trainers", Category: "Shoes"})
 			require.NoError(t, err)
 			tripStore := store.NewTripStore(pool)
@@ -52,7 +52,7 @@ func TestIntegrationTripPackedTickDoesNotUndoConcurrentDepartureWear(t *testing.
 				require.NoError(t, err)
 			}}
 			logger := slog.Default()
-			wardrobe := service.NewOutfitService(logger, store.NewOutfitStore(queries), service.NewItemService(service.NewItemServiceInput{Store: items}), nil, nil, nil, nil)
+			wardrobe := service.NewOutfitService(logger, store.NewOutfitStore(queries), items, nil, nil, nil, nil)
 			h := handlers.NewTripHandler(logger, service.NewTripService(reads), wardrobe)
 			form := url.Values{"action": {"tick"}, "item_id": {item.ID.String()}, "packed": {packed}}
 			req := httptest.NewRequestWithContext(ctx, http.MethodPost, pages.TripURL(trip.ID)+"/packing", strings.NewReader(form.Encode()))

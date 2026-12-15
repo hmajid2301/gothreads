@@ -1,0 +1,217 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"gothreads/internal/store/db"
+)
+
+func (s *ItemService) insertItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
+	params, err := ItemInsertParams(userID, input)
+	if err != nil {
+		return Item{}, err
+	}
+	row, err := s.queries.CreateItem(ctx, params)
+	if err != nil {
+		return Item{}, err
+	}
+	return ItemFromRow(row), nil
+}
+
+func (s *ItemService) listItems(ctx context.Context, archived bool) ([]Item, error) {
+	rows, err := s.queries.ListItems(ctx, archived)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]Item, len(rows))
+	for i, row := range rows {
+		items[i] = ItemFromRow(row.Item)
+		items[i].Laundry.Threshold = int(row.LaundryThreshold)
+	}
+	return items, nil
+}
+
+func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemParams, error) {
+	materials, err := encodeItemMaterials(input.Materials)
+	if err != nil {
+		return db.CreateItemParams{}, err
+	}
+	minor, currency := itemPriceParams(input.Price)
+	return db.CreateItemParams{
+		UserID:           userID,
+		Name:             input.Name,
+		Description:      optionalStringParam(input.Description),
+		Category:         input.Category,
+		Brand:            optionalStringParam(input.Brand),
+		Color:            optionalStringParam(input.Color),
+		Size:             optionalStringParam(input.Size),
+		ImageUrl:         optionalStringParam(input.ImageURL),
+		PriceMinor:       minor,
+		Currency:         currency,
+		SourceUrl:        optionalStringParam(input.SourceURL),
+		AccessoryType:    optionalStringParam(input.AccessoryType),
+		Materials:        materials,
+		WashingDetails:   optionalStringParam(input.WashingDetails),
+		LaundryThreshold: itemThresholdParam(input.LaundryThreshold),
+		OutdoorLayer:     input.OutdoorLayer,
+		Seasons:          NormalizeSeasons(input.Seasons),
+		IsDraft:          input.IsDraft,
+	}, nil
+}
+
+func itemUpdateParams(itemID uuid.UUID, input UpdateItemInput) (db.UpdateItemParams, error) {
+	materials, err := encodeItemMaterials(input.Materials)
+	if err != nil {
+		return db.UpdateItemParams{}, err
+	}
+	minor, currency := itemPriceParams(input.Price)
+	var acquired pgtype.Date
+	if input.AcquiredOn != nil {
+		acquired = pgtype.Date{Time: *input.AcquiredOn, Valid: true}
+	}
+	return db.UpdateItemParams{
+		ID:               itemID,
+		Name:             input.Name,
+		Description:      optionalStringParam(input.Description),
+		Category:         input.Category,
+		Brand:            optionalStringParam(input.Brand),
+		Color:            optionalStringParam(input.Color),
+		Size:             optionalStringParam(input.Size),
+		ImageUrl:         optionalStringParam(input.ImageURL),
+		PriceMinor:       minor,
+		Currency:         currency,
+		SourceUrl:        optionalStringParam(input.SourceURL),
+		AccessoryType:    optionalStringParam(input.AccessoryType),
+		Materials:        materials,
+		WashingDetails:   optionalStringParam(input.WashingDetails),
+		AcquiredOn:       acquired,
+		LaundryThreshold: itemThresholdParam(input.LaundryThreshold),
+		OutdoorLayer:     input.OutdoorLayer,
+		Seasons:          NormalizeSeasons(input.Seasons),
+	}, nil
+}
+
+func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
+	terms := strings.FieldsFunc(strings.ToLower(filter.Query), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+	if terms == nil {
+		terms = []string{}
+	}
+	return db.SearchItemsParams{
+		Terms:      terms,
+		Archived:   filter.Archived,
+		Category:   optionalStringParam(filter.Category),
+		Brand:      optionalStringParam(filter.Brand),
+		Color:      optionalStringParam(filter.Color),
+		Size:       optionalStringParam(filter.Size),
+		Material:   optionalStringParam(filter.Material),
+		Favourite:  filter.Favourite,
+		Season:     optionalStringParam(filter.Season),
+		DraftsOnly: filter.DraftsOnly,
+	}
+}
+
+func ItemFromRow(row db.Item) Item {
+	item := Item{
+		ID:             row.ID,
+		UserID:         row.UserID,
+		Name:           row.Name,
+		Description:    rowString(row.Description),
+		Category:       row.Category,
+		Brand:          rowString(row.Brand),
+		Color:          rowString(row.Color),
+		Size:           rowString(row.Size),
+		ImageURL:       rowString(row.ImageUrl),
+		WearCount:      int(row.WearCount),
+		Laundry:        Laundry{WearsSinceWash: int(row.WearsSinceWash)},
+		SourceURL:      rowString(row.SourceUrl),
+		AccessoryType:  rowString(row.AccessoryType),
+		WashingDetails: rowString(row.WashingDetails),
+		OutdoorLayer:   row.OutdoorLayer,
+		CareAI:         rowString(row.CareAi),
+		Favourite:      row.Favourite,
+		IsDraft:        row.IsDraft,
+		Seasons:        NormalizeSeasons(row.Seasons),
+		Archived:       row.ArchivedAt.Valid,
+		CreatedAt:      rowTimestamp(row.CreatedAt),
+	}
+	if row.PriceMinor != nil && row.Currency != nil {
+		item.Price = &Money{Minor: *row.PriceMinor, Currency: *row.Currency}
+	}
+	if row.AcquiredOn.Valid {
+		item.AcquiredOn = &row.AcquiredOn.Time
+	}
+	if row.LaundryThreshold != nil {
+		threshold := int(*row.LaundryThreshold)
+		item.LaundryThreshold = &threshold
+	}
+	var materials []Material
+	if json.Unmarshal(row.Materials, &materials) == nil && len(materials) != 0 {
+		item.Materials = materials
+	}
+	return item
+}
+
+func encodeItemMaterials(materials []Material) ([]byte, error) {
+	if materials == nil {
+		materials = []Material{}
+	}
+	data, err := json.Marshal(materials)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal materials: %w", err)
+	}
+	return data, nil
+}
+
+func rowString(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func optionalStringParam(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func itemThresholdParam(threshold *int) *int32 {
+	if threshold == nil {
+		return nil
+	}
+	value := int32(*threshold)
+	return &value
+}
+
+func itemPriceParams(price *Money) (*int64, *string) {
+	if price == nil {
+		return nil, nil
+	}
+	return &price.Minor, &price.Currency
+}
+
+func rowTimestamp(ts pgtype.Timestamptz) time.Time {
+	if !ts.Valid {
+		return time.Time{}
+	}
+	return ts.Time
+}
+
+func isRowNotFound(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.Is(err, pgx.ErrNoRows) || errors.Is(err, ErrNotFound) || (errors.As(err, &pgErr) && pgErr.Code == "42501")
+}

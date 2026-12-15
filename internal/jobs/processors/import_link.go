@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
+
 	"github.com/riverqueue/river"
 
 	"gothreads/internal/jobpayloads"
@@ -33,6 +35,9 @@ func (p *ImportLink) Process(ctx context.Context, raw json.RawMessage) error {
 		PageHTML:  payload.PageHTML,
 		OutfitID:  payload.OutfitID,
 	})
+	if errors.Is(err, service.ErrImportFailureStatusWrite) {
+		return err
+	}
 	var importErr *service.ImportFailedError
 	if errors.As(err, &importErr) {
 		// The user has to act (retry or paste the page source); River retries would just repeat the failure.
@@ -41,26 +46,22 @@ func (p *ImportLink) Process(ctx context.Context, raw json.RawMessage) error {
 	return err
 }
 
-func (d *JobEnqueuer) EnqueueImportLink(ctx context.Context, input service.EnqueueImportLinkInput) (int64, error) {
-	result, err := d.store.Enqueue(ctx, storequeue.EnqueueInput{
-		Kind: service.ItemImportLinkJobKind,
-		Payload: jobpayloads.ImportLinkJob{
-			JobID:     input.JobID,
-			SourceURL: input.SourceURL,
-			PageHTML:  input.PageHTML,
-			OutfitID:  input.OutfitID,
-		},
-		UserID:   input.UserID.String(),
-		DedupKey: service.ImportLinkDedupKey(input.JobID, input.SourceURL),
-		Options: storequeue.EnqueueOptions{
-			Queue:         "default",
-			MaxAttempts:   3,
-			UniqueByQueue: true,
-		},
-	})
-	if err != nil {
-		return 0, fmt.Errorf("failed to enqueue import link: %w", err)
-	}
-
-	return result.JobID, nil
+func (d *JobEnqueuer) EnqueueImportLink(ctx context.Context, input service.EnqueueImportLinkInput) (service.JobSnapshot, error) {
+	input.Job.Kind = service.ItemImportLinkJobKind
+	return d.dispatch(ctx, dispatchInput{job: input.Job, replaces: input.Replaces, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
+		return storequeue.EnqueueInput{
+			Payload: jobpayloads.ImportLinkJob{
+				JobID:     jobID,
+				SourceURL: input.SourceURL,
+				PageHTML:  input.PageHTML,
+				OutfitID:  input.OutfitID,
+			},
+			DedupKey: service.ImportLinkDedupKey(jobID, input.SourceURL),
+			Options: storequeue.EnqueueOptions{
+				Queue:         "default",
+				MaxAttempts:   3,
+				UniqueByQueue: true,
+			},
+		}
+	}})
 }

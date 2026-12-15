@@ -28,14 +28,13 @@ type OutfitJobStore interface {
 }
 
 type OutfitJobDispatcher interface {
-	EnqueueOutfitSuggest(ctx context.Context, input EnqueueOutfitSuggestInput) (int64, error)
-	EnqueueOutfitRate(ctx context.Context, input EnqueueOutfitRateInput) (int64, error)
+	EnqueueOutfitSuggest(ctx context.Context, input EnqueueOutfitSuggestInput) (JobSnapshot, error)
+	EnqueueOutfitRate(ctx context.Context, input EnqueueOutfitRateInput) (JobSnapshot, error)
 }
 
 type EnqueueOutfitSuggestInput struct {
-	UserID uuid.UUID
-	JobID  uuid.UUID
-	Tags   []string
+	Job  CreateJobInput
+	Tags []string
 }
 
 func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, rawTags []string) (uuid.UUID, error) {
@@ -48,28 +47,18 @@ func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UU
 		return uuid.Nil, fmt.Errorf("failed to marshal suggest payload: %w", err)
 	}
 
-	workflow := newJobWorkflow(s.jobs)
-	jobRow, err := workflow.createPending(ctx, userID, OutfitSuggestJobKind, strings.Join(tags, ", "), payload)
+	jobRow, err := s.dispatcher.EnqueueOutfitSuggest(ctx, EnqueueOutfitSuggestInput{
+		Job: CreateJobInput{UserID: userID, Label: strings.Join(tags, ", "), Payload: payload}, Tags: tags,
+	})
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("failed to create suggest job: %w", err)
-	}
-
-	riverJobID, err := s.dispatcher.EnqueueOutfitSuggest(ctx, EnqueueOutfitSuggestInput{UserID: userID, JobID: jobRow.ID, Tags: tags})
-	if err != nil {
-		_, _ = workflow.markFailed(ctx, jobRow.ID, outfitSuggestFailedMessage)
 		return uuid.Nil, fmt.Errorf("failed to enqueue suggest job: %w", err)
-	}
-
-	if _, err := workflow.markQueued(ctx, jobRow.ID, riverJobID); err != nil {
-		return uuid.Nil, fmt.Errorf("failed to mark suggest job queued: %w", err)
 	}
 
 	return jobRow.ID, nil
 }
 
 type EnqueueOutfitRateInput struct {
-	UserID  uuid.UUID
-	JobID   uuid.UUID
+	Job     CreateJobInput
 	ItemIDs []uuid.UUID
 }
 
@@ -79,20 +68,11 @@ func (s *OutfitService) EnqueueRateOutfit(ctx context.Context, userID uuid.UUID,
 		return uuid.Nil, fmt.Errorf("failed to marshal rate payload: %w", err)
 	}
 
-	workflow := newJobWorkflow(s.jobs)
-	jobRow, err := workflow.createPending(ctx, userID, OutfitRateJobKind, "rate", payload)
+	jobRow, err := s.dispatcher.EnqueueOutfitRate(ctx, EnqueueOutfitRateInput{
+		Job: CreateJobInput{UserID: userID, Label: "rate", Payload: payload}, ItemIDs: itemIDs,
+	})
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("failed to create rate job: %w", err)
-	}
-
-	riverJobID, err := s.dispatcher.EnqueueOutfitRate(ctx, EnqueueOutfitRateInput{UserID: userID, JobID: jobRow.ID, ItemIDs: itemIDs})
-	if err != nil {
-		_, _ = workflow.markFailed(ctx, jobRow.ID, outfitRateFailedMessage)
 		return uuid.Nil, fmt.Errorf("failed to enqueue rate job: %w", err)
-	}
-
-	if _, err := workflow.markQueued(ctx, jobRow.ID, riverJobID); err != nil {
-		return uuid.Nil, fmt.Errorf("failed to mark rate job queued: %w", err)
 	}
 
 	return jobRow.ID, nil
@@ -106,6 +86,9 @@ type ProcessSuggestOutfitJobInput struct {
 func (s *OutfitService) ProcessSuggestOutfitJob(ctx context.Context, input ProcessSuggestOutfitJobInput) (err error) {
 	workflow := newJobWorkflow(s.jobs)
 	if err := workflow.markProcessing(ctx, input.JobID); err != nil {
+		if errors.Is(err, ErrJobAlreadyCompleted) {
+			return nil
+		}
 		return fmt.Errorf("failed to mark suggest job processing: %w", err)
 	}
 
@@ -148,6 +131,9 @@ type ProcessRateOutfitJobInput struct {
 func (s *OutfitService) ProcessRateOutfitJob(ctx context.Context, input ProcessRateOutfitJobInput) (err error) {
 	workflow := newJobWorkflow(s.jobs)
 	if err := workflow.markProcessing(ctx, input.JobID); err != nil {
+		if errors.Is(err, ErrJobAlreadyCompleted) {
+			return nil
+		}
 		return fmt.Errorf("failed to mark rate job processing: %w", err)
 	}
 

@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -149,17 +150,30 @@ func TestIntegrationDrafts(t *testing.T) {
 			require.Len(t, items, 2)
 			assert.Equal(t, second.ID, items[1].ID)
 		}},
+		{name: "finished outfit is not a draft", check: func(t *testing.T) {
+			finished, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: "Finished"})
+			require.NoError(t, err)
+			draft, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, IsDraft: true})
+			require.NoError(t, err)
+
+			exists, err := appender.DraftOutfitExists(ctx, finished.ID)
+			require.NoError(t, err)
+			assert.False(t, exists)
+			exists, err = appender.DraftOutfitExists(ctx, draft.ID)
+			require.NoError(t, err)
+			assert.True(t, exists)
+		}},
 		{name: "append to another user's outfit is not found", check: func(t *testing.T) {
 			ownerID := createUser(t, env.pool)
 			ownerCtx := authContext(t.Context(), ownerID)
-			outfit, err := outfits.CreateOutfit(ownerCtx, service.CreateOutfitParams{UserID: ownerID, Name: "Theirs"})
+			outfit, err := outfits.CreateOutfit(ownerCtx, service.CreateOutfitParams{UserID: ownerID, Name: "Theirs", IsDraft: true})
 			require.NoError(t, err)
 			mine := createItem(t, ctx, env.items, userID)
 
-			exists, err := appender.OutfitExists(ctx, outfit.ID)
+			exists, err := appender.DraftOutfitExists(ctx, outfit.ID)
 			require.NoError(t, err)
 			assert.False(t, exists)
-			exists, err = appender.OutfitExists(ownerCtx, outfit.ID)
+			exists, err = appender.DraftOutfitExists(ownerCtx, outfit.ID)
 			require.NoError(t, err)
 			assert.True(t, exists)
 
@@ -186,6 +200,22 @@ func TestIntegrationDrafts(t *testing.T) {
 			require.NoError(t, err)
 			assert.False(t, published.IsDraft)
 			require.ErrorIs(t, outfits.DeleteOutfitDraft(ctx, draft.ID), service.ErrNotFound)
+		}},
+		{name: "import retry is claimed once", check: func(t *testing.T) {
+			failed, err := uploads.CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: service.ItemImportLinkJobKind, Label: "x", Status: "failed", Payload: []byte(`{"source_url":"https://shop.example/p"}`)})
+			require.NoError(t, err)
+			first, second := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+
+			claimed, err := uploads.ClaimImportRetry(ctx, failed.ID, first)
+			require.NoError(t, err)
+			assert.True(t, claimed)
+			claimed, err = uploads.ClaimImportRetry(ctx, failed.ID, second)
+			require.NoError(t, err)
+			assert.False(t, claimed)
+
+			job, err := uploads.GetJob(ctx, userID, failed.ID)
+			require.NoError(t, err)
+			assert.JSONEq(t, fmt.Sprintf(`{"source_url":"https://shop.example/p","retried_as":%q}`, first), string(job.Payload))
 		}},
 		{name: "share link requires outfit", check: func(t *testing.T) {
 			_, err := env.pool.Exec(ctx, `INSERT INTO share_links (user_id, token_hash) VALUES ($1, $2)`, userID, []byte("hash"))

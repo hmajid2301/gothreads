@@ -70,7 +70,7 @@ type ImportJobDispatcher interface {
 }
 
 type OutfitItemAppender interface {
-	OutfitExists(ctx context.Context, outfitID uuid.UUID) (bool, error)
+	DraftOutfitExists(ctx context.Context, outfitID uuid.UUID) (bool, error)
 	AddItemToOutfit(ctx context.Context, outfitID, itemID uuid.UUID) error
 }
 
@@ -104,7 +104,7 @@ func (s *ProductImportService) QueueImports(ctx context.Context, userID uuid.UUI
 		return nil, ErrTooManyLinks
 	}
 	if input.OutfitID != nil {
-		exists, err := s.outfits.OutfitExists(ctx, *input.OutfitID)
+		exists, err := s.outfits.DraftOutfitExists(ctx, *input.OutfitID)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check import outfit %s: %w", input.OutfitID, err)
 		}
@@ -148,20 +148,15 @@ func (s *ProductImportService) RetryImport(ctx context.Context, userID uuid.UUID
 		UserID:   userID,
 		State:    jobpayloads.ImportLinkState{BatchID: state.BatchID, SourceURL: state.SourceURL, OutfitID: state.OutfitID},
 		PageHTML: input.PageHTML,
-		Replaces: &replacedImport{JobID: job.ID, State: state},
+		Replaces: &job.ID,
 	})
-}
-
-type replacedImport struct {
-	JobID uuid.UUID
-	State jobpayloads.ImportLinkState
 }
 
 type queueImportInput struct {
 	UserID   uuid.UUID
 	State    jobpayloads.ImportLinkState
 	PageHTML string
-	Replaces *replacedImport
+	Replaces *uuid.UUID
 }
 
 func (s *ProductImportService) queueImport(ctx context.Context, input queueImportInput) (ItemUpload, error) {
@@ -179,9 +174,7 @@ func (s *ProductImportService) queueImport(ctx context.Context, input queueImpor
 	}
 
 	if input.Replaces != nil {
-		old := input.Replaces.State
-		old.RetriedAs = jobRow.ID.String()
-		if err := s.saveImportState(ctx, input.Replaces.JobID, old); err != nil {
+		if err := s.claimRetry(ctx, *input.Replaces, jobRow.ID); err != nil {
 			return ItemUpload{}, err
 		}
 	}
@@ -211,6 +204,21 @@ func (s *ProductImportService) queueImport(ctx context.Context, input queueImpor
 		return ItemUpload{}, fmt.Errorf("failed to update queued import job %s: %w", jobRow.ID, err)
 	}
 	return itemUploadFromSnapshot(queued), nil
+}
+
+// Two concurrent retries both pass the status check, so only the one that claims the old job keeps its new job.
+func (s *ProductImportService) claimRetry(ctx context.Context, oldJobID, newJobID uuid.UUID) error {
+	claimed, err := s.jobs.ClaimImportRetry(ctx, oldJobID, newJobID)
+	if err == nil && claimed {
+		return nil
+	}
+	if delErr := s.jobs.DeleteJob(ctx, newJobID); delErr != nil {
+		s.logger.ErrorContext(ctx, "failed to delete unclaimed retry job", "job_id", newJobID, "error", delErr)
+	}
+	if err != nil {
+		return err
+	}
+	return ErrImportNotRetryable
 }
 
 func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessImportInput) (_ Item, retErr error) {
@@ -252,6 +260,10 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 			retErr = fmt.Errorf("failed to mark job %s as failed after import error: %w", input.JobID, err)
 		}
 	}()
+
+	if state.CreatedItemID != "" {
+		return s.resumeImport(ctx, resumeImportInput{Workflow: workflow, Input: input, ItemID: state.CreatedItemID})
+	}
 
 	pasted := input.PageHTML != ""
 	if err := s.setImportStage(ctx, setImportStageInput{JobID: input.JobID, State: &state, Stage: ImportStageFetching}); err != nil {
@@ -305,9 +317,43 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 		return Item{}, fmt.Errorf("failed to create imported item: %w", err)
 	}
 
-	if input.OutfitID != nil {
-		if err := s.outfits.AddItemToOutfit(ctx, *input.OutfitID, item.ID); err != nil {
-			s.logger.WarnContext(ctx, "failed to add imported item to outfit", "outfit_id", input.OutfitID, "item_id", item.ID, "error", err)
+	// Record the item first so a River retry after a later failure finishes this item instead of creating another.
+	state.CreatedItemID = item.ID.String()
+	if err := s.saveImportState(ctx, input.JobID, state); err != nil {
+		return Item{}, err
+	}
+	return s.finishImport(ctx, finishImportInput{Workflow: workflow, Input: input, Item: item})
+}
+
+type resumeImportInput struct {
+	Workflow jobWorkflow
+	Input    ProcessImportInput
+	ItemID   string
+}
+
+func (s *ProductImportService) resumeImport(ctx context.Context, in resumeImportInput) (Item, error) {
+	itemID, err := uuid.FromString(in.ItemID)
+	if err != nil {
+		return Item{}, fmt.Errorf("failed to parse created item id %q: %w", in.ItemID, err)
+	}
+	item, err := s.items.GetItem(ctx, itemID)
+	if err != nil {
+		return Item{}, fmt.Errorf("failed to get imported item %s: %w", itemID, err)
+	}
+	return s.finishImport(ctx, finishImportInput{Workflow: in.Workflow, Input: in.Input, Item: item})
+}
+
+type finishImportInput struct {
+	Workflow jobWorkflow
+	Input    ProcessImportInput
+	Item     Item
+}
+
+func (s *ProductImportService) finishImport(ctx context.Context, in finishImportInput) (Item, error) {
+	item := in.Item
+	if in.Input.OutfitID != nil {
+		if err := s.outfits.AddItemToOutfit(ctx, *in.Input.OutfitID, item.ID); err != nil {
+			s.logger.WarnContext(ctx, "failed to add imported item to outfit", "outfit_id", in.Input.OutfitID, "item_id", item.ID, "error", err)
 		}
 	}
 
@@ -315,8 +361,8 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to marshal job result: %w", err)
 	}
-	if err := workflow.markCompleted(ctx, input.JobID, result, "item", item.ID); err != nil {
-		return Item{}, fmt.Errorf("failed to mark job %s as completed: %w", input.JobID, err)
+	if err := in.Workflow.markCompleted(ctx, in.Input.JobID, result, "item", item.ID); err != nil {
+		return Item{}, fmt.Errorf("failed to mark job %s as completed: %w", in.Input.JobID, err)
 	}
 	return item, nil
 }

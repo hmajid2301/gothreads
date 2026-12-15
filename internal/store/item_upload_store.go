@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -104,6 +105,21 @@ func (s *ItemUploadStore) ListRecentJobsByKinds(ctx context.Context, userID uuid
 
 func (s *ItemUploadStore) UpdateJobPayload(ctx context.Context, jobID uuid.UUID, payload []byte) error {
 	return s.queries.UpdateJobPayload(ctx, db.UpdateJobPayloadParams{ID: jobID, Payload: payload})
+}
+
+func (s *ItemUploadStore) ClaimImportRetry(ctx context.Context, jobID, retriedAs uuid.UUID) (bool, error) {
+	rows, err := s.queries.ClaimImportRetry(ctx, db.ClaimImportRetryParams{ID: jobID, RetriedAs: retriedAs.String()})
+	if err != nil {
+		return false, fmt.Errorf("failed to claim import retry %s: %w", jobID, err)
+	}
+	return rows == 1, nil
+}
+
+func (s *ItemUploadStore) DeleteJob(ctx context.Context, jobID uuid.UUID) error {
+	if err := s.queries.DeleteJob(ctx, jobID); err != nil {
+		return fmt.Errorf("failed to delete job %s: %w", jobID, err)
+	}
+	return nil
 }
 
 func (s *ItemUploadStore) GetItemJob(ctx context.Context, userID, jobID uuid.UUID) (service.JobSnapshot, error) {

@@ -129,6 +129,17 @@ func (q *Queries) DeleteOutfitDraft(ctx context.Context, id uuid.UUID) (int64, e
 	return result.RowsAffected(), nil
 }
 
+const draftOutfitExists = `-- name: DraftOutfitExists :one
+SELECT EXISTS (SELECT 1 FROM outfits WHERE id = $1 AND is_draft)
+`
+
+func (q *Queries) DraftOutfitExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, draftOutfitExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const getOutfit = `-- name: GetOutfit :one
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft FROM outfits WHERE id = $1
 `
@@ -363,17 +374,6 @@ func (q *Queries) ListTagCounts(ctx context.Context) ([]ListTagCountsRow, error)
 		return nil, err
 	}
 	return items, nil
-}
-
-const outfitExists = `-- name: OutfitExists :one
-SELECT EXISTS (SELECT 1 FROM outfits WHERE id = $1)
-`
-
-func (q *Queries) OutfitExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, outfitExists, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const setOutfitDraft = `-- name: SetOutfitDraft :one

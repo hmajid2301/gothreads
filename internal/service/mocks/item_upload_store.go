@@ -48,6 +48,78 @@ func (_m *MockItemUploadStore) EXPECT() *MockItemUploadStore_Expecter {
 	return &MockItemUploadStore_Expecter{mock: &_m.Mock}
 }
 
+// ClaimImportRetry provides a mock function for the type MockItemUploadStore
+func (_mock *MockItemUploadStore) ClaimImportRetry(ctx context.Context, jobID uuid.UUID, retriedAs uuid.UUID) (bool, error) {
+	ret := _mock.Called(ctx, jobID, retriedAs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ClaimImportRetry")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (bool, error)); ok {
+		return returnFunc(ctx, jobID, retriedAs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) bool); ok {
+		r0 = returnFunc(ctx, jobID, retriedAs)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, jobID, retriedAs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemUploadStore_ClaimImportRetry_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClaimImportRetry'
+type MockItemUploadStore_ClaimImportRetry_Call struct {
+	*mock.Call
+}
+
+// ClaimImportRetry is a helper method to define mock.On call
+//   - ctx context.Context
+//   - jobID uuid.UUID
+//   - retriedAs uuid.UUID
+func (_e *MockItemUploadStore_Expecter) ClaimImportRetry(ctx any, jobID any, retriedAs any) *MockItemUploadStore_ClaimImportRetry_Call {
+	return &MockItemUploadStore_ClaimImportRetry_Call{Call: _e.mock.On("ClaimImportRetry", ctx, jobID, retriedAs)}
+}
+
+func (_c *MockItemUploadStore_ClaimImportRetry_Call) Run(run func(ctx context.Context, jobID uuid.UUID, retriedAs uuid.UUID)) *MockItemUploadStore_ClaimImportRetry_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemUploadStore_ClaimImportRetry_Call) Return(b bool, err error) *MockItemUploadStore_ClaimImportRetry_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockItemUploadStore_ClaimImportRetry_Call) RunAndReturn(run func(ctx context.Context, jobID uuid.UUID, retriedAs uuid.UUID) (bool, error)) *MockItemUploadStore_ClaimImportRetry_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateJob provides a mock function for the type MockItemUploadStore
 func (_mock *MockItemUploadStore) CreateJob(ctx context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
 	ret := _mock.Called(ctx, input)
@@ -110,6 +182,63 @@ func (_c *MockItemUploadStore_CreateJob_Call) Return(jobSnapshot service.JobSnap
 }
 
 func (_c *MockItemUploadStore_CreateJob_Call) RunAndReturn(run func(ctx context.Context, input service.CreateJobInput) (service.JobSnapshot, error)) *MockItemUploadStore_CreateJob_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteJob provides a mock function for the type MockItemUploadStore
+func (_mock *MockItemUploadStore) DeleteJob(ctx context.Context, jobID uuid.UUID) error {
+	ret := _mock.Called(ctx, jobID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteJob")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, jobID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemUploadStore_DeleteJob_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteJob'
+type MockItemUploadStore_DeleteJob_Call struct {
+	*mock.Call
+}
+
+// DeleteJob is a helper method to define mock.On call
+//   - ctx context.Context
+//   - jobID uuid.UUID
+func (_e *MockItemUploadStore_Expecter) DeleteJob(ctx any, jobID any) *MockItemUploadStore_DeleteJob_Call {
+	return &MockItemUploadStore_DeleteJob_Call{Call: _e.mock.On("DeleteJob", ctx, jobID)}
+}
+
+func (_c *MockItemUploadStore_DeleteJob_Call) Run(run func(ctx context.Context, jobID uuid.UUID)) *MockItemUploadStore_DeleteJob_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemUploadStore_DeleteJob_Call) Return(err error) *MockItemUploadStore_DeleteJob_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemUploadStore_DeleteJob_Call) RunAndReturn(run func(ctx context.Context, jobID uuid.UUID) error) *MockItemUploadStore_DeleteJob_Call {
 	_c.Call.Return(run)
 	return _c
 }

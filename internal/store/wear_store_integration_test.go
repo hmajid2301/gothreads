@@ -491,7 +491,7 @@ func setupWearStore(t *testing.T) wearStoreEnv {
 	return wearStoreEnv{
 		pool:  pool,
 		items: store.NewItemStore(queries),
-		wear:  store.NewWearStore(queries),
+		wear:  store.NewWearStore(pool),
 	}
 }
 

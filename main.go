@@ -79,7 +79,7 @@ func mainLogic() error {
 	itemUploadStore := store.NewItemUploadStore(queries)
 	userStore := store.NewUserStore(queries)
 	outfitStore := store.NewOutfitStore(queries)
-	wearStore := store.NewWearStore(queries)
+	wearStore := store.NewWearStore(pool)
 	shareStore := store.NewShareStore(queries)
 	settingsStore := store.NewSettingsStore(queries)
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -305,17 +306,22 @@ func checkCalendarItemLockOrder(t *testing.T, name string) {
 	result := make(chan error, 1)
 	go func() {
 		defer func() { _ = calendar.Rollback(ctx) }()
-		wear := store.NewWearStore(db.New(calendar))
-		var err error
+		q := db.New(calendar)
+		date := pgtype.Date{Time: day, Valid: true}
+		err := q.LockCalendarDay(raceCtx, date)
+		if err != nil {
+			result <- err
+			return
+		}
 		switch name {
 		case "confirm":
-			_, err = wear.ConfirmOutfitDay(raceCtx, day)
+			_, err = q.ConfirmOutfitDay(raceCtx, date)
 		case "set":
-			_, err = wear.SetOutfitDay(raceCtx, worn(day, outfit.ID))
+			_, err = q.SetOutfitDay(raceCtx, db.SetOutfitDayParams{WornOn: date, OutfitID: outfit.ID, Status: "worn"})
 		case "clear":
-			err = wear.ClearOutfitDay(raceCtx, day)
+			err = q.ClearOutfitDay(raceCtx, date)
 		case "swap":
-			_, err = wear.SetOutfitDayItems(raceCtx, day, []uuid.UUID{low.ID})
+			_, err = q.SetOutfitDayItems(raceCtx, db.SetOutfitDayItemsParams{WornOn: date, ItemIds: []uuid.UUID{low.ID}})
 		}
 		if err == nil {
 			err = calendar.Commit(raceCtx)

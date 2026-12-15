@@ -385,6 +385,15 @@ func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) 
 	return items, nil
 }
 
+const lockCalendarDay = `-- name: LockCalendarDay :exec
+SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':' || ($1::date - DATE '2000-01-01')::text, 0))
+`
+
+func (q *Queries) LockCalendarDay(ctx context.Context, wornOn pgtype.Date) error {
+	_, err := q.db.Exec(ctx, lockCalendarDay, wornOn)
+	return err
+}
+
 const markItemWashed = `-- name: MarkItemWashed :one
 UPDATE items i
 SET wears_since_wash = 0, updated_at = NOW()

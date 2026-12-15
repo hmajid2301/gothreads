@@ -133,7 +133,7 @@ func seedAccountData(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) {
 	queries := db.New(pool)
 	ctx := authContext(t.Context(), userID)
 	items := store.NewItemStore(queries)
-	wear := store.NewWearStore(queries)
+	wear := store.NewWearStore(pool)
 
 	item := createItem(t, ctx, items, userID)
 	outfit := createOutfitWith(t, ctx, store.NewOutfitStore(queries), userID, "Work", item.ID)

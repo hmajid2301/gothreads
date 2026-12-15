@@ -79,7 +79,7 @@ func TestIntegrationShareRLS_TokenCannotWrite(t *testing.T) {
 	env := setupShareRLS(t)
 	env.createLink(t, "live", nil)
 	ctx := shareContext(t.Context(), "live")
-	wear := store.NewWearStore(db.New(env.pool))
+	wear := store.NewWearStore(env.pool)
 
 	writes := []struct {
 		name string

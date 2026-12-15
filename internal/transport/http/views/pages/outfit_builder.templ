@@ -44,31 +44,43 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 				}
 				<div class="flex flex-wrap items-center gap-2 lg:ml-auto">
 					<button
-						@click="aiLoading = true"
+						@click="startSuggest()"
+						@htmx:after-request="if (!$event.detail.successful) { stopAI('aiLoading', 'aiNote'); undo = null }"
 						hx-post="/outfits/suggest"
 						hx-swap="none"
 						hx-include="[name='tags']"
+						:disabled="aiLoading"
+						:aria-busy="aiLoading.toString()"
 						type="button"
 						title="Uses your tags, or casual if none."
-						class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex cursor-pointer items-center gap-1.5 border-3 px-3 py-1.5 text-xs font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+						class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex cursor-pointer items-center gap-1.5 border-3 px-3 py-1.5 text-xs font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70"
 					>
 						<span x-show="!aiLoading">✨ Dress with AI</span>
-						<span x-show="aiLoading" x-cloak>Thinking…</span>
+						<span x-show="aiLoading" x-cloak class="inline-flex items-center gap-1.5">
+							@aiSpinner()
+							Thinking…
+						</span>
 					</button>
 					<button
-						@click="ratingLoading = true"
+						@click="startRate()"
+						@htmx:after-request="if (!$event.detail.successful) stopAI('ratingLoading', 'ratingNote')"
 						hx-post="/outfits/rate"
 						hx-swap="none"
 						hx-include="#selected-items-list input[name='item_ids']"
-						:disabled="selectedItems.length === 0"
+						:disabled="selectedItems.length === 0 || ratingLoading"
+						:aria-busy="ratingLoading.toString()"
 						type="button"
 						class="text-text bg-card border-border rounded-btn shadow-btn hover:bg-surface inline-flex cursor-pointer items-center gap-1.5 border-3 px-3 py-1.5 text-xs font-semibold transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
 					>
 						<span x-show="!ratingLoading">Rate This Outfit</span>
-						<span x-show="ratingLoading" x-cloak>Rating…</span>
+						<span x-show="ratingLoading" x-cloak class="inline-flex items-center gap-1.5">
+							@aiSpinner()
+							Rating…
+						</span>
 					</button>
 					@components.WeatherBadgeLoader()
 				</div>
+				@builderAIStatus(len(items))
 			</div>
 			<div class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
 				<div id="selected-items">
@@ -123,9 +135,12 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 				if input.mode() != builderModeEdit {
 					@builderAddItem(input.outfitID())
 				}
-				<div id="ai-spinner" class="hidden"></div>
-				<div id="rating-spinner" class="hidden"></div>
-				<div id="rating-result" class="empty:hidden"></div>
+				<div class="relative">
+					<div id="rating-result" class="empty:hidden"></div>
+					<p x-show="ratedKey !== '' && ratedKey !== itemsKey() && !ratingLoading" x-cloak class="border-border bg-highlight text-ink mt-2 rounded-xl border-2 px-3 py-2 text-xs font-semibold" role="status">
+						Your outfit changed since this rating. Rate it again for fresh feedback.
+					</p>
+				</div>
 				<details id="outfit-details" class="rounded-card border-border bg-card shadow-card group border-3 p-5" open?={ builderName(outfit) == "" }>
 					<summary class="text-text flex cursor-pointer list-none items-center gap-2 text-lg font-semibold">
 						<span aria-hidden="true" class="text-muted text-xs transition-transform group-open:rotate-90">▶</span>
@@ -459,5 +474,28 @@ templ outfitTagsInput(suggestions []string) {
 				}
 			</div>
 		}
+	</div>
+}
+
+templ aiSpinner() {
+	<svg class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+		<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+		<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+	</svg>
+}
+
+templ builderAIStatus(itemCount int) {
+	<div class="flex w-full flex-wrap items-center gap-2 text-xs lg:justify-end" aria-live="polite">
+		<p x-show="aiLoading" x-cloak class="text-muted" role="status">
+			<span x-text={ fmt.Sprintf("'Picking from %d items' + (tags.length ? ' for #' + tags.join(', #') : '') + '…'", itemCount) }></span>
+		</p>
+		<p x-show="ratingLoading" x-cloak class="text-muted" role="status">Asking AI how these pieces work together…</p>
+		<p x-show="aiNote" x-cloak class="text-muted" role="status" x-text="aiNote"></p>
+		<p x-show="ratingNote" x-cloak class="text-muted" role="status" x-text="ratingNote"></p>
+		<p x-show="undo && !aiLoading" x-cloak class="border-border bg-surface text-text inline-flex items-center gap-2 rounded-full border-2 py-0.5 pr-0.5 pl-3 font-semibold">
+			AI replaced your picks
+			<button type="button" @click="undoSuggestion()" class="border-border bg-card text-text hover:bg-canvas cursor-pointer rounded-full border-2 px-2.5 py-0.5">Undo</button>
+			<button type="button" @click="undo = null" aria-label="Keep AI picks" class="text-muted hover:text-text cursor-pointer px-1.5">✕</button>
+		</p>
 	</div>
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -381,6 +382,68 @@ func TestUnitOutfitBuilderAIEventsSwapInPlace(t *testing.T) {
 			tag := sse.FindString(html)
 			assert.Contains(t, tag, `sse-swap="message"`)
 			assert.Contains(t, tag, `hx-target="this"`, "AI events must swap inside the form, not into the inherited toast target")
+		})
+	}
+}
+
+
+func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		page    templ.Component
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "buttons recover from failed requests and block double clicks",
+			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
+			want: []string{
+				`@click="startSuggest()"`,
+				`@htmx:after-request="if (!$event.detail.successful) { stopAI('aiLoading', 'aiNote'); undo = null }"`,
+				`:disabled="aiLoading"`,
+				`@htmx:after-request="if (!$event.detail.successful) stopAI('ratingLoading', 'ratingNote')"`,
+				`:disabled="selectedItems.length === 0 || ratingLoading"`,
+				"Still working, this can take up to a minute…",
+				"That took too long. Try again.",
+			},
+			notWant: []string{`id="ai-spinner"`, `id="rating-spinner"`},
+		},
+		{
+			name: "progress, undo and stale rating are shown",
+			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
+			want: []string{
+				"&#39;Picking from 1 items&#39;",
+				"Asking AI how these pieces work together…",
+				"AI replaced your picks",
+				`@click="undoSuggestion()"`,
+				"Your outfit changed since this rating.",
+			},
+		},
+		{
+			name: "suggest failure clears loading and keeps the reason",
+			page: pages.OutfitAISuggestErrorEvent("AI is busy"),
+			want: []string{`stopAI(&#39;aiLoading&#39;, &#39;aiNote&#39;, &#34;AI is busy&#34;); undo = null`, "AI is busy"},
+		},
+		{
+			name: "rating arrival scrolls into view",
+			page: pages.OutfitAIRateAppliedEvent(ai.OutfitRating{Score: 7, Feedback: "Nice"}),
+			want: []string{`x-init="ratingArrived($el)"`, `id="rating-result"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, tt.page)
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
 		})
 	}
 }

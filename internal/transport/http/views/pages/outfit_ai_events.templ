@@ -30,7 +30,7 @@ func mustJSON(v any) string {
 templ OutfitAISuggestAppliedEvent(items []service.Item, name string, description string, reasons map[string]string) {
 	<div
 		class="hidden"
-		x-init={ fmt.Sprintf("aiLoading=false; setSelectedItems(%s)", mustJSON(toSelectedItems(items, reasons))) }
+		x-init={ fmt.Sprintf("stopAI('aiLoading', 'aiNote'); setSelectedItems(%s)", mustJSON(toSelectedItems(items, reasons))) }
 	></div>
 	@OutfitNameInput(name, true)
 	@OutfitDescriptionInput(description, true)
@@ -38,13 +38,12 @@ templ OutfitAISuggestAppliedEvent(items []service.Item, name string, description
 }
 
 templ OutfitAISuggestErrorEvent(message string) {
-	<div class="hidden" x-init="aiLoading=false"></div>
+	<div class="hidden" x-init={ fmt.Sprintf("stopAI('aiLoading', 'aiNote', %s); undo = null", jsString(message)) }></div>
 	@components.Toast(message, components.ToastWarning)
 }
 
 templ OutfitAIRateAppliedEvent(rating ai.OutfitRating) {
-	<div class="hidden" x-init="ratingLoading=false"></div>
-	<div id="rating-result" hx-swap-oob="outerHTML" class="mt-4">
+	<div id="rating-result" hx-swap-oob="outerHTML" x-init="ratingArrived($el)" class="mt-4 scroll-mt-24">
 		<div class="border-border bg-card shadow-card rounded-card border-3 p-4">
 			<div class="flex items-start gap-4">
 				<div class="text-ink bg-primary flex h-16 w-16 flex-col items-center justify-center rounded-2xl">
@@ -88,7 +87,7 @@ templ OutfitAIRateAppliedEvent(rating ai.OutfitRating) {
 }
 
 templ OutfitAIRateErrorEvent(message string) {
-	<div class="hidden" x-init="ratingLoading=false"></div>
+	<div class="hidden" x-init="stopAI('ratingLoading', 'ratingNote'); ratedKey = ''"></div>
 	<div id="rating-result" hx-swap-oob="outerHTML" class="mt-4">
 		<div class="border-border bg-surface rounded-xl border-2 p-4">
 			<h3 class="text-text mb-2 text-sm font-semibold">AI Outfit Rating</h3>

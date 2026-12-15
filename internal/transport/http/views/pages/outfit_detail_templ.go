@@ -142,7 +142,7 @@ func OutfitDetail(outfit service.Outfit, today time.Time) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = outfitItemList(outfit.Items, layouts.ShareView{}).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = outfitItemList(outfit.Items, false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -257,7 +257,7 @@ func outfitSharePanel(outfit service.Outfit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ShareLinkForm(&outfit).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = ShareLinkForm(outfit).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -402,7 +402,7 @@ func outfitSummary(outfit service.Outfit) templ.Component {
 	})
 }
 
-func outfitItemList(items []service.Item, view layouts.ShareView) templ.Component {
+func outfitItemList(items []service.Item, shared bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -424,7 +424,7 @@ func outfitItemList(items []service.Item, view layouts.ShareView) templ.Componen
 			return templ_7745c5c3_Err
 		}
 		for _, item := range items {
-			if view.OutfitOnly() {
+			if shared {
 				templ_7745c5c3_Err = outfitItemRow(item, false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -439,9 +439,9 @@ func outfitItemList(items []service.Item, view layouts.ShareView) templ.Componen
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var17 string
-					templ_7745c5c3_Var17, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(view.URL("/items/" + item.ID.String()))).ResolveURL(ctx)
+					templ_7745c5c3_Var17, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(fmt.Sprintf("/items/%s", item.ID.String()))).ResolveURL(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_detail.templ`, Line: 137, Col: 68}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_detail.templ`, Line: 137, Col: 72}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var17)
 					if templ_7745c5c3_Err != nil {

@@ -15,7 +15,7 @@ import (
 const createShareLink = `-- name: CreateShareLink :one
 INSERT INTO share_links (user_id, token_hash, label, expires_at, outfit_id, password_hash)
 SELECT $1, $2, $3, $4, $5, $6
-WHERE $5::uuid IS NULL OR EXISTS (SELECT 1 FROM outfits o WHERE o.id = $5::uuid)
+WHERE EXISTS (SELECT 1 FROM outfits o WHERE o.id = $5::uuid AND NOT o.is_draft)
 RETURNING id, user_id, token_hash, label, expires_at, created_at, outfit_id, password_hash
 `
 

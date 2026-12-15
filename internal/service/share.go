@@ -59,7 +59,7 @@ type CreateShareLinkInput struct {
 	UserID   uuid.UUID
 	Label    string
 	Expiry   ShareExpiry
-	OutfitID *uuid.UUID
+	OutfitID uuid.UUID
 	Password string
 }
 
@@ -104,6 +104,9 @@ func NewShareService(store ShareStore) *ShareService {
 }
 
 func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLinkInput) (ShareLink, string, error) {
+	if input.OutfitID == uuid.Nil {
+		return ShareLink{}, "", ErrShareOutfitNotFound
+	}
 	expiresAt, err := s.expiresAt(input.Expiry)
 	if err != nil {
 		return ShareLink{}, "", err
@@ -124,11 +127,11 @@ func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLin
 	token := base64.RawURLEncoding.EncodeToString(raw)
 
 	link, err := s.store.CreateShareLink(ctx, CreateShareLinkParams{
-		UserID:    input.UserID,
-		TokenHash: HashShareToken(token),
+		UserID:       input.UserID,
+		TokenHash:    HashShareToken(token),
 		Label:        input.Label,
 		ExpiresAt:    expiresAt,
-		OutfitID:     input.OutfitID,
+		OutfitID:     &input.OutfitID,
 		PasswordHash: passwordHash,
 	})
 	if err != nil {

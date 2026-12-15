@@ -29,7 +29,7 @@ type ShareService interface {
 type createShareLinkRequest struct {
 	Label    string `json:"label" validate:"max=60"`
 	Expiry   string `json:"expiry" validate:"omitempty,oneof=7d 30d never"`
-	OutfitID string `json:"outfit_id" validate:"omitempty,uuid"`
+	OutfitID string `json:"outfit_id" validate:"required,uuid"`
 	Password string `json:"password" validate:"omitempty,min=4,max=72"`
 }
 
@@ -73,17 +73,11 @@ func (h *SharingHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var outfitID *uuid.UUID
-	if req.OutfitID != "" {
-		id := uuid.FromStringOrNil(req.OutfitID)
-		outfitID = &id
-	}
-
 	link, token, err := h.shares.CreateShareLink(ctx, service.CreateShareLinkInput{
 		UserID:   user.UserID,
 		Label:    strings.TrimSpace(req.Label),
 		Expiry:   service.ShareExpiry(req.Expiry),
-		OutfitID: outfitID,
+		OutfitID: uuid.FromStringOrNil(req.OutfitID),
 		Password: req.Password,
 	})
 	if errors.Is(err, service.ErrShareOutfitNotFound) {

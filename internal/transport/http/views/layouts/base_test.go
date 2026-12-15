@@ -24,7 +24,7 @@ func TestUnitLayoutsSelfHostScripts(t *testing.T) {
 		component templ.Component
 	}{
 		{name: "base", component: layouts.Base("Home", "home")},
-		{name: "shared", component: layouts.Shared("Wardrobe", layouts.ShareView{}, "wardrobe")},
+		{name: "shared", component: layouts.Shared("Outfit", layouts.ShareView{})},
 		{name: "bare", component: layouts.Bare("Bare")},
 	}
 

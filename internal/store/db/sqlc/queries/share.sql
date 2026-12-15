@@ -1,7 +1,7 @@
 -- name: CreateShareLink :one
 INSERT INTO share_links (user_id, token_hash, label, expires_at, outfit_id, password_hash)
 SELECT sqlc.arg(user_id), sqlc.arg(token_hash), sqlc.narg(label), sqlc.narg(expires_at), sqlc.narg(outfit_id), sqlc.narg(password_hash)
-WHERE sqlc.narg(outfit_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM outfits o WHERE o.id = sqlc.narg(outfit_id)::uuid)
+WHERE EXISTS (SELECT 1 FROM outfits o WHERE o.id = sqlc.narg(outfit_id)::uuid AND NOT o.is_draft)
 RETURNING *;
 
 -- name: GetOutfitName :one

@@ -236,7 +236,7 @@ func mainLogic() error {
 		ProductPage:   handlers.NewProductPageHandler(logger, productPageClient),
 		ProductImport: handlers.NewProductImportHandler(logger, productImportService),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
-			Logger: logger, Resolver: shareService, Items: itemService, Outfits: outfitService,
+			Logger: logger, Resolver: shareService, Outfits: outfitService,
 		}),
 		SSEItem:             transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit:           transport_sse.NewOutfitHandler(logger, outfitService),

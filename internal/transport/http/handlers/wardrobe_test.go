@@ -56,6 +56,38 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 		wantReminders []string
 	}{
 		{
+			name: "drafts render above quick actions",
+			setup: func(m wardrobeMocks) {
+				draftItem := service.Item{ID: outfitID, Name: "Imported Jacket", IsDraft: true}
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{draftItem}, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListDraftOutfits(mock.Anything, int32(8)).Return([]service.Outfit{{ID: outfitID, IsDraft: true}}, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want: []string{
+				`id="home-drafts"`,
+				">Drafts<",
+				"Imported Jacket",
+				fmt.Sprintf(`href="/items/%s/edit"`, outfitID),
+				fmt.Sprintf(`href="/outfits/%s/edit"`, outfitID),
+				"Untitled draft",
+				`href="/wardrobe?filter=drafts"`,
+				`href="/outfits?tab=drafts"`,
+			},
+		},
+		{
+			name: "draft outfit error still renders the page",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListDraftOutfits(mock.Anything, int32(8)).Return(nil, assert.AnError)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			missing:    []string{`id="home-drafts"`},
+		},
+		{
 			name: "empty wardrobe",
 			setup: func(m wardrobeMocks) {
 				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
@@ -64,7 +96,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want:       []string{"Upload your first item", "Build your first outfit"},
-			missing:    []string{"Total Items"},
+			missing:    []string{"Total Items", `id="home-drafts"`},
 		},
 		{
 			name: "planned today offers mark as worn",
@@ -184,6 +216,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				tt.lastWorn(m)
 			}
 			tt.setup(m)
+			m.outfits.EXPECT().ListDraftOutfits(mock.Anything, int32(8)).Return(nil, nil).Maybe()
 
 			req := authedRequest(t, http.MethodGet, "/", nil, userID)
 			w := httptest.NewRecorder()
@@ -739,6 +772,7 @@ func setupHomeHandler(t *testing.T) (*handlers.WardrobeHandler, wardrobeMocks) {
 
 	handler, m := setupWardrobeHandler(t)
 	m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil).Maybe()
+	m.outfits.EXPECT().ListDraftOutfits(mock.Anything, int32(8)).Return(nil, nil).Maybe()
 	return handler, m
 }
 

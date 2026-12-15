@@ -12,14 +12,16 @@ import (
 )
 
 type HomeView struct {
-	Today      time.Time
-	Day        *service.OutfitDay
-	Recent     []service.Outfit
-	HasOutfits bool
-	DueWash    []service.Item
-	NotWorn    []service.Item
-	LastWorn   map[uuid.UUID]time.Time
-	Recently   []components.ItemThumbData
+	Today        time.Time
+	Day          *service.OutfitDay
+	Recent       []service.Outfit
+	HasOutfits   bool
+	DueWash      []service.Item
+	NotWorn      []service.Item
+	LastWorn     map[uuid.UUID]time.Time
+	Recently     []components.ItemThumbData
+	DraftItems   []service.Item
+	DraftOutfits []service.Outfit
 }
 
 templ Home(view HomeView) {
@@ -62,6 +64,9 @@ templ Home(view HomeView) {
 					}
 				}
 			</div>
+		}
+		if len(view.DraftItems) > 0 || len(view.DraftOutfits) > 0 {
+			@homeDrafts(view)
 		}
 		@components.SectionLabel("Quick Actions")
 		<div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -168,6 +173,40 @@ func lastWornLabel(lastWorn map[uuid.UUID]time.Time, item service.Item) string {
 		return "Never worn"
 	}
 	return fmt.Sprintf("Last worn %s", last.Format("2 Jan"))
+}
+
+templ homeDrafts(view HomeView) {
+	<section id="home-drafts" class="mb-8">
+		@components.SectionLabel("Drafts")
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+			if len(view.DraftItems) > 0 {
+				@homeList("Items to check", "/wardrobe?filter=drafts") {
+					for _, item := range view.DraftItems {
+						<li>
+							<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) } class="group flex items-center gap-3">
+								@homeThumb(item)
+								<span class="text-text min-w-0 flex-1 truncate text-sm font-medium group-hover:underline">{ item.Name }</span>
+								@components.DraftBadge()
+							</a>
+						</li>
+					}
+				}
+			}
+			if len(view.DraftOutfits) > 0 {
+				@homeList("Unfinished outfits", "/outfits?tab=drafts") {
+					for _, outfit := range view.DraftOutfits {
+						<li>
+							<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s/edit", outfit.ID)) } class="group flex items-center gap-3">
+								<span class="border-border bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 text-base" aria-hidden="true">🧺</span>
+								<span class="text-text min-w-0 flex-1 truncate text-sm font-medium group-hover:underline">{ draftOutfitName(outfit) }</span>
+								<span class="text-muted shrink-0 text-xs">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
+							</a>
+						</li>
+					}
+				}
+			}
+		</div>
+	</section>
 }
 
 templ homeList(title, seeAll string) {

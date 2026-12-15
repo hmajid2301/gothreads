@@ -132,6 +132,13 @@ func TestUnitProductImportRetry(t *testing.T) {
 			wantStatus: http.StatusConflict,
 			wantInBody: []string{"That import can&#39;t be retried"},
 		},
+		{
+			name:       "page source too large",
+			id:         jobID.String(),
+			form:       url.Values{"page_html": {strings.Repeat("a", 3<<20)}},
+			wantStatus: http.StatusRequestEntityTooLarge,
+			wantInBody: []string{"That page source is too large"},
+		},
 	}
 
 	for _, tt := range tests {

@@ -30,6 +30,7 @@ func TestUnitUploadAndAnalyzeManyForOutfit(t *testing.T) {
 		wantErr error
 	}{
 		{name: "queues upload bound to the outfit", exists: true},
+		{name: "saved outfit accepted", exists: true},
 		{name: "unknown outfit is not found", exists: false, wantErr: service.ErrOutfitNotFound},
 	}
 
@@ -40,7 +41,7 @@ func TestUnitUploadAndAnalyzeManyForOutfit(t *testing.T) {
 			svc, _, _, photos, _, _, jobs := newTestItemService(t)
 			outfits := mocks.NewMockOutfitItemAppender(t)
 			svc.WithOutfits(outfits)
-			outfits.EXPECT().DraftOutfitExists(mock.Anything, outfitID).Return(tt.exists, nil)
+			outfits.EXPECT().OutfitExists(mock.Anything, outfitID).Return(tt.exists, nil)
 
 			if tt.wantErr == nil {
 				photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil)

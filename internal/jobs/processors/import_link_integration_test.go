@@ -89,7 +89,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			wantCategory: "Bottoms",
 		},
 		{
-			name:         "does not append to an outfit published after queueing",
+			name:         "appends to an outfit published after queueing",
 			page:         service.ProductPage{Details: service.ProductDetails{Title: "Chinos", Category: "Bottoms"}},
 			withOutfit:   true,
 			published:    true,
@@ -258,8 +258,8 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			if outfitID != nil {
 				var count int
 				require.NoError(t, pool.QueryRow(t.Context(), `SELECT count(*) FROM outfit_items WHERE outfit_id = $1`, *outfitID).Scan(&count))
-				if tt.otherOwner || tt.published {
-					require.Zero(t, count, "import must only attach to the user's drafts")
+				if tt.otherOwner {
+					require.Zero(t, count, "import must only attach to the user's outfits")
 					return
 				}
 				items, err := queries.GetOutfitItems(ctx, *outfitID)

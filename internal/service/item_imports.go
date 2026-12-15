@@ -84,7 +84,7 @@ type ImportJobDispatcher interface {
 }
 
 type OutfitItemAppender interface {
-	DraftOutfitExists(ctx context.Context, outfitID uuid.UUID) (bool, error)
+	OutfitExists(ctx context.Context, outfitID uuid.UUID) (bool, error)
 	AddItemToOutfit(ctx context.Context, outfitID, itemID uuid.UUID) error
 }
 
@@ -121,7 +121,7 @@ func (s *ProductImportService) QueueImports(ctx context.Context, userID uuid.UUI
 		if s.outfits == nil {
 			return nil, ErrOutfitNotFound
 		}
-		exists, err := s.outfits.DraftOutfitExists(ctx, *input.OutfitID)
+		exists, err := s.outfits.OutfitExists(ctx, *input.OutfitID)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check import outfit %s: %w", input.OutfitID, err)
 		}

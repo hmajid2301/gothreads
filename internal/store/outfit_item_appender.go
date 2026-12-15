@@ -18,10 +18,10 @@ func NewOutfitItemAppender(queries *db.Queries) *OutfitItemAppender {
 	return &OutfitItemAppender{queries: queries}
 }
 
-func (s *OutfitItemAppender) DraftOutfitExists(ctx context.Context, outfitID uuid.UUID) (bool, error) {
-	exists, err := s.queries.DraftOutfitExists(ctx, outfitID)
+func (s *OutfitItemAppender) OutfitExists(ctx context.Context, outfitID uuid.UUID) (bool, error) {
+	exists, err := s.queries.OutfitExists(ctx, outfitID)
 	if err != nil {
-		return false, fmt.Errorf("failed to check draft outfit %s exists: %w", outfitID, err)
+		return false, fmt.Errorf("failed to check outfit %s exists: %w", outfitID, err)
 	}
 	return exists, nil
 }

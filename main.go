@@ -229,6 +229,7 @@ func mainLogic() error {
 			Logger:   logger,
 			Settings: settingsService,
 			Exporter: service.NewExportService(store.NewExportStore(pool)),
+			Images:   s3Client,
 			Deleter:  accountService,
 			Sessions: authHandler,
 		}),

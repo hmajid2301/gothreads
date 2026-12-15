@@ -8,17 +8,18 @@ import (
 	"github.com/gofrs/uuid/v5"
 )
 
-const ExportVersion = 1
+const ExportVersion = 2
 
 type Export struct {
-	Version     int                 `json:"version"`
-	ExportedAt  time.Time           `json:"exported_at"`
-	User        ExportUser          `json:"user"`
-	Settings    ExportSettings      `json:"settings"`
-	Items       []ExportItem        `json:"items"`
-	Outfits     []ExportOutfit      `json:"outfits"`
-	WearHistory []ExportWear        `json:"wear_history"`
-	Calendar    []ExportCalendarDay `json:"calendar"`
+	Version      int                 `json:"version"`
+	ExportedAt   time.Time           `json:"exported_at"`
+	User         ExportUser          `json:"user"`
+	Settings     ExportSettings      `json:"settings"`
+	Items        []ExportItem        `json:"items"`
+	Outfits      []ExportOutfit      `json:"outfits"`
+	WearHistory  []ExportWear        `json:"wear_history"`
+	Calendar     []ExportCalendarDay `json:"calendar"`
+	MissingFiles []string            `json:"missing_files,omitempty"`
 }
 
 type ExportUser struct {
@@ -40,29 +41,31 @@ type ExportLocation struct {
 }
 
 type ExportItem struct {
-	ID               uuid.UUID    `json:"id"`
-	Name             string       `json:"name"`
-	Description      string       `json:"description,omitempty"`
-	Category         string       `json:"category"`
-	AccessoryType    string       `json:"accessory_type,omitempty"`
-	Brand            string       `json:"brand,omitempty"`
-	Color            string       `json:"color,omitempty"`
-	Size             string       `json:"size,omitempty"`
-	Materials        []Material   `json:"materials,omitempty"`
-	WashingDetails   string       `json:"washing_details,omitempty"`
-	Price            *ExportMoney `json:"price"`
-	SourceURL        string       `json:"source_url,omitempty"`
-	AcquiredOn       string       `json:"acquired_on,omitempty"`
-	WearCount        int          `json:"wear_count"`
-	WearsSinceWash   int          `json:"wears_since_wash"`
-	LaundryThreshold *int         `json:"laundry_threshold,omitempty"`
-	OutdoorLayer     *bool        `json:"outdoor_layer,omitempty"`
-	Favourite        bool         `json:"favourite,omitempty"`
-	Seasons          []string     `json:"seasons,omitempty"`
-	Image            *ExportImage `json:"image"`
-	ArchivedAt       *time.Time   `json:"archived_at"`
-	CreatedAt        time.Time    `json:"created_at"`
-	UpdatedAt        time.Time    `json:"updated_at"`
+	ID               uuid.UUID     `json:"id"`
+	Name             string        `json:"name"`
+	Description      string        `json:"description,omitempty"`
+	Category         string        `json:"category"`
+	AccessoryType    string        `json:"accessory_type,omitempty"`
+	Brand            string        `json:"brand,omitempty"`
+	Color            string        `json:"color,omitempty"`
+	Size             string        `json:"size,omitempty"`
+	Materials        []Material    `json:"materials,omitempty"`
+	WashingDetails   string        `json:"washing_details,omitempty"`
+	Price            *ExportMoney  `json:"price"`
+	SourceURL        string        `json:"source_url,omitempty"`
+	AcquiredOn       string        `json:"acquired_on,omitempty"`
+	WearCount        int           `json:"wear_count"`
+	WearsSinceWash   int           `json:"wears_since_wash"`
+	LaundryThreshold *int          `json:"laundry_threshold,omitempty"`
+	OutdoorLayer     *bool         `json:"outdoor_layer,omitempty"`
+	Favourite        bool          `json:"favourite,omitempty"`
+	Seasons          []string      `json:"seasons,omitempty"`
+	IsDraft          bool          `json:"is_draft,omitempty"`
+	Image            *ExportImage  `json:"image"`
+	Photos           []ExportImage `json:"photos,omitempty"`
+	ArchivedAt       *time.Time    `json:"archived_at"`
+	CreatedAt        time.Time     `json:"created_at"`
+	UpdatedAt        time.Time     `json:"updated_at"`
 }
 
 type ExportMoney struct {
@@ -71,19 +74,23 @@ type ExportMoney struct {
 }
 
 type ExportImage struct {
-	Key string `json:"key"`
-	URL string `json:"url"`
+	ID   uuid.UUID `json:"id,omitzero"`
+	Key  string    `json:"key"`
+	URL  string    `json:"url"`
+	File string    `json:"file,omitempty"`
 }
 
 type ExportOutfit struct {
-	ID          uuid.UUID   `json:"id"`
-	Name        string      `json:"name"`
-	Description string      `json:"description,omitempty"`
-	Tags        []string    `json:"tags,omitempty"`
-	Favourite   bool        `json:"favourite,omitempty"`
-	Seasons     []string    `json:"seasons,omitempty"`
-	ItemIDs     []uuid.UUID `json:"item_ids"`
-	CreatedAt   time.Time   `json:"created_at"`
+	ID          uuid.UUID     `json:"id"`
+	Name        string        `json:"name"`
+	Description string        `json:"description,omitempty"`
+	Tags        []string      `json:"tags,omitempty"`
+	Favourite   bool          `json:"favourite,omitempty"`
+	Seasons     []string      `json:"seasons,omitempty"`
+	ItemIDs     []uuid.UUID   `json:"item_ids"`
+	Photos      []ExportImage `json:"photos,omitempty"`
+	IsDraft     bool          `json:"is_draft,omitempty"`
+	CreatedAt   time.Time     `json:"created_at"`
 }
 
 type ExportWear struct {
@@ -95,10 +102,11 @@ type ExportWear struct {
 }
 
 type ExportCalendarDay struct {
-	Date     string      `json:"date"`
-	OutfitID uuid.UUID   `json:"outfit_id"`
-	Status   string      `json:"status"`
-	ItemIDs  []uuid.UUID `json:"item_ids,omitempty"`
+	Date     string       `json:"date"`
+	OutfitID uuid.UUID    `json:"outfit_id"`
+	Status   string       `json:"status"`
+	ItemIDs  []uuid.UUID  `json:"item_ids,omitempty"`
+	Photo    *ExportImage `json:"photo,omitempty"`
 }
 
 type ExportStore interface {

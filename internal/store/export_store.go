@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -83,26 +84,27 @@ func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, erro
 	items := make([]service.ExportItem, len(rows))
 	for i, row := range rows {
 		item := service.ExportItem{
-			ID:             row.ID,
-			Name:           row.Name,
-			Description:    ptrToString(row.Description),
-			Category:       row.Category,
-			AccessoryType:  ptrToString(row.AccessoryType),
-			Brand:          ptrToString(row.Brand),
-			Color:          ptrToString(row.Color),
-			Size:           ptrToString(row.Size),
-			Materials:      unmarshalMaterials(row.Materials),
-			WashingDetails: ptrToString(row.WashingDetails),
-			SourceURL:      ptrToString(row.SourceUrl),
-			WearCount:      int(row.WearCount),
-			WearsSinceWash: int(row.WearsSinceWash),
+			ID:               row.ID,
+			Name:             row.Name,
+			Description:      ptrToString(row.Description),
+			Category:         row.Category,
+			AccessoryType:    ptrToString(row.AccessoryType),
+			Brand:            ptrToString(row.Brand),
+			Color:            ptrToString(row.Color),
+			Size:             ptrToString(row.Size),
+			Materials:        unmarshalMaterials(row.Materials),
+			WashingDetails:   ptrToString(row.WashingDetails),
+			SourceURL:        ptrToString(row.SourceUrl),
+			WearCount:        int(row.WearCount),
+			WearsSinceWash:   int(row.WearsSinceWash),
 			LaundryThreshold: intFromInt32Ptr(row.LaundryThreshold),
 			OutdoorLayer:     row.OutdoorLayer,
 			Favourite:        row.Favourite,
 			Seasons:          service.NormalizeSeasons(row.Seasons),
-			Image:          exportImage(ptrToString(row.ImageUrl)),
-			CreatedAt:      timeFromTimestamptz(row.CreatedAt),
-			UpdatedAt:      timeFromTimestamptz(row.UpdatedAt),
+			IsDraft:          row.IsDraft,
+			Image:            exportImage(ptrToString(row.ImageUrl)),
+			CreatedAt:        timeFromTimestamptz(row.CreatedAt),
+			UpdatedAt:        timeFromTimestamptz(row.UpdatedAt),
 		}
 		if row.PriceMinor != nil && row.Currency != nil {
 			item.Price = &service.ExportMoney{Minor: *row.PriceMinor, Currency: *row.Currency}
@@ -115,6 +117,22 @@ func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, erro
 			item.ArchivedAt = &archived
 		}
 		items[i] = item
+	}
+
+	photos, err := q.ExportItemPhotos(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export item photos: %w", err)
+	}
+	index := make(map[uuid.UUID]int, len(items))
+	for i, item := range items {
+		index[item.ID] = i
+	}
+	for _, p := range photos {
+		if i, ok := index[p.ItemID]; ok {
+			img := exportImage(p.ImageUrl)
+			img.ID = p.ID
+			items[i].Photos = append(items[i].Photos, *img)
+		}
 	}
 	return items, nil
 }
@@ -142,7 +160,24 @@ func exportOutfits(ctx context.Context, q *db.Queries) ([]service.ExportOutfit, 
 			Favourite:   row.Favourite,
 			Seasons:     service.NormalizeSeasons(row.Seasons),
 			ItemIDs:     row.ItemIds,
+			IsDraft:     row.IsDraft,
 			CreatedAt:   timeFromTimestamptz(row.CreatedAt),
+		}
+	}
+
+	photos, err := q.ExportOutfitPhotos(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export outfit photos: %w", err)
+	}
+	index := make(map[uuid.UUID]int, len(outfits))
+	for i, o := range outfits {
+		index[o.ID] = i
+	}
+	for _, p := range photos {
+		if i, ok := index[p.OutfitID]; ok {
+			img := exportImage(p.ImageUrl)
+			img.ID = p.ID
+			outfits[i].Photos = append(outfits[i].Photos, *img)
 		}
 	}
 	return outfits, nil
@@ -173,7 +208,7 @@ func exportCalendar(ctx context.Context, q *db.Queries) ([]service.ExportCalenda
 	}
 	days := make([]service.ExportCalendarDay, len(rows))
 	for i, row := range rows {
-		days[i] = service.ExportCalendarDay{Date: row.WornOn.Time.Format(time.DateOnly), OutfitID: row.OutfitID, Status: row.Status}
+		days[i] = service.ExportCalendarDay{Date: row.WornOn.Time.Format(time.DateOnly), OutfitID: row.OutfitID, Status: row.Status, Photo: exportImage(ptrToString(row.PhotoUrl))}
 		if len(row.ItemIds) > 0 {
 			days[i].ItemIDs = row.ItemIds
 		}

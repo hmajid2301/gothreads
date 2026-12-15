@@ -34,6 +34,10 @@ type AccountExporter interface {
 	Export(ctx context.Context) (service.Export, error)
 }
 
+type ExportImages interface {
+	GetImage(ctx context.Context, key string) ([]byte, string, error)
+}
+
 type AccountDeleter interface {
 	Delete(ctx context.Context, confirm string) (uuid.UUID, error)
 }
@@ -59,6 +63,7 @@ type SettingsHandler struct {
 	logger   *slog.Logger
 	settings SettingsService
 	exporter AccountExporter
+	images   ExportImages
 	deleter  AccountDeleter
 	sessions SessionEnder
 	validate *validator.Validate
@@ -68,6 +73,7 @@ type NewSettingsHandlerInput struct {
 	Logger   *slog.Logger
 	Settings SettingsService
 	Exporter AccountExporter
+	Images   ExportImages
 	Deleter  AccountDeleter
 	Sessions SessionEnder
 }
@@ -77,6 +83,7 @@ func NewSettingsHandler(input NewSettingsHandlerInput) *SettingsHandler {
 		logger:   input.Logger,
 		settings: input.Settings,
 		exporter: input.Exporter,
+		images:   input.Images,
 		deleter:  input.Deleter,
 		sessions: input.Sessions,
 		validate: validator.New(),
@@ -126,17 +133,12 @@ func (h *SettingsHandler) Export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := json.MarshalIndent(export, "", "  ")
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to encode account export", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="gothreads-export-%s.json"`, export.ExportedAt.Format(time.DateOnly)))
-	_, _ = w.Write(body)
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="gothreads-export-%s.zip"`, export.ExportedAt.Format(time.DateOnly)))
+	if err := service.WriteExportZip(ctx, w, service.WriteExportZipInput{Export: export, Images: h.images, Logger: h.logger}); err != nil {
+		h.logger.ErrorContext(ctx, "failed to write account export zip", slog.Any("error", err))
+	}
 }
 
 func (h *SettingsHandler) ShowSettings(w http.ResponseWriter, r *http.Request) {

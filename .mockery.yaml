@@ -25,6 +25,7 @@ packages:
       ShareStore:
       SettingsStore:
       ExportStore:
+      ExportImageReader:
       AccountStore:
       ObjectPurger:
       Geocoder:
@@ -41,6 +42,7 @@ packages:
       ItemService:
       OutfitService:
       BuilderPrefs:
+      ExportImages:
       BuilderImporter:
       BuilderUploader:
       WearService:

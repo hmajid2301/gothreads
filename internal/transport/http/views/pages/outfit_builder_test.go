@@ -502,6 +502,16 @@ func TestUnitOutfitBuilderFinishWithAI(t *testing.T) {
 	}
 }
 
+func TestUnitOutfitBuilderNoRowOpenByDefault(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}))
+
+	assert.Contains(t, html, "open: null,")
+	assert.NotContains(t, html, "open: &#39;&#39;,")
+	assert.NotContains(t, html, "this.open = &#39;&#39;")
+}
+
 func TestUnitOutfitAISuggestAppliedMarksAdditions(t *testing.T) {
 	t.Parallel()
 

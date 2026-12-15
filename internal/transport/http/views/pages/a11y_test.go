@@ -37,7 +37,7 @@ func TestUnitFormControlsHaveAccessibleNames(t *testing.T) {
 		},
 		{
 			name:      "edit item",
-			component: pages.EditItem(item, false, nil),
+			component: pages.EditItem(pages.EditItemInput{Item: item}),
 			want: []string{
 				`for="name"`, `for="description"`, `id="description"`, `for="category"`, `id="category"`,
 				`for="brand"`, `for="color"`, `for="size"`, `for="price"`, `for="source_url"`,

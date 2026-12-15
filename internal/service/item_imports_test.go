@@ -382,6 +382,12 @@ func TestUnitQueueImports(t *testing.T) {
 			wantURLs: []string{"https://a.example/1"},
 		},
 		{
+			name:     "saved outfit accepted",
+			links:    []string{"https://a.example/1"},
+			outfitID: &outfitID,
+			wantURLs: []string{"https://a.example/1"},
+		},
+		{
 			name:          "outfit not owned",
 			links:         []string{"https://a.example/1"},
 			outfitID:      &outfitID,
@@ -403,7 +409,7 @@ func TestUnitQueueImports(t *testing.T) {
 			userID := uuid.Must(uuid.NewV7())
 			deps := newImportDeps(t)
 			if tt.outfitID != nil {
-				deps.outfits.EXPECT().DraftOutfitExists(mock.Anything, *tt.outfitID).Return(!tt.outfitMissing, nil).Once()
+				deps.outfits.EXPECT().OutfitExists(mock.Anything, *tt.outfitID).Return(!tt.outfitMissing, nil).Once()
 			}
 
 			wantOutfit := ""

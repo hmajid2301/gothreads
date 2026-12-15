@@ -72,17 +72,17 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 		},
 		{
 			name: "edit form prefills care and acquired",
-			page: pages.EditItem(service.Item{ID: itemID, Name: "Tee", WashingDetails: "Hand wash only", AcquiredOn: &acquired}, false, nil),
+			page: pages.EditItem(pages.EditItemInput{Item: service.Item{ID: itemID, Name: "Tee", WashingDetails: "Hand wash only", AcquiredOn: &acquired}}),
 			want: []string{`name="acquired_on"`, `value="2024-03-15"`, `name="washing_details"`, "Hand wash only"},
 		},
 		{
 			name:    "edit form follows the outdoor rule",
-			page:    pages.EditItem(service.Item{ID: itemID, Name: "Scarf", Category: "Accessories", AccessoryType: "Scarf"}, false, nil),
+			page:    pages.EditItem(pages.EditItemInput{Item: service.Item{ID: itemID, Name: "Scarf", Category: "Accessories", AccessoryType: "Scarf"}}),
 			want:    []string{`name="outdoor_layer"`, "Outdoor layer — taken off indoors", `outdoorMode: &#39;default&#39;`, `outdoor: true`, `x-model="accessoryType"`, "Reset to default"},
 		},
 		{
 			name: "edit form shows an override",
-			page: pages.EditItem(service.Item{ID: itemID, Name: "Parka", Category: "Outerwear", OutdoorLayer: &outdoor}, false, nil),
+			page: pages.EditItem(pages.EditItemInput{Item: service.Item{ID: itemID, Name: "Parka", Category: "Outerwear", OutdoorLayer: &outdoor}}),
 			want: []string{`outdoorMode: &#39;override&#39;`, `outdoor: true`},
 		},
 		{

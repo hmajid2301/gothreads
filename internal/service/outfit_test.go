@@ -551,7 +551,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 			return slices.Equal(in.Tags, []string{"casual"}) && len(in.Items) == 1 && in.Items[0].ID == itemID.String() && in.Items[0].Color == "Blue" && in.Weather == ""
 		})).Return(want, nil)
 
-		got, err := svc.SuggestOutfit(ctx, []string{"casual"})
+		got, err := svc.SuggestOutfit(ctx, service.SuggestOutfitRequest{Tags: []string{"casual"}})
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
@@ -569,7 +569,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 			return len(in.Items) == 2 && in.Items[0].OutdoorLayer && !in.Items[1].OutdoorLayer
 		})).Return(ai.OutfitSuggestion{}, nil)
 
-		_, err := svc.SuggestOutfit(t.Context(), nil)
+		_, err := svc.SuggestOutfit(t.Context(), service.SuggestOutfitRequest{})
 		require.NoError(t, err)
 	})
 
@@ -588,7 +588,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 			return slices.Equal(in.Tags, []string{"formal", "evening"}) && in.Items[0].Color == ""
 		})).Return(ai.OutfitSuggestion{}, nil)
 
-		_, err := svc.SuggestOutfit(ctx, []string{"formal", "evening"})
+		_, err := svc.SuggestOutfit(ctx, service.SuggestOutfitRequest{Tags: []string{"formal", "evening"}})
 
 		require.NoError(t, err)
 	})
@@ -601,7 +601,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 
 		itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item(nil), errors.New("db error"))
 
-		_, err := svc.SuggestOutfit(ctx, []string{"casual"})
+		_, err := svc.SuggestOutfit(ctx, service.SuggestOutfitRequest{Tags: []string{"casual"}})
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "list items for suggestion")
@@ -619,7 +619,7 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 
 		suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{}, errors.New("ai error"))
 
-		_, err := svc.SuggestOutfit(ctx, []string{"casual"})
+		_, err := svc.SuggestOutfit(ctx, service.SuggestOutfitRequest{Tags: []string{"casual"}})
 
 		require.Error(t, err)
 		assert.Equal(t, "ai error", err.Error())
@@ -637,11 +637,85 @@ func TestOutfitService_SuggestOutfit(t *testing.T) {
 			return len(in.Items) == 0
 		})).Return(ai.OutfitSuggestion{Items: []ai.SuggestedItem{}}, nil)
 
-		got, err := svc.SuggestOutfit(ctx, []string{"casual"})
+		got, err := svc.SuggestOutfit(ctx, service.SuggestOutfitRequest{Tags: []string{"casual"}})
 
 		require.NoError(t, err)
 		assert.Empty(t, got.Items)
 	})
+}
+
+func TestUnitSuggestOutfitKeep(t *testing.T) {
+	t.Parallel()
+
+	a := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops", ImageURL: "/a.jpg"}
+	b := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chinos", Category: "Bottoms"}
+	c := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Loafers", Category: "Shoes"}
+	unknown := uuid.Must(uuid.NewV7())
+
+	suggested := func(it service.Item, reason string) ai.SuggestedItem {
+		return ai.SuggestedItem{ID: it.ID.String(), Name: it.Name, Category: it.Category, ImageURL: it.ImageURL, Reason: reason}
+	}
+
+	tests := []struct {
+		name      string
+		keepIDs   []uuid.UUID
+		found     []service.Item
+		aiItems   []ai.SuggestedItem
+		checkIn   func(in ai.SuggestOutfitInput) bool
+		wantItems []ai.SuggestedItem
+	}{
+		{
+			name:      "kept items are prepended and deduped",
+			keepIDs:   []uuid.UUID{a.ID, b.ID},
+			found:     []service.Item{a, b},
+			aiItems:   []ai.SuggestedItem{suggested(b, "again"), suggested(c, "Polishes it off")},
+			wantItems: []ai.SuggestedItem{suggested(a, ""), suggested(b, ""), suggested(c, "Polishes it off")},
+		},
+		{
+			name:      "nothing new",
+			keepIDs:   []uuid.UUID{a.ID, b.ID, c.ID},
+			found:     []service.Item{a, b, c},
+			wantItems: []ai.SuggestedItem{suggested(a, ""), suggested(b, ""), suggested(c, "")},
+		},
+		{
+			name:    "unknown kept id dropped",
+			keepIDs: []uuid.UUID{a.ID, unknown},
+			found:   []service.Item{a},
+			checkIn: func(in ai.SuggestOutfitInput) bool {
+				return len(in.Keep) == 1 && in.Keep[0].ID == a.ID.String()
+			},
+			wantItems: []ai.SuggestedItem{suggested(a, "")},
+		},
+		{
+			name:    "kept items excluded from wardrobe list",
+			keepIDs: []uuid.UUID{a.ID, b.ID},
+			found:   []service.Item{a, b},
+			checkIn: func(in ai.SuggestOutfitInput) bool {
+				return len(in.Items) == 1 && in.Items[0].ID == c.ID.String() && in.Category == "Shoes"
+			},
+			aiItems:   []ai.SuggestedItem{suggested(c, "Finishes it")},
+			wantItems: []ai.SuggestedItem{suggested(a, ""), suggested(b, ""), suggested(c, "Finishes it")},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, _, itemLister, suggester, _ := newTestOutfitService(t)
+			itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{a, b, c}, nil)
+			itemLister.EXPECT().ListItemsByID(mock.Anything, tt.keepIDs).Return(tt.found, nil)
+			suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
+				return tt.checkIn == nil || tt.checkIn(in)
+			})).Return(ai.OutfitSuggestion{Name: "Fit", Items: tt.aiItems}, nil)
+
+			got, err := svc.SuggestOutfit(t.Context(), service.SuggestOutfitRequest{KeepItemIDs: tt.keepIDs, Category: "Shoes"})
+
+			require.NoError(t, err)
+			assert.Equal(t, "Fit", got.Name)
+			assert.Equal(t, tt.wantItems, got.Items)
+		})
+	}
 }
 
 func TestOutfitService_SuggestOutfitWeather(t *testing.T) {
@@ -676,7 +750,7 @@ func TestOutfitService_SuggestOutfitWeather(t *testing.T) {
 				return in.Weather == tt.wantWeather
 			})).Return(ai.OutfitSuggestion{}, nil)
 
-			_, err := svc.SuggestOutfit(t.Context(), []string{"casual"})
+			_, err := svc.SuggestOutfit(t.Context(), service.SuggestOutfitRequest{Tags: []string{"casual"}})
 			require.NoError(t, err)
 		})
 	}

@@ -205,7 +205,7 @@ func mainLogic() error {
 
 	httpHandlers := httptransport.Handlers{
 		Auth: authHandler,
-		Item: handlers.NewItemHandler(logger, itemService),
+		Item: handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService),
 		Wardrobe: handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
 			Logger:   logger,
 			Service:  itemService,

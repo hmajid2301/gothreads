@@ -13,7 +13,7 @@ import (
 	"gothreads/internal/store/db"
 )
 
-func TestIntegrationAppendItemRechecksDraft(t *testing.T) {
+func TestIntegrationAppendItemAfterPublish(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
 		name       string
@@ -37,7 +37,7 @@ func TestIntegrationAppendItemRechecksDraft(t *testing.T) {
 			input := service.CreateOutfitInput{Name: "Weekend", ItemIDs: []uuid.UUID{selected.ID}}
 			draft, err := outfits.CreateDraft(ctx, owner, input)
 			require.NoError(t, err)
-			exists, err := appender.DraftOutfitExists(ctx, draft.ID)
+			exists, err := appender.OutfitExists(ctx, draft.ID)
 			require.NoError(t, err)
 			require.True(t, exists)
 			if tt.concurrent {
@@ -58,20 +58,57 @@ func TestIntegrationAppendItemRechecksDraft(t *testing.T) {
 				}
 				err = appender.AddItemToOutfit(ctx, draft.ID, imported.ID)
 			}
-			if tt.publish {
-				require.ErrorIs(t, err, service.ErrOutfitNotFound)
-			} else {
-				require.NoError(t, err)
-			}
+			require.NoError(t, err)
 			items, err := queries.GetOutfitItems(ctx, draft.ID)
 			require.NoError(t, err)
-			if tt.publish {
-				require.Len(t, items, 1)
-			} else {
-				require.Len(t, items, 2)
-				require.Equal(t, imported.ID, items[1].ID)
-			}
+			require.Len(t, items, 2)
 			require.Equal(t, selected.ID, items[0].ID)
+			require.Equal(t, imported.ID, items[1].ID)
+		})
+	}
+}
+
+func TestIntegrationAddItemToSavedOutfit(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name      string
+		keepAdded bool
+		wantItems int
+	}{
+		{name: "save keeping the added item", keepAdded: true, wantItems: 2},
+		{name: "save after removing the added item", wantItems: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			env := setupWearStore(t)
+			owner := createUser(t, env.pool)
+			ctx := authContext(t.Context(), owner)
+			queries := db.New(env.pool)
+			outfits := newOutfitService(env.pool)
+			appender := store.NewOutfitItemAppender(queries)
+			original := createItem(t, ctx, env.items, owner)
+			imported := createItem(t, ctx, env.items, owner)
+			saved := createOutfitWith(t, ctx, queries, owner, "Saved", original.ID)
+			require.False(t, saved.IsDraft)
+
+			exists, err := appender.OutfitExists(ctx, saved.ID)
+			require.NoError(t, err)
+			require.True(t, exists)
+			require.NoError(t, appender.AddItemToOutfit(ctx, saved.ID, imported.ID))
+			items, err := queries.GetOutfitItems(ctx, saved.ID)
+			require.NoError(t, err)
+			require.Len(t, items, 2)
+			require.Equal(t, imported.ID, items[1].ID)
+
+			itemIDs := []uuid.UUID{original.ID}
+			if tt.keepAdded {
+				itemIDs = append(itemIDs, imported.ID)
+			}
+			_, err = outfits.UpdateOutfit(ctx, saved.ID, service.CreateOutfitInput{Name: "Saved", ItemIDs: itemIDs})
+			require.NoError(t, err)
+			items, err = queries.GetOutfitItems(ctx, saved.ID)
+			require.NoError(t, err)
+			require.Len(t, items, tt.wantItems)
+			require.Equal(t, original.ID, items[0].ID)
 		})
 	}
 }

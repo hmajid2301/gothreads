@@ -119,10 +119,10 @@ func TestUnitDraftItemPages(t *testing.T) {
 			},
 			item: draft, want: []string{">Draft<"},
 		},
-		{name: "edit draft banner", page: func(i service.Item) templ.Component { return pages.EditItem(i, false, nil) }, item: draft, want: []string{
+		{name: "edit draft banner", page: func(i service.Item) templ.Component { return pages.EditItem(pages.EditItemInput{Item: i}) }, item: draft, want: []string{
 			"This item was imported and hasn't been checked yet", "Mark as done", `hx-post="/items/` + id.String() + `/publish"`,
 		}},
-		{name: "edit done has no banner", page: func(i service.Item) templ.Component { return pages.EditItem(i, false, nil) }, item: done, missing: []string{"Mark as done", "been checked yet"}},
+		{name: "edit done has no banner", page: func(i service.Item) templ.Component { return pages.EditItem(pages.EditItemInput{Item: i}) }, item: done, missing: []string{"Mark as done", "been checked yet"}},
 	}
 
 	for _, tt := range tests {

@@ -43,6 +43,7 @@ packages:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:
+      OutfitGetter:
       OutfitService:
       BuilderPrefs:
       ExportImages:

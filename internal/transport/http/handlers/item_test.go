@@ -470,6 +470,139 @@ func TestUpdateItem(t *testing.T) {
 		assert.Contains(t, w.Body.String(), "toast-container")
 		assert.Equal(t, fmt.Sprintf("/items/%s", itemID.String()), w.Header().Get("HX-Redirect"))
 	})
+
+	t.Run("return to outfit", func(t *testing.T) {
+		t.Parallel()
+
+		outfitPath := fmt.Sprintf("/outfits/%s/edit", uuid.Must(uuid.NewV7()))
+		returnTests := []struct {
+			name         string
+			contentType  string
+			body         string
+			wantRedirect string
+			wantToast    string
+		}{
+			{
+				name:         "valid form return_to",
+				contentType:  "application/x-www-form-urlencoded",
+				body:         url.Values{"name": {"Tee"}, "category": {"Tops"}, "return_to": {outfitPath}}.Encode(),
+				wantRedirect: outfitPath,
+				wantToast:    "Item saved · back to your outfit",
+			},
+			{
+				name:         "valid json return_to",
+				contentType:  "application/json",
+				body:         fmt.Sprintf(`{"name":"Tee","category":"Tops","return_to":%q}`, outfitPath),
+				wantRedirect: outfitPath,
+				wantToast:    "Item saved · back to your outfit",
+			},
+			{
+				name:         "external return_to falls back to item",
+				contentType:  "application/x-www-form-urlencoded",
+				body:         url.Values{"name": {"Tee"}, "category": {"Tops"}, "return_to": {"https://evil.example"}}.Encode(),
+				wantRedirect: fmt.Sprintf("/items/%s", itemID),
+				wantToast:    "Item updated",
+			},
+			{
+				name:         "traversal return_to falls back to item",
+				contentType:  "application/x-www-form-urlencoded",
+				body:         url.Values{"name": {"Tee"}, "category": {"Tops"}, "return_to": {outfitPath + "/../../admin"}}.Encode(),
+				wantRedirect: fmt.Sprintf("/items/%s", itemID),
+				wantToast:    "Item updated",
+			},
+		}
+
+		for _, tt := range returnTests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				handler, svc := setupMockTest(t)
+				svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).
+					Return(service.Item{ID: itemID, Name: "Tee", Category: "Tops"}, nil)
+
+				req := authedRequest(t, http.MethodPut, "/items/{id}", strings.NewReader(tt.body), userID)
+				req.Header.Set("Content-Type", tt.contentType)
+				req.Header.Set("HX-Request", "true")
+				req.SetPathValue("id", itemID.String())
+				w := httptest.NewRecorder()
+
+				handler.UpdateItem(w, req)
+
+				assert.Equal(t, http.StatusOK, w.Code)
+				assert.Equal(t, tt.wantRedirect, w.Header().Get("HX-Redirect"))
+				assert.Contains(t, w.Body.String(), tt.wantToast)
+			})
+		}
+	})
+}
+
+func TestUnitEditItemReturnTo(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+	outfitPath := fmt.Sprintf("/outfits/%s/edit", outfitID)
+
+	tests := []struct {
+		name        string
+		returnTo    string
+		setupOutfit func(*mocks.MockOutfitGetter)
+		want        []string
+		missing     []string
+	}{
+		{
+			name:     "valid return_to shows outfit name",
+			returnTo: outfitPath,
+			setupOutfit: func(o *mocks.MockOutfitGetter) {
+				o.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Saturday Market Run"}, nil)
+			},
+			want: []string{"↩ Editing for outfit", "Saturday Market Run", fmt.Sprintf(`name="return_to" value="%s"`, outfitPath), "Save &amp; back to outfit"},
+		},
+		{
+			name:     "outfit lookup failure still offers the way back",
+			returnTo: outfitPath,
+			setupOutfit: func(o *mocks.MockOutfitGetter) {
+				o.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{}, service.ErrOutfitNotFound)
+			},
+			want:    []string{"Back to outfit", fmt.Sprintf(`name="return_to" value="%s"`, outfitPath), "Save &amp; back to outfit"},
+			missing: []string{"Editing for outfit"},
+		},
+		{
+			name:        "invalid return_to is ignored",
+			returnTo:    "https://evil.example",
+			setupOutfit: func(*mocks.MockOutfitGetter) {},
+			want:        []string{"Update Item"},
+			missing:     []string{"Editing for outfit", "Back to outfit", `name="return_to"`, "evil.example"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			outfits := mocks.NewMockOutfitGetter(t)
+			handler.WithOutfits(outfits)
+			svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Veja V-10", Category: "Shoes"}, nil)
+			svc.EXPECT().ListMaterialSuggestions(mock.Anything).Return(nil, nil)
+			tt.setupOutfit(outfits)
+
+			req := authedRequest(t, http.MethodGet, "/items/{id}/edit", nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", itemID.String())
+			req.URL.RawQuery = url.Values{"return_to": {tt.returnTo}}.Encode()
+			w := httptest.NewRecorder()
+
+			handler.EditItem(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
 }
 
 func TestUnitUpdateItem_CareAndAcquired(t *testing.T) {

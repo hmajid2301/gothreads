@@ -261,6 +261,67 @@ func TestUnitSuggestOutfit_PromptTags(t *testing.T) {
 	}
 }
 
+func TestUnitSuggestOutfit_PromptKeep(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		input   SuggestOutfitInput
+		want    []string
+		notWant []string
+	}{
+		{
+			name:  "lists kept items and asks only for what is missing",
+			input: SuggestOutfitInput{Keep: []ItemSummary{{ID: "k1", Name: "Oxford Shirt", Category: "Tops", Color: "Blue"}}},
+			want: []string{
+				"ALREADY IN THE OUTFIT (keep these, do not repeat them):\\n- ID k1: Oxford Shirt (Tops",
+				"Only add what is missing",
+				"MUST include at least one Top, one Bottom, one pair of Shoes",
+				"kept items count toward this",
+			},
+		},
+		{
+			name:  "scopes to one category",
+			input: SuggestOutfitInput{Category: "Shoes"},
+			want:  []string{`Add exactly one item from category \"Shoes\"`},
+		},
+		{
+			name:  "scopes to an outdoor layer",
+			input: SuggestOutfitInput{Category: OutdoorCategory},
+			want:  []string{"Add exactly one item marked [outdoor layer]"},
+		},
+		{
+			name:    "no keep and no category leaves the prompt unchanged",
+			input:   SuggestOutfitInput{},
+			want:    []string{"Pick 3-5 items total"},
+			notWant: []string{"ALREADY IN THE OUTFIT", "Only add what is missing", "Add exactly one item", "kept items count"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var prompt string
+			aiClient, _ := newTestAIClient(t, func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				prompt = string(body)
+				encodeChatResponse(t, w, `{"items":[]}`)
+			})
+
+			_, err := aiClient.SuggestOutfit(t.Context(), tt.input)
+			require.NoError(t, err)
+			for _, s := range tt.want {
+				assert.Contains(t, prompt, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, prompt, s)
+			}
+		})
+	}
+}
+
 func TestSuggestOutfit_CodeFencedResponse(t *testing.T) {
 	t.Parallel()
 

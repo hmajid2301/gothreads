@@ -523,8 +523,8 @@ func (_c *MockOutfitService_EnqueueRateOutfit_Call) RunAndReturn(run func(ctx co
 }
 
 // EnqueueSuggestOutfit provides a mock function for the type MockOutfitService
-func (_mock *MockOutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, tags []string) (uuid.UUID, error) {
-	ret := _mock.Called(ctx, userID, tags)
+func (_mock *MockOutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, req service.SuggestOutfitRequest) (uuid.UUID, error) {
+	ret := _mock.Called(ctx, userID, req)
 
 	if len(ret) == 0 {
 		panic("no return value specified for EnqueueSuggestOutfit")
@@ -532,18 +532,18 @@ func (_mock *MockOutfitService) EnqueueSuggestOutfit(ctx context.Context, userID
 
 	var r0 uuid.UUID
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string) (uuid.UUID, error)); ok {
-		return returnFunc(ctx, userID, tags)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.SuggestOutfitRequest) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, userID, req)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string) uuid.UUID); ok {
-		r0 = returnFunc(ctx, userID, tags)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.SuggestOutfitRequest) uuid.UUID); ok {
+		r0 = returnFunc(ctx, userID, req)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(uuid.UUID)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []string) error); ok {
-		r1 = returnFunc(ctx, userID, tags)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, service.SuggestOutfitRequest) error); ok {
+		r1 = returnFunc(ctx, userID, req)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -558,12 +558,12 @@ type MockOutfitService_EnqueueSuggestOutfit_Call struct {
 // EnqueueSuggestOutfit is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID uuid.UUID
-//   - tags []string
-func (_e *MockOutfitService_Expecter) EnqueueSuggestOutfit(ctx any, userID any, tags any) *MockOutfitService_EnqueueSuggestOutfit_Call {
-	return &MockOutfitService_EnqueueSuggestOutfit_Call{Call: _e.mock.On("EnqueueSuggestOutfit", ctx, userID, tags)}
+//   - req service.SuggestOutfitRequest
+func (_e *MockOutfitService_Expecter) EnqueueSuggestOutfit(ctx any, userID any, req any) *MockOutfitService_EnqueueSuggestOutfit_Call {
+	return &MockOutfitService_EnqueueSuggestOutfit_Call{Call: _e.mock.On("EnqueueSuggestOutfit", ctx, userID, req)}
 }
 
-func (_c *MockOutfitService_EnqueueSuggestOutfit_Call) Run(run func(ctx context.Context, userID uuid.UUID, tags []string)) *MockOutfitService_EnqueueSuggestOutfit_Call {
+func (_c *MockOutfitService_EnqueueSuggestOutfit_Call) Run(run func(ctx context.Context, userID uuid.UUID, req service.SuggestOutfitRequest)) *MockOutfitService_EnqueueSuggestOutfit_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -573,9 +573,9 @@ func (_c *MockOutfitService_EnqueueSuggestOutfit_Call) Run(run func(ctx context.
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 []string
+		var arg2 service.SuggestOutfitRequest
 		if args[2] != nil {
-			arg2 = args[2].([]string)
+			arg2 = args[2].(service.SuggestOutfitRequest)
 		}
 		run(
 			arg0,
@@ -591,7 +591,7 @@ func (_c *MockOutfitService_EnqueueSuggestOutfit_Call) Return(uUID uuid.UUID, er
 	return _c
 }
 
-func (_c *MockOutfitService_EnqueueSuggestOutfit_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, tags []string) (uuid.UUID, error)) *MockOutfitService_EnqueueSuggestOutfit_Call {
+func (_c *MockOutfitService_EnqueueSuggestOutfit_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, req service.SuggestOutfitRequest) (uuid.UUID, error)) *MockOutfitService_EnqueueSuggestOutfit_Call {
 	_c.Call.Return(run)
 	return _c
 }

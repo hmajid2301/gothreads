@@ -1,8 +1,11 @@
 package pages_test
 
 import (
+	"fmt"
+	"regexp"
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 
 	"gothreads/internal/service"
@@ -35,7 +38,7 @@ func TestUnitMaterialsFieldFitsPhones(t *testing.T) {
 func TestUnitEditItemActionsWrap(t *testing.T) {
 	t.Parallel()
 
-	html := render(t, pages.EditItem(service.Item{Name: "Tee", Category: "Tops"}, false, nil))
+	html := render(t, pages.EditItem(pages.EditItemInput{Item: service.Item{Name: "Tee", Category: "Tops"}}))
 	assert.Contains(t, html, `<div class="mt-6 flex flex-wrap gap-3">`)
 	assert.Regexp(t, `<div class="col-span-2 sm:col-span-1"><label for="price"`, html)
 }
@@ -71,7 +74,7 @@ func TestUnitEditItemDraftNotes(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.EditItem(tt.item, false, nil))
+			html := render(t, pages.EditItem(pages.EditItemInput{Item: tt.item}))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -85,7 +88,60 @@ func TestUnitEditItemDraftNotes(t *testing.T) {
 func TestUnitEditItemAIBadgeUsesInkOnPastel(t *testing.T) {
 	t.Parallel()
 
-	html := render(t, pages.EditItem(service.Item{Name: "Tee"}, true, nil))
+	html := render(t, pages.EditItem(pages.EditItemInput{Item: service.Item{Name: "Tee"}, AISource: true}))
 	assert.Contains(t, html, "bg-accent text-ink")
 	assert.NotContains(t, html, "text-accent")
+}
+
+func TestUnitEditItemReturnTo(t *testing.T) {
+	t.Parallel()
+
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Veja V-10", Category: "Shoes"}
+	returnTo := fmt.Sprintf("/outfits/%s/edit", uuid.Must(uuid.NewV7()))
+	backLink := regexp.MustCompile(fmt.Sprintf(`<a href="%s"[^>]*>Back to outfit</a>`, regexp.QuoteMeta(returnTo)))
+	returnMarkers := []string{"↩ Editing for outfit", `name="return_to"`, "Back to outfit", "Save &amp; back to outfit"}
+
+	tests := []struct {
+		name     string
+		input    pages.EditItemInput
+		want     []string
+		missing  []string
+		wantBack bool
+	}{
+		{
+			name:     "with return_to and outfit name",
+			input:    pages.EditItemInput{Item: item, ReturnTo: returnTo, ReturnLabel: "Saturday Market Run"},
+			want:     []string{"↩ Editing for outfit", "Saturday Market Run", fmt.Sprintf(`<input type="hidden" name="return_to" value="%s">`, returnTo), "Save &amp; back to outfit", "bg-secondary text-ink"},
+			missing:  []string{"Update Item"},
+			wantBack: true,
+		},
+		{
+			name:     "with return_to but no outfit name",
+			input:    pages.EditItemInput{Item: item, ReturnTo: returnTo},
+			want:     []string{fmt.Sprintf(`<input type="hidden" name="return_to" value="%s">`, returnTo), "Save &amp; back to outfit"},
+			missing:  []string{"Editing for outfit", "Update Item"},
+			wantBack: true,
+		},
+		{
+			name:    "without return_to",
+			input:   pages.EditItemInput{Item: item},
+			want:    []string{"Update Item"},
+			missing: returnMarkers,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.EditItem(tt.input))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+			assert.Equal(t, tt.wantBack, backLink.MatchString(html))
+		})
+	}
 }

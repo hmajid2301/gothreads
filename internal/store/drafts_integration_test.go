@@ -148,15 +148,15 @@ func TestIntegrationDrafts(t *testing.T) {
 			require.Len(t, items, 2)
 			assert.Equal(t, second.ID, items[1].ID)
 		}},
-		{name: "finished outfit is not a draft", check: func(t *testing.T) {
+		{name: "finished and draft outfits both exist", check: func(t *testing.T) {
 			finished := createOutfitWith(t, ctx, queries, userID, "Finished")
 			draft, err := outfits.CreateDraft(ctx, userID, service.CreateOutfitInput{})
 			require.NoError(t, err)
 
-			exists, err := appender.DraftOutfitExists(ctx, finished.ID)
+			exists, err := appender.OutfitExists(ctx, finished.ID)
 			require.NoError(t, err)
-			assert.False(t, exists)
-			exists, err = appender.DraftOutfitExists(ctx, draft.ID)
+			assert.True(t, exists)
+			exists, err = appender.OutfitExists(ctx, draft.ID)
 			require.NoError(t, err)
 			assert.True(t, exists)
 		}},
@@ -167,10 +167,10 @@ func TestIntegrationDrafts(t *testing.T) {
 			require.NoError(t, err)
 			mine := createItem(t, ctx, env.items, userID)
 
-			exists, err := appender.DraftOutfitExists(ctx, outfit.ID)
+			exists, err := appender.OutfitExists(ctx, outfit.ID)
 			require.NoError(t, err)
 			assert.False(t, exists)
-			exists, err = appender.DraftOutfitExists(ownerCtx, outfit.ID)
+			exists, err = appender.OutfitExists(ownerCtx, outfit.ID)
 			require.NoError(t, err)
 			assert.True(t, exists)
 

@@ -678,37 +678,70 @@ func TestSuggestOutfit(t *testing.T) {
 	t.Parallel()
 
 	jobID := uuid.Must(uuid.NewV7())
+	keepA := uuid.Must(uuid.NewV7())
+	keepB := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
 		name       string
-		tags       []string
+		form       url.Values
 		setupMock  func(*mocks.MockOutfitService)
 		wantStatus int
-		wantToast  bool
+		wantToast  string
 	}{
 		{
 			name: "sends every tag",
-			tags: []string{"work", "rainy"},
+			form: url.Values{"tags": {"work", "rainy"}},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, []string{"work", "rainy"}).Return(jobID, nil)
+				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{Tags: []string{"work", "rainy"}}).Return(jobID, nil)
 			},
 			wantStatus: http.StatusNoContent,
 		},
 		{
 			name: "enqueue error",
-			tags: []string{"casual"},
+			form: url.Values{"tags": {"casual"}},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, []string{"casual"}).Return(uuid.Nil, assert.AnError)
+				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{Tags: []string{"casual"}}).Return(uuid.Nil, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
-			wantToast:  true,
+			wantToast:  "Failed to start AI suggestion",
 		},
 		{
 			name: "no tags is left to the AI default",
+			form: url.Values{},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, []string(nil)).Return(jobID, nil)
+				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{}).Return(jobID, nil)
 			},
 			wantStatus: http.StatusNoContent,
+		},
+		{
+			name: "keeps picked items and scopes to a category",
+			form: url.Values{"keep_item_ids": {keepA.String(), keepB.String()}, "category": {"Shoes"}},
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{KeepItemIDs: []uuid.UUID{keepA, keepB}, Category: "Shoes"}).Return(jobID, nil)
+			},
+			wantStatus: http.StatusNoContent,
+		},
+		{
+			name: "outdoor layer category",
+			form: url.Values{"category": {"__outdoor"}},
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{Category: "__outdoor"}).Return(jobID, nil)
+			},
+			wantStatus: http.StatusNoContent,
+		},
+		{
+			name:       "unknown category",
+			form:       url.Values{"category": {"Hats"}},
+			setupMock:  func(*mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+			wantToast:  "Unknown category",
+		},
+		{
+			name:       "invalid kept item id",
+			form:       url.Values{"keep_item_ids": {"not-a-uuid"}},
+			setupMock:  func(*mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+			wantToast:  "Invalid request",
 		},
 	}
 
@@ -719,16 +752,16 @@ func TestSuggestOutfit(t *testing.T) {
 			handler, svc := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
-			form := url.Values{"tags": tt.tags}
-			req := authedRequest(t, http.MethodPost, "/outfits/suggest", strings.NewReader(form.Encode()), uuid.Must(uuid.NewV7()))
+			req := authedRequest(t, http.MethodPost, "/outfits/suggest", strings.NewReader(tt.form.Encode()), uuid.Must(uuid.NewV7()))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			w := httptest.NewRecorder()
 
 			handler.SuggestOutfit(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
-			if tt.wantToast {
+			if tt.wantToast != "" {
 				assert.Contains(t, w.Body.String(), "toast-container")
+				assert.Contains(t, w.Body.String(), tt.wantToast)
 				return
 			}
 			assert.Empty(t, w.Body.String())

@@ -30,7 +30,11 @@ func (p *OutfitSuggest) Process(ctx context.Context, raw json.RawMessage) error 
 
 	if err := p.Svc.ProcessSuggestOutfitJob(ctx, service.ProcessSuggestOutfitJobInput{
 		JobID: payload.JobID,
-		Tags:  payload.AllTags(),
+		Request: service.SuggestOutfitRequest{
+			Tags:        payload.AllTags(),
+			KeepItemIDs: payload.KeepItemIDs,
+			Category:    payload.Category,
+		},
 	}); err != nil {
 		if errors.Is(err, service.ErrEmptySuggestion) {
 			return river.JobCancel(err)
@@ -46,8 +50,10 @@ func (d *JobEnqueuer) EnqueueOutfitSuggest(ctx context.Context, input service.En
 	return d.dispatch(ctx, dispatchInput{job: input.Job, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
 		return storequeue.EnqueueInput{
 			Payload: jobpayloads.OutfitSuggestJob{
-				JobID: jobID,
-				Tags:  input.Tags,
+				JobID:       jobID,
+				Tags:        input.Tags,
+				KeepItemIDs: input.KeepItemIDs,
+				Category:    input.Category,
 			},
 			Options: storequeue.EnqueueOptions{
 				Queue:       "ai",

@@ -82,7 +82,7 @@ func (s *ItemService) UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID
 		if s.outfits == nil {
 			return UploadAndAnalyzeManyResult{}, ErrOutfitNotFound
 		}
-		exists, err := s.outfits.DraftOutfitExists(ctx, *input.OutfitID)
+		exists, err := s.outfits.OutfitExists(ctx, *input.OutfitID)
 		if err != nil {
 			return UploadAndAnalyzeManyResult{}, fmt.Errorf("failed to check upload outfit %s: %w", input.OutfitID, err)
 		}

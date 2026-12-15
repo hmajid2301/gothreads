@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/riverqueue/river/rivertype"
 	"github.com/stretchr/testify/require"
 
@@ -86,6 +87,51 @@ func TestIntegrationOutfitSuggest_ProcessEmptySuggestionCancels(t *testing.T) {
 	require.ErrorIs(t, err, service.ErrEmptySuggestion)
 	job := fetchProcessorJob(t, ctx, pool, jobID)
 	require.Equal(t, string(db.JobStatusFailed), job.Status)
+}
+
+func TestIntegrationOutfitSuggest_ProcessKeepsPickedItems(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	queries := db.New(pool)
+	itemUploadStore := appstore.NewItemUploadStore(queries)
+	itemService := service.NewItemService(service.NewItemServiceInput{
+		Logger:       logger,
+		Queries:      queries,
+		Transactions: appstore.NewItemTransactions(pool),
+		Uploads:      itemUploadStore,
+	})
+	outfitService := service.NewOutfitService(logger, queries, itemService, emptyOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
+	processor := &jobprocessors.OutfitSuggest{Svc: outfitService}
+
+	otherID := createProcessorUser(t, pool)
+	otherCtx := identity.SetInContext(t.Context(), identity.User{UserID: otherID, IsAuthenticated: true})
+	foreign, err := itemService.CreateItem(otherCtx, otherID, service.CreateItemInput{Name: "Someone Else's Coat", Category: "Outerwear"})
+	require.NoError(t, err)
+
+	userID := createProcessorUser(t, pool)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+	shirt, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{Name: "Oxford Shirt", Category: "Tops"})
+	require.NoError(t, err)
+	chinos, err := itemService.CreateItem(ctx, userID, service.CreateItemInput{Name: "Chinos", Category: "Bottoms"})
+	require.NoError(t, err)
+
+	jobID := createProcessorJob(t, ctx, queries, userID, service.OutfitSuggestJobKind, "casual")
+	raw := mustJSON(t, jobpayloads.OutfitSuggestJob{JobID: jobID, KeepItemIDs: []uuid.UUID{shirt.ID, foreign.ID, chinos.ID}})
+
+	require.NoError(t, processor.Process(ctx, raw))
+
+	job := fetchProcessorJob(t, ctx, pool, jobID)
+	require.Equal(t, string(db.JobStatusCompleted), job.Status)
+
+	var result ai.OutfitSuggestion
+	require.NoError(t, json.Unmarshal(job.Result, &result))
+	ids := make([]string, len(result.Items))
+	for i, item := range result.Items {
+		ids[i] = item.ID
+	}
+	require.Equal(t, []string{shirt.ID.String(), chinos.ID.String()}, ids)
 }
 
 func TestIntegrationOutfitSuggest_ProcessInvalidPayload(t *testing.T) {

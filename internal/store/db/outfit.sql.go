@@ -30,13 +30,13 @@ func (q *Queries) AddItemToOutfit(ctx context.Context, arg AddItemToOutfitParams
 }
 
 const appendItemToOutfit = `-- name: AppendItemToOutfit :execrows
-WITH draft AS (
-    SELECT id FROM outfits WHERE id = $2 AND is_draft
+WITH target AS (
+    SELECT id FROM outfits WHERE id = $2
     FOR NO KEY UPDATE
 )
 INSERT INTO outfit_items (outfit_id, item_id, position)
-SELECT d.id, $1, COALESCE((SELECT MAX(oi.position) + 1 FROM outfit_items oi WHERE oi.outfit_id = d.id), 0)
-FROM draft d
+SELECT t.id, $1, COALESCE((SELECT MAX(oi.position) + 1 FROM outfit_items oi WHERE oi.outfit_id = t.id), 0)
+FROM target t
 ON CONFLICT (outfit_id, item_id) DO UPDATE SET position = outfit_items.position
 `
 
@@ -141,17 +141,6 @@ func (q *Queries) DeleteOutfitDraft(ctx context.Context, id uuid.UUID) (int64, e
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const draftOutfitExists = `-- name: DraftOutfitExists :one
-SELECT EXISTS (SELECT 1 FROM outfits WHERE id = $1 AND is_draft)
-`
-
-func (q *Queries) DraftOutfitExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, draftOutfitExists, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const getOutfit = `-- name: GetOutfit :one
@@ -399,6 +388,17 @@ func (q *Queries) LockOutfitDraft(ctx context.Context, id uuid.UUID) (uuid.UUID,
 	var id_2 uuid.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const outfitExists = `-- name: OutfitExists :one
+SELECT EXISTS (SELECT 1 FROM outfits WHERE id = $1)
+`
+
+func (q *Queries) OutfitExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, outfitExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setOutfitDraft = `-- name: SetOutfitDraft :one

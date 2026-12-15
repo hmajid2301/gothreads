@@ -13,11 +13,6 @@ import (
 	"gothreads/internal/identity"
 )
 
-type DB struct {
-	*Queries
-	Pool *pgxpool.Pool
-}
-
 func NewPool(ctx context.Context, dsn string, logger *slog.Logger) (*pgxpool.Pool, error) {
 	pgxConfig, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
@@ -87,8 +82,4 @@ func RLSContext(ctx context.Context) (userID, shareToken string) {
 		return user.UserID.String(), ""
 	}
 	return "", ""
-}
-
-func NewDB(pool *pgxpool.Pool) *DB {
-	return &DB{Queries: New(pool), Pool: pool}
 }

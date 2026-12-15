@@ -61,6 +61,9 @@ func TestUnitClient_Scrape(t *testing.T) {
 			want: service.ProductDetails{},
 		},
 		{name: "not found", status: http.StatusNotFound, wantErr: service.ErrProductPageUnavailable},
+		{name: "not found is classified", status: http.StatusNotFound, wantErr: service.ErrProductPageNotFound},
+		{name: "forbidden is blocked", status: http.StatusForbidden, wantErr: service.ErrProductPageBlocked},
+		{name: "rate limited is blocked", status: http.StatusTooManyRequests, wantErr: service.ErrProductPageBlocked},
 		{name: "not html", contentType: "application/pdf", body: "%PDF", wantErr: service.ErrProductPageUnavailable},
 	}
 
@@ -132,6 +135,24 @@ func TestUnitClient_ScrapeRejects(t *testing.T) {
 			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}
+}
+
+func TestUnitClient_ScrapeTimeout(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		<-release
+	}))
+	t.Cleanup(func() {
+		close(release)
+		srv.Close()
+	})
+
+	client := productpage.NewClient(productpage.NewClientInput{Timeout: 50 * time.Millisecond, AllowPrivate: true})
+	_, err := client.Scrape(t.Context(), srv.URL)
+	require.ErrorIs(t, err, service.ErrProductPageTimeout)
+	require.ErrorIs(t, err, service.ErrProductPageUnavailable)
 }
 
 func TestUnitClient_ScrapeExtractsRichFields(t *testing.T) {

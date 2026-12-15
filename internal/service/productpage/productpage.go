@@ -112,6 +112,24 @@ func (e statusError) Error() string {
 	return fmt.Sprintf("status %d", int(e))
 }
 
+var errProductPageStatus = errors.New("product page returned an error status")
+
+func statusReason(code int) error {
+	switch code {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests, http.StatusServiceUnavailable:
+		return service.ErrProductPageBlocked
+	case http.StatusNotFound, http.StatusGone:
+		return service.ErrProductPageNotFound
+	default:
+		return errProductPageStatus
+	}
+}
+
+func isTimeout(err error) bool {
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
 func parseURL(rawURL string) (*url.URL, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -131,12 +149,15 @@ func (c *Client) fetchPage(ctx context.Context, u *url.URL) (service.ProductPage
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || isTimeout(err) {
+			return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: %w: %w", service.ErrProductPageUnavailable, service.ErrProductPageTimeout, err)
+		}
 		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: %w", service.ErrProductPageUnavailable, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: %w", service.ErrProductPageUnavailable, statusError(resp.StatusCode))
+		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: %w: %w", service.ErrProductPageUnavailable, statusReason(resp.StatusCode), statusError(resp.StatusCode))
 	}
 	if ct := resp.Header.Get("Content-Type"); ct != "" && !strings.Contains(ct, "html") {
 		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: content type %q", service.ErrProductPageUnavailable, ct)

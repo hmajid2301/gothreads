@@ -14,6 +14,9 @@ import (
 const (
 	OutfitSuggestJobKind = "outfit.suggest"
 	OutfitRateJobKind    = "outfit.rate"
+
+	outfitSuggestFailedMessage = "AI couldn't suggest an outfit right now. Try again in a moment."
+	outfitRateFailedMessage    = "AI couldn't rate this outfit right now. Try again in a moment."
 )
 
 type OutfitJobStore interface {
@@ -49,7 +52,7 @@ func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UU
 
 	riverJobID, err := s.dispatcher.EnqueueOutfitSuggest(ctx, EnqueueOutfitSuggestInput{UserID: userID, JobID: jobRow.ID, Tags: tags})
 	if err != nil {
-		_, _ = workflow.markFailed(ctx, jobRow.ID, err.Error())
+		_, _ = workflow.markFailed(ctx, jobRow.ID, outfitSuggestFailedMessage)
 		return uuid.Nil, fmt.Errorf("failed to enqueue suggest job: %w", err)
 	}
 
@@ -80,7 +83,7 @@ func (s *OutfitService) EnqueueRateOutfit(ctx context.Context, userID uuid.UUID,
 
 	riverJobID, err := s.dispatcher.EnqueueOutfitRate(ctx, EnqueueOutfitRateInput{UserID: userID, JobID: jobRow.ID, ItemIDs: itemIDs})
 	if err != nil {
-		_, _ = workflow.markFailed(ctx, jobRow.ID, err.Error())
+		_, _ = workflow.markFailed(ctx, jobRow.ID, outfitRateFailedMessage)
 		return uuid.Nil, fmt.Errorf("failed to enqueue rate job: %w", err)
 	}
 
@@ -106,7 +109,7 @@ func (s *OutfitService) ProcessSuggestOutfitJob(ctx context.Context, input Proce
 		if err == nil {
 			return
 		}
-		_, _ = workflow.markFailed(ctx, input.JobID, err.Error())
+		_, _ = workflow.markFailed(ctx, input.JobID, outfitSuggestFailedMessage)
 	}()
 
 	suggestion, err := s.SuggestOutfit(ctx, input.Tags)
@@ -141,7 +144,7 @@ func (s *OutfitService) ProcessRateOutfitJob(ctx context.Context, input ProcessR
 		if err == nil {
 			return
 		}
-		_, _ = workflow.markFailed(ctx, input.JobID, err.Error())
+		_, _ = workflow.markFailed(ctx, input.JobID, outfitRateFailedMessage)
 	}()
 
 	rating, err := s.RateOutfit(ctx, input.ItemIDs)

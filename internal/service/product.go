@@ -5,6 +5,9 @@ import "errors"
 var (
 	ErrInvalidProductURL      = errors.New("invalid product url")
 	ErrProductPageUnavailable = errors.New("product page unavailable")
+	ErrProductPageBlocked     = errors.New("product page blocked automated access")
+	ErrProductPageNotFound    = errors.New("product page not found")
+	ErrProductPageTimeout     = errors.New("product page timed out")
 )
 
 type ProductDetails struct {

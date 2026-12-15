@@ -80,7 +80,7 @@ WITH prev AS (
     INSERT INTO outfit_days (user_id, worn_on, outfit_id, status)
     SELECT o.user_id, sqlc.arg(worn_on)::date, o.id, sqlc.arg(status)::text
     FROM outfits o
-    WHERE o.id = sqlc.arg(outfit_id)::uuid
+    WHERE o.id = sqlc.arg(outfit_id)::uuid AND NOT o.is_draft
     ON CONFLICT (user_id, worn_on) DO UPDATE
     SET outfit_id = EXCLUDED.outfit_id, status = EXCLUDED.status, updated_at = NOW()
     RETURNING worn_on, outfit_id, status

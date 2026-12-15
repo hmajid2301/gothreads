@@ -3,6 +3,7 @@ package store_test
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -216,6 +217,12 @@ func TestIntegrationDrafts(t *testing.T) {
 			job, err := uploads.GetJob(ctx, userID, failed.ID)
 			require.NoError(t, err)
 			assert.JSONEq(t, fmt.Sprintf(`{"source_url":"https://shop.example/p","retried_as":%q}`, first), string(job.Payload))
+		}},
+		{name: "draft outfit cannot go on the calendar", check: func(t *testing.T) {
+			draft, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, IsDraft: true})
+			require.NoError(t, err)
+			_, err = env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), OutfitID: draft.ID, Status: service.OutfitDayPlanned})
+			require.ErrorIs(t, err, service.ErrNotFound)
 		}},
 		{name: "share link requires outfit", check: func(t *testing.T) {
 			_, err := env.pool.Exec(ctx, `INSERT INTO share_links (user_id, token_hash) VALUES ($1, $2)`, userID, []byte("hash"))

@@ -139,6 +139,9 @@ type ImportLinkState struct {
 	Stage         string `json:"stage"`
 	RetriedAs     string `json:"retried_as,omitempty"`
 	CreatedItemID string `json:"created_item_id,omitempty"`
+	Pasted        bool   `json:"pasted,omitempty"`
+	FailReason    string `json:"fail_reason,omitempty"`
+	PhotoMissing  bool   `json:"photo_missing,omitempty"`
 }
 
 func MarshalImportLinkState(state ImportLinkState) ([]byte, error) {

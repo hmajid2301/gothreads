@@ -28,8 +28,20 @@ const (
 	ImportStageDone        ImportStage = "done"
 )
 
+type ImportFailReason string
+
+const (
+	ImportFailBlocked   ImportFailReason = "blocked"
+	ImportFailNotFound  ImportFailReason = "not_found"
+	ImportFailTimeout   ImportFailReason = "timeout"
+	ImportFailNoDetails ImportFailReason = "no_details"
+)
+
 const (
 	importFailedFetch       = "Couldn't read that page"
+	importFailedBlocked     = "This shop blocks automatic reading. Paste the page source instead."
+	importFailedNotFound    = "Page not found. Check the link is right."
+	importFailedTimeout     = "The shop took too long to respond"
 	importFailedParse       = "Couldn't read that page source"
 	importFailedNoDetails   = "No product details found on that page"
 	importFailedNoDetailsIn = "No product details found in that page source"
@@ -45,6 +57,7 @@ var (
 
 type ImportFailedError struct {
 	Message string
+	Reason  ImportFailReason
 	Err     error
 }
 
@@ -162,6 +175,7 @@ type queueImportInput struct {
 func (s *ProductImportService) queueImport(ctx context.Context, input queueImportInput) (ItemUpload, error) {
 	state := input.State
 	state.Stage = string(ImportStageQueued)
+	state.Pasted = input.PageHTML != ""
 	payload, err := jobpayloads.MarshalImportLinkState(state)
 	if err != nil {
 		return ItemUpload{}, err
@@ -255,6 +269,12 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 		var importErr *ImportFailedError
 		if errors.As(retErr, &importErr) {
 			message = importErr.Message
+			if importErr.Reason != "" {
+				state.FailReason = string(importErr.Reason)
+				if err := s.saveImportState(ctx, input.JobID, state); err != nil {
+					s.logger.WarnContext(ctx, "failed to record import failure reason", "job_id", input.JobID, "error", err)
+				}
+			}
 		}
 		if _, err := workflow.markFailed(ctx, input.JobID, message); err != nil {
 			retErr = fmt.Errorf("failed to mark job %s as failed after import error: %w", input.JobID, err)
@@ -266,6 +286,7 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 	}
 
 	pasted := input.PageHTML != ""
+	state.Pasted = pasted
 	if err := s.setImportStage(ctx, setImportStageInput{JobID: input.JobID, State: &state, Stage: ImportStageFetching}); err != nil {
 		return Item{}, err
 	}
@@ -274,7 +295,7 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 		if pasted {
 			return Item{}, &ImportFailedError{Message: importFailedParse, Err: err}
 		}
-		return Item{}, &ImportFailedError{Message: importFailedFetch, Err: err}
+		return Item{}, fetchFailure(err)
 	}
 
 	if err := s.setImportStage(ctx, setImportStageInput{JobID: input.JobID, State: &state, Stage: ImportStageReading}); err != nil {
@@ -283,9 +304,9 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 	details := s.preview(ctx, page).Details
 	if importDetailsEmpty(details) {
 		if pasted {
-			return Item{}, &ImportFailedError{Message: importFailedNoDetailsIn}
+			return Item{}, &ImportFailedError{Message: importFailedNoDetailsIn, Reason: ImportFailNoDetails}
 		}
-		return Item{}, &ImportFailedError{Message: importFailedNoDetails}
+		return Item{}, &ImportFailedError{Message: importFailedNoDetails, Reason: ImportFailNoDetails}
 	}
 
 	if err := s.setImportStage(ctx, setImportStageInput{JobID: input.JobID, State: &state, Stage: ImportStageSavingPhoto}); err != nil {
@@ -319,6 +340,7 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 
 	// Record the item first so a River retry after a later failure finishes this item instead of creating another.
 	state.CreatedItemID = item.ID.String()
+	state.PhotoMissing = imageURL == ""
 	if err := s.saveImportState(ctx, input.JobID, state); err != nil {
 		return Item{}, err
 	}
@@ -365,6 +387,19 @@ func (s *ProductImportService) finishImport(ctx context.Context, in finishImport
 		return Item{}, fmt.Errorf("failed to mark job %s as completed: %w", in.Input.JobID, err)
 	}
 	return item, nil
+}
+
+func fetchFailure(err error) *ImportFailedError {
+	switch {
+	case errors.Is(err, ErrProductPageBlocked):
+		return &ImportFailedError{Message: importFailedBlocked, Reason: ImportFailBlocked, Err: err}
+	case errors.Is(err, ErrProductPageNotFound):
+		return &ImportFailedError{Message: importFailedNotFound, Reason: ImportFailNotFound, Err: err}
+	case errors.Is(err, ErrProductPageTimeout):
+		return &ImportFailedError{Message: importFailedTimeout, Reason: ImportFailTimeout, Err: err}
+	default:
+		return &ImportFailedError{Message: importFailedFetch, Err: err}
+	}
 }
 
 func (s *ProductImportService) fetchImportPage(ctx context.Context, input ProcessImportInput) (ProductPage, error) {

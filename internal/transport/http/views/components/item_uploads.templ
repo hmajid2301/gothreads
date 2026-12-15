@@ -31,9 +31,9 @@ templ uploadDock(uploads []service.ItemUpload, oob bool) {
 			if oob {
 				hx-swap-oob="outerHTML"
 			}
-			if summary.Active > 0 {
+			if summary.Active > 0 || oob {
 				hx-get="/items/uploads"
-				hx-trigger="every 2s"
+				hx-trigger={ dockTrigger(summary, oob) }
 				hx-swap="outerHTML"
 			}
 			data-latest={ fmt.Sprint(summary.LatestUpdate) }
@@ -111,48 +111,76 @@ templ ItemUploadRow(upload service.ItemUpload) {
 		</div>
 		if canRetryImport(upload) {
 			<div class="flex flex-wrap gap-2">
-				<button
-					type="button"
-					hx-post={ fmt.Sprintf("/items/imports/%s/retry", upload.ID.String()) }
-					hx-ext="ignore:json-enc"
-					hx-swap="none"
-					hx-disabled-elt="this"
-					class="text-ink bg-primary border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold"
-				>Retry</button>
-				<button
-					type="button"
-					@click="paste = !paste"
-					:aria-expanded="paste"
-					class="border-border rounded-btn bg-card text-text cursor-pointer border-2 px-3 py-1 text-xs font-medium"
-				>Paste page source</button>
+				if suggestPaste(upload) {
+					@pasteToggle(true)
+					@retryButton(upload, false)
+				} else {
+					@retryButton(upload, true)
+					@pasteToggle(false)
+				}
 			</div>
-			<form
-				x-show="paste"
-				x-cloak
-				hx-post={ fmt.Sprintf("/items/imports/%s/retry", upload.ID.String()) }
-				hx-ext="ignore:json-enc"
-				hx-swap="none"
-				hx-disabled-elt="find button"
-				class="flex flex-col gap-2"
-			>
-				<label>
-					<span class="text-muted mb-1 block text-xs">Open the link in your browser, view the page source (Ctrl+U or ⌘⌥U), select all, copy and paste it here.</span>
-					<textarea
-						name="page_html"
-						required
-						rows="3"
-						autocomplete="off"
-						spellcheck="false"
-						aria-label="Page source"
-						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 font-mono text-xs focus:ring-3 focus:outline-none"
-					></textarea>
-				</label>
-				<div>
-					<button type="submit" class="text-ink bg-primary border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold">Read pasted page</button>
-				</div>
-			</form>
+			@pasteForm(upload)
 		}
 	</li>
+}
+
+templ retryButton(upload service.ItemUpload, primary bool) {
+	<button
+		type="button"
+		hx-post={ fmt.Sprintf("/items/imports/%s/retry", upload.ID.String()) }
+		hx-ext="ignore:json-enc"
+		hx-swap="none"
+		hx-disabled-elt="this"
+		class={ "border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold", rowActionClass(primary) }
+	>Retry</button>
+}
+
+templ pasteToggle(primary bool) {
+	<button
+		type="button"
+		@click="paste = !paste"
+		:aria-expanded="paste.toString()"
+		class={ "border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold", rowActionClass(primary) }
+	>Paste page source</button>
+}
+
+templ pasteForm(upload service.ItemUpload) {
+	<form
+		x-show="paste"
+		x-cloak
+		x-data={ fmt.Sprintf("{ size: 0, html: true, max: %d }", maxPastedPageBytes) }
+		hx-post={ fmt.Sprintf("/items/imports/%s/retry", upload.ID.String()) }
+		hx-ext="ignore:json-enc"
+		hx-swap="none"
+		hx-disabled-elt="find button"
+		class="border-border-soft flex flex-col gap-2 border-t-2 pt-2"
+	>
+		<ol class="text-muted list-decimal space-y-0.5 pl-4 text-xs">
+			<li>
+				<a href={ templ.SafeURL(upload.SourceURL) } target="_blank" rel="noopener noreferrer" class="text-text font-semibold underline">Open the product page ↗</a>
+			</li>
+			<li>View the source: <kbd class="font-semibold">Ctrl+U</kbd> or <kbd class="font-semibold">⌘⌥U</kbd> on a Mac</li>
+			<li>Select all and copy: <kbd class="font-semibold">Ctrl+A</kbd>, <kbd class="font-semibold">Ctrl+C</kbd></li>
+			<li>Paste it below</li>
+		</ol>
+		<p class="text-muted text-xs">Needs a desktop browser. Phones can't show page source.</p>
+		<textarea
+			name="page_html"
+			required
+			rows="4"
+			autocomplete="off"
+			spellcheck="false"
+			aria-label="Page source"
+			placeholder="<!doctype html>…"
+			@input="size = new Blob([$el.value]).size; html = $el.value.trim() === '' || /<(html|head|body|!doctype)/i.test($el.value)"
+			class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 font-mono text-xs focus:ring-3 focus:outline-none"
+		></textarea>
+		<p x-show="size > 0" x-cloak class="text-xs" :class="size > max ? 'text-error font-semibold' : 'text-muted'" x-text="(size / 1048576).toFixed(1) + ' MB of 2 MB' + (size > max ? ', too large' : '')"></p>
+		<p x-show="!html" x-cloak class="text-error text-xs">This doesn't look like page source. Copy from the view-source tab, not the page itself.</p>
+		<div>
+			<button type="submit" :disabled="size === 0 || size > max" class="text-ink bg-primary border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50">Read pasted page</button>
+		</div>
+	</form>
 }
 
 templ UploadCompletedSignal() {

@@ -26,12 +26,14 @@ templ EditItem(input EditItemInput) {
 				<div class="border-border bg-secondary text-ink flex items-center gap-3 rounded-full border-2 px-4 py-1.5 text-sm font-semibold">
 					if input.ReturnLabel != "" {
 						<span class="min-w-0 truncate">↩ Editing for outfit <b>{ input.ReturnLabel }</b></span>
+					} else {
+						<span class="min-w-0 truncate">↩ Editing for an outfit</span>
 					}
 					<a href={ templ.SafeURL(input.ReturnTo) } class="border-border bg-card text-text ml-auto shrink-0 rounded-full border-2 px-3 py-0.5 text-xs">Back to outfit</a>
 				</div>
 			}
 			<div class="flex items-center gap-4">
-				<a href={ "/items/" + item.ID.String() } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+				<a href={ editItemLeaveURL(input) } class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 					←
 				</a>
 				<h1 class="text-text text-2xl font-bold">Edit Item</h1>
@@ -260,7 +262,7 @@ templ EditItem(input EditItemInput) {
 										Update Item
 									}
 								</button>
-								<a href={ "/items/" + item.ID.String() } class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+								<a href={ editItemLeaveURL(input) } class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 									Cancel
 								</a>
 								<div class="flex-1"></div>
@@ -343,4 +345,11 @@ func draftSourceNote(item service.Item) string {
 		note += " We couldn't save the shop's photo, so add your own with Replace photo."
 	}
 	return note
+}
+
+func editItemLeaveURL(input EditItemInput) templ.SafeURL {
+	if input.ReturnTo != "" {
+		return templ.SafeURL(input.ReturnTo)
+	}
+	return templ.SafeURL(fmt.Sprintf("/items/%s", input.Item.ID.String()))
 }

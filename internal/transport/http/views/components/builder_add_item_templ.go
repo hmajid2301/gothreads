@@ -144,7 +144,7 @@ func BuilderPendingItem(outfitID string, upload service.ItemUpload) templ.Compon
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" x-init=\"donePending($el.id); forgetPending($el.id)\" class=\"border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-2\"><span class=\"bg-accent text-ink border-border flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2\" aria-hidden=\"true\">⚠️</span><div class=\"min-w-0 flex-1\"><p class=\"text-text truncate text-sm font-medium\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" x-init=\"donePending($el.id)\" class=\"border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-2\"><span class=\"bg-accent text-ink border-border flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2\" aria-hidden=\"true\">⚠️</span><div class=\"min-w-0 flex-1\"><p class=\"text-text truncate text-sm font-medium\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -170,7 +170,7 @@ func BuilderPendingItem(outfitID string, upload service.ItemUpload) templ.Compon
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</p></div><button type=\"button\" @click=\"$el.closest('li').remove()\" aria-label=\"Dismiss\" class=\"text-muted hover:text-text flex h-6 w-6 cursor-pointer items-center justify-center rounded-md\">✕</button></li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</p></div><button type=\"button\" @click=\"forgetPending($el.closest('li').id); $el.closest('li').remove()\" aria-label=\"Dismiss\" class=\"text-muted hover:text-text flex h-6 w-6 cursor-pointer items-center justify-center rounded-md\">✕</button></li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

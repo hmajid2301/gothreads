@@ -664,7 +664,7 @@ func TestDeleteOutfit(t *testing.T) {
 	}
 }
 
-func TestSuggestOutfit(t *testing.T) {
+func TestUnitSuggestOutfit(t *testing.T) {
 	t.Parallel()
 
 	jobID := uuid.Must(uuid.NewV7())
@@ -727,6 +727,13 @@ func TestSuggestOutfit(t *testing.T) {
 			wantToast:  "Unknown category",
 		},
 		{
+			name:       "too many kept items",
+			form:       url.Values{"keep_item_ids": tooManyKeepIDs()},
+			setupMock:  func(*mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+			wantToast:  "Too many items picked",
+		},
+		{
 			name:       "invalid kept item id",
 			form:       url.Values{"keep_item_ids": {"not-a-uuid"}},
 			setupMock:  func(*mocks.MockOutfitService) {},
@@ -759,7 +766,7 @@ func TestSuggestOutfit(t *testing.T) {
 	}
 }
 
-func TestSuggestOutfit_ParseFormError(t *testing.T) {
+func TestUnitSuggestOutfit_ParseFormError(t *testing.T) {
 	t.Parallel()
 
 	handler, _ := setupOutfitMockTest(t)
@@ -951,4 +958,12 @@ func TestRateOutfit_ParseBodyError(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	assert.Contains(t, w.Body.String(), "toast-container")
+}
+
+func tooManyKeepIDs() []string {
+	ids := make([]string, 51)
+	for i := range ids {
+		ids[i] = uuid.Must(uuid.NewV7()).String()
+	}
+	return ids
 }

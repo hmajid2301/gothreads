@@ -206,8 +206,8 @@ func TestUnitOutfitShowPendingItem(t *testing.T) {
 			name:       "failed shows message",
 			upload:     service.ItemUpload{ID: jobID, Status: service.ItemUploadStatusFailed, OutfitID: &outfitID, ErrorMessage: "Couldn't read that page"},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Couldn&#39;t read that page"},
-			notInBody:  []string{`hx-trigger="every 2s"`},
+			wantInBody: []string{"Couldn&#39;t read that page", `x-init="donePending($el.id)"`, `@click="forgetPending($el.closest('li').id); $el.closest('li').remove()"`},
+			notInBody:  []string{`hx-trigger="every 2s"`, `x-init="donePending($el.id); forgetPending`},
 		},
 		{
 			name:       "upload for another outfit is not found",

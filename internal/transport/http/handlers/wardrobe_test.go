@@ -61,7 +61,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				draftItem := service.Item{ID: outfitID, Name: "Imported Jacket", IsDraft: true}
 				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{draftItem}, nil)
 				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-				m.outfits.EXPECT().ListDraftOutfits(mock.Anything, int32(8)).Return([]service.Outfit{{ID: outfitID, IsDraft: true}}, nil)
+				m.outfits.EXPECT().ListDraftOutfits(mock.Anything, int32(8)).Return([]service.Outfit{{ID: outfitID, IsDraft: true, Items: []service.Item{{Name: "Tee", Category: "Tops", ImageURL: "/images/tee.webp"}}}}, nil)
 				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
@@ -72,6 +72,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				fmt.Sprintf(`href="/items/%s/edit"`, outfitID),
 				fmt.Sprintf(`href="/outfits/%s/edit"`, outfitID),
 				"Untitled draft",
+				`src="/images/tee.webp?w=`,
 				`href="/wardrobe?filter=drafts"`,
 				`href="/outfits?tab=drafts"`,
 			},

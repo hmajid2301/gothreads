@@ -73,6 +73,9 @@ JOIN items i ON i.id = effective.item_id
 WHERE od.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
 ORDER BY od.worn_on, effective.position ASC, i.id ASC;
 
+-- name: LockCalendarDay :exec
+SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':' || (sqlc.arg(worn_on)::date - DATE '2000-01-01')::text, 0));
+
 -- name: SetOutfitDay :one
 WITH prev AS (
     SELECT outfit_id, status FROM outfit_days WHERE worn_on = sqlc.arg(worn_on)::date

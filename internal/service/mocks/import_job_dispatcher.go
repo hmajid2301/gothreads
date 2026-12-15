@@ -48,22 +48,22 @@ func (_m *MockImportJobDispatcher) EXPECT() *MockImportJobDispatcher_Expecter {
 }
 
 // EnqueueImportLink provides a mock function for the type MockImportJobDispatcher
-func (_mock *MockImportJobDispatcher) EnqueueImportLink(ctx context.Context, input service.EnqueueImportLinkInput) (int64, error) {
+func (_mock *MockImportJobDispatcher) EnqueueImportLink(ctx context.Context, input service.EnqueueImportLinkInput) (service.JobSnapshot, error) {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
 		panic("no return value specified for EnqueueImportLink")
 	}
 
-	var r0 int64
+	var r0 service.JobSnapshot
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueImportLinkInput) (int64, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueImportLinkInput) (service.JobSnapshot, error)); ok {
 		return returnFunc(ctx, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueImportLinkInput) int64); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueImportLinkInput) service.JobSnapshot); ok {
 		r0 = returnFunc(ctx, input)
 	} else {
-		r0 = ret.Get(0).(int64)
+		r0 = ret.Get(0).(service.JobSnapshot)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, service.EnqueueImportLinkInput) error); ok {
 		r1 = returnFunc(ctx, input)
@@ -103,12 +103,12 @@ func (_c *MockImportJobDispatcher_EnqueueImportLink_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *MockImportJobDispatcher_EnqueueImportLink_Call) Return(n int64, err error) *MockImportJobDispatcher_EnqueueImportLink_Call {
-	_c.Call.Return(n, err)
+func (_c *MockImportJobDispatcher_EnqueueImportLink_Call) Return(jobSnapshot service.JobSnapshot, err error) *MockImportJobDispatcher_EnqueueImportLink_Call {
+	_c.Call.Return(jobSnapshot, err)
 	return _c
 }
 
-func (_c *MockImportJobDispatcher_EnqueueImportLink_Call) RunAndReturn(run func(ctx context.Context, input service.EnqueueImportLinkInput) (int64, error)) *MockImportJobDispatcher_EnqueueImportLink_Call {
+func (_c *MockImportJobDispatcher_EnqueueImportLink_Call) RunAndReturn(run func(ctx context.Context, input service.EnqueueImportLinkInput) (service.JobSnapshot, error)) *MockImportJobDispatcher_EnqueueImportLink_Call {
 	_c.Call.Return(run)
 	return _c
 }

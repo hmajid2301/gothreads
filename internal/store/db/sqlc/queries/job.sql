@@ -1,8 +1,8 @@
 -- name: CreateJob :one
 INSERT INTO jobs (
-    user_id, kind, label, status, payload
+    user_id, kind, label, status, payload, error_message
 ) VALUES (
-    $1, $2, $3, $4, $5
+    $1, $2, $3, $4, $5, sqlc.narg(error_message)
 )
 RETURNING *;
 
@@ -10,8 +10,8 @@ RETURNING *;
 UPDATE jobs
 SET
     river_job_id = $2,
-    status = 'queued',
-    error_message = NULL,
+    status = CASE WHEN status = 'pending' THEN 'queued'::job_status ELSE status END,
+    error_message = CASE WHEN status = 'pending' THEN NULL ELSE error_message END,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;
@@ -22,8 +22,13 @@ SET
     status = 'processing',
     error_message = NULL,
     updated_at = NOW()
-WHERE id = $1
+WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING *;
+
+-- name: LockItemJob :one
+SELECT * FROM jobs
+WHERE id = $1 AND user_id = $2 AND kind = $3
+FOR UPDATE;
 
 -- name: MarkJobCompleted :one
 UPDATE jobs
@@ -43,7 +48,7 @@ SET
     status = 'failed',
     error_message = $2,
     updated_at = NOW()
-WHERE id = $1
+WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING *;
 
 -- name: ListRecentJobsByKind :many
@@ -97,12 +102,14 @@ ORDER BY j.created_at DESC
 LIMIT sqlc.arg(row_limit)::int;
 
 -- name: UpdateJobPayload :exec
-UPDATE jobs SET payload = $2, updated_at = now() WHERE id = $1;
+UPDATE jobs SET payload = jobs.payload || sqlc.arg(payload)::jsonb, updated_at = now()
+WHERE id = $1 AND status <> 'completed' AND COALESCE(jobs.payload->>'retried_as', '') = '';
 
 -- name: ClaimImportRetry :execrows
 UPDATE jobs
 SET payload = jsonb_set(payload, '{retried_as}', to_jsonb(sqlc.arg(retried_as)::text)), updated_at = now()
 WHERE id = sqlc.arg(id)::uuid
+  AND user_id = sqlc.arg(user_id)::uuid
   AND kind = 'item.import_link'
   AND status = 'failed'
   AND coalesce(payload->>'retried_as', '') = '';

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	storequeue "gothreads/internal/store/queue"
@@ -35,36 +37,24 @@ func (p *AnalyzeUpload) Process(ctx context.Context, raw json.RawMessage) error 
 	return err
 }
 
-type JobEnqueuer struct {
-	store *storequeue.Store
-}
-
-func NewJobEnqueuer(store *storequeue.Store) *JobEnqueuer {
-	return &JobEnqueuer{store: store}
-}
-
-func (d *JobEnqueuer) EnqueueAnalyzeUpload(ctx context.Context, input service.EnqueueAnalyzeUploadInput) (int64, error) {
-	result, err := d.store.Enqueue(ctx, storequeue.EnqueueInput{
-		Kind: service.ItemAnalyzeUploadJobKind,
-		Payload: jobpayloads.AnalyzeUploadJob{
-			JobID:             input.JobID,
-			SourceImageKey:    input.SourceImageKey,
-			SourceContentType: input.SourceContentType,
-			SourceFilename:    input.SourceFilename,
-			KeepBackground:    input.KeepBackground,
-			OutfitID:          input.OutfitID,
-		},
-		UserID:   input.UserID.String(),
-		DedupKey: input.SourceImageKey,
-		Options: storequeue.EnqueueOptions{
-			Queue:         "ai",
-			MaxAttempts:   5,
-			UniqueByQueue: true,
-		},
-	})
-	if err != nil {
-		return 0, fmt.Errorf("failed to enqueue analyze upload: %w", err)
-	}
-
-	return result.JobID, nil
+func (d *JobEnqueuer) EnqueueAnalyzeUpload(ctx context.Context, input service.EnqueueAnalyzeUploadInput) (service.JobSnapshot, error) {
+	input.Job.Kind = service.ItemAnalyzeUploadJobKind
+	return d.dispatch(ctx, dispatchInput{job: input.Job, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
+		return storequeue.EnqueueInput{
+			Payload: jobpayloads.AnalyzeUploadJob{
+				JobID:             jobID,
+				SourceImageKey:    input.SourceImageKey,
+				SourceContentType: input.SourceContentType,
+				SourceFilename:    input.SourceFilename,
+				KeepBackground:    input.KeepBackground,
+				OutfitID:          input.OutfitID,
+			},
+			DedupKey: input.SourceImageKey,
+			Options: storequeue.EnqueueOptions{
+				Queue:         "ai",
+				MaxAttempts:   5,
+				UniqueByQueue: true,
+			},
+		}
+	}})
 }

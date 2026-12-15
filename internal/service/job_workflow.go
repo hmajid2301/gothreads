@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -16,12 +17,18 @@ const (
 	JobStatusFailed     = "failed"
 )
 
+var (
+	ErrJobDispatchCommitUnknown = errors.New("job dispatch commit outcome is unknown")
+	ErrJobAlreadyCompleted      = errors.New("job already completed")
+)
+
 type CreateJobInput struct {
-	UserID  uuid.UUID
-	Kind    string
-	Label   string
-	Status  string
-	Payload []byte
+	UserID       uuid.UUID
+	Kind         string
+	Label        string
+	Status       string
+	Payload      []byte
+	ErrorMessage string
 }
 
 type MarkJobCompletedInput struct {
@@ -54,7 +61,6 @@ type JobSnapshot struct {
 
 type jobLifecycleStore interface {
 	CreateJob(ctx context.Context, input CreateJobInput) (JobSnapshot, error)
-	SetJobQueued(ctx context.Context, jobID uuid.UUID, riverJobID int64) (JobSnapshot, error)
 	MarkJobProcessing(ctx context.Context, jobID uuid.UUID) error
 	MarkJobCompleted(ctx context.Context, input MarkJobCompletedInput) error
 	MarkJobFailed(ctx context.Context, jobID uuid.UUID, message string) (JobSnapshot, error)
@@ -69,18 +75,20 @@ func newJobWorkflow(store jobLifecycleStore) jobWorkflow {
 	return jobWorkflow{store: store}
 }
 
-func (w jobWorkflow) createPending(ctx context.Context, userID uuid.UUID, kind string, label string, payload []byte) (JobSnapshot, error) {
-	return w.store.CreateJob(ctx, CreateJobInput{
-		UserID:  userID,
-		Kind:    kind,
-		Label:   label,
-		Status:  JobStatusPending,
-		Payload: payload,
-	})
+func failedUpload(ctx context.Context, jobs jobLifecycleStore, input failedUploadInput) (ItemUpload, error) {
+	job := input.job
+	job.Status = JobStatusFailed
+	job.ErrorMessage = input.message
+	row, err := jobs.CreateJob(ctx, job)
+	if err != nil {
+		return ItemUpload{}, fmt.Errorf("failed to record failed upload: %w", err)
+	}
+	return itemUploadFromSnapshot(row), nil
 }
 
-func (w jobWorkflow) markQueued(ctx context.Context, jobID uuid.UUID, riverJobID int64) (JobSnapshot, error) {
-	return w.store.SetJobQueued(ctx, jobID, riverJobID)
+type failedUploadInput struct {
+	job     CreateJobInput
+	message string
 }
 
 func (w jobWorkflow) markProcessing(ctx context.Context, jobID uuid.UUID) error {

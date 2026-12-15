@@ -50,7 +50,7 @@ func TestIntegrationShareRLS_TokenReadsOwnersRows(t *testing.T) {
 
 			items, err := env.items.ListItems(ctx)
 			require.NoError(t, err)
-			outfits, err := env.outfits.ListOutfits(ctx, service.OutfitFilter{})
+			outfits, err := env.outfits.ListOutfits(ctx)
 			require.NoError(t, err)
 			_, itemErr := env.items.GetItem(ctx, env.item.ID)
 			owner, ownerErr := env.shares.GetShareOwner(ctx)
@@ -58,7 +58,7 @@ func TestIntegrationShareRLS_TokenReadsOwnersRows(t *testing.T) {
 			if !tt.wantSee {
 				assert.Empty(t, items)
 				assert.Empty(t, outfits)
-				require.ErrorIs(t, itemErr, service.ErrNotFound)
+				require.ErrorIs(t, itemErr, service.ErrItemNotFound)
 				require.ErrorIs(t, ownerErr, service.ErrNotFound)
 				return
 			}
@@ -79,7 +79,7 @@ func TestIntegrationShareRLS_TokenCannotWrite(t *testing.T) {
 	env := setupShareRLS(t)
 	env.createLink(t, "live", nil)
 	ctx := shareContext(t.Context(), "live")
-	wear := store.NewWearStore(db.New(env.pool))
+	wear := store.NewWearStore(env.pool)
 
 	writes := []struct {
 		name string
@@ -140,7 +140,7 @@ func TestIntegrationShareRLS_TokenDoesNotLeakOtherUsers(t *testing.T) {
 	assert.Equal(t, env.item.ID, items[0].ID)
 
 	_, err = env.items.GetItem(ctx, strangerItem.ID)
-	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, err, service.ErrItemNotFound)
 
 	items, err = env.items.ListItems(strangerCtx)
 	require.NoError(t, err)
@@ -150,8 +150,8 @@ func TestIntegrationShareRLS_TokenDoesNotLeakOtherUsers(t *testing.T) {
 
 type shareRLSEnv struct {
 	pool     *pgxpool.Pool
-	items    *store.ItemStore
-	outfits  *store.OutfitStore
+	items    *service.ItemService
+	outfits  *service.OutfitService
 	shares   *store.ShareStore
 	ownerID  uuid.UUID
 	ownerCtx context.Context
@@ -166,14 +166,16 @@ func setupShareRLS(t *testing.T) shareRLSEnv {
 	queries := db.New(pool)
 	env := shareRLSEnv{
 		pool:    pool,
-		items:   store.NewItemStore(queries),
-		outfits: store.NewOutfitStore(queries),
+		items:   gothreadstest.NewItemService(pool),
+		outfits: newOutfitService(pool),
 		shares:  store.NewShareStore(queries),
 		ownerID: createUser(t, pool),
 	}
 	env.ownerCtx = authContext(t.Context(), env.ownerID)
 	env.item = createItem(t, env.ownerCtx, env.items, env.ownerID)
-	env.outfit = createOutfitWith(t, env.ownerCtx, env.outfits, env.ownerID, "Weekend", env.item.ID)
+	outfit, err := env.outfits.CreateOutfit(env.ownerCtx, env.ownerID, service.CreateOutfitInput{Name: "Weekend", ItemIDs: []uuid.UUID{env.item.ID}})
+	require.NoError(t, err)
+	env.outfit = outfit
 	return env
 }
 

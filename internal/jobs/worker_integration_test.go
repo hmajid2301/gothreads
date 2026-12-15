@@ -35,17 +35,17 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{}))
 	queries := db.New(pool)
-	itemStore := appstore.NewItemStore(queries)
 	itemUploadStore := appstore.NewItemUploadStore(queries)
 	photoStorage := newMemoryPhotoStorage()
 	queueStore, err := storequeue.New(pool)
 	require.NoError(t, err)
 	handler := jobs.NewJobHandler()
-	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(queueStore)
+	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
 	itemService := service.NewItemService(service.NewItemServiceInput{
-		Logger:  logger,
-		Store:   itemStore,
-		Uploads: itemUploadStore,
+		Logger:       logger,
+		Queries:      queries,
+		Transactions: appstore.NewItemTransactions(pool),
+		Uploads:      itemUploadStore,
 		Images: service.ItemImagePipeline{
 			Storage:           photoStorage,
 			BackgroundRemover: fakeBgRemover{},
@@ -68,14 +68,6 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 		"source_filename":     "source.png",
 		"source_image_key":    "",
 		"source_content_type": "",
-	})
-	require.NoError(t, err)
-	jobRow, err := itemUploadStore.CreateJob(authCtx, service.CreateJobInput{
-		UserID:  userID,
-		Kind:    service.ItemAnalyzeUploadJobKind,
-		Label:   "source.png",
-		Status:  service.JobStatusPending,
-		Payload: jobPayload,
 	})
 	require.NoError(t, err)
 	sourceImageKey := "items/source.png"
@@ -103,14 +95,14 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 		}
 	})
 
-	jobID, err := itemJobEnqueuer.EnqueueAnalyzeUpload(authCtx, service.EnqueueAnalyzeUploadInput{
-		UserID:            userID,
-		JobID:             jobRow.ID,
+	queued, err := itemJobEnqueuer.EnqueueAnalyzeUpload(authCtx, service.EnqueueAnalyzeUploadInput{
+		Job:               service.CreateJobInput{UserID: userID, Label: "source.png", Payload: jobPayload},
 		SourceImageKey:    sourceImageKey,
 		SourceContentType: "image/png",
 		SourceFilename:    "source.png",
 	})
 	require.NoError(t, err)
+	jobID := queued.RiverJobID
 	require.Positive(t, jobID)
 
 	require.Eventuallyf(t, func() bool {
@@ -123,7 +115,7 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 		default:
 		}
 
-		items, err := itemStore.ListItems(authCtx)
+		items, err := itemService.ListItems(authCtx)
 		if err != nil || len(items) != 1 {
 			return false
 		}
@@ -132,7 +124,7 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 		return item.Name == "Queued Shirt" && item.ImageURL != ""
 	}, 30*time.Second, 100*time.Millisecond, "job %d did not create an item", jobID)
 
-	items, err := itemStore.ListItems(authCtx)
+	items, err := itemService.ListItems(authCtx)
 	require.NoError(t, err)
 	require.Len(t, items, 1)
 	require.Equal(t, "Queued Shirt", items[0].Name)
@@ -174,7 +166,6 @@ func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 
 	userID := createUser(t, pool)
 	authCtx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
-	jobID := uuid.Must(uuid.NewV7())
 
 	workerCtx, workerCancel := context.WithCancel(t.Context())
 	defer workerCancel()
@@ -183,15 +174,15 @@ func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 		_ = workerClient.Start(workerCtx)
 	}()
 
-	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(queueStore)
-	riverJobID, err := itemJobEnqueuer.EnqueueAnalyzeUpload(authCtx, service.EnqueueAnalyzeUploadInput{
-		UserID:            userID,
-		JobID:             jobID,
+	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
+	queued, err := itemJobEnqueuer.EnqueueAnalyzeUpload(authCtx, service.EnqueueAnalyzeUploadInput{
+		Job:               service.CreateJobInput{UserID: userID, Label: "source.png", Payload: []byte(`{}`)},
 		SourceImageKey:    "items/source.png",
 		SourceContentType: "image/png",
 		SourceFilename:    "source.png",
 	})
 	require.NoError(t, err)
+	riverJobID := queued.RiverJobID
 	require.Positive(t, riverJobID)
 
 	select {

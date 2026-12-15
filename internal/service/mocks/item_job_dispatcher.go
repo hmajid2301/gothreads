@@ -48,22 +48,22 @@ func (_m *MockItemJobDispatcher) EXPECT() *MockItemJobDispatcher_Expecter {
 }
 
 // EnqueueAnalyzeUpload provides a mock function for the type MockItemJobDispatcher
-func (_mock *MockItemJobDispatcher) EnqueueAnalyzeUpload(ctx context.Context, input service.EnqueueAnalyzeUploadInput) (int64, error) {
+func (_mock *MockItemJobDispatcher) EnqueueAnalyzeUpload(ctx context.Context, input service.EnqueueAnalyzeUploadInput) (service.JobSnapshot, error) {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
 		panic("no return value specified for EnqueueAnalyzeUpload")
 	}
 
-	var r0 int64
+	var r0 service.JobSnapshot
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueAnalyzeUploadInput) (int64, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueAnalyzeUploadInput) (service.JobSnapshot, error)); ok {
 		return returnFunc(ctx, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueAnalyzeUploadInput) int64); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueAnalyzeUploadInput) service.JobSnapshot); ok {
 		r0 = returnFunc(ctx, input)
 	} else {
-		r0 = ret.Get(0).(int64)
+		r0 = ret.Get(0).(service.JobSnapshot)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, service.EnqueueAnalyzeUploadInput) error); ok {
 		r1 = returnFunc(ctx, input)
@@ -103,12 +103,12 @@ func (_c *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call) Return(n int64, err error) *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call {
-	_c.Call.Return(n, err)
+func (_c *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call) Return(jobSnapshot service.JobSnapshot, err error) *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call {
+	_c.Call.Return(jobSnapshot, err)
 	return _c
 }
 
-func (_c *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call) RunAndReturn(run func(ctx context.Context, input service.EnqueueAnalyzeUploadInput) (int64, error)) *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call {
+func (_c *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call) RunAndReturn(run func(ctx context.Context, input service.EnqueueAnalyzeUploadInput) (service.JobSnapshot, error)) *MockItemJobDispatcher_EnqueueAnalyzeUpload_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -75,11 +75,10 @@ func mainLogic() error {
 	defer pool.Close()
 
 	queries := db.New(pool)
-	itemStore := store.NewItemStore(queries)
+	itemTransactions := store.NewItemTransactions(pool)
 	itemUploadStore := store.NewItemUploadStore(queries)
 	userStore := store.NewUserStore(queries)
-	outfitStore := store.NewOutfitStore(queries)
-	wearStore := store.NewWearStore(queries)
+	wearStore := store.NewWearStore(pool)
 	shareStore := store.NewShareStore(queries)
 	settingsStore := store.NewSettingsStore(queries)
 
@@ -100,12 +99,13 @@ func mainLogic() error {
 		return fmt.Errorf("failed to create queue store: %w", err)
 	}
 	handler := jobs.NewJobHandler()
-	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(queueStore)
+	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
 
 	itemService := service.NewItemService(service.NewItemServiceInput{
-		Logger:  logger,
-		Store:   itemStore,
-		Uploads: itemUploadStore,
+		Logger:       logger,
+		Queries:      queries,
+		Transactions: itemTransactions,
+		Uploads:      itemUploadStore,
 		Images: service.ItemImagePipeline{
 			Storage:           s3Client,
 			BackgroundRemover: rembgClient,
@@ -122,14 +122,15 @@ func mainLogic() error {
 		AllowPrivate: conf.ProductPage.AllowPrivate,
 	})
 	productImportService := service.NewProductImportService(service.NewProductImportServiceInput{
-		Logger:     logger,
-		Scraper:    productPageClient,
-		Extractor:  aiClient,
-		Photos:     s3Client,
-		Items:      itemStore,
-		Jobs:       itemUploadStore,
-		Dispatcher: itemJobEnqueuer,
-		Outfits:    store.NewOutfitItemAppender(queries),
+		Logger:       logger,
+		Scraper:      productPageClient,
+		Extractor:    aiClient,
+		Photos:       s3Client,
+		Materials:    queries,
+		Transactions: itemTransactions,
+		Jobs:         itemUploadStore,
+		Dispatcher:   itemJobEnqueuer,
+		Outfits:      store.NewOutfitItemAppender(queries),
 	})
 	wishlistStore := store.NewWishlistStore(pool)
 	wishlistService := service.NewWishlistService(wishlistStore, productPageClient)
@@ -142,7 +143,8 @@ func mainLogic() error {
 	})
 	settingsService := service.NewSettingsService(settingsStore, weatherClient)
 	weatherService := service.NewWeatherService(logger, settingsStore, weatherClient)
-	outfitService := service.NewOutfitService(logger, outfitStore, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer).
+	outfitService := service.NewOutfitService(logger, queries, itemService, aiClient, aiClient, itemUploadStore, itemJobEnqueuer).
+		WithDraftWriter(store.NewOutfitDraftWriter(pool)).
 		WithWeather(weatherService).
 		WithPhotoStorage(s3Client).
 		WithNamer(aiClient)

@@ -43,3 +43,14 @@ func (q *Queries) GetCurrentUserAccount(ctx context.Context) (GetCurrentUserAcco
 	err := row.Scan(&i.Email, &i.LaundryThreshold)
 	return i, err
 }
+
+const lockCurrentUserForWrite = `-- name: LockCurrentUserForWrite :one
+SELECT id FROM users WHERE id = app_current_user_id() FOR KEY SHARE
+`
+
+func (q *Queries) LockCurrentUserForWrite(ctx context.Context) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockCurrentUserForWrite)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}

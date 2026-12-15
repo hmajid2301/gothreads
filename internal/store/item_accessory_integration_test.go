@@ -5,10 +5,12 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/store/db"
 )
 
 func TestIntegrationItemStore_AccessoryTypeAndMaterial(t *testing.T) {
@@ -27,7 +29,6 @@ func TestIntegrationItemStore_AccessoryTypeAndMaterial(t *testing.T) {
 		{name: "accessory with type and material", input: service.UpdateItemInput{Name: "Watch", Category: "Accessories", AccessoryType: "Watch", Materials: []service.Material{{Name: "Steel"}}}},
 		{name: "materials with percentages on any category", input: service.UpdateItemInput{Name: "Tee", Category: "Tops", Materials: []service.Material{{Name: "Cotton", Percent: intPtr(60)}, {Name: "Linen", Percent: intPtr(40)}}}},
 		{name: "clearing materials", input: service.UpdateItemInput{Name: "Tee", Category: "Tops"}},
-		{name: "type outside accessories rejected", input: service.UpdateItemInput{Name: "Tee", Category: "Tops", AccessoryType: "Bag"}, wantErr: true},
 		{name: "unknown type rejected", input: service.UpdateItemInput{Name: "Brooch", Category: "Accessories", AccessoryType: "Brooch"}, wantErr: true},
 		{name: "more than 10 materials rejected", input: service.UpdateItemInput{Name: "Tee", Category: "Tops", Materials: elevenMaterials()}, wantErr: true},
 	}
@@ -48,6 +49,17 @@ func TestIntegrationItemStore_AccessoryTypeAndMaterial(t *testing.T) {
 			assert.Equal(t, tt.input.Materials, fetched.Materials)
 		})
 	}
+
+	t.Run("type outside accessories rejected", func(t *testing.T) {
+		accessoryType := "Bag"
+		_, err := db.New(env.pool).UpdateItem(ctx, db.UpdateItemParams{
+			ID: item.ID, Name: "Tee", Category: "Tops", AccessoryType: &accessoryType,
+			Materials: []byte(`[]`), Seasons: []string{},
+		})
+		var constraintErr *pgconn.PgError
+		require.ErrorAs(t, err, &constraintErr)
+		assert.Equal(t, "items_accessory_type_only_on_accessories", constraintErr.ConstraintName)
+	})
 }
 
 func TestIntegrationItemStore_ListMaterialNames(t *testing.T) {
@@ -70,7 +82,7 @@ func TestIntegrationItemStore_ListMaterialNames(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	got, err := env.items.ListMaterialNames(ctx)
+	got, err := db.New(env.pool).ListMaterialNames(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Bamboo", "Cotton"}, got)
 }
@@ -85,7 +97,11 @@ func TestIntegrationItemStore_CareAI(t *testing.T) {
 	item, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Shoe", Category: "Shoes", Materials: suede})
 	require.NoError(t, err)
 
-	require.NoError(t, env.items.SetItemCareAI(ctx, item.ID, "Brush when dry\nAvoid rain"))
+	queries := db.New(env.pool)
+	care := "Brush when dry\nAvoid rain"
+	rows, err := queries.SetItemCareAI(ctx, db.SetItemCareAIParams{ID: item.ID, CareAi: &care})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, rows)
 	got, err := env.items.GetItem(ctx, item.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "Brush when dry\nAvoid rain", got.CareAI)
@@ -105,9 +121,13 @@ func TestIntegrationItemStore_CareAI(t *testing.T) {
 	}
 
 	strangerID := createUser(t, env.pool)
-	err = env.items.SetItemCareAI(authContext(t.Context(), strangerID), item.ID, "hijack")
-	require.ErrorIs(t, err, service.ErrNotFound)
-	require.ErrorIs(t, env.items.SetItemCareAI(ctx, uuid.Must(uuid.NewV7()), "x"), service.ErrNotFound)
+	hijack := "hijack"
+	rows, err = queries.SetItemCareAI(authContext(t.Context(), strangerID), db.SetItemCareAIParams{ID: item.ID, CareAi: &hijack})
+	require.NoError(t, err)
+	require.Zero(t, rows)
+	rows, err = queries.SetItemCareAI(ctx, db.SetItemCareAIParams{ID: uuid.Must(uuid.NewV7()), CareAi: &care})
+	require.NoError(t, err)
+	require.Zero(t, rows)
 }
 
 func intPtr(n int) *int {

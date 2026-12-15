@@ -6,12 +6,12 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
-	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 )
 
@@ -19,7 +19,7 @@ func TestIntegrationWearStore_SetOutfitDay(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
-	outfits := store.NewOutfitStore(db.New(env.pool))
+	outfits := db.New(env.pool)
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
 
@@ -85,7 +85,7 @@ func TestIntegrationWearStore_ClearOutfitDay(t *testing.T) {
 			t.Parallel()
 
 			env := setupWearStore(t)
-			outfits := store.NewOutfitStore(db.New(env.pool))
+			outfits := db.New(env.pool)
 			userID := createUser(t, env.pool)
 			ctx := authContext(t.Context(), userID)
 			shirt := createItem(t, ctx, env.items, userID)
@@ -108,7 +108,7 @@ func TestIntegrationWearStore_ClearOutfitDay(t *testing.T) {
 				require.NoError(t, err)
 			}
 			if tt.removeJeans {
-				_, err := outfits.UpdateOutfit(ctx, service.UpdateOutfitParams{ID: work.ID, Name: "Work", ItemIDs: []uuid.UUID{shirt.ID}})
+				_, err := outfits.UpdateOutfit(ctx, db.UpdateOutfitParams{ID: work.ID, Name: "Work", ItemIds: []uuid.UUID{shirt.ID}, Positions: []int32{0}, Tags: []string{}, Seasons: []string{}})
 				require.NoError(t, err)
 			}
 			if tt.washAfter {
@@ -142,7 +142,7 @@ func TestIntegrationWearStore_ClearOutfitDayOtherUser(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
-	outfits := store.NewOutfitStore(db.New(env.pool))
+	outfits := db.New(env.pool)
 	ownerID := createUser(t, env.pool)
 	ownerCtx := authContext(t.Context(), ownerID)
 	item := createItem(t, ownerCtx, env.items, ownerID)
@@ -162,7 +162,7 @@ func TestIntegrationWearStore_SetOutfitDayPlanned(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
-	outfits := store.NewOutfitStore(db.New(env.pool))
+	outfits := db.New(env.pool)
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
 
@@ -201,7 +201,7 @@ func TestIntegrationWearStore_ConfirmOutfitDay(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
-	outfits := store.NewOutfitStore(db.New(env.pool))
+	outfits := db.New(env.pool)
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
 
@@ -261,7 +261,7 @@ func checkCalendarItemLockOrder(t *testing.T, name string) {
 	if low.ID.String() > high.ID.String() {
 		low, high = high, low
 	}
-	outfit := createOutfitWith(t, ctx, store.NewOutfitStore(db.New(env.pool)), owner, "Reverse", high.ID, low.ID)
+	outfit := createOutfitWith(t, ctx, db.New(env.pool), owner, "Reverse", high.ID, low.ID)
 	day := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
 	var err error
 	switch name {
@@ -270,7 +270,7 @@ func checkCalendarItemLockOrder(t *testing.T, name string) {
 	case "clear":
 		_, err = env.wear.SetOutfitDay(ctx, worn(day, outfit.ID))
 	case "swap":
-		highOnly := createOutfitWith(t, ctx, store.NewOutfitStore(db.New(env.pool)), owner, "High", high.ID)
+		highOnly := createOutfitWith(t, ctx, db.New(env.pool), owner, "High", high.ID)
 		_, err = env.wear.SetOutfitDay(ctx, worn(day, highOnly.ID))
 	}
 	require.NoError(t, err)
@@ -305,17 +305,22 @@ func checkCalendarItemLockOrder(t *testing.T, name string) {
 	result := make(chan error, 1)
 	go func() {
 		defer func() { _ = calendar.Rollback(ctx) }()
-		wear := store.NewWearStore(db.New(calendar))
-		var err error
+		q := db.New(calendar)
+		date := pgtype.Date{Time: day, Valid: true}
+		err := q.LockCalendarDay(raceCtx, date)
+		if err != nil {
+			result <- err
+			return
+		}
 		switch name {
 		case "confirm":
-			_, err = wear.ConfirmOutfitDay(raceCtx, day)
+			_, err = q.ConfirmOutfitDay(raceCtx, date)
 		case "set":
-			_, err = wear.SetOutfitDay(raceCtx, worn(day, outfit.ID))
+			_, err = q.SetOutfitDay(raceCtx, db.SetOutfitDayParams{WornOn: date, OutfitID: outfit.ID, Status: "worn"})
 		case "clear":
-			err = wear.ClearOutfitDay(raceCtx, day)
+			err = q.ClearOutfitDay(raceCtx, date)
 		case "swap":
-			_, err = wear.SetOutfitDayItems(raceCtx, day, []uuid.UUID{low.ID})
+			_, err = q.SetOutfitDayItems(raceCtx, db.SetOutfitDayItemsParams{WornOn: date, ItemIds: []uuid.UUID{low.ID}})
 		}
 		if err == nil {
 			err = calendar.Commit(raceCtx)
@@ -351,7 +356,7 @@ func TestIntegrationWearStore_SetOutfitDayOtherUsersOutfit(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
-	outfits := store.NewOutfitStore(db.New(env.pool))
+	outfits := db.New(env.pool)
 	ownerID := createUser(t, env.pool)
 	ownerCtx := authContext(t.Context(), ownerID)
 	item := createItem(t, ownerCtx, env.items, ownerID)
@@ -399,7 +404,7 @@ func TestIntegrationWearStore_SetOutfitDayItems(t *testing.T) {
 			t.Parallel()
 
 			env := setupWearStore(t)
-			outfits := store.NewOutfitStore(db.New(env.pool))
+			outfits := db.New(env.pool)
 			userID := createUser(t, env.pool)
 			ctx := authContext(t.Context(), userID)
 			items := map[string]service.Item{"tee": createItem(t, ctx, env.items, userID), "jeans": createItem(t, ctx, env.items, userID), "chinos": createItem(t, ctx, env.items, userID)}
@@ -427,7 +432,7 @@ func TestIntegrationWearStore_SwapLifecycle(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
-	outfits := store.NewOutfitStore(db.New(env.pool))
+	outfits := db.New(env.pool)
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
 	items := map[string]service.Item{"tee": createItem(t, ctx, env.items, userID), "jeans": createItem(t, ctx, env.items, userID), "chinos": createItem(t, ctx, env.items, userID)}
@@ -479,7 +484,7 @@ func TestIntegrationWearStore_SetOutfitDayItemsErrors(t *testing.T) {
 	t.Parallel()
 
 	env := setupWearStore(t)
-	outfits := store.NewOutfitStore(db.New(env.pool))
+	outfits := db.New(env.pool)
 	userID := createUser(t, env.pool)
 	ctx := authContext(t.Context(), userID)
 	tee := createItem(t, ctx, env.items, userID)
@@ -527,14 +532,11 @@ func TestIntegrationMigration_OutfitDayItems(t *testing.T) {
 	assert.True(t, exists)
 }
 
-func createOutfitWith(t *testing.T, ctx context.Context, outfits *store.OutfitStore, userID uuid.UUID, name string, itemIDs ...uuid.UUID) service.Outfit {
+func createOutfitWith(t *testing.T, ctx context.Context, outfits *db.Queries, userID uuid.UUID, name string, itemIDs ...uuid.UUID) db.CreateOutfitRow {
 	t.Helper()
 
-	outfit, err := outfits.CreateOutfit(ctx, service.CreateOutfitParams{UserID: userID, Name: name})
+	outfit, err := outfits.CreateOutfit(ctx, db.CreateOutfitParams{UserID: userID, Name: name, ItemIds: itemIDs, Tags: []string{}, Seasons: []string{}})
 	require.NoError(t, err)
-	for _, id := range itemIDs {
-		require.NoError(t, outfits.AddItemToOutfit(ctx, service.AddItemToOutfitParams{OutfitID: outfit.ID, ItemID: id}))
-	}
 	return outfit
 }
 

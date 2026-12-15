@@ -35,16 +35,17 @@ func TestUnitProcessImport(t *testing.T) {
 	}
 
 	tests := []struct {
-		name         string
-		pageHTML     string
-		withOutfit   bool
-		page         service.ProductPage
-		pageErr      error
-		extract      *ai.ProductExtract
-		wantCategory string
-		wantFailure  string
-		wantReason   string
-		wantStages   []string
+		name          string
+		pageHTML      string
+		withOutfit    bool
+		page          service.ProductPage
+		pageErr       error
+		extract       *ai.ProductExtract
+		wantCategory  string
+		wantFailure   string
+		markFailedErr error
+		wantReason    string
+		wantStages    []string
 	}{
 		{
 			name:         "success saves draft item",
@@ -71,6 +72,13 @@ func TestUnitProcessImport(t *testing.T) {
 			pageErr:     service.ErrProductPageUnavailable,
 			wantFailure: "Couldn't read that page",
 			wantStages:  []string{"fetching"},
+		},
+		{
+			name:          "scraper error remains terminal when guarded failure update finds no job",
+			pageErr:       service.ErrProductPageUnavailable,
+			wantFailure:   "Couldn't read that page",
+			markFailedErr: fmt.Errorf("failed to update obsolete job: %w", service.ErrNotFound),
+			wantStages:    []string{"fetching"},
 		},
 		{
 			name:        "blocked shop suggests pasting",
@@ -158,18 +166,14 @@ func TestUnitProcessImport(t *testing.T) {
 			deps.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 
 			var stages []string
-			var createdRecorded, reasonRecorded string
+			var reasonRecorded string
 			deps.jobs.EXPECT().UpdateJobPayload(mock.Anything, jobID, mock.Anything).RunAndReturn(func(_ context.Context, _ uuid.UUID, payload []byte) error {
 				var state jobpayloads.ImportLinkState
 				require.NoError(t, json.Unmarshal(payload, &state))
-				assert.Equal(t, batchID.String(), state.BatchID)
-				assert.Equal(t, sourceURL, state.SourceURL)
-				assert.Equal(t, outfitIDString, state.OutfitID)
-				assert.Equal(t, tt.pageHTML != "", state.Pasted)
-				if state.CreatedItemID != "" {
-					createdRecorded = state.CreatedItemID
-					return nil
-				}
+				assert.Empty(t, state.BatchID)
+				assert.Empty(t, state.SourceURL)
+				assert.Empty(t, state.OutfitID)
+				assert.Empty(t, state.CreatedItemID)
 				if state.FailReason != "" {
 					reasonRecorded = state.FailReason
 					return nil
@@ -189,21 +193,18 @@ func TestUnitProcessImport(t *testing.T) {
 
 			created := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Created", Category: tt.wantCategory, IsDraft: true}
 			if tt.wantFailure != "" {
-				deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, tt.wantFailure).Return(service.JobSnapshot{}, nil)
+				deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, tt.wantFailure).Return(service.JobSnapshot{}, tt.markFailedErr)
 			} else {
 				if len(tt.page.Details.ImageURLs) > 0 {
 					deps.scraper.EXPECT().FetchImage(mock.Anything, tt.page.Details.ImageURLs[0]).Return(testPNG, "image/png", nil)
 					deps.photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, mock.Anything, "image/png").Return(nil)
 				}
-				deps.items.EXPECT().CreateItem(mock.Anything, userID, mock.MatchedBy(func(in service.CreateItemInput) bool {
-					return in.IsDraft && in.Category == tt.wantCategory && in.SourceURL == sourceURL && in.Name != ""
-				})).Return(created, nil)
-				if outfitID != nil {
-					deps.outfits.EXPECT().AddItemToOutfit(mock.Anything, *outfitID, created.ID).Return(nil)
-				}
-				deps.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.MatchedBy(func(in service.MarkJobCompletedInput) bool {
-					return in.ID == jobID && in.ResourceType == "item" && in.ResourceID == created.ID
-				})).Return(nil)
+				deps.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.MatchedBy(func(in service.CompleteItemJobInput) bool {
+					return in.UserID == userID && in.JobID == jobID && in.OutfitID == outfitID && in.Item.IsDraft && in.Item.Category == tt.wantCategory && in.Item.SourceURL == sourceURL && in.Item.Name != ""
+				})).RunAndReturn(func(_ context.Context, in service.CompleteItemJobInput) (service.CompleteItemJobResult, error) {
+					created.ImageURL = in.Item.ImageURL
+					return service.CompleteItemJobResult{Item: created}, nil
+				})
 			}
 
 			got, err := deps.svc.ProcessImport(ctx, service.ProcessImportInput{
@@ -221,12 +222,12 @@ func TestUnitProcessImport(t *testing.T) {
 			require.NoError(t, err)
 			assert.True(t, got.IsDraft)
 			assert.Equal(t, tt.wantCategory, got.Category)
-			assert.Equal(t, created.ID.String(), createdRecorded)
+			assert.Equal(t, created.ID, got.ID)
 		})
 	}
 }
 
-func TestUnitProcessImportFlagsMissingPhoto(t *testing.T) {
+func TestUnitProcessImportPassesOptionalPhotoToCompletion(t *testing.T) {
 	t.Parallel()
 
 	const sourceURL = "https://shop.example/p/1"
@@ -256,15 +257,7 @@ func TestUnitProcessImportFlagsMissingPhoto(t *testing.T) {
 				Payload: importStatePayload(t, jobpayloads.ImportLinkState{SourceURL: sourceURL, Stage: "queued"}),
 			}, nil)
 			deps.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
-			var photoMissing *bool
-			deps.jobs.EXPECT().UpdateJobPayload(mock.Anything, jobID, mock.Anything).RunAndReturn(func(_ context.Context, _ uuid.UUID, payload []byte) error {
-				var state jobpayloads.ImportLinkState
-				require.NoError(t, json.Unmarshal(payload, &state))
-				if state.CreatedItemID != "" {
-					photoMissing = &state.PhotoMissing
-				}
-				return nil
-			})
+			deps.jobs.EXPECT().UpdateJobPayload(mock.Anything, jobID, mock.Anything).Return(nil).Times(3)
 			deps.scraper.EXPECT().ScrapePage(mock.Anything, sourceURL).Return(page, nil)
 			deps.extractor.EXPECT().ExtractProduct(mock.Anything, mock.Anything).Return(ai.ProductExtract{}, nil).Maybe()
 			if len(tt.imageURLs) > 0 {
@@ -275,13 +268,13 @@ func TestUnitProcessImportFlagsMissingPhoto(t *testing.T) {
 					deps.photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, mock.Anything, "image/png").Return(nil)
 				}
 			}
-			deps.items.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{ID: uuid.Must(uuid.NewV7()), IsDraft: true}, nil)
-			deps.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).Return(nil)
+			deps.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, in service.CompleteItemJobInput) (service.CompleteItemJobResult, error) {
+				assert.Equal(t, tt.want, in.Item.ImageURL == "")
+				return service.CompleteItemJobResult{Item: service.Item{ID: uuid.Must(uuid.NewV7()), ImageURL: in.Item.ImageURL}}, nil
+			}).Once()
 
 			_, err := deps.svc.ProcessImport(ctx, service.ProcessImportInput{JobID: jobID, SourceURL: sourceURL})
 			require.NoError(t, err)
-			require.NotNil(t, photoMissing)
-			assert.Equal(t, tt.want, *photoMissing)
 		})
 	}
 }
@@ -313,13 +306,9 @@ func TestUnitProcessImportResumesCreatedItem(t *testing.T) {
 				ID: jobID, Kind: service.ItemImportLinkJobKind, Status: service.JobStatusProcessing, Payload: importStatePayload(t, state),
 			}, nil)
 			deps.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
-			deps.items.EXPECT().GetItem(mock.Anything, item.ID).Return(item, nil)
-			if tt.outfitID != nil {
-				deps.outfits.EXPECT().AddItemToOutfit(mock.Anything, *tt.outfitID, item.ID).Return(nil)
-			}
-			deps.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.MatchedBy(func(in service.MarkJobCompletedInput) bool {
-				return in.ID == jobID && in.ResourceID == item.ID
-			})).Return(nil)
+			deps.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.MatchedBy(func(in service.CompleteItemJobInput) bool {
+				return in.JobID == jobID && in.UserID == userID && in.OutfitID == tt.outfitID && in.Item.Name == ""
+			})).Return(service.CompleteItemJobResult{Item: item}, nil)
 
 			got, err := deps.svc.ProcessImport(ctx, service.ProcessImportInput{JobID: jobID, SourceURL: state.SourceURL, OutfitID: tt.outfitID})
 			require.NoError(t, err)
@@ -423,35 +412,26 @@ func TestUnitQueueImports(t *testing.T) {
 			}
 
 			var batchIDs []string
-			for i, url := range tt.wantURLs {
+			for _, url := range tt.wantURLs {
 				jobID := uuid.Must(uuid.NewV7())
-				riverID := int64(i + 1)
-				deps.jobs.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(in service.CreateJobInput) bool {
+				deps.dispatcher.EXPECT().EnqueueImportLink(mock.Anything, mock.MatchedBy(func(in service.EnqueueImportLinkInput) bool {
 					var state jobpayloads.ImportLinkState
-					if err := json.Unmarshal(in.Payload, &state); err != nil {
-						return false
-					}
-					if in.Label != url || state.SourceURL != url {
-						return false
-					}
+					return json.Unmarshal(in.Job.Payload, &state) == nil && in.Job.UserID == userID && in.Job.Label == url &&
+						in.SourceURL == url && assert.ObjectsAreEqual(in.OutfitID, tt.outfitID) && state.SourceURL == url && state.OutfitID == wantOutfit &&
+						state.Stage == string(service.ImportStageQueued)
+				})).RunAndReturn(func(_ context.Context, in service.EnqueueImportLinkInput) (service.JobSnapshot, error) {
+					var state jobpayloads.ImportLinkState
+					require.NoError(t, json.Unmarshal(in.Job.Payload, &state))
 					batchIDs = append(batchIDs, state.BatchID)
-					return in.UserID == userID && in.Kind == service.ItemImportLinkJobKind && in.Status == service.JobStatusPending &&
-						state.Stage == string(service.ImportStageQueued) && state.OutfitID == wantOutfit
-				})).Return(service.JobSnapshot{ID: jobID, Kind: service.ItemImportLinkJobKind}, nil).Once()
-				deps.dispatcher.EXPECT().EnqueueImportLink(mock.Anything, service.EnqueueImportLinkInput{
-					UserID: userID, JobID: jobID, SourceURL: url, OutfitID: tt.outfitID,
-				}).Return(riverID, tt.enqueueErr).Once()
+					return service.JobSnapshot{ID: jobID, Kind: service.ItemImportLinkJobKind, Status: service.JobStatusQueued, Payload: in.Job.Payload}, tt.enqueueErr
+				}).Once()
 				if tt.enqueueErr != nil {
-					deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, "Couldn't start that import").Return(service.JobSnapshot{
-						ID: jobID, Kind: service.ItemImportLinkJobKind, Status: service.JobStatusFailed, ErrorMessage: "Couldn't start that import",
-						Payload: importStatePayload(t, jobpayloads.ImportLinkState{SourceURL: url, Stage: "queued"}),
-					}, nil).Once()
-					continue
+					deps.jobs.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(in service.CreateJobInput) bool {
+						return in.Status == service.JobStatusFailed && in.ErrorMessage == "Couldn't start that import"
+					})).RunAndReturn(func(_ context.Context, in service.CreateJobInput) (service.JobSnapshot, error) {
+						return service.JobSnapshot{ID: jobID, Kind: in.Kind, Status: in.Status, ErrorMessage: in.ErrorMessage, Payload: in.Payload}, nil
+					}).Once()
 				}
-				deps.jobs.EXPECT().SetJobQueued(mock.Anything, jobID, riverID).Return(service.JobSnapshot{
-					ID: jobID, Kind: service.ItemImportLinkJobKind, Status: service.JobStatusQueued,
-					Payload: importStatePayload(t, jobpayloads.ImportLinkState{SourceURL: url, OutfitID: wantOutfit, Stage: "queued"}),
-				}, nil).Once()
 			}
 
 			got, err := deps.svc.QueueImports(t.Context(), userID, service.QueueImportsInput{Links: tt.links, OutfitID: tt.outfitID})
@@ -520,25 +500,15 @@ func TestUnitRetryImport(t *testing.T) {
 				ID: oldJobID, Kind: tt.kind, Status: tt.status, Payload: importStatePayload(t, oldState),
 			}, nil)
 
-			if tt.lostRace {
-				deps.jobs.EXPECT().CreateJob(mock.Anything, mock.Anything).Return(service.JobSnapshot{ID: newJobID, Kind: service.ItemImportLinkJobKind}, nil)
-				deps.jobs.EXPECT().ClaimImportRetry(mock.Anything, oldJobID, newJobID).Return(false, nil)
-				deps.jobs.EXPECT().DeleteJob(mock.Anything, newJobID).Return(nil)
-			}
-			if tt.wantErr == nil {
-				deps.jobs.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(in service.CreateJobInput) bool {
+			if tt.wantErr == nil || tt.lostRace {
+				deps.dispatcher.EXPECT().EnqueueImportLink(mock.Anything, mock.MatchedBy(func(in service.EnqueueImportLinkInput) bool {
 					var state jobpayloads.ImportLinkState
-					return json.Unmarshal(in.Payload, &state) == nil && state.SourceURL == sourceURL &&
-						state.BatchID == batchID && state.OutfitID == wantOutfit && in.Kind == service.ItemImportLinkJobKind
-				})).Return(service.JobSnapshot{ID: newJobID, Kind: service.ItemImportLinkJobKind}, nil)
-				deps.jobs.EXPECT().ClaimImportRetry(mock.Anything, oldJobID, newJobID).Return(true, nil)
-				deps.dispatcher.EXPECT().EnqueueImportLink(mock.Anything, service.EnqueueImportLinkInput{
-					UserID: userID, JobID: newJobID, SourceURL: sourceURL, PageHTML: tt.pageHTML, OutfitID: tt.outfitID,
-				}).Return(int64(7), nil)
-				deps.jobs.EXPECT().SetJobQueued(mock.Anything, newJobID, int64(7)).Return(service.JobSnapshot{
+					return in.Job.UserID == userID && in.Replaces == oldJobID && in.PageHTML == tt.pageHTML && assert.ObjectsAreEqual(in.OutfitID, tt.outfitID) &&
+						json.Unmarshal(in.Job.Payload, &state) == nil && state.SourceURL == sourceURL && state.BatchID == batchID && state.OutfitID == wantOutfit
+				})).Return(service.JobSnapshot{
 					ID: newJobID, Kind: service.ItemImportLinkJobKind, Status: service.JobStatusQueued,
 					Payload: importStatePayload(t, jobpayloads.ImportLinkState{BatchID: batchID, SourceURL: sourceURL, OutfitID: wantOutfit, Stage: "queued"}),
-				}, nil)
+				}, tt.wantErr).Once()
 			}
 
 			got, err := deps.svc.RetryImport(t.Context(), userID, service.RetryImportInput{JobID: oldJobID, PageHTML: tt.pageHTML})
@@ -555,37 +525,38 @@ func TestUnitRetryImport(t *testing.T) {
 }
 
 type importDeps struct {
-	svc        *service.ProductImportService
-	scraper    *mocks.MockPageScraper
-	extractor  *mocks.MockProductExtractor
-	photos     *mocks.MockImageStorage
-	items      *mocks.MockItemStore
-	jobs       *mocks.MockItemUploadStore
-	dispatcher *mocks.MockImportJobDispatcher
-	outfits    *mocks.MockOutfitItemAppender
+	svc          *service.ProductImportService
+	scraper      *mocks.MockPageScraper
+	extractor    *mocks.MockProductExtractor
+	photos       *mocks.MockImageStorage
+	transactions *mocks.MockItemTransactions
+	jobs         *mocks.MockItemUploadStore
+	dispatcher   *mocks.MockImportJobDispatcher
+	outfits      *mocks.MockOutfitItemAppender
 }
 
 func newImportDeps(t *testing.T) importDeps {
 	t.Helper()
 
 	deps := importDeps{
-		scraper:    mocks.NewMockPageScraper(t),
-		extractor:  mocks.NewMockProductExtractor(t),
-		photos:     mocks.NewMockImageStorage(t),
-		items:      mocks.NewMockItemStore(t),
-		jobs:       mocks.NewMockItemUploadStore(t),
-		dispatcher: mocks.NewMockImportJobDispatcher(t),
-		outfits:    mocks.NewMockOutfitItemAppender(t),
+		scraper:      mocks.NewMockPageScraper(t),
+		extractor:    mocks.NewMockProductExtractor(t),
+		photos:       mocks.NewMockImageStorage(t),
+		transactions: mocks.NewMockItemTransactions(t),
+		jobs:         mocks.NewMockItemUploadStore(t),
+		dispatcher:   mocks.NewMockImportJobDispatcher(t),
+		outfits:      mocks.NewMockOutfitItemAppender(t),
 	}
 	deps.svc = service.NewProductImportService(service.NewProductImportServiceInput{
-		Logger:     discardLogger(),
-		Scraper:    deps.scraper,
-		Extractor:  deps.extractor,
-		Photos:     deps.photos,
-		Items:      deps.items,
-		Jobs:       deps.jobs,
-		Dispatcher: deps.dispatcher,
-		Outfits:    deps.outfits,
+		Logger:       discardLogger(),
+		Scraper:      deps.scraper,
+		Extractor:    deps.extractor,
+		Photos:       deps.photos,
+		Materials:    mocks.NewMockItemQueries(t),
+		Transactions: deps.transactions,
+		Jobs:         deps.jobs,
+		Dispatcher:   deps.dispatcher,
+		Outfits:      deps.outfits,
 	})
 	return deps
 }

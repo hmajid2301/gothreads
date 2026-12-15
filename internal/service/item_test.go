@@ -6,12 +6,13 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -20,6 +21,7 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/mocks"
+	"gothreads/internal/store/db"
 )
 
 func TestItemService_CreateItem(t *testing.T) {
@@ -34,9 +36,11 @@ func TestItemService_CreateItem(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 		name := "Blue T-Shirt"
 
-		store.EXPECT().CreateItem(mock.Anything, userID, mock.MatchedBy(func(input service.CreateItemInput) bool {
-			return input.Name == name && input.Category == "Tops"
-		})).Return(service.Item{
+		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
+			UserID: userID, Name: name, Category: "Tops", Description: itemPtr("A blue shirt"),
+			PriceMinor: itemPtr(int64(2500)), Currency: itemPtr("GBP"),
+			Materials: []byte(`[{"name":"cotton","percent":100}]`), Seasons: []string{"spring", "winter"},
+		}).Return(db.Item{
 			ID:       itemID,
 			UserID:   userID,
 			Name:     name,
@@ -44,8 +48,10 @@ func TestItemService_CreateItem(t *testing.T) {
 		}, nil)
 
 		result, err := svc.CreateItem(ctx, userID, service.CreateItemInput{
-			Name:     name,
-			Category: "Tops",
+			Name: name, Category: "Tops", Description: "A blue shirt",
+			Price:     &service.Money{Minor: 2500, Currency: "GBP"},
+			Materials: []service.Material{{Name: " cotton ", Percent: pct(100)}},
+			Seasons:   []string{" WINTER ", "spring", "Spring", "unknown"},
 		})
 
 		require.NoError(t, err)
@@ -89,7 +95,9 @@ func TestItemService_CreateItem(t *testing.T) {
 		svc, store, _, _, _, _, _ := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
 		input := service.CreateItemInput{Name: "Imported", IsDraft: true}
-		store.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{Name: "Imported", IsDraft: true}, nil)
+		store.EXPECT().CreateItem(mock.Anything, db.CreateItemParams{
+			UserID: userID, Name: "Imported", IsDraft: true, Materials: []byte(`[]`), Seasons: []string{},
+		}).Return(db.Item{Name: "Imported", IsDraft: true}, nil)
 
 		got, err := svc.CreateItem(t.Context(), userID, input)
 
@@ -104,8 +112,9 @@ func TestItemService_CreateItem(t *testing.T) {
 		svc, store, _, _, _, _, _ := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().CreateItem(mock.Anything, userID, mock.AnythingOfType("service.CreateItemInput")).
-			Return(service.Item{}, errors.New("db error"))
+		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
+			UserID: userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
+		}).Return(db.Item{}, errors.New("db error"))
 
 		_, err := svc.CreateItem(ctx, userID, service.CreateItemInput{
 			Name:     "Shirt",
@@ -128,17 +137,16 @@ func TestItemService_GetItem(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{
-			ID:       itemID,
-			UserID:   userID,
-			Name:     "Test",
-			Category: "Tops",
-		}, nil)
+		photoID := uuid.Must(uuid.NewV7())
+		expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, UserID: userID, Name: "Test", Category: "Tops"}, []db.ListItemPhotosRow{
+			{ID: photoID, ImageUrl: "/images/items/detail.png"},
+		})
 
 		result, err := svc.GetItem(ctx, itemID)
 
 		require.NoError(t, err)
 		assert.Equal(t, itemID, result.ID)
+		assert.Equal(t, []service.ItemPhoto{{ID: photoID, ImageURL: "/images/items/detail.png"}}, result.Photos)
 	})
 
 	t.Run("should return error when store fails", func(t *testing.T) {
@@ -148,8 +156,7 @@ func TestItemService_GetItem(t *testing.T) {
 		svc, store, _, _, _, _, _ := newTestItemService(t)
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().GetItem(mock.Anything, itemID).
-			Return(service.Item{}, errors.New("db error"))
+		store.EXPECT().GetItem(ctx, itemID).Return(db.GetItemRow{}, errors.New("db error"))
 
 		_, err := svc.GetItem(ctx, itemID)
 
@@ -168,9 +175,9 @@ func TestItemService_ListItems(t *testing.T) {
 		svc, store, _, _, _, _, _ := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().ListItems(mock.Anything).Return([]service.Item{
-			{ID: uuid.Must(uuid.NewV7()), UserID: userID, Name: "Item 1", Category: "Tops"},
-			{ID: uuid.Must(uuid.NewV7()), UserID: userID, Name: "Item 2", Category: "Bottoms"},
+		store.EXPECT().ListItems(ctx, false).Return([]db.ListItemsRow{
+			{Item: db.Item{ID: uuid.Must(uuid.NewV7()), UserID: userID, Name: "Item 1", Category: "Tops"}},
+			{Item: db.Item{ID: uuid.Must(uuid.NewV7()), UserID: userID, Name: "Item 2", Category: "Bottoms"}},
 		}, nil)
 
 		result, err := svc.ListItems(ctx)
@@ -179,14 +186,31 @@ func TestItemService_ListItems(t *testing.T) {
 		assert.Len(t, result, 2)
 	})
 
+	t.Run("should list archived items", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, store, _, _, _, _, _ := newTestItemService(t)
+		itemID := uuid.Must(uuid.NewV7())
+		store.EXPECT().ListItems(ctx, true).Return([]db.ListItemsRow{{
+			Item: db.Item{ID: itemID, ArchivedAt: pgtype.Timestamptz{Time: time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC), Valid: true}},
+		}}, nil)
+
+		result, err := svc.ListArchivedItems(ctx)
+
+		require.NoError(t, err)
+		require.Len(t, result, 1)
+		assert.Equal(t, itemID, result[0].ID)
+		assert.True(t, result[0].Archived)
+	})
+
 	t.Run("should return error when store fails", func(t *testing.T) {
 		t.Parallel()
 
 		ctx := t.Context()
 		svc, store, _, _, _, _, _ := newTestItemService(t)
 
-		store.EXPECT().ListItems(mock.Anything).
-			Return([]service.Item(nil), errors.New("db error"))
+		store.EXPECT().ListItems(ctx, false).Return(nil, errors.New("db error"))
 
 		_, err := svc.ListItems(ctx)
 
@@ -206,12 +230,7 @@ func TestItemService_ListItemsByID(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{
-			ID:       itemID,
-			UserID:   userID,
-			Name:     "Item 1",
-			Category: "Tops",
-		}, nil)
+		expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, UserID: userID, Name: "Item 1", Category: "Tops"}, nil)
 
 		result, err := svc.ListItemsByID(ctx, []uuid.UUID{itemID})
 
@@ -227,7 +246,7 @@ func TestItemService_ListItemsByID(t *testing.T) {
 		svc, store, _, _, _, _, _ := newTestItemService(t)
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{}, service.ErrNotFound)
+		store.EXPECT().GetItem(ctx, itemID).Return(db.GetItemRow{}, pgx.ErrNoRows)
 
 		result, err := svc.ListItemsByID(ctx, []uuid.UUID{itemID})
 
@@ -242,7 +261,7 @@ func TestItemService_ListItemsByID(t *testing.T) {
 		svc, store, _, _, _, _, _ := newTestItemService(t)
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{}, errors.New("db error"))
+		store.EXPECT().GetItem(ctx, itemID).Return(db.GetItemRow{}, errors.New("db error"))
 
 		_, err := svc.ListItemsByID(ctx, []uuid.UUID{itemID})
 
@@ -259,10 +278,10 @@ func TestUnitItemService_UpdateItemAccessoryType(t *testing.T) {
 	tests := []struct {
 		name     string
 		category string
-		wantType string
+		wantType *string
 	}{
-		{name: "kept on accessories", category: "Accessories", wantType: "Watch"},
-		{name: "dropped on other categories", category: "Tops", wantType: ""},
+		{name: "kept on accessories", category: "Accessories", wantType: itemPtr("Watch")},
+		{name: "dropped on other categories", category: "Tops"},
 	}
 
 	for _, tt := range tests {
@@ -270,12 +289,13 @@ func TestUnitItemService_UpdateItemAccessoryType(t *testing.T) {
 			t.Parallel()
 
 			svc, store, _, _, _, _, _ := newTestItemService(t)
-			store.EXPECT().UpdateItem(mock.Anything, itemID, service.UpdateItemInput{
-				Name: "Thing", Category: tt.category, AccessoryType: tt.wantType, Materials: []service.Material{{Name: "Steel"}},
-			}).Return(service.Item{ID: itemID}, nil)
+			store.EXPECT().UpdateItem(mock.Anything, db.UpdateItemParams{
+				ID: itemID, Name: "Thing", Category: tt.category, AccessoryType: tt.wantType,
+				Materials: []byte(`[{"name":"Steel","part":"Outer"}]`), Seasons: []string{},
+			}).Return(db.Item{ID: itemID}, nil)
 
 			_, err := svc.UpdateItem(t.Context(), itemID, service.UpdateItemInput{
-				Name: "Thing", Category: tt.category, AccessoryType: "Watch", Materials: []service.Material{{Name: "Steel"}},
+				Name: "Thing", Category: tt.category, AccessoryType: "Watch", Materials: []service.Material{{Name: " Steel ", Part: " Outer "}},
 			})
 			require.NoError(t, err)
 		})
@@ -293,18 +313,18 @@ func TestItemService_UpdateItem(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).Return(service.Item{
-			ID:          itemID,
-			UserID:      userID,
-			Name:        "Updated Shirt",
-			Description: "A nice shirt",
-			Category:    "Tops",
+		acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
+		store.EXPECT().UpdateItem(ctx, db.UpdateItemParams{
+			ID: itemID, Name: "Updated Shirt", Description: itemPtr("A nice shirt"), Category: "Tops",
+			AcquiredOn: pgtype.Date{Time: acquired, Valid: true}, LaundryThreshold: itemPtr(int32(4)), OutdoorLayer: itemPtr(false),
+			Materials: []byte(`[]`), Seasons: []string{"summer", "autumn"},
+		}).Return(db.Item{
+			ID: itemID, UserID: userID, Name: "Updated Shirt", Description: itemPtr("A nice shirt"), Category: "Tops",
 		}, nil)
 
 		result, err := svc.UpdateItem(ctx, itemID, service.UpdateItemInput{
-			Name:        "Updated Shirt",
-			Description: "A nice shirt",
-			Category:    "Tops",
+			Name: "Updated Shirt", Description: "A nice shirt", Category: "Tops", AcquiredOn: &acquired,
+			LaundryThreshold: itemPtr(4), OutdoorLayer: itemPtr(false), Seasons: []string{" Autumn ", "SUMMER", "summer"},
 		})
 
 		require.NoError(t, err)
@@ -320,14 +340,9 @@ func TestItemService_UpdateItem(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(input service.UpdateItemInput) bool {
-			return input.ImageURL == "/images/items/new.png"
-		})).Return(service.Item{
-			ID:       itemID,
-			UserID:   userID,
-			Name:     "Shirt",
-			ImageURL: "/images/items/new.png",
-		}, nil)
+		store.EXPECT().UpdateItem(ctx, db.UpdateItemParams{
+			ID: itemID, Name: "Shirt", Category: "Tops", ImageUrl: itemPtr("/images/items/new.png"), Materials: []byte(`[]`), Seasons: []string{},
+		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Shirt", ImageUrl: itemPtr("/images/items/new.png")}, nil)
 
 		result, err := svc.UpdateItem(ctx, itemID, service.UpdateItemInput{
 			Name:     "Shirt",
@@ -346,8 +361,9 @@ func TestItemService_UpdateItem(t *testing.T) {
 		svc, store, _, _, _, _, _ := newTestItemService(t)
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).
-			Return(service.Item{}, errors.New("db error"))
+		store.EXPECT().UpdateItem(ctx, db.UpdateItemParams{
+			ID: itemID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
+		}).Return(db.Item{}, errors.New("db error"))
 
 		_, err := svc.UpdateItem(ctx, itemID, service.UpdateItemInput{
 			Name:     "Shirt",
@@ -400,30 +416,17 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 		t.Parallel()
 
 		ctx := t.Context()
-		svc, _, uploads, photos, _, _, jobs := newTestItemService(t)
+		svc, _, _, photos, _, _, jobs := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
-		uploadID1 := uuid.Must(uuid.NewV7())
-		uploadID2 := uuid.Must(uuid.NewV7())
-
-		uploads.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(input service.CreateJobInput) bool {
-			return input.UserID == userID && input.Kind == service.ItemAnalyzeUploadJobKind && input.Label == "shirt.png" && input.Status == service.JobStatusPending
-		})).RunAndReturn(func(_ context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
-			return service.JobSnapshot{ID: uploadID1, UserID: input.UserID, Kind: input.Kind, Label: input.Label, Status: input.Status, Payload: input.Payload}, nil
-		})
-		uploads.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(input service.CreateJobInput) bool {
-			return input.UserID == userID && input.Kind == service.ItemAnalyzeUploadJobKind && input.Label == "jeans.png" && input.Status == service.JobStatusPending
-		})).RunAndReturn(func(_ context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
-			return service.JobSnapshot{ID: uploadID2, UserID: input.UserID, Kind: input.Kind, Label: input.Label, Status: input.Status, Payload: input.Payload}, nil
-		})
 		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil).Twice()
-		jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.MatchedBy(func(input service.EnqueueAnalyzeUploadInput) bool {
-			return input.UserID == userID && input.JobID == uploadID1 && input.SourceFilename == "shirt.png" && input.SourceImageKey != "" && input.SourceContentType == "image/png"
-		})).Return(int64(42), nil)
-		jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.MatchedBy(func(input service.EnqueueAnalyzeUploadInput) bool {
-			return input.UserID == userID && input.JobID == uploadID2 && input.SourceFilename == "jeans.png" && input.SourceImageKey != "" && input.SourceContentType == "image/png"
-		})).Return(int64(43), nil)
-		uploads.EXPECT().SetJobQueued(mock.Anything, uploadID1, int64(42)).Return(service.JobSnapshot{ID: uploadID1, RiverJobID: 42, Label: "shirt.png", Status: service.JobStatusQueued}, nil)
-		uploads.EXPECT().SetJobQueued(mock.Anything, uploadID2, int64(43)).Return(service.JobSnapshot{ID: uploadID2, RiverJobID: 43, Label: "jeans.png", Status: service.JobStatusQueued}, nil)
+		for _, filename := range []string{"shirt.png", "jeans.png"} {
+			jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.MatchedBy(func(input service.EnqueueAnalyzeUploadInput) bool {
+				return input.Job.UserID == userID && input.Job.Label == filename && input.SourceFilename == filename &&
+					input.SourceImageKey != "" && input.SourceContentType == "image/png"
+			})).RunAndReturn(func(_ context.Context, in service.EnqueueAnalyzeUploadInput) (service.JobSnapshot, error) {
+				return service.JobSnapshot{ID: uuid.Must(uuid.NewV7()), Kind: in.Job.Kind, Label: filename, Status: service.JobStatusQueued, Payload: in.Job.Payload}, nil
+			}).Once()
+		}
 
 		result, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
 			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}, {Filename: "jeans.png", ImageData: testPNG}},
@@ -444,13 +447,12 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		uploadID := uuid.Must(uuid.NewV7())
 
-		uploads.EXPECT().CreateJob(mock.Anything, mock.AnythingOfType("service.CreateJobInput")).RunAndReturn(func(_ context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
-			return service.JobSnapshot{ID: uploadID, UserID: input.UserID, Kind: input.Kind, Label: input.Label, Status: input.Status, Payload: input.Payload}, nil
-		})
 		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(errors.New("upload failed"))
-		uploads.EXPECT().MarkJobFailed(mock.Anything, uploadID, mock.MatchedBy(func(message string) bool {
-			return message == "Couldn't save this photo. Try again in a moment."
-		})).Return(service.JobSnapshot{ID: uploadID, Label: "shirt.png", Status: service.JobStatusFailed, ErrorMessage: "Couldn't save this photo. Try again in a moment."}, nil)
+		uploads.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(in service.CreateJobInput) bool {
+			return in.Status == service.JobStatusFailed && in.ErrorMessage == "Couldn't save this photo. Try again in a moment."
+		})).RunAndReturn(func(_ context.Context, in service.CreateJobInput) (service.JobSnapshot, error) {
+			return service.JobSnapshot{ID: uploadID, Kind: in.Kind, Label: in.Label, Status: in.Status, ErrorMessage: in.ErrorMessage, Payload: in.Payload}, nil
+		})
 
 		result, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
 			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
@@ -462,22 +464,6 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 		assert.Equal(t, "Couldn't save this photo. Try again in a moment.", result.Uploads[0].ErrorMessage)
 	})
 
-	t.Run("should return error when create job fails", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := t.Context()
-		svc, _, uploads, _, _, _, _ := newTestItemService(t)
-		userID := uuid.Must(uuid.NewV7())
-
-		uploads.EXPECT().CreateJob(mock.Anything, mock.AnythingOfType("service.CreateJobInput")).Return(service.JobSnapshot{}, errors.New("db error"))
-
-		_, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
-			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
-		})
-
-		require.EqualError(t, err, "failed to create upload job: db error")
-	})
-
 	t.Run("should cleanup and fail upload when enqueue fails", func(t *testing.T) {
 		t.Parallel()
 
@@ -486,17 +472,16 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		uploadID := uuid.Must(uuid.NewV7())
 
-		uploads.EXPECT().CreateJob(mock.Anything, mock.AnythingOfType("service.CreateJobInput")).RunAndReturn(func(_ context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
-			return service.JobSnapshot{ID: uploadID, UserID: input.UserID, Kind: input.Kind, Label: input.Label, Status: input.Status, Payload: input.Payload}, nil
-		})
 		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil)
 		jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.MatchedBy(func(input service.EnqueueAnalyzeUploadInput) bool {
-			return input.UserID == userID && input.JobID == uploadID && input.SourceFilename == "shirt.png" && input.SourceImageKey != ""
-		})).Return(int64(0), errors.New("queue error"))
+			return input.Job.UserID == userID && input.SourceFilename == "shirt.png" && input.SourceImageKey != ""
+		})).Return(service.JobSnapshot{}, errors.New("queue error"))
 		photos.EXPECT().DeleteImage(mock.Anything, mock.Anything).Return(nil)
-		uploads.EXPECT().MarkJobFailed(mock.Anything, uploadID, mock.MatchedBy(func(message string) bool {
-			return message == "Couldn't start tagging this photo. Try again in a moment."
-		})).Return(service.JobSnapshot{ID: uploadID, Label: "shirt.png", Status: service.JobStatusFailed, ErrorMessage: "Couldn't start tagging this photo. Try again in a moment."}, nil)
+		uploads.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(in service.CreateJobInput) bool {
+			return in.Status == service.JobStatusFailed && in.ErrorMessage == "Couldn't start tagging this photo. Try again in a moment."
+		})).RunAndReturn(func(_ context.Context, in service.CreateJobInput) (service.JobSnapshot, error) {
+			return service.JobSnapshot{ID: uploadID, Kind: in.Kind, Label: in.Label, Status: in.Status, ErrorMessage: in.ErrorMessage, Payload: in.Payload}, nil
+		})
 
 		result, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
 			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
@@ -507,47 +492,38 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 		assert.Equal(t, service.ItemUploadStatusFailed, result.Uploads[0].Status)
 	})
 
-	t.Run("should return error when set queued fails", func(t *testing.T) {
+	t.Run("should retain source image when commit outcome is unknown", func(t *testing.T) {
 		t.Parallel()
 
 		ctx := t.Context()
-		svc, _, uploads, photos, _, _, jobs := newTestItemService(t)
+		svc, _, _, photos, _, _, jobs := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
-		uploadID := uuid.Must(uuid.NewV7())
 
-		uploads.EXPECT().CreateJob(mock.Anything, mock.AnythingOfType("service.CreateJobInput")).RunAndReturn(func(_ context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
-			return service.JobSnapshot{ID: uploadID, UserID: input.UserID, Kind: input.Kind, Label: input.Label, Status: input.Status, Payload: input.Payload}, nil
-		})
 		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil)
-		jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.Anything).Return(int64(42), nil)
-		uploads.EXPECT().SetJobQueued(mock.Anything, uploadID, int64(42)).Return(service.JobSnapshot{}, errors.New("set queued failed"))
+		jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.Anything).Return(service.JobSnapshot{}, service.ErrJobDispatchCommitUnknown)
 
 		_, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
 			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
 		})
 
-		require.ErrorContains(t, err, "failed to update queued upload job")
+		require.ErrorIs(t, err, service.ErrJobDispatchCommitUnknown)
 	})
 
-	t.Run("should return error when mark failed update fails", func(t *testing.T) {
+	t.Run("should return error when recording a failed upload fails", func(t *testing.T) {
 		t.Parallel()
 
 		ctx := t.Context()
 		svc, _, uploads, photos, _, _, _ := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
-		uploadID := uuid.Must(uuid.NewV7())
 
-		uploads.EXPECT().CreateJob(mock.Anything, mock.AnythingOfType("service.CreateJobInput")).RunAndReturn(func(_ context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
-			return service.JobSnapshot{ID: uploadID, UserID: input.UserID, Kind: input.Kind, Label: input.Label, Status: input.Status, Payload: input.Payload}, nil
-		})
 		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(errors.New("upload failed"))
-		uploads.EXPECT().MarkJobFailed(mock.Anything, uploadID, mock.Anything).Return(service.JobSnapshot{}, errors.New("mark failed db error"))
+		uploads.EXPECT().CreateJob(mock.Anything, mock.Anything).Return(service.JobSnapshot{}, errors.New("write failed"))
 
 		_, err := svc.UploadAndAnalyzeMany(ctx, userID, service.UploadAndAnalyzeManyInput{
 			Files: []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
 		})
 
-		require.ErrorContains(t, err, "failed to update failed upload job")
+		require.ErrorContains(t, err, "failed to record failed upload")
 	})
 }
 
@@ -656,6 +632,7 @@ func TestUnitProcessAnalyzeUploadFailureMessages(t *testing.T) {
 			svc, _, uploads, photos, _, analyzer, _ := newTestItemService(t)
 			jobID := uuid.Must(uuid.NewV7())
 
+			uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{ID: jobID}, nil)
 			uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 			photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(tt.image, "image/png", nil)
 			if tt.aiErr != nil {
@@ -681,6 +658,7 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 		jobID := uuid.Must(uuid.NewV7())
 
+		uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{ID: jobID}, nil)
 		uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 		photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(testPNG, "image/png", nil)
 		analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{
@@ -692,9 +670,9 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 		}, nil)
 		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 		photos.EXPECT().UploadImage(mock.Anything, userID, []byte("clean"), mock.Anything, "image/png").Return(nil)
-		store.EXPECT().CreateItem(mock.Anything, userID, mock.MatchedBy(func(input service.CreateItemInput) bool {
-			return input.Name == "Red T-Shirt" && input.Category == "Tops" && input.ImageURL != ""
-		})).Return(service.Item{
+		store.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.MatchedBy(func(input service.CompleteItemJobInput) bool {
+			return input.JobID == jobID && input.UserID == userID && input.Item.Name == "Red T-Shirt" && input.Item.Category == "Tops" && strings.HasPrefix(input.Item.ImageURL, "/images/items/")
+		})).Return(service.CompleteItemJobResult{Item: service.Item{
 			ID:          itemID,
 			UserID:      userID,
 			Name:        "Red T-Shirt",
@@ -703,12 +681,7 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 			Brand:       "TestBrand",
 			Color:       "Red",
 			ImageURL:    "/images/final.png",
-		}, nil).Run(func(_ context.Context, _ uuid.UUID, input service.CreateItemInput) {
-			assert.Contains(t, input.ImageURL, "/images/items/")
-		})
-		uploads.EXPECT().MarkJobCompleted(mock.Anything, mock.MatchedBy(func(input service.MarkJobCompletedInput) bool {
-			return input.ID == jobID && input.ResourceID == itemID && input.ResourceType == "item"
-		})).Return(nil)
+		}}, nil)
 		photos.EXPECT().DeleteImage(mock.Anything, "items/source.png").Return(nil)
 
 		result, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
@@ -729,12 +702,13 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 		svc, store, uploads, photos, rembg, analyzer, _ := newTestItemService(t)
 		jobID := uuid.Must(uuid.NewV7())
 
+		uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{ID: jobID}, nil)
 		uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 		photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(testPNG, "image/png", nil)
 		analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{Name: "Red T-Shirt", Category: "Tops"}, nil)
 		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 		photos.EXPECT().UploadImage(mock.Anything, userID, []byte("clean"), mock.Anything, "image/png").Return(nil)
-		store.EXPECT().CreateItem(mock.Anything, userID, mock.AnythingOfType("service.CreateItemInput")).Return(service.Item{}, errors.New("db error"))
+		store.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.Anything).Return(service.CompleteItemJobResult{}, errors.New("db error"))
 		photos.EXPECT().DeleteImage(mock.Anything, mock.MatchedBy(func(key string) bool {
 			return key != "items/source.png"
 		})).Return(nil)
@@ -763,9 +737,9 @@ func TestItemService_UploadManual(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().CreateItem(mock.Anything, userID, mock.MatchedBy(func(input service.CreateItemInput) bool {
-			return input.Name == "Blue Jeans" && input.Category == "Bottoms"
-		})).Return(service.Item{
+		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
+			UserID: userID, Name: "Blue Jeans", Category: "Bottoms", Materials: []byte(`[]`), Seasons: []string{},
+		}).Return(db.Item{
 			ID:       itemID,
 			UserID:   userID,
 			Name:     "Blue Jeans",
@@ -780,15 +754,9 @@ func TestItemService_UploadManual(t *testing.T) {
 
 		cleanURL := fmt.Sprintf("/images/items/%s/%s.png", userID.String(), itemID.String())
 
-		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(input service.UpdateItemInput) bool {
-			return input.ImageURL == cleanURL
-		})).Return(service.Item{
-			ID:       itemID,
-			UserID:   userID,
-			Name:     "Blue Jeans",
-			Category: "Bottoms",
-			ImageURL: fmt.Sprintf("/images/items/%s/%s.png", userID.String(), itemID.String()),
-		}, nil)
+		store.EXPECT().UpdateItem(ctx, db.UpdateItemParams{
+			ID: itemID, Name: "Blue Jeans", Category: "Bottoms", ImageUrl: &cleanURL, Materials: []byte(`[]`), Seasons: []string{},
+		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Blue Jeans", Category: "Bottoms", ImageUrl: &cleanURL}, nil)
 
 		result, err := svc.UploadManual(ctx, userID, service.UploadManualInput{
 			Name:      "Blue Jeans",
@@ -809,12 +777,9 @@ func TestItemService_UploadManual(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
-		store.EXPECT().CreateItem(mock.Anything, userID, mock.AnythingOfType("service.CreateItemInput")).Return(service.Item{
-			ID:       itemID,
-			UserID:   userID,
-			Name:     "Shirt",
-			Category: "Tops",
-		}, nil)
+		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
+			UserID: userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
+		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Shirt", Category: "Tops"}, nil)
 
 		photos.EXPECT().UploadImage(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 			Return(errors.New("upload failed"))
@@ -842,19 +807,18 @@ func TestItemService_UploadManual(t *testing.T) {
 
 		invalidImageData := []byte("not an image")
 
-		store.EXPECT().CreateItem(mock.Anything, userID, mock.AnythingOfType("service.CreateItemInput")).Return(service.Item{
-			ID:       itemID,
-			UserID:   userID,
-			Name:     "Shirt",
-			Category: "Tops",
-		}, nil)
+		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
+			UserID: userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
+		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Shirt", Category: "Tops"}, nil)
 
 		photos.EXPECT().UploadImage(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 			Return(nil)
 
 		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return(nil, errors.New("rembg failed"))
 
-		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).Return(service.Item{
+		store.EXPECT().UpdateItem(ctx, mock.MatchedBy(func(params db.UpdateItemParams) bool {
+			return params.ID == itemID && params.Name == "Shirt" && params.Category == "Tops"
+		})).Return(db.Item{
 			ID:       itemID,
 			UserID:   userID,
 			Name:     "Shirt",
@@ -890,59 +854,63 @@ func TestUnitItemService_ReplaceItemImage(t *testing.T) {
 	isNewKey := mock.MatchedBy(func(key string) bool {
 		return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".png") && !strings.HasSuffix(key, "old.png")
 	})
-	isNewURL := mock.MatchedBy(func(url string) bool { return strings.HasPrefix(url, "/images/items/") && url != oldURL })
+	isNewImage := mock.MatchedBy(func(params db.SetItemImageParams) bool {
+		return params.ID == itemID && strings.HasPrefix(params.ImageUrl, "/images/items/") && params.ImageUrl != oldURL
+	})
 
 	tests := []struct {
 		name    string
-		setup   func(*mocks.MockItemStore, *mocks.MockImageStorage, *mocks.MockBgRemover)
+		setup   func(*mocks.MockItemQueries, *mocks.MockImageStorage, *mocks.MockBgRemover)
 		wantErr error
 	}{
 		{
 			name: "uploads the cleaned photo and deletes the old one",
-			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, ImageURL: oldURL}, nil).Once()
+			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: &oldURL}, nil)
 				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, []byte("clean"), isNewKey, "image/png").Return(nil)
-				store.EXPECT().SetItemImage(mock.Anything, itemID, isNewURL).Return(oldURL, nil)
+				store.EXPECT().SetItemImage(mock.Anything, isNewImage).Return(&oldURL, nil)
 				photos.EXPECT().DeleteImage(mock.Anything, fmt.Sprintf("items/%s/old.png", userID)).Return(nil)
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, ImageURL: "/images/new"}, nil).Once()
+				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: itemPtr("/images/new")}, nil)
 			},
 		},
 		{
 			name: "keeps the original when background removal fails, nothing old to delete",
-			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID}, nil)
+			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+				expectItemWithPhotos(store, db.Item{ID: itemID}, nil)
 				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return(nil, errors.New("rembg down"))
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isNewKey, "image/png").Return(nil)
-				store.EXPECT().SetItemImage(mock.Anything, itemID, isNewURL).Return("", nil)
+				store.EXPECT().SetItemImage(mock.Anything, isNewImage).Return(nil, nil)
+				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: itemPtr("/images/new")}, nil)
 			},
 		},
 		{
 			name: "missing item uploads nothing",
-			setup: func(store *mocks.MockItemStore, _ *mocks.MockImageStorage, _ *mocks.MockBgRemover) {
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{}, service.ErrNotFound)
+			setup: func(store *mocks.MockItemQueries, _ *mocks.MockImageStorage, _ *mocks.MockBgRemover) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(db.GetItemRow{}, pgx.ErrNoRows)
 			},
 			wantErr: service.ErrItemNotFound,
 		},
 		{
 			name: "store failure removes the new upload",
-			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, ImageURL: oldURL}, nil)
+			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: &oldURL}, nil)
 				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isNewKey, "image/png").Return(nil)
-				store.EXPECT().SetItemImage(mock.Anything, itemID, isNewURL).Return("", service.ErrNotFound)
+				store.EXPECT().SetItemImage(mock.Anything, isNewImage).Return(nil, pgx.ErrNoRows)
 				photos.EXPECT().DeleteImage(mock.Anything, isNewKey).Return(nil)
 			},
 			wantErr: service.ErrItemNotFound,
 		},
 		{
 			name: "failing to delete the old image still succeeds",
-			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, ImageURL: oldURL}, nil)
+			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: &oldURL}, nil)
 				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isNewKey, "image/png").Return(nil)
-				store.EXPECT().SetItemImage(mock.Anything, itemID, isNewURL).Return(oldURL, nil)
+				store.EXPECT().SetItemImage(mock.Anything, isNewImage).Return(&oldURL, nil)
 				photos.EXPECT().DeleteImage(mock.Anything, mock.Anything).Return(errors.New("s3 down"))
+				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: itemPtr("/images/new")}, nil)
 			},
 		},
 	}
@@ -952,7 +920,7 @@ func TestUnitItemService_ReplaceItemImage(t *testing.T) {
 			t.Parallel()
 
 			svc, store, _, photos, rembg, _, _ := newTestItemService(t)
-			tt.setup(store, photos, rembg)
+			tt.setup(store.MockItemQueries, photos, rembg)
 
 			_, err := svc.ReplaceItemImage(t.Context(), userID, itemID, testPNG)
 
@@ -974,73 +942,80 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	srcKey := fmt.Sprintf("items/%s/src.webp", userID)
 	acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 	price := &service.Money{Minor: 4500, Currency: "GBP"}
-	override := 6
-	outdoor := true
-	src := service.Item{
-		ID: itemID, Name: "Tote", Description: "Canvas", Category: "Accessories", Brand: "B", Color: "Red", Size: "M",
-		ImageURL: "/images/" + srcKey, Price: price, SourceURL: "https://shop.test/tote", AccessoryType: "Bag", Materials: []service.Material{{Name: "Canvas"}},
-		WashingDetails: "Hand wash", AcquiredOn: &acquired, WearCount: 7, Archived: true, LaundryThreshold: &override, OutdoorLayer: &outdoor,
-		Favourite: true, Seasons: []string{"summer", "autumn"},
+	src := db.Item{
+		ID: itemID, Name: "Tote", Description: itemPtr("Canvas"), Category: "Accessories", Brand: itemPtr("B"), Color: itemPtr("Red"), Size: itemPtr("M"),
+		ImageUrl: itemPtr(fmt.Sprintf("/images/%s", srcKey)), PriceMinor: &price.Minor, Currency: &price.Currency, SourceUrl: itemPtr("https://shop.test/tote"),
+		AccessoryType: itemPtr("Bag"), Materials: []byte(`[{"name":"Canvas"}]`), WashingDetails: itemPtr("Hand wash"),
+		AcquiredOn: pgtype.Date{Time: acquired, Valid: true}, WearCount: 7, ArchivedAt: pgtype.Timestamptz{Time: acquired, Valid: true},
+		LaundryThreshold: itemPtr(int32(6)), OutdoorLayer: itemPtr(true), Favourite: true, Seasons: []string{"summer", "autumn"},
 	}
 	isCopyKey := mock.MatchedBy(func(key string) bool {
 		return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".webp") && key != srcKey
 	})
-	wantInput := func(imageURL string) any {
-		return mock.MatchedBy(func(in service.CreateItemInput) bool {
-			return in.Name == "Tote (copy)" && in.Description == "Canvas" && in.Category == "Accessories" &&
-				in.Brand == "B" && in.Color == "Red" && in.Size == "M" && in.Price == price &&
-				in.SourceURL == "https://shop.test/tote" && in.AccessoryType == "Bag" && len(in.Materials) == 1 && in.Materials[0].Name == "Canvas" &&
-				in.WashingDetails == "Hand wash" && in.LaundryThreshold != nil && *in.LaundryThreshold == 6 && in.OutdoorLayer != nil && *in.OutdoorLayer &&
-				slices.Equal(in.Seasons, []string{"summer", "autumn"}) &&
-				(imageURL == "" && in.ImageURL == "" || imageURL == "copy" && strings.HasPrefix(in.ImageURL, "/images/items/") && in.ImageURL != src.ImageURL)
+	wantParams := func(withPhoto bool) any {
+		want := db.CreateItemParams{
+			UserID: userID, Name: "Tote (copy)", Description: src.Description, Category: src.Category,
+			Brand: src.Brand, Color: src.Color, Size: src.Size, PriceMinor: src.PriceMinor, Currency: src.Currency,
+			SourceUrl: src.SourceUrl, AccessoryType: src.AccessoryType, Materials: src.Materials,
+			WashingDetails: src.WashingDetails, LaundryThreshold: src.LaundryThreshold, OutdoorLayer: src.OutdoorLayer,
+			Seasons: []string{"summer", "autumn"},
+		}
+		return mock.MatchedBy(func(params db.CreateItemParams) bool {
+			if withPhoto {
+				if params.ImageUrl == nil || !strings.HasPrefix(*params.ImageUrl, "/images/items/") || *params.ImageUrl == *src.ImageUrl {
+					return false
+				}
+				params.ImageUrl = nil
+			}
+			return assert.ObjectsAreEqual(want, params)
 		})
 	}
 
 	tests := []struct {
 		name    string
-		setup   func(*mocks.MockItemStore, *mocks.MockImageStorage)
+		setup   func(*mocks.MockItemQueries, *mocks.MockImageStorage)
 		wantErr error
 	}{
 		{
 			name: "copies fields and the photo to a new key",
-			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage) {
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(src, nil)
+			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
+				expectItemWithPhotos(store, src, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, []byte("img"), isCopyKey, "image/webp").Return(nil)
-				store.EXPECT().CreateItem(mock.Anything, userID, wantInput("copy")).Return(service.Item{ID: cloneID}, nil)
+				store.EXPECT().CreateItem(mock.Anything, wantParams(true)).Return(db.Item{ID: cloneID}, nil)
 			},
 		},
 		{
 			name: "item without photo copies nothing",
-			setup: func(store *mocks.MockItemStore, _ *mocks.MockImageStorage) {
+			setup: func(store *mocks.MockItemQueries, _ *mocks.MockImageStorage) {
 				noPhoto := src
-				noPhoto.ImageURL = ""
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(noPhoto, nil)
-				store.EXPECT().CreateItem(mock.Anything, userID, wantInput("")).Return(service.Item{ID: cloneID}, nil)
+				noPhoto.ImageUrl = nil
+				expectItemWithPhotos(store, noPhoto, nil)
+				store.EXPECT().CreateItem(mock.Anything, wantParams(false)).Return(db.Item{ID: cloneID}, nil)
 			},
 		},
 		{
 			name: "missing item",
-			setup: func(store *mocks.MockItemStore, _ *mocks.MockImageStorage) {
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{}, service.ErrNotFound)
+			setup: func(store *mocks.MockItemQueries, _ *mocks.MockImageStorage) {
+				store.EXPECT().GetItem(mock.Anything, itemID).Return(db.GetItemRow{}, pgx.ErrNoRows)
 			},
 			wantErr: service.ErrItemNotFound,
 		},
 		{
 			name: "photo read failure creates nothing",
-			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage) {
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(src, nil)
+			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
+				expectItemWithPhotos(store, src, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return(nil, "", assert.AnError)
 			},
 			wantErr: assert.AnError,
 		},
 		{
 			name: "create failure removes the copied photo",
-			setup: func(store *mocks.MockItemStore, photos *mocks.MockImageStorage) {
-				store.EXPECT().GetItem(mock.Anything, itemID).Return(src, nil)
+			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
+				expectItemWithPhotos(store, src, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isCopyKey, "image/webp").Return(nil)
-				store.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{}, assert.AnError)
+				store.EXPECT().CreateItem(mock.Anything, wantParams(true)).Return(db.Item{}, assert.AnError)
 				photos.EXPECT().DeleteImage(mock.Anything, isCopyKey).Return(nil)
 			},
 			wantErr: assert.AnError,
@@ -1052,7 +1027,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 			t.Parallel()
 
 			svc, store, _, photos, _, _, _ := newTestItemService(t)
-			tt.setup(store, photos)
+			tt.setup(store.MockItemQueries, photos)
 
 			got, err := svc.CloneItem(t.Context(), userID, itemID)
 
@@ -1075,14 +1050,14 @@ func TestUnitItemService_SearchItems(t *testing.T) {
 	t.Parallel()
 
 	filter := service.ItemFilter{Query: "nike", Category: "Tops"}
-	items := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Tee"}}
+	itemID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
 		name     string
 		storeErr error
-		want     []service.Item
+		rows     []db.SearchItemsRow
 	}{
-		{name: "returns store results", want: items},
+		{name: "returns store results", rows: []db.SearchItemsRow{{Item: db.Item{ID: itemID, Name: "Tee"}, LaundryThreshold: 5}}},
 		{name: "wraps store error", storeErr: assert.AnError},
 	}
 
@@ -1091,7 +1066,9 @@ func TestUnitItemService_SearchItems(t *testing.T) {
 			t.Parallel()
 
 			svc, store, _, _, _, _, _ := newTestItemService(t)
-			store.EXPECT().SearchItems(mock.Anything, filter).Return(tt.want, tt.storeErr)
+			store.EXPECT().SearchItems(mock.Anything, db.SearchItemsParams{
+				Terms: []string{"nike"}, Category: itemPtr("Tops"),
+			}).Return(tt.rows, tt.storeErr)
 
 			got, err := svc.SearchItems(t.Context(), filter)
 			if tt.storeErr != nil {
@@ -1099,7 +1076,7 @@ func TestUnitItemService_SearchItems(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, []service.Item{{ID: itemID, Name: "Tee", Laundry: service.Laundry{Threshold: 5}, Seasons: []string{}}}, got)
 		})
 	}
 }
@@ -1108,13 +1085,14 @@ func TestUnitItemService_ListItemFilterValues(t *testing.T) {
 	t.Parallel()
 
 	values := service.ItemFilterValues{Brands: []string{"Nike"}, Colors: []string{"Blue"}, Sizes: []string{"M"}}
+	rows := []db.ListItemFilterValuesRow{{Facet: "brand", Value: "Nike"}, {Facet: "color", Value: "Blue"}, {Facet: "size", Value: "M"}}
 
 	tests := []struct {
 		name     string
 		storeErr error
-		want     service.ItemFilterValues
+		rows     []db.ListItemFilterValuesRow
 	}{
-		{name: "returns store values", want: values},
+		{name: "returns store values", rows: rows},
 		{name: "wraps store error", storeErr: assert.AnError},
 	}
 
@@ -1123,7 +1101,7 @@ func TestUnitItemService_ListItemFilterValues(t *testing.T) {
 			t.Parallel()
 
 			svc, store, _, _, _, _, _ := newTestItemService(t)
-			store.EXPECT().ListItemFilterValues(mock.Anything).Return(tt.want, tt.storeErr)
+			store.EXPECT().ListItemFilterValues(mock.Anything).Return(tt.rows, tt.storeErr)
 
 			got, err := svc.ListItemFilterValues(t.Context())
 			if tt.storeErr != nil {
@@ -1131,7 +1109,7 @@ func TestUnitItemService_ListItemFilterValues(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, values, got)
 		})
 	}
 }
@@ -1142,16 +1120,12 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 	t.Run("enqueue carries keep background to the job", func(t *testing.T) {
 		t.Parallel()
 
-		svc, _, uploads, photos, _, _, jobs := newTestItemService(t)
+		svc, _, _, photos, _, _, jobs := newTestItemService(t)
 		userID := uuid.Must(uuid.NewV7())
-		uploadID := uuid.Must(uuid.NewV7())
-
-		uploads.EXPECT().CreateJob(mock.Anything, mock.Anything).Return(service.JobSnapshot{ID: uploadID}, nil)
 		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(nil)
 		jobs.EXPECT().EnqueueAnalyzeUpload(mock.Anything, mock.MatchedBy(func(input service.EnqueueAnalyzeUploadInput) bool {
-			return input.JobID == uploadID && input.KeepBackground
-		})).Return(int64(7), nil)
-		uploads.EXPECT().SetJobQueued(mock.Anything, uploadID, int64(7)).Return(service.JobSnapshot{ID: uploadID, Status: service.JobStatusQueued}, nil)
+			return input.Job.UserID == userID && input.KeepBackground
+		})).Return(service.JobSnapshot{ID: uuid.Must(uuid.NewV7()), Status: service.JobStatusQueued}, nil)
 
 		_, err := svc.UploadAndAnalyzeMany(t.Context(), userID, service.UploadAndAnalyzeManyInput{
 			Files:          []service.UploadFileInput{{Filename: "shirt.png", ImageData: testPNG}},
@@ -1169,14 +1143,14 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 		jobID := uuid.Must(uuid.NewV7())
 		itemID := uuid.Must(uuid.NewV7())
 
+		uploads.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{ID: jobID}, nil)
 		uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 		photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(testPNG, "image/png", nil)
 		analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{Name: "Tee", Category: "Tops"}, nil)
 		photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, mock.MatchedBy(func(key string) bool {
 			return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && key != "items/source.png"
 		}), "image/png").Return(nil)
-		store.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{ID: itemID, Name: "Tee"}, nil)
-		uploads.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).Return(nil)
+		store.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.Anything).Return(service.CompleteItemJobResult{Item: service.Item{ID: itemID, Name: "Tee"}}, nil)
 		photos.EXPECT().DeleteImage(mock.Anything, "items/source.png").Return(nil)
 
 		_, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
@@ -1195,11 +1169,13 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 		rawURL := fmt.Sprintf("/images/items/%s/%s.png", userID, itemID)
 
-		store.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{ID: itemID, Name: "Tee", Category: "Tops"}, nil)
+		store.EXPECT().CreateItem(mock.Anything, db.CreateItemParams{
+			UserID: userID, Name: "Tee", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
+		}).Return(db.Item{ID: itemID, Name: "Tee", Category: "Tops"}, nil)
 		photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, fmt.Sprintf("items/%s/%s.png", userID, itemID), "image/png").Return(nil).Once()
-		store.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(input service.UpdateItemInput) bool {
-			return input.ImageURL == rawURL
-		})).Return(service.Item{ID: itemID, ImageURL: rawURL}, nil)
+		store.EXPECT().UpdateItem(mock.Anything, db.UpdateItemParams{
+			ID: itemID, Name: "Tee", Category: "Tops", ImageUrl: &rawURL, Materials: []byte(`[]`), Seasons: []string{},
+		}).Return(db.Item{ID: itemID, ImageUrl: &rawURL}, nil)
 
 		got, err := svc.UploadManual(t.Context(), userID, service.UploadManualInput{
 			Name: "Tee", Category: "Tops", ImageData: testPNG, KeepBackground: true,
@@ -1209,9 +1185,14 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 	})
 }
 
+type itemTestPersistence struct {
+	*mocks.MockItemQueries
+	transactions *mocks.MockItemTransactions
+}
+
 func newTestItemService(t *testing.T) (
 	*service.ItemService,
-	*mocks.MockItemStore,
+	itemTestPersistence,
 	*mocks.MockItemUploadStore,
 	*mocks.MockImageStorage,
 	*mocks.MockBgRemover,
@@ -1221,7 +1202,8 @@ func newTestItemService(t *testing.T) (
 	t.Helper()
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
-	store := mocks.NewMockItemStore(t)
+	queries := mocks.NewMockItemQueries(t)
+	transactions := mocks.NewMockItemTransactions(t)
 	uploads := mocks.NewMockItemUploadStore(t)
 	photos := mocks.NewMockImageStorage(t)
 	rembg := mocks.NewMockBgRemover(t)
@@ -1230,9 +1212,10 @@ func newTestItemService(t *testing.T) (
 	jobs := mocks.NewMockItemJobDispatcher(t)
 
 	return service.NewItemService(service.NewItemServiceInput{
-		Logger:  logger,
-		Store:   store,
-		Uploads: uploads,
+		Logger:       logger,
+		Queries:      queries,
+		Transactions: transactions,
+		Uploads:      uploads,
 		Images: service.ItemImagePipeline{
 			Storage:           photos,
 			BackgroundRemover: rembg,
@@ -1242,5 +1225,14 @@ func newTestItemService(t *testing.T) (
 			Matcher:  matcher,
 		},
 		Jobs: jobs,
-	}), store, uploads, photos, rembg, analyzer, jobs
+	}), itemTestPersistence{MockItemQueries: queries, transactions: transactions}, uploads, photos, rembg, analyzer, jobs
+}
+
+func expectItemWithPhotos(queries *mocks.MockItemQueries, item db.Item, photos []db.ListItemPhotosRow) {
+	queries.EXPECT().GetItem(mock.Anything, item.ID).Return(db.GetItemRow{Item: item}, nil).Once()
+	queries.EXPECT().ListItemPhotos(mock.Anything, item.ID).Return(photos, nil).Once()
+}
+
+func itemPtr[T any](value T) *T {
+	return &value
 }

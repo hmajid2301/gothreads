@@ -15,9 +15,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
+	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/store/db"
 )
+
+func queueTestJob(t *testing.T, pool *pgxpool.Pool) (context.Context, service.CreateJobInput) {
+	t.Helper()
+	owner := createProcessorUser(t, pool)
+	return identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true}),
+		service.CreateJobInput{UserID: owner, Label: "test", Payload: []byte(`{}`)}
+}
 
 type storedProcessorJob struct {
 	Status string

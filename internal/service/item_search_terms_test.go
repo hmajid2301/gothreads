@@ -1,4 +1,4 @@
-package store
+package service
 
 import (
 	"testing"
@@ -27,7 +27,7 @@ func TestUnitSearchTerms(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, searchTerms(tt.query))
+			assert.Equal(t, tt.want, itemSearchParams(ItemFilter{Query: tt.query}).Terms)
 		})
 	}
 }

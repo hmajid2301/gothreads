@@ -8,7 +8,6 @@ import (
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	"gothreads/internal/store"
-	"gothreads/internal/store/db"
 )
 
 func TestIntegrationWishlistStoreLifecycle(t *testing.T) {
@@ -60,7 +59,7 @@ func TestIntegrationWishlistStoreLifecycle(t *testing.T) {
 	require.NoError(t, wants.DeleteWant(ctx, product.ID))
 	_, err = wants.GetWantLink(ctx, key)
 	require.ErrorIs(t, err, service.ErrNotFound)
-	items, err := store.NewItemStore(db.New(pool)).ListItems(ctx)
+	items, err := gothreadstest.NewItemService(pool).ListItems(ctx)
 	require.NoError(t, err)
 	require.Empty(t, items)
 }

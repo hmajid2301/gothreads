@@ -2,10 +2,13 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/store/db"
 )
@@ -20,11 +23,12 @@ func NewItemUploadStore(queries *db.Queries) *ItemUploadStore {
 
 func (s *ItemUploadStore) CreateJob(ctx context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
 	job, err := s.queries.CreateJob(ctx, db.CreateJobParams{
-		UserID:  input.UserID,
-		Kind:    input.Kind,
-		Label:   input.Label,
-		Status:  db.JobStatus(input.Status),
-		Payload: input.Payload,
+		UserID:       input.UserID,
+		Kind:         input.Kind,
+		Label:        input.Label,
+		Status:       db.JobStatus(input.Status),
+		Payload:      input.Payload,
+		ErrorMessage: firstNonEmptyPtr(input.ErrorMessage),
 	})
 	if err != nil {
 		return service.JobSnapshot{}, err
@@ -45,7 +49,17 @@ func (s *ItemUploadStore) SetJobQueued(ctx context.Context, jobID uuid.UUID, riv
 
 func (s *ItemUploadStore) MarkJobProcessing(ctx context.Context, jobID uuid.UUID) error {
 	_, err := s.queries.MarkJobProcessing(ctx, jobID)
-	return err
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return mapNotFound(err)
+	}
+	job, err := s.GetJob(ctx, identity.GetFromContext(ctx).UserID, jobID)
+	if err != nil {
+		return fmt.Errorf("failed to check job status after processing update: %w", err)
+	}
+	if job.Status == service.JobStatusCompleted {
+		return service.ErrJobAlreadyCompleted
+	}
+	return service.ErrNotFound
 }
 
 func (s *ItemUploadStore) MarkJobCompleted(ctx context.Context, input service.MarkJobCompletedInput) error {
@@ -72,7 +86,7 @@ func (s *ItemUploadStore) MarkJobFailed(ctx context.Context, jobID uuid.UUID, me
 		ErrorMessage: toPtr(message),
 	})
 	if err != nil {
-		return service.JobSnapshot{}, err
+		return service.JobSnapshot{}, mapNotFound(err)
 	}
 	return snapshotFromJob(job), nil
 }
@@ -108,7 +122,7 @@ func (s *ItemUploadStore) UpdateJobPayload(ctx context.Context, jobID uuid.UUID,
 }
 
 func (s *ItemUploadStore) ClaimImportRetry(ctx context.Context, jobID, retriedAs uuid.UUID) (bool, error) {
-	rows, err := s.queries.ClaimImportRetry(ctx, db.ClaimImportRetryParams{ID: jobID, RetriedAs: retriedAs.String()})
+	rows, err := s.queries.ClaimImportRetry(ctx, db.ClaimImportRetryParams{ID: jobID, UserID: identity.GetFromContext(ctx).UserID, RetriedAs: retriedAs.String()})
 	if err != nil {
 		return false, fmt.Errorf("failed to claim import retry %s: %w", jobID, err)
 	}

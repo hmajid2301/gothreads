@@ -22,37 +22,40 @@ type ProductExtractor interface {
 }
 
 type ProductImportService struct {
-	logger     *slog.Logger
-	scraper    PageScraper
-	extractor  ProductExtractor
-	photos     ImageStorage
-	items      ItemStore
-	jobs       ItemUploadStore
-	dispatcher ImportJobDispatcher
-	outfits    OutfitItemAppender
+	logger       *slog.Logger
+	scraper      PageScraper
+	extractor    ProductExtractor
+	photos       ImageStorage
+	materials    MaterialNameReader
+	transactions ItemJobCompleter
+	jobs         ItemUploadStore
+	dispatcher   ImportJobDispatcher
+	outfits      OutfitItemAppender
 }
 
 type NewProductImportServiceInput struct {
-	Logger     *slog.Logger
-	Scraper    PageScraper
-	Extractor  ProductExtractor
-	Photos     ImageStorage
-	Items      ItemStore
-	Jobs       ItemUploadStore
-	Dispatcher ImportJobDispatcher
-	Outfits    OutfitItemAppender
+	Logger       *slog.Logger
+	Scraper      PageScraper
+	Extractor    ProductExtractor
+	Photos       ImageStorage
+	Materials    MaterialNameReader
+	Transactions ItemJobCompleter
+	Jobs         ItemUploadStore
+	Dispatcher   ImportJobDispatcher
+	Outfits      OutfitItemAppender
 }
 
 func NewProductImportService(input NewProductImportServiceInput) *ProductImportService {
 	return &ProductImportService{
-		logger:     input.Logger,
-		scraper:    input.Scraper,
-		extractor:  input.Extractor,
-		photos:     input.Photos,
-		items:      input.Items,
-		jobs:       input.Jobs,
-		dispatcher: input.Dispatcher,
-		outfits:    input.Outfits,
+		logger:       input.Logger,
+		scraper:      input.Scraper,
+		extractor:    input.Extractor,
+		photos:       input.Photos,
+		materials:    input.Materials,
+		transactions: input.Transactions,
+		jobs:         input.Jobs,
+		dispatcher:   input.Dispatcher,
+		outfits:      input.Outfits,
 	}
 }
 
@@ -98,7 +101,7 @@ func (s *ProductImportService) storeImage(ctx context.Context, userID uuid.UUID,
 }
 
 func (s *ProductImportService) ListMaterialSuggestions(ctx context.Context) ([]string, error) {
-	used, err := s.items.ListMaterialNames(ctx)
+	used, err := s.materials.ListMaterialNames(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list material names: %w", err)
 	}

@@ -6,18 +6,21 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"gothreads/internal/service"
 	"gothreads/internal/store/db"
 )
 
 type WearStore struct {
+	pool    *pgxpool.Pool
 	queries *db.Queries
 }
 
-func NewWearStore(queries *db.Queries) *WearStore {
-	return &WearStore{queries: queries}
+func NewWearStore(pool *pgxpool.Pool) *WearStore {
+	return &WearStore{pool: pool, queries: db.New(pool)}
 }
 
 func (s *WearStore) CreateWearEvent(ctx context.Context, input service.CreateWearEventInput) (service.WearEvent, error) {
@@ -148,11 +151,13 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 }
 
 func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDayParams) (service.OutfitDay, error) {
-	row, err := s.queries.SetOutfitDay(ctx, db.SetOutfitDayParams{
-		WornOn:   pgtype.Date{Time: params.Day, Valid: true},
-		OutfitID: params.OutfitID,
-		Status:   string(params.Status),
-	})
+	date := pgtype.Date{Time: params.Day, Valid: true}
+	var row db.SetOutfitDayRow
+	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
+		var err error
+		row, err = q.SetOutfitDay(ctx, db.SetOutfitDayParams{WornOn: date, OutfitID: params.OutfitID, Status: string(params.Status)})
+		return err
+	}})
 	if err != nil {
 		return service.OutfitDay{}, fmt.Errorf("failed to set outfit day: %w", mapNotFound(err))
 	}
@@ -164,7 +169,13 @@ func (s *WearStore) SetOutfitDayItems(ctx context.Context, day time.Time, itemID
 	if itemIDs == nil {
 		itemIDs = []uuid.UUID{}
 	}
-	row, err := s.queries.SetOutfitDayItems(ctx, db.SetOutfitDayItemsParams{WornOn: pgtype.Date{Time: day, Valid: true}, ItemIds: itemIDs})
+	date := pgtype.Date{Time: day, Valid: true}
+	var row db.SetOutfitDayItemsRow
+	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
+		var err error
+		row, err = q.SetOutfitDayItems(ctx, db.SetOutfitDayItemsParams{WornOn: date, ItemIds: itemIDs})
+		return err
+	}})
 	if err != nil {
 		return service.OutfitDay{}, fmt.Errorf("failed to set outfit day items: %w", mapNotFound(err))
 	}
@@ -173,7 +184,13 @@ func (s *WearStore) SetOutfitDayItems(ctx context.Context, day time.Time, itemID
 }
 
 func (s *WearStore) ConfirmOutfitDay(ctx context.Context, day time.Time) (service.OutfitDay, error) {
-	row, err := s.queries.ConfirmOutfitDay(ctx, pgtype.Date{Time: day, Valid: true})
+	date := pgtype.Date{Time: day, Valid: true}
+	var row db.ConfirmOutfitDayRow
+	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
+		var err error
+		row, err = q.ConfirmOutfitDay(ctx, date)
+		return err
+	}})
 	if err != nil {
 		return service.OutfitDay{}, fmt.Errorf("failed to confirm outfit day: %w", mapNotFound(err))
 	}
@@ -182,10 +199,30 @@ func (s *WearStore) ConfirmOutfitDay(ctx context.Context, day time.Time) (servic
 }
 
 func (s *WearStore) ClearOutfitDay(ctx context.Context, day time.Time) error {
-	if err := s.queries.ClearOutfitDay(ctx, pgtype.Date{Time: day, Valid: true}); err != nil {
+	date := pgtype.Date{Time: day, Valid: true}
+	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
+		return q.ClearOutfitDay(ctx, date)
+	}})
+	if err != nil {
 		return fmt.Errorf("failed to clear outfit day: %w", err)
 	}
 	return nil
+}
+
+type calendarDayWrite struct {
+	date  pgtype.Date
+	apply func(*db.Queries) error
+}
+
+func (s *WearStore) writeCalendarDay(ctx context.Context, write calendarDayWrite) error {
+	return pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		if err := q.LockCalendarDay(ctx, write.date); err != nil {
+			return fmt.Errorf("failed to lock calendar day: %w", err)
+		}
+		// Use a fresh snapshot after acquiring the lock.
+		return write.apply(q)
+	})
 }
 
 func (s *WearStore) SetOutfitDayPhoto(ctx context.Context, day time.Time, photoURL string) error {

@@ -26,14 +26,14 @@ var (
 )
 
 type TripDraftDispatcher interface {
-	EnqueueTripSuggest(context.Context, EnqueueTripSuggestInput) (int64, error)
+	EnqueueTripSuggest(context.Context, EnqueueTripSuggestInput) (JobSnapshot, error)
 }
 
 type TripSuggester interface {
 	SuggestTrip(context.Context, ai.SuggestTripInput) (ai.TripSuggestion, error)
 }
 
-type EnqueueTripSuggestInput struct{ UserID, JobID uuid.UUID }
+type EnqueueTripSuggestInput struct{ Job CreateJobInput }
 
 type ApplyTripDraftInput struct {
 	TripPlanEdit
@@ -85,19 +85,11 @@ func (s *TripService) EnqueueDraft(ctx context.Context, owner, tripID uuid.UUID)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	workflow := newJobWorkflow(s.jobs)
-	job, err := workflow.createPending(ctx, owner, TripSuggestJobKind, "Trip outfit draft", state)
+	job, err := s.draftDispatcher.EnqueueTripSuggest(ctx, EnqueueTripSuggestInput{
+		Job: CreateJobInput{UserID: owner, Label: "Trip outfit draft", Payload: state},
+	})
 	if err != nil {
-		return uuid.Nil, err
-	}
-	riverID, err := s.draftDispatcher.EnqueueTripSuggest(ctx, EnqueueTripSuggestInput{UserID: owner, JobID: job.ID})
-	if err != nil {
-		_, _ = workflow.markFailed(ctx, job.ID, "Could not queue the trip draft.")
-		return uuid.Nil, ErrTripDraftFailed
-	}
-	// The worker can claim the River job before the enqueue request updates its status.
-	if err := s.store.SetTripDraftQueued(ctx, owner, job.ID, riverID); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, errors.Join(ErrTripDraftFailed, err)
 	}
 	return job.ID, nil
 }
@@ -113,6 +105,9 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 	}
 	workflow := newJobWorkflow(s.jobs)
 	if err := workflow.markProcessing(ctx, jobID); err != nil {
+		if errors.Is(err, ErrJobAlreadyCompleted) {
+			return nil
+		}
 		return err
 	}
 	defer func() {

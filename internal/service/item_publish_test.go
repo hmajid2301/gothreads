@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"gothreads/internal/service"
+	"gothreads/internal/store/db"
 )
 
 func TestUnitItemService_PublishItem(t *testing.T) {
@@ -29,9 +30,9 @@ func TestUnitItemService_PublishItem(t *testing.T) {
 			t.Parallel()
 
 			svc, store, _, _, _, _, _ := newTestItemService(t)
-			store.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Category: tt.category, IsDraft: true}, nil)
+			expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, Category: tt.category, IsDraft: true}, nil)
 			if tt.wantErr == nil {
-				store.EXPECT().SetItemDraft(mock.Anything, itemID, false).Return(service.Item{ID: itemID}, nil)
+				store.EXPECT().SetItemDraft(mock.Anything, db.SetItemDraftParams{ID: itemID, IsDraft: false}).Return(db.Item{ID: itemID}, nil)
 			}
 
 			err := svc.PublishItem(t.Context(), itemID)

@@ -36,7 +36,6 @@ func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.ItemS
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
 
 	queries := db.New(pool)
-	itemStore := store.NewItemStore(queries)
 	itemUploadStore := store.NewItemUploadStore(queries)
 
 	conf, err := config.LoadConfig(t.Context())
@@ -50,12 +49,13 @@ func setupHandlerTest(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service.ItemS
 	queueStore, err := queue.New(pool)
 	require.NoError(t, err)
 
-	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(queueStore)
+	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
 
 	itemService := service.NewItemService(service.NewItemServiceInput{
-		Logger:  logger,
-		Store:   itemStore,
-		Uploads: itemUploadStore,
+		Logger:       logger,
+		Queries:      queries,
+		Transactions: store.NewItemTransactions(pool),
+		Uploads:      itemUploadStore,
 		Images: service.ItemImagePipeline{
 			Storage:           s3Client,
 			BackgroundRemover: rembgClient,

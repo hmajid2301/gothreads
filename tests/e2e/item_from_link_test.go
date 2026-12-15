@@ -29,7 +29,7 @@ func TestE2EItem_AddFromLink(t *testing.T) {
 	require.NoError(t, expect.Locator(failed.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Retry"})).ToBeVisible())
 
 	done := dock.Locator("li", playwright.LocatorLocatorOptions{HasText: "Oxford Shirt"})
-	require.NoError(t, expect.Locator(done).ToContainText("Done"))
+	require.NoError(t, expect.Locator(done).ToContainText("Added without a photo"))
 	require.NoError(t, expect.Locator(done).ToContainText("Draft"))
 	require.NoError(t, done.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Review"}).Click())
 
@@ -64,7 +64,7 @@ func TestE2EItem_AddFromLinkBlockedPage(t *testing.T) {
 	waitForAlpine(t, page)
 
 	dock := page.Locator("#item-upload-queue-panel")
-	failed := dock.Locator("li", playwright.LocatorLocatorOptions{HasText: "Couldn't read that page"})
+	failed := dock.Locator("li", playwright.LocatorLocatorOptions{HasText: "This shop blocks automatic reading"})
 	require.NoError(t, failed.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Paste page source"}).Click())
 	require.NoError(t, failed.Locator(`textarea[name="page_html"]`).Fill(
 		`<html><head><script type="application/ld+json">{"@type":"Product","name":"Walled Jacket","brand":"Fortress","category":"Outerwear"}</script></head></html>`,
@@ -72,7 +72,7 @@ func TestE2EItem_AddFromLinkBlockedPage(t *testing.T) {
 	require.NoError(t, failed.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Read pasted page"}).Click())
 
 	done := dock.Locator("li", playwright.LocatorLocatorOptions{HasText: "Walled Jacket"})
-	require.NoError(t, expect.Locator(done).ToContainText("Done"))
+	require.NoError(t, expect.Locator(done).ToContainText("Added without a photo"))
 	require.NoError(t, done.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Review"}).Click())
 	require.NoError(t, expect.Locator(page.Locator(`input[name="brand"]`)).ToHaveValue("Fortress"))
 }

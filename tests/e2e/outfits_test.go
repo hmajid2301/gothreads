@@ -228,7 +228,7 @@ func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {
 	require.NoError(t, rateButton.Click())
 
 	waitForText(t, page, "#rating-result", "AI Outfit Rating")
-	waitForText(t, page, "#rating-result", "model unavailable")
+	waitForText(t, page, "#rating-result", "AI couldn't rate this outfit right now.")
 }
 
 func setupSmockerMocks(t *testing.T, path string) {
@@ -332,7 +332,8 @@ func TestE2EOutfits_ReorderPersists(t *testing.T) {
 	require.NoError(t, expect.Locator(rows.Locator("p:first-child")).ToHaveText([]string{jeansName, teeName, shoesName}))
 
 	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("Order " + suffix))
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
+	// Autosave can turn the new outfit into a draft mid-test, which relabels the button "Save Outfit".
+	require.NoError(t, page.Locator("#builder-submit").Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 
 	// The edit page shows the saved order, not the default layering.

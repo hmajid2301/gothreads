@@ -91,9 +91,9 @@ type NewCalendarHandlerInput struct {
 
 func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
 	return &CalendarHandler{
-		logger:   input.Logger,
-		calendar: input.Calendar,
-		outfits:  input.Outfits,
+		logger:    input.Logger,
+		calendar:  input.Calendar,
+		outfits:   input.Outfits,
 		weather:   input.Weather,
 		occasions: input.Occasions,
 		validate:  validator.New(),

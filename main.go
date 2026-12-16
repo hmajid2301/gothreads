@@ -258,8 +258,9 @@ func mainLogic() error {
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
 		WardrobeAnalysis: handlers.NewWardrobeAnalysisHandler(handlers.NewWardrobeAnalysisHandlerInput{
 			Logger:  logger,
-			Service: analysisService,
-			Items:   itemService,
+			Service:   analysisService,
+			Items:     itemService,
+			Occasions: occasionService,
 		}),
 		SSEWardrobeAnalysis: transport_sse.NewWardrobeAnalysisHandler(logger, analysisService),
 	}

@@ -20,6 +20,7 @@ type Export struct {
 	Outfits      []ExportOutfit      `json:"outfits"`
 	WearHistory  []ExportWear        `json:"wear_history"`
 	Calendar     []ExportCalendarDay `json:"calendar"`
+	Occasions    []ExportOccasion    `json:"occasions"`
 	MissingFiles []string            `json:"missing_files,omitempty"`
 }
 
@@ -131,11 +132,18 @@ type ExportWear struct {
 }
 
 type ExportCalendarDay struct {
-	Date     string       `json:"date"`
-	OutfitID uuid.UUID    `json:"outfit_id"`
-	Status   string       `json:"status"`
-	ItemIDs  []uuid.UUID  `json:"item_ids,omitempty"`
-	Photo    *ExportImage `json:"photo,omitempty"`
+	Date        string       `json:"date"`
+	OutfitID    uuid.UUID    `json:"outfit_id"`
+	Status      string       `json:"status"`
+	ItemIDs     []uuid.UUID  `json:"item_ids,omitempty"`
+	OccasionIDs []uuid.UUID  `json:"occasion_ids,omitempty"`
+	Photo       *ExportImage `json:"photo,omitempty"`
+}
+
+type ExportOccasion struct {
+	ID       uuid.UUID `json:"id"`
+	Name     string    `json:"name"`
+	Archived bool      `json:"archived,omitempty"`
 }
 
 type ExportStore interface {

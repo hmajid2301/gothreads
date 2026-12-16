@@ -72,8 +72,20 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	_, err = env.pool.Exec(ctx, `INSERT INTO my_sizes (user_id, category, size_system, size_value, brand) VALUES ($1, 'Shoes', 'uk', '9', 'Nike')`, userID)
 	require.NoError(t, err)
 
+	occasions := service.NewOccasionService(store.NewOccasionStore(env.pool))
+	office, err := occasions.Ensure(ctx, "Work")
+	require.NoError(t, err)
+	oldJob, err := occasions.Ensure(ctx, "Old job")
+	require.NoError(t, err)
+	require.NoError(t, env.wear.SetOutfitDayOccasions(ctx, day, []uuid.UUID{office.ID}))
+	_, err = occasions.Archive(ctx, oldJob.ID)
+	require.NoError(t, err)
+
 	strangerID := createUser(t, env.pool)
-	createItem(t, authContext(t.Context(), strangerID), env.items, strangerID)
+	strangerCtx := authContext(t.Context(), strangerID)
+	createItem(t, strangerCtx, env.items, strangerID)
+	_, err = occasions.Ensure(strangerCtx, "Stranger")
+	require.NoError(t, err)
 
 	got, err := exports.Export(ctx)
 	require.NoError(t, err)
@@ -121,9 +133,10 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	assert.True(t, got.Outfits[1].IsDraft)
 
 	assert.Equal(t, []service.ExportCalendarDay{
-		{Date: "2026-12-01", OutfitID: work.ID, Status: "worn", Photo: &service.ExportImage{Key: "days/dec1.jpg", URL: "/images/days/dec1.jpg"}},
+		{Date: "2026-12-01", OutfitID: work.ID, Status: "worn", Photo: &service.ExportImage{Key: "days/dec1.jpg", URL: "/images/days/dec1.jpg"}, OccasionIDs: []uuid.UUID{office.ID}},
 		{Date: "2026-12-03", OutfitID: work.ID, Status: "planned", ItemIDs: []uuid.UUID{shirt.ID}},
 	}, got.Calendar)
+	assert.Equal(t, []service.ExportOccasion{{ID: oldJob.ID, Name: "Old job", Archived: true}, {ID: office.ID, Name: "Work"}}, got.Occasions)
 
 	require.Len(t, got.WearHistory, 3)
 	last := got.WearHistory[2]

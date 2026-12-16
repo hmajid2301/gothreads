@@ -68,6 +68,7 @@ packages:
       MySizes:
       ProductImportService:
       WardrobeAnalysisService:
+      OccasionCounter:
       ImageStore:
       SizesService:
       UnitsSetter:

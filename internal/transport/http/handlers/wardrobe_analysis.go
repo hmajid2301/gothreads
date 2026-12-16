@@ -20,20 +20,26 @@ type WardrobeAnalysisService interface {
 	EnqueueWardrobeAnalysis(ctx context.Context, userID uuid.UUID) error
 }
 
+type OccasionCounter interface {
+	WearCounts(ctx context.Context) ([]service.OccasionCount, error)
+}
+
 type WardrobeAnalysisHandler struct {
-	logger  *slog.Logger
-	service WardrobeAnalysisService
-	items   service.ItemLister
+	logger    *slog.Logger
+	service   WardrobeAnalysisService
+	items     service.ItemLister
+	occasions OccasionCounter
 }
 
 type NewWardrobeAnalysisHandlerInput struct {
-	Logger  *slog.Logger
-	Service WardrobeAnalysisService
-	Items   service.ItemLister
+	Logger    *slog.Logger
+	Service   WardrobeAnalysisService
+	Items     service.ItemLister
+	Occasions OccasionCounter
 }
 
 func NewWardrobeAnalysisHandler(input NewWardrobeAnalysisHandlerInput) *WardrobeAnalysisHandler {
-	return &WardrobeAnalysisHandler{logger: input.Logger, service: input.Service, items: input.Items}
+	return &WardrobeAnalysisHandler{logger: input.Logger, service: input.Service, items: input.Items, occasions: input.Occasions}
 }
 
 func (h *WardrobeAnalysisHandler) Show(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +60,13 @@ func (h *WardrobeAnalysisHandler) Show(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	occasions, err := h.occasions.WearCounts(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to load occasion wear counts", slog.Any("error", err))
+	}
+
 	view := pages.WardrobeInsightsView{
+		Occasions:   occasions,
 		Stats:       service.SummarizeWardrobe(items),
 		CostPerWear: service.CostPerWear(items),
 		DueCount:    len(service.DueForWash(items, len(items))),

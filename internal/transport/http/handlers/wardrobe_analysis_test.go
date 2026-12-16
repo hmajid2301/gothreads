@@ -28,13 +28,16 @@ func TestUnitWardrobeAnalysisHandler_Show(t *testing.T) {
 	}
 
 	tests := []struct {
-		name        string
-		state       service.WardrobeAnalysisState
-		items       []service.Item
-		itemsErr    error
-		analysisErr error
-		wantCode    int
-		want        []string
+		name         string
+		state        service.WardrobeAnalysisState
+		items        []service.Item
+		itemsErr     error
+		analysisErr  error
+		occasions    []service.OccasionCount
+		occasionsErr error
+		wantCode     int
+		want         []string
+		notWant      []string
 	}{
 		{
 			name:     "never run renders the full insights page",
@@ -60,6 +63,8 @@ func TestUnitWardrobeAnalysisHandler_Show(t *testing.T) {
 		},
 		{name: "failed offers retry", state: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisFailed}, wantCode: http.StatusOK, want: []string{"Try again", "The last analysis failed."}},
 		{name: "failed shows the reason", state: service.WardrobeAnalysisState{Status: service.WardrobeAnalysisFailed, Message: "AI is busy"}, wantCode: http.StatusOK, want: []string{"AI is busy", "Try again"}},
+		{name: "occasion counts render", occasions: []service.OccasionCount{{Occasion: service.Occasion{Name: "Work"}, Count: 3}}, wantCode: http.StatusOK, want: []string{"Wears by occasion", "Work", "3 wears"}},
+		{name: "occasion counts error still renders the page", occasionsErr: assert.AnError, wantCode: http.StatusOK, want: []string{"Cost per wear"}, notWant: []string{"Wears by occasion"}},
 		{name: "items error", itemsErr: assert.AnError, wantCode: http.StatusInternalServerError},
 		{name: "service error", analysisErr: assert.AnError, wantCode: http.StatusInternalServerError},
 	}
@@ -69,10 +74,13 @@ func TestUnitWardrobeAnalysisHandler_Show(t *testing.T) {
 			t.Parallel()
 
 			userID := uuid.Must(uuid.NewV7())
-			handler, svc, items := setupWardrobeAnalysisTest(t)
+			handler, svc, items, occasions := setupWardrobeAnalysisOccasionsTest(t)
 			items.EXPECT().ListItems(mock.Anything).Return(tt.items, tt.itemsErr)
 			if tt.itemsErr == nil {
 				svc.EXPECT().LatestWardrobeAnalysis(mock.Anything, userID).Return(tt.state, tt.analysisErr)
+			}
+			if tt.itemsErr == nil && tt.analysisErr == nil {
+				occasions.EXPECT().WearCounts(mock.Anything).Return(tt.occasions, tt.occasionsErr)
 			}
 
 			req := authedRequest(t, http.MethodGet, "/wardrobe/analysis", nil, userID)
@@ -82,6 +90,9 @@ func TestUnitWardrobeAnalysisHandler_Show(t *testing.T) {
 			assert.Equal(t, tt.wantCode, w.Code)
 			for _, s := range tt.want {
 				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, w.Body.String(), s)
 			}
 		})
 	}
@@ -136,11 +147,20 @@ func TestUnitWardrobeAnalysisHandler_Analyse(t *testing.T) {
 
 func setupWardrobeAnalysisTest(t *testing.T) (*handlers.WardrobeAnalysisHandler, *mocks.MockWardrobeAnalysisService, *servicemocks.MockItemLister) {
 	t.Helper()
+	handler, svc, items, occasions := setupWardrobeAnalysisOccasionsTest(t)
+	occasions.EXPECT().WearCounts(mock.Anything).Return(nil, nil).Maybe()
+	return handler, svc, items
+}
+
+func setupWardrobeAnalysisOccasionsTest(t *testing.T) (*handlers.WardrobeAnalysisHandler, *mocks.MockWardrobeAnalysisService, *servicemocks.MockItemLister, *mocks.MockOccasionCounter) {
+	t.Helper()
 	svc := mocks.NewMockWardrobeAnalysisService(t)
 	items := servicemocks.NewMockItemLister(t)
+	occasions := mocks.NewMockOccasionCounter(t)
 	return handlers.NewWardrobeAnalysisHandler(handlers.NewWardrobeAnalysisHandlerInput{
-		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Service: svc,
-		Items:   items,
-	}), svc, items
+		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Service:   svc,
+		Items:     items,
+		Occasions: occasions,
+	}), svc, items, occasions
 }

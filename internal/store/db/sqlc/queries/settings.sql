@@ -36,3 +36,10 @@ WITH u AS (
     ON CONFLICT (user_id, category) DO UPDATE SET threshold = EXCLUDED.threshold
 )
 SELECT count(*) FROM u;
+
+-- name: UpsertUserUnits :exec
+INSERT INTO user_settings (user_id, units)
+VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE
+SET units = EXCLUDED.units,
+    updated_at = now();

@@ -1,0 +1,121 @@
+package service_test
+
+import (
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/service/mocks"
+)
+
+func TestUnitSizeHints(t *testing.T) {
+	t.Parallel()
+
+	uk9 := service.Size{System: service.SizeUK, Value: "9"}
+	uk85 := service.Size{System: service.SizeUK, Value: "8.5"}
+
+	tests := []struct {
+		name      string
+		owned     []service.OwnedSize
+		mine      []service.MySize
+		wantTexts []string
+	}{
+		{
+			name:      "brand and general hints",
+			owned:     []service.OwnedSize{{Category: "Shoes", Brand: "Nike", Size: uk9, Count: 2}},
+			wantTexts: []string{"You own 2 shoes in UK 9", "You own 2 Nike shoes in UK 9"},
+		},
+		{
+			name:      "saved brand entry suppresses its hint",
+			owned:     []service.OwnedSize{{Category: "Shoes", Brand: "Nike", Size: uk9, Count: 2}},
+			mine:      []service.MySize{{Category: "Shoes", Brand: "nike", Size: uk9}},
+			wantTexts: []string{"You own 2 shoes in UK 9"},
+		},
+		{
+			name:      "fit counts",
+			owned:     []service.OwnedSize{{Category: "Shoes", Brand: "Red Wing", Size: uk85, Count: 1, RunsLarge: 1}},
+			mine:      []service.MySize{{Category: "Shoes", Size: uk85}},
+			wantTexts: []string{"You own 1 Red Wing shoes in UK 8.5 (1 runs large)"},
+		},
+		{
+			name: "sorted by count then category then brand",
+			owned: []service.OwnedSize{
+				{Category: "Tops", Brand: "Zed", Size: service.Size{System: service.SizeLetter, Value: "M"}, Count: 1},
+				{Category: "Shoes", Brand: "Acme", Size: uk9, Count: 1},
+				{Category: "Shoes", Brand: "Nike", Size: uk9, Count: 3},
+			},
+			mine: []service.MySize{
+				{Category: "Shoes", Size: uk9},
+				{Category: "Tops", Size: service.Size{System: service.SizeLetter, Value: "M"}},
+			},
+			wantTexts: []string{"You own 3 Nike shoes in UK 9", "You own 1 Acme shoes in UK 9", "You own 1 Zed tops in M"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got []string
+			for _, h := range service.SizeHints(tt.owned, tt.mine) {
+				got = append(got, h.Text)
+			}
+			assert.Equal(t, tt.wantTexts, got)
+		})
+	}
+}
+
+func TestUnitSizesService_SaveMySize(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+
+	t.Run("system not allowed skips the store", func(t *testing.T) {
+		t.Parallel()
+		svc := service.NewSizesService(service.NewSizesServiceInput{Store: mocks.NewMockSizesStore(t), Settings: mocks.NewMockSettingsStore(t)})
+		_, err := svc.SaveMySize(t.Context(), userID, service.MySize{Category: "Shoes", Size: service.Size{System: service.SizeLetter, Value: "M"}})
+		require.ErrorIs(t, err, service.ErrSizeSystemNotAllowed)
+	})
+
+	t.Run("trims brand", func(t *testing.T) {
+		t.Parallel()
+		store := mocks.NewMockSizesStore(t)
+		want := service.MySize{Category: "Shoes", Brand: "Nike", Size: service.Size{System: service.SizeUK, Value: "9"}}
+		store.EXPECT().UpsertMySize(t.Context(), userID, want).Return(want, nil)
+		svc := service.NewSizesService(service.NewSizesServiceInput{Store: store, Settings: mocks.NewMockSettingsStore(t)})
+
+		got, err := svc.SaveMySize(t.Context(), userID, service.MySize{Category: "Shoes", Brand: "  Nike ", Size: service.Size{System: service.SizeUK, Value: "9.0"}})
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	})
+}
+
+func TestUnitSizesService_SetMeasurements(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+
+	t.Run("invalid input saves nothing and names the field", func(t *testing.T) {
+		t.Parallel()
+		settings := mocks.NewMockSettingsStore(t)
+		settings.EXPECT().GetSettings(t.Context()).Return(service.Settings{Units: service.UnitsMetric}, nil)
+		svc := service.NewSizesService(service.NewSizesServiceInput{Store: mocks.NewMockSizesStore(t), Settings: settings})
+
+		err := svc.SetMeasurements(t.Context(), userID, map[service.MeasurementKind]string{service.MeasureHeight: "180", service.MeasureWaist: "abc"})
+		var me service.MeasurementError
+		require.ErrorAs(t, err, &me)
+		assert.Equal(t, service.MeasureWaist, me.Kind)
+	})
+
+	t.Run("parses with current units", func(t *testing.T) {
+		t.Parallel()
+		settings := mocks.NewMockSettingsStore(t)
+		settings.EXPECT().GetSettings(t.Context()).Return(service.Settings{Units: service.UnitsImperial}, nil)
+		store := mocks.NewMockSizesStore(t)
+		store.EXPECT().SetMeasurements(t.Context(), userID, map[service.MeasurementKind]int{service.MeasureHeight: 1778, service.MeasureWaist: 0}).Return(nil)
+		svc := service.NewSizesService(service.NewSizesServiceInput{Store: store, Settings: settings})
+
+		require.NoError(t, svc.SetMeasurements(t.Context(), userID, map[service.MeasurementKind]string{service.MeasureHeight: "70", service.MeasureWaist: ""}))
+	})
+}

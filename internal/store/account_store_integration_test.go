@@ -100,7 +100,7 @@ func TestIntegrationAccountStore_DeleteAccountRequiresAuth(t *testing.T) {
 	assert.Equal(t, 1, countRows(t, env.pool, "users", userID))
 }
 
-var userTables = []string{"users", "items", "outfits", "wear_history", "outfit_days", "share_links", "user_settings", "jobs"}
+var userTables = []string{"users", "items", "outfits", "wear_history", "outfit_days", "share_links", "user_settings", "jobs", "body_measurements", "my_sizes"}
 
 type accountStoreEnv struct {
 	pool     *pgxpool.Pool
@@ -146,6 +146,10 @@ func seedAccountData(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) {
 	_, err = store.NewShareStore(queries).CreateShareLink(ctx, service.CreateShareLinkParams{UserID: userID, TokenHash: userID.Bytes(), Label: "friends", OutfitID: &outfit.ID})
 	require.NoError(t, err)
 	require.NoError(t, store.NewSettingsStore(queries).SetLocation(ctx, userID, &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}))
+	sizes := store.NewSizesStore(pool)
+	require.NoError(t, sizes.SetMeasurements(ctx, userID, map[service.MeasurementKind]int{service.MeasureHeight: 1778}))
+	_, err = sizes.UpsertMySize(ctx, userID, service.MySize{Category: "Shoes", Size: service.Size{System: service.SizeUK, Value: "9"}})
+	require.NoError(t, err)
 	_, err = store.NewItemUploadStore(queries).CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: service.ItemAnalyzeUploadJobKind, Status: "queued", Payload: []byte(`{}`)})
 	require.NoError(t, err)
 }

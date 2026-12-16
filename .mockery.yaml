@@ -38,6 +38,7 @@ packages:
       WardrobeAnalysisJobStore:
       WardrobeAnalysisDispatcher:
       PageScraper:
+      SizesStore:
       ProductExtractor:
       WishlistStore:
   gothreads/internal/transport/http/handlers:

@@ -1,6 +1,6 @@
 -- name: CreateShareLink :one
-INSERT INTO share_links (user_id, token_hash, label, expires_at, outfit_id, password_hash)
-SELECT sqlc.arg(user_id), sqlc.arg(token_hash), sqlc.narg(label), sqlc.narg(expires_at), sqlc.narg(outfit_id), sqlc.narg(password_hash)
+INSERT INTO share_links (user_id, token_hash, label, expires_at, outfit_id, password_hash, show_sizes)
+SELECT sqlc.arg(user_id), sqlc.arg(token_hash), sqlc.narg(label), sqlc.narg(expires_at), sqlc.narg(outfit_id), sqlc.narg(password_hash), sqlc.arg(show_sizes)
 WHERE EXISTS (SELECT 1 FROM outfits o WHERE o.id = sqlc.narg(outfit_id)::uuid AND NOT o.is_draft)
 RETURNING *;
 
@@ -18,7 +18,7 @@ ORDER BY s.created_at DESC;
 DELETE FROM share_links WHERE id = $1;
 
 -- name: GetShareOwner :one
-SELECT u.id, u.name, s.outfit_id, s.password_hash
+SELECT u.id, u.name, s.outfit_id, s.password_hash, s.show_sizes
 FROM share_links s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = sha256(convert_to(NULLIF(current_setting('app.share_token', true), ''), 'UTF8'))

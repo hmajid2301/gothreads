@@ -89,7 +89,7 @@ func (h *SharedHandler) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		ctx = identity.SetShareInContext(ctx, identity.Share{Token: token, OwnerName: owner.Name, OutfitID: owner.OutfitID})
+		ctx = identity.SetShareInContext(ctx, identity.Share{Token: token, OwnerName: owner.Name, OutfitID: owner.OutfitID, ShowSizes: owner.ShowSizes})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -187,5 +187,5 @@ func (h *SharedHandler) notFound(w http.ResponseWriter, r *http.Request) {
 
 func shareView(ctx context.Context) layouts.ShareView {
 	share, _ := identity.GetShareFromContext(ctx)
-	return layouts.ShareView{Token: share.Token, OwnerName: share.OwnerName, OutfitID: share.OutfitID}
+	return layouts.ShareView{Token: share.Token, OwnerName: share.OwnerName, OutfitID: share.OutfitID, ShowSizes: share.ShowSizes}
 }

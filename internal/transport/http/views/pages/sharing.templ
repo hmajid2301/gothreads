@@ -58,6 +58,13 @@ templ ShareLinkForm(outfit service.Outfit) {
 				<option value="never">Never</option>
 			</select>
 		</label>
+		<div class="flex w-full flex-col gap-1">
+			<label class="text-text flex cursor-pointer items-center gap-2 text-sm font-medium">
+				<input type="checkbox" name="show_sizes" class="accent-primary h-4 w-4"/>
+				Show item sizes
+			</label>
+			<p class="text-muted text-xs">Your saved sizes and measurements are never shared.</p>
+		</div>
 		<div class="flex w-full flex-wrap items-end gap-3">
 			<label class="text-text flex cursor-pointer items-center gap-2 py-2.5 text-sm font-medium">
 				<input type="checkbox" x-model="protect" class="accent-primary h-4 w-4"/>
@@ -106,6 +113,9 @@ templ ShareLinkRow(link service.ShareLink, url string) {
 					</span>
 					if link.HasPassword {
 						<span class="border-border bg-highlight text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">🔒 Password</span>
+					}
+					if link.ShowSizes {
+						<span class="border-border bg-highlight text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Sizes shown</span>
 					}
 					<span class="text-muted text-xs">
 						Created { link.CreatedAt.Format("2 Jan 2006") } · { shareExpiryText(link, time.Now()) }

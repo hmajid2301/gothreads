@@ -27,10 +27,11 @@ type ShareService interface {
 }
 
 type createShareLinkRequest struct {
-	Label    string `json:"label" validate:"max=60"`
-	Expiry   string `json:"expiry" validate:"omitempty,oneof=7d 30d never"`
-	OutfitID string `json:"outfit_id" validate:"required,uuid"`
-	Password string `json:"password" validate:"omitempty,min=4,max=72"`
+	Label     string `json:"label" validate:"max=60"`
+	Expiry    string `json:"expiry" validate:"omitempty,oneof=7d 30d never"`
+	OutfitID  string `json:"outfit_id" validate:"required,uuid"`
+	Password  string `json:"password" validate:"omitempty,min=4,max=72"`
+	ShowSizes string `json:"show_sizes" validate:"omitempty,oneof=on true"`
 }
 
 type SharingHandler struct {
@@ -74,11 +75,12 @@ func (h *SharingHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	link, token, err := h.shares.CreateShareLink(ctx, service.CreateShareLinkInput{
-		UserID:   user.UserID,
-		Label:    strings.TrimSpace(req.Label),
-		Expiry:   service.ShareExpiry(req.Expiry),
-		OutfitID: uuid.FromStringOrNil(req.OutfitID),
-		Password: req.Password,
+		UserID:    user.UserID,
+		Label:     strings.TrimSpace(req.Label),
+		Expiry:    service.ShareExpiry(req.Expiry),
+		OutfitID:  uuid.FromStringOrNil(req.OutfitID),
+		Password:  req.Password,
+		ShowSizes: req.ShowSizes != "",
 	})
 	if errors.Is(err, service.ErrShareOutfitNotFound) {
 		response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")

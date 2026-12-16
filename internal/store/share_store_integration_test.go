@@ -91,3 +91,54 @@ func TestIntegrationShareStore_OwnerIsolation(t *testing.T) {
 		t.Run(tt.name, tt.run)
 	}
 }
+
+func TestIntegrationShareStore_ShowSizes(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		showSizes bool
+	}{
+		{name: "off by default", showSizes: false},
+		{name: "on when chosen", showSizes: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			pool := gothreadstest.NewDB(t)
+			shares := store.NewShareStore(db.New(pool))
+			ownerID := createUser(t, pool)
+			ownerCtx := authContext(t.Context(), ownerID)
+			outfit := createOutfitWith(t, ownerCtx, db.New(pool), ownerID, "Weekend")
+
+			link, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
+				UserID: ownerID, TokenHash: service.HashShareToken("sz"), OutfitID: &outfit.ID, ShowSizes: tt.showSizes,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tt.showSizes, link.ShowSizes)
+
+			owner, err := shares.GetShareOwner(shareContext(t.Context(), "sz"))
+			require.NoError(t, err)
+			assert.Equal(t, tt.showSizes, owner.ShowSizes)
+		})
+	}
+}
+
+func TestIntegrationMigration_ShareShowSizes(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	ownerID := createUser(t, pool)
+	outfit := createOutfitWith(t, authContext(t.Context(), ownerID), db.New(pool), ownerID, "Weekend")
+
+	gothreadstest.MigrateDownTo(t, pool, 20261216000004)
+	_, err := pool.Exec(t.Context(), `INSERT INTO share_links (user_id, token_hash, outfit_id) VALUES ($1, $2, $3)`, ownerID, service.HashShareToken("old"), outfit.ID)
+	require.NoError(t, err)
+
+	gothreadstest.MigrateUpTo(t, pool, 20261216000005)
+	var showSizes bool
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT show_sizes FROM share_links WHERE user_id = $1`, ownerID).Scan(&showSizes))
+	assert.False(t, showSizes)
+}

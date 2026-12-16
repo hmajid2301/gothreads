@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -66,6 +67,28 @@ func TestUnitShareService_CreateShareLink(t *testing.T) {
 			}
 			require.NotNil(t, got.ExpiresAt)
 			assert.WithinDuration(t, time.Now().AddDate(0, 0, tt.wantDays), *got.ExpiresAt, time.Minute)
+		})
+	}
+}
+
+func TestUnitShareService_CreateShareLinkShowSizes(t *testing.T) {
+	t.Parallel()
+
+	for _, showSizes := range []bool{false, true} {
+		t.Run(strconv.FormatBool(showSizes), func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockShareStore(t)
+			var got service.CreateShareLinkParams
+			store.EXPECT().CreateShareLink(mock.Anything, mock.Anything).
+				RunAndReturn(func(_ context.Context, p service.CreateShareLinkParams) (service.ShareLink, error) {
+					got = p
+					return service.ShareLink{}, nil
+				})
+
+			_, _, err := service.NewShareService(store).CreateShareLink(t.Context(), service.CreateShareLinkInput{OutfitID: uuid.Must(uuid.NewV7()), ShowSizes: showSizes})
+			require.NoError(t, err)
+			assert.Equal(t, showSizes, got.ShowSizes)
 		})
 	}
 }

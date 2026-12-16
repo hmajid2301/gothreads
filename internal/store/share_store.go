@@ -31,6 +31,7 @@ func (s *ShareStore) CreateShareLink(ctx context.Context, params service.CreateS
 		ExpiresAt:    expiresAt,
 		OutfitID:     nullUUID(params.OutfitID),
 		PasswordHash: params.PasswordHash,
+		ShowSizes:    params.ShowSizes,
 	})
 	if err != nil {
 		return service.ShareLink{}, fmt.Errorf("failed to create share link: %w", mapNotFound(err))
@@ -73,7 +74,7 @@ func (s *ShareStore) GetShareOwner(ctx context.Context) (service.ShareOwner, err
 	if err != nil {
 		return service.ShareOwner{}, fmt.Errorf("failed to get share owner: %w", mapNotFound(err))
 	}
-	return service.ShareOwner{ID: row.ID, Name: row.Name, OutfitID: uuidPtr(row.OutfitID), PasswordHash: row.PasswordHash}, nil
+	return service.ShareOwner{ID: row.ID, Name: row.Name, OutfitID: uuidPtr(row.OutfitID), PasswordHash: row.PasswordHash, ShowSizes: row.ShowSizes}, nil
 }
 
 func toShareLink(row db.ShareLink, outfitName string) service.ShareLink {
@@ -84,6 +85,7 @@ func toShareLink(row db.ShareLink, outfitName string) service.ShareLink {
 		OutfitID:    uuidPtr(row.OutfitID),
 		OutfitName:  outfitName,
 		HasPassword: len(row.PasswordHash) > 0,
+		ShowSizes:   row.ShowSizes,
 	}
 	if row.ExpiresAt.Valid {
 		link.ExpiresAt = toPtr(row.ExpiresAt.Time)

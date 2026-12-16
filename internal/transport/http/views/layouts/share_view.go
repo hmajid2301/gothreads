@@ -6,4 +6,5 @@ type ShareView struct {
 	Token     string
 	OwnerName string
 	OutfitID  *uuid.UUID
+	ShowSizes bool
 }

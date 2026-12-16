@@ -26,7 +26,7 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 				<div>
 					@outfitSummary(outfit)
 				</div>
-				@outfitItemList(outfit.Items, true)
+				@outfitItemList(outfitItemListInput{Items: outfit.Items, Shared: true, ShowSizes: view.ShowSizes})
 			</div>
 		</div>
 	}

@@ -13,10 +13,10 @@ import (
 )
 
 const createShareLink = `-- name: CreateShareLink :one
-INSERT INTO share_links (user_id, token_hash, label, expires_at, outfit_id, password_hash)
-SELECT $1, $2, $3, $4, $5, $6
+INSERT INTO share_links (user_id, token_hash, label, expires_at, outfit_id, password_hash, show_sizes)
+SELECT $1, $2, $3, $4, $5, $6, $7
 WHERE EXISTS (SELECT 1 FROM outfits o WHERE o.id = $5::uuid AND NOT o.is_draft)
-RETURNING id, user_id, token_hash, label, expires_at, created_at, outfit_id, password_hash
+RETURNING id, user_id, token_hash, label, expires_at, created_at, outfit_id, password_hash, show_sizes
 `
 
 type CreateShareLinkParams struct {
@@ -26,6 +26,7 @@ type CreateShareLinkParams struct {
 	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
 	OutfitID     uuid.NullUUID      `json:"outfit_id"`
 	PasswordHash []byte             `json:"password_hash"`
+	ShowSizes    bool               `json:"show_sizes"`
 }
 
 func (q *Queries) CreateShareLink(ctx context.Context, arg CreateShareLinkParams) (ShareLink, error) {
@@ -36,6 +37,7 @@ func (q *Queries) CreateShareLink(ctx context.Context, arg CreateShareLinkParams
 		arg.ExpiresAt,
 		arg.OutfitID,
 		arg.PasswordHash,
+		arg.ShowSizes,
 	)
 	var i ShareLink
 	err := row.Scan(
@@ -47,6 +49,7 @@ func (q *Queries) CreateShareLink(ctx context.Context, arg CreateShareLinkParams
 		&i.CreatedAt,
 		&i.OutfitID,
 		&i.PasswordHash,
+		&i.ShowSizes,
 	)
 	return i, err
 }
@@ -75,7 +78,7 @@ func (q *Queries) GetOutfitName(ctx context.Context, id uuid.UUID) (string, erro
 }
 
 const getShareOwner = `-- name: GetShareOwner :one
-SELECT u.id, u.name, s.outfit_id, s.password_hash
+SELECT u.id, u.name, s.outfit_id, s.password_hash, s.show_sizes
 FROM share_links s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = sha256(convert_to(NULLIF(current_setting('app.share_token', true), ''), 'UTF8'))
@@ -87,6 +90,7 @@ type GetShareOwnerRow struct {
 	Name         string        `json:"name"`
 	OutfitID     uuid.NullUUID `json:"outfit_id"`
 	PasswordHash []byte        `json:"password_hash"`
+	ShowSizes    bool          `json:"show_sizes"`
 }
 
 func (q *Queries) GetShareOwner(ctx context.Context) (GetShareOwnerRow, error) {
@@ -97,12 +101,13 @@ func (q *Queries) GetShareOwner(ctx context.Context) (GetShareOwnerRow, error) {
 		&i.Name,
 		&i.OutfitID,
 		&i.PasswordHash,
+		&i.ShowSizes,
 	)
 	return i, err
 }
 
 const listShareLinks = `-- name: ListShareLinks :many
-SELECT s.id, s.user_id, s.token_hash, s.label, s.expires_at, s.created_at, s.outfit_id, s.password_hash, o.name AS outfit_name
+SELECT s.id, s.user_id, s.token_hash, s.label, s.expires_at, s.created_at, s.outfit_id, s.password_hash, s.show_sizes, o.name AS outfit_name
 FROM share_links s
 LEFT JOIN outfits o ON o.id = s.outfit_id
 WHERE s.user_id = app_current_user_id()
@@ -132,6 +137,7 @@ func (q *Queries) ListShareLinks(ctx context.Context) ([]ListShareLinksRow, erro
 			&i.ShareLink.CreatedAt,
 			&i.ShareLink.OutfitID,
 			&i.ShareLink.PasswordHash,
+			&i.ShareLink.ShowSizes,
 			&i.OutfitName,
 		); err != nil {
 			return nil, err

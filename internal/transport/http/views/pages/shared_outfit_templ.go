@@ -120,7 +120,7 @@ func SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) templ.Com
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = outfitItemList(outfit.Items, true).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = outfitItemList(outfitItemListInput{Items: outfit.Items, Shared: true, ShowSizes: view.ShowSizes}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

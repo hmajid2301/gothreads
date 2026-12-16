@@ -2,7 +2,7 @@
 -- +goose StatementBegin
 ALTER TABLE items
     ADD COLUMN size_system text CHECK (size_system IN ('uk', 'eu', 'us', 'cm', 'letter', 'chest', 'uk_dress', 'uk_tailored', 'eu_tailored', 'waist_leg', 'one_size', 'other')),
-    ADD COLUMN size_value text CHECK (char_length(size_value) BETWEEN 1 AND 20),
+    ADD COLUMN size_value text CHECK (char_length(size_value) BETWEEN 1 AND 100),
     ADD COLUMN size_extra jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(size_extra) = 'array' AND jsonb_array_length(size_extra) <= 3),
     ADD COLUMN size_fit text CHECK (size_fit IN ('small', 'true', 'large')),
     ADD COLUMN size_fit_note text CHECK (char_length(size_fit_note) <= 100),
@@ -10,24 +10,24 @@ ALTER TABLE items
 
 UPDATE items i
 SET (size_system, size_value) = (
-    SELECT COALESCE(p.system, 'other'), COALESCE(p.value, left(x.s, 20))
+    SELECT COALESCE(p.system, 'other'), COALESCE(p.value, left(x.s, 100))
     FROM (SELECT btrim(i.size) AS s, upper(btrim(i.size)) AS u) x
     LEFT JOIN LATERAL (
         SELECT c.system, c.value FROM (
             SELECT 'uk' AS system, trim_scale(r.m[1]::numeric)::text AS value
-            FROM (SELECT regexp_match(x.u, '^UK ?(\d+(?:\.[05])?)$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^UK ?(\d{1,3}(?:\.[05])?)$') AS m) r
             WHERE i.category = 'Shoes' AND r.m[1]::numeric BETWEEN 1 AND 16
             UNION ALL
             SELECT 'eu', trim_scale(r.m[1]::numeric)::text
-            FROM (SELECT regexp_match(x.u, '^EU ?(\d+(?:\.[05])?)$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^EU ?(\d{1,3}(?:\.[05])?)$') AS m) r
             WHERE i.category = 'Shoes' AND r.m[1]::numeric BETWEEN 33 AND 50
             UNION ALL
             SELECT 'us', trim_scale(r.m[1]::numeric)::text
-            FROM (SELECT regexp_match(x.u, '^US ?(\d+(?:\.[05])?)$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^US ?(\d{1,3}(?:\.[05])?)$') AS m) r
             WHERE i.category = 'Shoes' AND r.m[1]::numeric BETWEEN 1 AND 17
             UNION ALL
             SELECT 'cm', trim_scale(r.m[1]::numeric)::text
-            FROM (SELECT regexp_match(x.u, '^(\d+(?:\.[05])?) ?CM$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^(\d{1,3}(?:\.[05])?) ?CM$') AS m) r
             WHERE i.category = 'Shoes' AND r.m[1]::numeric BETWEEN 20 AND 33
             UNION ALL
             SELECT 'letter', x.u
@@ -35,31 +35,31 @@ SET (size_system, size_value) = (
               AND x.u = ANY (ARRAY['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'])
             UNION ALL
             SELECT 'uk_dress', (r.m[1]::int)::text
-            FROM (SELECT regexp_match(x.u, '^UK ?(\d+)$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^UK ?(\d{1,3})$') AS m) r
             WHERE i.category IN ('Tops', 'Bottoms', 'Dresses')
               AND r.m[1]::int BETWEEN 4 AND 24 AND r.m[1]::int % 2 = 0
             UNION ALL
             SELECT 'eu', (r.m[1]::int)::text
-            FROM (SELECT regexp_match(x.u, '^EU ?(\d+)$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^EU ?(\d{1,3})$') AS m) r
             WHERE i.category IN ('Tops', 'Dresses')
               AND r.m[1]::int BETWEEN 30 AND 52 AND r.m[1]::int % 2 = 0
             UNION ALL
             SELECT 'us', (r.m[1]::int)::text
-            FROM (SELECT regexp_match(x.u, '^US ?(\d+)$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^US ?(\d{1,3})$') AS m) r
             WHERE i.category = 'Dresses'
               AND r.m[1]::int BETWEEN 0 AND 20 AND r.m[1]::int % 2 = 0
             UNION ALL
             SELECT 'chest', (r.m[1]::int)::text
-            FROM (SELECT regexp_match(x.u, '^CHEST ?(\d+)$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^CHEST ?(\d{1,3})$') AS m) r
             WHERE i.category = 'Tops' AND r.m[1]::int BETWEEN 32 AND 50
             UNION ALL
             SELECT 'waist_leg', format('%s/%s', r.m[1]::int, r.m[2]::int)
-            FROM (SELECT regexp_match(x.u, '^W?(\d+)\s*[/X\s]\s*L?(\d+)$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^W?(\d{1,3})\s*[/X\s]\s*L?(\d{1,3})$') AS m) r
             WHERE i.category = 'Bottoms'
               AND r.m[1]::int BETWEEN 24 AND 48 AND r.m[2]::int BETWEEN 26 AND 38
             UNION ALL
             SELECT 'uk_tailored', format('%s%s', r.m[1]::int, r.m[2])
-            FROM (SELECT regexp_match(x.u, '^(?:UK ?)?(\d+) ?([SRL])$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^(?:UK ?)?(\d{1,3}) ?([SRL])$') AS m) r
             WHERE i.category = 'Outerwear' AND r.m[1]::int BETWEEN 34 AND 50
             UNION ALL
             SELECT 'one_size', 'One size'

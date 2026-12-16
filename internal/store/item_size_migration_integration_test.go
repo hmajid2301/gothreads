@@ -40,6 +40,9 @@ func TestIntegrationItemSizeMigration(t *testing.T) {
 		{name: "tailored with space", category: "Outerwear", size: strPtr("38 R"), wantSystem: strPtr("uk_tailored"), wantValue: strPtr("38R"), wantDown: strPtr("UK 38R")},
 		{name: "tailored 48", category: "Outerwear", size: strPtr("48R"), wantSystem: strPtr("uk_tailored"), wantValue: strPtr("48R"), wantDown: strPtr("UK 48R")},
 		{name: "one size", category: "Accessories", size: strPtr("One Size"), wantSystem: strPtr("one_size"), wantValue: strPtr("One size"), wantDown: strPtr("One size")},
+		{name: "long legacy text", category: "Tops", size: strPtr("Medium (fits like a large)"), wantSystem: strPtr("other"), wantValue: strPtr("Medium (fits like a large)"), wantDown: strPtr("Medium (fits like a large)")},
+		{name: "other needs trim", category: "Tops", size: strPtr("  Petite 8  "), wantSystem: strPtr("other"), wantValue: strPtr("Petite 8"), wantDown: strPtr("Petite 8")},
+		{name: "huge digit run", category: "Tops", size: strPtr("UK 99999999999"), wantSystem: strPtr("other"), wantValue: strPtr("UK 99999999999"), wantDown: strPtr("UK 99999999999")},
 		{name: "empty string", category: "Tops", size: strPtr("")},
 		{name: "null", category: "Tops"},
 	}

@@ -248,9 +248,13 @@ func mainLogic() error {
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
 			Logger: logger, Resolver: shareService, Outfits: outfitService,
 		}),
-		SSEItem:             transport_sse.NewItemHandler(logger, itemService),
-		SSEOutfit:           transport_sse.NewOutfitHandler(logger, outfitService),
-		WardrobeAnalysis:    handlers.NewWardrobeAnalysisHandler(logger, analysisService, itemService),
+		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
+		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
+		WardrobeAnalysis: handlers.NewWardrobeAnalysisHandler(handlers.NewWardrobeAnalysisHandlerInput{
+			Logger:  logger,
+			Service: analysisService,
+			Items:   itemService,
+		}),
 		SSEWardrobeAnalysis: transport_sse.NewWardrobeAnalysisHandler(logger, analysisService),
 	}
 

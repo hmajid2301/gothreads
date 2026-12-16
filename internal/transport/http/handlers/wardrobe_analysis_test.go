@@ -138,5 +138,9 @@ func setupWardrobeAnalysisTest(t *testing.T) (*handlers.WardrobeAnalysisHandler,
 	t.Helper()
 	svc := mocks.NewMockWardrobeAnalysisService(t)
 	items := servicemocks.NewMockItemLister(t)
-	return handlers.NewWardrobeAnalysisHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc, items), svc, items
+	return handlers.NewWardrobeAnalysisHandler(handlers.NewWardrobeAnalysisHandlerInput{
+		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Service: svc,
+		Items:   items,
+	}), svc, items
 }

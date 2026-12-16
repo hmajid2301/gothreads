@@ -26,8 +26,14 @@ type WardrobeAnalysisHandler struct {
 	items   service.ItemLister
 }
 
-func NewWardrobeAnalysisHandler(logger *slog.Logger, service WardrobeAnalysisService, items service.ItemLister) *WardrobeAnalysisHandler {
-	return &WardrobeAnalysisHandler{logger: logger, service: service, items: items}
+type NewWardrobeAnalysisHandlerInput struct {
+	Logger  *slog.Logger
+	Service WardrobeAnalysisService
+	Items   service.ItemLister
+}
+
+func NewWardrobeAnalysisHandler(input NewWardrobeAnalysisHandlerInput) *WardrobeAnalysisHandler {
+	return &WardrobeAnalysisHandler{logger: input.Logger, service: input.Service, items: input.Items}
 }
 
 func (h *WardrobeAnalysisHandler) Show(w http.ResponseWriter, r *http.Request) {

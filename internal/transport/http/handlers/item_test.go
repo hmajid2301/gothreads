@@ -1469,3 +1469,115 @@ func TestUnitItemHandler_ListUploadQueue(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitItemHandler_CreateByHand(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	newItemID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name       string
+		form       url.Values
+		setupMock  func(*mocks.MockItemService)
+		wantStatus int
+		wantInput  *service.CreateItemInput
+		wantHeader string
+		wantBody   string
+	}{
+		{
+			name: "creates item without photo and redirects to edit",
+			form: url.Values{
+				"name":     {"Blue Shirt"},
+				"category": {"Tops"},
+				"brand":    {"Uniqlo"},
+				"color":    {"Blue"},
+			},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().CreateItem(mock.Anything, userID, service.CreateItemInput{
+					Name:     "Blue Shirt",
+					Category: "Tops",
+					Brand:    "Uniqlo",
+					Color:    "Blue",
+				}).Return(service.Item{
+					ID:       newItemID,
+					UserID:   userID,
+					Name:     "Blue Shirt",
+					Category: "Tops",
+					Brand:    "Uniqlo",
+					Color:    "Blue",
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantHeader: fmt.Sprintf("/items/%s/edit", newItemID.String()),
+			wantBody:   "toast-container",
+		},
+		{
+			name: "empty category defaults to Tops",
+			form: url.Values{
+				"name":     {"Blue Shirt"},
+				"category": {""},
+			},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().CreateItem(mock.Anything, userID, service.CreateItemInput{
+					Name:     "Blue Shirt",
+					Category: "Tops",
+				}).Return(service.Item{
+					ID:       newItemID,
+					UserID:   userID,
+					Name:     "Blue Shirt",
+					Category: "Tops",
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantHeader: fmt.Sprintf("/items/%s/edit", newItemID.String()),
+		},
+		{
+			name: "size error returns 400 with message",
+			form: url.Values{
+				"name":     {"Blue Shirt"},
+				"category": {"Tops"},
+			},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{}, service.SizeSystemError{System: service.SizeUK, Category: "Tops"})
+			},
+			wantStatus: http.StatusBadRequest,
+			wantBody:   "Size system UK isn&#39;t used for Tops",
+		},
+		{
+			name: "service error returns 500",
+			form: url.Values{
+				"name":     {"Blue Shirt"},
+				"category": {"Tops"},
+			},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			tt.setupMock(svc)
+
+			body := tt.form.Encode()
+			req := authedRequest(t, http.MethodPost, "/items/by-hand", strings.NewReader(body), userID)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			w := httptest.NewRecorder()
+
+			handler.CreateByHand(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.wantHeader != "" {
+				assert.Equal(t, tt.wantHeader, w.Header().Get("HX-Redirect"))
+			}
+			if tt.wantBody != "" {
+				assert.Contains(t, w.Body.String(), tt.wantBody)
+			}
+		})
+	}
+}

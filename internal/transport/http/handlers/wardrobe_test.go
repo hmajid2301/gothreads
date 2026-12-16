@@ -331,7 +331,6 @@ func TestShowWardrobe(t *testing.T) {
 		}
 		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
 		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
-		itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
 		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 		req := authedRequest(t, http.MethodGet, "/wardrobe", nil, userID)
@@ -397,7 +396,6 @@ func TestShowWardrobe(t *testing.T) {
 				handler, itemSvc, _ := setupWardrobeTest(t)
 				itemSvc.EXPECT().ListItems(mock.Anything).Return(tt.items, nil)
 				itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
-				itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
 				itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 				w := httptest.NewRecorder()
@@ -494,7 +492,6 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 			handler, itemSvc, _ := setupWardrobeTest(t)
 			itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
 			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(tt.archived, nil)
-			itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 			w := httptest.NewRecorder()
@@ -604,7 +601,6 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
 			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 			itemSvc.EXPECT().SearchItems(mock.Anything, tt.wantFilter).Return(tt.results, nil)
-			itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 			w := httptest.NewRecorder()
@@ -702,7 +698,6 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
 			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 			itemSvc.EXPECT().SearchItems(mock.Anything, mock.Anything).Return(items, nil).Maybe()
-			itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(tt.values, nil)
 
 			w := httptest.NewRecorder()
@@ -725,7 +720,6 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 		handler, itemSvc, _ := setupWardrobeTest(t)
 		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
 		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
-		itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
 		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, assert.AnError)
 
 		w := httptest.NewRecorder()
@@ -733,26 +727,6 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
-}
-
-func TestUnitShowWardrobe_RemoveBackgroundCheckbox(t *testing.T) {
-	t.Parallel()
-
-	userID := uuid.Must(uuid.NewV7())
-	handler, itemSvc, _ := setupWardrobeTest(t)
-	itemSvc.EXPECT().ListItems(mock.Anything).Return(nil, nil)
-	itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
-	itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
-	itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
-
-	w := httptest.NewRecorder()
-	handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
-
-	require.Equal(t, http.StatusOK, w.Code)
-	_, form, ok := strings.Cut(w.Body.String(), `id="upload-form"`)
-	require.True(t, ok)
-	assert.Contains(t, form, `name="remove_background" value="1" checked`)
-	assert.Contains(t, form, "Remove background")
 }
 
 func TestUnitDeadUIRemoved(t *testing.T) {
@@ -787,7 +761,6 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 				handler, itemSvc, _ := setupWardrobeTest(t)
 				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 				itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
-				itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{}, nil)
 				itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 				w := httptest.NewRecorder()
 				handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
@@ -859,7 +832,6 @@ func TestUnitWardrobe_UploadRedirect(t *testing.T) {
 			setup: func(s *mocks.MockItemService) {
 				s.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 				s.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
-				s.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
 				s.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 			},
 			wantStatus: http.StatusOK,

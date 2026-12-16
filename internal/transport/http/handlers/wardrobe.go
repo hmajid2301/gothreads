@@ -12,7 +12,6 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
-	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -21,7 +20,6 @@ type WardrobeService interface {
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
-	ListRecentItemUploads(ctx context.Context, userID uuid.UUID, limit int32) ([]service.ItemUpload, error)
 }
 
 type OutfitLister interface {
@@ -66,7 +64,6 @@ func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
 
 func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	user := auth.MustGetFromContext(ctx)
 	if r.URL.Query().Get("upload") == "1" {
 		http.Redirect(w, r, "/items/new", http.StatusSeeOther)
 		return
@@ -101,13 +98,6 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	uploads, err := h.service.ListRecentItemUploads(ctx, user.UserID, 20)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list item uploads", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-
 	filterValues, err := h.service.ListItemFilterValues(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list item filter values", slog.Any("error", err))
@@ -116,7 +106,7 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.Wardrobe(pages.WardrobeView{
-		Items: items, Uploads: uploads, ShowArchived: filter.Archived, ArchivedCount: len(archived),
+		Items: items, ShowArchived: filter.Archived, ArchivedCount: len(archived),
 		Filter: filter, FilterValues: filterValues,
 	})).ServeHTTP(w, r)
 }

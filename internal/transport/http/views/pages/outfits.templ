@@ -1,74 +1,116 @@
 package pages
 
 import (
-	"fmt"
+	"time"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Outfits(outfits []service.Outfit, tags []service.TagCount, filter service.OutfitFilter) {
+templ Outfits(v OutfitsView) {
 	@layouts.Base("Outfits", "outfits") {
 		<div>
-			@components.PageHeader("Outfits", outfitsSubtitle(len(outfits), filter)) {
-				@components.ButtonLink("+ New Outfit", "/outfits/new")
+			@components.PageHeader("Outfits", v.subtitle()) {
+				@components.ButtonLink("+ New", "/outfits/new")
 			}
-			@outfitTabs(false)
 			<div id="outfits-list">
-				<nav aria-label="Filter outfits by favourites and season" class="scrollbar-hide mb-3 flex gap-2 overflow-x-auto pt-1 pb-2">
-					@outfitFilterChip(outfitsURL(withFavourite(filter, !filter.Favourite)), "★ Favourites", filter.Favourite)
-					for _, season := range service.Seasons {
-						if filter.Season == season {
-							@outfitFilterChip(outfitsURL(withSeason(filter, "")), service.SeasonLabel(season), true)
-						} else {
-							@outfitFilterChip(outfitsURL(withSeason(filter, season)), service.SeasonLabel(season), false)
-						}
-					}
-				</nav>
-				if len(tags) > 0 {
-					<nav aria-label="Filter by tag" class="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pt-1 pb-2">
-						@outfitFilterChip(outfitsURL(withTag(filter, "")), "All", filter.Tag == "")
-						for _, t := range tags {
-							@outfitFilterChip(outfitsURL(withTag(filter, t.Tag)), "#"+t.Tag, filter.Tag == t.Tag)
+				@outfitSegments(v, false)
+				if len(v.Tags) > 0 {
+					<nav aria-label="Filter by tag" class="scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2">
+						@outfitFilterChip(outfitsURL(v.Tab, "", v.Sort), "All", v.Tag == "")
+						for _, t := range v.Tags {
+							@outfitFilterChip(outfitsURL(v.Tab, t.Tag, v.Sort), "#"+t.Tag, v.Tag == t.Tag)
 						}
 					</nav>
 				}
-				if len(outfits) == 0 && filter.Active() {
-					if filter.Tag != "" && !filter.Favourite && filter.Season == "" {
+				<form hx-get="/outfits" hx-trigger="change" hx-select="#outfits-list" hx-target="#outfits-list" hx-swap="outerHTML" hx-push-url="true" class="mb-4 flex items-center justify-end gap-2">
+					if v.Tab == "fav" {
+						<input type="hidden" name="fav" value="1"/>
+					} else if v.Tab == "all" {
+						<input type="hidden" name="tab" value="all"/>
+					}
+					if v.Tag != "" {
+						<input type="hidden" name="tag" value={ v.Tag }/>
+					}
+					<label class="text-muted text-xs font-semibold" for="outfit-sort">Sort</label>
+					<select id="outfit-sort" name="sort" class="border-border bg-card text-text rounded-full border-2 px-3 py-1.5 text-xs font-semibold">
+						<option value="longest" selected?={ v.Sort == service.SortLongestWorn }>Longest since worn</option>
+						<option value="worn" selected?={ v.Sort == service.SortMostWorn }>Most worn</option>
+						<option value="newest" selected?={ v.Sort == service.SortNewest }>Newest</option>
+					</select>
+				</form>
+				if len(v.Outfits) == 0 {
+					if v.Tag != "" {
 						@components.EmptyState(
 							components.GopherEmptyOutfits,
-							fmt.Sprintf("No #%s outfits", filter.Tag),
+							"No #"+v.Tag+" outfits",
 							"Add this tag when you build or edit an outfit.",
 						) {
 							@components.ButtonLink("Show all outfits", "/outfits")
 						}
-					} else {
+					} else if v.Tab == "fav" || v.Tab == "season" {
 						@components.EmptyState(
 							components.GopherEmptyOutfits,
 							"No matching outfits",
 							"Star an outfit or set its seasons when you build or edit it. Untagged outfits work any season.",
 						) {
-							@components.ButtonLink("Show all outfits", "/outfits")
+							@components.ButtonLink("Show all outfits", "/outfits?tab=all")
+						}
+					} else {
+						@components.EmptyState(
+							components.GopherEmptyOutfits,
+							"No outfits yet",
+							"Combine items from your wardrobe into outfits. Get styled in seconds.",
+						) {
+							@components.ButtonLink("Build First Outfit", "/outfits/new")
 						}
 					}
-				} else if len(outfits) == 0 {
-					@components.EmptyState(
-						components.GopherEmptyOutfits,
-						"No outfits yet",
-						"Combine items from your wardrobe into outfits. Get styled in seconds.",
-					) {
-						@components.ButtonLink("Build First Outfit", "/outfits/new")
-					}
 				} else {
-					<div class="card-tilt grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-						for _, outfit := range outfits {
-							@outfitCard(outfit, "/outfits/"+outfit.ID.String(), true)
+					<div class="card-tilt grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+						for _, outfit := range v.Outfits {
+							@outfitCard(outfit, "/outfits/"+outfit.ID.String(), v.Today)
 						}
 					</div>
 				}
 			</div>
 		</div>
+	}
+}
+
+templ outfitSegments(v OutfitsView, drafts bool) {
+	<nav aria-label="Filter outfits" class="mb-4">
+		<div class="border-border flex w-fit overflow-hidden rounded-full border-2 text-xs font-semibold">
+			@outfitSegment(outfitsURL("season", v.Tag, v.Sort), v.seasonSegmentLabel(), !drafts && v.Tab == "season", !drafts)
+			@outfitSegment(outfitsURL("all", v.Tag, v.Sort), "All", !drafts && v.Tab == "all", !drafts)
+			@outfitSegment(outfitsURL("fav", v.Tag, v.Sort), "★", !drafts && v.Tab == "fav", !drafts)
+			@outfitSegment("/outfits?tab=drafts", "Drafts", drafts, false)
+		</div>
+	</nav>
+}
+
+templ outfitSegment(href, label string, active, partial bool) {
+	if partial {
+		<a
+			href={ templ.SafeURL(href) }
+			hx-get={ href }
+			hx-select="#outfits-list"
+			hx-target="#outfits-list"
+			hx-swap="outerHTML"
+			hx-push-url="true"
+			if active {
+				aria-current="page"
+			}
+			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-ink text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active) }
+		>{ label }</a>
+	} else {
+		<a
+			href={ templ.SafeURL(href) }
+			if active {
+				aria-current="page"
+			}
+			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-ink text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active) }
+		>{ label }</a>
 	}
 }
 
@@ -93,8 +135,7 @@ templ outfitFilterChip(href, label string, active bool) {
 	</a>
 }
 
-// outfitCard renders an outfit tile. Stars are private, so share pages pass owner=false.
-templ outfitCard(outfit service.Outfit, href string, owner bool) {
+templ outfitCard(outfit service.Outfit, href string, today time.Time) {
 	<a href={ templ.SafeURL(href) } class="group flex h-full flex-col transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1">
 		<div class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover flex h-full flex-1 flex-col overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out">
 			<div class="border-border bg-surface flex h-56 items-center justify-center overflow-hidden border-b-3">
@@ -106,37 +147,18 @@ templ outfitCard(outfit service.Outfit, href string, owner bool) {
 					@components.ItemTiles(outfit.Items, "grid aspect-square h-full grid-cols-2 gap-2 p-3")
 				}
 			</div>
-			<div class="flex flex-1 flex-col p-5">
-				<div class="mb-3 flex items-start justify-between gap-3">
-					<h2 class="text-text text-lg font-semibold">
-						if owner && outfit.Favourite {
-							<span class="bg-highlight border-border text-ink mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs" aria-label="Favourite" role="img">★</span>
-						}
-						{ outfit.Name }
-					</h2>
-					<span class="text-muted flex-shrink-0 text-xs">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
-				</div>
+			<div class="flex flex-1 flex-col p-3">
+				<h2 class="text-text leading-tight font-bold">
+					if outfit.Favourite {
+						<span class="text-ink mr-1" aria-label="Favourite" role="img">★</span>
+					}
+					{ outfit.Name }
+				</h2>
+				<p class={ "mt-1 text-xs", templ.KV("text-ink font-semibold", outfitCardStale(outfit, today)), templ.KV("text-muted", !outfitCardStale(outfit, today)) }>
+					{ outfitCardLine(outfit, today) }
+				</p>
 				if len(outfit.Tags) > 0 {
-					<div class="mb-3 flex flex-wrap gap-1.5">
-						for _, tag := range outfit.Tags {
-							@components.ChipTag(tag)
-						}
-					</div>
-				}
-				if len(outfit.Seasons) > 0 {
-					<div class="mb-3">
-						@components.SeasonChips(outfit.Seasons)
-					</div>
-				}
-				if outfit.Description != "" {
-					<p class="text-muted line-clamp-2 mb-4 text-sm">{ outfit.Description }</p>
-				}
-				if len(outfit.Items) > 0 {
-					<div class="mt-auto flex flex-wrap gap-1.5">
-						for _, c := range components.CategoryCounts(outfit.Items) {
-							@components.ChipCategoryCount(c)
-						}
-					</div>
+					<p class="text-muted mt-1 truncate text-xs">{ outfitTagLine(outfit.Tags) }</p>
 				}
 			</div>
 		</div>

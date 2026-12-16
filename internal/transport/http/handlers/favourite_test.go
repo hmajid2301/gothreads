@@ -77,7 +77,7 @@ func TestUnitOutfitFavourite(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, _ := setupOutfitMockTest(t)
 			svc.EXPECT().SetFavourite(mock.Anything, outfitID, tt.want).Return(service.Outfit{ID: outfitID, Favourite: tt.want}, tt.err)
 			req := authedRequest(t, tt.method, "/outfits/"+outfitID.String()+"/favourite", nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("id", outfitID.String())

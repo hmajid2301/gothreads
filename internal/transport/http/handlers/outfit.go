@@ -51,6 +51,7 @@ type OutfitHandler struct {
 	logger   *slog.Logger
 	service  OutfitService
 	sources  BuilderItemSources
+	weather  service.TodayWeather
 	validate *validator.Validate
 }
 
@@ -62,6 +63,11 @@ func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler
 	}
 }
 
+func (h *OutfitHandler) WithWeather(weather service.TodayWeather) *OutfitHandler {
+	h.weather = weather
+	return h
+}
+
 func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -70,7 +76,24 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filter := outfitFilter(r)
+	season := h.currentSeason(ctx)
+	view := pages.OutfitsView{
+		Tab:    "season",
+		Tag:    strings.ToLower(strings.Join(strings.Fields(r.URL.Query().Get("tag")), " ")),
+		Season: season,
+		Sort:   parseOutfitSort(r.URL.Query().Get("sort")),
+		Today:  todayUTC(),
+	}
+	filter := service.OutfitFilter{Tag: view.Tag, Sort: view.Sort}
+	switch {
+	case r.URL.Query().Get("tab") == "all":
+		view.Tab = "all"
+	case r.URL.Query().Get("fav") == "1":
+		view.Tab = "fav"
+		filter.Favourite = true
+	default:
+		filter.SeasonNow = season
+	}
 
 	outfits, err := h.service.FilterOutfits(ctx, filter)
 	if err != nil {
@@ -84,21 +107,32 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 		h.logger.ErrorContext(ctx, "failed to list tag counts", slog.Any("error", err))
 		counts = nil
 	}
+	view.Outfits = outfits
+	view.Tags = counts
 
-	templ.Handler(pages.Outfits(outfits, counts, filter)).ServeHTTP(w, r)
+	templ.Handler(pages.Outfits(view)).ServeHTTP(w, r)
 }
 
-func outfitFilter(r *http.Request) service.OutfitFilter {
-	q := r.URL.Query()
-	season, ok := service.ParseSeason(q.Get("season"))
-	if !ok {
-		season = ""
+func parseOutfitSort(value string) service.OutfitSort {
+	switch value {
+	case "worn":
+		return service.SortMostWorn
+	case "newest":
+		return service.SortNewest
+	default:
+		return service.SortLongestWorn
 	}
-	return service.OutfitFilter{
-		Tag:       strings.ToLower(strings.Join(strings.Fields(q.Get("tag")), " ")),
-		Favourite: q.Get("fav") == "1",
-		Season:    season,
+}
+
+func (h *OutfitHandler) currentSeason(ctx context.Context) string {
+	if h.weather == nil {
+		return ""
 	}
+	report, err := h.weather.Today(ctx)
+	if err != nil || report.Location == nil {
+		return ""
+	}
+	return service.CurrentSeason(todayUTC(), report.Location.Latitude)
 }
 
 func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request) {

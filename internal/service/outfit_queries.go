@@ -85,6 +85,9 @@ func (s *OutfitService) getOutfitItems(ctx context.Context, outfitID uuid.UUID) 
 	items := make([]Item, len(rows))
 	for i, row := range rows {
 		items[i] = ItemFromRow(row)
+		if row.LaundryThreshold != nil {
+			items[i].Laundry.Threshold = int(*row.LaundryThreshold)
+		}
 	}
 	return items, nil
 }

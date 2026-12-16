@@ -137,7 +137,7 @@ func (h *OutfitHandler) showDrafts(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	templ.Handler(pages.OutfitDrafts(drafts)).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitDrafts(drafts, h.currentSeason(ctx))).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) draftError(w http.ResponseWriter, r *http.Request, err error, msg string) {

@@ -148,7 +148,7 @@ func TestUnitOutfitDraftHandlers(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, _ := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
 			req := authedRequest(t, tt.method, "/outfits", strings.NewReader(tt.form.Encode()), uuid.Must(uuid.NewV7()))
@@ -187,8 +187,9 @@ func TestUnitShowOutfitDrafts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, weather := setupOutfitMockTest(t)
 			svc.EXPECT().ListDraftOutfits(mock.Anything, int32(50)).Return(tt.drafts, tt.err)
+			weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil).Maybe()
 
 			req := authedRequest(t, http.MethodGet, "/outfits?tab=drafts", nil, uuid.Must(uuid.NewV7()))
 			w := httptest.NewRecorder()

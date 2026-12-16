@@ -258,11 +258,17 @@ func TestUnitItemUploadQueueCard(t *testing.T) {
 	}
 	failed.ErrorMessage = "Couldn't read that page"
 
+	queued := service.ItemUpload{
+		ID: uuid.Must(uuid.NewV7()), SourceFilename: "shirt.jpg",
+		Status: service.ItemUploadStatusQueued, UpdatedAt: now,
+	}
+
 	tests := []struct {
-		name    string
-		uploads []service.ItemUpload
-		want    []string
-		missing []string
+		name        string
+		uploads     []service.ItemUpload
+		want        []string
+		missing     []string
+		wantTrigger string
 	}{
 		{
 			name:    "completed upload shows item name and review link",
@@ -281,6 +287,13 @@ func TestUnitItemUploadQueueCard(t *testing.T) {
 				`hx-post="/items/imports/` + jobID.String() + `/retry"`,
 			},
 			missing: []string{"Nothing added yet"},
+		},
+		{
+			name:        "active upload polls the queue",
+			uploads:     []service.ItemUpload{queued},
+			want:        []string{`id="item-upload-queue-card"`, "shirt.jpg"},
+			missing:     []string{"Nothing added yet"},
+			wantTrigger: `hx-trigger="every 2s"`,
 		},
 		{
 			name:    "nil uploads render an empty-state hint",
@@ -317,9 +330,14 @@ func TestUnitItemUploadQueueCard(t *testing.T) {
 			require.Greater(t, sectionEnd, 0)
 			rootTag := html[sectionStart : sectionStart+sectionEnd+1]
 			assert.Contains(t, rootTag, `id="item-upload-queue-card"`)
+			if tt.wantTrigger == "" {
+				assert.NotContains(t, rootTag, "hx-get")
+				assert.NotContains(t, rootTag, "hx-trigger")
+				assert.NotContains(t, rootTag, `hx-swap="`)
+				return
+			}
 			assert.Contains(t, rootTag, `hx-get="/items/new/queue"`)
-			assert.Contains(t, rootTag, `hx-trigger="every 2s"`)
-			assert.NotContains(t, rootTag, `hx-trigger="load`)
+			assert.Contains(t, rootTag, tt.wantTrigger)
 			assert.Contains(t, rootTag, `hx-swap="outerHTML"`)
 		})
 	}
@@ -329,16 +347,18 @@ func TestUnitItemUploadQueueCardOOB(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name    string
-		uploads []service.ItemUpload
+		name        string
+		uploads     []service.ItemUpload
+		wantTrigger string
 	}{
 		{name: "nil uploads still render the card", uploads: nil},
 		{
-			name: "uploads render the card rows",
+			name: "active upload renders the card and polls on load and every 2s",
 			uploads: []service.ItemUpload{{
 				ID: uuid.Must(uuid.NewV7()), SourceFilename: "shirt.jpg",
 				Status: service.ItemUploadStatusQueued, UpdatedAt: time.Now(),
 			}},
+			wantTrigger: `hx-trigger="load, every 2s"`,
 		},
 	}
 
@@ -355,11 +375,16 @@ func TestUnitItemUploadQueueCardOOB(t *testing.T) {
 			require.Greater(t, sectionEnd, 0)
 			rootTag := html[sectionStart : sectionStart+sectionEnd+1]
 			assert.Contains(t, rootTag, `id="item-upload-queue-card"`)
-			assert.Contains(t, rootTag, `hx-get="/items/new/queue"`)
-			assert.Contains(t, rootTag, `hx-trigger="every 2s"`)
-			assert.NotContains(t, rootTag, `hx-trigger="load`)
-			assert.Contains(t, rootTag, `hx-swap="outerHTML"`)
 			assert.Contains(t, rootTag, `hx-swap-oob="outerHTML"`)
+			if tt.wantTrigger == "" {
+				assert.NotContains(t, rootTag, "hx-get")
+				assert.NotContains(t, rootTag, "hx-trigger")
+				assert.NotContains(t, rootTag, `hx-swap="`)
+				return
+			}
+			assert.Contains(t, rootTag, `hx-get="/items/new/queue"`)
+			assert.Contains(t, rootTag, tt.wantTrigger)
+			assert.Contains(t, rootTag, `hx-swap="outerHTML"`)
 		})
 	}
 }

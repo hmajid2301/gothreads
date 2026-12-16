@@ -1119,14 +1119,11 @@ func TestUnitUpload_RemoveBackgroundToggle(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		path     string
 		fields   map[string]string
 		wantKeep bool
 	}{
-		{name: "analyse removes when checked", path: "/items/upload", fields: map[string]string{"remove_background": "1"}, wantKeep: false},
-		{name: "analyse keeps when unchecked", path: "/items/upload", wantKeep: true},
-		{name: "quick add removes when checked", path: "/items/manual", fields: map[string]string{"remove_background": "1"}, wantKeep: false},
-		{name: "quick add keeps when unchecked", path: "/items/manual", wantKeep: true},
+		{name: "analyse removes when checked", fields: map[string]string{"remove_background": "1"}, wantKeep: false},
+		{name: "analyse keeps when unchecked", wantKeep: true},
 	}
 
 	for _, tt := range tests {
@@ -1143,169 +1140,17 @@ func TestUnitUpload_RemoveBackgroundToggle(t *testing.T) {
 			part, _ := writer.CreateFormFile("image", "tee.png")
 			_, _ = part.Write(testLargePNGBytes)
 			_ = writer.Close()
-			req := authedRequest(t, http.MethodPost, tt.path, &buf, userID)
+			req := authedRequest(t, http.MethodPost, "/items/upload", &buf, userID)
 			req.Header.Set("Content-Type", writer.FormDataContentType())
 			w := httptest.NewRecorder()
 
-			if tt.path == "/items/upload" {
-				svc.EXPECT().UploadAndAnalyzeMany(mock.Anything, userID, mock.MatchedBy(func(input service.UploadAndAnalyzeManyInput) bool {
-					return input.KeepBackground == tt.wantKeep
-				})).Return(service.UploadAndAnalyzeManyResult{}, nil)
-				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
-				handler.UploadAndAnalyze(w, req)
-			} else {
-				svc.EXPECT().UploadManual(mock.Anything, userID, mock.MatchedBy(func(input service.UploadManualInput) bool {
-					return input.KeepBackground == tt.wantKeep
-				})).Return(service.Item{ID: uuid.Must(uuid.NewV7()), Name: "tee"}, nil)
-				handler.UploadManual(w, req)
-			}
+			svc.EXPECT().UploadAndAnalyzeMany(mock.Anything, userID, mock.MatchedBy(func(input service.UploadAndAnalyzeManyInput) bool {
+				return input.KeepBackground == tt.wantKeep
+			})).Return(service.UploadAndAnalyzeManyResult{}, nil)
+			svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
+			handler.UploadAndAnalyze(w, req)
 
 			assert.Equal(t, http.StatusOK, w.Code)
-		})
-	}
-}
-
-func TestUploadManual(t *testing.T) {
-	t.Parallel()
-
-	userID := uuid.Must(uuid.NewV7())
-
-	tests := []struct {
-		name       string
-		buildReq   func() *http.Request
-		setupMock  func(*mocks.MockItemService)
-		wantStatus int
-		wantInBody string
-		wantToast  bool
-	}{
-		{
-			name: "success",
-			buildReq: func() *http.Request {
-				var buf bytes.Buffer
-				writer := multipart.NewWriter(&buf)
-				_ = writer.WriteField("name", "Blue Shirt")
-				_ = writer.WriteField("category", "Tops")
-				part, _ := writer.CreateFormFile("image", "test.png")
-				_, _ = part.Write(testLargePNGBytes)
-				_ = writer.Close()
-				req := authedRequest(t, http.MethodPost, "/items/upload/manual", &buf, userID)
-				req.Header.Set("Content-Type", writer.FormDataContentType())
-				return req
-			},
-			setupMock: func(svc *mocks.MockItemService) {
-				svc.EXPECT().UploadManual(mock.Anything, mock.Anything, mock.Anything).Return(service.Item{
-					ID:       uuid.Must(uuid.NewV7()),
-					UserID:   userID,
-					Name:     "Blue Shirt",
-					Category: "Tops",
-				}, nil)
-			},
-			wantStatus: http.StatusOK,
-			wantInBody: "Blue Shirt",
-		},
-		{
-			name: "uses filename as default name when missing",
-			buildReq: func() *http.Request {
-				var buf bytes.Buffer
-				writer := multipart.NewWriter(&buf)
-				_ = writer.WriteField("category", "Tops")
-				part, _ := writer.CreateFormFile("image", "my-shirt.png")
-				_, _ = part.Write(testLargePNGBytes)
-				_ = writer.Close()
-				req := authedRequest(t, http.MethodPost, "/items/upload/manual", &buf, userID)
-				req.Header.Set("Content-Type", writer.FormDataContentType())
-				return req
-			},
-			setupMock: func(svc *mocks.MockItemService) {
-				svc.EXPECT().UploadManual(mock.Anything, mock.Anything, mock.MatchedBy(func(input service.UploadManualInput) bool {
-					return input.Name == "my-shirt"
-				})).Return(service.Item{
-					ID:       uuid.Must(uuid.NewV7()),
-					UserID:   userID,
-					Name:     "my-shirt",
-					Category: "Tops",
-				}, nil)
-			},
-			wantStatus: http.StatusOK,
-		},
-		{
-			name: "missing image",
-			buildReq: func() *http.Request {
-				var buf bytes.Buffer
-				writer := multipart.NewWriter(&buf)
-				_ = writer.WriteField("name", "Blue Shirt")
-				_ = writer.WriteField("category", "Tops")
-				_ = writer.Close()
-				req := authedRequest(t, http.MethodPost, "/items/upload/manual", &buf, userID)
-				req.Header.Set("Content-Type", writer.FormDataContentType())
-				return req
-			},
-			setupMock:  func(svc *mocks.MockItemService) {},
-			wantStatus: http.StatusBadRequest,
-			wantInBody: "Photo is required",
-		},
-		{
-			name: "size error",
-			buildReq: func() *http.Request {
-				var buf bytes.Buffer
-				writer := multipart.NewWriter(&buf)
-				_ = writer.WriteField("name", "Blue Shirt")
-				_ = writer.WriteField("category", "Tops")
-				_ = writer.WriteField("size_system", "uk")
-				_ = writer.WriteField("size_value", "9")
-				part, _ := writer.CreateFormFile("image", "test.png")
-				_, _ = part.Write(testLargePNGBytes)
-				_ = writer.Close()
-				req := authedRequest(t, http.MethodPost, "/items/upload/manual", &buf, userID)
-				req.Header.Set("Content-Type", writer.FormDataContentType())
-				return req
-			},
-			setupMock: func(svc *mocks.MockItemService) {
-				svc.EXPECT().UploadManual(mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, service.SizeSystemError{System: service.SizeUK, Category: "Tops"})
-			},
-			wantStatus: http.StatusBadRequest,
-			wantInBody: "Size system UK isn&#39;t used for Tops",
-		},
-		{
-			name: "service error",
-			buildReq: func() *http.Request {
-				var buf bytes.Buffer
-				writer := multipart.NewWriter(&buf)
-				_ = writer.WriteField("name", "Blue Shirt")
-				_ = writer.WriteField("category", "Tops")
-				part, _ := writer.CreateFormFile("image", "test.png")
-				_, _ = part.Write(testLargePNGBytes)
-				_ = writer.Close()
-				req := authedRequest(t, http.MethodPost, "/items/upload/manual", &buf, userID)
-				req.Header.Set("Content-Type", writer.FormDataContentType())
-				return req
-			},
-			setupMock: func(svc *mocks.MockItemService) {
-				svc.EXPECT().UploadManual(mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, assert.AnError)
-			},
-			wantStatus: http.StatusInternalServerError,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			handler, svc := setupMockTest(t)
-			tt.setupMock(svc)
-
-			req := tt.buildReq()
-			w := httptest.NewRecorder()
-
-			handler.UploadManual(w, req)
-
-			assert.Equal(t, tt.wantStatus, w.Code)
-			if tt.wantInBody != "" {
-				assert.Contains(t, w.Body.String(), tt.wantInBody)
-			}
-			if tt.wantToast {
-				assert.Contains(t, w.Body.String(), "toast-container")
-			}
 		})
 	}
 }
@@ -1545,6 +1390,26 @@ func TestUnitItemHandler_CreateByHand(t *testing.T) {
 			wantBody:   "Size system UK isn&#39;t used for Tops",
 		},
 		{
+			name: "empty name returns 400 without redirect",
+			form: url.Values{
+				"name":     {""},
+				"category": {"Tops"},
+			},
+			setupMock:  func(svc *mocks.MockItemService) {},
+			wantStatus: http.StatusBadRequest,
+			wantBody:   "toast-container",
+		},
+		{
+			name: "unknown category returns 400 without redirect",
+			form: url.Values{
+				"name":     {"Blue Shirt"},
+				"category": {"Hats"},
+			},
+			setupMock:  func(svc *mocks.MockItemService) {},
+			wantStatus: http.StatusBadRequest,
+			wantBody:   "toast-container",
+		},
+		{
 			name: "service error returns 500",
 			form: url.Values{
 				"name":     {"Blue Shirt"},
@@ -1554,6 +1419,18 @@ func TestUnitItemHandler_CreateByHand(t *testing.T) {
 				svc.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
+		},
+		{
+			name: "invalid item returns 400 without redirect",
+			form: url.Values{
+				"name":     {"Blue Shirt"},
+				"category": {"Tops"},
+			},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().CreateItem(mock.Anything, userID, mock.Anything).Return(service.Item{}, service.ErrInvalidItem)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantBody:   "toast-container",
 		},
 	}
 
@@ -1574,6 +1451,8 @@ func TestUnitItemHandler_CreateByHand(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, w.Code)
 			if tt.wantHeader != "" {
 				assert.Equal(t, tt.wantHeader, w.Header().Get("HX-Redirect"))
+			} else {
+				assert.Empty(t, w.Header().Get("HX-Redirect"))
 			}
 			if tt.wantBody != "" {
 				assert.Contains(t, w.Body.String(), tt.wantBody)

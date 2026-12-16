@@ -733,120 +733,6 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 	})
 }
 
-func TestItemService_UploadManual(t *testing.T) {
-	t.Parallel()
-
-	t.Run("should point the item at the background-removed image", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := t.Context()
-		svc, store, _, photos, rembg, _, _ := newTestItemService(t)
-		userID := uuid.Must(uuid.NewV7())
-		itemID := uuid.Must(uuid.NewV7())
-
-		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
-			SizeExtra: []byte(`[]`),
-			UserID:    userID, Name: "Blue Jeans", Category: "Bottoms", Materials: []byte(`[]`), Seasons: []string{},
-		}).Return(db.Item{
-			ID:       itemID,
-			UserID:   userID,
-			Name:     "Blue Jeans",
-			Category: "Bottoms",
-		}, nil)
-
-		cleanKey := fmt.Sprintf("items/%s/%s.png", userID.String(), itemID.String())
-		photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, cleanKey, "image/png").
-			Return(nil).Twice()
-
-		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
-
-		cleanURL := fmt.Sprintf("/images/items/%s/%s.png", userID.String(), itemID.String())
-
-		store.EXPECT().UpdateItem(ctx, db.UpdateItemParams{
-			SizeExtra: []byte(`[]`),
-			ID:        itemID, Name: "Blue Jeans", Category: "Bottoms", ImageUrl: &cleanURL, Materials: []byte(`[]`), Seasons: []string{},
-		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Blue Jeans", Category: "Bottoms", ImageUrl: &cleanURL}, nil)
-
-		result, err := svc.UploadManual(ctx, userID, service.UploadManualInput{
-			Name:      "Blue Jeans",
-			Category:  "Bottoms",
-			ImageData: testWebP,
-		})
-
-		require.NoError(t, err)
-		assert.Equal(t, "Blue Jeans", result.Name)
-		assert.Equal(t, cleanURL, result.ImageURL)
-	})
-
-	t.Run("should create item with empty imageURL when upload fails", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := t.Context()
-		svc, store, _, photos, _, _, _ := newTestItemService(t)
-		userID := uuid.Must(uuid.NewV7())
-		itemID := uuid.Must(uuid.NewV7())
-
-		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
-			SizeExtra: []byte(`[]`),
-			UserID:    userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
-		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Shirt", Category: "Tops"}, nil)
-
-		photos.EXPECT().UploadImage(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-			Return(errors.New("upload failed"))
-
-		store.EXPECT().DeleteItem(mock.Anything, itemID).Return(nil)
-
-		result, err := svc.UploadManual(ctx, userID, service.UploadManualInput{
-			Name:      "Shirt",
-			Category:  "Tops",
-			ImageData: testPNG,
-		})
-
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "upload image")
-		_ = result
-	})
-
-	t.Run("should fall back to raw bytes when process image fails", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := t.Context()
-		svc, store, _, photos, rembg, _, _ := newTestItemService(t)
-		userID := uuid.Must(uuid.NewV7())
-		itemID := uuid.Must(uuid.NewV7())
-
-		invalidImageData := []byte("not an image")
-
-		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
-			SizeExtra: []byte(`[]`),
-			UserID:    userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
-		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Shirt", Category: "Tops"}, nil)
-
-		photos.EXPECT().UploadImage(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-			Return(nil)
-
-		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return(nil, errors.New("rembg failed"))
-
-		store.EXPECT().UpdateItem(ctx, mock.MatchedBy(func(params db.UpdateItemParams) bool {
-			return params.ID == itemID && params.Name == "Shirt" && params.Category == "Tops"
-		})).Return(db.Item{
-			ID:       itemID,
-			UserID:   userID,
-			Name:     "Shirt",
-			Category: "Tops",
-		}, nil)
-
-		result, err := svc.UploadManual(ctx, userID, service.UploadManualInput{
-			Name:      "Shirt",
-			Category:  "Tops",
-			ImageData: invalidImageData,
-		})
-
-		require.NoError(t, err)
-		assert.Equal(t, "Shirt", result.Name)
-	})
-}
-
 var testPNG = []byte{
 	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
 	0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
@@ -1052,11 +938,6 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	}
 }
 
-var testWebP = []byte{
-	0x52, 0x49, 0x46, 0x46, 0x1a, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c,
-	0x0d, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00, 0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 0x07, 0x00,
-}
-
 func TestUnitItemService_SearchItems(t *testing.T) {
 	t.Parallel()
 
@@ -1172,42 +1053,6 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("quick add skips rembg and keeps the raw upload", func(t *testing.T) {
-		t.Parallel()
-
-		svc, store, _, photos, _, _, _ := newTestItemService(t)
-		userID := uuid.Must(uuid.NewV7())
-		itemID := uuid.Must(uuid.NewV7())
-		rawURL := fmt.Sprintf("/images/items/%s/%s.png", userID, itemID)
-
-		store.EXPECT().CreateItem(mock.Anything, db.CreateItemParams{
-			SizeExtra: []byte(`[]`),
-			UserID:    userID, Name: "Tee", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
-		}).Return(db.Item{ID: itemID, Name: "Tee", Category: "Tops"}, nil)
-		photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, fmt.Sprintf("items/%s/%s.png", userID, itemID), "image/png").Return(nil).Once()
-		store.EXPECT().UpdateItem(mock.Anything, db.UpdateItemParams{
-			SizeExtra: []byte(`[]`),
-			ID:        itemID, Name: "Tee", Category: "Tops", ImageUrl: &rawURL, Materials: []byte(`[]`), Seasons: []string{},
-		}).Return(db.Item{ID: itemID, ImageUrl: &rawURL}, nil)
-
-		got, err := svc.UploadManual(t.Context(), userID, service.UploadManualInput{
-			Name: "Tee", Category: "Tops", ImageData: testPNG, KeepBackground: true,
-		})
-		require.NoError(t, err)
-		assert.Equal(t, rawURL, got.ImageURL)
-	})
-
-	t.Run("should reject an invalid size before creating or uploading", func(t *testing.T) {
-		t.Parallel()
-
-		svc, _, _, _, _, _, _ := newTestItemService(t)
-
-		_, err := svc.UploadManual(t.Context(), uuid.Must(uuid.NewV7()), service.UploadManualInput{
-			Name: "Tee", Category: "Tops", ImageData: testPNG,
-			Size: service.ItemSize{Main: &service.Size{System: service.SizeUK, Value: "9"}},
-		})
-		require.ErrorIs(t, err, service.ErrSizeSystemNotAllowed)
-	})
 }
 
 type itemTestPersistence struct {

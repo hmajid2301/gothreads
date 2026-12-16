@@ -5,10 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -27,7 +25,6 @@ import (
 type ItemService interface {
 	UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID, input service.UploadAndAnalyzeManyInput) (service.UploadAndAnalyzeManyResult, error)
 	ListRecentItemUploads(ctx context.Context, userID uuid.UUID, limit int32) ([]service.ItemUpload, error)
-	UploadManual(ctx context.Context, userID uuid.UUID, input service.UploadManualInput) (service.Item, error)
 	CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error)
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	ListItems(ctx context.Context) ([]service.Item, error)
@@ -65,6 +62,13 @@ type createItemRequest struct {
 	Price       string      `json:"price" validate:"omitempty,max=12"`
 	Currency    string      `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
 	SourceURL   string      `json:"source_url" validate:"omitempty,http_url,max=2048"`
+}
+
+type createByHandRequest struct {
+	Name     string `json:"name" validate:"required,min=1,max=255"`
+	Category string `json:"category" validate:"omitempty,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
+	Brand    string `json:"brand" validate:"max=100"`
+	Color    string `json:"color" validate:"max=50"`
 }
 
 type updateItemRequest struct {
@@ -580,67 +584,6 @@ func (h *ItemHandler) CloneItem(w http.ResponseWriter, r *http.Request) {
 	response.SuccessWithToast(w, r, "Item cloned")
 }
 
-func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	user := auth.MustGetFromContext(ctx)
-
-	if err := parseMultipartForm(r); err != nil {
-		h.logger.ErrorContext(ctx, "failed to parse multipart form", slog.Any("error", err))
-		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
-		return
-	}
-
-	name := r.FormValue("name")
-	category := r.FormValue("category")
-	if name == "" {
-		_, fh, _ := r.FormFile("image")
-		if fh != nil {
-			name = strings.TrimSuffix(fh.Filename, filepath.Ext(fh.Filename))
-		}
-		if name == "" {
-			name = "Untitled"
-		}
-	}
-	if category == "" {
-		category = "Tops"
-	}
-
-	var imageData []byte
-	file, _, err := r.FormFile("image")
-	if err == nil {
-		defer func() { _ = file.Close() }()
-		imageData, _ = io.ReadAll(io.LimitReader(file, maxImageSize+1))
-	}
-
-	if len(imageData) == 0 {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "Photo is required")
-		return
-	}
-
-	item, err := h.service.UploadManual(ctx, user.UserID, service.UploadManualInput{
-		Name:           name,
-		Description:    r.FormValue("description"),
-		Category:       category,
-		Brand:          r.FormValue("brand"),
-		Color:          r.FormValue("color"),
-		Size:           itemSizeFromForm(r),
-		ImageData:      imageData,
-		KeepBackground: keepBackground(r),
-	})
-	if err != nil {
-		if msg, ok := sizeErrorMessage(err); ok {
-			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
-			return
-		}
-		h.logger.ErrorContext(ctx, "manual upload failed", slog.Any("error", err))
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to create item")
-		return
-	}
-
-	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s/edit", item.ID.String()))
-	response.SuccessWithToast(w, r, fmt.Sprintf("%s added to wardrobe!", item.Name))
-}
-
 func (h *ItemHandler) CreateByHand(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
@@ -651,20 +594,38 @@ func (h *ItemHandler) CreateByHand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	category := r.FormValue("category")
-	if category == "" {
-		category = "Tops"
+	req := createByHandRequest{
+		Name:     r.FormValue("name"),
+		Category: r.FormValue("category"),
+		Brand:    r.FormValue("brand"),
+		Color:    r.FormValue("color"),
+	}
+	if req.Category == "" {
+		req.Category = "Tops"
+	}
+
+	if err := h.validate.Struct(req); err != nil {
+		if errs, ok := err.(validator.ValidationErrors); ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
+		return
 	}
 
 	item, err := h.service.CreateItem(ctx, user.UserID, service.CreateItemInput{
-		Name:     r.FormValue("name"),
-		Category: category,
-		Brand:    r.FormValue("brand"),
-		Color:    r.FormValue("color"),
+		Name:     req.Name,
+		Category: req.Category,
+		Brand:    req.Brand,
+		Color:    req.Color,
 	})
 	if err != nil {
 		if msg, ok := sizeErrorMessage(err); ok {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+			return
+		}
+		if errors.Is(err, service.ErrInvalidItem) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Name is required")
 			return
 		}
 		h.logger.ErrorContext(ctx, "failed to create item by hand", slog.Any("error", err))

@@ -25,9 +25,10 @@ func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, erro
 		return service.Settings{}, fmt.Errorf("failed to get account: %w", err)
 	}
 	settings := service.Settings{
-		AccountEmail: account.Email,
-		Laundry:      service.LaundryThresholds{Default: int(account.LaundryThreshold), ByCategory: map[string]int{}},
+		AccountEmail:           account.Email,
+		Laundry:                service.LaundryThresholds{Default: int(account.LaundryThreshold), ByCategory: map[string]int{}},
 		BuilderHideAccessories: true,
+		Units:                  service.UnitsMetric,
 	}
 
 	overrides, err := s.queries.ListCategoryLaundryThresholds(ctx)
@@ -47,6 +48,7 @@ func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, erro
 	}
 
 	settings.BuilderHideAccessories = row.BuilderHideAccessories
+	settings.Units = service.Units(row.Units)
 	if row.LocationName != nil && row.Latitude != nil && row.Longitude != nil {
 		settings.Location = &service.Location{Name: *row.LocationName, Latitude: *row.Latitude, Longitude: *row.Longitude}
 	}
@@ -90,6 +92,13 @@ func (s *SettingsStore) SetBuilderHideAccessories(ctx context.Context, userID uu
 	err := s.queries.UpsertBuilderHideAccessories(ctx, db.UpsertBuilderHideAccessoriesParams{UserID: userID, BuilderHideAccessories: hide})
 	if err != nil {
 		return fmt.Errorf("failed to set builder hide accessories: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsStore) SetUnits(ctx context.Context, userID uuid.UUID, u service.Units) error {
+	if err := s.queries.UpsertUserUnits(ctx, db.UpsertUserUnitsParams{UserID: userID, Units: string(u)}); err != nil {
+		return fmt.Errorf("failed to set units: %w", err)
 	}
 	return nil
 }

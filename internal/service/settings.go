@@ -9,7 +9,17 @@ import (
 	"github.com/gofrs/uuid/v5"
 )
 
-var ErrLocationNotFound = errors.New("location not found")
+var (
+	ErrLocationNotFound = errors.New("location not found")
+	ErrUnitsInvalid     = errors.New("units invalid")
+)
+
+type Units string
+
+const (
+	UnitsMetric   Units = "metric"
+	UnitsImperial Units = "imperial"
+)
 
 const (
 	NeverWashThreshold  = 0
@@ -31,10 +41,11 @@ type Location struct {
 }
 
 type Settings struct {
-	Location         *Location
-	AccountEmail string
-	Laundry      LaundryThresholds
+	Location               *Location
+	AccountEmail           string
+	Laundry                LaundryThresholds
 	BuilderHideAccessories bool
+	Units                  Units
 }
 
 func (s Settings) DeleteConfirmPhrase() string {
@@ -49,6 +60,7 @@ type SettingsStore interface {
 	SetLocation(ctx context.Context, userID uuid.UUID, loc *Location) error
 	SetLaundryThresholds(ctx context.Context, thresholds LaundryThresholds) error
 	SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error
+	SetUnits(ctx context.Context, userID uuid.UUID, u Units) error
 }
 
 type Geocoder interface {
@@ -103,6 +115,16 @@ func (s *SettingsService) SetLaundryThresholds(ctx context.Context, thresholds L
 func (s *SettingsService) SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error {
 	if err := s.store.SetBuilderHideAccessories(ctx, userID, hide); err != nil {
 		return fmt.Errorf("failed to set builder preference: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsService) SetUnits(ctx context.Context, userID uuid.UUID, u Units) error {
+	if u != UnitsMetric && u != UnitsImperial {
+		return fmt.Errorf("%w: %q", ErrUnitsInvalid, u)
+	}
+	if err := s.store.SetUnits(ctx, userID, u); err != nil {
+		return fmt.Errorf("failed to set units: %w", err)
 	}
 	return nil
 }

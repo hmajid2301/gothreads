@@ -290,3 +290,66 @@ func (_c *MockSettingsStore_SetLocation_Call) RunAndReturn(run func(ctx context.
 	_c.Call.Return(run)
 	return _c
 }
+
+// SetUnits provides a mock function for the type MockSettingsStore
+func (_mock *MockSettingsStore) SetUnits(ctx context.Context, userID uuid.UUID, u service.Units) error {
+	ret := _mock.Called(ctx, userID, u)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetUnits")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.Units) error); ok {
+		r0 = returnFunc(ctx, userID, u)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSettingsStore_SetUnits_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetUnits'
+type MockSettingsStore_SetUnits_Call struct {
+	*mock.Call
+}
+
+// SetUnits is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - u service.Units
+func (_e *MockSettingsStore_Expecter) SetUnits(ctx any, userID any, u any) *MockSettingsStore_SetUnits_Call {
+	return &MockSettingsStore_SetUnits_Call{Call: _e.mock.On("SetUnits", ctx, userID, u)}
+}
+
+func (_c *MockSettingsStore_SetUnits_Call) Run(run func(ctx context.Context, userID uuid.UUID, u service.Units)) *MockSettingsStore_SetUnits_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 service.Units
+		if args[2] != nil {
+			arg2 = args[2].(service.Units)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSettingsStore_SetUnits_Call) Return(err error) *MockSettingsStore_SetUnits_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSettingsStore_SetUnits_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, u service.Units) error) *MockSettingsStore_SetUnits_Call {
+	_c.Call.Return(run)
+	return _c
+}

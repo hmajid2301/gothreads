@@ -12,7 +12,7 @@ import (
 )
 
 const getUserSettings = `-- name: GetUserSettings :one
-SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories FROM user_settings
+SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories, units FROM user_settings
 `
 
 func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
@@ -25,6 +25,7 @@ func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
 		&i.Longitude,
 		&i.UpdatedAt,
 		&i.BuilderHideAccessories,
+		&i.Units,
 	)
 	return i, err
 }
@@ -131,5 +132,23 @@ func (q *Queries) UpsertUserLocation(ctx context.Context, arg UpsertUserLocation
 		arg.Latitude,
 		arg.Longitude,
 	)
+	return err
+}
+
+const upsertUserUnits = `-- name: UpsertUserUnits :exec
+INSERT INTO user_settings (user_id, units)
+VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE
+SET units = EXCLUDED.units,
+    updated_at = now()
+`
+
+type UpsertUserUnitsParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Units  string    `json:"units"`
+}
+
+func (q *Queries) UpsertUserUnits(ctx context.Context, arg UpsertUserUnitsParams) error {
+	_, err := q.db.Exec(ctx, upsertUserUnits, arg.UserID, arg.Units)
 	return err
 }

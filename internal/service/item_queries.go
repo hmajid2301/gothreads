@@ -119,6 +119,11 @@ func itemUpdateParams(itemID uuid.UUID, input UpdateItemInput) (db.UpdateItemPar
 }
 
 func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
+	var sizeSystem, sizeValue *string
+	if filter.Size != nil {
+		sizeSystem = optionalStringParam(string(filter.Size.System))
+		sizeValue = optionalStringParam(filter.Size.Value)
+	}
 	terms := strings.FieldsFunc(strings.ToLower(filter.Query), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
 	})
@@ -132,6 +137,8 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 		Brand:      optionalStringParam(filter.Brand),
 		Color:      optionalStringParam(filter.Color),
 		Material:   optionalStringParam(filter.Material),
+		SizeSystem: sizeSystem,
+		SizeValue:  sizeValue,
 		Favourite:  filter.Favourite,
 		Season:     optionalStringParam(filter.Season),
 		DraftsOnly: filter.DraftsOnly,

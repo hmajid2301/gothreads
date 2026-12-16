@@ -64,7 +64,7 @@ func TestUnitWardrobeInsights(t *testing.T) {
 func TestUnitWardrobeActiveFilters(t *testing.T) {
 	t.Parallel()
 
-	values := service.ItemFilterValues{Brands: []string{"H&M", "Uniqlo"}, Colors: []string{"Off white"}, Sizes: []string{"M"}}
+	values := service.ItemFilterValues{Brands: []string{"H&M", "Uniqlo"}, Colors: []string{"Off white"}, Sizes: []service.Size{{System: service.SizeUK, Value: "9"}}}
 
 	tests := []struct {
 		name    string
@@ -93,9 +93,10 @@ func TestUnitWardrobeActiveFilters(t *testing.T) {
 		},
 		{
 			name: "last chip removed links to the bare wardrobe",
-			view: pages.WardrobeView{FilterValues: values, Filter: service.ItemFilter{Size: "M"}},
+			view: pages.WardrobeView{FilterValues: values, Filter: service.ItemFilter{Size: &service.Size{System: service.SizeUK, Value: "9"}}},
 			want: []string{
-				`aria-label="Remove filter: Size: M"`,
+				`aria-label="Remove filter: Size: UK 9"`,
+				`<option value="uk:9" selected>UK 9</option>`,
 				`href="/wardrobe"`,
 				"Filters (1)",
 				"Clear filters",

@@ -1095,8 +1095,8 @@ func TestUnitItemService_SearchItems(t *testing.T) {
 func TestUnitItemService_ListItemFilterValues(t *testing.T) {
 	t.Parallel()
 
-	values := service.ItemFilterValues{Brands: []string{"Nike"}, Colors: []string{"Blue"}, Sizes: []string{"M"}}
-	rows := []db.ListItemFilterValuesRow{{Facet: "brand", Value: "Nike"}, {Facet: "color", Value: "Blue"}, {Facet: "size", Value: "M"}}
+	values := service.ItemFilterValues{Brands: []string{"Nike"}, Colors: []string{"Blue"}, Sizes: []service.Size{{System: service.SizeUK, Value: "9"}, {System: service.SizeLetter, Value: "M"}}}
+	rows := []db.ListItemFilterValuesRow{{Facet: "brand", Value: "Nike"}, {Facet: "color", Value: "Blue"}, {Facet: "size", Value: "letter:M"}, {Facet: "size", Value: "uk:9"}, {Facet: "size", Value: "garbage"}}
 
 	tests := []struct {
 		name     string

@@ -150,6 +150,13 @@ func (ns NullRiverJobState) Value() (driver.Value, error) {
 	return string(ns.RiverJobState), nil
 }
 
+type BodyMeasurement struct {
+	UserID    uuid.UUID          `json:"user_id"`
+	Kind      string             `json:"kind"`
+	Value     int32              `json:"value"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type CategoryLaundryThreshold struct {
 	UserID    uuid.UUID `json:"user_id"`
 	Category  string    `json:"category"`
@@ -227,6 +234,16 @@ type Job struct {
 	ResourceID   uuid.NullUUID      `json:"resource_id"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type MySize struct {
+	ID         uuid.UUID          `json:"id"`
+	UserID     uuid.UUID          `json:"user_id"`
+	Category   string             `json:"category"`
+	SizeSystem string             `json:"size_system"`
+	SizeValue  string             `json:"size_value"`
+	Brand      string             `json:"brand"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
 type Outfit struct {
@@ -390,6 +407,7 @@ type UserSetting struct {
 	Longitude              *float64           `json:"longitude"`
 	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
 	BuilderHideAccessories bool               `json:"builder_hide_accessories"`
+	Units                  string             `json:"units"`
 }
 
 type Want struct {

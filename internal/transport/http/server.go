@@ -28,6 +28,7 @@ type Handlers struct {
 	Item                *handlers.ItemHandler
 	Wardrobe            *handlers.WardrobeHandler
 	Wishlist            *handlers.WishlistHandler
+	Sizes               *handlers.SizesHandler
 	Trip                *handlers.TripHandler
 	Auth                *handlers.AuthHandler
 	Outfit              *handlers.OutfitHandler
@@ -219,6 +220,11 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /calendar/days/{date}/photo", s.handlers.Calendar.SetDayPhoto)
 	authed.HandleFunc("DELETE /calendar/days/{date}/photo", s.handlers.Calendar.ClearDayPhoto)
 
+	authed.HandleFunc("GET /sizes", s.handlers.Sizes.Show)
+	authed.HandleFunc("PUT /sizes/units", s.handlers.Sizes.SetUnits)
+	authed.HandleFunc("PUT /sizes/measurements", s.handlers.Sizes.SetMeasurements)
+	authed.HandleFunc("POST /sizes/mine", s.handlers.Sizes.SaveMySize)
+	authed.HandleFunc("DELETE /sizes/mine/{id}", s.handlers.Sizes.DeleteMySize)
 	authed.HandleFunc("GET /settings", s.handlers.Settings.ShowSettings)
 	authed.HandleFunc("GET /settings/export", s.handlers.Settings.Export)
 	authed.HandleFunc("POST /account/delete", s.handlers.Settings.DeleteAccount)

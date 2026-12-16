@@ -110,8 +110,62 @@ func TestIntegrationArchiveKeepsHistory(t *testing.T) {
 	assert.Equal(t, []service.OccasionCount{{Occasion: service.Occasion{ID: work.ID, Name: "Work", Archived: true}, Count: 1}}, counts)
 }
 
+func TestIntegrationDayOccasionsLifecycle(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	occasions := service.NewOccasionService(store.NewOccasionStore(env.pool))
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	otherCtx := authContext(t.Context(), createUser(t, env.pool))
+
+	shirt := createItem(t, ctx, env.items, userID)
+	outfits := db.New(env.pool)
+	work := createOutfitWith(t, ctx, outfits, userID, "Work fit", shirt.ID)
+	gym := createOutfitWith(t, ctx, outfits, userID, "Gym fit", shirt.ID)
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	office, err := occasions.Ensure(ctx, "Work")
+	require.NoError(t, err)
+	dinner, err := occasions.Ensure(ctx, "Date")
+	require.NoError(t, err)
+
+	err = env.wear.SetOutfitDayOccasions(ctx, day, []uuid.UUID{office.ID})
+	require.ErrorIs(t, err, service.ErrNotFound)
+
+	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
+	require.NoError(t, err)
+	linkOccasions(t, env, ctx, day, office.ID, dinner.ID)
+	assert.Equal(t, []service.Occasion{dinner, office}, dayOccasions(t, env, ctx, day))
+
+	_, err = env.wear.SetOutfitDay(ctx, worn(day, gym.ID))
+	require.NoError(t, err)
+	assert.Equal(t, []service.Occasion{dinner, office}, dayOccasions(t, env, ctx, day))
+
+	err = env.wear.SetOutfitDayOccasions(otherCtx, day, []uuid.UUID{office.ID})
+	require.ErrorIs(t, err, service.ErrNotFound)
+
+	linkOccasions(t, env, ctx, day)
+	assert.Empty(t, dayOccasions(t, env, ctx, day))
+
+	linkOccasions(t, env, ctx, day, office.ID)
+	require.NoError(t, env.wear.ClearOutfitDay(ctx, day))
+	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
+	require.NoError(t, err)
+	assert.Empty(t, dayOccasions(t, env, ctx, day))
+}
+
 func linkOccasions(t *testing.T, env wearStoreEnv, ctx context.Context, day time.Time, ids ...uuid.UUID) {
 	t.Helper()
 
 	require.NoError(t, env.wear.SetOutfitDayOccasions(ctx, day, ids))
+}
+
+func dayOccasions(t *testing.T, env wearStoreEnv, ctx context.Context, day time.Time) []service.Occasion {
+	t.Helper()
+
+	days, err := env.wear.ListOutfitDays(ctx, day, day)
+	require.NoError(t, err)
+	require.Len(t, days, 1)
+	return days[0].Occasions
 }

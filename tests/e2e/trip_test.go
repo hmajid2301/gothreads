@@ -12,24 +12,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestE2ETripDraftPreview(t *testing.T) {
+func TestE2ETripFillTheRest(t *testing.T) {
 	page := setupTestWithLogin(t, "trip-draft@example.com")
 	createItemViaAPI(t, page, "Trainers", "Shoes")
 	createItemViaAPI(t, page, "Loafers", "Shoes")
 	button := func(name string) playwright.Locator {
 		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
 	}
-	link := func(name string) playwright.Locator {
-		return page.GetByRole("link", playwright.PageGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
-	}
 	gotoAndWait(t, page, webappURL+"/trips")
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "New trip", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Page(page).ToHaveURL(webappURL+"/trips/new"))
 	require.NoError(t, page.GetByLabel("Destination").Fill("Lisbon"))
 	require.NoError(t, page.GetByLabel("Departure").Fill("2027-06-12"))
 	require.NoError(t, page.GetByLabel("Return").Fill("2027-06-13"))
-	require.NoError(t, page.GetByLabel("Shoe limit (pairs)").Fill("1"))
 	require.NoError(t, button("Create trip").Click())
 	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/trips/[0-9a-f-]+$`)))
-	tripURL := page.URL()
 	first := page.Locator("#trip-day-2027-06-12")
 	require.NoError(t, first.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Add look"}).Click())
 	loafers, err := first.GetByLabel("Loafers").GetAttribute("value")
@@ -52,25 +49,9 @@ func TestE2ETripDraftPreview(t *testing.T) {
     body: >
       {"id":"chatcmpl-trip","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":"{\"days\":[{\"date\":\"2027-06-12\",\"title\":\"Draft dinner\",\"item_ids\":[\"%s\"]},{\"date\":\"2027-06-13\",\"title\":\"Draft walk\",\"item_ids\":[\"%s\"]}]}"},"finish_reason":"stop"}]}
 `, loafers, loafers))
-	require.NoError(t, button("Generate AI draft").Click())
-	preview := page.Locator("#trip-draft")
-	require.NoError(t, expect.Locator(preview).ToContainText("Over shoe limit"))
-	require.NoError(t, page.GetByLabel("Packed Trainers").Check())
-	require.NoError(t, expect.Locator(preview).ToContainText("1 / 2 packed"))
-	require.NoError(t, expect.Locator(first).ToContainText("Manual walk"))
-	require.NoError(t, expect.Locator(page.Locator("#trip-day-2027-06-13")).ToContainText("No look planned"))
-	require.NoError(t, button("Apply to empty dates").Click())
+	require.NoError(t, button("✨ Fill the rest").Click())
 	require.NoError(t, expect.Locator(first).ToContainText("Manual walk"))
 	require.NoError(t, expect.Locator(page.Locator("#trip-day-2027-06-13")).ToContainText("Draft walk"))
-	require.NoError(t, button("Generate AI draft").Click())
-	require.NoError(t, link("Preview replacing occupied dates").Click())
-	require.NoError(t, expect.Locator(preview).ToContainText("1 / 1 shoe pairs"))
-	require.NoError(t, expect.Locator(first).ToContainText("Manual walk"))
-	_, err = button("Apply and replace occupied dates").Evaluate(`button => HTMLFormElement.prototype.submit.call(button.form)`, nil)
-	require.NoError(t, err)
-	require.NoError(t, expect.Page(page).ToHaveURL(tripURL))
-	gotoAndWait(t, page, tripURL)
-	require.NoError(t, expect.Locator(first).ToContainText("Draft dinner"))
 }
 
 func TestE2ETripManualPlanning(t *testing.T) {
@@ -98,6 +79,8 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	require.NoError(t, button(owner.Locator("header"), "Account menu").Click())
 	require.NoError(t, owner.Locator("header").GetByRole("menuitem", playwright.LocatorGetByRoleOptions{Name: "Trips", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Page(owner).ToHaveURL(webappURL+"/trips"))
+	require.NoError(t, owner.GetByRole("link", playwright.PageGetByRoleOptions{Name: "New trip", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Page(owner).ToHaveURL(webappURL+"/trips/new"))
 	require.NoError(t, main.GetByLabel("Destination").Fill("Lisbon"))
 	require.NoError(t, main.GetByLabel("Departure").Fill("2027-06-12"))
 	require.NoError(t, main.GetByLabel("Return").Fill("2027-06-15"))
@@ -124,6 +107,7 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	require.NoError(t, expect.Locator(day("14")).ToContainText("Dinner"))
 	require.NoError(t, expect.Locator(day("13")).ToContainText("No look planned"))
 
+	require.NoError(t, packing.GetByText("+ Add extra").Click())
 	picker := packing.Locator("#trip-extra-form")
 	search := picker.GetByLabel("Search clothes")
 	require.NoError(t, search.Fill("Train"))
@@ -133,22 +117,23 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	require.NoError(t, expect.Locator(picker.GetByLabel("Trainers")).ToHaveCount(0))
 	trainers := packing.GetByRole("listitem").Filter(playwright.LocatorFilterOptions{HasText: "Trainers"})
 	require.NoError(t, button(trainers, "Remove extra").Click())
+	require.NoError(t, packing.GetByText("+ Add extra").Click())
 	require.NoError(t, picker.GetByLabel("Trainers").Check())
 
 	// Exercise an ordinary HTML form submission after the enhanced forms.
 	_, err := picker.Evaluate(`form => HTMLFormElement.prototype.submit.call(form)`, nil)
 	require.NoError(t, err)
 	require.NoError(t, expect.Page(owner).ToHaveURL(tripURL))
-	require.NoError(t, expect.Locator(packing).ToContainText("2 / 2"))
+	require.NoError(t, expect.Locator(packing.GetByLabel("Shoes")).ToContainText("2 / 2"))
 	require.NoError(t, button(trainers, "Wear on departure").Click())
-	require.NoError(t, expect.Locator(packing).ToContainText("1 worn + 1 to pack"))
 	packed := packing.GetByLabel("Packed Loafers")
 	require.NoError(t, packed.Check())
-	require.NoError(t, expect.Locator(packing).ToContainText("1 / 2 packed"))
+	require.NoError(t, expect.Locator(packing.GetByLabel("Packed")).ToContainText("1 / 2"))
+	require.NoError(t, packing.GetByText("+ Add extra").Click())
 	require.NoError(t, search.Fill("Sandals"))
 	require.NoError(t, picker.GetByLabel("Sandals").Check())
 	require.NoError(t, button(packing, "Add 1").Click())
-	require.NoError(t, expect.Locator(packing).ToContainText("3 / 2"))
+	require.NoError(t, expect.Locator(packing.GetByLabel("Shoes")).ToContainText("3 / 2"))
 	require.NoError(t, expect.Locator(packing).ToContainText("Over shoe limit"))
 
 	gotoAndWait(t, owner, tripURL)
@@ -190,7 +175,7 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	require.NoError(t, expect.Page(viewer).ToHaveURL(regexp.MustCompile(`/login(?:\?|$)`)))
 
 	gotoAndWait(t, owner, tripURL)
-	require.NoError(t, main.GetByText("Trip settings", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Press("Enter"))
+	require.NoError(t, main.GetByText("Edit trip", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Press("Enter"))
 	require.NoError(t, main.GetByLabel("Return").Fill("2027-06-11"))
 	require.NoError(t, button(main, "Save settings").Click())
 	require.NoError(t, expect.Locator(main).ToContainText("between 1 and 14 days"))
@@ -210,7 +195,7 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	require.NoError(t, link(confirm, "Cancel date change").Click())
 	require.NoError(t, expect.Locator(confirm).ToHaveCount(0))
 	require.NoError(t, expect.Locator(day("14")).ToContainText("Dinner"))
-	require.NoError(t, main.GetByText("Trip settings", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, main.GetByText("Edit trip", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(main.GetByLabel("Return")).ToHaveValue("2027-06-15"))
 	require.NoError(t, main.GetByLabel("Return").Fill("2027-06-13"))
 	require.NoError(t, button(main, "Save settings").Click())
@@ -218,7 +203,7 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	require.NoError(t, button(confirm, "Confirm dropping looks").Click())
 	require.NoError(t, expect.Locator(day("14")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(packing).Not().ToContainText("Over shoe limit"))
-	require.NoError(t, main.GetByText("Trip settings", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, main.GetByText("Edit trip", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, button(main, "Delete trip…").Click())
 	require.NoError(t, expect.Locator(button(main, "Confirm delete trip")).ToBeVisible())
 	require.NoError(t, expect.Locator(day("13")).ToBeVisible())
@@ -250,6 +235,8 @@ func TestE2ETripStartedAlreadyPacked(t *testing.T) {
 	}
 	createTrip := func(destination string, departure time.Time) {
 		gotoAndWait(t, page, webappURL+"/trips")
+		require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "New trip", Exact: playwright.Bool(true)}).Click())
+		require.NoError(t, expect.Page(page).ToHaveURL(webappURL+"/trips/new"))
 		require.NoError(t, page.GetByLabel("Destination").Fill(destination))
 		require.NoError(t, page.GetByLabel("Departure").Fill(departure.Format(time.DateOnly)))
 		require.NoError(t, page.GetByLabel("Return").Fill(last.Format(time.DateOnly)))
@@ -269,12 +256,14 @@ func TestE2ETripStartedAlreadyPacked(t *testing.T) {
 
 	createTrip("Lisbon", yesterday)
 	packing := page.Locator("#trip-packing")
+	require.NoError(t, packing.GetByText("+ Add extra").Click())
 	picker := packing.Locator("#trip-extra-form")
 	require.NoError(t, picker.GetByLabel("Already in my bag").Check())
 	require.NoError(t, picker.GetByLabel("Chinos").Check())
 	require.NoError(t, picker.GetByLabel("Boots").Check())
 	require.NoError(t, button("Add 2").Click())
-	require.NoError(t, expect.Locator(packing).ToContainText("2 / 2 packed"))
+	require.NoError(t, expect.Locator(packing.GetByLabel("Packed")).ToContainText("2 / 2"))
+	require.NoError(t, packing.GetByText("+ Add extra").Click())
 	pickerBox, err := picker.BoundingBox()
 	require.NoError(t, err)
 	require.NotNil(t, pickerBox)
@@ -284,8 +273,10 @@ func TestE2ETripStartedAlreadyPacked(t *testing.T) {
 	require.LessOrEqual(t, pickerBox.Y+pickerBox.Height, firstRow.Y)
 
 	status := page.Locator(`#trip-workspace > p[role="status"]`)
-	fill := button("Fill from calendar")
-	require.NoError(t, fill.Click())
+	require.NoError(t, day(yesterday).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Add look"}).Click())
+	chooseDinner()
+	require.NoError(t, dayBox(yesterday).Check())
+	require.NoError(t, button("Copy outfit").Click())
 	require.NoError(t, expect.Locator(status).ToHaveText("Added 1 look."))
 	require.NoError(t, expect.Locator(day(yesterday)).ToContainText("Dinner"))
 	require.NoError(t, day(today).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Add look"}).Click())
@@ -307,7 +298,7 @@ func TestE2ETripStartedAlreadyPacked(t *testing.T) {
 	require.NoError(t, expect.Locator(status).ToHaveText("Added 0 looks. Skipped 1 day that already had one."))
 
 	createTrip("Porto", tomorrow)
-	require.NoError(t, expect.Locator(fill).ToHaveCount(0))
+	require.NoError(t, expect.Locator(button("✨ Fill the rest")).ToBeVisible())
 }
 
 func assertTripNoOverflow(t *testing.T, page playwright.Page) {

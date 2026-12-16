@@ -85,6 +85,7 @@ func TestE2ETripPackingDisablesControlsWhileSaving(t *testing.T) {
 	for _, name := range []string{"Linen shirt", "Cotton shirt"} {
 		createItemViaAPI(t, page, name, "Tops")
 		gotoAndWait(t, page, tripURL)
+		require.NoError(t, packing.GetByText("+ Add extra").Click())
 		require.NoError(t, packing.Locator("#trip-extra-form").GetByLabel(name).Check())
 		require.NoError(t, tripReviewButton(packing, "Add 1").Click())
 		require.NoError(t, expect.Locator(packing.GetByLabel("Packed "+name)).ToBeVisible())
@@ -96,6 +97,7 @@ func TestE2ETripPackingDisablesControlsWhileSaving(t *testing.T) {
 			close(release)
 		}
 	}()
+	require.NoError(t, packing.GetByText("+ Add extra").Click())
 	require.NoError(t, page.Route(tripURL+"/packing", func(route playwright.Route) {
 		close(started)
 		<-release
@@ -134,6 +136,8 @@ func createReviewTrip(t *testing.T, email string) (playwright.Page, string) {
 	t.Helper()
 	page := setupTestWithLogin(t, email)
 	gotoAndWait(t, page, webappURL+"/trips")
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "New trip", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Page(page).ToHaveURL(webappURL+"/trips/new"))
 	require.NoError(t, page.GetByLabel("Destination").Fill("Lisbon"))
 	require.NoError(t, page.GetByLabel("Departure").Fill("2027-06-12"))
 	require.NoError(t, page.GetByLabel("Return").Fill("2027-06-15"))
@@ -149,7 +153,7 @@ func reviewTripShrinkInOtherTab(t *testing.T, page playwright.Page, tripURL, end
 	defer func() { require.NoError(t, tab.Close()) }()
 	gotoAndWait(t, tab, tripURL)
 	main := tab.Locator("main")
-	require.NoError(t, main.GetByText("Trip settings", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, main.GetByText("Edit trip", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, main.GetByLabel("Return").Fill(end))
 	require.NoError(t, tripReviewButton(main, "Save settings").Click())
 	if drop {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"slices"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 )
@@ -11,6 +12,7 @@ import (
 type PackingRow struct {
 	Piece TripPiece
 	Uses  int
+	Days  []time.Time
 }
 
 type Packing struct {
@@ -23,13 +25,16 @@ type Packing struct {
 
 func BuildPacking(trip Trip) Packing {
 	uses := make(map[uuid.UUID]int)
+	daysByItem := make(map[uuid.UUID][]time.Time)
 	for _, day := range trip.Days {
 		seen := make(map[uuid.UUID]bool, len(day.ItemIDs))
 		for _, id := range day.ItemIDs {
-			if !seen[id] {
-				uses[id]++
-				seen[id] = true
+			if seen[id] {
+				continue
 			}
+			seen[id] = true
+			uses[id]++
+			daysByItem[id] = append(daysByItem[id], day.Date)
 		}
 	}
 	packing := Packing{CategoryCounts: make(map[string]int), ShoeCap: trip.Settings.EffectiveShoeCap()}
@@ -38,7 +43,7 @@ func BuildPacking(trip Trip) Packing {
 		if n == 0 && !piece.Extra {
 			continue
 		}
-		packing.Rows = append(packing.Rows, PackingRow{Piece: piece, Uses: n})
+		packing.Rows = append(packing.Rows, PackingRow{Piece: piece, Uses: n, Days: daysByItem[piece.Item.ID]})
 		packing.CategoryCounts[piece.Item.Category]++
 		if piece.Item.Category == "Shoes" {
 			packing.Shoes++

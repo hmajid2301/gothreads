@@ -53,7 +53,7 @@ func TestIntegrationTripPackedTickDoesNotUndoConcurrentDepartureWear(t *testing.
 			}}
 			logger := slog.Default()
 			wardrobe := service.NewOutfitService(logger, queries, items, nil, nil, nil, nil)
-			h := handlers.NewTripHandler(logger, service.NewTripService(reads), wardrobe)
+			h := handlers.NewTripHandler(handlers.NewTripHandlerInput{Logger: logger, Trips: service.NewTripService(reads), Wardrobe: wardrobe})
 			form := url.Values{"action": {"tick"}, "item_id": {item.ID.String()}, "packed": {packed}}
 			req := httptest.NewRequestWithContext(ctx, http.MethodPost, pages.TripURL(trip.ID)+"/packing", strings.NewReader(form.Encode()))
 			req.SetPathValue("id", trip.ID.String())

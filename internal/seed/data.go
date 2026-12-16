@@ -1,17 +1,28 @@
 package seed
 
 import (
+	"embed"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
+	"io/fs"
+	"strings"
+	"unicode/utf8"
 )
 
 const (
 	defaultThreshold  = 5
 	wearSpacingInDays = 7
 )
+
+//go:embed images/*.jpg
+var imagesFS embed.FS
+
+var validSeasons = map[string]bool{
+	"spring": true,
+	"summer": true,
+	"autumn": true,
+	"winter": true,
+}
 
 type ItemSeed struct {
 	Key       string
@@ -106,12 +117,18 @@ func Validate() error {
 			return fmt.Errorf("duplicate item key %q", item.Key)
 		}
 		itemKeys[item.Key] = true
+		if _, err := parsePriceMinor(item.Price); err != nil {
+			return fmt.Errorf("item %q has invalid price: %w", item.Key, err)
+		}
 		for _, season := range item.Seasons {
 			if season == "" {
 				return fmt.Errorf("item %q has an empty season", item.Key)
 			}
+			if !validSeasons[season] {
+				return fmt.Errorf("item %q has invalid season %q", item.Key, season)
+			}
 		}
-		info, err := os.Stat(resolveImage(item.Image))
+		info, err := fs.Stat(imagesFS, item.Image)
 		if err != nil {
 			return fmt.Errorf("failed to find image for item %q: %w", item.Key, err)
 		}
@@ -138,10 +155,19 @@ func Validate() error {
 			if tag == "" {
 				return fmt.Errorf("outfit %q has an empty tag", outfit.Key)
 			}
+			if tag != strings.ToLower(strings.TrimSpace(tag)) {
+				return fmt.Errorf("outfit %q has invalid tag %q: must be lowercase", outfit.Key, tag)
+			}
+			if length := utf8.RuneCountInString(tag); length < 1 || length > 24 {
+				return fmt.Errorf("outfit %q has invalid tag %q: must be 1 to 24 characters", outfit.Key, tag)
+			}
 		}
 		for _, season := range outfit.Seasons {
 			if season == "" {
 				return fmt.Errorf("outfit %q has an empty season", outfit.Key)
+			}
+			if !validSeasons[season] {
+				return fmt.Errorf("outfit %q has invalid season %q", outfit.Key, season)
 			}
 		}
 	}
@@ -162,13 +188,6 @@ func Validate() error {
 	return nil
 }
 
-func resolveImage(image string) string {
-	if filepath.IsAbs(image) {
-		return image
-	}
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		return image
-	}
-	return filepath.Join(filepath.Dir(file), image)
+func readImage(name string) ([]byte, error) {
+	return fs.ReadFile(imagesFS, name)
 }

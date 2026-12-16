@@ -246,6 +246,35 @@ func (e *seedTestEnv) assertRLS(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, otherItems, 1)
 	assert.Equal(t, e.otherItemID, otherItems[0].Item.ID)
+
+	e.assertAppRoleRLS(t)
+}
+
+func (e *seedTestEnv) assertAppRoleRLS(t *testing.T) {
+	t.Helper()
+
+	conn, err := e.pool.Acquire(t.Context())
+	require.NoError(t, err)
+	defer conn.Release()
+
+	_, err = conn.Exec(t.Context(), "SET ROLE gothreads_app_user")
+	require.NoError(t, err)
+	defer func() {
+		_, resetErr := conn.Exec(t.Context(), "RESET ROLE")
+		require.NoError(t, resetErr)
+	}()
+
+	_, err = conn.Exec(t.Context(), "SELECT set_config('app.current_user_id', '', false), set_config('app.share_token', '', false)")
+	require.NoError(t, err)
+	var withoutIdentity int
+	require.NoError(t, conn.QueryRow(t.Context(), "SELECT COUNT(*) FROM items").Scan(&withoutIdentity))
+	assert.Zero(t, withoutIdentity, "RLS must deny all rows without identity")
+
+	_, err = conn.Exec(t.Context(), "SELECT set_config('app.current_user_id', $1, false), set_config('app.share_token', '', false)", e.userID.String())
+	require.NoError(t, err)
+	var withIdentity int
+	require.NoError(t, conn.QueryRow(t.Context(), "SELECT COUNT(*) FROM items").Scan(&withIdentity))
+	assert.Equal(t, len(Items), withIdentity, "RLS must scope rows to the target identity")
 }
 
 func (e *seedTestEnv) countForUser(t *testing.T, table string, userID uuid.UUID) int {

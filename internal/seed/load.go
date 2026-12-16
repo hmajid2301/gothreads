@@ -3,7 +3,6 @@ package seed
 import (
 	"context"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -25,15 +24,22 @@ type PhotoStore interface {
 }
 
 func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uuid.UUID) error {
+	if photos == nil {
+		return fmt.Errorf("failed to load seed dataset: photo store is nil")
+	}
 	if err := Validate(); err != nil {
 		return fmt.Errorf("failed to validate seed dataset: %w", err)
+	}
+	images, err := loadImages()
+	if err != nil {
+		return fmt.Errorf("failed to load seed images: %w", err)
 	}
 	ctx = identity.SetInContext(ctx, identity.User{UserID: userID, IsAuthenticated: true})
 	queries := db.New(pool)
 	if err := clearUserData(ctx, queries); err != nil {
 		return err
 	}
-	itemIDs, err := insertItems(ctx, insertItemsInput{Queries: queries, Photos: photos, UserID: userID})
+	itemIDs, err := insertItems(ctx, insertItemsInput{Queries: queries, Photos: photos, UserID: userID, Images: images})
 	if err != nil {
 		return err
 	}
@@ -77,21 +83,34 @@ func clearUserData(ctx context.Context, queries *db.Queries) error {
 	return nil
 }
 
+func loadImages() (map[string][]byte, error) {
+	images := make(map[string][]byte, len(Items))
+	for _, item := range Items {
+		data, err := readImage(item.Image)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read photo for item %q: %w", item.Key, err)
+		}
+		if len(data) == 0 {
+			return nil, fmt.Errorf("failed to read photo for item %q: empty file", item.Key)
+		}
+		images[item.Key] = data
+	}
+	return images, nil
+}
+
 type insertItemsInput struct {
 	Queries *db.Queries
 	Photos  PhotoStore
 	UserID  uuid.UUID
+	Images  map[string][]byte
 }
 
 func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.UUID, error) {
 	itemIDs := make(map[string]uuid.UUID, len(Items))
 	for _, seedItem := range Items {
-		data, err := os.ReadFile(resolveImage(seedItem.Image))
-		if err != nil {
-			return nil, fmt.Errorf("failed to read photo for item %q: %w", seedItem.Key, err)
-		}
-		if len(data) == 0 {
-			return nil, fmt.Errorf("failed to read photo for item %q: empty file", seedItem.Key)
+		data, ok := input.Images[seedItem.Key]
+		if !ok || len(data) == 0 {
+			return nil, fmt.Errorf("failed to read photo for item %q: missing image", seedItem.Key)
 		}
 		key := s3.GenerateItemKey(input.UserID, "jpg")
 		if err := input.Photos.UploadImage(ctx, input.UserID, data, key, "image/jpeg"); err != nil {

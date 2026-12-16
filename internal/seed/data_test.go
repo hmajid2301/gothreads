@@ -1,13 +1,19 @@
 package seed
 
 import (
-	"os"
 	"slices"
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestUnitSeedLoadRejectsNilPhotoStore(t *testing.T) {
+	err := Load(t.Context(), nil, nil, uuid.Nil)
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "photo store is nil")
+}
 
 func TestUnitSeedData(t *testing.T) {
 	t.Run("dataset shape", func(t *testing.T) {
@@ -40,11 +46,11 @@ func TestUnitSeedData(t *testing.T) {
 		}
 	})
 
-	t.Run("every image exists on disk", func(t *testing.T) {
+	t.Run("every image is embedded", func(t *testing.T) {
 		for _, item := range Items {
-			info, err := os.Stat(resolveImage(item.Image))
+			data, err := readImage(item.Image)
 			require.NoError(t, err, "item %q image %q", item.Key, item.Image)
-			assert.Positive(t, info.Size(), "item %q image %q", item.Key, item.Image)
+			assert.NotEmpty(t, data, "item %q image %q", item.Key, item.Image)
 		}
 	})
 
@@ -81,6 +87,46 @@ func TestUnitSeedData(t *testing.T) {
 				Items[0].Image = "images/missing.jpg"
 			},
 			wantErr: "failed to find image",
+		},
+		{
+			name: "invalid item price",
+			mutate: func() {
+				Items = slices.Clone(Items)
+				Items[0].Price = "120"
+			},
+			wantErr: "invalid price",
+		},
+		{
+			name: "invalid item season",
+			mutate: func() {
+				Items = slices.Clone(Items)
+				Items[0].Seasons = []string{"monsoon"}
+			},
+			wantErr: "invalid season",
+		},
+		{
+			name: "invalid outfit season",
+			mutate: func() {
+				Outfits = slices.Clone(Outfits)
+				Outfits[0].Seasons = []string{"monsoon"}
+			},
+			wantErr: "invalid season",
+		},
+		{
+			name: "uppercase outfit tag",
+			mutate: func() {
+				Outfits = slices.Clone(Outfits)
+				Outfits[0].Tags = []string{"Casual"}
+			},
+			wantErr: "invalid tag",
+		},
+		{
+			name: "too long outfit tag",
+			mutate: func() {
+				Outfits = slices.Clone(Outfits)
+				Outfits[0].Tags = []string{"this tag is far too long to be valid"}
+			},
+			wantErr: "invalid tag",
 		},
 		{
 			name: "empty outfit tag",

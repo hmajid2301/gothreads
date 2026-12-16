@@ -51,6 +51,21 @@ func TestE2EWishlist(t *testing.T) {
 		require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: item.name, Exact: playwright.Bool(true)})).ToBeVisible())
 	}
 
+	require.NoError(t, page.GetByText("+ Add a want", playwright.PageGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	_, err := add.Locator(`select[name="category"]`).SelectOption(playwright.SelectOptionValues{Values: &[]string{"Shoes"}})
+	require.NoError(t, err)
+	_, err = add.Locator(`select[name="size_system"]`).SelectOption(playwright.SelectOptionValues{Values: &[]string{"uk"}})
+	require.NoError(t, err)
+	require.NoError(t, add.Locator(`input[name="size_value"]`).Fill("9"))
+	require.NoError(t, add.Locator(`input[name="name"]`).Fill("Chelsea boots"))
+	require.NoError(t, add.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save to Wishlist"}).Click())
+	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Chelsea boots", Exact: playwright.Bool(true)})).ToBeVisible())
+	require.NoError(t, page.GetByText("+ Add a want", playwright.PageGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, add.Locator(`input[name="name"]`).Fill("Second name-only want"))
+	require.NoError(t, add.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save to Wishlist"}).Click())
+	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Second name-only want", Exact: playwright.Bool(true)})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator(`#wishlist-errors [role="alert"]`)).ToHaveCount(0))
+
 	style := page.Locator(`section[aria-labelledby="wishlist-styles"] article`, playwright.PageLocatorOptions{HasText: "Olive chore jacket"})
 	require.NoError(t, style.GetByText("Add candidate", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, style.GetByLabel("Candidate URL").Fill("https://www.uniqlo.com/uk/"))

@@ -78,16 +78,8 @@
 
         packages.dev = packages.default;
 
-        packages.prod = pkgs.callPackage ./. {
-          inherit (gomod2nix.legacyPackages.${system}) buildGoApplication;
-          inherit buildDate;
-          version = "prod";
-          commit = self.rev or "unknown";
-          pname = "gothreads";
-        };
-
         packages.container = pkgs.callPackage ./nix/containers/service.nix {
-          package = packages.prod;
+          package = packages.default;
         };
 
         packages.container-dev = pkgs.callPackage ./nix/containers/service.nix {

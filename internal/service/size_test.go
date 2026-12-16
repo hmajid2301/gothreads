@@ -70,7 +70,7 @@ func TestUnitNormalizeItemSize(t *testing.T) {
 		{name: "fit valid and note trimmed", category: "Tops", in: service.ItemSize{Main: sz(service.SizeLetter, "M"), Fit: service.FitSmall, FitNote: "  tight arms "}, want: service.ItemSize{Main: sz(service.SizeLetter, "M"), Fit: service.FitSmall, FitNote: "tight arms"}},
 		{name: "fit invalid", category: "Tops", in: service.ItemSize{Main: sz(service.SizeLetter, "M"), Fit: "tight"}, wantErr: service.ErrFitInvalid},
 		{name: "fit note too long", category: "Tops", in: service.ItemSize{Fit: service.FitTrue, FitNote: strings.Repeat("a", 101)}, wantErr: service.ErrFitNoteTooLong},
-		{name: "fit without main", category: "Tops", in: service.ItemSize{Fit: service.FitLarge}, want: service.ItemSize{Fit: service.FitLarge}},
+		{name: "fit dropped without main", category: "Tops", in: service.ItemSize{Fit: service.FitLarge, FitNote: "roomy"}, want: service.ItemSize{}},
 		{name: "zero value", category: "Tops", in: service.ItemSize{}, want: service.ItemSize{}},
 	}
 

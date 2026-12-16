@@ -6,7 +6,8 @@ INSERT INTO body_measurements (user_id, kind, value)
 VALUES ($1, $2, $3)
 ON CONFLICT (user_id, kind) DO UPDATE
 SET value = EXCLUDED.value,
-    updated_at = now();
+    updated_at = now()
+WHERE body_measurements.value IS DISTINCT FROM EXCLUDED.value;
 
 -- name: DeleteBodyMeasurement :exec
 DELETE FROM body_measurements WHERE kind = $1;

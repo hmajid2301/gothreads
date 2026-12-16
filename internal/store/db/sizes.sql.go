@@ -162,6 +162,7 @@ VALUES ($1, $2, $3)
 ON CONFLICT (user_id, kind) DO UPDATE
 SET value = EXCLUDED.value,
     updated_at = now()
+WHERE body_measurements.value IS DISTINCT FROM EXCLUDED.value
 `
 
 type UpsertBodyMeasurementParams struct {

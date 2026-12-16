@@ -66,6 +66,12 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	draft, err := newOutfitService(env.pool).CreateDraft(ctx, userID, service.CreateOutfitInput{})
 	require.NoError(t, err)
 
+	require.NoError(t, store.NewSettingsStore(queries).SetUnits(ctx, userID, service.UnitsImperial))
+	_, err = env.pool.Exec(ctx, `INSERT INTO body_measurements (user_id, kind, value) VALUES ($1, 'weight', 70000), ($1, 'height', 1778)`, userID)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(ctx, `INSERT INTO my_sizes (user_id, category, size_system, size_value, brand) VALUES ($1, 'Shoes', 'uk', '9', 'Nike')`, userID)
+	require.NoError(t, err)
+
 	strangerID := createUser(t, env.pool)
 	createItem(t, authContext(t.Context(), strangerID), env.items, strangerID)
 
@@ -74,6 +80,13 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 
 	assert.Equal(t, service.ExportUser{Email: userID.String() + "@test.com", Name: "Test User"}, got.User)
 	assert.Equal(t, service.ExportSettings{LaundryThreshold: 5, CategoryLaundryThresholds: map[string]int{"Outerwear": 20}, Location: &service.ExportLocation{Name: "London", Latitude: 51.5, Longitude: -0.12}, BuilderHideAccessories: false}, got.Settings)
+
+	assert.Equal(t, "imperial", got.Sizes.Units)
+	require.Len(t, got.Sizes.Measurements, 2)
+	assert.Equal(t, service.ExportMeasurement{Kind: "height", Value: 1778, Unit: "mm"}, service.ExportMeasurement{Kind: got.Sizes.Measurements[0].Kind, Value: got.Sizes.Measurements[0].Value, Unit: got.Sizes.Measurements[0].Unit})
+	assert.Equal(t, service.ExportMeasurement{Kind: "weight", Value: 70000, Unit: "g"}, service.ExportMeasurement{Kind: got.Sizes.Measurements[1].Kind, Value: got.Sizes.Measurements[1].Value, Unit: got.Sizes.Measurements[1].Unit})
+	assert.False(t, got.Sizes.Measurements[0].UpdatedAt.IsZero())
+	assert.Equal(t, []service.ExportMySize{{Category: "Shoes", Brand: "Nike", System: "uk", Value: "9"}}, got.Sizes.MySizes)
 
 	require.Len(t, got.Items, 2)
 	assert.Equal(t, shirt.ID, got.Items[0].ID)
@@ -133,4 +146,9 @@ func TestIntegrationExportStore_ExportEmptyUser(t *testing.T) {
 	assert.Empty(t, got.Outfits)
 	assert.NotNil(t, got.Items)
 	assert.NotNil(t, got.WearHistory)
+	assert.Equal(t, "metric", got.Sizes.Units)
+	assert.NotNil(t, got.Sizes.Measurements)
+	assert.Empty(t, got.Sizes.Measurements)
+	assert.NotNil(t, got.Sizes.MySizes)
+	assert.Empty(t, got.Sizes.MySizes)
 }

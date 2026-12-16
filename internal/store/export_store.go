@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,6 +29,9 @@ func (s *ExportStore) Export(ctx context.Context) (service.Export, error) {
 		q := db.New(tx)
 		var err error
 		if export.User, export.Settings, err = exportUser(ctx, q); err != nil {
+			return err
+		}
+		if export.Sizes, err = exportSizes(ctx, q); err != nil {
 			return err
 		}
 		if export.Items, err = exportItems(ctx, q); err != nil {
@@ -222,4 +226,41 @@ func exportCalendar(ctx context.Context, q *db.Queries) ([]service.ExportCalenda
 		}
 	}
 	return days, nil
+}
+
+func exportSizes(ctx context.Context, q *db.Queries) (service.ExportSizes, error) {
+	sizes := service.ExportSizes{Units: string(service.UnitsMetric), Measurements: []service.ExportMeasurement{}, MySizes: []service.ExportMySize{}}
+
+	units, err := q.ExportUnits(ctx)
+	if err != nil {
+		return service.ExportSizes{}, fmt.Errorf("failed to export units: %w", err)
+	}
+	if len(units) > 0 {
+		sizes.Units = units[0]
+	}
+
+	measurements, err := q.ListBodyMeasurements(ctx)
+	if err != nil {
+		return service.ExportSizes{}, fmt.Errorf("failed to export measurements: %w", err)
+	}
+	for _, m := range measurements {
+		unit := "mm"
+		if service.MeasurementKind(m.Kind) == service.MeasureWeight {
+			unit = "g"
+		}
+		sizes.Measurements = append(sizes.Measurements, service.ExportMeasurement{Kind: m.Kind, Value: int(m.Value), Unit: unit, UpdatedAt: timeFromTimestamptz(m.UpdatedAt)})
+	}
+	order := func(kind string) int {
+		return slices.Index(service.MeasurementKinds, service.MeasurementKind(kind))
+	}
+	slices.SortFunc(sizes.Measurements, func(a, b service.ExportMeasurement) int { return order(a.Kind) - order(b.Kind) })
+
+	mySizes, err := q.ListMySizes(ctx)
+	if err != nil {
+		return service.ExportSizes{}, fmt.Errorf("failed to export my sizes: %w", err)
+	}
+	for _, m := range mySizes {
+		sizes.MySizes = append(sizes.MySizes, service.ExportMySize{Category: m.Category, Brand: m.Brand, System: m.SizeSystem, Value: m.SizeValue})
+	}
+	return sizes, nil
 }

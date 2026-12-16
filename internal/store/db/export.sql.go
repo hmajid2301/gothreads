@@ -260,6 +260,30 @@ func (q *Queries) ExportSettings(ctx context.Context) ([]ExportSettingsRow, erro
 	return items, nil
 }
 
+const exportUnits = `-- name: ExportUnits :many
+SELECT units FROM user_settings
+`
+
+func (q *Queries) ExportUnits(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, exportUnits)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var units string
+		if err := rows.Scan(&units); err != nil {
+			return nil, err
+		}
+		items = append(items, units)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportUser = `-- name: ExportUser :one
 SELECT email, name, laundry_threshold FROM users WHERE id = app_current_user_id()
 `

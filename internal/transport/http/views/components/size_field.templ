@@ -41,6 +41,7 @@ type sizeFieldState struct {
 	Value    string                `json:"value"`
 	Extra    []sizeFieldStateEntry `json:"extra"`
 	Fit      string                `json:"fit"`
+	FitNote  string                `json:"fitNote"`
 }
 
 type sizeFieldStateEntry struct {
@@ -55,7 +56,7 @@ known(system) { return this.systems.some(s => s.key === system) },
 categoryChanged(category) { this.category = category; if (!this.known(this.system)) { this.system = ''; this.value = ''; this.extra = [] } else { this.extra = this.extra.filter(e => this.known(e.system)) } }`
 
 func sizeFieldXData(in SizeFieldInput) string {
-	state := sizeFieldState{Category: in.Category, Extra: []sizeFieldStateEntry{}, Fit: string(in.Size.Fit)}
+	state := sizeFieldState{Category: in.Category, Extra: []sizeFieldStateEntry{}, Fit: string(in.Size.Fit), FitNote: in.Size.FitNote}
 	if in.Size.Main != nil {
 		state.System = string(in.Size.Main.System)
 		state.Value = in.Size.Main.Value
@@ -83,7 +84,7 @@ templ SizeField(in SizeFieldInput) {
 					name="size_system"
 					id="size_system"
 					x-model="system"
-					@change="value = ''"
+					@change="value = ''; if (!system) { fit = ''; fitNote = '' }"
 					class={ sizeInputClass }
 				>
 					<option value="">No size</option>
@@ -179,7 +180,7 @@ templ SizeField(in SizeFieldInput) {
 				name="size_fit_note"
 				id="size_fit_note"
 				maxlength="100"
-				value={ in.Size.FitNote }
+				x-model="fitNote"
 				placeholder="Tight across the shoulders"
 				class={ sizeInputClass }
 			/>

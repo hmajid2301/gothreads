@@ -1,0 +1,94 @@
+package pages
+
+import (
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
+	"gothreads/internal/service"
+)
+
+type OutfitsView struct {
+	Outfits []service.Outfit
+	Tags    []service.TagCount
+	Tab     string
+	Tag     string
+	Season  string
+	Sort    service.OutfitSort
+	Today   time.Time
+}
+
+func (v OutfitsView) subtitle() string {
+	switch {
+	case v.Tab == "fav":
+		return fmt.Sprintf("%d favourite outfits", len(v.Outfits))
+	case v.Tab == "season" && v.Season != "":
+		return fmt.Sprintf("%d %s outfits", len(v.Outfits), service.SeasonLabel(v.Season))
+	case v.Tag != "":
+		return fmt.Sprintf("%d #%s outfits", len(v.Outfits), v.Tag)
+	default:
+		return fmt.Sprintf("%d outfits saved", len(v.Outfits))
+	}
+}
+
+func (v OutfitsView) seasonSegmentLabel() string {
+	if v.Season != "" {
+		return service.SeasonLabel(v.Season)
+	}
+	return "In season"
+}
+
+func outfitsURL(tab, tag string, sort service.OutfitSort) string {
+	vals := url.Values{}
+	switch tab {
+	case "fav":
+		vals.Set("fav", "1")
+	case "all":
+		vals.Set("tab", "all")
+	}
+	if tag != "" {
+		vals.Set("tag", tag)
+	}
+	if sort != "" && sort != service.SortLongestWorn {
+		vals.Set("sort", string(sort))
+	}
+	if len(vals) == 0 {
+		return "/outfits"
+	}
+	return "/outfits?" + vals.Encode()
+}
+
+func outfitLastWornLine(outfit service.Outfit, today time.Time) string {
+	if outfit.WornCount == 0 {
+		return "Never worn"
+	}
+	days := int(today.Truncate(24 * time.Hour).Sub(outfit.LastWorn.Truncate(24 * time.Hour)).Hours() / 24)
+	if days <= 0 {
+		return "Worn today"
+	}
+	return fmt.Sprintf("Last worn %dd ago", days)
+}
+
+func outfitCardLine(outfit service.Outfit, today time.Time) string {
+	if outfit.WornCount == 0 {
+		return "Never worn"
+	}
+	return fmt.Sprintf("%s · %d×", outfitLastWornLine(outfit, today), outfit.WornCount)
+}
+
+func outfitCardStale(outfit service.Outfit, today time.Time) bool {
+	if outfit.WornCount == 0 {
+		return true
+	}
+	days := int(today.Truncate(24 * time.Hour).Sub(outfit.LastWorn.Truncate(24 * time.Hour)).Hours() / 24)
+	return days >= service.NotWornDays
+}
+
+func outfitTagLine(tags []string) string {
+	hashed := make([]string, len(tags))
+	for i, tag := range tags {
+		hashed[i] = "#" + tag
+	}
+	return strings.Join(hashed, " ")
+}

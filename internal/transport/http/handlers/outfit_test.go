@@ -17,6 +17,7 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
+	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -26,24 +27,27 @@ type errorReader struct{}
 func (errorReader) Read(p []byte) (n int, err error) { return 0, io.ErrUnexpectedEOF }
 func (errorReader) Close() error                     { return nil }
 
-func setupOutfitMockTest(t *testing.T) (*handlers.OutfitHandler, *mocks.MockOutfitService) {
+func setupOutfitMockTest(t *testing.T) (*handlers.OutfitHandler, *mocks.MockOutfitService, *servicemocks.MockTodayWeather) {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	svc := mocks.NewMockOutfitService(t)
-	handler := handlers.NewOutfitHandler(logger, svc)
-	return handler, svc
+	weather := servicemocks.NewMockTodayWeather(t)
+	handler := handlers.NewOutfitHandler(logger, svc).WithWeather(weather)
+	return handler, svc, weather
 }
 
 func TestShowOutfits(t *testing.T) {
 	t.Parallel()
 
 	counts := []service.TagCount{{Tag: "work", N: 2}, {Tag: "date night", N: 1}}
+	season := service.CurrentSeason(todayUTC(), 51.5)
+	seasonLabel := service.SeasonLabel(season)
 
 	tests := []struct {
 		name       string
 		query      string
-		wantTag    string
-		wantFilter *service.OutfitFilter
+		withWeather bool
+		wantFilter service.OutfitFilter
 		outfits    []service.Outfit
 		counts     []service.TagCount
 		countsErr  error
@@ -53,89 +57,89 @@ func TestShowOutfits(t *testing.T) {
 		notInBody  []string
 	}{
 		{
-			name:       "lists all outfits with a tag filter row",
-			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit", Tags: []string{"work"}}},
-			counts:     counts,
-			wantStatus: http.StatusOK,
-			wantInBody: []string{"Office Fit", "1 outfits saved", `aria-label="Filter by tag"`, `href="/outfits" hx-get="/outfits"`, `aria-current="page"`, `href="/outfits?tag=date+night"`, "#work"},
+			name:        "defaults to this season sorted by longest since worn",
+			withWeather: true,
+			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn},
+			outfits:     []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit", Tags: []string{"work"}}},
+			counts:      counts,
+			wantStatus:  http.StatusOK,
+			wantInBody:  []string{"Office Fit", fmt.Sprintf("1 %s outfits", seasonLabel), seasonLabel},
 		},
 		{
-			name:       "filters by a lowercased tag",
-			query:      "?tag=Work",
-			wantTag:    "work",
+			name:       "all tab shows everything",
+			query:      "?tab=all",
+			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn},
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit"}},
+			counts:     counts,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Office Fit", "1 outfits saved"},
+		},
+		{
+			name:       "favourites sets the filter",
+			query:      "?fav=1",
+			wantFilter: service.OutfitFilter{Favourite: true, Sort: service.SortLongestWorn},
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Favourite: true}},
+			counts:     counts,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Office", "1 favourite outfits"},
+		},
+		{
+			name:       "sort is parsed",
+			query:      "?tab=all&sort=worn",
+			wantFilter: service.OutfitFilter{Sort: service.SortMostWorn},
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office"}},
+			counts:     counts,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Office"},
+		},
+		{
+			name:       "tag is lowercased",
+			query:      "?tab=all&tag=Work",
+			wantFilter: service.OutfitFilter{Tag: "work", Sort: service.SortLongestWorn},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Tags: []string{"work"}}},
 			counts:     counts,
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Office", "1 #work outfits", `hx-select="#outfits-list"`, `hx-push-url="true"`},
+			wantInBody: []string{"Office", "1 #work outfits"},
 		},
 		{
-			name:       "empty filter offers all outfits",
-			query:      "?tag=travel",
-			wantTag:    "travel",
-			counts:     counts,
-			wantStatus: http.StatusOK,
-			wantInBody: []string{"No #travel outfits", "Show all outfits"},
-			notInBody:  []string{"No outfits yet"},
+			name:        "tag counts failing still renders the list",
+			withWeather: true,
+			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn},
+			outfits:     []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit"}},
+			countsErr:   assert.AnError,
+			wantStatus:  http.StatusOK,
+			wantInBody:  []string{"Office Fit"},
 		},
 		{
-			name:       "old occasion param is ignored",
-			query:      "?occasion=Date+Night",
-			wantStatus: http.StatusOK,
-			wantInBody: []string{"No outfits yet"},
-			notInBody:  []string{`aria-label="Filter by tag"`},
-		},
-		{
-			name:       "tag counts failing still renders the list",
-			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit"}},
-			countsErr:  assert.AnError,
-			wantStatus: http.StatusOK,
-			wantInBody: []string{"Office Fit"},
-			notInBody:  []string{`aria-label="Filter by tag"`},
-		},
-		{
-			name:       "favourites and season combine with the tag",
-			query:      "?tag=work&fav=1&season=Winter",
-			wantFilter: &service.OutfitFilter{Tag: "work", Favourite: true, Season: "winter"},
-			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Favourite: true, Seasons: []string{"winter"}}},
-			counts:     counts,
-			wantStatus: http.StatusOK,
-			wantInBody: []string{
-				"Office", `aria-label="Filter outfits by favourites and season"`,
-				`href="/outfits?season=winter&amp;tag=work"`, // unstar keeps tag+season
-				`href="/outfits?fav=1&amp;season=winter"`,    // "All" tag keeps fav+season
-				`aria-label="Favourite"`,
-			},
-		},
-		{
-			name:       "unknown season is ignored",
-			query:      "?season=monsoon",
-			wantFilter: &service.OutfitFilter{},
-			wantStatus: http.StatusOK,
-			wantInBody: []string{"No outfits yet"},
-		},
-		{
-			name:       "empty favourites filter explains itself",
+			name:       "empty favourites explains itself",
 			query:      "?fav=1",
-			wantFilter: &service.OutfitFilter{Favourite: true},
+			wantFilter: service.OutfitFilter{Favourite: true, Sort: service.SortLongestWorn},
 			counts:     counts,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"No matching outfits", "Show all outfits"},
 			notInBody:  []string{"No outfits yet"},
 		},
-		{name: "service error", err: assert.AnError, wantStatus: http.StatusInternalServerError},
+		{
+			name:        "service error",
+			withWeather: true,
+			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn},
+			err:         assert.AnError,
+			wantStatus:  http.StatusInternalServerError,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
-			filter := service.OutfitFilter{Tag: tt.wantTag}
-			if tt.wantFilter != nil {
-				filter = *tt.wantFilter
-			}
-			svc.EXPECT().FilterOutfits(mock.Anything, filter).Return(tt.outfits, tt.err)
+			handler, svc, weather := setupOutfitMockTest(t)
+			svc.EXPECT().FilterOutfits(mock.Anything, tt.wantFilter).Return(tt.outfits, tt.err)
 			svc.EXPECT().ListTagCounts(mock.Anything).Return(tt.counts, tt.countsErr).Maybe()
+			if tt.withWeather {
+				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{Location: &service.Location{Latitude: 51.5}}, nil)
+			} else {
+				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil).Maybe()
+			}
 
 			req := authedRequest(t, http.MethodGet, "/outfits"+tt.query, nil, uuid.Must(uuid.NewV7()))
 			w := httptest.NewRecorder()
@@ -159,7 +163,7 @@ func TestShowOutfitBuilder(t *testing.T) {
 	t.Run("renders builder page", func(t *testing.T) {
 		t.Parallel()
 
-		handler, svc := setupOutfitMockTest(t)
+		handler, svc, _ := setupOutfitMockTest(t)
 
 		svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]service.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
@@ -192,7 +196,7 @@ func TestShowOutfitBuilder(t *testing.T) {
 	t.Run("returns 500 on service error", func(t *testing.T) {
 		t.Parallel()
 
-		handler, svc := setupOutfitMockTest(t)
+		handler, svc, _ := setupOutfitMockTest(t)
 
 		svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]service.Item(nil), assert.AnError)
 
@@ -300,7 +304,7 @@ func TestCreateOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, _ := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
 			req := authedRequest(t, http.MethodPost, "/outfits", strings.NewReader(tt.body), userID)
@@ -431,7 +435,7 @@ func TestUnitUpdateOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, _ := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
 			req := authedRequest(t, http.MethodPut, "/outfits/"+tt.pathID, strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
@@ -515,7 +519,7 @@ func TestUnitShowEditOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, _ := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
 			req := authedRequest(t, http.MethodGet, "/outfits/"+tt.pathID+"/edit", nil, uuid.Must(uuid.NewV7()))
@@ -586,7 +590,7 @@ func TestGetOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, _ := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
 			req := authedRequest(t, http.MethodGet, "/outfits/"+tt.pathID, nil, uuid.Must(uuid.NewV7()))
@@ -650,7 +654,7 @@ func TestDeleteOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, _ := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
 			req := authedRequest(t, http.MethodDelete, "/outfits/"+tt.pathID, nil, uuid.Must(uuid.NewV7()))
@@ -750,7 +754,7 @@ func TestUnitSuggestOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, _ := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
 			req := authedRequest(t, http.MethodPost, "/outfits/suggest", strings.NewReader(tt.form.Encode()), uuid.Must(uuid.NewV7()))
@@ -773,7 +777,7 @@ func TestUnitSuggestOutfit(t *testing.T) {
 func TestUnitSuggestOutfit_ParseFormError(t *testing.T) {
 	t.Parallel()
 
-	handler, _ := setupOutfitMockTest(t)
+	handler, _, _ := setupOutfitMockTest(t)
 
 	req := authedRequest(t, http.MethodPost, "/outfits/suggest", errorReader{}, uuid.Must(uuid.NewV7()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -829,7 +833,7 @@ func TestRateOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, _ := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
 			form := url.Values{"item_ids": tt.itemIDs}
@@ -929,7 +933,7 @@ func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupOutfitMockTest(t)
+			handler, svc, _ := setupOutfitMockTest(t)
 			tt.setupMock(svc)
 
 			req := authedRequest(t, http.MethodPost, "/outfits/name", strings.NewReader(tt.form.Encode()), uuid.Must(uuid.NewV7()))
@@ -952,7 +956,7 @@ func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
 func TestRateOutfit_ParseBodyError(t *testing.T) {
 	t.Parallel()
 
-	handler, _ := setupOutfitMockTest(t)
+	handler, _, _ := setupOutfitMockTest(t)
 
 	req := authedRequest(t, http.MethodPost, "/outfits/rate", errorReader{}, uuid.Must(uuid.NewV7()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

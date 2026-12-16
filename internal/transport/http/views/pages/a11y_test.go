@@ -61,13 +61,13 @@ func TestUnitFormControlsHaveAccessibleNames(t *testing.T) {
 func TestUnitOutfitCardHeadingFollowsPageTitle(t *testing.T) {
 	t.Parallel()
 
-	outfits := []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Brunch"}}
+	outfit := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Brunch"}
 
 	var buf bytes.Buffer
-	require.NoError(t, pages.Outfits(outfits, nil, service.OutfitFilter{}).Render(t.Context(), &buf))
+	require.NoError(t, pages.Outfits(pages.OutfitsView{Outfits: []service.Outfit{outfit}, Today: time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)}).Render(t.Context(), &buf))
 	html := buf.String()
 
-	assert.Contains(t, html, `font-semibold">Brunch</h2>`)
+	assert.Contains(t, html, `>Brunch</h2>`)
 	assert.NotContains(t, html, "<h3")
 }
 

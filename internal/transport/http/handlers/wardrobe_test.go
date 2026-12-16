@@ -773,8 +773,9 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 			name: "outfits",
 			render: func(t *testing.T) string {
 				t.Helper()
-				handler, svc := setupOutfitMockTest(t)
-				svc.EXPECT().FilterOutfits(mock.Anything, service.OutfitFilter{}).Return([]service.Outfit{}, nil)
+				handler, svc, weather := setupOutfitMockTest(t)
+				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				svc.EXPECT().FilterOutfits(mock.Anything, service.OutfitFilter{Sort: service.SortLongestWorn}).Return([]service.Outfit{}, nil)
 				svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
 				w := httptest.NewRecorder()
 				handler.ShowOutfits(w, authedRequest(t, http.MethodGet, "/outfits", nil, userID))

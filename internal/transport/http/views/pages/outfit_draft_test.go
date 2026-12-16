@@ -136,7 +136,7 @@ func TestUnitOutfitDraftsPage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitDrafts(tt.drafts))
+			html := render(t, pages.OutfitDrafts(tt.drafts, ""))
 			for _, w := range tt.want {
 				assert.Contains(t, html, w)
 			}

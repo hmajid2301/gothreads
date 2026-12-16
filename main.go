@@ -227,7 +227,8 @@ func mainLogic() error {
 		}),
 		Trip: handlers.NewTripHandler(logger, tripService, outfitService),
 		Outfit: handlers.NewOutfitHandler(logger, outfitService).
-			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}),
+			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}).
+			WithWeather(weatherService),
 		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:   logger,

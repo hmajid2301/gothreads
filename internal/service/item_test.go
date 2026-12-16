@@ -1196,6 +1196,18 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, rawURL, got.ImageURL)
 	})
+
+	t.Run("should reject an invalid size before creating or uploading", func(t *testing.T) {
+		t.Parallel()
+
+		svc, _, _, _, _, _, _ := newTestItemService(t)
+
+		_, err := svc.UploadManual(t.Context(), uuid.Must(uuid.NewV7()), service.UploadManualInput{
+			Name: "Tee", Category: "Tops", ImageData: testPNG,
+			Size: service.ItemSize{Main: &service.Size{System: service.SizeUK, Value: "9"}},
+		})
+		require.ErrorIs(t, err, service.ErrSizeSystemNotAllowed)
+	})
 }
 
 type itemTestPersistence struct {

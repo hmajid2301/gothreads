@@ -208,6 +208,10 @@ type UploadManualInput struct {
 }
 
 func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input UploadManualInput) (Item, error) {
+	if _, err := NormalizeItemSize(input.Category, input.Size); err != nil {
+		return Item{}, err
+	}
+
 	orientedBytes, err := imageprocessing.ProcessImage(input.ImageData)
 	if err != nil {
 		orientedBytes = input.ImageData

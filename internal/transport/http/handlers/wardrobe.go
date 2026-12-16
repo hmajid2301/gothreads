@@ -144,7 +144,7 @@ func wardrobeSeason(value string) string {
 	return season
 }
 
-const homeDraftLimit = 8
+const homeAlternativeCandidates = 20
 
 func draftItems(items []service.Item, limit int) []service.Item {
 	var out []service.Item
@@ -187,7 +187,7 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		season = service.CurrentSeason(today, report.Location.Latitude)
 	}
 
-	notWorn, err := h.outfitLister.ListNotWornLately(ctx, today.AddDate(0, 0, -service.NotWornDays), season, 3)
+	notWorn, err := h.outfitLister.ListNotWornLately(ctx, today.AddDate(0, 0, -service.NotWornDays), season, homeAlternativeCandidates)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list outfits not worn lately", slog.Any("error", err))
 		notWorn = nil
@@ -218,13 +218,17 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	if wash := len(service.DueForWash(items, len(items))); wash > 0 {
 		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("🫧 %d to wash", wash), Href: "/wardrobe?due=1"})
 	}
-	if drafts := len(draftItems(items, homeDraftLimit)); drafts > 0 {
-		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("🧺 %d draft", drafts), Href: "/wardrobe?filter=drafts"})
+	if drafts := len(draftItems(items, len(items))); drafts > 0 {
+		label := fmt.Sprintf("🧺 %d drafts", drafts)
+		if drafts == 1 {
+			label = "🧺 1 draft"
+		}
+		chips = append(chips, pages.HomeChip{Label: label, Href: "/wardrobe?filter=drafts"})
 	}
 	lastWorn, err := h.lastWorn.ListLastWornDates(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list last worn dates", slog.Any("error", err))
-	} else if stale := len(service.NotWornSince(items, lastWorn, today.AddDate(0, 0, -service.NotWornDays), len(items))); stale > 0 {
+	} else if stale := len(service.NotWornSince(service.InSeason(items, season), lastWorn, today.AddDate(0, 0, -service.NotWornDays), len(items))); stale > 0 {
 		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("👕 %d not worn lately", stale), Href: "/wardrobe?notworn=1"})
 	}
 

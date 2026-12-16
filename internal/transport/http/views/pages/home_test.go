@@ -154,10 +154,10 @@ func TestUnitHomeAlternatives(t *testing.T) {
 		fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;}"`, boots.ID),
 		fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;}"`, never.ID),
 		`hx-post="/outfits/suggest"`, `hx-swap="none"`, "✨ Suggest an outfit for today",
-		`$dispatch('add-toast'`, "Outfit suggestion started",
 	} {
 		assert.Contains(t, html, s)
 	}
+	assert.NotContains(t, html, "$dispatch('add-toast'")
 }
 
 func TestUnitHomeEmptyAlternatives(t *testing.T) {

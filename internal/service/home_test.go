@@ -123,6 +123,35 @@ func TestUnitNotWornSince(t *testing.T) {
 	}
 }
 
+func TestUnitInSeason(t *testing.T) {
+	t.Parallel()
+
+	untagged := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Untagged"}
+	winter := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Winter", Seasons: []string{service.SeasonWinter}}
+	summer := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Summer", Seasons: []string{service.SeasonSummer}}
+	draft := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Draft", IsDraft: true}
+	draftWinter := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "DraftWinter", Seasons: []string{service.SeasonWinter}, IsDraft: true}
+	items := []service.Item{untagged, winter, summer, draft, draftWinter}
+
+	tests := []struct {
+		name   string
+		season string
+		want   []string
+	}{
+		{name: "empty season keeps all non-drafts", season: "", want: []string{"Untagged", "Winter", "Summer"}},
+		{name: "keeps untagged and matching season, drops drafts", season: service.SeasonWinter, want: []string{"Untagged", "Winter"}},
+		{name: "summer keeps untagged and summer", season: service.SeasonSummer, want: []string{"Untagged", "Summer"}},
+		{name: "spring keeps only untagged", season: service.SeasonSpring, want: []string{"Untagged"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, names(service.InSeason(items, tt.season)))
+		})
+	}
+}
+
 func TestUnitRainReady(t *testing.T) {
 	t.Parallel()
 

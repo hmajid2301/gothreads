@@ -371,8 +371,9 @@ func TestIntegrationOutfitHandler_SuggestOutfit(t *testing.T) {
 
 	handler.SuggestOutfit(w, req)
 
-	assert.Equal(t, http.StatusNoContent, w.Code)
-	assert.Empty(t, w.Body.String())
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "toast-container")
+	assert.Contains(t, w.Body.String(), "Outfit suggestion started")
 
 	jobs, err := db.New(pool).ListRecentJobsByKind(ctx, db.ListRecentJobsByKindParams{UserID: userID, Kind: service.OutfitSuggestJobKind, Limit: 10})
 	require.NoError(t, err)

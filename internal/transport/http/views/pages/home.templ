@@ -150,7 +150,6 @@ templ TodayCard(view HomeView) {
 				type="button"
 				hx-post="/outfits/suggest"
 				hx-swap="none"
-				@htmx:after-request="if ($event.detail.successful) $dispatch('add-toast', {message: 'Outfit suggestion started', type: 'success'})"
 				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover w-full cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
 			>✨ Suggest an outfit for today</button>
 		} else {

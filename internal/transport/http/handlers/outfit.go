@@ -421,7 +421,7 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	response.SuccessWithToast(w, r, "Outfit suggestion started")
 }
 
 func (h *OutfitHandler) NameOutfit(w http.ResponseWriter, r *http.Request) {

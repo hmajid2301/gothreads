@@ -123,6 +123,19 @@ func wearReason(outfit Outfit, today time.Time) string {
 	return fmt.Sprintf("Last worn %d days ago", days)
 }
 
+func InSeason(items []Item, season string) []Item {
+	var out []Item
+	for _, item := range items {
+		if item.IsDraft {
+			continue
+		}
+		if len(item.Seasons) == 0 || MatchesSeason(item.Seasons, season) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
 func NotWornSince(items []Item, lastWorn map[uuid.UUID]time.Time, cutoff time.Time, limit int) []Item {
 	var out []Item
 	for _, item := range items {

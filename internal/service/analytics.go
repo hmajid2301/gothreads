@@ -5,14 +5,10 @@ import (
 	"slices"
 )
 
-const rankedListSize = 5
-
 type WardrobeStats struct {
 	TotalItems int
 	TotalWears int
 	Spend []CurrencySpend
-	MostWorn   []Item
-	LeastWorn  []Item
 	Categories []CategoryCount
 }
 
@@ -32,6 +28,27 @@ type CategoryCount struct {
 	Category string
 	Items    int
 	Wears    int
+}
+
+type ItemCostPerWear struct {
+	Item Item
+	Cost Money
+}
+
+func CostPerWear(items []Item) []ItemCostPerWear {
+	var ranked []ItemCostPerWear
+	for _, item := range items {
+		if item.Price == nil || item.WearCount < 1 {
+			continue
+		}
+		ranked = append(ranked, ItemCostPerWear{Item: item, Cost: item.Price.PerWear(item.WearCount)})
+	}
+
+	slices.SortStableFunc(ranked, func(a, b ItemCostPerWear) int {
+		return cmp.Or(cmp.Compare(b.Cost.Minor, a.Cost.Minor), cmp.Compare(a.Item.Name, b.Item.Name))
+	})
+
+	return ranked
 }
 
 func SummarizeWardrobe(items []Item) WardrobeStats {
@@ -72,22 +89,5 @@ func SummarizeWardrobe(items []Item) WardrobeStats {
 	}
 	slices.SortFunc(stats.Categories, func(a, b CategoryCount) int { return cmp.Compare(a.Category, b.Category) })
 
-	byName := func(a, b Item) int { return cmp.Compare(a.Name, b.Name) }
-
-	worn := slices.DeleteFunc(slices.Clone(items), func(i Item) bool { return i.WearCount == 0 })
-	slices.SortStableFunc(worn, func(a, b Item) int { return cmp.Or(cmp.Compare(b.WearCount, a.WearCount), byName(a, b)) })
-	stats.MostWorn = top(worn)
-
-	least := slices.Clone(items)
-	slices.SortStableFunc(least, func(a, b Item) int { return cmp.Or(cmp.Compare(a.WearCount, b.WearCount), byName(a, b)) })
-	stats.LeastWorn = top(least)
-
 	return stats
-}
-
-func top(items []Item) []Item {
-	if len(items) == 0 {
-		return nil
-	}
-	return items[:min(len(items), rankedListSize)]
 }

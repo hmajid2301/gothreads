@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -112,9 +111,8 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stats := service.SummarizeWardrobe(append(slices.Clip(active), archived...))
 	templ.Handler(pages.Wardrobe(pages.WardrobeView{
-		Items: items, Uploads: uploads, Stats: stats, ShowArchived: filter.Archived, ArchivedCount: len(archived),
+		Items: items, Uploads: uploads, ShowArchived: filter.Archived, ArchivedCount: len(archived),
 		Filter: filter, FilterValues: filterValues,
 	})).ServeHTTP(w, r)
 }

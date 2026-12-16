@@ -156,7 +156,7 @@ templ EditItem(input EditItemInput) {
 									@MaterialSuggestionList(materialSuggestions)
 								</div>
 								<div>
-									@components.InputField("size", "Size", item.Size, false)
+									@components.InputField("size", "Size", item.Size.Label(), false)
 								</div>
 								<div>
 									<label for="laundry_threshold" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Wears per wash</label>

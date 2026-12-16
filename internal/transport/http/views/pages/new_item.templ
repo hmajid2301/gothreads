@@ -197,7 +197,7 @@ templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 							@components.InputFieldAI("color", "Color", item.Color, analysis.Color != "")
 						</div>
 						<div>
-							@components.InputField("size", "Size", item.Size, false)
+							@components.InputField("size", "Size", item.Size.Label(), false)
 						</div>
 					</div>
 					if len(analysis.Tags) > 0 {

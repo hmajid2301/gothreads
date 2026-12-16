@@ -53,7 +53,7 @@ func TestIntegrationItemStore_AccessoryTypeAndMaterial(t *testing.T) {
 	t.Run("type outside accessories rejected", func(t *testing.T) {
 		accessoryType := "Bag"
 		_, err := db.New(env.pool).UpdateItem(ctx, db.UpdateItemParams{
-			ID: item.ID, Name: "Tee", Category: "Tops", AccessoryType: &accessoryType,
+			ID: item.ID, Name: "Tee", Category: "Tops", AccessoryType: &accessoryType, SizeExtra: []byte(`[]`),
 			Materials: []byte(`[]`), Seasons: []string{},
 		})
 		var constraintErr *pgconn.PgError

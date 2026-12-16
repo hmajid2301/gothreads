@@ -91,7 +91,6 @@ func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, erro
 			AccessoryType:    ptrToString(row.AccessoryType),
 			Brand:            ptrToString(row.Brand),
 			Color:            ptrToString(row.Color),
-			Size:             ptrToString(row.Size),
 			Materials:        unmarshalMaterials(row.Materials),
 			WashingDetails:   ptrToString(row.WashingDetails),
 			SourceURL:        ptrToString(row.SourceUrl),
@@ -105,6 +104,15 @@ func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, erro
 			Image:            exportImage(ptrToString(row.ImageUrl)),
 			CreatedAt:        timeFromTimestamptz(row.CreatedAt),
 			UpdatedAt:        timeFromTimestamptz(row.UpdatedAt),
+		}
+		if size := service.ItemFromRow(row).Size; size.Main != nil {
+			item.Size = &service.ExportSize{
+				System:  string(size.Main.System),
+				Value:   size.Main.Value,
+				Extra:   size.Extra,
+				Fit:     string(size.Fit),
+				FitNote: size.FitNote,
+			}
 		}
 		if row.PriceMinor != nil && row.Currency != nil {
 			item.Price = &service.ExportMoney{Minor: *row.PriceMinor, Currency: *row.Currency}

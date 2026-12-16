@@ -164,7 +164,6 @@ type Item struct {
 	Category         string             `json:"category"`
 	Brand            *string            `json:"brand"`
 	Color            *string            `json:"color"`
-	Size             *string            `json:"size"`
 	ImageUrl         *string            `json:"image_url"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
@@ -184,6 +183,11 @@ type Item struct {
 	Favourite        bool               `json:"favourite"`
 	Seasons          []string           `json:"seasons"`
 	IsDraft          bool               `json:"is_draft"`
+	SizeSystem       *string            `json:"size_system"`
+	SizeValue        *string            `json:"size_value"`
+	SizeExtra        []byte             `json:"size_extra"`
+	SizeFit          *string            `json:"size_fit"`
+	SizeFitNote      *string            `json:"size_fit_note"`
 }
 
 type ItemPhoto struct {

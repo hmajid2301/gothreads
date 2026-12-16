@@ -80,7 +80,7 @@ templ ItemDetail(item service.Item) {
 						</div>
 						<div class="border-border bg-highlight text-ink rounded-2xl border-3 p-4">
 							<p class="text-xs font-semibold tracking-wider uppercase">Size</p>
-							<p class="mt-1 text-lg font-bold">{ orDash(item.Size) }</p>
+							<p class="mt-1 text-lg font-bold">{ orDash(item.Size.Label()) }</p>
 						</div>
 						@itemExtraFacts(item, true)
 					</div>

@@ -162,7 +162,7 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		Category:    reqBody.Category,
 		Brand:       reqBody.Brand,
 		Color:       reqBody.Color,
-		Size:        reqBody.Size,
+		Size:        otherItemSize(reqBody.Size),
 		ImageURL:    reqBody.ImageURL,
 		Price:       price,
 		SourceURL:   reqBody.SourceURL,
@@ -384,7 +384,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		Category:    reqBody.Category,
 		Brand:       reqBody.Brand,
 		Color:       reqBody.Color,
-		Size:        reqBody.Size,
+		Size:        otherItemSize(reqBody.Size),
 		ImageURL:    reqBody.ImageURL,
 		Price:       price,
 		SourceURL:   reqBody.SourceURL,
@@ -601,7 +601,7 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 		Category:    category,
 		Brand:       r.FormValue("brand"),
 		Color:       r.FormValue("color"),
-		Size:        r.FormValue("size"),
+		Size:        otherItemSize(r.FormValue("size")),
 		ImageData:   imageData,
 		KeepBackground: keepBackground(r),
 	})
@@ -624,7 +624,7 @@ func toItemResponse(item service.Item) itemResponse {
 		Category:    item.Category,
 		Brand:       item.Brand,
 		Color:       item.Color,
-		Size:        item.Size,
+		Size:        item.Size.Label(),
 		ImageURL:    item.ImageURL,
 		SourceURL:   item.SourceURL,
 	}
@@ -705,4 +705,12 @@ func parseOutdoorLayer(mode, checked string) *bool {
 	}
 	on := checked == "true"
 	return &on
+}
+
+func otherItemSize(s string) service.ItemSize {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return service.ItemSize{}
+	}
+	return service.ItemSize{Main: &service.Size{System: service.SizeOther, Value: s}}
 }

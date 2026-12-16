@@ -108,6 +108,8 @@ func (e *seedTestEnv) assertSeeded(t *testing.T) {
 	assert.Equal(t, len(Calendar), e.countForUser(t, "outfit_days", e.userID))
 	assert.Equal(t, expectedWearTotal(), e.countForUser(t, "wear_history", e.userID))
 	assert.Equal(t, expectedTagTotal(), e.countForUser(t, "outfit_tags", e.userID))
+	assert.Equal(t, len(Occasions), e.countForUser(t, "occasions", e.userID))
+	assert.Equal(t, expectedDayOccasionTotal(), e.countForUser(t, "outfit_day_occasions", e.userID))
 
 	var planned int
 	require.NoError(t, e.adminPool.QueryRow(t.Context(),
@@ -362,6 +364,18 @@ func expectedWearTotal() int {
 	total := 0
 	for _, count := range expectedCalendarWears() {
 		total += count
+	}
+	return total
+}
+
+func expectedDayOccasionTotal() int {
+	perOutfit := make(map[string]int, len(Outfits))
+	for _, outfit := range Outfits {
+		perOutfit[outfit.Key] = len(outfit.Occasions)
+	}
+	total := 0
+	for _, day := range Calendar {
+		total += perOutfit[day.OutfitKey]
 	}
 	return total
 }

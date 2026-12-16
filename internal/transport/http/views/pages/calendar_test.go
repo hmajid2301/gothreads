@@ -369,7 +369,9 @@ func TestUnitDayOccasionPicker(t *testing.T) {
 				`value="` + date.ID.String() + `" class`,
 				`name="new"`,
 				"Friday prayer",
+				`hx-trigger="change target:.occasion-toggle, submit"`,
 			},
+			notWantIn: []string{"from:find"},
 		},
 		{
 			name:   "archived selected occasion stays visible",
@@ -416,7 +418,7 @@ func TestUnitDayCellOccasions(t *testing.T) {
 	}{
 		{name: "none", notWantIn: []string{`aria-label="Occasions"`}},
 		{name: "two fit", occasions: []service.Occasion{occasion("Date"), occasion("Work")}, wantIn: []string{"Date", "Work"}, notWantIn: []string{"+1"}},
-		{name: "three overflow", occasions: []service.Occasion{occasion("Date"), occasion("Prayer"), occasion("Work")}, wantIn: []string{"Date", "Prayer", "+1"}, notWantIn: []string{">Work<"}},
+		{name: "three overflow", occasions: []service.Occasion{occasion("Date"), occasion("Prayer"), occasion("Work")}, wantIn: []string{"Date", "Prayer", "+1", "bg-card text-text text-2xs"}, notWantIn: []string{">Work<", "bg-card text-ink"}},
 		{name: "week view", week: true, occasions: []service.Occasion{occasion("Work")}, wantIn: []string{"Work", `aria-label="Occasions"`}},
 	}
 

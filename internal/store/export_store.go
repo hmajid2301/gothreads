@@ -43,7 +43,10 @@ func (s *ExportStore) Export(ctx context.Context) (service.Export, error) {
 		if export.WearHistory, err = exportWearHistory(ctx, q); err != nil {
 			return err
 		}
-		export.Calendar, err = exportCalendar(ctx, q)
+		if export.Calendar, err = exportCalendar(ctx, q); err != nil {
+			return err
+		}
+		export.Occasions, err = exportOccasions(ctx, q)
 		return err
 	})
 	if err != nil {
@@ -224,8 +227,23 @@ func exportCalendar(ctx context.Context, q *db.Queries) ([]service.ExportCalenda
 		if len(row.ItemIds) > 0 {
 			days[i].ItemIDs = row.ItemIds
 		}
+		if len(row.OccasionIds) > 0 {
+			days[i].OccasionIDs = row.OccasionIds
+		}
 	}
 	return days, nil
+}
+
+func exportOccasions(ctx context.Context, q *db.Queries) ([]service.ExportOccasion, error) {
+	rows, err := q.ExportOccasions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export occasions: %w", err)
+	}
+	out := make([]service.ExportOccasion, len(rows))
+	for i, r := range rows {
+		out[i] = service.ExportOccasion{ID: r.ID, Name: r.Name, Archived: r.ArchivedAt.Valid}
+	}
+	return out, nil
 }
 
 func exportSizes(ctx context.Context, q *db.Queries) (service.ExportSizes, error) {

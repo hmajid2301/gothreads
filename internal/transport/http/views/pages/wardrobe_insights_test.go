@@ -50,7 +50,7 @@ func TestUnitWardrobeInsights(t *testing.T) {
 				"Add items to see your category breakdown.",
 				"Analyse my wardrobe",
 			},
-			notWant: []string{`data-cost-per-wear-row`, `data-category-row`},
+			notWant: []string{`data-cost-per-wear-row`, `data-category-row`, "Wears by occasion"},
 			counts:  map[string]int{">—</p>": 2, ">0</p>": 2},
 		},
 		{
@@ -83,6 +83,15 @@ func TestUnitWardrobeInsights(t *testing.T) {
 			},
 			notWant: []string{"Unworn Tee", "Unpriced Jeans"},
 			inOrder: [][2]string{{"Leather Boots", "Blue Tee"}},
+		},
+		{
+			name: "wears by occasion",
+			view: pages.WardrobeInsightsView{Occasions: []service.OccasionCount{
+				{Occasion: service.Occasion{Name: "Work"}, Count: 8},
+				{Occasion: service.Occasion{Name: "Friday prayer", Archived: true}, Count: 4},
+			}},
+			want:    []string{"Wears by occasion", "Work", "8 wears", "Friday prayer", "4 wears", "(archived)", `href="/settings"`, `data-occasion-row`, `style="width: 100%;"`, `style="width: 50%;"`},
+			inOrder: [][2]string{{"Work", "Friday prayer"}},
 		},
 	}
 

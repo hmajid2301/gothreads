@@ -56,5 +56,8 @@ JOIN occasions o ON o.id = ANY(sqlc.arg(occasion_ids)::uuid[])
 WHERE d.worn_on = sqlc.arg(worn_on)::date
 ON CONFLICT DO NOTHING;
 
+-- name: DeleteOccasions :exec
+DELETE FROM occasions;
+
 -- name: ExportOccasions :many
 SELECT id, name, archived_at FROM occasions ORDER BY lower(name), id;

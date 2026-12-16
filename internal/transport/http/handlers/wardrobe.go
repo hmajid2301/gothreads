@@ -66,6 +66,11 @@ func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
 
 func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+	if r.URL.Query().Get("upload") == "1" {
+		http.Redirect(w, r, "/items/new", http.StatusSeeOther)
+		return
+	}
 
 	active, err := h.service.ListItems(ctx)
 	if err != nil {
@@ -96,7 +101,6 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	user := auth.MustGetFromContext(ctx)
 	uploads, err := h.service.ListRecentItemUploads(ctx, user.UserID, 20)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list item uploads", slog.Any("error", err))

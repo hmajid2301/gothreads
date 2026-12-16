@@ -169,15 +169,17 @@ func TestUnitNavGroups(t *testing.T) {
 		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar"}, list(nav))
 	})
 
-	t.Run("add menu", func(t *testing.T) {
+	t.Run("add link", func(t *testing.T) {
 		t.Parallel()
 		html := render(t, "home")
-		menu := section(t, html, `data-menu="add"`, `data-menu="account"`)
-		assert.Contains(t, menu, `aria-haspopup="menu"`)
-		assert.Equal(t, []string{"/wardrobe?upload=1", "/items/from-link", "/items/new"}, list(menu))
-		for _, label := range []string{"Upload photos", "From link", "Manual"} {
-			assert.Contains(t, menu, label)
-		}
+		add := section(t, html, `</nav>`, `data-menu="account"`)
+		assert.Equal(t, 1, strings.Count(html, `href="/items/new"`))
+		assert.Contains(t, add, `href="/items/new"`)
+		assert.Contains(t, add, `<span aria-hidden="true">+</span>`)
+		assert.Contains(t, add, "Add")
+		assert.NotContains(t, html, "from-link")
+		assert.NotContains(t, html, "wardrobe?upload=1")
+		assert.NotContains(t, add, `aria-haspopup="menu"`)
 	})
 
 	t.Run("account menu", func(t *testing.T) {

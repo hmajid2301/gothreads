@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
@@ -36,7 +35,7 @@ func NewProductImportHandler(logger *slog.Logger, service ProductImportService) 
 }
 
 func (h *ProductImportHandler) ShowFromLink(w http.ResponseWriter, r *http.Request) {
-	templ.Handler(pages.FromLink(materialSuggestions(r.Context(), h.logger, h.service))).ServeHTTP(w, r)
+	http.Redirect(w, r, "/items/new", http.StatusSeeOther)
 }
 
 func (h *ProductImportHandler) Batch(w http.ResponseWriter, r *http.Request) {

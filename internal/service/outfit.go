@@ -528,6 +528,63 @@ func (s *OutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time,
 	return kept, nil
 }
 
+type OutfitSuggestion struct {
+	Outfit Outfit
+	Reason string
+}
+
+func SuggestOutfits(outfits []Outfit, day time.Time, precipChance int, limit int) []OutfitSuggestion {
+	if limit <= 0 {
+		return nil
+	}
+
+	sorted := slices.Clone(outfits)
+	slices.SortStableFunc(sorted, func(a, b Outfit) int {
+		switch {
+		case a.LastWorn.IsZero() && b.LastWorn.IsZero():
+			return 0
+		case a.LastWorn.IsZero():
+			return -1
+		case b.LastWorn.IsZero():
+			return 1
+		default:
+			return a.LastWorn.Compare(b.LastWorn)
+		}
+	})
+
+	suggestions := make([]OutfitSuggestion, 0, len(sorted))
+	promoted := -1
+	if precipChance >= rainPrecipThreshold {
+		for i, outfit := range sorted {
+			if reason, ok := rainReason(outfit); ok {
+				promoted = i
+				suggestions = append(suggestions, OutfitSuggestion{Outfit: outfit, Reason: reason})
+				break
+			}
+		}
+	}
+
+	for i, outfit := range sorted {
+		if i == promoted {
+			continue
+		}
+		suggestions = append(suggestions, OutfitSuggestion{Outfit: outfit, Reason: wearReason(outfit, day)})
+	}
+
+	if limit < len(suggestions) {
+		suggestions = suggestions[:limit]
+	}
+	return suggestions
+}
+
+func (s *OutfitService) SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]OutfitSuggestion, error) {
+	outfits, err := s.ListOutfits(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to suggest outfits: %w", err)
+	}
+	return SuggestOutfits(outfits, day, precipChance, limit), nil
+}
+
 func sortOutfits(outfits []Outfit, sort OutfitSort) {
 	switch sort {
 	case SortMostWorn:

@@ -142,3 +142,10 @@ SELECT
 FROM jobs j
 LEFT JOIN items i ON i.id = j.resource_id
 WHERE j.id = $1 AND j.user_id = $2;
+
+-- name: ListJobsForWants :many
+SELECT DISTINCT ON (want_id, j.status = 'completed') j.*, COALESCE(j.resource_id, (j.payload->>'want_id')::uuid)::uuid AS want_id
+FROM jobs j
+WHERE j.kind = sqlc.arg(kind)::text
+  AND COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = ANY(sqlc.arg(want_ids)::uuid[])
+ORDER BY want_id, j.status = 'completed', j.created_at DESC;

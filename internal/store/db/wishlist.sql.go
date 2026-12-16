@@ -111,23 +111,28 @@ func (q *Queries) DeleteWant(ctx context.Context, id uuid.UUID) (int64, error) {
 
 const fillWantDetails = `-- name: FillWantDetails :execrows
 UPDATE wants SET
-  brand = COALESCE(NULLIF(brand, ''), $1::text),
-  category = COALESCE(category, $2::text),
-  size_system = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $2::text) = $2::text THEN $3::text ELSE size_system END,
-  size_value = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $2::text) = $2::text THEN $4::text ELSE size_value END
-WHERE id = $5 AND user_id = app_current_user_id()
+  name = CASE WHEN name = $1::text AND COALESCE($2::text, '') <> '' THEN $2::text ELSE name END,
+  brand = COALESCE(NULLIF(brand, ''), $3::text),
+  category = COALESCE(category, $4::text),
+  size_system = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $4::text) = $4::text THEN $5::text ELSE size_system END,
+  size_value = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $4::text) = $4::text THEN $6::text ELSE size_value END
+WHERE id = $7 AND user_id = app_current_user_id()
 `
 
 type FillWantDetailsParams struct {
-	Brand      *string   `json:"brand"`
-	Category   *string   `json:"category"`
-	SizeSystem *string   `json:"size_system"`
-	SizeValue  *string   `json:"size_value"`
-	ID         uuid.UUID `json:"id"`
+	Placeholder *string   `json:"placeholder"`
+	Name        *string   `json:"name"`
+	Brand       *string   `json:"brand"`
+	Category    *string   `json:"category"`
+	SizeSystem  *string   `json:"size_system"`
+	SizeValue   *string   `json:"size_value"`
+	ID          uuid.UUID `json:"id"`
 }
 
 func (q *Queries) FillWantDetails(ctx context.Context, arg FillWantDetailsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, fillWantDetails,
+		arg.Placeholder,
+		arg.Name,
 		arg.Brand,
 		arg.Category,
 		arg.SizeSystem,
@@ -185,6 +190,39 @@ func (q *Queries) GetWantLink(ctx context.Context, arg GetWantLinkParams) (WantL
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const listLinksForWant = `-- name: ListLinksForWant :many
+SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at FROM want_links l JOIN wants w ON w.id = l.want_id
+WHERE l.want_id = $1 AND w.user_id = app_current_user_id() ORDER BY l.created_at, l.id
+`
+
+func (q *Queries) ListLinksForWant(ctx context.Context, wantID uuid.UUID) ([]WantLink, error) {
+	rows, err := q.db.Query(ctx, listLinksForWant, wantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WantLink
+	for rows.Next() {
+		var i WantLink
+		if err := rows.Scan(
+			&i.ID,
+			&i.WantID,
+			&i.Url,
+			&i.PriceMinor,
+			&i.Currency,
+			&i.CheckedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listWantLinks = `-- name: ListWantLinks :many

@@ -195,8 +195,132 @@ func TestUnitWishlistHandler(t *testing.T) {
 	})
 }
 
+func TestUnitWishlistBuyCheck(t *testing.T) {
+	want := service.Want{
+		ID: uuid.Must(uuid.NewV7()), Kind: service.WantProduct, Name: "Linen shirt",
+		Links: []service.WantLink{{ID: uuid.Must(uuid.NewV7()), URL: "https://shop.example/shirt"}},
+	}
+	done := service.BuyCheckState{Latest: &service.BuyCheckResult{Verdict: service.BuyVerdictBuy, Reason: "Fills a gap."}}
+	for _, tt := range []struct {
+		name       string
+		method     string
+		enqueueErr error
+		getErr     error
+		state      service.BuyCheckState
+		wantStatus int
+		contains   []string
+		absent     []string
+	}{
+		{
+			name: "enqueue returns the running card", method: http.MethodPost, state: service.BuyCheckState{Running: true},
+			wantStatus: http.StatusOK, contains: []string{"Checking", "Linen shirt"},
+		},
+		{
+			name: "want without link", method: http.MethodPost, enqueueErr: service.ErrWantNoLink,
+			wantStatus: http.StatusBadRequest, contains: []string{"Add a shop link"},
+		},
+		{
+			name: "want not found", method: http.MethodPost, enqueueErr: service.ErrNotFound,
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "poll while running", method: http.MethodGet, state: service.BuyCheckState{Running: true},
+			wantStatus: http.StatusOK, contains: []string{"every 2s"}, absent: []string{"<article"},
+		},
+		{
+			name: "poll when done swaps the whole card", method: http.MethodGet, state: done,
+			wantStatus: http.StatusOK, contains: []string{"Fills a gap.", "<article", "Linen shirt"}, absent: []string{"every 2s"},
+		},
+		{
+			name: "poll for missing want", method: http.MethodGet, getErr: service.ErrNotFound,
+			wantStatus: http.StatusNotFound,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			userID := uuid.Must(uuid.NewV7())
+			store := mocks.NewMockWishlistStore(t)
+			checks := handlermocks.NewMockBuyChecker(t)
+			if tt.method == http.MethodPost {
+				checks.EXPECT().Enqueue(mock.Anything, userID, want.ID).Return(tt.enqueueErr).Once()
+				if tt.enqueueErr == nil {
+					store.EXPECT().ListWants(mock.Anything).Return([]service.Want{want}, nil).Once()
+				}
+			} else {
+				store.EXPECT().GetWant(mock.Anything, want.ID).Return(want, tt.getErr).Once()
+			}
+			if tt.enqueueErr == nil && tt.getErr == nil {
+				checks.EXPECT().States(mock.Anything, mock.Anything).Return(map[uuid.UUID]service.BuyCheckState{want.ID: tt.state}, nil).Once()
+			}
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, Checks: checks})
+			r := authedRequest(t, tt.method, "/wishlist/"+want.ID.String()+"/buy-check", nil, userID)
+			r.Header.Set("HX-Request", "true")
+			r.SetPathValue("id", want.ID.String())
+			w := httptest.NewRecorder()
+			if tt.method == http.MethodPost {
+				h.BuyCheck(w, r)
+			} else {
+				h.BuyCheckStatus(w, r)
+			}
+			require.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.contains {
+				require.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.absent {
+				require.NotContains(t, w.Body.String(), s)
+			}
+			if tt.method == http.MethodGet && tt.wantStatus == http.StatusOK && !tt.state.Running {
+				require.Equal(t, "closest article", w.Header().Get("HX-Retarget"))
+			}
+		})
+	}
+}
+
+func TestUnitWishlistCheckLink(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		body       string
+		wantStatus int
+		create     bool
+	}{
+		{name: "bad url", body: "url=not-a-url", wantStatus: http.StatusBadRequest},
+		{name: "javascript url", body: "url=javascript:alert(1)", wantStatus: http.StatusBadRequest},
+		{name: "creates and checks", body: "url=https://www.shop.example/shirt", wantStatus: http.StatusOK, create: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			userID := uuid.Must(uuid.NewV7())
+			store := mocks.NewMockWishlistStore(t)
+			checks := handlermocks.NewMockBuyChecker(t)
+			if tt.create {
+				created := service.Want{
+					ID: uuid.Must(uuid.NewV7()), Kind: service.WantProduct, Name: "shop.example",
+					Links: []service.WantLink{{ID: uuid.Must(uuid.NewV7()), URL: "https://www.shop.example/shirt"}},
+				}
+				store.EXPECT().CreateWant(mock.Anything, service.CreateWantInput{
+					Kind: service.WantProduct, Name: "shop.example", URL: "https://www.shop.example/shirt",
+				}).Return(created, nil).Once()
+				checks.EXPECT().Enqueue(mock.Anything, userID, created.ID).Return(nil).Once()
+				checks.EXPECT().States(mock.Anything, []service.Want{created}).
+					Return(map[uuid.UUID]service.BuyCheckState{created.ID: {Running: true}}, nil).Once()
+			}
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, Checks: checks})
+			r := authedRequest(t, http.MethodPost, "/wishlist/check-link", strings.NewReader(tt.body), userID)
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			r.Header.Set("HX-Request", "true")
+			w := httptest.NewRecorder()
+			h.CheckLink(w, r)
+			require.Equal(t, tt.wantStatus, w.Code)
+			if tt.create {
+				require.Equal(t, "afterbegin", w.Header().Get("HX-Reswap"))
+				require.Equal(t, "#wishlist-product-cards", w.Header().Get("HX-Retarget"))
+				require.Contains(t, w.Body.String(), "Checking")
+			}
+		})
+	}
+}
+
 type wishlistHandlerTestInput struct {
 	Store      service.WishlistStore
+	Checks     handlers.BuyChecker
 	Reader     service.WishlistProductReader
 	MySizes    []service.MySize
 	MySizesErr error
@@ -205,8 +329,16 @@ type wishlistHandlerTestInput struct {
 func wishlistHandlerForTest(t *testing.T, in wishlistHandlerTestInput) *handlers.WishlistHandler {
 	lister := mocks.NewMockMySizeLister(t)
 	lister.EXPECT().ListMySizes(mock.Anything).Return(in.MySizes, in.MySizesErr).Maybe()
+	checks := in.Checks
+	if checks == nil {
+		m := handlermocks.NewMockBuyChecker(t)
+		m.EXPECT().States(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+		checks = m
+	}
+	items := mocks.NewMockItemLister(t)
+	items.EXPECT().ListItems(mock.Anything).Return(nil, nil).Maybe()
 	return handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Store: in.Store,
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Store: in.Store, BuyCheck: checks, Items: items,
 		Wishlist: service.NewWishlistService(service.NewWishlistServiceInput{Store: in.Store, Reader: in.Reader, MySizes: lister}),
 		Validate: validator.New(),
 	})

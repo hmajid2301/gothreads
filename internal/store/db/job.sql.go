@@ -195,6 +195,71 @@ func (q *Queries) GetJob(ctx context.Context, arg GetJobParams) (Job, error) {
 	return i, err
 }
 
+const listJobsForWants = `-- name: ListJobsForWants :many
+SELECT DISTINCT ON (want_id, j.status = 'completed') j.id, j.user_id, j.kind, j.label, j.status, j.river_job_id, j.payload, j.result, j.error_message, j.resource_type, j.resource_id, j.created_at, j.updated_at, COALESCE(j.resource_id, (j.payload->>'want_id')::uuid)::uuid AS want_id
+FROM jobs j
+WHERE j.kind = $1::text
+  AND COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = ANY($2::uuid[])
+ORDER BY want_id, j.status = 'completed', j.created_at DESC
+`
+
+type ListJobsForWantsParams struct {
+	Kind    string      `json:"kind"`
+	WantIds []uuid.UUID `json:"want_ids"`
+}
+
+type ListJobsForWantsRow struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	Kind         string             `json:"kind"`
+	Label        string             `json:"label"`
+	Status       JobStatus          `json:"status"`
+	RiverJobID   *int64             `json:"river_job_id"`
+	Payload      []byte             `json:"payload"`
+	Result       []byte             `json:"result"`
+	ErrorMessage *string            `json:"error_message"`
+	ResourceType *string            `json:"resource_type"`
+	ResourceID   uuid.NullUUID      `json:"resource_id"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	WantID       uuid.UUID          `json:"want_id"`
+}
+
+func (q *Queries) ListJobsForWants(ctx context.Context, arg ListJobsForWantsParams) ([]ListJobsForWantsRow, error) {
+	rows, err := q.db.Query(ctx, listJobsForWants, arg.Kind, arg.WantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJobsForWantsRow
+	for rows.Next() {
+		var i ListJobsForWantsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Kind,
+			&i.Label,
+			&i.Status,
+			&i.RiverJobID,
+			&i.Payload,
+			&i.Result,
+			&i.ErrorMessage,
+			&i.ResourceType,
+			&i.ResourceID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.WantID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecentJobsByKind = `-- name: ListRecentJobsByKind :many
 SELECT
     j.id,

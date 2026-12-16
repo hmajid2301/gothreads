@@ -1,0 +1,180 @@
+package pages
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type BuyCheckPanelInput struct {
+	Want  service.Want
+	State service.BuyCheckState
+	Items map[uuid.UUID]service.Item
+}
+
+templ BuyCheckPanel(in BuyCheckPanelInput) {
+	{{ state := in.State }}
+	if state.Running {
+		<section
+			aria-label="Buy check"
+			hx-get={ wantURL(in.Want, "buy-check") }
+			hx-trigger="every 2s"
+			hx-target="this"
+			hx-swap="outerHTML"
+			hx-disabled-elt="unset"
+			class="border-border-soft mt-3 border-t-2 pt-3"
+		>
+			<p role="status" class="text-ink bg-info rounded-xl px-3 py-2 text-sm font-semibold">Checking… usually under a minute</p>
+			@buyCheckResult(in)
+		</section>
+	} else {
+		<section aria-label="Buy check" class="border-border-soft mt-3 border-t-2 pt-3">
+			if state.Failed != "" {
+				<p role="alert" class="text-error text-sm font-semibold">{ state.Failed }</p>
+			}
+			<form method="post" action={ wantURL(in.Want, "buy-check") } hx-post={ wantURL(in.Want, "buy-check") } class="mt-2">
+				<button type="submit" class={ wishlistPrimary }>{ buyCheckButton(state) }</button>
+			</form>
+			@buyCheckResult(in)
+		</section>
+	}
+}
+
+templ buyCheckResult(in BuyCheckPanelInput) {
+	if result := in.State.Latest; result != nil {
+		<div class="border-border bg-surface mt-3 grid gap-2 rounded-xl border-2 p-3">
+			<div class="flex flex-wrap items-center gap-2">
+				<span class={ "border-border rounded-full border-2 px-3 py-0.5 text-sm font-bold", verdictClass(result.Verdict) }>{ verdictLabel(result.Verdict) }</span>
+				if in.State.Stale {
+					<span class="border-border text-ink bg-highlight rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Out of date: re-check</span>
+				}
+			</div>
+			if result.Reason != "" {
+				<p class="text-text text-sm">{ result.Reason }</p>
+			}
+			<p class="text-text text-sm">
+				if result.NeedsSizes {
+					Size: <a href="/sizes" class="font-semibold underline">Add your sizes</a> to get a size suggestion.
+				} else if result.Size != "" {
+					<span class="font-semibold">{ fmt.Sprintf("Size: %s", result.Size) }</span>
+					if note := sizeConfidenceNote(*result); note != "" {
+						<span class="text-muted">{ " " + note }</span>
+					}
+				} else {
+					Size: not sure from this page.
+				}
+			</p>
+			if result.SizeWhy != "" && !result.NeedsSizes {
+				<p class="text-muted text-xs">{ result.SizeWhy }</p>
+			}
+			@buyCheckItems("Works with", result.PairsWith, in.Items)
+			@buyCheckItems("Similar to", result.SimilarTo, in.Items)
+			<p class="text-text text-sm">{ costPerWearText(*result, in.Want) }</p>
+			if len(result.Notes) > 0 {
+				<ul class="text-muted list-disc pl-5 text-sm">
+					for _, note := range result.Notes {
+						<li>{ note }</li>
+					}
+				</ul>
+			}
+		</div>
+	}
+}
+
+templ buyCheckItems(label string, ids []uuid.UUID, items map[uuid.UUID]service.Item) {
+	if found := buyCheckFound(ids, items); len(found) > 0 {
+		<div>
+			<p class="text-muted text-xs font-semibold">{ label }</p>
+			<div class="mt-1 flex flex-wrap gap-2">
+				for _, item := range found {
+					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } title={ item.Name } class="block h-12 w-12">
+						if item.ImageURL != "" {
+							<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="border-border bg-card h-12 w-12 rounded-lg border-2 object-cover dark:brightness-90"/>
+						} else {
+							<span class="border-border bg-card flex h-12 w-12 items-center justify-center rounded-lg border-2 text-base" aria-label={ item.Name }>{ components.CategoryEmoji(item.Category) }</span>
+						}
+					</a>
+				}
+			</div>
+		</div>
+	}
+}
+
+func buyCheckButton(state service.BuyCheckState) string {
+	switch {
+	case state.Failed != "":
+		return "Try again"
+	case state.Latest != nil:
+		return "Re-check"
+	default:
+		return "Should I buy this?"
+	}
+}
+
+func verdictClass(v service.BuyVerdict) string {
+	switch v {
+	case service.BuyVerdictBuy:
+		return "bg-secondary text-ink"
+	case service.BuyVerdictSkip:
+		return "bg-accent text-ink"
+	default:
+		return "bg-highlight text-ink"
+	}
+}
+
+func verdictLabel(v service.BuyVerdict) string {
+	switch v {
+	case service.BuyVerdictBuy:
+		return "Buy"
+	case service.BuyVerdictSkip:
+		return "Skip"
+	default:
+		return "Maybe"
+	}
+}
+
+func sizeConfidenceNote(r service.BuyCheckResult) string {
+	switch {
+	case r.SizeConfidence == service.SizeConfidenceLow && !r.ChartFound:
+		return "(low confidence: no size chart found)"
+	case r.SizeConfidence == service.SizeConfidenceLow:
+		return "(low confidence)"
+	default:
+		return ""
+	}
+}
+
+func costPerWearText(r service.BuyCheckResult, want service.Want) string {
+	if r.CostPerWear == nil {
+		return "No price found"
+	}
+	category := strings.ToLower(r.Checked.Category)
+	if category == "" {
+		category = strings.ToLower(want.Category)
+	}
+	if category == "" {
+		category = "items"
+	}
+	return fmt.Sprintf("≈ %s per wear (similar %s worn ~%.0f×)", moneyText(*r.CostPerWear), category, r.ExpectedWears)
+}
+
+func moneyText(m service.Money) string {
+	if symbol := currencySymbol(m.Currency); symbol != "" {
+		return fmt.Sprintf("%s%s", symbol, m.Decimal())
+	}
+	return fmt.Sprintf("%s %s", m.Decimal(), m.Currency)
+}
+
+func buyCheckFound(ids []uuid.UUID, items map[uuid.UUID]service.Item) []service.Item {
+	out := make([]service.Item, 0, len(ids))
+	for _, id := range ids {
+		if item, ok := items[id]; ok {
+			out = append(out, item)
+		}
+	}
+	return out
+}

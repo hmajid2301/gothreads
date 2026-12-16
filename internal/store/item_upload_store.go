@@ -151,3 +151,19 @@ func (s *ItemUploadStore) GetJob(ctx context.Context, userID, jobID uuid.UUID) (
 	}
 	return snapshotFromJob(job), nil
 }
+
+func (s *ItemUploadStore) ListBuyCheckJobs(ctx context.Context, wantIDs []uuid.UUID) ([]service.BuyCheckJob, error) {
+	rows, err := s.queries.ListJobsForWants(ctx, db.ListJobsForWantsParams{Kind: service.BuyCheckJobKind, WantIds: wantIDs})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list buy check jobs: %w", err)
+	}
+	out := make([]service.BuyCheckJob, len(rows))
+	for i, r := range rows {
+		out[i] = service.BuyCheckJob{WantID: r.WantID, Job: snapshotFromJob(db.Job{
+			ID: r.ID, UserID: r.UserID, Kind: r.Kind, Label: r.Label, Status: r.Status, RiverJobID: r.RiverJobID,
+			Payload: r.Payload, Result: r.Result, ErrorMessage: r.ErrorMessage, ResourceType: r.ResourceType,
+			ResourceID: r.ResourceID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		})}
+	}
+	return out, nil
+}

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -14,15 +15,23 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
 
+type BuyChecker interface {
+	Enqueue(ctx context.Context, userID, wantID uuid.UUID) error
+	States(ctx context.Context, wants []service.Want) (map[uuid.UUID]service.BuyCheckState, error)
+}
+
 type WishlistHandler struct {
 	logger   *slog.Logger
 	store    service.WishlistStore
 	wishlist *service.WishlistService
+	buyCheck BuyChecker
+	items    service.ItemLister
 	validate *validator.Validate
 }
 
@@ -30,11 +39,16 @@ type NewWishlistHandlerInput struct {
 	Logger   *slog.Logger
 	Store    service.WishlistStore
 	Wishlist *service.WishlistService
+	BuyCheck BuyChecker
+	Items    service.ItemLister
 	Validate *validator.Validate
 }
 
 func NewWishlistHandler(input NewWishlistHandlerInput) *WishlistHandler {
-	return &WishlistHandler{logger: input.Logger, store: input.Store, wishlist: input.Wishlist, validate: input.Validate}
+	return &WishlistHandler{
+		logger: input.Logger, store: input.Store, wishlist: input.Wishlist,
+		buyCheck: input.BuyCheck, items: input.Items, validate: input.Validate,
+	}
 }
 
 type wantDraft struct {
@@ -102,12 +116,7 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("HX-Retarget", "#wishlist-product-cards")
 	}
 	w.Header().Set("HX-Reswap", "afterbegin")
-	mine, err := h.wishlist.MySizes(r.Context())
-	if err != nil {
-		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
-		mine = nil
-	}
-	templ.Handler(pages.WishlistCard(pages.WishlistCardInput{Want: want, Mine: mine})).ServeHTTP(w, r)
+	h.renderWant(w, r, want, "")
 }
 
 func (h *WishlistHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -297,18 +306,120 @@ func (h *WishlistHandler) renderCard(w http.ResponseWriter, r *http.Request, id 
 		h.finish(w, r, err)
 		return
 	}
+	for _, want := range wants {
+		if want.ID == id {
+			h.renderWant(w, r, want, notice)
+			return
+		}
+	}
+	h.finish(w, r, service.ErrNotFound)
+}
+
+func (h *WishlistHandler) renderWant(w http.ResponseWriter, r *http.Request, want service.Want, notice string) {
+	checks, items := h.checks(r.Context(), []service.Want{want})
+	h.renderCardWith(w, r, pages.WishlistCardInput{Want: want, Notice: notice, Check: checks[want.ID], Items: items})
+}
+
+func (h *WishlistHandler) renderCardWith(w http.ResponseWriter, r *http.Request, in pages.WishlistCardInput) {
 	mine, err := h.wishlist.MySizes(r.Context())
 	if err != nil {
 		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
 		mine = nil
 	}
-	for _, want := range wants {
-		if want.ID == id {
-			templ.Handler(pages.WishlistCard(pages.WishlistCardInput{Want: want, Notice: notice, Mine: mine})).ServeHTTP(w, r)
-			return
+	in.Mine = mine
+	templ.Handler(pages.WishlistCard(in)).ServeHTTP(w, r)
+}
+
+func (h *WishlistHandler) checks(ctx context.Context, wants []service.Want) (map[uuid.UUID]service.BuyCheckState, map[uuid.UUID]service.Item) {
+	states, err := h.buyCheck.States(ctx, wants)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to load buy checks", slog.Any("error", err))
+		return nil, nil
+	}
+	needItems := false
+	for _, state := range states {
+		if state.Latest != nil && len(state.Latest.PairsWith)+len(state.Latest.SimilarTo) > 0 {
+			needItems = true
+			break
 		}
 	}
-	h.finish(w, r, service.ErrNotFound)
+	if !needItems {
+		return states, nil
+	}
+	list, err := h.items.ListItems(ctx)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to load items for buy checks", slog.Any("error", err))
+		return states, nil
+	}
+	items := make(map[uuid.UUID]service.Item, len(list))
+	for _, item := range list {
+		items[item.ID] = item
+	}
+	return states, items
+}
+
+func (h *WishlistHandler) BuyCheck(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		h.finish(w, r, service.ErrNotFound)
+		return
+	}
+	err = h.buyCheck.Enqueue(r.Context(), auth.MustGetFromContext(r.Context()).UserID, id)
+	if errors.Is(err, service.ErrWantNoLink) {
+		wishlistFormError(w, r, http.StatusBadRequest, "Add a shop link before checking this.")
+		return
+	}
+	h.updated(w, r, id, err)
+}
+
+func (h *WishlistHandler) BuyCheckStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		h.finish(w, r, service.ErrNotFound)
+		return
+	}
+	want, err := h.wishlist.GetWant(r.Context(), id)
+	if err != nil {
+		h.finish(w, r, err)
+		return
+	}
+	checks, items := h.checks(r.Context(), []service.Want{want})
+	state := checks[want.ID]
+	if state.Running {
+		templ.Handler(pages.BuyCheckPanel(pages.BuyCheckPanelInput{Want: want, State: state, Items: items})).ServeHTTP(w, r)
+		return
+	}
+	w.Header().Set("HX-Retarget", "closest article")
+	w.Header().Set("HX-Reswap", "outerHTML")
+	h.renderCardWith(w, r, pages.WishlistCardInput{Want: want, Check: state, Items: items})
+}
+
+func (h *WishlistHandler) CheckLink(w http.ResponseWriter, r *http.Request) {
+	var draft wantLinkDraft
+	if !decodeWishlistForm(w, r, &draft) {
+		return
+	}
+	draft.URL = strings.TrimSpace(draft.URL)
+	if !h.valid(w, r, draft, draft.URL) {
+		return
+	}
+	want, err := h.wishlist.CreateWant(r.Context(), service.CreateWantInput{
+		Kind: service.WantProduct, Name: service.WantHostName(draft.URL), URL: draft.URL,
+	})
+	if err != nil {
+		h.finish(w, r, err)
+		return
+	}
+	if err := h.buyCheck.Enqueue(r.Context(), auth.MustGetFromContext(r.Context()).UserID, want.ID); err != nil {
+		h.logger.ErrorContext(r.Context(), "failed to start buy check", slog.Any("error", err))
+	}
+	if r.Header.Get("HX-Request") != "true" {
+		h.finish(w, r, nil)
+		return
+	}
+	w.Header().Set("HX-Retarget", "#wishlist-product-cards")
+	w.Header().Set("HX-Reswap", "afterbegin")
+	h.renderWant(w, r, want, "")
 }
 
 func (h *WishlistHandler) render(w http.ResponseWriter, r *http.Request, notice string) {
@@ -330,6 +441,7 @@ func (h *WishlistHandler) render(w http.ResponseWriter, r *http.Request, notice 
 			view.Products = append(view.Products, want)
 		}
 	}
+	view.Checks, view.Items = h.checks(r.Context(), view.Products)
 	templ.Handler(pages.Wishlist(view)).ServeHTTP(w, r)
 }
 

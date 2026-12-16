@@ -98,7 +98,7 @@ func NewItem() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></form></div><div class=\"@3xl:col-span-1\"><div id=\"item-upload-queue-card\" hx-get=\"/items/new/queue\" hx-trigger=\"load, every 2s\" hx-swap=\"outerHTML\"></div></div></div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></form></div><div class=\"@3xl:col-span-1\"><div id=\"item-upload-queue-card\" hx-get=\"/items/new/queue\" hx-trigger=\"load\" hx-swap=\"outerHTML\"></div></div></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -13,12 +13,12 @@ func TestE2EItem_AddFromLink(t *testing.T) {
 	page := setupTestWithLogin(t, fmt.Sprintf("item-from-link-%d@example.com", time.Now().UnixNano()))
 	registerSmockerMocks(t, productPageMocks)
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/items/from-link", webappURL))
+	gotoAndWait(t, page, fmt.Sprintf("%s/items/new", webappURL))
 	waitForAlpine(t, page)
 
 	links := smockerURL("/products/oxford-shirt") + "\n" + smockerURL("/products/missing")
 	require.NoError(t, page.Locator(`textarea[name="urls"]`).Fill(links))
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Fetch details"}).Click())
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Import"}).Click())
 	require.NoError(t, expect.Locator(page.GetByText("Importing in the background")).ToBeVisible())
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
@@ -53,11 +53,11 @@ func TestE2EItem_AddFromLinkBlockedPage(t *testing.T) {
 	page := setupTestWithLogin(t, fmt.Sprintf("item-from-link-blocked-%d@example.com", time.Now().UnixNano()))
 	registerSmockerMocks(t, blockedProductPageMocks)
 
-	gotoAndWait(t, page, fmt.Sprintf("%s/items/from-link", webappURL))
+	gotoAndWait(t, page, fmt.Sprintf("%s/items/new", webappURL))
 	waitForAlpine(t, page)
 
 	require.NoError(t, page.Locator(`textarea[name="urls"]`).Fill(smockerURL("/products/walled")))
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Fetch details"}).Click())
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Import"}).Click())
 	require.NoError(t, expect.Locator(page.GetByText("Importing in the background")).ToBeVisible())
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))

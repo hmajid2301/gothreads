@@ -45,6 +45,7 @@ func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = components.ItemUploadQueuePanelOOB(uploads).Render(ctx, w)
+	_ = components.ItemUploadQueueCardOOB(uploads).Render(ctx, w)
 	_ = components.Toast("Uploads queued for analysis", components.ToastSuccess).Render(ctx, w)
 	_ = components.UploadQueuedSignal().Render(ctx, w)
 }

@@ -101,4 +101,5 @@ func (h *ProductImportHandler) Retry(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = components.ItemUploadQueuePanelOOB([]service.ItemUpload{upload}).Render(ctx, w)
+	_ = components.ItemUploadQueueCardOOB([]service.ItemUpload{upload}).Render(ctx, w)
 }

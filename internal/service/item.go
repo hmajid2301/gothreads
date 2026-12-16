@@ -196,65 +196,6 @@ func (m Money) PerWear(wears int) Money {
 	return Money{Minor: (m.Minor + n/2) / n, Currency: m.Currency}
 }
 
-type UploadManualInput struct {
-	Name           string
-	Description    string
-	Category       string
-	Brand          string
-	Color          string
-	Size           ItemSize
-	ImageData      []byte
-	KeepBackground bool
-}
-
-func (s *ItemService) UploadManual(ctx context.Context, userID uuid.UUID, input UploadManualInput) (Item, error) {
-	if _, err := NormalizeItemSize(input.Category, input.Size); err != nil {
-		return Item{}, err
-	}
-
-	orientedBytes, err := imageprocessing.ProcessImage(input.ImageData)
-	if err != nil {
-		orientedBytes = input.ImageData
-	}
-
-	placeholder, err := s.CreateItem(ctx, userID, CreateItemInput{
-		Name:     input.Name,
-		Category: input.Category,
-	})
-	if err != nil {
-		return Item{}, fmt.Errorf("create item: %w", err)
-	}
-
-	media := imageprocessing.DetectMedia(orientedBytes)
-	s3Key := fmt.Sprintf("items/%s/%s%s", userID.String(), placeholder.ID.String(), media.Extension)
-
-	if err := s.photos.UploadImage(ctx, userID, orientedBytes, s3Key, media.ContentType); err != nil {
-		_ = s.DeleteItem(ctx, placeholder.ID)
-		return Item{}, fmt.Errorf("upload image: %w", err)
-	}
-
-	finalKey := s3Key
-	if !input.KeepBackground {
-		finalKey = s.uploadCleanImage(ctx, userID, orientedBytes, s3Key, placeholder.ID)
-	}
-	imageURL := imageProxyURLOrEmpty(finalKey)
-
-	item, err := s.UpdateItem(ctx, placeholder.ID, UpdateItemInput{
-		Name:        input.Name,
-		Description: input.Description,
-		Category:    input.Category,
-		Brand:       input.Brand,
-		Color:       input.Color,
-		Size:        input.Size,
-		ImageURL:    imageURL,
-	})
-	if err != nil {
-		return Item{}, fmt.Errorf("update item: %w", err)
-	}
-
-	return item, nil
-}
-
 type CreateItemInput struct {
 	Name             string
 	Description      string
@@ -585,22 +526,4 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
-}
-
-func (s *ItemService) uploadCleanImage(ctx context.Context, userID uuid.UUID, rawBytes []byte, rawKey string, itemID uuid.UUID) string {
-	cleanBytes, err := s.rembg.RemoveBackground(ctx, rawBytes)
-	if err != nil {
-		return rawKey
-	}
-
-	cleanKey := fmt.Sprintf("items/%s/%s.png", userID.String(), itemID.String())
-	if err := s.photos.UploadImage(ctx, userID, cleanBytes, cleanKey, "image/png"); err != nil {
-		return rawKey
-	}
-
-	if rawKey != cleanKey {
-		_ = s.photos.DeleteImage(ctx, rawKey)
-	}
-
-	return cleanKey
 }

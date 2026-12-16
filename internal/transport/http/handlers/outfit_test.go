@@ -684,7 +684,8 @@ func TestUnitSuggestOutfit(t *testing.T) {
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{Tags: []string{"work", "rainy"}}).Return(jobID, nil)
 			},
-			wantStatus: http.StatusNoContent,
+			wantStatus: http.StatusOK,
+			wantToast:  "Outfit suggestion started",
 		},
 		{
 			name: "enqueue error",
@@ -701,7 +702,8 @@ func TestUnitSuggestOutfit(t *testing.T) {
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{}).Return(jobID, nil)
 			},
-			wantStatus: http.StatusNoContent,
+			wantStatus: http.StatusOK,
+			wantToast:  "Outfit suggestion started",
 		},
 		{
 			name: "keeps picked items and scopes to a category",
@@ -709,7 +711,8 @@ func TestUnitSuggestOutfit(t *testing.T) {
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{KeepItemIDs: []uuid.UUID{keepA, keepB}, Category: "Shoes"}).Return(jobID, nil)
 			},
-			wantStatus: http.StatusNoContent,
+			wantStatus: http.StatusOK,
+			wantToast:  "Outfit suggestion started",
 		},
 		{
 			name: "outdoor layer category",
@@ -717,7 +720,8 @@ func TestUnitSuggestOutfit(t *testing.T) {
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{Category: "__outdoor"}).Return(jobID, nil)
 			},
-			wantStatus: http.StatusNoContent,
+			wantStatus: http.StatusOK,
+			wantToast:  "Outfit suggestion started",
 		},
 		{
 			name:       "unknown category",

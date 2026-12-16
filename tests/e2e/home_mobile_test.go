@@ -36,8 +36,8 @@ func TestE2EHomeNoHorizontalOverflowOnMobile(t *testing.T) {
 
 	require.NoError(t, page.SetViewportSize(390, 844))
 	gotoAndWait(t, page, fmt.Sprintf("%s/", webappURL))
-	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Washed"})).ToBeVisible())
-	require.NoError(t, expect.Locator(page.GetByText("Never worn", playwright.PageGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
+	require.NoError(t, expect.Locator(page.GetByText("to wash")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.GetByText("not worn lately")).ToBeVisible())
 
 	result, err := page.Evaluate(`async () => {
 		await document.fonts.ready;

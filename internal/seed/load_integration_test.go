@@ -5,6 +5,8 @@ package seed
 import (
 	"context"
 	"fmt"
+	"io"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -48,6 +50,7 @@ func TestIntegrationSeedLoad(t *testing.T) {
 
 type seedTestEnv struct {
 	t           *testing.T
+	adminPool   *pgxpool.Pool
 	pool        *pgxpool.Pool
 	queries     *db.Queries
 	photos      *fakePhotoStore
@@ -60,15 +63,24 @@ type seedTestEnv struct {
 func setupSeedTest(t *testing.T) *seedTestEnv {
 	t.Helper()
 
-	pool := gothreadstest.NewDB(t)
-	userID := createSeedUser(t, pool)
-	otherUserID := createSeedUser(t, pool)
-	queries := db.New(pool)
+	adminPool := gothreadstest.NewDB(t)
+	prodPool, err := db.NewPool(
+		t.Context(),
+		adminPool.Config().ConnConfig.ConnString(),
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+	require.NoError(t, err)
+	t.Cleanup(prodPool.Close)
+
+	userID := createSeedUser(t, adminPool)
+	otherUserID := createSeedUser(t, adminPool)
+	queries := db.New(prodPool)
 	otherItem := createOtherUserItem(t, queries, otherUserID)
 
 	return &seedTestEnv{
 		t:           t,
-		pool:        pool,
+		adminPool:   adminPool,
+		pool:        prodPool,
 		queries:     queries,
 		photos:      &fakePhotoStore{},
 		userID:      userID,
@@ -98,7 +110,7 @@ func (e *seedTestEnv) assertSeeded(t *testing.T) {
 	assert.Equal(t, expectedTagTotal(), e.countForUser(t, "outfit_tags", e.userID))
 
 	var planned int
-	require.NoError(t, e.pool.QueryRow(t.Context(),
+	require.NoError(t, e.adminPool.QueryRow(t.Context(),
 		"SELECT COUNT(*) FROM outfit_days WHERE user_id = $1 AND status <> 'worn'", e.userID,
 	).Scan(&planned))
 	assert.Zero(t, planned)
@@ -119,7 +131,7 @@ func (e *seedTestEnv) assertImageURLs(t *testing.T) {
 		expected[item.Name] = fmt.Sprintf("/images/%s", upload.key)
 	}
 
-	rows, err := e.pool.Query(t.Context(), "SELECT name, image_url FROM items WHERE user_id = $1", e.userID)
+	rows, err := e.adminPool.Query(t.Context(), "SELECT name, image_url FROM items WHERE user_id = $1", e.userID)
 	require.NoError(t, err)
 	defer rows.Close()
 
@@ -161,7 +173,7 @@ func (e *seedTestEnv) assertWearDates(t *testing.T) {
 		}
 	}
 
-	dayRows, err := e.pool.Query(t.Context(),
+	dayRows, err := e.adminPool.Query(t.Context(),
 		"SELECT d.worn_on, o.name FROM outfit_days d JOIN outfits o ON o.id = d.outfit_id WHERE d.user_id = $1",
 		e.userID,
 	)
@@ -178,7 +190,7 @@ func (e *seedTestEnv) assertWearDates(t *testing.T) {
 	require.NoError(t, dayRows.Err())
 	assert.Equal(t, expectedDays, gotDays)
 
-	wearRows, err := e.pool.Query(t.Context(),
+	wearRows, err := e.adminPool.Query(t.Context(),
 		"SELECT w.worn_on, i.name FROM wear_history w JOIN items i ON i.id = w.item_id WHERE w.user_id = $1",
 		e.userID,
 	)
@@ -253,27 +265,12 @@ func (e *seedTestEnv) assertRLS(t *testing.T) {
 func (e *seedTestEnv) assertAppRoleRLS(t *testing.T) {
 	t.Helper()
 
-	conn, err := e.pool.Acquire(t.Context())
-	require.NoError(t, err)
-	defer conn.Release()
-
-	_, err = conn.Exec(t.Context(), "SET ROLE gothreads_app_user")
-	require.NoError(t, err)
-	defer func() {
-		_, resetErr := conn.Exec(t.Context(), "RESET ROLE")
-		require.NoError(t, resetErr)
-	}()
-
-	_, err = conn.Exec(t.Context(), "SELECT set_config('app.current_user_id', '', false), set_config('app.share_token', '', false)")
-	require.NoError(t, err)
 	var withoutIdentity int
-	require.NoError(t, conn.QueryRow(t.Context(), "SELECT COUNT(*) FROM items").Scan(&withoutIdentity))
+	require.NoError(t, e.pool.QueryRow(t.Context(), "SELECT COUNT(*) FROM items").Scan(&withoutIdentity))
 	assert.Zero(t, withoutIdentity, "RLS must deny all rows without identity")
 
-	_, err = conn.Exec(t.Context(), "SELECT set_config('app.current_user_id', $1, false), set_config('app.share_token', '', false)", e.userID.String())
-	require.NoError(t, err)
 	var withIdentity int
-	require.NoError(t, conn.QueryRow(t.Context(), "SELECT COUNT(*) FROM items").Scan(&withIdentity))
+	require.NoError(t, e.pool.QueryRow(e.authCtx(t, e.userID), "SELECT COUNT(*) FROM items").Scan(&withIdentity))
 	assert.Equal(t, len(Items), withIdentity, "RLS must scope rows to the target identity")
 }
 
@@ -282,7 +279,7 @@ func (e *seedTestEnv) countForUser(t *testing.T, table string, userID uuid.UUID)
 
 	var count int
 	query := fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE user_id = $1", table)
-	require.NoError(t, e.pool.QueryRow(t.Context(), query, userID).Scan(&count))
+	require.NoError(t, e.adminPool.QueryRow(t.Context(), query, userID).Scan(&count))
 	return count
 }
 

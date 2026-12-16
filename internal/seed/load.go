@@ -1,0 +1,249 @@
+package seed
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"gothreads/internal/identity"
+	"gothreads/internal/service"
+	"gothreads/internal/store"
+	"gothreads/internal/store/db"
+	"gothreads/internal/store/s3"
+)
+
+const clearDraftLimit int32 = 1_000_000
+
+type PhotoStore interface {
+	UploadImage(ctx context.Context, userID uuid.UUID, data []byte, key string, contentType string) error
+}
+
+func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uuid.UUID) error {
+	if err := Validate(); err != nil {
+		return fmt.Errorf("failed to validate seed dataset: %w", err)
+	}
+	ctx = identity.SetInContext(ctx, identity.User{UserID: userID, IsAuthenticated: true})
+	queries := db.New(pool)
+	if err := clearUserData(ctx, queries); err != nil {
+		return err
+	}
+	itemIDs, err := insertItems(ctx, insertItemsInput{Queries: queries, Photos: photos, UserID: userID})
+	if err != nil {
+		return err
+	}
+	outfitIDs, err := insertOutfits(ctx, insertOutfitsInput{Queries: queries, UserID: userID, ItemIDs: itemIDs})
+	if err != nil {
+		return err
+	}
+	return logCalendar(ctx, logCalendarInput{
+		WearStore: store.NewWearStore(pool),
+		OutfitIDs: outfitIDs,
+		Today:     dateOnly(time.Now()),
+	})
+}
+
+func clearUserData(ctx context.Context, queries *db.Queries) error {
+	outfits, err := queries.ListOutfits(ctx, db.ListOutfitsParams{})
+	if err != nil {
+		return fmt.Errorf("failed to list outfits: %w", err)
+	}
+	drafts, err := queries.ListDraftOutfits(ctx, clearDraftLimit)
+	if err != nil {
+		return fmt.Errorf("failed to list draft outfits: %w", err)
+	}
+	for _, outfit := range append(outfits, drafts...) {
+		if err := queries.DeleteOutfit(ctx, outfit.ID); err != nil {
+			return fmt.Errorf("failed to delete outfit %s: %w", outfit.ID, err)
+		}
+	}
+
+	for _, archived := range []bool{false, true} {
+		items, err := queries.ListItems(ctx, archived)
+		if err != nil {
+			return fmt.Errorf("failed to list items: %w", err)
+		}
+		for _, item := range items {
+			if err := queries.DeleteItem(ctx, item.Item.ID); err != nil {
+				return fmt.Errorf("failed to delete item %s: %w", item.Item.ID, err)
+			}
+		}
+	}
+	return nil
+}
+
+type insertItemsInput struct {
+	Queries *db.Queries
+	Photos  PhotoStore
+	UserID  uuid.UUID
+}
+
+func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.UUID, error) {
+	itemIDs := make(map[string]uuid.UUID, len(Items))
+	for _, seedItem := range Items {
+		data, err := os.ReadFile(resolveImage(seedItem.Image))
+		if err != nil {
+			return nil, fmt.Errorf("failed to read photo for item %q: %w", seedItem.Key, err)
+		}
+		if len(data) == 0 {
+			return nil, fmt.Errorf("failed to read photo for item %q: empty file", seedItem.Key)
+		}
+		key := s3.GenerateItemKey(input.UserID, "jpg")
+		if err := input.Photos.UploadImage(ctx, input.UserID, data, key, "image/jpeg"); err != nil {
+			return nil, fmt.Errorf("failed to upload photo for item %q: %w", seedItem.Key, err)
+		}
+
+		priceMinor, err := parsePriceMinor(seedItem.Price)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse price for item %q: %w", seedItem.Key, err)
+		}
+		currency := "GBP"
+		imageURL := fmt.Sprintf("/images/%s", key)
+		threshold := int32(seedItem.Threshold)
+		seasons := seedItem.Seasons
+		if seasons == nil {
+			seasons = []string{}
+		}
+
+		item, err := input.Queries.CreateItem(ctx, db.CreateItemParams{
+			UserID:           input.UserID,
+			Name:             seedItem.Name,
+			Category:         seedItem.Category,
+			Brand:            stringPtr(seedItem.Brand),
+			ImageUrl:         &imageURL,
+			PriceMinor:       &priceMinor,
+			Currency:         &currency,
+			Materials:        []byte("[]"),
+			LaundryThreshold: &threshold,
+			Seasons:          seasons,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to create item %q: %w", seedItem.Key, err)
+		}
+		if seedItem.Favourite {
+			if _, err := input.Queries.SetItemFavourite(ctx, db.SetItemFavouriteParams{ID: item.ID, Favourite: true}); err != nil {
+				return nil, fmt.Errorf("failed to favourite item %q: %w", seedItem.Key, err)
+			}
+		}
+		itemIDs[seedItem.Key] = item.ID
+	}
+	return itemIDs, nil
+}
+
+type insertOutfitsInput struct {
+	Queries *db.Queries
+	UserID  uuid.UUID
+	ItemIDs map[string]uuid.UUID
+}
+
+func insertOutfits(ctx context.Context, input insertOutfitsInput) (map[string]uuid.UUID, error) {
+	outfitIDs := make(map[string]uuid.UUID, len(Outfits))
+	for _, seedOutfit := range Outfits {
+		itemIDs := make([]uuid.UUID, 0, len(seedOutfit.ItemKeys))
+		for _, key := range seedOutfit.ItemKeys {
+			itemID, ok := input.ItemIDs[key]
+			if !ok {
+				return nil, fmt.Errorf("failed to create outfit %q: unknown item %q", seedOutfit.Key, key)
+			}
+			itemIDs = append(itemIDs, itemID)
+		}
+		seasons := seedOutfit.Seasons
+		if seasons == nil {
+			seasons = []string{}
+		}
+		tags := seedOutfit.Tags
+		if tags == nil {
+			tags = []string{}
+		}
+		outfit, err := input.Queries.CreateOutfit(ctx, db.CreateOutfitParams{
+			UserID:  input.UserID,
+			Name:    seedOutfit.Name,
+			Seasons: seasons,
+			Tags:    tags,
+			ItemIds: itemIDs,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to create outfit %q: %w", seedOutfit.Key, err)
+		}
+		if seedOutfit.Favourite {
+			if _, err := input.Queries.SetOutfitFavourite(ctx, db.SetOutfitFavouriteParams{ID: outfit.ID, Favourite: true}); err != nil {
+				return nil, fmt.Errorf("failed to favourite outfit %q: %w", seedOutfit.Key, err)
+			}
+		}
+		outfitIDs[seedOutfit.Key] = outfit.ID
+	}
+	return outfitIDs, nil
+}
+
+type logCalendarInput struct {
+	WearStore *store.WearStore
+	OutfitIDs map[string]uuid.UUID
+	Today     time.Time
+}
+
+func logCalendar(ctx context.Context, input logCalendarInput) error {
+	for _, day := range Calendar {
+		outfitID, ok := input.OutfitIDs[day.OutfitKey]
+		if !ok {
+			return fmt.Errorf("failed to plan calendar day %d days ago: unknown outfit %q", day.DaysAgo, day.OutfitKey)
+		}
+		wornOn := input.Today.AddDate(0, 0, -day.DaysAgo)
+		if _, err := input.WearStore.SetOutfitDay(ctx, service.SetOutfitDayParams{
+			Day:      wornOn,
+			OutfitID: outfitID,
+			Status:   service.OutfitDayPlanned,
+		}); err != nil {
+			return fmt.Errorf("failed to plan calendar day %d days ago: %w", day.DaysAgo, err)
+		}
+		if !day.Worn {
+			continue
+		}
+		if _, err := input.WearStore.ConfirmOutfitDay(ctx, wornOn); err != nil {
+			return fmt.Errorf("failed to mark calendar day %d days ago worn: %w", day.DaysAgo, err)
+		}
+	}
+	return nil
+}
+
+func parsePriceMinor(price string) (int64, error) {
+	value, ok := strings.CutPrefix(price, "£")
+	if !ok || value == "" {
+		return 0, fmt.Errorf("invalid price %q", price)
+	}
+	whole, fraction, hasFraction := strings.Cut(value, ".")
+	pounds, err := strconv.ParseInt(whole, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid price %q: %w", price, err)
+	}
+	var pence int64
+	if hasFraction {
+		if len(fraction) == 1 {
+			fraction = fmt.Sprintf("%s0", fraction)
+		}
+		if len(fraction) != 2 {
+			return 0, fmt.Errorf("invalid price %q", price)
+		}
+		pence, err = strconv.ParseInt(fraction, 10, 64)
+		if err != nil {
+			return 0, fmt.Errorf("invalid price %q: %w", price, err)
+		}
+	}
+	return pounds*100 + pence, nil
+}
+
+func stringPtr(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+func dateOnly(t time.Time) time.Time {
+	t = t.UTC()
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}

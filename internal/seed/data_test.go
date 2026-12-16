@@ -13,7 +13,6 @@ func TestUnitSeedData(t *testing.T) {
 	t.Run("dataset shape", func(t *testing.T) {
 		assert.Len(t, Items, 16)
 		assert.Len(t, Outfits, 9)
-		assert.Len(t, Wears, 63)
 		assert.Len(t, Calendar, 25)
 
 		itemKeys := make([]string, 0, len(Items))
@@ -92,14 +91,6 @@ func TestUnitSeedData(t *testing.T) {
 			wantErr: "empty tag",
 		},
 		{
-			name: "negative wear days",
-			mutate: func() {
-				Wears = slices.Clone(Wears)
-				Wears[0].DaysAgo = -1
-			},
-			wantErr: "negative days ago",
-		},
-		{
 			name: "negative calendar days",
 			mutate: func() {
 				Calendar = slices.Clone(Calendar)
@@ -136,10 +127,9 @@ func TestUnitSeedData(t *testing.T) {
 func snapshotDataset() func() {
 	items := slices.Clone(Items)
 	outfits := slices.Clone(Outfits)
-	wears := slices.Clone(Wears)
 	calendar := slices.Clone(Calendar)
 	return func() {
-		Items, Outfits, Wears, Calendar = items, outfits, wears, calendar
+		Items, Outfits, Calendar = items, outfits, calendar
 	}
 }
 

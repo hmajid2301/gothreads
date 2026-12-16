@@ -14,18 +14,15 @@ const (
 )
 
 type ItemSeed struct {
-	Key            string
-	Name           string
-	Category       string
-	Brand          string
-	Price          string
-	Image          string
-	WearsSinceWash int
-	Threshold      int
-	Seasons        []string
-	Favourite      bool
-	WearCount      int
-	LastDaysAgo    int
+	Key       string
+	Name      string
+	Category  string
+	Brand     string
+	Price     string
+	Image     string
+	Threshold int
+	Seasons   []string
+	Favourite bool
 }
 
 type OutfitSeed struct {
@@ -39,11 +36,6 @@ type OutfitSeed struct {
 	LastDaysAgo int
 }
 
-type WearSeed struct {
-	ItemKey string
-	DaysAgo int
-}
-
 type CalendarDaySeed struct {
 	OutfitKey string
 	DaysAgo   int
@@ -51,22 +43,22 @@ type CalendarDaySeed struct {
 }
 
 var Items = []ItemSeed{
-	{Key: "bomber", Name: "Rust Bomber Jacket", Category: "Outerwear", Brand: "Arket", Price: "£120", Image: "images/bomber.jpg", WearsSinceWash: 4, Threshold: defaultThreshold, Seasons: []string{"spring", "autumn"}, Favourite: true, WearCount: 4, LastDaysAgo: 0},
-	{Key: "leather", Name: "Black Leather Jacket", Category: "Outerwear", Brand: "AllSaints", Price: "£349", Image: "images/leather.jpg", WearsSinceWash: 2, Threshold: defaultThreshold, WearCount: 2, LastDaysAgo: 3},
-	{Key: "suit", Name: "Navy Check Suit", Category: "Outerwear", Brand: "Suitsupply", Price: "£499", Image: "images/suit.jpg", WearsSinceWash: 5, Threshold: defaultThreshold, WearCount: 5, LastDaysAgo: 1},
-	{Key: "poncho", Name: "Cream Knit Poncho", Category: "Outerwear", Brand: "& Other Stories", Price: "£89", Image: "images/poncho.jpg", WearsSinceWash: 2, Threshold: defaultThreshold, WearCount: 2, LastDaysAgo: 5},
-	{Key: "white-tee", Name: "White Crew Tee", Category: "Tops", Brand: "Uniqlo", Price: "£14.90", Image: "images/white-tee.jpg", WearsSinceWash: 4, Threshold: defaultThreshold, WearCount: 4, LastDaysAgo: 0},
-	{Key: "grey-tee", Name: "Grey Everyday Tee", Category: "Tops", Brand: "COS", Price: "£25", Image: "images/grey-tee.jpg", WearsSinceWash: 4, Threshold: defaultThreshold, WearCount: 4, LastDaysAgo: 3},
-	{Key: "cat-tee", Name: "Graphic Cat Tee", Category: "Tops", Brand: "Kapital", Price: "£65", Image: "images/cat-tee.jpg", WearsSinceWash: 2, Threshold: defaultThreshold, Seasons: []string{"summer"}, WearCount: 2, LastDaysAgo: 40},
-	{Key: "chambray", Name: "Chambray Shirt", Category: "Tops", Brand: "J.Crew", Price: "£59", Image: "images/chambray.jpg", WearsSinceWash: 7, Threshold: defaultThreshold, WearCount: 7, LastDaysAgo: 1},
-	{Key: "dark-jeans", Name: "Dark Straight Jeans", Category: "Bottoms", Brand: "Levi's", Price: "£90", Image: "images/dark-jeans.jpg", WearsSinceWash: 8, Threshold: defaultThreshold, WearCount: 8, LastDaysAgo: 0},
-	{Key: "levis", Name: "Levi's 501 Stack", Category: "Bottoms", Brand: "Levi's", Price: "£100", Image: "images/levis.jpg", WearsSinceWash: 4, Threshold: defaultThreshold, WearCount: 4, LastDaysAgo: 3},
-	{Key: "tan-sneakers", Name: "Tan Leather Sneakers", Category: "Shoes", Brand: "Nike", Price: "£110", Image: "images/tan-sneakers.jpg", WearsSinceWash: 6, Threshold: defaultThreshold, WearCount: 6, LastDaysAgo: 0},
-	{Key: "court", Name: "White Court Sneakers", Category: "Shoes", Brand: "Puma", Price: "£75", Image: "images/court.jpg", WearsSinceWash: 4, Threshold: defaultThreshold, WearCount: 4, LastDaysAgo: 3},
-	{Key: "runners", Name: "Grey Runners", Category: "Shoes", Brand: "Nike", Price: "£95", Image: "images/runners.jpg", WearsSinceWash: 2, Threshold: defaultThreshold, WearCount: 2, LastDaysAgo: 5},
-	{Key: "boots", Name: "Brown Work Boots", Category: "Shoes", Brand: "Red Wing", Price: "£320", Image: "images/boots.jpg", WearsSinceWash: 5, Threshold: defaultThreshold, WearCount: 5, LastDaysAgo: 1},
-	{Key: "red-bag", Name: "Red Top-Handle Bag", Category: "Accessories", Brand: "Strathberry", Price: "£450", Image: "images/red-bag.jpg", WearsSinceWash: 2, Threshold: defaultThreshold, WearCount: 2, LastDaysAgo: 8},
-	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", WearsSinceWash: 2, Threshold: defaultThreshold, Seasons: []string{"summer"}, WearCount: 2, LastDaysAgo: 40},
+	{Key: "bomber", Name: "Rust Bomber Jacket", Category: "Outerwear", Brand: "Arket", Price: "£120", Image: "images/bomber.jpg", Threshold: defaultThreshold, Seasons: []string{"spring", "autumn"}, Favourite: true},
+	{Key: "leather", Name: "Black Leather Jacket", Category: "Outerwear", Brand: "AllSaints", Price: "£349", Image: "images/leather.jpg", Threshold: 11},
+	{Key: "suit", Name: "Navy Check Suit", Category: "Outerwear", Brand: "Suitsupply", Price: "£499", Image: "images/suit.jpg", Threshold: 4},
+	{Key: "poncho", Name: "Cream Knit Poncho", Category: "Outerwear", Brand: "& Other Stories", Price: "£89", Image: "images/poncho.jpg", Threshold: defaultThreshold},
+	{Key: "white-tee", Name: "White Crew Tee", Category: "Tops", Brand: "Uniqlo", Price: "£14.90", Image: "images/white-tee.jpg", Threshold: 6},
+	{Key: "grey-tee", Name: "Grey Everyday Tee", Category: "Tops", Brand: "COS", Price: "£25", Image: "images/grey-tee.jpg", Threshold: defaultThreshold},
+	{Key: "cat-tee", Name: "Graphic Cat Tee", Category: "Tops", Brand: "Kapital", Price: "£65", Image: "images/cat-tee.jpg", Threshold: defaultThreshold, Seasons: []string{"summer"}},
+	{Key: "chambray", Name: "Chambray Shirt", Category: "Tops", Brand: "J.Crew", Price: "£59", Image: "images/chambray.jpg", Threshold: defaultThreshold},
+	{Key: "dark-jeans", Name: "Dark Straight Jeans", Category: "Bottoms", Brand: "Levi's", Price: "£90", Image: "images/dark-jeans.jpg", Threshold: defaultThreshold},
+	{Key: "levis", Name: "Levi's 501 Stack", Category: "Bottoms", Brand: "Levi's", Price: "£100", Image: "images/levis.jpg", Threshold: 9},
+	{Key: "tan-sneakers", Name: "Tan Leather Sneakers", Category: "Shoes", Brand: "Nike", Price: "£110", Image: "images/tan-sneakers.jpg", Threshold: defaultThreshold},
+	{Key: "court", Name: "White Court Sneakers", Category: "Shoes", Brand: "Puma", Price: "£75", Image: "images/court.jpg", Threshold: defaultThreshold},
+	{Key: "runners", Name: "Grey Runners", Category: "Shoes", Brand: "Nike", Price: "£95", Image: "images/runners.jpg", Threshold: defaultThreshold},
+	{Key: "boots", Name: "Brown Work Boots", Category: "Shoes", Brand: "Red Wing", Price: "£320", Image: "images/boots.jpg", Threshold: defaultThreshold},
+	{Key: "red-bag", Name: "Red Top-Handle Bag", Category: "Accessories", Brand: "Strathberry", Price: "£450", Image: "images/red-bag.jpg", Threshold: defaultThreshold},
+	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", Threshold: defaultThreshold, Seasons: []string{"summer"}},
 }
 
 var Outfits = []OutfitSeed{
@@ -81,19 +73,7 @@ var Outfits = []OutfitSeed{
 	{Key: "airport", Name: "Airport Comfy", ItemKeys: []string{"poncho", "white-tee", "levis", "runners"}, Tags: []string{"travel"}, WearCount: 1, LastDaysAgo: 63},
 }
 
-var Wears = buildWears(Items)
-
 var Calendar = buildCalendar(Outfits)
-
-func buildWears(items []ItemSeed) []WearSeed {
-	wears := make([]WearSeed, 0, 63)
-	for _, item := range items {
-		for i := range item.WearCount {
-			wears = append(wears, WearSeed{ItemKey: item.Key, DaysAgo: item.LastDaysAgo + i*wearSpacingInDays})
-		}
-	}
-	return wears
-}
 
 func buildCalendar(outfits []OutfitSeed) []CalendarDaySeed {
 	used := make(map[int]bool, len(outfits))
@@ -163,15 +143,6 @@ func Validate() error {
 			if season == "" {
 				return fmt.Errorf("outfit %q has an empty season", outfit.Key)
 			}
-		}
-	}
-
-	for _, wear := range Wears {
-		if !itemKeys[wear.ItemKey] {
-			return fmt.Errorf("wear references unknown item %q", wear.ItemKey)
-		}
-		if wear.DaysAgo < 0 {
-			return fmt.Errorf("wear for item %q has negative days ago %d", wear.ItemKey, wear.DaysAgo)
 		}
 	}
 

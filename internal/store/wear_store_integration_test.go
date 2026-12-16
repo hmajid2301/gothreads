@@ -338,6 +338,36 @@ func TestIntegrationWearStore_ListItemWearEvents(t *testing.T) {
 	assert.Empty(t, events)
 }
 
+func TestIntegrationWearStore_ListItemWearEvents_OutfitName(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	outfits := db.New(env.pool)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+	work := createOutfitWith(t, ctx, outfits, userID, "Work", item.ID)
+	calendarDay := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	manualDay := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+
+	_, err := env.wear.SetOutfitDay(ctx, worn(calendarDay, work.ID))
+	require.NoError(t, err)
+	_, err = env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: item.ID, WornOn: manualDay, Source: service.WearSourceManual})
+	require.NoError(t, err)
+
+	events, err := env.wear.ListItemWearEvents(ctx, item.ID)
+	require.NoError(t, err)
+	require.Len(t, events, 2)
+
+	assert.True(t, calendarDay.Equal(events[0].WornOn))
+	assert.Equal(t, service.WearSourceCalendar, events[0].Source)
+	assert.Equal(t, "Work", events[0].OutfitName)
+
+	assert.True(t, manualDay.Equal(events[1].WornOn))
+	assert.Equal(t, service.WearSourceManual, events[1].Source)
+	assert.Empty(t, events[1].OutfitName)
+}
+
 func TestIntegrationWearStore_DeleteWearEvent(t *testing.T) {
 	t.Parallel()
 

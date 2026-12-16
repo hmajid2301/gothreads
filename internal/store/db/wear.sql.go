@@ -215,21 +215,34 @@ func (q *Queries) DeleteWearEvent(ctx context.Context, arg DeleteWearEventParams
 }
 
 const listItemWearEvents = `-- name: ListItemWearEvents :many
-SELECT id, user_id, item_id, worn_on, source, notes, created_at
-FROM wear_history
-WHERE item_id = $1::uuid
-ORDER BY worn_on DESC, created_at DESC
+SELECT wh.id, wh.user_id, wh.item_id, wh.worn_on, wh.source, wh.notes, wh.created_at, o.name AS outfit_name
+FROM wear_history wh
+LEFT JOIN outfit_days d ON d.user_id = wh.user_id AND d.worn_on = wh.worn_on AND wh.source = 'calendar'
+LEFT JOIN outfits o ON o.id = d.outfit_id
+WHERE wh.item_id = $1::uuid
+ORDER BY wh.worn_on DESC, wh.created_at DESC
 `
 
-func (q *Queries) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]WearHistory, error) {
+type ListItemWearEventsRow struct {
+	ID         uuid.UUID          `json:"id"`
+	UserID     uuid.UUID          `json:"user_id"`
+	ItemID     uuid.UUID          `json:"item_id"`
+	WornOn     pgtype.Date        `json:"worn_on"`
+	Source     string             `json:"source"`
+	Notes      *string            `json:"notes"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	OutfitName *string            `json:"outfit_name"`
+}
+
+func (q *Queries) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]ListItemWearEventsRow, error) {
 	rows, err := q.db.Query(ctx, listItemWearEvents, itemID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []WearHistory
+	var items []ListItemWearEventsRow
 	for rows.Next() {
-		var i WearHistory
+		var i ListItemWearEventsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,
@@ -238,6 +251,7 @@ func (q *Queries) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]W
 			&i.Source,
 			&i.Notes,
 			&i.CreatedAt,
+			&i.OutfitName,
 		); err != nil {
 			return nil, err
 		}

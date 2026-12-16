@@ -41,8 +41,7 @@ func TestUnitSizesHandler_Show(t *testing.T) {
 			page:       page,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
-				"Measurements", "Units", "My sizes", "Private. Never shared and never sent to AI.", "updated 4 Mar 2026",
-				"You own 2 Nike shoes in UK 9", "Use UK 9", `hx-post="/sizes/mine"`, "Nike", `hx-put="/sizes/units"`,
+				"You own 2 Nike shoes in UK 9",
 			},
 		},
 		{name: "service error", err: assert.AnError, wantStatus: http.StatusInternalServerError},

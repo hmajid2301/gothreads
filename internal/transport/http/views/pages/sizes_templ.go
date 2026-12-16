@@ -77,7 +77,7 @@ func Sizes(page service.SizesPage) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			for _, u := range []service.Units{service.UnitsMetric, service.UnitsImperial} {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<label class=\"text-ink border-border bg-card has-checked:bg-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold\"><input type=\"radio\" name=\"units\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<label class=\"text-ink border-border bg-card has-checked:bg-primary has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold has-focus-visible:ring-3\"><input type=\"radio\" name=\"units\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

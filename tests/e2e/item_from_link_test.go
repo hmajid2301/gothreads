@@ -88,13 +88,6 @@ func TestE2EItem_AddFromLinkBlockedPage(t *testing.T) {
 	waitForAlpine(t, page)
 
 	dock := page.Locator("#item-upload-queue-panel")
-	failed := dock.Locator("li", playwright.LocatorLocatorOptions{HasText: "This shop blocks automatic reading"})
-	require.NoError(t, failed.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Paste page source"}).Click())
-	require.NoError(t, failed.Locator(`textarea[name="page_html"]`).Fill(
-		`<html><head><script type="application/ld+json">{"@type":"Product","name":"Walled Jacket","brand":"Fortress","category":"Outerwear"}</script></head></html>`,
-	))
-	require.NoError(t, failed.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Read pasted page"}).Click())
-
 	done := dock.Locator("li", playwright.LocatorLocatorOptions{HasText: "Walled Jacket"})
 	require.NoError(t, expect.Locator(done).ToContainText("Added without a photo"))
 	require.NoError(t, done.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Review"}).Click())

@@ -3,117 +3,175 @@ package pages
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ ItemDetail(item service.Item) {
+type itemStatsView struct {
+	Wear      string
+	PerWear   string
+	UntilWash string
+}
+
+templ ItemDetail(item service.Item, outfits []service.Outfit) {
+	{{ stats := itemStats(item) }}
 	@layouts.Base("Item", "wardrobe") {
-		<div class="flex flex-col gap-6">
-			<div class="flex items-center gap-4">
-				<a href="/wardrobe" aria-label="Back to wardrobe" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+		<div class="flex flex-col gap-5">
+			<div class="flex items-center gap-3">
+				<a href="/wardrobe" aria-label="Back to wardrobe" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">
 					←
 				</a>
-				<h1 class="text-text text-2xl font-bold">Item Details</h1>
+				<span class="text-muted text-sm">{ fmt.Sprintf("Wardrobe / %s", orDash(item.Category)) }</span>
+				<span class="ml-auto flex shrink-0 gap-2">
+					@components.FavouriteButton("item-favourite", fmt.Sprintf("/items/%s/favourite", item.ID), item.Favourite)
+					@itemMoreMenu(item)
+				</span>
 			</div>
-			<div class="grid gap-8 md:grid-cols-2">
+			<div class="grid gap-6 md:grid-cols-2">
 				@ItemGallery(item, true)
 				<div class="flex flex-col gap-5">
 					<div>
 						<div class="flex flex-wrap items-center gap-3">
-							<h2 class="text-text text-3xl font-bold">{ item.Name }</h2>
+							<h1 class="text-text text-2xl font-bold break-words md:text-3xl">{ item.Name }</h1>
 							if item.IsDraft {
 								@components.DraftBadge()
 							}
 							if item.Archived {
 								@components.Chip("Archived")
 							}
-							@components.FavouriteButton("item-favourite", "/items/"+item.ID.String()+"/favourite", item.Favourite)
 						</div>
-						if len(item.Seasons) > 0 {
-							<div class="mt-2">
-								@components.SeasonChips(item.Seasons)
-							</div>
-						}
-						if item.Brand != "" {
-							<p class="text-muted mt-1">{ item.Brand }</p>
-						}
-						if item.Price != nil || item.SourceURL != "" {
-							<p class="text-text mt-2 flex flex-wrap items-center gap-3 text-sm">
-								if item.Price != nil {
-									<span class="font-semibold">{ item.Price.Decimal() } { item.Price.Currency }</span>
-								}
-								if item.SourceURL != "" {
-									<a href={ templ.URL(item.SourceURL) } target="_blank" rel="noopener noreferrer" class="text-text underline">View in shop ↗</a>
-								}
-							</p>
+						if line := itemFactLine(item); line != "" {
+							<p class="text-muted mt-1 text-sm">{ line }</p>
 						}
 					</div>
-					if item.Description != "" {
-						<p class="text-text text-sm">{ item.Description }</p>
-					}
-					<div class="grid grid-cols-2 gap-3">
-						<div class="border-border bg-secondary text-ink rounded-2xl border-3 p-4">
-							<p class="text-xs font-semibold tracking-wider uppercase">Category</p>
-							<p class="mt-1 text-lg font-bold">
-								if item.Category == "" {
-									—
-								} else {
-									{ item.Category }
-								}
-							</p>
+					<div class="border-border bg-card divide-border-soft grid grid-cols-3 divide-x rounded-2xl border-2 text-center">
+						<div class="p-3">
+							<p class="text-text text-xl font-bold">{ stats.Wear }</p>
+							<p class="text-muted text-xs">worn</p>
 						</div>
-						<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
-							<p class="text-muted text-xs font-semibold tracking-wider uppercase">Color</p>
-							<p class="mt-1 text-lg font-bold">{ orDash(item.Color) }</p>
+						<div class="p-3">
+							<p class="text-text text-xl font-bold">{ stats.PerWear }</p>
+							<p class="text-muted text-xs">per wear</p>
 						</div>
-						<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
-							<p class="text-muted text-xs font-semibold tracking-wider uppercase">Worn</p>
-							<div class="mt-1 text-lg font-bold">
-								@WearCount(item.WearCount, item.Price, false)
-							</div>
-							<div class="mt-2">
-								@LaundryStatus(item.ID.String(), item.Laundry, false)
-							</div>
+						<div class="p-3">
+							<p class="text-text text-xl font-bold">{ stats.UntilWash }</p>
+							<p class="text-muted text-xs">until wash</p>
 						</div>
-						<div class="border-border bg-highlight text-ink rounded-2xl border-3 p-4">
-							<p class="text-xs font-semibold tracking-wider uppercase">Size</p>
-							<p class="mt-1 text-lg font-bold">{ orDash(item.Size.Label()) }</p>
-							if item.Size.Fit != "" {
-								<p class="mt-1 text-sm font-semibold">{ item.Size.Fit.Label() }</p>
-							}
-							if item.Size.FitNote != "" {
-								<p class="mt-1 text-sm">{ item.Size.FitNote }</p>
-							}
-						</div>
-						@itemExtraFacts(item, true)
 					</div>
-					<div class="flex flex-wrap gap-3">
+					<div class="flex flex-wrap gap-2">
 						<button
 							type="button"
 							x-data
 							:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
-							hx-post={ "/items/" + item.ID.String() + "/wear" }
+							hx-post={ fmt.Sprintf("/items/%s/wear", item.ID) }
 							hx-swap="none"
 							class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
 						>
-							Wear It Today
+							Wear today
 						</button>
-						<a href={ "/items/" + item.ID.String() + "/edit" } class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+						<a
+							href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) }
+							class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+						>
 							Edit
 						</a>
-						@itemMoreMenu(item)
 					</div>
+					@itemOutfits(outfits)
 					<div
-						hx-get={ "/items/" + item.ID.String() + "/wears" }
+						hx-get={ fmt.Sprintf("/items/%s/wears", item.ID) }
 						hx-trigger="load, wear-changed from:body"
 					></div>
+					@itemDetails(item)
 				</div>
 			</div>
 		</div>
 	}
+}
+
+templ itemOutfits(outfits []service.Outfit) {
+	<section aria-label="Outfits with this item" class="flex flex-col gap-2">
+		if len(outfits) > 0 {
+			<div class="flex items-baseline justify-between gap-3">
+				<h2 class="text-text font-bold">{ outfitCountLabel(len(outfits)) }</h2>
+				@newOutfitLink()
+			</div>
+			<div class="grid gap-3 sm:grid-cols-2">
+				for _, outfit := range outfits {
+					<a
+						href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", outfit.ID)) }
+						class="border-border bg-card hover:shadow-card flex items-center gap-3 rounded-2xl border-2 p-2 transition-shadow duration-150"
+					>
+						@components.ItemTiles(outfit.Items, "grid w-16 shrink-0 grid-cols-2 gap-0.5")
+						<div class="min-w-0">
+							<p class="text-text truncate text-sm font-bold">{ outfit.Name }</p>
+							<p class="text-muted text-xs">{ outfitWornLine(outfit) }</p>
+						</div>
+					</a>
+				}
+			</div>
+		} else {
+			<div>
+				@newOutfitLink()
+			</div>
+		}
+	</section>
+}
+
+templ newOutfitLink() {
+	<a href="/outfits/new" class="text-ink text-xs font-semibold underline">+ New outfit with this</a>
+}
+
+templ itemDetails(item service.Item) {
+	<details class="border-border bg-card text-text rounded-2xl border-2 p-3" open?={ true }>
+		<summary class="cursor-pointer text-sm font-bold">Details</summary>
+		<dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
+			<div>
+				<dt class="text-muted text-xs font-semibold tracking-wider uppercase">Size</dt>
+				<dd class="mt-0.5 font-semibold">
+					if item.Size.Label() == "" {
+						<span class="text-muted font-normal">Add size</span>
+					} else {
+						{ item.Size.Label() }
+					}
+				</dd>
+			</div>
+			<div>
+				<dt class="text-muted text-xs font-semibold tracking-wider uppercase">Price</dt>
+				<dd class="mt-0.5 font-semibold">
+					if item.Price == nil {
+						<span class="text-muted font-normal">Add price</span>
+					} else {
+						{ fmt.Sprintf("%s %s", item.Price.Decimal(), item.Price.Currency) }
+					}
+				</dd>
+			</div>
+			<div>
+				<dt class="text-muted text-xs font-semibold tracking-wider uppercase">Materials</dt>
+				<dd class="mt-0.5 font-semibold">
+					if len(item.Materials) == 0 {
+						<span class="text-muted font-normal">Add materials</span>
+					} else {
+						{ service.FormatMaterials(item.Materials) }
+					}
+				</dd>
+			</div>
+			<div>
+				<dt class="text-muted text-xs font-semibold tracking-wider uppercase">Care</dt>
+				<dd class="mt-0.5 text-sm">
+					@ItemCare(item, true)
+				</dd>
+			</div>
+			if item.Description != "" {
+				<div class="col-span-2">
+					<dt class="text-muted text-xs font-semibold tracking-wider uppercase">Description</dt>
+					<dd class="mt-0.5 whitespace-pre-line">{ item.Description }</dd>
+				</div>
+			}
+		</dl>
+	</details>
 }
 
 templ itemMoreMenu(item service.Item) {
@@ -134,91 +192,44 @@ templ itemMoreMenu(item service.Item) {
 			aria-label="More actions"
 			class="border-border bg-card shadow-card absolute right-0 bottom-full z-30 mb-2 flex w-44 flex-col overflow-hidden rounded-2xl border-3 py-1 md:top-full md:bottom-auto md:mt-2 md:mb-0"
 		>
-			<button type="button" role="menuitem" hx-post={ "/items/" + item.ID.String() + "/clone" } hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Clone</button>
+			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/clone", item.ID) } hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Clone</button>
 			if item.Archived {
-				<button type="button" role="menuitem" hx-post={ "/items/" + item.ID.String() + "/unarchive" } hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Unarchive</button>
+				<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/unarchive", item.ID) } hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Unarchive</button>
 			} else {
-				<button type="button" role="menuitem" hx-post={ "/items/" + item.ID.String() + "/archive" } hx-confirm="Archive this item? It will be hidden from your wardrobe, outfit builder, suggestions and share links." hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Archive</button>
+				<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/archive", item.ID) } hx-confirm="Archive this item? It will be hidden from your wardrobe, outfit builder, suggestions and share links." hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Archive</button>
 			}
-			<button type="button" role="menuitem" hx-delete={ "/items/" + item.ID.String() } hx-confirm="Delete this item?" @click="open = false" class="text-error hover:bg-surface border-border-soft cursor-pointer border-t-2 px-4 py-2.5 text-left text-sm font-semibold">Delete</button>
+			<button type="button" role="menuitem" hx-delete={ fmt.Sprintf("/items/%s", item.ID) } hx-confirm="Delete this item?" @click="open = false" class="text-error hover:bg-surface border-border-soft cursor-pointer border-t-2 px-4 py-2.5 text-left text-sm font-semibold">Delete</button>
 		</div>
 	</div>
 }
 
-templ WearHistory(itemID string, events []service.WearEvent) {
-	<section aria-label="Wear history" class="border-border bg-card text-text rounded-2xl border-3 p-4">
-		<h2 class="text-muted text-xs font-semibold tracking-wider uppercase">Wear history</h2>
+templ WearHistory(events []service.WearEvent) {
+	{{ grid := wearGrid(events, time.Now()) }}
+	<section aria-label="Wear history" class="flex flex-col gap-2">
+		<h2 class="text-text font-bold">Wear history</h2>
+		<div class="flex gap-1" aria-hidden="true">
+			for _, column := range grid {
+				<div class="flex flex-col gap-1">
+					for _, filled := range column {
+						<span class={ "h-3 w-3 rounded-sm", templ.KV("bg-primary ring-1 ring-ink", filled), templ.KV("bg-border-soft", !filled) }></span>
+					}
+				</div>
+			}
+		</div>
 		if len(events) == 0 {
-			<p class="text-muted mt-2 text-sm">Not worn yet</p>
+			<p class="text-muted text-xs">Not worn yet</p>
 		} else {
-			<ul class="divide-border mt-2 divide-y">
-				for _, e := range events {
-					<li class="flex items-center justify-between gap-3 py-2 text-sm">
-						<span class="font-semibold">{ e.WornOn.Format("2 Jan 2006") }</span>
-						<span class="text-muted">{ wearSourceLabel(e.Source) }</span>
-						<button
-							type="button"
-							hx-delete={ "/items/" + itemID + "/wears/" + e.ID.String() }
-							hx-confirm="Remove this wear?"
-							hx-swap="none"
-							aria-label={ "Remove wear on " + e.WornOn.Format("2 Jan 2006") }
-							class="text-muted hover:text-error ml-auto cursor-pointer text-xs font-semibold"
-						>
-							Remove
-						</button>
-					</li>
-				}
-			</ul>
+			<p class="text-muted text-xs">{ wearCaption(events) }</p>
 		}
 	</section>
-}
-
-func wearSourceLabel(s service.WearSource) string {
-	if s == service.WearSourceCalendar {
-		return "Calendar"
-	}
-	return "Manual"
-}
-
-templ itemExtraFacts(item service.Item, owner bool) {
-	if item.AccessoryType != "" {
-		<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
-			<p class="text-muted text-xs font-semibold tracking-wider uppercase">Accessory</p>
-			<p class="mt-1 text-lg font-bold">{ item.AccessoryType }</p>
-		</div>
-	}
-	if len(item.Materials) > 0 {
-		<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
-			<p class="text-muted text-xs font-semibold tracking-wider uppercase">Material</p>
-			<ul class="mt-1 flex flex-col gap-0.5">
-				for _, m := range item.Materials {
-					<li class="text-lg font-bold">{ m.String() }</li>
-				}
-			</ul>
-		</div>
-	}
-	if service.IsOutdoorLayer(item) {
-		<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
-			<p class="text-muted text-xs font-semibold tracking-wider uppercase">Layer</p>
-			<p class="mt-1 text-lg font-bold">Outdoor layer</p>
-		</div>
-	}
-	if item.AcquiredOn != nil {
-		<div class="border-border bg-card text-text rounded-2xl border-3 p-4">
-			<p class="text-muted text-xs font-semibold tracking-wider uppercase">Acquired</p>
-			<p class="mt-1 text-lg font-bold">{ item.AcquiredOn.Format("Jan 2006") }</p>
-		</div>
-	}
-	@ItemCare(item, owner)
 }
 
 templ ItemCare(item service.Item, editable bool) {
 	{{ hints := service.CareHints(item.Materials) }}
 	if editable || item.WashingDetails != "" || len(hints) > 0 || item.CareAI != "" {
-		<section id="item-care" aria-label="Care" class="border-border bg-card text-text col-span-2 flex flex-col gap-3 rounded-2xl border-3 p-4">
-			<p class="text-muted text-xs font-semibold tracking-wider uppercase">Care</p>
+		<div id="item-care" aria-label="Care" class="flex flex-col gap-2">
 			if item.WashingDetails != "" {
-				<p class="text-sm whitespace-pre-line">{ item.WashingDetails }</p>
+				<p class="whitespace-pre-line">{ item.WashingDetails }</p>
 			}
 			for _, hint := range hints {
 				<div>
@@ -244,24 +255,22 @@ templ ItemCare(item service.Item, editable bool) {
 				</div>
 			}
 			if editable {
-				<div>
-					<button
-						type="button"
-						hx-post={ fmt.Sprintf("/items/%s/care", item.ID) }
-						hx-target="#item-care"
-						hx-swap="outerHTML"
-						hx-disabled-elt="this"
-						class="border-border rounded-btn bg-card text-text cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm disabled:cursor-wait disabled:opacity-50"
-					>
-						if item.CareAI == "" {
-							Ask AI for care tips
-						} else {
-							Refresh AI tips
-						}
-					</button>
-				</div>
+				<button
+					type="button"
+					hx-post={ fmt.Sprintf("/items/%s/care", item.ID) }
+					hx-target="#item-care"
+					hx-swap="outerHTML"
+					hx-disabled-elt="this"
+					class="text-ink cursor-pointer text-xs font-semibold underline disabled:cursor-wait disabled:opacity-50"
+				>
+					if item.CareAI == "" {
+						✨ Get care tips
+					} else {
+						Refresh AI tips
+					}
+				</button>
 			}
-		</section>
+		</div>
 	}
 }
 
@@ -270,6 +279,97 @@ func orDash(s string) string {
 		return "—"
 	}
 	return s
+}
+
+func itemFactLine(item service.Item) string {
+	parts := make([]string, 0, 4)
+	if item.Brand != "" {
+		parts = append(parts, item.Brand)
+	}
+	if item.Color != "" {
+		parts = append(parts, item.Color)
+	}
+	if item.Category != "" {
+		parts = append(parts, item.Category)
+	}
+	if len(item.Seasons) > 0 {
+		seasons := make([]string, 0, len(item.Seasons))
+		for _, season := range item.Seasons {
+			if label := service.SeasonLabel(season); label != "" {
+				seasons = append(seasons, label)
+			}
+		}
+		if len(seasons) > 0 {
+			parts = append(parts, strings.Join(seasons, ", "))
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+func itemStats(item service.Item) itemStatsView {
+	perWear := "—"
+	if item.Price != nil && item.WearCount > 0 {
+		cpw := item.Price.PerWear(item.WearCount)
+		perWear = fmt.Sprintf("%s %s", cpw.Decimal(), cpw.Currency)
+	}
+	untilWash := "—"
+	if item.Laundry.Threshold != service.NeverWashThreshold {
+		left := max(item.Laundry.Threshold-item.Laundry.WearsSinceWash, 0)
+		untilWash = fmt.Sprintf("%d left", left)
+	}
+	return itemStatsView{
+		Wear:      fmt.Sprintf("%d×", item.WearCount),
+		PerWear:   perWear,
+		UntilWash: untilWash,
+	}
+}
+
+func outfitCountLabel(n int) string {
+	if n == 1 {
+		return "In 1 outfit"
+	}
+	return fmt.Sprintf("In %d outfits", n)
+}
+
+func outfitWornLine(outfit service.Outfit) string {
+	last := "never"
+	if !outfit.LastWorn.IsZero() {
+		last = outfit.LastWorn.Format("2 Jan 2006")
+	}
+	return fmt.Sprintf("Worn %d× · %s", outfit.WornCount, last)
+}
+
+func wearGrid(events []service.WearEvent, now time.Time) [12][7]bool {
+	var grid [12][7]bool
+	worn := make(map[string]bool, len(events))
+	for _, event := range events {
+		worn[event.WornOn.Format(time.DateOnly)] = true
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	weekday := (int(today.Weekday()) + 6) % 7
+	weekStart := today.AddDate(0, 0, -weekday)
+	oldest := weekStart.AddDate(0, 0, -11*7)
+	for week := range 12 {
+		for day := range 7 {
+			date := oldest.AddDate(0, 0, week*7+day)
+			grid[week][day] = worn[date.Format(time.DateOnly)]
+		}
+	}
+	return grid
+}
+
+func wearCaption(events []service.WearEvent) string {
+	latest := events[0]
+	for _, event := range events[1:] {
+		if event.WornOn.After(latest.WornOn) {
+			latest = event
+		}
+	}
+	caption := fmt.Sprintf("Last 12 weeks · last worn %s", latest.WornOn.Format("2 Jan 2006"))
+	if latest.OutfitName != "" {
+		caption = fmt.Sprintf("%s with %s", caption, latest.OutfitName)
+	}
+	return caption
 }
 
 templ WearCount(count int, price *service.Money, oob bool) {
@@ -310,7 +410,7 @@ templ LaundryStatus(itemID string, laundry service.Laundry, oob bool) {
 		if laundry.Threshold > service.NeverWashThreshold && laundry.WearsSinceWash > 0 {
 			<button
 				type="button"
-				hx-post={ "/items/" + itemID + "/wash" }
+				hx-post={ fmt.Sprintf("/items/%s/wash", itemID) }
 				hx-swap="none"
 				class="rounded-btn border-border bg-secondary text-ink hover:shadow-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold shadow-sm transition-all duration-150 ease-out"
 			>

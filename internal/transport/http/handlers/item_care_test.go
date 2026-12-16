@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -35,13 +36,13 @@ func TestUnitItemHandler_CareRendering(t *testing.T) {
 			wantInBody: []string{
 				`id="item-care"`, "Spot clean only", "General care for suede", "General care for leather", "Brush clean when dry",
 				"Care tips for this item", "<li>Brush when dry</li>", "<li>Use a protector spray</li>", "Refresh AI tips",
-				`hx-post="/items/` + itemID.String() + `/care"`,
+				fmt.Sprintf(`hx-post="/items/%s/care"`, itemID),
 			},
 		},
 		{
 			name:       "no care info still offers ai",
 			item:       service.Item{ID: itemID, Name: "Tee", Category: "Tops", Materials: []service.Material{{Name: "Bamboo"}}},
-			wantInBody: []string{`id="item-care"`, "Ask AI for care tips"},
+			wantInBody: []string{`id="item-care"`, "Get care tips", fmt.Sprintf(`hx-post="/items/%s/care"`, itemID)},
 			notInBody:  []string{"General care for", "Care tips for this item"},
 		},
 	}

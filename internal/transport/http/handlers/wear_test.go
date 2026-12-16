@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -116,33 +117,35 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 
 	itemID := uuid.Must(uuid.NewV7())
 	wearID := uuid.Must(uuid.NewV7())
+	wornOn := time.Now()
 
 	tests := []struct {
-		name       string
-		itemID     string
-		setupMock  func(*mocks.MockWearService)
-		wantStatus int
-		wantInBody []string
+		name          string
+		itemID        string
+		setupMock     func(*mocks.MockWearService)
+		wantStatus    int
+		wantInBody    []string
+		wantNotInBody []string
 	}{
 		{
-			name:   "lists events with delete buttons",
+			name:   "lists events as a wear grid with caption",
 			itemID: itemID.String(),
 			setupMock: func(svc *mocks.MockWearService) {
 				svc.EXPECT().ListItemWear(mock.Anything, itemID).Return([]service.WearEvent{
-					{ID: wearID, ItemID: itemID, WornOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Source: service.WearSourceCalendar},
+					{ID: wearID, ItemID: itemID, WornOn: wornOn, Source: service.WearSourceCalendar, OutfitName: "Saturday Market Run"},
 				}, nil)
 			},
-			wantStatus: http.StatusOK,
-			wantInBody: []string{"Wear history", "1 Dec 2026", "Calendar", `hx-delete="/items/` + itemID.String() + `/wears/` + wearID.String() + `"`},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{"Wear history", "Last 12 weeks · last worn " + wornOn.Format("2 Jan 2006") + " with Saturday Market Run", "bg-primary ring-1 ring-ink"},
+			wantNotInBody: []string{"Remove", fmt.Sprintf(`hx-delete="/items/%s/wears/`, itemID), "Calendar"},
 		},
 		{
-			name:   "empty history",
-			itemID: itemID.String(),
-			setupMock: func(svc *mocks.MockWearService) {
-				svc.EXPECT().ListItemWear(mock.Anything, itemID).Return(nil, nil)
-			},
-			wantStatus: http.StatusOK,
-			wantInBody: []string{"Not worn yet"},
+			name:          "empty history",
+			itemID:        itemID.String(),
+			setupMock:     func(svc *mocks.MockWearService) { svc.EXPECT().ListItemWear(mock.Anything, itemID).Return(nil, nil) },
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{"Not worn yet"},
+			wantNotInBody: []string{"bg-primary"},
 		},
 		{
 			name:   "service error",
@@ -166,7 +169,7 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 			}
 			handler := handlers.NewWearHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
 
-			req := authedRequest(t, http.MethodGet, "/items/"+tt.itemID+"/wears", nil, uuid.Must(uuid.NewV7()))
+			req := authedRequest(t, http.MethodGet, fmt.Sprintf("/items/%s/wears", tt.itemID), nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("id", tt.itemID)
 			w := httptest.NewRecorder()
 
@@ -175,6 +178,9 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, w.Code)
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNotInBody {
+				assert.NotContains(t, w.Body.String(), s)
 			}
 		})
 	}

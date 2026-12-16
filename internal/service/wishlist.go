@@ -4,14 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 )
 
 var (
-	ErrInvalidWant          = errors.New("invalid wishlist entry")
-	ErrWantPriceUnavailable = errors.New("wishlist price unavailable")
+	ErrInvalidWant           = errors.New("invalid wishlist entry")
+	ErrWantPriceUnavailable  = errors.New("wishlist price unavailable")
+	ErrWantSizeNeedsCategory = errors.New("wishlist size needs a category")
 )
 
 type WantKind string
@@ -25,6 +27,9 @@ type Want struct {
 	ID          uuid.UUID
 	Kind        WantKind
 	Name, Notes string
+	Brand       string
+	Category    string
+	Size        *Size
 	Links       []WantLink
 }
 
@@ -38,11 +43,19 @@ type WantLink struct {
 type CreateWantInput struct {
 	Kind             WantKind
 	Name, Notes, URL string
+	Brand, Category  string
+	Size             *Size
 }
 
 type UpdateWantInput struct {
 	ID               uuid.UUID
 	Name, Notes, URL string
+	Brand, Category  string
+	Size             *Size
+}
+
+type MySizeLister interface {
+	ListMySizes(context.Context) ([]MySize, error)
 }
 
 type AddWantLinkInput struct {
@@ -74,12 +87,60 @@ type WishlistProductReader interface {
 }
 
 type WishlistService struct {
-	store  WishlistStore
-	reader WishlistProductReader
+	store   WishlistStore
+	reader  WishlistProductReader
+	mySizes MySizeLister
 }
 
-func NewWishlistService(store WishlistStore, reader WishlistProductReader) *WishlistService {
-	return &WishlistService{store: store, reader: reader}
+type NewWishlistServiceInput struct {
+	Store   WishlistStore
+	Reader  WishlistProductReader
+	MySizes MySizeLister
+}
+
+func NewWishlistService(in NewWishlistServiceInput) *WishlistService {
+	return &WishlistService{store: in.Store, reader: in.Reader, mySizes: in.MySizes}
+}
+
+func (s *WishlistService) MySizes(ctx context.Context) ([]MySize, error) {
+	mine, err := s.mySizes.ListMySizes(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list my sizes: %w", err)
+	}
+	return mine, nil
+}
+
+func (s *WishlistService) CreateWant(ctx context.Context, in CreateWantInput) (Want, error) {
+	brand, size, err := normalizeWantDetails(in.Brand, in.Category, in.Size)
+	if err != nil {
+		return Want{}, err
+	}
+	in.Brand, in.Size = brand, size
+	return s.store.CreateWant(ctx, in)
+}
+
+func (s *WishlistService) UpdateWant(ctx context.Context, in UpdateWantInput) error {
+	brand, size, err := normalizeWantDetails(in.Brand, in.Category, in.Size)
+	if err != nil {
+		return err
+	}
+	in.Brand, in.Size = brand, size
+	return s.store.UpdateWant(ctx, in)
+}
+
+func normalizeWantDetails(brand, category string, size *Size) (string, *Size, error) {
+	brand = strings.TrimSpace(brand)
+	if size == nil {
+		return brand, nil, nil
+	}
+	if category == "" {
+		return "", nil, ErrWantSizeNeedsCategory
+	}
+	normalized, err := NormalizeSize(category, *size)
+	if err != nil {
+		return "", nil, err
+	}
+	return brand, &normalized, nil
 }
 
 func (s *WishlistService) CheckPrice(ctx context.Context, key WantLinkKey) error {

@@ -41,6 +41,7 @@ packages:
       SizesStore:
       ProductExtractor:
       WishlistStore:
+      MySizeLister:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:

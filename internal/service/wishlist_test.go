@@ -37,7 +37,38 @@ func TestUnitWishlistCheckPrice(t *testing.T) {
 			if tt.reported != nil {
 				store.EXPECT().SetWantLinkPrice(ctx, service.SetWantLinkPriceInput{Key: key, URL: link.URL, Price: price}).Return(nil).Once()
 			}
-			err := service.NewWishlistService(store, reader).CheckPrice(ctx, key)
+			err := service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: reader}).CheckPrice(ctx, key)
+			require.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestUnitWishlistWantDetails(t *testing.T) {
+	uk9 := &service.Size{System: service.SizeUK, Value: "9"}
+	for _, tt := range []struct {
+		name      string
+		category  string
+		brand     string
+		size      *service.Size
+		wantBrand string
+		wantErr   error
+	}{
+		{name: "size without category", size: uk9, wantErr: service.ErrWantSizeNeedsCategory},
+		{name: "system not allowed", category: "Tops", size: uk9, wantErr: service.ErrSizeSystemNotAllowed},
+		{name: "brand trimmed", category: "Shoes", brand: "  Nike ", size: uk9, wantBrand: "Nike"},
+		{name: "no size", category: "Shoes", brand: "Nike", wantBrand: "Nike"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			store := mocks.NewMockWishlistStore(t)
+			svc := service.NewWishlistService(service.NewWishlistServiceInput{Store: store})
+			if tt.wantErr == nil {
+				store.EXPECT().CreateWant(ctx, service.CreateWantInput{Kind: service.WantStyle, Name: "Boots", Brand: tt.wantBrand, Category: tt.category, Size: tt.size}).Return(service.Want{}, nil).Once()
+				store.EXPECT().UpdateWant(ctx, service.UpdateWantInput{Name: "Boots", Brand: tt.wantBrand, Category: tt.category, Size: tt.size}).Return(nil).Once()
+			}
+			_, err := svc.CreateWant(ctx, service.CreateWantInput{Kind: service.WantStyle, Name: "Boots", Brand: tt.brand, Category: tt.category, Size: tt.size})
+			require.ErrorIs(t, err, tt.wantErr)
+			err = svc.UpdateWant(ctx, service.UpdateWantInput{Name: "Boots", Brand: tt.brand, Category: tt.category, Size: tt.size})
 			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}

@@ -411,12 +411,16 @@ type UserSetting struct {
 }
 
 type Want struct {
-	ID        uuid.UUID          `json:"id"`
-	UserID    uuid.UUID          `json:"user_id"`
-	Kind      string             `json:"kind"`
-	Name      string             `json:"name"`
-	Notes     string             `json:"notes"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ID         uuid.UUID          `json:"id"`
+	UserID     uuid.UUID          `json:"user_id"`
+	Kind       string             `json:"kind"`
+	Name       string             `json:"name"`
+	Notes      string             `json:"notes"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	Brand      *string            `json:"brand"`
+	Category   *string            `json:"category"`
+	SizeSystem *string            `json:"size_system"`
+	SizeValue  *string            `json:"size_value"`
 }
 
 type WantLink struct {

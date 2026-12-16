@@ -133,7 +133,7 @@ func mainLogic() error {
 		Outfits:      store.NewOutfitItemAppender(queries),
 	})
 	wishlistStore := store.NewWishlistStore(pool)
-	wishlistService := service.NewWishlistService(wishlistStore, productPageClient)
+	wishlistService := service.NewWishlistService(service.NewWishlistServiceInput{Store: wishlistStore, Reader: productPageClient, MySizes: store.NewSizesStore(pool)})
 	authService := service.NewAuthService(userStore)
 	shareService := service.NewShareService(shareStore)
 	weatherClient := weather.NewClient(weather.NewClientInput{
@@ -215,7 +215,7 @@ func mainLogic() error {
 			Weather:  weatherService,
 		}),
 		Wishlist: handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
-			Logger: logger, Store: wishlistStore, Prices: wishlistService, Validate: httptransport.NewRequestValidator(),
+			Logger: logger, Store: wishlistStore, Wishlist: wishlistService, Validate: httptransport.NewRequestValidator(),
 		}),
 		Sizes: handlers.NewSizesHandler(handlers.NewSizesHandlerInput{
 			Logger:   logger,

@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
@@ -18,6 +19,51 @@ import (
 	"gothreads/internal/transport/http/handlers"
 	handlermocks "gothreads/internal/transport/http/handlers/mocks"
 )
+
+func TestUnitWishlistHandlerSizes(t *testing.T) {
+	for _, tt := range []struct {
+		name, contentType, body string
+		wantStatus              int
+		wantBody                string
+		wantCreate              *service.CreateWantInput
+	}{
+		{
+			name: "json create", contentType: "application/json", wantStatus: http.StatusOK,
+			body:       `{"kind":"style","name":"Boots","brand":" Nike ","category":"Shoes","size_system":"uk","size_value":"9"}`,
+			wantCreate: &service.CreateWantInput{Kind: service.WantStyle, Name: "Boots", Brand: "Nike", Category: "Shoes", Size: &service.Size{System: service.SizeUK, Value: "9"}},
+		},
+		{
+			name: "form create", contentType: "application/x-www-form-urlencoded", wantStatus: http.StatusOK,
+			body:       "kind=style&name=Boots&brand=Nike&category=Shoes&size_system=uk&size_value=9",
+			wantCreate: &service.CreateWantInput{Kind: service.WantStyle, Name: "Boots", Brand: "Nike", Category: "Shoes", Size: &service.Size{System: service.SizeUK, Value: "9"}},
+		},
+		{
+			name: "stale category", contentType: "application/json", wantStatus: http.StatusBadRequest,
+			body:     `{"kind":"style","name":"Boots","category":"Tops","size_system":"uk","size_value":"9"}`,
+			wantBody: "Size system UK isn&#39;t used for Tops",
+		},
+		{
+			name: "size without category", contentType: "application/json", wantStatus: http.StatusBadRequest,
+			body:     `{"kind":"style","name":"Boots","size_system":"uk","size_value":"9"}`,
+			wantBody: "Pick a category before choosing a size.",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := mocks.NewMockWishlistStore(t)
+			if tt.wantCreate != nil {
+				store.EXPECT().CreateWant(t.Context(), *tt.wantCreate).Return(service.Want{Kind: service.WantStyle, Name: "Boots"}, nil).Once()
+			}
+			h := wishlistHandlerForTest(t, store, nil)
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/wishlist", strings.NewReader(tt.body))
+			r.Header.Set("Content-Type", tt.contentType)
+			r.Header.Set("HX-Request", "true")
+			w := httptest.NewRecorder()
+			h.Create(w, r)
+			require.Equal(t, tt.wantStatus, w.Code)
+			require.Contains(t, w.Body.String(), tt.wantBody)
+		})
+	}
+}
 
 func TestUnitWishlistHandler(t *testing.T) {
 	for _, tt := range []struct{ name, body string }{
@@ -27,7 +73,7 @@ func TestUnitWishlistHandler(t *testing.T) {
 		{"credential-bearing URL", `{"kind":"product","name":"Loafers","url":"https://user:pass@shop.example/shoes"}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			h := wishlistHandlerForTest(mocks.NewMockWishlistStore(t), nil)
+			h := wishlistHandlerForTest(t, mocks.NewMockWishlistStore(t), nil)
 			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/wishlist", strings.NewReader(tt.body))
 			r.Header.Set("Content-Type", "application/json")
 			r.Header.Set("HX-Request", "true")
@@ -38,7 +84,7 @@ func TestUnitWishlistHandler(t *testing.T) {
 		})
 	}
 	t.Run("native form error links back", func(t *testing.T) {
-		h := wishlistHandlerForTest(mocks.NewMockWishlistStore(t), nil)
+		h := wishlistHandlerForTest(t, mocks.NewMockWishlistStore(t), nil)
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/wishlist", strings.NewReader("kind=product&name=Loafers"))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		w := httptest.NewRecorder()
@@ -50,7 +96,7 @@ func TestUnitWishlistHandler(t *testing.T) {
 	t.Run("groups entries and preserves quote on failure", func(t *testing.T) {
 		store := mocks.NewMockWishlistStore(t)
 		reader := handlermocks.NewMockProductScraper(t)
-		h := wishlistHandlerForTest(store, reader)
+		h := wishlistHandlerForTest(t, store, reader)
 		key := service.WantLinkKey{WantID: uuid.Must(uuid.NewV7()), LinkID: uuid.Must(uuid.NewV7())}
 		checked := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
 		link := service.WantLink{ID: key.LinkID, URL: "https://shop.example/loafers", Price: &service.Money{Minor: 7500, Currency: "GBP"}, CheckedAt: &checked}
@@ -90,9 +136,16 @@ func TestUnitWishlistHandler(t *testing.T) {
 	})
 }
 
-func wishlistHandlerForTest(store service.WishlistStore, reader service.WishlistProductReader) *handlers.WishlistHandler {
+func wishlistHandlerForTest(t *testing.T, store service.WishlistStore, reader service.WishlistProductReader) *handlers.WishlistHandler {
+	return wishlistHandlerWithSizes(t, store, reader, nil)
+}
+
+func wishlistHandlerWithSizes(t *testing.T, store service.WishlistStore, reader service.WishlistProductReader, mine []service.MySize) *handlers.WishlistHandler {
+	lister := mocks.NewMockMySizeLister(t)
+	lister.EXPECT().ListMySizes(mock.Anything).Return(mine, nil).Maybe()
 	return handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Store: store,
-		Prices: service.NewWishlistService(store, reader), Validate: validator.New(),
+		Wishlist: service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: reader, MySizes: lister}),
+		Validate: validator.New(),
 	})
 }

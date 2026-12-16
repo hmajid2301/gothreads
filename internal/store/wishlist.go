@@ -54,7 +54,11 @@ func (s *WishlistStore) CreateWant(ctx context.Context, input service.CreateWant
 	var want service.Want
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		row, err := q.CreateWant(ctx, db.CreateWantParams{Kind: string(input.Kind), Name: input.Name, Notes: input.Notes})
+		row, err := q.CreateWant(ctx, db.CreateWantParams{
+			Kind: string(input.Kind), Name: input.Name, Notes: input.Notes,
+			Brand: nullableText(input.Brand), Category: nullableText(input.Category),
+			SizeSystem: sizeSystemText(input.Size), SizeValue: sizeValueText(input.Size),
+		})
 		if err != nil {
 			return err
 		}
@@ -77,7 +81,11 @@ func (s *WishlistStore) CreateWant(ctx context.Context, input service.CreateWant
 func (s *WishlistStore) UpdateWant(ctx context.Context, input service.UpdateWantInput) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		kind, err := q.UpdateWant(ctx, db.UpdateWantParams{ID: input.ID, Name: input.Name, Notes: input.Notes})
+		kind, err := q.UpdateWant(ctx, db.UpdateWantParams{
+			ID: input.ID, Name: input.Name, Notes: input.Notes,
+			Brand: nullableText(input.Brand), Category: nullableText(input.Category),
+			SizeSystem: sizeSystemText(input.Size), SizeValue: sizeValueText(input.Size),
+		})
 		if err != nil {
 			return mapNotFound(err)
 		}
@@ -149,7 +157,38 @@ func (s *WishlistStore) SetWantLinkPrice(ctx context.Context, input service.SetW
 }
 
 func toWant(row db.Want) service.Want {
-	return service.Want{ID: row.ID, Kind: service.WantKind(row.Kind), Name: row.Name, Notes: row.Notes}
+	want := service.Want{ID: row.ID, Kind: service.WantKind(row.Kind), Name: row.Name, Notes: row.Notes}
+	if row.Brand != nil {
+		want.Brand = *row.Brand
+	}
+	if row.Category != nil {
+		want.Category = *row.Category
+	}
+	if row.SizeSystem != nil && row.SizeValue != nil {
+		want.Size = &service.Size{System: service.SizeSystem(*row.SizeSystem), Value: *row.SizeValue}
+	}
+	return want
+}
+
+func nullableText(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func sizeSystemText(size *service.Size) *string {
+	if size == nil {
+		return nil
+	}
+	return nullableText(string(size.System))
+}
+
+func sizeValueText(size *service.Size) *string {
+	if size == nil {
+		return nil
+	}
+	return nullableText(size.Value)
 }
 
 func toWantLink(row db.WantLink) service.WantLink {

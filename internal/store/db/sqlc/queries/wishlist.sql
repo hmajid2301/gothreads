@@ -6,11 +6,11 @@ SELECT l.* FROM want_links l JOIN wants w ON w.id = l.want_id
 WHERE w.user_id = app_current_user_id() ORDER BY l.created_at, l.id;
 
 -- name: CreateWant :one
-INSERT INTO wants (user_id, kind, name, notes)
-VALUES (app_current_user_id(), $1, $2, $3) RETURNING *;
+INSERT INTO wants (user_id, kind, name, notes, brand, category, size_system, size_value)
+VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7) RETURNING *;
 
 -- name: UpdateWant :one
-UPDATE wants SET name = $2, notes = $3 WHERE id = $1 AND user_id = app_current_user_id() RETURNING kind;
+UPDATE wants SET name = $2, notes = $3, brand = $4, category = $5, size_system = $6, size_value = $7 WHERE id = $1 AND user_id = app_current_user_id() RETURNING kind;
 
 -- name: DeleteWant :execrows
 DELETE FROM wants WHERE id = $1 AND user_id = app_current_user_id();

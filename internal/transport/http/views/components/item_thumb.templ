@@ -34,12 +34,7 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 }
 
 templ ItemThumb(item ItemThumbData, index int) {
-	<div
-		data-category={ item.Category }
-		x-show="typeof filter === 'undefined' || filter === 'all' || filter === $el.dataset.category"
-		x-cloak
-		class="group relative"
-	>
+	<div x-cloak class="group relative">
 		<a
 			href={ templ.SafeURL(item.href()) }
 			class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1"
@@ -74,9 +69,6 @@ templ ItemThumb(item ItemThumbData, index int) {
 						<p class="text-muted mt-0.5 truncate text-xs">{ sub }</p>
 					}
 				</div>
-				if item.Category != "" {
-					@ChipCategory(item.Category)
-				}
 			</div>
 		</a>
 	</div>
@@ -90,29 +82,19 @@ templ WearSticker(itemID string, wearsSinceWash, threshold int, oob bool) {
 		}
 		class="absolute top-2.5 right-2.5 -rotate-6"
 	>
-		if threshold > 0 && wearsSinceWash > 0 {
-			if wearsSinceWash >= threshold {
-				<span class="text-2xs border-border bg-accent text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">
-					wash me!
-				</span>
-			} else {
-				<span class="text-2xs border-border bg-card text-text inline-flex items-center rounded-full border-2 px-2 py-0.5 font-semibold shadow-sm">
-					{ countFmt(wearsSinceWash) }/{ countFmt(threshold) }
-				</span>
-			}
+		if threshold > 0 && wearsSinceWash >= threshold {
+			<span class="text-2xs border-border bg-accent text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">
+				wash me!
+			</span>
 		}
 	</div>
 }
 
 func (d ItemThumbData) subtitle() string {
-	switch {
-	case d.Brand != "" && d.AccessoryType != "":
-		return d.Brand + " · " + d.AccessoryType
-	case d.Brand != "":
+	if d.Brand != "" {
 		return d.Brand
-	default:
-		return d.AccessoryType
 	}
+	return d.AccessoryType
 }
 
 func (d ItemThumbData) href() string {

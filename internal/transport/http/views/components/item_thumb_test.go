@@ -28,10 +28,19 @@ func TestUnitItemThumb(t *testing.T) {
 		check  func(t *testing.T, html string)
 	}{
 		{
-			name: "has data-category",
+			name: "no data-category attribute",
 			check: func(t *testing.T, html string) {
 				t.Helper()
-				assert.Contains(t, html, `data-category="Tops"`)
+				assert.NotContains(t, html, "data-category")
+			},
+		},
+		{
+			name: "no category pill",
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.NotContains(t, html, "Tops")
+				assert.NotContains(t, html, "bg-cat-tops")
+				assert.NotContains(t, html, "rounded-full border-2 border-border px-3 py-1")
 			},
 		},
 		{
@@ -55,25 +64,48 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
-			name: "subtitle joins brand and accessory type",
+			name: "subtitle is the brand only",
 			modify: func(d *components.ItemThumbData) {
-				d.Category = "Accessories"
-				d.AccessoryType = "Watch"
+				d.Brand = "Levi's"
+				d.AccessoryType = ""
 			},
 			check: func(t *testing.T, html string) {
 				t.Helper()
-				assert.Contains(t, html, "Uniqlo · Watch")
+				assert.Contains(t, html, ">Levi&#39;s</p>")
 			},
 		},
 		{
 			name: "subtitle is the accessory type without a brand",
 			modify: func(d *components.ItemThumbData) {
 				d.Brand = ""
-				d.AccessoryType = "Belt"
+				d.AccessoryType = "Bag"
 			},
 			check: func(t *testing.T, html string) {
 				t.Helper()
-				assert.Contains(t, html, ">Belt</p>")
+				assert.Contains(t, html, ">Bag</p>")
+			},
+		},
+		{
+			name: "subtitle ignores accessory type when brand is set",
+			modify: func(d *components.ItemThumbData) {
+				d.Brand = "Levi's"
+				d.AccessoryType = "Bag"
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, ">Levi&#39;s</p>")
+				assert.NotContains(t, html, "Bag")
+			},
+		},
+		{
+			name: "no subtitle without brand or accessory type",
+			modify: func(d *components.ItemThumbData) {
+				d.Brand = ""
+				d.AccessoryType = ""
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.NotContains(t, html, "text-muted mt-0.5 truncate text-xs")
 			},
 		},
 		{
@@ -128,14 +160,14 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
-			name: "wear count sticker when worn",
+			name: "no wear counter when worn below threshold",
 			modify: func(d *components.ItemThumbData) {
 				d.WearsSinceWash = 2
 				d.LaundryThreshold = 5
 			},
 			check: func(t *testing.T, html string) {
 				t.Helper()
-				assert.Contains(t, html, "2/5")
+				assert.NotContains(t, html, "2/5")
 				assert.NotContains(t, html, "wash me")
 			},
 		},
@@ -150,12 +182,13 @@ func TestUnitItemThumb(t *testing.T) {
 		{
 			name: "wash sticker when due",
 			modify: func(d *components.ItemThumbData) {
-				d.WearsSinceWash = 3
-				d.LaundryThreshold = 3
+				d.WearsSinceWash = 5
+				d.LaundryThreshold = 5
 			},
 			check: func(t *testing.T, html string) {
 				t.Helper()
 				assert.Contains(t, html, "wash me!")
+				assert.NotContains(t, html, "5/5")
 			},
 		},
 	}

@@ -38,6 +38,7 @@ type OutfitService interface {
 	DeleteDraft(ctx context.Context, outfitID uuid.UUID) error
 	ListDraftOutfits(ctx context.Context, limit int32) ([]service.Outfit, error)
 	ListNotWornLately(ctx context.Context, cutoff time.Time, season string, limit int) ([]service.Outfit, error)
+	SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error)
 
 	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, req service.SuggestOutfitRequest) (uuid.UUID, error)
 	EnqueueRateOutfit(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) (uuid.UUID, error)

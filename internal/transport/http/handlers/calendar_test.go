@@ -387,8 +387,8 @@ func TestUnitCalendarHandler_EditDayForecast(t *testing.T) {
 
 			handler, cal, outfits, weather := setupCalendarTest(t)
 			cal.EXPECT().GetDay(mock.Anything, inWindow).Return(nil, nil)
-			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 			outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+			outfits.EXPECT().SuggestForDay(mock.Anything, inWindow, mock.Anything, 3).Return(nil, nil).Maybe()
 			weather.EXPECT().Forecast(mock.Anything).Return(tt.forecast, tt.err)
 
 			date := inWindow.Format(time.DateOnly)
@@ -404,74 +404,6 @@ func TestUnitCalendarHandler_EditDayForecast(t *testing.T) {
 			}
 			for _, s := range tt.notInBody {
 				assert.NotContains(t, w.Body.String(), s)
-			}
-		})
-	}
-}
-
-func TestUnitCalendarHandler_EditDayRecent(t *testing.T) {
-	t.Parallel()
-
-	y, m, d := time.Now().UTC().Date()
-	today := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	ids := make([]uuid.UUID, 7)
-	for i := range ids {
-		ids[i] = uuid.Must(uuid.NewV7())
-	}
-	outfitDay := func(n int, id int, name string) service.OutfitDay {
-		return service.OutfitDay{Day: day.AddDate(0, 0, n), OutfitID: ids[id], OutfitName: name}
-	}
-
-	tests := []struct {
-		name      string
-		days      []service.OutfitDay
-		err       error
-		wantOrder []string
-		wantChips int
-	}{
-		{
-			name:      "newest first and distinct",
-			days:      []service.OutfitDay{outfitDay(0, 0, "A"), outfitDay(1, 1, "B"), outfitDay(2, 0, "A"), outfitDay(3, 2, "C")},
-			wantOrder: []string{">C</button>", ">A</button>", ">B</button>"},
-			wantChips: 3,
-		},
-		{
-			name: "capped at five",
-			days: []service.OutfitDay{
-				outfitDay(0, 0, "A"), outfitDay(1, 1, "B"), outfitDay(2, 2, "C"), outfitDay(3, 3, "D"),
-				outfitDay(4, 4, "E"), outfitDay(5, 5, "F"), outfitDay(6, 6, "G"),
-			},
-			wantOrder: []string{">G</button>", ">C</button>"},
-			wantChips: 5,
-		},
-		{name: "list error still renders", err: assert.AnError},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			handler, cal, outfits, _ := setupCalendarTest(t)
-			cal.EXPECT().GetDay(mock.Anything, day).Return(nil, nil)
-			cal.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, -30), today).Return(tt.days, tt.err)
-			outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: ids[0], Name: "A"}}, nil)
-
-			req := authedRequest(t, http.MethodGet, "/calendar/days/2026-12-01/edit", nil, uuid.Must(uuid.NewV7()))
-			req.SetPathValue("date", "2026-12-01")
-			w := httptest.NewRecorder()
-
-			handler.EditDay(w, req)
-
-			body := w.Body.String()
-			assert.Equal(t, http.StatusOK, w.Code)
-			assert.Contains(t, body, "Save")
-			assert.Equal(t, tt.wantChips, strings.Count(body, "hx-vals="))
-			if tt.wantChips == 0 {
-				assert.NotContains(t, body, `aria-label="Recent outfits"`)
-			}
-			for i := 1; i < len(tt.wantOrder); i++ {
-				assert.Less(t, strings.Index(body, tt.wantOrder[i-1]), strings.Index(body, tt.wantOrder[i]))
 			}
 		})
 	}
@@ -501,8 +433,8 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 			t.Run("edit", func(t *testing.T) {
 				handler, cal, outfits, _ := setupCalendarTest(t)
 				cal.EXPECT().GetDay(mock.Anything, day).Return(&od, nil)
-				cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: outfitID, Name: "Office Fit"}}, nil)
+				outfits.EXPECT().SuggestForDay(mock.Anything, day, mock.Anything, 3).Return(nil, nil).Maybe()
 				outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil)
 
 				req := authedRequest(t, http.MethodGet, "/calendar/days/2026-12-01/edit"+tt.query, nil, uuid.Must(uuid.NewV7()))
@@ -631,8 +563,8 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Outfit planned", "Planning logs no wears"},
-			notInBody:  []string{"Outfit worn"},
+			wantInBody: []string{"Plan", "Planning logs no wears"},
+			notInBody:  []string{"Log wear"},
 		},
 		{
 			name: "past planned day offers wore it",
@@ -653,7 +585,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Outfit planned", "Clear"},
+			wantInBody: []string{"Plan", "Clear"},
 			notInBody:  []string{"Wore it", "/worn"},
 		},
 		{
@@ -664,7 +596,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}, {ID: uuid.Must(uuid.NewV7()), Name: "Gym"}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Tuesday 1 December", `value="` + workID.String() + `" selected`, "Gym", "Clear", "Outfit worn"},
+			wantInBody: []string{"Tuesday 1 December", "Gym", "Clear", "Log wear"},
 			notInBody:  []string{"Wore it"},
 		},
 		{
@@ -675,7 +607,7 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: workID, Name: "Work"}}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Work", "Save"},
+			wantInBody: []string{"Work", "Log wear"},
 			notInBody:  []string{"hx-delete"},
 		},
 		{
@@ -696,8 +628,8 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 
 			handler, cal, outfits, _ := setupCalendarTest(t)
 			tt.setupMock(cal, outfits)
-			cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
+			outfits.EXPECT().SuggestForDay(mock.Anything, mock.Anything, mock.Anything, 3).Return(nil, nil).Maybe()
 
 			req := authedRequest(t, http.MethodGet, "/calendar/days/"+tt.date+"/edit", nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("date", tt.date)
@@ -885,6 +817,134 @@ func TestUnitCalendarHandler_SaveDayAsOutfit(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			assert.Equal(t, tt.wantHeader, w.Header().Get("HX-Redirect"))
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitCalendarHandler_ShowPanel(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name       string
+		setupMock  func(*mocks.MockCalendarService, *mocks.MockOutfitService, *mocks.MockCalendarForecaster)
+		wantStatus int
+		wantInBody []string
+		notInBody  []string
+	}{
+		{
+			name: "renders today card and coming days",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
+				cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+				weather.EXPECT().Forecast(mock.Anything).Return(nil, nil)
+				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything, "", 6).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Today", "Coming up", "Nothing planned yet."},
+			notInBody:  []string{"Fill empty days"},
+		},
+		{
+			name: "shows fill button when empty days and outfits exist",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
+				cal.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+				weather.EXPECT().Forecast(mock.Anything).Return(nil, nil)
+				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything, "", 6).Return([]service.Outfit{{ID: outfitID, Name: "Never Worn"}}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"✨ Fill empty days"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, weather := setupCalendarTest(t)
+			tt.setupMock(cal, outfits, weather)
+
+			w := httptest.NewRecorder()
+			handler.ShowPanel(w, authedRequest(t, http.MethodGet, "/calendar/panel", nil, uuid.Must(uuid.NewV7())))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.notInBody {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitCalendarHandler_FillEmptyDays(t *testing.T) {
+	t.Parallel()
+
+	y, m, d := time.Now().UTC().Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	outfitID := uuid.Must(uuid.NewV7())
+
+	allPlanned := make([]service.OutfitDay, 6)
+	for i := range allPlanned {
+		allPlanned[i] = service.OutfitDay{Day: today.AddDate(0, 0, i+1), OutfitName: "Work"}
+	}
+
+	tests := []struct {
+		name       string
+		setupMock  func(*mocks.MockCalendarService, *mocks.MockOutfitService, *mocks.MockCalendarForecaster)
+		wantStatus int
+		wantHeader string
+		wantInBody []string
+	}{
+		{
+			name: "fills one empty day",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
+				cal.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, 1), today.AddDate(0, 0, 6)).Return(nil, nil)
+				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				outfits.EXPECT().ListNotWornLately(mock.Anything, today.AddDate(0, 0, -service.NotWornDays), "", 6).Return([]service.Outfit{{ID: outfitID, Name: "Never Worn"}}, nil)
+				cal.EXPECT().SetOutfitDay(mock.Anything, today.AddDate(0, 0, 1), today, outfitID).Return(service.OutfitDay{}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantHeader: "calendar-day-changed",
+			wantInBody: []string{"Planned 1 empty days"},
+		},
+		{
+			name: "no empty days to fill",
+			setupMock: func(cal *mocks.MockCalendarService, _ *mocks.MockOutfitService, _ *mocks.MockCalendarForecaster) {
+				cal.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, 1), today.AddDate(0, 0, 6)).Return(allPlanned, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"No empty days to fill"},
+		},
+		{
+			name: "no outfits to fill with",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
+				cal.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, 1), today.AddDate(0, 0, 6)).Return(nil, nil)
+				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything, "", 6).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"No outfits to fill with"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, weather := setupCalendarTest(t)
+			tt.setupMock(cal, outfits, weather)
+
+			w := httptest.NewRecorder()
+			handler.FillEmptyDays(w, authedRequest(t, http.MethodPost, "/calendar/fill", nil, uuid.Must(uuid.NewV7())))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantHeader, w.Header().Get("HX-Trigger"))
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}

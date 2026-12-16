@@ -550,14 +550,14 @@ templ ForecastBadges(days []service.OutfitDay, forecast map[string]service.Weath
 }
 
 type DayEditorInput struct {
-	Week       bool
-	Day        time.Time
-	WornCutoff time.Time
-	Outfits    []service.Outfit
-	Current    *service.OutfitDay
-	Forecast   *service.Weather
-	Recent     []service.Outfit
-	Items      []service.Item
+	Week        bool
+	Day         time.Time
+	WornCutoff  time.Time
+	Outfits     []service.Outfit
+	Current     *service.OutfitDay
+	Forecast    *service.Weather
+	Suggestions []service.OutfitSuggestion
+	Items       []service.Item
 }
 
 func swapOptions(current service.Item, day []service.Item, all []service.Item) []service.Item {
@@ -576,6 +576,14 @@ func swapOptions(current service.Item, day []service.Item, all []service.Item) [
 
 func outfitVals(id fmt.Stringer) string {
 	return fmt.Sprintf(`{"outfit_id":%q}`, id.String())
+}
+
+func lastWornLabel(o service.Outfit, day time.Time) string {
+	if o.LastWorn.IsZero() {
+		return "Never worn"
+	}
+	days := int(day.Sub(o.LastWorn) / (24 * time.Hour))
+	return fmt.Sprintf("Last worn %dd ago", days)
 }
 
 templ DayEditor(in DayEditorInput) {
@@ -608,64 +616,85 @@ templ DayEditor(in DayEditorInput) {
 			<p class="text-muted mb-4 text-sm">You have no outfits yet.</p>
 			@components.ButtonLink("Build an Outfit", "/outfits/new")
 		} else {
-			if len(in.Recent) > 0 {
-				<div role="group" aria-label="Recent outfits" class="mb-4 flex flex-wrap gap-2">
-					for _, o := range in.Recent {
-						{{ pressed := current != nil && current.OutfitID == o.ID }}
-						<button
-							type="button"
-							hx-put={ dayURL(day, "", in.Week) }
-							hx-vals={ outfitVals(o.ID) }
-							hx-swap="none"
-							@htmx:after-request="if ($event.detail.successful) open = false"
-							aria-pressed={ fmt.Sprint(pressed) }
-							class="border-border bg-card text-text hover:bg-surface aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full border-2 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
-						>{ o.Name }</button>
-					}
-				</div>
+			{{ selectedID := "" }}
+			if current != nil {
+				{{ selectedID = current.OutfitID.String() }}
 			}
-			<form
-				hx-put={ dayURL(day, "", in.Week) }
-				hx-swap="none"
-				@htmx:after-request="if ($event.detail.successful) open = false"
-				class="flex flex-wrap items-end gap-3"
-			>
+			<div x-data={ fmt.Sprintf("{ selected: %q, q: '' }", selectedID) }>
+				if len(in.Suggestions) > 0 {
+					<div role="group" aria-label="Suggested outfits" class="mb-4 flex flex-col gap-2">
+						<p class="text-muted text-xs font-semibold tracking-wider uppercase">Suggestions</p>
+						for _, s := range in.Suggestions {
+							<button
+								type="button"
+								@click={ fmt.Sprintf("selected = %q", s.Outfit.ID.String()) }
+								class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-xl border-2 p-3 text-left shadow-sm transition-all duration-150 ease-out"
+							>
+								<span class="block text-sm font-semibold">{ s.Outfit.Name }</span>
+								<span class="text-muted block text-xs">{ s.Reason }</span>
+							</button>
+						}
+					</div>
+				}
 				<label class="w-full">
-					<span class="text-text mb-1.5 block text-sm font-medium">
-						if planning {
-							Outfit planned
-						} else {
-							Outfit worn
-						}
-					</span>
-					<select
-						name="outfit_id"
-						required
+					<span class="text-text mb-1.5 block text-sm font-medium">All outfits</span>
+					<input
+						type="search"
+						x-model="q"
+						placeholder="Search outfits"
+						aria-label="Search outfits"
 						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-					>
-						for _, o := range outfits {
-							<option value={ o.ID.String() } selected?={ current != nil && current.OutfitID == o.ID }>{ o.Name }</option>
-						}
-					</select>
+					/>
 				</label>
-				<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">
-					Save
-				</button>
-				if current != nil {
-					<button
-						type="button"
-						hx-delete={ dayURL(day, "", in.Week) }
+				<ul class="mt-2 flex max-h-60 flex-col gap-1 overflow-y-auto">
+					for _, o := range outfits {
+						<li
+							x-show="q === '' || $el.dataset.name.toLowerCase().includes(q.toLowerCase())"
+							data-name={ o.Name }
+						>
+							<button
+								type="button"
+								@click={ fmt.Sprintf("selected = %q", o.ID.String()) }
+								class="border-border bg-card text-text hover:bg-surface flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left text-sm shadow-sm transition-all duration-150 ease-out"
+							>
+								<span class="text-text min-w-0 flex-1 truncate font-semibold">{ o.Name }</span>
+								<span class="text-muted shrink-0 text-xs">{ lastWornLabel(o, day) }</span>
+							</button>
+						</li>
+					}
+				</ul>
+				<div class="mt-4 flex flex-wrap items-center gap-3">
+					<form
+						hx-put={ dayURL(day, "", in.Week) }
 						hx-swap="none"
 						@htmx:after-request="if ($event.detail.successful) open = false"
-						class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
 					>
-						Clear
+						<input type="hidden" name="outfit_id" x-model="selected"/>
+						<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">
+							if planning {
+								Plan
+							} else {
+								Log wear
+							}
+						</button>
+					</form>
+					@components.ButtonLink("Build new", "/outfits/new")
+					if current != nil {
+						<button
+							type="button"
+							hx-delete={ dayURL(day, "", in.Week) }
+							hx-swap="none"
+							@htmx:after-request="if ($event.detail.successful) open = false"
+							class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
+						>
+							Clear
+						</button>
+					}
+					<button type="button" @click="open = false" class="text-muted hover:text-text cursor-pointer px-3 py-2.5 text-sm font-medium">
+						Cancel
 					</button>
-				}
-				<button type="button" @click="open = false" class="text-muted hover:text-text cursor-pointer px-3 py-2.5 text-sm font-medium">
-					Cancel
-				</button>
-			</form>
+				</div>
+			</div>
 			if planning {
 				<p class="text-muted mt-3 text-xs">Planning logs no wears. You can change or clear it any time.</p>
 			} else {

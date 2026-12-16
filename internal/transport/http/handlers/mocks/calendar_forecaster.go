@@ -108,3 +108,63 @@ func (_c *MockCalendarForecaster_Forecast_Call) RunAndReturn(run func(ctx contex
 	_c.Call.Return(run)
 	return _c
 }
+
+// Today provides a mock function for the type MockCalendarForecaster
+func (_mock *MockCalendarForecaster) Today(ctx context.Context) (service.WeatherReport, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Today")
+	}
+
+	var r0 service.WeatherReport
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (service.WeatherReport, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) service.WeatherReport); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(service.WeatherReport)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCalendarForecaster_Today_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Today'
+type MockCalendarForecaster_Today_Call struct {
+	*mock.Call
+}
+
+// Today is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockCalendarForecaster_Expecter) Today(ctx any) *MockCalendarForecaster_Today_Call {
+	return &MockCalendarForecaster_Today_Call{Call: _e.mock.On("Today", ctx)}
+}
+
+func (_c *MockCalendarForecaster_Today_Call) Run(run func(ctx context.Context)) *MockCalendarForecaster_Today_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarForecaster_Today_Call) Return(weatherReport service.WeatherReport, err error) *MockCalendarForecaster_Today_Call {
+	_c.Call.Return(weatherReport, err)
+	return _c
+}
+
+func (_c *MockCalendarForecaster_Today_Call) RunAndReturn(run func(ctx context.Context) (service.WeatherReport, error)) *MockCalendarForecaster_Today_Call {
+	_c.Call.Return(run)
+	return _c
+}

@@ -33,6 +33,8 @@ type CalendarService interface {
 
 type CalendarOutfits interface {
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
+	SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error)
+	ListNotWornLately(ctx context.Context, cutoff time.Time, season string, limit int) ([]service.Outfit, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListItemsForBuilder(ctx context.Context) ([]service.Item, error)
@@ -44,13 +46,11 @@ const forecastWindowDays = 7
 
 const maxForecastRangeDays = 42
 
-const (
-	recentOutfitDays  = 30
-	recentOutfitLimit = 5
-)
+const fillDaysAhead = 6
 
 type CalendarForecaster interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
+	Today(ctx context.Context) (service.WeatherReport, error)
 }
 
 type setOutfitDayRequest struct {
@@ -90,7 +90,7 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	today := h.today()
 
-	view := pages.CalendarView{Today: today, Week: r.URL.Query().Get("view") == "week"}
+	view := pages.CalendarView{Today: today, Week: r.URL.Query().Get("view") == "week", PanelURL: "/calendar/panel"}
 	if view.Week {
 		day, err := parseOptionalDate(r.URL.Query().Get("date"), today)
 		if err != nil {
@@ -146,26 +146,26 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	templ.Handler(pages.DayEditor(pages.DayEditorInput{
-		Items:      items,
-		Week:       isWeekView(r),
-		Day:        day,
-		WornCutoff: h.wornCutoff(),
-		Outfits:    outfits,
-		Current:    current,
-		Forecast:   h.dayForecast(ctx, day),
-		Recent:     h.recentOutfits(ctx),
-	})).ServeHTTP(w, r)
-}
-
-func (h *CalendarHandler) recentOutfits(ctx context.Context) []service.Outfit {
-	today := h.today()
-	days, err := h.calendar.ListRange(ctx, today.AddDate(0, 0, -recentOutfitDays), today)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list recent outfit days", slog.Any("error", err))
-		return nil
+	forecast := h.dayForecast(ctx, day)
+	precip := 0
+	if forecast != nil {
+		precip = forecast.PrecipChance
 	}
-	return service.RecentOutfits(days, recentOutfitLimit)
+	suggestions, err := h.outfits.SuggestForDay(ctx, day, precip, 3)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to suggest outfits for day", slog.Any("error", err))
+	}
+
+	templ.Handler(pages.DayEditor(pages.DayEditorInput{
+		Items:       items,
+		Week:        isWeekView(r),
+		Day:         day,
+		WornCutoff:  h.wornCutoff(),
+		Outfits:     outfits,
+		Current:     current,
+		Forecast:    forecast,
+		Suggestions: suggestions,
+	})).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
@@ -187,6 +187,112 @@ func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.ForecastBadges(days, forecast)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) ShowPanel(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	today := h.today()
+
+	days, err := h.calendar.ListRange(ctx, today, today.AddDate(0, 0, fillDaysAhead))
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list calendar days for panel", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	forecast, err := h.weather.Forecast(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get calendar forecast for panel", slog.Any("error", err))
+		forecast = nil
+	}
+
+	notWorn, err := h.outfits.ListNotWornLately(ctx, today.AddDate(0, 0, -service.NotWornDays), h.currentSeason(ctx), fillDaysAhead)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list outfits not worn lately for panel", slog.Any("error", err))
+		notWorn = nil
+	}
+
+	templ.Handler(pages.CalendarPanel(pages.CalendarPanelInput{
+		Today:    today,
+		Days:     days,
+		Forecast: forecast,
+		Fill:     h.emptyDaysAhead(today, days) > 0 && len(notWorn) > 0,
+	})).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	today := h.today()
+
+	days, err := h.calendar.ListRange(ctx, today.AddDate(0, 0, 1), today.AddDate(0, 0, fillDaysAhead))
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list calendar days to fill", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to fill empty days")
+		return
+	}
+	empty := h.emptyDaysAhead(today, days)
+	if empty == 0 {
+		response.WarningWithToast(w, r, "No empty days to fill")
+		return
+	}
+
+	notWorn, err := h.outfits.ListNotWornLately(ctx, today.AddDate(0, 0, -service.NotWornDays), h.currentSeason(ctx), empty)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list outfits to fill days", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to fill empty days")
+		return
+	}
+	if len(notWorn) == 0 {
+		response.WarningWithToast(w, r, "No outfits to fill with")
+		return
+	}
+
+	filled := 0
+	for i := 1; i <= fillDaysAhead && filled < len(notWorn); i++ {
+		d := today.AddDate(0, 0, i)
+		if h.isPlanned(days, d) {
+			continue
+		}
+		if _, err := h.calendar.SetOutfitDay(ctx, d, today, notWorn[filled].ID); err != nil {
+			h.logger.ErrorContext(ctx, "failed to fill calendar day", slog.Any("error", err))
+			continue
+		}
+		filled++
+	}
+
+	w.Header().Set("HX-Trigger", calendarDayChanged)
+	templ.Handler(components.Toast(fmt.Sprintf("Planned %d empty days", filled), components.ToastSuccess)).ServeHTTP(w, r)
+}
+
+func (h *CalendarHandler) emptyDaysAhead(today time.Time, days []service.OutfitDay) int {
+	taken := map[string]bool{}
+	for _, d := range days {
+		taken[d.Day.Format(time.DateOnly)] = true
+	}
+	empty := 0
+	for i := 1; i <= fillDaysAhead; i++ {
+		if !taken[today.AddDate(0, 0, i).Format(time.DateOnly)] {
+			empty++
+		}
+	}
+	return empty
+}
+
+func (h *CalendarHandler) isPlanned(days []service.OutfitDay, day time.Time) bool {
+	for _, d := range days {
+		if d.Day.Format(time.DateOnly) == day.Format(time.DateOnly) {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *CalendarHandler) currentSeason(ctx context.Context) string {
+	report, err := h.weather.Today(ctx)
+	if err != nil || report.Location == nil {
+		return ""
+	}
+	return service.CurrentSeason(h.today(), report.Location.Latitude)
 }
 
 func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {

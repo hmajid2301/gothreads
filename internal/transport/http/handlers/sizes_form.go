@@ -65,6 +65,8 @@ func sizeErrorMessage(err error) (string, bool) {
 		return fmt.Sprintf("Size system %s isn't used for %s", service.SystemLabel(systemErr.System), systemErr.Category), true
 	case errors.Is(err, service.ErrSizeSystemNotAllowed):
 		return "That size system isn't used for this category", true
+	case errors.Is(err, service.ErrOtherSizeTooLong):
+		return fmt.Sprintf("Size text must be %d characters or fewer", service.MaxOtherSizeLen), true
 	case errors.Is(err, service.ErrSizeValueInvalid):
 		return fmt.Sprintf("That size isn't valid for the chosen system. Other sizes can be up to %d characters", service.MaxOtherSizeLen), true
 	case errors.Is(err, service.ErrTooManyExtraSizes):

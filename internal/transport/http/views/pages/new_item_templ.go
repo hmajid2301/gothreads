@@ -221,7 +221,7 @@ func NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) templ.Com
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\"><div class=\"grid grid-cols-2 gap-4\"><div class=\"col-span-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-ext=\"ignore:json-enc\"><div class=\"grid grid-cols-2 gap-4\"><div class=\"col-span-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

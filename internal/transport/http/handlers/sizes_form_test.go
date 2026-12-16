@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -85,6 +86,7 @@ func TestUnitSizeErrorMessage(t *testing.T) {
 		{name: "system not allowed", err: err, want: "Size system UK isn't used for Tops", wantOK: true},
 		{name: "system not allowed bare", err: service.ErrSizeSystemNotAllowed, want: "That size system isn't used for this category", wantOK: true},
 		{name: "value invalid", err: service.ErrSizeValueInvalid, want: "That size isn't valid for the chosen system. Other sizes can be up to 20 characters", wantOK: true},
+		{name: "other too long", err: fmt.Errorf("%w: %w", service.ErrSizeValueInvalid, service.ErrOtherSizeTooLong), want: "Size text must be 20 characters or fewer", wantOK: true},
 		{name: "too many extras", err: service.ErrTooManyExtraSizes, want: "Add up to 3 extra sizes", wantOK: true},
 		{name: "extra without main", err: service.ErrExtraSizeWithoutMain, want: "Pick a main size before adding extra sizes", wantOK: true},
 		{name: "fit invalid", err: service.ErrFitInvalid, want: "Fit must be runs small, true to size or runs large", wantOK: true},

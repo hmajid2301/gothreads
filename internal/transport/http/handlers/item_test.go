@@ -114,6 +114,15 @@ func TestCreateItem(t *testing.T) {
 			wantToast:  true,
 		},
 		{
+			name: "size error",
+			body: `{"name":"Blue Shirt","category":"Tops","size":{"system":"uk","value":"9"}}`,
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().CreateItem(mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, service.SizeSystemError{System: service.SizeUK, Category: "Tops"})
+			},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: "Size system UK isn&#39;t used for Tops",
+		},
+		{
 			name: "service error",
 			body: `{"name":"Blue Shirt","category":"Tops"}`,
 			setupMock: func(svc *mocks.MockItemService) {
@@ -567,6 +576,44 @@ func TestUpdateItem(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestUnitUpdateItem_ReviewFormSize(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+
+	handler, svc := setupMockTest(t)
+	want := service.ItemSize{
+		Main:    &service.Size{System: service.SizeUK, Value: "9"},
+		Extra:   []service.Size{{System: service.SizeEU, Value: "43"}},
+		Fit:     service.FitSmall,
+		FitNote: "tight toe",
+	}
+	svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(in service.UpdateItemInput) bool {
+		return assert.ObjectsAreEqual(want, in.Size)
+	})).Return(service.Item{ID: itemID, UserID: userID, Name: "Boot", Category: "Shoes"}, nil)
+
+	form := url.Values{
+		"name":                {"Boot"},
+		"category":            {"Shoes"},
+		"size_system":         {"uk"},
+		"size_value":          {"9"},
+		"size_extra_system[]": {"eu"},
+		"size_extra_value[]":  {"43"},
+		"size_fit":            {"small"},
+		"size_fit_note":       {"tight toe"},
+	}
+	req := authedRequest(t, http.MethodPut, "/items/{id}", strings.NewReader(form.Encode()), userID)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("HX-Request", "true")
+	req.SetPathValue("id", itemID.String())
+	w := httptest.NewRecorder()
+
+	handler.UpdateItem(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
 }
 
 func TestUnitEditItemReturnTo(t *testing.T) {
@@ -1129,6 +1176,28 @@ func TestUploadManual(t *testing.T) {
 			setupMock:  func(svc *mocks.MockItemService) {},
 			wantStatus: http.StatusBadRequest,
 			wantInBody: "Photo is required",
+		},
+		{
+			name: "size error",
+			buildReq: func() *http.Request {
+				var buf bytes.Buffer
+				writer := multipart.NewWriter(&buf)
+				_ = writer.WriteField("name", "Blue Shirt")
+				_ = writer.WriteField("category", "Tops")
+				_ = writer.WriteField("size_system", "uk")
+				_ = writer.WriteField("size_value", "9")
+				part, _ := writer.CreateFormFile("image", "test.png")
+				_, _ = part.Write(testLargePNGBytes)
+				_ = writer.Close()
+				req := authedRequest(t, http.MethodPost, "/items/upload/manual", &buf, userID)
+				req.Header.Set("Content-Type", writer.FormDataContentType())
+				return req
+			},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().UploadManual(mock.Anything, mock.Anything, mock.Anything).Return(service.Item{}, service.SizeSystemError{System: service.SizeUK, Category: "Tops"})
+			},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: "Size system UK isn&#39;t used for Tops",
 		},
 		{
 			name: "service error",

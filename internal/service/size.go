@@ -21,6 +21,7 @@ const (
 var (
 	ErrSizeSystemNotAllowed = errors.New("size system not allowed for category")
 	ErrSizeValueInvalid     = errors.New("size value invalid")
+	ErrOtherSizeTooLong     = errors.New("other size too long")
 	ErrTooManyExtraSizes    = errors.New("too many extra sizes")
 	ErrExtraSizeWithoutMain = errors.New("extra size without main size")
 	ErrFitInvalid           = errors.New("fit invalid")
@@ -230,7 +231,10 @@ func NormalizeSize(category string, in Size) (Size, error) {
 
 	switch {
 	case in.System == SizeOther:
-		if value == "" || len([]rune(value)) > MaxOtherSizeLen {
+		if len([]rune(value)) > MaxOtherSizeLen {
+			return Size{}, fmt.Errorf("%w: %w", ErrSizeValueInvalid, ErrOtherSizeTooLong)
+		}
+		if value == "" {
 			return Size{}, fmt.Errorf("%w: other size must be 1-%d characters", ErrSizeValueInvalid, MaxOtherSizeLen)
 		}
 	case in.System == SizeWaistLeg:

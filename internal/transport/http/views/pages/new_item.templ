@@ -164,7 +164,7 @@ templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 				</div>
 			}
 			<div class="md:col-span-2">
-				<form hx-put={ "/items/" + item.ID.String() } hx-target="#upload-result" hx-swap="innerHTML">
+				<form hx-put={ "/items/" + item.ID.String() } hx-target="#upload-result" hx-swap="innerHTML" hx-ext="ignore:json-enc">
 					<div class="grid grid-cols-2 gap-4">
 						<div class="col-span-2">
 							@components.InputFieldAI("name", "Name", item.Name, analysis.Name != "")

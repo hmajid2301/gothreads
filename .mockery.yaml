@@ -64,6 +64,8 @@ packages:
       ProductImportService:
       WardrobeAnalysisService:
       ImageStore:
+      SizesService:
+      UnitsSetter:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:

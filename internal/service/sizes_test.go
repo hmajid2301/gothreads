@@ -108,6 +108,20 @@ func TestUnitSizesService_SetMeasurements(t *testing.T) {
 		assert.Equal(t, service.MeasureWaist, me.Kind)
 	})
 
+	t.Run("names the first invalid field in kind order", func(t *testing.T) {
+		t.Parallel()
+		settings := mocks.NewMockSettingsStore(t)
+		settings.EXPECT().GetSettings(t.Context()).Return(service.Settings{Units: service.UnitsMetric}, nil)
+		svc := service.NewSizesService(service.NewSizesServiceInput{Store: mocks.NewMockSizesStore(t), Settings: settings})
+
+		for range 20 {
+			err := svc.SetMeasurements(t.Context(), userID, map[service.MeasurementKind]string{service.MeasureWeight: "x", service.MeasureChest: "abc", service.MeasureHips: "-1"})
+			var me service.MeasurementError
+			require.ErrorAs(t, err, &me)
+			assert.Equal(t, service.MeasureChest, me.Kind)
+		}
+	})
+
 	t.Run("parses with current units", func(t *testing.T) {
 		t.Parallel()
 		settings := mocks.NewMockSettingsStore(t)

@@ -217,6 +217,12 @@ func mainLogic() error {
 		Wishlist: handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
 			Logger: logger, Store: wishlistStore, Prices: wishlistService, Validate: httptransport.NewRequestValidator(),
 		}),
+		Sizes: handlers.NewSizesHandler(handlers.NewSizesHandlerInput{
+			Logger:   logger,
+			Sizes:    service.NewSizesService(service.NewSizesServiceInput{Store: store.NewSizesStore(pool), Settings: settingsStore}),
+			Units:    settingsService,
+			Validate: httptransport.NewRequestValidator(),
+		}),
 		Trip: handlers.NewTripHandler(logger, tripService, outfitService),
 		Outfit: handlers.NewOutfitHandler(logger, outfitService).
 			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}),

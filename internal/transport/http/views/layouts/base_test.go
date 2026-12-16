@@ -90,7 +90,7 @@ func TestUnitBaseMobileNav(t *testing.T) {
 		{
 			name:  "drawer marks the current page",
 			match: []string{`<a href="/outfits" aria-current="page"`},
-			want:  []string{`href="/settings"`, `href="/logout"`, `href="/sharing"`},
+			want:  []string{`href="/sizes"`, `href="/settings"`, `href="/logout"`, `href="/sharing"`},
 		},
 		{
 			name: "toasts sit at the top on phones",
@@ -184,7 +184,7 @@ func TestUnitNavGroups(t *testing.T) {
 		t.Parallel()
 		menu := section(t, render(t, "home"), `data-menu="account"`, `</header>`)
 		assert.Contains(t, menu, `aria-haspopup="menu"`)
-		assert.Equal(t, []string{"/wishlist", "/trips", "/sharing", "/settings", "/logout"}, list(menu))
+		assert.Equal(t, []string{"/wishlist", "/trips", "/sharing", "/sizes", "/settings", "/logout"}, list(menu))
 		assert.NotContains(t, menu, "bg-secondary")
 	})
 
@@ -209,6 +209,6 @@ func TestUnitNavGroups(t *testing.T) {
 		hr := strings.Index(drawer, "<hr")
 		require.GreaterOrEqual(t, hr, 0)
 		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar"}, list(drawer[:hr]))
-		assert.Equal(t, []string{"/wishlist", "/trips", "/sharing", "/settings", "/logout"}, list(drawer[hr:]))
+		assert.Equal(t, []string{"/wishlist", "/trips", "/sharing", "/sizes", "/settings", "/logout"}, list(drawer[hr:]))
 	})
 }

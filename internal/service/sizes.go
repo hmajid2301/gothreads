@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -94,10 +95,16 @@ func (s *SizesService) SetMeasurements(ctx context.Context, userID uuid.UUID, in
 	if err != nil {
 		return fmt.Errorf("failed to get settings: %w", err)
 	}
-	values := make(map[MeasurementKind]int, len(inputs))
-	for kind, input := range inputs {
+	for _, kind := range slices.Sorted(maps.Keys(inputs)) {
 		if !kind.known() {
 			return MeasurementError{Kind: kind}
+		}
+	}
+	values := make(map[MeasurementKind]int, len(inputs))
+	for _, kind := range MeasurementKinds {
+		input, ok := inputs[kind]
+		if !ok {
+			continue
 		}
 		v, err := ParseMeasurement(kind, input, settings.Units)
 		if err != nil {

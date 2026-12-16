@@ -50,6 +50,7 @@ templ Base(title string, activePage string) {
 					@drawerLink("/wishlist", "wishlist", activePage, "♡", "Wishlist")
 					@drawerLink("/trips", "trips", activePage, "🧳", "Trips")
 					@drawerLink("/sharing", "sharing", activePage, "🔗", "Sharing")
+					@drawerLink("/sizes", "sizes", activePage, "📏", "Sizes")
 					@drawerLink("/settings", "settings", activePage, "⚙️", "Settings")
 					<a href="/logout" class="text-muted hover:text-text hover:bg-surface flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold">
 						<span aria-hidden="true">👋</span>
@@ -121,7 +122,7 @@ templ addMenu() {
 }
 
 templ accountMenu(activePage string) {
-	{{ active := activePage == "wishlist" || activePage == "trips" || activePage == "sharing" || activePage == "settings" }}
+	{{ active := activePage == "wishlist" || activePage == "trips" || activePage == "sharing" || activePage == "sizes" || activePage == "settings" }}
 	<div data-menu="account" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false" class="relative">
 		<button
 			type="button"
@@ -142,6 +143,7 @@ templ accountMenu(activePage string) {
 			@menuLink("/wishlist", "Wishlist")
 			@menuLink("/trips", "Trips")
 			@menuLink("/sharing", "Sharing")
+			@menuLink("/sizes", "Sizes")
 			@menuLink("/settings", "Settings")
 			@menuLink("/logout", "Logout")
 		</div>

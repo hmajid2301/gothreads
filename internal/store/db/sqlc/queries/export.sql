@@ -23,7 +23,8 @@ SELECT item_id, worn_on, source, notes, created_at FROM wear_history ORDER BY wo
 
 -- name: ExportOutfitDays :many
 SELECT d.worn_on, d.outfit_id, d.status, d.photo_url,
-    coalesce((SELECT array_agg(di.item_id ORDER BY di.position, di.item_id) FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on), '{}')::uuid[] AS item_ids
+    coalesce((SELECT array_agg(di.item_id ORDER BY di.position, di.item_id) FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on), '{}')::uuid[] AS item_ids,
+    coalesce((SELECT array_agg(dox.occasion_id ORDER BY dox.occasion_id) FROM outfit_day_occasions dox WHERE dox.user_id = d.user_id AND dox.worn_on = d.worn_on), '{}')::uuid[] AS occasion_ids
 FROM outfit_days d
 ORDER BY d.worn_on;
 

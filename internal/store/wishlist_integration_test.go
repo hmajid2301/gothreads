@@ -166,3 +166,17 @@ func TestIntegrationWishlistStoreFillWantDetails(t *testing.T) {
 		})
 	}
 }
+
+func TestIntegrationWishlistStoreGetWantLinks(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	ctx := authContext(t.Context(), createUser(t, pool))
+	wants := store.NewWishlistStore(pool)
+
+	created, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantProduct, Name: "Shirt", URL: "https://shop.example/shirt"})
+	require.NoError(t, err)
+
+	got, err := wants.GetWant(ctx, created.ID)
+	require.NoError(t, err)
+	require.Len(t, got.Links, 1)
+	require.Equal(t, "https://shop.example/shirt", got.Links[0].URL)
+}

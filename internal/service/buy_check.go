@@ -2,9 +2,13 @@ package service
 
 import (
 	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -283,4 +287,248 @@ func truncateRunes(s string, n int) string {
 		return s
 	}
 	return string(r[:n])
+}
+
+const (
+	BuyCheckJobKind       = "wishlist.buy_check"
+	buyCheckResourceType  = "want"
+	buyCheckFailedMessage = "AI couldn't check this right now. Try again in a moment."
+	buyCheckStuckAfter    = 5 * time.Minute
+)
+
+var ErrWantNoLink = errors.New("want has no link")
+
+type PurchaseChecker interface {
+	CheckPurchase(ctx context.Context, in ai.PurchaseInput) (ai.PurchaseVerdict, error)
+}
+
+type BuySizes interface {
+	Page(ctx context.Context) (SizesPage, error)
+}
+
+type BuyCheckJobStore interface {
+	jobLifecycleStore
+	ListBuyCheckJobs(ctx context.Context, wantIDs []uuid.UUID) ([]BuyCheckJob, error)
+}
+
+type BuyCheckJob struct {
+	WantID uuid.UUID
+	Job    JobSnapshot
+}
+
+type EnqueueBuyCheckInput struct {
+	Job    CreateJobInput
+	WantID uuid.UUID
+}
+
+type BuyCheckDispatcher interface {
+	EnqueueBuyCheck(ctx context.Context, input EnqueueBuyCheckInput) (JobSnapshot, error)
+}
+
+type BuyCheckWishlist interface {
+	GetWant(ctx context.Context, id uuid.UUID) (Want, error)
+	FillFromProduct(ctx context.Context, want Want, details ProductDetails)
+}
+
+type BuyCheckServiceInput struct {
+	Wishlist   BuyCheckWishlist
+	Chart      SizeChartFinder
+	Items      ItemLister
+	Sizes      BuySizes
+	AI         PurchaseChecker
+	Jobs       BuyCheckJobStore
+	Dispatcher BuyCheckDispatcher
+}
+
+type BuyCheckService struct {
+	wishlist   BuyCheckWishlist
+	chart      SizeChartFinder
+	items      ItemLister
+	sizes      BuySizes
+	ai         PurchaseChecker
+	jobs       BuyCheckJobStore
+	dispatcher BuyCheckDispatcher
+}
+
+func NewBuyCheckService(in BuyCheckServiceInput) *BuyCheckService {
+	return &BuyCheckService{
+		wishlist: in.Wishlist, chart: in.Chart, items: in.Items, sizes: in.Sizes,
+		ai: in.AI, jobs: in.Jobs, dispatcher: in.Dispatcher,
+	}
+}
+
+type BuyCheckState struct {
+	Latest   *BuyCheckResult
+	LatestAt time.Time
+	Running  bool
+	Failed   string
+	Stale    bool
+}
+
+type buyCheckPayload struct {
+	WantID uuid.UUID `json:"want_id"`
+}
+
+func (s *BuyCheckService) Enqueue(ctx context.Context, userID, wantID uuid.UUID) error {
+	want, err := s.wishlist.GetWant(ctx, wantID)
+	if err != nil {
+		return fmt.Errorf("failed to get want: %w", err)
+	}
+	if _, ok := chooseLink(want.Links); !ok {
+		return ErrWantNoLink
+	}
+	states, err := s.States(ctx, []Want{want})
+	if err != nil {
+		return err
+	}
+	if states[wantID].Running {
+		return nil
+	}
+	payload, err := json.Marshal(buyCheckPayload{WantID: wantID})
+	if err != nil {
+		return fmt.Errorf("failed to marshal buy check payload: %w", err)
+	}
+	if _, err := s.dispatcher.EnqueueBuyCheck(ctx, EnqueueBuyCheckInput{
+		Job:    CreateJobInput{UserID: userID, Label: want.Name, Payload: payload},
+		WantID: wantID,
+	}); err != nil {
+		return fmt.Errorf("failed to enqueue buy check: %w", err)
+	}
+	return nil
+}
+
+func (s *BuyCheckService) States(ctx context.Context, wants []Want) (map[uuid.UUID]BuyCheckState, error) {
+	out := make(map[uuid.UUID]BuyCheckState, len(wants))
+	if len(wants) == 0 {
+		return out, nil
+	}
+	byID := make(map[uuid.UUID]Want, len(wants))
+	ids := make([]uuid.UUID, 0, len(wants))
+	for _, w := range wants {
+		byID[w.ID] = w
+		ids = append(ids, w.ID)
+	}
+	rows, err := s.jobs.ListBuyCheckJobs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list buy checks: %w", err)
+	}
+	slices.SortStableFunc(rows, func(a, b BuyCheckJob) int { return a.Job.CreatedAt.Compare(b.Job.CreatedAt) })
+	for _, row := range rows {
+		state := out[row.WantID]
+		switch row.Job.Status {
+		case JobStatusCompleted:
+			var result BuyCheckResult
+			if err := json.Unmarshal(row.Job.Result, &result); err != nil {
+				return nil, fmt.Errorf("failed to decode buy check: %w", err)
+			}
+			state.Latest, state.LatestAt = &result, row.Job.UpdatedAt
+			state.Running, state.Failed = false, ""
+		case JobStatusFailed:
+			state.Running, state.Failed = false, row.Job.ErrorMessage
+		default:
+			if time.Since(row.Job.CreatedAt) > buyCheckStuckAfter {
+				state.Running, state.Failed = false, buyCheckFailedMessage
+			} else {
+				state.Running, state.Failed = true, ""
+			}
+		}
+		out[row.WantID] = state
+	}
+	for id, state := range out {
+		if state.Latest != nil {
+			if link, ok := chooseLink(byID[id].Links); ok {
+				state.Stale = state.Latest.Checked != subjectFor(byID[id], link)
+			} else {
+				state.Stale = true
+			}
+			out[id] = state
+		}
+	}
+	return out, nil
+}
+
+func (s *BuyCheckService) Process(ctx context.Context, jobID, wantID uuid.UUID) (err error) {
+	workflow := newJobWorkflow(s.jobs)
+	if err := workflow.markProcessing(ctx, jobID); err != nil {
+		if errors.Is(err, ErrJobAlreadyCompleted) {
+			return nil
+		}
+		return fmt.Errorf("failed to mark buy check processing: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			defer cancel()
+			_, _ = workflow.markFailed(statusCtx, jobID, buyCheckFailedMessage)
+		}
+	}()
+
+	result, err := s.check(ctx, wantID)
+	if err != nil {
+		return err
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		return fmt.Errorf("failed to marshal buy check: %w", err)
+	}
+	if err := workflow.markCompleted(ctx, jobID, encoded, buyCheckResourceType, wantID); err != nil {
+		return fmt.Errorf("failed to mark buy check completed: %w", err)
+	}
+	return nil
+}
+
+func (s *BuyCheckService) check(ctx context.Context, wantID uuid.UUID) (BuyCheckResult, error) {
+	want, err := s.wishlist.GetWant(ctx, wantID)
+	if err != nil {
+		return BuyCheckResult{}, fmt.Errorf("failed to get want: %w", err)
+	}
+	link, ok := chooseLink(want.Links)
+	if !ok {
+		return BuyCheckResult{}, ErrWantNoLink
+	}
+	page, chart, err := s.chart.FindSizeChart(ctx, link.URL)
+	if err != nil {
+		return BuyCheckResult{}, fmt.Errorf("failed to read product page: %w", err)
+	}
+	s.wishlist.FillFromProduct(ctx, want, page.Details)
+	if refreshed, err := s.wishlist.GetWant(ctx, wantID); err == nil {
+		want = refreshed
+	}
+	items, err := s.items.ListItems(ctx)
+	if err != nil {
+		return BuyCheckResult{}, fmt.Errorf("failed to list items: %w", err)
+	}
+	sizes, err := s.sizes.Page(ctx)
+	if err != nil {
+		return BuyCheckResult{}, fmt.Errorf("failed to load sizes: %w", err)
+	}
+
+	facts := buyFacts{
+		Want: want, Link: link, Product: page.Details, Chart: chart, Items: items,
+		Mine: sizes.MySizes, Measurements: sizes.Measurements, Hints: sizes.Hints,
+	}
+	input, base := buildPurchaseInput(facts)
+	raw, err := s.ai.CheckPurchase(ctx, input)
+	if err != nil {
+		return BuyCheckResult{}, fmt.Errorf("failed to check purchase: %w", err)
+	}
+	known := make(map[uuid.UUID]bool, len(items))
+	for _, item := range items {
+		if !item.Archived {
+			known[item.ID] = true
+		}
+	}
+	return sanitizeBuyCheck(sanitizeInput{Raw: raw, Base: base, KnownIDs: known, HasSizeData: hasSizeData(facts)}), nil
+}
+
+func hasSizeData(f buyFacts) bool {
+	if len(f.Measurements) > 0 {
+		return true
+	}
+	category := cmp.Or(f.Want.Category, f.Product.Category)
+	if category == "" {
+		return false
+	}
+	brand, general := matchingSizes(f.Mine, UsualSizeQuery{Category: category, Brand: cmp.Or(f.Want.Brand, f.Product.Brand)})
+	return len(brand)+len(general) > 0
 }

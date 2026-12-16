@@ -165,6 +165,17 @@ func mainLogic() error {
 		Dispatcher: itemJobEnqueuer,
 	})
 	handler.Register(service.WardrobeAnalyzeJobKind, &jobprocessors.WardrobeAnalyze{Svc: analysisService})
+	sizesService := service.NewSizesService(service.NewSizesServiceInput{Store: sizesStore, Settings: settingsStore})
+	buyCheckService := service.NewBuyCheckService(service.BuyCheckServiceInput{
+		Wishlist:   wishlistService,
+		Chart:      productPageClient,
+		Items:      itemService,
+		Sizes:      sizesService,
+		AI:         aiClient,
+		Jobs:       itemUploadStore,
+		Dispatcher: itemJobEnqueuer,
+	})
+	handler.Register(service.BuyCheckJobKind, &jobprocessors.BuyCheck{Svc: buyCheckService})
 	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
 	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
 
@@ -222,7 +233,7 @@ func mainLogic() error {
 		}),
 		Sizes: handlers.NewSizesHandler(handlers.NewSizesHandlerInput{
 			Logger:   logger,
-			Sizes:    service.NewSizesService(service.NewSizesServiceInput{Store: sizesStore, Settings: settingsStore}),
+			Sizes:    sizesService,
 			Units:    settingsService,
 			Validate: httptransport.NewRequestValidator(),
 		}),

@@ -5,6 +5,10 @@ SELECT * FROM wants WHERE user_id = app_current_user_id() ORDER BY created_at DE
 SELECT l.* FROM want_links l JOIN wants w ON w.id = l.want_id
 WHERE w.user_id = app_current_user_id() ORDER BY l.created_at, l.id;
 
+-- name: ListLinksForWant :many
+SELECT l.* FROM want_links l JOIN wants w ON w.id = l.want_id
+WHERE l.want_id = $1 AND w.user_id = app_current_user_id() ORDER BY l.created_at, l.id;
+
 -- name: CreateWant :one
 INSERT INTO wants (user_id, kind, name, notes, brand, category, size_system, size_value)
 VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7) RETURNING *;

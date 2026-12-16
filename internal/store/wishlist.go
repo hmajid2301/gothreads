@@ -161,7 +161,15 @@ func (s *WishlistStore) GetWant(ctx context.Context, id uuid.UUID) (service.Want
 	if err != nil {
 		return service.Want{}, fmt.Errorf("failed to get want: %w", mapNotFound(err))
 	}
-	return toWant(row), nil
+	want := toWant(row)
+	links, err := s.queries.ListLinksForWant(ctx, id)
+	if err != nil {
+		return service.Want{}, fmt.Errorf("failed to list want links: %w", err)
+	}
+	for _, link := range links {
+		want.Links = append(want.Links, toWantLink(link))
+	}
+	return want, nil
 }
 
 func (s *WishlistStore) FillWantDetails(ctx context.Context, input service.FillWantDetailsInput) error {

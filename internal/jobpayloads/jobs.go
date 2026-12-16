@@ -171,3 +171,8 @@ func UnmarshalImportLinkState(payload []byte) (ImportLinkState, error) {
 
 	return state, nil
 }
+
+type BuyCheckJob struct {
+	JobID  uuid.UUID `json:"job_id"`
+	WantID uuid.UUID `json:"want_id"`
+}

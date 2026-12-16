@@ -187,6 +187,39 @@ func (q *Queries) GetWantLink(ctx context.Context, arg GetWantLinkParams) (WantL
 	return i, err
 }
 
+const listLinksForWant = `-- name: ListLinksForWant :many
+SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at FROM want_links l JOIN wants w ON w.id = l.want_id
+WHERE l.want_id = $1 AND w.user_id = app_current_user_id() ORDER BY l.created_at, l.id
+`
+
+func (q *Queries) ListLinksForWant(ctx context.Context, wantID uuid.UUID) ([]WantLink, error) {
+	rows, err := q.db.Query(ctx, listLinksForWant, wantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WantLink
+	for rows.Next() {
+		var i WantLink
+		if err := rows.Scan(
+			&i.ID,
+			&i.WantID,
+			&i.Url,
+			&i.PriceMinor,
+			&i.Currency,
+			&i.CheckedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWantLinks = `-- name: ListWantLinks :many
 SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at FROM want_links l JOIN wants w ON w.id = l.want_id
 WHERE w.user_id = app_current_user_id() ORDER BY l.created_at, l.id

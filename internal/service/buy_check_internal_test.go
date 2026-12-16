@@ -251,3 +251,24 @@ func TestUnitSanitizeBuyCheck(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitHasSizeData(t *testing.T) {
+	letterM := MySize{Category: "Tops", Size: Size{System: SizeLetter, Value: "M"}}
+	chest40 := MySize{Category: "Tops", Size: Size{System: SizeChest, Value: "40"}}
+	for _, tt := range []struct {
+		name  string
+		facts buyFacts
+		want  bool
+	}{
+		{name: "nothing", facts: buyFacts{Want: Want{Category: "Tops"}}},
+		{name: "measurements", facts: buyFacts{Measurements: []Measurement{{}}}, want: true},
+		{name: "one usual size", facts: buyFacts{Want: Want{Category: "Tops"}, Mine: []MySize{letterM}}, want: true},
+		{name: "two size systems", facts: buyFacts{Want: Want{Category: "Tops"}, Mine: []MySize{letterM, chest40}}, want: true},
+		{name: "other category only", facts: buyFacts{Want: Want{Category: "Shoes"}, Mine: []MySize{letterM}}},
+		{name: "category from product", facts: buyFacts{Product: ProductDetails{Category: "Tops"}, Mine: []MySize{letterM, chest40}}, want: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, hasSizeData(tt.facts))
+		})
+	}
+}

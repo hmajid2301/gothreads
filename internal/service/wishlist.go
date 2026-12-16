@@ -189,6 +189,15 @@ func (s *WishlistService) fillWantDetails(ctx context.Context, id uuid.UUID, det
 		s.logger.WarnContext(ctx, "failed to load want for pre-fill", "error", err)
 		return
 	}
+	s.FillFromProduct(ctx, want, details)
+}
+
+func (s *WishlistService) GetWant(ctx context.Context, id uuid.UUID) (Want, error) {
+	return s.store.GetWant(ctx, id)
+}
+
+func (s *WishlistService) FillFromProduct(ctx context.Context, want Want, details ProductDetails) {
+	id := want.ID
 	if want.Kind != WantProduct {
 		return
 	}

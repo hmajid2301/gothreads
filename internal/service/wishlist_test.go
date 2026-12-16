@@ -152,7 +152,9 @@ func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 			store.EXPECT().GetWantLink(ctx, key).Return(link, nil).Once()
 			reader.EXPECT().Scrape(ctx, link.URL).Return(tt.details, nil).Once()
 			if !tt.skipsWant {
-				store.EXPECT().GetWant(ctx, key.WantID).Return(tt.want, nil).Once()
+				stored := tt.want
+				stored.ID = key.WantID
+				store.EXPECT().GetWant(ctx, key.WantID).Return(stored, nil).Once()
 			}
 			if tt.listsSizes {
 				lister.EXPECT().ListMySizes(ctx).Return(mine, tt.listErr).Once()

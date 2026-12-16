@@ -38,6 +38,12 @@ packages:
       WardrobeAnalyzer:
       WardrobeAnalysisJobStore:
       WardrobeAnalysisDispatcher:
+      PurchaseChecker:
+      BuySizes:
+      BuyCheckJobStore:
+      BuyCheckDispatcher:
+      BuyCheckWishlist:
+      SizeChartFinder:
       PageScraper:
       SizesStore:
       ProductExtractor:

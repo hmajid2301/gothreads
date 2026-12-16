@@ -8,7 +8,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 )
 
-const ExportVersion = 2
+const ExportVersion = 3
 
 type Export struct {
 	Version      int                 `json:"version"`

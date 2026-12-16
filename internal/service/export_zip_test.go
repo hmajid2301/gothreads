@@ -99,7 +99,7 @@ func TestUnitWriteExportZip(t *testing.T) {
 
 			var got service.Export
 			require.NoError(t, json.Unmarshal(files["export.json"], &got))
-			assert.Equal(t, 2, got.Version)
+			assert.Equal(t, service.ExportVersion, got.Version)
 			assert.Equal(t, tt.wantMissing, got.MissingFiles)
 			assert.Equal(t, coverFile, got.Items[0].Image.File)
 			assert.Equal(t, outfitFile, got.Outfits[0].Photos[0].File)

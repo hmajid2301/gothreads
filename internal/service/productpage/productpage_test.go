@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -355,4 +356,80 @@ func TestUnitClient_ParsePage(t *testing.T) {
 
 func ptr(n int) *int {
 	return &n
+}
+
+func TestUnitFindSizeChart(t *testing.T) {
+	t.Parallel()
+
+	const chartTable = `<h2>Size guide</h2><table><tr><td>S</td><td>88-92 cm</td></tr><tr><td>M</td><td>96-100 cm</td></tr></table>`
+	product := func(body string) string {
+		return `<html><head><title>Tee</title><meta property="og:title" content="Plain Tee"></head><body>` + body + `</body></html>`
+	}
+
+	tests := []struct {
+		name      string
+		pages     map[string]string
+		wantChart string
+		wantHits  int
+	}{
+		{
+			name:      "chart on the page needs no extra fetch",
+			pages:     map[string]string{"/p": product(chartTable)},
+			wantChart: "S | 88-92 cm\nM | 96-100 cm",
+			wantHits:  1,
+		},
+		{
+			name: "chart on linked size guide",
+			pages: map[string]string{
+				"/p":          product(`<a href="/size-guide">Size guide</a>`),
+				"/size-guide": product(chartTable),
+			},
+			wantChart: "S | 88-92 cm\nM | 96-100 cm",
+			wantHits:  2,
+		},
+		{
+			name: "at most two guide pages are fetched",
+			pages: map[string]string{
+				"/p": product(`<a href="/a-size-guide">Size guide</a><a href="/b-size-chart">Size chart</a><a href="/c-sizing">Sizing</a>`),
+			},
+			wantHits: 3,
+		},
+		{
+			name:     "offsite guide is never requested",
+			pages:    map[string]string{"/p": product(`<a href="https://evil.example/size-guide">Size guide</a>`)},
+			wantHits: 1,
+		},
+		{
+			name:     "no chart anywhere",
+			pages:    map[string]string{"/p": product(`<p>Nice tee</p>`)},
+			wantHits: 1,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var hits atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				hits.Add(1)
+				body, ok := tt.pages[r.URL.Path]
+				if !ok {
+					http.NotFound(w, r)
+					return
+				}
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(body))
+			}))
+			t.Cleanup(srv.Close)
+			client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+
+			page, chart, err := client.FindSizeChart(t.Context(), srv.URL+"/p")
+
+			require.NoError(t, err)
+			assert.Equal(t, "Plain Tee", page.Details.Title)
+			assert.Equal(t, tt.wantChart, chart)
+			assert.Equal(t, int32(tt.wantHits), hits.Load())
+		})
+	}
 }

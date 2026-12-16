@@ -24,12 +24,6 @@ in
       description = "Path to the database migrations directory.";
     };
 
-    dev = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Use development build with live reload (air).";
-    };
-
     address = lib.mkOption {
       type = lib.types.str;
       default = "localhost";
@@ -204,7 +198,7 @@ in
       wants = lib.optional cfg.ai.rembg "rembg.service";
 
       serviceConfig = {
-        ExecStart = "${if cfg.dev then pkgs.gothreads-dev else cfg.package}/bin/gothreads";
+        ExecStart = "${cfg.package}/bin/gothreads";
         EnvironmentFile = lib.mkIf (cfg.secretsFile != null) cfg.secretsFile;
         Restart = "on-failure";
         RestartSec = "5s";

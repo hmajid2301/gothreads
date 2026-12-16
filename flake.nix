@@ -72,19 +72,12 @@
         packages.default = pkgs.callPackage ./. {
           inherit (gomod2nix.legacyPackages.${system}) buildGoApplication;
           inherit buildDate;
-          version = self.shortRev or "dev";
+          version = self.shortRev or self.dirtyShortRev or "unknown";
           commit = self.rev or "unknown";
         };
 
-        packages.dev = packages.default;
-
         packages.container = pkgs.callPackage ./nix/containers/service.nix {
           package = packages.default;
-        };
-
-        packages.container-dev = pkgs.callPackage ./nix/containers/service.nix {
-          package = packages.dev;
-          imageTag = "dev";
         };
 
         packages.container-ci = pkgs.callPackage ./nix/containers/ci.nix {
@@ -101,20 +94,11 @@
     // {
       overlays.default = final: prev: {
         gothreads = final.callPackage ./default.nix {
-          inherit (gomod2nix.legacyPackages.${final.system}) buildGoApplication;
-          version = self.shortRev or "dev";
+          inherit (gomod2nix.legacyPackages.${final.stdenv.hostPlatform.system}) buildGoApplication;
+          version = self.shortRev or self.dirtyShortRev or "unknown";
           commit = self.rev or "unknown";
           buildDate =
             if self ? rev then builtins.substring 0 10 (self.lastModifiedDate or "1970-01-01") else "unknown";
-        };
-        gothreads-dev = final.callPackage ./. {
-          inherit (gomod2nix.legacyPackages.${final.system}) buildGoApplication;
-          inherit (final.self) outputs;
-          buildDate =
-            if self ? rev then builtins.substring 0 10 (self.lastModifiedDate or "1970-01-01") else "unknown";
-          version = self.shortRev or "dev";
-          commit = self.rev or "unknown";
-          pname = "gothreads-dev";
         };
       };
 

@@ -2,7 +2,6 @@ package pages
 
 import (
 	"gothreads/internal/service"
-	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
@@ -10,214 +9,139 @@ import (
 var categories = service.ItemCategories
 
 templ NewItem() {
-	@layouts.Base("New Item", "wardrobe") {
-		<div class="mb-5">
-			<h1 class="text-text text-2xl font-bold">Add New Item</h1>
-			<p class="text-muted mt-0.5 text-sm">Upload a photo and let AI tag it for you</p>
-		</div>
-		<form
-			id="upload-form"
-			hx-post="/items/upload"
-			hx-encoding="multipart/form-data"
-			hx-target="#upload-result"
-			hx-swap="innerHTML"
-			hx-indicator="#upload-spinner"
-			hx-ext="ignore:json-enc"
-			@htmx:after-request="$el.reset(); preview = ''"
-			x-data="{ preview: '', over: false, pick(files) { const file = [...(files || [])].find(f => f.type.startsWith('image/')); if (!file) return; const dt = new DataTransfer(); dt.items.add(file); $refs.photo.files = dt.files; if (this.preview) URL.revokeObjectURL(this.preview); this.preview = URL.createObjectURL(file) } }"
-			class="bg-card border-border shadow-card rounded-xl border p-6"
-		>
-			<div class="mb-6">
-				<p class="text-text mb-2 text-sm font-medium">Photo</p>
-				<label
-					for="new-item-photo"
-					@dragover.prevent="over = true"
-					@dragleave="over = false"
-					@drop.prevent="over = false; pick($event.dataTransfer.files)"
-					:class="over ? 'bg-secondary border-solid' : 'bg-surface border-dashed'"
-					class="border-border focus-within:ring-primary flex min-h-56 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-3 p-4 text-center transition-colors focus-within:ring-3"
-				>
-					<img x-show="preview" x-cloak :src="preview" alt="Chosen photo" class="border-border bg-card max-h-64 rounded-xl border-2 object-contain"/>
-					<span x-show="!preview" class="text-4xl" aria-hidden="true">🖼️</span>
-					<span class="text-text text-sm font-semibold" x-text="preview ? 'Drop or click to change the photo' : 'Drop a photo here or click to choose'">Drop a photo here or click to choose</span>
-					<span class="text-muted text-xs">JPG, PNG, WebP up to 10MB.</span>
-					<input
-						id="new-item-photo"
-						type="file"
-						name="image"
-						x-ref="photo"
-						accept="image/jpeg,image/png,image/webp"
-						required
-						class="sr-only"
-						@change="pick($event.target.files)"
-					/>
-				</label>
-				<div class="mt-3">
-					<label class="border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-						📷 Take photo
-						<input
-							type="file"
-							accept="image/jpeg,image/png,image/webp"
-							capture="environment"
-							class="hidden"
-							@change="pick($event.target.files)"
-						/>
-					</label>
-				</div>
+	@layouts.Base("Add items", "wardrobe") {
+		<div class="@container">
+			<div class="mb-5">
+				<h1 class="text-text mb-1 text-2xl font-bold @3xl:text-3xl">Add to your wardrobe</h1>
+				<p class="text-muted text-sm">Add photos, shop links or both, as many as you like. AI fills in the details; you check each item after.</p>
 			</div>
-			<div class="flex flex-wrap gap-3 whitespace-nowrap">
-				<button
-					type="submit"
-					hx-post="/items/upload"
-					hx-target="#upload-result"
-					hx-swap="innerHTML"
-					hx-indicator="#upload-spinner"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-3 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 sm:px-5"
-				>
-					AI Analyse
-				</button>
-				<button
-					type="submit"
-					hx-post="/items/manual"
-					hx-target="#upload-result"
-					hx-swap="innerHTML"
-					hx-indicator="#upload-spinner"
-					class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-3 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 sm:px-5"
-				>
-					Quick Add
-				</button>
-				<a href="/wardrobe" class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-3 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 sm:px-5">
-					Cancel
-				</a>
-			</div>
-			<dl class="text-muted mt-4 flex flex-col gap-1 text-xs">
-				<div class="flex gap-1.5">
-					<dt class="text-text shrink-0 font-semibold">AI Analyse:</dt>
-					<dd>AI fills in the name, category, colour and more.</dd>
-				</div>
-				<div class="flex gap-1.5">
-					<dt class="text-text shrink-0 font-semibold">Quick Add:</dt>
-					<dd>Save the photo now and fill in the details later.</dd>
-				</div>
-			</dl>
-		</form>
-		<div id="upload-spinner" class="htmx-indicator py-6 text-center">
-			<svg class="text-primary inline h-6 w-6 animate-spin" viewBox="0 0 24 24" fill="none">
-				<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-				<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-			</svg>
-			<p
-				class="text-muted mt-2 text-sm"
-				role="status"
-				aria-live="polite"
-				x-data="{ step: 0, steps: ['Uploading your photo…', 'Removing the background…', 'AI is tagging your item…', 'Almost done…'], timer: null }"
-				@htmx:before-request.window="step = 0; clearInterval(timer); timer = setInterval(() => step = Math.min(step + 1, steps.length - 1), 4000)"
-				@htmx:after-request.window="clearInterval(timer)"
-				x-text="steps[step]"
-			>Uploading your photo…</p>
-			<p class="text-muted mt-1 text-xs">This usually takes 10 to 30 seconds.</p>
-		</div>
-		<div id="upload-result" class="mt-4"></div>
-	}
-}
-
-templ NewItemUploaded(item service.Item, analysis ai.AnalyzeResult) {
-	@components.Card() {
-		<div class="mb-4 flex items-center gap-3">
-			<div class="text-ink bg-secondary flex h-10 w-10 items-center justify-center rounded-xl text-lg">✓</div>
-			<div>
-				<p class="text-text font-semibold">Item Added!</p>
-				<p class="text-muted text-sm">{ item.Name } saved to your wardrobe</p>
-			</div>
-		</div>
-		<div class="flex gap-3">
-			<a href={ "/items/" + item.ID.String() } class="text-primary border-primary/30 hover:bg-primary/5 cursor-pointer rounded-xl border px-4 py-2 text-sm font-medium">
-				Edit details
-			</a>
-			<a href="/wardrobe" class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-				View Wardrobe
-			</a>
-			<a href="/items/new" class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-				Add Another
-			</a>
-		</div>
-	}
-}
-
-templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
-	@components.Card() {
-		<div class="mb-4 flex items-center gap-3">
-			<div class="text-ink bg-secondary flex h-10 w-10 items-center justify-center rounded-xl text-lg">✓</div>
-			<div>
-				<p class="text-text font-semibold">Item Added!</p>
-				<p class="text-muted text-sm">{ item.Name } saved to your wardrobe</p>
-			</div>
-		</div>
-		<div class="grid gap-6 md:grid-cols-3">
-			if item.ImageURL != "" {
-				<div>
-					<img
-						src={ item.ImageURL }
-						alt={ item.Name }
-						class="bg-surface w-full rounded-xl"
-					/>
-				</div>
-			}
-			<div class="md:col-span-2">
-				<form hx-put={ "/items/" + item.ID.String() } hx-target="#upload-result" hx-swap="innerHTML" hx-ext="ignore:json-enc">
-					<div class="grid grid-cols-2 gap-4">
-						<div class="col-span-2">
-							@components.InputFieldAI("name", "Name", item.Name, analysis.Name != "")
-						</div>
-						<div class="col-span-2">
-							@components.FieldLabel("description", "Description", analysis.Description != "")
-							<textarea
-								name="description"
-								id="description"
-								rows="2"
-								class="placeholder:text-muted border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-							>{ analysis.Description }</textarea>
-						</div>
-						<div>
-							@components.FieldLabel("category", "Category", analysis.Category != "")
-							<select
-								name="category"
-								id="category"
-								@change="$dispatch('category-changed', $el.value)"
-								class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-							>
-								for _, cat := range categories {
-									<option value={ cat } selected?={ cat == item.Category }>{ cat }</option>
-								}
-							</select>
-						</div>
-						<div>
-							@components.InputFieldAI("brand", "Brand", item.Brand, analysis.Brand != "")
-						</div>
-						<div>
-							@components.InputFieldAI("color", "Color", item.Color, analysis.Color != "")
-						</div>
-						<div id="size-field" class="col-span-2">
-							@components.SizeField(components.SizeFieldInput{Category: item.Category, Size: item.Size})
-						</div>
-					</div>
-					if len(analysis.Tags) > 0 {
-						<div class="mt-4 flex flex-wrap gap-2">
-							<span class="text-muted text-xs font-medium">AI Tags:</span>
-							for _, tag := range analysis.Tags {
-								@components.ChipAccent(tag)
+			<div class="grid gap-6 @3xl:grid-cols-3">
+				<div class="space-y-4 @3xl:col-span-2">
+					<form
+						id="upload-form"
+						hx-post="/items/upload"
+						hx-encoding="multipart/form-data"
+						hx-swap="none"
+						hx-ext="ignore:json-enc"
+						x-data="{
+							selectedFiles: [],
+							activeIndex: 0,
+							over: false,
+							pick(files) {
+								const list = Array.from(files || []).filter(f => f.type.startsWith('image/'));
+								if (!list.length) return;
+								this.selectedFiles.forEach(f => URL.revokeObjectURL(f.url));
+								this.selectedFiles = list.map(f => ({ name: f.name, url: URL.createObjectURL(f) }));
+								this.activeIndex = 0;
+							},
+							drop(files) {
+								const list = Array.from(files || []).filter(f => f.type.startsWith('image/'));
+								if (!list.length) return;
+								const dt = new DataTransfer();
+								list.forEach(f => dt.items.add(f));
+								$refs.fileInput.files = dt.files;
+								this.pick(list);
+							},
+							clear() {
+								this.selectedFiles.forEach(f => URL.revokeObjectURL(f.url));
+								this.selectedFiles = [];
+								this.activeIndex = 0;
+								if ($refs.fileInput) $refs.fileInput.value = '';
 							}
+						}"
+						@htmx:after-request="if ($event.detail.successful) clear()"
+						class="border-border bg-card shadow-card rounded-card border-3 p-4"
+					>
+						<label
+							for="new-item-photo"
+							@dragover.prevent="over = true"
+							@dragleave="over = false"
+							@drop.prevent="over = false; drop($event.dataTransfer.files)"
+							@click.prevent="$refs.fileInput.click()"
+							:class="over ? 'bg-secondary border-solid' : 'bg-surface border-dashed'"
+							class="border-border focus-within:ring-primary rounded-card relative flex min-h-56 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden border-3 p-8 text-center transition-colors focus-within:ring-3"
+						>
+							<input
+								id="new-item-photo"
+								type="file"
+								name="image"
+								x-ref="fileInput"
+								accept="image/jpeg,image/png,image/webp"
+								multiple
+								required
+								class="sr-only"
+								@change="pick($event.target.files)"
+							/>
+							<template x-if="selectedFiles.length === 0">
+								<div class="flex flex-col items-center gap-2">
+									<span class="text-4xl" aria-hidden="true">📷</span>
+									<span class="text-text font-bold">Drop photos or tap to choose</span>
+									<span class="text-muted text-xs">JPG, PNG or WebP, up to 10MB each</span>
+								</div>
+							</template>
+							<template x-if="selectedFiles.length > 0">
+								<div class="flex w-full flex-col gap-2">
+									<img :src="selectedFiles[activeIndex].url" alt="Chosen photo" class="border-border bg-card mx-auto max-h-64 rounded-xl border-2 object-contain"/>
+									<div class="border-border/50 flex gap-1.5 overflow-x-auto border-t pt-2" x-show="selectedFiles.length > 1" x-cloak>
+										<template x-for="(f, i) in selectedFiles" :key="f.name">
+											<div class="relative shrink-0 cursor-pointer" @click.stop="activeIndex = i">
+												<img :src="f.url" :alt="f.name" class="border-border h-14 w-14 rounded-lg border-2 object-cover" :class="{ 'border-primary ring-1 ring-primary': i === activeIndex }"/>
+											</div>
+										</template>
+									</div>
+								</div>
+							</template>
+							<div class="pointer-events-none absolute inset-x-0 right-0 bottom-0 left-0 rounded-b-card bg-black/40 p-3 text-xs font-medium text-white" x-show="selectedFiles.length > 0" x-cloak x-text="selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} photos selected`"></div>
+						</label>
+						<div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+							<label class="border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+								📷 Take photo
+								<input
+									type="file"
+									accept="image/jpeg,image/png,image/webp"
+									capture="environment"
+									class="hidden"
+									@change="$refs.fileInput.files = $event.target.files; $refs.fileInput.dispatchEvent(new Event('change'))"
+								/>
+							</label>
+							@components.ButtonPrimary("Choose photos", templ.Attributes{
+								"type":   "submit",
+								"@click": "if (selectedFiles.length === 0) { $event.preventDefault(); $refs.fileInput.click() }",
+								"x-text": "selectedFiles.length === 0 ? 'Choose photos' : (selectedFiles.length === 1 ? 'Add 1 photo' : `Add ${selectedFiles.length} photos`)",
+							})
 						</div>
-					}
-					<div class="mt-6 flex gap-3">
-						<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
-							Update Item
-						</button>
-						<a href="/wardrobe" class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-							View Wardrobe
-						</a>
-					</div>
-				</form>
+						<input type="hidden" name="remove_background" value="1"/>
+					</form>
+					<form
+						hx-post="/items/from-link/batch"
+						hx-ext="ignore:json-enc"
+						hx-swap="none"
+						x-data
+						@htmx:after-request="if ($event.detail.successful) $el.reset()"
+						class="border-border bg-card shadow-card rounded-card border-3 p-4"
+					>
+						<label for="import-urls" class="text-text mb-1.5 block text-sm font-medium">…or paste shop links</label>
+						<textarea
+							id="import-urls"
+							name="urls"
+							required
+							rows="3"
+							placeholder="One per line, up to 10"
+							autocomplete="off"
+							class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+						></textarea>
+						<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+							<span class="text-muted text-xs">Fills in name, brand, price and photo</span>
+							@components.ButtonPrimary("Import", templ.Attributes{"type": "submit"})
+						</div>
+					</form>
+					<p class="text-muted text-center text-xs">
+						No photo? <a id="add-by-hand-link" href="#" class="text-primary font-semibold hover:underline">Add by hand</a>
+					</p>
+				</div>
+				<div class="@3xl:col-span-1">
+					<div id="item-upload-queue-card" hx-get="/items/new/queue" hx-trigger="load, every 2s" hx-swap="outerHTML"></div>
+				</div>
 			</div>
 		</div>
 	}

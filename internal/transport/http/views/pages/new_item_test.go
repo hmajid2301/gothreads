@@ -9,7 +9,7 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
-func TestUnitNewItemDropZone(t *testing.T) {
+func TestUnitNewItem(t *testing.T) {
 	t.Parallel()
 
 	html := render(t, pages.NewItem())
@@ -18,40 +18,95 @@ func TestUnitNewItemDropZone(t *testing.T) {
 		name    string
 		want    []string
 		missing []string
-		match   *regexp.Regexp
+		match   []*regexp.Regexp
 	}{
 		{
-			name: "drop zone is a label for the photo input",
-			want: []string{`for="new-item-photo"`, `@dragover.prevent="over = true"`, `@drop.prevent="over = false; pick($event.dataTransfer.files)"`, "Drop a photo here or click to choose"},
+			name: "heading and subtitle explain the one add page",
+			want: []string{
+				"Add to your wardrobe",
+				"Add photos, shop links or both, as many as you like. AI fills in the details; you check each item after.",
+			},
 		},
 		{
-			name:  "the real input stays in the form for validation",
-			match: regexp.MustCompile(`<input id="new-item-photo"[^>]*class="sr-only"[^>]*@change="pick\(\$event\.target\.files\)"`),
+			name: "photo form posts every chosen file for analysis",
+			want: []string{
+				`hx-post="/items/upload"`,
+				`hx-encoding="multipart/form-data"`,
+				`hx-ext="ignore:json-enc"`,
+				`name="remove_background"`,
+				`value="1"`,
+			},
+			match: []*regexp.Regexp{
+				regexp.MustCompile(`<input[^>]*id="new-item-photo"[^>]*type="file"[^>]*name="image"[^>]*multiple[^>]*required`),
+			},
 		},
 		{
-			name: "chosen photo previews before upload",
-			want: []string{`x-show="preview"`, `:src="preview"`, "x-cloak"},
+			name: "drop zone accepts several photos and drag and drop",
+			want: []string{
+				`for="new-item-photo"`,
+				`@dragover.prevent`,
+				`@drop.prevent`,
+				"Drop photos or tap to choose",
+				"JPG, PNG or WebP, up to 10MB each",
+				"selectedFiles: []",
+				"activeIndex: 0",
+				`@change="pick($event.target.files)"`,
+			},
 		},
 		{
-			name: "camera stays a separate button",
-			want: []string{`capture="environment"`, "Take photo", `@change="pick($event.target.files)"`},
+			name: "selected photos show a preview strip and count overlay",
+			want: []string{
+				`x-show="selectedFiles.length > 1"`,
+				`x-text="selectedFiles.length === 1 ? selectedFiles[0].name :`,
+				"photos selected",
+				"Chosen photo",
+			},
 		},
 		{
-			name: "each button says what it does",
-			want: []string{"AI fills in the name, category, colour and more.", "Save the photo now and fill in the details later."},
+			name: "camera stays a separate capture input",
+			want: []string{
+				`capture="environment"`,
+				"Take photo",
+				`$refs.fileInput.dispatchEvent(new Event('change'))`,
+			},
 		},
 		{
-			name:  "action buttons stay on one row at phone width",
-			match: regexp.MustCompile(`<a href="/wardrobe" class="[^"]*\bpx-3\b[^"]*\bsm:px-5\b[^"]*">\s*Cancel`),
+			name: "one primary submit handles the chosen photos",
+			want: []string{
+				"Choose photos",
+				`type="submit"`,
+			},
 		},
 		{
-			name: "spinner walks through each step",
-			want: []string{"Removing the background…", "AI is tagging your item…", "This usually takes 10 to 30 seconds.", `aria-live="polite"`},
+			name: "links box queues up to ten shop links",
+			want: []string{
+				`hx-post="/items/from-link/batch"`,
+				`hx-swap="none"`,
+				`hx-ext="ignore:json-enc"`,
+				`<textarea`,
+				`name="urls"`,
+				`placeholder="One per line, up to 10"`,
+				"Fills in name, brand, price and photo",
+				"Import",
+				`@htmx:after-request="if ($event.detail.successful) $el.reset()"`,
+			},
 		},
 		{
-			name:    "form reset clears the preview",
-			want:    []string{`@htmx:after-request="$el.reset(); preview = ''"`},
-			missing: []string{"hx-on::after-request"},
+			name: "add by hand is a small visual link",
+			want: []string{`id="add-by-hand-link"`, "No photo?", "Add by hand"},
+		},
+		{
+			name: "queue is rendered inline and polls itself",
+			want: []string{
+				`id="item-upload-queue-card"`,
+				`hx-get="/items/new/queue"`,
+				`hx-trigger="load, every 2s"`,
+				`hx-swap="outerHTML"`,
+			},
+		},
+		{
+			name:    "the old AI Analyse and Quick Add choice is gone",
+			missing: []string{"AI Analyse", "Quick Add", `hx-post="/items/manual"`, "Save the photo now and fill in the details later."},
 		},
 	}
 
@@ -65,8 +120,8 @@ func TestUnitNewItemDropZone(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
 			}
-			if tt.match != nil {
-				assert.Regexp(t, tt.match, html)
+			for _, re := range tt.match {
+				assert.Regexp(t, re, html)
 			}
 		})
 	}

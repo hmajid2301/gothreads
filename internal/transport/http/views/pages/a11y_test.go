@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
-	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -31,9 +30,9 @@ func TestUnitFormControlsHaveAccessibleNames(t *testing.T) {
 			want:      []string{`<label for="new-item-photo"`, `id="new-item-photo"`},
 		},
 		{
-			name:      "new item review",
-			component: pages.NewItemUploadedFull(item, ai.AnalyzeResult{}),
-			want:      []string{`for="description"`, `id="description"`, `for="category"`, `id="category"`, `for="name"`},
+			name:      "new item links",
+			component: pages.NewItem(),
+			want:      []string{`for="import-urls"`, `id="import-urls"`, `name="urls"`},
 		},
 		{
 			name:      "edit item",

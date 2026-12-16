@@ -11,7 +11,6 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import (
 	"gothreads/internal/service"
-	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
@@ -47,314 +46,33 @@ func NewItem() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"mb-5\"><h1 class=\"text-text text-2xl font-bold\">Add New Item</h1><p class=\"text-muted mt-0.5 text-sm\">Upload a photo and let AI tag it for you</p></div><form id=\"upload-form\" hx-post=\"/items/upload\" hx-encoding=\"multipart/form-data\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" hx-ext=\"ignore:json-enc\" @htmx:after-request=\"$el.reset(); preview = ''\" x-data=\"{ preview: '', over: false, pick(files) { const file = [...(files || [])].find(f => f.type.startsWith('image/')); if (!file) return; const dt = new DataTransfer(); dt.items.add(file); $refs.photo.files = dt.files; if (this.preview) URL.revokeObjectURL(this.preview); this.preview = URL.createObjectURL(file) } }\" class=\"bg-card border-border shadow-card rounded-xl border p-6\"><div class=\"mb-6\"><p class=\"text-text mb-2 text-sm font-medium\">Photo</p><label for=\"new-item-photo\" @dragover.prevent=\"over = true\" @dragleave=\"over = false\" @drop.prevent=\"over = false; pick($event.dataTransfer.files)\" :class=\"over ? 'bg-secondary border-solid' : 'bg-surface border-dashed'\" class=\"border-border focus-within:ring-primary flex min-h-56 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-3 p-4 text-center transition-colors focus-within:ring-3\"><img x-show=\"preview\" x-cloak :src=\"preview\" alt=\"Chosen photo\" class=\"border-border bg-card max-h-64 rounded-xl border-2 object-contain\"> <span x-show=\"!preview\" class=\"text-4xl\" aria-hidden=\"true\">🖼️</span> <span class=\"text-text text-sm font-semibold\" x-text=\"preview ? 'Drop or click to change the photo' : 'Drop a photo here or click to choose'\">Drop a photo here or click to choose</span> <span class=\"text-muted text-xs\">JPG, PNG, WebP up to 10MB.</span> <input id=\"new-item-photo\" type=\"file\" name=\"image\" x-ref=\"photo\" accept=\"image/jpeg,image/png,image/webp\" required class=\"sr-only\" @change=\"pick($event.target.files)\"></label><div class=\"mt-3\"><label class=\"border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5\">📷 Take photo <input type=\"file\" accept=\"image/jpeg,image/png,image/webp\" capture=\"environment\" class=\"hidden\" @change=\"pick($event.target.files)\"></label></div></div><div class=\"flex flex-wrap gap-3 whitespace-nowrap\"><button type=\"submit\" hx-post=\"/items/upload\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-3 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 sm:px-5\">AI Analyse</button> <button type=\"submit\" hx-post=\"/items/manual\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-indicator=\"#upload-spinner\" class=\"border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-3 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 sm:px-5\">Quick Add</button> <a href=\"/wardrobe\" class=\"border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-3 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 sm:px-5\">Cancel</a></div><dl class=\"text-muted mt-4 flex flex-col gap-1 text-xs\"><div class=\"flex gap-1.5\"><dt class=\"text-text shrink-0 font-semibold\">AI Analyse:</dt><dd>AI fills in the name, category, colour and more.</dd></div><div class=\"flex gap-1.5\"><dt class=\"text-text shrink-0 font-semibold\">Quick Add:</dt><dd>Save the photo now and fill in the details later.</dd></div></dl></form><div id=\"upload-spinner\" class=\"htmx-indicator py-6 text-center\"><svg class=\"text-primary inline h-6 w-6 animate-spin\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"text-muted mt-2 text-sm\" role=\"status\" aria-live=\"polite\" x-data=\"{ step: 0, steps: ['Uploading your photo…', 'Removing the background…', 'AI is tagging your item…', 'Almost done…'], timer: null }\" @htmx:before-request.window=\"step = 0; clearInterval(timer); timer = setInterval(() => step = Math.min(step + 1, steps.length - 1), 4000)\" @htmx:after-request.window=\"clearInterval(timer)\" x-text=\"steps[step]\">Uploading your photo…</p><p class=\"text-muted mt-1 text-xs\">This usually takes 10 to 30 seconds.</p></div><div id=\"upload-result\" class=\"mt-4\"></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"@container\"><div class=\"mb-5\"><h1 class=\"text-text mb-1 text-2xl font-bold @3xl:text-3xl\">Add to your wardrobe</h1><p class=\"text-muted text-sm\">Add photos, shop links or both, as many as you like. AI fills in the details; you check each item after.</p></div><div class=\"grid gap-6 @3xl:grid-cols-3\"><div class=\"space-y-4 @3xl:col-span-2\"><form id=\"upload-form\" hx-post=\"/items/upload\" hx-encoding=\"multipart/form-data\" hx-swap=\"none\" hx-ext=\"ignore:json-enc\" x-data=\"{\n\t\t\t\t\t\t\tselectedFiles: [],\n\t\t\t\t\t\t\tactiveIndex: 0,\n\t\t\t\t\t\t\tover: false,\n\t\t\t\t\t\t\tpick(files) {\n\t\t\t\t\t\t\t\tconst list = Array.from(files || []).filter(f => f.type.startsWith('image/'));\n\t\t\t\t\t\t\t\tif (!list.length) return;\n\t\t\t\t\t\t\t\tthis.selectedFiles.forEach(f => URL.revokeObjectURL(f.url));\n\t\t\t\t\t\t\t\tthis.selectedFiles = list.map(f => ({ name: f.name, url: URL.createObjectURL(f) }));\n\t\t\t\t\t\t\t\tthis.activeIndex = 0;\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\tdrop(files) {\n\t\t\t\t\t\t\t\tconst list = Array.from(files || []).filter(f => f.type.startsWith('image/'));\n\t\t\t\t\t\t\t\tif (!list.length) return;\n\t\t\t\t\t\t\t\tconst dt = new DataTransfer();\n\t\t\t\t\t\t\t\tlist.forEach(f => dt.items.add(f));\n\t\t\t\t\t\t\t\t$refs.fileInput.files = dt.files;\n\t\t\t\t\t\t\t\tthis.pick(list);\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\tclear() {\n\t\t\t\t\t\t\t\tthis.selectedFiles.forEach(f => URL.revokeObjectURL(f.url));\n\t\t\t\t\t\t\t\tthis.selectedFiles = [];\n\t\t\t\t\t\t\t\tthis.activeIndex = 0;\n\t\t\t\t\t\t\t\tif ($refs.fileInput) $refs.fileInput.value = '';\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\" @htmx:after-request=\"if ($event.detail.successful) clear()\" class=\"border-border bg-card shadow-card rounded-card border-3 p-4\"><label for=\"new-item-photo\" @dragover.prevent=\"over = true\" @dragleave=\"over = false\" @drop.prevent=\"over = false; drop($event.dataTransfer.files)\" @click.prevent=\"$refs.fileInput.click()\" :class=\"over ? 'bg-secondary border-solid' : 'bg-surface border-dashed'\" class=\"border-border focus-within:ring-primary rounded-card relative flex min-h-56 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden border-3 p-8 text-center transition-colors focus-within:ring-3\"><input id=\"new-item-photo\" type=\"file\" name=\"image\" x-ref=\"fileInput\" accept=\"image/jpeg,image/png,image/webp\" multiple required class=\"sr-only\" @change=\"pick($event.target.files)\"><template x-if=\"selectedFiles.length === 0\"><div class=\"flex flex-col items-center gap-2\"><span class=\"text-4xl\" aria-hidden=\"true\">📷</span> <span class=\"text-text font-bold\">Drop photos or tap to choose</span> <span class=\"text-muted text-xs\">JPG, PNG or WebP, up to 10MB each</span></div></template><template x-if=\"selectedFiles.length > 0\"><div class=\"flex w-full flex-col gap-2\"><img :src=\"selectedFiles[activeIndex].url\" alt=\"Chosen photo\" class=\"border-border bg-card mx-auto max-h-64 rounded-xl border-2 object-contain\"><div class=\"border-border/50 flex gap-1.5 overflow-x-auto border-t pt-2\" x-show=\"selectedFiles.length > 1\" x-cloak><template x-for=\"(f, i) in selectedFiles\" :key=\"f.name\"><div class=\"relative shrink-0 cursor-pointer\" @click.stop=\"activeIndex = i\"><img :src=\"f.url\" :alt=\"f.name\" class=\"border-border h-14 w-14 rounded-lg border-2 object-cover\" :class=\"{ 'border-primary ring-1 ring-primary': i === activeIndex }\"></div></template></div></div></template><div class=\"pointer-events-none absolute inset-x-0 right-0 bottom-0 left-0 rounded-b-card bg-black/40 p-3 text-xs font-medium text-white\" x-show=\"selectedFiles.length > 0\" x-cloak x-text=\"selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} photos selected`\"></div></label><div class=\"mt-3 flex flex-wrap items-center justify-between gap-2\"><label class=\"border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5\">📷 Take photo <input type=\"file\" accept=\"image/jpeg,image/png,image/webp\" capture=\"environment\" class=\"hidden\" @change=\"$refs.fileInput.files = $event.target.files; $refs.fileInput.dispatchEvent(new Event('change'))\"></label>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = components.ButtonPrimary("Choose photos", templ.Attributes{
+				"type":   "submit",
+				"@click": "if (selectedFiles.length === 0) { $event.preventDefault(); $refs.fileInput.click() }",
+				"x-text": "selectedFiles.length === 0 ? 'Choose photos' : (selectedFiles.length === 1 ? 'Add 1 photo' : `Add ${selectedFiles.length} photos`)",
+			}).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div><input type=\"hidden\" name=\"remove_background\" value=\"1\"></form><form hx-post=\"/items/from-link/batch\" hx-ext=\"ignore:json-enc\" hx-swap=\"none\" x-data @htmx:after-request=\"if ($event.detail.successful) $el.reset()\" class=\"border-border bg-card shadow-card rounded-card border-3 p-4\"><label for=\"import-urls\" class=\"text-text mb-1.5 block text-sm font-medium\">…or paste shop links</label> <textarea id=\"import-urls\" name=\"urls\" required rows=\"3\" placeholder=\"One per line, up to 10\" autocomplete=\"off\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></textarea><div class=\"mt-2 flex flex-wrap items-center justify-between gap-2\"><span class=\"text-muted text-xs\">Fills in name, brand, price and photo</span>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = components.ButtonPrimary("Import", templ.Attributes{"type": "submit"}).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div></form><p class=\"text-muted text-center text-xs\">No photo? <a id=\"add-by-hand-link\" href=\"#\" class=\"text-primary font-semibold hover:underline\">Add by hand</a></p></div><div class=\"@3xl:col-span-1\"><div id=\"item-upload-queue-card\" hx-get=\"/items/new/queue\" hx-trigger=\"load, every 2s\" hx-swap=\"outerHTML\"></div></div></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = layouts.Base("New Item", "wardrobe").Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		return nil
-	})
-}
-
-func NewItemUploaded(item service.Item, analysis ai.AnalyzeResult) templ.Component {
-	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
-		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
-		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
-			return templ_7745c5c3_CtxErr
-		}
-		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
-		if !templ_7745c5c3_IsBuffer {
-			defer func() {
-				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err == nil {
-					templ_7745c5c3_Err = templ_7745c5c3_BufErr
-				}
-			}()
-		}
-		ctx = templ.InitializeContext(ctx)
-		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Var4 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
-			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
-			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
-			if !templ_7745c5c3_IsBuffer {
-				defer func() {
-					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
-					if templ_7745c5c3_Err == nil {
-						templ_7745c5c3_Err = templ_7745c5c3_BufErr
-					}
-				}()
-			}
-			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"mb-4 flex items-center gap-3\"><div class=\"text-ink bg-secondary flex h-10 w-10 items-center justify-center rounded-xl text-lg\">✓</div><div><p class=\"text-text font-semibold\">Item Added!</p><p class=\"text-muted text-sm\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var5 string
-			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 130, Col: 45}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, " saved to your wardrobe</p></div></div><div class=\"flex gap-3\"><a href=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var6 string
-			templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/items/" + item.ID.String()).ResolveURL(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 134, Col: 41}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" class=\"text-primary border-primary/30 hover:bg-primary/5 cursor-pointer rounded-xl border px-4 py-2 text-sm font-medium\">Edit details</a> <a href=\"/wardrobe\" class=\"border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5\">View Wardrobe</a> <a href=\"/items/new\" class=\"border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5\">Add Another</a></div>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			return nil
-		})
-		templ_7745c5c3_Err = components.Card().Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		return nil
-	})
-}
-
-func NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) templ.Component {
-	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
-		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
-		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
-			return templ_7745c5c3_CtxErr
-		}
-		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
-		if !templ_7745c5c3_IsBuffer {
-			defer func() {
-				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err == nil {
-					templ_7745c5c3_Err = templ_7745c5c3_BufErr
-				}
-			}()
-		}
-		ctx = templ.InitializeContext(ctx)
-		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Var8 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
-			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
-			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
-			if !templ_7745c5c3_IsBuffer {
-				defer func() {
-					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
-					if templ_7745c5c3_Err == nil {
-						templ_7745c5c3_Err = templ_7745c5c3_BufErr
-					}
-				}()
-			}
-			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"mb-4 flex items-center gap-3\"><div class=\"text-ink bg-secondary flex h-10 w-10 items-center justify-center rounded-xl text-lg\">✓</div><div><p class=\"text-text font-semibold\">Item Added!</p><p class=\"text-muted text-sm\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var9 string
-			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 153, Col: 45}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, " saved to your wardrobe</p></div></div><div class=\"grid gap-6 md:grid-cols-3\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			if item.ImageURL != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div><img src=\"")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var10 string
-				templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.ImageURL).ResolveURL(ctx)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 160, Col: 25}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" alt=\"")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var11 string
-				templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.Name).Resolve(ctx)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 161, Col: 21}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" class=\"bg-surface w-full rounded-xl\"></div>")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<div class=\"md:col-span-2\"><form hx-put=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var12 string
-			templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/items/" + item.ID.String()).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 167, Col: 47}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" hx-target=\"#upload-result\" hx-swap=\"innerHTML\" hx-ext=\"ignore:json-enc\"><div class=\"grid grid-cols-2 gap-4\"><div class=\"col-span-2\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = components.InputFieldAI("name", "Name", item.Name, analysis.Name != "").Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div><div class=\"col-span-2\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = components.FieldLabel("description", "Description", analysis.Description != "").Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<textarea name=\"description\" id=\"description\" rows=\"2\" class=\"placeholder:text-muted border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var13 string
-			templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(analysis.Description)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 179, Col: 30}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</textarea></div><div>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = components.FieldLabel("category", "Category", analysis.Category != "").Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<select name=\"category\" id=\"category\" @change=\"$dispatch('category-changed', $el.value)\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			for _, cat := range categories {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<option value=\"")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var14 string
-				templ_7745c5c3_Var14, templ_7745c5c3_Err = templruntime.NewAttributeExpression(cat).Resolve(ctx)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 190, Col: 28}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\"")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				if cat == item.Category {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " selected")
-					if templ_7745c5c3_Err != nil {
-						return templ_7745c5c3_Err
-					}
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, ">")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var15 string
-				templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(cat)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 190, Col: 71}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</option>")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</select></div><div>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = components.InputFieldAI("brand", "Brand", item.Brand, analysis.Brand != "").Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</div><div>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = components.InputFieldAI("color", "Color", item.Color, analysis.Color != "").Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</div><div id=\"size-field\" class=\"col-span-2\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = components.SizeField(components.SizeFieldInput{Category: item.Category, Size: item.Size}).Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</div></div>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			if len(analysis.Tags) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<div class=\"mt-4 flex flex-wrap gap-2\"><span class=\"text-muted text-xs font-medium\">AI Tags:</span> ")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				for _, tag := range analysis.Tags {
-					templ_7745c5c3_Err = components.ChipAccent(tag).Render(ctx, templ_7745c5c3_Buffer)
-					if templ_7745c5c3_Err != nil {
-						return templ_7745c5c3_Err
-					}
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</div>")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<div class=\"mt-6 flex gap-3\"><button type=\"submit\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5\">Update Item</button> <a href=\"/wardrobe\" class=\"border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5\">View Wardrobe</a></div></form></div></div>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			return nil
-		})
-		templ_7745c5c3_Err = components.Card().Render(templ.WithChildren(ctx, templ_7745c5c3_Var8), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = layouts.Base("Add items", "wardrobe").Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

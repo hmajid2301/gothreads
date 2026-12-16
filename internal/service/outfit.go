@@ -47,15 +47,24 @@ func FlatLayLayer(item Item) int {
 	}
 }
 
-// OutfitFilter narrows the outfit list; every set field must match.
+type OutfitSort string
+
+const (
+	SortLongestWorn OutfitSort = "longest"
+	SortMostWorn    OutfitSort = "worn"
+	SortNewest      OutfitSort = "newest"
+)
+
 type OutfitFilter struct {
 	Tag       string
 	Favourite bool
 	Season    string
+	SeasonNow string
+	Sort      OutfitSort
 }
 
 func (f OutfitFilter) Active() bool {
-	return f.Tag != "" || f.Favourite || f.Season != ""
+	return f.Tag != "" || f.Favourite || f.Season != "" || f.SeasonNow != ""
 }
 
 type ItemLister interface {
@@ -400,6 +409,31 @@ func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) 
 		result[i] = o
 	}
 
+	if filter.SeasonNow != "" {
+		result = slices.DeleteFunc(result, func(o Outfit) bool {
+			return len(o.Seasons) > 0 && !MatchesSeason(o.Seasons, filter.SeasonNow)
+		})
+	}
+
+	stats, err := s.queries.ListOutfitWearStats(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit wear stats: %w", err)
+	}
+	byID := make(map[uuid.UUID]db.ListOutfitWearStatsRow, len(stats))
+	for _, row := range stats {
+		byID[row.OutfitID] = row
+	}
+	for i := range result {
+		if row, ok := byID[result[i].ID]; ok {
+			result[i].WornCount = int(row.WornCount)
+			if row.LastWorn.Valid {
+				result[i].LastWorn = row.LastWorn.Time
+			}
+		}
+	}
+
+	sortOutfits(result, filter.Sort)
+
 	return result, nil
 }
 
@@ -486,23 +520,34 @@ func (s *OutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time,
 		kept = append(kept, outfit)
 	}
 
-	slices.SortStableFunc(kept, func(a, b Outfit) int {
-		switch {
-		case a.LastWorn.IsZero() && b.LastWorn.IsZero():
-			return 0
-		case a.LastWorn.IsZero():
-			return -1
-		case b.LastWorn.IsZero():
-			return 1
-		default:
-			return a.LastWorn.Compare(b.LastWorn)
-		}
-	})
+	sortOutfits(kept, SortLongestWorn)
 
 	if limit > 0 && len(kept) > limit {
 		kept = kept[:limit]
 	}
 	return kept, nil
+}
+
+func sortOutfits(outfits []Outfit, sort OutfitSort) {
+	switch sort {
+	case SortMostWorn:
+		slices.SortStableFunc(outfits, func(a, b Outfit) int { return cmp.Compare(b.WornCount, a.WornCount) })
+	case SortNewest:
+		slices.SortStableFunc(outfits, func(a, b Outfit) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	default:
+		slices.SortStableFunc(outfits, func(a, b Outfit) int {
+			switch {
+			case a.LastWorn.IsZero() && b.LastWorn.IsZero():
+				return 0
+			case a.LastWorn.IsZero():
+				return -1
+			case b.LastWorn.IsZero():
+				return 1
+			default:
+				return a.LastWorn.Compare(b.LastWorn)
+			}
+		})
+	}
 }
 
 func (s *OutfitService) SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (Outfit, error) {

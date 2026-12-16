@@ -27,6 +27,7 @@ func TestE2ESharing_CreateAndRevokeLink(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("button:has-text('Create link')")).ToHaveCount(0))
 
 	openOutfit(t, page, outfitName)
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Share", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.Locator("#share-outfit input[name='label']").Fill("For Sam "+suffix))
 	require.NoError(t, page.Locator("#share-outfit button:has-text('Create outfit link')").Click())
 	row := page.Locator(fmt.Sprintf("#share-links li:has-text('For Sam %s')", suffix))
@@ -130,6 +131,7 @@ func createOutfitShareLink(t *testing.T, page playwright.Page, outfitName string
 	t.Helper()
 
 	openOutfit(t, page, outfitName)
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Share", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.Locator("#share-outfit button:has-text('Create outfit link')").Click())
 	input := page.Locator("#share-outfit input[aria-label='Share link']")
 	require.NoError(t, expect.Locator(input).ToHaveCount(1))

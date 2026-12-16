@@ -67,7 +67,7 @@ func TestE2EFavouritesAndSeasons(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#outfit-favourite")).ToHaveAttribute("aria-pressed", "true"))
 
 	gotoAndWait(t, page, webappURL+"/outfits")
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "★ Favourites"}).Click())
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "★"}).Click())
 	list := page.Locator("#outfits-list")
 	require.NoError(t, expect.Locator(list).ToContainText(starredOutfit))
 	require.NoError(t, expect.Locator(list).Not().ToContainText(otherOutfit))

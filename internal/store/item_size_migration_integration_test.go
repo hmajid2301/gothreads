@@ -34,6 +34,7 @@ func TestIntegrationItemSizeMigration(t *testing.T) {
 		{name: "word size", category: "Tops", size: strPtr("Large"), wantSystem: strPtr("other"), wantValue: strPtr("Large"), wantDown: strPtr("Large")},
 		{name: "waist leg on tops", category: "Tops", size: strPtr("32x34"), wantSystem: strPtr("other"), wantValue: strPtr("32x34"), wantDown: strPtr("32x34")},
 		{name: "waist leg slash", category: "Bottoms", size: strPtr("32/32"), wantSystem: strPtr("waist_leg"), wantValue: strPtr("32/32"), wantDown: strPtr("32/32")},
+		{name: "waist leg compact l", category: "Bottoms", size: strPtr("W32L32"), wantSystem: strPtr("waist_leg"), wantValue: strPtr("32/32"), wantDown: strPtr("32/32")},
 		{name: "waist leg x", category: "Bottoms", size: strPtr("32 x 34"), wantSystem: strPtr("waist_leg"), wantValue: strPtr("32/34"), wantDown: strPtr("32/34")},
 		{name: "letter on bottoms", category: "Bottoms", size: strPtr("M"), wantSystem: strPtr("letter"), wantValue: strPtr("M"), wantDown: strPtr("M")},
 		{name: "tailored", category: "Outerwear", size: strPtr("38R"), wantSystem: strPtr("uk_tailored"), wantValue: strPtr("38R"), wantDown: strPtr("UK 38R")},

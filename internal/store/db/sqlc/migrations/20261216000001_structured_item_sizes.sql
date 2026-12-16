@@ -54,7 +54,7 @@ SET (size_system, size_value) = (
             WHERE i.category = 'Tops' AND r.m[1]::int BETWEEN 32 AND 50
             UNION ALL
             SELECT 'waist_leg', format('%s/%s', r.m[1]::int, r.m[2]::int)
-            FROM (SELECT regexp_match(x.u, '^W?(\d{1,3})\s*[/X\s]\s*L?(\d{1,3})$') AS m) r
+            FROM (SELECT regexp_match(x.u, '^W?(\d{1,3})\s*[/XL\s]\s*L?(\d{1,3})$') AS m) r
             WHERE i.category = 'Bottoms'
               AND r.m[1]::int BETWEEN 24 AND 48 AND r.m[2]::int BETWEEN 26 AND 38
             UNION ALL

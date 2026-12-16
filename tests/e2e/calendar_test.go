@@ -28,10 +28,9 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 
 	require.NoError(t, page.Locator(fmt.Sprintf("#day-%s button", day.Format(time.DateOnly))).Click())
 	editor := page.Locator("#day-editor")
-	require.NoError(t, expect.Locator(editor).ToContainText("Outfit planned"))
-	_, err := editor.Locator("select[name='outfit_id']").SelectOption(playwright.SelectOptionValues{Labels: &[]string{outfitName}})
-	require.NoError(t, err)
-	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(editor).ToContainText("All outfits"))
+	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).Click())
+	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)}).Click())
 
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned "+outfitName))
 	cell := page.Locator(fmt.Sprintf("#day-%s", day.Format(time.DateOnly)))
@@ -69,9 +68,8 @@ func TestE2ECalendar_ClearWornDayRemovesWears(t *testing.T) {
 
 	require.NoError(t, page.Locator(cellID+" button").Click())
 	editor := page.Locator("#day-editor")
-	_, err := editor.Locator("select[name='outfit_id']").SelectOption(playwright.SelectOptionValues{Labels: &[]string{outfitName}})
-	require.NoError(t, err)
-	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).Click())
+	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Log wear", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Logged %s as worn", outfitName)))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
@@ -119,13 +117,12 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	cellID := fmt.Sprintf("#day-%s", next.Format(time.DateOnly))
 	require.NoError(t, page.Locator(cellID+" button").Click())
 	editor := page.Locator("#day-editor")
-	_, err := editor.Locator("select[name='outfit_id']").SelectOption(playwright.SelectOptionValues{Labels: &[]string{outfitName}})
-	require.NoError(t, err)
-	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).Click())
+	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)}).Click())
 
 	cell := page.Locator(cellID)
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
-	require.NoError(t, expect.Locator(cell).ToHaveClass(regexp.MustCompile(`md:min-h-40`)))
+	require.NoError(t, expect.Locator(cell).ToHaveClass(regexp.MustCompile(`min-h-16`)))
 	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
 
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Month", Exact: playwright.Bool(true)}).Click())

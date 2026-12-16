@@ -32,15 +32,14 @@ func TestE2ECalendar_SwapItemForADay(t *testing.T) {
 
 	require.NoError(t, page.Locator(cellID+" button").Click())
 	editor := page.Locator("#day-editor")
-	_, err := editor.Locator("select[name='outfit_id']").SelectOption(playwright.SelectOptionValues{Labels: &[]string{outfitName}})
-	require.NoError(t, err)
-	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).Click())
+	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Log wear", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Logged %s as worn", outfitName)))
 
 	require.NoError(t, page.Locator(cellID+" button").Click())
 	swap := editor.GetByLabel("Swap " + jeans)
 	require.NoError(t, expect.Locator(swap).ToBeVisible())
-	_, err = swap.SelectOption(playwright.SelectOptionValues{Labels: &[]string{chinos}})
+	_, err := swap.SelectOption(playwright.SelectOptionValues{Labels: &[]string{chinos}})
 	require.NoError(t, err)
 	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save swaps"}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Swapped for this day"))

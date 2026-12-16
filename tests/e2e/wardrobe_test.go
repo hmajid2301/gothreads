@@ -112,6 +112,10 @@ func TestE2EWardrobe(t *testing.T) {
 		require.NoError(t, expect.Locator(queuePanel).ToContainText("Uploads"))
 		require.NoError(t, expect.Locator(queuePanel).ToContainText("upload-1.png"))
 		require.NoError(t, expect.Locator(queuePanel).ToContainText("upload-2.png"))
+
+		queueCard := page.Locator("#item-upload-queue-card")
+		require.NoError(t, expect.Locator(queueCard).ToContainText("upload-1.png"))
+		require.NoError(t, expect.Locator(queueCard).ToContainText("upload-2.png"))
 	})
 }
 

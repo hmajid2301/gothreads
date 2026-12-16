@@ -21,6 +21,15 @@ func TestE2EItem_AddFromLink(t *testing.T) {
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Import"}).Click())
 	require.NoError(t, expect.Locator(page.GetByText("Importing in the background")).ToBeVisible())
 
+	card := page.Locator("#item-upload-queue-card")
+	failedInline := card.Locator("li", playwright.LocatorLocatorOptions{HasText: "Couldn't read that page"})
+	require.NoError(t, expect.Locator(failedInline.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Retry"})).ToBeVisible())
+
+	doneInline := card.Locator("li", playwright.LocatorLocatorOptions{HasText: "Oxford Shirt"})
+	require.NoError(t, expect.Locator(doneInline).ToContainText("Added without a photo"))
+	require.NoError(t, expect.Locator(doneInline).ToContainText("Draft"))
+	require.NoError(t, expect.Locator(doneInline.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Review"})).ToBeVisible())
+
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
 	waitForAlpine(t, page)
 
@@ -59,6 +68,21 @@ func TestE2EItem_AddFromLinkBlockedPage(t *testing.T) {
 	require.NoError(t, page.Locator(`textarea[name="urls"]`).Fill(smockerURL("/products/walled")))
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Import"}).Click())
 	require.NoError(t, expect.Locator(page.GetByText("Importing in the background")).ToBeVisible())
+
+	card := page.Locator("#item-upload-queue-card")
+	failedInline := card.Locator("li", playwright.LocatorLocatorOptions{HasText: "This shop blocks automatic reading"})
+	require.NoError(t, failedInline.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Paste page source"}).Click())
+	time.Sleep(2500 * time.Millisecond)
+	pasteField := failedInline.Locator(`textarea[name="page_html"]`)
+	require.NoError(t, expect.Locator(pasteField).ToBeVisible())
+	require.NoError(t, pasteField.Fill(
+		`<html><head><script type="application/ld+json">{"@type":"Product","name":"Walled Jacket","brand":"Fortress","category":"Outerwear"}</script></head></html>`,
+	))
+	require.NoError(t, failedInline.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Read pasted page"}).Click())
+
+	doneInline := card.Locator("li", playwright.LocatorLocatorOptions{HasText: "Walled Jacket"})
+	require.NoError(t, expect.Locator(doneInline).ToContainText("Added without a photo"))
+	require.NoError(t, expect.Locator(doneInline.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Review"})).ToBeVisible())
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
 	waitForAlpine(t, page)

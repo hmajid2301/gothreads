@@ -80,6 +80,20 @@ var CategorySizeSystems = map[string][]SizeSystem{
 	"Accessories": {SizeOneSize, SizeOther},
 }
 
+var sizeSystemOrder = []SizeSystem{
+	SizeUK, SizeEU, SizeUS, SizeCM, SizeLetter, SizeChest, SizeUKDress,
+	SizeUKTailored, SizeEUTailored, SizeWaistLeg, SizeOneSize, SizeOther,
+}
+
+func SortSizes(sizes []Size) {
+	slices.SortStableFunc(sizes, func(a, b Size) int {
+		if c := slices.Index(sizeSystemOrder, a.System) - slices.Index(sizeSystemOrder, b.System); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Value, b.Value)
+	})
+}
+
 func SystemLabel(system SizeSystem) string {
 	if label, ok := sizeSystemLabels[system]; ok {
 		return label

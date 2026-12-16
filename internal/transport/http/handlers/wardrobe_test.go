@@ -516,11 +516,18 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 	}{
 		{
 			name:        "query params filter the grid",
-			url:         "/wardrobe?q=+nike+&category=Tops&brand=Nike&color=Black&size=M&material=Wool",
-			wantFilter:  service.ItemFilter{Query: "nike", Category: "Tops", Brand: "Nike", Color: "Black", Size: "M", Material: "Wool"},
+			url:         "/wardrobe?q=+nike+&category=Tops&brand=Nike&color=Black&size=uk:9&material=Wool",
+			wantFilter:  service.ItemFilter{Query: "nike", Category: "Tops", Brand: "Nike", Color: "Black", Size: &service.Size{System: service.SizeUK, Value: "9"}, Material: "Wool"},
 			results:     match,
 			want:        []string{"Nike Tee", "1 item", `id="wardrobe-stats"`, "Jeans"},
 			gridMissing: []string{"Jeans"},
+		},
+		{
+			name:       "malformed size is ignored",
+			url:        "/wardrobe?size=garbage&q=nike",
+			wantFilter: service.ItemFilter{Query: "nike"},
+			results:    active,
+			want:       []string{"Nike Tee", "Jeans"},
 		},
 		{
 			name:        "due filter keeps items due for a wash",

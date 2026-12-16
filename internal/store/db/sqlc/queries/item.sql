@@ -57,6 +57,7 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (sqlc.narg(material)::text IS NULL OR EXISTS (
     SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower(sqlc.narg(material))
   ))
+  AND (sqlc.narg(size_system)::text IS NULL OR (i.size_system = sqlc.narg(size_system) AND i.size_value = sqlc.narg(size_value)) OR i.size_extra @> jsonb_build_array(jsonb_build_object('system', sqlc.narg(size_system)::text, 'value', sqlc.narg(size_value)::text)))
   AND (NOT sqlc.arg(favourite)::boolean OR i.favourite)
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(i.seasons))
   AND (NOT sqlc.arg(drafts_only)::boolean OR i.is_draft)
@@ -70,6 +71,10 @@ FROM (
     SELECT 'color', btrim(color) FROM items WHERE archived_at IS NULL
     UNION ALL
     SELECT 'material', btrim(m.name) FROM items, jsonb_to_recordset(items.materials) AS m(name text) WHERE archived_at IS NULL
+    UNION ALL
+    SELECT 'size', size_system || ':' || size_value FROM items WHERE archived_at IS NULL AND size_system IS NOT NULL AND size_value IS NOT NULL
+    UNION ALL
+    SELECT 'size', e.system || ':' || e.value FROM items, jsonb_to_recordset(items.size_extra) AS e(system text, value text) WHERE archived_at IS NULL
 ) v
 WHERE v.value <> ''
 GROUP BY v.facet, lower(v.value)

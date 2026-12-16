@@ -242,6 +242,10 @@ FROM (
     SELECT 'color', btrim(color) FROM items WHERE archived_at IS NULL
     UNION ALL
     SELECT 'material', btrim(m.name) FROM items, jsonb_to_recordset(items.materials) AS m(name text) WHERE archived_at IS NULL
+    UNION ALL
+    SELECT 'size', size_system || ':' || size_value FROM items WHERE archived_at IS NULL AND size_system IS NOT NULL AND size_value IS NOT NULL
+    UNION ALL
+    SELECT 'size', e.system || ':' || e.value FROM items, jsonb_to_recordset(items.size_extra) AS e(system text, value text) WHERE archived_at IS NULL
 ) v
 WHERE v.value <> ''
 GROUP BY v.facet, lower(v.value)
@@ -400,9 +404,10 @@ WHERE (i.archived_at IS NOT NULL) = $2::boolean
   AND ($6::text IS NULL OR EXISTS (
     SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower($6)
   ))
-  AND (NOT $7::boolean OR i.favourite)
-  AND ($8::text IS NULL OR $8::text = ANY(i.seasons))
-  AND (NOT $9::boolean OR i.is_draft)
+  AND ($7::text IS NULL OR (i.size_system = $7 AND i.size_value = $8) OR i.size_extra @> jsonb_build_array(jsonb_build_object('system', $7::text, 'value', $8::text)))
+  AND (NOT $9::boolean OR i.favourite)
+  AND ($10::text IS NULL OR $10::text = ANY(i.seasons))
+  AND (NOT $11::boolean OR i.is_draft)
 ORDER BY hit.score DESC, i.created_at DESC
 `
 
@@ -413,6 +418,8 @@ type SearchItemsParams struct {
 	Brand      *string  `json:"brand"`
 	Color      *string  `json:"color"`
 	Material   *string  `json:"material"`
+	SizeSystem *string  `json:"size_system"`
+	SizeValue  *string  `json:"size_value"`
 	Favourite  bool     `json:"favourite"`
 	Season     *string  `json:"season"`
 	DraftsOnly bool     `json:"drafts_only"`
@@ -431,6 +438,8 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 		arg.Brand,
 		arg.Color,
 		arg.Material,
+		arg.SizeSystem,
+		arg.SizeValue,
 		arg.Favourite,
 		arg.Season,
 		arg.DraftsOnly,

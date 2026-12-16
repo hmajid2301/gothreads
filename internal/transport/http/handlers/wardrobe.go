@@ -121,12 +121,11 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 
 func wardrobeFilter(r *http.Request) service.ItemFilter {
 	q := r.URL.Query()
-	return service.ItemFilter{
+	filter := service.ItemFilter{
 		Query:      strings.TrimSpace(q.Get("q")),
 		Category:   strings.TrimSpace(q.Get("category")),
 		Brand:      strings.TrimSpace(q.Get("brand")),
 		Color:      strings.TrimSpace(q.Get("color")),
-		Size:       strings.TrimSpace(q.Get("size")),
 		Material:   strings.TrimSpace(q.Get("material")),
 		Archived:   q.Get("archived") == "1",
 		Due:        q.Get("due") == "1",
@@ -134,6 +133,10 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		Season:     wardrobeSeason(q.Get("season")),
 		DraftsOnly: q.Get("filter") == "drafts",
 	}
+	if size, ok := service.ParseSizeKey(strings.TrimSpace(q.Get("size"))); ok {
+		filter.Size = &size
+	}
+	return filter
 }
 
 func wardrobeSeason(value string) string {

@@ -156,7 +156,7 @@ type ItemFilter struct {
 	Category string
 	Brand    string
 	Color    string
-	Size     string
+	Size     *Size
 	Material string
 	Archived bool
 	Due      bool
@@ -167,13 +167,13 @@ type ItemFilter struct {
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != "" || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly
 }
 
 type ItemFilterValues struct {
 	Brands    []string
 	Colors    []string
-	Sizes     []string
+	Sizes     []Size
 	Materials []string
 }
 
@@ -349,11 +349,14 @@ func (s *ItemService) ListItemFilterValues(ctx context.Context) (ItemFilterValue
 		case "color":
 			values.Colors = append(values.Colors, row.Value)
 		case "size":
-			values.Sizes = append(values.Sizes, row.Value)
+			if size, ok := ParseSizeKey(row.Value); ok {
+				values.Sizes = append(values.Sizes, size)
+			}
 		case "material":
 			values.Materials = append(values.Materials, row.Value)
 		}
 	}
+	SortSizes(values.Sizes)
 	return values, nil
 }
 

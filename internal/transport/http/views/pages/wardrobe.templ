@@ -36,7 +36,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 		{key: "season", label: fmt.Sprintf("Season: %s", service.SeasonLabel(f.Season)), value: f.Season, on: f.Season != ""},
 		{key: "brand", label: fmt.Sprintf("Brand: %s", f.Brand), value: f.Brand, on: f.Brand != ""},
 		{key: "color", label: fmt.Sprintf("Colour: %s", f.Color), value: f.Color, on: f.Color != ""},
-		{key: "size", label: fmt.Sprintf("Size: %s", f.Size), value: f.Size, on: f.Size != ""},
+		{key: "size", label: fmt.Sprintf("Size: %s", sizeLabel(f.Size)), value: sizeKey(f.Size), on: f.Size != nil},
 		{key: "material", label: fmt.Sprintf("Material: %s", f.Material), value: f.Material, on: f.Material != ""},
 	}
 	var out []activeFilter
@@ -48,12 +48,26 @@ func (v WardrobeView) activeFilters() []activeFilter {
 	return out
 }
 
+func sizeLabel(size *service.Size) string {
+	if size == nil {
+		return ""
+	}
+	return size.String()
+}
+
+func sizeKey(size *service.Size) string {
+	if size == nil {
+		return ""
+	}
+	return size.Key()
+}
+
 func (v WardrobeView) urlWithout(key string) string {
 	f := v.Filter
 	vals := url.Values{}
 	for k, val := range map[string]string{
 		"q": f.Query, "category": f.Category, "brand": f.Brand, "color": f.Color,
-		"size": f.Size, "material": f.Material, "season": f.Season,
+		"size": sizeKey(f.Size), "material": f.Material, "season": f.Season,
 	} {
 		if val != "" && k != key {
 			vals.Set(k, val)
@@ -87,10 +101,13 @@ func (v WardrobeView) urlWith(key, value string) string {
 
 func (v WardrobeView) facetCount() int {
 	n := 0
-	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Size, v.Filter.Material} {
+	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Material} {
 		if val != "" {
 			n++
 		}
+	}
+	if v.Filter.Size != nil {
+		n++
 	}
 	return n
 }
@@ -375,7 +392,7 @@ templ wardrobeFilters(view WardrobeView) {
 					<h2 class="text-text text-lg font-bold md:hidden">Filters</h2>
 					@facetSelect("brand", "Any brand", view.FilterValues.Brands, view.Filter.Brand)
 					@facetSelect("color", "Any colour", view.FilterValues.Colors, view.Filter.Color)
-					@facetSelect("size", "Any size", view.FilterValues.Sizes, view.Filter.Size)
+					@sizeFacetSelect(view.FilterValues.Sizes, sizeKey(view.Filter.Size))
 					@facetSelect("material", "Any material", view.FilterValues.Materials, view.Filter.Material)
 					<button type="button" @click="sheetOpen = false" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold md:hidden">Done</button>
 				</div>
@@ -421,6 +438,21 @@ templ facetSelect(name, anyLabel string, values []string, selected string) {
 			<option value="">{ anyLabel }</option>
 			for _, v := range values {
 				<option value={ v } selected?={ v == selected }>{ v }</option>
+			}
+		</select>
+	}
+}
+
+templ sizeFacetSelect(sizes []service.Size, selected string) {
+	if len(sizes) > 0 {
+		<select
+			name="size"
+			aria-label="Any size"
+			class="border-border bg-card text-text focus:ring-primary w-full rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none md:w-auto"
+		>
+			<option value="">Any size</option>
+			for _, s := range sizes {
+				<option value={ s.Key() } selected?={ s.Key() == selected }>{ s.String() }</option>
 			}
 		</select>
 	}

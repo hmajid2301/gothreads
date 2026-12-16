@@ -835,6 +835,56 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 	}
 }
 
+func TestUnitWardrobe_UploadRedirect(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name         string
+		url          string
+		setup        func(*mocks.MockItemService)
+		wantStatus   int
+		wantLocation string
+	}{
+		{
+			name:         "upload query redirects to the add page",
+			url:          "/wardrobe?upload=1",
+			wantStatus:   http.StatusSeeOther,
+			wantLocation: "/items/new",
+		},
+		{
+			name: "plain wardrobe still renders",
+			url:  "/wardrobe",
+			setup: func(s *mocks.MockItemService) {
+				s.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				s.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				s.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
+				s.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
+			},
+			wantStatus: http.StatusOK,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, itemSvc, _ := setupWardrobeTest(t)
+			if tt.setup != nil {
+				tt.setup(itemSvc)
+			}
+			w := httptest.NewRecorder()
+			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.wantLocation != "" {
+				assert.Equal(t, tt.wantLocation, w.Header().Get("Location"))
+			}
+		})
+	}
+}
+
 type wardrobeMocks struct {
 	items    *mocks.MockItemService
 	outfits  *mocks.MockOutfitService

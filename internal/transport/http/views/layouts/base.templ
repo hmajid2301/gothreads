@@ -69,7 +69,7 @@ templ Base(title string, activePage string) {
 					@navLink("/outfits", "outfits", activePage, "Outfits")
 					@navLink("/calendar", "calendar", activePage, "Calendar")
 				</nav>
-				@addMenu()
+				<a href="/items/new" class="bg-primary text-ink border-border hover:bg-primary-hover ml-2 inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition-colors"><span aria-hidden="true">+</span> Add</a>
 				<div class="flex-1"></div>
 				<div class="flex items-center gap-2">
 					@themeToggle()
@@ -97,28 +97,6 @@ templ navLink(href, page, activePage, label string) {
 	>
 		{ label }
 	</a>
-}
-
-templ addMenu() {
-	<div data-menu="add" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false" class="relative ml-2">
-		<button
-			type="button"
-			@click="open = !open"
-			aria-haspopup="menu"
-			aria-label="Add"
-			:aria-expanded="open.toString()"
-			aria-expanded="false"
-			class="bg-primary text-ink border-border hover:bg-primary-hover flex cursor-pointer items-center gap-1 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition-colors"
-		>
-			<span aria-hidden="true">+</span>
-			Add
-		</button>
-		<div x-show="open" x-cloak role="menu" @click="open = false" class="border-border bg-card shadow-card absolute top-full left-0 z-50 mt-2 flex w-48 flex-col gap-1 rounded-xl border-2 p-2">
-			@menuLink("/wardrobe?upload=1", "Upload photos")
-			@menuLink("/items/from-link", "From link")
-			@menuLink("/items/new", "Manual")
-		</div>
-	</div>
 }
 
 templ accountMenu(activePage string) {

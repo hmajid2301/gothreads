@@ -177,6 +177,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	authed.HandleFunc("GET /items", s.handlers.Item.ListItems)
 	authed.HandleFunc("GET /items/new", s.handlers.Item.ShowNewItem)
+	authed.HandleFunc("GET /items/new/queue", s.handlers.Item.ListUploadQueue)
 	authed.HandleFunc("POST /items", s.handlers.Item.CreateItem)
 	authed.HandleFunc("GET /items/uploads", s.handlers.Item.ListUploads)
 	authed.HandleFunc("GET /items/uploads/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {

@@ -170,12 +170,10 @@ func TestUnitProductImportHandler_ShowFromLink(t *testing.T) {
 	t.Parallel()
 
 	svc := mocks.NewMockProductImportService(t)
-	svc.EXPECT().ListMaterialSuggestions(mock.Anything).Return([]string{"Bamboo"}, nil)
 	handler := handlers.NewProductImportHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
 	w := httptest.NewRecorder()
 	handler.ShowFromLink(w, httptest.NewRequest(http.MethodGet, "/items/from-link", nil))
 
-	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "Add from links")
-	assert.Contains(t, w.Body.String(), `<option value="Bamboo">`)
+	assert.Equal(t, http.StatusSeeOther, w.Code)
+	assert.Equal(t, "/items/new", w.Header().Get("Location"))
 }

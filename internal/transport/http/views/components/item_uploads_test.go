@@ -237,3 +237,78 @@ func TestUnitUploadDockOOBRefreshes(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitItemUploadQueueCard(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	itemID := uuid.Must(uuid.NewV7())
+	jobID := uuid.Must(uuid.NewV7())
+
+	done := service.ItemUpload{
+		ID: uuid.Must(uuid.NewV7()), SourceFilename: "shirt.jpg",
+		Status: service.ItemUploadStatusCompleted, UpdatedAt: now,
+	}
+	done.CreatedItem = &service.ItemUploadCreatedItem{ID: itemID, Name: "Oxford Shirt", ImageURL: "/images/oxford.png"}
+
+	failed := service.ItemUpload{
+		ID: jobID, Kind: service.ItemImportLinkJobKind, SourceURL: "https://www.mr-marvis.com/p/1",
+		Status: service.ItemUploadStatusFailed, Stage: service.ImportStageFetching, UpdatedAt: now,
+	}
+	failed.ErrorMessage = "Couldn't read that page"
+
+	tests := []struct {
+		name    string
+		uploads []service.ItemUpload
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "completed upload shows item name and review link",
+			uploads: []service.ItemUpload{done},
+			want: []string{
+				`id="item-upload-queue-card"`, "Uploads · 1 item ready", "Oxford Shirt",
+				`href="/items/` + itemID.String() + `/edit"`, "Review",
+			},
+			missing: []string{"Nothing added yet"},
+		},
+		{
+			name:    "failed link import offers retry",
+			uploads: []service.ItemUpload{failed},
+			want: []string{
+				`id="item-upload-queue-card"`, "Retry",
+				`hx-post="/items/imports/` + jobID.String() + `/retry"`,
+			},
+			missing: []string{"Nothing added yet"},
+		},
+		{
+			name:    "nil uploads render an empty-state hint",
+			uploads: nil,
+			want:    []string{`id="item-upload-queue-card"`, "Nothing added yet"},
+			missing: []string{"aria-label=\"Upload progress\""},
+		},
+		{
+			name:    "empty uploads render an empty-state hint",
+			uploads: []service.ItemUpload{},
+			want:    []string{`id="item-upload-queue-card"`, "Nothing added yet"},
+			missing: []string{"aria-label=\"Upload progress\""},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, components.ItemUploadQueueCard(tt.uploads).Render(t.Context(), &buf))
+			html := buf.String()
+			for _, w := range tt.want {
+				assert.Contains(t, html, w)
+			}
+			for _, m := range tt.missing {
+				assert.NotContains(t, html, m)
+			}
+			assert.NotContains(t, html, "fixed")
+		})
+	}
+}

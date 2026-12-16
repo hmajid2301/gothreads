@@ -100,6 +100,21 @@ func (h *ItemHandler) ListUploads(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(components.ItemUploadQueuePanel(uploads)).ServeHTTP(w, r)
 }
 
+func (h *ItemHandler) ListUploadQueue(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	uploads, err := h.service.ListRecentItemUploads(ctx, user.UserID, 20)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list item uploads", "error", err)
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load uploads")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	templ.Handler(components.ItemUploadQueueCard(uploads)).ServeHTTP(w, r)
+}
+
 func (h *ItemHandler) readImageFiles(w http.ResponseWriter, r *http.Request) ([]service.UploadFileInput, error) {
 	return readImageFiles(w, r)
 }

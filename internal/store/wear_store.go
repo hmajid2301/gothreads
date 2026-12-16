@@ -210,6 +210,30 @@ func (s *WearStore) ClearOutfitDay(ctx context.Context, day time.Time) error {
 	return nil
 }
 
+func (s *WearStore) SetOutfitDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) error {
+	if occasionIDs == nil {
+		occasionIDs = []uuid.UUID{}
+	}
+	date := pgtype.Date{Time: day, Valid: true}
+	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
+		exists, err := q.OutfitDayExists(ctx, date)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return service.ErrNotFound
+		}
+		if err := q.DeleteOutfitDayOccasions(ctx, date); err != nil {
+			return err
+		}
+		return q.InsertOutfitDayOccasions(ctx, db.InsertOutfitDayOccasionsParams{WornOn: date, OccasionIds: occasionIDs})
+	}})
+	if err != nil {
+		return fmt.Errorf("failed to set outfit day occasions: %w", err)
+	}
+	return nil
+}
+
 type calendarDayWrite struct {
 	date  pgtype.Date
 	apply func(*db.Queries) error

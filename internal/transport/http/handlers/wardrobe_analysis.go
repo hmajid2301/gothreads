@@ -23,20 +23,29 @@ type WardrobeAnalysisService interface {
 type WardrobeAnalysisHandler struct {
 	logger  *slog.Logger
 	service WardrobeAnalysisService
+	items   service.ItemLister
 }
 
-func NewWardrobeAnalysisHandler(logger *slog.Logger, service WardrobeAnalysisService) *WardrobeAnalysisHandler {
-	return &WardrobeAnalysisHandler{logger: logger, service: service}
+type NewWardrobeAnalysisHandlerInput struct {
+	Logger  *slog.Logger
+	Service WardrobeAnalysisService
+	Items   service.ItemLister
+}
+
+func NewWardrobeAnalysisHandler(input NewWardrobeAnalysisHandlerInput) *WardrobeAnalysisHandler {
+	return &WardrobeAnalysisHandler{logger: input.Logger, service: input.Service, items: input.Items}
 }
 
 func (h *WardrobeAnalysisHandler) Show(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("HX-Request") != "true" {
-		http.Redirect(w, r, "/wardrobe", http.StatusSeeOther)
-		return
-	}
-
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
+
+	items, err := h.items.ListItems(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list items", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
 
 	state, err := h.service.LatestWardrobeAnalysis(ctx, user.UserID)
 	if err != nil {
@@ -45,7 +54,13 @@ func (h *WardrobeAnalysisHandler) Show(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.WardrobeAnalysis(state)).ServeHTTP(w, r)
+	view := pages.WardrobeInsightsView{
+		Stats:       service.SummarizeWardrobe(items),
+		CostPerWear: service.CostPerWear(items),
+		DueCount:    len(service.DueForWash(items, len(items))),
+		Analysis:    state,
+	}
+	templ.Handler(pages.WardrobeInsights(view)).ServeHTTP(w, r)
 }
 
 func (h *WardrobeAnalysisHandler) Analyse(w http.ResponseWriter, r *http.Request) {

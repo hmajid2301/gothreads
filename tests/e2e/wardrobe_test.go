@@ -90,6 +90,7 @@ func TestE2EWardrobe(t *testing.T) {
 
 		createItemViaAPI(t, page, "Test Tee", "Tops")
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+		openGridView(t, page)
 
 		topsChip := page.Locator("#wardrobe-filters label:has-text('Tops')")
 		require.NoError(t, expect.Locator(topsChip).ToBeVisible())
@@ -109,6 +110,7 @@ func TestE2EWardrobe(t *testing.T) {
 		createItemViaAPI(t, page, teeName, "Tops")
 		createItemViaAPI(t, page, jeansName, "Bottoms")
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+		openGridView(t, page)
 
 		tee := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", teeName))
 		jeans := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", jeansName))

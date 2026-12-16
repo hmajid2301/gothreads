@@ -1,0 +1,214 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+type WardrobeInsightsView struct {
+	Stats       service.WardrobeStats
+	CostPerWear []service.ItemCostPerWear
+	DueCount    int
+	Analysis    service.WardrobeAnalysisState
+}
+
+templ WardrobeInsights(view WardrobeInsightsView) {
+	@layouts.Base("Wardrobe", "wardrobe") {
+		<header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+			<h1 class="text-text text-2xl font-bold md:text-3xl">Wardrobe</h1>
+			<a href="/items/new" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
+				+ Add
+			</a>
+		</header>
+		<nav aria-label="Wardrobe sections" class="border-border mb-5 flex w-fit overflow-hidden rounded-full border-2 text-sm font-semibold">
+			<a href="/wardrobe" class="text-text hover:bg-surface px-4 py-1.5 transition-colors">Items</a>
+			<a href="/wardrobe/analysis" aria-current="page" class="bg-primary text-ink px-4 py-1.5">Insights</a>
+		</nav>
+		<section aria-label="Wardrobe summary" class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+			if len(view.Stats.Spend) == 0 {
+				@components.StatCard("Spent", "—", "Add prices to your items")
+			} else {
+				@moneyCard("Spent", spentAmounts(view.Stats.Spend))
+			}
+			if avg := avgPerWearAmounts(view.Stats.Spend); len(avg) > 0 {
+				@moneyCard("Avg cost / wear", avg)
+			} else {
+				@components.StatCard("Avg cost / wear", "—", avgPerWearHint(view.Stats.Spend))
+			}
+			@components.StatCard("Wears", fmt.Sprintf("%d", view.Stats.TotalWears), wearsHint(view.Stats.TotalWears))
+			@components.StatCard("Due a wash", fmt.Sprintf("%d", view.DueCount), "")
+		</section>
+		<div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+			<section id="cost-per-wear" aria-label="Cost per wear" class="rounded-card border-border bg-card shadow-card border-3 p-5 lg:col-span-2">
+				<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+					<h2 class="text-text font-bold">Cost per wear</h2>
+					<span class="text-muted text-xs">price ÷ wears, highest first</span>
+				</div>
+				if len(view.CostPerWear) == 0 {
+					<p class="text-muted text-sm">Add prices and log wears to see cost per wear.</p>
+				} else {
+					<ul class="divide-border-soft divide-y">
+						for _, row := range view.CostPerWear {
+							<li data-cost-per-wear-row class="flex items-center gap-3 py-2">
+								<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", row.Item.ID)) } class="group flex min-w-0 flex-1 items-center gap-3">
+									<span class="border-border bg-surface flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2">
+										if row.Item.ImageURL != "" {
+											<img src={ components.Thumb(row.Item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-cover"/>
+										} else {
+											<span aria-hidden="true">{ components.CategoryEmoji(row.Item.Category) }</span>
+										}
+									</span>
+									<span class="min-w-0">
+										<span class="text-text block truncate text-sm font-semibold group-hover:underline">{ row.Item.Name }</span>
+										<span class="text-muted block text-xs">{ costPerWearSubtitle(row) }</span>
+									</span>
+								</a>
+								<div class="bg-surface hidden h-2 w-32 shrink-0 overflow-hidden rounded-full sm:block" aria-hidden="true">
+									<div class="bg-primary h-full" style={ fmt.Sprintf("width: %d%%", costBarPercent(row.Cost.Minor, maxCostPerWear(view.CostPerWear))) }></div>
+								</div>
+								<span class="text-text flex w-20 shrink-0 items-baseline justify-end gap-1 text-right text-sm font-bold whitespace-nowrap">
+									{ row.Cost.Decimal() }
+									<span class="text-muted text-xs">{ row.Cost.Currency }</span>
+								</span>
+							</li>
+						}
+					</ul>
+				}
+			</section>
+			<div class="space-y-4">
+				<section id="by-category" aria-label="By category" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+					<h2 class="text-text mb-3 font-bold">By category</h2>
+					if len(view.Stats.Categories) == 0 {
+						<p class="text-muted text-sm">Add items to see your category breakdown.</p>
+					} else {
+						<div class="space-y-2">
+							for _, c := range view.Stats.Categories {
+								<div data-category-row>
+									<div class="flex justify-between gap-2 text-xs">
+										<span class="text-text font-semibold">{ c.Category }</span>
+										<span class="text-muted">{ fmt.Sprintf("%s · %s", plural(c.Items, "item"), plural(c.Wears, "wear")) }</span>
+									</div>
+									<div class="bg-surface mt-1 h-2 overflow-hidden rounded-full" aria-hidden="true">
+										<div class={ "h-full", categoryFill(c.Category) } style={ fmt.Sprintf("width: %d%%", categoryBarPercent(c.Wears, maxCategoryWears(view.Stats.Categories))) }></div>
+									</div>
+								</div>
+							}
+						</div>
+					}
+				</section>
+				@WardrobeAnalysis(view.Analysis)
+			</div>
+		</div>
+	}
+}
+
+templ moneyCard(label string, amounts []service.Money) {
+	<div class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<p class="text-muted text-xs font-semibold tracking-widest uppercase">{ label }</p>
+		for _, m := range amounts {
+			<p class="text-text mt-1.5 text-2xl font-bold">{ m.Decimal() } <span class="text-muted text-sm">{ m.Currency }</span></p>
+		}
+	</div>
+}
+
+func spentAmounts(spend []service.CurrencySpend) []service.Money {
+	amounts := make([]service.Money, 0, len(spend))
+	for _, s := range spend {
+		amounts = append(amounts, s.Total)
+	}
+	return amounts
+}
+
+func avgPerWearAmounts(spend []service.CurrencySpend) []service.Money {
+	var amounts []service.Money
+	for _, s := range spend {
+		if cpw, ok := s.PerWear(); ok {
+			amounts = append(amounts, cpw)
+		}
+	}
+	return amounts
+}
+
+func avgPerWearHint(spend []service.CurrencySpend) string {
+	if len(spend) == 0 {
+		return "Needs prices and wears"
+	}
+	return "Wear your priced items to see this"
+}
+
+func wearsHint(wears int) string {
+	if wears == 0 {
+		return "Log a wear or use the calendar"
+	}
+	return ""
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return fmt.Sprintf("1 %s", noun)
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+func costPerWearSubtitle(row service.ItemCostPerWear) string {
+	if row.Item.Price == nil {
+		return fmt.Sprintf("worn %d×", row.Item.WearCount)
+	}
+	return fmt.Sprintf("%s %s · worn %d×", row.Item.Price.Decimal(), row.Item.Price.Currency, row.Item.WearCount)
+}
+
+func maxCostPerWear(rows []service.ItemCostPerWear) int64 {
+	var maxCost int64
+	for _, row := range rows {
+		if row.Cost.Minor > maxCost {
+			maxCost = row.Cost.Minor
+		}
+	}
+	return maxCost
+}
+
+func costBarPercent(cost, maxCost int64) int {
+	if maxCost <= 0 {
+		return 0
+	}
+	return int(cost * 100 / maxCost)
+}
+
+func maxCategoryWears(categories []service.CategoryCount) int {
+	var maxWears int
+	for _, c := range categories {
+		if c.Wears > maxWears {
+			maxWears = c.Wears
+		}
+	}
+	return maxWears
+}
+
+func categoryBarPercent(wears, maxWears int) int {
+	if maxWears <= 0 {
+		return 0
+	}
+	return wears * 100 / maxWears
+}
+
+func categoryFill(category string) string {
+	switch category {
+	case "Tops":
+		return "bg-cat-tops"
+	case "Bottoms":
+		return "bg-cat-bottoms"
+	case "Shoes":
+		return "bg-cat-shoes"
+	case "Outerwear":
+		return "bg-cat-outerwear"
+	case "Accessories":
+		return "bg-cat-accessories"
+	case "Dresses":
+		return "bg-cat-dresses"
+	default:
+		return "bg-primary"
+	}
+}

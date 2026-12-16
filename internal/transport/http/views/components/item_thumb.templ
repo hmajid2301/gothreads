@@ -34,7 +34,7 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 }
 
 templ ItemThumb(item ItemThumbData, index int) {
-	<div x-cloak class="group relative">
+	<div class="group relative">
 		<a
 			href={ templ.SafeURL(item.href()) }
 			class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1"

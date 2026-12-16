@@ -179,7 +179,7 @@ func SizeHints(owned []OwnedSize, mine []MySize) []SizeHint {
 		if saved[key] {
 			continue
 		}
-		text := fmt.Sprintf("You own %d %s%s in %s", a.count, brandPrefix(a.brand), strings.ToLower(key.category), key.size)
+		text := fmt.Sprintf("You own %d %s%s in %s", a.count, brandPrefix(a.brand), categoryNoun(key.category, a.count), key.size)
 		text += fitSuffix(a.small, a.large)
 		hints = append(hints, SizeHint{Category: key.category, Brand: a.brand, Size: key.size, Count: a.count, Text: text})
 	}
@@ -192,6 +192,28 @@ func SizeHints(owned []OwnedSize, mine []MySize) []SizeHint {
 		)
 	})
 	return hints
+}
+
+func categoryNoun(category string, count int) string {
+	singular, plural := strings.ToLower(category), strings.ToLower(category)
+	switch category {
+	case "Tops":
+		singular = "top"
+	case "Bottoms":
+		singular = "bottom"
+	case "Shoes":
+		singular, plural = "pair of shoes", "pairs of shoes"
+	case "Outerwear":
+		singular, plural = "outerwear piece", "outerwear pieces"
+	case "Accessories":
+		singular = "accessory"
+	case "Dresses":
+		singular = "dress"
+	}
+	if count == 1 {
+		return singular
+	}
+	return plural
 }
 
 func brandPrefix(brand string) string {

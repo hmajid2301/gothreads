@@ -29,4 +29,5 @@ func TestUnitSizeFieldClearsFitWithSystem(t *testing.T) {
 	assert.Contains(t, body, `"fitNote":"tight"`)
 	assert.Contains(t, body, `if (!system) { fit = ''; fitNote = '' }`)
 	assert.Contains(t, body, `x-model="fitNote"`)
+	assert.Contains(t, body, `this.system = ''; this.value = ''; this.fit = ''; this.fitNote = ''; this.extra = []`)
 }

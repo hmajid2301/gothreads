@@ -17,28 +17,31 @@ templ Sizes(page service.SizesPage) {
 		<div class="max-w-3xl">
 			@components.PageHeader("Sizes", "Your measurements and the sizes you usually buy.") {
 			}
-			<section aria-labelledby="units-heading" class="rounded-card border-border bg-card shadow-card border-3 p-5">
-				<h2 id="units-heading" class="text-text mb-3 text-lg font-semibold">Units</h2>
-				<form
-					hx-put="/sizes/units"
-					hx-trigger="change"
-					hx-target="#sizes-measurements"
-					hx-swap="outerHTML"
-					role="radiogroup"
-					aria-label="Units"
-					class="flex flex-wrap gap-2"
-				>
-					for _, u := range []service.Units{service.UnitsMetric, service.UnitsImperial} {
-						<label
-							class="text-ink border-border bg-card has-checked:bg-primary has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold has-focus-visible:ring-3"
-						>
-							<input type="radio" name="units" value={ string(u) } checked?={ u == page.Units } class="sr-only"/>
-							{ unitsLabel(u) }
-						</label>
-					}
-				</form>
-			</section>
-			@SizesMeasurements(page)
+			<div x-data="{ dirty: false }" @measurements-dirty="dirty = $event.detail">
+				<section aria-labelledby="units-heading" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+					<h2 id="units-heading" class="text-text mb-3 text-lg font-semibold">Units</h2>
+					<form
+						hx-put="/sizes/units"
+						hx-trigger="change"
+						hx-target="#sizes-measurements"
+						hx-swap="outerHTML"
+						role="radiogroup"
+						aria-label="Units"
+						class="flex flex-wrap gap-2"
+					>
+						for _, u := range []service.Units{service.UnitsMetric, service.UnitsImperial} {
+							<label
+								class="text-ink border-border bg-card has-checked:bg-primary has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-3"
+							>
+								<input type="radio" name="units" value={ string(u) } checked?={ u == page.Units } class="sr-only" :disabled="dirty"/>
+								{ unitsLabel(u) }
+							</label>
+						}
+					</form>
+					<p x-show="dirty" x-cloak class="text-muted mt-2 text-xs">Save your measurements before switching units</p>
+				</section>
+				@SizesMeasurements(page)
+			</div>
 			@SizesMine(page)
 		</div>
 	}
@@ -102,6 +105,7 @@ templ SizesMeasurements(page service.SizesPage) {
 			hx-target="#sizes-measurements"
 			hx-swap="outerHTML"
 			x-data={ measurementsXData(page) }
+			x-init="$watch('values', v => $dispatch('measurements-dirty', JSON.stringify(v) !== JSON.stringify(initial))); $dispatch('measurements-dirty', false)"
 			:hx-vals="JSON.stringify({ measurements: Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== initial[k])) })"
 		>
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">

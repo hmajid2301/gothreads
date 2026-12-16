@@ -26,19 +26,24 @@ func TestUnitSizeHints(t *testing.T) {
 		{
 			name:      "brand and general hints",
 			owned:     []service.OwnedSize{{Category: "Shoes", Brand: "Nike", Size: uk9, Count: 2}},
-			wantTexts: []string{"You own 2 shoes in UK 9", "You own 2 Nike shoes in UK 9"},
+			wantTexts: []string{"You own 2 pairs of shoes in UK 9", "You own 2 Nike pairs of shoes in UK 9"},
 		},
 		{
 			name:      "saved brand entry suppresses its hint",
 			owned:     []service.OwnedSize{{Category: "Shoes", Brand: "Nike", Size: uk9, Count: 2}},
 			mine:      []service.MySize{{Category: "Shoes", Brand: "nike", Size: uk9}},
-			wantTexts: []string{"You own 2 shoes in UK 9"},
+			wantTexts: []string{"You own 2 pairs of shoes in UK 9"},
 		},
 		{
 			name:      "fit counts",
 			owned:     []service.OwnedSize{{Category: "Shoes", Brand: "Red Wing", Size: uk85, Count: 1, RunsLarge: 1}},
 			mine:      []service.MySize{{Category: "Shoes", Size: uk85}},
-			wantTexts: []string{"You own 1 Red Wing shoes in UK 8.5 (1 runs large)"},
+			wantTexts: []string{"You own 1 Red Wing pair of shoes in UK 8.5 (1 runs large)"},
+		},
+		{
+			name:      "accessory singular",
+			owned:     []service.OwnedSize{{Category: "Accessories", Size: service.Size{System: service.SizeLetter, Value: "M"}, Count: 1}},
+			wantTexts: []string{"You own 1 accessory in M"},
 		},
 		{
 			name: "sorted by count then category then brand",
@@ -51,7 +56,7 @@ func TestUnitSizeHints(t *testing.T) {
 				{Category: "Shoes", Size: uk9},
 				{Category: "Tops", Size: service.Size{System: service.SizeLetter, Value: "M"}},
 			},
-			wantTexts: []string{"You own 3 Nike shoes in UK 9", "You own 1 Acme shoes in UK 9", "You own 1 Zed tops in M"},
+			wantTexts: []string{"You own 3 Nike pairs of shoes in UK 9", "You own 1 Acme pair of shoes in UK 9", "You own 1 Zed top in M"},
 		},
 	}
 	for _, tt := range tests {

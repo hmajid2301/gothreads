@@ -105,7 +105,7 @@ func (h *SizesHandler) SetMeasurements(w http.ResponseWriter, r *http.Request) {
 	if err := h.sizes.SetMeasurements(ctx, user.UserID, inputs); err != nil {
 		var measurementErr service.MeasurementError
 		if errors.As(err, &measurementErr) {
-			response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("%s isn't a valid measurement (%s)", measurementErr.Kind.Label(), measurementErr.Kind))
+			response.ErrorWithToast(w, r, http.StatusBadRequest, fmt.Sprintf("Check %s: enter a number above 0", strings.ToLower(measurementErr.Kind.Label())))
 			return
 		}
 		h.logger.ErrorContext(ctx, "failed to save measurements", slog.Any("error", err))

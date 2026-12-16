@@ -62,7 +62,7 @@ const sizeFieldMethods = `catalog: %s,
 get systems() { return this.catalog[this.category] || [] },
 options(system) { const s = this.systems.find(s => s.key === system); return s ? s.options : null },
 known(system) { return this.systems.some(s => s.key === system) },
-categoryChanged(category) { this.category = category; if (!this.known(this.system)) { this.system = ''; this.value = ''; this.extra = [] } else { this.extra = this.extra.filter(e => this.known(e.system)) } }`
+categoryChanged(category) { this.category = category; if (!this.known(this.system)) { this.system = ''; this.value = ''; this.fit = ''; this.fitNote = ''; this.extra = [] } else { this.extra = this.extra.filter(e => this.known(e.system)) } }`
 
 func sizeFieldXData(in SizeFieldInput) string {
 	state := sizeFieldState{Category: in.Category, Extra: []sizeFieldStateEntry{}, Fit: string(in.Size.Fit), FitNote: in.Size.FitNote}

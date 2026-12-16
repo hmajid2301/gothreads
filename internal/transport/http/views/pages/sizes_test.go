@@ -25,7 +25,7 @@ func TestUnitSizesPage(t *testing.T) {
 			Units:        units,
 			Measurements: []service.Measurement{{Kind: service.MeasureHeight, Value: 1778, UpdatedAt: updated}},
 			MySizes:      []service.MySize{{Category: "Shoes", Brand: "Nike", Size: uk9}},
-			Hints:        []service.SizeHint{{Category: "Shoes", Brand: "Nike", Size: uk9, Count: 2, Text: "You own 2 Nike shoes in UK 9"}},
+			Hints:        []service.SizeHint{{Category: "Shoes", Brand: "Nike", Size: uk9, Count: 2, Text: "You own 2 Nike pairs of shoes in UK 9"}},
 		}
 	}
 
@@ -40,7 +40,7 @@ func TestUnitSizesPage(t *testing.T) {
 			page: full(service.UnitsImperial),
 			want: []string{
 				"Measurements", "Units", "My sizes",
-				"You own 2 Nike shoes in UK 9", "Use UK 9", `hx-post="/sizes/mine"`,
+				"You own 2 Nike pairs of shoes in UK 9", "Use UK 9", `hx-post="/sizes/mine"`,
 				"Nike · Shoes · UK 9", `"height":"70"`, "updated 4 Mar 2026", `hx-put="/sizes/units"`,
 				`x-data="{ dirty: false }"`, `:disabled="dirty"`, `has-disabled:opacity-50`,
 				`@measurements-dirty="dirty = $event.detail"`, `$dispatch('measurements-dirty'`,
@@ -90,7 +90,7 @@ func TestUnitSizesPageHintButton(t *testing.T) {
 		Hints: []service.SizeHint{{
 			Category: "Shoes", Brand: "Nike", Count: 2,
 			Size: service.Size{System: service.SizeUK, Value: "9"},
-			Text: "You own 2 Nike shoes in UK 9",
+			Text: "You own 2 Nike pairs of shoes in UK 9",
 		}},
 	}
 

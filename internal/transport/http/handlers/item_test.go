@@ -717,7 +717,7 @@ func TestUnitEditItemReturnTo(t *testing.T) {
 			name:        "invalid return_to is ignored",
 			returnTo:    "https://evil.example",
 			setupOutfit: func(*mocks.MockOutfitGetter) {},
-			want:        []string{"Update Item"},
+			want:        []string{">Save<"},
 			missing:     []string{"Editing for outfit", "Back to outfit", `name="return_to"`, "evil.example"},
 		},
 	}

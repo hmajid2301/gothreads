@@ -53,7 +53,7 @@ templ EditItem(input EditItemInput) {
 					</div>
 					<button
 						type="button"
-						hx-post={ "/items/" + item.ID.String() + "/publish" }
+						hx-post={ fmt.Sprintf("/items/%s/publish", item.ID) }
 						hx-target="#toast-container"
 						hx-swap="innerHTML"
 						hx-ext="ignore:json-enc"
@@ -67,7 +67,7 @@ templ EditItem(input EditItemInput) {
 				<div class="flex flex-col gap-3">
 					@ItemPhoto(item)
 					<form
-						hx-put={ "/items/" + item.ID.String() + "/image" }
+						hx-put={ fmt.Sprintf("/items/%s/image", item.ID) }
 						hx-encoding="multipart/form-data"
 						hx-ext="ignore:json-enc"
 						hx-trigger="change"
@@ -92,121 +92,109 @@ templ EditItem(input EditItemInput) {
 					</form>
 				</div>
 				<div class="flex flex-col gap-4">
-					@components.Card() {
-						<form
-							hx-put={ "/items/" + item.ID.String() }
-							hx-target="#toast-container"
-							hx-swap="innerHTML"
-							hx-ext="ignore:json-enc"
-						>
-							if input.ReturnTo != "" {
-								<input type="hidden" name="return_to" value={ input.ReturnTo }/>
-							}
-							<div class="grid grid-cols-2 gap-4" x-data={ editItemXData(item) }>
-								<div class="col-span-2">
-									@components.InputFieldAI("name", "Name", item.Name, aiSource && item.Name != "")
+					<form
+						hx-put={ fmt.Sprintf("/items/%s", item.ID) }
+						hx-target="#toast-container"
+						hx-swap="innerHTML"
+						hx-ext="ignore:json-enc"
+						x-data={ editItemXData(item) }
+						class="flex flex-col gap-4"
+					>
+						if input.ReturnTo != "" {
+							<input type="hidden" name="return_to" value={ input.ReturnTo }/>
+						}
+						<section class="rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-5">
+							<p class="text-muted text-xs font-bold tracking-wider uppercase">Basics</p>
+							@components.InputFieldAI("name", "Name", item.Name, aiSource && item.Name != "")
+							<fieldset>
+								<legend class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">
+									<span>Type</span>
+									if aiSource && item.Category != "" {
+										@components.AIBadge()
+									}
+								</legend>
+								<div class="flex flex-wrap gap-2">
+									for _, cat := range service.ItemCategories {
+										<label class="border-border bg-card text-text has-checked:bg-primary has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-semibold has-focus-visible:ring-3">
+											<input
+												type="radio"
+												name="category"
+												value={ cat }
+												x-model="category"
+												@change="$dispatch('category-changed', $el.value)"
+												checked?={ cat == item.Category }
+												class="sr-only"
+											/>
+											{ cat }
+										</label>
+									}
 								</div>
-								<div class="col-span-2">
-									@components.FieldLabel("description", "Description", aiSource && item.Description != "")
-									<textarea
-										name="description"
-										id="description"
-										rows="2"
-										class="placeholder:text-muted border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-									>{ item.Description }</textarea>
-								</div>
-								<div>
-									@components.FieldLabel("category", "Category", aiSource && item.Category != "")
-									<select
-										name="category"
-										id="category"
-										x-model="category"
-										@change="$dispatch('category-changed', $el.value)"
-										class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-									>
-										if item.Category == "" {
-											<option value="" disabled selected>Pick a category</option>
-										}
-										for _, cat := range categories {
-											<option value={ cat } selected?={ cat == item.Category }>{ cat }</option>
-										}
-									</select>
-								</div>
-								<div x-show="category === 'Accessories'" x-cloak>
-									<label for="accessory_type" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Accessory type</label>
-									<select
-										name="accessory_type"
-										id="accessory_type"
-										x-model="accessoryType"
-										class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-									>
-										<option value="" selected?={ item.AccessoryType == "" }>Not set</option>
-										for _, t := range service.AccessoryTypes {
-											<option value={ t } selected?={ t == item.AccessoryType }>{ t }</option>
-										}
-									</select>
-								</div>
-								<div>
+							</fieldset>
+							<div x-show="category === 'Accessories'" x-cloak>
+								<label for="accessory_type" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Accessory type</label>
+								<select
+									name="accessory_type"
+									id="accessory_type"
+									x-model="accessoryType"
+									class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+								>
+									<option value="" selected?={ item.AccessoryType == "" }>Not set</option>
+									for _, t := range service.AccessoryTypes {
+										<option value={ t } selected?={ t == item.AccessoryType }>{ t }</option>
+									}
+								</select>
+							</div>
+							<div class="grid grid-cols-2 gap-4">
+								<div class="min-w-0">
 									@components.InputFieldAI("brand", "Brand", item.Brand, aiSource && item.Brand != "")
 								</div>
-								<div>
-									@components.InputFieldAI("color", "Color", item.Color, aiSource && item.Color != "")
+								<div class="min-w-0">
+									@components.InputFieldAI("color", "Colour", item.Color, aiSource && item.Color != "")
 								</div>
-								<div class="col-span-2">
-									@MaterialsField(item.Materials)
-									@MaterialSuggestionList(materialSuggestions)
-								</div>
-								<div id="size-field" class="col-span-2">
+							</div>
+							@components.SeasonFields(item.Seasons)
+						</section>
+						<details class="rounded-card border-border bg-card shadow-card border-3 p-4">
+							<summary class="flex cursor-pointer items-center justify-between gap-3 font-semibold">
+								<span class="text-text">Size, price &amp; shop link</span>
+								<span class="text-muted shrink-0 text-xs">{ sizePriceSummary(item) }</span>
+							</summary>
+							<div class="mt-4 flex flex-col gap-4">
+								<div id="size-field">
 									@components.SizeField(components.SizeFieldInput{Category: item.Category, Size: item.Size})
 								</div>
-								<div>
-									<label for="laundry_threshold" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Wears per wash</label>
-									<input
-										type="number"
-										name="laundry_threshold"
-										id="laundry_threshold"
-										min={ strconv.Itoa(service.NeverWashThreshold) }
-										max={ strconv.Itoa(service.MaxLaundryThreshold) }
-										step="1"
-										inputmode="numeric"
-										placeholder={ strconv.Itoa(item.Laundry.Threshold) }
-										value={ laundryThresholdValue(item) }
-										class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-									/>
-									<p class="text-muted mt-1.5 text-xs">Leave blank to inherit from the category or your default. Set 0 if it never needs washing.</p>
-								</div>
-								<div class="col-span-2">
-									@components.SeasonFields(item.Seasons)
-								</div>
-								<div class="col-span-2" x-effect="if (outdoorMode === 'default') outdoor = ruleOutdoor()">
-									<input type="hidden" name="outdoor_layer_mode" :value="outdoorMode" value={ outdoorLayerMode(item) }/>
-									<div class="flex flex-wrap items-center gap-3">
-										<label class="text-text flex cursor-pointer items-center gap-2 text-sm font-medium">
-											<input type="checkbox" name="outdoor_layer" value="true" x-model="outdoor" @change="outdoorMode = 'override'" checked?={ service.IsOutdoorLayer(item) } class="accent-primary h-4 w-4"/>
-											Outdoor layer — taken off indoors
-										</label>
-										<button type="button" x-show="outdoorMode === 'override'" x-cloak @click="outdoorMode = 'default'" class="text-muted hover:text-text cursor-pointer text-xs font-semibold underline">Reset to default</button>
+								<div class="grid grid-cols-2 gap-4">
+									<div>
+										@components.FieldLabel("price", "Price", false)
+										<div class="flex gap-2">
+											<input
+												type="text"
+												inputmode="decimal"
+												pattern="[0-9]+(\.[0-9]{1,2})?"
+												name="price"
+												id="price"
+												aria-label="Price"
+												placeholder="79.99"
+												value={ priceValue(item.Price) }
+												class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+											/>
+											@currencySelect(priceCurrency(item.Price), false)
+										</div>
 									</div>
-									<p class="text-muted mt-1.5 text-xs">Take it off once you're inside? e.g. coats, parkas, raincoats, scarves, gloves. Overshirts, blazers and jackets you keep on are part of the outfit. Hidden from "All" in the outfit builder.</p>
-								</div>
-								<div class="col-span-2 sm:col-span-1">
-									@components.FieldLabel("price", "Price", false)
-									<div class="flex gap-2">
+									<div>
+										<label for="acquired_on" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Acquired on</label>
 										<input
-											type="text"
-											inputmode="decimal"
-											pattern="[0-9]+(\.[0-9]{1,2})?"
-											name="price"
-											id="price"
-											aria-label="Price"
-											placeholder="79.99"
-											value={ priceValue(item.Price) }
-											class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+											type="date"
+											name="acquired_on"
+											id="acquired_on"
+											value={ dateValue(item.AcquiredOn) }
+											x-data
+											:max="new Date().toLocaleDateString('en-CA')"
+											class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 										/>
-										@currencySelect(priceCurrency(item.Price), false)
 									</div>
 								</div>
-								<div class="col-span-2">
+								<div>
 									@components.FieldLabel("source_url", "Shop link", false)
 									<div class="flex gap-2">
 										<input
@@ -229,21 +217,28 @@ templ EditItem(input EditItemInput) {
 											Fill from link
 										</button>
 									</div>
-									<p class="text-muted mt-1.5 text-xs">Fills empty name, brand, price and size from the shop page. Nothing saves until you press Update.</p>
+									<p class="text-muted mt-1.5 text-xs">Fills empty name, brand, price and size from the shop page.</p>
+								</div>
+							</div>
+						</details>
+						<details class="rounded-card border-border bg-card shadow-card border-3 p-4">
+							<summary class="flex cursor-pointer items-center justify-between gap-3 font-semibold">
+								<span class="text-text">Materials &amp; care</span>
+								<span class="text-muted shrink-0 text-xs">{ materialsSummary(item) }</span>
+							</summary>
+							<div class="mt-4 flex flex-col gap-4">
+								@MaterialsField(item.Materials)
+								@MaterialSuggestionList(materialSuggestions)
+								<div>
+									@components.FieldLabel("description", "Description", aiSource && item.Description != "")
+									<textarea
+										name="description"
+										id="description"
+										rows="2"
+										class="placeholder:text-muted border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+									>{ item.Description }</textarea>
 								</div>
 								<div>
-									<label for="acquired_on" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Acquired on</label>
-									<input
-										type="date"
-										name="acquired_on"
-										id="acquired_on"
-										value={ dateValue(item.AcquiredOn) }
-										x-data
-										:max="new Date().toLocaleDateString('en-CA')"
-										class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-									/>
-								</div>
-								<div class="col-span-2">
 									<label for="washing_details" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Washing / care</label>
 									<textarea
 										name="washing_details"
@@ -255,29 +250,58 @@ templ EditItem(input EditItemInput) {
 									>{ item.WashingDetails }</textarea>
 								</div>
 							</div>
-							<div class="mt-6 flex flex-wrap gap-3">
-								<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
-									if input.ReturnTo != "" {
-										Save &amp; back to outfit
-									} else {
-										Update Item
-									}
-								</button>
-								<a href={ editItemLeaveURL(input) } class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-									Cancel
-								</a>
-								<div class="flex-1"></div>
-								<button
-									type="button"
-									hx-delete={ "/items/" + item.ID.String() }
-									hx-confirm="Delete this item?"
-									class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-								>
-									Delete
-								</button>
+						</details>
+						<details class="rounded-card border-border bg-card shadow-card border-3 p-4">
+							<summary class="flex cursor-pointer items-center justify-between gap-3 font-semibold">
+								<span class="text-text">Laundry &amp; layering</span>
+								<span class="text-muted shrink-0 text-xs">{ laundrySummary(item) }</span>
+							</summary>
+							<div class="mt-4 flex flex-col gap-4">
+								<div>
+									<label for="laundry_threshold" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Wears per wash</label>
+									<input
+										type="number"
+										name="laundry_threshold"
+										id="laundry_threshold"
+										min={ strconv.Itoa(service.NeverWashThreshold) }
+										max={ strconv.Itoa(service.MaxLaundryThreshold) }
+										step="1"
+										inputmode="numeric"
+										placeholder={ strconv.Itoa(item.Laundry.Threshold) }
+										value={ laundryThresholdValue(item) }
+										class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+									/>
+									<p class="text-muted mt-1.5 text-xs">Leave blank to inherit; set 0 if it never needs washing.</p>
+								</div>
+								<div x-effect="if (outdoorMode === 'default') outdoor = ruleOutdoor()">
+									<input type="hidden" name="outdoor_layer_mode" :value="outdoorMode" value={ outdoorLayerMode(item) }/>
+									<div class="flex flex-wrap items-center gap-3">
+										<label class="text-text flex cursor-pointer items-center gap-2 text-sm font-medium">
+											<input type="checkbox" name="outdoor_layer" value="true" x-model="outdoor" @change="outdoorMode = 'override'" checked?={ service.IsOutdoorLayer(item) } class="accent-primary h-4 w-4"/>
+											Outdoor layer — taken off indoors
+										</label>
+										<button type="button" x-show="outdoorMode === 'override'" x-cloak @click="outdoorMode = 'default'" class="text-muted hover:text-text cursor-pointer text-xs font-semibold underline">Reset to default</button>
+									</div>
+									<p class="text-muted mt-1.5 text-xs">Coats, parkas, scarves and gloves are taken off indoors and hidden from "All" in the outfit builder.</p>
+								</div>
 							</div>
-						</form>
-					}
+						</details>
+						<div class="rounded-card border-border bg-card shadow-card sticky bottom-4 z-10 flex gap-2 border-3 p-2">
+							<button
+								type="submit"
+								class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+							>
+								if input.ReturnTo != "" {
+									Save &amp; back to outfit
+								} else {
+									Save
+								}
+							</button>
+							<a href={ editItemLeaveURL(input) } class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+								Cancel
+							</a>
+						</div>
+					</form>
 				</div>
 			</div>
 		</div>
@@ -332,6 +356,56 @@ func outdoorLayerMode(item service.Item) string {
 		return "default"
 	}
 	return "override"
+}
+
+func sizePriceSummary(item service.Item) string {
+	size := item.Size.Label()
+	if size == "" {
+		size = "no size"
+	}
+	return fmt.Sprintf("%s · %s", priceSummary(item.Price), size)
+}
+
+func priceSummary(price *service.Money) string {
+	if price == nil {
+		return "no price"
+	}
+	if symbol := currencySymbol(price.Currency); symbol != "" {
+		if price.Minor%100 == 0 {
+			return fmt.Sprintf("%s%d", symbol, price.Minor/100)
+		}
+		return fmt.Sprintf("%s%s", symbol, price.Decimal())
+	}
+	return fmt.Sprintf("%s %s", price.Decimal(), price.Currency)
+}
+
+func currencySymbol(currency string) string {
+	switch currency {
+	case "GBP":
+		return "£"
+	case "EUR":
+		return "€"
+	case "USD":
+		return "$"
+	default:
+		return ""
+	}
+}
+
+func materialsSummary(item service.Item) string {
+	materials := "empty"
+	if formatted := service.FormatMaterials(item.Materials); formatted != "" {
+		materials = formatted
+	}
+	return fmt.Sprintf("%s · ✨ fill with AI", materials)
+}
+
+func laundrySummary(item service.Item) string {
+	layer := "not an outdoor layer"
+	if service.IsOutdoorLayer(item) {
+		layer = "outdoor layer"
+	}
+	return fmt.Sprintf("wash every %d wears · %s", item.Laundry.Threshold, layer)
 }
 
 func editItemXData(item service.Item) string {

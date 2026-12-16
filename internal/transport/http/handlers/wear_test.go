@@ -44,8 +44,9 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			setupMock: func(svc *mocks.MockWearService) {
 				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 3, Laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}, Price: &service.Money{Minor: 3000, Currency: "GBP"}}, nil)
 			},
-			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="wear-count"`, `hx-swap-oob="true"`, "3 times", "10.00 GBP / wear", `id="laundry-status"`, "Laundry time", "Mark washed", "Logged wear #3", "toast-container"},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{`id="wear-count"`, `id="wear-per-wear"`, `id="laundry-status"`, `hx-swap-oob="true"`, ">3×<", ">10.00 GBP<", ">0 left<", "Logged wear #3", "toast-container"},
+			wantNotInBody: []string{"Mark washed", "Laundry time", "3 times"},
 		},
 		{
 			name:   "item not found",
@@ -194,13 +195,14 @@ func TestUnitWearHandler_DeleteWear(t *testing.T) {
 	input := service.DeleteWearEventInput{ItemID: itemID, WearID: wearID}
 
 	tests := []struct {
-		name        string
-		itemID      string
-		wearID      string
-		setupMock   func(*mocks.MockWearService)
-		wantStatus  int
-		wantInBody  []string
-		wantTrigger string
+		name          string
+		itemID        string
+		wearID        string
+		setupMock     func(*mocks.MockWearService)
+		wantStatus    int
+		wantInBody    []string
+		wantNotInBody []string
+		wantTrigger   string
 	}{
 		{
 			name:   "deletes and swaps counters",
@@ -209,9 +211,10 @@ func TestUnitWearHandler_DeleteWear(t *testing.T) {
 			setupMock: func(svc *mocks.MockWearService) {
 				svc.EXPECT().DeleteWear(mock.Anything, input).Return(service.WearTotals{WearCount: 1, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}, Price: &service.Money{Minor: 3000, Currency: "GBP"}}, nil)
 			},
-			wantStatus:  http.StatusOK,
-			wantInBody:  []string{`id="wear-count"`, `id="laundry-status"`, `hx-swap-oob="true"`, "30.00 GBP / wear", "1/5 wears", "Wear removed"},
-			wantTrigger: "wear-changed",
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{`id="wear-count"`, `id="wear-per-wear"`, `id="laundry-status"`, `hx-swap-oob="true"`, ">1×<", ">30.00 GBP<", ">4 left<", "Wear removed"},
+			wantNotInBody: []string{"Mark washed", "1/5 wears"},
+			wantTrigger:   "wear-changed",
 		},
 		{
 			name:   "wear not found",
@@ -258,6 +261,9 @@ func TestUnitWearHandler_DeleteWear(t *testing.T) {
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}
+			for _, s := range tt.wantNotInBody {
+				assert.NotContains(t, w.Body.String(), s)
+			}
 			assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger"))
 		})
 	}
@@ -283,8 +289,8 @@ func TestUnitWearHandler_MarkWashed(t *testing.T) {
 				svc.EXPECT().MarkWashed(mock.Anything, itemID).Return(service.Laundry{WearsSinceWash: 0, Threshold: 5}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="laundry-status"`, `hx-swap-oob="true"`, "0/5 wears", "Marked as washed"},
-			notInBody:  []string{"Mark washed"},
+			wantInBody: []string{`id="laundry-status"`, `hx-swap-oob="true"`, ">5 left<", "Marked as washed"},
+			notInBody:  []string{"Mark washed", "0/5 wears"},
 		},
 		{
 			name:   "item not found",

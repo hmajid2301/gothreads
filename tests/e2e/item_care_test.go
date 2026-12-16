@@ -20,15 +20,16 @@ func TestE2EItem_CareAndAcquired(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
 	waitForAlpine(t, page)
 
+	openItemEditGroup(t, page, "Size, price & shop link")
 	require.NoError(t, page.Locator("#acquired_on").Fill("2024-03-15"))
+	openItemEditGroup(t, page, "Materials & care")
 	require.NoError(t, page.Locator("#washing_details").Fill("Hand wash cold\nDry flat"))
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Update Item"}).Click())
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(webappURL+href))
 
-	body := page.Locator("body")
-	require.NoError(t, expect.Locator(body).ToContainText("Mar 2024"))
-	require.NoError(t, expect.Locator(page.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Care"})).ToContainText("Dry flat"))
+	require.NoError(t, expect.Locator(page.Locator("#item-care")).ToContainText("Dry flat"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
+	openItemEditGroup(t, page, "Size, price & shop link")
 	require.NoError(t, expect.Locator(page.Locator("#acquired_on")).ToHaveValue("2024-03-15"))
 }

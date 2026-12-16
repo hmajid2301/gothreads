@@ -147,7 +147,7 @@ func TestUnitItemDetailStats(t *testing.T) {
 		{
 			name: "worn, per wear and until wash",
 			item: service.Item{ID: itemID, Name: "Jacket", WearCount: 4, Price: price, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}},
-			want: []string{"4×", "30.00 GBP", "worn", "per wear", "4 left", "until wash"},
+			want: []string{`id="wear-count"`, `id="wear-per-wear"`, `id="laundry-status"`, "4×", "30.00 GBP", "worn", "per wear", "4 left", "until wash"},
 		},
 		{
 			name:    "until wash clamps at zero",

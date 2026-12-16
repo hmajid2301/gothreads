@@ -10,14 +10,7 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-type itemStatsView struct {
-	Wear      string
-	PerWear   string
-	UntilWash string
-}
-
 templ ItemDetail(item service.Item, outfits []service.Outfit) {
-	{{ stats := itemStats(item) }}
 	@layouts.Base("Item", "wardrobe") {
 		<div class="flex flex-col gap-5">
 			<div class="flex items-center gap-3">
@@ -49,15 +42,15 @@ templ ItemDetail(item service.Item, outfits []service.Outfit) {
 					</div>
 					<div class="border-border bg-card divide-border-soft grid grid-cols-3 divide-x rounded-2xl border-2 text-center">
 						<div class="p-3">
-							<p class="text-text text-xl font-bold">{ stats.Wear }</p>
+							@WearCount(item.WearCount, item.Price, false)
 							<p class="text-muted text-xs">worn</p>
 						</div>
 						<div class="p-3">
-							<p class="text-text text-xl font-bold">{ stats.PerWear }</p>
+							@WearPerWear(item.WearCount, item.Price, false)
 							<p class="text-muted text-xs">per wear</p>
 						</div>
 						<div class="p-3">
-							<p class="text-text text-xl font-bold">{ stats.UntilWash }</p>
+							@LaundryStatus(item.Laundry, false)
 							<p class="text-muted text-xs">until wash</p>
 						</div>
 					</div>
@@ -306,22 +299,19 @@ func itemFactLine(item service.Item) string {
 	return strings.Join(parts, " · ")
 }
 
-func itemStats(item service.Item) itemStatsView {
-	perWear := "—"
-	if item.Price != nil && item.WearCount > 0 {
-		cpw := item.Price.PerWear(item.WearCount)
-		perWear = fmt.Sprintf("%s %s", cpw.Decimal(), cpw.Currency)
+func perWearValue(count int, price *service.Money) string {
+	if price == nil || count == 0 {
+		return "—"
 	}
-	untilWash := "—"
-	if item.Laundry.Threshold != service.NeverWashThreshold {
-		left := max(item.Laundry.Threshold-item.Laundry.WearsSinceWash, 0)
-		untilWash = fmt.Sprintf("%d left", left)
+	cpw := price.PerWear(count)
+	return fmt.Sprintf("%s %s", cpw.Decimal(), cpw.Currency)
+}
+
+func untilWashValue(laundry service.Laundry) string {
+	if laundry.Threshold == service.NeverWashThreshold {
+		return "—"
 	}
-	return itemStatsView{
-		Wear:      fmt.Sprintf("%d×", item.WearCount),
-		PerWear:   perWear,
-		UntilWash: untilWash,
-	}
+	return fmt.Sprintf("%d left", max(laundry.Threshold-laundry.WearsSinceWash, 0))
 }
 
 func outfitCountLabel(n int) string {
@@ -373,49 +363,31 @@ func wearCaption(events []service.WearEvent) string {
 }
 
 templ WearCount(count int, price *service.Money, oob bool) {
-	<div
+	<p
 		id="wear-count"
 		if oob {
 			hx-swap-oob="true"
 		}
-		class="text-text"
-	>
-		<p>
-			if count == 1 {
-				1 time
-			} else {
-				{ fmt.Sprintf("%d times", count) }
-			}
-		</p>
-		if price != nil {
-			{{ cpw := price.PerWear(count) }}
-			<p class="text-muted text-xs font-semibold">{ cpw.Decimal() } { cpw.Currency } / wear</p>
-		}
-	</div>
+		class="text-text text-xl font-bold"
+	>{ fmt.Sprintf("%d×", count) }</p>
 }
 
-templ LaundryStatus(itemID string, laundry service.Laundry, oob bool) {
-	<div
+templ WearPerWear(count int, price *service.Money, oob bool) {
+	<p
+		id="wear-per-wear"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="text-text text-xl font-bold"
+	>{ perWearValue(count, price) }</p>
+}
+
+templ LaundryStatus(laundry service.Laundry, oob bool) {
+	<p
 		id="laundry-status"
 		if oob {
 			hx-swap-oob="true"
 		}
-		class="flex flex-wrap items-center gap-3"
-	>
-		if laundry.Threshold == service.NeverWashThreshold {
-			<span class="border-border bg-card text-muted inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold">No wash needed</span>
-		} else {
-			@components.WearBadge(laundry.WearsSinceWash, laundry.Threshold)
-		}
-		if laundry.Threshold > service.NeverWashThreshold && laundry.WearsSinceWash > 0 {
-			<button
-				type="button"
-				hx-post={ fmt.Sprintf("/items/%s/wash", itemID) }
-				hx-swap="none"
-				class="rounded-btn border-border bg-secondary text-ink hover:shadow-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold shadow-sm transition-all duration-150 ease-out"
-			>
-				🫧 Mark washed
-			</button>
-		}
-	</div>
+		class="text-text text-xl font-bold"
+	>{ untilWashValue(laundry) }</p>
 }

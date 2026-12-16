@@ -33,9 +33,9 @@ func TestE2EFavouritesAndSeasons(t *testing.T) {
 	gotoAndWait(t, page, webappURL+linenHref+"/edit")
 	waitForAlpine(t, page)
 	require.NoError(t, page.GetByRole("checkbox", playwright.PageGetByRoleOptions{Name: "Summer"}).Check())
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Update Item"}).Click())
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL("**"+linenHref))
-	require.NoError(t, expect.Locator(page.GetByRole("list", playwright.PageGetByRoleOptions{Name: "Seasons"})).ToContainText("Summer"))
+	require.NoError(t, expect.Locator(page.Locator("main")).ToContainText("Tops · Summer"))
 	require.NoError(t, expect.Locator(page.Locator("#item-favourite")).ToHaveAttribute("aria-pressed", "true"), "saving the edit form keeps the star")
 
 	// Wardrobe filters: favourites, season, and both together.

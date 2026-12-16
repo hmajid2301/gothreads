@@ -19,6 +19,7 @@ func TestE2EItem_FillFromLink(t *testing.T) {
 	require.NoError(t, err)
 	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
 	waitForAlpine(t, page)
+	openItemEditGroup(t, page, "Size, price & shop link")
 
 	name := page.Locator("#name")
 	brand := page.Locator("#brand")
@@ -40,7 +41,7 @@ func TestE2EItem_FillFromLink(t *testing.T) {
 	require.NoError(t, expect.Locator(price).ToHaveValue("29.90"))
 	require.NoError(t, expect.Locator(page.Locator("#currency")).ToHaveValue("EUR"))
 
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Update Item"}).Click())
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(webappURL+href))
 	body := page.Locator("body")
 	require.NoError(t, expect.Locator(body).ToContainText("Uniqlo"))

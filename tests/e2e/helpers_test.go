@@ -300,3 +300,13 @@ func pickBuilderItem(t *testing.T, page playwright.Page, row, name string) {
 	// Users with fixed emails keep items from earlier runs, so names can repeat.
 	require.NoError(t, builderPickerItem(page, row, name).First().Click())
 }
+
+func openItemEditGroup(t *testing.T, page playwright.Page, title string) {
+	t.Helper()
+	require.NoError(t, page.Locator("details", playwright.PageLocatorOptions{HasText: title}).Locator("summary").Click())
+}
+
+func pickItemCategory(t *testing.T, page playwright.Page, category string) {
+	t.Helper()
+	require.NoError(t, page.Locator(fmt.Sprintf("label:has(input[name='category'][value='%s'])", category)).Click())
+}

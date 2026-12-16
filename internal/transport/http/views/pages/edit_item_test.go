@@ -36,12 +36,146 @@ func TestUnitMaterialsFieldFitsPhones(t *testing.T) {
 	}
 }
 
-func TestUnitEditItemActionsWrap(t *testing.T) {
+func TestUnitEditItemBasics(t *testing.T) {
 	t.Parallel()
 
-	html := render(t, pages.EditItem(pages.EditItemInput{Item: service.Item{Name: "Tee", Category: "Tops"}}))
-	assert.Contains(t, html, `<div class="mt-6 flex flex-wrap gap-3">`)
-	assert.Regexp(t, `<div class="col-span-2 sm:col-span-1"><label for="price"`, html)
+	item := service.Item{
+		ID:       uuid.Must(uuid.NewV7()),
+		Name:     "Rust Bomber Jacket",
+		Category: "Outerwear",
+		Brand:    "Arket",
+		Color:    "Rust",
+		Seasons:  []string{"spring", "autumn"},
+	}
+	html := render(t, pages.EditItem(pages.EditItemInput{Item: item}))
+
+	tests := []struct {
+		name string
+		want []string
+	}{
+		{
+			name: "basics group is always visible",
+			want: []string{
+				">Basics<", `id="name"`, `value="Rust Bomber Jacket"`,
+				`for="brand"`, `value="Arket"`, `for="color"`, `>Colour<`, `value="Rust"`,
+				`name="seasons"`, `value="spring" checked`, `value="autumn" checked`,
+			},
+		},
+		{
+			name: "type chips list every category once",
+			want: []string{`name="category"`, `x-model="category"`, `@change="$dispatch('category-changed', $el.value)"`, `has-checked:bg-primary`, `has-checked:text-ink`},
+		},
+	}
+
+	assert.Equal(t, len(service.ItemCategories), strings.Count(html, `name="category"`))
+	for _, cat := range service.ItemCategories {
+		assert.Contains(t, html, fmt.Sprintf(`value="%s"`, cat))
+	}
+	assert.Regexp(t, `<input[^>]*value="Outerwear"[^>]*checked`, html)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			for _, want := range tt.want {
+				assert.Contains(t, html, want)
+			}
+		})
+	}
+}
+
+func TestUnitEditItemGroups(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.NewV7())
+	percent := 100
+	outdoor := true
+
+	tests := []struct {
+		name string
+		item service.Item
+		want []string
+	}{
+		{
+			name: "empty fields summarise with placeholders",
+			item: service.Item{
+				ID:       id,
+				Name:     "Tee",
+				Category: "Tops",
+				Price:    &service.Money{Minor: 12000, Currency: "GBP"},
+				Laundry:  service.Laundry{Threshold: 5},
+			},
+			want: []string{
+				"Size, price &amp; shop link", "£120 · no size",
+				"Materials &amp; care", "empty · ✨ fill with AI",
+				"Laundry &amp; layering", "wash every 5 wears · not an outdoor layer",
+			},
+		},
+		{
+			name: "filled fields show their current values",
+			item: service.Item{
+				ID:           id,
+				Name:         "Jacket",
+				Category:     "Outerwear",
+				Size:         service.ItemSize{Main: &service.Size{System: service.SizeLetter, Value: "M"}},
+				Materials:    []service.Material{{Name: "Cotton", Percent: &percent}},
+				Laundry:      service.Laundry{Threshold: 7},
+				OutdoorLayer: &outdoor,
+			},
+			want: []string{
+				"no price · M",
+				"100% Cotton · ✨ fill with AI",
+				"wash every 7 wears · outdoor layer",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.EditItem(pages.EditItemInput{Item: tt.item}))
+			for _, want := range tt.want {
+				assert.Contains(t, html, want)
+			}
+		})
+	}
+}
+
+func TestUnitEditItemGroupsCollapseSecondaryFields(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.EditItem(pages.EditItemInput{
+		Item: service.Item{
+			ID:             uuid.Must(uuid.NewV7()),
+			Name:           "Tee",
+			Category:       "Tops",
+			Description:    "Soft cotton tee",
+			WashingDetails: "Machine wash 30°C",
+		},
+	}))
+
+	assert.Equal(t, 3, strings.Count(html, "<details"))
+
+	basics := strings.SplitN(html, "<details", 2)[0]
+	for _, hidden := range []string{`<textarea name="description"`, `name="acquired_on"`, `name="washing_details"`, `name="price"`, `name="source_url"`} {
+		assert.NotContains(t, basics, hidden)
+		assert.Contains(t, html, hidden)
+	}
+}
+
+func TestUnitEditItemStickySaveBar(t *testing.T) {
+	t.Parallel()
+
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}
+	html := render(t, pages.EditItem(pages.EditItemInput{Item: item}))
+
+	assert.Contains(t, html, "sticky bottom-4")
+	assert.Contains(t, html, `type="submit"`)
+	assert.Contains(t, html, ">Save<")
+	assert.Contains(t, html, fmt.Sprintf(`href="/items/%s"`, item.ID))
+	assert.NotContains(t, html, "hx-delete")
+	assert.NotContains(t, html, ">Delete<")
 }
 
 func TestUnitEditItemDraftNotes(t *testing.T) {
@@ -113,20 +247,20 @@ func TestUnitEditItemReturnTo(t *testing.T) {
 			name:     "with return_to and outfit name",
 			input:    pages.EditItemInput{Item: item, ReturnTo: returnTo, ReturnLabel: "Saturday Market Run"},
 			want:     []string{"↩ Editing for outfit", "Saturday Market Run", fmt.Sprintf(`<input type="hidden" name="return_to" value="%s">`, returnTo), "Save &amp; back to outfit", "bg-secondary text-ink"},
-			missing:  []string{"Update Item"},
+			missing:  []string{">Save<"},
 			wantBack: true,
 		},
 		{
 			name:     "with return_to but no outfit name",
 			input:    pages.EditItemInput{Item: item, ReturnTo: returnTo},
 			want:     []string{"↩ Editing for an outfit", fmt.Sprintf(`<input type="hidden" name="return_to" value="%s">`, returnTo), "Save &amp; back to outfit"},
-			missing:  []string{"Editing for outfit", "Update Item"},
+			missing:  []string{"Editing for outfit", ">Save<"},
 			wantBack: true,
 		},
 		{
 			name:    "without return_to",
 			input:   pages.EditItemInput{Item: item},
-			want:    []string{"Update Item"},
+			want:    []string{">Save<"},
 			missing: returnMarkers,
 		},
 	}

@@ -18,15 +18,16 @@ func TestE2EItem_CareHints(t *testing.T) {
 	require.NoError(t, err)
 	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
 	waitForAlpine(t, page)
+	openItemEditGroup(t, page, "Materials & care")
 	require.NoError(t, page.GetByLabel("Material 1", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("Suede"))
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Update Item"}).Click())
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(webappURL+href))
 
 	care := page.Locator("#item-care")
 	require.NoError(t, expect.Locator(care).ToContainText("General care for suede"))
 	require.NoError(t, expect.Locator(care).ToContainText("Avoid rain"))
 
-	require.NoError(t, care.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Ask AI for care tips"}).Click())
+	require.NoError(t, care.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "✨ Get care tips"}).Click())
 	require.NoError(t, expect.Locator(care).ToContainText("Care tips for this item"))
 	require.NoError(t, expect.Locator(care).ToContainText("Stuff with paper to keep the shape"))
 	require.NoError(t, expect.Locator(care.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Refresh AI tips"})).ToBeVisible())

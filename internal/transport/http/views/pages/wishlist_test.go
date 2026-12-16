@@ -42,7 +42,7 @@ func TestUnitWishlistCardUsualSizes(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			require.NoError(t, pages.WishlistCard(tt.want, "", mine).Render(t.Context(), &buf))
+			require.NoError(t, pages.WishlistCard(pages.WishlistCardInput{Want: tt.want, Mine: mine}).Render(t.Context(), &buf))
 			for _, s := range tt.contains {
 				require.Contains(t, buf.String(), s)
 			}

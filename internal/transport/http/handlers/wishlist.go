@@ -107,7 +107,7 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
 		mine = nil
 	}
-	templ.Handler(pages.WishlistCard(want, "", mine)).ServeHTTP(w, r)
+	templ.Handler(pages.WishlistCard(pages.WishlistCardInput{Want: want, Mine: mine})).ServeHTTP(w, r)
 }
 
 func (h *WishlistHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -299,12 +299,12 @@ func (h *WishlistHandler) renderCard(w http.ResponseWriter, r *http.Request, id 
 	}
 	mine, err := h.wishlist.MySizes(r.Context())
 	if err != nil {
-		h.finish(w, r, err)
-		return
+		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
+		mine = nil
 	}
 	for _, want := range wants {
 		if want.ID == id {
-			templ.Handler(pages.WishlistCard(want, notice, mine)).ServeHTTP(w, r)
+			templ.Handler(pages.WishlistCard(pages.WishlistCardInput{Want: want, Notice: notice, Mine: mine})).ServeHTTP(w, r)
 			return
 		}
 	}
@@ -319,8 +319,8 @@ func (h *WishlistHandler) render(w http.ResponseWriter, r *http.Request, notice 
 	}
 	mine, err := h.wishlist.MySizes(r.Context())
 	if err != nil {
-		h.finish(w, r, err)
-		return
+		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
+		mine = nil
 	}
 	view := pages.WishlistView{Notice: notice, MySizes: mine}
 	for _, want := range wants {

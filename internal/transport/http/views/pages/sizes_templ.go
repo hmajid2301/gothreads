@@ -185,7 +185,7 @@ func measurementsXData(page service.SizesPage) string {
 	for _, kind := range service.MeasurementKinds {
 		values[string(kind)] = measurementInput(measurementByKind(page, kind), page.Units)
 	}
-	b, _ := json.Marshal(map[string]any{"values": values})
+	b, _ := json.Marshal(map[string]any{"values": values, "initial": values})
 	return string(b)
 }
 
@@ -219,7 +219,7 @@ func SizesMeasurements(page service.SizesPage) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" :hx-vals=\"JSON.stringify({ measurements: values })\"><div class=\"grid grid-cols-1 gap-4 sm:grid-cols-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" :hx-vals=\"JSON.stringify({ measurements: Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== initial[k])) })\"><div class=\"grid grid-cols-1 gap-4 sm:grid-cols-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

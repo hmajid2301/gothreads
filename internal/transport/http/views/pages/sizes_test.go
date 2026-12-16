@@ -98,3 +98,20 @@ func TestUnitSizesPageHintButton(t *testing.T) {
 	require.Len(t, m, 2)
 	assert.JSONEq(t, `{"category":"Shoes","system":"uk","value":"9","brand":"Nike"}`, strings.TrimSpace(html.UnescapeString(m[1])))
 }
+
+func TestUnitSizesPageMeasurementsOnlySendChanged(t *testing.T) {
+	t.Parallel()
+
+	page := service.SizesPage{
+		Units:        service.UnitsImperial,
+		Measurements: []service.Measurement{{Kind: service.MeasureHeight, Value: 1778, UpdatedAt: time.Now()}},
+	}
+
+	var buf bytes.Buffer
+	require.NoError(t, pages.Sizes(page).Render(t.Context(), &buf))
+	body := html.UnescapeString(buf.String())
+
+	assert.Contains(t, body, `"initial":{`)
+	assert.Contains(t, body, `"values":{`)
+	assert.Contains(t, body, `filter(([k, v]) => v !== initial[k])`)
+}

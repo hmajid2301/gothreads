@@ -41,6 +41,32 @@ func TestIntegrationSizesStore_Measurements(t *testing.T) {
 	assert.Empty(t, other)
 }
 
+func TestIntegrationSizesStore_MeasurementsUnchangedKeepsUpdatedAt(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	sizes := store.NewSizesStore(pool)
+	userID := createUser(t, pool)
+	ctx := authContext(t.Context(), userID)
+
+	require.NoError(t, sizes.SetMeasurements(ctx, userID, map[service.MeasurementKind]int{service.MeasureHeight: 1778}))
+	_, err := pool.Exec(t.Context(), `UPDATE body_measurements SET updated_at = '2020-01-01T00:00:00Z'`)
+	require.NoError(t, err)
+	before, err := sizes.ListMeasurements(ctx)
+	require.NoError(t, err)
+
+	require.NoError(t, sizes.SetMeasurements(ctx, userID, map[service.MeasurementKind]int{service.MeasureHeight: 1778}))
+	same, err := sizes.ListMeasurements(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, before[0].UpdatedAt, same[0].UpdatedAt)
+
+	require.NoError(t, sizes.SetMeasurements(ctx, userID, map[service.MeasurementKind]int{service.MeasureHeight: 1800}))
+	changed, err := sizes.ListMeasurements(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, 1800, changed[0].Value)
+	assert.True(t, changed[0].UpdatedAt.After(before[0].UpdatedAt))
+}
+
 func TestIntegrationSizesStore_MySizes(t *testing.T) {
 	t.Parallel()
 

@@ -15,6 +15,7 @@ type Export struct {
 	ExportedAt   time.Time           `json:"exported_at"`
 	User         ExportUser          `json:"user"`
 	Settings     ExportSettings      `json:"settings"`
+	Sizes        ExportSizes         `json:"sizes"`
 	Items        []ExportItem        `json:"items"`
 	Outfits      []ExportOutfit      `json:"outfits"`
 	WearHistory  []ExportWear        `json:"wear_history"`
@@ -38,6 +39,26 @@ type ExportLocation struct {
 	Name      string  `json:"name"`
 	Latitude  float64 `json:"latitude"`
 	Longitude float64 `json:"longitude"`
+}
+
+type ExportSizes struct {
+	Units        string              `json:"units"`
+	Measurements []ExportMeasurement `json:"measurements"`
+	MySizes      []ExportMySize      `json:"my_sizes"`
+}
+
+type ExportMeasurement struct {
+	Kind      string    `json:"kind"`
+	Value     int       `json:"value"`
+	Unit      string    `json:"unit"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type ExportMySize struct {
+	Category string `json:"category"`
+	Brand    string `json:"brand,omitempty"`
+	System   string `json:"system"`
+	Value    string `json:"value"`
 }
 
 type ExportSize struct {

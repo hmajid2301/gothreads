@@ -47,6 +47,10 @@ func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemPar
 	if err != nil {
 		return db.CreateItemParams{}, err
 	}
+	size, err := itemSizeParams(input.Size)
+	if err != nil {
+		return db.CreateItemParams{}, err
+	}
 	minor, currency := itemPriceParams(input.Price)
 	return db.CreateItemParams{
 		UserID:           userID,
@@ -55,7 +59,11 @@ func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemPar
 		Category:         input.Category,
 		Brand:            optionalStringParam(input.Brand),
 		Color:            optionalStringParam(input.Color),
-		Size:             optionalStringParam(input.Size),
+		SizeSystem:       size.system,
+		SizeValue:        size.value,
+		SizeExtra:        size.extra,
+		SizeFit:          size.fit,
+		SizeFitNote:      size.fitNote,
 		ImageUrl:         optionalStringParam(input.ImageURL),
 		PriceMinor:       minor,
 		Currency:         currency,
@@ -75,6 +83,10 @@ func itemUpdateParams(itemID uuid.UUID, input UpdateItemInput) (db.UpdateItemPar
 	if err != nil {
 		return db.UpdateItemParams{}, err
 	}
+	size, err := itemSizeParams(input.Size)
+	if err != nil {
+		return db.UpdateItemParams{}, err
+	}
 	minor, currency := itemPriceParams(input.Price)
 	var acquired pgtype.Date
 	if input.AcquiredOn != nil {
@@ -87,7 +99,11 @@ func itemUpdateParams(itemID uuid.UUID, input UpdateItemInput) (db.UpdateItemPar
 		Category:         input.Category,
 		Brand:            optionalStringParam(input.Brand),
 		Color:            optionalStringParam(input.Color),
-		Size:             optionalStringParam(input.Size),
+		SizeSystem:       size.system,
+		SizeValue:        size.value,
+		SizeExtra:        size.extra,
+		SizeFit:          size.fit,
+		SizeFitNote:      size.fitNote,
 		ImageUrl:         optionalStringParam(input.ImageURL),
 		PriceMinor:       minor,
 		Currency:         currency,
@@ -115,7 +131,6 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 		Category:   optionalStringParam(filter.Category),
 		Brand:      optionalStringParam(filter.Brand),
 		Color:      optionalStringParam(filter.Color),
-		Size:       optionalStringParam(filter.Size),
 		Material:   optionalStringParam(filter.Material),
 		Favourite:  filter.Favourite,
 		Season:     optionalStringParam(filter.Season),
@@ -132,7 +147,7 @@ func ItemFromRow(row db.Item) Item {
 		Category:       row.Category,
 		Brand:          rowString(row.Brand),
 		Color:          rowString(row.Color),
-		Size:           rowString(row.Size),
+		Size:           itemSizeFromRow(row),
 		ImageURL:       rowString(row.ImageUrl),
 		WearCount:      int(row.WearCount),
 		Laundry:        Laundry{WearsSinceWash: int(row.WearsSinceWash)},
@@ -214,4 +229,44 @@ func rowTimestamp(ts pgtype.Timestamptz) time.Time {
 func isRowNotFound(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.Is(err, pgx.ErrNoRows) || errors.Is(err, ErrNotFound) || (errors.As(err, &pgErr) && pgErr.Code == "42501")
+}
+
+type itemSizeColumns struct {
+	system  *string
+	value   *string
+	extra   []byte
+	fit     *string
+	fitNote *string
+}
+
+func itemSizeParams(size ItemSize) (itemSizeColumns, error) {
+	extra := size.Extra
+	if extra == nil {
+		extra = []Size{}
+	}
+	encoded, err := json.Marshal(extra)
+	if err != nil {
+		return itemSizeColumns{}, fmt.Errorf("failed to marshal extra sizes: %w", err)
+	}
+	cols := itemSizeColumns{
+		extra:   encoded,
+		fit:     optionalStringParam(string(size.Fit)),
+		fitNote: optionalStringParam(size.FitNote),
+	}
+	if size.Main != nil {
+		cols.system = optionalStringParam(string(size.Main.System))
+		cols.value = optionalStringParam(size.Main.Value)
+	}
+	return cols, nil
+}
+
+func itemSizeFromRow(row db.Item) ItemSize {
+	size := ItemSize{Fit: Fit(rowString(row.SizeFit)), FitNote: rowString(row.SizeFitNote)}
+	if row.SizeSystem != nil && row.SizeValue != nil {
+		size.Main = &Size{System: SizeSystem(*row.SizeSystem), Value: *row.SizeValue}
+	}
+	if err := json.Unmarshal(row.SizeExtra, &size.Extra); err != nil || len(size.Extra) == 0 {
+		size.Extra = nil
+	}
+	return size
 }

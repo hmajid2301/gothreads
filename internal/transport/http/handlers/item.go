@@ -59,7 +59,7 @@ type createItemRequest struct {
 	Category    string `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
 	Brand       string `json:"brand" validate:"max=100"`
 	Color       string `json:"color" validate:"max=50"`
-	Size        string `json:"size" validate:"max=20"`
+	Size        sizeRequest `json:"size"`
 	ImageURL    string `json:"image_url" validate:"omitempty,url"`
 	Price       string `json:"price" validate:"omitempty,max=12"`
 	Currency    string `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
@@ -72,7 +72,7 @@ type updateItemRequest struct {
 	Category    string `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
 	Brand       string `json:"brand" validate:"max=100"`
 	Color       string `json:"color" validate:"max=50"`
-	Size        string `json:"size" validate:"max=20"`
+	Size        sizeRequest `json:"size"`
 	ImageURL    string `json:"image_url" validate:"omitempty,url"`
 	Price       string `json:"price" validate:"omitempty,max=12"`
 	Currency    string `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
@@ -162,12 +162,16 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		Category:    reqBody.Category,
 		Brand:       reqBody.Brand,
 		Color:       reqBody.Color,
-		Size:        reqBody.Size,
+		Size:        itemSizeFromRequest(reqBody.Size),
 		ImageURL:    reqBody.ImageURL,
 		Price:       price,
 		SourceURL:   reqBody.SourceURL,
 	})
 	if err != nil {
+		if msg, ok := sizeErrorMessage(err); ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+			return
+		}
 		h.logger.ErrorContext(ctx, "failed to create item", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to create item")
 		return
@@ -324,7 +328,6 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			Category:    r.FormValue("category"),
 			Brand:       r.FormValue("brand"),
 			Color:       r.FormValue("color"),
-			Size:        r.FormValue("size"),
 			ImageURL:    r.FormValue("image_url"),
 			Price:       r.FormValue("price"),
 			Currency:    r.FormValue("currency"),
@@ -378,13 +381,18 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	size := itemSizeFromRequest(reqBody.Size)
+	if !isJSON {
+		size = itemSizeFromForm(r)
+	}
+
 	item, err := h.service.UpdateItem(ctx, itemID, service.UpdateItemInput{
 		Name:        reqBody.Name,
 		Description: reqBody.Description,
 		Category:    reqBody.Category,
 		Brand:       reqBody.Brand,
 		Color:       reqBody.Color,
-		Size:        reqBody.Size,
+		Size:        size,
 		ImageURL:    reqBody.ImageURL,
 		Price:       price,
 		SourceURL:   reqBody.SourceURL,
@@ -402,6 +410,10 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if msg, ok := materialErrorMessage(err); ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+			return
+		}
+		if msg, ok := sizeErrorMessage(err); ok {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
 			return
 		}
@@ -601,11 +613,15 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 		Category:    category,
 		Brand:       r.FormValue("brand"),
 		Color:       r.FormValue("color"),
-		Size:        r.FormValue("size"),
+		Size:        itemSizeFromForm(r),
 		ImageData:   imageData,
 		KeepBackground: keepBackground(r),
 	})
 	if err != nil {
+		if msg, ok := sizeErrorMessage(err); ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+			return
+		}
 		h.logger.ErrorContext(ctx, "manual upload failed", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to create item")
 		return
@@ -624,7 +640,7 @@ func toItemResponse(item service.Item) itemResponse {
 		Category:    item.Category,
 		Brand:       item.Brand,
 		Color:       item.Color,
-		Size:        item.Size,
+		Size:        item.Size.Label(),
 		ImageURL:    item.ImageURL,
 		SourceURL:   item.SourceURL,
 	}

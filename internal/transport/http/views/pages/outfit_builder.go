@@ -211,7 +211,7 @@ func builderDescription(outfit *service.Outfit) string {
 }
 
 func builderSearchText(item service.Item) string {
-	parts := []string{item.Name, item.Brand, item.Color, item.Category, item.AccessoryType, item.Size}
+	parts := []string{item.Name, item.Brand, item.Color, item.Category, item.AccessoryType, item.Size.Label()}
 	for _, m := range item.Materials {
 		parts = append(parts, m.Name)
 	}

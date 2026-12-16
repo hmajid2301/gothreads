@@ -21,8 +21,8 @@ func TestIntegrationItemStore_SearchItems(t *testing.T) {
 		require.NoError(t, err)
 		return item
 	}
-	tee := create(service.CreateItemInput{Name: "Air Max running tee", Category: "Tops", Brand: "Nike", Color: "Black", Size: "M", Materials: []service.Material{{Name: "Polyester"}}})
-	jeans := create(service.CreateItemInput{Name: "501 Jeans", Category: "Bottoms", Brand: "Levi's", Color: "Blue", Size: "32", Materials: []service.Material{{Name: "Cotton", Percent: intPtr(98)}, {Name: "Elastane", Percent: intPtr(2)}}})
+	tee := create(service.CreateItemInput{Name: "Air Max running tee", Category: "Tops", Brand: "Nike", Color: "Black", Size: service.ItemSize{Main: &service.Size{System: service.SizeOther, Value: "M"}}, Materials: []service.Material{{Name: "Polyester"}}})
+	jeans := create(service.CreateItemInput{Name: "501 Jeans", Category: "Bottoms", Brand: "Levi's", Color: "Blue", Size: service.ItemSize{Main: &service.Size{System: service.SizeOther, Value: "32"}}, Materials: []service.Material{{Name: "Cotton", Percent: intPtr(98)}, {Name: "Elastane", Percent: intPtr(2)}}})
 	shirt := create(service.CreateItemInput{Name: "Oxford", Category: "Tops", Brand: "Uniqlo", Color: "blue", Description: "Crisp cotton shirts for work", Materials: []service.Material{{Name: "cotton"}}})
 	nikeNote := create(service.CreateItemInput{Name: "Plain hoodie", Category: "Tops", Description: "Gift from the nike store"})
 	overshirt := create(service.CreateItemInput{Name: "The Wool Overshirt", Category: "Outerwear", Brand: "Deeps", Color: "Navy", Materials: []service.Material{{Name: "Wool"}}})
@@ -58,7 +58,6 @@ func TestIntegrationItemStore_SearchItems(t *testing.T) {
 		{name: "no match", filter: service.ItemFilter{Query: "sandals"}, want: []service.Item{}},
 		{name: "category exact", filter: service.ItemFilter{Category: "Bottoms"}, want: []service.Item{jeans}},
 		{name: "colour is case-insensitive", filter: service.ItemFilter{Color: "BLUE"}, want: []service.Item{shirt, jeans}},
-		{name: "brand and size combine", filter: service.ItemFilter{Brand: "nike", Size: "m"}, want: []service.Item{tee}},
 		{name: "material matches any listed material case-insensitively", filter: service.ItemFilter{Material: "COTTON"}, want: []service.Item{shirt, jeans}},
 		{name: "material matches a minor material", filter: service.ItemFilter{Material: "elastane"}, want: []service.Item{jeans}},
 		{name: "material and category combine", filter: service.ItemFilter{Material: "cotton", Category: "Tops"}, want: []service.Item{shirt}},
@@ -83,8 +82,8 @@ func TestIntegrationItemStore_ListItemFilterValues(t *testing.T) {
 	ctx := authContext(t.Context(), userID)
 
 	inputs := []service.CreateItemInput{
-		{Name: "a", Category: "Tops", Brand: "Nike", Color: "Blue", Size: "M", Materials: []service.Material{{Name: "Wool", Percent: intPtr(80)}, {Name: "Nylon", Percent: intPtr(20)}}},
-		{Name: "b", Category: "Tops", Brand: "nike", Color: "black", Size: "L", Materials: []service.Material{{Name: "wool"}}},
+		{Name: "a", Category: "Tops", Brand: "Nike", Color: "Blue", Size: service.ItemSize{Main: &service.Size{System: service.SizeOther, Value: "M"}}, Materials: []service.Material{{Name: "Wool", Percent: intPtr(80)}, {Name: "Nylon", Percent: intPtr(20)}}},
+		{Name: "b", Category: "Tops", Brand: "nike", Color: "black", Size: service.ItemSize{Main: &service.Size{System: service.SizeOther, Value: "L"}}, Materials: []service.Material{{Name: "wool"}}},
 		{Name: "c", Category: "Tops", Brand: "Adidas", Color: " Blue "},
 		{Name: "d", Category: "Tops"},
 	}
@@ -92,7 +91,7 @@ func TestIntegrationItemStore_ListItemFilterValues(t *testing.T) {
 		_, err := env.items.CreateItem(ctx, userID, input)
 		require.NoError(t, err)
 	}
-	archived, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "e", Category: "Tops", Brand: "Zara", Size: "XS", Materials: []service.Material{{Name: "Silk"}}})
+	archived, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "e", Category: "Tops", Brand: "Zara", Size: service.ItemSize{Main: &service.Size{System: service.SizeOther, Value: "XS"}}, Materials: []service.Material{{Name: "Silk"}}})
 	require.NoError(t, err)
 	_, err = env.items.SetItemArchived(ctx, archived.ID, true)
 	require.NoError(t, err)
@@ -104,9 +103,8 @@ func TestIntegrationItemStore_ListItemFilterValues(t *testing.T) {
 	got, err := env.items.ListItemFilterValues(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, service.ItemFilterValues{
-		Brands: []string{"Adidas", "Nike"},
-		Colors: []string{"black", "Blue"},
-		Sizes:     []string{"L", "M"},
+		Brands:    []string{"Adidas", "Nike"},
+		Colors:    []string{"black", "Blue"},
 		Materials: []string{"Nylon", "Wool"},
 	}, got)
 }

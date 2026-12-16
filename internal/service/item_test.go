@@ -37,7 +37,8 @@ func TestItemService_CreateItem(t *testing.T) {
 		name := "Blue T-Shirt"
 
 		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
-			UserID: userID, Name: name, Category: "Tops", Description: itemPtr("A blue shirt"),
+			SizeExtra: []byte(`[]`),
+			UserID:    userID, Name: name, Category: "Tops", Description: itemPtr("A blue shirt"),
 			PriceMinor: itemPtr(int64(2500)), Currency: itemPtr("GBP"),
 			Materials: []byte(`[{"name":"cotton","percent":100}]`), Seasons: []string{"spring", "winter"},
 		}).Return(db.Item{
@@ -96,7 +97,8 @@ func TestItemService_CreateItem(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 		input := service.CreateItemInput{Name: "Imported", IsDraft: true}
 		store.EXPECT().CreateItem(mock.Anything, db.CreateItemParams{
-			UserID: userID, Name: "Imported", IsDraft: true, Materials: []byte(`[]`), Seasons: []string{},
+			SizeExtra: []byte(`[]`),
+			UserID:    userID, Name: "Imported", IsDraft: true, Materials: []byte(`[]`), Seasons: []string{},
 		}).Return(db.Item{Name: "Imported", IsDraft: true}, nil)
 
 		got, err := svc.CreateItem(t.Context(), userID, input)
@@ -113,7 +115,8 @@ func TestItemService_CreateItem(t *testing.T) {
 		userID := uuid.Must(uuid.NewV7())
 
 		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
-			UserID: userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
+			SizeExtra: []byte(`[]`),
+			UserID:    userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
 		}).Return(db.Item{}, errors.New("db error"))
 
 		_, err := svc.CreateItem(ctx, userID, service.CreateItemInput{
@@ -290,7 +293,8 @@ func TestUnitItemService_UpdateItemAccessoryType(t *testing.T) {
 
 			svc, store, _, _, _, _, _ := newTestItemService(t)
 			store.EXPECT().UpdateItem(mock.Anything, db.UpdateItemParams{
-				ID: itemID, Name: "Thing", Category: tt.category, AccessoryType: tt.wantType,
+				SizeExtra: []byte(`[]`),
+				ID:        itemID, Name: "Thing", Category: tt.category, AccessoryType: tt.wantType,
 				Materials: []byte(`[{"name":"Steel","part":"Outer"}]`), Seasons: []string{},
 			}).Return(db.Item{ID: itemID}, nil)
 
@@ -315,7 +319,8 @@ func TestItemService_UpdateItem(t *testing.T) {
 
 		acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 		store.EXPECT().UpdateItem(ctx, db.UpdateItemParams{
-			ID: itemID, Name: "Updated Shirt", Description: itemPtr("A nice shirt"), Category: "Tops",
+			SizeExtra: []byte(`[]`),
+			ID:        itemID, Name: "Updated Shirt", Description: itemPtr("A nice shirt"), Category: "Tops",
 			AcquiredOn: pgtype.Date{Time: acquired, Valid: true}, LaundryThreshold: itemPtr(int32(4)), OutdoorLayer: itemPtr(false),
 			Materials: []byte(`[]`), Seasons: []string{"summer", "autumn"},
 		}).Return(db.Item{
@@ -341,7 +346,8 @@ func TestItemService_UpdateItem(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 
 		store.EXPECT().UpdateItem(ctx, db.UpdateItemParams{
-			ID: itemID, Name: "Shirt", Category: "Tops", ImageUrl: itemPtr("/images/items/new.png"), Materials: []byte(`[]`), Seasons: []string{},
+			SizeExtra: []byte(`[]`),
+			ID:        itemID, Name: "Shirt", Category: "Tops", ImageUrl: itemPtr("/images/items/new.png"), Materials: []byte(`[]`), Seasons: []string{},
 		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Shirt", ImageUrl: itemPtr("/images/items/new.png")}, nil)
 
 		result, err := svc.UpdateItem(ctx, itemID, service.UpdateItemInput{
@@ -362,7 +368,8 @@ func TestItemService_UpdateItem(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 
 		store.EXPECT().UpdateItem(ctx, db.UpdateItemParams{
-			ID: itemID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
+			SizeExtra: []byte(`[]`),
+			ID:        itemID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
 		}).Return(db.Item{}, errors.New("db error"))
 
 		_, err := svc.UpdateItem(ctx, itemID, service.UpdateItemInput{
@@ -738,7 +745,8 @@ func TestItemService_UploadManual(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 
 		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
-			UserID: userID, Name: "Blue Jeans", Category: "Bottoms", Materials: []byte(`[]`), Seasons: []string{},
+			SizeExtra: []byte(`[]`),
+			UserID:    userID, Name: "Blue Jeans", Category: "Bottoms", Materials: []byte(`[]`), Seasons: []string{},
 		}).Return(db.Item{
 			ID:       itemID,
 			UserID:   userID,
@@ -755,7 +763,8 @@ func TestItemService_UploadManual(t *testing.T) {
 		cleanURL := fmt.Sprintf("/images/items/%s/%s.png", userID.String(), itemID.String())
 
 		store.EXPECT().UpdateItem(ctx, db.UpdateItemParams{
-			ID: itemID, Name: "Blue Jeans", Category: "Bottoms", ImageUrl: &cleanURL, Materials: []byte(`[]`), Seasons: []string{},
+			SizeExtra: []byte(`[]`),
+			ID:        itemID, Name: "Blue Jeans", Category: "Bottoms", ImageUrl: &cleanURL, Materials: []byte(`[]`), Seasons: []string{},
 		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Blue Jeans", Category: "Bottoms", ImageUrl: &cleanURL}, nil)
 
 		result, err := svc.UploadManual(ctx, userID, service.UploadManualInput{
@@ -778,7 +787,8 @@ func TestItemService_UploadManual(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 
 		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
-			UserID: userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
+			SizeExtra: []byte(`[]`),
+			UserID:    userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
 		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Shirt", Category: "Tops"}, nil)
 
 		photos.EXPECT().UploadImage(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
@@ -808,7 +818,8 @@ func TestItemService_UploadManual(t *testing.T) {
 		invalidImageData := []byte("not an image")
 
 		store.EXPECT().CreateItem(ctx, db.CreateItemParams{
-			UserID: userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
+			SizeExtra: []byte(`[]`),
+			UserID:    userID, Name: "Shirt", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
 		}).Return(db.Item{ID: itemID, UserID: userID, Name: "Shirt", Category: "Tops"}, nil)
 
 		photos.EXPECT().UploadImage(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
@@ -943,7 +954,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 	price := &service.Money{Minor: 4500, Currency: "GBP"}
 	src := db.Item{
-		ID: itemID, Name: "Tote", Description: itemPtr("Canvas"), Category: "Accessories", Brand: itemPtr("B"), Color: itemPtr("Red"), Size: itemPtr("M"),
+		ID: itemID, Name: "Tote", Description: itemPtr("Canvas"), Category: "Accessories", Brand: itemPtr("B"), Color: itemPtr("Red"), SizeSystem: itemPtr("letter"), SizeValue: itemPtr("M"), SizeExtra: []byte(`[{"system":"other","value":"Medium"}]`), SizeFit: itemPtr("true"), SizeFitNote: itemPtr("Roomy"),
 		ImageUrl: itemPtr(fmt.Sprintf("/images/%s", srcKey)), PriceMinor: &price.Minor, Currency: &price.Currency, SourceUrl: itemPtr("https://shop.test/tote"),
 		AccessoryType: itemPtr("Bag"), Materials: []byte(`[{"name":"Canvas"}]`), WashingDetails: itemPtr("Hand wash"),
 		AcquiredOn: pgtype.Date{Time: acquired, Valid: true}, WearCount: 7, ArchivedAt: pgtype.Timestamptz{Time: acquired, Valid: true},
@@ -955,7 +966,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	wantParams := func(withPhoto bool) any {
 		want := db.CreateItemParams{
 			UserID: userID, Name: "Tote (copy)", Description: src.Description, Category: src.Category,
-			Brand: src.Brand, Color: src.Color, Size: src.Size, PriceMinor: src.PriceMinor, Currency: src.Currency,
+			Brand: src.Brand, Color: src.Color, SizeSystem: src.SizeSystem, SizeValue: src.SizeValue, SizeExtra: src.SizeExtra, SizeFit: src.SizeFit, SizeFitNote: src.SizeFitNote, PriceMinor: src.PriceMinor, Currency: src.Currency,
 			SourceUrl: src.SourceUrl, AccessoryType: src.AccessoryType, Materials: src.Materials,
 			WashingDetails: src.WashingDetails, LaundryThreshold: src.LaundryThreshold, OutdoorLayer: src.OutdoorLayer,
 			Seasons: []string{"summer", "autumn"},
@@ -1170,11 +1181,13 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 		rawURL := fmt.Sprintf("/images/items/%s/%s.png", userID, itemID)
 
 		store.EXPECT().CreateItem(mock.Anything, db.CreateItemParams{
-			UserID: userID, Name: "Tee", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
+			SizeExtra: []byte(`[]`),
+			UserID:    userID, Name: "Tee", Category: "Tops", Materials: []byte(`[]`), Seasons: []string{},
 		}).Return(db.Item{ID: itemID, Name: "Tee", Category: "Tops"}, nil)
 		photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, fmt.Sprintf("items/%s/%s.png", userID, itemID), "image/png").Return(nil).Once()
 		store.EXPECT().UpdateItem(mock.Anything, db.UpdateItemParams{
-			ID: itemID, Name: "Tee", Category: "Tops", ImageUrl: &rawURL, Materials: []byte(`[]`), Seasons: []string{},
+			SizeExtra: []byte(`[]`),
+			ID:        itemID, Name: "Tee", Category: "Tops", ImageUrl: &rawURL, Materials: []byte(`[]`), Seasons: []string{},
 		}).Return(db.Item{ID: itemID, ImageUrl: &rawURL}, nil)
 
 		got, err := svc.UploadManual(t.Context(), userID, service.UploadManualInput{

@@ -40,6 +40,14 @@ type ExportLocation struct {
 	Longitude float64 `json:"longitude"`
 }
 
+type ExportSize struct {
+	System  string `json:"system"`
+	Value   string `json:"value"`
+	Extra   []Size `json:"extra,omitempty"`
+	Fit     string `json:"fit,omitempty"`
+	FitNote string `json:"fit_note,omitempty"`
+}
+
 type ExportItem struct {
 	ID               uuid.UUID     `json:"id"`
 	Name             string        `json:"name"`
@@ -48,7 +56,7 @@ type ExportItem struct {
 	AccessoryType    string        `json:"accessory_type,omitempty"`
 	Brand            string        `json:"brand,omitempty"`
 	Color            string        `json:"color,omitempty"`
-	Size             string        `json:"size,omitempty"`
+	Size             *ExportSize   `json:"size,omitempty"`
 	Materials        []Material    `json:"materials,omitempty"`
 	WashingDetails   string        `json:"washing_details,omitempty"`
 	Price            *ExportMoney  `json:"price"`

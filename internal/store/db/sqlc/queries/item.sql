@@ -1,9 +1,11 @@
 -- name: CreateItem :one
 INSERT INTO items (
-    user_id, name, description, category, brand, color, size, image_url, price_minor, currency, source_url,
+    user_id, name, description, category, brand, color, size_system, size_value, size_extra, size_fit, size_fit_note, image_url, price_minor, currency, source_url,
     accessory_type, materials, washing_details, laundry_threshold, outdoor_layer, seasons, is_draft
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+    $1, $2, $3, $4, $5, $6,
+    sqlc.narg(size_system), sqlc.narg(size_value), sqlc.arg(size_extra), sqlc.narg(size_fit), sqlc.narg(size_fit_note),
+    $7, $8, $9, $10,
     sqlc.narg(accessory_type), sqlc.arg(materials), sqlc.narg(washing_details), sqlc.narg(laundry_threshold), sqlc.narg(outdoor_layer),
     sqlc.arg(seasons)::text[], sqlc.arg(is_draft)
 )
@@ -52,7 +54,6 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (sqlc.narg(category)::text IS NULL OR i.category = sqlc.narg(category))
   AND (sqlc.narg(brand)::text IS NULL OR lower(i.brand) = lower(sqlc.narg(brand)))
   AND (sqlc.narg(color)::text IS NULL OR lower(i.color) = lower(sqlc.narg(color)))
-  AND (sqlc.narg(size)::text IS NULL OR lower(i.size) = lower(sqlc.narg(size)))
   AND (sqlc.narg(material)::text IS NULL OR EXISTS (
     SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower(sqlc.narg(material))
   ))
@@ -67,8 +68,6 @@ FROM (
     SELECT 'brand' AS facet, btrim(brand) AS value FROM items WHERE archived_at IS NULL
     UNION ALL
     SELECT 'color', btrim(color) FROM items WHERE archived_at IS NULL
-    UNION ALL
-    SELECT 'size', btrim(size) FROM items WHERE archived_at IS NULL
     UNION ALL
     SELECT 'material', btrim(m.name) FROM items, jsonb_to_recordset(items.materials) AS m(name text) WHERE archived_at IS NULL
 ) v
@@ -91,11 +90,15 @@ SET
     category = $4,
     brand = $5,
     color = $6,
-    size = $7,
-    image_url = COALESCE($8, image_url),
-    price_minor = $9,
-    currency = $10,
-    source_url = $11,
+    size_system = sqlc.narg(size_system),
+    size_value = sqlc.narg(size_value),
+    size_extra = sqlc.arg(size_extra),
+    size_fit = sqlc.narg(size_fit),
+    size_fit_note = sqlc.narg(size_fit_note),
+    image_url = COALESCE($7, image_url),
+    price_minor = $8,
+    currency = $9,
+    source_url = $10,
     accessory_type = sqlc.narg(accessory_type),
     materials = sqlc.arg(materials),
     care_ai = CASE WHEN materials = sqlc.arg(materials)::jsonb THEN care_ai END,

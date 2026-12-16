@@ -130,7 +130,7 @@ type Item struct {
 	Category         string
 	Brand            string
 	Color            string
-	Size             string
+	Size             ItemSize
 	ImageURL         string
 	WearCount        int
 	Laundry          Laundry
@@ -202,7 +202,7 @@ type UploadManualInput struct {
 	Category       string
 	Brand          string
 	Color          string
-	Size           string
+	Size           ItemSize
 	ImageData      []byte
 	KeepBackground bool
 }
@@ -257,7 +257,7 @@ type CreateItemInput struct {
 	Category         string
 	Brand            string
 	Color            string
-	Size             string
+	Size             ItemSize
 	ImageURL         string
 	Price            *Money
 	SourceURL        string
@@ -279,6 +279,11 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 		return Item{}, err
 	}
 	input.Materials = materials
+	size, err := NormalizeItemSize(input.Category, input.Size)
+	if err != nil {
+		return Item{}, err
+	}
+	input.Size = size
 
 	item, err := s.insertItem(ctx, userID, input)
 	if err != nil {
@@ -394,7 +399,7 @@ type UpdateItemInput struct {
 	Category         string
 	Brand            string
 	Color            string
-	Size             string
+	Size             ItemSize
 	ImageURL         string
 	Price            *Money
 	SourceURL        string
@@ -450,6 +455,11 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 		return Item{}, err
 	}
 	input.Materials = materials
+	size, err := NormalizeItemSize(input.Category, input.Size)
+	if err != nil {
+		return Item{}, err
+	}
+	input.Size = size
 	params, err := itemUpdateParams(itemID, input)
 	if err != nil {
 		return Item{}, err

@@ -153,3 +153,34 @@ func TestUnitEditItemReturnTo(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitEditItemSizeField(t *testing.T) {
+	t.Parallel()
+
+	item := service.Item{
+		ID:       uuid.Must(uuid.NewV7()),
+		Name:     "Tee",
+		Category: "Tops",
+		Size:     service.ItemSize{Main: &service.Size{System: service.SizeLetter, Value: "M"}},
+	}
+	html := render(t, pages.EditItem(pages.EditItemInput{Item: item}))
+
+	tests := []struct {
+		name string
+		want string
+	}{
+		{name: "system select", want: `id="size_system"`},
+		{name: "value select for fixed list", want: `<select name="size_value" id="size_value"`},
+		{name: "category options in state", want: `&#34;system&#34;:&#34;letter&#34;`},
+		{name: "letter options", want: `[&#34;XXS&#34;,&#34;XS&#34;`},
+		{name: "category change event", want: `$dispatch('category-changed', $el.value)`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Contains(t, html, tt.want)
+		})
+	}
+}

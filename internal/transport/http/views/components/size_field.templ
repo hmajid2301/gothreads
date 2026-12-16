@@ -1,0 +1,188 @@
+package components
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"gothreads/internal/service"
+)
+
+type SizeFieldInput struct {
+	Category string
+	Size     service.ItemSize
+}
+
+type sizeSystemOption struct {
+	Key     string   `json:"key"`
+	Label   string   `json:"label"`
+	Options []string `json:"options"`
+}
+
+func SizeOptionsJSON() string {
+	catalog := make(map[string][]sizeSystemOption, len(service.CategorySizeSystems))
+	for category, systems := range service.CategorySizeSystems {
+		entries := make([]sizeSystemOption, 0, len(systems))
+		for _, system := range systems {
+			entries = append(entries, sizeSystemOption{
+				Key:     string(system),
+				Label:   service.SystemLabel(system),
+				Options: service.SizeOptions(category, system),
+			})
+		}
+		catalog[category] = entries
+	}
+	b, _ := json.Marshal(catalog)
+	return string(b)
+}
+
+type sizeFieldState struct {
+	Category string                `json:"category"`
+	System   string                `json:"system"`
+	Value    string                `json:"value"`
+	Extra    []sizeFieldStateEntry `json:"extra"`
+	Fit      string                `json:"fit"`
+}
+
+type sizeFieldStateEntry struct {
+	System string `json:"system"`
+	Value  string `json:"value"`
+}
+
+const sizeFieldMethods = `catalog: %s,
+get systems() { return this.catalog[this.category] || [] },
+options(system) { const s = this.systems.find(s => s.key === system); return s ? s.options : null },
+known(system) { return this.systems.some(s => s.key === system) },
+categoryChanged(category) { this.category = category; if (!this.known(this.system)) { this.system = ''; this.value = ''; this.extra = [] } else { this.extra = this.extra.filter(e => this.known(e.system)) } }`
+
+func sizeFieldXData(in SizeFieldInput) string {
+	state := sizeFieldState{Category: in.Category, Extra: []sizeFieldStateEntry{}, Fit: string(in.Size.Fit)}
+	if in.Size.Main != nil {
+		state.System = string(in.Size.Main.System)
+		state.Value = in.Size.Main.Value
+		for _, e := range in.Size.Extra {
+			state.Extra = append(state.Extra, sizeFieldStateEntry{System: string(e.System), Value: e.Value})
+		}
+	}
+	b, _ := json.Marshal(state)
+	return fmt.Sprintf("{ ...%s, %s }", string(b), fmt.Sprintf(sizeFieldMethods, SizeOptionsJSON()))
+}
+
+const sizeInputClass = "border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+
+templ SizeField(in SizeFieldInput) {
+	<fieldset
+		class="mb-4"
+		x-data={ sizeFieldXData(in) }
+		@category-changed.window="categoryChanged($event.detail)"
+	>
+		<legend class="text-text mb-1.5 text-sm font-medium">Size</legend>
+		<div class="grid grid-cols-2 gap-3">
+			<div>
+				<label for="size_system" class="text-muted mb-1 block text-xs font-medium">System</label>
+				<select
+					name="size_system"
+					id="size_system"
+					x-model="system"
+					@change="value = ''"
+					class={ sizeInputClass }
+				>
+					<option value="">No size</option>
+					<template x-for="s in systems" :key="s.key">
+						<option :value="s.key" :selected="s.key === system" x-text="s.label"></option>
+					</template>
+				</select>
+			</div>
+			<div x-show="system" x-cloak>
+				<label for="size_value" class="text-muted mb-1 block text-xs font-medium">Value</label>
+				<template x-if="options(system)">
+					<select name="size_value" id="size_value" x-model="value" class={ sizeInputClass }>
+						<option value="">Pick a size</option>
+						<template x-for="o in options(system)" :key="o">
+							<option :value="o" :selected="o === value" x-text="o"></option>
+						</template>
+					</select>
+				</template>
+				<template x-if="!options(system)">
+					<input
+						type="text"
+						name="size_value"
+						id="size_value"
+						x-model="value"
+						maxlength="20"
+						:inputmode="category === 'Shoes' && system !== 'other' ? 'decimal' : 'text'"
+						:placeholder="system === 'waist_leg' ? '32/32' : ''"
+						class={ sizeInputClass }
+					/>
+				</template>
+			</div>
+		</div>
+		<div x-show="system" x-cloak class="mt-3">
+			<template x-for="(row, i) in extra" :key="i">
+				<div class="mb-2 flex items-center gap-2">
+					<select name="size_extra_system[]" x-model="row.system" @change="row.value = ''" aria-label="Extra size system" class={ sizeInputClass, "min-w-0 flex-1" }>
+						<template x-for="s in systems" :key="s.key">
+							<option :value="s.key" :selected="s.key === row.system" x-text="s.label"></option>
+						</template>
+					</select>
+					<template x-if="options(row.system)">
+						<select name="size_extra_value[]" x-model="row.value" aria-label="Extra size value" class={ sizeInputClass, "min-w-0 flex-1" }>
+							<option value="">Pick a size</option>
+							<template x-for="o in options(row.system)" :key="o">
+								<option :value="o" :selected="o === row.value" x-text="o"></option>
+							</template>
+						</select>
+					</template>
+					<template x-if="!options(row.system)">
+						<input
+							type="text"
+							name="size_extra_value[]"
+							x-model="row.value"
+							maxlength="20"
+							aria-label="Extra size value"
+							:placeholder="row.system === 'waist_leg' ? '32/32' : ''"
+							class={ sizeInputClass, "min-w-0 flex-1" }
+						/>
+					</template>
+					<button
+						type="button"
+						@click="extra.splice(i, 1)"
+						aria-label="Remove size"
+						class="border-border bg-card text-text cursor-pointer rounded-xl border-2 px-3 py-2.5 text-sm font-semibold"
+					>✕</button>
+				</div>
+			</template>
+			<button
+				type="button"
+				x-show="extra.length < 3"
+				x-cloak
+				@click="extra.push({ system: systems.length ? systems[0].key : '', value: '' })"
+				class="text-text cursor-pointer text-sm font-medium underline"
+			>+ Add size from label</button>
+		</div>
+		<div x-show="system" x-cloak class="mt-3">
+			<p class="text-muted mb-1 text-xs font-medium">Fit</p>
+			<div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Fit">
+				for _, fit := range []service.Fit{service.FitSmall, service.FitTrue, service.FitLarge} {
+					<label
+						:class={ fmt.Sprintf("fit === '%s' ? 'bg-primary' : 'bg-card'", fit) }
+						class="text-ink border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold"
+					>
+						<input type="radio" name="size_fit" value={ string(fit) } x-model="fit" class="sr-only"/>
+						{ fit.Label() }
+					</label>
+				}
+				<button type="button" x-show="fit" x-cloak @click="fit = ''" class="text-muted cursor-pointer text-xs underline">Clear</button>
+			</div>
+			<label for="size_fit_note" class="text-muted mt-2 mb-1 block text-xs font-medium">Fit note</label>
+			<input
+				type="text"
+				name="size_fit_note"
+				id="size_fit_note"
+				maxlength="100"
+				value={ in.Size.FitNote }
+				placeholder="Tight across the shoulders"
+				class={ sizeInputClass }
+			/>
+		</div>
+	</fieldset>
+}

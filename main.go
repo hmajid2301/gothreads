@@ -226,7 +226,12 @@ func mainLogic() error {
 			Units:    settingsService,
 			Validate: httptransport.NewRequestValidator(),
 		}),
-		Trip: handlers.NewTripHandler(logger, tripService, outfitService),
+		Trip: handlers.NewTripHandler(handlers.NewTripHandlerInput{
+			Logger:   logger,
+			Trips:    tripService,
+			Wardrobe: outfitService,
+			Weather:  weatherService,
+		}),
 		Outfit: handlers.NewOutfitHandler(logger, outfitService).
 			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}).
 			WithWeather(weatherService),

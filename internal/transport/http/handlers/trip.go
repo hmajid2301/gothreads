@@ -29,14 +29,26 @@ type TripHandler struct {
 	logger   *slog.Logger
 	trips    *service.TripService
 	wardrobe TripWardrobe
+	weather  CalendarForecaster
 }
 
-func NewTripHandler(logger *slog.Logger, trips *service.TripService, wardrobe TripWardrobe) *TripHandler {
-	return &TripHandler{logger: logger, trips: trips, wardrobe: wardrobe}
+type NewTripHandlerInput struct {
+	Logger   *slog.Logger
+	Trips    *service.TripService
+	Wardrobe TripWardrobe
+	Weather  CalendarForecaster
+}
+
+func NewTripHandler(input NewTripHandlerInput) *TripHandler {
+	return &TripHandler{logger: input.Logger, trips: input.Trips, wardrobe: input.Wardrobe, weather: input.Weather}
 }
 
 func (h *TripHandler) List(w http.ResponseWriter, r *http.Request) {
-	h.renderList(w, r, 200, "", url.Values{"bag": {string(service.TripBagCarryOn)}})
+	h.renderList(w, r, 200, "")
+}
+
+func (h *TripHandler) NewTrip(w http.ResponseWriter, r *http.Request) {
+	templ.Handler(pages.TripNewPage(pages.TripNewView{Form: url.Values{"bag": {string(service.TripBagCarryOn)}}})).ServeHTTP(w, r)
 }
 
 func (h *TripHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +65,7 @@ func (h *TripHandler) Create(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	status, message := h.formError(r, err)
-	h.renderList(w, r, status, message, r.PostForm)
+	templ.Handler(pages.TripNewPage(pages.TripNewView{Form: r.PostForm, Notice: message}), templ.WithStatus(status)).ServeHTTP(w, r)
 }
 
 func (h *TripHandler) Show(w http.ResponseWriter, r *http.Request) {
@@ -69,24 +81,37 @@ func (h *TripHandler) Show(w http.ResponseWriter, r *http.Request) {
 		if utf8.RuneCountInString(status) > 200 {
 			status = ""
 		}
-		h.renderTrip(w, r, 200, pages.TripView{Trip: trip, EditDay: q.Get("day"), Pick: pick, Status: status})
+		var fillID uuid.UUID
+		if raw := q.Get("fill"); raw != "" {
+			fillID, _ = uuid.FromString(raw)
+		}
+		h.renderTrip(w, r, 200, pages.TripView{Trip: trip, EditDay: q.Get("day"), Pick: pick, Status: status, FillID: fillID})
 	}
 }
 
-func (h *TripHandler) EnqueueDraft(w http.ResponseWriter, r *http.Request) {
+func (h *TripHandler) Fill(w http.ResponseWriter, r *http.Request) {
 	trip, ok := h.loadTrip(w, r)
 	if !ok {
 		return
 	}
 	job, err := h.trips.EnqueueDraft(r.Context(), tripUser(r), trip.ID)
 	if err != nil {
-		h.renderTrip(w, r, http.StatusServiceUnavailable, pages.TripView{Trip: trip, Notice: "Could not queue an AI draft. Try again or keep planning manually."})
+		view := pages.TripView{Trip: trip, FillNotice: "Could not start the AI fill. Try again or keep planning manually."}
+		if r.Header.Get("HX-Request") == "true" {
+			templ.Handler(pages.TripFillArea(view)).ServeHTTP(w, r)
+			return
+		}
+		h.renderTrip(w, r, http.StatusServiceUnavailable, view)
 		return
 	}
-	tripRedirect(w, r, pages.TripDraftURL(trip.ID, job, false))
+	if r.Header.Get("HX-Request") == "true" {
+		templ.Handler(pages.TripFillArea(pages.TripView{Trip: trip, FillID: job})).ServeHTTP(w, r)
+		return
+	}
+	tripRedirect(w, r, fmt.Sprintf("%s?fill=%s", pages.TripURL(trip.ID), job))
 }
 
-func (h *TripHandler) Draft(w http.ResponseWriter, r *http.Request) {
+func (h *TripHandler) FillStatus(w http.ResponseWriter, r *http.Request) {
 	trip, ok := h.loadTrip(w, r)
 	if !ok {
 		return
@@ -96,68 +121,41 @@ func (h *TripHandler) Draft(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	view, err := h.draftView(r, trip, job, r.URL.Query().Get("replace") == "yes")
-	if err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "trip-draft" {
-		templ.Handler(pages.TripDraftPanel(view)).ServeHTTP(w, r)
-		return
-	}
-	h.renderTrip(w, r, http.StatusOK, view)
-}
-
-func (h *TripHandler) ApplyDraft(w http.ResponseWriter, r *http.Request) {
-	trip, ok := h.loadTrip(w, r)
-	if !ok || !readTripForm(w, r) {
-		return
-	}
-	job, err := uuid.FromString(r.PathValue("jobID"))
-	if err != nil || job == uuid.Nil {
-		http.NotFound(w, r)
-		return
-	}
-	replace := r.PostForm.Get("replace") == "yes"
-	_, err = h.trips.ApplyDraft(r.Context(), tripUser(r), trip.ID, job, replace)
-	if err == nil {
-		tripRedirect(w, r, pages.TripURL(trip.ID))
-		return
-	}
+	draft, err := h.trips.GetDraft(r.Context(), tripUser(r), trip.ID, job, false)
 	if errors.Is(err, service.ErrNotFound) {
 		http.NotFound(w, r)
 		return
 	}
-	trip, ok = h.loadTrip(w, r)
-	if !ok {
+	if err == nil && draft.Status == service.JobStatusFailed {
+		templ.Handler(pages.TripFillArea(pages.TripView{Trip: trip, FillNotice: "Could not fill the empty days. Try again."})).ServeHTTP(w, r)
 		return
 	}
-	view, loadErr := h.draftView(r, trip, job, replace)
-	if loadErr != nil {
-		h.fail(w, r, loadErr)
+	if err == nil && draft.Status != service.JobStatusCompleted {
+		templ.Handler(pages.TripFillArea(pages.TripView{Trip: trip, FillID: job})).ServeHTTP(w, r)
 		return
 	}
-	if view.DraftNotice == "" {
-		view.DraftNotice = "Could not apply this draft. Review the current plan and try again."
+	if err != nil {
+		templ.Handler(pages.TripFillArea(pages.TripView{Trip: trip, FillNotice: "Could not fill the empty days. Try again."})).ServeHTTP(w, r)
+		return
 	}
-	w.Header().Set("HX-Replace-Url", pages.TripDraftURL(trip.ID, job, replace))
-	h.renderTrip(w, r, http.StatusConflict, view)
+	filled := len(draft.Changes)
+	if filled == 0 {
+		tripRedirect(w, r, tripStatusURL(trip.ID, "No empty days to fill"))
+		return
+	}
+	if _, err := h.trips.ApplyDraft(r.Context(), tripUser(r), trip.ID, job, false); err != nil {
+		if errors.Is(err, service.ErrNoTripDraftChanges) {
+			tripRedirect(w, r, tripStatusURL(trip.ID, "No empty days to fill"))
+			return
+		}
+		templ.Handler(pages.TripFillArea(pages.TripView{Trip: trip, FillNotice: "Could not apply the fill. Try again."})).ServeHTTP(w, r)
+		return
+	}
+	tripRedirect(w, r, tripStatusURL(trip.ID, fmt.Sprintf("Filled %d %s", filled, plural(filled, "day", "days"))))
 }
 
-func (h *TripHandler) draftView(r *http.Request, trip service.Trip, job uuid.UUID, replace bool) (pages.TripView, error) {
-	view := pages.TripView{Trip: trip, DraftID: job, ReplaceOccupied: replace}
-	draft, err := h.trips.GetDraft(r.Context(), tripUser(r), trip.ID, job, replace)
-	switch {
-	case err == nil:
-		view.Draft = draft
-	case errors.Is(err, service.ErrNotFound):
-		return pages.TripView{}, err
-	case errors.Is(err, service.ErrTripConflict):
-		view.DraftNotice = "This trip or wardrobe changed. Generate a new draft for the current plan."
-	default:
-		view.DraftNotice = "Could not load this draft. Try generating a new one."
-	}
-	return view, nil
+func tripStatusURL(id uuid.UUID, status string) string {
+	return fmt.Sprintf("%s?status=%s", pages.TripURL(id), url.QueryEscape(status))
 }
 
 func (h *TripHandler) Settings(w http.ResponseWriter, r *http.Request) {
@@ -246,19 +244,6 @@ func (h *TripHandler) copyOutfitToDays(r *http.Request, edit service.TripPlanEdi
 		TripPlanEdit: edit, OutfitID: id, EditDay: editDay, Days: days,
 	})
 	return trip, tripBatchStatus(result, false), err
-}
-
-func (h *TripHandler) FillCalendar(w http.ResponseWriter, r *http.Request) {
-	h.edit(w, r, "fill-calendar", func(trip service.Trip) (service.Trip, string, error) {
-		version, err := tripVersion(r.PostForm)
-		if err != nil {
-			return service.Trip{}, "", err
-		}
-		updated, result, err := h.trips.FillTripFromCalendar(r.Context(), service.FillTripFromCalendarInput{
-			TripPlanEdit: service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version},
-		})
-		return updated, tripBatchStatus(result, true), err
-	})
 }
 
 func (h *TripHandler) Move(w http.ResponseWriter, r *http.Request) {
@@ -350,15 +335,6 @@ func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string
 	if err == nil {
 		view := pages.TripView{Trip: trip}
 		path := pages.TripURL(trip.ID)
-		if action == "packing" {
-			if job, parseErr := uuid.FromString(r.URL.Query().Get("draft")); parseErr == nil && job != uuid.Nil {
-				replace := r.URL.Query().Get("replace") == "yes"
-				if draft, draftErr := h.draftView(r, trip, job, replace); draftErr == nil {
-					view = draft
-					path = pages.TripDraftURL(trip.ID, job, replace)
-				}
-			}
-		}
 		if r.Header.Get("HX-Request") == "true" {
 			w.Header().Set("HX-Replace-Url", path)
 			view.Status = statusNotice
@@ -402,6 +378,19 @@ func tripUser(r *http.Request) uuid.UUID {
 	return auth.GetFromContext(r.Context()).UserID
 }
 
+func splitTrips(trips []service.Trip, today time.Time) (next *service.Trip, past []service.Trip) {
+	for i := range trips {
+		if trips[i].Settings.Return.Before(today) {
+			past = append(past, trips[i])
+			continue
+		}
+		if next == nil || trips[i].Settings.Depart.Before(next.Settings.Depart) {
+			next = &trips[i]
+		}
+	}
+	return next, past
+}
+
 func readTripForm(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := r.ParseForm(); err != nil {
@@ -420,18 +409,23 @@ func tripRedirect(w http.ResponseWriter, r *http.Request, path string) {
 	http.Redirect(w, r, path, http.StatusSeeOther)
 }
 
-func (h *TripHandler) renderList(w http.ResponseWriter, r *http.Request, status int, notice string, form url.Values) {
+func (h *TripHandler) renderList(w http.ResponseWriter, r *http.Request, status int, notice string) {
 	trips, err := h.trips.List(r.Context(), tripUser(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	view := pages.TripListView{Trips: trips, Form: form, Notice: notice}
-	page := pages.TripList(view)
-	if r.Header.Get("HX-Request") == "true" && r.Method == http.MethodPost {
-		page = pages.TripListContent(view)
+	today := todayUTC()
+	next, past := splitTrips(trips, today)
+	view := pages.TripListView{Next: next, Past: past, Today: today, Notice: notice}
+	if h.weather != nil && next != nil && !next.Settings.Depart.Before(today) && !next.Settings.Depart.After(today.AddDate(0, 0, 7)) {
+		if forecast, err := h.weather.Forecast(r.Context()); err == nil {
+			view.Forecast = forecast
+		} else {
+			h.logger.WarnContext(r.Context(), "trip list forecast unavailable", slog.Any("error", err))
+		}
 	}
-	templ.Handler(page, templ.WithStatus(status)).ServeHTTP(w, r)
+	templ.Handler(pages.TripList(view), templ.WithStatus(status)).ServeHTTP(w, r)
 }
 
 func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status int, view pages.TripView) {
@@ -445,6 +439,13 @@ func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status 
 	if err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	if h.weather != nil {
+		if forecast, err := h.weather.Forecast(r.Context()); err == nil {
+			view.Forecast = forecast
+		} else {
+			h.logger.WarnContext(r.Context(), "trip forecast unavailable", slog.Any("error", err))
+		}
 	}
 	page := pages.TripPage(view)
 	if r.Header.Get("HX-Request") == "true" && r.Method == http.MethodPost {

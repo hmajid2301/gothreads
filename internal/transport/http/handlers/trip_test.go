@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/views/pages"
@@ -60,7 +62,7 @@ func TestUnitTripHandlerForms(t *testing.T) {
 			}
 			t.Run(tc.name+"/"+mode, func(t *testing.T) {
 				store := &tripFormStore{trip: trip, owner: owner}
-				h := NewTripHandler(slog.Default(), service.NewTripService(store), emptyTripWardrobe{})
+				h := NewTripHandler(NewTripHandlerInput{Logger: slog.Default(), Trips: service.NewTripService(store), Wardrobe: emptyTripWardrobe{}})
 				form := url.Values{"destination": {"Cascais"}, "depart": {tc.depart}, "return": {tc.ret}, "bag": {"checked"}, "shoe_cap": {"3"}, "prompt": {"Beach & dinner"}, "version": {tc.version}}
 				if tc.allowDrop {
 					form.Set("confirm_drop", "yes")
@@ -138,14 +140,6 @@ func TestUnitTripBatchForms(t *testing.T) {
 			status: http.StatusUnprocessableEntity, message: "Choose a date within this trip.",
 		},
 		{
-			name: "fill nothing", action: "fill-calendar", form: url.Values{"version": {"4"}}, input: service.FillTripFromCalendarInput{TripPlanEdit: edit},
-			status: http.StatusOK, statusNotice: "No calendar outfits to bring in for these dates.",
-		},
-		{
-			name: "fill adds one and skips two", action: "fill-calendar", form: url.Values{"version": {"4"}}, input: service.FillTripFromCalendarInput{TripPlanEdit: edit},
-			status: http.StatusOK, statusNotice: "Added 1 look. Skipped 2 days that already had one.", result: service.TripBatchResult{Added: 1, Skipped: 2},
-		},
-		{
 			name: "stale version", action: "extra", form: url.Values{"version": {"3"}, "item_ids": {item1.String()}},
 			status: http.StatusConflict, message: "changed since you opened it",
 			input: service.AddTripExtrasInput{TripPlanEdit: staleEdit, ItemIDs: []uuid.UUID{item1}},
@@ -154,7 +148,7 @@ func TestUnitTripBatchForms(t *testing.T) {
 		for _, mode := range []string{"normal", "htmx"} {
 			t.Run(fmt.Sprintf("%s/%s", tc.name, mode), func(t *testing.T) {
 				store := &tripFormStore{trip: trip, owner: owner, batchResult: tc.result}
-				h := NewTripHandler(slog.Default(), service.NewTripService(store), emptyTripWardrobe{})
+				h := NewTripHandler(NewTripHandlerInput{Logger: slog.Default(), Trips: service.NewTripService(store), Wardrobe: emptyTripWardrobe{}})
 				path := pages.TripURL(trip.ID)
 				req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("%s/%s", path, tc.action), strings.NewReader(tc.form.Encode()))
 				req.SetPathValue("id", trip.ID.String())
@@ -169,8 +163,6 @@ func TestUnitTripBatchForms(t *testing.T) {
 					h.Extra(w, req)
 				case "look":
 					h.Look(w, req)
-				case "fill-calendar":
-					h.FillCalendar(w, req)
 				}
 
 				if tc.status == http.StatusOK && mode == "normal" {
@@ -200,7 +192,7 @@ func TestUnitTripBatchForms(t *testing.T) {
 func TestUnitTripBatchStatusQuery(t *testing.T) {
 	owner := uuid.Must(uuid.NewV7())
 	store := &tripFormStore{trip: service.Trip{ID: uuid.Must(uuid.NewV7())}, owner: owner}
-	h := NewTripHandler(slog.Default(), service.NewTripService(store), emptyTripWardrobe{})
+	h := NewTripHandler(NewTripHandlerInput{Logger: slog.Default(), Trips: service.NewTripService(store), Wardrobe: emptyTripWardrobe{}})
 	for _, tc := range []struct{ name, status, want string }{
 		{"escaped", "<b>Done & ready</b>", "&lt;b&gt;Done &amp; ready&lt;/b&gt;"},
 		{"at limit", strings.Repeat("é", 200), strings.Repeat("é", 200)},
@@ -225,6 +217,124 @@ func TestUnitTripBatchStatusQuery(t *testing.T) {
 			}
 			if tc.want != tc.status && tc.status != "" {
 				require.NotContains(t, body, tc.status)
+			}
+		})
+	}
+}
+
+func TestUnitSplitTrips(t *testing.T) {
+	today := time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
+	active := service.Trip{ID: uuid.Must(uuid.NewV7()), Settings: service.TripSettings{Depart: today.AddDate(0, 0, -1), Return: today.AddDate(0, 0, 2)}}
+	soon := service.Trip{ID: uuid.Must(uuid.NewV7()), Settings: service.TripSettings{Depart: today.AddDate(0, 0, 3), Return: today.AddDate(0, 0, 6)}}
+	far := service.Trip{ID: uuid.Must(uuid.NewV7()), Settings: service.TripSettings{Depart: today.AddDate(0, 0, 20), Return: today.AddDate(0, 0, 25)}}
+	old := service.Trip{ID: uuid.Must(uuid.NewV7()), Settings: service.TripSettings{Depart: today.AddDate(0, 0, -20), Return: today.AddDate(0, 0, -18)}}
+
+	for _, tt := range []struct {
+		name       string
+		trips      []service.Trip
+		wantNextID string
+		wantPast   int
+	}{
+		{name: "soonest non-past trip is next", trips: []service.Trip{old, far, soon, active}, wantNextID: active.ID.String(), wantPast: 1},
+		{name: "all past leaves no next trip", trips: []service.Trip{old}, wantPast: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			next, past := splitTrips(tt.trips, today)
+			if tt.wantNextID == "" {
+				require.Nil(t, next)
+			} else {
+				require.NotNil(t, next)
+				require.Equal(t, tt.wantNextID, next.ID.String())
+			}
+			require.Len(t, past, tt.wantPast)
+		})
+	}
+}
+
+func TestUnitTripFill(t *testing.T) {
+	owner := uuid.Must(uuid.NewV7())
+	depart := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
+	trip := service.Trip{ID: uuid.Must(uuid.NewV7()), PlanVersion: 1, Settings: service.TripSettings{Destination: "Lisbon", Depart: depart, Return: depart.AddDate(0, 0, 3), Bag: service.TripBagCarryOn}}
+	job := service.JobSnapshot{ID: uuid.Must(uuid.NewV7()), Status: service.JobStatusQueued}
+
+	for _, hx := range []bool{false, true} {
+		mode := "normal"
+		if hx {
+			mode = "htmx"
+		}
+		t.Run(mode, func(t *testing.T) {
+			store := &tripDraftStore{trip: trip, owner: owner}
+			svc := service.NewTripService(store).WithDrafts(nil, tripDispatcher{job: job}, nil)
+			h := NewTripHandler(NewTripHandlerInput{Logger: slog.Default(), Trips: svc, Wardrobe: emptyTripWardrobe{}})
+			req := httptest.NewRequest(http.MethodPost, pages.TripURL(trip.ID)+"/fill", nil)
+			req.SetPathValue("id", trip.ID.String())
+			if hx {
+				req.Header.Set("HX-Request", "true")
+			}
+			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: owner, IsAuthenticated: true}))
+			w := httptest.NewRecorder()
+			h.Fill(w, req)
+
+			if hx {
+				require.Equal(t, http.StatusOK, w.Code)
+				require.Contains(t, w.Body.String(), `id="trip-fill"`)
+				require.Contains(t, w.Body.String(), "/fill/"+job.ID.String())
+			} else {
+				require.Equal(t, http.StatusSeeOther, w.Code)
+				require.Equal(t, pages.TripURL(trip.ID)+"?fill="+job.ID.String(), w.Header().Get("Location"))
+			}
+		})
+	}
+}
+
+func TestUnitTripFillStatus(t *testing.T) {
+	owner := uuid.Must(uuid.NewV7())
+	depart := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
+	trip := service.Trip{ID: uuid.Must(uuid.NewV7()), PlanVersion: 1, Settings: service.TripSettings{Destination: "Lisbon", Depart: depart, Return: depart.AddDate(0, 0, 3), Bag: service.TripBagCarryOn}}
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}
+	jobID := uuid.Must(uuid.NewV7())
+	payload, err := json.Marshal(jobpayloads.TripSuggestState{TripID: trip.ID, PlanVersion: 1})
+	require.NoError(t, err)
+
+	filledDay := service.TripDay{Date: depart.AddDate(0, 0, 1), Title: "Beach", ItemIDs: []uuid.UUID{item.ID}}
+	for _, tt := range []struct {
+		name       string
+		jobStatus  string
+		resultDays []service.TripDay
+		tripDays   []service.TripDay
+		wantBody   string
+		wantLoc    string
+		wantCode   int
+	}{
+		{name: "still queued keeps polling", jobStatus: service.JobStatusQueued, wantCode: http.StatusOK, wantBody: "/fill/" + jobID.String()},
+		{name: "completed fills empty days", jobStatus: service.JobStatusCompleted, resultDays: []service.TripDay{filledDay}, wantCode: http.StatusNoContent, wantLoc: pages.TripURL(trip.ID) + "?status=" + url.QueryEscape("Filled 1 day")},
+		{name: "completed with nothing empty says so", jobStatus: service.JobStatusCompleted, resultDays: []service.TripDay{filledDay}, tripDays: []service.TripDay{{Date: filledDay.Date, Title: "Already there", ItemIDs: []uuid.UUID{item.ID}}}, wantCode: http.StatusNoContent, wantLoc: pages.TripURL(trip.ID) + "?status=" + url.QueryEscape("No empty days to fill")},
+		{name: "failed shows an error", jobStatus: service.JobStatusFailed, wantCode: http.StatusOK, wantBody: "Could not fill the empty days"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			trip := trip
+			trip.Days = tt.tripDays
+			job := service.JobSnapshot{ID: jobID, UserID: owner, Status: tt.jobStatus, Payload: payload}
+			if tt.jobStatus == service.JobStatusCompleted {
+				job.Result = tripDraftResultJSON(t, trip, tt.resultDays)
+			}
+			store := &tripDraftStore{trip: trip, owner: owner, job: job, items: []service.Item{item}}
+			svc := service.NewTripService(store).WithDrafts(nil, tripDispatcher{job: job}, nil)
+			h := NewTripHandler(NewTripHandlerInput{Logger: slog.Default(), Trips: svc, Wardrobe: emptyTripWardrobe{}})
+			req := httptest.NewRequest(http.MethodGet, pages.TripURL(trip.ID)+"/fill/"+jobID.String(), nil)
+			req.SetPathValue("id", trip.ID.String())
+			req.SetPathValue("jobID", jobID.String())
+			req.Header.Set("HX-Request", "true")
+			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: owner, IsAuthenticated: true}))
+			w := httptest.NewRecorder()
+			h.FillStatus(w, req)
+
+			require.Equal(t, tt.wantCode, w.Code)
+			if tt.wantBody != "" {
+				require.Contains(t, w.Body.String(), tt.wantBody)
+			}
+			if tt.wantLoc != "" {
+				require.Equal(t, tt.wantLoc, w.Header().Get("HX-Redirect"))
 			}
 		})
 	}
@@ -297,4 +407,56 @@ type emptyTripWardrobe struct{}
 func (emptyTripWardrobe) ListOutfits(context.Context) ([]service.Outfit, error) { return nil, nil }
 func (emptyTripWardrobe) ListItemsForBuilder(context.Context) ([]service.Item, error) {
 	return nil, nil
+}
+
+type tripDraftStore struct {
+	service.TripStore
+	trip  service.Trip
+	owner uuid.UUID
+	job   service.JobSnapshot
+	items []service.Item
+}
+
+func (s *tripDraftStore) GetTrip(_ context.Context, owner, id uuid.UUID) (service.Trip, error) {
+	if owner != s.owner || id != s.trip.ID {
+		return service.Trip{}, service.ErrNotFound
+	}
+	return s.trip, nil
+}
+
+func (s *tripDraftStore) GetTripDraftJob(_ context.Context, owner, jobID uuid.UUID) (service.JobSnapshot, error) {
+	if owner != s.owner || jobID != s.job.ID {
+		return service.JobSnapshot{}, service.ErrNotFound
+	}
+	return s.job, nil
+}
+
+func (s *tripDraftStore) ListTripDraftWardrobe(_ context.Context, owner uuid.UUID) ([]service.Item, error) {
+	return s.items, nil
+}
+
+func (s *tripDraftStore) ApplyTripDraft(_ context.Context, _ service.ApplyTripDraftInput) (service.Trip, error) {
+	return s.trip, nil
+}
+
+type tripDispatcher struct {
+	job service.JobSnapshot
+}
+
+func (d tripDispatcher) EnqueueTripSuggest(context.Context, service.EnqueueTripSuggestInput) (service.JobSnapshot, error) {
+	return d.job, nil
+}
+
+func tripDraftResultJSON(t *testing.T, trip service.Trip, days []service.TripDay) []byte {
+	t.Helper()
+	result, err := json.Marshal(struct {
+		Plan  service.TripDraftPlan `json:"plan"`
+		Days  []service.TripDay     `json:"days"`
+		Notes string                `json:"notes,omitempty"`
+	}{
+		Plan: trip.DraftPlan(),
+		Days: days,
+	})
+	require.NoError(t, err)
+	return result
 }

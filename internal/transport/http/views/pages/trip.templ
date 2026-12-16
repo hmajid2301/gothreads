@@ -23,7 +23,14 @@ const tripPrimary = "cursor-pointer rounded-lg border-2 border-border bg-primary
 const tripLink = "font-semibold underline underline-offset-4"
 
 type TripListView struct {
-	Trips  []service.Trip
+	Next     *service.Trip
+	Past     []service.Trip
+	Today    time.Time
+	Forecast map[string]service.Weather
+	Notice   string
+}
+
+type TripNewView struct {
 	Form   url.Values
 	Notice string
 }
@@ -38,34 +45,32 @@ type TripView struct {
 	Action, Notice, EditDay    string
 	Status                     string
 	ConfirmDrop, ConfirmDelete bool
-	DraftID                    uuid.UUID
-	Draft                      service.TripDraftPreview
-	DraftNotice                string
-	ReplaceOccupied            bool
+	Forecast                   map[string]service.Weather
+	FillID                     uuid.UUID
+	FillNotice                 string
 	// Pick filters the look editor's pieces and saved outfits. Tag is unused.
 	Pick service.OutfitFilter
 }
 
 func TripURL(id uuid.UUID) string { return "/trips/" + id.String() }
 
-func TripDraftURL(trip, job uuid.UUID, replace bool) string {
-	path := fmt.Sprintf("%s/draft/%s", TripURL(trip), job)
-	if replace {
-		return path + "?replace=yes"
-	}
-	return path
+func (v TripView) packingURL() string { return TripURL(v.Trip.ID) + "/packing" }
+
+func (v TripView) fillStatusURL() string {
+	return fmt.Sprintf("%s/fill/%s", TripURL(v.Trip.ID), v.FillID)
 }
 
-func (v TripView) packingURL() string {
-	path := TripURL(v.Trip.ID) + "/packing"
-	if v.DraftID != uuid.Nil {
-		query := url.Values{"draft": {v.DraftID.String()}}
-		if v.ReplaceOccupied {
-			query.Set("replace", "yes")
+func (v TripView) hasEmptyDays() bool {
+	for _, day := range v.days() {
+		if len(day.ItemIDs) == 0 {
+			return true
 		}
-		return fmt.Sprintf("%s?%s", path, query.Encode())
 	}
-	return path
+	return false
+}
+
+func (v TripView) isTravelDay(day time.Time) bool {
+	return day.Equal(v.Trip.Settings.Depart) || day.Equal(v.Trip.Settings.Return)
 }
 
 func (v TripView) days() []service.TripDay {
@@ -156,6 +161,46 @@ func tripBagLabel(bag service.TripBag) string {
 	}
 }
 
+func tripBagShoeLimit(bag service.TripBag) int {
+	if bag == service.TripBagPersonalItem {
+		return 1
+	}
+	return 2
+}
+
+func tripShoePairs(n int) string {
+	if n == 1 {
+		return "1 pair of shoes"
+	}
+	return fmt.Sprintf("%d pairs of shoes", n)
+}
+
+func tripCountdown(depart, today time.Time) string {
+	days := int(depart.Sub(today).Hours() / 24)
+	switch {
+	case days < 0:
+		return "In progress"
+	case days == 0:
+		return "Departing today"
+	case days == 1:
+		return "1 day to go"
+	default:
+		return fmt.Sprintf("%d days to go", days)
+	}
+}
+
+func tripProgress(p service.Packing) string {
+	return fmt.Sprintf("%d / %d packed", p.Packed, p.Packed+p.ToPack)
+}
+
+func tripWearDays(days []time.Time) string {
+	labels := make([]string, len(days))
+	for i, day := range days {
+		labels[i] = day.Format("2 Jan")
+	}
+	return strings.Join(labels, ", ")
+}
+
 func tripDates(settings service.TripSettings) string {
 	return settings.Depart.Format("2 Jan 2006") + " – " + settings.Return.Format("2 Jan 2006")
 }
@@ -174,37 +219,82 @@ templ TripList(v TripListView) {
 
 templ TripListContent(v TripListView) {
 	<div id="trip-list" hx-history="false" hx-ext="ignore:json-enc" class="space-y-5">
-		<header>
-			<h1 class="text-3xl font-bold">Trips</h1>
-			<p class="text-muted">Plan your outfits, then pack what you need.</p>
+		<header class="flex flex-wrap items-center justify-between gap-3">
+			<div>
+				<h1 class="text-3xl font-bold">Trips</h1>
+				<p class="text-muted">Plan your outfits, then pack what you need.</p>
+			</div>
+			<a href="/trips/new" class={ tripPrimary, "inline-block" }>New trip</a>
 		</header>
-		<div class="grid gap-4 md:grid-cols-2">
-			<section class={ tripPanel } aria-labelledby="trip-saved-title">
-				<h2 id="trip-saved-title" class="text-xl font-bold">Saved trips</h2>
-				if len(v.Trips) == 0 {
-					<p class="text-muted mt-2">No trips yet.</p>
-				}
-				<ul class="mt-2 space-y-2">
-					for _, trip := range v.Trips {
-						<li>
-							<a class="border-border hover:bg-surface block rounded-lg border-2 p-3 break-words" href={ templ.SafeURL(TripURL(trip.ID)) }>
-								<strong>{ trip.Settings.Destination }</strong>
-								<span class="text-muted block text-sm">{ tripDates(trip.Settings) } · { tripBagLabel(trip.Settings.Bag) }</span>
-							</a>
-						</li>
-					}
-				</ul>
+		if v.Notice != "" {
+			@components.FormError(v.Notice)
+		}
+		if v.Next == nil {
+			<section class={ tripPanel } aria-labelledby="trip-empty-title">
+				<h2 id="trip-empty-title" class="text-xl font-bold">No trips yet</h2>
+				<p class="text-muted mt-2">Plan your first trip to start packing.</p>
 			</section>
-			<form method="post" action="/trips" hx-target="#trip-list" hx-swap="outerHTML" class={ tripPanel, "space-y-3" }>
-				<h2 class="text-xl font-bold">New trip</h2>
-				if v.Notice != "" {
-					@components.FormError(v.Notice)
-				}
-				@tripSettingsFields(v.Form)
-				<button class={ tripPrimary } type="submit">Create trip</button>
+		} else {
+			@tripNextCard(v)
+		}
+		if len(v.Past) > 0 {
+			@tripPastList(v.Past)
+		}
+	</div>
+}
+
+templ tripNextCard(v TripListView) {
+	{{ trip := v.Next }}
+	{{ date := trip.Settings.Depart.Format(time.DateOnly) }}
+	<section class={ tripPanel, "space-y-3" } aria-labelledby="trip-next-title">
+		<header class="space-y-1">
+			<p class="text-muted text-sm font-bold tracking-wider uppercase">Next trip</p>
+			<h2 id="trip-next-title" class="text-2xl font-extrabold break-words">{ trip.Settings.Destination }</h2>
+			<p class="text-muted">{ tripCountdown(trip.Settings.Depart, v.Today) } · { tripDates(trip.Settings) } · { tripBagLabel(trip.Settings.Bag) }</p>
+		</header>
+		if w, ok := v.Forecast[date]; ok {
+			<p class="border-border-soft bg-surface text-ink inline-flex w-fit items-center gap-1 rounded-full border px-3 py-1 text-sm" title={ w.Summary() }>{ w.Badge() }</p>
+		}
+		<p class="font-semibold">{ tripProgress(service.BuildPacking(*trip)) }</p>
+		<div class="flex flex-wrap items-center gap-2">
+			<a class={ tripPrimary, "inline-block" } href={ templ.SafeURL(TripURL(trip.ID)) }>Continue planning</a>
+			<form method="post" action={ fmt.Sprintf("%s/fill", TripURL(trip.ID)) }>
+				<button class={ tripButton } type="submit">✨ Draft with AI</button>
 			</form>
 		</div>
-	</div>
+	</section>
+}
+
+templ tripPastList(trips []service.Trip) {
+	<section class={ tripPanel } aria-labelledby="trip-past-title">
+		<h2 id="trip-past-title" class="text-xl font-bold">Past trips</h2>
+		<ul class="mt-2 space-y-2">
+			for _, trip := range trips {
+				<li>
+					<a class="border-border hover:bg-surface block rounded-lg border-2 p-3 break-words" href={ templ.SafeURL(TripURL(trip.ID)) }>
+						<strong>{ trip.Settings.Destination }</strong>
+						<span class="text-muted block text-sm">{ tripDates(trip.Settings) } · { tripBagLabel(trip.Settings.Bag) }</span>
+					</a>
+				</li>
+			}
+		</ul>
+	</section>
+}
+
+templ TripNewPage(v TripNewView) {
+	@layouts.Base("New trip", "trips") {
+		<form method="post" action="/trips/new" class={ tripPanel, "mx-auto mt-6 max-w-xl space-y-4" }>
+			<header>
+				<a class={ tripLink, "text-sm" } href="/trips">← All trips</a>
+				<h1 class="text-3xl font-extrabold">New trip</h1>
+			</header>
+			if v.Notice != "" {
+				@components.FormError(v.Notice)
+			}
+			@tripSettingsFields(v.Form)
+			<button class={ tripPrimary } type="submit">Create trip</button>
+		</form>
+	}
 }
 
 templ tripSettingsFields(form url.Values) {
@@ -212,17 +302,25 @@ templ tripSettingsFields(form url.Values) {
 		<label class="min-w-0 font-semibold sm:col-span-2">Destination <input class={ tripField } name="destination" value={ form.Get("destination") } required/></label>
 		<label class="min-w-0 font-semibold">Departure <input class={ tripField } type="date" name="depart" value={ form.Get("depart") } required/></label>
 		<label class="min-w-0 font-semibold">Return <input class={ tripField } type="date" name="return" value={ form.Get("return") } required/></label>
-		<label class="min-w-0 font-semibold">
-			Bag
-			<select class={ tripField } name="bag" required>
-				<option value="" disabled selected?={ form.Get("bag") == "" }>Choose a bag</option>
+		<fieldset class="min-w-0 sm:col-span-2">
+			<legend class="font-semibold">Bag</legend>
+			<div class="mt-1 grid gap-2 sm:grid-cols-3">
 				for _, bag := range []service.TripBag{service.TripBagPersonalItem, service.TripBagCarryOn, service.TripBagChecked} {
-					<option value={ string(bag) } selected?={ form.Get("bag") == string(bag) }>{ tripBagLabel(bag) }</option>
+					<label class="border-border-soft hover:bg-surface has-checked:bg-secondary has-checked:text-ink flex cursor-pointer flex-col gap-1 rounded-lg border-2 p-3">
+						<input class="sr-only" type="radio" name="bag" value={ string(bag) } checked?={ form.Get("bag") == string(bag) } required/>
+						<span class="font-bold">{ tripBagLabel(bag) }</span>
+						<span class="text-muted text-sm">{ tripShoePairs(tripBagShoeLimit(bag)) }</span>
+					</label>
 				}
-			</select>
-		</label>
-		<label class="min-w-0 font-semibold">Shoe limit (pairs) <input class={ tripField } type="number" min="1" name="shoe_cap" value={ form.Get("shoe_cap") } placeholder="Use bag suggestion"/></label>
-		<label class="min-w-0 font-semibold sm:col-span-2">Trip notes (optional) <textarea class={ tripField } name="prompt" rows="2" placeholder="Activities, weather or preferences…">{ form.Get("prompt") }</textarea></label>
+			</div>
+		</fieldset>
+		<details class="sm:col-span-2">
+			<summary class="cursor-pointer font-semibold">More</summary>
+			<div class="mt-2 grid gap-3 sm:grid-cols-2">
+				<label class="min-w-0 font-semibold">Shoe limit (pairs) <input class={ tripField } type="number" min="1" name="shoe_cap" value={ form.Get("shoe_cap") } placeholder="Use bag suggestion"/></label>
+				<label class="min-w-0 font-semibold">Trip notes (optional) <textarea class={ tripField } name="prompt" rows="2" placeholder="Activities, weather or preferences…">{ form.Get("prompt") }</textarea></label>
+			</div>
+		</details>
 	</div>
 }
 
@@ -249,7 +347,7 @@ templ TripWorkspace(v TripView) {
 			<p role="status" class="bg-secondary text-ink rounded-lg px-3 py-2 text-sm font-semibold break-words">{ v.Status }</p>
 		}
 		<details class={ tripPanel } open?={ v.Action == "settings" || v.ConfirmDelete }>
-			<summary class="cursor-pointer font-bold">Trip settings</summary>
+			<summary class={ tripLink, "cursor-pointer" }>Edit trip</summary>
 			if v.ConfirmDrop {
 				<section aria-labelledby="trip-confirm-dates-title" class="mt-3 space-y-2">
 					<h2 id="trip-confirm-dates-title" class="font-bold">Confirm date change</h2>
@@ -281,7 +379,7 @@ templ TripWorkspace(v TripView) {
 				}
 			</form>
 		</details>
-		@TripDraftPanel(v)
+		@TripFillArea(v)
 		<section class={ tripPanel, "lg:hidden" } aria-label="Packing summary">
 			@tripPackingStats(v.Packing)
 			<a href="#trip-packing" hx-boost="false" class={ tripLink, "mt-2 inline-block" }>Go to packing checklist</a>
@@ -290,13 +388,6 @@ templ TripWorkspace(v TripView) {
 			<section class={ tripPanel, "space-y-3 lg:col-span-3" } aria-labelledby="trip-days-title">
 				<header class="space-y-2">
 					<h2 id="trip-days-title" class="text-xl font-bold">Outfits by date</h2>
-					if !v.Today.Before(v.Trip.Settings.Depart) {
-						<form method="post" action={ fmt.Sprintf("%s/fill-calendar", path) } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-center gap-2">
-							@tripVersionField(v.Trip)
-							<button class={ tripButton } type="submit">Fill from calendar</button>
-							<small class="text-muted">Brings in outfits from your calendar for these dates. Days with a look are skipped.</small>
-						</form>
-					}
 				</header>
 				if v.Action == "look" || v.Action == "move" {
 					@tripRejectedEdit(v, days)
@@ -310,69 +401,26 @@ templ TripWorkspace(v TripView) {
 	</div>
 }
 
-templ TripDraftPanel(v TripView) {
+templ TripFillArea(v TripView) {
 	{{ path := TripURL(v.Trip.ID) }}
-	{{ review := TripDraftURL(v.Trip.ID, v.DraftID, v.ReplaceOccupied) }}
-	<section id="trip-draft" aria-labelledby="trip-draft-title" class={ tripPanel, "space-y-3" }>
-		<h2 id="trip-draft-title" class="text-xl font-bold">AI trip draft</h2>
-		if v.DraftNotice != "" {
-			<p role="alert">{ v.DraftNotice }</p>
-		} else if v.Draft.Status == service.JobStatusCompleted {
-			<p>Nothing changes until you apply the draft.</p>
-			if v.Draft.Notes != "" {
-				<p class="text-muted break-words">{ v.Draft.Notes }</p>
-			}
-			<ul class="space-y-2">
-				for _, look := range v.Draft.Days {
-					<li class="break-words">
-						<strong>{ look.Date.Format("Mon, 2 Jan") } · { tripLookTitle(look.Title) }</strong>
-						if !slices.ContainsFunc(v.Draft.Changes, func(change service.TripDay) bool { return change.Date.Equal(look.Date) }) {
-							<span class="text-muted text-sm">· Keeps current look</span>
-						}
-						<ul class="text-muted flex flex-wrap gap-x-3 text-sm">
-							for _, id := range look.ItemIDs {
-								<li>{ v.Draft.ItemNames[id] }</li>
-							}
-						</ul>
-					</li>
-				}
-			</ul>
-			<h3 class="font-bold">Projected packing</h3>
-			@tripPackingStats(v.Draft.Packing)
-			<div class="flex flex-wrap items-center gap-3">
-				if v.ReplaceOccupied {
-					<a class={ tripLink } href={ templ.SafeURL(TripDraftURL(v.Trip.ID, v.DraftID, false)) } hx-boost="false">Preview filling empty dates</a>
-				} else {
-					<a class={ tripLink } href={ templ.SafeURL(TripDraftURL(v.Trip.ID, v.DraftID, true)) } hx-boost="false">Preview replacing occupied dates</a>
-				}
-				if len(v.Draft.Changes) > 0 {
-					<form method="post" action={ fmt.Sprintf("%s/draft/%s/apply", path, v.DraftID) } hx-target="#trip-workspace" hx-swap="outerHTML show:none">
-						if v.ReplaceOccupied {
-							<input type="hidden" name="replace" value="yes"/>
-							<button class={ tripPrimary } type="submit">Apply and replace occupied dates</button>
-						} else {
-							<button class={ tripPrimary } type="submit">Apply to empty dates</button>
-						}
-					</form>
-				} else {
-					<p>No proposed looks fall on empty dates.</p>
-				}
-			</div>
-		} else if v.Draft.Status == service.JobStatusFailed {
-			<p role="alert">Could not generate a usable draft. Try again or keep planning manually.</p>
-		} else if v.DraftID != uuid.Nil {
-			<p role="status" hx-get={ review } hx-trigger="load delay:1s" hx-target="#trip-draft" hx-swap="outerHTML show:none" hx-sync="this:replace" hx-disabled-elt="unset">Preparing your draft. You can keep planning manually.</p>
-			<a class={ tripLink } href={ templ.SafeURL(review) } hx-boost="false">Check draft status</a>
-		}
-		if v.DraftID != uuid.Nil {
-			<a class={ tripLink } href={ templ.SafeURL(path) } hx-boost="false">Close draft</a>
-		}
-		if v.DraftID == uuid.Nil || v.DraftNotice != "" || v.Draft.Status == service.JobStatusFailed {
-			<form method="post" action={ path + "/draft" } hx-target="#trip-workspace" hx-swap="outerHTML show:none">
-				<button class={ tripButton } type="submit">Generate AI draft</button>
+	if v.FillNotice != "" {
+		<div id="trip-fill" class={ tripPanel, "space-y-2" } role="alert">
+			<p>{ v.FillNotice }</p>
+			<form method="post" action={ path + "/fill" } hx-target="#trip-fill" hx-swap="outerHTML">
+				<button class={ tripButton } type="submit">Try again</button>
 			</form>
-		}
-	</section>
+		</div>
+	} else if v.FillID != uuid.Nil {
+		<div id="trip-fill" class={ tripPanel } role="status" hx-get={ v.fillStatusURL() } hx-trigger="load delay:1s" hx-target="#trip-fill" hx-swap="outerHTML show:none">
+			<p>Filling the empty days…</p>
+		</div>
+	} else if v.hasEmptyDays() {
+		<div id="trip-fill" class="flex">
+			<form method="post" action={ path + "/fill" } hx-target="#trip-fill" hx-swap="outerHTML">
+				<button class={ tripPrimary } type="submit">✨ Fill the rest</button>
+			</form>
+		</div>
+	}
 }
 
 templ tripVersionField(trip service.Trip) {
@@ -383,7 +431,15 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 	{{ date := day.Date.Format(time.DateOnly) }}
 	{{ path := TripURL(v.Trip.ID) }}
 	<article id={ "trip-day-" + date } class="border-border-soft bg-surface scroll-mt-20 space-y-2 rounded-xl border-2 p-3">
-		<h3 class="font-bold"><time datetime={ date }>{ day.Date.Format("Mon, 2 Jan") }</time></h3>
+		<header class="flex flex-wrap items-center gap-2">
+			<h3 class="font-bold"><time datetime={ date }>{ day.Date.Format("Mon, 2 Jan") }</time></h3>
+			if v.isTravelDay(day.Date) {
+				<span class="bg-info text-ink rounded-full px-2 py-0.5 text-xs font-semibold">Travel day</span>
+			}
+			if w, ok := v.Forecast[date]; ok {
+				<span class="text-ink text-sm font-semibold" title={ w.Summary() }>{ w.Badge() }</span>
+			}
+		</header>
 		if len(day.ItemIDs) == 0 {
 			<p class="text-muted">No look planned</p>
 		} else {
@@ -606,14 +662,23 @@ templ tripPickChip(href, label string, active bool) {
 }
 
 templ tripPackingStats(p service.Packing) {
-	<div class="space-y-1" role="status">
-		<p class="text-lg font-extrabold">{ fmt.Sprintf("%d / %d shoe pairs", p.Shoes, p.ShoeCap) }</p>
-		if p.OverShoeCap {
-			<p class="bg-secondary text-ink w-fit rounded-md px-2 py-1 text-sm font-bold">Over shoe limit</p>
-		}
-		<p class="text-sm">{ fmt.Sprintf("%d worn + %d to pack", p.ShoesWorn, p.Shoes-p.ShoesWorn) }</p>
-		<p class="text-muted text-sm">{ fmt.Sprintf("%d / %d packed · %d wear on departure", p.Packed, p.Packed+p.ToPack, p.Worn) }</p>
+	<div class="grid gap-2 sm:grid-cols-3" role="status">
+		<div class="border-border-soft bg-surface rounded-lg border-2 p-2 text-center">
+			<p class="text-lg font-extrabold">{ strconv.Itoa(len(p.Rows)) }</p>
+			<p class="text-muted text-sm">items</p>
+		</div>
+		<div class="border-border-soft bg-surface rounded-lg border-2 p-2 text-center">
+			<p class="text-lg font-extrabold">{ fmt.Sprintf("%d / %d", p.Shoes, p.ShoeCap) }</p>
+			<p class="text-muted text-sm">shoes</p>
+		</div>
+		<div class="border-border-soft bg-surface rounded-lg border-2 p-2 text-center">
+			<p class="text-lg font-extrabold">{ fmt.Sprintf("%d / %d", p.Packed, p.Packed+p.ToPack) }</p>
+			<p class="text-muted text-sm">packed</p>
+		</div>
 	</div>
+	if p.OverShoeCap {
+		<p class="bg-secondary text-ink w-fit rounded-md px-2 py-1 text-sm font-bold">Over shoe limit</p>
+	}
 }
 
 templ tripPacking(v TripView) {
@@ -632,35 +697,38 @@ templ tripPacking(v TripView) {
 			</ul>
 		}
 		if len(v.Items) > 0 {
-			<form id="trip-extra-form" method="post" action={ fmt.Sprintf("%s/extra", path) } hx-target="#trip-workspace" hx-swap="outerHTML show:none" x-data="{ q: '', n: 0 }" class="border-border-soft space-y-3 border-t-2 pt-3">
-				@tripVersionField(v.Trip)
-				<label class="block text-sm font-semibold">
-					Search clothes
-					<input type="search" x-model="q" class={ tripField }/>
-				</label>
-				<div class="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
-					for _, item := range v.Items {
-						if !slices.ContainsFunc(v.Trip.Pieces, func(piece service.TripPiece) bool { return piece.Item.ID == item.ID && piece.Extra }) {
-							<label x-show="!q || $el.dataset.name.includes(q.toLowerCase())" x-cloak data-name={ strings.ToLower(item.Name) } class="border-border-soft hover:bg-surface has-checked:bg-secondary has-checked:text-ink flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2 text-sm">
-								<input type="checkbox" name="item_ids" value={ item.ID.String() } @change="n += $event.target.checked ? 1 : -1" class="self-end"/>
-								if item.ImageURL != "" {
-									<img loading="lazy" src={ components.Thumb(item.ImageURL) } alt="" class="aspect-square w-full rounded object-cover"/>
-								} else {
-									<span aria-hidden="true" class="bg-surface grid aspect-square place-items-center rounded text-3xl">{ components.CategoryEmoji(item.Category) }</span>
-								}
-								<span class="break-words">{ item.Name }</span>
-							</label>
-						}
-					}
-				</div>
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<label class="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-						<input type="checkbox" name="packed" value="yes"/>
-						Already in my bag
+			<details class="border-border-soft border-t-2 pt-3">
+				<summary class={ tripButton, "inline-block cursor-pointer" }>+ Add extra</summary>
+				<form id="trip-extra-form" method="post" action={ fmt.Sprintf("%s/extra", path) } hx-target="#trip-workspace" hx-swap="outerHTML show:none" x-data="{ q: '', n: 0 }" class="mt-3 space-y-3">
+					@tripVersionField(v.Trip)
+					<label class="block text-sm font-semibold">
+						Search clothes
+						<input type="search" x-model="q" class={ tripField }/>
 					</label>
-					<button class={ tripPrimary } type="submit" x-text="n ? 'Add ' + n : 'Add clothes'">Add clothes</button>
-				</div>
-			</form>
+					<div class="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
+						for _, item := range v.Items {
+							if !slices.ContainsFunc(v.Trip.Pieces, func(piece service.TripPiece) bool { return piece.Item.ID == item.ID && piece.Extra }) {
+								<label x-show="!q || $el.dataset.name.includes(q.toLowerCase())" x-cloak data-name={ strings.ToLower(item.Name) } class="border-border-soft hover:bg-surface has-checked:bg-secondary has-checked:text-ink flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2 text-sm">
+									<input type="checkbox" name="item_ids" value={ item.ID.String() } @change="n += $event.target.checked ? 1 : -1" class="self-end"/>
+									if item.ImageURL != "" {
+										<img loading="lazy" src={ components.Thumb(item.ImageURL) } alt="" class="aspect-square w-full rounded object-cover"/>
+									} else {
+										<span aria-hidden="true" class="bg-surface grid aspect-square place-items-center rounded text-3xl">{ components.CategoryEmoji(item.Category) }</span>
+									}
+									<span class="break-words">{ item.Name }</span>
+								</label>
+							}
+						}
+					</div>
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<label class="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+							<input type="checkbox" name="packed" value="yes"/>
+							Already in my bag
+						</label>
+						<button class={ tripPrimary } type="submit" x-text="n ? 'Add ' + n : 'Add clothes'">Add clothes</button>
+					</div>
+				</form>
+			</details>
 		}
 		if len(v.Packing.Rows) == 0 {
 			<p class="text-muted text-sm">Plan a look or add an extra to start your checklist.</p>
@@ -708,7 +776,9 @@ templ tripPackingRow(v TripView, row service.PackingRow) {
 				if row.Piece.Extra {
 					Extra ·
 				}
-				{ fmt.Sprintf("Used in %d looks", row.Uses) }
+				if len(row.Days) > 0 {
+					{ "Wear " + tripWearDays(row.Days) }
+				}
 			</small>
 		</div>
 		<form method="post" action={ packingPath } hx-target="#trip-workspace" hx-swap="outerHTML show:none">

@@ -55,6 +55,7 @@ packages:
       CalendarService:
       CalendarForecaster:
       CalendarOccasions:
+      OccasionService:
       LastWornLister:
       ShareService:
       ShareResolver:

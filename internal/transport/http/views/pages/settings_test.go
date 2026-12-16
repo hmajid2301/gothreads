@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/a-h/templ"
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -58,6 +59,54 @@ func TestUnitThemeAndLogoutReachable(t *testing.T) {
 			}
 			for s, n := range tt.count {
 				assert.Equal(t, n, strings.Count(html, s), s)
+			}
+		})
+	}
+}
+
+func TestUnitOccasionSettings(t *testing.T) {
+	t.Parallel()
+
+	work := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Work"}
+	old := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: `Old "job"`, Archived: true}
+
+	tests := []struct {
+		name      string
+		occasions []service.Occasion
+		wantIn    []string
+		notWantIn []string
+	}{
+		{
+			name:      "empty",
+			wantIn:    []string{"No occasions yet", `hx-post="/settings/occasions"`},
+			notWantIn: []string{"Archived", "Restore"},
+		},
+		{
+			name:      "active rows rename and archive",
+			occasions: []service.Occasion{work},
+			wantIn:    []string{`hx-put="/settings/occasions/` + work.ID.String() + `"`, `hx-delete="/settings/occasions/` + work.ID.String() + `"`, `value="Work"`},
+			notWantIn: []string{"Restore", "No occasions yet"},
+		},
+		{
+			name:      "archived rows restore with json-safe vals",
+			occasions: []service.Occasion{work, old},
+			wantIn:    []string{"Archived", "Restore", `hx-vals="{&#34;name&#34;:&#34;Old \&#34;job\&#34;&#34;}"`},
+			notWantIn: []string{`hx-put="/settings/occasions/` + old.ID.String()},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, pages.OccasionSettings(tt.occasions).Render(t.Context(), &buf))
+			html := buf.String()
+			for _, s := range tt.wantIn {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWantIn {
+				assert.NotContains(t, html, s)
 			}
 		})
 	}

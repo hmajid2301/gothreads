@@ -239,6 +239,7 @@ func mainLogic() error {
 			Occasions: occasionService,
 		}),
 		Sharing: handlers.NewSharingHandler(logger, shareService),
+		Occasion: handlers.NewOccasionHandler(logger, occasionService, httptransport.NewRequestValidator()),
 		Settings: handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
 			Logger:   logger,
 			Settings: settingsService,

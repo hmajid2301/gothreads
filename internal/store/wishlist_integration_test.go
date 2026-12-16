@@ -127,3 +127,42 @@ func TestIntegrationWishlistStoreSizes(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegrationWishlistStoreFillWantDetails(t *testing.T) {
+	uk9 := &service.Size{System: service.SizeUK, Value: "9"}
+	for _, tt := range []struct {
+		name string
+		in   service.CreateWantInput
+		want service.Want
+	}{
+		{
+			name: "empty want is filled",
+			in:   service.CreateWantInput{Kind: service.WantStyle, Name: "Runner"},
+			want: service.Want{Brand: "Nike", Category: "Shoes", Size: uk9},
+		},
+		{
+			name: "existing values are kept",
+			in:   service.CreateWantInput{Kind: service.WantStyle, Name: "Runner", Brand: "Adidas", Category: "Shoes", Size: &service.Size{System: service.SizeUK, Value: "10"}},
+			want: service.Want{Brand: "Adidas", Category: "Shoes", Size: &service.Size{System: service.SizeUK, Value: "10"}},
+		},
+		{
+			name: "size is not set under a different category",
+			in:   service.CreateWantInput{Kind: service.WantStyle, Name: "Runner", Category: "Tops"},
+			want: service.Want{Brand: "Nike", Category: "Tops"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			pool := gothreadstest.NewDB(t)
+			ctx := authContext(t.Context(), createUser(t, pool))
+			wants := store.NewWishlistStore(pool)
+			created, err := wants.CreateWant(ctx, tt.in)
+			require.NoError(t, err)
+			require.NoError(t, wants.FillWantDetails(ctx, service.FillWantDetailsInput{ID: created.ID, Brand: "Nike", Category: "Shoes", Size: uk9}))
+			got, err := wants.GetWant(ctx, created.ID)
+			require.NoError(t, err)
+			require.Equal(t, tt.want.Brand, got.Brand)
+			require.Equal(t, tt.want.Category, got.Category)
+			require.Equal(t, tt.want.Size, got.Size)
+		})
+	}
+}

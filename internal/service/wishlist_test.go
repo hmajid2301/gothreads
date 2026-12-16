@@ -33,6 +33,9 @@ func TestUnitWishlistCheckPrice(t *testing.T) {
 			reader := handlermocks.NewMockProductScraper(t)
 			ctx := t.Context()
 			store.EXPECT().GetWantLink(ctx, key).Return(link, tt.lookupErr).Once()
+			if tt.lookupErr == nil && tt.scrapeErr == nil {
+				store.EXPECT().GetWant(ctx, key.WantID).Return(service.Want{Category: "Shoes", Size: &service.Size{System: service.SizeUK, Value: "9"}}, nil).Once()
+			}
 			if tt.lookupErr == nil {
 				reader.EXPECT().Scrape(ctx, link.URL).Return(service.ProductDetails{Price: tt.reported}, tt.scrapeErr).Once()
 			}
@@ -76,88 +79,77 @@ func TestUnitWishlistWantDetails(t *testing.T) {
 	}
 }
 
-func TestUnitWishlistCreateWantPrefill(t *testing.T) {
+func TestUnitWishlistCreateWantDoesNotScrape(t *testing.T) {
+	ctx := t.Context()
+	store := mocks.NewMockWishlistStore(t)
+	in := service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: "https://shop.example/runner"}
+	store.EXPECT().CreateWant(ctx, in).Return(service.Want{}, nil).Once()
+	svc := service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: handlermocks.NewMockProductScraper(t), MySizes: mocks.NewMockMySizeLister(t)})
+	_, err := svc.CreateWant(ctx, in)
+	require.NoError(t, err)
+}
+
+func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 	uk9 := service.Size{System: service.SizeUK, Value: "9"}
-	const link = "https://shop.example/runner"
+	uk10 := service.Size{System: service.SizeUK, Value: "10"}
+	price := service.Money{Minor: 7500, Currency: "GBP"}
 	mine := []service.MySize{{Category: "Shoes", Brand: "Nike", Size: uk9}}
+	page := service.ProductDetails{Brand: "Nike", Category: "Shoes", Price: &price}
+	noPrice := service.ProductDetails{Brand: "Nike", Category: "Shoes"}
 	for _, tt := range []struct {
 		name       string
-		in         service.CreateWantInput
-		scrape     bool
+		want       service.Want
 		details    service.ProductDetails
-		scrapeErr  error
 		listErr    error
-		wantErr    error
-		wantBrand  string
-		wantCat    string
-		wantSize   *service.Size
+		fill       *service.FillWantDetailsInput
 		listsSizes bool
+		wantErr    error
 	}{
 		{
-			name: "product want filled from page and usual size", scrape: true, listsSizes: true,
-			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link},
-			details:   service.ProductDetails{Brand: "Nike", Category: "Shoes"},
-			wantBrand: "Nike", wantCat: "Shoes", wantSize: &uk9,
+			name: "fills brand category and usual size", details: page, listsSizes: true,
+			fill: &service.FillWantDetailsInput{Brand: "Nike", Category: "Shoes", Size: &uk9},
 		},
 		{
-			name: "scrape failure leaves want unchanged", scrape: true,
-			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link},
-			scrapeErr: errors.New("boom"),
+			name: "existing brand category and size untouched", details: page,
+			want: service.Want{Brand: "Adidas", Category: "Shoes", Size: &uk10},
 		},
 		{
-			name: "unknown page category is ignored", scrape: true,
-			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link},
-			details:   service.ProductDetails{Brand: "Nike", Category: "Hats"},
-			wantBrand: "Nike",
+			name: "no price still fills then errors", details: noPrice, listsSizes: true,
+			fill: &service.FillWantDetailsInput{Brand: "Nike", Category: "Shoes", Size: &uk9}, wantErr: service.ErrWantPriceUnavailable,
 		},
 		{
-			name: "existing size is kept", scrape: true,
-			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link, Category: "Shoes", Size: &service.Size{System: service.SizeUK, Value: "10"}},
-			details:   service.ProductDetails{Brand: "Nike"},
-			wantBrand: "Nike", wantCat: "Shoes", wantSize: &service.Size{System: service.SizeUK, Value: "10"},
+			name: "list sizes failure still saves price", details: page, listsSizes: true, listErr: errors.New("boom"),
+			fill: &service.FillWantDetailsInput{Brand: "Nike", Category: "Shoes"},
 		},
 		{
-			name: "list sizes failure still creates want", scrape: true, listsSizes: true,
-			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link},
-			details:   service.ProductDetails{Brand: "Nike", Category: "Shoes"},
-			listErr:   errors.New("boom"),
-			wantBrand: "Nike", wantCat: "Shoes",
-		},
-		{
-			name: "posted size without category is not given a scraped category", scrape: true,
-			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link, Size: &uk9},
-			details:   service.ProductDetails{Brand: "Nike", Category: "Shoes"},
-			wantErr:   service.ErrWantSizeNeedsCategory,
-			wantBrand: "Nike",
-		},
-		{
-			name: "style want is not scraped",
-			in:   service.CreateWantInput{Kind: service.WantStyle, Name: "Boots", URL: link},
+			name: "existing category gets usual size", details: page, listsSizes: true,
+			want: service.Want{Brand: "Nike", Category: "Shoes"},
+			fill: &service.FillWantDetailsInput{Category: "Shoes", Size: &uk9},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
+			key := service.WantLinkKey{WantID: uuid.Must(uuid.NewV7()), LinkID: uuid.Must(uuid.NewV7())}
+			link := service.WantLink{ID: key.LinkID, URL: "https://shop.example/runner"}
 			store := mocks.NewMockWishlistStore(t)
 			reader := handlermocks.NewMockProductScraper(t)
 			lister := mocks.NewMockMySizeLister(t)
-			if tt.scrape {
-				reader.EXPECT().Scrape(ctx, link).Return(tt.details, tt.scrapeErr).Once()
-			}
+			store.EXPECT().GetWantLink(ctx, key).Return(link, nil).Once()
+			reader.EXPECT().Scrape(ctx, link.URL).Return(tt.details, nil).Once()
+			store.EXPECT().GetWant(ctx, key.WantID).Return(tt.want, nil).Once()
 			if tt.listsSizes {
 				lister.EXPECT().ListMySizes(ctx).Return(mine, tt.listErr).Once()
 			}
-			svc := service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: reader, MySizes: lister, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
-			if tt.wantErr != nil {
-				_, err := svc.CreateWant(ctx, tt.in)
-				require.ErrorIs(t, err, tt.wantErr)
-				return
+			if tt.fill != nil {
+				fill := *tt.fill
+				fill.ID = key.WantID
+				store.EXPECT().FillWantDetails(ctx, fill).Return(nil).Once()
 			}
-			want := tt.in
-			want.Brand, want.Category, want.Size = tt.wantBrand, tt.wantCat, tt.wantSize
-			store.EXPECT().CreateWant(ctx, want).Return(service.Want{}, nil).Once()
-
-			_, err := svc.CreateWant(ctx, tt.in)
-			require.NoError(t, err)
+			if tt.details.Price != nil {
+				store.EXPECT().SetWantLinkPrice(ctx, service.SetWantLinkPriceInput{Key: key, URL: link.URL, Price: price}).Return(nil).Once()
+			}
+			svc := service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: reader, MySizes: lister, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+			require.ErrorIs(t, svc.CheckPrice(ctx, key), tt.wantErr)
 		})
 	}
 }

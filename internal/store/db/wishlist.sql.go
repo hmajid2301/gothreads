@@ -109,6 +109,59 @@ func (q *Queries) DeleteWant(ctx context.Context, id uuid.UUID) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const fillWantDetails = `-- name: FillWantDetails :execrows
+UPDATE wants SET
+  brand = COALESCE(NULLIF(brand, ''), $1::text),
+  category = COALESCE(category, $2::text),
+  size_system = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $2::text) = $2::text THEN $3::text ELSE size_system END,
+  size_value = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $2::text) = $2::text THEN $4::text ELSE size_value END
+WHERE id = $5 AND user_id = app_current_user_id()
+`
+
+type FillWantDetailsParams struct {
+	Brand      *string   `json:"brand"`
+	Category   *string   `json:"category"`
+	SizeSystem *string   `json:"size_system"`
+	SizeValue  *string   `json:"size_value"`
+	ID         uuid.UUID `json:"id"`
+}
+
+func (q *Queries) FillWantDetails(ctx context.Context, arg FillWantDetailsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, fillWantDetails,
+		arg.Brand,
+		arg.Category,
+		arg.SizeSystem,
+		arg.SizeValue,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getWant = `-- name: GetWant :one
+SELECT id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value FROM wants WHERE id = $1 AND user_id = app_current_user_id()
+`
+
+func (q *Queries) GetWant(ctx context.Context, id uuid.UUID) (Want, error) {
+	row := q.db.QueryRow(ctx, getWant, id)
+	var i Want
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Name,
+		&i.Notes,
+		&i.CreatedAt,
+		&i.Brand,
+		&i.Category,
+		&i.SizeSystem,
+		&i.SizeValue,
+	)
+	return i, err
+}
+
 const getWantLink = `-- name: GetWantLink :one
 SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at FROM want_links l JOIN wants w ON w.id = l.want_id
 WHERE l.id = $1 AND l.want_id = $2 AND w.user_id = app_current_user_id()

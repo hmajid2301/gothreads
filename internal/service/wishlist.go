@@ -73,7 +73,15 @@ type SetWantLinkPriceInput struct {
 	Price Money
 }
 
+type FillWantDetailsInput struct {
+	ID              uuid.UUID
+	Brand, Category string
+	Size            *Size
+}
+
 type WishlistStore interface {
+	GetWant(context.Context, uuid.UUID) (Want, error)
+	FillWantDetails(context.Context, FillWantDetailsInput) error
 	ListWants(context.Context) ([]Want, error)
 	CreateWant(context.Context, CreateWantInput) (Want, error)
 	UpdateWant(context.Context, UpdateWantInput) error
@@ -119,9 +127,6 @@ func (s *WishlistService) MySizes(ctx context.Context) ([]MySize, error) {
 }
 
 func (s *WishlistService) CreateWant(ctx context.Context, in CreateWantInput) (Want, error) {
-	if in.Kind == WantProduct && in.URL != "" {
-		s.prefillWant(ctx, &in)
-	}
 	brand, size, err := normalizeWantDetails(normalizeWantDetailsInput{Brand: in.Brand, Category: in.Category, Size: in.Size})
 	if err != nil {
 		return Want{}, err
@@ -169,32 +174,38 @@ func (s *WishlistService) CheckPrice(ctx context.Context, key WantLinkKey) error
 	if err != nil {
 		return fmt.Errorf("failed to read wishlist price: %w: %w", ErrWantPriceUnavailable, err)
 	}
+	s.fillWantDetails(ctx, key.WantID, details)
 	if details.Price == nil {
 		return ErrWantPriceUnavailable
 	}
 	return s.store.SetWantLinkPrice(ctx, SetWantLinkPriceInput{Key: key, URL: link.URL, Price: *details.Price})
 }
 
-func (s *WishlistService) prefillWant(ctx context.Context, in *CreateWantInput) {
-	if details, err := s.reader.Scrape(ctx, in.URL); err != nil {
-		s.logger.WarnContext(ctx, "failed to read product page for wishlist pre-fill", "url", in.URL, "error", err)
-	} else {
-		if strings.TrimSpace(in.Brand) == "" {
-			in.Brand = details.Brand
-		}
-		if in.Size == nil && in.Category == "" && slices.Contains(ItemCategories, details.Category) {
-			in.Category = details.Category
-		}
-	}
-	if in.Size != nil || in.Category == "" {
-		return
-	}
-	mine, err := s.mySizes.ListMySizes(ctx)
+func (s *WishlistService) fillWantDetails(ctx context.Context, id uuid.UUID, details ProductDetails) {
+	want, err := s.store.GetWant(ctx, id)
 	if err != nil {
-		s.logger.WarnContext(ctx, "failed to list my sizes for wishlist pre-fill", "error", err)
+		s.logger.WarnContext(ctx, "failed to load want for pre-fill", "error", err)
 		return
 	}
-	if size, ok := UsualSize(mine, UsualSizeQuery{Category: in.Category, Brand: strings.TrimSpace(in.Brand)}); ok {
-		in.Size = &size
+	fill := FillWantDetailsInput{ID: id}
+	if want.Brand == "" {
+		fill.Brand = strings.TrimSpace(details.Brand)
+	}
+	fill.Category = want.Category
+	if fill.Category == "" && want.Size == nil && slices.Contains(ItemCategories, details.Category) {
+		fill.Category = details.Category
+	}
+	if want.Size == nil && fill.Category != "" {
+		if mine, err := s.mySizes.ListMySizes(ctx); err != nil {
+			s.logger.WarnContext(ctx, "failed to list my sizes for wishlist pre-fill", "error", err)
+		} else if size, ok := UsualSize(mine, UsualSizeQuery{Category: fill.Category, Brand: firstNonEmpty(want.Brand, fill.Brand)}); ok {
+			fill.Size = &size
+		}
+	}
+	if fill.Brand == "" && fill.Size == nil && (want.Category != "" || fill.Category == "") {
+		return
+	}
+	if err := s.store.FillWantDetails(ctx, fill); err != nil {
+		s.logger.WarnContext(ctx, "failed to pre-fill want details", "error", err)
 	}
 }

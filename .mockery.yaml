@@ -25,6 +25,7 @@ packages:
       OutfitJobStore:
       WearStore:
       CalendarStore:
+      OccasionStore:
       ShareStore:
       SettingsStore:
       ExportStore:
@@ -53,6 +54,7 @@ packages:
       WearService:
       CalendarService:
       CalendarForecaster:
+      CalendarOccasions:
       LastWornLister:
       ShareService:
       ShareResolver:

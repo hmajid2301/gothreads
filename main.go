@@ -79,6 +79,7 @@ func mainLogic() error {
 	itemUploadStore := store.NewItemUploadStore(queries)
 	userStore := store.NewUserStore(queries)
 	wearStore := store.NewWearStore(pool)
+	occasionService := service.NewOccasionService(store.NewOccasionStore(pool))
 	shareStore := store.NewShareStore(queries)
 	settingsStore := store.NewSettingsStore(queries)
 
@@ -233,8 +234,9 @@ func mainLogic() error {
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:   logger,
 			Calendar: service.NewCalendarService(wearStore).WithPhotoStorage(s3Client),
-			Outfits:  outfitService,
-			Weather:  weatherService,
+			Outfits:   outfitService,
+			Weather:   weatherService,
+			Occasions: occasionService,
 		}),
 		Sharing: handlers.NewSharingHandler(logger, shareService),
 		Settings: handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{

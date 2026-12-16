@@ -100,17 +100,19 @@ func (q *Queries) ExportItems(ctx context.Context) ([]Item, error) {
 
 const exportOutfitDays = `-- name: ExportOutfitDays :many
 SELECT d.worn_on, d.outfit_id, d.status, d.photo_url,
-    coalesce((SELECT array_agg(di.item_id ORDER BY di.position, di.item_id) FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on), '{}')::uuid[] AS item_ids
+    coalesce((SELECT array_agg(di.item_id ORDER BY di.position, di.item_id) FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on), '{}')::uuid[] AS item_ids,
+    coalesce((SELECT array_agg(dox.occasion_id ORDER BY dox.occasion_id) FROM outfit_day_occasions dox WHERE dox.user_id = d.user_id AND dox.worn_on = d.worn_on), '{}')::uuid[] AS occasion_ids
 FROM outfit_days d
 ORDER BY d.worn_on
 `
 
 type ExportOutfitDaysRow struct {
-	WornOn   pgtype.Date `json:"worn_on"`
-	OutfitID uuid.UUID   `json:"outfit_id"`
-	Status   string      `json:"status"`
-	PhotoUrl *string     `json:"photo_url"`
-	ItemIds  []uuid.UUID `json:"item_ids"`
+	WornOn      pgtype.Date `json:"worn_on"`
+	OutfitID    uuid.UUID   `json:"outfit_id"`
+	Status      string      `json:"status"`
+	PhotoUrl    *string     `json:"photo_url"`
+	ItemIds     []uuid.UUID `json:"item_ids"`
+	OccasionIds []uuid.UUID `json:"occasion_ids"`
 }
 
 func (q *Queries) ExportOutfitDays(ctx context.Context) ([]ExportOutfitDaysRow, error) {
@@ -128,6 +130,7 @@ func (q *Queries) ExportOutfitDays(ctx context.Context) ([]ExportOutfitDaysRow, 
 			&i.Status,
 			&i.PhotoUrl,
 			&i.ItemIds,
+			&i.OccasionIds,
 		); err != nil {
 			return nil, err
 		}

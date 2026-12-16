@@ -129,6 +129,19 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 	if err != nil {
 		return nil, fmt.Errorf("failed to list outfit day items: %w", err)
 	}
+	occasionRows, err := s.queries.ListOutfitDayOccasions(ctx, db.ListOutfitDayOccasionsParams{
+		FromDay: pgtype.Date{Time: from, Valid: true},
+		ToDay:   pgtype.Date{Time: to, Valid: true},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit day occasions: %w", err)
+	}
+	occasionsByDay := make(map[string][]service.Occasion)
+	for _, r := range occasionRows {
+		key := r.WornOn.Time.Format(time.DateOnly)
+		occasionsByDay[key] = append(occasionsByDay[key], toOccasion(r.ID, r.Name, r.ArchivedAt))
+	}
+
 	itemsByDay := make(map[string][]service.Item)
 	for _, r := range itemRows {
 		key := r.WornOn.Time.Format(time.DateOnly)
@@ -146,6 +159,7 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 			Items:      itemsByDay[r.WornOn.Time.Format(time.DateOnly)],
 			Cover:      ptrToString(r.PhotoUrl),
 			Swapped:    r.Swapped,
+			Occasions:  occasionsByDay[r.WornOn.Time.Format(time.DateOnly)],
 		}
 	}
 	return days, nil
@@ -206,6 +220,30 @@ func (s *WearStore) ClearOutfitDay(ctx context.Context, day time.Time) error {
 	}})
 	if err != nil {
 		return fmt.Errorf("failed to clear outfit day: %w", err)
+	}
+	return nil
+}
+
+func (s *WearStore) SetOutfitDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) error {
+	if occasionIDs == nil {
+		occasionIDs = []uuid.UUID{}
+	}
+	date := pgtype.Date{Time: day, Valid: true}
+	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
+		exists, err := q.OutfitDayExists(ctx, date)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return service.ErrNotFound
+		}
+		if err := q.DeleteOutfitDayOccasions(ctx, date); err != nil {
+			return err
+		}
+		return q.InsertOutfitDayOccasions(ctx, db.InsertOutfitDayOccasionsParams{WornOn: date, OccasionIds: occasionIDs})
+	}})
+	if err != nil {
+		return fmt.Errorf("failed to set outfit day occasions: %w", err)
 	}
 	return nil
 }

@@ -22,7 +22,9 @@ FROM wear_history
 GROUP BY item_id;
 
 -- name: ListItemWearEvents :many
-SELECT wh.id, wh.user_id, wh.item_id, wh.worn_on, wh.source, wh.notes, wh.created_at, o.name AS outfit_name
+SELECT wh.id, wh.user_id, wh.item_id, wh.worn_on, wh.source, wh.notes, wh.created_at, o.name AS outfit_name,
+    coalesce((SELECT array_agg(oc.name ORDER BY lower(oc.name)) FROM outfit_day_occasions dox JOIN occasions oc ON oc.id = dox.occasion_id
+        WHERE d.worn_on IS NOT NULL AND dox.user_id = d.user_id AND dox.worn_on = d.worn_on), '{}')::text[] AS occasions
 FROM wear_history wh
 LEFT JOIN outfit_days d ON d.user_id = wh.user_id AND d.worn_on = wh.worn_on AND wh.source = 'calendar'
 LEFT JOIN outfits o ON o.id = d.outfit_id

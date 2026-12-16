@@ -246,6 +246,14 @@ type MySize struct {
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
+type Occasion struct {
+	ID         uuid.UUID          `json:"id"`
+	UserID     uuid.UUID          `json:"user_id"`
+	Name       string             `json:"name"`
+	ArchivedAt pgtype.Timestamptz `json:"archived_at"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
 type Outfit struct {
 	ID          uuid.UUID          `json:"id"`
 	UserID      uuid.UUID          `json:"user_id"`
@@ -273,6 +281,12 @@ type OutfitDayItem struct {
 	WornOn   pgtype.Date `json:"worn_on"`
 	ItemID   uuid.UUID   `json:"item_id"`
 	Position int32       `json:"position"`
+}
+
+type OutfitDayOccasion struct {
+	UserID     uuid.UUID   `json:"user_id"`
+	WornOn     pgtype.Date `json:"worn_on"`
+	OccasionID uuid.UUID   `json:"occasion_id"`
 }
 
 type OutfitItem struct {

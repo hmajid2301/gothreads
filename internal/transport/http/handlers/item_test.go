@@ -1,7 +1,6 @@
 package handlers_test
 
 import (
-	"time"
 	"bytes"
 	"fmt"
 	"image"
@@ -16,6 +15,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -384,9 +384,9 @@ func TestUpdateItem(t *testing.T) {
 			wantToast:  true,
 		},
 		{
-			name:   "invalid fit rejected by validator",
-			pathID: itemID.String(),
-			body:   `{"name":"Boot","category":"Shoes","size":{"system":"uk","value":"9","fit":"tiny"}}`,
+			name:       "invalid fit rejected by validator",
+			pathID:     itemID.String(),
+			body:       `{"name":"Boot","category":"Shoes","size":{"system":"uk","value":"9","fit":"tiny"}}`,
 			setupMock:  func(svc *mocks.MockItemService) {},
 			wantStatus: http.StatusBadRequest,
 			wantToast:  true,

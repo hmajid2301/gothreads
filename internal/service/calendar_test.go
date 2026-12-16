@@ -22,11 +22,11 @@ func TestUnitCalendarService_SetOutfitDay(t *testing.T) {
 	storeErr := errors.New("boom")
 
 	tests := []struct {
-		name      string
-		day       time.Time
-		status    service.OutfitDayStatus
-		storeErr  error
-		wantErr   error
+		name     string
+		day      time.Time
+		status   service.OutfitDayStatus
+		storeErr error
+		wantErr  error
 	}{
 		{name: "today is worn", day: today, status: service.OutfitDayWorn},
 		{name: "past day is worn", day: today.AddDate(0, 0, -3), status: service.OutfitDayWorn},

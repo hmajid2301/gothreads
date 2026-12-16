@@ -134,8 +134,8 @@ func TestUnitItemHandler_AccessoryTypeAndMaterialRendering(t *testing.T) {
 			wantInBody: []string{"Accessory</p>", "Material</p>", "90% Steel", ">Leather</li>"},
 		},
 		{
-			name: "detail page shows material parts",
-			item: service.Item{ID: itemID, Name: "Coat", Category: "Outerwear", Materials: []service.Material{{Name: "Cotton", Percent: intPtr(60), Part: "Outer"}, {Name: "Fleece", Part: "Lining"}}},
+			name:       "detail page shows material parts",
+			item:       service.Item{ID: itemID, Name: "Coat", Category: "Outerwear", Materials: []service.Material{{Name: "Cotton", Percent: intPtr(60), Part: "Outer"}, {Name: "Fleece", Part: "Lining"}}},
 			wantInBody: []string{"Outer: 60% Cotton", "Lining: Fleece"},
 		},
 		{

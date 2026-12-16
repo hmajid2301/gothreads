@@ -111,7 +111,7 @@ func (s *WishlistService) MySizes(ctx context.Context) ([]MySize, error) {
 }
 
 func (s *WishlistService) CreateWant(ctx context.Context, in CreateWantInput) (Want, error) {
-	brand, size, err := normalizeWantDetails(in.Brand, in.Category, in.Size)
+	brand, size, err := normalizeWantDetails(normalizeWantDetailsInput{Brand: in.Brand, Category: in.Category, Size: in.Size})
 	if err != nil {
 		return Want{}, err
 	}
@@ -120,7 +120,7 @@ func (s *WishlistService) CreateWant(ctx context.Context, in CreateWantInput) (W
 }
 
 func (s *WishlistService) UpdateWant(ctx context.Context, in UpdateWantInput) error {
-	brand, size, err := normalizeWantDetails(in.Brand, in.Category, in.Size)
+	brand, size, err := normalizeWantDetails(normalizeWantDetailsInput{Brand: in.Brand, Category: in.Category, Size: in.Size})
 	if err != nil {
 		return err
 	}
@@ -128,8 +128,14 @@ func (s *WishlistService) UpdateWant(ctx context.Context, in UpdateWantInput) er
 	return s.store.UpdateWant(ctx, in)
 }
 
-func normalizeWantDetails(brand, category string, size *Size) (string, *Size, error) {
-	brand = strings.TrimSpace(brand)
+type normalizeWantDetailsInput struct {
+	Brand    string
+	Category string
+	Size     *Size
+}
+
+func normalizeWantDetails(in normalizeWantDetailsInput) (string, *Size, error) {
+	brand, category, size := strings.TrimSpace(in.Brand), in.Category, in.Size
 	if size == nil {
 		return brand, nil, nil
 	}

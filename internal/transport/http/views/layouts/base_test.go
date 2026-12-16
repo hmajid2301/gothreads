@@ -93,7 +93,7 @@ func TestUnitBaseMobileNav(t *testing.T) {
 			want:  []string{`href="/sizes"`, `href="/settings"`, `href="/logout"`, `href="/sharing"`},
 		},
 		{
-			name: "toasts sit at the top on phones",
+			name:  "toasts sit at the top on phones",
 			match: []string{`id="toast-container" class="[^"]*\btop-16\b[^"]*\bmd:top-auto\b[^"]*\bmd:bottom-4\b`},
 		},
 		{
@@ -101,8 +101,8 @@ func TestUnitBaseMobileNav(t *testing.T) {
 			want: []string{`<span class="hidden lg:inline">go threads</span>`},
 		},
 		{
-			name:  "id sits on the wrapper so htmx settle never resets the drawer's x-show style",
-			match: []string{`<div id="mobile-nav" x-data="\{ navOpen: false \}"[^>]*class="md:hidden">`},
+			name:    "id sits on the wrapper so htmx settle never resets the drawer's x-show style",
+			match:   []string{`<div id="mobile-nav" x-data="\{ navOpen: false \}"[^>]*class="md:hidden">`},
 			missing: []string{`<body hx-boost="true" hx-ext="json-enc" x-data`},
 		},
 		{

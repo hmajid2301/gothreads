@@ -49,11 +49,16 @@ type wantDraft struct {
 	SizeValue  string `json:"size_value" validate:"max=20"`
 }
 
-func (d wantDraft) size() *service.Size {
+var errWantSizeIncomplete = errors.New("size value without system")
+
+func (d wantDraft) size() (*service.Size, error) {
 	if d.SizeSystem == "" {
-		return nil
+		if strings.TrimSpace(d.SizeValue) != "" {
+			return nil, errWantSizeIncomplete
+		}
+		return nil, nil
 	}
-	return &service.Size{System: service.SizeSystem(d.SizeSystem), Value: d.SizeValue}
+	return &service.Size{System: service.SizeSystem(d.SizeSystem), Value: d.SizeValue}, nil
 }
 
 type wantLinkDraft struct {
@@ -78,9 +83,14 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		wishlistFormError(w, r, http.StatusBadRequest, "Add a shop link for the saved product.")
 		return
 	}
+	size, err := draft.size()
+	if err != nil {
+		wishlistFormError(w, r, http.StatusBadRequest, "Pick a size system for that size.")
+		return
+	}
 	want, err := h.wishlist.CreateWant(r.Context(), service.CreateWantInput{
 		Kind: kind, Name: draft.Name, Notes: draft.Notes, URL: draft.URL,
-		Brand: draft.Brand, Category: draft.Category, Size: draft.size(),
+		Brand: draft.Brand, Category: draft.Category, Size: size,
 	})
 	if err != nil || r.Header.Get("HX-Request") != "true" {
 		h.finish(w, r, err)
@@ -94,8 +104,8 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("HX-Reswap", "afterbegin")
 	mine, err := h.wishlist.MySizes(r.Context())
 	if err != nil {
-		h.finish(w, r, err)
-		return
+		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
+		mine = nil
 	}
 	templ.Handler(pages.WishlistCard(want, "", mine)).ServeHTTP(w, r)
 }
@@ -110,9 +120,14 @@ func (h *WishlistHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	size, err := draft.size()
+	if err != nil {
+		wishlistFormError(w, r, http.StatusBadRequest, "Pick a size system for that size.")
+		return
+	}
 	err = h.wishlist.UpdateWant(r.Context(), service.UpdateWantInput{
 		ID: id, Name: draft.Name, Notes: draft.Notes, URL: draft.URL,
-		Brand: draft.Brand, Category: draft.Category, Size: draft.size(),
+		Brand: draft.Brand, Category: draft.Category, Size: size,
 	})
 	h.updated(w, r, id, err)
 }

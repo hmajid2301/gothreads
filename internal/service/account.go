@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	AccountPurgeStorageJobKind = "account.purge_storage"
-	AccountPurgeDelay          = 5 * time.Minute
+	AccountPurgeStorageJobKind  = "account.purge_storage"
+	AccountPurgeDelay           = 5 * time.Minute
 	AccountDeleteConfirmNoEmail = "DELETE"
 )
 

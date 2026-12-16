@@ -25,15 +25,14 @@ type WearEvent struct {
 	Notes     string
 	CreatedAt time.Time
 	WearCount int
-	Laundry Laundry
-	Price *Money
+	Laundry   Laundry
+	Price     *Money
 }
 
 type Laundry struct {
 	WearsSinceWash int
 	Threshold      int
 }
-
 
 type CreateWearEventInput struct {
 	ItemID uuid.UUID

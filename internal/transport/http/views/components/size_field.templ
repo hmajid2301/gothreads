@@ -8,6 +8,7 @@ import (
 )
 
 type SizeFieldInput struct {
+	IDPrefix string
 	Category string
 	Size     service.ItemSize
 
@@ -82,10 +83,10 @@ templ SizeField(in SizeFieldInput) {
 		<legend class="text-text mb-1.5 text-sm font-medium">Size</legend>
 		<div class="grid grid-cols-2 gap-3">
 			<div>
-				<label for="size_system" class="text-muted mb-1 block text-xs font-medium">System</label>
+				<label for={ in.IDPrefix + "size_system" } class="text-muted mb-1 block text-xs font-medium">System</label>
 				<select
 					name="size_system"
-					id="size_system"
+					id={ in.IDPrefix + "size_system" }
 					x-model="system"
 					@change="value = ''; if (!system) { fit = ''; fitNote = '' }"
 					class={ sizeInputClass }
@@ -97,9 +98,9 @@ templ SizeField(in SizeFieldInput) {
 				</select>
 			</div>
 			<div x-show="system" x-cloak>
-				<label for="size_value" class="text-muted mb-1 block text-xs font-medium">Value</label>
+				<label for={ in.IDPrefix + "size_value" } class="text-muted mb-1 block text-xs font-medium">Value</label>
 				<template x-if="options(system)">
-					<select name="size_value" id="size_value" x-model="value" class={ sizeInputClass }>
+					<select name="size_value" id={ in.IDPrefix + "size_value" } x-model="value" class={ sizeInputClass }>
 						<option value="">Pick a size</option>
 						<template x-for="o in options(system)" :key="o">
 							<option :value="o" :selected="o === value" x-text="o"></option>
@@ -110,7 +111,7 @@ templ SizeField(in SizeFieldInput) {
 					<input
 						type="text"
 						name="size_value"
-						id="size_value"
+						id={ in.IDPrefix + "size_value" }
 						x-model="value"
 						maxlength="20"
 						:inputmode="category === 'Shoes' && system !== 'other' ? 'decimal' : 'text'"
@@ -180,11 +181,11 @@ templ SizeField(in SizeFieldInput) {
 					}
 					<button type="button" x-show="fit" x-cloak @click="fit = ''" class="text-muted cursor-pointer text-xs underline">Clear</button>
 				</div>
-				<label for="size_fit_note" class="text-muted mt-2 mb-1 block text-xs font-medium">Fit note</label>
+				<label for={ in.IDPrefix + "size_fit_note" } class="text-muted mt-2 mb-1 block text-xs font-medium">Fit note</label>
 				<input
 					type="text"
 					name="size_fit_note"
-					id="size_fit_note"
+					id={ in.IDPrefix + "size_fit_note" }
 					maxlength="100"
 					x-model="fitNote"
 					placeholder="Tight across the shoulders"

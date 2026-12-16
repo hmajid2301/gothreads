@@ -21,7 +21,7 @@ func NewWorkerClient(pool *pgxpool.Pool, handler *JobHandler) (*river.Client[pgx
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema: "public",
 		Queues: map[string]river.QueueConfig{
-			"ai": {MaxWorkers: 10},
+			"ai":               {MaxWorkers: 10},
 			river.QueueDefault: {MaxWorkers: 2},
 		},
 		Workers: workers,

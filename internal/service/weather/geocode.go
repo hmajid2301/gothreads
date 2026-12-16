@@ -26,9 +26,9 @@ type Client struct {
 
 type NewClientInput struct {
 	GeocodingURL string
-	ForecastURL string
-	CacheTTL time.Duration
-	Now func() time.Time
+	ForecastURL  string
+	CacheTTL     time.Duration
+	Now          func() time.Time
 }
 
 func NewClient(input NewClientInput) *Client {

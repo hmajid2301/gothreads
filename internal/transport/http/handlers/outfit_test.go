@@ -858,12 +858,12 @@ func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
 	ids := []uuid.UUID{coatID, teeID}
 
 	tests := []struct {
-		name        string
-		form        url.Values
-		setupMock   func(*mocks.MockOutfitService)
-		wantStatus  int
-		want        []string
-		missing     []string
+		name       string
+		form       url.Values
+		setupMock  func(*mocks.MockOutfitService)
+		wantStatus int
+		want       []string
+		missing    []string
 	}{
 		{
 			name: "ai fills name and empty description",

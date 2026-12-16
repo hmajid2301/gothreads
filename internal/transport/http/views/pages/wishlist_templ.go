@@ -221,7 +221,7 @@ func wishlistContent(view WishlistView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = wantFields(service.Want{}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = wantFields(service.Want{}, "want-new-").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -814,7 +814,7 @@ func WishlistCard(want service.Want, notice string, mine []service.MySize) templ
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = wantFields(want).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = wantFields(want, fmt.Sprintf("want-%s-", want.ID)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -928,7 +928,7 @@ func WishlistCard(want service.Want, notice string, mine []service.MySize) templ
 	})
 }
 
-func wantFields(want service.Want) templ.Component {
+func wantFields(want service.Want, idPrefix string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -1194,7 +1194,7 @@ func wantFields(want service.Want) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = components.SizeField(components.SizeFieldInput{Category: want.Category, Size: wantItemSize(want), HideExtras: true, HideFit: true}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.SizeField(components.SizeFieldInput{IDPrefix: idPrefix, Category: want.Category, Size: wantItemSize(want), HideExtras: true, HideFit: true}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

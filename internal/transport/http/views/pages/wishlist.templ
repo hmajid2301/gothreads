@@ -51,7 +51,7 @@ templ wishlistContent(view WishlistView) {
 							<option value="product">Exact product</option>
 						</select>
 					</label>
-					@wantFields(service.Want{})
+					@wantFields(service.Want{}, "want-new-")
 					<button type="submit" class={ wishlistPrimary }>Save to Wishlist</button>
 				</form>
 			</details>
@@ -135,7 +135,7 @@ templ WishlistCard(want service.Want, notice string, mine []service.MySize) {
 				<details class="min-w-0">
 					<summary class={ wishlistAction }>Edit</summary>
 					<form method="post" action={ wantURL(want, "edit") } hx-post={ wantURL(want, "edit") } class="mt-2 grid gap-2">
-						@wantFields(want)
+						@wantFields(want, fmt.Sprintf("want-%s-", want.ID))
 						<button type="submit" class={ wishlistPrimary }>Save changes</button>
 					</form>
 				</details>
@@ -147,7 +147,7 @@ templ WishlistCard(want service.Want, notice string, mine []service.MySize) {
 	</article>
 }
 
-templ wantFields(want service.Want) {
+templ wantFields(want service.Want, idPrefix string) {
 	<label class="grid gap-1 text-sm font-semibold">
 		Name
 		<input name="name" value={ want.Name } placeholder="e.g. Olive chore jacket" maxlength="120" required class={ wishlistField }/>
@@ -169,7 +169,7 @@ templ wantFields(want service.Want) {
 			}
 		</select>
 	</label>
-	@components.SizeField(components.SizeFieldInput{Category: want.Category, Size: wantItemSize(want), HideExtras: true, HideFit: true})
+	@components.SizeField(components.SizeFieldInput{IDPrefix: idPrefix, Category: want.Category, Size: wantItemSize(want), HideExtras: true, HideFit: true})
 	if want.ID.IsNil() || want.Kind == service.WantProduct {
 		<label class="grid gap-1 text-sm font-semibold">
 			Shop link

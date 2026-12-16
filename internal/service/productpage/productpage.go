@@ -29,7 +29,7 @@ type Client struct {
 }
 
 type NewClientInput struct {
-	Timeout time.Duration
+	Timeout      time.Duration
 	AllowPrivate bool
 }
 

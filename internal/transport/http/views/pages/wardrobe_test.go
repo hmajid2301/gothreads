@@ -7,54 +7,81 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/pages"
 )
 
-func TestUnitWardrobeInsights(t *testing.T) {
+func TestUnitWardrobeShelves(t *testing.T) {
 	t.Parallel()
 
-	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blue Tee", Category: "Tops", ImageURL: "/images/tee.png", WearCount: 4}
-	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Old Jeans", Category: "Bottoms"}
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blue Tee", Category: "Tops", ImageURL: "/images/tee.png"}
+	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Leather Boots", Category: "Shoes"}
+	html := render(t, pages.Wardrobe(pages.WardrobeView{Items: []service.Item{tee, boots}}))
 
 	tests := []struct {
-		name  string
-		stats service.WardrobeStats
-		want  []string
+		category     string
+		count        int
+		items        []string
+		missingItems []string
 	}{
-		{
-			name:  "most worn row has an image thumbnail",
-			stats: service.WardrobeStats{TotalItems: 2, MostWorn: []service.Item{tee}},
-			want: []string{
-				fmt.Sprintf(`href="/items/%s"`, tee.ID), `<img src="/images/tee.png?w=480" alt=""`, "h-6 w-6", "Blue Tee",
-			},
-		},
-		{
-			name:  "least worn row without an image shows the category emoji",
-			stats: service.WardrobeStats{TotalItems: 2, LeastWorn: []service.Item{jeans}},
-			want:  []string{fmt.Sprintf(`href="/items/%s"`, jeans.ID), "h-6 w-6", "👖", "Old Jeans"},
-		},
+		{category: "Tops", count: 1, items: []string{"Blue Tee"}, missingItems: []string{"Leather Boots"}},
+		{category: "Bottoms", count: 0, missingItems: []string{"Blue Tee", "Leather Boots"}},
+		{category: "Shoes", count: 1, items: []string{"Leather Boots"}, missingItems: []string{"Blue Tee"}},
+		{category: "Outerwear", count: 0, missingItems: []string{"Blue Tee", "Leather Boots"}},
+		{category: "Accessories", count: 0, missingItems: []string{"Blue Tee", "Leather Boots"}},
+		{category: "Dresses", count: 0, missingItems: []string{"Blue Tee", "Leather Boots"}},
+	}
+	require.Len(t, tests, len(service.ItemCategories))
+
+	for _, tt := range tests {
+		t.Run(tt.category, func(t *testing.T) {
+			t.Parallel()
+
+			shelf := shelfHTML(t, html, tt.category)
+			assert.Contains(t, shelf, fmt.Sprintf(">%d</span>", tt.count))
+			assert.Contains(t, shelf, fmt.Sprintf(`href="/wardrobe?category=%s"`, tt.category))
+			assert.Contains(t, shelf, "See all")
+			assert.Contains(t, shelf, fmt.Sprintf("+ Add %s", tt.category))
+			assert.Contains(t, shelf, `href="/items/new"`)
+			for _, item := range tt.items {
+				assert.Contains(t, shelf, item)
+			}
+			for _, item := range tt.missingItems {
+				assert.NotContains(t, shelf, item)
+			}
+		})
+	}
+}
+
+func TestUnitWardrobeToggle(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		filter   service.ItemFilter
+		wantView string
+	}{
+		{name: "unfiltered defaults to by type", filter: service.ItemFilter{}, wantView: "type"},
+		{name: "search filter starts on the grid", filter: service.ItemFilter{Query: "tee"}, wantView: "grid"},
+		{name: "category filter starts on the grid", filter: service.ItemFilter{Category: "Tops"}, wantView: "grid"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.WardrobeStats(tt.stats))
-			common := []string{
-				`id="wardrobe-stats"`,
-				`<button type="button"`,
-				`aria-controls="wardrobe-insights"`,
-				`:aria-expanded="open"`,
-				"Insights",
-				`x-data="{ open: localStorage.getItem('wardrobeInsightsOpen') === null ? matchMedia('(min-width: 48rem)').matches : localStorage.getItem('wardrobeInsightsOpen') === '1' }"`,
-				`@click="open = !open; localStorage.setItem('wardrobeInsightsOpen', open ? '1' : '0')"`,
-				`id="wardrobe-insights" x-show="open" x-cloak`,
-				`id="wardrobe-analysis"`,
-				"Most worn",
-			}
-			for _, s := range append(common, tt.want...) {
+			html := render(t, pages.Wardrobe(pages.WardrobeView{Filter: tt.filter}))
+			for _, s := range []string{
+				`x-show="view === 'type'"`,
+				`x-show="view === 'grid'"`,
+				`@click="view = 'type'"`,
+				`@click="view = 'grid'"`,
+				fmt.Sprintf("view: &#39;%s&#39;", tt.wantView),
+				`href="/wardrobe/analysis"`,
+				`@input="view = 'grid'"`,
+			} {
 				assert.Contains(t, html, s)
 			}
 		})
@@ -151,4 +178,14 @@ func TestUnitWardrobeFilterSheet(t *testing.T) {
 	}
 	assert.Equal(t, 1, strings.Count(html, `name="brand"`))
 	assert.Regexp(t, `<button[^>]*aria-label="Open filters"[^>]*class="[^"]*\bmd:hidden\b`, html)
+}
+
+func shelfHTML(t *testing.T, html, category string) string {
+	t.Helper()
+
+	_, rest, ok := strings.Cut(html, fmt.Sprintf(`data-shelf="%s"`, category))
+	require.True(t, ok, "missing shelf for %s", category)
+	shelf, _, ok := strings.Cut(rest, "</section>")
+	require.True(t, ok, "unterminated shelf for %s", category)
+	return shelf
 }

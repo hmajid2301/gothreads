@@ -36,34 +36,12 @@ func TestUnitSummarizeWardrobe(t *testing.T) {
 					{Total: service.Money{Minor: 15000, Currency: "EUR"}, Wears: 0},
 					{Total: service.Money{Minor: 8000, Currency: "GBP"}, Wears: 14},
 				},
-				MostWorn:  []service.Item{tee, jeans, scarf},
-				LeastWorn: []service.Item{boots, scarf, jeans, tee},
 				Categories: []service.CategoryCount{
 					{Category: "Bottoms", Items: 1, Wears: 4},
 					{Category: "Other", Items: 1, Wears: 1},
 					{Category: "Shoes", Items: 1, Wears: 0},
 					{Category: "Tops", Items: 1, Wears: 10},
 				},
-			},
-		},
-		{
-			name: "ranked lists cap at five and tie-break by name",
-			items: []service.Item{
-				item("F", "Tops", 1, nil), item("E", "Tops", 1, nil), item("D", "Tops", 1, nil),
-				item("C", "Tops", 1, nil), item("B", "Tops", 1, nil), item("A", "Tops", 1, nil),
-			},
-			want: service.WardrobeStats{
-				TotalItems: 6,
-				TotalWears: 6,
-				MostWorn: []service.Item{
-					item("A", "Tops", 1, nil), item("B", "Tops", 1, nil), item("C", "Tops", 1, nil),
-					item("D", "Tops", 1, nil), item("E", "Tops", 1, nil),
-				},
-				LeastWorn: []service.Item{
-					item("A", "Tops", 1, nil), item("B", "Tops", 1, nil), item("C", "Tops", 1, nil),
-					item("D", "Tops", 1, nil), item("E", "Tops", 1, nil),
-				},
-				Categories: []service.CategoryCount{{Category: "Tops", Items: 6, Wears: 6}},
 			},
 		},
 	}

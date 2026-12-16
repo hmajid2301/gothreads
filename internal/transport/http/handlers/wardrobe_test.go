@@ -340,10 +340,23 @@ func TestShowWardrobe(t *testing.T) {
 		handler.ShowWardrobe(w, req)
 
 		assert.Equal(t, http.StatusOK, w.Code)
-		assert.Contains(t, w.Body.String(), "Shirt")
+		body := w.Body.String()
+		for _, s := range []string{
+			"Shirt",
+			">Wardrobe</h1>",
+			`x-show="view === 'type'"`,
+			`x-show="view === 'grid'"`,
+			`view: &#39;type&#39;`,
+			`data-shelf="Tops"`,
+			`id="wardrobe-results"`,
+			`href="/wardrobe/analysis"`,
+		} {
+			assert.Contains(t, body, s)
+		}
+		assert.NotContains(t, body, `id="wardrobe-stats"`)
 	})
 
-	t.Run("shows wardrobe stats", func(t *testing.T) {
+	t.Run("shows shelves instead of stats", func(t *testing.T) {
 		t.Parallel()
 
 		tests := []struct {
@@ -353,26 +366,22 @@ func TestShowWardrobe(t *testing.T) {
 			missing []string
 		}{
 			{
-				name:    "empty wardrobe hides stats",
-				items:   []service.Item{},
-				missing: []string{`id="wardrobe-stats"`},
-			},
-			{
-				name:  "no prices or wears prompts",
-				items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Shirt"}},
+				name:  "empty wardrobe still shows every category shelf",
+				items: []service.Item{},
 				want: []string{
-					`id="wardrobe-stats"`, "Add prices to your items", "Needs prices and wears",
-					"Log a wear or use the calendar to see favourites.", "Other",
+					`data-shelf="Tops"`, `data-shelf="Dresses"`, `data-shelf="Accessories"`,
+					"+ Add Tops", "+ Add Dresses", "0 items", "Your wardrobe is empty",
 				},
+				missing: []string{`id="wardrobe-stats"`, "Most worn", "Least worn", "Add prices to your items", "Avg cost / wear"},
 			},
 			{
-				name: "totals per currency",
+				name: "items land on their category shelf",
 				items: []service.Item{
-					{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops", WearCount: 4, Price: &service.Money{Minor: 2000, Currency: "GBP"}},
-					{ID: uuid.Must(uuid.NewV7()), Name: "Boots", Category: "Shoes", Price: &service.Money{Minor: 9000, Currency: "EUR"}},
+					{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"},
+					{ID: uuid.Must(uuid.NewV7()), Name: "Boots", Category: "Shoes"},
 				},
-				want:    []string{"90.00", "20.00", "5.00", "EUR", "GBP", "4 wears", "Tops"},
-				missing: []string{"Add prices to your items"},
+				want:    []string{`data-shelf="Tops"`, "Tee", `data-shelf="Shoes"`, "Boots", "+ Add Accessories", "2 items"},
+				missing: []string{`id="wardrobe-stats"`, "Most worn", "Least worn"},
 			},
 		}
 
@@ -447,13 +456,14 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 	}{
 		{
 			name: "closet hides archived and links to them", url: "/wardrobe", archived: archived,
-			want:        []string{"Active Tee", "My closet", `href="/wardrobe?archived=1"`, "Show archived (1)", "60.00"},
+			want:        []string{"Active Tee", `>Wardrobe</h1>`, `href="/wardrobe?archived=1"`, "Show archived (1)"},
+			missing:     []string{`id="wardrobe-stats"`, "60.00"},
 			gridMissing: []string{"Old Coat"},
 		},
 		{
 			name: "archived view lists only archived", url: "/wardrobe?archived=1", archived: archived,
-			want:        []string{"Old Coat", "Archived", `href="/wardrobe"`, `aria-current="page"`, "60.00"},
-			missing:     []string{"My closet"},
+			want:        []string{"Old Coat", ">Archived</h1>", `href="/wardrobe"`, `aria-current="page"`},
+			missing:     []string{"My closet", `id="wardrobe-stats"`, "60.00"},
 			gridMissing: []string{"Active Tee", "Wear it today"},
 		},
 		{
@@ -519,7 +529,7 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			url:         "/wardrobe?q=+nike+&category=Tops&brand=Nike&color=Black&size=uk:9&material=Wool",
 			wantFilter:  service.ItemFilter{Query: "nike", Category: "Tops", Brand: "Nike", Color: "Black", Size: &service.Size{System: service.SizeUK, Value: "9"}, Material: "Wool"},
 			results:     match,
-			want:        []string{"Nike Tee", "1 item", `id="wardrobe-stats"`, "Jeans"},
+			want:        []string{"Nike Tee", "1 item", `view: &#39;grid&#39;`, `x-show="view === 'grid'"`, `id="wardrobe-results"`},
 			gridMissing: []string{"Jeans"},
 		},
 		{

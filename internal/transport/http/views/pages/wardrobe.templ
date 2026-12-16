@@ -12,11 +12,27 @@ import (
 type WardrobeView struct {
 	Items         []service.Item
 	Uploads       []service.ItemUpload
-	Stats         service.WardrobeStats
 	ShowArchived  bool
 	ArchivedCount int
 	Filter        service.ItemFilter
 	FilterValues  service.ItemFilterValues
+}
+
+func (v WardrobeView) defaultView() string {
+	if v.Filter.Active() {
+		return "grid"
+	}
+	return "type"
+}
+
+func (v WardrobeView) itemsIn(category string) []service.Item {
+	var out []service.Item
+	for _, item := range v.Items {
+		if item.Category == category {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 type activeFilter struct {
@@ -132,10 +148,10 @@ func (v WardrobeView) clearFiltersURL() string {
 }
 
 templ Wardrobe(view WardrobeView) {
-	{{ items, stats := view.Items, view.Stats }}
+	{{ items := view.Items }}
 	@layouts.Base("Wardrobe", "wardrobe") {
 		<div
-			x-data="{ showUpload: false, selectedFiles: [], activeIndex: 0 }"
+			x-data={ fmt.Sprintf("{ showUpload: false, selectedFiles: [], activeIndex: 0, view: '%s' }", view.defaultView()) }
 			x-init="if (new URLSearchParams(location.search).has('upload')) { showUpload = true; $nextTick(() => $refs.fileInput?.focus()) }"
 			@item-uploads-queued.window="showUpload = false; selectedFiles.forEach(f => URL.revokeObjectURL(f.url)); selectedFiles = []; activeIndex = 0; if ($refs.fileInput) { $refs.fileInput.value = '' }"
 		>
@@ -146,7 +162,7 @@ templ Wardrobe(view WardrobeView) {
 						if view.ShowArchived {
 							Archived
 						} else {
-							My closet
+							Wardrobe
 						}
 					</h1>
 					<span id="wardrobe-count" class="border-border bg-accent text-ink inline-flex -rotate-6 items-center rounded-full border-3 px-3 py-1 text-sm font-bold shadow-sm">
@@ -157,7 +173,26 @@ templ Wardrobe(view WardrobeView) {
 						}
 					</span>
 				</div>
-				<div class="flex items-center gap-3">
+				<div class="flex flex-wrap items-center gap-3">
+					<div class="border-border bg-card inline-flex gap-1 rounded-full border-2 p-1 shadow-sm" role="group" aria-label="Wardrobe view">
+						<button
+							type="button"
+							@click="view = 'type'"
+							:aria-pressed="view === 'type'"
+							:class="view === 'type' ? 'bg-primary text-ink shadow-sm' : 'text-text hover:bg-surface'"
+							class="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+						>By type</button>
+						<button
+							type="button"
+							@click="view = 'grid'"
+							:aria-pressed="view === 'grid'"
+							:class="view === 'grid' ? 'bg-primary text-ink shadow-sm' : 'text-text hover:bg-surface'"
+							class="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+						>Grid</button>
+					</div>
+					<a href="/wardrobe/analysis" class="rounded-btn bg-card text-text border-border shadow-btn hover:shadow-btn-hover inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+						Insights
+					</a>
 					<a href="/items/from-link" class="rounded-btn bg-card text-text border-border shadow-btn hover:shadow-btn-hover hidden cursor-pointer items-center gap-2 border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 md:inline-flex">
 						🔗 Add from link
 					</a>
@@ -166,50 +201,73 @@ templ Wardrobe(view WardrobeView) {
 					</button>
 				</div>
 			</header>
-			if stats.TotalItems > 0 {
-				@WardrobeStats(stats)
-			}
-			@wardrobeFilters(view)
-			<div id="wardrobe-results">
-				<div id="wardrobe-empty-state">
-					if len(items) == 0 && view.Filter.Active() {
-						@components.EmptyState(
-							components.GopherEmptyWardrobe,
-							"No matches",
-							"Nothing in your wardrobe matches these filters.",
-						) {
-							<a href={ templ.SafeURL(view.clearFiltersURL()) } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-								Clear filters
+			<section x-show="view === 'type'" class="space-y-8">
+				for _, category := range service.ItemCategories {
+					{{ shelf := view.itemsIn(category) }}
+					<section data-shelf={ category }>
+						<div class="mb-3 flex items-center justify-between gap-3">
+							<div class="flex items-center gap-2">
+								<h2 class="text-text text-xl font-bold">{ category }</h2>
+								<span class="border-border bg-secondary text-ink inline-flex items-center rounded-full border-2 px-2.5 py-0.5 text-xs font-bold shadow-sm">{ fmt.Sprintf("%d", len(shelf)) }</span>
+							</div>
+							<a href={ templ.SafeURL(fmt.Sprintf("/wardrobe?category=%s", url.QueryEscape(category))) } class="text-muted hover:text-text text-sm font-semibold underline">See all</a>
+						</div>
+						<div class="flex gap-3 overflow-x-auto pb-2">
+							for i, item := range shelf {
+								<div class="w-36 shrink-0 @3xl:w-44">
+									@components.ItemThumb(components.ThumbFromItem(item), i)
+								</div>
+							}
+							<a href="/items/new" class="rounded-card border-border bg-surface text-text hover:bg-card flex w-36 shrink-0 items-center justify-center border-2 border-dashed px-3 py-6 text-center text-sm font-semibold transition-all duration-150 @3xl:w-44">
+								{ fmt.Sprintf("+ Add %s", category) }
 							</a>
+						</div>
+					</section>
+				}
+			</section>
+			<section x-show="view === 'grid'" class="space-y-6">
+				@wardrobeFilters(view)
+				<div id="wardrobe-results">
+					<div id="wardrobe-empty-state">
+						if len(items) == 0 && view.Filter.Active() {
+							@components.EmptyState(
+								components.GopherEmptyWardrobe,
+								"No matches",
+								"Nothing in your wardrobe matches these filters.",
+							) {
+								<a href={ templ.SafeURL(view.clearFiltersURL()) } class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+									Clear filters
+								</a>
+							}
+						} else if len(items) == 0 && view.ShowArchived {
+							@components.EmptyState(
+								components.GopherEmptyWardrobe,
+								"Nothing archived",
+								"Archived items show up here. Archive an item from its page to hide it from your wardrobe.",
+							) {
+								<a href="/wardrobe" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
+									Back to closet
+								</a>
+							}
+						} else if len(items) == 0 {
+							@components.EmptyState(
+								components.GopherEmptyWardrobe,
+								"Your wardrobe is empty",
+								"Upload your first piece. Snap a photo or paste a product URL.",
+							) {
+								<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
+									📷 Upload First Item
+								</button>
+							}
 						}
-					} else if len(items) == 0 && view.ShowArchived {
-						@components.EmptyState(
-							components.GopherEmptyWardrobe,
-							"Nothing archived",
-							"Archived items show up here. Archive an item from its page to hide it from your wardrobe.",
-						) {
-							<a href="/wardrobe" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-								Back to closet
-							</a>
+					</div>
+					<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+						for i, item := range items {
+							@components.ItemThumb(components.ThumbFromItem(item), i)
 						}
-					} else if len(items) == 0 {
-						@components.EmptyState(
-							components.GopherEmptyWardrobe,
-							"Your wardrobe is empty",
-							"Upload your first piece. Snap a photo or paste a product URL.",
-						) {
-							<button @click="showUpload = true; $nextTick(() => $refs.fileInput?.focus())" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5">
-								📷 Upload First Item
-							</button>
-						}
-					}
+					</div>
 				</div>
-				<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-					for i, item := range items {
-						@components.ItemThumb(components.ThumbFromItem(item), i)
-					}
-				</div>
-			</div>
+			</section>
 			<div
 				x-show="showUpload"
 				x-cloak
@@ -359,6 +417,7 @@ templ wardrobeFilters(view WardrobeView) {
 					type="search"
 					name="q"
 					x-ref="q"
+					@input="view = 'grid'"
 					value={ view.Filter.Query }
 					placeholder="Search name, brand, colour, material…"
 					aria-label="Search wardrobe"

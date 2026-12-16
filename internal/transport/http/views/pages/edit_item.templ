@@ -121,6 +121,7 @@ templ EditItem(input EditItemInput) {
 										name="category"
 										id="category"
 										x-model="category"
+										@change="$dispatch('category-changed', $el.value)"
 										class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									>
 										if item.Category == "" {
@@ -155,8 +156,8 @@ templ EditItem(input EditItemInput) {
 									@MaterialsField(item.Materials)
 									@MaterialSuggestionList(materialSuggestions)
 								</div>
-								<div>
-									@components.InputField("size", "Size", item.Size.Label(), false)
+								<div class="col-span-2">
+									@components.SizeField(components.SizeFieldInput{Category: item.Category, Size: item.Size})
 								</div>
 								<div>
 									<label for="laundry_threshold" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Wears per wash</label>

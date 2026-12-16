@@ -350,6 +350,39 @@ func TestUpdateItem(t *testing.T) {
 			wantToast:  true,
 		},
 		{
+			name:   "valid shoe size",
+			pathID: itemID.String(),
+			body:   `{"name":"Boot","category":"Shoes","size":{"system":"uk","value":"9","fit":"small"}}`,
+			setupMock: func(svc *mocks.MockItemService) {
+				want := service.ItemSize{Main: &service.Size{System: service.SizeUK, Value: "9"}, Fit: service.FitSmall}
+				svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(in service.UpdateItemInput) bool {
+					return assert.ObjectsAreEqual(want, in.Size)
+				})).Return(service.Item{ID: itemID, Name: "Boot", Category: "Shoes"}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: "Boot",
+		},
+		{
+			name:   "stale size system after category change",
+			pathID: itemID.String(),
+			body:   `{"name":"Boot","category":"Tops","size":{"system":"uk","value":"9"}}`,
+			setupMock: func(svc *mocks.MockItemService) {
+				_, err := service.NormalizeSize("Tops", service.Size{System: service.SizeUK, Value: "9"})
+				svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.AnythingOfType("service.UpdateItemInput")).Return(service.Item{}, err)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: "Size system UK isn&#39;t used for Tops",
+			wantToast:  true,
+		},
+		{
+			name:   "invalid fit rejected by validator",
+			pathID: itemID.String(),
+			body:   `{"name":"Boot","category":"Shoes","size":{"system":"uk","value":"9","fit":"tiny"}}`,
+			setupMock:  func(svc *mocks.MockItemService) {},
+			wantStatus: http.StatusBadRequest,
+			wantToast:  true,
+		},
+		{
 			name:   "service error",
 			pathID: itemID.String(),
 			body:   `{"name":"Shirt","category":"Tops"}`,

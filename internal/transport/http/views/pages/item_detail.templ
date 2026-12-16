@@ -81,6 +81,12 @@ templ ItemDetail(item service.Item) {
 						<div class="border-border bg-highlight text-ink rounded-2xl border-3 p-4">
 							<p class="text-xs font-semibold tracking-wider uppercase">Size</p>
 							<p class="mt-1 text-lg font-bold">{ orDash(item.Size.Label()) }</p>
+							if item.Size.Fit != "" {
+								<p class="mt-1 text-sm font-semibold">{ item.Size.Fit.Label() }</p>
+							}
+							if item.Size.FitNote != "" {
+								<p class="mt-1 text-sm">{ item.Size.FitNote }</p>
+							}
 						</div>
 						@itemExtraFacts(item, true)
 					</div>

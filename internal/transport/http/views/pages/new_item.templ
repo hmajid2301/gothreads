@@ -183,6 +183,7 @@ templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 							<select
 								name="category"
 								id="category"
+								@change="$dispatch('category-changed', $el.value)"
 								class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 							>
 								for _, cat := range categories {
@@ -196,8 +197,8 @@ templ NewItemUploadedFull(item service.Item, analysis ai.AnalyzeResult) {
 						<div>
 							@components.InputFieldAI("color", "Color", item.Color, analysis.Color != "")
 						</div>
-						<div>
-							@components.InputField("size", "Size", item.Size.Label(), false)
+						<div class="col-span-2">
+							@components.SizeField(components.SizeFieldInput{Category: item.Category, Size: item.Size})
 						</div>
 					</div>
 					if len(analysis.Tags) > 0 {

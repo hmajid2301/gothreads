@@ -177,3 +177,39 @@ func TestUnitItemDetailActions(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitItemDetailSize(t *testing.T) {
+	t.Parallel()
+
+	sized := service.Item{
+		ID:       uuid.Must(uuid.NewV7()),
+		Name:     "Boot",
+		Category: "Shoes",
+		Size: service.ItemSize{
+			Main:    &service.Size{System: service.SizeUK, Value: "9"},
+			Fit:     service.FitSmall,
+			FitNote: "Tight at the toe",
+		},
+	}
+	bare := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Boot", Category: "Shoes"}
+
+	tests := []struct {
+		name string
+		item service.Item
+		want []string
+	}{
+		{name: "sized", item: sized, want: []string{"UK 9", "Runs small", "Tight at the toe"}},
+		{name: "no size", item: bare, want: []string{"—"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.ItemDetail(tt.item))
+			for _, want := range tt.want {
+				assert.Contains(t, html, want)
+			}
+		})
+	}
+}

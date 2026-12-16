@@ -27,6 +27,17 @@ var (
 	ErrFitNoteTooLong       = errors.New("fit note too long")
 )
 
+type SizeSystemError struct {
+	System   SizeSystem
+	Category string
+}
+
+func (e SizeSystemError) Error() string {
+	return fmt.Sprintf("%s: %s for %q", ErrSizeSystemNotAllowed, e.System, e.Category)
+}
+
+func (e SizeSystemError) Unwrap() error { return ErrSizeSystemNotAllowed }
+
 type SizeSystem string
 
 const (
@@ -213,7 +224,7 @@ func withCuts(numbers []string) []string {
 
 func NormalizeSize(category string, in Size) (Size, error) {
 	if in.System != SizeOther && !slices.Contains(CategorySizeSystems[category], in.System) {
-		return Size{}, fmt.Errorf("%w: %s for %q", ErrSizeSystemNotAllowed, in.System, category)
+		return Size{}, SizeSystemError{System: in.System, Category: category}
 	}
 	value := strings.TrimSpace(in.Value)
 

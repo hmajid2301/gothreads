@@ -1195,14 +1195,14 @@ func occasionChips(occasions []service.Occasion) templ.Component {
 				}
 			}
 			if len(occasions) > maxCellOccasions {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "<span class=\"border-border bg-card text-ink text-2xs rounded-full border-2 px-1.5 font-semibold\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "<span class=\"border-border bg-card text-text text-2xs rounded-full border-2 px-1.5 font-semibold\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var51 string
 				templ_7745c5c3_Var51, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("+%d", len(occasions)-maxCellOccasions))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 330, Col: 154}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/calendar.templ`, Line: 330, Col: 155}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var51))
 				if templ_7745c5c3_Err != nil {
@@ -2854,7 +2854,7 @@ func DayOccasionPicker(in DayOccasionPickerInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 224, "\" hx-ext=\"ignore:json-enc\" hx-target=\"#day-occasions\" hx-swap=\"outerHTML\" hx-trigger=\"change from:find .occasion-toggle, submit\" class=\"flex flex-col gap-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 224, "\" hx-ext=\"ignore:json-enc\" hx-target=\"#day-occasions\" hx-swap=\"outerHTML\" hx-trigger=\"change target:.occasion-toggle, submit\" class=\"flex flex-col gap-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

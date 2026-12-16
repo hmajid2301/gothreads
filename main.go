@@ -232,13 +232,13 @@ func mainLogic() error {
 			WithWeather(weatherService),
 		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
-			Logger:   logger,
-			Calendar: service.NewCalendarService(wearStore).WithPhotoStorage(s3Client),
+			Logger:    logger,
+			Calendar:  service.NewCalendarService(wearStore).WithPhotoStorage(s3Client),
 			Outfits:   outfitService,
 			Weather:   weatherService,
 			Occasions: occasionService,
 		}),
-		Sharing: handlers.NewSharingHandler(logger, shareService),
+		Sharing:  handlers.NewSharingHandler(logger, shareService),
 		Occasion: handlers.NewOccasionHandler(logger, occasionService, httptransport.NewRequestValidator()),
 		Settings: handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
 			Logger:   logger,
@@ -257,7 +257,7 @@ func mainLogic() error {
 		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
 		WardrobeAnalysis: handlers.NewWardrobeAnalysisHandler(handlers.NewWardrobeAnalysisHandlerInput{
-			Logger:  logger,
+			Logger:    logger,
 			Service:   analysisService,
 			Items:     itemService,
 			Occasions: occasionService,

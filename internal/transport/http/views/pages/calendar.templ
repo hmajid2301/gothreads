@@ -327,7 +327,7 @@ templ occasionChips(occasions []service.Occasion) {
 				}
 			}
 			if len(occasions) > maxCellOccasions {
-				<span class="border-border bg-card text-ink text-2xs rounded-full border-2 px-1.5 font-semibold">{ fmt.Sprintf("+%d", len(occasions)-maxCellOccasions) }</span>
+				<span class="border-border bg-card text-text text-2xs rounded-full border-2 px-1.5 font-semibold">{ fmt.Sprintf("+%d", len(occasions)-maxCellOccasions) }</span>
 			}
 		</span>
 	}
@@ -758,7 +758,7 @@ templ DayOccasionPicker(in DayOccasionPickerInput) {
 			hx-ext="ignore:json-enc"
 			hx-target="#day-occasions"
 			hx-swap="outerHTML"
-			hx-trigger="change from:find .occasion-toggle, submit"
+			hx-trigger="change target:.occasion-toggle, submit"
 			class="flex flex-col gap-3"
 		>
 			if len(in.Occasions) > 0 {

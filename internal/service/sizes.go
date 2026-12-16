@@ -198,7 +198,7 @@ func brandPrefix(brand string) string {
 	if brand == "" {
 		return ""
 	}
-	return brand + " "
+	return fmt.Sprintf("%s ", brand)
 }
 
 func fitSuffix(small, large int) string {

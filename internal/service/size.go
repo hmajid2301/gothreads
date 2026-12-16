@@ -113,7 +113,7 @@ func compareSizeValues(system SizeSystem, a, b string) int {
 			}
 		}
 	case SizeOther:
-		return strings.Compare(strings.ToLower(a), strings.ToLower(b))
+		return cmp.Or(strings.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))
 	default:
 		ra, rb := sizeRank(system, a), sizeRank(system, b)
 		if ra >= 0 && rb >= 0 && ra != rb {
@@ -278,7 +278,7 @@ func withCuts(numbers []string) []string {
 	out := make([]string, 0, len(numbers)*3)
 	for _, n := range numbers {
 		for _, cut := range []string{"S", "R", "L"} {
-			out = append(out, n+cut)
+			out = append(out, fmt.Sprintf("%s%s", n, cut))
 		}
 	}
 	return out
@@ -364,6 +364,7 @@ func NormalizeItemSize(category string, in ItemSize) (ItemSize, error) {
 		if len(in.Extra) > 0 {
 			return ItemSize{}, ErrExtraSizeWithoutMain
 		}
+		out.Fit, out.FitNote = "", ""
 		return out, nil
 	}
 	if len(in.Extra) > MaxExtraSizes {

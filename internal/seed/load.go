@@ -138,6 +138,7 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 			PriceMinor:       &priceMinor,
 			Currency:         &currency,
 			Materials:        []byte("[]"),
+			SizeExtra:        []byte("[]"),
 			LaundryThreshold: &threshold,
 			Seasons:          seasons,
 		})

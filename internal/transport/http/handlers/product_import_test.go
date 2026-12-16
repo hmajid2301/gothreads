@@ -44,7 +44,7 @@ func TestUnitProductImportBatch(t *testing.T) {
 				}).Return([]service.ItemUpload{upload}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="item-upload-queue-panel"`, `hx-swap-oob`, "Importing in the background", "www.mr-marvis.com", `id="link-imports-queued"`, "1 link queued."},
+			wantInBody: []string{`id="item-upload-queue-panel"`, `id="item-upload-queue-card"`, `hx-swap-oob`, "Importing in the background", "www.mr-marvis.com"},
 		},
 		{
 			name: "no links",

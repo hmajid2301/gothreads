@@ -16,8 +16,25 @@ templ ItemUploadQueuePanelOOB(uploads []service.ItemUpload) {
 }
 
 templ ItemUploadQueueCard(uploads []service.ItemUpload) {
-	{{ visible := dockUploads(uploads, time.Now()) }}
-	<section id="item-upload-queue-card" aria-label="Uploads" hx-get="/items/new/queue" hx-trigger="load, every 2s" hx-swap="outerHTML" class="border-border bg-card shadow-card rounded-card flex flex-col overflow-hidden border-3">
+	@uploadCard(dockUploads(uploads, time.Now()), false)
+}
+
+templ ItemUploadQueueCardOOB(uploads []service.ItemUpload) {
+	@uploadCard(dockUploads(uploads, time.Now()), true)
+}
+
+templ uploadCard(visible []service.ItemUpload, oob bool) {
+	<section
+		id="item-upload-queue-card"
+		aria-label="Uploads"
+		hx-get="/items/new/queue"
+		hx-trigger="load, every 2s"
+		hx-swap="outerHTML"
+		if oob {
+			hx-swap-oob="outerHTML"
+		}
+		class="border-border bg-card shadow-card rounded-card flex flex-col overflow-hidden border-3"
+	>
 		if len(visible) == 0 {
 			<div class="flex flex-col gap-1 px-4 py-5">
 				<p class="text-text text-sm font-semibold">Nothing added yet</p>

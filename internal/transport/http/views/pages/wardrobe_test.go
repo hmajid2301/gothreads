@@ -105,6 +105,29 @@ func TestUnitWardrobeToggle(t *testing.T) {
 	}
 }
 
+func TestUnitWardrobeAddLinksInsteadOfModal(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.Wardrobe(pages.WardrobeView{}))
+	for _, s := range []string{
+		`href="/items/new"`,
+		"+ Add Item",
+		"📷 Upload First Item",
+	} {
+		assert.Contains(t, html, s)
+	}
+	for _, s := range []string{
+		"showUpload",
+		`id="upload-form"`,
+		"AI Analyse",
+		"Quick Add",
+		"🔗 Add from link",
+		`href="/items/from-link"`,
+	} {
+		assert.NotContains(t, html, s)
+	}
+}
+
 func TestUnitWardrobeEmptyState(t *testing.T) {
 	t.Parallel()
 

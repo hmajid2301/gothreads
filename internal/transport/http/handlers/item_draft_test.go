@@ -83,7 +83,6 @@ func TestUnitShowWardrobe_DraftsFilter(t *testing.T) {
 	itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{draft}, nil)
 	itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 	itemSvc.EXPECT().SearchItems(mock.Anything, mock.MatchedBy(func(f service.ItemFilter) bool { return f.DraftsOnly })).Return([]service.Item{draft}, nil)
-	itemSvc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, nil)
 	itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 	req := authedRequest(t, http.MethodGet, "/wardrobe?filter=drafts", nil, userID)

@@ -14,7 +14,6 @@ import (
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
-	"gothreads/internal/transport/http/views/pages"
 )
 
 const maxPastedPageBytes = 2 << 20
@@ -62,7 +61,7 @@ func (h *ProductImportHandler) Batch(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = components.ItemUploadQueuePanelOOB(uploads).Render(ctx, w)
-	_ = pages.FromLinkQueued(len(uploads), true).Render(ctx, w)
+	_ = components.ItemUploadQueueCardOOB(uploads).Render(ctx, w)
 	_ = components.Toast("Importing in the background", components.ToastSuccess).Render(ctx, w)
 }
 

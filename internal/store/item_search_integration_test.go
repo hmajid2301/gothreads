@@ -157,5 +157,5 @@ func TestIntegrationListItemFilterValuesKeepsOtherSizeCase(t *testing.T) {
 
 	values, err := env.items.ListItemFilterValues(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, []service.Size{{System: service.SizeOther, Value: "xl"}, {System: service.SizeOther, Value: "XL"}}, values.Sizes)
+	assert.Equal(t, []service.Size{{System: service.SizeOther, Value: "XL"}, {System: service.SizeOther, Value: "xl"}}, values.Sizes)
 }

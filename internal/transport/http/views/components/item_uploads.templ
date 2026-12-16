@@ -15,6 +15,33 @@ templ ItemUploadQueuePanelOOB(uploads []service.ItemUpload) {
 	@uploadDock(dockUploads(uploads, time.Now()), true)
 }
 
+templ ItemUploadQueueCard(uploads []service.ItemUpload) {
+	{{ visible := dockUploads(uploads, time.Now()) }}
+	<section id="item-upload-queue-card" aria-label="Uploads" class="border-border bg-card shadow-card rounded-card flex flex-col overflow-hidden border-3">
+		if len(visible) == 0 {
+			<div class="flex flex-col gap-1 px-4 py-5">
+				<p class="text-text text-sm font-semibold">Nothing added yet</p>
+				<p class="text-muted text-xs">Photos and links you add will show up here.</p>
+			</div>
+		} else {
+			{{ summary := summariseUploads(visible) }}
+			<div class="border-border bg-surface flex items-center gap-2 border-b-2 px-4 py-3">
+				<p class="text-text min-w-0 flex-1 truncate text-sm font-semibold" aria-live="polite">
+					{ summary.Title() } · { summary.Headline() }
+				</p>
+			</div>
+			<div class="bg-surface h-1.5 w-full" role="progressbar" aria-valuemin="0" aria-valuemax={ fmt.Sprint(summary.Total) } aria-valuenow={ fmt.Sprint(summary.Done) } aria-label="Upload progress">
+				<div class={ "h-full transition-all", progressWidth(summary) , templ.KV("bg-secondary", summary.Active == 0), templ.KV("bg-primary", summary.Active > 0) }></div>
+			</div>
+			<ul class="divide-border-soft max-h-72 divide-y overflow-y-auto">
+				for _, upload := range visible {
+					@ItemUploadRow(upload)
+				}
+			</ul>
+		}
+	</section>
+}
+
 templ uploadDock(uploads []service.ItemUpload, oob bool) {
 	if len(uploads) == 0 {
 		<div

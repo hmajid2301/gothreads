@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -1414,4 +1415,57 @@ func dateString(t *time.Time) string {
 		return ""
 	}
 	return t.Format(time.DateOnly)
+}
+
+func TestUnitItemHandler_ListUploadQueue(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name       string
+		setupMock  func(*mocks.MockItemService)
+		wantStatus int
+		wantInBody string
+	}{
+		{
+			name: "renders the inline queue card",
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return([]service.ItemUpload{{
+					ID:             uuid.Must(uuid.NewV7()),
+					SourceFilename: "shirt.jpg",
+					Status:         service.ItemUploadStatusCompleted,
+					CreatedItem:    &service.ItemUploadCreatedItem{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt"},
+					UpdatedAt:      time.Now(),
+				}}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: `id="item-upload-queue-card"`,
+		},
+		{
+			name: "service error returns 500",
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().ListRecentItemUploads(mock.Anything, userID, int32(20)).Return(nil, errors.New("boom"))
+			},
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			tt.setupMock(svc)
+
+			req := authedRequest(t, http.MethodGet, "/items/new/queue", nil, userID)
+			w := httptest.NewRecorder()
+			handler.ListUploadQueue(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.wantInBody != "" {
+				assert.Contains(t, w.Body.String(), tt.wantInBody)
+			}
+		})
+	}
 }

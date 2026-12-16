@@ -27,19 +27,19 @@ func TestUnitTripPacking(t *testing.T) {
 	}{
 		{
 			name: "a pair counts once even when used on three days", pieces: []TripPiece{trainers, loafers},
-			want: Packing{Rows: []PackingRow{{Piece: loafers, Uses: 1}, {Piece: trainers, Uses: 3}}, CategoryCounts: map[string]int{"Shoes": 2}, ToPack: 1, Worn: 1, Shoes: 2, ShoesWorn: 1, ShoeCap: 2},
+			want: Packing{Rows: []PackingRow{{Piece: loafers, Uses: 1, Days: []time.Time{depart.AddDate(0, 0, 2)}}, {Piece: trainers, Uses: 3, Days: []time.Time{depart, depart.AddDate(0, 0, 1), depart.AddDate(0, 0, 2)}}}, CategoryCounts: map[string]int{"Shoes": 2}, ToPack: 1, Worn: 1, Shoes: 2, ShoesWorn: 1, ShoeCap: 2},
 		},
 		{
 			name: "an extra counts toward the shoe cap even with no uses", pieces: []TripPiece{trainers, sandals, loafers},
-			want: Packing{Rows: []PackingRow{{Piece: loafers, Uses: 1}, {Piece: sandals}, {Piece: trainers, Uses: 3}}, CategoryCounts: map[string]int{"Shoes": 3}, ToPack: 2, Worn: 1, Shoes: 3, ShoesWorn: 1, ShoeCap: 2, OverShoeCap: true},
+			want: Packing{Rows: []PackingRow{{Piece: loafers, Uses: 1, Days: []time.Time{depart.AddDate(0, 0, 2)}}, {Piece: sandals}, {Piece: trainers, Uses: 3, Days: []time.Time{depart, depart.AddDate(0, 0, 1), depart.AddDate(0, 0, 2)}}}, CategoryCounts: map[string]int{"Shoes": 3}, ToPack: 2, Worn: 1, Shoes: 3, ShoesWorn: 1, ShoeCap: 2, OverShoeCap: true},
 		},
 		{
 			name: "reclassification changes the shoe count and packed rows need no packing", pieces: []TripPiece{trainers, reclassified, loafers},
-			want: Packing{Rows: []PackingRow{{Piece: reclassified}, {Piece: loafers, Uses: 1}, {Piece: trainers, Uses: 3}}, CategoryCounts: map[string]int{"Accessories": 1, "Shoes": 2}, ToPack: 1, Packed: 1, Worn: 1, Shoes: 2, ShoesWorn: 1, ShoeCap: 2},
+			want: Packing{Rows: []PackingRow{{Piece: reclassified}, {Piece: loafers, Uses: 1, Days: []time.Time{depart.AddDate(0, 0, 2)}}, {Piece: trainers, Uses: 3, Days: []time.Time{depart, depart.AddDate(0, 0, 1), depart.AddDate(0, 0, 2)}}}, CategoryCounts: map[string]int{"Accessories": 1, "Shoes": 2}, ToPack: 1, Packed: 1, Worn: 1, Shoes: 2, ShoesWorn: 1, ShoeCap: 2},
 		},
 		{
 			name: "identical category and name sort by item ID", pieces: []TripPiece{tied, trainers, sandals, loafers},
-			want: Packing{Rows: []PackingRow{{Piece: loafers, Uses: 1}, {Piece: sandals}, {Piece: tied}, {Piece: trainers, Uses: 3}}, CategoryCounts: map[string]int{"Shoes": 4}, ToPack: 3, Worn: 1, Shoes: 4, ShoesWorn: 1, ShoeCap: 2, OverShoeCap: true},
+			want: Packing{Rows: []PackingRow{{Piece: loafers, Uses: 1, Days: []time.Time{depart.AddDate(0, 0, 2)}}, {Piece: sandals}, {Piece: tied}, {Piece: trainers, Uses: 3, Days: []time.Time{depart, depart.AddDate(0, 0, 1), depart.AddDate(0, 0, 2)}}}, CategoryCounts: map[string]int{"Shoes": 4}, ToPack: 3, Worn: 1, Shoes: 4, ShoesWorn: 1, ShoeCap: 2, OverShoeCap: true},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

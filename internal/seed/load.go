@@ -30,7 +30,11 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	if err := Validate(); err != nil {
 		return fmt.Errorf("failed to validate seed dataset: %w", err)
 	}
-	images, err := loadImages()
+	items, err := resolveItems()
+	if err != nil {
+		return err
+	}
+	images, err := loadImages(items)
 	if err != nil {
 		return fmt.Errorf("failed to load seed images: %w", err)
 	}
@@ -39,11 +43,15 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	if err := clearUserData(ctx, queries); err != nil {
 		return err
 	}
-	itemIDs, err := insertItems(ctx, insertItemsInput{Queries: queries, Photos: photos, UserID: userID, Images: images})
+	itemIDs, err := insertItems(ctx, insertItemsInput{Queries: queries, Photos: photos, UserID: userID, Images: images, Seeds: items})
 	if err != nil {
 		return err
 	}
-	outfitIDs, err := insertOutfits(ctx, insertOutfitsInput{Queries: queries, UserID: userID, ItemIDs: itemIDs})
+	outfits, err := resolveOutfits()
+	if err != nil {
+		return err
+	}
+	outfitIDs, err := insertOutfits(ctx, insertOutfitsInput{Queries: queries, UserID: userID, ItemIDs: itemIDs, Seeds: outfits})
 	if err != nil {
 		return err
 	}
@@ -83,9 +91,47 @@ func clearUserData(ctx context.Context, queries *db.Queries) error {
 	return nil
 }
 
-func loadImages() (map[string][]byte, error) {
-	images := make(map[string][]byte, len(Items))
+func resolveItems(keys ...string) ([]ItemSeed, error) {
+	if len(keys) == 0 {
+		return Items, nil
+	}
+	byKey := make(map[string]ItemSeed, len(Items))
 	for _, item := range Items {
+		byKey[item.Key] = item
+	}
+	resolved := make([]ItemSeed, 0, len(keys))
+	for _, key := range keys {
+		item, ok := byKey[key]
+		if !ok {
+			return nil, fmt.Errorf("failed to resolve item %q: unknown key", key)
+		}
+		resolved = append(resolved, item)
+	}
+	return resolved, nil
+}
+
+func resolveOutfits(keys ...string) ([]OutfitSeed, error) {
+	if len(keys) == 0 {
+		return Outfits, nil
+	}
+	byKey := make(map[string]OutfitSeed, len(Outfits))
+	for _, outfit := range Outfits {
+		byKey[outfit.Key] = outfit
+	}
+	resolved := make([]OutfitSeed, 0, len(keys))
+	for _, key := range keys {
+		outfit, ok := byKey[key]
+		if !ok {
+			return nil, fmt.Errorf("failed to resolve outfit %q: unknown key", key)
+		}
+		resolved = append(resolved, outfit)
+	}
+	return resolved, nil
+}
+
+func loadImages(items []ItemSeed) (map[string][]byte, error) {
+	images := make(map[string][]byte, len(items))
+	for _, item := range items {
 		data, err := readImage(item.Image)
 		if err != nil {
 			return nil, fmt.Errorf("failed to read photo for item %q: %w", item.Key, err)
@@ -103,11 +149,12 @@ type insertItemsInput struct {
 	Photos  PhotoStore
 	UserID  uuid.UUID
 	Images  map[string][]byte
+	Seeds   []ItemSeed
 }
 
 func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.UUID, error) {
-	itemIDs := make(map[string]uuid.UUID, len(Items))
-	for _, seedItem := range Items {
+	itemIDs := make(map[string]uuid.UUID, len(input.Seeds))
+	for _, seedItem := range input.Seeds {
 		data, ok := input.Images[seedItem.Key]
 		if !ok || len(data) == 0 {
 			return nil, fmt.Errorf("failed to read photo for item %q: missing image", seedItem.Key)
@@ -159,11 +206,12 @@ type insertOutfitsInput struct {
 	Queries *db.Queries
 	UserID  uuid.UUID
 	ItemIDs map[string]uuid.UUID
+	Seeds   []OutfitSeed
 }
 
 func insertOutfits(ctx context.Context, input insertOutfitsInput) (map[string]uuid.UUID, error) {
-	outfitIDs := make(map[string]uuid.UUID, len(Outfits))
-	for _, seedOutfit := range Outfits {
+	outfitIDs := make(map[string]uuid.UUID, len(input.Seeds))
+	for _, seedOutfit := range input.Seeds {
 		itemIDs := make([]uuid.UUID, 0, len(seedOutfit.ItemKeys))
 		for _, key := range seedOutfit.ItemKeys {
 			itemID, ok := input.ItemIDs[key]

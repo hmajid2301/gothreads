@@ -118,3 +118,35 @@ func TestUnitOccasionService_Archive(t *testing.T) {
 
 	require.ErrorIs(t, err, service.ErrOccasionNotFound)
 }
+
+func TestUnitTallyOccasions(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		events []service.WearEvent
+		want   []service.OccasionCount
+	}{
+		{name: "none", events: []service.WearEvent{{}}, want: []service.OccasionCount{}},
+		{
+			name: "most first then name",
+			events: []service.WearEvent{
+				{Occasions: []string{"work", "Date"}},
+				{Occasions: []string{"work"}},
+				{Occasions: []string{"Brunch"}},
+			},
+			want: []service.OccasionCount{
+				{Occasion: service.Occasion{Name: "work"}, Count: 2},
+				{Occasion: service.Occasion{Name: "Brunch"}, Count: 1},
+				{Occasion: service.Occasion{Name: "Date"}, Count: 1},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, service.TallyOccasions(tt.events))
+		})
+	}
+}

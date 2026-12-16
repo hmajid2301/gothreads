@@ -213,6 +213,7 @@ templ WearHistory(events []service.WearEvent) {
 			<p class="text-muted text-xs">Not worn yet</p>
 		} else {
 			<p class="text-muted text-xs">{ wearCaption(events) }</p>
+			@components.OccasionTally(service.TallyOccasions(events))
 		}
 	</section>
 }

@@ -136,6 +136,14 @@ func TestUnitOutfitDetailWear(t *testing.T) {
 			want:   []string{"Worn today", "· 4×"},
 		},
 		{name: "never worn", outfit: service.Outfit{}, want: []string{"Never worn"}},
+		{
+			name: "worn for occasions",
+			outfit: service.Outfit{WornCount: 7, LastWorn: today, Occasions: []service.OccasionCount{
+				{Occasion: service.Occasion{Name: "Work"}, Count: 5},
+				{Occasion: service.Occasion{Name: "Date"}, Count: 2},
+			}},
+			want: []string{"Worn for", "Work ×5", "Date ×2"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -145,6 +153,9 @@ func TestUnitOutfitDetailWear(t *testing.T) {
 			tt.outfit.ID = outfitID
 			tt.outfit.Name = "Walk"
 			html := render(t, pages.OutfitDetail(tt.outfit, today))
+			if len(tt.outfit.Occasions) == 0 {
+				assert.NotContains(t, html, "Worn for")
+			}
 			for _, s := range append(tt.want,
 				`id="outfit-worn"`,
 				`hx-trigger="calendar-day-changed from:body"`,

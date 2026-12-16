@@ -703,6 +703,74 @@ func (_c *MockOutfitQueries_ListDraftOutfits_Call) RunAndReturn(run func(context
 	return _c
 }
 
+// ListOutfitOccasionCounts provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) ListOutfitOccasionCounts(context1 context.Context, uUID uuid.UUID) ([]db.ListOutfitOccasionCountsRow, error) {
+	ret := _mock.Called(context1, uUID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListOutfitOccasionCounts")
+	}
+
+	var r0 []db.ListOutfitOccasionCountsRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]db.ListOutfitOccasionCountsRow, error)); ok {
+		return returnFunc(context1, uUID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []db.ListOutfitOccasionCountsRow); ok {
+		r0 = returnFunc(context1, uUID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.ListOutfitOccasionCountsRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(context1, uUID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_ListOutfitOccasionCounts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOutfitOccasionCounts'
+type MockOutfitQueries_ListOutfitOccasionCounts_Call struct {
+	*mock.Call
+}
+
+// ListOutfitOccasionCounts is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUID uuid.UUID
+func (_e *MockOutfitQueries_Expecter) ListOutfitOccasionCounts(context1 any, uUID any) *MockOutfitQueries_ListOutfitOccasionCounts_Call {
+	return &MockOutfitQueries_ListOutfitOccasionCounts_Call{Call: _e.mock.On("ListOutfitOccasionCounts", context1, uUID)}
+}
+
+func (_c *MockOutfitQueries_ListOutfitOccasionCounts_Call) Run(run func(context1 context.Context, uUID uuid.UUID)) *MockOutfitQueries_ListOutfitOccasionCounts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListOutfitOccasionCounts_Call) Return(listOutfitOccasionCountsRows []db.ListOutfitOccasionCountsRow, err error) *MockOutfitQueries_ListOutfitOccasionCounts_Call {
+	_c.Call.Return(listOutfitOccasionCountsRows, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListOutfitOccasionCounts_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID) ([]db.ListOutfitOccasionCountsRow, error)) *MockOutfitQueries_ListOutfitOccasionCounts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListOutfitPhotos provides a mock function for the type MockOutfitQueries
 func (_mock *MockOutfitQueries) ListOutfitPhotos(context1 context.Context, uUID uuid.UUID) ([]db.ListOutfitPhotosRow, error) {
 	ret := _mock.Called(context1, uUID)

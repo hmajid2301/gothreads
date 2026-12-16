@@ -143,6 +143,7 @@ type Outfit struct {
 	CreatedAt   time.Time
 	WornCount   int
 	LastWorn    time.Time
+	Occasions   []OccasionCount
 }
 
 type OutfitPhoto struct {
@@ -654,8 +655,18 @@ func (s *OutfitService) GetOutfit(ctx context.Context, outfitID uuid.UUID) (Outf
 	outfit.Items = items
 	outfit.Cover = cover
 	outfit.Photos = photos
+	occasionRows, err := s.queries.ListOutfitOccasionCounts(ctx, outfit.ID)
+	if err != nil {
+		return Outfit{}, fmt.Errorf("failed to list outfit occasion counts: %w", err)
+	}
 	outfit.WornCount = int(stats.WornCount)
 	outfit.LastWorn = stats.LastWorn.Time
+	for _, r := range occasionRows {
+		outfit.Occasions = append(outfit.Occasions, OccasionCount{
+			Occasion: Occasion{ID: r.ID, Name: r.Name, Archived: r.ArchivedAt.Valid},
+			Count:    int(r.WornCount),
+		})
+	}
 
 	return outfit, nil
 }

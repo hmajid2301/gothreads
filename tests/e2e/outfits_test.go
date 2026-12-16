@@ -336,7 +336,7 @@ func TestE2EOutfits_SavedOrderFollowsRows(t *testing.T) {
 	require.NoError(t, page.Locator("#builder-submit").Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 
-	list, err := page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Items in this Outfit"}).Locator("xpath=..").InnerText()
+	list, err := page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Items", Exact: playwright.Bool(true)}).Locator("xpath=..").InnerText()
 	require.NoError(t, err)
 	tee, jeans, shoes := strings.Index(list, teeName), strings.Index(list, jeansName), strings.Index(list, shoesName)
 	require.True(t, tee >= 0 && tee < jeans && jeans < shoes, "saved order should follow the rows (Tops, Bottoms, Shoes), got %q", list)

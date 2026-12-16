@@ -106,19 +106,21 @@ func TestUnitCalendarDrawer(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "month view renders the editor drawer",
+			name: "month view renders the editor drawer and side panel",
 			view: pages.CalendarView{Anchor: month, Today: today, Grid: pages.MonthGrid(month)},
 			want: []string{
 				`<div id="calendar-page" hx-history="false">`,
 				`id="day-editor"`, `role="dialog"`, `aria-modal="true"`, `aria-labelledby="day-editor-title"`,
 				`x-show="open"`, `@keydown.escape.window="open = false"`, "md:right-0", "rounded-t-card",
+				`id="calendar-panel"`,
 			},
 			missing: []string{"show:#day-editor:top"},
 		},
 		{
-			name: "week view stacks days on mobile",
-			view: pages.CalendarView{Anchor: today, Today: today, Week: true, Grid: pages.WeekGrid(today)},
-			want: []string{`id="calendar-grid"`, "md:grid-cols-7", `hidden md:block">Mon</div>`},
+			name:    "week view is a single-column agenda without the panel",
+			view:    pages.CalendarView{Anchor: today, Today: today, Week: true, Grid: pages.WeekGrid(today)},
+			want:    []string{`id="calendar-grid"`, "grid-cols-1"},
+			missing: []string{"md:grid-cols-7", `id="calendar-panel"`, `hidden md:block">Mon</div>`},
 		},
 	}
 
@@ -127,6 +129,61 @@ func TestUnitCalendarDrawer(t *testing.T) {
 			t.Parallel()
 
 			html := render(t, pages.Calendar(tt.view))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitCalendarPanel(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	outfitID := uuid.Must(uuid.NewV7())
+	todayOD := service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "Work", Status: service.OutfitDayWorn}
+	forecast := map[string]service.Weather{
+		"2026-12-16": {Code: 61, TempMin: 6.8, TempMax: 9.6, PrecipChance: 45},
+		"2026-12-18": {Code: 0, TempMax: 12},
+	}
+
+	tests := []struct {
+		name    string
+		in      pages.CalendarPanelInput
+		want    []string
+		missing []string
+	}{
+		{
+			name: "today card shows the outfit and weather",
+			in:   pages.CalendarPanelInput{Today: today, Days: []service.OutfitDay{todayOD}, Forecast: forecast},
+			want: []string{"Today", "Work", "Worn today", "Rain, 7–10°C, 45% chance of rain"},
+		},
+		{
+			name:    "empty coming days offer a plan button",
+			in:      pages.CalendarPanelInput{Today: today, Forecast: forecast},
+			want:    []string{"+ Plan", "Coming up", "Nothing planned yet."},
+			missing: []string{"Work"},
+		},
+		{
+			name: "fill button renders when outfits are available",
+			in:   pages.CalendarPanelInput{Today: today, Forecast: forecast, Fill: true},
+			want: []string{"✨ Fill empty days", `hx-post="/calendar/fill"`},
+		},
+		{
+			name:    "no fill button without not-worn outfits",
+			in:      pages.CalendarPanelInput{Today: today, Forecast: forecast},
+			missing: []string{"Fill empty days"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.CalendarPanel(tt.in))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
@@ -348,20 +405,16 @@ func TestUnitDayCell(t *testing.T) {
 			missing: []string{"bg-secondary"},
 		},
 		{
-			name: "week shows a centred flat lay and item names",
-			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
-			want: []string{"h-16 w-16", "<li class=\"truncate\">Oat Knit</li>", "<li class=\"truncate\">Desert Boots</li>"},
+			name:    "week shows a collage and the outfit name",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
+			want:    []string{"grid w-12 shrink-0 grid-cols-2 gap-0.5", "Cold Morning Walk"},
+			missing: []string{"h-16 w-16", "<li class=\"truncate\">Oat Knit</li>"},
 		},
 		{
-			name: "week is an agenda row on mobile",
-			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
-			want: []string{"flex-row", "md:flex-col", "md:min-h-40", "Cold Morning Walk"},
-			wantMatch: []string{
-				`class="[^"]*\bmd:hidden\b[^"]*">Tue</span>`,
-				`class="[^"]*\bgrid-cols-2\b[^"]*\bmd:hidden\b[^"]*"><img src="/images/knit.png\?w=480"`,
-				`class="[^"]*\bhidden\b[^"]*\bmd:block\b[^"]*">(?s:.*)h-16 w-16`,
-			},
-			missing: []string{"min-h-32"},
+			name:    "week is a horizontal agenda row",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
+			want:    []string{"flex-row", "Cold Morning Walk", "grid w-12 shrink-0 grid-cols-2 gap-0.5"},
+			missing: []string{"md:flex-col", "md:min-h-40", "min-h-32", "h-16 w-16"},
 		},
 		{
 			name:     "planned week day renders its forecast once",
@@ -375,9 +428,10 @@ func TestUnitDayCell(t *testing.T) {
 			want: []string{"Nothing logged"},
 		},
 		{
-			name: "empty future week day says nothing is planned",
-			in:   pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Week: true},
-			want: []string{"Nothing planned"},
+			name:    "empty future week day invites planning",
+			in:      pages.DayCellInput{Day: today.AddDate(0, 0, 2), Today: today, InMonth: true, Week: true},
+			want:    []string{"Plan"},
+			missing: []string{"Nothing planned"},
 		},
 		{
 			name:    "day photo replaces thumbnails and carries the name chip",

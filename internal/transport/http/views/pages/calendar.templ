@@ -12,11 +12,12 @@ import (
 )
 
 type CalendarView struct {
-	Anchor time.Time
-	Today  time.Time
-	Week   bool
-	Grid   []time.Time
-	Days   []service.OutfitDay
+	Anchor   time.Time
+	Today    time.Time
+	Week     bool
+	Grid     []time.Time
+	Days     []service.OutfitDay
+	PanelURL string
 }
 
 func (v CalendarView) weekLink(day time.Time) string {
@@ -75,18 +76,29 @@ templ Calendar(view CalendarView) {
 						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, 1, 0))) } aria-label="Next month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
 					</nav>
 				}
-				<div id="calendar-grid" class={ "grid gap-1.5 md:grid-cols-7 md:gap-2", templ.KV("grid-cols-7", !view.Week), templ.KV("grid-cols-1", view.Week) }>
-					for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
-						<div class={ "text-muted text-center text-xs font-semibold tracking-wider uppercase", templ.KV("hidden md:block", view.Week) }>{ wd }</div>
-					}
-					for _, d := range view.Grid {
-						{{ in := DayCellInput{Day: d, Today: view.Today, InMonth: view.inRange(d), Week: view.Week} }}
-						if od, ok := byDay[d.Format(time.DateOnly)]; ok {
-							{{ in.OutfitDay = &od }}
-							@DayCell(in)
-						} else {
-							@DayCell(in)
+				<div class="flex flex-col gap-6 lg:flex-row">
+					<div id="calendar-grid" class={ "grid flex-1 gap-1.5 md:gap-2", templ.KV("grid-cols-7", !view.Week), templ.KV("grid-cols-1", view.Week) }>
+						for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
+							<div class={ "text-muted text-center text-xs font-semibold tracking-wider uppercase", templ.KV("hidden", view.Week) }>{ wd }</div>
 						}
+						for _, d := range view.Grid {
+							{{ in := DayCellInput{Day: d, Today: view.Today, InMonth: view.inRange(d), Week: view.Week} }}
+							if od, ok := byDay[d.Format(time.DateOnly)]; ok {
+								{{ in.OutfitDay = &od }}
+								@DayCell(in)
+							} else {
+								@DayCell(in)
+							}
+						}
+					</div>
+					if !view.Week {
+						<aside
+							id="calendar-panel"
+							class="w-full lg:w-80"
+							hx-get={ view.PanelURL }
+							hx-trigger="load, calendar-day-changed from:body"
+							hx-swap="innerHTML"
+						></aside>
 					}
 				</div>
 			</div>
@@ -134,6 +146,109 @@ templ viewToggle(label, href string, active bool) {
 			templ.KV("text-text hover:bg-surface", !active),
 		}
 	>{ label }</a>
+}
+
+type CalendarPanelInput struct {
+	Today    time.Time
+	Days     []service.OutfitDay
+	Forecast map[string]service.Weather
+	Fill     bool
+}
+
+func panelWeek(today time.Time) []time.Time {
+	days := make([]time.Time, 7)
+	for i := range days {
+		days[i] = today.AddDate(0, 0, i)
+	}
+	return days
+}
+
+templ CalendarPanel(in CalendarPanelInput) {
+	{{ byDay := outfitsByDay(in.Days) }}
+	{{ week := panelWeek(in.Today) }}
+	<div class="flex flex-col gap-4">
+		<section aria-labelledby="calendar-today-title" class="border-border bg-surface rounded-2xl border-2 p-4">
+			<div class="mb-2 flex items-center justify-between gap-2">
+				<h3 id="calendar-today-title" class="text-text text-sm font-bold">Today</h3>
+				{{ w, hasW := in.Forecast[in.Today.Format(time.DateOnly)] }}
+				if hasW {
+					<span title={ w.Summary() } aria-label={ "Forecast: " + w.Summary() } class="text-text text-xs font-semibold">{ w.Badge() }</span>
+				}
+			</div>
+			{{ od, ok := byDay[in.Today.Format(time.DateOnly)] }}
+			if ok {
+				<p class="text-text text-sm font-semibold">{ od.OutfitName }</p>
+				<p class="text-muted text-xs">
+					if od.Status == service.OutfitDayPlanned {
+						Planned for today
+					} else {
+						Worn today
+					}
+				</p>
+			} else {
+				<p class="text-muted text-sm">Nothing planned yet.</p>
+			}
+			<button
+				type="button"
+				hx-get={ fmt.Sprintf("/calendar/days/%s/edit", in.Today.Format(time.DateOnly)) }
+				hx-target="#day-editor"
+				hx-swap="innerHTML"
+				class="border-border bg-card text-text hover:bg-surface mt-3 inline-flex cursor-pointer items-center rounded-full border-2 px-3 py-1.5 text-xs font-semibold shadow-sm transition-all duration-150 ease-out"
+			>Edit</button>
+		</section>
+		<section aria-labelledby="calendar-coming-title" class="border-border bg-card rounded-2xl border-2 p-4">
+			<h3 id="calendar-coming-title" class="text-text mb-3 text-sm font-bold">Coming up</h3>
+			<div class="grid grid-cols-7 gap-1 text-center">
+				for _, d := range week {
+					{{ dw, hasW := in.Forecast[d.Format(time.DateOnly)] }}
+					<div class="flex flex-col items-center gap-1">
+						<span class="text-muted text-2xs font-semibold uppercase">{ d.Format("Mon") }</span>
+						if hasW {
+							<span title={ dw.Summary() } class="text-text text-xs font-semibold">{ dw.Badge() }</span>
+						} else {
+							<span class="text-muted text-xs">–</span>
+						}
+					</div>
+				}
+			</div>
+			<ul class="mt-3 space-y-2">
+				for _, d := range week[1:] {
+					{{ dw, hasW := in.Forecast[d.Format(time.DateOnly)] }}
+					{{ od, hasOD := byDay[d.Format(time.DateOnly)] }}
+					<li class="flex items-center gap-2">
+						<span class="text-muted w-8 shrink-0 text-xs font-semibold uppercase">{ d.Format("Mon") }</span>
+						<span class="text-muted w-9 shrink-0 text-xs">{ d.Format("2 Jan") }</span>
+						if hasW {
+							<span title={ dw.Summary() } class="text-text shrink-0 text-xs font-semibold">{ dw.Badge() }</span>
+						} else {
+							<span class="text-muted shrink-0 text-xs">–</span>
+						}
+						if hasOD {
+							<span class="text-text min-w-0 flex-1 truncate text-xs font-semibold">{ od.OutfitName }</span>
+						} else if d.After(in.Today) {
+							<button
+								type="button"
+								hx-get={ fmt.Sprintf("/calendar/days/%s/edit", d.Format(time.DateOnly)) }
+								hx-target="#day-editor"
+								hx-swap="innerHTML"
+								class="text-primary hover:text-ink min-w-0 flex-1 cursor-pointer text-left text-xs font-semibold"
+							>+ Plan</button>
+						} else {
+							<span class="text-muted min-w-0 flex-1 text-xs">Nothing logged</span>
+						}
+					</li>
+				}
+			</ul>
+		</section>
+		if in.Fill {
+			<button
+				type="button"
+				hx-post="/calendar/fill"
+				hx-swap="none"
+				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
+			>✨ Fill empty days</button>
+		}
+	</div>
 }
 
 type DayCellInput struct {
@@ -242,38 +357,34 @@ templ dayCover(od *service.OutfitDay) {
 templ weekDayRow(day, today time.Time, od *service.OutfitDay, inMonth bool) {
 	{{ planned := od != nil && od.Status == service.OutfitDayPlanned }}
 	{{ worn := od != nil && !planned }}
-	<span class="flex w-10 shrink-0 flex-col items-center md:w-auto md:items-start">
-		<span class={ "text-xs font-semibold uppercase md:hidden", templ.KV("text-ink", worn), templ.KV("text-muted", !worn) }>{ day.Format("Mon") }</span>
+	<span class="flex w-12 shrink-0 flex-col items-center">
+		<span class={ "text-xs font-semibold uppercase", templ.KV("text-ink", worn), templ.KV("text-muted", !worn) }>{ day.Format("Mon") }</span>
 		<span class={ "font-bold", templ.KV("text-ink", worn), templ.KV("text-text", planned || (od == nil && inMonth && !day.After(today))), templ.KV("text-muted", od == nil && (!inMonth || day.After(today))) }>{ day.Format("2") }</span>
 	</span>
 	if od == nil {
-		<span class="text-muted text-sm md:hidden">
+		<span class="min-w-0 flex-1 text-sm">
 			if day.After(today) {
-				Nothing planned
+				<span class="text-primary font-semibold">Plan</span>
 			} else {
-				Nothing logged
+				<span class="text-muted">Nothing logged</span>
 			}
 		</span>
+		@ForecastBadge(day, nil, false)
 	} else {
 		{{ color := "text-text" }}
 		if worn {
 			{{ color = "text-ink" }}
 		}
-		<span class={ color, "line-clamp-2 min-w-0 flex-1 text-sm font-semibold md:hidden" }>{ od.OutfitName }</span>
+		<span class={ color, "line-clamp-2 min-w-0 flex-1 text-sm font-semibold" }>{ od.OutfitName }</span>
 		if od.Cover != "" {
-			<img src={ components.Thumb(od.Cover) } alt="" class="border-border bg-card aspect-square w-20 shrink-0 rounded-lg border-2 object-cover md:hidden dark:brightness-90"/>
+			<img src={ components.Thumb(od.Cover) } alt="" class="border-border bg-card aspect-square w-12 shrink-0 rounded-lg border-2 object-cover dark:brightness-90"/>
 		} else if len(od.Items) > 0 {
-			@components.ItemTiles(od.Items, "grid w-20 shrink-0 grid-cols-2 gap-1 md:hidden")
+			@components.ItemTiles(od.Items, "grid w-12 shrink-0 grid-cols-2 gap-0.5")
 		}
-		<span class="hidden w-full md:block">
-			@dayPreview(od, true, color)
-		</span>
 		@swappedChip(od)
 		if planned {
-			<span class="flex shrink-0 items-center gap-1 md:mt-auto md:w-full md:flex-wrap md:justify-between md:pt-1">
-				<span class="text-muted hidden text-xs italic md:inline">Planned</span>
-				@ForecastBadge(day, nil, false)
-			</span>
+			<span class="text-muted shrink-0 text-xs italic">Planned</span>
+			@ForecastBadge(day, nil, false)
 		}
 	}
 }
@@ -371,7 +482,7 @@ templ DayCell(in DayCellInput) {
 			@focusout="peek = false"
 			@keydown.escape="peek = false"
 		}
-		class={ "relative", templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("md:min-h-40", in.Week) }
+		class={ "relative", templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("min-h-16", in.Week) }
 	>
 		<button
 			type="button"
@@ -382,7 +493,7 @@ templ DayCell(in DayCellInput) {
 			class={
 				"flex h-full w-full cursor-pointer rounded-xl border-2 text-left text-xs transition-all duration-150 md:p-2",
 				templ.KV("flex-col items-start justify-start p-1.5", !in.Week),
-				templ.KV("flex-row items-center gap-3 p-2.5 md:flex-col md:items-start md:justify-start md:gap-0", in.Week),
+				templ.KV("flex-row items-center gap-3 p-2.5", in.Week),
 				templ.KV("border-border bg-secondary shadow-sm", od != nil && od.Status != service.OutfitDayPlanned),
 				templ.KV("border-border bg-surface border-dashed", od != nil && od.Status == service.OutfitDayPlanned),
 				templ.KV("border-border-soft bg-card hover:border-border", od == nil),

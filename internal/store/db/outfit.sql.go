@@ -385,6 +385,45 @@ func (q *Queries) ListOutfits(ctx context.Context, arg ListOutfitsParams) ([]Out
 	return items, nil
 }
 
+const listOutfitsForItem = `-- name: ListOutfitsForItem :many
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft
+FROM outfits o
+JOIN outfit_items oi ON oi.outfit_id = o.id
+WHERE oi.item_id = $1
+  AND NOT o.is_draft
+ORDER BY o.created_at DESC
+`
+
+func (q *Queries) ListOutfitsForItem(ctx context.Context, itemID uuid.UUID) ([]Outfit, error) {
+	rows, err := q.db.Query(ctx, listOutfitsForItem, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outfit
+	for rows.Next() {
+		var i Outfit
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Name,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Favourite,
+			&i.Seasons,
+			&i.IsDraft,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTagCounts = `-- name: ListTagCounts :many
 SELECT tag, COUNT(*)::int AS n FROM outfit_tags
 GROUP BY tag

@@ -28,6 +28,14 @@ WHERE NOT is_draft
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(seasons))
 ORDER BY created_at DESC;
 
+-- name: ListOutfitsForItem :many
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft
+FROM outfits o
+JOIN outfit_items oi ON oi.outfit_id = o.id
+WHERE oi.item_id = $1
+  AND NOT o.is_draft
+ORDER BY o.created_at DESC;
+
 -- name: SetOutfitFavourite :one
 UPDATE outfits SET favourite = sqlc.arg(favourite)::boolean, updated_at = now()
 WHERE id = sqlc.arg(id)::uuid

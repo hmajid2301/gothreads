@@ -84,7 +84,7 @@ func ItemUploadQueueCard(uploads []service.ItemUpload) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		visible := dockUploads(uploads, time.Now())
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"item-upload-queue-card\" aria-label=\"Uploads\" class=\"border-border bg-card shadow-card rounded-card flex flex-col overflow-hidden border-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"item-upload-queue-card\" aria-label=\"Uploads\" hx-get=\"/items/new/queue\" hx-trigger=\"load, every 2s\" hx-swap=\"outerHTML\" class=\"border-border bg-card shadow-card rounded-card flex flex-col overflow-hidden border-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

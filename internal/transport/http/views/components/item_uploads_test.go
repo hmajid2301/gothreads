@@ -2,6 +2,7 @@ package components_test
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -309,6 +310,16 @@ func TestUnitItemUploadQueueCard(t *testing.T) {
 				assert.NotContains(t, html, m)
 			}
 			assert.NotContains(t, html, "fixed")
+
+			sectionStart := strings.Index(html, "<section")
+			require.GreaterOrEqual(t, sectionStart, 0)
+			sectionEnd := strings.Index(html[sectionStart:], ">")
+			require.Greater(t, sectionEnd, 0)
+			rootTag := html[sectionStart : sectionStart+sectionEnd+1]
+			assert.Contains(t, rootTag, `id="item-upload-queue-card"`)
+			assert.Contains(t, rootTag, `hx-get="/items/new/queue"`)
+			assert.Contains(t, rootTag, `hx-trigger="load, every 2s"`)
+			assert.Contains(t, rootTag, `hx-swap="outerHTML"`)
 		})
 	}
 }

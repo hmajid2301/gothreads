@@ -49,7 +49,7 @@ templ Outfits(v OutfitsView) {
 						) {
 							@components.ButtonLink("Show all outfits", "/outfits")
 						}
-					} else if v.Tab == "fav" || v.Tab == "season" {
+					} else if v.Tab == "fav" {
 						@components.EmptyState(
 							components.GopherEmptyOutfits,
 							"No matching outfits",

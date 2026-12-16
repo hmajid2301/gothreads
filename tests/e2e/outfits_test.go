@@ -182,7 +182,7 @@ func TestE2EOutfits_EditOutfit(t *testing.T) {
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*", webappURL)))
 
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit outfit", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*/edit", webappURL)))
 	waitForAlpine(t, page)
 

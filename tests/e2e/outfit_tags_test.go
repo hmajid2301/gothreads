@@ -49,7 +49,7 @@ func TestE2EOutfits_TagFilter(t *testing.T) {
 	require.NoError(t, expect.Locator(dateNight).ToHaveAttribute("aria-current", "page"))
 
 	gotoAndWait(t, page, detailURL)
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit outfit", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*/edit", webappURL)))
 	waitForAlpine(t, page)
 	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Remove tag date night"})).ToBeVisible())

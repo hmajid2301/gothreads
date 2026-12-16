@@ -73,3 +73,67 @@ func TestUnitWishlistWantDetails(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitWishlistCreateWantPrefill(t *testing.T) {
+	uk9 := service.Size{System: service.SizeUK, Value: "9"}
+	const link = "https://shop.example/runner"
+	mine := []service.MySize{{Category: "Shoes", Brand: "Nike", Size: uk9}}
+	for _, tt := range []struct {
+		name       string
+		in         service.CreateWantInput
+		scrape     bool
+		details    service.ProductDetails
+		scrapeErr  error
+		wantBrand  string
+		wantCat    string
+		wantSize   *service.Size
+		listsSizes bool
+	}{
+		{
+			name: "product want filled from page and usual size", scrape: true, listsSizes: true,
+			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link},
+			details:   service.ProductDetails{Brand: "Nike", Category: "Shoes"},
+			wantBrand: "Nike", wantCat: "Shoes", wantSize: &uk9,
+		},
+		{
+			name: "scrape failure leaves want unchanged", scrape: true,
+			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link},
+			scrapeErr: errors.New("boom"),
+		},
+		{
+			name: "unknown page category is ignored", scrape: true,
+			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link},
+			details:   service.ProductDetails{Brand: "Nike", Category: "Hats"},
+			wantBrand: "Nike",
+		},
+		{
+			name: "existing size is kept", scrape: true,
+			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link, Category: "Shoes", Size: &service.Size{System: service.SizeUK, Value: "10"}},
+			details:   service.ProductDetails{Brand: "Nike"},
+			wantBrand: "Nike", wantCat: "Shoes", wantSize: &service.Size{System: service.SizeUK, Value: "10"},
+		},
+		{
+			name: "style want is not scraped",
+			in:   service.CreateWantInput{Kind: service.WantStyle, Name: "Boots", URL: link},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			store := mocks.NewMockWishlistStore(t)
+			reader := handlermocks.NewMockProductScraper(t)
+			lister := mocks.NewMockMySizeLister(t)
+			if tt.scrape {
+				reader.EXPECT().Scrape(ctx, link).Return(tt.details, tt.scrapeErr).Once()
+			}
+			if tt.listsSizes {
+				lister.EXPECT().ListMySizes(ctx).Return(mine, nil).Once()
+			}
+			want := tt.in
+			want.Brand, want.Category, want.Size = tt.wantBrand, tt.wantCat, tt.wantSize
+			store.EXPECT().CreateWant(ctx, want).Return(service.Want{}, nil).Once()
+
+			_, err := service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: reader, MySizes: lister}).CreateWant(ctx, tt.in)
+			require.NoError(t, err)
+		})
+	}
+}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -90,16 +92,22 @@ type WishlistService struct {
 	store   WishlistStore
 	reader  WishlistProductReader
 	mySizes MySizeLister
+	logger  *slog.Logger
 }
 
 type NewWishlistServiceInput struct {
 	Store   WishlistStore
 	Reader  WishlistProductReader
 	MySizes MySizeLister
+	Logger  *slog.Logger
 }
 
 func NewWishlistService(in NewWishlistServiceInput) *WishlistService {
-	return &WishlistService{store: in.Store, reader: in.Reader, mySizes: in.MySizes}
+	logger := in.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &WishlistService{store: in.Store, reader: in.Reader, mySizes: in.MySizes, logger: logger}
 }
 
 func (s *WishlistService) MySizes(ctx context.Context) ([]MySize, error) {
@@ -111,6 +119,9 @@ func (s *WishlistService) MySizes(ctx context.Context) ([]MySize, error) {
 }
 
 func (s *WishlistService) CreateWant(ctx context.Context, in CreateWantInput) (Want, error) {
+	if in.Kind == WantProduct && in.URL != "" {
+		s.prefillWant(ctx, &in)
+	}
 	brand, size, err := normalizeWantDetails(normalizeWantDetailsInput{Brand: in.Brand, Category: in.Category, Size: in.Size})
 	if err != nil {
 		return Want{}, err
@@ -162,4 +173,28 @@ func (s *WishlistService) CheckPrice(ctx context.Context, key WantLinkKey) error
 		return ErrWantPriceUnavailable
 	}
 	return s.store.SetWantLinkPrice(ctx, SetWantLinkPriceInput{Key: key, URL: link.URL, Price: *details.Price})
+}
+
+func (s *WishlistService) prefillWant(ctx context.Context, in *CreateWantInput) {
+	if details, err := s.reader.Scrape(ctx, in.URL); err != nil {
+		s.logger.WarnContext(ctx, "failed to read product page for wishlist pre-fill", "url", in.URL, "error", err)
+	} else {
+		if strings.TrimSpace(in.Brand) == "" {
+			in.Brand = details.Brand
+		}
+		if in.Category == "" && slices.Contains(ItemCategories, details.Category) {
+			in.Category = details.Category
+		}
+	}
+	if in.Size != nil || in.Category == "" {
+		return
+	}
+	mine, err := s.mySizes.ListMySizes(ctx)
+	if err != nil {
+		s.logger.WarnContext(ctx, "failed to list my sizes for wishlist pre-fill", "error", err)
+		return
+	}
+	if size, ok := UsualSize(mine, UsualSizeQuery{Category: in.Category, Brand: strings.TrimSpace(in.Brand)}); ok {
+		in.Size = &size
+	}
 }

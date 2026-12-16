@@ -308,6 +308,9 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 		WashingDetails: details.WashingDetails,
 		IsDraft:        true,
 	}
+	if size, ok := s.usualSize(ctx, completion.Item.Category, details.Brand); ok {
+		completion.Item.Size = ItemSize{Main: &size}
+	}
 	return s.completeImport(ctx, completion)
 }
 
@@ -399,4 +402,16 @@ func parseOptionalUUID(raw string) (*uuid.UUID, error) {
 		return nil, fmt.Errorf("failed to parse id %q: %w", raw, err)
 	}
 	return &id, nil
+}
+
+func (s *ProductImportService) usualSize(ctx context.Context, category, brand string) (Size, bool) {
+	if category == "" || s.mySizes == nil {
+		return Size{}, false
+	}
+	mine, err := s.mySizes.ListMySizes(ctx)
+	if err != nil {
+		s.logger.WarnContext(ctx, "failed to list my sizes for pre-fill", "error", err)
+		return Size{}, false
+	}
+	return UsualSize(mine, UsualSizeQuery{Category: category, Brand: brand})
 }

@@ -156,7 +156,7 @@ templ EditItem(input EditItemInput) {
 									@MaterialsField(item.Materials)
 									@MaterialSuggestionList(materialSuggestions)
 								</div>
-								<div class="col-span-2">
+								<div id="size-field" class="col-span-2">
 									@components.SizeField(components.SizeFieldInput{Category: item.Category, Size: item.Size})
 								</div>
 								<div>

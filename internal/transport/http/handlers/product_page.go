@@ -20,13 +20,24 @@ type ProductScraper interface {
 	Scrape(ctx context.Context, rawURL string) (service.ProductDetails, error)
 }
 
+type MySizes interface {
+	ListMySizes(ctx context.Context) ([]service.MySize, error)
+}
+
 type ProductPageHandler struct {
 	logger  *slog.Logger
 	scraper ProductScraper
+	mySizes MySizes
 }
 
-func NewProductPageHandler(logger *slog.Logger, scraper ProductScraper) *ProductPageHandler {
-	return &ProductPageHandler{logger: logger, scraper: scraper}
+type NewProductPageHandlerInput struct {
+	Logger  *slog.Logger
+	Scraper ProductScraper
+	MySizes MySizes
+}
+
+func NewProductPageHandler(in NewProductPageHandlerInput) *ProductPageHandler {
+	return &ProductPageHandler{logger: in.Logger, scraper: in.Scraper, mySizes: in.MySizes}
 }
 
 func (h *ProductPageHandler) FillFromLink(w http.ResponseWriter, r *http.Request) {
@@ -60,8 +71,14 @@ func (h *ProductPageHandler) FillFromLink(w http.ResponseWriter, r *http.Request
 	if strings.TrimSpace(r.PostFormValue("name")) == "" {
 		fill.Name = details.Title
 	}
-	if strings.TrimSpace(r.PostFormValue("brand")) == "" {
+	brand := strings.TrimSpace(r.PostFormValue("brand"))
+	if brand == "" {
 		fill.Brand = details.Brand
+		brand = details.Brand
+	}
+	if r.PostFormValue("size_system") == "" && r.PostFormValue("size_value") == "" {
+		fill.Category = r.PostFormValue("category")
+		fill.Size = h.usualSize(ctx, fill.Category, brand)
 	}
 	if strings.TrimSpace(r.PostFormValue("price")) == "" && details.Price != nil && pages.SupportedCurrency(details.Price.Currency) {
 		fill.Price = details.Price
@@ -77,6 +94,22 @@ func (h *ProductPageHandler) FillFromLink(w http.ResponseWriter, r *http.Request
 		pages.ProductFillFields(fill),
 		components.Toast(fmt.Sprintf("Filled %s from the link. Check, then Update.", joinFields(filled)), components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+func (h *ProductPageHandler) usualSize(ctx context.Context, category, brand string) *service.Size {
+	if category == "" {
+		return nil
+	}
+	mine, err := h.mySizes.ListMySizes(ctx)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to list my sizes for pre-fill", slog.Any("error", err))
+		return nil
+	}
+	size, ok := service.UsualSize(mine, service.UsualSizeQuery{Category: category, Brand: brand})
+	if !ok {
+		return nil
+	}
+	return &size
 }
 
 func joinFields(fields []string) string {

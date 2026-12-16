@@ -62,6 +62,7 @@ packages:
       SessionEnder:
       WeatherReporter:
       ProductScraper:
+      MySizes:
       ProductImportService:
       WardrobeAnalysisService:
       ImageStore:

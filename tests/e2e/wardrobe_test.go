@@ -26,61 +26,10 @@ func TestE2EWardrobe(t *testing.T) {
 		err := expect.Locator(page.Locator("body")).ToContainText("Your wardrobe is empty")
 		require.NoError(t, err)
 
-		uploadBtn := page.Locator("button:has-text('Upload First Item')")
+		uploadBtn := page.Locator("a:has-text('Upload First Item')")
 		count, err := uploadBtn.Count()
 		require.NoError(t, err)
 		require.Equal(t, 1, count)
-	})
-
-	t.Run("OpenUploadModal", func(t *testing.T) {
-		t.Parallel()
-
-		page := setupTestWithLogin(t, "wardrobe-modal@example.com")
-
-		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-
-		addBtn := page.Locator("button:has-text('+ Add Item')")
-		require.NoError(t, addBtn.First().Click())
-
-		modal := page.Locator("form[hx-post='/items/upload']")
-		require.NoError(t, expect.Locator(modal).ToBeVisible())
-	})
-
-	t.Run("ModalClosesOnCancel", func(t *testing.T) {
-		t.Parallel()
-
-		page := setupTestWithLogin(t, "wardrobe-cancel@example.com")
-
-		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-
-		addBtn := page.Locator("button:has-text('+ Add Item')")
-		require.NoError(t, addBtn.First().Click())
-
-		modal := page.Locator("form[hx-post='/items/upload']")
-		require.NoError(t, expect.Locator(modal).ToBeVisible())
-
-		cancelBtn := page.Locator("button:has-text('Cancel')")
-		require.NoError(t, cancelBtn.Click())
-
-		require.NoError(t, expect.Locator(modal).ToBeHidden())
-	})
-
-	t.Run("ModalClosesOnEscape", func(t *testing.T) {
-		t.Parallel()
-
-		page := setupTestWithLogin(t, "wardrobe-escape@example.com")
-
-		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-
-		addBtn := page.Locator("button:has-text('+ Add Item')")
-		require.NoError(t, addBtn.First().Click())
-
-		modal := page.Locator("form[hx-post='/items/upload']")
-		require.NoError(t, expect.Locator(modal).ToBeVisible())
-
-		require.NoError(t, page.Keyboard().Press("Escape"))
-
-		require.NoError(t, expect.Locator(modal).ToBeHidden())
 	})
 
 	t.Run("FilterChipsRender", func(t *testing.T) {
@@ -129,8 +78,7 @@ func TestE2EWardrobe(t *testing.T) {
 
 		page := setupTestWithLogin(t, "wardrobe-camera@example.com")
 
-		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-		require.NoError(t, page.Locator("button:has-text('+ Add Item')").First().Click())
+		gotoAndWait(t, page, fmt.Sprintf("%s/items/new", webappURL))
 
 		camera := page.Locator("input[type='file'][capture='environment']")
 		require.NoError(t, camera.SetInputFiles([]playwright.InputFile{
@@ -148,10 +96,7 @@ func TestE2EWardrobe(t *testing.T) {
 
 		page := setupTestWithLogin(t, "wardrobe-uploads@example.com")
 
-		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-
-		addBtn := page.Locator("button:has-text('+ Add Item')")
-		require.NoError(t, addBtn.First().Click())
+		gotoAndWait(t, page, fmt.Sprintf("%s/items/new", webappURL))
 
 		fileInput := page.Locator("input[type='file'][name='image']")
 		require.NoError(t, fileInput.SetInputFiles([]playwright.InputFile{
@@ -160,16 +105,13 @@ func TestE2EWardrobe(t *testing.T) {
 		}))
 		require.NoError(t, expect.Locator(page.Locator("text=2 photos selected")).ToBeVisible())
 
-		submit := page.Locator("button:has-text('AI Analyse')")
+		submit := page.Locator("#upload-form button[type=submit]")
 		require.NoError(t, submit.Click())
 
 		queuePanel := page.Locator("#item-upload-queue-panel")
 		require.NoError(t, expect.Locator(queuePanel).ToContainText("Uploads"))
 		require.NoError(t, expect.Locator(queuePanel).ToContainText("upload-1.png"))
 		require.NoError(t, expect.Locator(queuePanel).ToContainText("upload-2.png"))
-
-		modal := page.Locator("form[hx-post='/items/upload']")
-		require.NoError(t, expect.Locator(modal).ToBeHidden())
 	})
 }
 

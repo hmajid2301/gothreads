@@ -67,6 +67,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time) {
 							if outfit.WornCount > 0 {
 								{ fmt.Sprintf(" · %d×", outfit.WornCount) }
 							}
+							@components.OccasionTally(outfit.Occasions)
 						</div>
 						<button
 							type="button"

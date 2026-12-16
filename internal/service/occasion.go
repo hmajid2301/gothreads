@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -119,4 +120,24 @@ func cleanOccasionName(name string) (string, error) {
 		return "", ErrInvalidOccasionName
 	}
 	return name, nil
+}
+
+func TallyOccasions(events []WearEvent) []OccasionCount {
+	counts := map[string]int{}
+	for _, e := range events {
+		for _, name := range e.Occasions {
+			counts[name]++
+		}
+	}
+	out := make([]OccasionCount, 0, len(counts))
+	for name, n := range counts {
+		out = append(out, OccasionCount{Occasion: Occasion{Name: name}, Count: n})
+	}
+	slices.SortFunc(out, func(a, b OccasionCount) int {
+		if a.Count != b.Count {
+			return b.Count - a.Count
+		}
+		return strings.Compare(strings.ToLower(a.Occasion.Name), strings.ToLower(b.Occasion.Name))
+	})
+	return out
 }

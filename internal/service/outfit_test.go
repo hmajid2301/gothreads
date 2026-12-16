@@ -406,6 +406,8 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 		store.EXPECT().ListOutfitPhotos(mock.Anything, outfitID).Return(nil, nil)
 		lastWorn := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 		store.EXPECT().GetOutfitWearStats(mock.Anything, outfitID).Return(db.GetOutfitWearStatsRow{WornCount: 3, LastWorn: pgtype.Date{Time: lastWorn, Valid: true}}, nil)
+		workID := uuid.Must(uuid.NewV7())
+		store.EXPECT().ListOutfitOccasionCounts(mock.Anything, outfitID).Return([]db.ListOutfitOccasionCountsRow{{ID: workID, Name: "Work", WornCount: 2}}, nil)
 
 		result, err := svc.GetOutfit(ctx, outfitID)
 
@@ -414,6 +416,7 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 		assert.Len(t, result.Items, 1)
 		assert.Equal(t, 3, result.WornCount)
 		assert.Equal(t, lastWorn, result.LastWorn)
+		assert.Equal(t, []service.OccasionCount{{Occasion: service.Occasion{ID: workID, Name: "Work"}, Count: 2}}, result.Occasions)
 	})
 
 	t.Run("should return not found", func(t *testing.T) {

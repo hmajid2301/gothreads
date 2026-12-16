@@ -25,6 +25,7 @@ type OutfitQueries interface {
 	UpdateOutfit(context.Context, db.UpdateOutfitParams) (db.UpdateOutfitRow, error)
 	GetOutfitItems(context.Context, uuid.UUID) ([]db.Item, error)
 	GetOutfitWearStats(context.Context, uuid.UUID) (db.GetOutfitWearStatsRow, error)
+	ListOutfitOccasionCounts(context.Context, uuid.UUID) ([]db.ListOutfitOccasionCountsRow, error)
 	ListOutfitWearStats(context.Context) ([]db.ListOutfitWearStatsRow, error)
 	CreateOutfitPhoto(context.Context, db.CreateOutfitPhotoParams) (db.CreateOutfitPhotoRow, error)
 	ListOutfitPhotos(context.Context, uuid.UUID) ([]db.ListOutfitPhotosRow, error)

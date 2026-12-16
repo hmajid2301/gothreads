@@ -1,0 +1,18 @@
+package components
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
+
+templ OccasionTally(counts []service.OccasionCount) {
+	if len(counts) > 0 {
+		<p class="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+			<span class="font-semibold">Worn for</span>
+			for _, c := range counts {
+				<span class="border-border bg-highlight text-ink rounded-full border-2 px-2 py-0.5 font-semibold">{ fmt.Sprintf("%s ×%d", c.Occasion.Name, c.Count) }</span>
+			}
+		</p>
+	}
+}

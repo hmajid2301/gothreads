@@ -66,6 +66,7 @@ func (s *WearStore) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([
 			WornOn:     r.WornOn.Time,
 			Source:     service.WearSource(r.Source),
 			OutfitName: ptrToString(r.OutfitName),
+			Occasions:  r.Occasions,
 			Notes:      ptrToString(r.Notes),
 			CreatedAt:  timeFromTimestamptz(r.CreatedAt),
 		}

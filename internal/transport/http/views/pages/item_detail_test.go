@@ -412,6 +412,20 @@ func TestUnitWearHistory(t *testing.T) {
 			},
 			want: []string{"Last 12 weeks · last worn " + today.AddDate(0, 0, -1).Format("2 Jan 2006") + " with Work"},
 		},
+		{
+			name: "tallies occasions across wears, most first",
+			events: []service.WearEvent{
+				{WornOn: today, Occasions: []string{"Date", "Work"}},
+				{WornOn: today.AddDate(0, 0, -1), Occasions: []string{"Work"}},
+				{WornOn: today.AddDate(0, 0, -2)},
+			},
+			want: []string{"Worn for", "Work ×2", "Date ×1"},
+		},
+		{
+			name:    "no occasions hides the tally",
+			events:  []service.WearEvent{manualEvent},
+			missing: []string{"Worn for"},
+		},
 	}
 
 	for _, tt := range tests {

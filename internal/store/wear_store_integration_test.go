@@ -366,6 +366,28 @@ func TestIntegrationWearStore_ListItemWearEvents_OutfitName(t *testing.T) {
 	assert.True(t, manualDay.Equal(events[1].WornOn))
 	assert.Equal(t, service.WearSourceManual, events[1].Source)
 	assert.Empty(t, events[1].OutfitName)
+	assert.Empty(t, events[0].Occasions)
+	assert.Empty(t, events[1].Occasions)
+
+	occasions := service.NewOccasionService(store.NewOccasionStore(env.pool))
+	office, err := occasions.Ensure(ctx, "Work")
+	require.NoError(t, err)
+	dinner, err := occasions.Ensure(ctx, "Date")
+	require.NoError(t, err)
+	require.NoError(t, env.wear.SetOutfitDayOccasions(ctx, calendarDay, []uuid.UUID{office.ID, dinner.ID}))
+	_, err = env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: item.ID, WornOn: calendarDay, Source: service.WearSourceManual})
+	require.NoError(t, err)
+
+	events, err = env.wear.ListItemWearEvents(ctx, item.ID)
+	require.NoError(t, err)
+	require.Len(t, events, 3)
+	for _, e := range events {
+		if e.Source == service.WearSourceCalendar {
+			assert.Equal(t, []string{"Date", "Work"}, e.Occasions)
+		} else {
+			assert.Empty(t, e.Occasions, "manual wears never carry occasions")
+		}
+	}
 }
 
 func TestIntegrationWearStore_DeleteWearEvent(t *testing.T) {

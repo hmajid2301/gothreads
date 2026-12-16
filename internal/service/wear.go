@@ -23,6 +23,7 @@ type WearEvent struct {
 	WornOn     time.Time
 	Source     WearSource
 	OutfitName string
+	Occasions  []string
 	Notes      string
 	CreatedAt  time.Time
 	WearCount  int

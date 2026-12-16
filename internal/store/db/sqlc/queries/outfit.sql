@@ -96,6 +96,12 @@ SELECT COUNT(*)::int AS worn_count, MAX(worn_on)::date AS last_worn
 FROM outfit_days
 WHERE outfit_id = @outfit_id AND status = 'worn';
 
+-- name: ListOutfitWearStats :many
+SELECT outfit_id, COUNT(*)::int AS worn_count, MAX(worn_on)::date AS last_worn
+FROM outfit_days
+WHERE status = 'worn'
+GROUP BY outfit_id;
+
 -- name: ListOutfitTags :many
 SELECT outfit_id, tag FROM outfit_tags
 WHERE outfit_id = ANY(@outfit_ids::uuid[])

@@ -302,6 +302,39 @@ func (q *Queries) ListOutfitTags(ctx context.Context, outfitIds []uuid.UUID) ([]
 	return items, nil
 }
 
+const listOutfitWearStats = `-- name: ListOutfitWearStats :many
+SELECT outfit_id, COUNT(*)::int AS worn_count, MAX(worn_on)::date AS last_worn
+FROM outfit_days
+WHERE status = 'worn'
+GROUP BY outfit_id
+`
+
+type ListOutfitWearStatsRow struct {
+	OutfitID  uuid.UUID   `json:"outfit_id"`
+	WornCount int32       `json:"worn_count"`
+	LastWorn  pgtype.Date `json:"last_worn"`
+}
+
+func (q *Queries) ListOutfitWearStats(ctx context.Context) ([]ListOutfitWearStatsRow, error) {
+	rows, err := q.db.Query(ctx, listOutfitWearStats)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOutfitWearStatsRow
+	for rows.Next() {
+		var i ListOutfitWearStatsRow
+		if err := rows.Scan(&i.OutfitID, &i.WornCount, &i.LastWorn); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutfits = `-- name: ListOutfits :many
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft FROM outfits
 WHERE NOT is_draft

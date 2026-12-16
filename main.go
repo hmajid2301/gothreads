@@ -250,7 +250,7 @@ func mainLogic() error {
 		}),
 		SSEItem:             transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit:           transport_sse.NewOutfitHandler(logger, outfitService),
-		WardrobeAnalysis:    handlers.NewWardrobeAnalysisHandler(logger, analysisService),
+		WardrobeAnalysis:    handlers.NewWardrobeAnalysisHandler(logger, analysisService, itemService),
 		SSEWardrobeAnalysis: transport_sse.NewWardrobeAnalysisHandler(logger, analysisService),
 	}
 

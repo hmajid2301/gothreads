@@ -313,6 +313,24 @@ templ dayContent(od *service.OutfitDay, color string) {
 		@dayPreview(od, false, color)
 	</span>
 	@swappedMark(od)
+	@occasionChips(od.Occasions)
+}
+
+const maxCellOccasions = 2
+
+templ occasionChips(occasions []service.Occasion) {
+	if len(occasions) > 0 {
+		<span class="mt-1 hidden flex-wrap gap-1 md:flex" aria-label="Occasions">
+			for i, o := range occasions {
+				if i < maxCellOccasions {
+					<span class="border-border bg-highlight text-ink text-2xs max-w-full truncate rounded-full border-2 px-1.5 font-semibold">{ o.Name }</span>
+				}
+			}
+			if len(occasions) > maxCellOccasions {
+				<span class="border-border bg-card text-ink text-2xs rounded-full border-2 px-1.5 font-semibold">{ fmt.Sprintf("+%d", len(occasions)-maxCellOccasions) }</span>
+			}
+		</span>
+	}
 }
 
 templ swappedChip(od *service.OutfitDay) {
@@ -382,6 +400,7 @@ templ weekDayRow(day, today time.Time, od *service.OutfitDay, inMonth bool) {
 			@components.ItemTiles(od.Items, "grid w-12 shrink-0 grid-cols-2 gap-0.5")
 		}
 		@swappedChip(od)
+		@occasionChips(od.Occasions)
 		if planned {
 			<span class="text-muted shrink-0 text-xs italic">Planned</span>
 			@ForecastBadge(day, nil, false)
@@ -558,6 +577,23 @@ type DayEditorInput struct {
 	Forecast    *service.Weather
 	Suggestions []service.OutfitSuggestion
 	Items       []service.Item
+	Occasions   []service.Occasion
+}
+
+type DayOccasionPickerInput struct {
+	Day       time.Time
+	Week      bool
+	Occasions []service.Occasion
+	Selected  []service.Occasion
+}
+
+func occasionSelected(o service.Occasion, selected []service.Occasion) bool {
+	for _, s := range selected {
+		if s.ID == o.ID {
+			return true
+		}
+	}
+	return false
 }
 
 func swapOptions(current service.Item, day []service.Item, all []service.Item) []service.Item {
@@ -700,6 +736,9 @@ templ DayEditor(in DayEditorInput) {
 			} else {
 				<p class="text-muted mt-3 text-xs">Saving logs a wear for each item in the outfit. Changing or clearing the day later keeps those wears.</p>
 			}
+			if current != nil {
+				@DayOccasionPicker(DayOccasionPickerInput{Day: day, Week: in.Week, Occasions: in.Occasions, Selected: current.Occasions})
+			}
 			if current != nil && len(current.Items) > 0 {
 				@daySwaps(day, current, in.Items, in.Week)
 			}
@@ -708,6 +747,44 @@ templ DayEditor(in DayEditorInput) {
 			}
 		}
 	</div>
+}
+
+templ DayOccasionPicker(in DayOccasionPickerInput) {
+	<section id="day-occasions" aria-labelledby="day-occasions-title" class="border-border-soft mt-5 border-t-2 pt-4">
+		<h4 id="day-occasions-title" class="text-text mb-1 text-sm font-bold">Occasion</h4>
+		<p class="text-muted mb-3 text-xs">Where did you wear it? Pick any that fit, or add a new one.</p>
+		<form
+			hx-put={ dayURL(in.Day, "/occasions", in.Week) }
+			hx-ext="ignore:json-enc"
+			hx-target="#day-occasions"
+			hx-swap="outerHTML"
+			hx-trigger="change from:find .occasion-toggle, submit"
+			class="flex flex-col gap-3"
+		>
+			if len(in.Occasions) > 0 {
+				<div role="group" aria-label="Occasions" class="flex flex-wrap gap-2">
+					for _, o := range in.Occasions {
+						<label class="border-border bg-card text-text hover:bg-surface has-checked:bg-secondary has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out has-focus-visible:ring-2">
+							<input type="checkbox" name="occasion_ids" value={ o.ID.String() } checked?={ occasionSelected(o, in.Selected) } class="occasion-toggle sr-only"/>
+							{ o.Name }
+						</label>
+					}
+				</div>
+			}
+			<div class="flex items-center gap-2">
+				<input
+					type="text"
+					name="new"
+					maxlength="32"
+					placeholder="New occasion, e.g. Friday prayer"
+					aria-label="New occasion"
+					@keydown.enter.prevent="$el.form.requestSubmit()"
+					class="border-border bg-card text-text shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+				/>
+				<button type="button" @click="$el.form.requestSubmit()" class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out">Add</button>
+			</div>
+		</form>
+	</section>
 }
 
 templ daySwaps(day time.Time, current *service.OutfitDay, items []service.Item, week bool) {

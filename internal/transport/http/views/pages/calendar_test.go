@@ -346,6 +346,96 @@ func TestUnitDayEditorSwaps(t *testing.T) {
 	}
 }
 
+func TestUnitDayOccasionPicker(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	work := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Work"}
+	date := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Date"}
+	old := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Old job", Archived: true}
+
+	tests := []struct {
+		name      string
+		in        pages.DayOccasionPickerInput
+		wantIn    []string
+		notWantIn []string
+	}{
+		{
+			name: "ticks selected occasions",
+			in:   pages.DayOccasionPickerInput{Day: day, Occasions: []service.Occasion{date, work}, Selected: []service.Occasion{work}},
+			wantIn: []string{
+				`hx-put="/calendar/days/2026-12-01/occasions"`,
+				`value="` + work.ID.String() + `" checked`,
+				`value="` + date.ID.String() + `" class`,
+				`name="new"`,
+				"Friday prayer",
+			},
+		},
+		{
+			name:   "archived selected occasion stays visible",
+			in:     pages.DayOccasionPickerInput{Day: day, Occasions: []service.Occasion{work, old}, Selected: []service.Occasion{old}},
+			wantIn: []string{"Old job", `value="` + old.ID.String() + `" checked`},
+		},
+		{
+			name:      "no occasions yet still offers the input",
+			in:        pages.DayOccasionPickerInput{Day: day, Week: true},
+			wantIn:    []string{`name="new"`, "/occasions?view=week"},
+			notWantIn: []string{`role="group"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.DayOccasionPicker(tt.in))
+			for _, s := range tt.wantIn {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWantIn {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitDayCellOccasions(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	occasion := func(name string) service.Occasion {
+		return service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: name}
+	}
+
+	tests := []struct {
+		name      string
+		occasions []service.Occasion
+		week      bool
+		wantIn    []string
+		notWantIn []string
+	}{
+		{name: "none", notWantIn: []string{`aria-label="Occasions"`}},
+		{name: "two fit", occasions: []service.Occasion{occasion("Date"), occasion("Work")}, wantIn: []string{"Date", "Work"}, notWantIn: []string{"+1"}},
+		{name: "three overflow", occasions: []service.Occasion{occasion("Date"), occasion("Prayer"), occasion("Work")}, wantIn: []string{"Date", "Prayer", "+1"}, notWantIn: []string{">Work<"}},
+		{name: "week view", week: true, occasions: []service.Occasion{occasion("Work")}, wantIn: []string{"Work", `aria-label="Occasions"`}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			od := &service.OutfitDay{Day: day, OutfitName: "Fit", Status: service.OutfitDayWorn, Occasions: tt.occasions}
+			html := render(t, pages.DayCell(pages.DayCellInput{Day: day, Today: day, OutfitDay: od, InMonth: true, Week: tt.week}))
+			for _, s := range tt.wantIn {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWantIn {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
 func TestUnitDayCell(t *testing.T) {
 	t.Parallel()
 

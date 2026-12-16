@@ -42,6 +42,9 @@ func TestUnitSizesPage(t *testing.T) {
 				"Measurements", "Units", "My sizes",
 				"You own 2 Nike shoes in UK 9", "Use UK 9", `hx-post="/sizes/mine"`,
 				"Nike · Shoes · UK 9", `"height":"70"`, "updated 4 Mar 2026", `hx-put="/sizes/units"`,
+				`x-data="{ dirty: false }"`, `:disabled="dirty"`, `has-disabled:opacity-50`,
+				`@measurements-dirty="dirty = $event.detail"`, `$dispatch('measurements-dirty'`,
+				"Save your measurements before switching units", `x-show="dirty"`,
 			},
 		},
 		{

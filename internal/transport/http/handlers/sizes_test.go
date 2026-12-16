@@ -156,7 +156,7 @@ func TestUnitSizesHandler_SetMeasurements(t *testing.T) {
 					Return(service.MeasurementError{Kind: service.MeasureChest})
 			},
 			wantStatus: http.StatusBadRequest,
-			wantInBody: []string{"Chest", "(chest)"},
+			wantInBody: []string{"Check chest: enter a number above 0"},
 		},
 		{
 			name:       "unknown kind",

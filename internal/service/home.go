@@ -2,15 +2,18 @@ package service
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 )
 
 const (
-	HomeListLimit = 6
-	NotWornDays   = 30
+	HomeListLimit       = 6
+	NotWornDays         = 30
+	rainPrecipThreshold = 40
 )
 
 func RecentOutfits(days []OutfitDay, limit int) []Outfit {
@@ -39,6 +42,85 @@ func DueForWash(items []Item, limit int) []Item {
 		return cmp.Compare(b.Laundry.WearsSinceWash-b.Laundry.Threshold, a.Laundry.WearsSinceWash-a.Laundry.Threshold)
 	})
 	return due[:min(len(due), limit)]
+}
+
+type HomeAlternative struct {
+	Outfit Outfit
+	Reason string
+}
+
+func RainReady(outfit Outfit) bool {
+	_, ok := rainReason(outfit)
+	return ok
+}
+
+func HomeAlternatives(outfits []Outfit, today time.Time, precipChance int, limit int) []HomeAlternative {
+	if limit <= 0 {
+		return nil
+	}
+
+	sorted := slices.Clone(outfits)
+	slices.SortStableFunc(sorted, func(a, b Outfit) int {
+		switch {
+		case a.LastWorn.IsZero() && b.LastWorn.IsZero():
+			return 0
+		case a.LastWorn.IsZero():
+			return -1
+		case b.LastWorn.IsZero():
+			return 1
+		default:
+			return a.LastWorn.Compare(b.LastWorn)
+		}
+	})
+
+	alts := make([]HomeAlternative, 0, len(sorted))
+	promoted := -1
+	if precipChance >= rainPrecipThreshold {
+		for i, outfit := range sorted {
+			if reason, ok := rainReason(outfit); ok {
+				promoted = i
+				alts = append(alts, HomeAlternative{Outfit: outfit, Reason: reason})
+				break
+			}
+		}
+	}
+
+	for i, outfit := range sorted {
+		if i == promoted {
+			continue
+		}
+		alts = append(alts, HomeAlternative{Outfit: outfit, Reason: wearReason(outfit, today)})
+	}
+
+	return alts[:min(len(alts), limit)]
+}
+
+func rainReason(outfit Outfit) (string, bool) {
+	var boots, outer bool
+	for _, item := range outfit.Items {
+		switch {
+		case item.Category == "Outerwear":
+			outer = true
+		case item.Category == "Shoes" && strings.Contains(strings.ToLower(item.Name), "boot"):
+			boots = true
+		}
+	}
+	switch {
+	case boots:
+		return "Has boots, for rain", true
+	case outer:
+		return "Has an outer layer, for rain", true
+	default:
+		return "", false
+	}
+}
+
+func wearReason(outfit Outfit, today time.Time) string {
+	if outfit.LastWorn.IsZero() {
+		return "Never worn"
+	}
+	days := int(today.Sub(outfit.LastWorn) / (24 * time.Hour))
+	return fmt.Sprintf("Last worn %d days ago", days)
 }
 
 func NotWornSince(items []Item, lastWorn map[uuid.UUID]time.Time, cutoff time.Time, limit int) []Item {

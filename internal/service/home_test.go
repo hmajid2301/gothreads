@@ -123,6 +123,180 @@ func TestUnitNotWornSince(t *testing.T) {
 	}
 }
 
+func TestUnitRainReady(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		items []service.Item
+		want  bool
+	}{
+		{name: "outerwear", items: []service.Item{outfitItem("Raincoat", "Outerwear")}, want: true},
+		{name: "boots", items: []service.Item{outfitItem("Desert Boots", "Shoes")}, want: true},
+		{name: "boots case insensitive", items: []service.Item{outfitItem("rubber BOOTS", "Shoes")}, want: true},
+		{name: "boots in other category", items: []service.Item{outfitItem("Boot tee", "Tops")}, want: false},
+		{name: "runners without outerwear", items: []service.Item{outfitItem("Runners", "Shoes"), outfitItem("Tee", "Tops")}, want: false},
+		{name: "no items", want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, service.RainReady(service.Outfit{Items: tt.items}))
+		})
+	}
+}
+
+func TestUnitHomeAlternatives(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	never := service.Outfit{Name: "Never", Items: []service.Item{outfitItem("Tee", "Tops")}}
+	old := service.Outfit{Name: "Old", LastWorn: today.AddDate(0, 0, -44)}
+	olderBoots := bootsOutfit("OlderBoots", today.AddDate(0, 0, -20))
+	newerBoots := bootsOutfit("NewerBoots", today.AddDate(0, 0, -4))
+	outer := outerOutfit("Outer", today.AddDate(0, 0, -30))
+	both := service.Outfit{Name: "Both", LastWorn: today.AddDate(0, 0, -35), Items: []service.Item{outfitItem("Raincoat", "Outerwear"), outfitItem("Desert Boots", "Shoes")}}
+	partial := service.Outfit{Name: "Partial", LastWorn: today.Add(-44*24*time.Hour - 5*time.Hour)}
+
+	tests := []struct {
+		name         string
+		outfits      []service.Outfit
+		precipChance int
+		limit        int
+		want         []altWant
+	}{
+		{
+			name:         "promotes oldest rain-ready outfit in rain",
+			outfits:      []service.Outfit{never, old, olderBoots, newerBoots},
+			precipChance: 45,
+			limit:        3,
+			want: []altWant{
+				{name: "OlderBoots", reason: "Has boots, for rain"},
+				{name: "Never", reason: "Never worn"},
+				{name: "Old", reason: "Last worn 44 days ago"},
+			},
+		},
+		{
+			name:         "oldest rain-ready wins over newer rain-ready",
+			outfits:      []service.Outfit{never, newerBoots, outer, olderBoots},
+			precipChance: 45,
+			limit:        6,
+			want: []altWant{
+				{name: "Outer", reason: "Has an outer layer, for rain"},
+				{name: "Never", reason: "Never worn"},
+				{name: "OlderBoots", reason: "Last worn 20 days ago"},
+				{name: "NewerBoots", reason: "Last worn 4 days ago"},
+			},
+		},
+		{
+			name:         "boots take precedence over outer layer",
+			outfits:      []service.Outfit{outer, both},
+			precipChance: 45,
+			limit:        6,
+			want: []altWant{
+				{name: "Both", reason: "Has boots, for rain"},
+				{name: "Outer", reason: "Last worn 30 days ago"},
+			},
+		},
+		{
+			name:         "outer layer reason for rain",
+			outfits:      []service.Outfit{never, outer},
+			precipChance: 45,
+			limit:        6,
+			want: []altWant{
+				{name: "Outer", reason: "Has an outer layer, for rain"},
+				{name: "Never", reason: "Never worn"},
+			},
+		},
+		{
+			name:         "rain threshold met but nothing rain-ready",
+			outfits:      []service.Outfit{never, old},
+			precipChance: 45,
+			limit:        6,
+			want: []altWant{
+				{name: "Never", reason: "Never worn"},
+				{name: "Old", reason: "Last worn 44 days ago"},
+			},
+		},
+		{
+			name:         "below rain threshold keeps wear reasons",
+			outfits:      []service.Outfit{newerBoots, never, old, olderBoots},
+			precipChance: 39,
+			limit:        6,
+			want: []altWant{
+				{name: "Never", reason: "Never worn"},
+				{name: "Old", reason: "Last worn 44 days ago"},
+				{name: "OlderBoots", reason: "Last worn 20 days ago"},
+				{name: "NewerBoots", reason: "Last worn 4 days ago"},
+			},
+		},
+		{
+			name:         "no rain keeps wear reasons",
+			outfits:      []service.Outfit{newerBoots, never, old, olderBoots},
+			precipChance: 0,
+			limit:        6,
+			want: []altWant{
+				{name: "Never", reason: "Never worn"},
+				{name: "Old", reason: "Last worn 44 days ago"},
+				{name: "OlderBoots", reason: "Last worn 20 days ago"},
+				{name: "NewerBoots", reason: "Last worn 4 days ago"},
+			},
+		},
+		{
+			name:         "day count truncates partial days",
+			outfits:      []service.Outfit{partial},
+			precipChance: 0,
+			limit:        6,
+			want:         []altWant{{name: "Partial", reason: "Last worn 44 days ago"}},
+		},
+		{
+			name:         "truncated to limit",
+			outfits:      []service.Outfit{never, old, outer, olderBoots},
+			precipChance: 45,
+			limit:        2,
+			want: []altWant{
+				{name: "Outer", reason: "Has an outer layer, for rain"},
+				{name: "Never", reason: "Never worn"},
+			},
+		},
+		{name: "no outfits", precipChance: 45, limit: 3},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := altWants(service.HomeAlternatives(tt.outfits, today, tt.precipChance, tt.limit))
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+type altWant struct {
+	name   string
+	reason string
+}
+
+func altWants(alts []service.HomeAlternative) []altWant {
+	var out []altWant
+	for _, a := range alts {
+		out = append(out, altWant{name: a.Outfit.Name, reason: a.Reason})
+	}
+	return out
+}
+
+func outfitItem(name, category string) service.Item {
+	return service.Item{Name: name, Category: category}
+}
+
+func bootsOutfit(name string, lastWorn time.Time) service.Outfit {
+	return service.Outfit{Name: name, LastWorn: lastWorn, Items: []service.Item{outfitItem("Desert Boots", "Shoes")}}
+}
+
+func outerOutfit(name string, lastWorn time.Time) service.Outfit {
+	return service.Outfit{Name: name, LastWorn: lastWorn, Items: []service.Item{outfitItem("Raincoat", "Outerwear")}}
+}
+
 func laundryItem(name string, wears, threshold int) service.Item {
 	return service.Item{Name: name, Laundry: service.Laundry{WearsSinceWash: wears, Threshold: threshold}}
 }

@@ -1,14 +1,22 @@
 package e2e
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"log"
+	"log/slog"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mxschmitt/playwright-go"
+
+	"gothreads/internal/config"
+	"gothreads/internal/store/db"
+	"gothreads/internal/store/s3"
 )
 
 const (
@@ -20,6 +28,8 @@ var (
 	expect    playwright.PlaywrightAssertions
 	browser   playwright.Browser
 	pw        *playwright.Playwright
+	seedPool  *pgxpool.Pool
+	seedS3    *s3.S3Client
 	webappURL = os.Getenv("GOTHREADS_PLAYWRIGHT_URL")
 	oauthURL  = os.Getenv("GOTHREADS_OAUTH_ISSUER_URL")
 )
@@ -79,6 +89,29 @@ func beforeAll() error {
 		webappURL = "http://localhost:9090"
 	}
 
+	ctx := context.Background()
+
+	conf, err := config.LoadConfig(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	seedPool, err = db.NewPool(ctx, conf.DB.DSN(), logger)
+	if err != nil {
+		return fmt.Errorf("failed to connect to database: %w", err)
+	}
+
+	seedS3, err = s3.NewS3Client(conf.S3, logger)
+	if err != nil {
+		return fmt.Errorf("failed to create S3 client: %w", err)
+	}
+
+	if err := seedS3.EnsureBucket(ctx); err != nil {
+		return fmt.Errorf("failed to ensure S3 bucket exists: %w", err)
+	}
+
 	return nil
 }
 
@@ -93,6 +126,9 @@ func sanitizeTestName(name string) string {
 }
 
 func afterAll() {
+	if seedPool != nil {
+		seedPool.Close()
+	}
 	if browser != nil {
 		_ = browser.Close()
 	}

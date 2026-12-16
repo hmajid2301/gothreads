@@ -101,6 +101,67 @@ func TestUnitCurrencySpend_PerWear(t *testing.T) {
 	}
 }
 
+func TestUnitCostPerWear(t *testing.T) {
+	t.Parallel()
+
+	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
+
+	tests := []struct {
+		name  string
+		items []service.Item
+		want  []service.ItemCostPerWear
+	}{
+		{
+			name:  "empty wardrobe",
+			items: nil,
+			want:  nil,
+		},
+		{
+			name: "priced worn item",
+			items: []service.Item{
+				item("Tee", "Tops", 2, gbp(10000)),
+			},
+			want: []service.ItemCostPerWear{
+				{Item: item("Tee", "Tops", 2, gbp(10000)), Cost: service.Money{Minor: 5000, Currency: "GBP"}},
+			},
+		},
+		{
+			name: "excludes unpriced and never-worn items",
+			items: []service.Item{
+				item("Scarf", "Accessories", 5, nil),
+				item("Boots", "Shoes", 0, gbp(15000)),
+				item("Tee", "Tops", 2, gbp(10000)),
+			},
+			want: []service.ItemCostPerWear{
+				{Item: item("Tee", "Tops", 2, gbp(10000)), Cost: service.Money{Minor: 5000, Currency: "GBP"}},
+			},
+		},
+		{
+			name: "orders highest cost first and ties by name ascending",
+			items: []service.Item{
+				item("Zed", "Tops", 2, gbp(10000)),
+				item("Alpha", "Tops", 4, gbp(20000)),
+				item("Mid", "Tops", 1, gbp(10000)),
+				item("Cheap", "Tops", 100, gbp(10000)),
+			},
+			want: []service.ItemCostPerWear{
+				{Item: item("Mid", "Tops", 1, gbp(10000)), Cost: service.Money{Minor: 10000, Currency: "GBP"}},
+				{Item: item("Alpha", "Tops", 4, gbp(20000)), Cost: service.Money{Minor: 5000, Currency: "GBP"}},
+				{Item: item("Zed", "Tops", 2, gbp(10000)), Cost: service.Money{Minor: 5000, Currency: "GBP"}},
+				{Item: item("Cheap", "Tops", 100, gbp(10000)), Cost: service.Money{Minor: 100, Currency: "GBP"}},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, service.CostPerWear(tt.items))
+		})
+	}
+}
+
 func item(name, category string, wears int, price *service.Money) service.Item {
 	return service.Item{Name: name, Category: category, WearCount: wears, Price: price}
 }

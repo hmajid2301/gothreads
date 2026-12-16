@@ -34,6 +34,27 @@ type CategoryCount struct {
 	Wears    int
 }
 
+type ItemCostPerWear struct {
+	Item Item
+	Cost Money
+}
+
+func CostPerWear(items []Item) []ItemCostPerWear {
+	var ranked []ItemCostPerWear
+	for _, item := range items {
+		if item.Price == nil || item.WearCount < 1 {
+			continue
+		}
+		ranked = append(ranked, ItemCostPerWear{Item: item, Cost: item.Price.PerWear(item.WearCount)})
+	}
+
+	slices.SortStableFunc(ranked, func(a, b ItemCostPerWear) int {
+		return cmp.Or(cmp.Compare(b.Cost.Minor, a.Cost.Minor), cmp.Compare(a.Item.Name, b.Item.Name))
+	})
+
+	return ranked
+}
+
 func SummarizeWardrobe(items []Item) WardrobeStats {
 	stats := WardrobeStats{TotalItems: len(items)}
 	spend := map[string]*CurrencySpend{}

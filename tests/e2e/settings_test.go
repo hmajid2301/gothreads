@@ -74,14 +74,14 @@ func TestE2ESettings_LaundryThreshold(t *testing.T) {
 	gotoAndWait(t, page, webappURL+href)
 	waitForAlpine(t, page)
 
-	wearBtn := page.Locator("button:has-text('Wear It Today')")
+	wearBtn := page.Locator("button:has-text('Wear today')")
 	require.NoError(t, wearBtn.Click())
-	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("1 time"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("1×"))
 	require.NoError(t, wearBtn.Click())
-	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("2 times"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("2×"))
 
 	gotoAndWait(t, page, webappURL+href)
-	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToContainText("Laundry time · 2/2"))
+	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToHaveText("0 left"))
 }
 
 func mustCount(t *testing.T, l playwright.Locator) int {

@@ -72,7 +72,7 @@ func TestE2EOutfitBuilder_AddMissingToSavedOutfitAndReview(t *testing.T) {
 	require.NoError(t, review.Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/items/[0-9a-f-]+/edit\?return_to=`)))
 	require.NoError(t, expect.Locator(page.GetByText("Editing for outfit")).ToBeVisible())
-	require.NoError(t, expect.Locator(page.Locator("#category")).ToHaveValue("Shoes"))
+	require.NoError(t, expect.Locator(page.Locator("input[name='category'][value='Shoes']")).ToBeChecked())
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save & back to outfit"}).Click())
 
 	require.NoError(t, page.WaitForURL(editURL))

@@ -37,11 +37,11 @@ func TestE2EItem_AddFromLink(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator(`input[name="brand"]`)).ToHaveValue("Uniqlo"))
 	require.NoError(t, expect.Locator(page.GetByText("This item was imported and hasn't been checked yet")).ToBeVisible())
 
-	category := page.Locator(`select[name="category"]`)
-	if value, err := category.InputValue(); err == nil && value == "" {
-		_, err := category.SelectOption(playwright.SelectOptionValues{Values: &[]string{"Tops"}})
-		require.NoError(t, err)
-		require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Update Item"}).Click())
+	checked, err := page.Locator("input[name='category']:checked").Count()
+	require.NoError(t, err)
+	if checked == 0 {
+		pickItemCategory(t, page, "Tops")
+		require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
 	} else {
 		require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Mark as done"}).Click())
 	}

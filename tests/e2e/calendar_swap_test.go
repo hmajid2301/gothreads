@@ -46,8 +46,8 @@ func TestE2ECalendar_SwapItemForADay(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Swapped for this day"))
 	require.NoError(t, expect.Locator(page.Locator(cellID)).ToContainText("swapped"))
 
-	assertItemWears(t, page, chinos, "1 time")
-	assertItemWears(t, page, jeans, "0 times")
+	assertItemWears(t, page, chinos, "1×")
+	assertItemWears(t, page, jeans, "0×")
 
 	gotoAndWait(t, page, calendarURL)
 	waitForAlpine(t, page)
@@ -56,8 +56,8 @@ func TestE2ECalendar_SwapItemForADay(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Back to "+outfitName))
 	require.NoError(t, expect.Locator(page.Locator(cellID)).Not().ToContainText("swapped"))
 
-	assertItemWears(t, page, jeans, "1 time")
-	assertItemWears(t, page, chinos, "0 times")
+	assertItemWears(t, page, jeans, "1×")
+	assertItemWears(t, page, chinos, "0×")
 }
 
 func assertItemWears(t *testing.T, page playwright.Page, itemName, want string) {

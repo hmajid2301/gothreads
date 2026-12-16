@@ -103,7 +103,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 		require.Contains(t, editHref, "/edit")
 	})
 
-	t.Run("DeleteItemFromEditPage", func(t *testing.T) {
+	t.Run("NoDeleteOnEditPage", func(t *testing.T) {
 		t.Parallel()
 
 		page := setupTestWithLogin(t, "delete-edit@example.com")
@@ -120,17 +120,8 @@ func TestE2EItem_EditPage(t *testing.T) {
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/items/%s/edit", webappURL, itemID))
 
-		page.On("dialog", func(dialog playwright.Dialog) {
-			require.NoError(t, dialog.Accept())
-		})
-
-		deleteBtn := page.Locator("button[hx-delete]")
-		require.NoError(t, expect.Locator(deleteBtn).ToBeVisible())
-		require.NoError(t, deleteBtn.Click())
-
-		require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/wardrobe", webappURL), playwright.PageWaitForURLOptions{
-			Timeout: playwright.Float(10000),
-		}))
+		require.NoError(t, expect.Locator(page.Locator("button[hx-delete]")).ToHaveCount(0))
+		require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Delete", Exact: playwright.Bool(true)})).ToHaveCount(0))
 	})
 
 	t.Run("DeleteItemFromDetailPage", func(t *testing.T) {

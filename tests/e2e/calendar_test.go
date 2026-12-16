@@ -33,7 +33,7 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
 
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned " + outfitName))
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned "+outfitName))
 	cell := page.Locator(fmt.Sprintf("#day-%s", day.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
 	require.NoError(t, expect.Locator(cell).ToContainText("Planned"))
@@ -47,7 +47,7 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
 	require.NoError(t, err)
 	gotoAndWait(t, page, webappURL+href)
-	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("0 times"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("0×"))
 }
 
 func TestE2ECalendar_ClearWornDayRemovesWears(t *testing.T) {
@@ -78,7 +78,7 @@ func TestE2ECalendar_ClearWornDayRemovesWears(t *testing.T) {
 	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
 	require.NoError(t, err)
 	gotoAndWait(t, page, webappURL+href)
-	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("1 time"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("1×"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
 	waitForAlpine(t, page)
@@ -88,7 +88,7 @@ func TestE2ECalendar_ClearWornDayRemovesWears(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator(cellID)).Not().ToContainText(outfitName))
 
 	gotoAndWait(t, page, webappURL+href)
-	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("0 times"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("0×"))
 }
 
 func TestE2ECalendar_WeekView(t *testing.T) {

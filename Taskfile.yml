@@ -69,6 +69,14 @@ tasks:
     cmds:
       - goose reset
 
+  seed:
+    desc: Seed the dev database with the mockup dataset
+    dotenv: ['.env']
+    env:
+      CGO_ENABLED: "0"
+    cmds:
+      - go run ./cmd/seed
+
   sqlc:
     desc: Generate type-safe SQL code
     cmds:

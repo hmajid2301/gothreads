@@ -14,7 +14,7 @@ import (
 func resolveUser(t *testing.T, email string) service.User {
 	t.Helper()
 	user, err := store.NewUserStore(db.New(seedPool)).GetUserByEmail(t.Context(), email)
-	require.NoError(t, err)
+	require.NoErrorf(t, err, "resolve seed user %q", email)
 	return user
 }
 

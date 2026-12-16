@@ -44,6 +44,28 @@ func TestIntegrationSeedLoadItems_All(t *testing.T) {
 	assert.Zero(t, env.countForUser(t, "wear_history", env.userID))
 }
 
+func TestIntegrationSeedLoadItems_DuplicateKey(t *testing.T) {
+	t.Parallel()
+
+	env := setupSeedTest(t)
+	ids, err := LoadItems(t.Context(), env.pool, env.photos, env.userID, "bomber", "bomber")
+	require.NoError(t, err)
+
+	assert.Len(t, ids, 1)
+	assert.Equal(t, 1, env.countForUser(t, "items", env.userID))
+}
+
+func TestIntegrationSeedLoadOutfits_DuplicateKey(t *testing.T) {
+	t.Parallel()
+
+	env := setupSeedTest(t)
+	ids, err := LoadOutfits(t.Context(), env.pool, env.photos, env.userID, "market", "market")
+	require.NoError(t, err)
+
+	assert.Len(t, ids, 1)
+	assert.Equal(t, 1, env.countForUser(t, "outfits", env.userID))
+}
+
 func TestIntegrationSeedLoadItems_UnknownKey(t *testing.T) {
 	t.Parallel()
 

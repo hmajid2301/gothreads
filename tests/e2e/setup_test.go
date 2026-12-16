@@ -48,6 +48,29 @@ func TestMain(m *testing.M) {
 func beforeAll() error {
 	var err error
 
+	ctx := context.Background()
+
+	conf, err := config.LoadConfig(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	seedPool, err = db.NewPool(ctx, conf.DB.DSN(), logger)
+	if err != nil {
+		return fmt.Errorf("failed to connect to database: %w", err)
+	}
+
+	seedS3, err = s3.NewS3Client(conf.S3, logger)
+	if err != nil {
+		return fmt.Errorf("failed to create S3 client: %w", err)
+	}
+
+	if err := seedS3.EnsureBucket(ctx); err != nil {
+		return fmt.Errorf("failed to ensure S3 bucket exists: %w", err)
+	}
+
 	pw, err = playwright.Run()
 	if err != nil {
 		return fmt.Errorf("could not start Playwright: %w", err)
@@ -87,29 +110,6 @@ func beforeAll() error {
 
 	if webappURL == "" {
 		webappURL = "http://localhost:9090"
-	}
-
-	ctx := context.Background()
-
-	conf, err := config.LoadConfig(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
-	}
-
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-
-	seedPool, err = db.NewPool(ctx, conf.DB.DSN(), logger)
-	if err != nil {
-		return fmt.Errorf("failed to connect to database: %w", err)
-	}
-
-	seedS3, err = s3.NewS3Client(conf.S3, logger)
-	if err != nil {
-		return fmt.Errorf("failed to create S3 client: %w", err)
-	}
-
-	if err := seedS3.EnsureBucket(ctx); err != nil {
-		return fmt.Errorf("failed to ensure S3 bucket exists: %w", err)
 	}
 
 	return nil

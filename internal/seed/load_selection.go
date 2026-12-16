@@ -62,25 +62,28 @@ func LoadOutfits(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, use
 			itemKeys = append(itemKeys, key)
 		}
 	}
-	items, err := resolveItems(itemKeys...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load seed outfits: %w", err)
-	}
-	images, err := loadImages(items)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load seed images: %w", err)
-	}
 	ctx = identity.SetInContext(ctx, identity.User{UserID: userID, IsAuthenticated: true})
 	queries := db.New(pool)
-	itemIDs, err := insertItems(ctx, insertItemsInput{
-		Queries: queries,
-		Photos:  photos,
-		UserID:  userID,
-		Images:  images,
-		Seeds:   items,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("failed to load seed outfits: %w", err)
+	itemIDs := map[string]uuid.UUID{}
+	if len(itemKeys) > 0 {
+		items, err := resolveItems(itemKeys...)
+		if err != nil {
+			return nil, fmt.Errorf("failed to load seed outfits: %w", err)
+		}
+		images, err := loadImages(items)
+		if err != nil {
+			return nil, fmt.Errorf("failed to load seed images: %w", err)
+		}
+		itemIDs, err = insertItems(ctx, insertItemsInput{
+			Queries: queries,
+			Photos:  photos,
+			UserID:  userID,
+			Images:  images,
+			Seeds:   items,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to load seed outfits: %w", err)
+		}
 	}
 	outfitIDs, err := insertOutfits(ctx, insertOutfitsInput{
 		Queries: queries,

@@ -32,7 +32,7 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	}
 	items, err := resolveItems()
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to resolve seed items: %w", err)
 	}
 	images, err := loadImages(items)
 	if err != nil {
@@ -49,7 +49,7 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	}
 	outfits, err := resolveOutfits()
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to resolve seed outfits: %w", err)
 	}
 	outfitIDs, err := insertOutfits(ctx, insertOutfitsInput{Queries: queries, UserID: userID, ItemIDs: itemIDs, Seeds: outfits})
 	if err != nil {
@@ -100,11 +100,16 @@ func resolveItems(keys ...string) ([]ItemSeed, error) {
 		byKey[item.Key] = item
 	}
 	resolved := make([]ItemSeed, 0, len(keys))
+	seen := make(map[string]bool, len(keys))
 	for _, key := range keys {
+		if seen[key] {
+			continue
+		}
 		item, ok := byKey[key]
 		if !ok {
 			return nil, fmt.Errorf("failed to resolve item %q: unknown key", key)
 		}
+		seen[key] = true
 		resolved = append(resolved, item)
 	}
 	return resolved, nil
@@ -119,11 +124,16 @@ func resolveOutfits(keys ...string) ([]OutfitSeed, error) {
 		byKey[outfit.Key] = outfit
 	}
 	resolved := make([]OutfitSeed, 0, len(keys))
+	seen := make(map[string]bool, len(keys))
 	for _, key := range keys {
+		if seen[key] {
+			continue
+		}
 		outfit, ok := byKey[key]
 		if !ok {
 			return nil, fmt.Errorf("failed to resolve outfit %q: unknown key", key)
 		}
+		seen[key] = true
 		resolved = append(resolved, outfit)
 	}
 	return resolved, nil

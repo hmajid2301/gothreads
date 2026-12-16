@@ -174,7 +174,9 @@ func (s *WishlistService) CheckPrice(ctx context.Context, key WantLinkKey) error
 	if err != nil {
 		return fmt.Errorf("failed to read wishlist price: %w: %w", ErrWantPriceUnavailable, err)
 	}
-	s.fillWantDetails(ctx, key.WantID, details)
+	if link.CheckedAt == nil {
+		s.fillWantDetails(ctx, key.WantID, details)
+	}
 	if details.Price == nil {
 		return ErrWantPriceUnavailable
 	}
@@ -185,6 +187,9 @@ func (s *WishlistService) fillWantDetails(ctx context.Context, id uuid.UUID, det
 	want, err := s.store.GetWant(ctx, id)
 	if err != nil {
 		s.logger.WarnContext(ctx, "failed to load want for pre-fill", "error", err)
+		return
+	}
+	if want.Kind != WantProduct {
 		return
 	}
 	fill := FillWantDetailsInput{ID: id}

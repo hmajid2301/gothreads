@@ -403,6 +403,60 @@ func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) 
 	return result, nil
 }
 
+func (s *OutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time, season string, limit int) ([]Outfit, error) {
+	outfits, err := s.ListOutfits(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfits not worn lately: %w", err)
+	}
+
+	rows, err := s.queries.ListOutfitWearStats(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit wear stats: %w", err)
+	}
+	stats := make(map[uuid.UUID]db.ListOutfitWearStatsRow, len(rows))
+	for _, row := range rows {
+		stats[row.OutfitID] = row
+	}
+
+	kept := make([]Outfit, 0, len(outfits))
+	for _, outfit := range outfits {
+		if outfit.IsDraft {
+			continue
+		}
+		if len(outfit.Seasons) > 0 && !MatchesSeason(outfit.Seasons, season) {
+			continue
+		}
+		if row, ok := stats[outfit.ID]; ok {
+			outfit.WornCount = int(row.WornCount)
+			if row.LastWorn.Valid {
+				outfit.LastWorn = row.LastWorn.Time
+			}
+			if !outfit.LastWorn.IsZero() && !outfit.LastWorn.Before(cutoff) {
+				continue
+			}
+		}
+		kept = append(kept, outfit)
+	}
+
+	slices.SortStableFunc(kept, func(a, b Outfit) int {
+		switch {
+		case a.LastWorn.IsZero() && b.LastWorn.IsZero():
+			return 0
+		case a.LastWorn.IsZero():
+			return -1
+		case b.LastWorn.IsZero():
+			return 1
+		default:
+			return a.LastWorn.Compare(b.LastWorn)
+		}
+	})
+
+	if limit > 0 && len(kept) > limit {
+		kept = kept[:limit]
+	}
+	return kept, nil
+}
+
 func (s *OutfitService) SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (Outfit, error) {
 	row, err := s.queries.SetOutfitFavourite(ctx, db.SetOutfitFavouriteParams{ID: outfitID, Favourite: favourite})
 	if err != nil {

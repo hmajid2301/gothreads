@@ -879,6 +879,144 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 	})
 }
 
+func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
+	t.Parallel()
+
+	day := func(month time.Month, d int) pgtype.Date {
+		return pgtype.Date{Time: time.Date(2026, month, d, 0, 0, 0, 0, time.UTC), Valid: true}
+	}
+	cutoff := time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
+
+	untagged := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Untagged", Seasons: []string{}}
+	winterOld := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Winter Old", Seasons: []string{"winter"}}
+	winterMid := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Winter Mid", Seasons: []string{"winter"}}
+	winterRecent := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Winter Recent", Seasons: []string{"winter"}}
+	summerOld := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Summer Old", Seasons: []string{"summer"}}
+	draft := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Draft", Seasons: []string{}, IsDraft: true}
+
+	stats := []db.ListOutfitWearStatsRow{
+		{OutfitID: winterOld.ID, WornCount: 2, LastWorn: day(time.November, 6)},
+		{OutfitID: winterMid.ID, WornCount: 1, LastWorn: day(time.November, 11)},
+		{OutfitID: winterRecent.ID, WornCount: 5, LastWorn: day(time.December, 6)},
+		{OutfitID: summerOld.ID, WornCount: 3, LastWorn: day(time.November, 1)},
+	}
+
+	tests := []struct {
+		name   string
+		rows   []db.Outfit
+		season string
+		limit  int
+		want   []string
+	}{
+		{
+			name:   "keeps untagged outfits and drops out-of-season ones",
+			rows:   []db.Outfit{untagged, summerOld},
+			season: "winter",
+			limit:  10,
+			want:   []string{"Untagged"},
+		},
+		{
+			name:   "drops outfits worn inside the cutoff",
+			rows:   []db.Outfit{winterOld, winterRecent},
+			season: "winter",
+			limit:  10,
+			want:   []string{"Winter Old"},
+		},
+		{
+			name:   "orders never worn first then oldest last worn",
+			rows:   []db.Outfit{winterMid, winterOld, untagged, summerOld},
+			season: "",
+			limit:  10,
+			want:   []string{"Untagged", "Summer Old", "Winter Old", "Winter Mid"},
+		},
+		{
+			name:   "truncates to the limit",
+			rows:   []db.Outfit{winterMid, winterOld, untagged, summerOld},
+			season: "",
+			limit:  2,
+			want:   []string{"Untagged", "Summer Old"},
+		},
+		{
+			name:   "drops drafts",
+			rows:   []db.Outfit{untagged, draft},
+			season: "",
+			limit:  10,
+			want:   []string{"Untagged"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _ := newTestOutfitService(t)
+			ids := make([]uuid.UUID, len(tt.rows))
+			for i, row := range tt.rows {
+				ids[i] = row.ID
+				store.EXPECT().GetOutfitItems(mock.Anything, row.ID).Return([]db.Item{}, nil).Maybe()
+				store.EXPECT().LatestOutfitPhoto(mock.Anything, row.ID).Return("", pgx.ErrNoRows).Maybe()
+			}
+			store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(tt.rows, nil)
+			store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil)
+			store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil)
+
+			got, err := svc.ListNotWornLately(t.Context(), cutoff, tt.season, tt.limit)
+			require.NoError(t, err)
+			names := make([]string, len(got))
+			for i, outfit := range got {
+				names[i] = outfit.Name
+			}
+			assert.Equal(t, tt.want, names)
+		})
+	}
+
+	t.Run("carries wear stats onto the outfits", func(t *testing.T) {
+		t.Parallel()
+
+		svc, store, _, _, _ := newTestOutfitService(t)
+		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{winterOld, untagged}, nil)
+		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{winterOld.ID, untagged.ID}).Return(nil, nil)
+		store.EXPECT().GetOutfitItems(mock.Anything, winterOld.ID).Return([]db.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Coat"}}, nil)
+		store.EXPECT().GetOutfitItems(mock.Anything, untagged.ID).Return([]db.Item{}, nil)
+		store.EXPECT().LatestOutfitPhoto(mock.Anything, winterOld.ID).Return("", pgx.ErrNoRows)
+		store.EXPECT().LatestOutfitPhoto(mock.Anything, untagged.ID).Return("", pgx.ErrNoRows)
+		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil)
+
+		got, err := svc.ListNotWornLately(t.Context(), cutoff, "", 10)
+		require.NoError(t, err)
+		require.Len(t, got, 2)
+		assert.True(t, got[0].LastWorn.IsZero())
+		assert.Equal(t, 0, got[0].WornCount)
+		assert.Equal(t, 2, got[1].WornCount)
+		assert.Equal(t, day(time.November, 6).Time, got[1].LastWorn)
+		assert.Len(t, got[1].Items, 1)
+	})
+
+	t.Run("returns an error when wear stats fail", func(t *testing.T) {
+		t.Parallel()
+
+		svc, store, _, _, _ := newTestOutfitService(t)
+		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{}, nil)
+		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{}).Return(nil, nil)
+		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, assert.AnError)
+
+		_, err := svc.ListNotWornLately(t.Context(), cutoff, "winter", 3)
+		require.ErrorIs(t, err, assert.AnError)
+		assert.Contains(t, err.Error(), "failed to list outfit wear stats")
+	})
+
+	t.Run("returns an error when outfits fail", func(t *testing.T) {
+		t.Parallel()
+
+		svc, store, _, _, _ := newTestOutfitService(t)
+		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(nil, assert.AnError)
+
+		_, err := svc.ListNotWornLately(t.Context(), cutoff, "winter", 3)
+		require.ErrorIs(t, err, assert.AnError)
+		assert.Contains(t, err.Error(), "failed to list outfits not worn lately")
+	})
+}
+
 func TestUnitFlatLayLayer(t *testing.T) {
 	t.Parallel()
 

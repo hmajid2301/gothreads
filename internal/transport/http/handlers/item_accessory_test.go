@@ -129,19 +129,20 @@ func TestUnitItemHandler_AccessoryTypeAndMaterialRendering(t *testing.T) {
 			wantInBody: []string{`x-show="category === 'Accessories'"`, `<option value="Watch" selected>`, `name="material_name"`, `name="material_part"`, `&#34;name&#34;:&#34;Steel&#34;,&#34;percent&#34;:&#34;90&#34;`, `list="material-suggestions"`, `list="material-part-suggestions"`, `<option value="Bamboo">`, `<option value="Outer">`, "+ Add material", "+ Add material parts"},
 		},
 		{
-			name:       "detail page shows both",
+			name:       "detail page joins materials",
 			item:       watch,
-			wantInBody: []string{"Accessory</p>", "Material</p>", "90% Steel", ">Leather</li>"},
+			wantInBody: []string{"Materials", "90% Steel, Leather"},
 		},
 		{
 			name:       "detail page shows material parts",
 			item:       service.Item{ID: itemID, Name: "Coat", Category: "Outerwear", Materials: []service.Material{{Name: "Cotton", Percent: intPtr(60), Part: "Outer"}, {Name: "Fleece", Part: "Lining"}}},
-			wantInBody: []string{"Outer: 60% Cotton", "Lining: Fleece"},
+			wantInBody: []string{"Outer: 60% Cotton, Lining: Fleece"},
 		},
 		{
-			name:      "detail page hides empty tiles",
-			item:      tee,
-			notInBody: []string{"Accessory</p>", "Material</p>"},
+			name:       "detail page shows add prompt when materials are empty",
+			item:       tee,
+			wantInBody: []string{"Add materials"},
+			notInBody:  []string{"90% Steel", "Accessory</p>"},
 		},
 	}
 

@@ -51,6 +51,7 @@ type ItemService interface {
 
 type OutfitGetter interface {
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
+	ListOutfitsForItem(ctx context.Context, itemID uuid.UUID) ([]service.Outfit, error)
 }
 
 type createItemRequest struct {
@@ -205,8 +206,18 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var outfits []service.Outfit
+	if h.outfits != nil {
+		outfits, err = h.outfits.ListOutfitsForItem(ctx, itemID)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list outfits for item", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
+			return
+		}
+	}
+
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.ItemDetail(item)).ServeHTTP(w, r)
+	templ.Handler(pages.ItemDetail(item, outfits)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) SuggestCare(w http.ResponseWriter, r *http.Request) {
@@ -489,7 +500,6 @@ func (h *ItemHandler) DeleteItem(w http.ResponseWriter, r *http.Request) {
 	response.SuccessWithToast(w, r, "Item deleted")
 }
 
-// SetFavourite stars (PUT) or unstars (DELETE) an item and returns the updated button.
 func (h *ItemHandler) SetFavourite(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	itemID, err := uuid.FromString(r.PathValue("id"))
@@ -507,7 +517,7 @@ func (h *ItemHandler) SetFavourite(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
 		return
 	}
-	templ.Handler(components.FavouriteButton("item-favourite", "/items/"+item.ID.String()+"/favourite", item.Favourite)).ServeHTTP(w, r)
+	templ.Handler(components.FavouriteButton("item-favourite", fmt.Sprintf("/items/%s/favourite", item.ID), item.Favourite)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) ArchiveItem(w http.ResponseWriter, r *http.Request) {

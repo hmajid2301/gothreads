@@ -17,16 +17,17 @@ const (
 )
 
 type WearEvent struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	ItemID    uuid.UUID
-	WornOn    time.Time
-	Source    WearSource
-	Notes     string
-	CreatedAt time.Time
-	WearCount int
-	Laundry   Laundry
-	Price     *Money
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	ItemID     uuid.UUID
+	WornOn     time.Time
+	Source     WearSource
+	OutfitName string
+	Notes      string
+	CreatedAt  time.Time
+	WearCount  int
+	Laundry    Laundry
+	Price      *Money
 }
 
 type Laundry struct {

@@ -68,8 +68,8 @@ func TestUnitDraftItemPages(t *testing.T) {
 		want    []string
 		missing []string
 	}{
-		{name: "detail draft", page: pages.ItemDetail, item: draft, want: []string{">Draft<"}},
-		{name: "detail done", page: pages.ItemDetail, item: done, missing: []string{">Draft<"}},
+		{name: "detail draft", page: func(i service.Item) templ.Component { return pages.ItemDetail(i, nil) }, item: draft, want: []string{">Draft<"}},
+		{name: "detail done", page: func(i service.Item) templ.Component { return pages.ItemDetail(i, nil) }, item: done, missing: []string{">Draft<"}},
 		{
 			name: "builder draft",
 			page: func(i service.Item) templ.Component {

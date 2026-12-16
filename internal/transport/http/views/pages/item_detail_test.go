@@ -2,6 +2,7 @@ package pages_test
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -33,42 +34,20 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 	}{
 		{
 			name:    "active item offers archive",
-			page:    pages.ItemDetail(active),
-			want:    []string{`hx-post="/items/` + itemID.String() + `/archive"`},
-			missing: []string{"/unarchive", ">Archived<"},
+			page:    pages.ItemDetail(active, nil),
+			want:    []string{fmt.Sprintf(`hx-post="/items/%s/archive"`, itemID), "Wardrobe / Tops", "Wear today", fmt.Sprintf(`href="/items/%s/edit"`, itemID)},
+			missing: []string{"/unarchive", ">Archived<", "Wear It Today"},
 		},
 		{
 			name:    "archived item offers unarchive and shows chip",
-			page:    pages.ItemDetail(archived),
-			want:    []string{`hx-post="/items/` + itemID.String() + `/unarchive"`, "Archived"},
+			page:    pages.ItemDetail(archived, nil),
+			want:    []string{fmt.Sprintf(`hx-post="/items/%s/unarchive"`, itemID), "Archived"},
 			missing: []string{`/archive"`},
 		},
 		{
-			name: "care and acquired shown when set",
-			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Tee", WashingDetails: "Hand wash only", AcquiredOn: &acquired}),
-			want: []string{"Acquired", "Mar 2024", "Care", "Hand wash only", "whitespace-pre-line"},
-		},
-		{
 			name: "gallery shows extra photos with owner controls",
-			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: photoID, ImageURL: "/images/back.png"}}}),
-			want: []string{`id="item-gallery"`, `src="/images/back.png?w=480"`, `src="/images/front.png" :src`, "1 / 2", `/photos/` + photoID.String() + `/cover"`, `hx-delete="/items/` + itemID.String() + `/photos/` + photoID.String() + `"`, `hx-post="/items/` + itemID.String() + `/photos"`},
-		},
-		{
-			name:    "never-wash item hides laundry count and mark washed",
-			page:    pages.ItemDetail(service.Item{ID: itemID, Name: "Belt", Laundry: service.Laundry{WearsSinceWash: 4, Threshold: 0}}),
-			want:    []string{"No wash needed"},
-			missing: []string{"Mark washed", "4/0", "Laundry time"},
-		},
-		{
-			name: "washable item shows count and mark washed",
-			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Tee", Laundry: service.Laundry{WearsSinceWash: 2, Threshold: 5}}),
-			want: []string{"2/5 wears", "Mark washed"},
-		},
-		{
-			name:    "empty care still offers ai to the owner",
-			page:    pages.ItemDetail(active),
-			want:    []string{`aria-label="Care"`, "Ask AI for care tips"},
-			missing: []string{"Acquired", "General care for"},
+			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/front.png", Photos: []service.ItemPhoto{{ID: photoID, ImageURL: "/images/back.png"}}}, nil),
+			want: []string{`id="item-gallery"`, `src="/images/back.png?w=480"`, `src="/images/front.png" :src`, "1 / 2", fmt.Sprintf(`/photos/%s/cover"`, photoID), fmt.Sprintf(`hx-delete="/items/%s/photos/%s"`, itemID, photoID), fmt.Sprintf(`hx-post="/items/%s/photos"`, itemID)},
 		},
 		{
 			name: "edit form prefills care and acquired",
@@ -84,16 +63,6 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			name: "edit form shows an override",
 			page: pages.EditItem(pages.EditItemInput{Item: service.Item{ID: itemID, Name: "Parka", Category: "Outerwear", OutdoorLayer: &outdoor}}),
 			want: []string{`outdoorMode: &#39;override&#39;`, `outdoor: true`},
-		},
-		{
-			name: "detail shows outdoor layer",
-			page: pages.ItemDetail(service.Item{ID: itemID, Name: "Parka", Category: "Outerwear", OutdoorLayer: &outdoor}),
-			want: []string{"Outdoor layer</p>"},
-		},
-		{
-			name:    "detail hides outdoor layer for indoor items",
-			page:    pages.ItemDetail(service.Item{ID: itemID, Name: "Watch", Category: "Accessories", AccessoryType: "Watch"}),
-			missing: []string{"Outdoor layer</p>"},
 		},
 		{
 			name: "outfit dims archived item",
@@ -124,6 +93,229 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 	}
 }
 
+func TestUnitItemDetailFactLine(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name    string
+		item    service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name: "joins non-empty facts",
+			item: service.Item{ID: itemID, Name: "Rust Bomber Jacket", Brand: "Arket", Color: "Rust", Category: "Outerwear", Seasons: []string{"spring", "autumn"}},
+			want: []string{"Rust Bomber Jacket", "Arket · Rust · Outerwear · Spring, Autumn", "Wardrobe / Outerwear"},
+		},
+		{
+			name:    "skips empty facts",
+			item:    service.Item{ID: itemID, Name: "Tee", Category: "Tops"},
+			want:    []string{"Wardrobe / Tops", ">Tops<"},
+			missing: []string{" · Tops", "Tops ·"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.ItemDetail(tt.item, nil))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitItemDetailStats(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	price := &service.Money{Minor: 12000, Currency: "GBP"}
+
+	tests := []struct {
+		name    string
+		item    service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name: "worn, per wear and until wash",
+			item: service.Item{ID: itemID, Name: "Jacket", WearCount: 4, Price: price, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}},
+			want: []string{"4×", "30.00 GBP", "worn", "per wear", "4 left", "until wash"},
+		},
+		{
+			name:    "until wash clamps at zero",
+			item:    service.Item{ID: itemID, Name: "Jacket", WearCount: 4, Price: price, Laundry: service.Laundry{WearsSinceWash: 9, Threshold: 5}},
+			want:    []string{">0 left<", "until wash"},
+			missing: []string{">-4 left<"},
+		},
+		{
+			name:    "never wash shows a dash",
+			item:    service.Item{ID: itemID, Name: "Belt", WearCount: 4, Price: price, Laundry: service.Laundry{WearsSinceWash: 4, Threshold: service.NeverWashThreshold}},
+			want:    []string{"30.00 GBP", ">—<", "until wash"},
+			missing: []string{">-4 left<", ">0 left<"},
+		},
+		{
+			name:    "no price shows a dash per wear",
+			item:    service.Item{ID: itemID, Name: "Tee", WearCount: 4, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}},
+			want:    []string{"4×", ">—<", ">4 left<"},
+			missing: []string{"GBP", ".00"},
+		},
+		{
+			name:    "unworn item shows a dash per wear",
+			item:    service.Item{ID: itemID, Name: "Tee", WearCount: 0, Price: price, Laundry: service.Laundry{WearsSinceWash: 0, Threshold: 5}},
+			want:    []string{"0×", ">—<", ">5 left<"},
+			missing: []string{`<p class="text-text text-xl font-bold">120.00`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.ItemDetail(tt.item, nil))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitItemDetailOutfits(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	firstOutfitID := uuid.Must(uuid.NewV7())
+	secondOutfitID := uuid.Must(uuid.NewV7())
+	lastWorn := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
+	first := service.Outfit{
+		ID:        firstOutfitID,
+		Name:      "Saturday Market Run",
+		WornCount: 3,
+		LastWorn:  lastWorn,
+		Items:     []service.Item{{Name: "Bomber", ImageURL: "/images/bomber.png"}},
+	}
+	second := service.Outfit{ID: secondOutfitID, Name: "Office Tuesday"}
+
+	tests := []struct {
+		name    string
+		outfits []service.Outfit
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "one outfit",
+			outfits: []service.Outfit{first},
+			want: []string{
+				"In 1 outfit",
+				"Saturday Market Run",
+				"Worn 3× · 14 Dec 2026",
+				fmt.Sprintf(`href="/outfits/%s"`, firstOutfitID),
+				`src="/images/bomber.png?w=480"`,
+				`href="/outfits/new"`, "+ New outfit with this",
+			},
+			missing: []string{"In 1 outfits"},
+		},
+		{
+			name:    "two outfits",
+			outfits: []service.Outfit{first, second},
+			want:    []string{"In 2 outfits", "Saturday Market Run", "Office Tuesday"},
+		},
+		{
+			name:    "no outfits only offers the link",
+			outfits: nil,
+			want:    []string{`href="/outfits/new"`, "+ New outfit with this"},
+			missing: []string{"In 0 outfit", "In 1 outfit", "Saturday Market Run"},
+		},
+		{
+			name:    "empty slice only offers the link",
+			outfits: []service.Outfit{},
+			want:    []string{`href="/outfits/new"`, "+ New outfit with this"},
+			missing: []string{"In 0 outfit", "In 1 outfit"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.ItemDetail(service.Item{ID: itemID, Name: "Bomber", Category: "Outerwear"}, tt.outfits))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitItemDetailDetails(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	percent := 100
+	price := &service.Money{Minor: 12000, Currency: "GBP"}
+
+	tests := []struct {
+		name    string
+		item    service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name: "shows filled details",
+			item: service.Item{
+				ID:             itemID,
+				Name:           "Jacket",
+				Size:           service.ItemSize{Main: &service.Size{System: service.SizeUK, Value: "9"}},
+				Price:          price,
+				Materials:      []service.Material{{Name: "Cotton", Percent: &percent}},
+				WashingDetails: "Hand wash only",
+				Description:    "Warm jacket",
+			},
+			want: []string{"<details", "open", "Size", "UK 9", "Price", "120.00 GBP", "Materials", "100% Cotton", "Care", "Hand wash only", "Warm jacket"},
+		},
+		{
+			name: "bare item shows add prompts",
+			item: service.Item{ID: itemID, Name: "Tee", Category: "Tops"},
+			want: []string{
+				"Add size", "Add price", "Add materials", "Get care tips",
+				fmt.Sprintf(`hx-post="/items/%s/care"`, itemID),
+			},
+			missing: []string{"Description"},
+		},
+		{
+			name: "care hints render for materials",
+			item: service.Item{ID: itemID, Name: "Boot", Category: "Shoes", Materials: []service.Material{{Name: "Leather"}}},
+			want: []string{"General care for leather"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.ItemDetail(tt.item, nil))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
 func TestUnitItemDetailActions(t *testing.T) {
 	t.Parallel()
 
@@ -140,19 +332,24 @@ func TestUnitItemDetailActions(t *testing.T) {
 			name: "active item keeps wear and edit up front and the rest in a menu",
 			item: service.Item{ID: itemID, Name: "Tee", Category: "Tops", Laundry: laundry},
 			want: []string{
-				"Wear It Today", `href="/items/` + itemID.String() + `/edit"`,
+				"Wear today",
+				fmt.Sprintf(`hx-post="/items/%s/wear"`, itemID),
+				fmt.Sprintf(`href="/items/%s/edit"`, itemID),
+				`aria-label="Favourite"`, `id="item-favourite"`,
 				`aria-label="More actions"`, `aria-haspopup="menu"`, `role="menu"`, `@click.outside="open = false"`, `@keydown.escape="open = false"`,
-				`role="menuitem" hx-post="/items/` + itemID.String() + `/clone"`,
-				`role="menuitem" hx-post="/items/` + itemID.String() + `/archive"`,
-				`role="menuitem" hx-delete="/items/` + itemID.String() + `"`,
+				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/clone"`, itemID),
+				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/archive"`, itemID),
+				fmt.Sprintf(`role="menuitem" hx-delete="/items/%s"`, itemID),
 				`hx-confirm="Delete this item?"`, `hx-confirm="Archive this item?`,
+				fmt.Sprintf(`hx-get="/items/%s/wears"`, itemID),
+				`hx-trigger="load, wear-changed from:body"`,
 			},
-			missing: []string{"/unarchive"},
+			missing: []string{"/unarchive", "Wear It Today", "Ask AI for care tips", "Remove", fmt.Sprintf(`hx-delete="/items/%s/wears/`, itemID)},
 		},
 		{
 			name:    "archived item offers unarchive in the menu",
 			item:    service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true, Laundry: laundry},
-			want:    []string{`role="menuitem" hx-post="/items/` + itemID.String() + `/unarchive"`},
+			want:    []string{fmt.Sprintf(`role="menuitem" hx-post="/items/%s/unarchive"`, itemID)},
 			missing: []string{`/archive"`},
 		},
 	}
@@ -161,55 +358,110 @@ func TestUnitItemDetailActions(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.ItemDetail(tt.item))
+			html := render(t, pages.ItemDetail(tt.item, nil))
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
 			}
-
-			worn := html[strings.Index(html, ">Worn<"):]
-			worn = worn[:strings.Index(worn, ">Size<")]
-			assert.Contains(t, worn, `id="wear-count"`)
-			assert.Contains(t, worn, `id="laundry-status"`, "laundry sits inside the worn tile")
-			assert.Equal(t, 1, strings.Count(html, `id="laundry-status"`))
 		})
 	}
 }
 
-func TestUnitItemDetailSize(t *testing.T) {
+func TestUnitWearHistory(t *testing.T) {
 	t.Parallel()
 
-	sized := service.Item{
-		ID:       uuid.Must(uuid.NewV7()),
-		Name:     "Boot",
-		Category: "Shoes",
-		Size: service.ItemSize{
-			Main:    &service.Size{System: service.SizeUK, Value: "9"},
-			Fit:     service.FitSmall,
-			FitNote: "Tight at the toe",
-		},
-	}
-	bare := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Boot", Category: "Shoes"}
+	today := time.Now()
+	calendarEvent := service.WearEvent{WornOn: today, Source: service.WearSourceCalendar, OutfitName: "Saturday Market Run"}
+	manualEvent := service.WearEvent{WornOn: today, Source: service.WearSourceManual}
 
 	tests := []struct {
-		name string
-		item service.Item
-		want []string
+		name    string
+		events  []service.WearEvent
+		want    []string
+		missing []string
 	}{
-		{name: "sized", item: sized, want: []string{"UK 9", "Runs small", "Tight at the toe"}},
-		{name: "no size", item: bare, want: []string{"—"}},
+		{
+			name:    "empty history renders an empty grid and caption",
+			events:  nil,
+			want:    []string{"Wear history", "Not worn yet", "bg-border-soft"},
+			missing: []string{"bg-primary ring-1 ring-ink", "Last 12 weeks", "0001", "Remove", "hx-delete"},
+		},
+		{
+			name:   "calendar wear names the outfit",
+			events: []service.WearEvent{calendarEvent},
+			want: []string{
+				"Last 12 weeks · last worn " + today.Format("2 Jan 2006") + " with Saturday Market Run",
+				"bg-primary ring-1 ring-ink",
+			},
+			missing: []string{"Remove", "hx-delete", "Calendar"},
+		},
+		{
+			name:    "manual wear has no outfit name",
+			events:  []service.WearEvent{manualEvent},
+			want:    []string{"Last 12 weeks · last worn " + today.Format("2 Jan 2006")},
+			missing: []string{"with ", "Remove", "hx-delete"},
+		},
+		{
+			name: "caption uses the most recent event",
+			events: []service.WearEvent{
+				{WornOn: today.AddDate(0, 0, -20)},
+				{WornOn: today.AddDate(0, 0, -1), OutfitName: "Work"},
+				{WornOn: today.AddDate(0, 0, -10)},
+			},
+			want: []string{"Last 12 weeks · last worn " + today.AddDate(0, 0, -1).Format("2 Jan 2006") + " with Work"},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.ItemDetail(tt.item))
-			for _, want := range tt.want {
-				assert.Contains(t, html, want)
+			html := render(t, pages.WearHistory(tt.events))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+			if len(tt.events) == 0 {
+				assert.Equal(t, 84, strings.Count(html, "bg-border-soft"))
+			}
+			if len(tt.events) == 1 && tt.events[0].OutfitName != "" {
+				assert.Equal(t, 1, strings.Count(html, "bg-primary ring-1 ring-ink"))
 			}
 		})
 	}
+}
+
+func TestUnitItemDetailNoOldTilesOrRemoveLinks(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	item := service.Item{
+		ID:             itemID,
+		Name:           "Tee",
+		Category:       "Tops",
+		Color:          "White",
+		Size:           service.ItemSize{Main: &service.Size{System: service.SizeUK, Value: "M"}},
+		AccessoryType:  "Watch",
+		Laundry:        service.Laundry{WearsSinceWash: 2, Threshold: 5},
+		Description:    "Soft cotton tee",
+		WashingDetails: "Machine wash",
+	}
+
+	html := render(t, pages.ItemDetail(item, nil))
+	for _, s := range []string{
+		"Item Details",
+		"Ask AI for care tips",
+		"Mark washed",
+		"Outdoor layer",
+		"Acquired",
+		"Remove",
+		fmt.Sprintf(`hx-delete="/items/%s/wears/`, itemID),
+	} {
+		assert.NotContains(t, html, s)
+	}
+	assert.Contains(t, html, "Soft cotton tee")
 }

@@ -22,10 +22,12 @@ FROM wear_history
 GROUP BY item_id;
 
 -- name: ListItemWearEvents :many
-SELECT id, user_id, item_id, worn_on, source, notes, created_at
-FROM wear_history
-WHERE item_id = sqlc.arg(item_id)::uuid
-ORDER BY worn_on DESC, created_at DESC;
+SELECT wh.id, wh.user_id, wh.item_id, wh.worn_on, wh.source, wh.notes, wh.created_at, o.name AS outfit_name
+FROM wear_history wh
+LEFT JOIN outfit_days d ON d.user_id = wh.user_id AND d.worn_on = wh.worn_on AND wh.source = 'calendar'
+LEFT JOIN outfits o ON o.id = d.outfit_id
+WHERE wh.item_id = sqlc.arg(item_id)::uuid
+ORDER BY wh.worn_on DESC, wh.created_at DESC;
 
 -- name: DeleteWearEvent :one
 WITH deleted AS (

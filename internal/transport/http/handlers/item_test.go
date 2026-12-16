@@ -161,17 +161,21 @@ func TestGetItem(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	itemID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+	lastWorn := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
-		name       string
-		pathID     string
-		setupMock  func(*mocks.MockItemService)
-		wantStatus int
-		wantInBody string
-		wantToast  bool
+		name          string
+		pathID        string
+		setupMock     func(*mocks.MockItemService)
+		setupOutfits  func(*testing.T, *handlers.ItemHandler)
+		wantStatus    int
+		wantInBody    []string
+		wantNotInBody []string
+		wantToast     bool
 	}{
 		{
-			name:   "success",
+			name:   "success without outfits",
 			pathID: itemID.String(),
 			setupMock: func(svc *mocks.MockItemService) {
 				svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{
@@ -181,8 +185,64 @@ func TestGetItem(t *testing.T) {
 					Category: "Tops",
 				}, nil)
 			},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{"Test Shirt", `href="/outfits/new"`, "+ New outfit with this"},
+			wantNotInBody: []string{"In 0 outfit", "In 1 outfit"},
+		},
+		{
+			name:   "success with outfits",
+			pathID: itemID.String(),
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{
+					ID:       itemID,
+					UserID:   userID,
+					Name:     "Test Shirt",
+					Category: "Tops",
+				}, nil)
+			},
+			setupOutfits: func(t *testing.T, handler *handlers.ItemHandler) {
+				outfits := mocks.NewMockOutfitGetter(t)
+				outfits.EXPECT().ListOutfitsForItem(mock.Anything, itemID).Return([]service.Outfit{
+					{ID: outfitID, Name: "Saturday Market Run", WornCount: 2, LastWorn: lastWorn},
+				}, nil)
+				handler.WithOutfits(outfits)
+			},
 			wantStatus: http.StatusOK,
-			wantInBody: "Test Shirt",
+			wantInBody: []string{"Test Shirt", "In 1 outfit", "Saturday Market Run", "Worn 2× · 14 Dec 2026"},
+		},
+		{
+			name:   "empty outfits hides the heading",
+			pathID: itemID.String(),
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{
+					ID:       itemID,
+					UserID:   userID,
+					Name:     "Test Shirt",
+					Category: "Tops",
+				}, nil)
+			},
+			setupOutfits: func(t *testing.T, handler *handlers.ItemHandler) {
+				outfits := mocks.NewMockOutfitGetter(t)
+				outfits.EXPECT().ListOutfitsForItem(mock.Anything, itemID).Return(nil, nil)
+				handler.WithOutfits(outfits)
+			},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{"+ New outfit with this"},
+			wantNotInBody: []string{"In 0 outfit", "In 1 outfit"},
+		},
+		{
+			name:   "outfit lookup error",
+			pathID: itemID.String(),
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Test Shirt", Category: "Tops"}, nil)
+			},
+			setupOutfits: func(t *testing.T, handler *handlers.ItemHandler) {
+				outfits := mocks.NewMockOutfitGetter(t)
+				outfits.EXPECT().ListOutfitsForItem(mock.Anything, itemID).Return(nil, assert.AnError)
+				handler.WithOutfits(outfits)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantToast:  true,
 		},
 		{
 			name:       "invalid uuid",
@@ -217,6 +277,9 @@ func TestGetItem(t *testing.T) {
 
 			handler, svc := setupMockTest(t)
 			tt.setupMock(svc)
+			if tt.setupOutfits != nil {
+				tt.setupOutfits(t, handler)
+			}
 
 			req := authedRequest(t, http.MethodGet, "/items/{id}", nil, userID)
 			req.SetPathValue("id", tt.pathID)
@@ -225,8 +288,11 @@ func TestGetItem(t *testing.T) {
 			handler.GetItem(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
-			if tt.wantInBody != "" {
-				assert.Contains(t, w.Body.String(), tt.wantInBody)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNotInBody {
+				assert.NotContains(t, w.Body.String(), s)
 			}
 			if tt.wantToast {
 				assert.Contains(t, w.Body.String(), "toast-container")

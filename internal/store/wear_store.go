@@ -60,13 +60,14 @@ func (s *WearStore) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([
 	events := make([]service.WearEvent, len(rows))
 	for i, r := range rows {
 		events[i] = service.WearEvent{
-			ID:        r.ID,
-			UserID:    r.UserID,
-			ItemID:    r.ItemID,
-			WornOn:    r.WornOn.Time,
-			Source:    service.WearSource(r.Source),
-			Notes:     ptrToString(r.Notes),
-			CreatedAt: timeFromTimestamptz(r.CreatedAt),
+			ID:         r.ID,
+			UserID:     r.UserID,
+			ItemID:     r.ItemID,
+			WornOn:     r.WornOn.Time,
+			Source:     service.WearSource(r.Source),
+			OutfitName: ptrToString(r.OutfitName),
+			Notes:      ptrToString(r.Notes),
+			CreatedAt:  timeFromTimestamptz(r.CreatedAt),
 		}
 	}
 	return events, nil

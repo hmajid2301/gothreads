@@ -329,6 +329,7 @@ func createOtherUserItem(t *testing.T, queries *db.Queries, userID uuid.UUID) db
 		Name:      "Other user item",
 		Category:  "Tops",
 		Materials: []byte("[]"),
+		SizeExtra: []byte("[]"),
 		Seasons:   []string{},
 	})
 	require.NoError(t, err)

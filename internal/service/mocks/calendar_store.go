@@ -441,6 +441,69 @@ func (_c *MockCalendarStore_SetOutfitDayItems_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// SetOutfitDayOccasions provides a mock function for the type MockCalendarStore
+func (_mock *MockCalendarStore) SetOutfitDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) error {
+	ret := _mock.Called(ctx, day, occasionIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetOutfitDayOccasions")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, []uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, day, occasionIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCalendarStore_SetOutfitDayOccasions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetOutfitDayOccasions'
+type MockCalendarStore_SetOutfitDayOccasions_Call struct {
+	*mock.Call
+}
+
+// SetOutfitDayOccasions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - day time.Time
+//   - occasionIDs []uuid.UUID
+func (_e *MockCalendarStore_Expecter) SetOutfitDayOccasions(ctx any, day any, occasionIDs any) *MockCalendarStore_SetOutfitDayOccasions_Call {
+	return &MockCalendarStore_SetOutfitDayOccasions_Call{Call: _e.mock.On("SetOutfitDayOccasions", ctx, day, occasionIDs)}
+}
+
+func (_c *MockCalendarStore_SetOutfitDayOccasions_Call) Run(run func(ctx context.Context, day time.Time, occasionIDs []uuid.UUID)) *MockCalendarStore_SetOutfitDayOccasions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarStore_SetOutfitDayOccasions_Call) Return(err error) *MockCalendarStore_SetOutfitDayOccasions_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCalendarStore_SetOutfitDayOccasions_Call) RunAndReturn(run func(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) error) *MockCalendarStore_SetOutfitDayOccasions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetOutfitDayPhoto provides a mock function for the type MockCalendarStore
 func (_mock *MockCalendarStore) SetOutfitDayPhoto(ctx context.Context, day time.Time, photoURL string) error {
 	ret := _mock.Called(ctx, day, photoURL)

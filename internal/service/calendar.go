@@ -33,6 +33,7 @@ type OutfitDay struct {
 	Items      []Item
 	Cover      string
 	Swapped    bool
+	Occasions  []Occasion
 }
 
 type SetOutfitDayParams struct {
@@ -49,6 +50,7 @@ type CalendarStore interface {
 	SetOutfitDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (OutfitDay, error)
 	SetOutfitDayPhoto(ctx context.Context, day time.Time, photoURL string) error
 	ClearOutfitDayPhoto(ctx context.Context, day time.Time) error
+	SetOutfitDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) error
 }
 
 type CalendarService struct {
@@ -113,14 +115,25 @@ func (s *CalendarService) ConfirmOutfitDay(ctx context.Context, day, today time.
 	return od, nil
 }
 
-func (s *CalendarService) SetDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (OutfitDay, error) {
-	ids := make([]uuid.UUID, 0, len(itemIDs))
-	for _, id := range itemIDs {
-		if id != uuid.Nil && !slices.Contains(ids, id) {
-			ids = append(ids, id)
+func (s *CalendarService) SetDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) (OutfitDay, error) {
+	if err := s.store.SetOutfitDayOccasions(ctx, day, nonNilUniqueIDs(occasionIDs)); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return OutfitDay{}, ErrOutfitDayNotFound
 		}
+		return OutfitDay{}, fmt.Errorf("failed to set day occasions: %w", err)
 	}
-	od, err := s.store.SetOutfitDayItems(ctx, day, ids)
+	od, err := s.GetDay(ctx, day)
+	if err != nil {
+		return OutfitDay{}, err
+	}
+	if od == nil {
+		return OutfitDay{}, ErrOutfitDayNotFound
+	}
+	return *od, nil
+}
+
+func (s *CalendarService) SetDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (OutfitDay, error) {
+	od, err := s.store.SetOutfitDayItems(ctx, day, nonNilUniqueIDs(itemIDs))
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return OutfitDay{}, ErrOutfitDayNotFound
@@ -180,4 +193,14 @@ func (s *CalendarService) ClearOutfitDayPhoto(ctx context.Context, day time.Time
 		}
 	}
 	return nil
+}
+
+func nonNilUniqueIDs(in []uuid.UUID) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(in))
+	for _, id := range in {
+		if id != uuid.Nil && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -74,9 +75,10 @@ type SetWantLinkPriceInput struct {
 }
 
 type FillWantDetailsInput struct {
-	ID              uuid.UUID
-	Brand, Category string
-	Size            *Size
+	ID                uuid.UUID
+	Name, Placeholder string
+	Brand, Category   string
+	Size              *Size
 }
 
 type WishlistStore interface {
@@ -202,6 +204,9 @@ func (s *WishlistService) FillFromProduct(ctx context.Context, want Want, detail
 		return
 	}
 	fill := FillWantDetailsInput{ID: id}
+	if title := truncateRunes(strings.TrimSpace(details.Title), maxWantName); title != "" && isHostPlaceholder(want) {
+		fill.Name, fill.Placeholder = title, want.Name
+	}
 	if want.Brand == "" {
 		fill.Brand = strings.TrimSpace(details.Brand)
 	}
@@ -216,10 +221,29 @@ func (s *WishlistService) FillFromProduct(ctx context.Context, want Want, detail
 			fill.Size = &size
 		}
 	}
-	if fill.Brand == "" && fill.Size == nil && (want.Category != "" || fill.Category == "") {
+	if fill.Name == "" && fill.Brand == "" && fill.Size == nil && (want.Category != "" || fill.Category == "") {
 		return
 	}
 	if err := s.store.FillWantDetails(ctx, fill); err != nil {
 		s.logger.WarnContext(ctx, "failed to pre-fill want details", "error", err)
 	}
+}
+
+const maxWantName = 120
+
+func WantHostName(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(u.Hostname(), "www.")
+}
+
+func isHostPlaceholder(want Want) bool {
+	for _, link := range want.Links {
+		if host := WantHostName(link.URL); host != "" && host == want.Name {
+			return true
+		}
+	}
+	return false
 }

@@ -97,6 +97,7 @@ func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 	mine := []service.MySize{{Category: "Shoes", Brand: "Nike", Size: uk9}}
 	page := service.ProductDetails{Brand: "Nike", Category: "Shoes", Price: &price}
 	noPrice := service.ProductDetails{Brand: "Nike", Category: "Shoes"}
+	titled := service.ProductDetails{Title: " Nike Pegasus 41 ", Brand: "Nike", Category: "Shoes", Price: &price}
 	checkedAt := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	for _, tt := range []struct {
 		name       string
@@ -138,6 +139,16 @@ func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 			want: service.Want{Kind: service.WantStyle, Name: "Jacket"},
 		},
 		{
+			name: "host placeholder name becomes the product title", details: titled, listsSizes: true,
+			want: service.Want{Kind: service.WantProduct, Name: "shop.example"},
+			fill: &service.FillWantDetailsInput{Name: "Nike Pegasus 41", Placeholder: "shop.example", Brand: "Nike", Category: "Shoes", Size: &uk9},
+		},
+		{
+			name: "chosen name is kept", details: titled, listsSizes: true,
+			want: service.Want{Kind: service.WantProduct, Name: "My runners"},
+			fill: &service.FillWantDetailsInput{Brand: "Nike", Category: "Shoes", Size: &uk9},
+		},
+		{
 			name: "rechecked link does not re-fill cleared details", details: page, checkedAt: &checkedAt, skipsWant: true,
 			want: service.Want{Kind: service.WantProduct},
 		},
@@ -154,6 +165,7 @@ func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 			if !tt.skipsWant {
 				stored := tt.want
 				stored.ID = key.WantID
+				stored.Links = []service.WantLink{link}
 				store.EXPECT().GetWant(ctx, key.WantID).Return(stored, nil).Once()
 			}
 			if tt.listsSizes {

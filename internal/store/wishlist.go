@@ -174,7 +174,7 @@ func (s *WishlistStore) GetWant(ctx context.Context, id uuid.UUID) (service.Want
 
 func (s *WishlistStore) FillWantDetails(ctx context.Context, input service.FillWantDetailsInput) error {
 	count, err := s.queries.FillWantDetails(ctx, db.FillWantDetailsParams{
-		ID: input.ID, Brand: nullableText(input.Brand), Category: nullableText(input.Category),
+		ID: input.ID, Name: nullableText(input.Name), Placeholder: nullableText(input.Placeholder), Brand: nullableText(input.Brand), Category: nullableText(input.Category),
 		SizeSystem: sizeSystemText(input.Size), SizeValue: sizeValueText(input.Size),
 	})
 	if err != nil {

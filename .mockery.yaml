@@ -78,6 +78,7 @@ packages:
       ImageStore:
       SizesService:
       UnitsSetter:
+      BuyChecker:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:

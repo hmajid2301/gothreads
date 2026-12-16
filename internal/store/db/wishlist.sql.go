@@ -111,23 +111,28 @@ func (q *Queries) DeleteWant(ctx context.Context, id uuid.UUID) (int64, error) {
 
 const fillWantDetails = `-- name: FillWantDetails :execrows
 UPDATE wants SET
-  brand = COALESCE(NULLIF(brand, ''), $1::text),
-  category = COALESCE(category, $2::text),
-  size_system = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $2::text) = $2::text THEN $3::text ELSE size_system END,
-  size_value = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $2::text) = $2::text THEN $4::text ELSE size_value END
-WHERE id = $5 AND user_id = app_current_user_id()
+  name = CASE WHEN name = $1::text AND COALESCE($2::text, '') <> '' THEN $2::text ELSE name END,
+  brand = COALESCE(NULLIF(brand, ''), $3::text),
+  category = COALESCE(category, $4::text),
+  size_system = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $4::text) = $4::text THEN $5::text ELSE size_system END,
+  size_value = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $4::text) = $4::text THEN $6::text ELSE size_value END
+WHERE id = $7 AND user_id = app_current_user_id()
 `
 
 type FillWantDetailsParams struct {
-	Brand      *string   `json:"brand"`
-	Category   *string   `json:"category"`
-	SizeSystem *string   `json:"size_system"`
-	SizeValue  *string   `json:"size_value"`
-	ID         uuid.UUID `json:"id"`
+	Placeholder *string   `json:"placeholder"`
+	Name        *string   `json:"name"`
+	Brand       *string   `json:"brand"`
+	Category    *string   `json:"category"`
+	SizeSystem  *string   `json:"size_system"`
+	SizeValue   *string   `json:"size_value"`
+	ID          uuid.UUID `json:"id"`
 }
 
 func (q *Queries) FillWantDetails(ctx context.Context, arg FillWantDetailsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, fillWantDetails,
+		arg.Placeholder,
+		arg.Name,
 		arg.Brand,
 		arg.Category,
 		arg.SizeSystem,

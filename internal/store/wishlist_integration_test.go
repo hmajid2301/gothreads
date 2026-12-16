@@ -180,3 +180,28 @@ func TestIntegrationWishlistStoreGetWantLinks(t *testing.T) {
 	require.Len(t, got.Links, 1)
 	require.Equal(t, "https://shop.example/shirt", got.Links[0].URL)
 }
+
+func TestIntegrationWishlistStoreFillWantName(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	ctx := authContext(t.Context(), createUser(t, pool))
+	wants := store.NewWishlistStore(pool)
+
+	created, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantProduct, Name: "shop.example", URL: "https://shop.example/shirt"})
+	require.NoError(t, err)
+	require.NoError(t, wants.FillWantDetails(ctx, service.FillWantDetailsInput{ID: created.ID, Name: "Linen shirt", Placeholder: "shop.example"}))
+	got, err := wants.GetWant(ctx, created.ID)
+	require.NoError(t, err)
+	require.Equal(t, "Linen shirt", got.Name)
+
+	require.NoError(t, wants.UpdateWant(ctx, service.UpdateWantInput{ID: created.ID, Name: "My shirt", URL: "https://shop.example/shirt"}))
+	require.NoError(t, wants.FillWantDetails(ctx, service.FillWantDetailsInput{ID: created.ID, Name: "Scraped title", Placeholder: "shop.example"}))
+	got, err = wants.GetWant(ctx, created.ID)
+	require.NoError(t, err)
+	require.Equal(t, "My shirt", got.Name)
+	require.NoError(t, wants.UpdateWant(ctx, service.UpdateWantInput{ID: created.ID, Name: "Linen shirt", URL: "https://shop.example/shirt"}))
+
+	require.NoError(t, wants.FillWantDetails(ctx, service.FillWantDetailsInput{ID: created.ID, Brand: "Uniqlo"}))
+	got, err = wants.GetWant(ctx, created.ID)
+	require.NoError(t, err)
+	require.Equal(t, "Linen shirt", got.Name)
+}

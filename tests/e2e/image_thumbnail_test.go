@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestE2EImage_HomeLoadsThumbnails(t *testing.T) {
+func TestE2EImage_WardrobeLoadsThumbnails(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, "image-thumbnails@example.com")
@@ -37,7 +37,7 @@ func TestE2EImage_HomeLoadsThumbnails(t *testing.T) {
 	original, err := editImg.GetAttribute("src")
 	require.NoError(t, err)
 
-	gotoAndWait(t, page, webappURL+"/")
+	gotoAndWait(t, page, webappURL+"/wardrobe")
 	card := page.Locator(fmt.Sprintf("img[alt='%s']", name))
 	require.NoError(t, expect.Locator(card).ToHaveAttribute("src", original+"?w=480"))
 

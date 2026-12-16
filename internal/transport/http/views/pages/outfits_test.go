@@ -87,13 +87,14 @@ func TestUnitOutfitDetailHeader(t *testing.T) {
 	t.Parallel()
 
 	outfit := service.Outfit{
-		ID:        uuid.Must(uuid.NewV7()),
-		Name:      "Cold Morning Walk",
-		CreatedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+		ID:          uuid.Must(uuid.NewV7()),
+		Name:        "Cold Morning Walk",
+		Description: "Easy layers for the market.",
+		Seasons:     []string{"autumn"},
+		Tags:        []string{"casual"},
 		Items: []service.Item{
-			{Name: "Tee", Category: "Tops", ImageURL: "/img/tee.jpg"},
+			{Name: "Tee", Category: "Tops", ImageURL: "/img/tee.jpg", Brand: "Uniqlo", Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3}},
 			{Name: "Beanie", Category: "Accessories"},
-			{Name: "Scarf", Category: "Accessories"},
 		},
 	}
 
@@ -101,8 +102,16 @@ func TestUnitOutfitDetailHeader(t *testing.T) {
 	_, body, ok := strings.Cut(html, "<main")
 	require.True(t, ok)
 	assert.Equal(t, 1, strings.Count(body, "Cold Morning Walk"))
-	assert.Contains(t, body, "2× Accessories")
-	assert.Contains(t, body, "grid-cols-2")
+	assert.Contains(t, body, "Easy layers for the market.")
+	assert.Contains(t, body, "Autumn")
+	assert.Contains(t, body, "#casual")
+	assert.Contains(t, body, "wash me")
+	assert.Contains(t, body, "Uniqlo")
+	assert.Contains(t, body, "Plan again")
+	assert.Contains(t, body, "Edit outfit")
+	assert.Contains(t, body, "Rate ✨")
+	assert.Contains(t, body, "Delete")
+	assert.NotContains(t, body, "2× Accessories")
 }
 
 func TestUnitOutfitDetailWear(t *testing.T) {
@@ -114,11 +123,19 @@ func TestUnitOutfitDetailWear(t *testing.T) {
 	tests := []struct {
 		name   string
 		outfit service.Outfit
-		want   string
+		want   []string
 	}{
-		{name: "worn several times", outfit: service.Outfit{WornCount: 3, LastWorn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}, want: "Worn 3 times · last 1 Dec"},
-		{name: "worn once", outfit: service.Outfit{WornCount: 1, LastWorn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)}, want: "Worn once · last 20 Nov"},
-		{name: "never worn", outfit: service.Outfit{}, want: "Never worn"},
+		{
+			name:   "worn several times",
+			outfit: service.Outfit{WornCount: 3, LastWorn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)},
+			want:   []string{"Last worn 1 Dec", "· 3×"},
+		},
+		{
+			name:   "worn today",
+			outfit: service.Outfit{WornCount: 4, LastWorn: today},
+			want:   []string{"Worn today", "· 4×"},
+		},
+		{name: "never worn", outfit: service.Outfit{}, want: []string{"Never worn"}},
 	}
 
 	for _, tt := range tests {
@@ -128,8 +145,7 @@ func TestUnitOutfitDetailWear(t *testing.T) {
 			tt.outfit.ID = outfitID
 			tt.outfit.Name = "Walk"
 			html := render(t, pages.OutfitDetail(tt.outfit, today))
-			for _, s := range []string{
-				tt.want,
+			for _, s := range append(tt.want,
 				`id="outfit-worn"`,
 				`hx-trigger="calendar-day-changed from:body"`,
 				`hx-select="#outfit-worn"`,
@@ -137,8 +153,8 @@ func TestUnitOutfitDetailWear(t *testing.T) {
 				`hx-put="/calendar/days/2026-12-11"`,
 				fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;}"`, outfitID),
 				`hx-swap="none"`,
-				"Wear today",
-			} {
+				"Plan again",
+			) {
 				assert.Contains(t, html, s)
 			}
 		})

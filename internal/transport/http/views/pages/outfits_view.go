@@ -63,7 +63,7 @@ func outfitLastWornLine(outfit service.Outfit, today time.Time) string {
 	if outfit.WornCount == 0 {
 		return "Never worn"
 	}
-	days := int(today.Truncate(24 * time.Hour).Sub(outfit.LastWorn.Truncate(24 * time.Hour)).Hours() / 24)
+	days := int(today.Truncate(24*time.Hour).Sub(outfit.LastWorn.Truncate(24*time.Hour)).Hours() / 24)
 	if days <= 0 {
 		return "Worn today"
 	}
@@ -81,7 +81,7 @@ func outfitCardStale(outfit service.Outfit, today time.Time) bool {
 	if outfit.WornCount == 0 {
 		return true
 	}
-	days := int(today.Truncate(24 * time.Hour).Sub(outfit.LastWorn.Truncate(24 * time.Hour)).Hours() / 24)
+	days := int(today.Truncate(24*time.Hour).Sub(outfit.LastWorn.Truncate(24*time.Hour)).Hours() / 24)
 	return days >= service.NotWornDays
 }
 
@@ -91,4 +91,19 @@ func outfitTagLine(tags []string) string {
 		hashed[i] = "#" + tag
 	}
 	return strings.Join(hashed, " ")
+}
+
+func outfitWearHeadline(outfit service.Outfit, today time.Time) string {
+	switch {
+	case outfit.WornCount == 0:
+		return "Never worn"
+	case outfit.LastWorn.Format("2006-01-02") == today.Format("2006-01-02"):
+		return "Worn today"
+	default:
+		return fmt.Sprintf("Last worn %s", outfit.LastWorn.Format("2 Jan"))
+	}
+}
+
+func itemDueForWash(item service.Item) bool {
+	return item.Laundry.Threshold > 0 && item.Laundry.WearsSinceWash >= item.Laundry.Threshold
 }

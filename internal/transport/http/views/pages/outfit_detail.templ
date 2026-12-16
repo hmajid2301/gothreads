@@ -12,87 +12,179 @@ import (
 templ OutfitDetail(outfit service.Outfit, today time.Time) {
 	@layouts.Base(draftOutfitName(outfit), "outfits") {
 		<div>
-			<div class="mb-6 flex items-center gap-4">
-				<a href="/outfits" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+			<div class="mb-4 flex items-center gap-3">
+				<a href="/outfits" class="border-border bg-card text-text hover:bg-surface grid h-9 w-9 place-items-center rounded-full border-2 shadow-sm">
 					←
 				</a>
-				<h1 class="text-text min-w-0 flex-1 text-2xl font-bold break-words">{ draftOutfitName(outfit) }</h1>
 				if outfit.IsDraft {
 					@components.DraftBadge()
 				}
-				@components.FavouriteButton("outfit-favourite", fmt.Sprintf("/outfits/%s/favourite", outfit.ID.String()), outfit.Favourite)
+				<span class="ml-auto flex gap-2">
+					@components.FavouriteButton("outfit-favourite", fmt.Sprintf("/outfits/%s/favourite", outfit.ID.String()), outfit.Favourite)
+					if !outfit.IsDraft {
+						<a
+							href="/sharing"
+							class="border-border rounded-btn bg-card text-text hover:bg-surface hover:shadow-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+						>
+							Share
+						</a>
+					}
+					@outfitMoreMenu(outfit)
+				</span>
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
 				<div>
-					@outfitSummary(outfit)
-					@outfitWorn(outfit)
-					<div class="mt-4 flex gap-3">
+					@outfitFlatLay(outfit)
+				</div>
+				<div class="space-y-5">
+					<div>
+						<h1 class="text-text text-2xl font-bold break-words md:text-3xl">{ draftOutfitName(outfit) }</h1>
+						if outfit.Description != "" {
+							<p class="text-text mt-1 text-sm">{ outfit.Description }</p>
+						}
+						<div class="mt-2 flex flex-wrap gap-1.5">
+							for _, tag := range outfit.Tags {
+								@components.ChipTag(tag)
+							}
+							for _, season := range outfit.Seasons {
+								<span class="border-border bg-surface text-text rounded-full border-2 px-3 py-1 text-xs font-semibold">{ service.SeasonLabel(season) }</span>
+							}
+						</div>
+					</div>
+					<div class="border-border bg-secondary text-ink flex items-center gap-3 rounded-2xl border-2 p-3">
+						<div
+							id="outfit-worn"
+							hx-get={ fmt.Sprintf("/outfits/%s", outfit.ID) }
+							hx-select="#outfit-worn"
+							hx-swap="outerHTML"
+							hx-trigger="calendar-day-changed from:body"
+							hx-disinherit="*"
+							class="flex-1 text-sm"
+						>
+							<b>{ outfitWearHeadline(outfit, today) }</b>
+							if outfit.WornCount > 0 {
+								{ fmt.Sprintf(" · %d×", outfit.WornCount) }
+							}
+						</div>
 						<button
 							type="button"
 							hx-put={ dayURL(today, "", false) }
 							hx-vals={ templ.JSONString(map[string]string{"outfit_id": outfit.ID.String()}) }
 							hx-swap="none"
-							class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+							class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
 						>
-							Wear today
-						</button>
-						<a
-							href={ templ.SafeURL(fmt.Sprintf("/outfits/%s/edit", outfit.ID.String())) }
-							class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer border-3 px-5 py-3 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-						>
-							Edit
-						</a>
-						<button
-							hx-delete={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
-							hx-confirm="Delete this outfit?"
-							class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error hover:shadow-btn cursor-pointer border-3 px-5 py-3 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-						>
-							Delete
+							Plan again
 						</button>
 					</div>
+					<div class="flex gap-2">
+						<a
+							href={ templ.SafeURL(fmt.Sprintf("/outfits/%s/edit", outfit.ID.String())) }
+							class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+						>
+							Edit outfit
+						</a>
+						<form hx-post="/outfits/rate" hx-ext="ignore:json-enc" hx-swap="none" class="flex">
+							for _, item := range outfit.Items {
+								<input type="hidden" name="item_ids" value={ item.ID.String() }/>
+							}
+							<button
+								type="submit"
+								class="border-border rounded-btn bg-card text-text shadow-btn hover:bg-surface hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+							>
+								Rate ✨
+							</button>
+						</form>
+					</div>
+					@outfitDetailItems(outfit)
+					<section>
+						<h2 class="text-text mb-2 font-bold">You in this</h2>
+						@OutfitPhotos(outfit)
+					</section>
 				</div>
-				@outfitItemList(outfitItemListInput{Items: outfit.Items})
 			</div>
-			@OutfitPhotos(outfit)
-			if !outfit.IsDraft {
-				@outfitSharePanel(outfit)
-			}
 		</div>
 	}
 }
 
-templ outfitWorn(outfit service.Outfit) {
-	<p
-		id="outfit-worn"
-		hx-get={ fmt.Sprintf("/outfits/%s", outfit.ID) }
-		hx-select="#outfit-worn"
-		hx-swap="outerHTML"
-		hx-trigger="calendar-day-changed from:body"
-		hx-disinherit="*"
-		class="text-muted mt-3 text-sm font-medium"
-	>
-		{ wornLine(outfit) }
-	</p>
+templ outfitFlatLay(outfit service.Outfit) {
+	<div class="border-border bg-card shadow-card rounded-card border-3 p-2">
+		if outfit.Cover != "" {
+			<img src={ components.Thumb(outfit.Cover) } alt="" class="w-full rounded-xl object-cover"/>
+		} else if len(outfit.Items) > 0 {
+			@components.ItemTiles(outfit.Items, "grid w-full grid-cols-2 gap-2")
+		} else {
+			<div class="bg-surface flex h-64 items-center justify-center rounded-xl text-5xl" aria-hidden="true">🧺</div>
+		}
+	</div>
 }
 
-func wornLine(outfit service.Outfit) string {
-	switch outfit.WornCount {
-	case 0:
-		return "Never worn"
-	case 1:
-		return fmt.Sprintf("Worn once · last %s", outfit.LastWorn.Format("2 Jan"))
-	default:
-		return fmt.Sprintf("Worn %d times · last %s", outfit.WornCount, outfit.LastWorn.Format("2 Jan"))
-	}
-}
-
-templ outfitSharePanel(outfit service.Outfit) {
-	<section id="share-outfit" aria-labelledby="share-outfit-heading" class="mt-6">
-		<h2 id="share-outfit-heading" class="text-text mb-1 text-lg font-semibold">Share this outfit</h2>
-		<p class="text-muted mb-3 text-sm">The link only shows this outfit and its items, nothing else from your wardrobe.</p>
-		@ShareLinkForm(outfit)
-		<ul id="share-links" class="flex flex-col gap-3"></ul>
+templ outfitDetailItems(outfit service.Outfit) {
+	<section>
+		<h2 class="text-text mb-2 font-bold">Items</h2>
+		<ul class="space-y-2">
+			for _, item := range outfit.Items {
+				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID.String())) } class={ "block transition-all duration-200 ease-out hover:-translate-y-0.5", templ.KV("opacity-50", item.Archived) }>
+					@outfitDetailItem(item)
+				</a>
+			}
+		</ul>
 	</section>
+}
+
+templ outfitDetailItem(item service.Item) {
+	<div class="border-border bg-card shadow-card rounded-card flex items-center gap-3 border-3 p-2">
+		if item.ImageURL != "" {
+			<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="h-12 w-12 rounded-xl object-cover"/>
+		} else {
+			<div class="bg-surface flex h-12 w-12 items-center justify-center rounded-xl text-xl">
+				{ components.CategoryEmoji(item.Category) }
+			</div>
+		}
+		<div class="min-w-0 flex-1">
+			<p class="text-text truncate text-sm font-bold">{ item.Name }</p>
+			if item.IsDraft {
+				<div class="mt-0.5">
+					@components.DraftBadge()
+				</div>
+			} else if item.Brand != "" {
+				<p class="text-muted truncate text-xs">{ item.Brand }</p>
+			}
+		</div>
+		if itemDueForWash(item) {
+			<span class="bg-accent text-ink border-border rounded-full border-2 px-2.5 py-0.5 text-xs font-bold">wash me</span>
+		}
+		<span class="text-muted" aria-hidden="true">›</span>
+	</div>
+}
+
+templ outfitMoreMenu(outfit service.Outfit) {
+	<div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+		<button
+			type="button"
+			@click="open = !open"
+			aria-label="More actions"
+			aria-haspopup="menu"
+			:aria-expanded="open.toString()"
+			class="border-border bg-card text-text hover:bg-surface grid h-9 w-9 cursor-pointer place-items-center rounded-full border-2 shadow-sm"
+		>⋯</button>
+		<div
+			x-show="open"
+			x-cloak
+			x-transition.opacity
+			role="menu"
+			aria-label="More actions"
+			class="border-border bg-card shadow-card absolute right-0 bottom-full z-30 mb-2 flex w-44 flex-col overflow-hidden rounded-2xl border-3 py-1 md:top-full md:bottom-auto md:mt-2 md:mb-0"
+		>
+			<button
+				type="button"
+				role="menuitem"
+				hx-delete={ fmt.Sprintf("/outfits/%s", outfit.ID.String()) }
+				hx-confirm="Delete this outfit?"
+				@click="open = false"
+				class="text-error hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
+			>Delete</button>
+		</div>
+	</div>
 }
 
 templ outfitSummary(outfit service.Outfit) {

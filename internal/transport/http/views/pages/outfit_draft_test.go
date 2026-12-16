@@ -167,9 +167,9 @@ func TestUnitOutfitDetailDraft(t *testing.T) {
 			html := render(t, pages.OutfitDetail(tt.outfit, time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)))
 			assert.Contains(t, html, tt.want)
 			if tt.wantShare {
-				assert.Contains(t, html, `id="share-outfit"`)
+				assert.Contains(t, html, `>Share<`)
 			} else {
-				assert.NotContains(t, html, `id="share-outfit"`)
+				assert.NotContains(t, html, `>Share<`)
 			}
 		})
 	}

@@ -32,7 +32,7 @@ func TestE2ECalendar_SwapItemForADay(t *testing.T) {
 
 	require.NoError(t, page.Locator(cellID+" button").Click())
 	editor := page.Locator("#day-editor")
-	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).Click())
+	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).First().Click())
 	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Log wear", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Logged %s as worn", outfitName)))
 

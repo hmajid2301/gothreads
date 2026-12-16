@@ -29,7 +29,7 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	require.NoError(t, page.Locator(fmt.Sprintf("#day-%s button", day.Format(time.DateOnly))).Click())
 	editor := page.Locator("#day-editor")
 	require.NoError(t, expect.Locator(editor).ToContainText("All outfits"))
-	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).Click())
+	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).First().Click())
 	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)}).Click())
 
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned "+outfitName))
@@ -68,7 +68,7 @@ func TestE2ECalendar_ClearWornDayRemovesWears(t *testing.T) {
 
 	require.NoError(t, page.Locator(cellID+" button").Click())
 	editor := page.Locator("#day-editor")
-	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).Click())
+	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).First().Click())
 	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Log wear", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Logged %s as worn", outfitName)))
 
@@ -81,7 +81,7 @@ func TestE2ECalendar_ClearWornDayRemovesWears(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
 	waitForAlpine(t, page)
 	require.NoError(t, page.Locator(cellID+" button").Click())
-	require.NoError(t, page.Locator("#day-editor button:has-text('Clear')").Click())
+	require.NoError(t, page.Locator("#day-editor").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Clear", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Day cleared"))
 	require.NoError(t, expect.Locator(page.Locator(cellID)).Not().ToContainText(outfitName))
 
@@ -117,7 +117,7 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	cellID := fmt.Sprintf("#day-%s", next.Format(time.DateOnly))
 	require.NoError(t, page.Locator(cellID+" button").Click())
 	editor := page.Locator("#day-editor")
-	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).Click())
+	require.NoError(t, editor.Locator(fmt.Sprintf("ul li button:has-text('%s')", outfitName)).First().Click())
 	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)}).Click())
 
 	cell := page.Locator(cellID)

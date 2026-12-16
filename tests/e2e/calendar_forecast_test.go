@@ -30,7 +30,7 @@ func TestE2ECalendarForecast(t *testing.T) {
 	require.NoError(t, page.Locator(fmt.Sprintf("#day-%s button", date)).Click())
 	editor := page.Locator("#day-editor")
 	require.NoError(t, expect.Locator(editor).ToContainText("Forecast: Rain, 7–10°C, 45% chance of rain"))
-	require.NoError(t, editor.Locator("ul li button:has-text('Rainy Plan')").Click())
+	require.NoError(t, editor.Locator("ul li button:has-text('Rainy Plan')").First().Click())
 	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned Rainy Plan"))
 

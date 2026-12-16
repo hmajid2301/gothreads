@@ -35,7 +35,6 @@ func TestUnitProductPageHandler_FillFromLink(t *testing.T) {
 		noScrape   bool
 		mine       []service.MySize
 		mineErr    error
-		noLookup   bool
 		wantStatus int
 		wantInBody []string
 		notInBody  []string
@@ -84,10 +83,18 @@ func TestUnitProductPageHandler_FillFromLink(t *testing.T) {
 			wantInBody: []string{`id="size-field"`, `hx-swap-oob="true"`, `&#34;system&#34;:&#34;uk&#34;,&#34;value&#34;:&#34;9&#34;`, "Filled name, brand and size from the link"},
 		},
 		{
+			name:       "posted brand overrides scraped brand",
+			form:       url.Values{"source_url": {link}, "category": {"Shoes"}, "brand": {"Red Wing"}},
+			details:    service.ProductDetails{Title: "Runner", Brand: "Nike"},
+			mine:       []service.MySize{nuk9, {Category: "Shoes", Brand: "Red Wing", Size: service.Size{System: service.SizeUK, Value: "8.5"}}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="size-field"`, `&#34;value&#34;:&#34;8.5&#34;`},
+			notInBody:  []string{`&#34;value&#34;:&#34;9&#34;`},
+		},
+		{
 			name:       "keeps an existing size",
 			form:       url.Values{"source_url": {link}, "category": {"Shoes"}, "size_system": {"uk"}, "size_value": {"10"}},
 			details:    full,
-			noLookup:   true,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Filled name, brand and price from the link"},
 			notInBody:  []string{`id="size-field"`, "size from the link", "and size"},
@@ -96,7 +103,6 @@ func TestUnitProductPageHandler_FillFromLink(t *testing.T) {
 			name:       "no category no size",
 			form:       url.Values{"source_url": {link}},
 			details:    full,
-			noLookup:   true,
 			wantStatus: http.StatusOK,
 			notInBody:  []string{`id="size-field"`, "and size"},
 		},
@@ -146,7 +152,9 @@ func TestUnitProductPageHandler_FillFromLink(t *testing.T) {
 				scraper.EXPECT().Scrape(mock.Anything, strings.TrimSpace(tt.form.Get("source_url"))).Return(tt.details, tt.err)
 			}
 			lister := mocks.NewMockMySizes(t)
-			if !tt.noScrape && !tt.noLookup && (tt.mine != nil || tt.mineErr != nil) {
+			lookup := !tt.noScrape && tt.err == nil && tt.form.Get("category") != "" &&
+				tt.form.Get("size_system") == "" && tt.form.Get("size_value") == ""
+			if lookup {
 				lister.EXPECT().ListMySizes(mock.Anything).Return(tt.mine, tt.mineErr)
 			}
 			handler := handlers.NewProductPageHandler(handlers.NewProductPageHandlerInput{

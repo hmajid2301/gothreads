@@ -182,7 +182,7 @@ func (s *WishlistService) prefillWant(ctx context.Context, in *CreateWantInput) 
 		if strings.TrimSpace(in.Brand) == "" {
 			in.Brand = details.Brand
 		}
-		if in.Category == "" && slices.Contains(ItemCategories, details.Category) {
+		if in.Size == nil && in.Category == "" && slices.Contains(ItemCategories, details.Category) {
 			in.Category = details.Category
 		}
 	}

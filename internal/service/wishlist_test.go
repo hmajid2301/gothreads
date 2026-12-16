@@ -2,6 +2,8 @@ package service_test
 
 import (
 	"errors"
+	"io"
+	"log/slog"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -84,6 +86,8 @@ func TestUnitWishlistCreateWantPrefill(t *testing.T) {
 		scrape     bool
 		details    service.ProductDetails
 		scrapeErr  error
+		listErr    error
+		wantErr    error
 		wantBrand  string
 		wantCat    string
 		wantSize   *service.Size
@@ -113,6 +117,20 @@ func TestUnitWishlistCreateWantPrefill(t *testing.T) {
 			wantBrand: "Nike", wantCat: "Shoes", wantSize: &service.Size{System: service.SizeUK, Value: "10"},
 		},
 		{
+			name: "list sizes failure still creates want", scrape: true, listsSizes: true,
+			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link},
+			details:   service.ProductDetails{Brand: "Nike", Category: "Shoes"},
+			listErr:   errors.New("boom"),
+			wantBrand: "Nike", wantCat: "Shoes",
+		},
+		{
+			name: "posted size without category is not given a scraped category", scrape: true,
+			in:        service.CreateWantInput{Kind: service.WantProduct, Name: "Runner", URL: link, Size: &uk9},
+			details:   service.ProductDetails{Brand: "Nike", Category: "Shoes"},
+			wantErr:   service.ErrWantSizeNeedsCategory,
+			wantBrand: "Nike",
+		},
+		{
 			name: "style want is not scraped",
 			in:   service.CreateWantInput{Kind: service.WantStyle, Name: "Boots", URL: link},
 		},
@@ -126,13 +144,19 @@ func TestUnitWishlistCreateWantPrefill(t *testing.T) {
 				reader.EXPECT().Scrape(ctx, link).Return(tt.details, tt.scrapeErr).Once()
 			}
 			if tt.listsSizes {
-				lister.EXPECT().ListMySizes(ctx).Return(mine, nil).Once()
+				lister.EXPECT().ListMySizes(ctx).Return(mine, tt.listErr).Once()
+			}
+			svc := service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: reader, MySizes: lister, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+			if tt.wantErr != nil {
+				_, err := svc.CreateWant(ctx, tt.in)
+				require.ErrorIs(t, err, tt.wantErr)
+				return
 			}
 			want := tt.in
 			want.Brand, want.Category, want.Size = tt.wantBrand, tt.wantCat, tt.wantSize
 			store.EXPECT().CreateWant(ctx, want).Return(service.Want{}, nil).Once()
 
-			_, err := service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: reader, MySizes: lister}).CreateWant(ctx, tt.in)
+			_, err := svc.CreateWant(ctx, tt.in)
 			require.NoError(t, err)
 		})
 	}

@@ -133,7 +133,7 @@ func uploadCard(visible []service.ItemUpload, oob bool) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"item-upload-queue-card\" aria-label=\"Uploads\" hx-get=\"/items/new/queue\" hx-trigger=\"load, every 2s\" hx-swap=\"outerHTML\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"item-upload-queue-card\" aria-label=\"Uploads\" hx-get=\"/items/new/queue\" hx-trigger=\"every 2s\" hx-swap=\"outerHTML\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -318,7 +318,8 @@ func TestUnitItemUploadQueueCard(t *testing.T) {
 			rootTag := html[sectionStart : sectionStart+sectionEnd+1]
 			assert.Contains(t, rootTag, `id="item-upload-queue-card"`)
 			assert.Contains(t, rootTag, `hx-get="/items/new/queue"`)
-			assert.Contains(t, rootTag, `hx-trigger="load, every 2s"`)
+			assert.Contains(t, rootTag, `hx-trigger="every 2s"`)
+			assert.NotContains(t, rootTag, `hx-trigger="load`)
 			assert.Contains(t, rootTag, `hx-swap="outerHTML"`)
 		})
 	}
@@ -354,6 +355,10 @@ func TestUnitItemUploadQueueCardOOB(t *testing.T) {
 			require.Greater(t, sectionEnd, 0)
 			rootTag := html[sectionStart : sectionStart+sectionEnd+1]
 			assert.Contains(t, rootTag, `id="item-upload-queue-card"`)
+			assert.Contains(t, rootTag, `hx-get="/items/new/queue"`)
+			assert.Contains(t, rootTag, `hx-trigger="every 2s"`)
+			assert.NotContains(t, rootTag, `hx-trigger="load`)
+			assert.Contains(t, rootTag, `hx-swap="outerHTML"`)
 			assert.Contains(t, rootTag, `hx-swap-oob="outerHTML"`)
 		})
 	}

@@ -124,7 +124,7 @@ func TestUnitNewItem(t *testing.T) {
 			want: []string{
 				`id="item-upload-queue-card"`,
 				`hx-get="/items/new/queue"`,
-				`hx-trigger="load, every 2s"`,
+				`hx-trigger="load"`,
 				`hx-swap="outerHTML"`,
 			},
 		},

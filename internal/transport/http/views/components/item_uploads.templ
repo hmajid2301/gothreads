@@ -28,7 +28,7 @@ templ uploadCard(visible []service.ItemUpload, oob bool) {
 		id="item-upload-queue-card"
 		aria-label="Uploads"
 		hx-get="/items/new/queue"
-		hx-trigger="load, every 2s"
+		hx-trigger="every 2s"
 		hx-swap="outerHTML"
 		if oob {
 			hx-swap-oob="outerHTML"

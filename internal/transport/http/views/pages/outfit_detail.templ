@@ -11,7 +11,7 @@ import (
 
 templ OutfitDetail(outfit service.Outfit, today time.Time) {
 	@layouts.Base(draftOutfitName(outfit), "outfits") {
-		<div>
+		<div x-data="{ shareOpen: false }">
 			<div class="mb-4 flex items-center gap-3">
 				<a href="/outfits" class="border-border bg-card text-text hover:bg-surface grid h-9 w-9 place-items-center rounded-full border-2 shadow-sm">
 					←
@@ -22,12 +22,14 @@ templ OutfitDetail(outfit service.Outfit, today time.Time) {
 				<span class="ml-auto flex gap-2">
 					@components.FavouriteButton("outfit-favourite", fmt.Sprintf("/outfits/%s/favourite", outfit.ID.String()), outfit.Favourite)
 					if !outfit.IsDraft {
-						<a
-							href="/sharing"
+						<button
+							type="button"
+							@click="shareOpen = !shareOpen"
+							:aria-expanded="shareOpen.toString()"
 							class="border-border rounded-btn bg-card text-text hover:bg-surface hover:shadow-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
 						>
 							Share
-						</a>
+						</button>
 					}
 					@outfitMoreMenu(outfit)
 				</span>
@@ -102,8 +104,20 @@ templ OutfitDetail(outfit service.Outfit, today time.Time) {
 					</section>
 				</div>
 			</div>
+			if !outfit.IsDraft {
+				@outfitSharePanel(outfit)
+			}
 		</div>
 	}
+}
+
+templ outfitSharePanel(outfit service.Outfit) {
+	<section id="share-outfit" aria-labelledby="share-outfit-heading" x-show="shareOpen" x-cloak class="mt-6">
+		<h2 id="share-outfit-heading" class="text-text mb-1 text-lg font-semibold">Share this outfit</h2>
+		<p class="text-muted mb-3 text-sm">The link only shows this outfit and its items, nothing else from your wardrobe.</p>
+		@ShareLinkForm(outfit)
+		<ul id="share-links" class="flex flex-col gap-3"></ul>
+	</section>
 }
 
 templ outfitFlatLay(outfit service.Outfit) {

@@ -30,12 +30,14 @@ func TestUnitSharedHandler_Middleware(t *testing.T) {
 	tests := []struct {
 		name       string
 		owner      service.ShareOwner
+		wantShare  identity.Share
 		resolveErr error
 		wantStatus int
 		wantNext   bool
 		wantInBody string
 	}{
-		{name: "live link reaches handler with owner", owner: service.ShareOwner{Name: "Sam", OutfitID: &outfitID}, wantStatus: http.StatusOK, wantNext: true},
+		{name: "live link reaches handler with owner", owner: service.ShareOwner{Name: "Sam", OutfitID: &outfitID}, wantStatus: http.StatusOK, wantNext: true, wantShare: identity.Share{Token: "tok", OwnerName: "Sam", OutfitID: &outfitID}},
+		{name: "owner showing sizes reaches context", owner: service.ShareOwner{Name: "Sam", OutfitID: &outfitID, ShowSizes: true}, wantStatus: http.StatusOK, wantNext: true, wantShare: identity.Share{Token: "tok", OwnerName: "Sam", OutfitID: &outfitID, ShowSizes: true}},
 		{name: "old wardrobe link is not found", owner: service.ShareOwner{Name: "Sam"}, wantStatus: http.StatusNotFound, wantInBody: "isn't available"},
 		{name: "dead link is not found", resolveErr: service.ErrShareLinkNotFound, wantStatus: http.StatusNotFound, wantInBody: "isn't available"},
 		{name: "resolver error", resolveErr: assert.AnError, wantStatus: http.StatusInternalServerError},
@@ -65,7 +67,7 @@ func TestUnitSharedHandler_Middleware(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.wantInBody)
 			if tt.wantNext {
-				assert.Equal(t, identity.Share{Token: "tok", OwnerName: "Sam", OutfitID: &outfitID}, gotShare)
+				assert.Equal(t, tt.wantShare, gotShare)
 				assert.Equal(t, "no-referrer", w.Header().Get("Referrer-Policy"))
 			} else {
 				assert.Zero(t, gotShare)
@@ -278,6 +280,46 @@ func TestUnitSharedHandler_ShowOutfit(t *testing.T) {
 			}
 			for _, s := range tt.wantNotInBody {
 				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitSharedHandler_ShowSizesPropagation(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	outfit := service.Outfit{ID: outfitID, Name: "Weekend", Items: []service.Item{{
+		ID: uuid.Must(uuid.NewV7()), Name: "Coat", Category: "Outerwear",
+		Size: service.ItemSize{Main: &service.Size{System: service.SizeUKTailored, Value: "38R"}},
+	}}}
+
+	tests := []struct {
+		name      string
+		showSizes bool
+	}{
+		{name: "owner shows sizes", showSizes: true},
+		{name: "owner hides sizes"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, resolver, outfits := setupSharedTest(t)
+			resolver.EXPECT().ResolveShare(mock.Anything).Return(service.ShareOwner{Name: "Sam", OutfitID: &outfitID, ShowSizes: tt.showSizes}, nil)
+			outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(outfit, nil)
+
+			mux := http.NewServeMux()
+			mux.Handle("GET /s/{token}/outfits/{id}", handler.Middleware(http.HandlerFunc(handler.ShowOutfit)))
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/s/tok/outfits/"+outfitID.String(), nil))
+
+			require.Equal(t, http.StatusOK, w.Code)
+			if tt.showSizes {
+				assert.Contains(t, w.Body.String(), "UK 38R")
+			} else {
+				assert.NotContains(t, w.Body.String(), "UK 38R")
 			}
 		})
 	}

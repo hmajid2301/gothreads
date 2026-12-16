@@ -3,6 +3,7 @@ package pages_test
 import (
 	"bytes"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -56,4 +57,21 @@ func TestUnitSharedOutfitDetailSizes(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnitOutfitDetailHidesSizes(t *testing.T) {
+	t.Parallel()
+
+	outfit := service.Outfit{
+		Name: "Weekend",
+		Items: []service.Item{{
+			ID: uuid.Must(uuid.NewV7()), Name: "Coat", Category: "Outerwear",
+			Size: service.ItemSize{Main: &service.Size{System: service.SizeUKTailored, Value: "38R"}},
+		}},
+	}
+
+	var buf bytes.Buffer
+	require.NoError(t, pages.OutfitDetail(outfit, time.Time{}).Render(t.Context(), &buf))
+	assert.Contains(t, buf.String(), "Coat")
+	assert.NotContains(t, buf.String(), "UK 38R")
 }

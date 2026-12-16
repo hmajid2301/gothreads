@@ -55,11 +55,28 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	if err != nil {
 		return err
 	}
+	occasionIDs, err := insertOccasions(ctx, store.NewOccasionStore(pool))
+	if err != nil {
+		return err
+	}
 	return logCalendar(ctx, logCalendarInput{
-		WearStore: store.NewWearStore(pool),
-		OutfitIDs: outfitIDs,
-		Today:     dateOnly(time.Now()),
+		WearStore:   store.NewWearStore(pool),
+		OutfitIDs:   outfitIDs,
+		OccasionIDs: occasionIDs,
+		Today:       dateOnly(time.Now()),
 	})
+}
+
+func insertOccasions(ctx context.Context, occasions *store.OccasionStore) (map[string]uuid.UUID, error) {
+	ids := make(map[string]uuid.UUID, len(Occasions))
+	for _, name := range Occasions {
+		occasion, err := occasions.EnsureOccasion(ctx, name)
+		if err != nil {
+			return nil, fmt.Errorf("failed to insert occasion %q: %w", name, err)
+		}
+		ids[name] = occasion.ID
+	}
+	return ids, nil
 }
 
 func clearUserData(ctx context.Context, queries *db.Queries) error {
@@ -75,6 +92,10 @@ func clearUserData(ctx context.Context, queries *db.Queries) error {
 		if err := queries.DeleteOutfit(ctx, outfit.ID); err != nil {
 			return fmt.Errorf("failed to delete outfit %s: %w", outfit.ID, err)
 		}
+	}
+
+	if err := queries.DeleteOccasions(ctx); err != nil {
+		return fmt.Errorf("failed to delete occasions: %w", err)
 	}
 
 	for _, archived := range []bool{false, true} {
@@ -259,12 +280,19 @@ func insertOutfits(ctx context.Context, input insertOutfitsInput) (map[string]uu
 }
 
 type logCalendarInput struct {
-	WearStore *store.WearStore
-	OutfitIDs map[string]uuid.UUID
-	Today     time.Time
+	WearStore   *store.WearStore
+	OutfitIDs   map[string]uuid.UUID
+	OccasionIDs map[string]uuid.UUID
+	Today       time.Time
 }
 
 func logCalendar(ctx context.Context, input logCalendarInput) error {
+	occasionsByOutfit := make(map[string][]uuid.UUID, len(Outfits))
+	for _, outfit := range Outfits {
+		for _, name := range outfit.Occasions {
+			occasionsByOutfit[outfit.Key] = append(occasionsByOutfit[outfit.Key], input.OccasionIDs[name])
+		}
+	}
 	for _, day := range Calendar {
 		outfitID, ok := input.OutfitIDs[day.OutfitKey]
 		if !ok {
@@ -277,6 +305,11 @@ func logCalendar(ctx context.Context, input logCalendarInput) error {
 			Status:   service.OutfitDayPlanned,
 		}); err != nil {
 			return fmt.Errorf("failed to plan calendar day %d days ago: %w", day.DaysAgo, err)
+		}
+		if ids := occasionsByOutfit[day.OutfitKey]; len(ids) > 0 {
+			if err := input.WearStore.SetOutfitDayOccasions(ctx, wornOn, ids); err != nil {
+				return fmt.Errorf("failed to tag calendar day %d days ago: %w", day.DaysAgo, err)
+			}
 		}
 		if !day.Worn {
 			continue

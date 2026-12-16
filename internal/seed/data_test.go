@@ -20,6 +20,7 @@ func TestUnitSeedData(t *testing.T) {
 		assert.Len(t, Items, 16)
 		assert.Len(t, Outfits, 9)
 		assert.Len(t, Calendar, 25)
+		assert.Equal(t, []string{"Work", "Date", "Night out", "Friday prayer", "Casual"}, Occasions)
 
 		itemKeys := make([]string, 0, len(Items))
 		for _, item := range Items {
@@ -137,6 +138,21 @@ func TestUnitSeedData(t *testing.T) {
 			wantErr: "empty tag",
 		},
 		{
+			name: "unknown outfit occasion",
+			mutate: func() {
+				Outfits = slices.Clone(Outfits)
+				Outfits[0].Occasions = []string{"Moon landing"}
+			},
+			wantErr: "unknown occasion",
+		},
+		{
+			name: "duplicate occasion name",
+			mutate: func() {
+				Occasions = append(slices.Clone(Occasions), "work")
+			},
+			wantErr: "duplicate occasion",
+		},
+		{
 			name: "negative calendar days",
 			mutate: func() {
 				Calendar = slices.Clone(Calendar)
@@ -174,8 +190,9 @@ func snapshotDataset() func() {
 	items := slices.Clone(Items)
 	outfits := slices.Clone(Outfits)
 	calendar := slices.Clone(Calendar)
+	occasions := slices.Clone(Occasions)
 	return func() {
-		Items, Outfits, Calendar = items, outfits, calendar
+		Items, Outfits, Calendar, Occasions = items, outfits, calendar, occasions
 	}
 }
 

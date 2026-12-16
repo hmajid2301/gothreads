@@ -31,6 +31,15 @@ func (q *Queries) ArchiveOccasion(ctx context.Context, id uuid.UUID) (ArchiveOcc
 	return i, err
 }
 
+const deleteOccasions = `-- name: DeleteOccasions :exec
+DELETE FROM occasions
+`
+
+func (q *Queries) DeleteOccasions(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteOccasions)
+	return err
+}
+
 const deleteOutfitDayOccasions = `-- name: DeleteOutfitDayOccasions :exec
 DELETE FROM outfit_day_occasions WHERE worn_on = $1::date
 `

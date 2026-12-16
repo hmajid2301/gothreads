@@ -2,105 +2,69 @@ package pages
 
 import (
 	"fmt"
+	"strings"
 	"time"
-
-	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
 )
 
+type HomeChip struct {
+	Label string
+	Href  string
+}
+
 type HomeView struct {
 	Today        time.Time
 	Day          *service.OutfitDay
-	Recent       []service.Outfit
+	WornCount    int
+	Weather      service.WeatherReport
+	Alternatives []service.HomeAlternative
+	Chips        []HomeChip
 	HasOutfits   bool
-	DueWash      []service.Item
-	NotWorn      []service.Item
-	LastWorn     map[uuid.UUID]time.Time
-	Recently     []components.ItemThumbData
-	DraftItems   []service.Item
-	DraftOutfits []service.Outfit
+}
+
+func (v HomeView) shortLocation() string {
+	if v.Weather.Location == nil {
+		return ""
+	}
+	short, _, _ := strings.Cut(v.Weather.Location.Name, ",")
+	return strings.TrimSpace(short)
+}
+
+func (v HomeView) question() string {
+	if v.Weather.Weather == nil {
+		return "What are you wearing?"
+	}
+	return fmt.Sprintf("%s. What are you wearing?", v.Weather.Weather.Summary())
 }
 
 templ Home(view HomeView) {
 	@layouts.Base("Home", "home") {
-		<div class="mb-6">
-			<h1 class="text-text text-3xl font-bold">Hey there 👋</h1>
-			<p class="text-muted mt-1">What are you wearing today?</p>
-		</div>
-		@TodayCard(view)
-		if len(view.DueWash) > 0 || len(view.NotWorn) > 0 {
-			<div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2">
-				if len(view.DueWash) > 0 {
-					@homeList("Due for a wash", "/wardrobe?due=1") {
-						for _, item := range view.DueWash {
-							<li x-data="{ done: false }" x-show="!done" x-cloak class="flex items-center gap-3">
-								@homeThumb(item)
-								<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class="text-text min-w-0 flex-1 truncate text-sm font-medium hover:underline">{ item.Name }</a>
-								<button
-									type="button"
-									hx-post={ fmt.Sprintf("/items/%s/wash", item.ID) }
-									hx-swap="none"
-									@htmx:after-request="if ($event.detail.successful) done = true"
-									class="rounded-btn border-border bg-secondary text-ink hover:shadow-btn shrink-0 cursor-pointer border-2 px-3 py-1 text-xs font-semibold shadow-sm transition-all duration-150 ease-out"
-								>🫧 Washed</button>
-							</li>
-						}
+		<div class="mx-auto max-w-xl">
+			<div class="mb-6">
+				{{ location := view.shortLocation() }}
+				<p class="text-muted text-xs font-semibold tracking-widest uppercase">
+					if location != "" {
+						{ view.Today.Format("Mon 2 Jan") } · { location }
+					} else {
+						{ view.Today.Format("Mon 2 Jan") }
 					}
-				}
-				if len(view.NotWorn) > 0 {
-					@homeList("Not worn in 30+ days", "") {
-						for _, item := range view.NotWorn {
-							<li>
-								<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class="group flex items-center gap-3">
-									@homeThumb(item)
-									<span class="text-text min-w-0 flex-1 truncate text-sm font-medium group-hover:underline">{ item.Name }</span>
-									<span class="text-muted shrink-0 text-xs">{ lastWornLabel(view.LastWorn, item) }</span>
-								</a>
-							</li>
-						}
+				</p>
+				<h1 class="text-text mt-1 text-3xl font-bold">{ view.question() }</h1>
+			</div>
+			@TodayCard(view)
+			if len(view.Chips) > 0 {
+				<div class="flex flex-wrap gap-2">
+					for _, chip := range view.Chips {
+						<a href={ templ.SafeURL(chip.Href) } class="border-border bg-card text-text hover:bg-surface inline-flex items-center rounded-full border-2 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out">{ chip.Label }</a>
 					}
-				}
-			</div>
-		}
-		if len(view.DraftItems) > 0 || len(view.DraftOutfits) > 0 {
-			@homeDrafts(view)
-		}
-		@components.SectionLabel("Quick Actions")
-		<div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-			@quickAction("/wardrobe", "📷", "Upload Item", "Snap a photo of something new")
-			@quickAction("/items/from-link", "🔗", "Add from link", "Paste a shop link to import it")
+				</div>
+			}
+			@dayEditorDrawer()
 		</div>
-		@components.SectionLabel("Recent Items")
-		if len(view.Recently) == 0 {
-			<div class="rounded-card border-border bg-card shadow-card border-3 border-dashed p-8 text-center">
-				<p class="text-muted text-sm">Upload your first item to see it here.</p>
-			</div>
-		} else {
-			<div class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-				for i, item := range view.Recently {
-					@components.ItemThumb(item, i)
-				}
-			</div>
-		}
 	}
-}
-
-templ quickAction(href, icon, title, subtitle string) {
-	<a
-		href={ templ.SafeURL(href) }
-		class="rounded-card border-border bg-card shadow-card group hover:shadow-card-hover flex cursor-pointer items-center gap-4 border-3 p-4 transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5"
-	>
-		<div class="border-border bg-surface text-text flex h-12 w-12 items-center justify-center rounded-xl border-2 text-2xl transition-transform duration-200 group-hover:scale-110">
-			{ icon }
-		</div>
-		<div>
-			<p class="text-text text-sm font-semibold">{ title }</p>
-			<p class="text-muted text-xs">{ subtitle }</p>
-		</div>
-	</a>
 }
 
 templ TodayCard(view HomeView) {
@@ -113,53 +77,82 @@ templ TodayCard(view HomeView) {
 		hx-swap="outerHTML"
 		hx-trigger="calendar-day-changed from:body"
 		hx-disinherit="*"
-		class="rounded-card border-border bg-card shadow-card mb-8 border-3 p-5"
+		class="rounded-card border-border bg-card shadow-card mb-6 border-3 p-5"
 	>
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-			<h2 id="today-heading" class="text-text text-lg font-bold">Today · { view.Today.Format("Monday 2 January") }</h2>
+			if od != nil {
+				<h2 id="today-heading" class="text-muted text-xs font-semibold tracking-widest uppercase">
+					if od.Status == service.OutfitDayWorn {
+						Worn today ✓
+					} else {
+						Planned today
+					}
+				</h2>
+			} else {
+				<h2 id="today-heading" class="text-muted text-xs font-semibold tracking-widest uppercase">Today</h2>
+			}
 			@components.WeatherBadgeLoader()
 		</div>
 		if od != nil {
-			<div class="flex items-center gap-4">
-				if od.Cover != "" {
-					<img src={ components.Thumb(od.Cover) } alt="" class="border-border bg-card aspect-square w-24 shrink-0 rounded-lg border-2 object-cover dark:brightness-90"/>
-				} else if len(od.Items) > 0 {
-					@components.ItemTiles(od.Items, "grid w-24 shrink-0 grid-cols-2 gap-1")
-				}
+			<div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+				<div class="w-full shrink-0 sm:w-40">
+					@homeFlatLay(od.Cover, od.Items, "grid w-full grid-cols-2 gap-1.5")
+				</div>
 				<div class="min-w-0 flex-1">
 					<p class="text-text text-lg font-semibold">{ od.OutfitName }</p>
-					if od.Status == service.OutfitDayPlanned {
-						<p class="text-muted mb-3 text-sm">Planned for today</p>
+					<p class="text-muted mt-1 text-sm">{ fmt.Sprintf("Worn %d×", view.WornCount) }</p>
+					<div class="mt-4 flex flex-wrap gap-2">
+						if od.Status == service.OutfitDayPlanned {
+							<button
+								type="button"
+								hx-post={ dayURL(view.Today, "/worn", false) }
+								hx-swap="none"
+								class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out"
+							>Mark as worn</button>
+						}
 						<button
 							type="button"
-							hx-post={ dayURL(view.Today, "/worn", false) }
-							hx-swap="none"
-							class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
-						>Mark as worn</button>
-					} else {
-						<p class="text-ink bg-secondary border-border inline-flex items-center rounded-full border-2 px-3 py-1 text-xs font-semibold">Worn today</p>
-					}
+							hx-get={ dayURL(view.Today, "/edit", false) }
+							hx-target="#day-editor"
+							hx-swap="innerHTML"
+							class="text-ink bg-secondary border-border rounded-btn shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out"
+						>Swap a piece</button>
+						<button
+							type="button"
+							hx-get={ dayURL(view.Today, "/edit", false) }
+							hx-target="#day-editor"
+							hx-swap="innerHTML"
+							class="border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
+						>Change outfit</button>
+					</div>
 				</div>
 			</div>
 		} else if view.HasOutfits {
-			if len(view.Recent) > 0 {
-				<p class="text-muted mb-2 text-sm">Wearing one of these again?</p>
-				<div role="group" aria-label="Recent outfits" class="mb-4 flex flex-wrap gap-2">
-					for _, o := range view.Recent {
+			if len(view.Alternatives) > 0 {
+				<h3 class="text-muted mb-2 text-xs font-semibold tracking-widest uppercase">Or change to</h3>
+				<div role="group" aria-label="Outfit alternatives" class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+					for _, alt := range view.Alternatives {
 						<button
 							type="button"
 							hx-put={ dayURL(view.Today, "", false) }
-							hx-vals={ outfitVals(o.ID) }
+							hx-vals={ outfitVals(alt.Outfit.ID) }
 							hx-swap="none"
-							class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
-						>{ o.Name }</button>
+							class="border-border bg-card text-text hover:border-primary hover:shadow-card rounded-card flex w-full cursor-pointer flex-col gap-2 border-3 p-3 text-left shadow-sm transition-all duration-150 ease-out"
+						>
+							@homeFlatLay(alt.Outfit.Cover, alt.Outfit.Items, "grid w-full grid-cols-2 gap-1.5")
+							<span class="text-text block text-sm font-semibold">{ alt.Outfit.Name }</span>
+							<span class="text-muted block text-xs">{ alt.Reason }</span>
+						</button>
 					}
 				</div>
 			}
-			<div class="flex flex-wrap gap-3">
-				<a href="/outfits/new" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">✨ Dress with AI</a>
-				<a href="/calendar" class="border-border rounded-btn bg-card text-text hover:shadow-btn border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out">Pick from calendar</a>
-			</div>
+			<button
+				type="button"
+				hx-post="/outfits/suggest"
+				hx-swap="none"
+				@htmx:after-request="if ($event.detail.successful) $dispatch('add-toast', {message: 'Outfit suggestion started', type: 'success'})"
+				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover w-full cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
+			>✨ Suggest an outfit for today</button>
 		} else {
 			<p class="text-muted mb-3 text-sm">Put a few items together and you can log them here in one tap.</p>
 			<a href="/outfits/new" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-block border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">Build your first outfit</a>
@@ -167,70 +160,12 @@ templ TodayCard(view HomeView) {
 	</section>
 }
 
-func lastWornLabel(lastWorn map[uuid.UUID]time.Time, item service.Item) string {
-	last, ok := lastWorn[item.ID]
-	if !ok {
-		return "Never worn"
-	}
-	return fmt.Sprintf("Last worn %s", last.Format("2 Jan"))
-}
-
-templ homeDrafts(view HomeView) {
-	<section id="home-drafts" class="mb-8">
-		@components.SectionLabel("Drafts")
-		<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-			if len(view.DraftItems) > 0 {
-				@homeList("Items to check", "/wardrobe?filter=drafts") {
-					for _, item := range view.DraftItems {
-						<li>
-							<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) } class="group flex items-center gap-3">
-								@homeThumb(item)
-								<span class="text-text min-w-0 flex-1 truncate text-sm font-medium group-hover:underline">{ item.Name }</span>
-								@components.DraftBadge()
-							</a>
-						</li>
-					}
-				}
-			}
-			if len(view.DraftOutfits) > 0 {
-				@homeList("Unfinished outfits", "/outfits?tab=drafts") {
-					for _, outfit := range view.DraftOutfits {
-						<li>
-							<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s/edit", outfit.ID)) } class="group flex items-center gap-3">
-								if len(outfit.Items) > 0 {
-									@homeThumb(outfit.Items[0])
-								} else {
-									<span class="border-border bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 text-base" aria-hidden="true">🧺</span>
-								}
-								<span class="text-text min-w-0 flex-1 truncate text-sm font-medium group-hover:underline">{ draftOutfitName(outfit) }</span>
-								<span class="text-muted shrink-0 text-xs">{ fmt.Sprintf("%d items", len(outfit.Items)) }</span>
-							</a>
-						</li>
-					}
-				}
-			}
-		</div>
-	</section>
-}
-
-templ homeList(title, seeAll string) {
-	<section class="rounded-card border-border bg-card shadow-card border-3 p-5">
-		<div class="mb-3 flex items-center justify-between gap-2">
-			<h2 class="text-muted text-xs font-semibold tracking-widest uppercase">{ title }</h2>
-			if seeAll != "" {
-				<a href={ templ.SafeURL(seeAll) } class="text-text text-xs font-semibold underline">See all</a>
-			}
-		</div>
-		<ul class="space-y-2">
-			{ children... }
-		</ul>
-	</section>
-}
-
-templ homeThumb(item service.Item) {
-	if item.ImageURL != "" {
-		<img src={ components.Thumb(item.ImageURL) } alt="" class="border-border bg-card h-10 w-10 shrink-0 rounded-lg border-2 object-cover dark:brightness-90"/>
+templ homeFlatLay(cover string, items []service.Item, tilesClass string) {
+	if cover != "" {
+		<img src={ components.Thumb(cover) } alt="" class="border-border bg-card aspect-square w-full rounded-xl border-2 object-cover dark:brightness-90"/>
+	} else if len(items) > 0 {
+		@components.ItemTiles(items, tilesClass)
 	} else {
-		<span class="border-border bg-card flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 text-base" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
+		<span class="border-border bg-card text-muted flex aspect-square w-full items-center justify-center rounded-xl border-2 text-2xl" aria-hidden="true">👕</span>
 	}
 }

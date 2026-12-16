@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -13,7 +14,6 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
-	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -28,6 +28,8 @@ type WardrobeService interface {
 type OutfitLister interface {
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
 	ListDraftOutfits(ctx context.Context, limit int32) ([]service.Outfit, error)
+	ListNotWornLately(ctx context.Context, cutoff time.Time, season string, limit int) ([]service.Outfit, error)
+	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 }
 
 type LastWornLister interface {
@@ -40,6 +42,7 @@ type WardrobeHandler struct {
 	outfitLister OutfitLister
 	calendar     CalendarService
 	lastWorn     LastWornLister
+	weather      service.TodayWeather
 }
 
 type NewWardrobeHandlerInput struct {
@@ -48,6 +51,7 @@ type NewWardrobeHandlerInput struct {
 	Outfits  OutfitLister
 	Calendar CalendarService
 	LastWorn LastWornLister
+	Weather  service.TodayWeather
 }
 
 func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
@@ -57,6 +61,7 @@ func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
 		outfitLister: input.Outfits,
 		calendar:     input.Calendar,
 		lastWorn:     input.LastWorn,
+		weather:      input.Weather,
 	}
 }
 
@@ -117,16 +122,16 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 func wardrobeFilter(r *http.Request) service.ItemFilter {
 	q := r.URL.Query()
 	return service.ItemFilter{
-		Query:    strings.TrimSpace(q.Get("q")),
-		Category: strings.TrimSpace(q.Get("category")),
-		Brand:    strings.TrimSpace(q.Get("brand")),
-		Color:    strings.TrimSpace(q.Get("color")),
-		Size:     strings.TrimSpace(q.Get("size")),
-		Material: strings.TrimSpace(q.Get("material")),
-		Archived: q.Get("archived") == "1",
-		Due:      q.Get("due") == "1",
-		Favourite: q.Get("fav") == "1",
-		Season:    wardrobeSeason(q.Get("season")),
+		Query:      strings.TrimSpace(q.Get("q")),
+		Category:   strings.TrimSpace(q.Get("category")),
+		Brand:      strings.TrimSpace(q.Get("brand")),
+		Color:      strings.TrimSpace(q.Get("color")),
+		Size:       strings.TrimSpace(q.Get("size")),
+		Material:   strings.TrimSpace(q.Get("material")),
+		Archived:   q.Get("archived") == "1",
+		Due:        q.Get("due") == "1",
+		Favourite:  q.Get("fav") == "1",
+		Season:     wardrobeSeason(q.Get("season")),
 		DraftsOnly: q.Get("filter") == "drafts",
 	}
 }
@@ -170,40 +175,67 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		outfits = nil
 	}
 
-	newest := slices.Clone(items)
-	slices.SortStableFunc(newest, func(a, b service.Item) int {
-		return b.CreatedAt.Compare(a.CreatedAt)
-	})
-	limit := min(len(newest), 6)
-	recentItems := make([]components.ItemThumbData, 0, limit)
-	for _, item := range newest[:limit] {
-		recentItems = append(recentItems, components.ThumbFromItem(item))
+	report, err := h.weather.Today(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get today's weather", slog.Any("error", err))
+		report = service.WeatherReport{}
 	}
 
 	today := todayUTC()
-	view := pages.HomeView{Today: today, HasOutfits: len(outfits) > 0, Recently: recentItems}
-	view.DraftItems = draftItems(newest, homeDraftLimit)
-	view.DraftOutfits, err = h.outfitLister.ListDraftOutfits(ctx, homeDraftLimit)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list draft outfits", slog.Any("error", err))
+	season := ""
+	if report.Location != nil {
+		season = service.CurrentSeason(today, report.Location.Latitude)
 	}
-	view.DueWash = service.DueForWash(newest, service.HomeListLimit)
-	view.LastWorn, err = h.lastWorn.ListLastWornDates(ctx)
+
+	notWorn, err := h.outfitLister.ListNotWornLately(ctx, today.AddDate(0, 0, -service.NotWornDays), season, 3)
 	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list last worn dates", slog.Any("error", err))
-	} else {
-		view.NotWorn = service.NotWornSince(newest, view.LastWorn, today.AddDate(0, 0, -service.NotWornDays), service.HomeListLimit)
+		h.logger.ErrorContext(ctx, "failed to list outfits not worn lately", slog.Any("error", err))
+		notWorn = nil
 	}
-	view.Day, err = h.calendar.GetDay(ctx, today)
+
+	precip := 0
+	if report.Weather != nil {
+		precip = report.Weather.PrecipChance
+	}
+	alternatives := service.HomeAlternatives(notWorn, today, precip, 3)
+
+	day, err := h.calendar.GetDay(ctx, today)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to get today's outfit", slog.Any("error", err))
+		day = nil
 	}
-	if view.Day == nil && view.HasOutfits {
-		days, err := h.calendar.ListRange(ctx, today.AddDate(0, 0, -recentOutfitDays), today)
+	wornCount := 0
+	if day != nil {
+		worn, err := h.outfitLister.GetOutfit(ctx, day.OutfitID)
 		if err != nil {
-			h.logger.ErrorContext(ctx, "failed to list recent outfit days", slog.Any("error", err))
+			h.logger.ErrorContext(ctx, "failed to get worn outfit", slog.Any("error", err))
+		} else {
+			wornCount = worn.WornCount
 		}
-		view.Recent = service.RecentOutfits(days, recentOutfitLimit)
+	}
+
+	var chips []pages.HomeChip
+	if wash := len(service.DueForWash(items, len(items))); wash > 0 {
+		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("🫧 %d to wash", wash), Href: "/wardrobe?due=1"})
+	}
+	if drafts := len(draftItems(items, homeDraftLimit)); drafts > 0 {
+		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("🧺 %d draft", drafts), Href: "/wardrobe?filter=drafts"})
+	}
+	lastWorn, err := h.lastWorn.ListLastWornDates(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list last worn dates", slog.Any("error", err))
+	} else if stale := len(service.NotWornSince(items, lastWorn, today.AddDate(0, 0, -service.NotWornDays), len(items))); stale > 0 {
+		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("👕 %d not worn lately", stale), Href: "/wardrobe?notworn=1"})
+	}
+
+	view := pages.HomeView{
+		Today:        today,
+		Day:          day,
+		WornCount:    wornCount,
+		Weather:      report,
+		Alternatives: alternatives,
+		Chips:        chips,
+		HasOutfits:   len(outfits) > 0,
 	}
 
 	templ.Handler(pages.Home(view)).ServeHTTP(w, r)

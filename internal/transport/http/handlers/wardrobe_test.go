@@ -6,8 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -26,176 +25,225 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 	t.Parallel()
 
 	today := todayUTC()
+	cutoff := today.AddDate(0, 0, -service.NotWornDays)
 	userID := uuid.Must(uuid.NewV7())
 	outfitID := uuid.Must(uuid.NewV7())
 	outfits := []service.Outfit{{ID: outfitID, Name: "City Commute"}}
 	planned := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayPlanned}
+	wornDay := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayWorn}
 	dirty := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3}}
+	draft := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Imported Jacket", Category: "Outerwear", IsDraft: true}
 	unworn := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rain Coat", Category: "Outerwear"}
-	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	var eight []service.Item
-	for _, i := range []int{6, 4, 2, 0, 7, 5, 3, 1} {
-		category := "Tops"
-		if i%2 == 1 {
-			category = "Shoes"
-		}
-		eight = append(eight, service.Item{
-			ID: uuid.Must(uuid.NewV7()), Name: fmt.Sprintf("Item %d", i), Category: category,
-			CreatedAt: base.Add(time.Duration(i) * time.Hour),
-		})
+	london := &service.Location{Name: "London, England, United Kingdom", Latitude: 51.5}
+	rainy := service.WeatherReport{
+		Location: london,
+		Weather:  &service.Weather{Code: 61, TempMin: 6, TempMax: 10, PrecipChance: 45},
+	}
+	rainOutfit := service.Outfit{
+		ID:    uuid.Must(uuid.NewV7()),
+		Name:  "Raincoat Look",
+		Items: []service.Item{{Name: "Raincoat", Category: "Outerwear"}},
 	}
 
 	tests := []struct {
-		name          string
-		setup         func(m wardrobeMocks)
-		lastWorn      func(m wardrobeMocks)
-		wantStatus    int
-		want          []string
-		missing       []string
-		wantRecent    []string
-		wantReminders []string
+		name       string
+		setup      func(m wardrobeMocks)
+		wantStatus int
+		want       []string
+		missing    []string
 	}{
 		{
-			name: "drafts render above quick actions",
+			name: "chips show only non-zero counts and link to filters",
 			setup: func(m wardrobeMocks) {
-				draftItem := service.Item{ID: outfitID, Name: "Imported Jacket", IsDraft: true}
-				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{draftItem}, nil)
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{dirty, draft, unworn}, nil)
 				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-				m.outfits.EXPECT().ListDraftOutfits(mock.Anything, int32(8)).Return([]service.Outfit{{ID: outfitID, IsDraft: true, Items: []service.Item{{Name: "Tee", Category: "Tops", ImageURL: "/images/tee.webp"}}}}, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return(nil, nil)
 				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{
+					dirty.ID: today,
+					draft.ID: today,
+				}, nil)
 			},
 			wantStatus: http.StatusOK,
 			want: []string{
-				`id="home-drafts"`,
-				">Drafts<",
-				"Imported Jacket",
-				fmt.Sprintf(`href="/items/%s/edit"`, outfitID),
-				fmt.Sprintf(`href="/outfits/%s/edit"`, outfitID),
-				"Untitled draft",
-				`src="/images/tee.webp?w=`,
-				`href="/wardrobe?filter=drafts"`,
-				`href="/outfits?tab=drafts"`,
+				"🫧 1 to wash", `href="/wardrobe?due=1"`,
+				"🧺 1 draft", `href="/wardrobe?filter=drafts"`,
+				"👕 1 not worn lately", `href="/wardrobe?notworn=1"`,
 			},
+			missing: []string{"Recent Items", "Quick Actions", "Due for a wash", "Not worn in 30+ days"},
 		},
 		{
-			name: "draft outfit error still renders the page",
-			setup: func(m wardrobeMocks) {
-				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
-				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-				m.outfits.EXPECT().ListDraftOutfits(mock.Anything, int32(8)).Return(nil, assert.AnError)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
-			},
-			wantStatus: http.StatusOK,
-			missing:    []string{`id="home-drafts"`},
-		},
-		{
-			name: "empty wardrobe",
-			setup: func(m wardrobeMocks) {
-				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
-				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
-			},
-			wantStatus: http.StatusOK,
-			want:       []string{"Upload your first item", "Build your first outfit"},
-			missing:    []string{"Total Items", `id="home-drafts"`},
-		},
-		{
-			name: "planned today offers mark as worn",
+			name: "no weather location renders the page with an empty season",
 			setup: func(m wardrobeMocks) {
 				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return([]service.Outfit{
+					{ID: outfitID, Name: "City Commute", LastWorn: today.AddDate(0, 0, -44)},
+				}, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want: []string{
+				"What are you wearing?", `id="today-card"`, "Or change to", "City Commute", "Last worn 44 days ago",
+			},
+			missing: []string{"°C"},
+		},
+		{
+			name: "empty wardrobe hides alternatives and chips",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return(nil, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{"Build your first outfit", `href="/outfits/new"`, "What are you wearing?"},
+			missing: []string{
+				"Or change to", "Suggest an outfit for today",
+				`href="/wardrobe?due=1"`, `href="/wardrobe?filter=drafts"`, `href="/wardrobe?notworn=1"`,
+			},
+		},
+		{
+			name: "worn today shows worn state and count",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return(nil, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(wornDay, nil)
+				m.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "City Commute", WornCount: 3}, nil)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want: []string{
+				"Worn today ✓", "Worn 3×", "City Commute", "Swap a piece", "Change outfit",
+				fmt.Sprintf(`hx-get="/calendar/days/%s/edit"`, today.Format(time.DateOnly)),
+			},
+			missing: []string{"Mark as worn", "Planned today"},
+		},
+		{
+			name: "planned today shows planned state and mark as worn",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return(nil, nil)
 				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(planned, nil)
+				m.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "City Commute", WornCount: 1}, nil)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"City Commute", "Mark as worn"},
+			want: []string{
+				"Planned today", "Mark as worn", "Worn 1×",
+				fmt.Sprintf(`hx-post="/calendar/days/%s/worn"`, today.Format(time.DateOnly)),
+			},
+			missing: []string{"Worn today ✓"},
 		},
 		{
-			name: "nothing today lists recent outfits from the last 30 days",
+			name: "weather location sets season and rain promotes an alternative",
 			setup: func(m wardrobeMocks) {
 				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(rainy, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, service.CurrentSeason(today, london.Latitude), 3).
+					Return([]service.Outfit{rainOutfit}, nil)
 				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
-				m.calendar.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, -30), today).
-					Return([]service.OutfitDay{{Day: today.AddDate(0, 0, -2), OutfitID: outfitID, OutfitName: "City Commute"}}, nil)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{`aria-label="Recent outfits"`, ">City Commute</button>"},
+			want: []string{
+				"London", "Rain, 6–10°C, 45% chance of rain. What are you wearing?",
+				"Or change to", "Raincoat Look", "Has an outer layer, for rain",
+			},
+			missing: []string{"England", "United Kingdom"},
+		},
+		{
+			name: "weather error falls back to the question",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, assert.AnError)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return(nil, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{"What are you wearing?"},
+			missing:    []string{"°C"},
+		},
+		{
+			name: "not worn list error still renders the page",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return(nil, assert.AnError)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{`id="today-card"`, "✨ Suggest an outfit for today"},
+			missing:    []string{"Or change to"},
+		},
+		{
+			name: "get outfit error shows zero worn count",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return(nil, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(wornDay, nil)
+				m.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{}, assert.AnError)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{"Worn today ✓", "Worn 0×", "City Commute"},
+		},
+		{
+			name: "outfit list error still renders the empty state",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, assert.AnError)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return(nil, nil)
+				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want:       []string{"Build your first outfit"},
 		},
 		{
 			name: "calendar errors still render the page",
 			setup: func(m wardrobeMocks) {
 				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(outfits, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return(nil, nil)
 				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, assert.AnError)
-				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, assert.AnError)
-			},
-			wantStatus: http.StatusOK,
-			want:       []string{`id="today-card"`, "Dress with AI"},
-			missing:    []string{"Mark as worn", `aria-label="Recent outfits"`},
-		},
-		{
-			name: "outfit list error still renders the page",
-			setup: func(m wardrobeMocks) {
-				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
-				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, assert.AnError)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
-			},
-			wantStatus: http.StatusOK,
-			want:       []string{"Upload your first item"},
-		},
-		{
-			name: "recent items are the newest six",
-			setup: func(m wardrobeMocks) {
-				m.items.EXPECT().ListItems(mock.Anything).Return(eight, nil)
-				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
-			},
-			wantStatus: http.StatusOK,
-			wantRecent: []string{"Item 7", "Item 6", "Item 5", "Item 4", "Item 3", "Item 2"},
-		},
-		{
-			name: "due and unworn items are listed",
-			setup: func(m wardrobeMocks) {
-				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{dirty, unworn}, nil)
-				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
-			},
-			lastWorn: func(m wardrobeMocks) {
-				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{dirty.ID: today}, nil)
-			},
-			wantStatus: http.StatusOK,
-			want:       []string{"Due for a wash", "Not worn in 30+ days", "Never worn"},
-		},
-		{
-			name: "tied reminders keep the newest six in each list",
-			setup: func(m wardrobeMocks) {
-				items := slices.Clone(eight)
-				for i := range items {
-					items[i].Laundry = service.Laundry{WearsSinceWash: 3, Threshold: 3}
-				}
-				m.items.EXPECT().ListItems(mock.Anything).Return(items, nil)
-				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
-			},
-			lastWorn: func(m wardrobeMocks) {
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
-			wantStatus:    http.StatusOK,
-			wantReminders: []string{"Item 7", "Item 6", "Item 5", "Item 4", "Item 3", "Item 2"},
+			wantStatus: http.StatusOK,
+			want:       []string{`id="today-card"`, "Suggest an outfit for today"},
+			missing:    []string{"Mark as worn"},
 		},
 		{
-			name: "last worn error hides the unworn list",
+			name: "last worn error hides the not worn chip",
 			setup: func(m wardrobeMocks) {
-				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{dirty, unworn}, nil)
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{unworn}, nil)
 				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, cutoff, "", 3).Return(nil, nil)
 				m.calendar.EXPECT().GetDay(mock.Anything, today).Return(nil, nil)
-			},
-			lastWorn: func(m wardrobeMocks) {
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, assert.AnError)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"Due for a wash"},
-			missing:    []string{"Not worn in 30+ days"},
+			want:       []string{`id="today-card"`},
+			missing:    []string{`href="/wardrobe?notworn=1"`},
 		},
 		{
 			name: "item list error is a 500",
@@ -211,13 +259,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			t.Parallel()
 
 			handler, m := setupWardrobeHandler(t)
-			if tt.lastWorn == nil {
-				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil).Maybe()
-			} else {
-				tt.lastWorn(m)
-			}
 			tt.setup(m)
-			m.outfits.EXPECT().ListDraftOutfits(mock.Anything, int32(8)).Return(nil, nil).Maybe()
 
 			req := authedRequest(t, http.MethodGet, "/", nil, userID)
 			w := httptest.NewRecorder()
@@ -229,28 +271,6 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			}
 			for _, s := range tt.missing {
 				assert.NotContains(t, w.Body.String(), s)
-			}
-			if tt.wantRecent != nil {
-				_, recent, _ := strings.Cut(w.Body.String(), "Recent Items")
-				matches := regexp.MustCompile(`text-text truncate text-sm font-semibold">([^<]+)</p>`).FindAllStringSubmatch(recent, -1)
-				names := make([]string, len(matches))
-				for i, match := range matches {
-					names[i] = match[1]
-				}
-				assert.Equal(t, tt.wantRecent, names)
-			}
-			if tt.wantReminders != nil {
-				for _, title := range []string{"Due for a wash", "Not worn in 30+ days"} {
-					_, rest, found := strings.Cut(w.Body.String(), title+"</h2>")
-					require.True(t, found, "missing reminder section %q", title)
-					section, _, _ := strings.Cut(rest, "</section>")
-					matches := regexp.MustCompile(`>(Item \d+)</(?:a|span)>`).FindAllStringSubmatch(section, -1)
-					var names []string
-					for _, match := range matches {
-						names = append(names, match[1])
-					}
-					assert.Equal(t, tt.wantReminders, names, title)
-				}
 			}
 		})
 	}
@@ -640,28 +660,6 @@ func TestUnitShowWardrobe_RemoveBackgroundCheckbox(t *testing.T) {
 	assert.Contains(t, form, "Remove background")
 }
 
-func TestShowHome_RecentItemsContainImageURL(t *testing.T) {
-	t.Parallel()
-
-	userID := uuid.Must(uuid.NewV7())
-	handler, m := setupHomeHandler(t)
-
-	items := []service.Item{
-		{ID: uuid.Must(uuid.NewV7()), Name: "Hat", Category: "Accessories", ImageURL: "/images/hat.png", Brand: "Nike"},
-	}
-	m.items.EXPECT().ListItems(mock.Anything).Return(items, nil)
-	m.outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{}, nil)
-	m.calendar.EXPECT().GetDay(mock.Anything, mock.Anything).Return(nil, nil)
-
-	req := authedRequest(t, http.MethodGet, "/", nil, userID)
-	w := httptest.NewRecorder()
-
-	handler.ShowHome(w, req)
-
-	require.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "/images/hat.png")
-}
-
 func TestUnitDeadUIRemoved(t *testing.T) {
 	t.Parallel()
 
@@ -747,6 +745,7 @@ type wardrobeMocks struct {
 	outfits  *mocks.MockOutfitService
 	calendar *mocks.MockCalendarService
 	lastWorn *mocks.MockLastWornLister
+	weather  *servicemocks.MockTodayWeather
 }
 
 func setupWardrobeHandler(t *testing.T) (*handlers.WardrobeHandler, wardrobeMocks) {
@@ -757,6 +756,7 @@ func setupWardrobeHandler(t *testing.T) (*handlers.WardrobeHandler, wardrobeMock
 		outfits:  mocks.NewMockOutfitService(t),
 		calendar: mocks.NewMockCalendarService(t),
 		lastWorn: mocks.NewMockLastWornLister(t),
+		weather:  servicemocks.NewMockTodayWeather(t),
 	}
 	handler := handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -764,6 +764,7 @@ func setupWardrobeHandler(t *testing.T) (*handlers.WardrobeHandler, wardrobeMock
 		Outfits:  m.outfits,
 		Calendar: m.calendar,
 		LastWorn: m.lastWorn,
+		Weather:  m.weather,
 	})
 	return handler, m
 }
@@ -773,7 +774,8 @@ func setupHomeHandler(t *testing.T) (*handlers.WardrobeHandler, wardrobeMocks) {
 
 	handler, m := setupWardrobeHandler(t)
 	m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil).Maybe()
-	m.outfits.EXPECT().ListDraftOutfits(mock.Anything, int32(8)).Return(nil, nil).Maybe()
+	m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil).Maybe()
+	m.outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything, mock.Anything, 3).Return(nil, nil).Maybe()
 	return handler, m
 }
 

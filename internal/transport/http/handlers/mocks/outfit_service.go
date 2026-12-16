@@ -8,6 +8,7 @@ import (
 	"context"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
@@ -856,6 +857,86 @@ func (_c *MockOutfitService_ListItemsForBuilder_Call) Return(items []service.Ite
 }
 
 func (_c *MockOutfitService_ListItemsForBuilder_Call) RunAndReturn(run func(ctx context.Context) ([]service.Item, error)) *MockOutfitService_ListItemsForBuilder_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListNotWornLately provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time, season string, limit int) ([]service.Outfit, error) {
+	ret := _mock.Called(ctx, cutoff, season, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListNotWornLately")
+	}
+
+	var r0 []service.Outfit
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, string, int) ([]service.Outfit, error)); ok {
+		return returnFunc(ctx, cutoff, season, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, string, int) []service.Outfit); ok {
+		r0 = returnFunc(ctx, cutoff, season, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Outfit)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, string, int) error); ok {
+		r1 = returnFunc(ctx, cutoff, season, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_ListNotWornLately_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListNotWornLately'
+type MockOutfitService_ListNotWornLately_Call struct {
+	*mock.Call
+}
+
+// ListNotWornLately is a helper method to define mock.On call
+//   - ctx context.Context
+//   - cutoff time.Time
+//   - season string
+//   - limit int
+func (_e *MockOutfitService_Expecter) ListNotWornLately(ctx any, cutoff any, season any, limit any) *MockOutfitService_ListNotWornLately_Call {
+	return &MockOutfitService_ListNotWornLately_Call{Call: _e.mock.On("ListNotWornLately", ctx, cutoff, season, limit)}
+}
+
+func (_c *MockOutfitService_ListNotWornLately_Call) Run(run func(ctx context.Context, cutoff time.Time, season string, limit int)) *MockOutfitService_ListNotWornLately_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_ListNotWornLately_Call) Return(outfits []service.Outfit, err error) *MockOutfitService_ListNotWornLately_Call {
+	_c.Call.Return(outfits, err)
+	return _c
+}
+
+func (_c *MockOutfitService_ListNotWornLately_Call) RunAndReturn(run func(ctx context.Context, cutoff time.Time, season string, limit int) ([]service.Outfit, error)) *MockOutfitService_ListNotWornLately_Call {
 	_c.Call.Return(run)
 	return _c
 }

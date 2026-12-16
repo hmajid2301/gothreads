@@ -243,6 +243,69 @@ func TestUnitProcessImport(t *testing.T) {
 	}
 }
 
+func TestUnitProcessImportPrefillsUsualSize(t *testing.T) {
+	t.Parallel()
+
+	const sourceURL = "https://shop.example/p/1"
+	uk9 := service.Size{System: service.SizeUK, Value: "9"}
+	tests := []struct {
+		name     string
+		details  service.ProductDetails
+		mine     []service.MySize
+		mineErr  error
+		wantSize *service.Size
+	}{
+		{
+			name:     "brand entry resolves",
+			details:  service.ProductDetails{Title: "Runner", Brand: "Nike", Category: "Shoes"},
+			mine:     []service.MySize{{Category: "Shoes", Brand: "Nike", Size: uk9}},
+			wantSize: &uk9,
+		},
+		{
+			name:    "ambiguous outerwear stays empty",
+			details: service.ProductDetails{Title: "Coat", Category: "Outerwear"},
+			mine: []service.MySize{
+				{Category: "Outerwear", Size: service.Size{System: service.SizeLetter, Value: "M"}},
+				{Category: "Outerwear", Size: service.Size{System: service.SizeUKTailored, Value: "38R"}},
+			},
+		},
+		{
+			name:    "listing fails but import completes",
+			details: service.ProductDetails{Title: "Runner", Brand: "Nike", Category: "Shoes"},
+			mineErr: errors.New("boom"),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			jobID := uuid.Must(uuid.NewV7())
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+			lister := mocks.NewMockMySizeLister(t)
+			lister.EXPECT().ListMySizes(mock.Anything).Return(tt.mine, tt.mineErr)
+			deps := newImportDepsWithSizes(t, lister)
+
+			deps.jobs.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{
+				ID: jobID, Kind: service.ItemImportLinkJobKind, Status: service.JobStatusQueued,
+				Payload: importStatePayload(t, jobpayloads.ImportLinkState{SourceURL: sourceURL, Stage: "queued"}),
+			}, nil)
+			deps.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
+			deps.jobs.EXPECT().UpdateJobPayload(mock.Anything, jobID, mock.Anything).Return(nil)
+			deps.scraper.EXPECT().ScrapePage(mock.Anything, sourceURL).Return(service.ProductPage{Details: tt.details}, nil)
+			deps.extractor.EXPECT().ExtractProduct(mock.Anything, mock.Anything).Return(ai.ProductExtract{}, nil).Maybe()
+			deps.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, in service.CompleteItemJobInput) (service.CompleteItemJobResult, error) {
+				assert.Equal(t, tt.wantSize, in.Item.Size.Main)
+				return service.CompleteItemJobResult{Item: service.Item{ID: uuid.Must(uuid.NewV7())}}, nil
+			}).Once()
+
+			_, err := deps.svc.ProcessImport(ctx, service.ProcessImportInput{JobID: jobID, SourceURL: sourceURL})
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestUnitProcessImportPassesOptionalPhotoToCompletion(t *testing.T) {
 	t.Parallel()
 
@@ -562,6 +625,14 @@ type importDeps struct {
 func newImportDeps(t *testing.T) importDeps {
 	t.Helper()
 
+	lister := mocks.NewMockMySizeLister(t)
+	lister.EXPECT().ListMySizes(mock.Anything).Return(nil, nil).Maybe()
+	return newImportDepsWithSizes(t, lister)
+}
+
+func newImportDepsWithSizes(t *testing.T, lister service.MySizeLister) importDeps {
+	t.Helper()
+
 	deps := importDeps{
 		scraper:      mocks.NewMockPageScraper(t),
 		extractor:    mocks.NewMockProductExtractor(t),
@@ -581,6 +652,7 @@ func newImportDeps(t *testing.T) importDeps {
 		Jobs:         deps.jobs,
 		Dispatcher:   deps.dispatcher,
 		Outfits:      deps.outfits,
+		MySizes:      lister,
 	})
 	return deps
 }

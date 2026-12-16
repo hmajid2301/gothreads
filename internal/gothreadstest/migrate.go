@@ -37,4 +37,3 @@ func migrationProvider(t *testing.T, pool *pgxpool.Pool) *goose.Provider {
 	}
 	return provider
 }
-

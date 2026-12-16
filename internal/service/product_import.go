@@ -31,6 +31,7 @@ type ProductImportService struct {
 	jobs         ItemUploadStore
 	dispatcher   ImportJobDispatcher
 	outfits      OutfitItemAppender
+	mySizes      MySizeLister
 }
 
 type NewProductImportServiceInput struct {
@@ -43,6 +44,7 @@ type NewProductImportServiceInput struct {
 	Jobs         ItemUploadStore
 	Dispatcher   ImportJobDispatcher
 	Outfits      OutfitItemAppender
+	MySizes      MySizeLister
 }
 
 func NewProductImportService(input NewProductImportServiceInput) *ProductImportService {
@@ -56,6 +58,7 @@ func NewProductImportService(input NewProductImportServiceInput) *ProductImportS
 		jobs:         input.Jobs,
 		dispatcher:   input.Dispatcher,
 		outfits:      input.Outfits,
+		mySizes:      input.MySizes,
 	}
 }
 

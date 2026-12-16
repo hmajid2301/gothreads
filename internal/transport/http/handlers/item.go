@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"time"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/go-playground/validator/v10"
@@ -54,38 +54,38 @@ type OutfitGetter interface {
 }
 
 type createItemRequest struct {
-	Name        string `json:"name" validate:"required,min=1,max=255"`
-	Description string `json:"description" validate:"max=1000"`
-	Category    string `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
-	Brand       string `json:"brand" validate:"max=100"`
-	Color       string `json:"color" validate:"max=50"`
+	Name        string      `json:"name" validate:"required,min=1,max=255"`
+	Description string      `json:"description" validate:"max=1000"`
+	Category    string      `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
+	Brand       string      `json:"brand" validate:"max=100"`
+	Color       string      `json:"color" validate:"max=50"`
 	Size        sizeRequest `json:"size"`
-	ImageURL    string `json:"image_url" validate:"omitempty,url"`
-	Price       string `json:"price" validate:"omitempty,max=12"`
-	Currency    string `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
-	SourceURL   string `json:"source_url" validate:"omitempty,http_url,max=2048"`
+	ImageURL    string      `json:"image_url" validate:"omitempty,url"`
+	Price       string      `json:"price" validate:"omitempty,max=12"`
+	Currency    string      `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
+	SourceURL   string      `json:"source_url" validate:"omitempty,http_url,max=2048"`
 }
 
 type updateItemRequest struct {
-	Name        string `json:"name" validate:"required,min=1,max=255"`
-	Description string `json:"description" validate:"max=1000"`
-	Category    string `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
-	Brand       string `json:"brand" validate:"max=100"`
-	Color       string `json:"color" validate:"max=50"`
-	Size        sizeRequest `json:"size"`
-	ImageURL    string `json:"image_url" validate:"omitempty,url"`
-	Price       string `json:"price" validate:"omitempty,max=12"`
-	Currency    string `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
-	SourceURL   string `json:"source_url" validate:"omitempty,http_url,max=2048"`
-	AccessoryType string `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
-	Materials     []materialRequest `json:"materials" validate:"max=10"`
-	WashingDetails string `json:"washing_details" validate:"max=2000"`
-	AcquiredOn     string `json:"acquired_on" validate:"omitempty,datetime=2006-01-02"`
-	LaundryThreshold string `json:"laundry_threshold" validate:"omitempty,number"`
-	OutdoorLayer     string `json:"outdoor_layer"`
-	OutdoorLayerMode string `json:"outdoor_layer_mode" validate:"omitempty,oneof=default override"`
-	Seasons          []string `json:"seasons" validate:"max=4,dive,oneof=spring summer autumn winter"`
-	ReturnTo         string   `json:"return_to"`
+	Name             string            `json:"name" validate:"required,min=1,max=255"`
+	Description      string            `json:"description" validate:"max=1000"`
+	Category         string            `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
+	Brand            string            `json:"brand" validate:"max=100"`
+	Color            string            `json:"color" validate:"max=50"`
+	Size             sizeRequest       `json:"size"`
+	ImageURL         string            `json:"image_url" validate:"omitempty,url"`
+	Price            string            `json:"price" validate:"omitempty,max=12"`
+	Currency         string            `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
+	SourceURL        string            `json:"source_url" validate:"omitempty,http_url,max=2048"`
+	AccessoryType    string            `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
+	Materials        []materialRequest `json:"materials" validate:"max=10"`
+	WashingDetails   string            `json:"washing_details" validate:"max=2000"`
+	AcquiredOn       string            `json:"acquired_on" validate:"omitempty,datetime=2006-01-02"`
+	LaundryThreshold string            `json:"laundry_threshold" validate:"omitempty,number"`
+	OutdoorLayer     string            `json:"outdoor_layer"`
+	OutdoorLayerMode string            `json:"outdoor_layer_mode" validate:"omitempty,oneof=default override"`
+	Seasons          []string          `json:"seasons" validate:"max=4,dive,oneof=spring summer autumn winter"`
+	ReturnTo         string            `json:"return_to"`
 }
 
 type itemResponse struct {
@@ -323,18 +323,18 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reqBody = updateItemRequest{
-			Name:        r.FormValue("name"),
-			Description: r.FormValue("description"),
-			Category:    r.FormValue("category"),
-			Brand:       r.FormValue("brand"),
-			Color:       r.FormValue("color"),
-			ImageURL:    r.FormValue("image_url"),
-			Price:       r.FormValue("price"),
-			Currency:    r.FormValue("currency"),
-			SourceURL:   r.FormValue("source_url"),
-			AccessoryType: r.FormValue("accessory_type"),
-			WashingDetails: strings.TrimSpace(r.FormValue("washing_details")),
-			AcquiredOn:     r.FormValue("acquired_on"),
+			Name:             r.FormValue("name"),
+			Description:      r.FormValue("description"),
+			Category:         r.FormValue("category"),
+			Brand:            r.FormValue("brand"),
+			Color:            r.FormValue("color"),
+			ImageURL:         r.FormValue("image_url"),
+			Price:            r.FormValue("price"),
+			Currency:         r.FormValue("currency"),
+			SourceURL:        r.FormValue("source_url"),
+			AccessoryType:    r.FormValue("accessory_type"),
+			WashingDetails:   strings.TrimSpace(r.FormValue("washing_details")),
+			AcquiredOn:       r.FormValue("acquired_on"),
 			LaundryThreshold: strings.TrimSpace(r.FormValue("laundry_threshold")),
 			OutdoorLayer:     r.FormValue("outdoor_layer"),
 			OutdoorLayerMode: r.FormValue("outdoor_layer_mode"),
@@ -387,19 +387,19 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	item, err := h.service.UpdateItem(ctx, itemID, service.UpdateItemInput{
-		Name:        reqBody.Name,
-		Description: reqBody.Description,
-		Category:    reqBody.Category,
-		Brand:       reqBody.Brand,
-		Color:       reqBody.Color,
-		Size:        size,
-		ImageURL:    reqBody.ImageURL,
-		Price:       price,
-		SourceURL:   reqBody.SourceURL,
-		AccessoryType: reqBody.AccessoryType,
-		Materials:     materials,
-		WashingDetails: reqBody.WashingDetails,
-		AcquiredOn:     acquiredOn,
+		Name:             reqBody.Name,
+		Description:      reqBody.Description,
+		Category:         reqBody.Category,
+		Brand:            reqBody.Brand,
+		Color:            reqBody.Color,
+		Size:             size,
+		ImageURL:         reqBody.ImageURL,
+		Price:            price,
+		SourceURL:        reqBody.SourceURL,
+		AccessoryType:    reqBody.AccessoryType,
+		Materials:        materials,
+		WashingDetails:   reqBody.WashingDetails,
+		AcquiredOn:       acquiredOn,
 		LaundryThreshold: laundryThreshold,
 		OutdoorLayer:     parseOutdoorLayer(reqBody.OutdoorLayerMode, reqBody.OutdoorLayer),
 		Seasons:          reqBody.Seasons,
@@ -608,13 +608,13 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 	}
 
 	item, err := h.service.UploadManual(ctx, user.UserID, service.UploadManualInput{
-		Name:        name,
-		Description: r.FormValue("description"),
-		Category:    category,
-		Brand:       r.FormValue("brand"),
-		Color:       r.FormValue("color"),
-		Size:        itemSizeFromForm(r),
-		ImageData:   imageData,
+		Name:           name,
+		Description:    r.FormValue("description"),
+		Category:       category,
+		Brand:          r.FormValue("brand"),
+		Color:          r.FormValue("color"),
+		Size:           itemSizeFromForm(r),
+		ImageData:      imageData,
 		KeepBackground: keepBackground(r),
 	})
 	if err != nil {
@@ -661,7 +661,7 @@ func parsePrice(price, currency string) (*service.Money, error) {
 	if whole == "" || len(frac) > 2 || !allDigits(whole) || !allDigits(frac) {
 		return nil, errInvalidPrice
 	}
-	minor, err := strconv.ParseInt(whole+(frac+"00")[:2], 10, 64)
+	minor, err := strconv.ParseInt(whole+(frac + "00")[:2], 10, 64)
 	if err != nil {
 		return nil, errInvalidPrice
 	}

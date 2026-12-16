@@ -70,33 +70,33 @@ func TestValidationErrors(t *testing.T) {
 	validate := validator.New()
 
 	tests := []struct {
-		name      string
-		input     testInput
+		name         string
+		input        testInput
 		wantContains string
 	}{
 		{
-			name:      "required field",
-			input:     testInput{Name: "", Category: "Tops"},
+			name:         "required field",
+			input:        testInput{Name: "", Category: "Tops"},
 			wantContains: "required",
 		},
 		{
-			name:      "min length",
-			input:     testInput{Name: "A", Category: "Tops"},
+			name:         "min length",
+			input:        testInput{Name: "A", Category: "Tops"},
 			wantContains: "must be at least",
 		},
 		{
-			name:      "max length",
-			input:     testInput{Name: strings.Repeat("x", 11), Category: "Tops"},
+			name:         "max length",
+			input:        testInput{Name: strings.Repeat("x", 11), Category: "Tops"},
 			wantContains: "must be at most",
 		},
 		{
-			name:      "oneof",
-			input:     testInput{Name: "Shirt", Category: "Invalid"},
+			name:         "oneof",
+			input:        testInput{Name: "Shirt", Category: "Invalid"},
 			wantContains: "must be one of",
 		},
 		{
-			name:      "url validation",
-			input:     testInput{Name: "Shirt", Category: "Tops", Email: "not-a-url"},
+			name:         "url validation",
+			input:        testInput{Name: "Shirt", Category: "Tops", Email: "not-a-url"},
 			wantContains: "valid URL",
 		},
 	}

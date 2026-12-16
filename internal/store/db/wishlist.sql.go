@@ -12,18 +12,30 @@ import (
 )
 
 const createWant = `-- name: CreateWant :one
-INSERT INTO wants (user_id, kind, name, notes)
-VALUES (app_current_user_id(), $1, $2, $3) RETURNING id, user_id, kind, name, notes, created_at
+INSERT INTO wants (user_id, kind, name, notes, brand, category, size_system, size_value)
+VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7) RETURNING id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value
 `
 
 type CreateWantParams struct {
-	Kind  string `json:"kind"`
-	Name  string `json:"name"`
-	Notes string `json:"notes"`
+	Kind       string  `json:"kind"`
+	Name       string  `json:"name"`
+	Notes      string  `json:"notes"`
+	Brand      *string `json:"brand"`
+	Category   *string `json:"category"`
+	SizeSystem *string `json:"size_system"`
+	SizeValue  *string `json:"size_value"`
 }
 
 func (q *Queries) CreateWant(ctx context.Context, arg CreateWantParams) (Want, error) {
-	row := q.db.QueryRow(ctx, createWant, arg.Kind, arg.Name, arg.Notes)
+	row := q.db.QueryRow(ctx, createWant,
+		arg.Kind,
+		arg.Name,
+		arg.Notes,
+		arg.Brand,
+		arg.Category,
+		arg.SizeSystem,
+		arg.SizeValue,
+	)
 	var i Want
 	err := row.Scan(
 		&i.ID,
@@ -32,6 +44,10 @@ func (q *Queries) CreateWant(ctx context.Context, arg CreateWantParams) (Want, e
 		&i.Name,
 		&i.Notes,
 		&i.CreatedAt,
+		&i.Brand,
+		&i.Category,
+		&i.SizeSystem,
+		&i.SizeValue,
 	)
 	return i, err
 }
@@ -152,7 +168,7 @@ func (q *Queries) ListWantLinks(ctx context.Context) ([]WantLink, error) {
 }
 
 const listWants = `-- name: ListWants :many
-SELECT id, user_id, kind, name, notes, created_at FROM wants WHERE user_id = app_current_user_id() ORDER BY created_at DESC, id
+SELECT id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value FROM wants WHERE user_id = app_current_user_id() ORDER BY created_at DESC, id
 `
 
 func (q *Queries) ListWants(ctx context.Context) ([]Want, error) {
@@ -171,6 +187,10 @@ func (q *Queries) ListWants(ctx context.Context) ([]Want, error) {
 			&i.Name,
 			&i.Notes,
 			&i.CreatedAt,
+			&i.Brand,
+			&i.Category,
+			&i.SizeSystem,
+			&i.SizeValue,
 		); err != nil {
 			return nil, err
 		}
@@ -229,17 +249,29 @@ func (q *Queries) SetWantLinkPrice(ctx context.Context, arg SetWantLinkPricePara
 }
 
 const updateWant = `-- name: UpdateWant :one
-UPDATE wants SET name = $2, notes = $3 WHERE id = $1 AND user_id = app_current_user_id() RETURNING kind
+UPDATE wants SET name = $2, notes = $3, brand = $4, category = $5, size_system = $6, size_value = $7 WHERE id = $1 AND user_id = app_current_user_id() RETURNING kind
 `
 
 type UpdateWantParams struct {
-	ID    uuid.UUID `json:"id"`
-	Name  string    `json:"name"`
-	Notes string    `json:"notes"`
+	ID         uuid.UUID `json:"id"`
+	Name       string    `json:"name"`
+	Notes      string    `json:"notes"`
+	Brand      *string   `json:"brand"`
+	Category   *string   `json:"category"`
+	SizeSystem *string   `json:"size_system"`
+	SizeValue  *string   `json:"size_value"`
 }
 
 func (q *Queries) UpdateWant(ctx context.Context, arg UpdateWantParams) (string, error) {
-	row := q.db.QueryRow(ctx, updateWant, arg.ID, arg.Name, arg.Notes)
+	row := q.db.QueryRow(ctx, updateWant,
+		arg.ID,
+		arg.Name,
+		arg.Notes,
+		arg.Brand,
+		arg.Category,
+		arg.SizeSystem,
+		arg.SizeValue,
+	)
 	var kind string
 	err := row.Scan(&kind)
 	return kind, err

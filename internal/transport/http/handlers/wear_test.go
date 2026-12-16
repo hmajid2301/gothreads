@@ -28,9 +28,9 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 	}
 
 	tests := []struct {
-		name       string
-		itemID     string
-		body       string
+		name          string
+		itemID        string
+		body          string
 		setupMock     func(*mocks.MockWearService)
 		wantStatus    int
 		wantInBody    []string

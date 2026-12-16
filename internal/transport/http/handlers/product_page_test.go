@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -24,12 +25,17 @@ func TestUnitProductPageHandler_FillFromLink(t *testing.T) {
 	link := "https://shop.example/p/1"
 	full := service.ProductDetails{Title: "Oxford Shirt", Brand: "Uniqlo", Price: &service.Money{Minor: 2990, Currency: "GBP"}}
 
+	nuk9 := service.MySize{Category: "Shoes", Brand: "Nike", Size: service.Size{System: service.SizeUK, Value: "9"}}
+
 	tests := []struct {
 		name       string
 		form       url.Values
 		details    service.ProductDetails
 		err        error
 		noScrape   bool
+		mine       []service.MySize
+		mineErr    error
+		noLookup   bool
 		wantStatus int
 		wantInBody []string
 		notInBody  []string
@@ -70,6 +76,39 @@ func TestUnitProductPageHandler_FillFromLink(t *testing.T) {
 			notInBody:  []string{"hx-swap-oob=\"true\" class=\"border-border bg-accent-light"},
 		},
 		{
+			name:       "fills usual size when empty",
+			form:       url.Values{"source_url": {link}, "category": {"Shoes"}, "size_system": {""}},
+			details:    service.ProductDetails{Title: "Runner", Brand: "Nike"},
+			mine:       []service.MySize{nuk9},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="size-field"`, `hx-swap-oob="true"`, `&#34;system&#34;:&#34;uk&#34;,&#34;value&#34;:&#34;9&#34;`, "Filled name, brand and size from the link"},
+		},
+		{
+			name:       "keeps an existing size",
+			form:       url.Values{"source_url": {link}, "category": {"Shoes"}, "size_system": {"uk"}, "size_value": {"10"}},
+			details:    full,
+			noLookup:   true,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Filled name, brand and price from the link"},
+			notInBody:  []string{`id="size-field"`, "size from the link", "and size"},
+		},
+		{
+			name:       "no category no size",
+			form:       url.Values{"source_url": {link}},
+			details:    full,
+			noLookup:   true,
+			wantStatus: http.StatusOK,
+			notInBody:  []string{`id="size-field"`, "and size"},
+		},
+		{
+			name:       "listing sizes fails",
+			form:       url.Values{"source_url": {link}, "category": {"Shoes"}},
+			details:    full,
+			mineErr:    errors.New("boom"),
+			wantStatus: http.StatusOK,
+			notInBody:  []string{`id="size-field"`, "and size"},
+		},
+		{
 			name:       "no details found",
 			form:       url.Values{"source_url": {link}},
 			wantStatus: http.StatusOK,
@@ -106,7 +145,13 @@ func TestUnitProductPageHandler_FillFromLink(t *testing.T) {
 			if !tt.noScrape {
 				scraper.EXPECT().Scrape(mock.Anything, strings.TrimSpace(tt.form.Get("source_url"))).Return(tt.details, tt.err)
 			}
-			handler := handlers.NewProductPageHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), scraper)
+			lister := mocks.NewMockMySizes(t)
+			if !tt.noScrape && !tt.noLookup && (tt.mine != nil || tt.mineErr != nil) {
+				lister.EXPECT().ListMySizes(mock.Anything).Return(tt.mine, tt.mineErr)
+			}
+			handler := handlers.NewProductPageHandler(handlers.NewProductPageHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Scraper: scraper, MySizes: lister,
+			})
 
 			req := authedRequest(t, http.MethodPost, "/items/product-page", strings.NewReader(tt.form.Encode()), uuid.Must(uuid.NewV7()))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

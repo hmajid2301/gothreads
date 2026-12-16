@@ -41,9 +41,9 @@ type AuthHandler struct {
 }
 
 type AuthConfig struct {
-	ClientID     string
-	ClientSecret string
-	AuthorizeURL string
+	ClientID      string
+	ClientSecret  string
+	AuthorizeURL  string
 	TokenURL      string
 	EndSessionURL string
 	OIDCVerifier  *oidc.IDTokenVerifier

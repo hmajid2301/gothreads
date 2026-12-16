@@ -1,11 +1,17 @@
 package pages
 
-import "gothreads/internal/service"
+import (
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
 
 type ProductFill struct {
 	Name  string
 	Brand string
 	Price *service.Money
+
+	Category string
+	Size     *service.Size
 }
 
 func (f ProductFill) Filled() []string {
@@ -18,6 +24,9 @@ func (f ProductFill) Filled() []string {
 	}
 	if f.Price != nil {
 		out = append(out, "price")
+	}
+	if f.Size != nil {
+		out = append(out, "size")
 	}
 	return out
 }
@@ -52,6 +61,11 @@ templ ProductFillFields(f ProductFill) {
 			class="border-border bg-accent-light text-ink shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 		/>
 		@currencySelect(f.Price.Currency, true)
+	}
+	if f.Size != nil {
+		<div id="size-field" class="col-span-2" hx-swap-oob="true">
+			@components.SizeField(components.SizeFieldInput{Category: f.Category, Size: service.ItemSize{Main: f.Size}})
+		</div>
 	}
 }
 

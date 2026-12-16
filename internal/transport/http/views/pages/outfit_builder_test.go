@@ -374,7 +374,6 @@ func TestUnitOutfitBuilderAIEventsSwapInPlace(t *testing.T) {
 	}
 }
 
-
 func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 	t.Parallel()
 

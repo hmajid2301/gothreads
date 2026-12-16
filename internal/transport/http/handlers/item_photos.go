@@ -9,8 +9,8 @@ import (
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 
-	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"

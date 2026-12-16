@@ -8,7 +8,7 @@ import (
 type WardrobeStats struct {
 	TotalItems int
 	TotalWears int
-	Spend []CurrencySpend
+	Spend      []CurrencySpend
 	Categories []CategoryCount
 }
 

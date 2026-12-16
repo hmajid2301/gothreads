@@ -34,13 +34,13 @@ func NewAIClient(baseURL, visionModel, textModel string, logger *slog.Logger) *A
 }
 
 type ItemSummary struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
-	Color    string `json:"color"`
-	Brand    string `json:"brand"`
-	ImageURL string `json:"image_url"`
-	OutdoorLayer bool `json:"outdoor_layer,omitempty"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Category     string `json:"category"`
+	Color        string `json:"color"`
+	Brand        string `json:"brand"`
+	ImageURL     string `json:"image_url"`
+	OutdoorLayer bool   `json:"outdoor_layer,omitempty"`
 }
 
 type StyleMatchResult struct {

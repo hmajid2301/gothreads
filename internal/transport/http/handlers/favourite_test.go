@@ -25,10 +25,14 @@ func TestUnitItemFavourite(t *testing.T) {
 		wantStatus int
 		wantBody   []string
 	}{
-		{name: "PUT stars", method: http.MethodPut, path: itemID.String(), want: true, wantStatus: http.StatusOK,
-			wantBody: []string{`aria-pressed="true"`, `hx-delete="/items/` + itemID.String() + `/favourite"`, `id="item-favourite"`}},
-		{name: "DELETE unstars", method: http.MethodDelete, path: itemID.String(), want: false, wantStatus: http.StatusOK,
-			wantBody: []string{`aria-pressed="false"`, `hx-put="/items/` + itemID.String() + `/favourite"`}},
+		{
+			name: "PUT stars", method: http.MethodPut, path: itemID.String(), want: true, wantStatus: http.StatusOK,
+			wantBody: []string{`aria-pressed="true"`, `hx-delete="/items/` + itemID.String() + `/favourite"`, `id="item-favourite"`},
+		},
+		{
+			name: "DELETE unstars", method: http.MethodDelete, path: itemID.String(), want: false, wantStatus: http.StatusOK,
+			wantBody: []string{`aria-pressed="false"`, `hx-put="/items/` + itemID.String() + `/favourite"`},
+		},
 		{name: "another user's item is not found", method: http.MethodPut, path: itemID.String(), want: true, err: service.ErrItemNotFound, wantStatus: http.StatusNotFound},
 		{name: "invalid id", method: http.MethodPut, path: "nope", wantStatus: http.StatusBadRequest},
 	}

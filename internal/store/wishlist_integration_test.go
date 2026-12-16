@@ -97,3 +97,33 @@ func TestIntegrationWishlistStorePrivacy(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []service.Want{want}, list)
 }
+
+func TestIntegrationWishlistStoreSizes(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	ctx := authContext(t.Context(), createUser(t, pool))
+	wants := store.NewWishlistStore(pool)
+
+	plain, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantStyle, Name: "Plain"})
+	require.NoError(t, err)
+	require.Empty(t, plain.Brand)
+	require.Empty(t, plain.Category)
+	require.Nil(t, plain.Size)
+
+	created, err := wants.CreateWant(ctx, service.CreateWantInput{
+		Kind: service.WantStyle, Name: "Boots", Brand: "Nike", Category: "Shoes",
+		Size: &service.Size{System: service.SizeUK, Value: "9"},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "Nike", created.Brand)
+	require.Equal(t, &service.Size{System: service.SizeUK, Value: "9"}, created.Size)
+
+	require.NoError(t, wants.UpdateWant(ctx, service.UpdateWantInput{ID: created.ID, Name: "Boots", Brand: "Nike", Category: "Shoes"}))
+	list, err := wants.ListWants(ctx)
+	require.NoError(t, err)
+	for _, w := range list {
+		if w.ID == created.ID {
+			require.Equal(t, "Shoes", w.Category)
+			require.Nil(t, w.Size)
+		}
+	}
+}

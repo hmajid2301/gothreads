@@ -22,19 +22,19 @@ import (
 type WishlistHandler struct {
 	logger   *slog.Logger
 	store    service.WishlistStore
-	prices   *service.WishlistService
+	wishlist *service.WishlistService
 	validate *validator.Validate
 }
 
 type NewWishlistHandlerInput struct {
 	Logger   *slog.Logger
 	Store    service.WishlistStore
-	Prices   *service.WishlistService
+	Wishlist *service.WishlistService
 	Validate *validator.Validate
 }
 
 func NewWishlistHandler(input NewWishlistHandlerInput) *WishlistHandler {
-	return &WishlistHandler{logger: input.Logger, store: input.Store, prices: input.Prices, validate: input.Validate}
+	return &WishlistHandler{logger: input.Logger, store: input.Store, wishlist: input.Wishlist, validate: input.Validate}
 }
 
 type wantDraft struct {
@@ -42,6 +42,23 @@ type wantDraft struct {
 	Name  string `json:"name" validate:"required,max=120"`
 	Notes string `json:"notes" validate:"max=2000"`
 	URL   string `json:"url" validate:"omitempty,max=2048,http_url"`
+
+	Brand      string `json:"brand" validate:"max=100"`
+	Category   string `json:"category" validate:"omitempty,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
+	SizeSystem string `json:"size_system" validate:"omitempty,max=20"`
+	SizeValue  string `json:"size_value" validate:"max=20"`
+}
+
+var errWantSizeIncomplete = errors.New("size value without system")
+
+func (d wantDraft) size() (*service.Size, error) {
+	if d.SizeSystem == "" {
+		if strings.TrimSpace(d.SizeValue) != "" {
+			return nil, errWantSizeIncomplete
+		}
+		return nil, nil
+	}
+	return &service.Size{System: service.SizeSystem(d.SizeSystem), Value: d.SizeValue}, nil
 }
 
 type wantLinkDraft struct {
@@ -66,7 +83,15 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		wishlistFormError(w, r, http.StatusBadRequest, "Add a shop link for the saved product.")
 		return
 	}
-	want, err := h.store.CreateWant(r.Context(), service.CreateWantInput{Kind: kind, Name: draft.Name, Notes: draft.Notes, URL: draft.URL})
+	size, err := draft.size()
+	if err != nil {
+		wishlistFormError(w, r, http.StatusBadRequest, "Pick a size system for that size.")
+		return
+	}
+	want, err := h.wishlist.CreateWant(r.Context(), service.CreateWantInput{
+		Kind: kind, Name: draft.Name, Notes: draft.Notes, URL: draft.URL,
+		Brand: draft.Brand, Category: draft.Category, Size: size,
+	})
 	if err != nil || r.Header.Get("HX-Request") != "true" {
 		h.finish(w, r, err)
 		return
@@ -77,7 +102,12 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("HX-Retarget", "#wishlist-product-cards")
 	}
 	w.Header().Set("HX-Reswap", "afterbegin")
-	templ.Handler(pages.WishlistCard(want, "")).ServeHTTP(w, r)
+	mine, err := h.wishlist.MySizes(r.Context())
+	if err != nil {
+		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
+		mine = nil
+	}
+	templ.Handler(pages.WishlistCard(want, "", mine)).ServeHTTP(w, r)
 }
 
 func (h *WishlistHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +120,15 @@ func (h *WishlistHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err = h.store.UpdateWant(r.Context(), service.UpdateWantInput{ID: id, Name: draft.Name, Notes: draft.Notes, URL: draft.URL})
+	size, err := draft.size()
+	if err != nil {
+		wishlistFormError(w, r, http.StatusBadRequest, "Pick a size system for that size.")
+		return
+	}
+	err = h.wishlist.UpdateWant(r.Context(), service.UpdateWantInput{
+		ID: id, Name: draft.Name, Notes: draft.Notes, URL: draft.URL,
+		Brand: draft.Brand, Category: draft.Category, Size: size,
+	})
 	h.updated(w, r, id, err)
 }
 
@@ -142,7 +180,7 @@ func (h *WishlistHandler) CheckPrice(w http.ResponseWriter, r *http.Request) {
 		h.finish(w, r, err)
 		return
 	}
-	err = h.prices.CheckPrice(r.Context(), key)
+	err = h.wishlist.CheckPrice(r.Context(), key)
 	if errors.Is(err, service.ErrWantPriceUnavailable) {
 		const notice = "Couldn’t read a price from that shop. Any previous price is unchanged."
 		if r.Header.Get("HX-Request") != "true" {
@@ -163,6 +201,8 @@ func (h *WishlistHandler) readWant(w http.ResponseWriter, r *http.Request) (want
 	draft.Name = strings.TrimSpace(draft.Name)
 	draft.Notes = strings.TrimSpace(draft.Notes)
 	draft.URL = strings.TrimSpace(draft.URL)
+	draft.Brand = strings.TrimSpace(draft.Brand)
+	draft.SizeSystem = strings.TrimSpace(draft.SizeSystem)
 	return draft, h.valid(w, r, draft, draft.URL)
 }
 
@@ -196,7 +236,11 @@ func decodeWishlistForm(w http.ResponseWriter, r *http.Request, dst any) bool {
 	} else if err := r.ParseForm(); err == nil {
 		switch draft := dst.(type) {
 		case *wantDraft:
-			*draft = wantDraft{Kind: r.PostForm.Get("kind"), Name: r.PostForm.Get("name"), Notes: r.PostForm.Get("notes"), URL: r.PostForm.Get("url")}
+			*draft = wantDraft{
+				Kind: r.PostForm.Get("kind"), Name: r.PostForm.Get("name"), Notes: r.PostForm.Get("notes"), URL: r.PostForm.Get("url"),
+				Brand: r.PostForm.Get("brand"), Category: r.PostForm.Get("category"),
+				SizeSystem: r.PostForm.Get("size_system"), SizeValue: r.PostForm.Get("size_value"),
+			}
 		case *wantLinkDraft:
 			draft.URL = r.PostForm.Get("url")
 		}
@@ -219,6 +263,11 @@ func (h *WishlistHandler) finish(w http.ResponseWriter, r *http.Request, err err
 	switch {
 	case errors.Is(err, service.ErrNotFound):
 		wishlistFormError(w, r, http.StatusNotFound, "That Wishlist entry or link no longer exists.")
+	case errors.Is(err, service.ErrWantSizeNeedsCategory):
+		wishlistFormError(w, r, http.StatusBadRequest, "Pick a category before choosing a size.")
+	case isWantSizeError(err):
+		message, _ := sizeErrorMessage(err)
+		wishlistFormError(w, r, http.StatusBadRequest, message)
 	case errors.Is(err, service.ErrInvalidWant):
 		wishlistFormError(w, r, http.StatusBadRequest, "Add a shop link for the saved product.")
 	case err != nil:
@@ -237,15 +286,25 @@ func (h *WishlistHandler) updated(w http.ResponseWriter, r *http.Request, id uui
 	h.renderCard(w, r, id, "")
 }
 
+func isWantSizeError(err error) bool {
+	_, ok := sizeErrorMessage(err)
+	return ok
+}
+
 func (h *WishlistHandler) renderCard(w http.ResponseWriter, r *http.Request, id uuid.UUID, notice string) {
 	wants, err := h.store.ListWants(r.Context())
 	if err != nil {
 		h.finish(w, r, err)
 		return
 	}
+	mine, err := h.wishlist.MySizes(r.Context())
+	if err != nil {
+		h.finish(w, r, err)
+		return
+	}
 	for _, want := range wants {
 		if want.ID == id {
-			templ.Handler(pages.WishlistCard(want, notice)).ServeHTTP(w, r)
+			templ.Handler(pages.WishlistCard(want, notice, mine)).ServeHTTP(w, r)
 			return
 		}
 	}
@@ -258,7 +317,12 @@ func (h *WishlistHandler) render(w http.ResponseWriter, r *http.Request, notice 
 		h.finish(w, r, err)
 		return
 	}
-	view := pages.WishlistView{Notice: notice}
+	mine, err := h.wishlist.MySizes(r.Context())
+	if err != nil {
+		h.finish(w, r, err)
+		return
+	}
+	view := pages.WishlistView{Notice: notice, MySizes: mine}
 	for _, want := range wants {
 		if want.Kind == service.WantStyle {
 			view.Styles = append(view.Styles, want)

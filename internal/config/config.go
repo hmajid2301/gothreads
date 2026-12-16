@@ -12,14 +12,14 @@ import (
 )
 
 type Config struct {
-	DB     Database `env:", prefix=GOTHREADS_DB_"`
-	Server Server   `env:", prefix=GOTHREADS_SERVER_"`
-	App    App      `env:", prefix=GOTHREADS_"`
-	OAuth  OAuth    `env:", prefix=GOTHREADS_OAUTH_"`
-	S3     S3       `env:", prefix=GOTHREADS_S3_"`
-	AI     AI       `env:", prefix=GOTHREADS_AI_"`
-	Rembg  Rembg    `env:", prefix=GOTHREADS_REMBG_"`
-	Weather Weather `env:", prefix=GOTHREADS_WEATHER_"`
+	DB          Database    `env:", prefix=GOTHREADS_DB_"`
+	Server      Server      `env:", prefix=GOTHREADS_SERVER_"`
+	App         App         `env:", prefix=GOTHREADS_"`
+	OAuth       OAuth       `env:", prefix=GOTHREADS_OAUTH_"`
+	S3          S3          `env:", prefix=GOTHREADS_S3_"`
+	AI          AI          `env:", prefix=GOTHREADS_AI_"`
+	Rembg       Rembg       `env:", prefix=GOTHREADS_REMBG_"`
+	Weather     Weather     `env:", prefix=GOTHREADS_WEATHER_"`
 	ProductPage ProductPage `env:", prefix=GOTHREADS_PRODUCT_PAGE_"`
 }
 
@@ -87,8 +87,8 @@ type Weather struct {
 }
 
 type ProductPage struct {
-	Timeout time.Duration `env:"TIMEOUT, default=10s"`
-	AllowPrivate bool `env:"ALLOW_PRIVATE, default=false"`
+	Timeout      time.Duration `env:"TIMEOUT, default=10s"`
+	AllowPrivate bool          `env:"ALLOW_PRIVATE, default=false"`
 }
 
 type Rembg struct {

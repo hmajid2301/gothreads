@@ -76,9 +76,9 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			want: []string{`name="acquired_on"`, `value="2024-03-15"`, `name="washing_details"`, "Hand wash only"},
 		},
 		{
-			name:    "edit form follows the outdoor rule",
-			page:    pages.EditItem(pages.EditItemInput{Item: service.Item{ID: itemID, Name: "Scarf", Category: "Accessories", AccessoryType: "Scarf"}}),
-			want:    []string{`name="outdoor_layer"`, "Outdoor layer — taken off indoors", `outdoorMode: &#39;default&#39;`, `outdoor: true`, `x-model="accessoryType"`, "Reset to default"},
+			name: "edit form follows the outdoor rule",
+			page: pages.EditItem(pages.EditItemInput{Item: service.Item{ID: itemID, Name: "Scarf", Category: "Accessories", AccessoryType: "Scarf"}}),
+			want: []string{`name="outdoor_layer"`, "Outdoor layer — taken off indoors", `outdoorMode: &#39;default&#39;`, `outdoor: true`, `x-model="accessoryType"`, "Reset to default"},
 		},
 		{
 			name: "edit form shows an override",
@@ -96,9 +96,9 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			missing: []string{"Outdoor layer</p>"},
 		},
 		{
-			name:    "outfit dims archived item",
-			page:    pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{archived}}, time.Time{}),
-			want:    []string{"hover:-translate-y-0.5 opacity-50", "Archived"},
+			name: "outfit dims archived item",
+			page: pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{archived}}, time.Time{}),
+			want: []string{"hover:-translate-y-0.5 opacity-50", "Archived"},
 		},
 		{
 			name:    "outfit shows active item normally",

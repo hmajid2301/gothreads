@@ -137,6 +137,28 @@ func repoPath(t *testing.T, href string) string {
 	return filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(href, "/")))
 }
 
+func TestUnitBaseUploadDock(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		page string
+		want bool
+	}{
+		{name: "shown on wardrobe", page: "wardrobe", want: true},
+		{name: "shown on outfits", page: "outfits", want: true},
+		{name: "hidden on add page with inline queue", page: "add", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var buf bytes.Buffer
+			require.NoError(t, layouts.Base("T", tt.page).Render(t.Context(), &buf))
+			assert.Equal(t, tt.want, strings.Contains(buf.String(), `id="item-upload-queue-panel"`))
+		})
+	}
+}
+
 func TestUnitNavGroups(t *testing.T) {
 	t.Parallel()
 

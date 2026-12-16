@@ -108,14 +108,15 @@ func TestE2EWardrobe(t *testing.T) {
 		submit := page.Locator("#upload-form button[type=submit]")
 		require.NoError(t, submit.Click())
 
-		queuePanel := page.Locator("#item-upload-queue-panel")
-		require.NoError(t, expect.Locator(queuePanel).ToContainText("Uploads"))
-		require.NoError(t, expect.Locator(queuePanel).ToContainText("upload-1.png"))
-		require.NoError(t, expect.Locator(queuePanel).ToContainText("upload-2.png"))
-
 		queueCard := page.Locator("#item-upload-queue-card")
 		require.NoError(t, expect.Locator(queueCard).ToContainText("upload-1.png"))
 		require.NoError(t, expect.Locator(queueCard).ToContainText("upload-2.png"))
+		require.NoError(t, expect.Locator(page.Locator("#item-upload-queue-panel")).ToHaveCount(0))
+
+		gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
+		queuePanel := page.Locator("#item-upload-queue-panel")
+		require.NoError(t, expect.Locator(queuePanel).ToContainText("upload-1.png"))
+		require.NoError(t, expect.Locator(queuePanel).ToContainText("upload-2.png"))
 	})
 }
 

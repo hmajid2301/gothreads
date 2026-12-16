@@ -79,7 +79,9 @@ templ Base(title string, activePage string) {
 			<main class="mx-auto max-w-6xl px-4 pt-20 pb-8 md:pt-24">
 				{ children... }
 			</main>
-			<div id="item-upload-queue-panel" hx-get="/items/uploads" hx-trigger="load" hx-swap="outerHTML"></div>
+			if activePage != "add" {
+				<div id="item-upload-queue-panel" hx-get="/items/uploads" hx-trigger="load" hx-swap="outerHTML"></div>
+			}
 			<div id="toast-container" class="pointer-events-none fixed top-16 right-4 left-4 z-50 flex flex-col items-end gap-2 md:top-auto md:bottom-4 md:left-auto"></div>
 			@scripts()
 		</body>

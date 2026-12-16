@@ -74,16 +74,66 @@ func TestUnitWardrobeToggle(t *testing.T) {
 
 			html := render(t, pages.Wardrobe(pages.WardrobeView{Filter: tt.filter}))
 			for _, s := range []string{
-				`x-show="view === 'type'"`,
-				`x-show="view === 'grid'"`,
+				`x-show="view === 'type'" x-cloak`,
+				`x-show="view === 'grid'" x-cloak`,
 				`@click="view = 'type'"`,
 				`@click="view = 'grid'"`,
 				fmt.Sprintf("view: &#39;%s&#39;", tt.wantView),
 				`href="/wardrobe/analysis"`,
 				`@input="view = 'grid'"`,
+				`form="wardrobe-filters"`,
+				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit"`,
 			} {
 				assert.Contains(t, html, s)
 			}
+
+			beforeSections := beforeViewSections(t, html)
+			for _, s := range []string{`name="q"`, `@input="view = 'grid'"`, `aria-keyshortcuts="/"`} {
+				assert.Contains(t, beforeSections, s, "search must be visible outside both view sections")
+			}
+			assert.NotContains(t, gridSectionHTML(t, html), `name="q"`)
+		})
+	}
+}
+
+func TestUnitWardrobeEmptyState(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		view pages.WardrobeView
+		copy string
+		cta  string
+	}{
+		{
+			name: "empty wardrobe",
+			view: pages.WardrobeView{},
+			copy: "Your wardrobe is empty",
+			cta:  "Upload First Item",
+		},
+		{
+			name: "empty archived",
+			view: pages.WardrobeView{ShowArchived: true, Filter: service.ItemFilter{Archived: true}},
+			copy: "Nothing archived",
+			cta:  "Back to closet",
+		},
+		{
+			name: "no matches",
+			view: pages.WardrobeView{Filter: service.ItemFilter{Query: "sandals"}},
+			copy: "No matches",
+			cta:  "Clear filters",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Wardrobe(tt.view))
+			beforeSections := beforeViewSections(t, html)
+			assert.Contains(t, beforeSections, tt.copy, "empty state must render outside both view sections")
+			assert.Contains(t, beforeSections, tt.cta)
+			assert.NotContains(t, gridSectionHTML(t, html), tt.copy, "empty state must not be hidden inside the grid section")
 		})
 	}
 }
@@ -188,4 +238,22 @@ func shelfHTML(t *testing.T, html, category string) string {
 	shelf, _, ok := strings.Cut(rest, "</section>")
 	require.True(t, ok, "unterminated shelf for %s", category)
 	return shelf
+}
+
+func beforeViewSections(t *testing.T, html string) string {
+	t.Helper()
+
+	prefix, _, ok := strings.Cut(html, `<section x-show="view === 'type'"`)
+	require.True(t, ok, "missing shelves section")
+	return prefix
+}
+
+func gridSectionHTML(t *testing.T, html string) string {
+	t.Helper()
+
+	_, rest, ok := strings.Cut(html, `<section x-show="view === 'grid'"`)
+	require.True(t, ok, "missing grid section")
+	grid, _, ok := strings.Cut(rest, "</section>")
+	require.True(t, ok, "unterminated grid section")
+	return grid
 }

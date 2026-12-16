@@ -344,15 +344,18 @@ func TestShowWardrobe(t *testing.T) {
 		for _, s := range []string{
 			"Shirt",
 			">Wardrobe</h1>",
-			`x-show="view === 'type'"`,
-			`x-show="view === 'grid'"`,
+			`x-show="view === 'type'" x-cloak`,
+			`x-show="view === 'grid'" x-cloak`,
 			`view: &#39;type&#39;`,
 			`data-shelf="Tops"`,
 			`id="wardrobe-results"`,
 			`href="/wardrobe/analysis"`,
+			`form="wardrobe-filters"`,
 		} {
 			assert.Contains(t, body, s)
 		}
+		assert.Contains(t, beforeWardrobeSections(t, body), `name="q"`)
+		assert.NotContains(t, wardrobeGridSection(t, body), `name="q"`)
 		assert.NotContains(t, body, `id="wardrobe-stats"`)
 	})
 
@@ -360,10 +363,11 @@ func TestShowWardrobe(t *testing.T) {
 		t.Parallel()
 
 		tests := []struct {
-			name    string
-			items   []service.Item
-			want    []string
-			missing []string
+			name           string
+			items          []service.Item
+			want           []string
+			missing        []string
+			emptyStateCopy string
 		}{
 			{
 				name:  "empty wardrobe still shows every category shelf",
@@ -372,7 +376,8 @@ func TestShowWardrobe(t *testing.T) {
 					`data-shelf="Tops"`, `data-shelf="Dresses"`, `data-shelf="Accessories"`,
 					"+ Add Tops", "+ Add Dresses", "0 items", "Your wardrobe is empty",
 				},
-				missing: []string{`id="wardrobe-stats"`, "Most worn", "Least worn", "Add prices to your items", "Avg cost / wear"},
+				missing:        []string{`id="wardrobe-stats"`, "Most worn", "Least worn", "Add prices to your items", "Avg cost / wear"},
+				emptyStateCopy: "Your wardrobe is empty",
 			},
 			{
 				name: "items land on their category shelf",
@@ -405,6 +410,10 @@ func TestShowWardrobe(t *testing.T) {
 				}
 				for _, s := range tt.missing {
 					assert.NotContains(t, body, s)
+				}
+				if tt.emptyStateCopy != "" {
+					assert.Contains(t, beforeWardrobeSections(t, body), tt.emptyStateCopy, "empty state must be visible in the default shelves view")
+					assert.NotContains(t, wardrobeGridSection(t, body), tt.emptyStateCopy, "empty state must not be hidden inside the grid section")
 				}
 			})
 		}
@@ -447,12 +456,13 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 	archived := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Old Coat", Category: "Outerwear", Archived: true, Price: &service.Money{Minor: 5000, Currency: "GBP"}}}
 
 	tests := []struct {
-		name        string
-		url         string
-		archived    []service.Item
-		want        []string
-		missing     []string
-		gridMissing []string
+		name           string
+		url            string
+		archived       []service.Item
+		want           []string
+		missing        []string
+		gridMissing    []string
+		emptyStateCopy string
 	}{
 		{
 			name: "closet hides archived and links to them", url: "/wardrobe", archived: archived,
@@ -472,7 +482,8 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 		},
 		{
 			name: "empty archived view", url: "/wardrobe?archived=1",
-			want: []string{"Nothing archived", "Back to closet"},
+			want:           []string{"Nothing archived", "Back to closet"},
+			emptyStateCopy: "Nothing archived",
 		},
 	}
 
@@ -497,6 +508,10 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, body, s)
 			}
+			if tt.emptyStateCopy != "" {
+				assert.Contains(t, beforeWardrobeSections(t, body), tt.emptyStateCopy, "empty state must be visible in the default shelves view")
+				assert.NotContains(t, wardrobeGridSection(t, body), tt.emptyStateCopy, "empty state must not be hidden inside the grid section")
+			}
 			_, grid, ok := strings.Cut(body, `id="wardrobe-grid"`)
 			require.True(t, ok)
 			for _, s := range tt.gridMissing {
@@ -517,19 +532,20 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 	match := []service.Item{active[0]}
 
 	tests := []struct {
-		name        string
-		url         string
-		wantFilter  service.ItemFilter
-		results     []service.Item
-		want        []string
-		gridMissing []string
+		name           string
+		url            string
+		wantFilter     service.ItemFilter
+		results        []service.Item
+		want           []string
+		gridMissing    []string
+		emptyStateCopy string
 	}{
 		{
 			name:        "query params filter the grid",
 			url:         "/wardrobe?q=+nike+&category=Tops&brand=Nike&color=Black&size=uk:9&material=Wool",
 			wantFilter:  service.ItemFilter{Query: "nike", Category: "Tops", Brand: "Nike", Color: "Black", Size: &service.Size{System: service.SizeUK, Value: "9"}, Material: "Wool"},
 			results:     match,
-			want:        []string{"Nike Tee", "1 item", `view: &#39;grid&#39;`, `x-show="view === 'grid'"`, `id="wardrobe-results"`},
+			want:        []string{"Nike Tee", "1 item", `view: &#39;grid&#39;`, `x-show="view === 'grid'" x-cloak`, `id="wardrobe-results"`},
 			gridMissing: []string{"Jeans"},
 		},
 		{
@@ -562,19 +578,21 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			gridMissing: []string{"Jeans"},
 		},
 		{
-			name:       "archived view searches archived items",
-			url:        "/wardrobe?archived=1&q=coat",
-			wantFilter: service.ItemFilter{Query: "coat", Archived: true},
-			results:    []service.Item{},
-			want:       []string{"No matches", `href="/wardrobe?archived=1"`},
+			name:           "archived view searches archived items",
+			url:            "/wardrobe?archived=1&q=coat",
+			wantFilter:     service.ItemFilter{Query: "coat", Archived: true},
+			results:        []service.Item{},
+			want:           []string{"No matches", `href="/wardrobe?archived=1"`},
+			emptyStateCopy: "No matches",
 		},
 		{
-			name:        "no results shows clear filters",
-			url:         "/wardrobe?q=sandals",
-			wantFilter:  service.ItemFilter{Query: "sandals"},
-			results:     []service.Item{},
-			want:        []string{"No matches", "Clear filters", `href="/wardrobe"`, "0 items"},
-			gridMissing: []string{"Nike Tee", "Jeans"},
+			name:           "no results shows clear filters",
+			url:            "/wardrobe?q=sandals",
+			wantFilter:     service.ItemFilter{Query: "sandals"},
+			results:        []service.Item{},
+			want:           []string{"No matches", "Clear filters", `href="/wardrobe"`, "0 items"},
+			gridMissing:    []string{"Nike Tee", "Jeans"},
+			emptyStateCopy: "No matches",
 		},
 	}
 
@@ -598,6 +616,10 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 				assert.Contains(t, body, s)
 			}
 			assert.NotContains(t, body, "Your wardrobe is empty")
+			if tt.emptyStateCopy != "" {
+				assert.Contains(t, beforeWardrobeSections(t, body), tt.emptyStateCopy, "empty state must not be hidden inside the grid section")
+				assert.NotContains(t, wardrobeGridSection(t, body), tt.emptyStateCopy)
+			}
 			_, grid, ok := strings.Cut(body, `id="wardrobe-grid"`)
 			require.True(t, ok)
 			for _, s := range tt.gridMissing {
@@ -641,9 +663,10 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			values: values,
 			want: []string{
 				`id="wardrobe-filters"`, `hx-get="/wardrobe"`, `hx-select="#wardrobe-results"`, `hx-target="#wardrobe-results"`,
-				`hx-push-url="true"`, `hx-select-oob="#wardrobe-count, #active-filters, #filters-count"`,
+				`hx-push-url="true"`, `hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state"`,
+				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit"`,
 				`@item-upload-completed.window=`, `hx-push-url="false"`, `hx-include="closest form"`, `hx-sync="closest form:abort"`,
-				`id="wardrobe-results"`, `name="q"`, `type="search"`,
+				`id="wardrobe-results"`, `name="q"`, `form="wardrobe-filters"`, `id="wardrobe-search"`, `type="search"`,
 				`name="category" value="" checked`, `name="category" value="Dresses"`,
 				`name="brand"`, `<option value="Levi&#39;s">Levi&#39;s</option>`, `name="color"`,
 				`name="material"`, `<option value="">Any material</option>`, `<option value="Wool">Wool</option>`,
@@ -855,6 +878,24 @@ func setupWardrobeTest(t *testing.T) (*handlers.WardrobeHandler, *mocks.MockItem
 
 	handler, m := setupWardrobeHandler(t)
 	return handler, m.items, m.outfits
+}
+
+func beforeWardrobeSections(t *testing.T, html string) string {
+	t.Helper()
+
+	prefix, _, ok := strings.Cut(html, `<section x-show="view === 'type'"`)
+	require.True(t, ok, "missing shelves section")
+	return prefix
+}
+
+func wardrobeGridSection(t *testing.T, html string) string {
+	t.Helper()
+
+	_, rest, ok := strings.Cut(html, `<section x-show="view === 'grid'"`)
+	require.True(t, ok, "missing grid section")
+	grid, _, ok := strings.Cut(rest, "</section>")
+	require.True(t, ok, "unterminated grid section")
+	return grid
 }
 
 func todayUTC() time.Time {

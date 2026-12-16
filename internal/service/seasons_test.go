@@ -2,11 +2,45 @@ package service_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
 	"gothreads/internal/service"
 )
+
+func TestUnitCurrentSeason(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		month time.Month
+		north string
+		south string
+	}{
+		{name: "december", month: time.December, north: service.SeasonWinter, south: service.SeasonSummer},
+		{name: "january", month: time.January, north: service.SeasonWinter, south: service.SeasonSummer},
+		{name: "february", month: time.February, north: service.SeasonWinter, south: service.SeasonSummer},
+		{name: "march", month: time.March, north: service.SeasonSpring, south: service.SeasonAutumn},
+		{name: "april", month: time.April, north: service.SeasonSpring, south: service.SeasonAutumn},
+		{name: "may", month: time.May, north: service.SeasonSpring, south: service.SeasonAutumn},
+		{name: "june", month: time.June, north: service.SeasonSummer, south: service.SeasonWinter},
+		{name: "july", month: time.July, north: service.SeasonSummer, south: service.SeasonWinter},
+		{name: "august", month: time.August, north: service.SeasonSummer, south: service.SeasonWinter},
+		{name: "september", month: time.September, north: service.SeasonAutumn, south: service.SeasonSpring},
+		{name: "october", month: time.October, north: service.SeasonAutumn, south: service.SeasonSpring},
+		{name: "november", month: time.November, north: service.SeasonAutumn, south: service.SeasonSpring},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			day := time.Date(2026, tt.month, 15, 0, 0, 0, 0, time.UTC)
+			assert.Equal(t, tt.north, service.CurrentSeason(day, 51.5))
+			assert.Equal(t, tt.south, service.CurrentSeason(day, -33.9))
+			assert.Equal(t, tt.north, service.CurrentSeason(day, 0), "equator behaves as northern")
+		})
+	}
+}
 
 func TestUnitNormalizeSeasons(t *testing.T) {
 	t.Parallel()

@@ -61,6 +61,61 @@ func TestIntegrationOutfitService_WearStats(t *testing.T) {
 	}
 }
 
+func TestIntegrationOutfitService_ListOutfitWearStats(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	queries := db.New(env.pool)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	shirt := createItem(t, ctx, env.items, userID)
+	work := createOutfitWith(t, ctx, queries, userID, "Work", shirt.ID)
+	gym := createOutfitWith(t, ctx, queries, userID, "Gym", shirt.ID)
+	never := createOutfitWith(t, ctx, queries, userID, "Never", shirt.ID)
+
+	first := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	last := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	_, err := env.wear.SetOutfitDay(ctx, worn(first, work.ID))
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDay(ctx, worn(last, work.ID))
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: last.AddDate(0, 0, 5), OutfitID: work.ID, Status: service.OutfitDayPlanned})
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDay(ctx, worn(first.AddDate(0, 0, 1), gym.ID))
+	require.NoError(t, err)
+
+	rows, err := queries.ListOutfitWearStats(ctx)
+	require.NoError(t, err)
+	assert.Len(t, rows, 2)
+
+	stats := make(map[uuid.UUID]db.ListOutfitWearStatsRow, len(rows))
+	for _, row := range rows {
+		stats[row.OutfitID] = row
+	}
+
+	tests := []struct {
+		name      string
+		outfitID  uuid.UUID
+		wantCount int32
+		wantLast  time.Time
+	}{
+		{name: "planned days do not count", outfitID: work.ID, wantCount: 2, wantLast: last},
+		{name: "one wear", outfitID: gym.ID, wantCount: 1, wantLast: first.AddDate(0, 0, 1)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			row, ok := stats[tt.outfitID]
+			require.True(t, ok)
+			assert.Equal(t, tt.wantCount, row.WornCount)
+			assert.True(t, row.LastWorn.Valid)
+			assert.True(t, row.LastWorn.Time.Equal(tt.wantLast), "last worn %s, want %s", row.LastWorn.Time, tt.wantLast)
+		})
+	}
+
+	assert.NotContains(t, stats, never.ID, "never-worn outfits have no row")
+}
+
 func TestIntegrationOutfitService_Tags(t *testing.T) {
 	t.Parallel()
 

@@ -3,6 +3,7 @@ package service
 import (
 	"slices"
 	"strings"
+	"time"
 )
 
 const (
@@ -48,4 +49,13 @@ func SeasonLabel(season string) string {
 		return ""
 	}
 	return strings.ToUpper(season[:1]) + season[1:]
+}
+
+func CurrentSeason(t time.Time, latitude float64) string {
+	seasons := []string{SeasonWinter, SeasonSpring, SeasonSummer, SeasonAutumn}
+	index := (int(t.Month()) % 12) / 3
+	if latitude < 0 {
+		index = (index + 2) % 4
+	}
+	return seasons[index]
 }

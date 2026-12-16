@@ -839,6 +839,68 @@ func (_c *MockOutfitQueries_ListOutfitTags_Call) RunAndReturn(run func(context1 
 	return _c
 }
 
+// ListOutfitWearStats provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) ListOutfitWearStats(context1 context.Context) ([]db.ListOutfitWearStatsRow, error) {
+	ret := _mock.Called(context1)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListOutfitWearStats")
+	}
+
+	var r0 []db.ListOutfitWearStatsRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]db.ListOutfitWearStatsRow, error)); ok {
+		return returnFunc(context1)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []db.ListOutfitWearStatsRow); ok {
+		r0 = returnFunc(context1)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.ListOutfitWearStatsRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(context1)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_ListOutfitWearStats_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOutfitWearStats'
+type MockOutfitQueries_ListOutfitWearStats_Call struct {
+	*mock.Call
+}
+
+// ListOutfitWearStats is a helper method to define mock.On call
+//   - context1 context.Context
+func (_e *MockOutfitQueries_Expecter) ListOutfitWearStats(context1 any) *MockOutfitQueries_ListOutfitWearStats_Call {
+	return &MockOutfitQueries_ListOutfitWearStats_Call{Call: _e.mock.On("ListOutfitWearStats", context1)}
+}
+
+func (_c *MockOutfitQueries_ListOutfitWearStats_Call) Run(run func(context1 context.Context)) *MockOutfitQueries_ListOutfitWearStats_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListOutfitWearStats_Call) Return(listOutfitWearStatsRows []db.ListOutfitWearStatsRow, err error) *MockOutfitQueries_ListOutfitWearStats_Call {
+	_c.Call.Return(listOutfitWearStatsRows, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListOutfitWearStats_Call) RunAndReturn(run func(context1 context.Context) ([]db.ListOutfitWearStatsRow, error)) *MockOutfitQueries_ListOutfitWearStats_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListOutfits provides a mock function for the type MockOutfitQueries
 func (_mock *MockOutfitQueries) ListOutfits(context1 context.Context, listOutfitsParams db.ListOutfitsParams) ([]db.Outfit, error) {
 	ret := _mock.Called(context1, listOutfitsParams)

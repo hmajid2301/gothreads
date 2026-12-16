@@ -88,6 +88,34 @@ func TestUnitWishlistHandlerCreateSurvivesMySizesFailure(t *testing.T) {
 	require.NotContains(t, w.Body.String(), "usually")
 }
 
+func TestUnitWishlistHandlerRenderSurvivesMySizesFailure(t *testing.T) {
+	want := service.Want{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Boots", Category: "Shoes"}
+	for _, tt := range []struct {
+		name string
+		call func(h *handlers.WishlistHandler, w http.ResponseWriter, r *http.Request)
+	}{
+		{"show page", func(h *handlers.WishlistHandler, w http.ResponseWriter, r *http.Request) { h.Show(w, r) }},
+		{"edit card", func(h *handlers.WishlistHandler, w http.ResponseWriter, r *http.Request) { h.Edit(w, r) }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := mocks.NewMockWishlistStore(t)
+			store.EXPECT().ListWants(t.Context()).Return([]service.Want{want}, nil).Once()
+			if tt.name == "edit card" {
+				store.EXPECT().UpdateWant(t.Context(), service.UpdateWantInput{ID: want.ID, Name: "Boots", Category: "Shoes"}).Return(nil).Once()
+			}
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, MySizesErr: errors.New("db down")})
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/wishlist", strings.NewReader(`{"name":"Boots","category":"Shoes"}`))
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("HX-Request", "true")
+			r.SetPathValue("id", want.ID.String())
+			w := httptest.NewRecorder()
+			tt.call(h, w, r)
+			require.Equal(t, http.StatusOK, w.Code)
+			require.Contains(t, w.Body.String(), "Boots")
+		})
+	}
+}
+
 func TestUnitWantDraftCategoryMatchesItemCategories(t *testing.T) {
 	field, ok := reflect.TypeOf(handlers.WantDraftForTest{}).FieldByName("Category")
 	require.True(t, ok)

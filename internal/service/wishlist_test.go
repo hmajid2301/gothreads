@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/require"
@@ -96,9 +97,12 @@ func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 	mine := []service.MySize{{Category: "Shoes", Brand: "Nike", Size: uk9}}
 	page := service.ProductDetails{Brand: "Nike", Category: "Shoes", Price: &price}
 	noPrice := service.ProductDetails{Brand: "Nike", Category: "Shoes"}
+	checkedAt := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	for _, tt := range []struct {
 		name       string
 		want       service.Want
+		checkedAt  *time.Time
+		skipsWant  bool
 		details    service.ProductDetails
 		listErr    error
 		fill       *service.FillWantDetailsInput
@@ -107,36 +111,49 @@ func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 	}{
 		{
 			name: "fills brand category and usual size", details: page, listsSizes: true,
+			want: service.Want{Kind: service.WantProduct},
 			fill: &service.FillWantDetailsInput{Brand: "Nike", Category: "Shoes", Size: &uk9},
 		},
 		{
 			name: "existing brand category and size untouched", details: page,
-			want: service.Want{Brand: "Adidas", Category: "Shoes", Size: &uk10},
+			want: service.Want{Kind: service.WantProduct, Brand: "Adidas", Category: "Shoes", Size: &uk10},
 		},
 		{
 			name: "no price still fills then errors", details: noPrice, listsSizes: true,
+			want: service.Want{Kind: service.WantProduct},
 			fill: &service.FillWantDetailsInput{Brand: "Nike", Category: "Shoes", Size: &uk9}, wantErr: service.ErrWantPriceUnavailable,
 		},
 		{
 			name: "list sizes failure still saves price", details: page, listsSizes: true, listErr: errors.New("boom"),
+			want: service.Want{Kind: service.WantProduct},
 			fill: &service.FillWantDetailsInput{Brand: "Nike", Category: "Shoes"},
 		},
 		{
 			name: "existing category gets usual size", details: page, listsSizes: true,
-			want: service.Want{Brand: "Nike", Category: "Shoes"},
+			want: service.Want{Kind: service.WantProduct, Brand: "Nike", Category: "Shoes"},
 			fill: &service.FillWantDetailsInput{Category: "Shoes", Size: &uk9},
+		},
+		{
+			name: "style want is never pre-filled but price saved", details: page,
+			want: service.Want{Kind: service.WantStyle, Name: "Jacket"},
+		},
+		{
+			name: "rechecked link does not re-fill cleared details", details: page, checkedAt: &checkedAt, skipsWant: true,
+			want: service.Want{Kind: service.WantProduct},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
 			key := service.WantLinkKey{WantID: uuid.Must(uuid.NewV7()), LinkID: uuid.Must(uuid.NewV7())}
-			link := service.WantLink{ID: key.LinkID, URL: "https://shop.example/runner"}
+			link := service.WantLink{ID: key.LinkID, URL: "https://shop.example/runner", CheckedAt: tt.checkedAt}
 			store := mocks.NewMockWishlistStore(t)
 			reader := handlermocks.NewMockProductScraper(t)
 			lister := mocks.NewMockMySizeLister(t)
 			store.EXPECT().GetWantLink(ctx, key).Return(link, nil).Once()
 			reader.EXPECT().Scrape(ctx, link.URL).Return(tt.details, nil).Once()
-			store.EXPECT().GetWant(ctx, key.WantID).Return(tt.want, nil).Once()
+			if !tt.skipsWant {
+				store.EXPECT().GetWant(ctx, key.WantID).Return(tt.want, nil).Once()
+			}
 			if tt.listsSizes {
 				lister.EXPECT().ListMySizes(ctx).Return(mine, tt.listErr).Once()
 			}

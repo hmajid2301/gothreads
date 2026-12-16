@@ -65,7 +65,7 @@ templ wishlistContent(view WishlistView) {
 				<h2 id="wishlist-styles" class="border-border-soft text-text mb-3 border-b-2 pb-2 text-xl font-bold">Looking for</h2>
 				<div id="wishlist-style-cards" class="peer grid items-start gap-4 sm:grid-cols-2">
 					for _, want := range view.Styles {
-						@WishlistCard(want, "", view.MySizes)
+						@WishlistCard(WishlistCardInput{Want: want, Mine: view.MySizes})
 					}
 				</div>
 				@wishlistEmpty("Save a style you’re looking for. You can add candidate links later.")
@@ -74,7 +74,7 @@ templ wishlistContent(view WishlistView) {
 				<h2 id="wishlist-products" class="border-border-soft text-text mb-3 border-b-2 pb-2 text-xl font-bold">Saved products</h2>
 				<div id="wishlist-product-cards" class="peer grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-1">
 					for _, want := range view.Products {
-						@WishlistCard(want, "", view.MySizes)
+						@WishlistCard(WishlistCardInput{Want: want, Mine: view.MySizes})
 					}
 				</div>
 				@wishlistEmpty("Add a shop link when you find a specific piece you want to remember.")
@@ -87,7 +87,14 @@ templ wishlistEmpty(message string) {
 	<p class="border-border-soft text-muted bg-card hidden rounded-xl border-2 border-dashed px-4 py-5 text-sm peer-empty:block">{ message }</p>
 }
 
-templ WishlistCard(want service.Want, notice string, mine []service.MySize) {
+type WishlistCardInput struct {
+	Want   service.Want
+	Notice string
+	Mine   []service.MySize
+}
+
+templ WishlistCard(in WishlistCardInput) {
+	{{ want := in.Want }}
 	<article hx-target="closest article" hx-swap="outerHTML" hx-sync="closest article:drop" class="border-border bg-card shadow-card rounded-card min-w-0 overflow-hidden border-3">
 		<div class={ "border-border text-ink grid h-24 place-items-center border-b-3", templ.KV("bg-accent", want.Kind == service.WantStyle), templ.KV("bg-secondary", want.Kind == service.WantProduct) } aria-hidden="true">
 			if want.Kind == service.WantStyle {
@@ -98,8 +105,8 @@ templ WishlistCard(want service.Want, notice string, mine []service.MySize) {
 		</div>
 		<fieldset aria-label={ want.Name } hx-disabled-elt="closest fieldset" class="min-w-0 p-4">
 			<h3 class="text-text text-lg font-bold wrap-anywhere">{ want.Name }</h3>
-			if notice != "" {
-				<p role="status" class="text-ink bg-highlight mt-2 rounded-xl px-2 py-1 text-sm">{ notice }</p>
+			if in.Notice != "" {
+				<p role="status" class="text-ink bg-highlight mt-2 rounded-xl px-2 py-1 text-sm">{ in.Notice }</p>
 			}
 			if want.Brand != "" || want.Category != "" {
 				<p class="text-muted mt-1 text-sm">{ wantSummary(want) }</p>
@@ -107,7 +114,7 @@ templ WishlistCard(want service.Want, notice string, mine []service.MySize) {
 			if want.Size != nil {
 				<p class="text-text mt-1 text-sm font-semibold">{ fmt.Sprintf("Planned: %s", want.Size.String()) }</p>
 			}
-			if usual := service.UsualSizesText(mine, service.UsualSizeQuery{Category: want.Category, Brand: want.Brand}); usual != "" {
+			if usual := service.UsualSizesText(in.Mine, service.UsualSizeQuery{Category: want.Category, Brand: want.Brand}); usual != "" {
 				<p class="text-ink bg-highlight mt-2 rounded-xl px-2 py-1 text-sm">{ usual }</p>
 			}
 			if want.Notes != "" {

@@ -57,7 +57,8 @@ const sizeFieldMethods = `catalog: %s,
 get systems() { return this.catalog[this.category] || [] },
 options(system) { const s = this.systems.find(s => s.key === system); return s ? s.options : null },
 known(system) { return this.systems.some(s => s.key === system) },
-categoryChanged(category) { this.category = category; if (!this.known(this.system)) { this.system = ''; this.value = ''; this.fit = ''; this.fitNote = ''; this.extra = [] } else { this.extra = this.extra.filter(e => this.known(e.system)) } }`
+categoryChanged(category) { this.category = category; if (!this.known(this.system)) { this.system = ''; this.value = ''; this.fit = ''; this.fitNote = ''; this.extra = [] } else { this.extra = this.extra.filter(e => this.known(e.system)) } },
+resetSize() { this.category = ''; this.system = ''; this.value = ''; this.fit = ''; this.fitNote = ''; this.extra = [] }`
 
 func sizeFieldXData(in SizeFieldInput) string {
 	state := sizeFieldState{Category: in.Category, Extra: []sizeFieldStateEntry{}, Fit: string(in.Size.Fit), FitNote: in.Size.FitNote}
@@ -79,6 +80,7 @@ templ SizeField(in SizeFieldInput) {
 		class="mb-4"
 		x-data={ sizeFieldXData(in) }
 		@category-changed.window="if ($event.target.form === $el.closest('form')) categoryChanged($event.detail)"
+		@reset.window="if ($event.target === $el.closest('form')) resetSize()"
 	>
 		<legend class="text-text mb-1.5 text-sm font-medium">Size</legend>
 		<div class="grid grid-cols-2 gap-3">

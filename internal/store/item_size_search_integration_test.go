@@ -27,7 +27,7 @@ func TestIntegrationItemSizeSearch(t *testing.T) {
 	require.NoError(t, err)
 	tee := create(service.CreateItemInput{Name: "Tee", Category: "Tops", Size: service.ItemSize{Main: &service.Size{System: service.SizeChest, Value: "38"}}})
 	coat := create(service.CreateItemInput{Name: "Coat", Category: "Outerwear", Size: service.ItemSize{Main: &service.Size{System: service.SizeLetter, Value: "M"}, Extra: []service.Size{{System: service.SizeEUTailored, Value: "48R"}}}})
-	cap := create(service.CreateItemInput{Name: "Cap", Category: "Accessories", Size: service.ItemSize{Main: &service.Size{System: service.SizeOther, Value: "Adjustable"}}})
+	capItem := create(service.CreateItemInput{Name: "Cap", Category: "Accessories", Size: service.ItemSize{Main: &service.Size{System: service.SizeOther, Value: "Adjustable"}}})
 
 	tests := []struct {
 		name  string
@@ -38,7 +38,7 @@ func TestIntegrationItemSizeSearch(t *testing.T) {
 		{name: "eu 9 excludes uk", query: "eu 9", want: []service.Item{euShoe}},
 		{name: "chest system word", query: "chest", want: []service.Item{tee}},
 		{name: "extra tailored size", query: "48R", want: []service.Item{coat}},
-		{name: "other size as typed", query: "adjustable", want: []service.Item{cap}},
+		{name: "other size as typed", query: "adjustable", want: []service.Item{capItem}},
 	}
 
 	for _, tt := range tests {

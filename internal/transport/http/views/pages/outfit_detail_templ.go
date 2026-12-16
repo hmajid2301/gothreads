@@ -431,7 +431,7 @@ func outfitItemList(in outfitItemListInput) templ.Component {
 		}
 		for _, item := range in.Items {
 			if in.Shared {
-				templ_7745c5c3_Err = outfitItemRow(item, false, in.ShowSizes).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = outfitItemRow(outfitItemRowInput{Item: item, ShowSizes: in.ShowSizes}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -489,7 +489,7 @@ func outfitItemList(in outfitItemListInput) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = outfitItemRow(item, true, false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = outfitItemRow(outfitItemRowInput{Item: item, Linked: true}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -507,7 +507,13 @@ func outfitItemList(in outfitItemListInput) templ.Component {
 	})
 }
 
-func outfitItemRow(item service.Item, linked bool, showSizes bool) templ.Component {
+type outfitItemRowInput struct {
+	Item      service.Item
+	Linked    bool
+	ShowSizes bool
+}
+
+func outfitItemRow(in outfitItemRowInput) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -524,6 +530,7 @@ func outfitItemRow(item service.Item, linked bool, showSizes bool) templ.Compone
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		item := in.Item
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -532,7 +539,7 @@ func outfitItemRow(item service.Item, linked bool, showSizes bool) templ.Compone
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var21 = []any{"border-border bg-card shadow-card rounded-card flex items-center gap-4 border-3 p-3", templ.KV("hover:shadow-card-hover", linked)}
+			var templ_7745c5c3_Var21 = []any{"border-border bg-card shadow-card rounded-card flex items-center gap-4 border-3 p-3", templ.KV("hover:shadow-card-hover", in.Linked)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var21...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -572,7 +579,7 @@ func outfitItemRow(item service.Item, linked bool, showSizes bool) templ.Compone
 			var templ_7745c5c3_Var23 string
 			templ_7745c5c3_Var23, templ_7745c5c3_Err = templruntime.NewAttributeExpression(components.Thumb(item.ImageURL)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_detail.templ`, Line: 155, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_detail.templ`, Line: 162, Col: 45}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var23)
 			if templ_7745c5c3_Err != nil {
@@ -585,7 +592,7 @@ func outfitItemRow(item service.Item, linked bool, showSizes bool) templ.Compone
 			var templ_7745c5c3_Var24 string
 			templ_7745c5c3_Var24, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.Name).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_detail.templ`, Line: 155, Col: 63}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_detail.templ`, Line: 162, Col: 63}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var24)
 			if templ_7745c5c3_Err != nil {
@@ -603,7 +610,7 @@ func outfitItemRow(item service.Item, linked bool, showSizes bool) templ.Compone
 			var templ_7745c5c3_Var25 string
 			templ_7745c5c3_Var25, templ_7745c5c3_Err = templ.JoinStringErrs(components.CategoryEmoji(item.Category))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_detail.templ`, Line: 158, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_detail.templ`, Line: 165, Col: 45}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var25))
 			if templ_7745c5c3_Err != nil {
@@ -621,7 +628,7 @@ func outfitItemRow(item service.Item, linked bool, showSizes bool) templ.Compone
 		var templ_7745c5c3_Var26 string
 		templ_7745c5c3_Var26, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_detail.templ`, Line: 162, Col: 49}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_detail.templ`, Line: 169, Col: 49}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var26))
 		if templ_7745c5c3_Err != nil {
@@ -647,7 +654,7 @@ func outfitItemRow(item service.Item, linked bool, showSizes bool) templ.Compone
 				return templ_7745c5c3_Err
 			}
 		}
-		if showSizes && item.Size.Main != nil {
+		if in.ShowSizes && item.Size.Main != nil {
 			templ_7745c5c3_Err = components.Chip(item.Size.Label()).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -663,7 +670,7 @@ func outfitItemRow(item service.Item, linked bool, showSizes bool) templ.Compone
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if linked {
+		if in.Linked {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<span class=\"text-muted\">→</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

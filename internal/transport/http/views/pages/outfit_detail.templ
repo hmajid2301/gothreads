@@ -138,10 +138,10 @@ templ outfitItemList(in outfitItemListInput) {
 		<div class="flex flex-col gap-3">
 			for _, item := range in.Items {
 				if in.Shared {
-					@outfitItemRow(item, false, in.ShowSizes)
+					@outfitItemRow(outfitItemRowInput{Item: item, ShowSizes: in.ShowSizes})
 				} else {
 					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID.String())) } class={ "block transition-all duration-200 ease-out hover:-translate-y-0.5", templ.KV("opacity-50", item.Archived) }>
-						@outfitItemRow(item, true, false)
+						@outfitItemRow(outfitItemRowInput{Item: item, Linked: true})
 					</a>
 				}
 			}
@@ -149,8 +149,15 @@ templ outfitItemList(in outfitItemListInput) {
 	</div>
 }
 
-templ outfitItemRow(item service.Item, linked bool, showSizes bool) {
-	<div class={ "border-border bg-card shadow-card rounded-card flex items-center gap-4 border-3 p-3", templ.KV("hover:shadow-card-hover", linked) }>
+type outfitItemRowInput struct {
+	Item      service.Item
+	Linked    bool
+	ShowSizes bool
+}
+
+templ outfitItemRow(in outfitItemRowInput) {
+	{{ item := in.Item }}
+	<div class={ "border-border bg-card shadow-card rounded-card flex items-center gap-4 border-3 p-3", templ.KV("hover:shadow-card-hover", in.Linked) }>
 		if item.ImageURL != "" {
 			<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="h-16 w-16 rounded-xl object-cover"/>
 		} else {
@@ -168,7 +175,7 @@ templ outfitItemRow(item service.Item, linked bool, showSizes bool) {
 				if item.Archived {
 					@components.Chip("Archived")
 				}
-				if showSizes && item.Size.Main != nil {
+				if in.ShowSizes && item.Size.Main != nil {
 					@components.Chip(item.Size.Label())
 					if item.Size.Fit != "" {
 						@components.Chip(item.Size.Fit.Label())
@@ -176,7 +183,7 @@ templ outfitItemRow(item service.Item, linked bool, showSizes bool) {
 				}
 			</div>
 		</div>
-		if linked {
+		if in.Linked {
 			<span class="text-muted">→</span>
 		}
 	</div>

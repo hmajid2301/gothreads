@@ -26,7 +26,7 @@ func TestUnitSizesHandler_Show(t *testing.T) {
 	page := service.SizesPage{
 		Units:        service.UnitsMetric,
 		Measurements: []service.Measurement{{Kind: service.MeasureHeight, Value: 1780, UpdatedAt: time.Date(2026, 3, 4, 0, 0, 0, 0, time.UTC)}},
-		Hints:        []service.SizeHint{{Category: "Shoes", Brand: "Nike", Size: uk9, Count: 2, Text: "You own 2 Nike shoes in UK 9"}},
+		Hints:        []service.SizeHint{{Category: "Shoes", Brand: "Nike", Size: uk9, Count: 2, Text: "You own 2 Nike pairs of shoes in UK 9"}},
 	}
 
 	tests := []struct {
@@ -41,7 +41,7 @@ func TestUnitSizesHandler_Show(t *testing.T) {
 			page:       page,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
-				"You own 2 Nike shoes in UK 9",
+				"You own 2 Nike pairs of shoes in UK 9",
 			},
 		},
 		{name: "service error", err: assert.AnError, wantStatus: http.StatusInternalServerError},

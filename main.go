@@ -121,6 +121,7 @@ func mainLogic() error {
 		Timeout:      conf.ProductPage.Timeout,
 		AllowPrivate: conf.ProductPage.AllowPrivate,
 	})
+	sizesStore := store.NewSizesStore(pool)
 	productImportService := service.NewProductImportService(service.NewProductImportServiceInput{
 		Logger:       logger,
 		Scraper:      productPageClient,
@@ -131,10 +132,10 @@ func mainLogic() error {
 		Jobs:         itemUploadStore,
 		Dispatcher:   itemJobEnqueuer,
 		Outfits:      store.NewOutfitItemAppender(queries),
-		MySizes:      store.NewSizesStore(pool),
+		MySizes:      sizesStore,
 	})
 	wishlistStore := store.NewWishlistStore(pool)
-	wishlistService := service.NewWishlistService(service.NewWishlistServiceInput{Store: wishlistStore, Reader: productPageClient, MySizes: store.NewSizesStore(pool), Logger: logger})
+	wishlistService := service.NewWishlistService(service.NewWishlistServiceInput{Store: wishlistStore, Reader: productPageClient, MySizes: sizesStore, Logger: logger})
 	authService := service.NewAuthService(userStore)
 	shareService := service.NewShareService(shareStore)
 	weatherClient := weather.NewClient(weather.NewClientInput{
@@ -220,7 +221,7 @@ func mainLogic() error {
 		}),
 		Sizes: handlers.NewSizesHandler(handlers.NewSizesHandlerInput{
 			Logger:   logger,
-			Sizes:    service.NewSizesService(service.NewSizesServiceInput{Store: store.NewSizesStore(pool), Settings: settingsStore}),
+			Sizes:    service.NewSizesService(service.NewSizesServiceInput{Store: sizesStore, Settings: settingsStore}),
 			Units:    settingsService,
 			Validate: httptransport.NewRequestValidator(),
 		}),
@@ -244,7 +245,7 @@ func mainLogic() error {
 			Sessions: authHandler,
 		}),
 		Weather:       handlers.NewWeatherHandler(logger, weatherService),
-		ProductPage:   handlers.NewProductPageHandler(handlers.NewProductPageHandlerInput{Logger: logger, Scraper: productPageClient, MySizes: store.NewSizesStore(pool)}),
+		ProductPage:   handlers.NewProductPageHandler(handlers.NewProductPageHandlerInput{Logger: logger, Scraper: productPageClient, MySizes: sizesStore}),
 		ProductImport: handlers.NewProductImportHandler(logger, productImportService),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
 			Logger: logger, Resolver: shareService, Outfits: outfitService,

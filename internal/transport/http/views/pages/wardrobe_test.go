@@ -55,6 +55,14 @@ func TestUnitWardrobeShelves(t *testing.T) {
 	}
 }
 
+func TestUnitWardrobeSeeAllArchived(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.Wardrobe(pages.WardrobeView{ShowArchived: true, Filter: service.ItemFilter{Archived: true}}))
+	shelf := shelfHTML(t, html, "Tops")
+	assert.Contains(t, shelf, `href="/wardrobe?category=Tops&amp;archived=1"`)
+}
+
 func TestUnitWardrobeToggle(t *testing.T) {
 	t.Parallel()
 
@@ -88,9 +96,10 @@ func TestUnitWardrobeToggle(t *testing.T) {
 			}
 
 			beforeSections := beforeViewSections(t, html)
-			for _, s := range []string{`name="q"`, `@input="view = 'grid'"`, `aria-keyshortcuts="/"`} {
+			for _, s := range []string{`role="search"`, `name="q"`, `@input="view = 'grid'"`, `aria-keyshortcuts="/"`} {
 				assert.Contains(t, beforeSections, s, "search must be visible outside both view sections")
 			}
+			assert.Equal(t, 1, strings.Count(html, `role="search"`))
 			assert.NotContains(t, gridSectionHTML(t, html), `name="q"`)
 		})
 	}
@@ -243,7 +252,7 @@ func shelfHTML(t *testing.T, html, category string) string {
 func beforeViewSections(t *testing.T, html string) string {
 	t.Helper()
 
-	prefix, _, ok := strings.Cut(html, `<section x-show="view === 'type'"`)
+	prefix, _, ok := strings.Cut(html, `<section id="wardrobe-shelves"`)
 	require.True(t, ok, "missing shelves section")
 	return prefix
 }

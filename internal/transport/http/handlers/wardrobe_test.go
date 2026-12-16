@@ -663,7 +663,8 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			values: values,
 			want: []string{
 				`id="wardrobe-filters"`, `hx-get="/wardrobe"`, `hx-select="#wardrobe-results"`, `hx-target="#wardrobe-results"`,
-				`hx-push-url="true"`, `hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state"`,
+				`hx-push-url="true"`, `hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state, #wardrobe-shelves"`,
+				`hx-select-oob="#wardrobe-count, #wardrobe-empty-state, #wardrobe-shelves"`, `id="wardrobe-shelves"`, `role="search"`,
 				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit"`,
 				`@item-upload-completed.window=`, `hx-push-url="false"`, `hx-include="closest form"`, `hx-sync="closest form:abort"`,
 				`id="wardrobe-results"`, `name="q"`, `form="wardrobe-filters"`, `id="wardrobe-search"`, `type="search"`,
@@ -883,7 +884,7 @@ func setupWardrobeTest(t *testing.T) (*handlers.WardrobeHandler, *mocks.MockItem
 func beforeWardrobeSections(t *testing.T, html string) string {
 	t.Helper()
 
-	prefix, _, ok := strings.Cut(html, `<section x-show="view === 'type'"`)
+	prefix, _, ok := strings.Cut(html, `<section id="wardrobe-shelves"`)
 	require.True(t, ok, "missing shelves section")
 	return prefix
 }

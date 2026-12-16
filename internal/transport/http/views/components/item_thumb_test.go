@@ -172,6 +172,13 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
+			name: "card wrapper has no x-cloak",
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.NotContains(t, html, "x-cloak")
+			},
+		},
+		{
 			name: "card has no wear button",
 			check: func(t *testing.T, html string) {
 				t.Helper()

@@ -147,6 +147,14 @@ func (v WardrobeView) clearFiltersURL() string {
 	return "/wardrobe"
 }
 
+func (v WardrobeView) seeAllURL(category string) string {
+	u := fmt.Sprintf("/wardrobe?category=%s", url.QueryEscape(category))
+	if v.ShowArchived {
+		return fmt.Sprintf("%s&archived=1", u)
+	}
+	return u
+}
+
 templ Wardrobe(view WardrobeView) {
 	{{ items := view.Items }}
 	@layouts.Base("Wardrobe", "wardrobe") {
@@ -201,7 +209,7 @@ templ Wardrobe(view WardrobeView) {
 					</button>
 				</div>
 			</header>
-			<div class="relative mb-6 min-w-48" x-data @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
+			<div class="relative mb-6 min-w-48" role="search" x-data @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
 				<input
 					type="search"
 					name="q"
@@ -253,7 +261,7 @@ templ Wardrobe(view WardrobeView) {
 					}
 				}
 			</div>
-			<section x-show="view === 'type'" x-cloak class="space-y-8">
+			<section id="wardrobe-shelves" x-show="view === 'type'" x-cloak class="space-y-8">
 				for _, category := range service.ItemCategories {
 					{{ shelf := view.itemsIn(category) }}
 					<section data-shelf={ category }>
@@ -262,7 +270,7 @@ templ Wardrobe(view WardrobeView) {
 								<h2 class="text-text text-xl font-bold">{ category }</h2>
 								<span class="border-border bg-secondary text-ink inline-flex items-center rounded-full border-2 px-2.5 py-0.5 text-xs font-bold shadow-sm">{ fmt.Sprintf("%d", len(shelf)) }</span>
 							</div>
-							<a href={ templ.SafeURL(fmt.Sprintf("/wardrobe?category=%s", url.QueryEscape(category))) } class="text-muted hover:text-text text-sm font-semibold underline">See all</a>
+							<a href={ templ.SafeURL(view.seeAllURL(category)) } class="text-muted hover:text-text text-sm font-semibold underline">See all</a>
 						</div>
 						<div class="flex gap-3 overflow-x-auto pb-2">
 							for i, item := range shelf {
@@ -394,14 +402,13 @@ templ wardrobeFilters(view WardrobeView) {
 		id="wardrobe-filters"
 		action="/wardrobe"
 		method="get"
-		role="search"
 		hx-get="/wardrobe"
 		hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit"
 		hx-select="#wardrobe-results"
 		hx-target="#wardrobe-results"
 		hx-swap="outerHTML"
 		hx-indicator="#wardrobe-search-spinner"
-		hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state"
+		hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state, #wardrobe-shelves"
 		hx-push-url="true"
 		hx-ext="ignore:json-enc"
 		hx-sync="this:replace"
@@ -417,7 +424,7 @@ templ wardrobeFilters(view WardrobeView) {
 			hx-get="/wardrobe"
 			hx-trigger="refresh-wardrobe from:closest form"
 			hx-include="closest form"
-			hx-select-oob="#wardrobe-count"
+			hx-select-oob="#wardrobe-count, #wardrobe-empty-state, #wardrobe-shelves"
 			hx-sync="closest form:abort"
 			hx-push-url="false"
 			@htmx:before-on-load.camel="if ($event.detail.xhr.status < 200 || $event.detail.xhr.status >= 300) $event.preventDefault()"

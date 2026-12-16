@@ -641,6 +641,41 @@ func (h *ItemHandler) UploadManual(w http.ResponseWriter, r *http.Request) {
 	response.SuccessWithToast(w, r, fmt.Sprintf("%s added to wardrobe!", item.Name))
 }
 
+func (h *ItemHandler) CreateByHand(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	if err := r.ParseForm(); err != nil {
+		h.logger.ErrorContext(ctx, "failed to parse form", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+
+	category := r.FormValue("category")
+	if category == "" {
+		category = "Tops"
+	}
+
+	item, err := h.service.CreateItem(ctx, user.UserID, service.CreateItemInput{
+		Name:     r.FormValue("name"),
+		Category: category,
+		Brand:    r.FormValue("brand"),
+		Color:    r.FormValue("color"),
+	})
+	if err != nil {
+		if msg, ok := sizeErrorMessage(err); ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to create item by hand", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to create item")
+		return
+	}
+
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s/edit", item.ID.String()))
+	response.SuccessWithToast(w, r, fmt.Sprintf("%s added to wardrobe!", item.Name))
+}
+
 func toItemResponse(item service.Item) itemResponse {
 	resp := itemResponse{
 		ID:          item.ID,

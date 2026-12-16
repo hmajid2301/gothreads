@@ -10,7 +10,7 @@ var categories = service.ItemCategories
 
 templ NewItem() {
 	@layouts.Base("Add items", "wardrobe") {
-		<div class="@container">
+		<div class="@container" x-data="{ byHand: false }">
 			<div class="mb-5">
 				<h1 class="text-text mb-1 text-2xl font-bold @3xl:text-3xl">Add to your wardrobe</h1>
 				<p class="text-muted text-sm">Add photos, shop links or both, as many as you like. AI fills in the details; you check each item after.</p>
@@ -146,8 +146,26 @@ templ NewItem() {
 						</div>
 					</form>
 					<p class="text-muted text-center text-xs">
-						No photo? <a id="add-by-hand-link" href="#" class="text-primary font-semibold hover:underline">Add by hand</a>
+						No photo? <a id="add-by-hand-link" href="#" @click.prevent="byHand = true" class="text-primary font-semibold hover:underline">Add by hand</a>
 					</p>
+					<form
+						id="by-hand-form"
+						hx-post="/items/by-hand"
+						hx-ext="ignore:json-enc"
+						hx-swap="none"
+						x-show="byHand"
+						x-cloak
+						class="border-border bg-card shadow-card rounded-card border-3 p-4"
+					>
+						@components.InputField("name", "Name", "", true)
+						@components.Select("category", "Category", categories, "Tops")
+						@components.InputField("brand", "Brand (optional)", "", false)
+						@components.InputField("color", "Colour (optional)", "", false)
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							@components.ButtonGhost("Cancel", templ.Attributes{"type": "button", "@click.prevent": "byHand = false"})
+							@components.ButtonPrimary("Add item", templ.Attributes{"type": "submit"})
+						</div>
+					</form>
 				</div>
 				<div class="@3xl:col-span-1">
 					<div id="item-upload-queue-card" hx-get="/items/new/queue" hx-trigger="load, every 2s" hx-swap="outerHTML"></div>

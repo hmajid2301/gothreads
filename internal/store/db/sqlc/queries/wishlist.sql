@@ -36,3 +36,14 @@ WHERE l.id = sqlc.arg(link_id) AND l.want_id = sqlc.arg(want_id) AND w.user_id =
 UPDATE want_links l SET price_minor = $1, currency = $2, checked_at = now() FROM wants w
 WHERE l.id = sqlc.arg(link_id) AND l.want_id = sqlc.arg(want_id) AND l.url = sqlc.arg(url)
 AND w.id = l.want_id AND w.user_id = app_current_user_id();
+
+-- name: GetWant :one
+SELECT * FROM wants WHERE id = $1 AND user_id = app_current_user_id();
+
+-- name: FillWantDetails :execrows
+UPDATE wants SET
+  brand = COALESCE(NULLIF(brand, ''), sqlc.narg(brand)::text),
+  category = COALESCE(category, sqlc.narg(category)::text),
+  size_system = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, sqlc.narg(category)::text) = sqlc.narg(category)::text THEN sqlc.narg(size_system)::text ELSE size_system END,
+  size_value = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, sqlc.narg(category)::text) = sqlc.narg(category)::text THEN sqlc.narg(size_value)::text ELSE size_value END
+WHERE id = sqlc.arg(id) AND user_id = app_current_user_id();

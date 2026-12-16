@@ -40,6 +40,7 @@ type ShareLink struct {
 	OutfitID    *uuid.UUID
 	OutfitName  string
 	HasPassword bool
+	ShowSizes   bool
 }
 
 func (l ShareLink) Expired(now time.Time) bool {
@@ -53,14 +54,16 @@ type CreateShareLinkParams struct {
 	ExpiresAt    *time.Time
 	OutfitID     *uuid.UUID
 	PasswordHash []byte
+	ShowSizes    bool
 }
 
 type CreateShareLinkInput struct {
-	UserID   uuid.UUID
-	Label    string
-	Expiry   ShareExpiry
-	OutfitID uuid.UUID
-	Password string
+	UserID    uuid.UUID
+	Label     string
+	Expiry    ShareExpiry
+	OutfitID  uuid.UUID
+	Password  string
+	ShowSizes bool
 }
 
 type ShareStore interface {
@@ -75,6 +78,7 @@ type ShareOwner struct {
 	Name         string
 	OutfitID     *uuid.UUID
 	PasswordHash []byte
+	ShowSizes    bool
 }
 
 func (o ShareOwner) PasswordProtected() bool { return len(o.PasswordHash) > 0 }
@@ -133,6 +137,7 @@ func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLin
 		ExpiresAt:    expiresAt,
 		OutfitID:     &input.OutfitID,
 		PasswordHash: passwordHash,
+		ShowSizes:    input.ShowSizes,
 	})
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {

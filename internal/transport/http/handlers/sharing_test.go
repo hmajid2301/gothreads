@@ -109,6 +109,16 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 			wantInBody: []string{"For Sam", "http://localhost:9090/s/tok123", "Share link created", `id="share-links-empty" hx-swap-oob="delete"`},
 		},
 		{
+			name: "show sizes checkbox",
+			body: fmt.Sprintf(`{"outfit_id":%q,"show_sizes":"on"}`, outfitID),
+			setupMock: func(s *mocks.MockShareService) {
+				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, OutfitID: outfitID, ShowSizes: true}).
+					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), ShowSizes: true}, "tok", nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Sizes shown"},
+		},
+		{
 			name: "no expiry picked passes empty so service defaults to 7 days",
 			body: fmt.Sprintf(`{"outfit_id":%q}`, outfitID),
 			setupMock: func(s *mocks.MockShareService) {

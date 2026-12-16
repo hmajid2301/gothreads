@@ -156,6 +156,28 @@ func (s *WishlistStore) SetWantLinkPrice(ctx context.Context, input service.SetW
 	return nil
 }
 
+func (s *WishlistStore) GetWant(ctx context.Context, id uuid.UUID) (service.Want, error) {
+	row, err := s.queries.GetWant(ctx, id)
+	if err != nil {
+		return service.Want{}, fmt.Errorf("failed to get want: %w", mapNotFound(err))
+	}
+	return toWant(row), nil
+}
+
+func (s *WishlistStore) FillWantDetails(ctx context.Context, input service.FillWantDetailsInput) error {
+	count, err := s.queries.FillWantDetails(ctx, db.FillWantDetailsParams{
+		ID: input.ID, Brand: nullableText(input.Brand), Category: nullableText(input.Category),
+		SizeSystem: sizeSystemText(input.Size), SizeValue: sizeValueText(input.Size),
+	})
+	if err != nil {
+		return fmt.Errorf("failed to fill want details: %w", err)
+	}
+	if count == 0 {
+		return service.ErrNotFound
+	}
+	return nil
+}
+
 func toWant(row db.Want) service.Want {
 	want := service.Want{ID: row.ID, Kind: service.WantKind(row.Kind), Name: row.Name, Notes: row.Notes}
 	if row.Brand != nil {

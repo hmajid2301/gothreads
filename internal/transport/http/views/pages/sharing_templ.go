@@ -133,14 +133,14 @@ func ShareLinkForm(outfit service.Outfit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\"> <label class=\"min-w-0 flex-1\"><span class=\"text-text mb-1.5 block text-sm font-medium\">Label (optional)</span> <input type=\"text\" name=\"label\" maxlength=\"60\" placeholder=\"e.g. For Sam\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></label> <label><span class=\"text-text mb-1.5 block text-sm font-medium\">Expires</span> <select name=\"expiry\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"><option value=\"7d\" selected>In 7 days</option> <option value=\"30d\">In 30 days</option> <option value=\"never\">Never</option></select></label><div class=\"flex w-full flex-wrap items-end gap-3\"><label class=\"text-text flex cursor-pointer items-center gap-2 py-2.5 text-sm font-medium\"><input type=\"checkbox\" x-model=\"protect\" class=\"accent-primary h-4 w-4\"> Require a password</label> <label x-show=\"protect\" x-cloak class=\"min-w-0 flex-1\"><span class=\"sr-only\">Password</span> <input type=\"password\" name=\"password\" :disabled=\"!protect\" :required=\"protect\" minlength=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\"> <label class=\"min-w-0 flex-1\"><span class=\"text-text mb-1.5 block text-sm font-medium\">Label (optional)</span> <input type=\"text\" name=\"label\" maxlength=\"60\" placeholder=\"e.g. For Sam\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></label> <label><span class=\"text-text mb-1.5 block text-sm font-medium\">Expires</span> <select name=\"expiry\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"><option value=\"7d\" selected>In 7 days</option> <option value=\"30d\">In 30 days</option> <option value=\"never\">Never</option></select></label><div class=\"flex w-full flex-col gap-1\"><label class=\"text-text flex cursor-pointer items-center gap-2 text-sm font-medium\"><input type=\"checkbox\" name=\"show_sizes\" class=\"accent-primary h-4 w-4\"> Show item sizes</label><p class=\"text-muted text-xs\">Your saved sizes and measurements are never shared.</p></div><div class=\"flex w-full flex-wrap items-end gap-3\"><label class=\"text-text flex cursor-pointer items-center gap-2 py-2.5 text-sm font-medium\"><input type=\"checkbox\" x-model=\"protect\" class=\"accent-primary h-4 w-4\"> Require a password</label> <label x-show=\"protect\" x-cloak class=\"min-w-0 flex-1\"><span class=\"sr-only\">Password</span> <input type=\"password\" name=\"password\" :disabled=\"!protect\" :required=\"protect\" minlength=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprint(service.MinSharePasswordLength)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 73, Col: 59}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 80, Col: 59}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 		if templ_7745c5c3_Err != nil {
@@ -153,7 +153,7 @@ func ShareLinkForm(outfit service.Outfit) templ.Component {
 		var templ_7745c5c3_Var7 string
 		templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprint(service.MaxSharePasswordLength)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 74, Col: 59}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 81, Col: 59}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 		if templ_7745c5c3_Err != nil {
@@ -229,7 +229,7 @@ func ShareLinkRow(link service.ShareLink, url string) templ.Component {
 			var templ_7745c5c3_Var10 string
 			templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(link.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 98, Col: 18}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 105, Col: 18}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 			if templ_7745c5c3_Err != nil {
@@ -248,7 +248,7 @@ func ShareLinkRow(link service.ShareLink, url string) templ.Component {
 		var templ_7745c5c3_Var11 string
 		templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(orDefault(link.OutfitName, "deleted outfit"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 105, Col: 60}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 112, Col: 60}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 		if templ_7745c5c3_Err != nil {
@@ -264,69 +264,75 @@ func ShareLinkRow(link service.ShareLink, url string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"text-muted text-xs\">Created ")
+		if link.ShowSizes {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"border-border bg-highlight text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold\">Sizes shown</span> ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"text-muted text-xs\">Created ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var12 string
 		templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(link.CreatedAt.Format("2 Jan 2006"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 111, Col: 51}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 121, Col: 51}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " · ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, " · ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var13 string
 		templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(shareExpiryText(link, time.Now()))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 111, Col: 92}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 121, Col: 92}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</span></div></div><button type=\"button\" hx-delete=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</span></div></div><button type=\"button\" hx-delete=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var14 string
 		templ_7745c5c3_Var14, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/sharing/links/" + link.ID.String()).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 117, Col: 52}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 127, Col: 52}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" hx-confirm=\"Revoke this link? Anyone using it loses access.\" hx-target=\"closest li\" hx-swap=\"outerHTML\" class=\"border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out\">Revoke</button></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\" hx-confirm=\"Revoke this link? Anyone using it loses access.\" hx-target=\"closest li\" hx-swap=\"outerHTML\" class=\"border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out\">Revoke</button></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if url != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div x-data=\"{ copied: false }\" class=\"mt-3 flex flex-wrap items-center gap-2\"><input type=\"text\" readonly value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<div x-data=\"{ copied: false }\" class=\"mt-3 flex flex-wrap items-center gap-2\"><input type=\"text\" readonly value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var15 string
 			templ_7745c5c3_Var15, templ_7745c5c3_Err = templruntime.NewAttributeExpression(url).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 131, Col: 16}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sharing.templ`, Line: 141, Col: 16}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\" x-ref=\"url\" @focus=\"$el.select()\" aria-label=\"Share link\" class=\"border-border bg-surface text-text min-w-0 flex-1 rounded-xl border-2 px-3 py-2 font-mono text-xs\"> <button type=\"button\" @click=\"navigator.clipboard.writeText($refs.url.value); copied = true\" class=\"text-ink bg-secondary border-border rounded-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm\"><span x-text=\"copied ? 'Copied!' : 'Copy'\">Copy</span></button><p class=\"text-muted w-full text-xs\">Copy it now. For safety, it won't be shown again.</p></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" x-ref=\"url\" @focus=\"$el.select()\" aria-label=\"Share link\" class=\"border-border bg-surface text-text min-w-0 flex-1 rounded-xl border-2 px-3 py-2 font-mono text-xs\"> <button type=\"button\" @click=\"navigator.clipboard.writeText($refs.url.value); copied = true\" class=\"text-ink bg-secondary border-border rounded-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm\"><span x-text=\"copied ? 'Copied!' : 'Copy'\">Copy</span></button><p class=\"text-muted w-full text-xs\">Copy it now. For safety, it won't be shown again.</p></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

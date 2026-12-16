@@ -353,6 +353,7 @@ type ShareLink struct {
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	OutfitID     uuid.NullUUID      `json:"outfit_id"`
 	PasswordHash []byte             `json:"password_hash"`
+	ShowSizes    bool               `json:"show_sizes"`
 }
 
 type Trip struct {

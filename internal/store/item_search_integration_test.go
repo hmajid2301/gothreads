@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -108,7 +109,7 @@ func TestIntegrationItemStore_ListItemFilterValues(t *testing.T) {
 	assert.Equal(t, service.ItemFilterValues{
 		Brands:    []string{"Adidas", "Nike"},
 		Colors:    []string{"black", "Blue"},
-		Sizes:     []service.Size{{System: service.SizeLetter, Value: "L"}, {System: service.SizeLetter, Value: "M"}},
+		Sizes:     []service.Size{{System: service.SizeLetter, Value: "M"}, {System: service.SizeLetter, Value: "L"}},
 		Materials: []string{"Nylon", "Wool"},
 	}, got)
 }
@@ -136,4 +137,25 @@ func TestIntegrationTailoredSizeFilter(t *testing.T) {
 	values, err := env.items.ListItemFilterValues(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []service.Size{{System: service.SizeUKTailored, Value: "38R"}, {System: service.SizeEUTailored, Value: "48R"}}, values.Sizes)
+}
+
+func TestIntegrationListItemFilterValuesKeepsOtherSizeCase(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+
+	for i, value := range []string{"xl", "XL"} {
+		_, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{
+			Name:     fmt.Sprintf("Scarf %d", i),
+			Category: "Accessories",
+			Size:     service.ItemSize{Main: &service.Size{System: service.SizeOther, Value: value}},
+		})
+		require.NoError(t, err)
+	}
+
+	values, err := env.items.ListItemFilterValues(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []service.Size{{System: service.SizeOther, Value: "xl"}, {System: service.SizeOther, Value: "XL"}}, values.Sizes)
 }

@@ -186,3 +186,39 @@ func TestUnitSizeOptions(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitSortSizes(t *testing.T) {
+	t.Parallel()
+
+	sz := func(system service.SizeSystem, values ...string) []service.Size {
+		out := make([]service.Size, 0, len(values))
+		for _, v := range values {
+			out = append(out, service.Size{System: system, Value: v})
+		}
+		return out
+	}
+	tests := []struct {
+		name string
+		in   []service.Size
+		want []service.Size
+	}{
+		{"letters", sz(service.SizeLetter, "XXL", "L", "XS", "M", "XL", "S"), sz(service.SizeLetter, "XS", "S", "M", "L", "XL", "XXL")},
+		{"shoe uk", sz(service.SizeUK, "10", "9.5", "8", "11", "9"), sz(service.SizeUK, "8", "9", "9.5", "10", "11")},
+		{"waist leg", sz(service.SizeWaistLeg, "32/32", "32/30", "30/32"), sz(service.SizeWaistLeg, "30/32", "32/30", "32/32")},
+		{"tailored", sz(service.SizeUKTailored, "40R", "38R", "40S"), sz(service.SizeUKTailored, "38R", "40S", "40R")},
+		{"other case-insensitive", sz(service.SizeOther, "b", "A", "c"), sz(service.SizeOther, "A", "b", "c")},
+		{
+			"cross system",
+			append(sz(service.SizeOther, "x"), append(sz(service.SizeLetter, "M"), sz(service.SizeUK, "9")...)...),
+			append(sz(service.SizeUK, "9"), append(sz(service.SizeLetter, "M"), sz(service.SizeOther, "x")...)...),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			service.SortSizes(tt.in)
+			assert.Equal(t, tt.want, tt.in)
+		})
+	}
+}

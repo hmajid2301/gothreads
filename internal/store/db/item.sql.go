@@ -248,8 +248,8 @@ FROM (
     SELECT 'size', e.system || ':' || e.value FROM items, jsonb_to_recordset(items.size_extra) AS e(system text, value text) WHERE archived_at IS NULL
 ) v
 WHERE v.value <> ''
-GROUP BY v.facet, lower(v.value)
-ORDER BY v.facet, lower(v.value)
+GROUP BY v.facet, CASE WHEN v.facet = 'size' THEN v.value ELSE lower(v.value) END
+ORDER BY v.facet, CASE WHEN v.facet = 'size' THEN v.value ELSE lower(v.value) END
 `
 
 type ListItemFilterValuesRow struct {

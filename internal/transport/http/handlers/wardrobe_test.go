@@ -530,6 +530,20 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			want:       []string{"Nike Tee", "Jeans"},
 		},
 		{
+			name:       "unknown size system is ignored",
+			url:        "/wardrobe?size=foo:1&q=nike",
+			wantFilter: service.ItemFilter{Query: "nike"},
+			results:    active,
+			want:       []string{"Nike Tee", "Jeans"},
+		},
+		{
+			name:       "empty size value is ignored",
+			url:        "/wardrobe?size=uk:&q=nike",
+			wantFilter: service.ItemFilter{Query: "nike"},
+			results:    active,
+			want:       []string{"Nike Tee", "Jeans"},
+		},
+		{
 			name:        "due filter keeps items due for a wash",
 			url:         "/wardrobe?due=1",
 			wantFilter:  service.ItemFilter{Due: true},

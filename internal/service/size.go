@@ -1,8 +1,10 @@
 package service
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -90,8 +92,53 @@ func SortSizes(sizes []Size) {
 		if c := slices.Index(sizeSystemOrder, a.System) - slices.Index(sizeSystemOrder, b.System); c != 0 {
 			return c
 		}
-		return strings.Compare(a.Value, b.Value)
+		return compareSizeValues(a.System, a.Value, b.Value)
 	})
+}
+
+func compareSizeValues(system SizeSystem, a, b string) int {
+	switch system {
+	case SizeUK, SizeEU, SizeUS, SizeCM:
+		if c, ok := compareNumeric(a, b); ok {
+			return c
+		}
+	case SizeWaistLeg:
+		wa, la, okA := strings.Cut(a, waistLegSeparator)
+		wb, lb, okB := strings.Cut(b, waistLegSeparator)
+		if okA && okB {
+			cw, okW := compareNumeric(wa, wb)
+			cl, okL := compareNumeric(la, lb)
+			if okW && okL {
+				return cmp.Or(cw, cl)
+			}
+		}
+	case SizeOther:
+		return strings.Compare(strings.ToLower(a), strings.ToLower(b))
+	default:
+		ra, rb := sizeRank(system, a), sizeRank(system, b)
+		if ra >= 0 && rb >= 0 && ra != rb {
+			return ra - rb
+		}
+	}
+	return strings.Compare(a, b)
+}
+
+func compareNumeric(a, b string) (int, bool) {
+	fa, errA := strconv.ParseFloat(a, 64)
+	fb, errB := strconv.ParseFloat(b, 64)
+	if errA != nil || errB != nil {
+		return 0, false
+	}
+	return cmp.Compare(fa, fb), true
+}
+
+func sizeRank(system SizeSystem, value string) int {
+	for _, category := range slices.Sorted(maps.Keys(CategorySizeSystems)) {
+		if i := slices.Index(SizeOptions(category, system), value); i >= 0 {
+			return i
+		}
+	}
+	return -1
 }
 
 func SystemLabel(system SizeSystem) string {

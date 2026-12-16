@@ -4030,7 +4030,7 @@ func tripPackingStats(p service.Packing) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 295, "<div class=\"grid gap-2 sm:grid-cols-3\" role=\"status\"><div class=\"border-border-soft bg-surface rounded-lg border-2 p-2 text-center\"><p class=\"text-lg font-extrabold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 295, "<div class=\"grid gap-2 sm:grid-cols-3\" role=\"status\"><div class=\"border-border-soft bg-surface rounded-lg border-2 p-2 text-center\" aria-label=\"Items\"><p class=\"text-lg font-extrabold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -4043,7 +4043,7 @@ func tripPackingStats(p service.Packing) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 296, "</p><p class=\"text-muted text-sm\">items</p></div><div class=\"border-border-soft bg-surface rounded-lg border-2 p-2 text-center\"><p class=\"text-lg font-extrabold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 296, "</p><p class=\"text-muted text-sm\">items</p></div><div class=\"border-border-soft bg-surface rounded-lg border-2 p-2 text-center\" aria-label=\"Shoes\"><p class=\"text-lg font-extrabold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -4056,7 +4056,7 @@ func tripPackingStats(p service.Packing) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 297, "</p><p class=\"text-muted text-sm\">shoes</p></div><div class=\"border-border-soft bg-surface rounded-lg border-2 p-2 text-center\"><p class=\"text-lg font-extrabold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 297, "</p><p class=\"text-muted text-sm\">shoes</p></div><div class=\"border-border-soft bg-surface rounded-lg border-2 p-2 text-center\" aria-label=\"Packed\"><p class=\"text-lg font-extrabold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

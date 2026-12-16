@@ -67,6 +67,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 		otherOwner      bool
 		published       bool
 		legacyItem      bool
+		usualSize       bool
 		failCommit      bool
 		failStatusWrite bool
 		wantStatus      string
@@ -103,6 +104,13 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			legacyItem:   true,
 			wantStatus:   string(db.JobStatusCompleted),
 			wantCategory: "Bottoms",
+		},
+		{
+			name:         "pre-fills usual size under worker identity",
+			page:         service.ProductPage{Details: service.ProductDetails{Title: "Runner", Brand: "Nike", Category: "Shoes"}},
+			usualSize:    true,
+			wantStatus:   string(db.JobStatusCompleted),
+			wantCategory: "Shoes",
 		},
 		{
 			name:         "creates draft item without category",
@@ -144,11 +152,16 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 				Transactions: appstore.NewItemTransactions(pool),
 				Jobs:         uploads,
 				Outfits:      appstore.NewOutfitItemAppender(queries),
+				MySizes:      appstore.NewSizesStore(pool),
 			})
 			processor := &jobprocessors.ImportLink{Svc: svc}
 
 			userID := createProcessorUser(t, pool)
 			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+			if tt.usualSize {
+				_, err := appstore.NewSizesStore(pool).UpsertMySize(ctx, userID, service.MySize{Category: "Shoes", Brand: "Nike", Size: service.Size{System: service.SizeUK, Value: "9"}})
+				require.NoError(t, err)
+			}
 			const sourceURL, batchID = "https://shop.example/p/1", "import-batch"
 			queued, err := uploads.CreateJob(ctx, service.CreateJobInput{
 				UserID: userID, Kind: service.ItemImportLinkJobKind, Label: sourceURL, Status: service.JobStatusQueued,
@@ -248,6 +261,12 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			require.Len(t, drafts, 1)
 			require.True(t, drafts[0].IsDraft)
 			require.Equal(t, tt.wantCategory, drafts[0].Category)
+			if tt.usualSize {
+				require.NotNil(t, drafts[0].SizeSystem)
+				require.NotNil(t, drafts[0].SizeValue)
+				require.Equal(t, "uk", *drafts[0].SizeSystem)
+				require.Equal(t, "9", *drafts[0].SizeValue)
+			}
 			if tt.legacyItem {
 				require.Equal(t, legacyID, drafts[0].ID)
 			}

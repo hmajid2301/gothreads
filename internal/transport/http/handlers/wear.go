@@ -92,7 +92,8 @@ func (h *WearHandler) LogWear(w http.ResponseWriter, r *http.Request) {
 	toast := components.Toast(fmt.Sprintf("Logged wear #%d", event.WearCount), components.ToastSuccess)
 	templ.Handler(templ.Join(
 		pages.WearCount(event.WearCount, event.Price, true),
-		pages.LaundryStatus(itemID.String(), event.Laundry, true),
+		pages.WearPerWear(event.WearCount, event.Price, true),
+		pages.LaundryStatus(event.Laundry, true),
 		toast,
 	)).ServeHTTP(w, r)
 }
@@ -119,7 +120,7 @@ func (h *WearHandler) MarkWashed(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html")
 	templ.Handler(templ.Join(
-		pages.LaundryStatus(itemID.String(), laundry, true),
+		pages.LaundryStatus(laundry, true),
 		components.Toast("Marked as washed", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -173,7 +174,8 @@ func (h *WearHandler) DeleteWear(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("HX-Trigger", wearChanged)
 	templ.Handler(templ.Join(
 		pages.WearCount(totals.WearCount, totals.Price, true),
-		pages.LaundryStatus(itemID.String(), totals.Laundry, true),
+		pages.WearPerWear(totals.WearCount, totals.Price, true),
+		pages.LaundryStatus(totals.Laundry, true),
 		components.Toast("Wear removed", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

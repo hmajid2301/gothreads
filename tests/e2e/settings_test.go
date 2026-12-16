@@ -128,7 +128,7 @@ func TestE2ESettings_ExportData(t *testing.T) {
 		} `json:"items"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &export))
-	require.Equal(t, 2, export.Version)
+	require.Equal(t, 3, export.Version)
 	require.Len(t, export.Items, 1)
 	require.Equal(t, itemName, export.Items[0].Name)
 }

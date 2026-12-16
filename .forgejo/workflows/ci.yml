@@ -44,4 +44,4 @@ jobs:
     steps:
       - uses: https://data.forgejo.org/actions/checkout@v4
       - run: nix develop -c task generate
-      - run: git diff --exit-code -- ':!static/css/output.css'
+      - run: git diff --exit-code

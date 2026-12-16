@@ -11,6 +11,7 @@
     }
   ),
   buildGoApplication ? pkgs.buildGoApplication,
+  tailwindcss_4 ? pkgs.tailwindcss_4,
   version ? "dev",
   commit ? "unknown",
   buildDate ? "unknown",
@@ -22,6 +23,13 @@ buildGoApplication {
   src = ./.;
   modules = ./gomod2nix.toml;
   doCheck = false;
+
+  nativeBuildInputs = [ tailwindcss_4 ];
+
+  # output.css is git-ignored and embedded via //go:embed static.
+  preBuild = ''
+    tailwindcss -i ./static/css/input.css -o ./static/css/output.css --minify
+  '';
 
   ldflags = [
     "-s" "-w"

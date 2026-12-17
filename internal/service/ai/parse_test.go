@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestParseAnalyzeResult(t *testing.T) {
@@ -494,4 +495,34 @@ func TestParseProductExtract(t *testing.T) {
 
 func intPtr(n int) *int {
 	return &n
+}
+
+func TestParseWantFitLine(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		input   string
+		want    string
+		wantErr bool
+	}{
+		{name: "valid json", input: `{"line": "Goes with your neutral tees"}`, want: "Goes with your neutral tees"},
+		{name: "code fenced", input: "```json\n{\"line\": \"Fills a gap: a warm coat\"}\n```", want: "Fills a gap: a warm coat"},
+		{name: "collapses whitespace", input: `{"line": "  Goes   with\njeans  "}`, want: "Goes with jeans"},
+		{name: "empty line", input: `{"line": ""}`, wantErr: true},
+		{name: "garbage", input: "not json", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := parseWantFitLine(tt.input)
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }

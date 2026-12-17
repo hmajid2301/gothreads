@@ -369,3 +369,23 @@ func parseCareTips(response string) ([]string, error) {
 	}
 	return tips, nil
 }
+
+func parseWantFitLine(response string) (string, error) {
+	jsonStr, ok := extractJSONObject(response)
+	if !ok {
+		return "", ErrUnparsableResponse
+	}
+
+	var raw struct {
+		Line string `json:"line"`
+	}
+	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
+		return "", fmt.Errorf("%w: %w", ErrUnparsableResponse, err)
+	}
+
+	line := strings.Join(strings.Fields(raw.Line), " ")
+	if line == "" {
+		return "", ErrUnparsableResponse
+	}
+	return line, nil
+}

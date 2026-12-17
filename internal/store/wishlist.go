@@ -186,6 +186,17 @@ func (s *WishlistStore) FillWantDetails(ctx context.Context, input service.FillW
 	return nil
 }
 
+func (s *WishlistStore) SetWantFitLine(ctx context.Context, wantID uuid.UUID, line string) error {
+	count, err := s.queries.SetWantFitLine(ctx, db.SetWantFitLineParams{ID: wantID, FitLine: nullableText(line)})
+	if err != nil {
+		return fmt.Errorf("failed to set want fit line: %w", err)
+	}
+	if count == 0 {
+		return service.ErrNotFound
+	}
+	return nil
+}
+
 func toWant(row db.Want) service.Want {
 	want := service.Want{ID: row.ID, Kind: service.WantKind(row.Kind), Name: row.Name, Notes: row.Notes}
 	if row.Brand != nil {
@@ -196,6 +207,9 @@ func toWant(row db.Want) service.Want {
 	}
 	if row.SizeSystem != nil && row.SizeValue != nil {
 		want.Size = &service.Size{System: service.SizeSystem(*row.SizeSystem), Value: *row.SizeValue}
+	}
+	if row.FitLine != nil {
+		want.FitLine = *row.FitLine
 	}
 	return want
 }

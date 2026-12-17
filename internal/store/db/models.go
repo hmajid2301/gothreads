@@ -436,6 +436,7 @@ type Want struct {
 	Category   *string            `json:"category"`
 	SizeSystem *string            `json:"size_system"`
 	SizeValue  *string            `json:"size_value"`
+	FitLine    *string            `json:"fit_line"`
 }
 
 type WantLink struct {

@@ -49,6 +49,10 @@ packages:
       ProductExtractor:
       WishlistStore:
       MySizeLister:
+      WantFitAnalyzer:
+      WantFitStore:
+      WantFitJobs:
+      WantFitDispatcher:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:

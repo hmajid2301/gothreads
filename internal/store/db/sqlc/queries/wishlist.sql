@@ -44,6 +44,9 @@ AND w.id = l.want_id AND w.user_id = app_current_user_id();
 -- name: GetWant :one
 SELECT * FROM wants WHERE id = $1 AND user_id = app_current_user_id();
 
+-- name: SetWantFitLine :execrows
+UPDATE wants SET fit_line = $2 WHERE id = $1 AND user_id = app_current_user_id();
+
 -- name: FillWantDetails :execrows
 UPDATE wants SET
   name = CASE WHEN name = sqlc.narg(placeholder)::text AND COALESCE(sqlc.narg(name)::text, '') <> '' THEN sqlc.narg(name)::text ELSE name END,

@@ -13,7 +13,7 @@ import (
 
 const createWant = `-- name: CreateWant :one
 INSERT INTO wants (user_id, kind, name, notes, brand, category, size_system, size_value)
-VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7) RETURNING id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value
+VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7) RETURNING id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line
 `
 
 type CreateWantParams struct {
@@ -48,6 +48,7 @@ func (q *Queries) CreateWant(ctx context.Context, arg CreateWantParams) (Want, e
 		&i.Category,
 		&i.SizeSystem,
 		&i.SizeValue,
+		&i.FitLine,
 	)
 	return i, err
 }
@@ -146,7 +147,7 @@ func (q *Queries) FillWantDetails(ctx context.Context, arg FillWantDetailsParams
 }
 
 const getWant = `-- name: GetWant :one
-SELECT id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value FROM wants WHERE id = $1 AND user_id = app_current_user_id()
+SELECT id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line FROM wants WHERE id = $1 AND user_id = app_current_user_id()
 `
 
 func (q *Queries) GetWant(ctx context.Context, id uuid.UUID) (Want, error) {
@@ -163,6 +164,7 @@ func (q *Queries) GetWant(ctx context.Context, id uuid.UUID) (Want, error) {
 		&i.Category,
 		&i.SizeSystem,
 		&i.SizeValue,
+		&i.FitLine,
 	)
 	return i, err
 }
@@ -259,7 +261,7 @@ func (q *Queries) ListWantLinks(ctx context.Context) ([]WantLink, error) {
 }
 
 const listWants = `-- name: ListWants :many
-SELECT id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value FROM wants WHERE user_id = app_current_user_id() ORDER BY created_at DESC, id
+SELECT id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line FROM wants WHERE user_id = app_current_user_id() ORDER BY created_at DESC, id
 `
 
 func (q *Queries) ListWants(ctx context.Context) ([]Want, error) {
@@ -282,6 +284,7 @@ func (q *Queries) ListWants(ctx context.Context) ([]Want, error) {
 			&i.Category,
 			&i.SizeSystem,
 			&i.SizeValue,
+			&i.FitLine,
 		); err != nil {
 			return nil, err
 		}
@@ -305,6 +308,23 @@ type ReplaceProductWantLinkParams struct {
 
 func (q *Queries) ReplaceProductWantLink(ctx context.Context, arg ReplaceProductWantLinkParams) (int64, error) {
 	result, err := q.db.Exec(ctx, replaceProductWantLink, arg.Url, arg.WantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setWantFitLine = `-- name: SetWantFitLine :execrows
+UPDATE wants SET fit_line = $2 WHERE id = $1 AND user_id = app_current_user_id()
+`
+
+type SetWantFitLineParams struct {
+	ID      uuid.UUID `json:"id"`
+	FitLine *string   `json:"fit_line"`
+}
+
+func (q *Queries) SetWantFitLine(ctx context.Context, arg SetWantFitLineParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWantFitLine, arg.ID, arg.FitLine)
 	if err != nil {
 		return 0, err
 	}

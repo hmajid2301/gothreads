@@ -33,6 +33,7 @@ type Want struct {
 	Brand       string
 	Category    string
 	Size        *Size
+	FitLine     string
 	Links       []WantLink
 }
 

@@ -575,3 +575,80 @@ func (c *AIClient) SuggestCare(ctx context.Context, item CareItem) ([]string, er
 	})
 	return tips, err
 }
+
+type WantFitItem struct {
+	Name     string
+	Category string
+	Brand    string
+	Notes    string
+}
+
+type wantFitLine struct {
+	Line string `json:"line"`
+}
+
+const suggestWantFitPrompt = `Given this wishlist item and the wardrobe, say in one short line how the item fits the existing wardrobe.
+
+WANT:
+Name: %s
+Category: %s
+Brand: %s
+Notes: %s
+
+WARDROBE:
+%s
+
+Return ONLY JSON matching this schema:
+%s
+
+Rules:
+- one line, under 120 characters
+- frame it as "Fills a gap: ...", "Goes with ...", or "Could swap for ..."
+- no brand names, no markdown, no invented prices`
+
+func (c *AIClient) SuggestWantFit(ctx context.Context, want WantFitItem, items []WardrobeItem) (string, error) {
+	prompt := fmt.Sprintf(suggestWantFitPrompt, want.Name, want.Category, want.Brand, want.Notes, wantFitWardrobe(items), schemaString(wantFitLine{}))
+
+	params := openai.ChatCompletionNewParams{
+		Model:          c.textModel,
+		ResponseFormat: jsonObjectResponseFormat(),
+		Messages: []openai.ChatCompletionMessageParamUnion{
+			openai.SystemMessage(systemHonestWardrobeAdvice),
+			openai.UserMessage(prompt),
+		},
+	}
+
+	line, err := retryOnce(func() (string, error) {
+		resp, err := c.client.Chat.Completions.New(ctx, params)
+		if err != nil {
+			return "", fmt.Errorf("failed to ai chat: %w", err)
+		}
+		if len(resp.Choices) == 0 {
+			return "", fmt.Errorf("failed to suggest want fit: %w", ErrUnparsableResponse)
+		}
+		line, err := parseWantFitLine(resp.Choices[0].Message.Content)
+		if err != nil {
+			return "", fmt.Errorf("failed to suggest want fit: %w", err)
+		}
+		return line, nil
+	})
+	return line, err
+}
+
+func wantFitWardrobe(items []WardrobeItem) string {
+	if len(items) == 0 {
+		return "No items."
+	}
+	var b strings.Builder
+	for _, item := range items {
+		parts := []string{item.Category}
+		if item.Color != "" {
+			parts = append(parts, item.Color)
+		}
+		if item.Brand != "" {
+			parts = append(parts, item.Brand)
+		}
+		fmt.Fprintf(&b, "- %s (%s)\n", item.Name, strings.Join(parts, ", "))
+	}
+	return strings.TrimRight(b.String(), "\n")
+}

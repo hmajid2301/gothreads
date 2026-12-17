@@ -149,3 +149,20 @@ func TestUnitLaundryThresholdForm(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitSettingsMinFit(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	require.NoError(t, pages.Settings(pages.SettingsView{Settings: service.Settings{MinFit: service.FitWell}}).Render(t.Context(), &buf))
+	html := buf.String()
+	for _, s := range []string{
+		`id="suggestions"`, `href="#suggestions"`, "Only suggest outfits that fit at least", `hx-put="/settings/min-fit"`,
+		"Any fit", "Fits badly", "Wearable", "Fits well", "Fits perfectly", `value="4" checked`,
+	} {
+		assert.Contains(t, html, s)
+	}
+	assert.NotContains(t, html, "Doesn&#39;t fit")
+	assert.Equal(t, 1, strings.Count(html, `name="min_fit" value="4" checked`)+strings.Count(html, `name="min_fit" value="3" checked`), "one choice checked")
+	assert.NotContains(t, html, `value="3" checked`)
+}

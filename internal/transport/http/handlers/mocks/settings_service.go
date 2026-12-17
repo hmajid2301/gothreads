@@ -356,3 +356,66 @@ func (_c *MockSettingsService_SetLocation_Call) RunAndReturn(run func(ctx contex
 	_c.Call.Return(run)
 	return _c
 }
+
+// SetMinFit provides a mock function for the type MockSettingsService
+func (_mock *MockSettingsService) SetMinFit(ctx context.Context, userID uuid.UUID, level service.FitLevel) error {
+	ret := _mock.Called(ctx, userID, level)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetMinFit")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, service.FitLevel) error); ok {
+		r0 = returnFunc(ctx, userID, level)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSettingsService_SetMinFit_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetMinFit'
+type MockSettingsService_SetMinFit_Call struct {
+	*mock.Call
+}
+
+// SetMinFit is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - level service.FitLevel
+func (_e *MockSettingsService_Expecter) SetMinFit(ctx any, userID any, level any) *MockSettingsService_SetMinFit_Call {
+	return &MockSettingsService_SetMinFit_Call{Call: _e.mock.On("SetMinFit", ctx, userID, level)}
+}
+
+func (_c *MockSettingsService_SetMinFit_Call) Run(run func(ctx context.Context, userID uuid.UUID, level service.FitLevel)) *MockSettingsService_SetMinFit_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 service.FitLevel
+		if args[2] != nil {
+			arg2 = args[2].(service.FitLevel)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSettingsService_SetMinFit_Call) Return(err error) *MockSettingsService_SetMinFit_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSettingsService_SetMinFit_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, level service.FitLevel) error) *MockSettingsService_SetMinFit_Call {
+	_c.Call.Return(run)
+	return _c
+}

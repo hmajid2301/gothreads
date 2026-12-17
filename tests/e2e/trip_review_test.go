@@ -104,6 +104,7 @@ func TestE2ETripPackingDisablesControlsWhileSaving(t *testing.T) {
 		finished <- route.Continue()
 	}, 1))
 	first, second := packing.GetByLabel("Packed Linen shirt"), packing.GetByLabel("Packed Cotton shirt")
+	packedCounter := packing.GetByLabel("Packed", playwright.LocatorGetByLabelOptions{Exact: playwright.Bool(true)})
 	require.NoError(t, first.Check())
 	select {
 	case <-started:
@@ -119,10 +120,10 @@ func TestE2ETripPackingDisablesControlsWhileSaving(t *testing.T) {
 	close(release)
 	released = true
 	require.NoError(t, <-finished)
-	require.NoError(t, expect.Locator(packing).ToContainText("1 / 2 packed"))
+	require.NoError(t, expect.Locator(packedCounter).ToContainText("1 / 2"))
 	require.NoError(t, expect.Locator(second).ToBeEnabled())
 	require.NoError(t, second.Check())
-	require.NoError(t, expect.Locator(packing).ToContainText("2 / 2 packed"))
+	require.NoError(t, expect.Locator(packedCounter).ToContainText("2 / 2"))
 	gotoAndWait(t, page, tripURL)
 	require.NoError(t, expect.Locator(first).ToBeChecked())
 	require.NoError(t, expect.Locator(second).ToBeChecked())

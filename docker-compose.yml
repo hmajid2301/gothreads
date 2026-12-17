@@ -151,6 +151,7 @@ services:
     ports:
       - 14317:4317
       - 14318:4318
+      - 19464:9464
     volumes:
       - ./docker/otelcol.yaml:/etc/otelcol/config.yaml:ro
 

@@ -64,6 +64,8 @@ packages:
       MinFitReader:
   gothreads/internal/transport/http/handlers:
     interfaces:
+      DBPinger:
+      BacklogReader:
       FitService:
       ItemService:
       OutfitGetter:

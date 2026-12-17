@@ -388,7 +388,7 @@ func outfitSegment(href, label string, active, partial bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var12 = []any{"border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-ink text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active)}
+				var templ_7745c5c3_Var12 = []any{"border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-text text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var12...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -465,7 +465,7 @@ func outfitSegment(href, label string, active, partial bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var16 = []any{"border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-ink text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active)}
+				var templ_7745c5c3_Var16 = []any{"border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-text text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var16...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -696,7 +696,7 @@ func outfitCard(outfit service.Outfit, href string, today time.Time) templ.Compo
 			return templ_7745c5c3_Err
 		}
 		if outfit.Favourite {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<span class=\"text-ink mr-1\" aria-label=\"Favourite\" role=\"img\">★</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<span class=\"text-primary mr-1\" aria-label=\"Favourite\" role=\"img\">★</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -722,7 +722,7 @@ func outfitCard(outfit service.Outfit, href string, today time.Time) templ.Compo
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var29 = []any{"mt-1 text-xs", templ.KV("text-ink font-semibold", outfitCardStale(outfit, today)), templ.KV("text-muted", !outfitCardStale(outfit, today))}
+			var templ_7745c5c3_Var29 = []any{"mt-1 text-xs", templ.KV("text-text font-semibold", outfitCardStale(outfit, today)), templ.KV("text-muted", !outfitCardStale(outfit, today))}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var29...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

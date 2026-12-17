@@ -128,7 +128,7 @@ func SuccessCard(title, message, icon string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div class=\"border-border bg-secondary text-ink shadow-card rounded-2xl border-3 p-6\"><div class=\"flex items-center gap-4\"><div class=\"bg-card text-ink border-border flex h-12 w-12 items-center justify-center rounded-xl border-2 text-2xl\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div class=\"border-border bg-secondary text-ink shadow-card rounded-2xl border-3 p-6\"><div class=\"flex items-center gap-4\"><div class=\"bg-card text-text border-border flex h-12 w-12 items-center justify-center rounded-xl border-2 text-2xl\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

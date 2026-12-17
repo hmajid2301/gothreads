@@ -137,7 +137,7 @@ func FitBadge(level service.FitLevel) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var7 = []any{"text-ink ring-ink inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ring-2", level.Badge()}
+			var templ_7745c5c3_Var7 = []any{"inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ring-2", level.Badge()}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var7...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -289,9 +289,9 @@ func FitLevelPicker(in FitLevelPickerInput) templ.Component {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var16 string
-					templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("level === %d ? 'bg-ink text-canvas' : 'bg-card text-text'", int(l))).Resolve(ctx)
+					templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("level === %d ? 'bg-text text-canvas' : 'bg-card text-text'", int(l))).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/fit.templ`, Line: 42, Col: 94}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/fit.templ`, Line: 42, Col: 95}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
 					if templ_7745c5c3_Err != nil {
@@ -301,7 +301,7 @@ func FitLevelPicker(in FitLevelPickerInput) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var17 = []any{"border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-ink text-canvas", l == in.Current), templ.KV("bg-card text-text", l != in.Current)}
+					var templ_7745c5c3_Var17 = []any{"border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-text text-canvas", l == in.Current), templ.KV("bg-card text-text", l != in.Current)}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var17...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
@@ -404,7 +404,7 @@ func FitLevelPicker(in FitLevelPickerInput) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var23 = []any{"border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-ink text-canvas", l == in.Current), templ.KV("bg-card text-text hover:bg-surface", l != in.Current)}
+					var templ_7745c5c3_Var23 = []any{"border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-text text-canvas", l == in.Current), templ.KV("bg-card text-text hover:bg-surface", l != in.Current)}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var23...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err

@@ -57,6 +57,18 @@ func TestUnitThemeTokens(t *testing.T) {
 			},
 		},
 		{
+			name: "no ink on neutral surfaces",
+			check: func(_ string, _ int, line string) []string {
+				bad := inkMisuseRe.FindAllString(line, -1)
+				for _, classes := range classLists(line) {
+					if neutralBgRe.MatchString(classes) && inkRe.MatchString(classes) {
+						bad = append(bad, classes)
+					}
+				}
+				return bad
+			},
+		},
+		{
 			name: "no raw palette colours",
 			check: func(_ string, _ int, line string) []string {
 				return rawPaletteRe.FindAllString(line, -1)
@@ -108,6 +120,12 @@ var (
 	classAttrRe      = regexp.MustCompile(`class=(?:"[^"]*"|\{[^}]*\})`)
 	pastelBgRe       = regexp.MustCompile(`(?:^|[\s"])bg-(?:primary|accent|secondary|info|highlight|cat-[a-z]+)(?:/\d+)?(?:[\s"]|$)`)
 	lightTextRe      = regexp.MustCompile(`(?:^|[\s"])text-(?:text|white)(?:/\d+)?(?:[\s"]|$)`)
+	// ink stays plum in dark mode, so it is unreadable on card, surface and canvas.
+	neutralBgRe   = regexp.MustCompile(`(?:^|[\s"'])bg-(?:card|surface|canvas)(?:[\s"']|$)`)
+	inkRe         = regexp.MustCompile(`(?:^|[\s"'])(?:text|ring)-ink(?:[\s"']|$)`)
+	inkMisuseRe   = regexp.MustCompile(`hover:text-ink\b|\bbg-ink text-canvas\b`)
+	doubleQuoteRe = regexp.MustCompile(`"[^"]*"`)
+	singleQuoteRe = regexp.MustCompile(`'[^']*'`)
 
 	builtinNames = map[string]bool{
 		"white": true, "black": true, "transparent": true, "current": true, "inherit": true,
@@ -122,6 +140,18 @@ var (
 		`^(?:\d+|\d*xs|sm|md|lg|\d*xl|base|gradient-to-[a-z]+|opacity-\d+|offset-\d+|inset)$`,
 	)
 )
+
+func classLists(line string) []string {
+	var out []string
+	for _, s := range doubleQuoteRe.FindAllString(line, -1) {
+		if inner := singleQuoteRe.FindAllString(s, -1); len(inner) > 0 {
+			out = append(out, inner...)
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
 
 func isBuiltinUtility(_ string, name string) bool {
 	return builtinNames[name] || svgStrokeAttributes[name] || builtinPatterns.MatchString(name)

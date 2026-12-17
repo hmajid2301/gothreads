@@ -18,7 +18,7 @@ templ FitBar(level service.FitLevel) {
 }
 
 templ FitBadge(level service.FitLevel) {
-	<span class={ "text-ink ring-ink inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ring-2", level.Badge() }>
+	<span class={ "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ring-2", level.Badge() }>
 		{ fitWord(level) }
 	</span>
 }
@@ -39,8 +39,8 @@ templ FitLevelPicker(in FitLevelPickerInput) {
 					@click={ fmt.Sprintf("level = %d", int(l)) }
 					:aria-pressed={ fmt.Sprintf("level === %d", int(l)) }
 					aria-pressed={ fmt.Sprint(l == in.Current) }
-					:class={ fmt.Sprintf("level === %d ? 'bg-ink text-canvas' : 'bg-card text-text'", int(l)) }
-					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-ink text-canvas", l == in.Current), templ.KV("bg-card text-text", l != in.Current) }
+					:class={ fmt.Sprintf("level === %d ? 'bg-text text-canvas' : 'bg-card text-text'", int(l)) }
+					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-text text-canvas", l == in.Current), templ.KV("bg-card text-text", l != in.Current) }
 				>
 					{ l.Label() }
 				</button>
@@ -56,7 +56,7 @@ templ FitLevelPicker(in FitLevelPickerInput) {
 					hx-target="#item-tab"
 					hx-swap="innerHTML"
 					aria-pressed={ fmt.Sprint(l == in.Current) }
-					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-ink text-canvas", l == in.Current), templ.KV("bg-card text-text hover:bg-surface", l != in.Current) }
+					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-text text-canvas", l == in.Current), templ.KV("bg-card text-text hover:bg-surface", l != in.Current) }
 				>
 					{ l.Label() }
 				</button>

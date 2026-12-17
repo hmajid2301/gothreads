@@ -38,7 +38,13 @@ func TestUnitFitComponents(t *testing.T) {
 		{
 			name:      "badge uses pastel with ink text",
 			component: components.FitBadge(service.FitWell),
-			want:      []string{"bg-secondary", "text-ink", "Fits well"},
+			want:      []string{"bg-secondary text-ink ring-ink", "Fits well"},
+		},
+		{
+			name:      "unset badge stays readable in dark mode",
+			component: components.FitBadge(service.FitNone),
+			want:      []string{"bg-surface text-text ring-border"},
+			notWant:   []string{"text-ink", "ring-ink"},
 		},
 		{
 			name:      "picker posts each level and marks the current one",

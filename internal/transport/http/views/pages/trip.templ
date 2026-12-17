@@ -253,7 +253,7 @@ templ tripNextCard(v TripListView) {
 			<p class="text-muted">{ tripCountdown(trip.Settings.Depart, v.Today) } · { tripDates(trip.Settings) } · { tripBagLabel(trip.Settings.Bag) }</p>
 		</header>
 		if w, ok := v.Forecast[date]; ok {
-			<p class="border-border-soft bg-surface text-ink inline-flex w-fit items-center gap-1 rounded-full border px-3 py-1 text-sm" title={ w.Summary() }>{ w.Badge() }</p>
+			<p class="border-border-soft bg-surface text-text inline-flex w-fit items-center gap-1 rounded-full border px-3 py-1 text-sm" title={ w.Summary() }>{ w.Badge() }</p>
 		}
 		<p class="font-semibold">{ tripProgress(service.BuildPacking(*trip)) }</p>
 		<div class="flex flex-wrap items-center gap-2">
@@ -437,7 +437,7 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 				<span class="bg-info text-ink rounded-full px-2 py-0.5 text-xs font-semibold">Travel day</span>
 			}
 			if w, ok := v.Forecast[date]; ok {
-				<span class="text-ink text-sm font-semibold" title={ w.Summary() }>{ w.Badge() }</span>
+				<span class="text-text text-sm font-semibold" title={ w.Summary() }>{ w.Badge() }</span>
 			}
 		</header>
 		if len(day.ItemIDs) == 0 {

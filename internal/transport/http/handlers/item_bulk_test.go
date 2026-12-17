@@ -1,0 +1,106 @@
+package handlers_test
+
+import (
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	httptransport "gothreads/internal/transport/http"
+	"gothreads/internal/transport/http/handlers"
+	"gothreads/internal/transport/http/handlers/mocks"
+)
+
+func TestUnitItemBulkHandler(t *testing.T) {
+	t.Parallel()
+
+	a := uuid.Must(uuid.NewV7())
+	b := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name        string
+		body        string
+		setup       func(*mocks.MockItemBulkService)
+		wantStatus  int
+		wantToast   string
+		wantTrigger bool
+	}{
+		{
+			name: "single id string from json-enc",
+			body: `{"action":"archive","ids":"` + a.String() + `"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}}).Return(1, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Archived 1 item", wantTrigger: true,
+		},
+		{
+			name: "seasons as array",
+			body: `{"action":"add_seasons","ids":["` + a.String() + `","` + b.String() + `"],"seasons":["winter","spring"]}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkAddSeasons, IDs: []uuid.UUID{a, b}, Seasons: []string{"winter", "spring"}}).Return(2, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Added seasons to 2 items", wantTrigger: true,
+		},
+		{
+			name: "single season string",
+			body: `{"action":"remove_seasons","ids":"` + a.String() + `","seasons":"summer"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkRemoveSeasons, IDs: []uuid.UUID{a}, Seasons: []string{"summer"}}).Return(1, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Removed seasons from 1 item", wantTrigger: true,
+		},
+		{name: "no ids", body: `{"action":"archive"}`, wantStatus: http.StatusBadRequest, wantToast: "ids is required"},
+		{name: "bad uuid", body: `{"action":"archive","ids":["nope"]}`, wantStatus: http.StatusBadRequest, wantToast: "Choose items to update"},
+		{name: "unknown action", body: `{"action":"paint","ids":"` + a.String() + `"}`, wantStatus: http.StatusBadRequest, wantToast: "action"},
+		{name: "category missing", body: `{"action":"set_category","ids":"` + a.String() + `"}`, wantStatus: http.StatusBadRequest, wantToast: "category"},
+		{name: "malformed json", body: `{`, wantStatus: http.StatusBadRequest, wantToast: "Choose items to update"},
+		{
+			name: "service rejects input",
+			body: `{"action":"add_seasons","ids":"` + a.String() + `","seasons":"bogus"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, mock.Anything).Return(0, service.ErrInvalidBulkEdit)
+			},
+			wantStatus: http.StatusBadRequest, wantToast: "Choose items to update",
+		},
+		{
+			name: "service failure",
+			body: `{"action":"delete","ids":"` + a.String() + `"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, mock.Anything).Return(0, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError, wantToast: "Failed to update items",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockItemBulkService(t)
+			if tt.setup != nil {
+				tt.setup(svc)
+			}
+			h := handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Service: svc, Validate: httptransport.NewRequestValidator(),
+			})
+			req := httptest.NewRequest(http.MethodPost, "/items/bulk", strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("HX-Request", "true")
+			w := httptest.NewRecorder()
+
+			h.Update(w, req)
+
+			require.Equal(t, tt.wantStatus, w.Code)
+			assert.Contains(t, w.Body.String(), tt.wantToast)
+			assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger") == "bulk-items-done")
+		})
+	}
+}

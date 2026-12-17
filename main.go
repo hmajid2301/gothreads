@@ -117,7 +117,7 @@ func mainLogic() error {
 			Care:     aiClient,
 		},
 		Jobs: itemJobEnqueuer,
-	}).WithOutfits(store.NewOutfitItemAppender(queries))
+	}).WithOutfits(store.NewOutfitItemAppender(queries)).WithBulk(store.NewItemBulkStore(queries))
 	productPageClient := productpage.NewClient(productpage.NewClientInput{
 		Timeout:      conf.ProductPage.Timeout,
 		AllowPrivate: conf.ProductPage.AllowPrivate,
@@ -228,6 +228,9 @@ func mainLogic() error {
 	httpHandlers := httptransport.Handlers{
 		Auth: authHandler,
 		Item: handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWants(wishlistStore),
+		ItemBulk: handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
+			Logger: logger, Service: itemService, Validate: httptransport.NewRequestValidator(),
+		}),
 		Wardrobe: handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
 			Logger:   logger,
 			Service:  itemService,

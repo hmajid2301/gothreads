@@ -12,6 +12,142 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bulkAddItemSeasons = `-- name: BulkAddItemSeasons :execrows
+UPDATE items
+SET seasons = ARRAY(
+        SELECT s FROM unnest(ARRAY['spring', 'summer', 'autumn', 'winter']) WITH ORDINALITY AS c(s, n)
+        WHERE s = ANY(items.seasons || $1::text[]) ORDER BY n
+    ),
+    updated_at = NOW()
+WHERE id = ANY($2::uuid[])
+`
+
+type BulkAddItemSeasonsParams struct {
+	Seasons []string    `json:"seasons"`
+	Ids     []uuid.UUID `json:"ids"`
+}
+
+func (q *Queries) BulkAddItemSeasons(ctx context.Context, arg BulkAddItemSeasonsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkAddItemSeasons, arg.Seasons, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkDeleteItems = `-- name: BulkDeleteItems :execrows
+DELETE FROM items WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) BulkDeleteItems(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkDeleteItems, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkMarkItemsWashed = `-- name: BulkMarkItemsWashed :execrows
+UPDATE items SET wears_since_wash = 0, updated_at = NOW()
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) BulkMarkItemsWashed(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkMarkItemsWashed, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkRemoveItemSeasons = `-- name: BulkRemoveItemSeasons :execrows
+UPDATE items
+SET seasons = ARRAY(SELECT s FROM unnest(items.seasons) AS s WHERE NOT s = ANY($1::text[])),
+    updated_at = NOW()
+WHERE id = ANY($2::uuid[])
+`
+
+type BulkRemoveItemSeasonsParams struct {
+	Seasons []string    `json:"seasons"`
+	Ids     []uuid.UUID `json:"ids"`
+}
+
+func (q *Queries) BulkRemoveItemSeasons(ctx context.Context, arg BulkRemoveItemSeasonsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkRemoveItemSeasons, arg.Seasons, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkSetItemArchived = `-- name: BulkSetItemArchived :execrows
+UPDATE items
+SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, NOW()) END,
+    updated_at = NOW()
+WHERE id = ANY($2::uuid[])
+`
+
+type BulkSetItemArchivedParams struct {
+	Archived bool        `json:"archived"`
+	Ids      []uuid.UUID `json:"ids"`
+}
+
+func (q *Queries) BulkSetItemArchived(ctx context.Context, arg BulkSetItemArchivedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkSetItemArchived, arg.Archived, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkSetItemCategory = `-- name: BulkSetItemCategory :execrows
+UPDATE items
+SET category = $1::text,
+    accessory_type = CASE WHEN $1::text = 'Accessories' THEN accessory_type END,
+    size_system = CASE WHEN size_system = ANY($2::text[]) THEN size_system END,
+    size_value = CASE WHEN size_system = ANY($2::text[]) THEN size_value END,
+    size_fit = CASE WHEN size_system = ANY($2::text[]) THEN size_fit END,
+    size_fit_note = CASE WHEN size_system = ANY($2::text[]) THEN size_fit_note END,
+    size_extra = CASE WHEN size_system = ANY($2::text[]) THEN COALESCE(
+        (SELECT jsonb_agg(e) FROM jsonb_array_elements(size_extra) e WHERE e->>'system' = ANY($2::text[])),
+        '[]'::jsonb
+    ) ELSE '[]'::jsonb END,
+    updated_at = NOW()
+WHERE id = ANY($3::uuid[])
+`
+
+type BulkSetItemCategoryParams struct {
+	Category string      `json:"category"`
+	Systems  []string    `json:"systems"`
+	Ids      []uuid.UUID `json:"ids"`
+}
+
+func (q *Queries) BulkSetItemCategory(ctx context.Context, arg BulkSetItemCategoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkSetItemCategory, arg.Category, arg.Systems, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkSetItemFavourite = `-- name: BulkSetItemFavourite :execrows
+UPDATE items SET favourite = $1::boolean, updated_at = NOW()
+WHERE id = ANY($2::uuid[])
+`
+
+type BulkSetItemFavouriteParams struct {
+	Favourite bool        `json:"favourite"`
+	Ids       []uuid.UUID `json:"ids"`
+}
+
+func (q *Queries) BulkSetItemFavourite(ctx context.Context, arg BulkSetItemFavouriteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkSetItemFavourite, arg.Favourite, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size_system, size_value, size_extra, size_fit, size_fit_note, image_url, price_minor, currency, source_url,

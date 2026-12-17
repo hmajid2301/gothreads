@@ -79,6 +79,7 @@ type ItemService struct {
 	care         CareAdvisor
 	jobs         ItemJobDispatcher
 	outfits      OutfitItemAppender
+	bulk         ItemBulkStore
 }
 
 func (s *ItemService) WithOutfits(outfits OutfitItemAppender) *ItemService {

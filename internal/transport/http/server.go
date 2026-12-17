@@ -164,6 +164,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /wishlist/{id}/links", s.handlers.Wishlist.AddLink)
 	authed.HandleFunc("POST /wishlist/{id}/links/{linkID}/remove", s.handlers.Wishlist.RemoveLink)
 	authed.HandleFunc("POST /wishlist/{id}/links/{linkID}/check-price", s.handlers.Wishlist.CheckPrice)
+	authed.HandleFunc("POST /wishlist/{id}/fit", s.handlers.Wishlist.Fit)
+	authed.HandleFunc("GET /wishlist/{id}/fit/{jobID}", s.handlers.Wishlist.FitStatus)
 
 	authed.HandleFunc("GET /trips", s.handlers.Trip.List)
 	authed.HandleFunc("GET /trips/new", s.handlers.Trip.NewTrip)

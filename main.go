@@ -176,6 +176,14 @@ func mainLogic() error {
 		Dispatcher: itemJobEnqueuer,
 	})
 	handler.Register(service.BuyCheckJobKind, &jobprocessors.BuyCheck{Svc: buyCheckService})
+	wantFitService := service.NewWantFitService(service.WantFitServiceInput{
+		Items:      itemService,
+		Analyzer:   aiClient,
+		Wants:      wishlistStore,
+		Jobs:       itemUploadStore,
+		Dispatcher: itemJobEnqueuer,
+	})
+	handler.Register(service.WantFitJobKind, &jobprocessors.WantFit{Svc: wantFitService})
 	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
 	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
 
@@ -229,7 +237,7 @@ func mainLogic() error {
 			Weather:  weatherService,
 		}),
 		Wishlist: handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
-			Logger: logger, Store: wishlistStore, Wishlist: wishlistService, BuyCheck: buyCheckService, Items: itemService,
+			Logger: logger, Store: wishlistStore, Wishlist: wishlistService, BuyCheck: buyCheckService, Items: itemService, Fit: wantFitService,
 			Validate: httptransport.NewRequestValidator(),
 		}),
 		Sizes: handlers.NewSizesHandler(handlers.NewSizesHandlerInput{

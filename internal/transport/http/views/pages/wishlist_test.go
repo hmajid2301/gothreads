@@ -55,7 +55,7 @@ func TestUnitWishlistCardUsualSizes(t *testing.T) {
 
 func TestUnitWishlistPageUniqueIDs(t *testing.T) {
 	view := pages.WishlistView{
-		Styles: []service.Want{
+		Wants: []service.Want{
 			{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Jacket", Category: "Tops"},
 			{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Boots", Category: "Shoes"},
 		},

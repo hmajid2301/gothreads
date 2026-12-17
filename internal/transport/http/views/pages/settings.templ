@@ -30,6 +30,7 @@ templ Settings(view SettingsView) {
 				@weatherRow(view.Settings.Location)
 				@laundryRow(view.Settings.Laundry)
 				@occasionsRow(view.OccasionCount)
+				@suggestionsRow(view.Settings.MinFit)
 				@appearanceRow()
 				@shareLinksRow(view.ShareLinkCount)
 				@dataRow()
@@ -46,6 +47,7 @@ templ settingsNav() {
 			@navItem("#weather", "Weather location")
 			@navItem("#laundry", "Laundry")
 			@navItem("#occasions", "Occasions")
+			@navItem("#suggestions", "Suggestions")
 			@navItem("#appearance", "Appearance")
 			@navItem("#sharing", "Share links")
 			@navItem("#data", "Your data")
@@ -177,6 +179,44 @@ func occasionSummary(count int) string {
 	default:
 		return fmt.Sprintf("%d occasions", count)
 	}
+}
+
+templ suggestionsRow(minimum service.FitLevel) {
+	@settingRow("suggestions", "Suggestions", MinFitValue(minimum, false)) {
+		<form hx-put="/settings/min-fit" hx-trigger="change" hx-swap="none" class="flex flex-col gap-3">
+			<p class="text-muted text-sm">Outfits with a main piece that fits worse than this are left out of suggestions. Accessories and pieces you haven't checked don't count.</p>
+			<div role="radiogroup" aria-label="Only suggest outfits that fit at least" class="flex flex-col gap-2">
+				<span class="text-text text-sm font-medium">Only suggest outfits that fit at least</span>
+				<div class="flex flex-wrap gap-2">
+					for _, level := range service.MinFitChoices {
+						<label class="relative cursor-pointer">
+							<input type="radio" name="min_fit" value={ strconv.Itoa(int(level)) } checked?={ level == minimum } class="peer sr-only"/>
+							<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-primary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ service.MinFitLabel(level) }</span>
+						</label>
+					}
+				</div>
+			</div>
+		</form>
+	}
+}
+
+templ MinFitValue(level service.FitLevel, oob bool) {
+	<span
+		id="min-fit-value"
+		class="text-muted text-sm"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		{ minFitSummary(level) }
+	</span>
+}
+
+func minFitSummary(level service.FitLevel) string {
+	if level == service.FitNone {
+		return "Any fit"
+	}
+	return fmt.Sprintf("%s or better", level.Label())
 }
 
 templ appearanceRow() {

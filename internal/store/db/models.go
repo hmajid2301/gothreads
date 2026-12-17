@@ -487,6 +487,7 @@ type UserSetting struct {
 	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
 	BuilderHideAccessories bool               `json:"builder_hide_accessories"`
 	Units                  string             `json:"units"`
+	MinFit                 int16              `json:"min_fit"`
 }
 
 type Want struct {

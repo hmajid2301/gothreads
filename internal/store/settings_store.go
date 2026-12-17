@@ -29,6 +29,7 @@ func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, erro
 		Laundry:                service.LaundryThresholds{Default: int(account.LaundryThreshold), ByCategory: map[string]int{}},
 		BuilderHideAccessories: true,
 		Units:                  service.UnitsMetric,
+		MinFit:                 service.FitWearable,
 	}
 
 	overrides, err := s.queries.ListCategoryLaundryThresholds(ctx)
@@ -49,6 +50,7 @@ func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, erro
 
 	settings.BuilderHideAccessories = row.BuilderHideAccessories
 	settings.Units = service.Units(row.Units)
+	settings.MinFit = service.FitLevel(row.MinFit)
 	if row.LocationName != nil && row.Latitude != nil && row.Longitude != nil {
 		settings.Location = &service.Location{Name: *row.LocationName, Latitude: *row.Latitude, Longitude: *row.Longitude}
 	}
@@ -99,6 +101,14 @@ func (s *SettingsStore) SetBuilderHideAccessories(ctx context.Context, userID uu
 func (s *SettingsStore) SetUnits(ctx context.Context, userID uuid.UUID, u service.Units) error {
 	if err := s.queries.UpsertUserUnits(ctx, db.UpsertUserUnitsParams{UserID: userID, Units: string(u)}); err != nil {
 		return fmt.Errorf("failed to set units: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsStore) SetMinFit(ctx context.Context, userID uuid.UUID, level service.FitLevel) error {
+	minFit := int16(level) //nolint:gosec // validated 0–5 by the service
+	if err := s.queries.UpsertUserMinFit(ctx, db.UpsertUserMinFitParams{UserID: userID, MinFit: minFit}); err != nil {
+		return fmt.Errorf("failed to set minimum fit: %w", err)
 	}
 	return nil
 }

@@ -34,6 +34,7 @@ type ExportSettings struct {
 	CategoryLaundryThresholds map[string]int  `json:"category_laundry_thresholds"`
 	Location                  *ExportLocation `json:"location"`
 	BuilderHideAccessories    bool            `json:"builder_hide_accessories"`
+	MinFit                    int             `json:"min_fit"`
 }
 
 type ExportLocation struct {

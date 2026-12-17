@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gofrs/uuid/v5"
@@ -12,6 +13,7 @@ import (
 var (
 	ErrLocationNotFound = errors.New("location not found")
 	ErrUnitsInvalid     = errors.New("units invalid")
+	ErrInvalidMinFit    = errors.New("invalid minimum fit")
 )
 
 type Units string
@@ -46,6 +48,7 @@ type Settings struct {
 	Laundry                LaundryThresholds
 	BuilderHideAccessories bool
 	Units                  Units
+	MinFit                 FitLevel
 }
 
 func (s Settings) DeleteConfirmPhrase() string {
@@ -61,6 +64,7 @@ type SettingsStore interface {
 	SetLaundryThresholds(ctx context.Context, thresholds LaundryThresholds) error
 	SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error
 	SetUnits(ctx context.Context, userID uuid.UUID, u Units) error
+	SetMinFit(ctx context.Context, userID uuid.UUID, level FitLevel) error
 }
 
 type Geocoder interface {
@@ -127,4 +131,22 @@ func (s *SettingsService) SetUnits(ctx context.Context, userID uuid.UUID, u Unit
 		return fmt.Errorf("failed to set units: %w", err)
 	}
 	return nil
+}
+
+func (s *SettingsService) SetMinFit(ctx context.Context, userID uuid.UUID, level FitLevel) error {
+	if !slices.Contains(MinFitChoices, level) {
+		return fmt.Errorf("%w: %d", ErrInvalidMinFit, level)
+	}
+	if err := s.store.SetMinFit(ctx, userID, level); err != nil {
+		return fmt.Errorf("failed to set minimum fit: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsService) MinFit(ctx context.Context) (FitLevel, error) {
+	settings, err := s.GetSettings(ctx)
+	if err != nil {
+		return FitNone, err
+	}
+	return settings.MinFit, nil
 }

@@ -290,6 +290,48 @@ func TestUnitSettingsHandler_SetBuilderPrefs(t *testing.T) {
 	}
 }
 
+func TestUnitSettingsHandler_SetMinFit(t *testing.T) {
+	t.Parallel()
+
+	well, anyFit := service.FitWell, service.FitNone
+	tests := []struct {
+		name       string
+		body       string
+		saves      *service.FitLevel
+		saveErr    error
+		wantStatus int
+		want       []string
+	}{
+		{name: "fits well", body: `{"min_fit":"4"}`, saves: &well, wantStatus: http.StatusOK, want: []string{`id="min-fit-value"`, `hx-swap-oob="true"`, "Fits well", "Saved"}},
+		{name: "any fit", body: `{"min_fit":"0"}`, saves: &anyFit, wantStatus: http.StatusOK, want: []string{"Any fit"}},
+		{name: "doesn't fit is not a choice", body: `{"min_fit":"1"}`, wantStatus: http.StatusBadRequest},
+		{name: "not a number", body: `{"min_fit":"x"}`, wantStatus: http.StatusBadRequest},
+		{name: "missing", body: `{}`, wantStatus: http.StatusBadRequest},
+		{name: "invalid json", body: `nope`, wantStatus: http.StatusBadRequest},
+		{name: "store error", body: `{"min_fit":"4"}`, saves: &well, saveErr: assert.AnError, wantStatus: http.StatusInternalServerError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			handler, svc := setupSettingsTest(t)
+			if tt.saves != nil {
+				svc.EXPECT().SetMinFit(mock.Anything, userID, *tt.saves).Return(tt.saveErr)
+			}
+
+			w := httptest.NewRecorder()
+			handler.SetMinFit(w, authedRequest(t, http.MethodPut, "/settings/min-fit", strings.NewReader(tt.body), userID))
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func TestUnitSettingsHandler_ClearLocation(t *testing.T) {
 	t.Parallel()
 

@@ -227,7 +227,11 @@ func (s *TripStore) ListTripDraftWardrobe(ctx context.Context, owner uuid.UUID) 
 	}
 	items := make([]service.Item, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, service.Item{ID: row.ID, Name: row.Name, Category: row.Category, Color: ptrToString(row.Color)})
+		item := service.Item{ID: row.ID, Name: row.Name, Category: row.Category, Color: ptrToString(row.Color)}
+		if row.FitLevel != nil {
+			item.Fit.Level = service.FitLevel(*row.FitLevel)
+		}
+		items = append(items, item)
 	}
 	return items, nil
 }

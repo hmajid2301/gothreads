@@ -150,13 +150,14 @@ func mainLogic() error {
 		WithDraftWriter(store.NewOutfitDraftWriter(pool)).
 		WithWeather(weatherService).
 		WithPhotoStorage(s3Client).
-		WithNamer(aiClient)
+		WithNamer(aiClient).
+		WithMinFit(settingsService)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.ItemImportLinkJobKind, &jobprocessors.ImportLink{Svc: productImportService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
 	handler.Register(service.OutfitRateJobKind, &jobprocessors.OutfitRate{Svc: outfitService})
-	tripService := service.NewTripService(store.NewTripStore(pool)).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient).WithGeocoder(logger, weatherClient)
+	tripService := service.NewTripService(store.NewTripStore(pool)).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient).WithGeocoder(logger, weatherClient).WithMinFit(settingsService)
 	handler.Register(service.TripSuggestJobKind, &jobprocessors.TripSuggest{Svc: tripService})
 	analysisService := service.NewWardrobeAnalysisService(service.WardrobeAnalysisServiceInput{
 		Items:      itemService,

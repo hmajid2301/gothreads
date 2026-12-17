@@ -170,6 +170,7 @@ type TripService struct {
 	suggester       TripSuggester
 	logger          *slog.Logger
 	geocoder        Geocoder
+	minFit          MinFitReader
 }
 
 func NewTripService(store TripStore) *TripService {

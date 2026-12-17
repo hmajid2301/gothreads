@@ -100,6 +100,7 @@ type OutfitService struct {
 	weather    TodayWeather
 	photos     ImageStorage
 	namer      OutfitNamer
+	minFit     MinFitReader
 }
 
 func NewOutfitService(logger *slog.Logger, queries OutfitQueries, itemLister ItemLister, suggester OutfitSuggester, rater OutfitRater, jobs OutfitJobStore, dispatcher OutfitJobDispatcher) *OutfitService {
@@ -117,6 +118,23 @@ func NewOutfitService(logger *slog.Logger, queries OutfitQueries, itemLister Ite
 func (s *OutfitService) WithDraftWriter(drafts OutfitDraftWriter) *OutfitService {
 	s.drafts = drafts
 	return s
+}
+
+func (s *OutfitService) WithMinFit(r MinFitReader) *OutfitService {
+	s.minFit = r
+	return s
+}
+
+func (s *OutfitService) minimumFit(ctx context.Context) FitLevel {
+	if s.minFit == nil {
+		return FitNone
+	}
+	level, err := s.minFit.MinFit(ctx)
+	if err != nil {
+		s.logger.WarnContext(ctx, "failed to read minimum fit", slog.Any("error", err))
+		return FitNone
+	}
+	return level
 }
 
 func (s *OutfitService) WithWeather(weather TodayWeather) *OutfitService {
@@ -501,9 +519,10 @@ func (s *OutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time,
 		stats[row.OutfitID] = row
 	}
 
+	minimum := s.minimumFit(ctx)
 	kept := make([]Outfit, 0, len(outfits))
 	for _, outfit := range outfits {
-		if outfit.IsDraft {
+		if outfit.IsDraft || OutfitBelowMinFit(outfit.Items, minimum) {
 			continue
 		}
 		if len(outfit.Seasons) > 0 && !MatchesSeason(outfit.Seasons, season) {
@@ -583,6 +602,8 @@ func (s *OutfitService) SuggestForDay(ctx context.Context, day time.Time, precip
 	if err != nil {
 		return nil, fmt.Errorf("failed to suggest outfits: %w", err)
 	}
+	minimum := s.minimumFit(ctx)
+	outfits = slices.DeleteFunc(outfits, func(o Outfit) bool { return OutfitBelowMinFit(o.Items, minimum) })
 	return SuggestOutfits(outfits, day, precipChance, limit), nil
 }
 
@@ -772,9 +793,10 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 		keep[i] = suggestionSummary(item)
 	}
 
+	minimum := s.minimumFit(ctx)
 	summaries := make([]ai.ItemSummary, 0, len(items))
 	for _, item := range items {
-		if keptIDs[item.ID.String()] {
+		if keptIDs[item.ID.String()] || ItemBelowMinFit(item, minimum) {
 			continue
 		}
 		summaries = append(summaries, suggestionSummary(item))

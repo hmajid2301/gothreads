@@ -257,6 +257,72 @@ func TestIntegrationTripDraftWardrobeChanges(t *testing.T) {
 	}
 }
 
+func TestIntegrationTripDraftMinFit(t *testing.T) {
+	tests := []struct {
+		name     string
+		minimum  service.FitLevel
+		wantSent []string
+		wantLeft []service.TripLeftOut
+	}{
+		{name: "leaves out main pieces below the owner's minimum", minimum: service.FitWell, wantSent: []string{"Unrated Tee", "Bag"}, wantLeft: []service.TripLeftOut{{Name: "Tight Jeans", Level: service.FitWearable}}},
+		{name: "any fit sends everything", minimum: service.FitNone, wantSent: []string{"Unrated Tee", "Bag", "Tight Jeans"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pool := gothreadstest.NewDB(t)
+			owner, other := createProcessorUser(t, pool), createProcessorUser(t, pool)
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: owner, IsAuthenticated: true})
+			otherCtx := identity.SetInContext(t.Context(), identity.User{UserID: other, IsAuthenticated: true})
+			queries := db.New(pool)
+			items := gothreadstest.NewItemService(pool)
+			fits := store.NewFitStore(pool)
+			settings := store.NewSettingsStore(queries)
+			makeItem := func(name, category string, level service.FitLevel) uuid.UUID {
+				item, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: name, Category: category})
+				require.NoError(t, err)
+				if level != service.FitNone {
+					require.NoError(t, fits.SetItemFit(ctx, service.SetItemFitParams{ItemID: item.ID, Level: level, SetBy: service.FitSetByYou}))
+				}
+				return item.ID
+			}
+			tee := makeItem("Unrated Tee", "Tops", service.FitNone)
+			jeans := makeItem("Tight Jeans", "Bottoms", service.FitWearable)
+			makeItem("Bag", "Accessories", service.FitDoesntFit)
+			require.NoError(t, settings.SetMinFit(ctx, owner, tt.minimum))
+			require.NoError(t, settings.SetMinFit(otherCtx, other, service.FitNone))
+
+			first := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
+			var sent []string
+			suggest := tripSuggestionFunc(func(_ context.Context, input ai.SuggestTripInput) (ai.TripSuggestion, error) {
+				for _, item := range input.Wardrobe {
+					sent = append(sent, item.Name)
+				}
+				return ai.TripSuggestion{Days: []ai.TripSuggestionDay{{Date: first.Format(time.DateOnly), ItemIDs: []string{tee.String()}}}}, nil
+			})
+			queueStore, err := queue.New(pool)
+			require.NoError(t, err)
+			svc := service.NewTripService(store.NewTripStore(pool)).
+				WithDrafts(store.NewItemUploadStore(queries), processors.NewJobEnqueuer(pool, queueStore), suggest).
+				WithMinFit(service.NewSettingsService(settings, nil))
+			trip, err := svc.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: first, Return: first, Bag: service.TripBagPersonalItem})
+			require.NoError(t, err)
+			job, err := svc.EnqueueDraft(ctx, owner, trip.ID)
+			require.NoError(t, err)
+
+			require.NoError(t, (&processors.TripSuggest{Svc: svc}).Process(ctx, mustJSON(t, jobpayloads.TripSuggestJob{JobID: job})))
+			require.ElementsMatch(t, tt.wantSent, sent)
+
+			preview, err := svc.GetDraft(ctx, owner, trip.ID, job, false)
+			require.NoError(t, err)
+			for i := range tt.wantLeft {
+				tt.wantLeft[i].ItemID = jeans
+			}
+			require.Equal(t, tt.wantLeft, preview.LeftOut)
+		})
+	}
+}
+
 type tripSuggestionFunc func(context.Context, ai.SuggestTripInput) (ai.TripSuggestion, error)
 
 func (f tripSuggestionFunc) SuggestTrip(ctx context.Context, input ai.SuggestTripInput) (ai.TripSuggestion, error) {

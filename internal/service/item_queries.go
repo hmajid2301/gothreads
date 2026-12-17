@@ -142,6 +142,7 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 		Favourite:  filter.Favourite,
 		Season:     optionalStringParam(filter.Season),
 		DraftsOnly: filter.DraftsOnly,
+		Fit:        optionalStringParam(string(filter.Fit)),
 	}
 }
 

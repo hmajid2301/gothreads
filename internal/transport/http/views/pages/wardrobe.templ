@@ -15,6 +15,7 @@ type WardrobeView struct {
 	ArchivedCount int
 	Filter        service.ItemFilter
 	FilterValues  service.ItemFilterValues
+	FitCounts     map[service.FitFilter]int
 }
 
 func (v WardrobeView) defaultView() string {
@@ -48,6 +49,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 		{key: "due", label: "Due for a wash", value: "1", on: f.Due},
 		{key: "fav", label: "Favourites", value: "1", on: f.Favourite},
 		{key: "filter", label: "Drafts", value: "drafts", on: f.DraftsOnly},
+		{key: "fit", label: fmt.Sprintf("Fit: %s", f.Fit.Label()), value: string(f.Fit), on: f.Fit != ""},
 		{key: "season", label: fmt.Sprintf("Season: %s", service.SeasonLabel(f.Season)), value: f.Season, on: f.Season != ""},
 		{key: "brand", label: fmt.Sprintf("Brand: %s", f.Brand), value: f.Brand, on: f.Brand != ""},
 		{key: "color", label: fmt.Sprintf("Colour: %s", f.Color), value: f.Color, on: f.Color != ""},
@@ -99,6 +101,9 @@ func (v WardrobeView) urlWithout(key string) string {
 	}
 	if f.DraftsOnly && key != "filter" {
 		vals.Set("filter", "drafts")
+	}
+	if f.Fit != "" && key != "fit" {
+		vals.Set("fit", string(f.Fit))
 	}
 	if len(vals) == 0 {
 		return "/wardrobe"
@@ -419,6 +424,9 @@ templ wardrobeFilters(view WardrobeView) {
 				<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-highlight peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">★ Favourites</span>
 			</label>
 			@draftsChip(view.Filter.DraftsOnly, view.urlWithout("filter"), view.urlWith("filter", "drafts"))
+			for _, fit := range service.FitFilters {
+				@fitChip(view, fit)
+			}
 			@categoryChip("", "All", view.Filter.Category)
 			for _, cat := range categories {
 				@categoryChip(cat, cat, view.Filter.Category)
@@ -599,4 +607,23 @@ templ filterChip(value, label string) {
 	>
 		{ label }
 	</button>
+}
+
+templ fitChip(view WardrobeView, fit service.FitFilter) {
+	if view.Filter.Fit == fit {
+		<a
+			href={ templ.SafeURL(view.urlWithout("fit")) }
+			aria-current="page"
+			class="border-border bg-secondary text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold whitespace-nowrap shadow-sm transition-all duration-150"
+		>{ fitChipLabel(view, fit) }</a>
+	} else {
+		<a
+			href={ templ.SafeURL(view.urlWith("fit", string(fit))) }
+			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-all duration-150"
+		>{ fitChipLabel(view, fit) }</a>
+	}
+}
+
+func fitChipLabel(view WardrobeView, fit service.FitFilter) string {
+	return fmt.Sprintf("%s · %d", fit.Label(), view.FitCounts[fit])
 }

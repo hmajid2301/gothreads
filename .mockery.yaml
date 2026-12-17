@@ -61,6 +61,7 @@ packages:
       FitAnalyzer:
       FitJobs:
       FitJobDispatcher:
+      MinFitReader:
   gothreads/internal/transport/http/handlers:
     interfaces:
       FitService:

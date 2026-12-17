@@ -212,6 +212,20 @@ func TestUnitWardrobeActiveFilters(t *testing.T) {
 			},
 		},
 		{
+			name: "fit filter keeps favourites and the other way round",
+			view: pages.WardrobeView{FilterValues: values, Filter: service.ItemFilter{Fit: service.FitFilterPoor, Favourite: true}},
+			want: []string{
+				`aria-label="Remove filter: Fit: Fits badly or worse"`,
+				`href="/wardrobe?fit=poor"`,
+				`href="/wardrobe?fav=1"`,
+			},
+		},
+		{
+			name: "fit chips show counts",
+			view: pages.WardrobeView{FilterValues: values, FitCounts: map[service.FitFilter]int{service.FitFilterGood: 4, service.FitFilterPoor: 2, service.FitFilterUnset: 9}},
+			want: []string{"Fits well+ · 4", "Fits badly or worse · 2", "Not checked · 9", `href="/wardrobe?fit=good"`, `href="/wardrobe?fit=poor"`, `href="/wardrobe?fit=unset"`},
+		},
+		{
 			name:    "no active facets shows no chips and no count",
 			view:    pages.WardrobeView{FilterValues: values},
 			want:    []string{`id="filters-count">Filters</span>`},

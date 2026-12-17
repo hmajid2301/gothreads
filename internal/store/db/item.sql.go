@@ -560,6 +560,12 @@ WHERE (i.archived_at IS NOT NULL) = $2::boolean
   AND (NOT $9::boolean OR i.favourite)
   AND ($10::text IS NULL OR $10::text = ANY(i.seasons))
   AND (NOT $11::boolean OR i.is_draft)
+  AND (
+    $12::text IS NULL
+    OR ($12::text = 'good' AND i.fit_level >= 4)
+    OR ($12::text = 'poor' AND i.fit_level <= 2)
+    OR ($12::text = 'unset' AND i.fit_level IS NULL)
+  )
 ORDER BY hit.score DESC, i.created_at DESC
 `
 
@@ -575,6 +581,7 @@ type SearchItemsParams struct {
 	Favourite  bool     `json:"favourite"`
 	Season     *string  `json:"season"`
 	DraftsOnly bool     `json:"drafts_only"`
+	Fit        *string  `json:"fit"`
 }
 
 type SearchItemsRow struct {
@@ -595,6 +602,7 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 		arg.Favourite,
 		arg.Season,
 		arg.DraftsOnly,
+		arg.Fit,
 	)
 	if err != nil {
 		return nil, err

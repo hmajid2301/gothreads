@@ -17,6 +17,7 @@ type ItemThumbData struct {
 	WearsSinceWash   int
 	LaundryThreshold int
 	IsDraft          bool
+	Fit              service.FitLevel
 }
 
 func ThumbFromItem(item service.Item) ItemThumbData {
@@ -30,6 +31,7 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 		WearsSinceWash:   item.Laundry.WearsSinceWash,
 		LaundryThreshold: item.Laundry.Threshold,
 		IsDraft:          item.IsDraft,
+		Fit:              item.Fit.Level,
 	}
 }
 
@@ -71,6 +73,12 @@ templ ItemThumb(item ItemThumbData, index int) {
 				</div>
 			</div>
 		</a>
+		if service.FitFilterPoor.Matches(item.Fit) {
+			<div class="absolute bottom-16 left-2.5 flex items-center gap-1.5">
+				@FitBadge(item.Fit)
+				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=fit", item.ID)) } class="bg-card text-ink ring-ink rounded-full px-2 py-0.5 text-xs font-semibold underline ring-2">Re-check</a>
+			</div>
+		}
 	</div>
 }
 

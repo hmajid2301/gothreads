@@ -61,6 +61,12 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (NOT sqlc.arg(favourite)::boolean OR i.favourite)
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(i.seasons))
   AND (NOT sqlc.arg(drafts_only)::boolean OR i.is_draft)
+  AND (
+    sqlc.narg(fit)::text IS NULL
+    OR (sqlc.narg(fit)::text = 'good' AND i.fit_level >= 4)
+    OR (sqlc.narg(fit)::text = 'poor' AND i.fit_level <= 2)
+    OR (sqlc.narg(fit)::text = 'unset' AND i.fit_level IS NULL)
+  )
 ORDER BY hit.score DESC, i.created_at DESC;
 
 -- name: ListItemFilterValues :many

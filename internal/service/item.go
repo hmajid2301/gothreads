@@ -166,10 +166,11 @@ type ItemFilter struct {
 	Favourite  bool
 	Season     string
 	DraftsOnly bool
+	Fit        FitFilter
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.Fit != ""
 }
 
 type ItemFilterValues struct {

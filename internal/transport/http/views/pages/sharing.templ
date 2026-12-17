@@ -32,41 +32,29 @@ templ ShareLinkForm(outfit service.Outfit) {
 		hx-post="/sharing/links"
 		hx-target="#share-links"
 		hx-swap="afterbegin"
-		x-data="{ protect: false }"
-		@htmx:after-request="if ($event.detail.successful) { $el.reset(); protect = false }"
-		class="rounded-card border-border bg-card shadow-card mb-6 flex flex-wrap items-end gap-3 border-3 p-5"
+		x-data="{ protect: false, expiry: '7d' }"
+		@htmx:after-request="if ($event.detail.successful) { $el.reset(); protect = false; expiry = '7d' }"
+		class="rounded-card border-border bg-card shadow-card mb-6 flex flex-col gap-4 border-3 p-5"
 	>
 		<input type="hidden" name="outfit_id" value={ outfit.ID.String() }/>
-		<label class="min-w-0 flex-1">
-			<span class="text-text mb-1.5 block text-sm font-medium">Label (optional)</span>
-			<input
-				type="text"
-				name="label"
-				maxlength="60"
-				placeholder="e.g. For Sam"
-				class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-			/>
-		</label>
-		<label>
-			<span class="text-text mb-1.5 block text-sm font-medium">Expires</span>
-			<select
-				name="expiry"
-				class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-			>
-				<option value="7d" selected>In 7 days</option>
-				<option value="30d">In 30 days</option>
-				<option value="never">Never</option>
-			</select>
-		</label>
-		<div class="flex w-full flex-col gap-1">
+		<input type="hidden" name="expiry" :value="expiry" value="7d"/>
+		<fieldset>
+			<legend class="text-text mb-1.5 text-sm font-medium">Expires</legend>
+			<div class="flex flex-wrap gap-2">
+				for _, option := range shareExpiryOptions {
+					@shareExpiryChip(option)
+				}
+			</div>
+		</fieldset>
+		<div class="flex flex-col gap-1">
 			<label class="text-text flex cursor-pointer items-center gap-2 text-sm font-medium">
 				<input type="checkbox" name="show_sizes" class="accent-primary h-4 w-4"/>
 				Show item sizes
 			</label>
 			<p class="text-muted text-xs">Your saved sizes and measurements are never shared.</p>
 		</div>
-		<div class="flex w-full flex-wrap items-end gap-3">
-			<label class="text-text flex cursor-pointer items-center gap-2 py-2.5 text-sm font-medium">
+		<div class="flex flex-wrap items-center gap-3">
+			<label class="text-text flex cursor-pointer items-center gap-2 text-sm font-medium">
 				<input type="checkbox" x-model="protect" class="accent-primary h-4 w-4"/>
 				Require a password
 			</label>
@@ -84,11 +72,34 @@ templ ShareLinkForm(outfit service.Outfit) {
 					class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 				/>
 			</label>
-			<div class="ml-auto">
-				@components.ButtonPrimary("Create outfit link", templ.Attributes{"type": "submit"})
-			</div>
+		</div>
+		<div>
+			@components.ButtonPrimary("Create and copy link", templ.Attributes{"type": "submit"})
 		</div>
 	</form>
+}
+
+type shareExpiryOption struct {
+	Value service.ShareExpiry
+	Label string
+}
+
+var shareExpiryOptions = []shareExpiryOption{
+	{Value: service.ShareExpiry7Days, Label: "7 days"},
+	{Value: service.ShareExpiry30Days, Label: "30 days"},
+	{Value: service.ShareExpiryNever, Label: "Never"},
+}
+
+templ shareExpiryChip(option shareExpiryOption) {
+	<button
+		type="button"
+		@click={ fmt.Sprintf("expiry = '%s'", option.Value) }
+		:aria-pressed={ fmt.Sprintf("(expiry === '%s').toString()", option.Value) }
+		class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium"
+		:class={ fmt.Sprintf("{ 'bg-primary text-ink': expiry === '%s' }", option.Value) }
+	>
+		{ option.Label }
+	</button>
 }
 
 templ NewShareLink(link service.ShareLink, url string) {
@@ -97,64 +108,67 @@ templ NewShareLink(link service.ShareLink, url string) {
 }
 
 templ ShareLinkRow(link service.ShareLink, url string) {
-	<li class="rounded-card border-border bg-card border-3 p-4 shadow-sm">
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<div class="min-w-0">
-				<p class="text-text font-semibold">
-					if link.Label != "" {
-						{ link.Label }
-					} else {
-						Untitled link
-					}
-				</p>
-				<div class="mt-1 flex flex-wrap items-center gap-2">
-					<span class="border-border bg-info text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">
-						Outfit: { orDefault(link.OutfitName, "deleted outfit") }
-					</span>
+	<li class="rounded-card border-border bg-card flex flex-wrap items-center gap-4 border-3 p-4 shadow-sm">
+		@shareCollage(link.Collage)
+		<div class="min-w-0 flex-1">
+			<p class="text-text truncate font-semibold">{ link.Title() }</p>
+			<p class="text-muted mt-0.5 text-xs">
+				Created { link.CreatedAt.Format("2 Jan 2006") } · { shareExpiryText(link, time.Now()) }
+			</p>
+			if link.HasPassword || link.ShowSizes {
+				<div class="mt-1.5 flex flex-wrap gap-2">
 					if link.HasPassword {
 						<span class="border-border bg-highlight text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">🔒 Password</span>
 					}
 					if link.ShowSizes {
 						<span class="border-border bg-highlight text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Sizes shown</span>
 					}
-					<span class="text-muted text-xs">
-						Created { link.CreatedAt.Format("2 Jan 2006") } · { shareExpiryText(link, time.Now()) }
-					</span>
 				</div>
-			</div>
-			<button
-				type="button"
-				hx-delete={ "/sharing/links/" + link.ID.String() }
-				hx-confirm="Revoke this link? Anyone using it loses access."
-				hx-target="closest li"
-				hx-swap="outerHTML"
-				class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
-			>
-				Revoke
-			</button>
+			}
 		</div>
+		<button
+			type="button"
+			hx-delete={ "/sharing/links/" + link.ID.String() }
+			hx-confirm="Revoke this link? Anyone using it loses access."
+			hx-target="closest li"
+			hx-swap="outerHTML"
+			class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
+		>
+			Revoke
+		</button>
 		if url != "" {
-			<div x-data="{ copied: false }" class="mt-3 flex flex-wrap items-center gap-2">
-				<input
-					type="text"
-					readonly
-					value={ url }
-					x-ref="url"
-					@focus="$el.select()"
-					aria-label="Share link"
-					class="border-border bg-surface text-text min-w-0 flex-1 rounded-xl border-2 px-3 py-2 font-mono text-xs"
-				/>
-				<button
-					type="button"
-					@click="navigator.clipboard.writeText($refs.url.value); copied = true"
-					class="text-ink bg-secondary border-border rounded-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm"
-				>
-					<span x-text="copied ? 'Copied!' : 'Copy'">Copy</span>
-				</button>
-				<p class="text-muted w-full text-xs">Copy it now. For safety, it won't be shown again.</p>
-			</div>
+			@copiedShareLink(url)
 		}
 	</li>
+}
+
+templ shareCollage(items []service.Item) {
+	if len(items) > 0 {
+		@components.ItemTiles(items, "grid w-16 shrink-0 grid-cols-2 gap-1")
+	} else {
+		<span class="border-border bg-surface flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border-2 text-2xl" aria-hidden="true">🧺</span>
+	}
+}
+
+templ copiedShareLink(url string) {
+	<div
+		x-data={ templ.JSONString(map[string]any{"url": url, "copied": nil}) }
+		x-init="navigator.clipboard.writeText(url).then(() => copied = true, () => copied = false)"
+		class="w-full"
+	>
+		<p x-show="copied === true" x-cloak role="status" class="text-muted text-xs">Link copied. For safety, it won't be shown again.</p>
+		<div x-show="copied === false" x-cloak class="flex flex-col gap-1">
+			<input
+				type="text"
+				readonly
+				:value="url"
+				@focus="$el.select()"
+				aria-label="Share link"
+				class="border-border bg-surface text-text w-full rounded-xl border-2 px-3 py-2 font-mono text-xs"
+			/>
+			<p class="text-muted text-xs">Couldn't copy automatically. Copy it now, it won't be shown again.</p>
+		</div>
+	</div>
 }
 
 func shareExpiryText(link service.ShareLink, now time.Time) string {
@@ -166,11 +180,4 @@ func shareExpiryText(link service.ShareLink, now time.Time) string {
 	default:
 		return "Expires " + link.ExpiresAt.Format("2 Jan 2006")
 	}
-}
-
-func orDefault(v, fallback string) string {
-	if v == "" {
-		return fallback
-	}
-	return v
 }

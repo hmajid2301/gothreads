@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -108,6 +109,42 @@ func TestUnitFitPages(t *testing.T) {
 			}
 			for s, n := range tt.count {
 				assert.Equal(t, n, strings.Count(html, s), s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitDetailFit(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		items   []service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name:  "lowest main piece",
+			items: []service.Item{{Category: "Tops", Fit: service.ItemFit{Level: service.FitBadly}}, {Category: "Accessories", Fit: service.ItemFit{Level: service.FitDoesntFit}}},
+			want:  []string{"Fit on you", "Fits badly"},
+		},
+		{
+			name:    "only an accessory rated",
+			items:   []service.Item{{Category: "Accessories", Fit: service.ItemFit{Level: service.FitDoesntFit}}},
+			missing: []string{"Fit on you", "Doesn&#39;t fit"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Items: tt.items}, time.Now()).Render(t.Context(), &buf))
+			for _, s := range tt.want {
+				assert.Contains(t, buf.String(), s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, buf.String(), s)
 			}
 		})
 	}

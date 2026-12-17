@@ -231,6 +231,15 @@ func TestUnitItemDetailOutfits(t *testing.T) {
 			want:    []string{"In 2 outfits", "Saturday Market Run", "Office Tuesday"},
 		},
 		{
+			name: "outfit rows show the outfit's fit",
+			outfits: []service.Outfit{{ID: secondOutfitID, Name: "Gig", Items: []service.Item{
+				{Category: "Shoes", Fit: service.ItemFit{Level: service.FitWell}},
+				{Category: "Accessories", Fit: service.ItemFit{Level: service.FitDoesntFit}},
+			}}},
+			want:    []string{"Gig", "Fits well"},
+			missing: []string{"Doesn&#39;t fit"},
+		},
+		{
 			name:    "no outfits only offers the link",
 			outfits: nil,
 			want:    []string{`href="/outfits/new"`, "+ New outfit with this"},

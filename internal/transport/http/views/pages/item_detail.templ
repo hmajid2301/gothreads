@@ -154,6 +154,11 @@ templ itemOutfits(outfits []service.Outfit) {
 						<div class="min-w-0">
 							<p class="text-text truncate text-sm font-bold">{ outfit.Name }</p>
 							<p class="text-muted text-xs">{ outfitWornLine(outfit) }</p>
+							if fit := service.OutfitFit(outfit.Items); fit != service.FitNone {
+								<div class="mt-1">
+									@components.FitBadge(fit)
+								</div>
+							}
 						</div>
 					</a>
 				}

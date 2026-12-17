@@ -52,6 +52,12 @@ templ OutfitDetail(outfit service.Outfit, today time.Time) {
 								<span class="border-border bg-surface text-text rounded-full border-2 px-3 py-1 text-xs font-semibold">{ service.SeasonLabel(season) }</span>
 							}
 						</div>
+						if fit := service.OutfitFit(outfit.Items); fit != service.FitNone {
+							<p class="text-muted mt-2 flex items-center gap-2 text-xs font-semibold">
+								Fit on you
+								@components.FitBadge(fit)
+							</p>
+						}
 					</div>
 					<div class="border-border bg-secondary text-ink flex items-center gap-3 rounded-2xl border-2 p-3">
 						<div

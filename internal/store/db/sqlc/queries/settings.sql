@@ -43,3 +43,10 @@ VALUES ($1, $2)
 ON CONFLICT (user_id) DO UPDATE
 SET units = EXCLUDED.units,
     updated_at = now();
+
+-- name: UpsertUserMinFit :exec
+INSERT INTO user_settings (user_id, min_fit)
+VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE
+SET min_fit = EXCLUDED.min_fit,
+    updated_at = now();

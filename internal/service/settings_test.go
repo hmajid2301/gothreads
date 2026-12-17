@@ -152,3 +152,57 @@ func TestUnitSettingsService_SetBuilderHideAccessories(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitSettingsService_SetMinFit(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		level   service.FitLevel
+		store   bool
+		err     error
+		wantErr error
+	}{
+		{name: "fits well", level: service.FitWell, store: true},
+		{name: "any fit", level: service.FitNone, store: true},
+		{name: "doesn't fit is not a choice", level: service.FitDoesntFit, wantErr: service.ErrInvalidMinFit},
+		{name: "out of range", level: 6, wantErr: service.ErrInvalidMinFit},
+		{name: "store failure", level: service.FitWearable, store: true, err: assert.AnError, wantErr: assert.AnError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			store := mocks.NewMockSettingsStore(t)
+			if tt.store {
+				store.EXPECT().SetMinFit(mock.Anything, userID, tt.level).Return(tt.err)
+			}
+
+			err := service.NewSettingsService(store, mocks.NewMockGeocoder(t)).SetMinFit(t.Context(), userID, tt.level)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestUnitSettingsService_MinFit(t *testing.T) {
+	t.Parallel()
+
+	store := mocks.NewMockSettingsStore(t)
+	store.EXPECT().GetSettings(mock.Anything).Return(service.Settings{MinFit: service.FitWell}, nil).Once()
+	store.EXPECT().GetSettings(mock.Anything).Return(service.Settings{}, assert.AnError).Once()
+	svc := service.NewSettingsService(store, mocks.NewMockGeocoder(t))
+
+	got, err := svc.MinFit(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, service.FitWell, got)
+
+	_, err = svc.MinFit(t.Context())
+	require.ErrorIs(t, err, assert.AnError)
+}

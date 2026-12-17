@@ -129,3 +129,32 @@ func TestIntegrationSettingsStore_BuilderHideAccessories(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, other.BuilderHideAccessories, "only the current user is updated")
 }
+
+func TestIntegrationSettingsStore_MinFit(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	settings := store.NewSettingsStore(db.New(pool))
+	ownerID := createUser(t, pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	otherCtx := authContext(t.Context(), createUser(t, pool))
+
+	got, err := settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, service.FitWearable, got.MinFit, "no row defaults to wearable")
+
+	require.NoError(t, settings.SetMinFit(ownerCtx, ownerID, service.FitWell))
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, service.FitWell, got.MinFit)
+	assert.True(t, got.BuilderHideAccessories, "other settings keep their defaults")
+
+	require.NoError(t, settings.SetMinFit(ownerCtx, ownerID, service.FitNone))
+	got, err = settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, service.FitNone, got.MinFit, "any fit")
+
+	other, err := settings.GetSettings(otherCtx)
+	require.NoError(t, err)
+	assert.Equal(t, service.FitWearable, other.MinFit, "only the current user is updated")
+}

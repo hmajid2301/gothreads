@@ -1,5 +1,7 @@
 package service
 
+import "context"
+
 type FitLevel int
 
 const (
@@ -126,4 +128,8 @@ func ItemBelowMinFit(item Item, minimum FitLevel) bool {
 func OutfitBelowMinFit(items []Item, minimum FitLevel) bool {
 	fit := OutfitFit(items)
 	return minimum != FitNone && fit != FitNone && fit < minimum
+}
+
+type MinFitReader interface {
+	MinFit(ctx context.Context) (FitLevel, error)
 }

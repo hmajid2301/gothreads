@@ -117,7 +117,17 @@ type ItemHandler struct {
 	service  ItemService
 	outfits  OutfitGetter
 	wants    WantGetter
+	fit      ItemFitViewer
 	validate *validator.Validate
+}
+
+type ItemFitViewer interface {
+	ItemFitView(ctx context.Context, itemID uuid.UUID) (service.ItemFitView, error)
+}
+
+func (h *ItemHandler) WithFit(fit ItemFitViewer) *ItemHandler {
+	h.fit = fit
+	return h
 }
 
 func (h *ItemHandler) WithOutfits(outfits OutfitGetter) *ItemHandler {
@@ -248,8 +258,23 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Tab: r.URL.Query().Get("tab")}
+	if in.Tab == "fit" && h.fit != nil {
+		view, err := h.fit.ItemFitView(ctx, itemID)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to load item fit", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
+			return
+		}
+		in.Fit = &view
+	}
+
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.ItemDetail(item, outfits)).ServeHTTP(w, r)
+	if r.Header.Get("HX-Target") == "item-tab" {
+		templ.Handler(pages.ItemTabPanel(in)).ServeHTTP(w, r)
+		return
+	}
+	templ.Handler(pages.ItemDetailPage(in)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) SuggestCare(w http.ResponseWriter, r *http.Request) {

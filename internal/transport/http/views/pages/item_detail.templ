@@ -99,10 +99,16 @@ templ ItemDetailPage(in ItemDetailInput) {
 }
 
 templ itemTabs(item service.Item, active string) {
-	<nav aria-label="Item sections" class="border-border bg-card flex gap-1 rounded-full border-2 p-1 text-sm font-semibold">
+	<nav aria-label="Item sections" x-data={ fmt.Sprintf("{ tab: '%s' }", active) } class="border-border bg-card flex gap-1 rounded-full border-2 p-1 text-sm font-semibold">
 		for _, tab := range itemTabNames {
 			<a
 				href={ templ.SafeURL(itemTabURL(item, tab[0])) }
+				hx-get={ itemTabURL(item, tab[0]) }
+				hx-target="#item-tab"
+				hx-push-url="true"
+				@click={ fmt.Sprintf("tab = '%s'", tab[0]) }
+				:aria-current={ fmt.Sprintf("tab === '%s' ? 'page' : null", tab[0]) }
+				:class={ fmt.Sprintf("tab === '%s' ? 'bg-primary text-ink' : 'text-muted hover:text-text'", tab[0]) }
 				if tab[0] == active {
 					aria-current="page"
 				}

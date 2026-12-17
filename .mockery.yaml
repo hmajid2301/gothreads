@@ -63,6 +63,7 @@ packages:
       FitJobDispatcher:
   gothreads/internal/transport/http/handlers:
     interfaces:
+      FitService:
       ItemService:
       OutfitGetter:
       OutfitService:

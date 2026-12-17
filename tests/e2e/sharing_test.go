@@ -26,16 +26,13 @@ func TestE2ESharing_CreateAndRevokeLink(t *testing.T) {
 	require.NoError(t, expect.Locator(page.GetByText("Share an outfit from its page.")).ToBeVisible())
 	require.NoError(t, expect.Locator(page.Locator("button:has-text('Create link')")).ToHaveCount(0))
 
-	openOutfit(t, page, outfitName)
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Share", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, page.Locator("#share-outfit input[name='label']").Fill("For Sam "+suffix))
-	require.NoError(t, page.Locator("#share-outfit button:has-text('Create outfit link')").Click())
-	row := page.Locator(fmt.Sprintf("#share-links li:has-text('For Sam %s')", suffix))
-	require.NoError(t, expect.Locator(row.Locator("input[aria-label='Share link']")).ToHaveValue(regexp.MustCompile(`/s/[A-Za-z0-9_-]{43}$`)))
+	shareURL := createOutfitShareLink(t, page, outfitName)
+	require.Regexp(t, `/s/[A-Za-z0-9_-]{43}$`, shareURL)
+	require.NoError(t, expect.Locator(page.Locator("#share-outfit")).ToContainText("Link copied"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/sharing", webappURL))
+	row := page.Locator(fmt.Sprintf("#share-links li:has-text('%s')", outfitName))
 	require.NoError(t, expect.Locator(row).ToBeVisible())
-	require.NoError(t, expect.Locator(row).ToContainText("Outfit: "+outfitName))
 	require.NoError(t, expect.Locator(row).ToContainText("Expires"))
 	require.NoError(t, expect.Locator(row.Locator("input[aria-label='Share link']")).ToHaveCount(0))
 
@@ -130,12 +127,14 @@ func openOutfit(t *testing.T, page playwright.Page, name string) {
 func createOutfitShareLink(t *testing.T, page playwright.Page, outfitName string) string {
 	t.Helper()
 
+	require.NoError(t, page.Context().GrantPermissions([]string{"clipboard-read", "clipboard-write"}))
 	openOutfit(t, page, outfitName)
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Share", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, page.Locator("#share-outfit button:has-text('Create outfit link')").Click())
-	input := page.Locator("#share-outfit input[aria-label='Share link']")
-	require.NoError(t, expect.Locator(input).ToHaveCount(1))
-	url, err := input.InputValue()
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "30 days"}).Click())
+	require.NoError(t, page.Locator("#share-outfit button:has-text('Create and copy link')").Click())
+	copied := page.Locator("#share-links li [x-data]").First()
+	require.NoError(t, expect.Locator(copied.GetByText("Link copied")).ToBeVisible())
+	url, err := copied.Evaluate(`el => Alpine.$data(el).url`, nil)
 	require.NoError(t, err)
-	return url
+	return url.(string)
 }

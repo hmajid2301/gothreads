@@ -181,3 +181,14 @@ type BuyCheckJob struct {
 	JobID  uuid.UUID `json:"job_id"`
 	WantID uuid.UUID `json:"want_id"`
 }
+
+type ItemFitJob struct {
+	JobID   uuid.UUID `json:"job_id"`
+	CheckID uuid.UUID `json:"check_id"`
+}
+
+type FitRulesJob struct {
+	JobID    uuid.UUID `json:"job_id"`
+	GuideID  uuid.UUID `json:"guide_id"`
+	Category string    `json:"category"`
+}

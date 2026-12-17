@@ -1,0 +1,185 @@
+package service_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
+)
+
+func TestUnitFitJobs_StartCheck(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	jobID := uuid.Must(uuid.NewV7())
+	item := service.Item{ID: itemID, Category: "Outerwear"}
+
+	tests := []struct {
+		name     string
+		photos   []service.FitPhoto
+		checkErr error
+		wantErr  error
+	}{
+		{name: "no photos", wantErr: service.ErrFitPhotosRequired},
+		{name: "enqueues with a rule snapshot", photos: []service.FitPhoto{{Pose: service.FitPoseFront}}},
+		{name: "check insert failure fails the job", photos: []service.FitPhoto{{Pose: service.FitPoseFront}}, checkErr: assert.AnError, wantErr: assert.AnError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			d := newFitDeps(t)
+			d.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+			d.store.EXPECT().ListFitPhotos(mock.Anything, itemID).Return(tt.photos, nil)
+			if tt.photos != nil {
+				d.store.EXPECT().ListFitRules(mock.Anything, "Outerwear").Return(nil, nil)
+				d.dispatcher.EXPECT().EnqueueItemFit(mock.Anything, mock.MatchedBy(func(in service.EnqueueItemFitInput) bool {
+					return in.Job.UserID == userID && in.Job.Label == "Fit check" && in.CheckID != uuid.Nil
+				})).Return(service.JobSnapshot{ID: jobID}, nil)
+				d.store.EXPECT().CreateFitCheck(mock.Anything, mock.MatchedBy(func(in service.CreateFitCheckParams) bool {
+					return in.ItemID == itemID && in.JobID == jobID && len(in.Rules) == 5
+				})).Return(service.FitCheck{ID: uuid.Must(uuid.NewV7()), Status: "pending"}, tt.checkErr)
+				if tt.checkErr != nil {
+					d.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
+				}
+			}
+
+			check, err := d.svc.StartCheck(t.Context(), userID, itemID)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "pending", check.Status)
+		})
+	}
+}
+
+func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
+	t.Parallel()
+
+	jobID := uuid.Must(uuid.NewV7())
+	checkID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	item := service.Item{ID: itemID, Name: "Rust Bomber Jacket", Category: "Outerwear", Size: service.ItemSize{Main: &service.Size{System: service.SizeLetter, Value: "M"}}}
+	rules := []service.FitRule{{Name: "Room to layer", Rule: "Over a hoodie"}}
+	pending := service.FitCheck{ID: checkID, ItemID: itemID, Status: "pending", Rules: rules}
+	photos := []service.FitPhoto{{Pose: service.FitPoseArmsUp, ImageKey: "k/arms.png"}}
+	x := 0.4
+
+	tests := []struct {
+		name    string
+		check    service.FitCheck
+		checkErr error
+		itemErr  error
+		aiErr   error
+		wantErr bool
+	}{
+		{name: "deleted check fails without retry", checkErr: service.ErrFitCheckNotFound},
+		{name: "already finished is skipped", check: service.FitCheck{ID: checkID, ItemID: itemID, Status: "done"}},
+		{name: "deleted item fails without retry", check: pending, itemErr: service.ErrItemNotFound},
+		{name: "ai failure fails the check", check: pending, aiErr: assert.AnError, wantErr: true},
+		{name: "success finishes the check", check: pending},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			d := newFitDeps(t)
+			d.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
+			d.store.EXPECT().GetFitCheck(mock.Anything, checkID).Return(tt.check, tt.checkErr)
+			switch {
+			case tt.checkErr != nil:
+				d.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
+			case tt.check.Status != "pending":
+				d.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).Return(nil)
+			case tt.itemErr != nil:
+				d.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{}, tt.itemErr)
+				d.store.EXPECT().FinishFitCheck(mock.Anything, service.FinishFitCheckParams{ID: checkID, Status: "failed"}).Return(nil)
+				d.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
+			default:
+				d.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				d.store.EXPECT().ListFitPhotos(mock.Anything, itemID).Return(photos, nil)
+				d.images.EXPECT().GetImage(mock.Anything, "k/arms.png").Return([]byte("png"), "image/png", nil)
+				d.store.EXPECT().ListFitGuides(mock.Anything, "Outerwear", itemID).Return([]service.FitGuide{
+					{Kind: "link", Title: "Bomber fit", Content: "Room for a knit"},
+					{Kind: "photo", Title: "Ref", ImageKey: "k/ref.png"},
+				}, nil)
+				d.analyzer.EXPECT().CheckFit(mock.Anything, ai.CheckFitInput{
+					Category: "Outerwear",
+					ItemName: "Rust Bomber Jacket",
+					Size:     "M",
+					Rules:    []ai.FitRuleInput{{Name: "Room to layer", Rule: "Over a hoodie"}},
+					Guides:   []string{"Bomber fit: Room for a knit"},
+					Photos:   []ai.FitPhotoInput{{Pose: "arms_up", Base64: "cG5n", ContentType: "image/png"}},
+				}).Return(ai.CheckFitResult{Level: 2, Verdict: "Too tight", Tip: "Size up", Findings: []ai.FitFindingResult{
+					{Rule: "Room to layer", Status: "issue", Direction: "tight", Note: "Pulls", Pose: "arms_up", X: &x},
+				}}, tt.aiErr)
+				if tt.aiErr != nil {
+					d.store.EXPECT().FinishFitCheck(mock.Anything, service.FinishFitCheckParams{ID: checkID, Status: "failed"}).Return(nil)
+					d.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
+				} else {
+					d.store.EXPECT().FinishFitCheck(mock.Anything, service.FinishFitCheckParams{
+						ID: checkID, Status: "done", Level: service.FitBadly, Verdict: "Too tight", Tip: "Size up",
+						Findings: []service.FitFinding{{Rule: "Room to layer", Status: "issue", Direction: "tight", Note: "Pulls", Pose: service.FitPoseArmsUp, X: &x}},
+					}).Return(nil)
+					d.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.MatchedBy(func(in service.MarkJobCompletedInput) bool {
+						return in.ID == jobID && in.ResourceType == "item" && in.ResourceID == itemID
+					})).Return(nil)
+				}
+			}
+
+			err := d.svc.ProcessItemFitJob(t.Context(), jobID, checkID)
+			assert.Equal(t, tt.wantErr, err != nil, err)
+		})
+	}
+}
+
+func TestUnitFitJobs_RuleSuggestions(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	jobID := uuid.Must(uuid.NewV7())
+	guideID := uuid.Must(uuid.NewV7())
+	guide := service.FitGuide{ID: guideID, Category: "Outerwear", Kind: "link", Title: "Bomber fit", Content: "Length below the hip"}
+	suggestions := []ai.FitRuleSuggestion{{Name: "Length", Rule: "Below the hip"}}
+
+	d := newFitDeps(t)
+	d.store.EXPECT().GetFitGuide(mock.Anything, guideID).Return(guide, nil)
+	d.dispatcher.EXPECT().EnqueueFitRules(mock.Anything, mock.MatchedBy(func(in service.EnqueueFitRulesInput) bool {
+		return in.Job.UserID == userID && in.GuideID == guideID && in.Category == "Outerwear"
+	})).Return(service.JobSnapshot{ID: jobID}, nil)
+	got, err := d.svc.StartRuleSuggestions(t.Context(), userID, guideID)
+	require.NoError(t, err)
+	assert.Equal(t, jobID, got)
+
+	d.jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
+	d.store.EXPECT().ListFitRules(mock.Anything, "Outerwear").Return(nil, nil)
+	d.analyzer.EXPECT().SuggestFitRules(mock.Anything, mock.MatchedBy(func(in ai.SuggestFitRulesInput) bool {
+		return in.Category == "Outerwear" && in.Text == "Length below the hip" && len(in.Existing) == 5
+	})).Return(suggestions, nil)
+	var stored []byte
+	d.jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.MatchedBy(func(in service.MarkJobCompletedInput) bool {
+		stored = in.Result
+		return in.ID == jobID
+	})).Return(nil)
+	require.NoError(t, d.svc.ProcessFitRulesJob(t.Context(), service.FitRulesJobInput{JobID: jobID, GuideID: guideID, Category: "Outerwear"}))
+
+	d.jobs.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{Status: service.JobStatusCompleted, Result: stored}, nil)
+	status, list, err := d.svc.RuleSuggestions(t.Context(), userID, jobID)
+	require.NoError(t, err)
+	assert.Equal(t, service.JobStatusCompleted, status)
+	assert.Equal(t, suggestions, list)
+	assert.True(t, json.Valid(stored))
+}
+
+const fitCheckFailedMessage = "Couldn't check the fit right now. Try again in a moment."

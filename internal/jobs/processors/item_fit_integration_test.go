@@ -1,0 +1,133 @@
+package processors_test
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/gothreadstest"
+	"gothreads/internal/identity"
+	"gothreads/internal/jobpayloads"
+	jobprocessors "gothreads/internal/jobs/processors"
+	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
+	appstore "gothreads/internal/store"
+	"gothreads/internal/store/db"
+	storequeue "gothreads/internal/store/queue"
+)
+
+func TestIntegrationItemFitJob(t *testing.T) {
+	t.Parallel()
+
+	env := newFitJobEnv(t)
+	item, err := env.items.CreateItem(env.ctx, env.userID, service.CreateItemInput{Name: "Rust Bomber Jacket", Category: "Outerwear"})
+	require.NoError(t, err)
+	_, err = env.fit.UploadFitPhoto(env.ctx, service.UploadFitPhotoInput{UserID: env.userID, ItemID: item.ID, Pose: service.FitPoseFront, ImageData: mustCreateProcessorTestPNG(t)})
+	require.NoError(t, err)
+
+	check, err := env.fit.StartCheck(env.ctx, env.userID, item.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "pending", check.Status)
+	require.Len(t, check.Rules, 5)
+
+	queued := fetchStoredJobByID(t, env, check.JobID)
+	assert.Equal(t, "ai", queued.Queue)
+	assert.Equal(t, int16(1), queued.MaxAttempts)
+	envelope := decodeEnvelope(t, queued.Args)
+	assert.Equal(t, service.ItemFitJobKind, envelope.Kind)
+	assert.Equal(t, check.ID.String(), envelope.Payload["check_id"])
+
+	processor := &jobprocessors.ItemFit{Svc: env.fit}
+	require.NoError(t, processor.Process(env.ctx, mustJSON(t, jobpayloads.ItemFitJob{JobID: check.JobID, CheckID: check.ID})))
+
+	done, err := env.fit.GetCheck(env.ctx, item.ID, check.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "done", done.Status)
+	assert.Equal(t, service.FitBadly, done.Level)
+	assert.Equal(t, []service.FitFinding{{Rule: "Room to layer", Status: "issue", Direction: "tight", Note: "Pulls", Pose: service.FitPoseFront}}, done.Findings)
+	assert.Equal(t, string(db.JobStatusCompleted), fetchProcessorJob(t, env.ctx, env.pool, check.JobID).Status)
+
+	got, err := env.items.GetItem(env.ctx, item.ID)
+	require.NoError(t, err)
+	assert.Equal(t, service.FitNone, got.Fit.Level, "a check alone never changes the item's fit")
+}
+
+func TestIntegrationItemFitJobDeletedItem(t *testing.T) {
+	t.Parallel()
+
+	env := newFitJobEnv(t)
+	item, err := env.items.CreateItem(env.ctx, env.userID, service.CreateItemInput{Name: "Tee", Category: "Tops"})
+	require.NoError(t, err)
+	_, err = env.fit.UploadFitPhoto(env.ctx, service.UploadFitPhotoInput{UserID: env.userID, ItemID: item.ID, Pose: service.FitPoseFront, ImageData: mustCreateProcessorTestPNG(t)})
+	require.NoError(t, err)
+	check, err := env.fit.StartCheck(env.ctx, env.userID, item.ID)
+	require.NoError(t, err)
+	require.NoError(t, env.items.DeleteItem(env.ctx, item.ID))
+
+	processor := &jobprocessors.ItemFit{Svc: env.fit}
+	require.NoError(t, processor.Process(env.ctx, mustJSON(t, jobpayloads.ItemFitJob{JobID: check.JobID, CheckID: check.ID})))
+	assert.Equal(t, string(db.JobStatusFailed), fetchProcessorJob(t, env.ctx, env.pool, check.JobID).Status)
+}
+
+type fitJobEnv struct {
+	pool   *pgxpool.Pool
+	ctx    context.Context
+	userID uuid.UUID
+	items  *service.ItemService
+	fit    *service.FitService
+}
+
+func newFitJobEnv(t *testing.T) fitJobEnv {
+	t.Helper()
+
+	pool := gothreadstest.NewDB(t)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	queries := db.New(pool)
+	uploads := appstore.NewItemUploadStore(queries)
+	items := service.NewItemService(service.NewItemServiceInput{Logger: logger, Queries: queries, Transactions: appstore.NewItemTransactions(pool), Uploads: uploads})
+	qstore, err := storequeue.New(pool)
+	require.NoError(t, err)
+	fit := service.NewFitService(service.FitServiceInput{
+		Logger:     logger,
+		Store:      appstore.NewFitStore(pool),
+		Items:      items,
+		Images:     newIntegrationMemoryPhotoStorage(),
+		Analyzer:   integrationFitAnalyzer{},
+		Jobs:       uploads,
+		Dispatcher: jobprocessors.NewJobEnqueuer(pool, qstore),
+	})
+	userID := createProcessorUser(t, pool)
+	return fitJobEnv{
+		pool:   pool,
+		ctx:    identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true}),
+		userID: userID,
+		items:  items,
+		fit:    fit,
+	}
+}
+
+func fetchStoredJobByID(t *testing.T, env fitJobEnv, jobID uuid.UUID) storedJob {
+	t.Helper()
+
+	var riverID int64
+	require.NoError(t, env.pool.QueryRow(env.ctx, `SELECT river_job_id FROM jobs WHERE id = $1`, jobID).Scan(&riverID))
+	return fetchStoredJob(t, env.ctx, env.pool, riverID)
+}
+
+type integrationFitAnalyzer struct{}
+
+func (integrationFitAnalyzer) CheckFit(_ context.Context, in ai.CheckFitInput) (ai.CheckFitResult, error) {
+	return ai.CheckFitResult{Level: 2, Verdict: "Too tight", Tip: "Size up", Findings: []ai.FitFindingResult{
+		{Rule: "Room to layer", Status: "issue", Direction: "tight", Note: "Pulls", Pose: in.Photos[0].Pose},
+	}}, nil
+}
+
+func (integrationFitAnalyzer) SuggestFitRules(context.Context, ai.SuggestFitRulesInput) ([]ai.FitRuleSuggestion, error) {
+	return nil, nil
+}

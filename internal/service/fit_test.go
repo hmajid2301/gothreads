@@ -326,7 +326,10 @@ type fitDeps struct {
 	store   *mocks.MockFitStore
 	items   *mocks.MockFitItemGetter
 	images  *mocks.MockImageStorage
-	scraper *mocks.MockFitPageScraper
+	scraper    *mocks.MockFitPageScraper
+	analyzer   *mocks.MockFitAnalyzer
+	jobs       *mocks.MockFitJobs
+	dispatcher *mocks.MockFitJobDispatcher
 }
 
 func newFitDeps(t *testing.T) fitDeps {
@@ -336,8 +339,14 @@ func newFitDeps(t *testing.T) fitDeps {
 		store:   mocks.NewMockFitStore(t),
 		items:   mocks.NewMockFitItemGetter(t),
 		images:  mocks.NewMockImageStorage(t),
-		scraper: mocks.NewMockFitPageScraper(t),
+		scraper:    mocks.NewMockFitPageScraper(t),
+		analyzer:   mocks.NewMockFitAnalyzer(t),
+		jobs:       mocks.NewMockFitJobs(t),
+		dispatcher: mocks.NewMockFitJobDispatcher(t),
 	}
-	d.svc = service.NewFitService(service.FitServiceInput{Store: d.store, Items: d.items, Images: d.images, Scraper: d.scraper})
+	d.svc = service.NewFitService(service.FitServiceInput{
+		Store: d.store, Items: d.items, Images: d.images, Scraper: d.scraper,
+		Analyzer: d.analyzer, Jobs: d.jobs, Dispatcher: d.dispatcher,
+	})
 	return d
 }

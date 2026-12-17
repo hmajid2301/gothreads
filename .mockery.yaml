@@ -58,6 +58,9 @@ packages:
       FitStore:
       FitItemGetter:
       FitPageScraper:
+      FitAnalyzer:
+      FitJobs:
+      FitJobDispatcher:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:

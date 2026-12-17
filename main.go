@@ -184,6 +184,18 @@ func mainLogic() error {
 		Dispatcher: itemJobEnqueuer,
 	})
 	handler.Register(service.WantFitJobKind, &jobprocessors.WantFit{Svc: wantFitService})
+	fitService := service.NewFitService(service.FitServiceInput{
+		Logger:     logger,
+		Store:      store.NewFitStore(pool),
+		Items:      itemService,
+		Images:     s3Client,
+		Scraper:    productPageClient,
+		Analyzer:   aiClient,
+		Jobs:       itemUploadStore,
+		Dispatcher: itemJobEnqueuer,
+	})
+	handler.Register(service.ItemFitJobKind, &jobprocessors.ItemFit{Svc: fitService})
+	handler.Register(service.FitRulesJobKind, &jobprocessors.FitRules{Svc: fitService})
 	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
 	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
 

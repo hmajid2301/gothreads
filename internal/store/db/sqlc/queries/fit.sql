@@ -75,8 +75,8 @@ DELETE FROM fit_guides WHERE id = sqlc.arg(id)::uuid
 RETURNING id, category, item_id, kind, url, image_key, title, content, created_at;
 
 -- name: CreateFitCheck :one
-INSERT INTO item_fit_checks (user_id, item_id, job_id, rules)
-SELECT app_current_user_id(), i.id, sqlc.narg(job_id)::uuid, sqlc.arg(rules)::jsonb
+INSERT INTO item_fit_checks (id, user_id, item_id, job_id, rules)
+SELECT COALESCE(sqlc.narg(id)::uuid, gen_random_uuid()), app_current_user_id(), i.id, sqlc.narg(job_id)::uuid, sqlc.arg(rules)::jsonb
 FROM items i WHERE i.id = sqlc.arg(item_id)::uuid
 RETURNING id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at;
 

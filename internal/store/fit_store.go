@@ -191,7 +191,7 @@ func (s *FitStore) CreateFitCheck(ctx context.Context, in service.CreateFitCheck
 	if err != nil {
 		return service.FitCheck{}, fmt.Errorf("failed to marshal fit rules: %w", err)
 	}
-	r, err := s.queries.CreateFitCheck(ctx, db.CreateFitCheckParams{ItemID: in.ItemID, JobID: fitNullUUID(in.JobID), Rules: data})
+	r, err := s.queries.CreateFitCheck(ctx, db.CreateFitCheckParams{ID: fitNullUUID(in.ID), ItemID: in.ItemID, JobID: fitNullUUID(in.JobID), Rules: data})
 	if err != nil {
 		return service.FitCheck{}, fitNotFound(err, service.ErrItemNotFound, "failed to create fit check")
 	}

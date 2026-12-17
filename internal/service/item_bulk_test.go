@@ -1,0 +1,101 @@
+package service_test
+
+import (
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/service/mocks"
+)
+
+func TestUnitItemServiceBulkUpdate(t *testing.T) {
+	t.Parallel()
+
+	a, b := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	tooMany := make([]uuid.UUID, service.MaxBulkItems+1)
+	for i := range tooMany {
+		tooMany[i] = uuid.Must(uuid.NewV7())
+	}
+
+	tests := []struct {
+		name      string
+		in        service.BulkItemsInput
+		wantStore *service.BulkItemsInput
+		storeErr  error
+		wantErr   error
+		anyErr    bool
+	}{
+		{
+			name:      "dedupes ids and drops nil",
+			in:        service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a, uuid.Nil, a, b}},
+			wantStore: &service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a, b}},
+		},
+		{
+			name:      "normalises seasons",
+			in:        service.BulkItemsInput{Action: service.BulkAddSeasons, IDs: []uuid.UUID{a}, Seasons: []string{"winter", "bogus", "spring"}},
+			wantStore: &service.BulkItemsInput{Action: service.BulkAddSeasons, IDs: []uuid.UUID{a}, Seasons: []string{"spring", "winter"}},
+		},
+		{
+			name:      "known category",
+			in:        service.BulkItemsInput{Action: service.BulkSetCategory, IDs: []uuid.UUID{a}, Category: "Shoes"},
+			wantStore: &service.BulkItemsInput{Action: service.BulkSetCategory, IDs: []uuid.UUID{a}, Category: "Shoes"},
+		},
+		{name: "no ids", in: service.BulkItemsInput{Action: service.BulkDelete}, wantErr: service.ErrInvalidBulkEdit},
+		{name: "only nil ids", in: service.BulkItemsInput{Action: service.BulkDelete, IDs: []uuid.UUID{uuid.Nil}}, wantErr: service.ErrInvalidBulkEdit},
+		{name: "too many ids", in: service.BulkItemsInput{Action: service.BulkDelete, IDs: tooMany}, wantErr: service.ErrInvalidBulkEdit},
+		{name: "unknown action", in: service.BulkItemsInput{Action: "paint", IDs: []uuid.UUID{a}}, wantErr: service.ErrInvalidBulkEdit},
+		{name: "seasons action without seasons", in: service.BulkItemsInput{Action: service.BulkRemoveSeasons, IDs: []uuid.UUID{a}, Seasons: []string{"bogus"}}, wantErr: service.ErrInvalidBulkEdit},
+		{name: "unknown category", in: service.BulkItemsInput{Action: service.BulkSetCategory, IDs: []uuid.UUID{a}, Category: "Hats"}, wantErr: service.ErrInvalidBulkEdit},
+		{
+			name:      "store failure",
+			in:        service.BulkItemsInput{Action: service.BulkWashed, IDs: []uuid.UUID{a}},
+			wantStore: &service.BulkItemsInput{Action: service.BulkWashed, IDs: []uuid.UUID{a}},
+			storeErr:  assert.AnError,
+			anyErr:    true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockItemBulkStore(t)
+			if tt.wantStore != nil {
+				store.EXPECT().BulkUpdateItems(mock.Anything, *tt.wantStore).Return(len(tt.wantStore.IDs), tt.storeErr)
+			}
+			svc := service.NewItemService(service.NewItemServiceInput{}).WithBulk(store)
+
+			n, err := svc.BulkUpdate(t.Context(), tt.in)
+			switch {
+			case tt.wantErr != nil:
+				require.ErrorIs(t, err, tt.wantErr)
+			case tt.anyErr:
+				require.ErrorIs(t, err, tt.storeErr)
+			default:
+				require.NoError(t, err)
+				assert.Equal(t, len(tt.wantStore.IDs), n)
+			}
+		})
+	}
+}
+
+func TestUnitBulkActionDone(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		action service.BulkAction
+		n      int
+		want   string
+	}{
+		{service.BulkArchive, 12, "Archived 12 items"},
+		{service.BulkDelete, 1, "Deleted 1 item"},
+		{service.BulkUnarchive, 2, "Restored 2 items"},
+		{service.BulkSetCategory, 3, "Moved 3 items"},
+	} {
+		assert.Equal(t, tt.want, tt.action.Done(tt.n))
+	}
+}

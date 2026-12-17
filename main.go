@@ -117,7 +117,7 @@ func mainLogic() error {
 			Care:     aiClient,
 		},
 		Jobs: itemJobEnqueuer,
-	}).WithOutfits(store.NewOutfitItemAppender(queries))
+	}).WithOutfits(store.NewOutfitItemAppender(queries)).WithBulk(store.NewItemBulkStore(queries))
 	productPageClient := productpage.NewClient(productpage.NewClientInput{
 		Timeout:      conf.ProductPage.Timeout,
 		AllowPrivate: conf.ProductPage.AllowPrivate,

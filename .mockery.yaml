@@ -46,6 +46,7 @@ packages:
       SizeChartFinder:
       PageScraper:
       TripStore:
+      ItemBulkStore:
       SizesStore:
       ProductExtractor:
       WishlistStore:

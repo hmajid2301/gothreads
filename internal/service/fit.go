@@ -110,6 +110,7 @@ type UpsertFitPhotoParams struct {
 }
 
 type CreateFitCheckParams struct {
+	ID     uuid.UUID
 	ItemID uuid.UUID
 	JobID  uuid.UUID
 	Rules  []FitRule
@@ -158,19 +159,25 @@ type FitPageScraper interface {
 }
 
 type FitServiceInput struct {
-	Logger  *slog.Logger
-	Store   FitStore
-	Items   FitItemGetter
-	Images  ImageStorage
-	Scraper FitPageScraper
+	Logger     *slog.Logger
+	Store      FitStore
+	Items      FitItemGetter
+	Images     ImageStorage
+	Scraper    FitPageScraper
+	Analyzer   FitAnalyzer
+	Jobs       FitJobs
+	Dispatcher FitJobDispatcher
 }
 
 type FitService struct {
-	logger  *slog.Logger
-	store   FitStore
-	items   FitItemGetter
-	images  ImageStorage
-	scraper FitPageScraper
+	logger     *slog.Logger
+	store      FitStore
+	items      FitItemGetter
+	images     ImageStorage
+	scraper    FitPageScraper
+	analyzer   FitAnalyzer
+	jobs       FitJobs
+	dispatcher FitJobDispatcher
 }
 
 func NewFitService(in FitServiceInput) *FitService {
@@ -178,7 +185,10 @@ func NewFitService(in FitServiceInput) *FitService {
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
-	return &FitService{logger: logger, store: in.Store, items: in.Items, images: in.Images, scraper: in.Scraper}
+	return &FitService{
+		logger: logger, store: in.Store, items: in.Items, images: in.Images, scraper: in.Scraper,
+		analyzer: in.Analyzer, jobs: in.Jobs, dispatcher: in.Dispatcher,
+	}
 }
 
 type ItemFitView struct {

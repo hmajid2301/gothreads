@@ -42,7 +42,7 @@ func (l FitLevel) Badge() string {
 	case FitWell, FitPerfect:
 		return "bg-secondary"
 	}
-	return "bg-soft"
+	return "bg-surface"
 }
 
 type FitPose string

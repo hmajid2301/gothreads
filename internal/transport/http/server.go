@@ -26,6 +26,7 @@ import (
 
 type Handlers struct {
 	Item                *handlers.ItemHandler
+	Fit                 *handlers.FitHandler
 	ItemBulk            *handlers.ItemBulkHandler
 	Wardrobe            *handlers.WardrobeHandler
 	Wishlist            *handlers.WishlistHandler
@@ -214,6 +215,25 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/{id}/wear", s.handlers.Wear.LogWear)
 	authed.HandleFunc("POST /items/{id}/wash", s.handlers.Wear.MarkWashed)
 	authed.HandleFunc("GET /items/{id}/wears", s.handlers.Wear.ListItemWear)
+	authed.HandleFunc("PUT /items/{id}/fit", s.handlers.Fit.SetLevel)
+	authed.HandleFunc("POST /items/{id}/fit/checks", s.handlers.Fit.StartCheck)
+	authed.HandleFunc("GET /items/{id}/fit/checks/{checkID}", s.handlers.Fit.ShowCheck)
+	authed.HandleFunc("POST /items/{id}/fit/checks/{checkID}/save", s.handlers.Fit.SaveCheck)
+	authed.HandleFunc("POST /items/{id}/fit/checks/{checkID}/discard", s.handlers.Fit.DiscardCheck)
+	authed.HandleFunc("GET /items/{id}/fit/photos", s.handlers.Fit.ShowPhotos)
+	authed.HandleFunc("POST /items/{id}/fit/photos/{pose}", s.handlers.Fit.UploadPhoto)
+	authed.HandleFunc("DELETE /items/{id}/fit/photos/{pose}", s.handlers.Fit.DeletePhoto)
+	authed.HandleFunc("GET /fit/rules/{category}", s.handlers.Fit.ShowRules)
+	authed.HandleFunc("POST /fit/rules/{category}", s.handlers.Fit.AddRule)
+	authed.HandleFunc("POST /fit/rules/{category}/accept", s.handlers.Fit.AcceptRule)
+	authed.HandleFunc("PUT /fit/rules/{category}/{ruleID}", s.handlers.Fit.UpdateRule)
+	authed.HandleFunc("POST /fit/rules/{category}/{ruleID}/move", s.handlers.Fit.MoveRule)
+	authed.HandleFunc("DELETE /fit/rules/{category}/{ruleID}", s.handlers.Fit.DeleteRule)
+	authed.HandleFunc("POST /fit/guides", s.handlers.Fit.AddLinkGuide)
+	authed.HandleFunc("POST /fit/guides/photo", s.handlers.Fit.AddPhotoGuide)
+	authed.HandleFunc("DELETE /fit/guides/{guideID}", s.handlers.Fit.DeleteGuide)
+	authed.HandleFunc("POST /fit/guides/{guideID}/suggest", s.handlers.Fit.SuggestRules)
+	authed.HandleFunc("GET /fit/guides/{guideID}/suggestions/{jobID}", s.handlers.Fit.RuleSuggestions)
 	authed.HandleFunc("DELETE /items/{id}/wears/{wearID}", s.handlers.Wear.DeleteWear)
 
 	authed.HandleFunc("GET /calendar", s.handlers.Calendar.ShowCalendar)

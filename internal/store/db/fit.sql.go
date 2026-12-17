@@ -13,13 +13,14 @@ import (
 )
 
 const createFitCheck = `-- name: CreateFitCheck :one
-INSERT INTO item_fit_checks (user_id, item_id, job_id, rules)
-SELECT app_current_user_id(), i.id, $1::uuid, $2::jsonb
-FROM items i WHERE i.id = $3::uuid
+INSERT INTO item_fit_checks (id, user_id, item_id, job_id, rules)
+SELECT COALESCE($1::uuid, gen_random_uuid()), app_current_user_id(), i.id, $2::uuid, $3::jsonb
+FROM items i WHERE i.id = $4::uuid
 RETURNING id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at
 `
 
 type CreateFitCheckParams struct {
+	ID     uuid.NullUUID `json:"id"`
 	JobID  uuid.NullUUID `json:"job_id"`
 	Rules  []byte        `json:"rules"`
 	ItemID uuid.UUID     `json:"item_id"`
@@ -40,7 +41,12 @@ type CreateFitCheckRow struct {
 }
 
 func (q *Queries) CreateFitCheck(ctx context.Context, arg CreateFitCheckParams) (CreateFitCheckRow, error) {
-	row := q.db.QueryRow(ctx, createFitCheck, arg.JobID, arg.Rules, arg.ItemID)
+	row := q.db.QueryRow(ctx, createFitCheck,
+		arg.ID,
+		arg.JobID,
+		arg.Rules,
+		arg.ItemID,
+	)
 	var i CreateFitCheckRow
 	err := row.Scan(
 		&i.ID,

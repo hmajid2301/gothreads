@@ -184,6 +184,18 @@ func mainLogic() error {
 		Dispatcher: itemJobEnqueuer,
 	})
 	handler.Register(service.WantFitJobKind, &jobprocessors.WantFit{Svc: wantFitService})
+	fitService := service.NewFitService(service.FitServiceInput{
+		Logger:     logger,
+		Store:      store.NewFitStore(pool),
+		Items:      itemService,
+		Images:     s3Client,
+		Scraper:    productPageClient,
+		Analyzer:   aiClient,
+		Jobs:       itemUploadStore,
+		Dispatcher: itemJobEnqueuer,
+	})
+	handler.Register(service.ItemFitJobKind, &jobprocessors.ItemFit{Svc: fitService})
+	handler.Register(service.FitRulesJobKind, &jobprocessors.FitRules{Svc: fitService})
 	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
 	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
 
@@ -227,7 +239,8 @@ func mainLogic() error {
 
 	httpHandlers := httptransport.Handlers{
 		Auth: authHandler,
-		Item: handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWants(wishlistStore),
+		Item: handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWants(wishlistStore).WithFit(fitService),
+		Fit:  handlers.NewFitHandler(handlers.NewFitHandlerInput{Logger: logger, Service: fitService, Items: itemService, Validate: httptransport.NewRequestValidator()}),
 		ItemBulk: handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
 			Logger: logger, Service: itemService, Validate: httptransport.NewRequestValidator(),
 		}),

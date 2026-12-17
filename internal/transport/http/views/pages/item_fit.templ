@@ -181,7 +181,7 @@ templ fitCheckResult(in FitCheckPageInput) {
 				<p class="border-border bg-surface text-text rounded-2xl border-2 p-3 text-sm"><b>Tip:</b> { check.Tip }</p>
 			}
 			<div class="flex flex-wrap gap-2">
-				<button type="submit" class="rounded-btn border-border bg-primary text-ink shadow-btn flex-1 cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Save fit</button>
+				<button type="submit" class="rounded-btn border-border bg-primary text-ink shadow-btn flex-1 cursor-pointer border-3 px-4 py-2 text-sm font-semibold whitespace-nowrap">Save fit</button>
 				<button type="button" hx-post={ fmt.Sprintf("/items/%s/fit/checks/%s/discard", item.ID, check.ID) } hx-swap="none" class="rounded-btn border-border bg-card text-text cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Keep current</button>
 				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/fit/photos", item.ID)) } class="rounded-btn border-border bg-card text-text border-3 px-4 py-2 text-sm font-semibold">Add more photos</a>
 			</div>

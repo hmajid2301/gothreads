@@ -108,7 +108,7 @@ templ FitCheckPanel(in FitCheckPageInput) {
 		switch check.Status {
 			case "pending":
 				<div
-					class="border-border bg-card shadow-card flex flex-col items-center gap-4 rounded-card border-3 p-6 text-center"
+					class="border-border bg-card shadow-card rounded-card flex flex-col items-center gap-4 border-3 p-6 text-center"
 					hx-get={ fmt.Sprintf("/items/%s/fit/checks/%s", item.ID, check.ID) }
 					hx-trigger="every 2s"
 					hx-select="#fit-check"
@@ -124,7 +124,7 @@ templ FitCheckPanel(in FitCheckPageInput) {
 					<p class="text-muted text-sm">{ fmt.Sprintf("Comparing %d photos against %d %s fit rules. You can leave this page.", len(in.Photos), len(check.Rules), item.Category) }</p>
 				</div>
 			case "failed":
-				<div class="border-border bg-card shadow-card flex flex-col items-center gap-4 rounded-card border-3 p-6 text-center">
+				<div class="border-border bg-card shadow-card rounded-card flex flex-col items-center gap-4 border-3 p-6 text-center">
 					<p class="text-text text-lg font-bold">Couldn't check the fit</p>
 					<p class="text-muted text-sm">Something went wrong. Your fit wasn't changed.</p>
 					<button type="button" hx-post={ fmt.Sprintf("/items/%s/fit/checks", item.ID) } hx-swap="none" class="rounded-btn border-border bg-primary text-ink shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Try again</button>
@@ -138,7 +138,7 @@ templ FitCheckPanel(in FitCheckPageInput) {
 templ fitCheckResult(in FitCheckPageInput) {
 	{{ item := in.Item }}
 	{{ check := in.Check }}
-	<div class="border-border bg-card shadow-card grid gap-5 rounded-card border-3 p-4 md:grid-cols-2" x-data={ fmt.Sprintf("{ pose: '%s' }", firstPose(in.Photos)) }>
+	<div class="border-border bg-card shadow-card rounded-card grid gap-5 border-3 p-4 md:grid-cols-2" x-data={ fmt.Sprintf("{ pose: '%s' }", firstPose(in.Photos)) }>
 		<div class="flex flex-col gap-2">
 			for _, p := range in.Photos {
 				<div class="relative" x-show={ fmt.Sprintf("pose === '%s'", p.Pose) } x-cloak?={ p.Pose != service.FitPose(firstPose(in.Photos)) }>

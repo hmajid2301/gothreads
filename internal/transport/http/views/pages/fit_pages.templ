@@ -29,7 +29,7 @@ templ FitPhotosPanel(in FitPhotosPageInput) {
 			<a href={ templ.SafeURL(itemTabURL(item, "fit")) } aria-label="Back to item" class="border-border bg-card text-text flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">←</a>
 			<span class="text-muted truncate text-sm">{ fmt.Sprintf("%s / Fit photos", item.Name) }</span>
 		</div>
-		<section class="border-border bg-card shadow-card flex flex-col gap-4 rounded-card border-3 p-4">
+		<section class="border-border bg-card shadow-card rounded-card flex flex-col gap-4 border-3 p-4">
 			<div class="flex items-baseline justify-between gap-2">
 				<h1 class="text-text text-xl font-bold">Fit photos</h1>
 				<span class="text-text text-sm font-semibold">{ fmt.Sprintf("%d of %d poses", len(in.Photos), len(service.FitPoses)) }</span>
@@ -110,7 +110,7 @@ templ FitRulesPanel(in FitRulesPageInput) {
 				<span class="text-muted truncate text-sm">Fit rules</span>
 			}
 		</div>
-		<section class="border-border bg-card shadow-card flex flex-col gap-4 rounded-card border-3 p-4">
+		<section class="border-border bg-card shadow-card rounded-card flex flex-col gap-4 border-3 p-4">
 			<div>
 				<h1 class="text-text text-xl font-bold">{ fmt.Sprintf("What the check looks for · %s", in.Category) }</h1>
 				<p class="text-muted text-sm">The fit check judges every photo against these rules. Edit them, or add a guide and let AI suggest more.</p>

@@ -420,7 +420,7 @@ func FitCheckPanel(in FitCheckPageInput) templ.Component {
 		}
 		switch check.Status {
 		case "pending":
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<div class=\"border-border bg-card shadow-card flex flex-col items-center gap-4 rounded-card border-3 p-6 text-center\" hx-get=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<div class=\"border-border bg-card shadow-card rounded-card flex flex-col items-center gap-4 border-3 p-6 text-center\" hx-get=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -487,7 +487,7 @@ func FitCheckPanel(in FitCheckPageInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		case "failed":
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<div class=\"border-border bg-card shadow-card flex flex-col items-center gap-4 rounded-card border-3 p-6 text-center\"><p class=\"text-text text-lg font-bold\">Couldn't check the fit</p><p class=\"text-muted text-sm\">Something went wrong. Your fit wasn't changed.</p><button type=\"button\" hx-post=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<div class=\"border-border bg-card shadow-card rounded-card flex flex-col items-center gap-4 border-3 p-6 text-center\"><p class=\"text-text text-lg font-bold\">Couldn't check the fit</p><p class=\"text-muted text-sm\">Something went wrong. Your fit wasn't changed.</p><button type=\"button\" hx-post=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -537,7 +537,7 @@ func fitCheckResult(in FitCheckPageInput) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		item := in.Item
 		check := in.Check
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<div class=\"border-border bg-card shadow-card grid gap-5 rounded-card border-3 p-4 md:grid-cols-2\" x-data=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<div class=\"border-border bg-card shadow-card rounded-card grid gap-5 border-3 p-4 md:grid-cols-2\" x-data=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

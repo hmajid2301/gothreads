@@ -45,6 +45,7 @@ packages:
       BuyCheckWishlist:
       SizeChartFinder:
       PageScraper:
+      TripStore:
       SizesStore:
       ProductExtractor:
       WishlistStore:

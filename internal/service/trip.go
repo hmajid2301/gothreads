@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -167,10 +168,29 @@ type TripService struct {
 	jobs            jobLifecycleStore
 	draftDispatcher TripDraftDispatcher
 	suggester       TripSuggester
+	logger          *slog.Logger
+	geocoder        Geocoder
 }
 
 func NewTripService(store TripStore) *TripService {
 	return &TripService{store: store}
+}
+
+func (s *TripService) WithGeocoder(logger *slog.Logger, geocoder Geocoder) *TripService {
+	s.logger, s.geocoder = logger, geocoder
+	return s
+}
+
+func (s *TripService) locate(ctx context.Context, destination string) *Location {
+	if s.geocoder == nil {
+		return nil
+	}
+	loc, err := s.geocoder.Geocode(ctx, destination)
+	if err != nil {
+		s.logger.WarnContext(ctx, "failed to geocode trip destination", slog.String("destination", destination), slog.Any("error", err))
+		return nil
+	}
+	return &Location{Name: destination, Latitude: loc.Latitude, Longitude: loc.Longitude}
 }
 
 func (s *TripService) Create(ctx context.Context, owner uuid.UUID, settings TripSettings) (Trip, error) {
@@ -178,6 +198,7 @@ func (s *TripService) Create(ctx context.Context, owner uuid.UUID, settings Trip
 	if err != nil {
 		return Trip{}, err
 	}
+	settings.Location = s.locate(ctx, settings.Destination)
 	return s.store.CreateTrip(ctx, owner, settings)
 }
 
@@ -194,6 +215,7 @@ func (s *TripService) UpdateSettings(ctx context.Context, owner, tripID uuid.UUI
 	if err != nil {
 		return Trip{}, err
 	}
+	settings.Location = s.locate(ctx, settings.Destination)
 	return s.store.UpdateTripSettings(ctx, UpdateTripSettingsInput{
 		Owner: owner, TripID: tripID, ExpectedVersion: expectedVersion, Settings: settings, AllowDrop: allowDrop,
 	})

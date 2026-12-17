@@ -505,13 +505,22 @@ type Want struct {
 }
 
 type WantLink struct {
-	ID         uuid.UUID          `json:"id"`
-	WantID     uuid.UUID          `json:"want_id"`
-	Url        string             `json:"url"`
-	PriceMinor *int64             `json:"price_minor"`
-	Currency   *string            `json:"currency"`
-	CheckedAt  pgtype.Timestamptz `json:"checked_at"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	ID              uuid.UUID          `json:"id"`
+	WantID          uuid.UUID          `json:"want_id"`
+	Url             string             `json:"url"`
+	PriceMinor      *int64             `json:"price_minor"`
+	Currency        *string            `json:"currency"`
+	CheckedAt       pgtype.Timestamptz `json:"checked_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	Position        *int64             `json:"position"`
+	PreviewTitle    *string            `json:"preview_title"`
+	HasPreviewImage bool               `json:"has_preview_image"`
+}
+
+type WantLinkImage struct {
+	LinkID      uuid.UUID `json:"link_id"`
+	Data        []byte    `json:"data"`
+	ContentType string    `json:"content_type"`
 }
 
 type WearHistory struct {

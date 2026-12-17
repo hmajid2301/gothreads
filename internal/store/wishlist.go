@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/gofrs/uuid/v5"
@@ -48,7 +49,7 @@ func (s *WishlistStore) ListWants(ctx context.Context) ([]service.Want, error) {
 }
 
 func (s *WishlistStore) CreateWant(ctx context.Context, input service.CreateWantInput) (service.Want, error) {
-	if input.Kind == service.WantProduct && input.URL == "" {
+	if input.Kind == service.WantProduct && (input.URL == "" || len(input.CandidateURLs) > 0) {
 		return service.Want{}, service.ErrInvalidWant
 	}
 	var want service.Want
@@ -63,12 +64,21 @@ func (s *WishlistStore) CreateWant(ctx context.Context, input service.CreateWant
 			return err
 		}
 		want = toWant(row)
+		urls := input.CandidateURLs
 		if input.URL != "" {
-			link, err := q.CreateWantLink(ctx, db.CreateWantLinkParams{WantID: row.ID, Kind: row.Kind, Url: input.URL})
+			urls = append([]string{input.URL}, urls...)
+		}
+		seen := make(map[string]bool, len(urls))
+		for _, rawURL := range urls {
+			if seen[rawURL] {
+				continue
+			}
+			link, err := q.CreateWantLink(ctx, db.CreateWantLinkParams{WantID: row.ID, Kind: row.Kind, Url: rawURL})
 			if err != nil {
 				return err
 			}
-			want.Links = []service.WantLink{toWantLink(link)}
+			want.Links = append(want.Links, toWantLink(link))
+			seen[rawURL] = true
 		}
 		return nil
 	})
@@ -95,6 +105,16 @@ func (s *WishlistStore) UpdateWant(ctx context.Context, input service.UpdateWant
 		if input.URL == "" {
 			return service.ErrInvalidWant
 		}
+		oldLink, err := q.LockProductWantLinkForReplacement(ctx, db.LockProductWantLinkForReplacementParams{WantID: input.ID, Url: input.URL})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := q.DeleteWantLinkImage(ctx, oldLink); err != nil {
+			return err
+		}
 		_, err = q.ReplaceProductWantLink(ctx, db.ReplaceProductWantLinkParams{WantID: input.ID, Url: input.URL})
 		return err
 	})
@@ -116,11 +136,42 @@ func (s *WishlistStore) DeleteWant(ctx context.Context, id uuid.UUID) error {
 }
 
 func (s *WishlistStore) AddWantLink(ctx context.Context, input service.AddWantLinkInput) error {
-	_, err := s.queries.CreateWantLink(ctx, db.CreateWantLinkParams{WantID: input.WantID, Kind: string(service.WantStyle), Url: input.URL})
+	_, err := s.AddWantLinks(ctx, service.AddWantLinksInput{WantID: input.WantID, URLs: []string{input.URL}})
+	return err
+}
+
+func (s *WishlistStore) AddWantLinks(ctx context.Context, input service.AddWantLinksInput) ([]service.WantLink, error) {
+	var added []service.WantLink
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		if _, err := q.LockStyleWant(ctx, input.WantID); err != nil {
+			return mapNotFound(err)
+		}
+		existing, err := q.ListLinksForWant(ctx, input.WantID)
+		if err != nil {
+			return err
+		}
+		seen := make(map[string]bool, len(existing)+len(input.URLs))
+		for _, link := range existing {
+			seen[link.Url] = true
+		}
+		for _, rawURL := range input.URLs {
+			if seen[rawURL] {
+				continue
+			}
+			link, err := q.CreateWantLink(ctx, db.CreateWantLinkParams{WantID: input.WantID, Kind: string(service.WantStyle), Url: rawURL})
+			if err != nil {
+				return mapNotFound(err)
+			}
+			added = append(added, toWantLink(link))
+			seen[rawURL] = true
+		}
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("failed to add want link: %w", mapNotFound(err))
+		return nil, fmt.Errorf("failed to add want links: %w", err)
 	}
-	return nil
+	return added, nil
 }
 
 func (s *WishlistStore) RemoveWantLink(ctx context.Context, key service.WantLinkKey) error {
@@ -140,6 +191,44 @@ func (s *WishlistStore) GetWantLink(ctx context.Context, key service.WantLinkKey
 		return service.WantLink{}, fmt.Errorf("failed to get want link: %w", mapNotFound(err))
 	}
 	return toWantLink(row), nil
+}
+
+func (s *WishlistStore) GetWantLinkImage(ctx context.Context, key service.WantLinkKey) (service.WantLinkImage, error) {
+	row, err := s.queries.GetWantLinkImage(ctx, db.GetWantLinkImageParams{WantID: key.WantID, LinkID: key.LinkID})
+	if err != nil {
+		return service.WantLinkImage{}, fmt.Errorf("failed to get want link image: %w", mapNotFound(err))
+	}
+	return service.WantLinkImage{Data: row.Data, ContentType: row.ContentType}, nil
+}
+
+func (s *WishlistStore) SetWantLinkPreview(ctx context.Context, input service.SetWantLinkPreviewInput) error {
+	params := db.SetWantLinkPreviewParams{
+		WantID: input.Key.WantID, LinkID: input.Key.LinkID, Url: input.URL,
+		Title: nullableText(input.Title), HasImage: input.Image != nil,
+	}
+	if input.Price != nil {
+		params.PriceMinor, params.Currency = &input.Price.Minor, &input.Price.Currency
+	}
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		count, err := q.SetWantLinkPreview(ctx, params)
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return service.ErrNotFound
+		}
+		if input.Image == nil {
+			return nil
+		}
+		return q.UpsertWantLinkImage(ctx, db.UpsertWantLinkImageParams{
+			LinkID: input.Key.LinkID, Data: input.Image.Data, ContentType: input.Image.ContentType,
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("failed to set want link preview: %w", err)
+	}
+	return nil
 }
 
 func (s *WishlistStore) SetWantLinkPrice(ctx context.Context, input service.SetWantLinkPriceInput) error {
@@ -236,7 +325,10 @@ func sizeValueText(size *service.Size) *string {
 }
 
 func toWantLink(row db.WantLink) service.WantLink {
-	link := service.WantLink{ID: row.ID, URL: row.Url}
+	link := service.WantLink{ID: row.ID, URL: row.Url, HasPreviewImage: row.HasPreviewImage}
+	if row.PreviewTitle != nil {
+		link.Title = *row.PreviewTitle
+	}
 	if row.PriceMinor != nil && row.Currency != nil {
 		link.Price = &service.Money{Minor: *row.PriceMinor, Currency: *row.Currency}
 	}

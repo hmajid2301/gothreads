@@ -1,19 +1,69 @@
 package service_test
 
 import (
+	"bytes"
 	"errors"
+	"image"
+	"image/png"
 	"io"
 	"log/slog"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
 	handlermocks "gothreads/internal/transport/http/handlers/mocks"
 )
+
+func TestUnitWishlistCandidatePreview(t *testing.T) {
+	const imageURL = "https://cdn.example/trousers.png"
+	for _, tt := range []struct {
+		name       string
+		validImage bool
+	}{
+		{"readable candidate and blocked sibling", true},
+		{"invalid image retains candidate title", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			store, reader, images := mocks.NewMockWishlistStore(t), handlermocks.NewMockProductScraper(t), mocks.NewMockPageScraper(t)
+			links := []service.WantLink{
+				{ID: uuid.Must(uuid.NewV7()), URL: "https://www.vinted.co.uk/items/2-trousers"},
+				{ID: uuid.Must(uuid.NewV7()), URL: "https://www.vinted.co.uk/items/1-trousers"},
+			}
+			in := service.AddWantLinksInput{WantID: uuid.Must(uuid.NewV7()), URLs: []string{links[0].URL, links[1].URL}}
+			saved := store.EXPECT().AddWantLinks(ctx, in).Return(links, nil).Once()
+			reader.EXPECT().Scrape(mock.Anything, links[0].URL).Return(service.ProductDetails{Title: "Wool trousers", ImageURLs: []string{imageURL}}, nil).NotBefore(saved).Once()
+			reader.EXPECT().Scrape(mock.Anything, links[1].URL).Return(service.ProductDetails{}, service.ErrProductPageBlocked).NotBefore(saved).Once()
+			data := []byte("not an image")
+			if tt.validImage {
+				var buf bytes.Buffer
+				require.NoError(t, png.Encode(&buf, image.NewGray(image.Rect(0, 0, 640, 480))))
+				data = buf.Bytes()
+			}
+			images.EXPECT().FetchImage(mock.Anything, imageURL).Return(data, "image/png", nil).Once()
+			store.EXPECT().SetWantLinkPreview(ctx, mock.MatchedBy(func(preview service.SetWantLinkPreviewInput) bool {
+				if preview.Key != (service.WantLinkKey{WantID: in.WantID, LinkID: links[0].ID}) || preview.URL != links[0].URL || preview.Title != "Wool trousers" || preview.Price != nil {
+					return false
+				}
+				if !tt.validImage {
+					return preview.Image == nil
+				}
+				if preview.Image == nil {
+					return false
+				}
+				cfg, format, err := image.DecodeConfig(bytes.NewReader(preview.Image.Data))
+				return err == nil && format == "jpeg" && cfg.Width == 320 && cfg.Height == 240
+			})).Return(nil).Once()
+			svc := service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: reader, Images: images})
+			require.NoError(t, svc.AddLinks(ctx, in))
+		})
+	}
+}
 
 func TestUnitWishlistCheckPrice(t *testing.T) {
 	key := service.WantLinkKey{WantID: uuid.Must(uuid.NewV7()), LinkID: uuid.Must(uuid.NewV7())}

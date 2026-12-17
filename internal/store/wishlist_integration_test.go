@@ -10,6 +10,68 @@ import (
 	"gothreads/internal/store"
 )
 
+func TestIntegrationWishlistStoreCandidatePreviews(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	ctx := authContext(t.Context(), createUser(t, pool))
+	other := authContext(t.Context(), createUser(t, pool))
+	wants := store.NewWishlistStore(pool)
+	const first = "https://www.vinted.co.uk/items/2-pleated-trousers"
+	const second = "https://www.vinted.co.uk/items/1-wool-trousers"
+	const third = "https://shop.example/trousers"
+	want, err := wants.CreateWant(ctx, service.CreateWantInput{
+		Kind: service.WantStyle, Name: "Pleated trousers", CandidateURLs: []string{first, second},
+	})
+	require.NoError(t, err)
+	require.Len(t, want.Links, 2)
+	require.Equal(t, first, want.Links[0].URL)
+	require.Equal(t, second, want.Links[1].URL)
+
+	appendLinks := service.AddWantLinksInput{WantID: want.ID, URLs: []string{first, third, third}}
+	added, err := wants.AddWantLinks(ctx, appendLinks)
+	require.NoError(t, err)
+	require.Len(t, added, 1)
+	require.Equal(t, third, added[0].URL)
+	added, err = wants.AddWantLinks(ctx, appendLinks)
+	require.NoError(t, err)
+	require.Empty(t, added)
+	_, err = wants.AddWantLinks(other, appendLinks)
+	require.ErrorIs(t, err, service.ErrNotFound)
+
+	key := service.WantLinkKey{WantID: want.ID, LinkID: want.Links[0].ID}
+	image := service.WantLinkImage{Data: []byte{1, 2, 3}, ContentType: "image/jpeg"}
+	price := service.Money{Minor: 2400, Currency: "GBP"}
+	preview := service.SetWantLinkPreviewInput{Key: key, URL: first, Title: "Pleated trousers", Price: &price, Image: &image}
+	require.ErrorIs(t, wants.SetWantLinkPreview(other, preview), service.ErrNotFound)
+	require.NoError(t, wants.SetWantLinkPreview(ctx, preview))
+	require.NoError(t, wants.SetWantLinkPreview(ctx, service.SetWantLinkPreviewInput{Key: key, URL: first, Title: "Wool pleats"}))
+	got, err := wants.GetWant(ctx, want.ID)
+	require.NoError(t, err)
+	require.Len(t, got.Links, 3)
+	require.Equal(t, first, got.Links[0].URL)
+	require.Equal(t, second, got.Links[1].URL)
+	require.Equal(t, third, got.Links[2].URL)
+	require.Equal(t, "Wool pleats", got.Links[0].Title)
+	require.Equal(t, &price, got.Links[0].Price)
+	require.True(t, got.Links[0].HasPreviewImage)
+	require.False(t, got.Links[1].HasPreviewImage)
+	thumbnail, err := wants.GetWantLinkImage(ctx, key)
+	require.NoError(t, err)
+	require.Equal(t, image, thumbnail)
+	_, err = wants.GetWantLinkImage(other, key)
+	require.ErrorIs(t, err, service.ErrNotFound)
+
+	product, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantProduct, Name: "One pair", URL: first})
+	require.NoError(t, err)
+	_, err = wants.AddWantLinks(ctx, service.AddWantLinksInput{WantID: product.ID, URLs: []string{second}})
+	require.ErrorIs(t, err, service.ErrNotFound)
+	preview.Key = service.WantLinkKey{WantID: product.ID, LinkID: product.Links[0].ID}
+	require.NoError(t, wants.SetWantLinkPreview(ctx, preview))
+	require.NoError(t, wants.UpdateWant(ctx, service.UpdateWantInput{ID: product.ID, Name: product.Name, URL: second}))
+	require.ErrorIs(t, wants.SetWantLinkPreview(ctx, preview), service.ErrNotFound)
+	_, err = wants.GetWantLinkImage(ctx, preview.Key)
+	require.ErrorIs(t, err, service.ErrNotFound)
+}
+
 func TestIntegrationWishlistStoreLifecycle(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	ctx := authContext(t.Context(), createUser(t, pool))

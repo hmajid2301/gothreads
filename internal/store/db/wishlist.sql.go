@@ -55,7 +55,7 @@ func (q *Queries) CreateWant(ctx context.Context, arg CreateWantParams) (Want, e
 
 const createWantLink = `-- name: CreateWantLink :one
 INSERT INTO want_links (want_id, url) SELECT w.id, $1::text FROM wants w
-WHERE w.id = $2 AND w.kind = $3 AND w.user_id = app_current_user_id() RETURNING id, want_id, url, price_minor, currency, checked_at, created_at
+WHERE w.id = $2 AND w.kind = $3 AND w.user_id = app_current_user_id() RETURNING id, want_id, url, price_minor, currency, checked_at, created_at, position, preview_title, has_preview_image
 `
 
 type CreateWantLinkParams struct {
@@ -75,6 +75,9 @@ func (q *Queries) CreateWantLink(ctx context.Context, arg CreateWantLinkParams) 
 		&i.Currency,
 		&i.CheckedAt,
 		&i.CreatedAt,
+		&i.Position,
+		&i.PreviewTitle,
+		&i.HasPreviewImage,
 	)
 	return i, err
 }
@@ -108,6 +111,15 @@ func (q *Queries) DeleteWant(ctx context.Context, id uuid.UUID) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteWantLinkImage = `-- name: DeleteWantLinkImage :exec
+DELETE FROM want_link_images WHERE link_id = $1
+`
+
+func (q *Queries) DeleteWantLinkImage(ctx context.Context, linkID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteWantLinkImage, linkID)
+	return err
 }
 
 const fillWantDetails = `-- name: FillWantDetails :execrows
@@ -170,7 +182,7 @@ func (q *Queries) GetWant(ctx context.Context, id uuid.UUID) (Want, error) {
 }
 
 const getWantLink = `-- name: GetWantLink :one
-SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at FROM want_links l JOIN wants w ON w.id = l.want_id
+SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image FROM want_links l JOIN wants w ON w.id = l.want_id
 WHERE l.id = $1 AND l.want_id = $2 AND w.user_id = app_current_user_id()
 `
 
@@ -190,13 +202,39 @@ func (q *Queries) GetWantLink(ctx context.Context, arg GetWantLinkParams) (WantL
 		&i.Currency,
 		&i.CheckedAt,
 		&i.CreatedAt,
+		&i.Position,
+		&i.PreviewTitle,
+		&i.HasPreviewImage,
 	)
 	return i, err
 }
 
+const getWantLinkImage = `-- name: GetWantLinkImage :one
+SELECT i.data, i.content_type FROM want_link_images i JOIN want_links l ON l.id = i.link_id
+JOIN wants w ON w.id = l.want_id
+WHERE l.id = $1 AND l.want_id = $2 AND w.user_id = app_current_user_id()
+`
+
+type GetWantLinkImageParams struct {
+	LinkID uuid.UUID `json:"link_id"`
+	WantID uuid.UUID `json:"want_id"`
+}
+
+type GetWantLinkImageRow struct {
+	Data        []byte `json:"data"`
+	ContentType string `json:"content_type"`
+}
+
+func (q *Queries) GetWantLinkImage(ctx context.Context, arg GetWantLinkImageParams) (GetWantLinkImageRow, error) {
+	row := q.db.QueryRow(ctx, getWantLinkImage, arg.LinkID, arg.WantID)
+	var i GetWantLinkImageRow
+	err := row.Scan(&i.Data, &i.ContentType)
+	return i, err
+}
+
 const listLinksForWant = `-- name: ListLinksForWant :many
-SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at FROM want_links l JOIN wants w ON w.id = l.want_id
-WHERE l.want_id = $1 AND w.user_id = app_current_user_id() ORDER BY l.created_at, l.id
+SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image FROM want_links l JOIN wants w ON w.id = l.want_id
+WHERE l.want_id = $1 AND w.user_id = app_current_user_id() ORDER BY l.created_at, l.position
 `
 
 func (q *Queries) ListLinksForWant(ctx context.Context, wantID uuid.UUID) ([]WantLink, error) {
@@ -216,6 +254,9 @@ func (q *Queries) ListLinksForWant(ctx context.Context, wantID uuid.UUID) ([]Wan
 			&i.Currency,
 			&i.CheckedAt,
 			&i.CreatedAt,
+			&i.Position,
+			&i.PreviewTitle,
+			&i.HasPreviewImage,
 		); err != nil {
 			return nil, err
 		}
@@ -228,8 +269,8 @@ func (q *Queries) ListLinksForWant(ctx context.Context, wantID uuid.UUID) ([]Wan
 }
 
 const listWantLinks = `-- name: ListWantLinks :many
-SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at FROM want_links l JOIN wants w ON w.id = l.want_id
-WHERE w.user_id = app_current_user_id() ORDER BY l.created_at, l.id
+SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image FROM want_links l JOIN wants w ON w.id = l.want_id
+WHERE w.user_id = app_current_user_id() ORDER BY l.created_at, l.position
 `
 
 func (q *Queries) ListWantLinks(ctx context.Context) ([]WantLink, error) {
@@ -249,6 +290,9 @@ func (q *Queries) ListWantLinks(ctx context.Context) ([]WantLink, error) {
 			&i.Currency,
 			&i.CheckedAt,
 			&i.CreatedAt,
+			&i.Position,
+			&i.PreviewTitle,
+			&i.HasPreviewImage,
 		); err != nil {
 			return nil, err
 		}
@@ -296,9 +340,40 @@ func (q *Queries) ListWants(ctx context.Context) ([]Want, error) {
 	return items, nil
 }
 
+const lockProductWantLinkForReplacement = `-- name: LockProductWantLinkForReplacement :one
+SELECT l.id FROM want_links l JOIN wants w ON w.id = l.want_id
+WHERE l.want_id = $1 AND l.url <> $2 AND w.kind = 'product'
+AND w.user_id = app_current_user_id() FOR UPDATE OF l
+`
+
+type LockProductWantLinkForReplacementParams struct {
+	WantID uuid.UUID `json:"want_id"`
+	Url    string    `json:"url"`
+}
+
+func (q *Queries) LockProductWantLinkForReplacement(ctx context.Context, arg LockProductWantLinkForReplacementParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockProductWantLinkForReplacement, arg.WantID, arg.Url)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockStyleWant = `-- name: LockStyleWant :one
+SELECT id FROM wants WHERE id = $1 AND kind = 'style' AND user_id = app_current_user_id() FOR UPDATE
+`
+
+func (q *Queries) LockStyleWant(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockStyleWant, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const replaceProductWantLink = `-- name: ReplaceProductWantLink :execrows
-UPDATE want_links SET id = gen_random_uuid(), url = $1, price_minor = NULL, currency = NULL, checked_at = NULL
-WHERE want_id = $2 AND url <> $1
+UPDATE want_links l SET id = gen_random_uuid(), url = $1, price_minor = NULL, currency = NULL,
+    checked_at = NULL, preview_title = NULL, has_preview_image = false
+FROM wants w WHERE l.want_id = $2 AND l.url <> $1
+AND w.id = l.want_id AND w.user_id = app_current_user_id() AND w.kind = 'product'
 `
 
 type ReplaceProductWantLinkParams struct {
@@ -325,6 +400,43 @@ type SetWantFitLineParams struct {
 
 func (q *Queries) SetWantFitLine(ctx context.Context, arg SetWantFitLineParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setWantFitLine, arg.ID, arg.FitLine)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setWantLinkPreview = `-- name: SetWantLinkPreview :execrows
+UPDATE want_links l SET
+    preview_title = COALESCE($1::text, l.preview_title),
+    price_minor = COALESCE($2::bigint, l.price_minor),
+    currency = COALESCE($3::text, l.currency),
+    checked_at = CASE WHEN $2::bigint IS NOT NULL THEN now() ELSE l.checked_at END,
+    has_preview_image = l.has_preview_image OR $4::boolean
+FROM wants w WHERE l.id = $5 AND l.want_id = $6 AND l.url = $7
+AND w.id = l.want_id AND w.user_id = app_current_user_id()
+`
+
+type SetWantLinkPreviewParams struct {
+	Title      *string   `json:"title"`
+	PriceMinor *int64    `json:"price_minor"`
+	Currency   *string   `json:"currency"`
+	HasImage   bool      `json:"has_image"`
+	LinkID     uuid.UUID `json:"link_id"`
+	WantID     uuid.UUID `json:"want_id"`
+	Url        string    `json:"url"`
+}
+
+func (q *Queries) SetWantLinkPreview(ctx context.Context, arg SetWantLinkPreviewParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWantLinkPreview,
+		arg.Title,
+		arg.PriceMinor,
+		arg.Currency,
+		arg.HasImage,
+		arg.LinkID,
+		arg.WantID,
+		arg.Url,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -386,4 +498,20 @@ func (q *Queries) UpdateWant(ctx context.Context, arg UpdateWantParams) (string,
 	var kind string
 	err := row.Scan(&kind)
 	return kind, err
+}
+
+const upsertWantLinkImage = `-- name: UpsertWantLinkImage :exec
+INSERT INTO want_link_images (link_id, data, content_type) VALUES ($1, $2, $3)
+ON CONFLICT (link_id) DO UPDATE SET data = EXCLUDED.data, content_type = EXCLUDED.content_type
+`
+
+type UpsertWantLinkImageParams struct {
+	LinkID      uuid.UUID `json:"link_id"`
+	Data        []byte    `json:"data"`
+	ContentType string    `json:"content_type"`
+}
+
+func (q *Queries) UpsertWantLinkImage(ctx context.Context, arg UpsertWantLinkImageParams) error {
+	_, err := q.db.Exec(ctx, upsertWantLinkImage, arg.LinkID, arg.Data, arg.ContentType)
+	return err
 }

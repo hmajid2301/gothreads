@@ -14,7 +14,7 @@ import (
 func TestE2EOutfitDrafts_AutosaveAndPublish(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "outfit-drafts@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("outfit-drafts@example.com"))
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Draft Tee %s", suffix)
 	jeansName := fmt.Sprintf("Draft Jeans %s", suffix)
@@ -61,7 +61,7 @@ func TestE2EOutfitDrafts_AutosaveAndPublish(t *testing.T) {
 func TestE2EOutfitDrafts_FinishedOutfitDoesNotAutosave(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "outfit-drafts-finished@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("outfit-drafts-finished@example.com"))
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Finished Tee %s", suffix)
 	jeansName := fmt.Sprintf("Finished Jeans %s", suffix)

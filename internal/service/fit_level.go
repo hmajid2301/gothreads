@@ -88,3 +88,42 @@ const (
 	FitSetByAI  FitSetBy = "ai"
 	FitSetByYou FitSetBy = "you"
 )
+
+var MinFitChoices = []FitLevel{FitNone, FitBadly, FitWearable, FitWell, FitPerfect}
+
+func MinFitLabel(l FitLevel) string {
+	if l == FitNone {
+		return "Any fit"
+	}
+	return l.Label()
+}
+
+func IsMainFitCategory(category string) bool {
+	switch category {
+	case "Tops", "Bottoms", "Outerwear", "Dresses", "Shoes":
+		return true
+	}
+	return false
+}
+
+func OutfitFit(items []Item) FitLevel {
+	fit := FitNone
+	for _, item := range items {
+		if !IsMainFitCategory(item.Category) || !item.Fit.Level.Valid() {
+			continue
+		}
+		if fit == FitNone || item.Fit.Level < fit {
+			fit = item.Fit.Level
+		}
+	}
+	return fit
+}
+
+func ItemBelowMinFit(item Item, minimum FitLevel) bool {
+	return minimum != FitNone && IsMainFitCategory(item.Category) && item.Fit.Level.Valid() && item.Fit.Level < minimum
+}
+
+func OutfitBelowMinFit(items []Item, minimum FitLevel) bool {
+	fit := OutfitFit(items)
+	return minimum != FitNone && fit != FitNone && fit < minimum
+}

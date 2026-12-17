@@ -37,6 +37,64 @@ func TestUnitFitLevel(t *testing.T) {
 	assert.Equal(t, []service.FitLevel{1, 2, 3, 4, 5}, service.FitLevels)
 }
 
+func TestUnitOutfitFit(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		items []service.Item
+		want  service.FitLevel
+	}{
+		{name: "no items", want: service.FitNone},
+		{name: "only unrated", items: []service.Item{fitItem("Tops", 0), fitItem("Bottoms", 0)}, want: service.FitNone},
+		{name: "lowest main piece", items: []service.Item{fitItem("Tops", 4), fitItem("Bottoms", 2)}, want: service.FitBadly},
+		{name: "accessory ignored", items: []service.Item{fitItem("Tops", 4), fitItem("Accessories", 1)}, want: service.FitWell},
+		{name: "only accessory rated", items: []service.Item{fitItem("Accessories", 1)}, want: service.FitNone},
+		{name: "unrated main ignored", items: []service.Item{fitItem("Shoes", 5), fitItem("Tops", 0)}, want: service.FitPerfect},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, service.OutfitFit(tt.items))
+		})
+	}
+}
+
+func TestUnitOutfitBelowMinFit(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		items   []service.Item
+		minimum service.FitLevel
+		outfit  bool
+		item    bool
+	}{
+		{name: "no minimum", items: []service.Item{fitItem("Tops", 1)}, minimum: service.FitNone, outfit: false, item: false},
+		{name: "below", items: []service.Item{fitItem("Tops", 2)}, minimum: service.FitWearable, outfit: true, item: true},
+		{name: "at minimum", items: []service.Item{fitItem("Tops", 3)}, minimum: service.FitWearable, outfit: false, item: false},
+		{name: "accessory only", items: []service.Item{fitItem("Accessories", 1)}, minimum: service.FitWearable, outfit: false, item: false},
+		{name: "nothing rated", items: []service.Item{fitItem("Tops", 0)}, minimum: service.FitWearable, outfit: false, item: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.outfit, service.OutfitBelowMinFit(tt.items, tt.minimum))
+			assert.Equal(t, tt.item, service.ItemBelowMinFit(tt.items[0], tt.minimum))
+		})
+	}
+}
+
+func TestUnitMinFitChoices(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, []service.FitLevel{0, 2, 3, 4, 5}, service.MinFitChoices)
+	assert.Equal(t, "Any fit", service.MinFitLabel(service.FitNone))
+	assert.Equal(t, "Fits well", service.MinFitLabel(service.FitWell))
+}
+
 func TestUnitParseFitPose(t *testing.T) {
 	t.Parallel()
 
@@ -63,4 +121,8 @@ func TestUnitParseFitPose(t *testing.T) {
 		})
 	}
 	assert.Equal(t, []service.FitPose{"front", "back", "side", "arms_up", "sitting"}, service.FitPoses)
+}
+
+func fitItem(category string, level service.FitLevel) service.Item {
+	return service.Item{Category: category, Fit: service.ItemFit{Level: level}}
 }

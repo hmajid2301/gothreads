@@ -298,7 +298,7 @@ func fitPoseSlot(item service.Item, pose service.FitPose, photo *service.FitPhot
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" class=\"absolute inset-0 h-full w-full object-cover\"> <span class=\"bg-card text-ink ring-ink absolute top-1 right-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-2\">Retake</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" class=\"absolute inset-0 h-full w-full object-cover\"> <span class=\"bg-card text-text ring-border absolute top-1 right-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-2\">Retake</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -637,7 +637,7 @@ func FitRulesPanel(in FitRulesPageInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "\" class=\"text-ink text-sm font-semibold underline\">Back to item</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "\" class=\"text-text text-sm font-semibold underline\">Back to item</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1013,7 +1013,7 @@ func fitGuideRow(in FitRulesPageInput, g service.FitGuide) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "\" class=\"text-ink cursor-pointer text-xs font-semibold underline\">✨ Suggest rules</button> <button type=\"button\" hx-delete=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "\" class=\"text-text cursor-pointer text-xs font-semibold underline\">✨ Suggest rules</button> <button type=\"button\" hx-delete=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

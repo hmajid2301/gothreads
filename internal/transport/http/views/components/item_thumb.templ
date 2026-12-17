@@ -76,7 +76,7 @@ templ ItemThumb(item ItemThumbData, index int) {
 		if service.FitFilterPoor.Matches(item.Fit) {
 			<div class="absolute bottom-16 left-2.5 flex items-center gap-1.5">
 				@FitBadge(item.Fit)
-				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=fit", item.ID)) } class="bg-card text-ink ring-ink rounded-full px-2 py-0.5 text-xs font-semibold underline ring-2">Re-check</a>
+				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=fit", item.ID)) } class="bg-card text-text ring-border rounded-full px-2 py-0.5 text-xs font-semibold underline ring-2">Re-check</a>
 			</div>
 		}
 	</div>

@@ -37,7 +37,7 @@ templ ItemFitTab(v service.ItemFitView) {
 					for _, p := range v.Photos {
 						<figure class="relative shrink-0">
 							<img src={ components.Thumb(p.ImageURL) } alt={ p.Pose.Label() } class="border-border h-20 w-16 rounded-xl border-2 object-cover"/>
-							<figcaption class="bg-card ring-ink text-ink absolute top-1 left-1 rounded-full px-1.5 text-xs font-semibold ring-1">{ p.Pose.Label() }</figcaption>
+							<figcaption class="bg-card ring-border text-text absolute top-1 left-1 rounded-full px-1.5 text-xs font-semibold ring-1">{ p.Pose.Label() }</figcaption>
 						</figure>
 					}
 				</div>
@@ -64,7 +64,7 @@ templ ItemFitTab(v service.ItemFitView) {
 		</div>
 		<p class="text-muted text-xs">
 			Checked against
-			<a href={ templ.SafeURL(fmt.Sprintf("/fit/rules/%s?item=%s", item.Category, item.ID)) } class="text-ink font-semibold underline">
+			<a href={ templ.SafeURL(fmt.Sprintf("/fit/rules/%s?item=%s", item.Category, item.ID)) } class="text-text font-semibold underline">
 				{ fmt.Sprintf("%d %s fit rules", v.RuleCount, item.Category) }
 			</a>
 		</p>

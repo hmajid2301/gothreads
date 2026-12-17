@@ -41,13 +41,13 @@ func (l FitLevel) Label() string {
 func (l FitLevel) Badge() string {
 	switch l {
 	case FitDoesntFit, FitBadly:
-		return "bg-accent"
+		return "bg-accent text-ink ring-ink"
 	case FitWearable:
-		return "bg-highlight"
+		return "bg-highlight text-ink ring-ink"
 	case FitWell, FitPerfect:
-		return "bg-secondary"
+		return "bg-secondary text-ink ring-ink"
 	}
-	return "bg-surface"
+	return "bg-surface text-text ring-border"
 }
 
 type FitPose string

@@ -71,7 +71,7 @@ templ fitPoseSlot(item service.Item, pose service.FitPose, photo *service.FitPho
 			<label class="border-border bg-surface focus-within:ring-primary relative grid aspect-3/4 cursor-pointer place-items-center overflow-hidden rounded-xl border-3 border-dashed text-center focus-within:ring-3">
 				if photo != nil {
 					<img src={ components.Thumb(photo.ImageURL) } alt={ pose.Label() } class="absolute inset-0 h-full w-full object-cover"/>
-					<span class="bg-card text-ink ring-ink absolute top-1 right-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-2">Retake</span>
+					<span class="bg-card text-text ring-border absolute top-1 right-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-2">Retake</span>
 				} else {
 					<span class="text-muted text-xs font-semibold">Add photo</span>
 				}
@@ -154,7 +154,7 @@ templ FitRulesPanel(in FitRulesPageInput) {
 			</form>
 		</section>
 		if in.Item != nil {
-			<a href={ templ.SafeURL(itemTabURL(*in.Item, "fit")) } class="text-ink text-sm font-semibold underline">Back to item</a>
+			<a href={ templ.SafeURL(itemTabURL(*in.Item, "fit")) } class="text-text text-sm font-semibold underline">Back to item</a>
 		}
 	</div>
 }
@@ -223,7 +223,7 @@ templ fitGuideRow(in FitRulesPageInput, g service.FitGuide) {
 					<p class="text-muted text-xs">Only for this item</p>
 				}
 			</div>
-			<button type="button" hx-post={ fmt.Sprintf("/fit/guides/%s/suggest", g.ID) } hx-vals={ categoryVals(in) } hx-target={ fmt.Sprintf("#guide-suggest-%s", g.ID) } class="text-ink cursor-pointer text-xs font-semibold underline">✨ Suggest rules</button>
+			<button type="button" hx-post={ fmt.Sprintf("/fit/guides/%s/suggest", g.ID) } hx-vals={ categoryVals(in) } hx-target={ fmt.Sprintf("#guide-suggest-%s", g.ID) } class="text-text cursor-pointer text-xs font-semibold underline">✨ Suggest rules</button>
 			<button type="button" hx-delete={ fmt.Sprintf("/fit/guides/%s", g.ID) } hx-vals={ categoryVals(in) } hx-target="#fit-rules" hx-swap="outerHTML" aria-label="Remove guide" class="border-border bg-card text-text cursor-pointer rounded-full border-2 px-2 text-xs">✕</button>
 		</div>
 		<div id={ fmt.Sprintf("guide-suggest-%s", g.ID) }></div>

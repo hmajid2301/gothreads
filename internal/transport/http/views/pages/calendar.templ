@@ -231,7 +231,7 @@ templ CalendarPanel(in CalendarPanelInput) {
 								hx-get={ fmt.Sprintf("/calendar/days/%s/edit", d.Format(time.DateOnly)) }
 								hx-target="#day-editor"
 								hx-swap="innerHTML"
-								class="text-primary hover:text-ink min-w-0 flex-1 cursor-pointer text-left text-xs font-semibold"
+								class="text-primary hover:text-primary-hover min-w-0 flex-1 cursor-pointer text-left text-xs font-semibold"
 							>+ Plan</button>
 						} else {
 							<span class="text-muted min-w-0 flex-1 text-xs">Nothing logged</span>
@@ -833,7 +833,7 @@ templ daySwaps(day time.Time, current *service.OutfitDay, items []service.Item, 
 						type="button"
 						hx-post={ dayURL(day, "/save-outfit", week) }
 						hx-swap="none"
-						class="text-text hover:text-ink cursor-pointer px-2 py-2 text-sm font-semibold underline"
+						class="text-text hover:text-primary cursor-pointer px-2 py-2 text-sm font-semibold underline"
 					>Save as new outfit</button>
 				}
 			</div>

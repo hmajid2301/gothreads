@@ -31,7 +31,7 @@ templ Sizes(page service.SizesPage) {
 					>
 						for _, u := range []service.Units{service.UnitsMetric, service.UnitsImperial} {
 							<label
-								class="text-ink border-border bg-card has-checked:bg-primary has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-3"
+								class="text-text has-checked:text-ink border-border bg-card has-checked:bg-primary has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-3"
 							>
 								<input type="radio" name="units" value={ string(u) } checked?={ u == page.Units } class="sr-only" :disabled="dirty"/>
 								{ unitsLabel(u) }

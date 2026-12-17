@@ -140,7 +140,7 @@ templ ItemUploadRow(upload service.ItemUpload) {
 			} else {
 				<span class={ "border-border flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 text-base", statusBadgeClass(upload.Status) } aria-hidden="true">
 					if isActiveUpload(upload.Status) {
-						<svg class="text-ink h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+						<svg class="text-text h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
 					} else {
 						{ statusEmoji(upload.Status) }
 					}

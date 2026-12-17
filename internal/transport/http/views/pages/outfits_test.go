@@ -48,7 +48,7 @@ func TestUnitOutfitCard(t *testing.T) {
 		{
 			name:   "worn long ago is bold",
 			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee}, WornCount: 1, LastWorn: today.AddDate(0, 0, -63)},
-			want:   []string{`text-ink font-semibold">Last worn 63d ago · 1×`},
+			want:   []string{`text-text font-semibold">Last worn 63d ago · 1×`},
 		},
 		{
 			name:   "recently worn is muted",
@@ -58,7 +58,7 @@ func TestUnitOutfitCard(t *testing.T) {
 		{
 			name:  "never worn is bold",
 			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee}},
-			want:  []string{`text-ink font-semibold">Never worn`},
+			want:  []string{`text-text font-semibold">Never worn`},
 		},
 		{
 			name:    "cards drop item count and category pills",

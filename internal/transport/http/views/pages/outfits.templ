@@ -101,7 +101,7 @@ templ outfitSegment(href, label string, active, partial bool) {
 			if active {
 				aria-current="page"
 			}
-			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-ink text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active) }
+			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-text text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active) }
 		>{ label }</a>
 	} else {
 		<a
@@ -109,7 +109,7 @@ templ outfitSegment(href, label string, active, partial bool) {
 			if active {
 				aria-current="page"
 			}
-			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-ink text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active) }
+			class={ "border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-text text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active) }
 		>{ label }</a>
 	}
 }
@@ -150,11 +150,11 @@ templ outfitCard(outfit service.Outfit, href string, today time.Time) {
 			<div class="flex flex-1 flex-col p-3">
 				<h2 class="text-text leading-tight font-bold">
 					if outfit.Favourite {
-						<span class="text-ink mr-1" aria-label="Favourite" role="img">★</span>
+						<span class="text-primary mr-1" aria-label="Favourite" role="img">★</span>
 					}
 					{ outfit.Name }
 				</h2>
-				<p class={ "mt-1 text-xs", templ.KV("text-ink font-semibold", outfitCardStale(outfit, today)), templ.KV("text-muted", !outfitCardStale(outfit, today)) }>
+				<p class={ "mt-1 text-xs", templ.KV("text-text font-semibold", outfitCardStale(outfit, today)), templ.KV("text-muted", !outfitCardStale(outfit, today)) }>
 					{ outfitCardLine(outfit, today) }
 				</p>
 				if len(outfit.Tags) > 0 {

@@ -10,7 +10,13 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Settings(settings service.Settings) {
+type SettingsView struct {
+	Settings       service.Settings
+	ShareLinkCount int
+	OccasionCount  int
+}
+
+templ Settings(view SettingsView) {
 	@layouts.Base("Settings", "settings") {
 		<div class="max-w-2xl">
 			@components.PageHeader("Settings", "Preferences for your wardrobe.") {
@@ -18,7 +24,7 @@ templ Settings(settings service.Settings) {
 			<section aria-labelledby="weather-heading" class="rounded-card border-border bg-card shadow-card border-3 p-5">
 				<h2 id="weather-heading" class="text-text mb-1 text-lg font-semibold">Weather location</h2>
 				<p class="text-muted mb-4 text-sm">Used for the weather in the outfit builder and calendar, and to suggest outfits for it.</p>
-				@WeatherLocation(settings.Location)
+				@WeatherLocation(view.Settings.Location)
 				<form
 					hx-put="/settings/location"
 					hx-target="#weather-location"
@@ -45,7 +51,7 @@ templ Settings(settings service.Settings) {
 			<section aria-labelledby="laundry-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
 				<h2 id="laundry-heading" class="text-text mb-1 text-lg font-semibold">Laundry</h2>
 				<p class="text-muted mb-4 text-sm">How many wears before an item shows as due for a wash. Leave a category blank to use the default, or set 0 for things that never need washing, like belts and watches.</p>
-				@LaundryThresholdForm(settings.Laundry)
+				@LaundryThresholdForm(view.Settings.Laundry)
 			</section>
 			@OccasionSettingsSection()
 			@AppearanceSettings()
@@ -62,7 +68,7 @@ templ Settings(settings service.Settings) {
 				</a>
 			</section>
 			@AccountSettings()
-			@DangerZone(settings.DeleteConfirmPhrase())
+			@DangerZone(view.Settings.DeleteConfirmPhrase())
 		</div>
 	}
 }

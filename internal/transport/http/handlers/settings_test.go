@@ -29,6 +29,8 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 		name       string
 		settings   service.Settings
 		err        error
+		links      []service.ShareLink
+		occasions  []service.Occasion
 		wantStatus int
 		wantInBody []string
 	}{
@@ -74,8 +76,12 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupSettingsTest(t)
+			handler, svc, shares, occasions := setupSettingsShowTest(t)
 			svc.EXPECT().GetSettings(mock.Anything).Return(tt.settings, tt.err)
+			if tt.err == nil {
+				shares.EXPECT().ListShareLinks(mock.Anything).Return(tt.links, nil)
+				occasions.EXPECT().List(mock.Anything).Return(tt.occasions, nil)
+			}
 
 			w := httptest.NewRecorder()
 			handler.ShowSettings(w, authedRequest(t, http.MethodGet, "/settings", nil, uuid.Must(uuid.NewV7())))
@@ -423,6 +429,23 @@ func TestUnitSettingsHandler_DeleteAccount(t *testing.T) {
 			assert.Contains(t, w.Body.String(), tt.wantInBody)
 		})
 	}
+}
+
+func setupSettingsShowTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService, *mocks.MockShareService, *mocks.MockOccasionService) {
+	t.Helper()
+
+	svc := mocks.NewMockSettingsService(t)
+	shares := mocks.NewMockShareService(t)
+	occasions := mocks.NewMockOccasionService(t)
+	handler := handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
+		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Settings:  svc,
+		Exporter:  mocks.NewMockAccountExporter(t),
+		Images:    mocks.NewMockExportImages(t),
+		Shares:    shares,
+		Occasions: occasions,
+	})
+	return handler, svc, shares, occasions
 }
 
 func setupSettingsTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService) {

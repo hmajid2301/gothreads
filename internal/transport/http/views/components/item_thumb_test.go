@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 )
 
@@ -27,6 +28,25 @@ func TestUnitItemThumb(t *testing.T) {
 		modify func(d *components.ItemThumbData)
 		check  func(t *testing.T, html string)
 	}{
+		{
+			name:   "poor fit shows the word and a re-check link",
+			modify: func(d *components.ItemThumbData) { d.Fit = service.FitBadly },
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, "Fits badly")
+				assert.Contains(t, html, `href="/items/item-1?tab=fit"`)
+				assert.Contains(t, html, "Re-check")
+			},
+		},
+		{
+			name:   "good fit shows no badge",
+			modify: func(d *components.ItemThumbData) { d.Fit = service.FitWell },
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.NotContains(t, html, "Fits well")
+				assert.NotContains(t, html, "Re-check")
+			},
+		},
 		{
 			name: "no data-category attribute",
 			check: func(t *testing.T, html string) {

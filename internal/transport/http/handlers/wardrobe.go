@@ -107,7 +107,7 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 
 	templ.Handler(pages.Wardrobe(pages.WardrobeView{
 		Items: items, ShowArchived: filter.Archived, ArchivedCount: len(archived),
-		Filter: filter, FilterValues: filterValues,
+		Filter: filter, FilterValues: filterValues, FitCounts: service.FitFilterCounts(active),
 	})).ServeHTTP(w, r)
 }
 
@@ -124,6 +124,9 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		Favourite:  q.Get("fav") == "1",
 		Season:     wardrobeSeason(q.Get("season")),
 		DraftsOnly: q.Get("filter") == "drafts",
+	}
+	if fit, ok := service.ParseFitFilter(q.Get("fit")); ok {
+		filter.Fit = fit
 	}
 	if size, ok := service.ParseSizeKey(strings.TrimSpace(q.Get("size"))); ok {
 		filter.Size = &size

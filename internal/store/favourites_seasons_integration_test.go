@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -8,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/store"
 )
 
 func TestIntegrationItemStore_FavouritesAndSeasons(t *testing.T) {
@@ -70,6 +72,51 @@ func TestIntegrationItemStore_FavouritesAndSeasons(t *testing.T) {
 	fetched, err := env.items.GetItem(ctx, coat.ID)
 	require.NoError(t, err)
 	assert.True(t, fetched.Favourite)
+}
+
+func TestIntegrationItemStore_FitFilter(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	fits := store.NewFitStore(env.pool)
+	ids := map[service.FitLevel]uuid.UUID{}
+	for _, level := range []service.FitLevel{service.FitNone, 1, 2, 3, 4, 5} {
+		category := "Bottoms"
+		if level == 2 {
+			category = "Tops"
+		}
+		item, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: fmt.Sprintf("Fit %d", level), Category: category})
+		require.NoError(t, err)
+		if level != service.FitNone {
+			require.NoError(t, fits.SetItemFit(ctx, service.SetItemFitParams{ItemID: item.ID, Level: level, SetBy: service.FitSetByYou}))
+		}
+		ids[level] = item.ID
+	}
+
+	tests := []struct {
+		name   string
+		filter service.ItemFilter
+		want   []uuid.UUID
+	}{
+		{name: "fits well or better", filter: service.ItemFilter{Fit: service.FitFilterGood}, want: []uuid.UUID{ids[4], ids[5]}},
+		{name: "fits badly or worse", filter: service.ItemFilter{Fit: service.FitFilterPoor}, want: []uuid.UUID{ids[1], ids[2]}},
+		{name: "not checked", filter: service.ItemFilter{Fit: service.FitFilterUnset}, want: []uuid.UUID{ids[service.FitNone]}},
+		{name: "combines with category", filter: service.ItemFilter{Fit: service.FitFilterPoor, Category: "Tops"}, want: []uuid.UUID{ids[2]}},
+		{name: "no fit filter keeps wearable", filter: service.ItemFilter{Query: "fit"}, want: []uuid.UUID{ids[service.FitNone], ids[1], ids[2], ids[3], ids[4], ids[5]}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := env.items.SearchItems(ctx, tt.filter)
+			require.NoError(t, err)
+			gotIDs := make([]uuid.UUID, 0, len(got))
+			for _, item := range got {
+				gotIDs = append(gotIDs, item.ID)
+			}
+			assert.ElementsMatch(t, tt.want, gotIDs)
+		})
+	}
 }
 
 func TestIntegrationOutfitService_FavouritesAndSeasons(t *testing.T) {

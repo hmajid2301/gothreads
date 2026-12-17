@@ -95,6 +95,38 @@ func TestUnitMinFitChoices(t *testing.T) {
 	assert.Equal(t, "Fits well", service.MinFitLabel(service.FitWell))
 }
 
+func TestUnitParseFitFilter(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		in   string
+		want service.FitFilter
+		ok   bool
+	}{
+		{in: "good", want: service.FitFilterGood, ok: true},
+		{in: "poor", want: service.FitFilterPoor, ok: true},
+		{in: "unset", want: service.FitFilterUnset, ok: true},
+		{in: "bad"},
+		{in: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			t.Parallel()
+			got, ok := service.ParseFitFilter(tt.in)
+			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.ok, ok)
+		})
+	}
+	assert.True(t, service.ItemFilter{Fit: service.FitFilterPoor}.Active())
+}
+
+func TestUnitFitFilterCounts(t *testing.T) {
+	t.Parallel()
+
+	items := []service.Item{fitItem("Tops", 0), fitItem("Tops", 1), fitItem("Tops", 2), fitItem("Tops", 3), fitItem("Tops", 4), fitItem("Accessories", 5)}
+	assert.Equal(t, map[service.FitFilter]int{service.FitFilterGood: 2, service.FitFilterPoor: 2, service.FitFilterUnset: 1}, service.FitFilterCounts(items))
+}
+
 func TestUnitParseFitPose(t *testing.T) {
 	t.Parallel()
 

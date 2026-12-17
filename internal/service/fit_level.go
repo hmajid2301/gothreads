@@ -1,6 +1,9 @@
 package service
 
-import "context"
+import (
+	"context"
+	"slices"
+)
 
 type FitLevel int
 
@@ -132,4 +135,58 @@ func OutfitBelowMinFit(items []Item, minimum FitLevel) bool {
 
 type MinFitReader interface {
 	MinFit(ctx context.Context) (FitLevel, error)
+}
+
+type FitFilter string
+
+const (
+	FitFilterGood  FitFilter = "good"
+	FitFilterPoor  FitFilter = "poor"
+	FitFilterUnset FitFilter = "unset"
+)
+
+var FitFilters = []FitFilter{FitFilterGood, FitFilterPoor, FitFilterUnset}
+
+func ParseFitFilter(s string) (FitFilter, bool) {
+	f := FitFilter(s)
+	if slices.Contains(FitFilters, f) {
+		return f, true
+	}
+	return "", false
+}
+
+func (f FitFilter) Label() string {
+	switch f {
+	case FitFilterGood:
+		return "Fits well+"
+	case FitFilterPoor:
+		return "Fits badly or worse"
+	case FitFilterUnset:
+		return "Not checked"
+	}
+	return ""
+}
+
+func (f FitFilter) Matches(level FitLevel) bool {
+	switch f {
+	case FitFilterGood:
+		return level >= FitWell
+	case FitFilterPoor:
+		return level.Valid() && level <= FitBadly
+	case FitFilterUnset:
+		return !level.Valid()
+	}
+	return false
+}
+
+func FitFilterCounts(items []Item) map[FitFilter]int {
+	counts := map[FitFilter]int{}
+	for _, item := range items {
+		for _, f := range FitFilters {
+			if f.Matches(item.Fit.Level) {
+				counts[f]++
+			}
+		}
+	}
+	return counts
 }

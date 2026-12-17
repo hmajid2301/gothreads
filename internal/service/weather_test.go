@@ -182,3 +182,33 @@ func TestUnitWeather_Condition(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitWeatherService_ForecastAt(t *testing.T) {
+	t.Parallel()
+
+	sun := service.Weather{Code: 0, TempMin: 14, TempMax: 20}
+	days := []service.DayWeather{{Day: time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC), Weather: sun}}
+
+	tests := []struct {
+		name        string
+		forecastErr error
+		want        map[string]service.Weather
+	}{
+		{name: "uses the given coordinates", want: map[string]service.Weather{"2026-12-18": sun}},
+		{name: "forecast failure is empty, not an error", forecastErr: assert.AnError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			forecaster := mocks.NewMockForecaster(t)
+			forecaster.EXPECT().Forecast(mock.Anything, 38.72, -9.14).Return(days, tt.forecastErr)
+
+			svc := service.NewWeatherService(slog.New(slog.NewTextHandler(io.Discard, nil)), mocks.NewMockSettingsStore(t), forecaster)
+			got, err := svc.ForecastAt(t.Context(), 38.72, -9.14)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

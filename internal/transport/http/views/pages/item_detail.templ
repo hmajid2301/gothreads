@@ -11,6 +11,18 @@ import (
 )
 
 templ ItemDetail(item service.Item, outfits []service.Outfit) {
+	@ItemDetailPage(ItemDetailInput{Item: item, Outfits: outfits})
+}
+
+type ItemDetailInput struct {
+	Item    service.Item
+	Outfits []service.Outfit
+	Tab     string
+	Fit     *service.ItemFitView
+}
+
+templ ItemDetailPage(in ItemDetailInput) {
+	{{ item := in.Item }}
 	@layouts.Base("Item", "wardrobe") {
 		<div class="flex flex-col gap-5">
 			<div class="flex items-center gap-3">
@@ -39,6 +51,10 @@ templ ItemDetail(item service.Item, outfits []service.Outfit) {
 						if line := itemFactLine(item); line != "" {
 							<p class="text-muted mt-1 text-sm">{ line }</p>
 						}
+						<a href={ templ.SafeURL(itemTabURL(item, "fit")) } class="mt-2 inline-flex items-center gap-2">
+							<span class="text-muted text-xs font-semibold">Fit on you</span>
+							@components.FitBar(item.Fit.Level)
+						</a>
 					</div>
 					<div class="border-border bg-card divide-border-soft grid grid-cols-3 divide-x rounded-2xl border-2 text-center">
 						<div class="p-3">
@@ -72,15 +88,46 @@ templ ItemDetail(item service.Item, outfits []service.Outfit) {
 							Edit
 						</a>
 					</div>
-					@itemOutfits(outfits)
-					<div
-						hx-get={ fmt.Sprintf("/items/%s/wears", item.ID) }
-						hx-trigger="load, wear-changed from:body"
-					></div>
-					@itemDetails(item)
+					@itemTabs(item, itemTab(in.Tab))
+					<div id="item-tab" class="flex flex-col gap-5">
+						@ItemTabPanel(in)
+					</div>
 				</div>
 			</div>
 		</div>
+	}
+}
+
+templ itemTabs(item service.Item, active string) {
+	<nav aria-label="Item sections" class="border-border bg-card flex gap-1 rounded-full border-2 p-1 text-sm font-semibold">
+		for _, tab := range itemTabNames {
+			<a
+				href={ templ.SafeURL(itemTabURL(item, tab[0])) }
+				if tab[0] == active {
+					aria-current="page"
+				}
+				class={ "flex-1 rounded-full px-3 py-1 text-center", templ.KV("bg-primary text-ink", tab[0] == active), templ.KV("text-muted hover:text-text", tab[0] != active) }
+			>
+				{ tab[1] }
+			</a>
+		}
+	</nav>
+}
+
+templ ItemTabPanel(in ItemDetailInput) {
+	switch itemTab(in.Tab) {
+		case "fit":
+			if in.Fit != nil {
+				@ItemFitTab(*in.Fit)
+			}
+		case "wear":
+			<div
+				hx-get={ fmt.Sprintf("/items/%s/wears", in.Item.ID) }
+				hx-trigger="load, wear-changed from:body"
+			></div>
+		default:
+			@itemOutfits(in.Outfits)
+			@itemDetails(in.Item)
 	}
 }
 
@@ -391,4 +438,18 @@ templ LaundryStatus(laundry service.Laundry, oob bool) {
 		}
 		class="text-text text-xl font-bold"
 	>{ untilWashValue(laundry) }</p>
+}
+
+var itemTabNames = [][2]string{{"overview", "Overview"}, {"fit", "Fit"}, {"wear", "Wear"}}
+
+func itemTab(tab string) string {
+	switch tab {
+	case "fit", "wear":
+		return tab
+	}
+	return "overview"
+}
+
+func itemTabURL(item service.Item, tab string) string {
+	return fmt.Sprintf("/items/%s?tab=%s", item.ID, tab)
 }

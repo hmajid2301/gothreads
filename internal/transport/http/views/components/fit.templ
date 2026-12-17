@@ -1,0 +1,106 @@
+package components
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
+
+templ FitBar(level service.FitLevel) {
+	<span class="inline-flex items-center gap-2" aria-label={ fmt.Sprintf("Fit on you: %s", fitWord(level)) }>
+		<span class="flex gap-0.5" aria-hidden="true">
+			for _, l := range service.FitLevels {
+				<span class={ "h-2.5 w-4 rounded-full", templ.KV("bg-text", l <= level), templ.KV("bg-border-soft", l > level) }></span>
+			}
+		</span>
+		<span class="text-text text-sm font-bold">{ fitWord(level) }</span>
+	</span>
+}
+
+templ FitBadge(level service.FitLevel) {
+	<span class={ "text-ink ring-ink inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ring-2", level.Badge() }>
+		{ fitWord(level) }
+	</span>
+}
+
+type FitLevelPickerInput struct {
+	URL     string
+	Name    string
+	Current service.FitLevel
+}
+
+templ FitLevelPicker(in FitLevelPickerInput) {
+	if in.Name != "" {
+		<div x-data={ fmt.Sprintf("{ level: %d }", int(in.Current)) } class="flex flex-wrap gap-2" role="group" aria-label="Fit on you">
+			<input type="hidden" name={ in.Name } x-model.number="level"/>
+			for _, l := range service.FitLevels {
+				<button
+					type="button"
+					@click={ fmt.Sprintf("level = %d", int(l)) }
+					:aria-pressed={ fmt.Sprintf("level === %d", int(l)) }
+					aria-pressed={ fmt.Sprint(l == in.Current) }
+					:class={ fmt.Sprintf("level === %d ? 'bg-ink text-canvas' : 'bg-card text-text'", int(l)) }
+					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-ink text-canvas", l == in.Current), templ.KV("bg-card text-text", l != in.Current) }
+				>
+					{ l.Label() }
+				</button>
+			}
+		</div>
+	} else {
+		<div class="flex flex-wrap gap-2" role="group" aria-label="Fit on you">
+			for _, l := range service.FitLevels {
+				<button
+					type="button"
+					hx-put={ in.URL }
+					hx-vals={ fmt.Sprintf(`{"level":%d}`, int(l)) }
+					hx-target="#item-tab"
+					hx-swap="innerHTML"
+					aria-pressed={ fmt.Sprint(l == in.Current) }
+					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-ink text-canvas", l == in.Current), templ.KV("bg-card text-text hover:bg-surface", l != in.Current) }
+				>
+					{ l.Label() }
+				</button>
+			}
+		</div>
+	}
+}
+
+templ FitFindingRow(f service.FitFinding, n int) {
+	<li class="border-border-soft flex items-start gap-3 rounded-xl border-2 p-2">
+		<span class={ "text-ink ring-ink grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ring-2", fitStatusFill(f.Status) }>{ fmt.Sprint(n) }</span>
+		<div class="min-w-0 flex-1">
+			<p class="text-text text-sm font-bold">
+				{ f.Rule }
+				<span class="text-muted font-normal">{ fitFindingLabel(f) }</span>
+			</p>
+			if f.Note != "" {
+				<p class="text-text text-xs">{ f.Note }</p>
+			}
+		</div>
+	</li>
+}
+
+func fitWord(level service.FitLevel) string {
+	if level.Valid() {
+		return level.Label()
+	}
+	return "Not checked yet"
+}
+
+func fitStatusFill(status string) string {
+	switch status {
+	case "ok":
+		return "bg-secondary"
+	case "watch":
+		return "bg-highlight"
+	}
+	return "bg-accent"
+}
+
+func fitFindingLabel(f service.FitFinding) string {
+	word := map[string]string{"ok": "fine", "watch": "to watch", "issue": "issue"}[f.Status]
+	if f.Direction != "" {
+		word = fmt.Sprintf("too %s", f.Direction)
+	}
+	return fmt.Sprintf(" · %s · %s", word, f.Pose.Label())
+}

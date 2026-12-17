@@ -17,13 +17,13 @@ func TestUnitFitLevel(t *testing.T) {
 		label string
 		badge string
 	}{
-		{level: 0, valid: false, label: "", badge: "bg-soft"},
+		{level: 0, valid: false, label: "", badge: "bg-surface"},
 		{level: 1, valid: true, label: "Doesn't fit", badge: "bg-accent"},
 		{level: 2, valid: true, label: "Fits badly", badge: "bg-accent"},
 		{level: 3, valid: true, label: "Wearable", badge: "bg-highlight"},
 		{level: 4, valid: true, label: "Fits well", badge: "bg-secondary"},
 		{level: 5, valid: true, label: "Fits perfectly", badge: "bg-secondary"},
-		{level: 6, valid: false, label: "", badge: "bg-soft"},
+		{level: 6, valid: false, label: "", badge: "bg-surface"},
 	}
 
 	for _, tt := range tests {

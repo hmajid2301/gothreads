@@ -34,12 +34,12 @@ func (l FitLevel) Label() string {
 }
 
 func (l FitLevel) Badge() string {
-	switch {
-	case l == FitDoesntFit || l == FitBadly:
+	switch l {
+	case FitDoesntFit, FitBadly:
 		return "bg-accent"
-	case l == FitWearable:
+	case FitWearable:
 		return "bg-highlight"
-	case l == FitWell || l == FitPerfect:
+	case FitWell, FitPerfect:
 		return "bg-secondary"
 	}
 	return "bg-soft"

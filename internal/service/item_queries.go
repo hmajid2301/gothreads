@@ -183,6 +183,12 @@ func ItemFromRow(row db.Item) Item {
 	if json.Unmarshal(row.Materials, &materials) == nil && len(materials) != 0 {
 		item.Materials = materials
 	}
+	if row.FitLevel != nil {
+		item.Fit = ItemFit{Level: FitLevel(*row.FitLevel), SetAt: rowTimestamp(row.FitSetAt), SetBy: FitSetBy(rowString(row.FitSetBy))}
+		if row.FitCheckID.Valid {
+			item.Fit.CheckID = row.FitCheckID.UUID
+		}
+	}
 	return item
 }
 

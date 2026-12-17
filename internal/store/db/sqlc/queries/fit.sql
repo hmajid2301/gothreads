@@ -1,0 +1,105 @@
+-- name: SetItemFit :execrows
+UPDATE items SET
+    fit_level = sqlc.narg(level)::smallint,
+    fit_set_at = CASE WHEN sqlc.narg(level)::smallint IS NULL THEN NULL ELSE now() END,
+    fit_set_by = sqlc.narg(set_by)::text,
+    fit_check_id = sqlc.narg(check_id)::uuid
+WHERE id = sqlc.arg(item_id)::uuid;
+
+-- name: InsertFitEvent :exec
+INSERT INTO item_fit_events (user_id, item_id, level, set_by, check_id)
+VALUES (app_current_user_id(), sqlc.arg(item_id)::uuid, sqlc.narg(level)::smallint, sqlc.narg(set_by)::text, sqlc.narg(check_id)::uuid);
+
+-- name: ListFitEvents :many
+SELECT level, set_by, check_id, created_at FROM item_fit_events
+WHERE item_id = sqlc.arg(item_id)::uuid
+ORDER BY created_at DESC, id DESC
+LIMIT 20;
+
+-- name: UpsertFitPhoto :one
+WITH old AS (
+    SELECT p.image_key FROM item_fit_photos p WHERE p.item_id = sqlc.arg(item_id)::uuid AND p.pose = sqlc.arg(pose)::text
+)
+INSERT INTO item_fit_photos (user_id, item_id, pose, image_key)
+SELECT app_current_user_id(), i.id, sqlc.arg(pose)::text, sqlc.arg(image_key)::text
+FROM items i WHERE i.id = sqlc.arg(item_id)::uuid
+ON CONFLICT (item_id, pose) DO UPDATE SET image_key = excluded.image_key, created_at = now()
+RETURNING id, item_id, pose, image_key, created_at, COALESCE((SELECT image_key FROM old), '')::text AS old_key;
+
+-- name: DeleteFitPhoto :one
+DELETE FROM item_fit_photos WHERE item_id = sqlc.arg(item_id)::uuid AND pose = sqlc.arg(pose)::text
+RETURNING image_key;
+
+-- name: ListFitPhotos :many
+SELECT id, item_id, pose, image_key, created_at FROM item_fit_photos
+WHERE item_id = sqlc.arg(item_id)::uuid
+ORDER BY array_position(ARRAY['front','back','side','arms_up','sitting']::text[], pose);
+
+-- name: ListFitRules :many
+SELECT id, category, position, name, rule, guide_id FROM fit_rules
+WHERE category = sqlc.arg(category)::text
+ORDER BY position, created_at;
+
+-- name: DeleteFitRules :exec
+DELETE FROM fit_rules WHERE category = sqlc.arg(category)::text;
+
+-- name: InsertFitRule :one
+INSERT INTO fit_rules (user_id, category, position, name, rule, guide_id)
+VALUES (
+    app_current_user_id(), sqlc.arg(category)::text, sqlc.arg(position)::int, sqlc.arg(name)::text, sqlc.arg(rule)::text,
+    (SELECT g.id FROM fit_guides g WHERE g.id = sqlc.narg(guide_id)::uuid)
+)
+RETURNING id, category, position, name, rule, guide_id;
+
+-- name: CreateFitGuide :one
+INSERT INTO fit_guides (user_id, category, item_id, kind, url, image_key, title, content)
+VALUES (
+    app_current_user_id(), sqlc.arg(category)::text,
+    (SELECT i.id FROM items i WHERE i.id = sqlc.narg(item_id)::uuid),
+    sqlc.arg(kind)::text, sqlc.narg(url)::text, sqlc.narg(image_key)::text, sqlc.arg(title)::text, sqlc.narg(content)::text
+)
+RETURNING id, category, item_id, kind, url, image_key, title, content, created_at;
+
+-- name: ListFitGuides :many
+SELECT id, category, item_id, kind, url, image_key, title, content, created_at FROM fit_guides
+WHERE category = sqlc.arg(category)::text
+  AND (item_id IS NULL OR item_id = sqlc.narg(item_id)::uuid)
+ORDER BY created_at, id;
+
+-- name: GetFitGuide :one
+SELECT id, category, item_id, kind, url, image_key, title, content, created_at FROM fit_guides
+WHERE id = sqlc.arg(id)::uuid;
+
+-- name: DeleteFitGuide :one
+DELETE FROM fit_guides WHERE id = sqlc.arg(id)::uuid
+RETURNING id, category, item_id, kind, url, image_key, title, content, created_at;
+
+-- name: CreateFitCheck :one
+INSERT INTO item_fit_checks (user_id, item_id, job_id, rules)
+SELECT app_current_user_id(), i.id, sqlc.narg(job_id)::uuid, sqlc.arg(rules)::jsonb
+FROM items i WHERE i.id = sqlc.arg(item_id)::uuid
+RETURNING id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at;
+
+-- name: GetFitCheck :one
+SELECT id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at FROM item_fit_checks
+WHERE id = sqlc.arg(id)::uuid;
+
+-- name: LatestSavedFitCheck :one
+SELECT id, item_id, job_id, status, level, verdict, tip, findings, rules, created_at, finished_at FROM item_fit_checks
+WHERE item_id = sqlc.arg(item_id)::uuid AND status = 'saved'
+ORDER BY finished_at DESC NULLS LAST, created_at DESC
+LIMIT 1;
+
+-- name: FinishFitCheck :execrows
+UPDATE item_fit_checks SET
+    status = sqlc.arg(status)::text,
+    level = sqlc.narg(level)::smallint,
+    verdict = sqlc.narg(verdict)::text,
+    tip = sqlc.narg(tip)::text,
+    findings = sqlc.arg(findings)::jsonb,
+    finished_at = now()
+WHERE id = sqlc.arg(id)::uuid AND status = 'pending';
+
+-- name: MarkFitCheck :execrows
+UPDATE item_fit_checks SET status = sqlc.arg(to_status)::text
+WHERE id = sqlc.arg(id)::uuid AND status = ANY(sqlc.arg(from_status)::text[]);

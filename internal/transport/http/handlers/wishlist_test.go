@@ -396,7 +396,7 @@ func TestUnitWishlistCheckLink(t *testing.T) {
 			require.Equal(t, tt.wantStatus, w.Code)
 			if tt.create {
 				require.Equal(t, "afterbegin", w.Header().Get("HX-Reswap"))
-				require.Equal(t, "#wishlist-product-cards", w.Header().Get("HX-Retarget"))
+				require.Equal(t, "#wishlist-cards", w.Header().Get("HX-Retarget"))
 				require.Contains(t, w.Body.String(), "Checking")
 			}
 		})

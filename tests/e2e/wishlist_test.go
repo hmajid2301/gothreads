@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"sync"
 	"testing"
 
@@ -66,12 +67,12 @@ func TestE2EWishlist(t *testing.T) {
 	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Second name-only want", Exact: playwright.Bool(true)})).ToBeVisible())
 	require.NoError(t, expect.Locator(page.Locator(`#wishlist-errors [role="alert"]`)).ToHaveCount(0))
 
-	style := page.Locator(`section[aria-labelledby="wishlist-styles"] article`, playwright.PageLocatorOptions{HasText: "Olive chore jacket"})
+	style := page.Locator(`article`, playwright.PageLocatorOptions{HasText: "Olive chore jacket"})
 	require.NoError(t, style.GetByText("Add candidate", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, style.GetByLabel("Candidate URL").Fill("https://www.uniqlo.com/uk/"))
 	require.NoError(t, style.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save candidate"}).Click())
-	require.NoError(t, expect.Locator(style.GetByText("1 candidate link")).ToBeVisible())
-	sibling := page.Locator(`section[aria-labelledby="wishlist-styles"] article`, playwright.PageLocatorOptions{HasText: "Cream cable-knit jumper"})
+	require.NoError(t, expect.Locator(style.GetByText("uniqlo.com", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
+	sibling := page.Locator(`article`, playwright.PageLocatorOptions{HasText: "Cream cable-knit jumper"})
 	before, err := sibling.BoundingBox()
 	require.NoError(t, err)
 	require.NotNil(t, before)
@@ -84,7 +85,7 @@ func TestE2EWishlist(t *testing.T) {
 	require.NoError(t, style.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save changes"}).Click())
 	require.NoError(t, expect.Locator(style.Locator("p", playwright.LocatorLocatorOptions{HasText: "Try on first."})).ToBeVisible())
 
-	product := page.Locator(`section[aria-labelledby="wishlist-products"] article`)
+	product := page.Locator(`article`, playwright.PageLocatorOptions{HasText: "Brown suede loafers"})
 	checkPrice := product.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Check price"})
 	require.NoError(t, checkPrice.Click())
 	require.NoError(t, expect.Locator(checkPrice).ToBeDisabled())
@@ -106,9 +107,66 @@ func TestE2EWishlist(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, true, fits)
 	require.NoError(t, style.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove link"}).Click())
-	require.NoError(t, expect.Locator(style.GetByText("No links yet")).ToBeVisible())
+	require.NoError(t, expect.Locator(style.GetByText("uniqlo.com", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToHaveCount(0))
 	page.OnDialog(func(dialog playwright.Dialog) { _ = dialog.Accept() })
 	require.NoError(t, product.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(product).ToHaveCount(0))
-	require.NoError(t, expect.Locator(page.GetByText("Add a shop link when you find a specific piece")).ToBeVisible())
+}
+
+func TestE2EWishlistFitLine(t *testing.T) {
+	page := setupTestWithLogin(t, fmt.Sprintf("wishlist-fit-%s@example.com", uuid.Must(uuid.NewV4())))
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	createItemViaAPI(t, page, "Navy merino crewneck", "Tops")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
+
+	add := page.Locator(`form[action="/wishlist"]`)
+	require.NoError(t, page.GetByText("+ Add a want", playwright.PageGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	_, err := add.Locator(`select[name="kind"]`).SelectOption(playwright.SelectOptionValues{Values: &[]string{"style"}})
+	require.NoError(t, err)
+	require.NoError(t, add.Locator(`input[name="name"]`).Fill("Camel overcoat"))
+	require.NoError(t, add.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save to Wishlist"}).Click())
+	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Camel overcoat", Exact: playwright.Bool(true)})).ToBeVisible())
+
+	registerSmockerMocks(t, `
+- request:
+    method: POST
+    path: /v1/chat/completions
+    body:
+      matcher: ShouldContainSubstring
+      value: Given this wishlist item
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {"id":"chatcmpl-fit","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":"{\"line\":\"Fills a gap: a warm neutral layer\"}"},"finish_reason":"stop"}]}
+`)
+
+	card := page.Locator(`article`, playwright.PageLocatorOptions{HasText: "Camel overcoat"})
+	require.NoError(t, card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "✨ How does this fit?"}).Click())
+	require.NoError(t, expect.Locator(card.GetByText("Fills a gap: a warm neutral layer")).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(20000)}))
+}
+
+func TestE2EWishlistBoughtItPrefill(t *testing.T) {
+	page := setupTestWithLogin(t, fmt.Sprintf("wishlist-bought-%s@example.com", uuid.Must(uuid.NewV4())))
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
+
+	add := page.Locator(`form[action="/wishlist"]`)
+	require.NoError(t, page.GetByText("+ Add a want", playwright.PageGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	_, err := add.Locator(`select[name="kind"]`).SelectOption(playwright.SelectOptionValues{Values: &[]string{"style"}})
+	require.NoError(t, err)
+	require.NoError(t, add.Locator(`input[name="name"]`).Fill("Wool scarf"))
+	require.NoError(t, add.Locator(`input[name="brand"]`).Fill("Johnstons of Elgin"))
+	_, err = add.Locator(`select[name="category"]`).SelectOption(playwright.SelectOptionValues{Values: &[]string{"Accessories"}})
+	require.NoError(t, err)
+	require.NoError(t, add.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save to Wishlist"}).Click())
+
+	card := page.Locator(`article`, playwright.PageLocatorOptions{HasText: "Wool scarf"})
+	require.NoError(t, expect.Locator(card.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Bought it →"})).ToBeVisible())
+	require.NoError(t, card.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Bought it →"}).Click())
+	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/items/new\?want=[0-9a-f-]+`)))
+	require.NoError(t, expect.Locator(page.GetByLabel("Name")).ToHaveValue("Wool scarf"))
+	require.NoError(t, expect.Locator(page.GetByLabel("Brand (optional)")).ToHaveValue("Johnstons of Elgin"))
 }

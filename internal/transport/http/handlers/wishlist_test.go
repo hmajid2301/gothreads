@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
 	"regexp"
 	"strings"
@@ -23,6 +24,73 @@ import (
 	"gothreads/internal/transport/http/handlers"
 	handlermocks "gothreads/internal/transport/http/handlers/mocks"
 )
+
+func TestUnitWishlistHandlerCandidateURLs(t *testing.T) {
+	const first = "https://www.vinted.co.uk/items/2-trousers"
+	const second = "https://www.vinted.co.uk/items/1-trousers"
+	for _, tt := range []struct {
+		name, body, contentType string
+		valid                   bool
+	}{
+		{"JSON", `{"kind":"style","name":"Trousers","urls":"  https://www.vinted.co.uk/items/2-trousers\r\n\nhttps://www.vinted.co.uk/items/1-trousers\nhttps://www.vinted.co.uk/items/2-trousers"}`, "application/json", true},
+		{"form", url.Values{"kind": {"style"}, "name": {"Trousers"}, "urls": {first + "\n" + second}}.Encode(), "application/x-www-form-urlencoded", true},
+		{"invalid last", `{"kind":"style","name":"Trousers","urls":"https://vinted.co.uk/items/2\ninvalid"}`, "application/json", false},
+		{"credentials", `{"kind":"style","name":"Trousers","urls":"https://user:pass@vinted.co.uk/items/2"}`, "application/json", false},
+		{"too many", url.Values{"kind": {"style"}, "name": {"Trousers"}, "urls": {strings.Repeat(first+"\n", 9)}}.Encode(), "application/x-www-form-urlencoded", false},
+		{"exact product", `{"kind":"product","name":"Trousers","url":"https://shop.example/2","urls":"https://shop.example/1"}`, "application/json", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := mocks.NewMockWishlistStore(t)
+			if tt.valid {
+				store.EXPECT().CreateWant(t.Context(), service.CreateWantInput{
+					Kind: service.WantStyle, Name: "Trousers", CandidateURLs: []string{first, second},
+				}).Return(service.Want{Kind: service.WantStyle, Name: "Trousers"}, nil).Once()
+			}
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store})
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/wishlist", strings.NewReader(tt.body))
+			r.Header.Set("Content-Type", tt.contentType)
+			w := httptest.NewRecorder()
+			h.Create(w, r)
+			if tt.valid {
+				require.Equal(t, http.StatusSeeOther, w.Code)
+				return
+			}
+			require.Equal(t, http.StatusBadRequest, w.Code)
+			require.Contains(t, w.Body.String(), `role="alert"`)
+		})
+	}
+}
+
+func TestUnitWishlistHandlerLinkImage(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		err    error
+		status int
+	}{
+		{"owner", nil, http.StatusOK},
+		{"missing", service.ErrNotFound, http.StatusNotFound},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := mocks.NewMockWishlistStore(t)
+			key := service.WantLinkKey{WantID: uuid.Must(uuid.NewV7()), LinkID: uuid.Must(uuid.NewV7())}
+			image := service.WantLinkImage{Data: []byte("thumbnail"), ContentType: "image/jpeg"}
+			store.EXPECT().GetWantLinkImage(t.Context(), key).Return(image, tt.err).Once()
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store})
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/wishlist/image", nil)
+			r.SetPathValue("id", key.WantID.String())
+			r.SetPathValue("linkID", key.LinkID.String())
+			w := httptest.NewRecorder()
+			h.LinkImage(w, r)
+			require.Equal(t, tt.status, w.Code)
+			if tt.err == nil {
+				require.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
+				require.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
+				require.Equal(t, "image/jpeg", w.Header().Get("Content-Type"))
+				require.Equal(t, image.Data, w.Body.Bytes())
+			}
+		})
+	}
+}
 
 func TestUnitWishlistHandlerSizes(t *testing.T) {
 	for _, tt := range []struct {
@@ -178,19 +246,21 @@ func TestUnitWishlistHandler(t *testing.T) {
 		require.Contains(t, body, "Couldn’t read a price")
 		require.Contains(t, body, "75.00 GBP")
 		require.Contains(t, body, "12 Dec 2026")
-		require.NotContains(t, body, ">Olive chore jacket</h3>")
+		require.NotContains(t, body, ">Olive chore jacket</h2>")
 
 		w = httptest.NewRecorder()
 		h.Show(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/wishlist", nil))
 		body = w.Body.String()
 		require.Equal(t, http.StatusOK, w.Code)
 		require.Contains(t, body, `hx-history="false"`)
-		style := strings.Index(body, ">Olive chore jacket</h3>")
-		product := strings.Index(body, ">Brown suede loafers</h3>")
-		require.GreaterOrEqual(t, style, 0)
-		require.GreaterOrEqual(t, product, 0)
-		require.NotContains(t, body, ">Looking for</h2>")
-		require.NotContains(t, body, ">Saved products</h2>")
+		styleSection := strings.Index(body, `id="wishlist-styles"`)
+		style := strings.Index(body, ">Olive chore jacket</h2>")
+		productSection := strings.Index(body, `id="wishlist-cards"`)
+		product := strings.Index(body, ">Brown suede loafers</h2>")
+		require.GreaterOrEqual(t, styleSection, 0)
+		require.Greater(t, style, styleSection)
+		require.Greater(t, productSection, style)
+		require.Greater(t, product, productSection)
 	})
 }
 
@@ -411,6 +481,7 @@ type wishlistHandlerTestInput struct {
 	MySizesErr error
 	Fit        *service.WantFitService
 }
+
 func wishlistHandlerForTest(t *testing.T, in wishlistHandlerTestInput) *handlers.WishlistHandler {
 	lister := mocks.NewMockMySizeLister(t)
 	lister.EXPECT().ListMySizes(mock.Anything).Return(in.MySizes, in.MySizesErr).Maybe()

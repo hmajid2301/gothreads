@@ -39,50 +39,63 @@ templ WishlistRequestError(message string) {
 
 templ wishlistContent(view WishlistView) {
 	<div id="wishlist-content" hx-history="false" x-data @htmx:before-request="$refs.wishlistErrors.replaceChildren()">
-		<div class="mb-5 flex flex-wrap items-start justify-between gap-4">
-			<div>
-				<h1 class="text-text text-4xl font-bold md:text-5xl">Wishlist</h1>
-				<p class="text-muted mt-1">Things I’d like to add someday.</p>
-			</div>
-			<details x-data @htmx:after-request="if ($event.detail.successful) { $refs.addWant.reset(); $el.open = false }" class="border-border bg-card rounded-xl border-2 p-2 shadow-sm">
-				<summary class={ wishlistPrimary }>+ Add a want</summary>
-				<form x-ref="addWant" method="post" action="/wishlist" hx-post="/wishlist" hx-disabled-elt="find button" class="mt-3 grid gap-3 p-1">
+		<div class="mb-4">
+			<h1 class="text-text text-4xl font-bold md:text-5xl">Wishlist</h1>
+			<p class="text-muted mt-1">Save what you’re looking for and compare listings before you buy.</p>
+		</div>
+		<div class="mb-5 grid items-start gap-3 md:grid-cols-3">
+			<details x-data="{ kind: 'style' }" @htmx:after-request="if ($event.detail.successful) { $refs.addWant.reset(); kind = 'style'; $el.open = false }" class="border-border bg-card rounded-xl border-2 p-3 shadow-sm">
+				<summary class="text-text cursor-pointer font-semibold"><span class="ml-1">+ Add a want</span></summary>
+				<form x-ref="addWant" method="post" action="/wishlist" hx-post="/wishlist" hx-disabled-elt="find button" class="mt-3 grid gap-3">
 					<label class="grid gap-1 text-sm font-semibold">
 						Type
-						<select name="kind" class={ wishlistField }>
+						<select name="kind" x-model="kind" class={ wishlistField }>
 							<option value="style">Style I’m looking for</option>
 							<option value="product">Exact product</option>
 						</select>
 					</label>
 					@wantFields(service.Want{}, "want-new-")
+					<label class="grid gap-1 text-sm font-semibold" x-show="kind === 'style'" x-cloak>
+						Candidate links (optional)
+						<textarea name="urls" rows="3" :disabled="kind !== 'style'" placeholder="Paste one URL per line" class={ wishlistField }></textarea>
+					</label>
+					<label class="grid gap-1 text-sm font-semibold" x-show="kind === 'product'" x-cloak>
+						Shop link
+						<input type="url" name="url" placeholder="https://…" maxlength="2048" :required="kind === 'product'" :disabled="kind !== 'product'" class={ wishlistField }/>
+					</label>
 					<button type="submit" class={ wishlistPrimary }>Save to Wishlist</button>
 				</form>
 			</details>
+			<form method="post" action="/wishlist/check-link" hx-post="/wishlist/check-link" hx-disabled-elt="find button" x-data @htmx:after-request="if ($event.detail.successful) $el.reset()" class="border-border bg-card flex flex-wrap items-center gap-2 rounded-xl border-2 p-2 shadow-sm md:col-span-2">
+				<label class="min-w-0 flex-1">
+					<span class="sr-only">Should I buy this? Paste a shop link</span>
+					<input type="url" name="url" placeholder="Should I buy this? Paste a shop link" maxlength="2048" required class={ wishlistField }/>
+				</label>
+				<button type="submit" class={ wishlistPrimary }>Check a link</button>
+			</form>
 		</div>
-		<form method="post" action="/wishlist/check-link" hx-post="/wishlist/check-link" hx-disabled-elt="find button" x-data @htmx:after-request="if ($event.detail.successful) $el.reset()" class="border-border bg-card mb-5 flex flex-wrap items-end gap-3 rounded-xl border-2 p-3 shadow-sm">
-			<label class="grid min-w-0 flex-1 gap-1 text-sm font-semibold">
-				Should I buy this? Paste a shop link
-				<input type="url" name="url" placeholder="https://…" maxlength="2048" required class={ wishlistField }/>
-			</label>
-			<button type="submit" class={ wishlistPrimary }>Check a link</button>
-		</form>
 		<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
 		if view.Notice != "" {
 			<p role="status" class="border-border text-ink bg-highlight mb-4 rounded-xl border-2 px-4 py-2 text-sm">{ view.Notice }</p>
 		}
-		<div class="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			<div id="wishlist-cards" class="peer grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+		<div class="grid gap-5">
+			<section id="wishlist-styles" aria-label="Looking for" class="peer/styles grid items-start gap-4 empty:hidden">
 				for _, want := range view.Wants {
-					@WishlistCard(WishlistCardInput{Want: want, Mine: view.MySizes, Check: view.Checks[want.ID], Items: view.Items})
+					if want.Kind == service.WantStyle {
+						@WishlistCard(WishlistCardInput{Want: want, Mine: view.MySizes})
+					}
 				}
-			</div>
-			@wishlistEmpty("Save a style or product you’d like to add to your wardrobe.")
+			</section>
+			<section id="wishlist-cards" aria-label="Saved products" class="peer/products grid items-start gap-4 empty:hidden sm:grid-cols-2 lg:grid-cols-3">
+				for _, want := range view.Wants {
+					if want.Kind == service.WantProduct {
+						@WishlistCard(WishlistCardInput{Want: want, Mine: view.MySizes, Check: view.Checks[want.ID], Items: view.Items})
+					}
+				}
+			</section>
+			<p class="border-border-soft text-muted bg-card peer-empty/products:peer-empty/styles:block hidden rounded-xl border-2 border-dashed px-4 py-5 text-sm">Save a style or product you’d like to add to your wardrobe.</p>
 		</div>
 	</div>
-}
-
-templ wishlistEmpty(message string) {
-	<p class="border-border-soft text-muted bg-card hidden rounded-xl border-2 border-dashed px-4 py-5 text-sm peer-empty:block">{ message }</p>
 }
 
 type WishlistCardInput struct {
@@ -98,10 +111,12 @@ templ WishlistCard(in WishlistCardInput) {
 	{{ want := in.Want }}
 	<article hx-target="closest article" hx-swap="outerHTML" hx-sync="closest article:drop" class="border-border bg-card shadow-card rounded-card min-w-0 overflow-hidden border-3 p-4">
 		<fieldset aria-label={ want.Name } hx-disabled-elt="closest fieldset" class="min-w-0">
-			if want.Category != "" {
-				<span class="bg-info text-ink rounded-full px-2 py-0.5 text-xs font-semibold">{ want.Category }</span>
-			}
-			<h3 class="text-text mt-1 text-lg font-bold wrap-anywhere">{ want.Name }</h3>
+			<div class="flex flex-wrap items-center gap-2">
+				<h2 class="text-text text-xl font-bold wrap-anywhere">{ want.Name }</h2>
+				if want.Category != "" {
+					<span class="bg-info text-ink rounded-full px-2 py-0.5 text-xs font-semibold">{ want.Category }</span>
+				}
+			</div>
 			if in.Notice != "" {
 				<p role="status" class="text-ink bg-highlight mt-2 rounded-xl px-2 py-1 text-sm">{ in.Notice }</p>
 			}
@@ -128,22 +143,27 @@ templ WishlistCard(in WishlistCardInput) {
 					<button type="submit" class={ wishlistAction }>✨ How does this fit?</button>
 				</form>
 			}
-			for _, link := range want.Links {
-				@wantLink(want, link)
-			}
-			if want.Kind == service.WantProduct && len(want.Links) > 0 {
+			if want.Kind == service.WantStyle && len(want.Links) > 0 {
+				<h3 class="text-text mt-4 mb-2 text-sm font-semibold">{ fmt.Sprintf("Candidate listings (%d)", len(want.Links)) }</h3>
+				<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+					for i, link := range want.Links {
+						@wishlistCandidate(want, link, i+1)
+					}
+				</ul>
+			} else if want.Kind == service.WantProduct && len(want.Links) > 0 {
+				@wantLink(want, want.Links[0])
 				@BuyCheckPanel(BuyCheckPanelInput{Want: want, State: in.Check, Items: in.Items})
 			}
 			<div class="mt-3 flex flex-wrap items-center gap-2">
 				if want.Kind == service.WantStyle {
-					<details class="min-w-0">
-						<summary class={ wishlistAction }>Add candidate</summary>
-						<form method="post" action={ wantURL(want, "links") } hx-post={ wantURL(want, "links") } class="mt-2 grid gap-2">
+					<details class="min-w-0 open:basis-full">
+						<summary class={ wishlistAction }>Add candidates</summary>
+						<form method="post" action={ wantURL(want, "links") } hx-post={ wantURL(want, "links") } class="mt-2 grid max-w-xl gap-2">
 							<label class="grid gap-1 text-sm font-semibold">
-								Candidate URL
-								<input type="url" name="url" maxlength="2048" required class={ wishlistField }/>
+								Candidate links
+								<textarea name="urls" rows="3" required placeholder="Paste one URL per line" class={ wishlistField }></textarea>
 							</label>
-							<button type="submit" class={ wishlistPrimary }>Save candidate</button>
+							<button type="submit" class={ wishlistPrimary }>Save candidates</button>
 						</form>
 					</details>
 				}
@@ -186,13 +206,10 @@ templ wantFields(want service.Want, idPrefix string) {
 		</select>
 	</label>
 	@components.SizeField(components.SizeFieldInput{IDPrefix: idPrefix, Category: want.Category, Size: wantItemSize(want), HideExtras: true, HideFit: true})
-	if want.ID.IsNil() || want.Kind == service.WantProduct {
+	if want.Kind == service.WantProduct {
 		<label class="grid gap-1 text-sm font-semibold">
 			Shop link
-			<input type="url" name="url" value={ initialWantURL(want) } placeholder="https://…" maxlength="2048" required?={ want.Kind == service.WantProduct } class={ wishlistField }/>
-			if want.ID.IsNil() {
-				<small class="text-muted font-normal">Required for an exact product; optional for a style.</small>
-			}
+			<input type="url" name="url" value={ initialWantURL(want) } placeholder="https://…" maxlength="2048" required class={ wishlistField }/>
 		</label>
 	}
 }
@@ -209,13 +226,51 @@ templ wantLink(want service.Want, link service.WantLink) {
 			<form method="post" action={ wantLinkURL(want, link, "check-price") } hx-post={ wantLinkURL(want, link, "check-price") }>
 				<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Check price</button>
 			</form>
-			if want.Kind == service.WantStyle {
-				<form method="post" action={ wantLinkURL(want, link, "remove") } hx-post={ wantLinkURL(want, link, "remove") }>
-					<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Remove link</button>
-				</form>
-			}
 		</div>
 	</div>
+}
+
+templ wishlistCandidate(want service.Want, link service.WantLink, position int) {
+	{{ title := wishlistCandidateTitle(link, position) }}
+	<li class="border-border-soft bg-surface flex min-w-0 flex-col gap-2 rounded-xl border-2 p-3">
+		<div class="flex min-w-0 items-start gap-3">
+			if link.HasPreviewImage {
+				<img src={ wantLinkURL(want, link, "image") } alt="" loading="lazy" class="bg-card size-20 shrink-0 rounded-lg object-cover"/>
+			}
+			<div class="min-w-0">
+				<a href={ templ.URL(link.URL) } target="_blank" rel="noopener noreferrer" aria-label={ fmt.Sprintf("Open listing %d: %s (%s) in a new tab", position, title, retailerLabel(link.URL)) } class="text-text text-sm font-semibold wrap-anywhere underline">{ title } <span aria-hidden="true">↗</span></a>
+				<p class="text-muted mt-1 text-xs wrap-anywhere">{ retailerLabel(link.URL) }</p>
+				if link.Price != nil {
+					<p class="text-text mt-1 text-sm font-bold">{ fmt.Sprintf("%s %s", link.Price.Decimal(), link.Price.Currency) }</p>
+				}
+				if link.Title == "" && !link.HasPreviewImage && link.Price == nil {
+					<p class="text-muted mt-1 text-xs">Preview unavailable</p>
+				}
+			</div>
+		</div>
+		<div class="mt-auto flex flex-wrap gap-x-3 gap-y-1">
+			<form method="post" action={ wantLinkURL(want, link, "refresh") } hx-post={ wantLinkURL(want, link, "refresh") }>
+				<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Refresh preview</button>
+			</form>
+			<form method="post" action={ wantLinkURL(want, link, "remove") } hx-post={ wantLinkURL(want, link, "remove") }>
+				<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Remove link</button>
+			</form>
+		</div>
+	</li>
+}
+
+func wishlistCandidateTitle(link service.WantLink, position int) string {
+	if link.Title != "" {
+		return link.Title
+	}
+	if parsed, err := url.Parse(link.URL); err == nil {
+		_, slug, _ := strings.Cut(strings.Trim(parsed.Path, "/"), "items/")
+		_, words, ok := strings.Cut(slug, "-")
+		if words = strings.TrimSpace(strings.ReplaceAll(words, "-", " ")); ok && words != "" && !strings.Contains(words, "/") {
+			return words
+		}
+	}
+	return fmt.Sprintf("Listing %d", position)
 }
 
 func wantItemSize(want service.Want) service.ItemSize {

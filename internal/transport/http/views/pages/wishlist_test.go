@@ -15,6 +15,29 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
+func TestUnitWishlistComparisonLayout(t *testing.T) {
+	styleID, linkID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	view := pages.WishlistView{Wants: []service.Want{
+		{ID: styleID, Kind: service.WantStyle, Name: "Pleated trousers", Links: []service.WantLink{
+			{ID: linkID, URL: "https://www.vinted.co.uk/items/2-wool-pleats", Title: "Wool pleats", HasPreviewImage: true},
+			{ID: uuid.Must(uuid.NewV7()), URL: "https://www.vinted.co.uk/items/1-cotton-pleats"},
+		}},
+		{ID: uuid.Must(uuid.NewV7()), Kind: service.WantProduct, Name: "Loafers", Links: []service.WantLink{
+			{ID: uuid.Must(uuid.NewV7()), URL: "https://shop.example/loafers"},
+		}},
+	}}
+	var buf bytes.Buffer
+	require.NoError(t, pages.Wishlist(view).Render(t.Context(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "Wool pleats")
+	require.Contains(t, html, "cotton pleats")
+	require.Contains(t, html, fmt.Sprintf(`src="/wishlist/%s/links/%s/image"`, styleID, linkID))
+	require.Equal(t, 1, strings.Count(html, "/image\""))
+	require.Contains(t, html, `name="urls"`)
+	require.Contains(t, html, `value="https://shop.example/loafers"`)
+	require.Contains(t, html, "Preview unavailable")
+}
+
 func TestUnitWishlistCardUsualSizes(t *testing.T) {
 	mine := []service.MySize{
 		{Category: "Shoes", Brand: "Red Wing", Size: service.Size{System: service.SizeUK, Value: "8.5"}},

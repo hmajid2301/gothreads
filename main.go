@@ -167,7 +167,7 @@ func mainLogic() error {
 		MySizes:      sizesStore,
 	})
 	wishlistStore := store.NewWishlistStore(pool)
-	wishlistService := service.NewWishlistService(service.NewWishlistServiceInput{Store: wishlistStore, Reader: productPageClient, MySizes: sizesStore, Logger: logger})
+	wishlistService := service.NewWishlistService(service.NewWishlistServiceInput{Store: wishlistStore, Reader: productPageClient, Images: productPageClient, MySizes: sizesStore, Logger: logger})
 	authService := service.NewAuthService(userStore)
 	shareService := service.NewShareService(shareStore)
 	weatherClient := weather.NewClient(weather.NewClientInput{

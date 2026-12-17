@@ -58,6 +58,7 @@ type wantDraft struct {
 	Name  string `json:"name" validate:"required,max=120"`
 	Notes string `json:"notes" validate:"max=2000"`
 	URL   string `json:"url" validate:"omitempty,max=2048,http_url"`
+	URLs  string `json:"urls"`
 
 	Brand      string `json:"brand" validate:"max=100"`
 	Category   string `json:"category" validate:"omitempty,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
@@ -78,7 +79,8 @@ func (d wantDraft) size() (*service.Size, error) {
 }
 
 type wantLinkDraft struct {
-	URL string `json:"url" validate:"required,max=2048,http_url"`
+	URL  string `json:"url" validate:"required,max=2048,http_url"`
+	URLs string `json:"urls"`
 }
 
 func (h *WishlistHandler) Show(w http.ResponseWriter, r *http.Request) {
@@ -95,8 +97,16 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		wishlistFormError(w, r, http.StatusBadRequest, "Choose a style or a saved product.")
 		return
 	}
-	if kind == service.WantProduct && draft.URL == "" {
-		wishlistFormError(w, r, http.StatusBadRequest, "Add a shop link for the saved product.")
+	if kind == service.WantProduct && (draft.URL == "" || strings.TrimSpace(draft.URLs) != "") {
+		wishlistFormError(w, r, http.StatusBadRequest, "Add one shop link for the saved product.")
+		return
+	}
+	urls, ok := h.candidateURLs(w, r, wantLinkDraft{URLs: draft.URLs})
+	if !ok {
+		return
+	}
+	if len(urls) > 0 && draft.URL != "" {
+		wishlistFormError(w, r, http.StatusBadRequest, "Paste all candidate links in the same field.")
 		return
 	}
 	size, err := draft.size()
@@ -105,14 +115,18 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	want, err := h.wishlist.CreateWant(r.Context(), service.CreateWantInput{
-		Kind: kind, Name: draft.Name, Notes: draft.Notes, URL: draft.URL,
+		Kind: kind, Name: draft.Name, Notes: draft.Notes, URL: draft.URL, CandidateURLs: urls,
 		Brand: draft.Brand, Category: draft.Category, Size: size,
 	})
 	if err != nil || r.Header.Get("HX-Request") != "true" {
 		h.finish(w, r, err)
 		return
 	}
-	w.Header().Set("HX-Retarget", "#wishlist-cards")
+	target := "#wishlist-cards"
+	if kind == service.WantStyle {
+		target = "#wishlist-styles"
+	}
+	w.Header().Set("HX-Retarget", target)
 	w.Header().Set("HX-Reswap", "afterbegin")
 	h.renderWant(w, r, want, "")
 }
@@ -164,12 +178,15 @@ func (h *WishlistHandler) AddLink(w http.ResponseWriter, r *http.Request) {
 	if !decodeWishlistForm(w, r, &draft) {
 		return
 	}
-	draft.URL = strings.TrimSpace(draft.URL)
-	if !h.valid(w, r, draft, draft.URL) {
+	urls, ok := h.candidateURLs(w, r, draft)
+	if !ok {
 		return
 	}
-	err = h.store.AddWantLink(r.Context(), service.AddWantLinkInput{WantID: id, URL: draft.URL})
-	h.updated(w, r, id, err)
+	if len(urls) == 0 {
+		wishlistFormError(w, r, http.StatusBadRequest, "Add at least one candidate link.")
+		return
+	}
+	h.updated(w, r, id, h.wishlist.AddLinks(r.Context(), service.AddWantLinksInput{WantID: id, URLs: urls}))
 }
 
 func (h *WishlistHandler) RemoveLink(w http.ResponseWriter, r *http.Request) {
@@ -179,6 +196,47 @@ func (h *WishlistHandler) RemoveLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.updated(w, r, key.WantID, h.store.RemoveWantLink(r.Context(), key))
+}
+
+func (h *WishlistHandler) LinkImage(w http.ResponseWriter, r *http.Request) {
+	key, err := wantLinkKey(r)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	img, err := h.store.GetWantLinkImage(r.Context(), key)
+	if errors.Is(err, service.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "failed to load wishlist image", slog.Any("error", err))
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Type", img.ContentType)
+	_, _ = w.Write(img.Data)
+}
+
+func (h *WishlistHandler) RefreshLink(w http.ResponseWriter, r *http.Request) {
+	key, err := wantLinkKey(r)
+	if err != nil {
+		h.finish(w, r, err)
+		return
+	}
+	err = h.wishlist.RefreshLink(r.Context(), key)
+	if errors.Is(err, service.ErrWantPreviewUnavailable) {
+		const notice = "That listing didn’t provide a preview. The saved link is unchanged."
+		if r.Header.Get("HX-Request") == "true" {
+			h.renderCard(w, r, key.WantID, notice)
+		} else {
+			h.render(w, r, notice)
+		}
+		return
+	}
+	h.updated(w, r, key.WantID, err)
 }
 
 func (h *WishlistHandler) CheckPrice(w http.ResponseWriter, r *http.Request) {
@@ -258,6 +316,35 @@ func (h *WishlistHandler) readWant(w http.ResponseWriter, r *http.Request) (want
 	return draft, h.valid(w, r, draft, draft.URL)
 }
 
+func (h *WishlistHandler) candidateURLs(w http.ResponseWriter, r *http.Request, draft wantLinkDraft) ([]string, bool) {
+	lines := strings.Split(draft.URLs, "\n")
+	if strings.TrimSpace(draft.URL) != "" {
+		lines = append([]string{draft.URL}, lines...)
+	}
+	var urls []string
+	seen := make(map[string]bool)
+	count := 0
+	for _, line := range lines {
+		rawURL := strings.TrimSpace(line)
+		if rawURL == "" {
+			continue
+		}
+		count++
+		if count > 8 {
+			wishlistFormError(w, r, http.StatusBadRequest, "Paste at most eight candidate links at a time.")
+			return nil, false
+		}
+		if !h.valid(w, r, wantLinkDraft{URL: rawURL}, rawURL) {
+			return nil, false
+		}
+		if !seen[rawURL] {
+			urls = append(urls, rawURL)
+			seen[rawURL] = true
+		}
+	}
+	return urls, true
+}
+
 func (h *WishlistHandler) valid(w http.ResponseWriter, r *http.Request, input any, link string) bool {
 	if err := h.validate.Struct(input); err != nil {
 		var errs validator.ValidationErrors
@@ -289,12 +376,13 @@ func decodeWishlistForm(w http.ResponseWriter, r *http.Request, dst any) bool {
 		switch draft := dst.(type) {
 		case *wantDraft:
 			*draft = wantDraft{
-				Kind: r.PostForm.Get("kind"), Name: r.PostForm.Get("name"), Notes: r.PostForm.Get("notes"), URL: r.PostForm.Get("url"),
+				Kind: r.PostForm.Get("kind"), Name: r.PostForm.Get("name"), Notes: r.PostForm.Get("notes"),
+				URL: r.PostForm.Get("url"), URLs: r.PostForm.Get("urls"),
 				Brand: r.PostForm.Get("brand"), Category: r.PostForm.Get("category"),
 				SizeSystem: r.PostForm.Get("size_system"), SizeValue: r.PostForm.Get("size_value"),
 			}
 		case *wantLinkDraft:
-			draft.URL = r.PostForm.Get("url")
+			*draft = wantLinkDraft{URL: r.PostForm.Get("url"), URLs: r.PostForm.Get("urls")}
 		}
 		return true
 	}

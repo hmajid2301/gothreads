@@ -13,7 +13,7 @@ import (
 )
 
 func TestE2ETripFillTheRest(t *testing.T) {
-	page := setupTestWithLogin(t, "trip-draft@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("trip-draft@example.com"))
 	createItemViaAPI(t, page, "Trainers", "Shoes")
 	createItemViaAPI(t, page, "Loafers", "Shoes")
 	button := func(name string) playwright.Locator {

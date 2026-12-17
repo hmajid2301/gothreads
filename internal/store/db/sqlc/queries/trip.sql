@@ -1,6 +1,6 @@
 -- name: CreateTrip :one
-INSERT INTO trips (user_id, destination, depart_on, return_on, bag, shoe_cap, prompt)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO trips (user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, latitude, longitude)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING *;
 
 -- name: ListTrips :many
@@ -26,8 +26,8 @@ DELETE FROM trips t USING owner WHERE t.id = sqlc.arg(id) AND t.user_id = owner.
 -- name: UpdateTripSettings :one
 UPDATE trips
 SET destination = $1, depart_on = $2, return_on = $3, bag = $4,
-    shoe_cap = $5, prompt = $6, plan_version = plan_version + 1
-WHERE id = $7 AND user_id = $8
+    shoe_cap = $5, prompt = $6, latitude = $7, longitude = $8, plan_version = plan_version + 1
+WHERE id = $9 AND user_id = $10
 RETURNING *;
 
 -- name: TripWouldDropLooks :one

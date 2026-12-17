@@ -31,6 +31,7 @@ type TripSettings struct {
 	Bag            TripBag
 	ShoeCap        *int
 	Prompt         string
+	Location       *Location
 }
 
 func (s TripSettings) EffectiveShoeCap() int {

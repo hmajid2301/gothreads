@@ -22,7 +22,7 @@ type forecastResponse struct {
 	} `json:"daily"`
 }
 
-const forecastDays = 7
+const forecastDays = 16
 
 type cachedForecast struct {
 	days      []service.DayWeather

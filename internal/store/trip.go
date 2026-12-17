@@ -39,6 +39,7 @@ func (s *TripStore) CreateTrip(ctx context.Context, owner uuid.UUID, settings se
 		UserID: owner, Destination: settings.Destination, Bag: string(settings.Bag),
 		DepartOn: pgtype.Date{Time: settings.Depart, Valid: true}, ReturnOn: pgtype.Date{Time: settings.Return, Valid: true},
 		ShoeCap: tripShoeCap(settings.ShoeCap), Prompt: settings.Prompt,
+		Latitude: tripLatitude(settings.Location), Longitude: tripLongitude(settings.Location),
 	})
 	if err != nil {
 		return service.Trip{}, fmt.Errorf("failed to create trip: %w", mapNotFound(err))
@@ -141,6 +142,7 @@ func (s *TripStore) UpdateTripSettings(ctx context.Context, input service.Update
 		row, err := q.UpdateTripSettings(ctx, db.UpdateTripSettingsParams{
 			ID: input.TripID, UserID: input.Owner, Destination: settings.Destination, Bag: string(settings.Bag),
 			DepartOn: depart, ReturnOn: ret, ShoeCap: tripShoeCap(settings.ShoeCap), Prompt: settings.Prompt,
+			Latitude: tripLatitude(settings.Location), Longitude: tripLongitude(settings.Location),
 		})
 		if err != nil {
 			return mapNotFound(err)
@@ -653,6 +655,9 @@ func toTrip(row db.Trip) service.Trip {
 		cap := int(*row.ShoeCap)
 		settings.ShoeCap = &cap
 	}
+	if row.Latitude != nil && row.Longitude != nil {
+		settings.Location = &service.Location{Name: row.Destination, Latitude: *row.Latitude, Longitude: *row.Longitude}
+	}
 	return service.Trip{ID: row.ID, Settings: settings, PlanVersion: row.PlanVersion}
 }
 
@@ -662,4 +667,18 @@ func tripShoeCap(cap *int) *int64 {
 	}
 	value := int64(*cap)
 	return &value
+}
+
+func tripLatitude(loc *service.Location) *float64 {
+	if loc == nil {
+		return nil
+	}
+	return &loc.Latitude
+}
+
+func tripLongitude(loc *service.Location) *float64 {
+	if loc == nil {
+		return nil
+	}
+	return &loc.Longitude
 }

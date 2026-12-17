@@ -380,6 +380,8 @@ type Trip struct {
 	ShoeCap     *int64      `json:"shoe_cap"`
 	Prompt      string      `json:"prompt"`
 	PlanVersion int64       `json:"plan_version"`
+	Latitude    *float64    `json:"latitude"`
+	Longitude   *float64    `json:"longitude"`
 }
 
 type TripItem struct {

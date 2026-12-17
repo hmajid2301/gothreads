@@ -66,7 +66,7 @@ func TestUnitClient_Forecast(t *testing.T) {
 				assert.Equal(t, "51.5085", q.Get("latitude"))
 				assert.Equal(t, "-0.1257", q.Get("longitude"))
 				assert.Equal(t, "auto", q.Get("timezone"))
-				assert.Equal(t, "7", q.Get("forecast_days"))
+				assert.Equal(t, "16", q.Get("forecast_days"))
 				w.WriteHeader(tt.status)
 				_, _ = w.Write([]byte(tt.body))
 			}))

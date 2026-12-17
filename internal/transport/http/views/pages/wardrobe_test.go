@@ -90,7 +90,7 @@ func TestUnitWardrobeToggle(t *testing.T) {
 				`href="/wardrobe/analysis"`,
 				`@input="view = 'grid'"`,
 				`form="wardrobe-filters"`,
-				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit"`,
+				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit, bulk-items-done from:body"`,
 			} {
 				assert.Contains(t, html, s)
 			}
@@ -288,4 +288,55 @@ func gridSectionHTML(t *testing.T, html string) string {
 	grid, _, ok := strings.Cut(rest, "</section>")
 	require.True(t, ok, "unterminated grid section")
 	return grid
+}
+
+func TestUnitWardrobeBulkSelect(t *testing.T) {
+	t.Parallel()
+
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blue Tee", Category: "Tops"}
+
+	tests := []struct {
+		name    string
+		view    pages.WardrobeView
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "wardrobe",
+			view: pages.WardrobeView{Items: []service.Item{tee}},
+			want: []string{
+				`id="bulk-items"`, `hx-post="/items/bulk"`, `hx-swap="none"`,
+				fmt.Sprintf(`name="ids" value="%s"`, tee.ID), `form="bulk-items"`, `x-model="selected"`,
+				`value="archive"`, `value="favourite"`, `value="unfavourite"`, `value="washed"`, `value="delete"`,
+				`value="add_seasons"`, `value="remove_seasons"`, `value="set_category"`,
+				`hx-confirm="Delete the selected items? Their wear history goes too, and they're removed from outfits."`,
+				"Select all shown", "bulk-items-done from:body",
+			},
+			notWant: []string{`value="unarchive"`},
+		},
+		{
+			name:    "archived view restores instead",
+			view:    pages.WardrobeView{Items: []service.Item{tee}, ShowArchived: true},
+			want:    []string{`value="unarchive"`},
+			notWant: []string{`value="archive"`},
+		},
+		{
+			name:    "empty wardrobe has nothing to select",
+			view:    pages.WardrobeView{},
+			notWant: []string{`id="bulk-items"`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Wardrobe(tt.view))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
 }

@@ -661,7 +661,7 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 				`id="wardrobe-filters"`, `hx-get="/wardrobe"`, `hx-select="#wardrobe-results"`, `hx-target="#wardrobe-results"`,
 				`hx-push-url="true"`, `hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state, #wardrobe-shelves"`,
 				`hx-select-oob="#wardrobe-count, #wardrobe-empty-state, #wardrobe-shelves"`, `id="wardrobe-shelves"`, `role="search"`,
-				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit"`,
+				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit, bulk-items-done from:body"`,
 				`@item-upload-completed.window=`, `hx-push-url="false"`, `hx-include="closest form"`, `hx-sync="closest form:abort"`,
 				`id="wardrobe-results"`, `name="q"`, `form="wardrobe-filters"`, `id="wardrobe-search"`, `type="search"`,
 				`name="category" value="" checked`, `name="category" value="Dresses"`,

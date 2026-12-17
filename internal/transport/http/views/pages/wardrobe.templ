@@ -294,7 +294,7 @@ templ Wardrobe(view WardrobeView) {
 						>Select</button>
 					</div>
 				}
-				<div id="wardrobe-results">
+				<div id="wardrobe-results" :class="selecting && 'pb-48'">
 					<div id="wardrobe-grid" class="card-tilt grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 						for i, item := range items {
 							<div class="relative">
@@ -303,14 +303,13 @@ templ Wardrobe(view WardrobeView) {
 									x-show="selecting"
 									x-cloak
 									class="rounded-card absolute inset-0 z-10 flex cursor-pointer items-start p-2.5"
-									:class="selected.includes($refs.box.value) && 'ring-primary ring-4'"
+									:class={ fmt.Sprintf("selected.includes('%s') && 'ring-primary ring-4'", item.ID) }
 								>
 									<input
 										type="checkbox"
 										name="ids"
 										value={ item.ID.String() }
 										form="bulk-items"
-										x-ref="box"
 										x-model="selected"
 										@select-all.window="selected.includes($el.value) || selected.push($el.value)"
 										aria-label={ fmt.Sprintf("Select %s", item.Name) }
@@ -473,7 +472,7 @@ templ bulkBar(view WardrobeView) {
 					hx-post="/items/bulk"
 					hx-confirm="Delete the selected items? Their wear history goes too, and they're removed from outfits."
 					:disabled="selected.length === 0"
-					class="border-border bg-error text-ink rounded-btn cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
+					class="border-error bg-card text-error hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
 				>Delete</button>
 			</div>
 			<fieldset x-show="panel === 'seasons'" x-cloak class="flex flex-wrap items-center gap-3">

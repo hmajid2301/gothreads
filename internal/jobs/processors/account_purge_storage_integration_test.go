@@ -2,6 +2,7 @@ package processors_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"testing"
@@ -51,7 +52,7 @@ func TestIntegrationAccountPurgeStorage_Process(t *testing.T) {
 			client := newProcessorS3Client(t, logger)
 			userID := uuid.Must(uuid.NewV7())
 			strangerID := uuid.Must(uuid.NewV7())
-			keys := []string{s3.GenerateItemKey(userID, "a.png"), s3.GenerateItemKey(userID, "b.png")}
+			keys := []string{s3.GenerateItemKey(userID, "a.png"), s3.GenerateItemKey(userID, "b.png"), fmt.Sprintf("items/%s/fit/%s/front.png", userID, uuid.Must(uuid.NewV7()))}
 			for _, key := range keys {
 				require.NoError(t, client.UploadImage(t.Context(), userID, []byte("x"), key, "image/png"))
 			}

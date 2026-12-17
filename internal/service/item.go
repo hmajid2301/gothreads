@@ -132,6 +132,7 @@ type Item struct {
 	Brand            string
 	Color            string
 	Size             ItemSize
+	Fit              ItemFit
 	ImageURL         string
 	WearCount        int
 	Laundry          Laundry

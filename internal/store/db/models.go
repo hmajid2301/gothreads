@@ -163,6 +163,30 @@ type CategoryLaundryThreshold struct {
 	Threshold int32     `json:"threshold"`
 }
 
+type FitGuide struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	Category  string             `json:"category"`
+	ItemID    uuid.NullUUID      `json:"item_id"`
+	Kind      string             `json:"kind"`
+	Url       *string            `json:"url"`
+	ImageKey  *string            `json:"image_key"`
+	Title     string             `json:"title"`
+	Content   *string            `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type FitRule struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	Category  string             `json:"category"`
+	Position  int32              `json:"position"`
+	Name      string             `json:"name"`
+	Rule      string             `json:"rule"`
+	GuideID   uuid.NullUUID      `json:"guide_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type Item struct {
 	ID               uuid.UUID          `json:"id"`
 	UserID           uuid.UUID          `json:"user_id"`
@@ -195,6 +219,44 @@ type Item struct {
 	SizeExtra        []byte             `json:"size_extra"`
 	SizeFit          *string            `json:"size_fit"`
 	SizeFitNote      *string            `json:"size_fit_note"`
+	FitLevel         *int16             `json:"fit_level"`
+	FitSetAt         pgtype.Timestamptz `json:"fit_set_at"`
+	FitSetBy         *string            `json:"fit_set_by"`
+	FitCheckID       uuid.NullUUID      `json:"fit_check_id"`
+}
+
+type ItemFitCheck struct {
+	ID         uuid.UUID          `json:"id"`
+	UserID     uuid.UUID          `json:"user_id"`
+	ItemID     uuid.UUID          `json:"item_id"`
+	JobID      uuid.NullUUID      `json:"job_id"`
+	Status     string             `json:"status"`
+	Level      *int16             `json:"level"`
+	Verdict    *string            `json:"verdict"`
+	Tip        *string            `json:"tip"`
+	Findings   []byte             `json:"findings"`
+	Rules      []byte             `json:"rules"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	FinishedAt pgtype.Timestamptz `json:"finished_at"`
+}
+
+type ItemFitEvent struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	ItemID    uuid.UUID          `json:"item_id"`
+	Level     *int16             `json:"level"`
+	SetBy     *string            `json:"set_by"`
+	CheckID   uuid.NullUUID      `json:"check_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type ItemFitPhoto struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	ItemID    uuid.UUID          `json:"item_id"`
+	Pose      string             `json:"pose"`
+	ImageKey  string             `json:"image_key"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type ItemPhoto struct {

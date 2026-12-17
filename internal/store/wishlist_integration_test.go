@@ -14,7 +14,7 @@ import (
 func TestIntegrationWishlistStorePreviewMigrationPreservesLinks(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	ctx := authContext(t.Context(), createUser(t, pool))
-	gothreadstest.MigrateDownTo(t, pool, 20261217000002)
+	gothreadstest.MigrateDownTo(t, pool, 20261217000003)
 
 	var wantID uuid.UUID
 	err := pool.QueryRow(ctx, `INSERT INTO wants (user_id, kind, name) VALUES (app_current_user_id(), 'style', 'Jacket') RETURNING id`).Scan(&wantID)
@@ -27,7 +27,7 @@ func TestIntegrationWishlistStorePreviewMigrationPreservesLinks(t *testing.T) {
 		('00000000-0000-4000-8000-000000000001', $1, $3, 2400, 'GBP', '2026-12-01 10:00:00+00', '2026-12-01 10:00:00+00')`, wantID, second, first)
 	require.NoError(t, err)
 
-	gothreadstest.MigrateUpTo(t, pool, 20261217000003)
+	gothreadstest.MigrateUpTo(t, pool, 20261217000004)
 	wants := store.NewWishlistStore(pool)
 	_, err = wants.AddWantLinks(ctx, service.AddWantLinksInput{WantID: wantID, URLs: []string{first, third}})
 	require.NoError(t, err)

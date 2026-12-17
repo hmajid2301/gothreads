@@ -435,7 +435,7 @@ func wishlistContent(view WishlistView) templ.Component {
 				}
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</section><p class=\"border-border-soft text-muted bg-card peer-empty/products:peer-empty/styles:block hidden rounded-xl border-2 border-dashed px-4 py-5 text-sm\">Save a style or product you’d like to add to your wardrobe.</p></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</section><p class=\"border-border-soft text-muted bg-card hidden rounded-xl border-2 border-dashed px-4 py-5 text-sm peer-empty/products:peer-empty/styles:block\">Save a style or product you’d like to add to your wardrobe.</p></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

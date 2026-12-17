@@ -3,12 +3,109 @@ package store_test
 import (
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	"gothreads/internal/store"
 )
+
+func TestIntegrationWishlistStorePreviewMigrationPreservesLinks(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	ctx := authContext(t.Context(), createUser(t, pool))
+	gothreadstest.MigrateDownTo(t, pool, 20261217000003)
+
+	var wantID uuid.UUID
+	err := pool.QueryRow(ctx, `INSERT INTO wants (user_id, kind, name) VALUES (app_current_user_id(), 'style', 'Jacket') RETURNING id`).Scan(&wantID)
+	require.NoError(t, err)
+	const first = "https://shop.example/first"
+	const second = "https://shop.example/second"
+	const third = "https://shop.example/third"
+	_, err = pool.Exec(ctx, `INSERT INTO want_links (id, want_id, url, price_minor, currency, checked_at, created_at) VALUES
+		('00000000-0000-4000-8000-000000000002', $1, $2, NULL, NULL, NULL, '2026-12-01 10:00:00+00'),
+		('00000000-0000-4000-8000-000000000001', $1, $3, 2400, 'GBP', '2026-12-01 10:00:00+00', '2026-12-01 10:00:00+00')`, wantID, second, first)
+	require.NoError(t, err)
+
+	gothreadstest.MigrateUpTo(t, pool, 20261217000004)
+	wants := store.NewWishlistStore(pool)
+	_, err = wants.AddWantLinks(ctx, service.AddWantLinksInput{WantID: wantID, URLs: []string{first, third}})
+	require.NoError(t, err)
+	want, err := wants.GetWant(ctx, wantID)
+	require.NoError(t, err)
+	require.Len(t, want.Links, 3)
+	require.Equal(t, first, want.Links[0].URL)
+	require.Equal(t, &service.Money{Minor: 2400, Currency: "GBP"}, want.Links[0].Price)
+	require.NotNil(t, want.Links[0].CheckedAt)
+	require.Equal(t, second, want.Links[1].URL)
+	require.Equal(t, third, want.Links[2].URL)
+}
+
+func TestIntegrationWishlistStoreCandidatePreviews(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	ctx := authContext(t.Context(), createUser(t, pool))
+	other := authContext(t.Context(), createUser(t, pool))
+	wants := store.NewWishlistStore(pool)
+	const first = "https://www.vinted.co.uk/items/2-pleated-trousers"
+	const second = "https://www.vinted.co.uk/items/1-wool-trousers"
+	const third = "https://shop.example/trousers"
+	want, err := wants.CreateWant(ctx, service.CreateWantInput{
+		Kind: service.WantStyle, Name: "Pleated trousers", CandidateURLs: []string{first, second},
+	})
+	require.NoError(t, err)
+	require.Len(t, want.Links, 2)
+	require.Equal(t, first, want.Links[0].URL)
+	require.Equal(t, second, want.Links[1].URL)
+
+	appendLinks := service.AddWantLinksInput{WantID: want.ID, URLs: []string{first, third, third}}
+	added, err := wants.AddWantLinks(ctx, appendLinks)
+	require.NoError(t, err)
+	require.Len(t, added, 1)
+	require.Equal(t, third, added[0].URL)
+	added, err = wants.AddWantLinks(ctx, appendLinks)
+	require.NoError(t, err)
+	require.Empty(t, added)
+	_, err = wants.AddWantLinks(other, appendLinks)
+	require.ErrorIs(t, err, service.ErrNotFound)
+
+	// A transaction that acquired the style lock later can have an earlier start time.
+	_, err = pool.Exec(ctx, `UPDATE want_links SET created_at = created_at - interval '1 minute' WHERE want_id = $1 AND url = $2`, want.ID, third)
+	require.NoError(t, err)
+
+	key := service.WantLinkKey{WantID: want.ID, LinkID: want.Links[0].ID}
+	image := service.WantLinkImage{Data: []byte{1, 2, 3}, ContentType: "image/jpeg"}
+	price := service.Money{Minor: 2400, Currency: "GBP"}
+	preview := service.SetWantLinkPreviewInput{Key: key, URL: first, Title: "Pleated trousers", Price: &price, Image: &image}
+	require.ErrorIs(t, wants.SetWantLinkPreview(other, preview), service.ErrNotFound)
+	require.NoError(t, wants.SetWantLinkPreview(ctx, preview))
+	require.NoError(t, wants.SetWantLinkPreview(ctx, service.SetWantLinkPreviewInput{Key: key, URL: first, Title: "Wool pleats"}))
+	got, err := wants.GetWant(ctx, want.ID)
+	require.NoError(t, err)
+	require.Len(t, got.Links, 3)
+	require.Equal(t, first, got.Links[0].URL)
+	require.Equal(t, second, got.Links[1].URL)
+	require.Equal(t, third, got.Links[2].URL)
+	require.Equal(t, "Wool pleats", got.Links[0].Title)
+	require.Equal(t, &price, got.Links[0].Price)
+	require.True(t, got.Links[0].HasPreviewImage)
+	require.False(t, got.Links[1].HasPreviewImage)
+	thumbnail, err := wants.GetWantLinkImage(ctx, key)
+	require.NoError(t, err)
+	require.Equal(t, image, thumbnail)
+	_, err = wants.GetWantLinkImage(other, key)
+	require.ErrorIs(t, err, service.ErrNotFound)
+
+	product, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantProduct, Name: "One pair", URL: first})
+	require.NoError(t, err)
+	_, err = wants.AddWantLinks(ctx, service.AddWantLinksInput{WantID: product.ID, URLs: []string{second}})
+	require.ErrorIs(t, err, service.ErrNotFound)
+	preview.Key = service.WantLinkKey{WantID: product.ID, LinkID: product.Links[0].ID}
+	require.NoError(t, wants.SetWantLinkPreview(ctx, preview))
+	require.NoError(t, wants.UpdateWant(ctx, service.UpdateWantInput{ID: product.ID, Name: product.Name, URL: second}))
+	require.ErrorIs(t, wants.SetWantLinkPreview(ctx, preview), service.ErrNotFound)
+	_, err = wants.GetWantLinkImage(ctx, preview.Key)
+	require.ErrorIs(t, err, service.ErrNotFound)
+}
 
 func TestIntegrationWishlistStoreLifecycle(t *testing.T) {
 	pool := gothreadstest.NewDB(t)

@@ -105,6 +105,74 @@ func (_c *MockWishlistStore_AddWantLink_Call) RunAndReturn(run func(context1 con
 	return _c
 }
 
+// AddWantLinks provides a mock function for the type MockWishlistStore
+func (_mock *MockWishlistStore) AddWantLinks(context1 context.Context, addWantLinksInput service.AddWantLinksInput) ([]service.WantLink, error) {
+	ret := _mock.Called(context1, addWantLinksInput)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddWantLinks")
+	}
+
+	var r0 []service.WantLink
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.AddWantLinksInput) ([]service.WantLink, error)); ok {
+		return returnFunc(context1, addWantLinksInput)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.AddWantLinksInput) []service.WantLink); ok {
+		r0 = returnFunc(context1, addWantLinksInput)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.WantLink)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.AddWantLinksInput) error); ok {
+		r1 = returnFunc(context1, addWantLinksInput)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockWishlistStore_AddWantLinks_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddWantLinks'
+type MockWishlistStore_AddWantLinks_Call struct {
+	*mock.Call
+}
+
+// AddWantLinks is a helper method to define mock.On call
+//   - context1 context.Context
+//   - addWantLinksInput service.AddWantLinksInput
+func (_e *MockWishlistStore_Expecter) AddWantLinks(context1 any, addWantLinksInput any) *MockWishlistStore_AddWantLinks_Call {
+	return &MockWishlistStore_AddWantLinks_Call{Call: _e.mock.On("AddWantLinks", context1, addWantLinksInput)}
+}
+
+func (_c *MockWishlistStore_AddWantLinks_Call) Run(run func(context1 context.Context, addWantLinksInput service.AddWantLinksInput)) *MockWishlistStore_AddWantLinks_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.AddWantLinksInput
+		if args[1] != nil {
+			arg1 = args[1].(service.AddWantLinksInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWishlistStore_AddWantLinks_Call) Return(wantLinks []service.WantLink, err error) *MockWishlistStore_AddWantLinks_Call {
+	_c.Call.Return(wantLinks, err)
+	return _c
+}
+
+func (_c *MockWishlistStore_AddWantLinks_Call) RunAndReturn(run func(context1 context.Context, addWantLinksInput service.AddWantLinksInput) ([]service.WantLink, error)) *MockWishlistStore_AddWantLinks_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateWant provides a mock function for the type MockWishlistStore
 func (_mock *MockWishlistStore) CreateWant(context1 context.Context, createWantInput service.CreateWantInput) (service.Want, error) {
 	ret := _mock.Called(context1, createWantInput)
@@ -417,6 +485,72 @@ func (_c *MockWishlistStore_GetWantLink_Call) RunAndReturn(run func(context1 con
 	return _c
 }
 
+// GetWantLinkImage provides a mock function for the type MockWishlistStore
+func (_mock *MockWishlistStore) GetWantLinkImage(context1 context.Context, wantLinkKey service.WantLinkKey) (service.WantLinkImage, error) {
+	ret := _mock.Called(context1, wantLinkKey)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetWantLinkImage")
+	}
+
+	var r0 service.WantLinkImage
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WantLinkKey) (service.WantLinkImage, error)); ok {
+		return returnFunc(context1, wantLinkKey)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.WantLinkKey) service.WantLinkImage); ok {
+		r0 = returnFunc(context1, wantLinkKey)
+	} else {
+		r0 = ret.Get(0).(service.WantLinkImage)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.WantLinkKey) error); ok {
+		r1 = returnFunc(context1, wantLinkKey)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockWishlistStore_GetWantLinkImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetWantLinkImage'
+type MockWishlistStore_GetWantLinkImage_Call struct {
+	*mock.Call
+}
+
+// GetWantLinkImage is a helper method to define mock.On call
+//   - context1 context.Context
+//   - wantLinkKey service.WantLinkKey
+func (_e *MockWishlistStore_Expecter) GetWantLinkImage(context1 any, wantLinkKey any) *MockWishlistStore_GetWantLinkImage_Call {
+	return &MockWishlistStore_GetWantLinkImage_Call{Call: _e.mock.On("GetWantLinkImage", context1, wantLinkKey)}
+}
+
+func (_c *MockWishlistStore_GetWantLinkImage_Call) Run(run func(context1 context.Context, wantLinkKey service.WantLinkKey)) *MockWishlistStore_GetWantLinkImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.WantLinkKey
+		if args[1] != nil {
+			arg1 = args[1].(service.WantLinkKey)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWishlistStore_GetWantLinkImage_Call) Return(wantLinkImage service.WantLinkImage, err error) *MockWishlistStore_GetWantLinkImage_Call {
+	_c.Call.Return(wantLinkImage, err)
+	return _c
+}
+
+func (_c *MockWishlistStore_GetWantLinkImage_Call) RunAndReturn(run func(context1 context.Context, wantLinkKey service.WantLinkKey) (service.WantLinkImage, error)) *MockWishlistStore_GetWantLinkImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListWants provides a mock function for the type MockWishlistStore
 func (_mock *MockWishlistStore) ListWants(context1 context.Context) ([]service.Want, error) {
 	ret := _mock.Called(context1)
@@ -532,6 +666,63 @@ func (_c *MockWishlistStore_RemoveWantLink_Call) Return(err error) *MockWishlist
 }
 
 func (_c *MockWishlistStore_RemoveWantLink_Call) RunAndReturn(run func(context1 context.Context, wantLinkKey service.WantLinkKey) error) *MockWishlistStore_RemoveWantLink_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetWantLinkPreview provides a mock function for the type MockWishlistStore
+func (_mock *MockWishlistStore) SetWantLinkPreview(context1 context.Context, setWantLinkPreviewInput service.SetWantLinkPreviewInput) error {
+	ret := _mock.Called(context1, setWantLinkPreviewInput)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetWantLinkPreview")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetWantLinkPreviewInput) error); ok {
+		r0 = returnFunc(context1, setWantLinkPreviewInput)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockWishlistStore_SetWantLinkPreview_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetWantLinkPreview'
+type MockWishlistStore_SetWantLinkPreview_Call struct {
+	*mock.Call
+}
+
+// SetWantLinkPreview is a helper method to define mock.On call
+//   - context1 context.Context
+//   - setWantLinkPreviewInput service.SetWantLinkPreviewInput
+func (_e *MockWishlistStore_Expecter) SetWantLinkPreview(context1 any, setWantLinkPreviewInput any) *MockWishlistStore_SetWantLinkPreview_Call {
+	return &MockWishlistStore_SetWantLinkPreview_Call{Call: _e.mock.On("SetWantLinkPreview", context1, setWantLinkPreviewInput)}
+}
+
+func (_c *MockWishlistStore_SetWantLinkPreview_Call) Run(run func(context1 context.Context, setWantLinkPreviewInput service.SetWantLinkPreviewInput)) *MockWishlistStore_SetWantLinkPreview_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.SetWantLinkPreviewInput
+		if args[1] != nil {
+			arg1 = args[1].(service.SetWantLinkPreviewInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockWishlistStore_SetWantLinkPreview_Call) Return(err error) *MockWishlistStore_SetWantLinkPreview_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockWishlistStore_SetWantLinkPreview_Call) RunAndReturn(run func(context1 context.Context, setWantLinkPreviewInput service.SetWantLinkPreviewInput) error) *MockWishlistStore_SetWantLinkPreview_Call {
 	_c.Call.Return(run)
 	return _c
 }

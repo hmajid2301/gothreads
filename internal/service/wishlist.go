@@ -38,10 +38,11 @@ type Want struct {
 }
 
 type WantLink struct {
-	ID        uuid.UUID
-	URL       string
-	Price     *Money
-	CheckedAt *time.Time
+	ID              uuid.UUID
+	URL, Title      string
+	Price           *Money
+	CheckedAt       *time.Time
+	HasPreviewImage bool
 }
 
 type CreateWantInput struct {
@@ -49,6 +50,7 @@ type CreateWantInput struct {
 	Name, Notes, URL string
 	Brand, Category  string
 	Size             *Size
+	CandidateURLs    []string
 }
 
 type UpdateWantInput struct {
@@ -67,7 +69,24 @@ type AddWantLinkInput struct {
 	URL    string
 }
 
+type AddWantLinksInput struct {
+	WantID uuid.UUID
+	URLs   []string
+}
+
 type WantLinkKey struct{ WantID, LinkID uuid.UUID }
+
+type WantLinkImage struct {
+	Data        []byte
+	ContentType string
+}
+
+type SetWantLinkPreviewInput struct {
+	Key        WantLinkKey
+	URL, Title string
+	Price      *Money
+	Image      *WantLinkImage
+}
 
 type SetWantLinkPriceInput struct {
 	Key   WantLinkKey
@@ -90,8 +109,11 @@ type WishlistStore interface {
 	UpdateWant(context.Context, UpdateWantInput) error
 	DeleteWant(context.Context, uuid.UUID) error
 	AddWantLink(context.Context, AddWantLinkInput) error
+	AddWantLinks(context.Context, AddWantLinksInput) ([]WantLink, error)
 	RemoveWantLink(context.Context, WantLinkKey) error
 	GetWantLink(context.Context, WantLinkKey) (WantLink, error)
+	GetWantLinkImage(context.Context, WantLinkKey) (WantLinkImage, error)
+	SetWantLinkPreview(context.Context, SetWantLinkPreviewInput) error
 	SetWantLinkPrice(context.Context, SetWantLinkPriceInput) error
 }
 
@@ -99,9 +121,14 @@ type WishlistProductReader interface {
 	Scrape(context.Context, string) (ProductDetails, error)
 }
 
+type WishlistImageReader interface {
+	FetchImage(context.Context, string) ([]byte, string, error)
+}
+
 type WishlistService struct {
 	store   WishlistStore
 	reader  WishlistProductReader
+	images  WishlistImageReader
 	mySizes MySizeLister
 	logger  *slog.Logger
 }
@@ -109,6 +136,7 @@ type WishlistService struct {
 type NewWishlistServiceInput struct {
 	Store   WishlistStore
 	Reader  WishlistProductReader
+	Images  WishlistImageReader
 	MySizes MySizeLister
 	Logger  *slog.Logger
 }
@@ -118,7 +146,7 @@ func NewWishlistService(in NewWishlistServiceInput) *WishlistService {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &WishlistService{store: in.Store, reader: in.Reader, mySizes: in.MySizes, logger: logger}
+	return &WishlistService{store: in.Store, reader: in.Reader, images: in.Images, mySizes: in.MySizes, logger: logger}
 }
 
 func (s *WishlistService) MySizes(ctx context.Context) ([]MySize, error) {
@@ -135,7 +163,14 @@ func (s *WishlistService) CreateWant(ctx context.Context, in CreateWantInput) (W
 		return Want{}, err
 	}
 	in.Brand, in.Size = brand, size
-	return s.store.CreateWant(ctx, in)
+	want, err := s.store.CreateWant(ctx, in)
+	if err != nil {
+		return Want{}, err
+	}
+	if len(in.CandidateURLs) > 0 {
+		s.previewLinks(ctx, want.ID, want.Links)
+	}
+	return want, nil
 }
 
 func (s *WishlistService) UpdateWant(ctx context.Context, in UpdateWantInput) error {

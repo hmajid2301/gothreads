@@ -63,6 +63,15 @@ func WriteExportZip(ctx context.Context, w io.Writer, input WriteExportZipInput)
 			}
 		}
 	}
+	for i := range export.Items {
+		item := &export.Items[i]
+		for j := range item.FitPhotos {
+			p := &item.FitPhotos[j]
+			if err := writePhoto(&p.Image, fmt.Sprintf("photos/fit/%s/%s%s", item.ID, p.Pose, keyExt(&p.Image))); err != nil {
+				return err
+			}
+		}
+	}
 	for i := range export.Outfits {
 		outfit := &export.Outfits[i]
 		for j := range outfit.Photos {

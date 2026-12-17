@@ -32,6 +32,8 @@ func TestUnitWriteExportZip(t *testing.T) {
 				ID:     itemID,
 				Image:  &service.ExportImage{Key: "items/u/cover.webp", URL: "/images/items/u/cover.webp"},
 				Photos: []service.ExportImage{{ID: itemPhotoID, Key: "items/u/back.PNG"}},
+				Fit:    &service.ExportFit{Level: 2, Label: "Fits badly", SetBy: "ai"},
+				FitPhotos: []service.ExportFitPhoto{{Pose: "arms_up", Image: service.ExportImage{Key: "items/u/fit/i/x.webp"}}},
 			}},
 			Outfits: []service.ExportOutfit{{
 				ID:     outfitID,
@@ -48,6 +50,7 @@ func TestUnitWriteExportZip(t *testing.T) {
 	backFile := "photos/items/" + itemID.String() + "/" + itemPhotoID.String() + ".png"
 	outfitFile := "photos/outfits/" + outfitID.String() + "/" + outfitPhotoID.String() + ".jpg"
 	dayFile := "photos/calendar/2026-12-14.jpg"
+	fitFile := "photos/fit/" + itemID.String() + "/arms_up.webp"
 
 	tests := []struct {
 		name        string
@@ -57,12 +60,12 @@ func TestUnitWriteExportZip(t *testing.T) {
 	}{
 		{
 			name:      "writes every photo and the json last",
-			wantFiles: []string{coverFile, backFile, outfitFile, dayFile, "export.json"},
+			wantFiles: []string{coverFile, backFile, fitFile, outfitFile, dayFile, "export.json"},
 		},
 		{
 			name:        "missing photo is listed and the zip still downloads",
 			missing:     "items/u/back.PNG",
-			wantFiles:   []string{coverFile, outfitFile, dayFile, "export.json"},
+			wantFiles:   []string{coverFile, fitFile, outfitFile, dayFile, "export.json"},
 			wantMissing: []string{backFile},
 		},
 	}
@@ -104,6 +107,8 @@ func TestUnitWriteExportZip(t *testing.T) {
 			assert.Equal(t, coverFile, got.Items[0].Image.File)
 			assert.Equal(t, outfitFile, got.Outfits[0].Photos[0].File)
 			assert.Equal(t, dayFile, got.Calendar[0].Photo.File)
+			assert.Equal(t, fitFile, got.Items[0].FitPhotos[0].Image.File)
+			assert.Equal(t, "Fits badly", got.Items[0].Fit.Label)
 			assert.Nil(t, got.Calendar[1].Photo)
 			if tt.missing != "" {
 				assert.Empty(t, got.Items[0].Photos[0].File)

@@ -1,0 +1,24 @@
+- request:
+    method: POST
+    path: /v1/chat/completions
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {
+        "id": "chatcmpl-fit-test",
+        "object": "chat.completion",
+        "model": "test-vision",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"level\":2,\"verdict\":\"Too tight to layer\",\"tip\":\"Size up to an L.\",\"findings\":[{\"rule\":\"Shoulders\",\"status\":\"ok\",\"note\":\"Seam on the shoulder edge.\",\"pose\":\"front\",\"x\":0.2,\"y\":0.18},{\"rule\":\"Room to layer\",\"status\":\"issue\",\"direction\":\"tight\",\"note\":\"Tight across the back.\",\"pose\":\"front\"}]}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30}
+      }

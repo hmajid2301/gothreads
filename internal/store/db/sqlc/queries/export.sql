@@ -33,3 +33,7 @@ SELECT id, item_id, image_url FROM item_photos ORDER BY item_id, created_at, id;
 
 -- name: ExportOutfitPhotos :many
 SELECT id, outfit_id, image_url FROM outfit_photos ORDER BY outfit_id, created_at, id;
+
+-- name: ExportFitPhotos :many
+SELECT item_id, pose, image_key FROM item_fit_photos
+ORDER BY item_id, array_position(ARRAY['front','back','side','arms_up','sitting']::text[], pose);

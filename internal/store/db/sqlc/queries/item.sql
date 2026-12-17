@@ -154,3 +154,50 @@ SELECT * FROM items
 WHERE is_draft AND archived_at IS NULL
 ORDER BY created_at DESC, id
 LIMIT sqlc.arg(row_limit)::int;
+
+-- name: BulkSetItemFavourite :execrows
+UPDATE items SET favourite = sqlc.arg(favourite)::boolean, updated_at = NOW()
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: BulkSetItemArchived :execrows
+UPDATE items
+SET archived_at = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(archived_at, NOW()) END,
+    updated_at = NOW()
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: BulkMarkItemsWashed :execrows
+UPDATE items SET wears_since_wash = 0, updated_at = NOW()
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: BulkAddItemSeasons :execrows
+UPDATE items
+SET seasons = ARRAY(
+        SELECT s FROM unnest(ARRAY['spring', 'summer', 'autumn', 'winter']) WITH ORDINALITY AS c(s, n)
+        WHERE s = ANY(items.seasons || sqlc.arg(seasons)::text[]) ORDER BY n
+    ),
+    updated_at = NOW()
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: BulkRemoveItemSeasons :execrows
+UPDATE items
+SET seasons = ARRAY(SELECT s FROM unnest(items.seasons) AS s WHERE NOT s = ANY(sqlc.arg(seasons)::text[])),
+    updated_at = NOW()
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: BulkSetItemCategory :execrows
+UPDATE items
+SET category = sqlc.arg(category)::text,
+    accessory_type = CASE WHEN sqlc.arg(category)::text = 'Accessories' THEN accessory_type END,
+    size_system = CASE WHEN size_system = ANY(sqlc.arg(systems)::text[]) THEN size_system END,
+    size_value = CASE WHEN size_system = ANY(sqlc.arg(systems)::text[]) THEN size_value END,
+    size_fit = CASE WHEN size_system = ANY(sqlc.arg(systems)::text[]) THEN size_fit END,
+    size_fit_note = CASE WHEN size_system = ANY(sqlc.arg(systems)::text[]) THEN size_fit_note END,
+    size_extra = CASE WHEN size_system = ANY(sqlc.arg(systems)::text[]) THEN COALESCE(
+        (SELECT jsonb_agg(e) FROM jsonb_array_elements(size_extra) e WHERE e->>'system' = ANY(sqlc.arg(systems)::text[])),
+        '[]'::jsonb
+    ) ELSE '[]'::jsonb END,
+    updated_at = NOW()
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: BulkDeleteItems :execrows
+DELETE FROM items WHERE id = ANY(sqlc.arg(ids)::uuid[]);

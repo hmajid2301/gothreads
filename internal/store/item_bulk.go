@@ -1,0 +1,51 @@
+package store
+
+import (
+	"context"
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/store/db"
+)
+
+type ItemBulkStore struct {
+	queries *db.Queries
+}
+
+func NewItemBulkStore(queries *db.Queries) *ItemBulkStore {
+	return &ItemBulkStore{queries: queries}
+}
+
+func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItemsInput) (int, error) {
+	q, ids := s.queries, in.IDs
+	var (
+		n   int64
+		err error
+	)
+	switch in.Action {
+	case service.BulkFavourite, service.BulkUnfavourite:
+		n, err = q.BulkSetItemFavourite(ctx, db.BulkSetItemFavouriteParams{Ids: ids, Favourite: in.Action == service.BulkFavourite})
+	case service.BulkArchive, service.BulkUnarchive:
+		n, err = q.BulkSetItemArchived(ctx, db.BulkSetItemArchivedParams{Ids: ids, Archived: in.Action == service.BulkArchive})
+	case service.BulkWashed:
+		n, err = q.BulkMarkItemsWashed(ctx, ids)
+	case service.BulkAddSeasons:
+		n, err = q.BulkAddItemSeasons(ctx, db.BulkAddItemSeasonsParams{Ids: ids, Seasons: in.Seasons})
+	case service.BulkRemoveSeasons:
+		n, err = q.BulkRemoveItemSeasons(ctx, db.BulkRemoveItemSeasonsParams{Ids: ids, Seasons: in.Seasons})
+	case service.BulkSetCategory:
+		systems := make([]string, 0, len(service.CategorySizeSystems[in.Category]))
+		for _, sys := range service.CategorySizeSystems[in.Category] {
+			systems = append(systems, string(sys))
+		}
+		n, err = q.BulkSetItemCategory(ctx, db.BulkSetItemCategoryParams{Ids: ids, Category: in.Category, Systems: systems})
+	case service.BulkDelete:
+		n, err = q.BulkDeleteItems(ctx, ids)
+	default:
+		return 0, fmt.Errorf("failed to bulk update items: %w", service.ErrInvalidBulkEdit)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("failed to bulk update items: %w", err)
+	}
+	return int(n), nil
+}

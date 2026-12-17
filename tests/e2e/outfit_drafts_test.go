@@ -71,7 +71,7 @@ func TestE2EOutfitDrafts_FinishedOutfitDoesNotAutosave(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 	waitForAlpine(t, page)
 	pickBuilderItem(t, page, "Tops", teeName)
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
+	submitNewOutfit(t, page)
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit outfit", Exact: playwright.Bool(true)}).Click())

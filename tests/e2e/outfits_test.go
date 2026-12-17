@@ -115,7 +115,7 @@ func TestE2EOutfits_BuilderKeyboardSelectAndCreate(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(1))
 
 	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill(outfitName))
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
+	submitNewOutfit(t, page)
 
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*", webappURL)))
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText(outfitName))
@@ -179,7 +179,7 @@ func TestE2EOutfits_EditOutfit(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 	pickBuilderItem(t, page, "Tops", teeName)
 	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill(outfitName))
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
+	submitNewOutfit(t, page)
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*", webappURL)))
 
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Edit outfit", Exact: playwright.Bool(true)}).Click())
@@ -309,7 +309,7 @@ func TestE2EOutfits_NamePrefill(t *testing.T) {
 	require.NoError(t, expect.Locator(name).ToHaveValue(want))
 
 	require.NoError(t, name.Fill(""))
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Create Outfit"}).Click())
+	submitNewOutfit(t, page)
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/outfits/*", webappURL)))
 	require.NoError(t, expect.Locator(page.Locator("h1")).ToHaveText(want))
 }
@@ -332,8 +332,7 @@ func TestE2EOutfits_SavedOrderFollowsRows(t *testing.T) {
 	pickBuilderItem(t, page, "Tops", teeName)
 
 	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("Order " + suffix))
-	// Autosave can turn the new outfit into a draft mid-test, which relabels the button "Save Outfit".
-	require.NoError(t, page.Locator("#builder-submit").Click())
+	submitNewOutfit(t, page)
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 
 	list, err := page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Items", Exact: playwright.Bool(true)}).Locator("xpath=..").InnerText()

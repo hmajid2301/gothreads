@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
 )
@@ -299,6 +301,16 @@ func pickBuilderItem(t *testing.T, page playwright.Page, row, name string) {
 	}
 	// Users with fixed emails keep items from earlier runs, so names can repeat.
 	require.NoError(t, builderPickerItem(page, row, name).First().Click())
+}
+
+func uniqueEmail(base string) string {
+	return strings.Replace(base, "@", fmt.Sprintf("-%s@", uuid.Must(uuid.NewV7())), 1)
+}
+
+// Autosave turns a new outfit into a draft after 1.5s, which relabels the button "Save Outfit".
+func submitNewOutfit(t *testing.T, page playwright.Page) {
+	t.Helper()
+	require.NoError(t, page.Locator("#builder-submit").Click())
 }
 
 func openItemEditGroup(t *testing.T, page playwright.Page, title string) {

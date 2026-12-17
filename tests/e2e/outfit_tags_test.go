@@ -26,14 +26,16 @@ func TestE2EOutfits_TagFilter(t *testing.T) {
 	require.NoError(t, tagInput.Fill("Rainy"))
 	require.NoError(t, tagInput.Press("Enter"))
 	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Remove tag rainy"})).ToBeVisible())
-	saveOutfit(t, page, "Create Outfit")
+	submitNewOutfit(t, page)
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 	body := page.Locator("body")
 	require.NoError(t, expect.Locator(body).ToContainText("#date night"))
 	require.NoError(t, expect.Locator(body).ToContainText("#rainy"))
 	detailURL := page.URL()
 
 	startOutfit(t, page, lazy, teeName)
-	saveOutfit(t, page, "Create Outfit")
+	submitNewOutfit(t, page)
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
 	list := page.Locator("#outfits-list")

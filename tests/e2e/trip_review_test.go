@@ -135,7 +135,7 @@ func tripReviewButton(scope playwright.Locator, name string) playwright.Locator 
 
 func createReviewTrip(t *testing.T, email string) (playwright.Page, string) {
 	t.Helper()
-	page := setupTestWithLogin(t, email)
+	page := setupTestWithLogin(t, uniqueEmail(email))
 	gotoAndWait(t, page, webappURL+"/trips")
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "New trip", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Page(page).ToHaveURL(webappURL+"/trips/new"))

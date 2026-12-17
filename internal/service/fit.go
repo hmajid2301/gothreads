@@ -3,9 +3,17 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service/imageprocessing"
 )
 
 var (
@@ -139,4 +147,327 @@ type FitStore interface {
 	LatestSavedFitCheck(ctx context.Context, itemID uuid.UUID) (FitCheck, error)
 	FinishFitCheck(ctx context.Context, in FinishFitCheckParams) error
 	MarkFitCheck(ctx context.Context, in MarkFitCheckParams) error
+}
+
+type FitItemGetter interface {
+	GetItem(ctx context.Context, id uuid.UUID) (Item, error)
+}
+
+type FitPageScraper interface {
+	ScrapePage(ctx context.Context, rawURL string) (ProductPage, error)
+}
+
+type FitServiceInput struct {
+	Logger  *slog.Logger
+	Store   FitStore
+	Items   FitItemGetter
+	Images  ImageStorage
+	Scraper FitPageScraper
+}
+
+type FitService struct {
+	logger  *slog.Logger
+	store   FitStore
+	items   FitItemGetter
+	images  ImageStorage
+	scraper FitPageScraper
+}
+
+func NewFitService(in FitServiceInput) *FitService {
+	logger := in.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	return &FitService{logger: logger, store: in.Store, items: in.Items, images: in.Images, scraper: in.Scraper}
+}
+
+type ItemFitView struct {
+	Item      Item
+	Photos    []FitPhoto
+	LastCheck *FitCheck
+	Events    []FitEvent
+	RuleCount int
+}
+
+func (s *FitService) SetLevel(ctx context.Context, itemID uuid.UUID, level FitLevel) (Item, error) {
+	if level != FitNone && !level.Valid() {
+		return Item{}, ErrInvalidFitLevel
+	}
+	if err := s.store.SetItemFit(ctx, SetItemFitParams{ItemID: itemID, Level: level, SetBy: FitSetByYou}); err != nil {
+		return Item{}, fmt.Errorf("failed to set fit level: %w", err)
+	}
+	return s.items.GetItem(ctx, itemID)
+}
+
+func (s *FitService) ItemFitView(ctx context.Context, itemID uuid.UUID) (ItemFitView, error) {
+	item, err := s.items.GetItem(ctx, itemID)
+	if err != nil {
+		return ItemFitView{}, err
+	}
+	view := ItemFitView{Item: item}
+	if view.Photos, err = s.store.ListFitPhotos(ctx, itemID); err != nil {
+		return ItemFitView{}, fmt.Errorf("failed to list fit photos: %w", err)
+	}
+	if view.Events, err = s.store.ListFitEvents(ctx, itemID); err != nil {
+		return ItemFitView{}, fmt.Errorf("failed to list fit events: %w", err)
+	}
+	check, err := s.store.LatestSavedFitCheck(ctx, itemID)
+	switch {
+	case err == nil:
+		view.LastCheck = &check
+	case !errors.Is(err, ErrFitCheckNotFound):
+		return ItemFitView{}, fmt.Errorf("failed to get last fit check: %w", err)
+	}
+	rules, err := s.ListRules(ctx, item.Category)
+	if err != nil {
+		return ItemFitView{}, err
+	}
+	view.RuleCount = len(rules)
+	return view, nil
+}
+
+type UploadFitPhotoInput struct {
+	UserID    uuid.UUID
+	ItemID    uuid.UUID
+	Pose      FitPose
+	ImageData []byte
+}
+
+func (s *FitService) UploadFitPhoto(ctx context.Context, in UploadFitPhotoInput) (FitPhoto, error) {
+	processed, err := imageprocessing.ProcessImage(in.ImageData)
+	if err != nil {
+		return FitPhoto{}, fmt.Errorf("failed to process fit photo: %w", err)
+	}
+	media := imageprocessing.DetectMedia(processed)
+	key := fmt.Sprintf("items/%s/fit/%s/%s%s", in.UserID, in.ItemID, uuid.Must(uuid.NewV7()), media.Extension)
+	if err := s.images.UploadImage(ctx, in.UserID, processed, key, media.ContentType); err != nil {
+		return FitPhoto{}, fmt.Errorf("failed to upload fit photo: %w", err)
+	}
+	photo, oldKey, err := s.store.UpsertFitPhoto(ctx, UpsertFitPhotoParams{ItemID: in.ItemID, Pose: in.Pose, ImageKey: key})
+	if err != nil {
+		s.deleteObject(ctx, key)
+		return FitPhoto{}, fmt.Errorf("failed to save fit photo: %w", err)
+	}
+	if oldKey != "" {
+		s.deleteObject(ctx, oldKey)
+	}
+	return photo, nil
+}
+
+func (s *FitService) DeleteFitPhoto(ctx context.Context, itemID uuid.UUID, pose FitPose) error {
+	key, err := s.store.DeleteFitPhoto(ctx, itemID, pose)
+	if err != nil {
+		return fmt.Errorf("failed to delete fit photo: %w", err)
+	}
+	s.deleteObject(ctx, key)
+	return nil
+}
+
+func (s *FitService) ListPhotos(ctx context.Context, itemID uuid.UUID) ([]FitPhoto, error) {
+	photos, err := s.store.ListFitPhotos(ctx, itemID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list fit photos: %w", err)
+	}
+	return photos, nil
+}
+
+func (s *FitService) deleteObject(ctx context.Context, key string) {
+	if err := s.images.DeleteImage(ctx, key); err != nil {
+		s.logger.WarnContext(ctx, "failed to delete fit object", slog.String("key", key), slog.Any("error", err))
+	}
+}
+
+const (
+	maxFitRules       = 20
+	maxFitRuleName    = 32
+	maxFitRuleText    = 160
+	maxFitGuideText   = 8000
+	maxFitGuideTitle  = 200
+	fitGuideKindLink  = "link"
+	fitGuideKindPhoto = "photo"
+)
+
+func (s *FitService) ListRules(ctx context.Context, category string) ([]FitRule, error) {
+	rules, err := s.store.ListFitRules(ctx, category)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list fit rules: %w", err)
+	}
+	if len(rules) == 0 {
+		return defaultFitRules(category), nil
+	}
+	return rules, nil
+}
+
+func (s *FitService) SaveRules(ctx context.Context, category string, rules []FitRule) ([]FitRule, error) {
+	if len(rules) == 0 || len(rules) > maxFitRules {
+		return nil, ErrInvalidFitRules
+	}
+	clean := make([]FitRule, len(rules))
+	for i, r := range rules {
+		r.Name = strings.TrimSpace(r.Name)
+		r.Rule = strings.TrimSpace(r.Rule)
+		if n := utf8.RuneCountInString(r.Name); n == 0 || n > maxFitRuleName {
+			return nil, ErrInvalidFitRules
+		}
+		if n := utf8.RuneCountInString(r.Rule); n == 0 || n > maxFitRuleText {
+			return nil, ErrInvalidFitRules
+		}
+		r.Category = category
+		r.Position = i
+		r.BuiltIn = false
+		clean[i] = r
+	}
+	saved, err := s.store.ReplaceFitRules(ctx, category, clean)
+	if err != nil {
+		return nil, fmt.Errorf("failed to save fit rules: %w", err)
+	}
+	return saved, nil
+}
+
+func (s *FitService) AddRule(ctx context.Context, category string, r FitRule) ([]FitRule, error) {
+	rules, err := s.ListRules(ctx, category)
+	if err != nil {
+		return nil, err
+	}
+	return s.SaveRules(ctx, category, append(slices.Clone(rules), r))
+}
+
+type UpdateRuleInput struct {
+	Category string
+	ID       uuid.UUID
+	Name     string
+	Rule     string
+}
+
+func (s *FitService) UpdateRule(ctx context.Context, in UpdateRuleInput) ([]FitRule, error) {
+	rules, i, err := s.findRule(ctx, in.Category, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	rules[i].Name = in.Name
+	rules[i].Rule = in.Rule
+	return s.SaveRules(ctx, in.Category, rules)
+}
+
+func (s *FitService) DeleteRule(ctx context.Context, category string, id uuid.UUID) ([]FitRule, error) {
+	rules, i, err := s.findRule(ctx, category, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.SaveRules(ctx, category, slices.Delete(rules, i, i+1))
+}
+
+type MoveRuleInput struct {
+	Category string
+	ID       uuid.UUID
+	Delta    int
+}
+
+func (s *FitService) MoveRule(ctx context.Context, in MoveRuleInput) ([]FitRule, error) {
+	rules, i, err := s.findRule(ctx, in.Category, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	j := i + in.Delta
+	if j >= 0 && j < len(rules) {
+		rules[i], rules[j] = rules[j], rules[i]
+	}
+	return s.SaveRules(ctx, in.Category, rules)
+}
+
+func (s *FitService) findRule(ctx context.Context, category string, id uuid.UUID) ([]FitRule, int, error) {
+	rules, err := s.ListRules(ctx, category)
+	if err != nil {
+		return nil, 0, err
+	}
+	rules = slices.Clone(rules)
+	i := slices.IndexFunc(rules, func(r FitRule) bool { return r.ID == id })
+	if i < 0 {
+		return nil, 0, ErrNotFound
+	}
+	return rules, i, nil
+}
+
+type AddLinkGuideInput struct {
+	Category string
+	ItemID   uuid.UUID
+	URL      string
+}
+
+func (s *FitService) AddLinkGuide(ctx context.Context, in AddLinkGuideInput) (FitGuide, error) {
+	page, err := s.scraper.ScrapePage(ctx, in.URL)
+	if err != nil {
+		return FitGuide{}, fmt.Errorf("%w: %w", ErrFitGuideUnreadable, err)
+	}
+	text := strings.TrimSpace(page.Text)
+	if text == "" {
+		return FitGuide{}, ErrFitGuideUnreadable
+	}
+	title := truncateRunes(strings.TrimSpace(page.Details.Title), maxFitGuideTitle)
+	if title == "" {
+		if u, err := url.Parse(in.URL); err == nil {
+			title = u.Hostname()
+		}
+	}
+	guide, err := s.store.CreateFitGuide(ctx, FitGuide{
+		Category: in.Category,
+		ItemID:   in.ItemID,
+		Kind:     fitGuideKindLink,
+		URL:      in.URL,
+		Title:    title,
+		Content:  truncateRunes(text, maxFitGuideText),
+	})
+	if err != nil {
+		return FitGuide{}, fmt.Errorf("failed to save fit guide: %w", err)
+	}
+	return guide, nil
+}
+
+type AddPhotoGuideInput struct {
+	UserID    uuid.UUID
+	Category  string
+	ItemID    uuid.UUID
+	Title     string
+	ImageData []byte
+}
+
+func (s *FitService) AddPhotoGuide(ctx context.Context, in AddPhotoGuideInput) (FitGuide, error) {
+	title := truncateRunes(strings.TrimSpace(in.Title), maxFitGuideTitle)
+	if title == "" {
+		title = "Reference photo"
+	}
+	processed, err := imageprocessing.ProcessImage(in.ImageData)
+	if err != nil {
+		return FitGuide{}, fmt.Errorf("failed to process guide photo: %w", err)
+	}
+	media := imageprocessing.DetectMedia(processed)
+	key := fmt.Sprintf("items/%s/fit-guides/%s%s", in.UserID, uuid.Must(uuid.NewV7()), media.Extension)
+	if err := s.images.UploadImage(ctx, in.UserID, processed, key, media.ContentType); err != nil {
+		return FitGuide{}, fmt.Errorf("failed to upload guide photo: %w", err)
+	}
+	guide, err := s.store.CreateFitGuide(ctx, FitGuide{Category: in.Category, ItemID: in.ItemID, Kind: fitGuideKindPhoto, ImageKey: key, Title: title})
+	if err != nil {
+		s.deleteObject(ctx, key)
+		return FitGuide{}, fmt.Errorf("failed to save fit guide: %w", err)
+	}
+	return guide, nil
+}
+
+func (s *FitService) DeleteGuide(ctx context.Context, id uuid.UUID) error {
+	guide, err := s.store.DeleteFitGuide(ctx, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete fit guide: %w", err)
+	}
+	if guide.ImageKey != "" {
+		s.deleteObject(ctx, guide.ImageKey)
+	}
+	return nil
+}
+
+func (s *FitService) ListGuides(ctx context.Context, category string, itemID uuid.UUID) ([]FitGuide, error) {
+	guides, err := s.store.ListFitGuides(ctx, category, itemID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list fit guides: %w", err)
+	}
+	return guides, nil
 }

@@ -55,6 +55,9 @@ packages:
       WantFitStore:
       WantFitJobs:
       WantFitDispatcher:
+      FitStore:
+      FitItemGetter:
+      FitPageScraper:
   gothreads/internal/transport/http/handlers:
     interfaces:
       ItemService:

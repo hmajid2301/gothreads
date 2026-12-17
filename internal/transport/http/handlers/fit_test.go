@@ -1,8 +1,10 @@
 package handlers_test
 
 import (
+	"bytes"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -12,8 +14,10 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
@@ -243,6 +247,268 @@ func TestUnitItemTabs(t *testing.T) {
 			}
 			for _, s := range tt.notInBody {
 				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitFitPhotoAndRuleHandlers(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	ruleID := uuid.Must(uuid.NewV7())
+	guideID := uuid.Must(uuid.NewV7())
+	jobID := uuid.Must(uuid.NewV7())
+	item := service.Item{ID: itemID, Name: "Rust Bomber Jacket", Category: "Outerwear"}
+	rules := []service.FitRule{{ID: ruleID, Name: "Collar", Rule: "Sits flat"}}
+	photo := testPNGBytes
+
+	expectRulesPage := func(svc *mocks.MockFitService, items *mocks.MockItemService, withItem bool) {
+		svc.EXPECT().ListRules(mock.Anything, "Outerwear").Return(rules, nil)
+		want := uuid.Nil
+		if withItem {
+			items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+			want = itemID
+		}
+		svc.EXPECT().ListGuides(mock.Anything, "Outerwear", want).Return(nil, nil)
+	}
+
+	tests := []struct {
+		name       string
+		method     string
+		target     string
+		call       func(h *handlers.FitHandler) http.HandlerFunc
+		values     map[string]string
+		body       string
+		file       []byte
+		setup      func(svc *mocks.MockFitService, items *mocks.MockItemService)
+		wantStatus int
+		wantInBody []string
+	}{
+		{
+			name: "photos page", method: http.MethodGet, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.ShowPhotos },
+			values: map[string]string{"id": itemID.String()},
+			setup: func(svc *mocks.MockFitService, _ *mocks.MockItemService) {
+				svc.EXPECT().ItemFitView(mock.Anything, itemID).Return(service.ItemFitView{Item: item}, nil)
+			},
+			wantStatus: http.StatusOK, wantInBody: []string{"0 of 5 poses", "<!doctype html>"},
+		},
+		{
+			name: "upload a pose", method: http.MethodPost, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.UploadPhoto },
+			values: map[string]string{"id": itemID.String(), "pose": "arms_up"},
+			file:   photo,
+			setup: func(svc *mocks.MockFitService, _ *mocks.MockItemService) {
+				svc.EXPECT().UploadFitPhoto(mock.Anything, service.UploadFitPhotoInput{UserID: userID, ItemID: itemID, Pose: service.FitPoseArmsUp, ImageData: photo}).Return(service.FitPhoto{}, nil)
+				svc.EXPECT().ItemFitView(mock.Anything, itemID).Return(service.ItemFitView{Item: item, Photos: []service.FitPhoto{{Pose: service.FitPoseArmsUp, ImageURL: "/images/a.png"}}}, nil)
+			},
+			wantStatus: http.StatusOK, wantInBody: []string{"1 of 5 poses", `id="fit-photos"`},
+		},
+		{
+			name: "unknown pose", method: http.MethodPost, target: "/x",
+			call:       func(h *handlers.FitHandler) http.HandlerFunc { return h.UploadPhoto },
+			values:     map[string]string{"id": itemID.String(), "pose": "handstand"},
+			file:       photo,
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "remove a pose", method: http.MethodDelete, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.DeletePhoto },
+			values: map[string]string{"id": itemID.String(), "pose": "front"},
+			setup: func(svc *mocks.MockFitService, _ *mocks.MockItemService) {
+				svc.EXPECT().DeleteFitPhoto(mock.Anything, itemID, service.FitPoseFront).Return(nil)
+				svc.EXPECT().ItemFitView(mock.Anything, itemID).Return(service.ItemFitView{Item: item}, nil)
+			},
+			wantStatus: http.StatusOK, wantInBody: []string{"0 of 5 poses"},
+		},
+		{
+			name: "rules page for an item", method: http.MethodGet, target: "/fit/rules/Outerwear?item=" + itemID.String(),
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.ShowRules },
+			values: map[string]string{"category": "Outerwear"},
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				expectRulesPage(svc, items, true)
+			},
+			wantStatus: http.StatusOK, wantInBody: []string{"What the check looks for · Outerwear", "Only for Rust Bomber Jacket"},
+		},
+		{
+			name: "unknown category", method: http.MethodGet, target: "/x",
+			call:       func(h *handlers.FitHandler) http.HandlerFunc { return h.ShowRules },
+			values:     map[string]string{"category": "Hats"},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "add rule", method: http.MethodPost, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.AddRule },
+			values: map[string]string{"category": "Outerwear"},
+			body:   fmt.Sprintf(`{"name":"Collar","rule":"Sits flat","item_id":%q}`, itemID),
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				svc.EXPECT().AddRule(mock.Anything, "Outerwear", service.FitRule{Name: "Collar", Rule: "Sits flat"}).Return(rules, nil)
+				expectRulesPage(svc, items, true)
+			},
+			wantStatus: http.StatusOK, wantInBody: []string{`id="fit-rules"`, "Collar"},
+		},
+		{
+			name: "add rule too long", method: http.MethodPost, target: "/x",
+			call:       func(h *handlers.FitHandler) http.HandlerFunc { return h.AddRule },
+			values:     map[string]string{"category": "Outerwear"},
+			body:       `{"name":"` + strings.Repeat("n", 33) + `","rule":"x"}`,
+			wantStatus: http.StatusBadRequest, wantInBody: []string{"name"},
+		},
+		{
+			name: "accept suggestion links the guide", method: http.MethodPost, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.AcceptRule },
+			values: map[string]string{"category": "Outerwear"},
+			body:   fmt.Sprintf(`{"name":"Length","rule":"Below the hip","guide_id":%q,"item_id":""}`, guideID),
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				svc.EXPECT().AddRule(mock.Anything, "Outerwear", service.FitRule{Name: "Length", Rule: "Below the hip", GuideID: guideID}).Return(rules, nil)
+				expectRulesPage(svc, items, false)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name: "update rule", method: http.MethodPut, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.UpdateRule },
+			values: map[string]string{"category": "Outerwear", "ruleID": ruleID.String()},
+			body:   `{"name":"Collar","rule":"Lies flat"}`,
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				svc.EXPECT().UpdateRule(mock.Anything, service.UpdateRuleInput{Category: "Outerwear", ID: ruleID, Name: "Collar", Rule: "Lies flat"}).Return(rules, nil)
+				expectRulesPage(svc, items, false)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name: "move rule", method: http.MethodPost, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.MoveRule },
+			values: map[string]string{"category": "Outerwear", "ruleID": ruleID.String()},
+			body:   `{"delta":-1}`,
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				svc.EXPECT().MoveRule(mock.Anything, service.MoveRuleInput{Category: "Outerwear", ID: ruleID, Delta: -1}).Return(rules, nil)
+				expectRulesPage(svc, items, false)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name: "move rule bad delta", method: http.MethodPost, target: "/x",
+			call:       func(h *handlers.FitHandler) http.HandlerFunc { return h.MoveRule },
+			values:     map[string]string{"category": "Outerwear", "ruleID": ruleID.String()},
+			body:       `{"delta":3}`,
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name: "delete rule", method: http.MethodDelete, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.DeleteRule },
+			values: map[string]string{"category": "Outerwear", "ruleID": ruleID.String()},
+			body:   fmt.Sprintf(`{"item_id":%q}`, itemID),
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				svc.EXPECT().DeleteRule(mock.Anything, "Outerwear", ruleID).Return(rules, nil)
+				expectRulesPage(svc, items, true)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name: "add link guide", method: http.MethodPost, target: "/x",
+			call: func(h *handlers.FitHandler) http.HandlerFunc { return h.AddLinkGuide },
+			body: fmt.Sprintf(`{"category":"Outerwear","url":"https://example.com/fit","item_id":%q}`, itemID),
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				svc.EXPECT().AddLinkGuide(mock.Anything, service.AddLinkGuideInput{Category: "Outerwear", ItemID: itemID, URL: "https://example.com/fit"}).Return(service.FitGuide{}, nil)
+				expectRulesPage(svc, items, true)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name: "add link guide unreadable", method: http.MethodPost, target: "/x",
+			call: func(h *handlers.FitHandler) http.HandlerFunc { return h.AddLinkGuide },
+			body: `{"category":"Outerwear","url":"https://example.com/fit"}`,
+			setup: func(svc *mocks.MockFitService, _ *mocks.MockItemService) {
+				svc.EXPECT().AddLinkGuide(mock.Anything, mock.Anything).Return(service.FitGuide{}, service.ErrFitGuideUnreadable)
+			},
+			wantStatus: http.StatusUnprocessableEntity, wantInBody: []string{"Couldn&#39;t read that page"},
+		},
+		{
+			name: "add link guide bad url", method: http.MethodPost, target: "/x",
+			call:       func(h *handlers.FitHandler) http.HandlerFunc { return h.AddLinkGuide },
+			body:       `{"category":"Outerwear","url":"not a url"}`,
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name: "add link guide bad category", method: http.MethodPost, target: "/x",
+			call:       func(h *handlers.FitHandler) http.HandlerFunc { return h.AddLinkGuide },
+			body:       `{"category":"Hats","url":"https://example.com"}`,
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name: "delete guide", method: http.MethodDelete, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.DeleteGuide },
+			values: map[string]string{"guideID": guideID.String()},
+			body:   `{"category":"Outerwear"}`,
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				svc.EXPECT().DeleteGuide(mock.Anything, guideID).Return(nil)
+				expectRulesPage(svc, items, false)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name: "suggest rules starts a job", method: http.MethodPost, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.SuggestRules },
+			values: map[string]string{"guideID": guideID.String()},
+			body:   `{"category":"Outerwear"}`,
+			setup: func(svc *mocks.MockFitService, _ *mocks.MockItemService) {
+				svc.EXPECT().StartRuleSuggestions(mock.Anything, userID, guideID).Return(jobID, nil)
+			},
+			wantStatus: http.StatusOK, wantInBody: []string{"Reading the guide…", jobID.String()},
+		},
+		{
+			name: "suggestions ready", method: http.MethodGet, target: "/x?category=Outerwear&item_id=",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.RuleSuggestions },
+			values: map[string]string{"guideID": guideID.String(), "jobID": jobID.String()},
+			setup: func(svc *mocks.MockFitService, _ *mocks.MockItemService) {
+				svc.EXPECT().RuleSuggestions(mock.Anything, userID, jobID).Return(service.JobStatusCompleted, []ai.FitRuleSuggestion{{Name: "Length", Rule: "Below the hip"}}, nil)
+			},
+			wantStatus: http.StatusOK, wantInBody: []string{"Below the hip", `hx-post="/fit/rules/Outerwear/accept"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockFitService(t)
+			items := mocks.NewMockItemService(t)
+			if tt.setup != nil {
+				tt.setup(svc, items)
+			}
+			h := handlers.NewFitHandler(handlers.NewFitHandlerInput{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Service: svc, Items: items, Validate: httptransport.NewRequestValidator()})
+
+			var body io.Reader
+			contentType := ""
+			switch {
+			case tt.file != nil:
+				var buf bytes.Buffer
+				writer := multipart.NewWriter(&buf)
+				part, err := writer.CreateFormFile("image", "pose.png")
+				require.NoError(t, err)
+				_, err = part.Write(tt.file)
+				require.NoError(t, err)
+				require.NoError(t, writer.Close())
+				body, contentType = &buf, writer.FormDataContentType()
+			case tt.body != "":
+				body = strings.NewReader(tt.body)
+			}
+			req := authedRequest(t, tt.method, tt.target, body, userID)
+			if contentType != "" {
+				req.Header.Set("Content-Type", contentType)
+			}
+			for k, v := range tt.values {
+				req.SetPathValue(k, v)
+			}
+			w := httptest.NewRecorder()
+			tt.call(h)(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code, w.Body.String())
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
 			}
 		})
 	}

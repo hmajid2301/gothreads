@@ -1,9 +1,13 @@
 package pages
 
 import (
+	"encoding/json"
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 )
 
 func fitSourceLine(f service.ItemFit) string {
@@ -50,4 +54,62 @@ func pinFill(status string) string {
 
 func pinStyle(f service.FitFinding) string {
 	return fmt.Sprintf("left:%d%%;top:%d%%", int(*f.X*100), int(*f.Y*100))
+}
+
+func photoFor(photos []service.FitPhoto, pose service.FitPose) *service.FitPhoto {
+	for i := range photos {
+		if photos[i].Pose == pose {
+			return &photos[i]
+		}
+	}
+	return nil
+}
+
+func poseProgressWidth(n int) string {
+	return [...]string{"w-0", "w-1/5", "w-2/5", "w-3/5", "w-4/5", "w-full"}[min(max(n, 0), 5)]
+}
+
+func guideTitle(guides []service.FitGuide, id uuid.UUID) string {
+	if id == uuid.Nil {
+		return ""
+	}
+	for _, g := range guides {
+		if g.ID == id {
+			return g.Title
+		}
+	}
+	return ""
+}
+
+func itemIDParam(id uuid.UUID) string {
+	if id == uuid.Nil {
+		return ""
+	}
+	return id.String()
+}
+
+func itemVals(item *service.Item) string {
+	if item == nil {
+		return "{}"
+	}
+	return fmt.Sprintf(`{"item_id":%q}`, item.ID)
+}
+
+func moveVals(item *service.Item, delta int) string {
+	if item == nil {
+		return fmt.Sprintf(`{"delta":%d}`, delta)
+	}
+	return fmt.Sprintf(`{"delta":%d,"item_id":%q}`, delta, item.ID)
+}
+
+func categoryVals(in FitRulesPageInput) string {
+	if in.Item == nil {
+		return fmt.Sprintf(`{"category":%q}`, in.Category)
+	}
+	return fmt.Sprintf(`{"category":%q,"item_id":%q}`, in.Category, in.Item.ID)
+}
+
+func acceptVals(in FitRuleSuggestionsInput, s ai.FitRuleSuggestion) string {
+	b, _ := json.Marshal(map[string]string{"name": s.Name, "rule": s.Rule, "guide_id": in.GuideID.String(), "item_id": itemIDParam(in.ItemID)})
+	return string(b)
 }

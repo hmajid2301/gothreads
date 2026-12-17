@@ -13,6 +13,7 @@ func TestE2EBuilderWeather(t *testing.T) {
 	setupSmockerMocks(t, "docker/smocker/builder_weather.yaml")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
+	expandSettingsRow(t, page, "weather")
 	location := page.Locator("#weather-location")
 	if clear := location.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Clear"}); mustCount(t, clear) > 0 {
 		require.NoError(t, clear.Click())
@@ -25,6 +26,7 @@ func TestE2EBuilderWeather(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToHaveCount(1), "badge must not replace the toast container")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
+	expandSettingsRow(t, page, "weather")
 	require.NoError(t, page.GetByLabel("City").Fill("London"))
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save location"}).Click())
 	require.NoError(t, expect.Locator(location).ToContainText("London, England, United Kingdom"))

@@ -49,6 +49,14 @@ type SessionEnder interface {
 	EndSession(w http.ResponseWriter, r *http.Request) string
 }
 
+type ShareLinkLister interface {
+	ListShareLinks(ctx context.Context) ([]service.ShareLink, error)
+}
+
+type OccasionLister interface {
+	List(ctx context.Context) ([]service.Occasion, error)
+}
+
 type deleteAccountRequest struct {
 	Confirm string `json:"confirm" validate:"required,max=320"`
 }
@@ -63,33 +71,39 @@ type setLaundryThresholdsRequest struct {
 }
 
 type SettingsHandler struct {
-	logger   *slog.Logger
-	settings SettingsService
-	exporter AccountExporter
-	images   ExportImages
-	deleter  AccountDeleter
-	sessions SessionEnder
-	validate *validator.Validate
+	logger    *slog.Logger
+	settings  SettingsService
+	exporter  AccountExporter
+	images    ExportImages
+	deleter   AccountDeleter
+	sessions  SessionEnder
+	shares    ShareLinkLister
+	occasions OccasionLister
+	validate  *validator.Validate
 }
 
 type NewSettingsHandlerInput struct {
-	Logger   *slog.Logger
-	Settings SettingsService
-	Exporter AccountExporter
-	Images   ExportImages
-	Deleter  AccountDeleter
-	Sessions SessionEnder
+	Logger    *slog.Logger
+	Settings  SettingsService
+	Exporter  AccountExporter
+	Images    ExportImages
+	Deleter   AccountDeleter
+	Sessions  SessionEnder
+	Shares    ShareLinkLister
+	Occasions OccasionLister
 }
 
 func NewSettingsHandler(input NewSettingsHandlerInput) *SettingsHandler {
 	return &SettingsHandler{
-		logger:   input.Logger,
-		settings: input.Settings,
-		exporter: input.Exporter,
-		images:   input.Images,
-		deleter:  input.Deleter,
-		sessions: input.Sessions,
-		validate: validator.New(),
+		logger:    input.Logger,
+		settings:  input.Settings,
+		exporter:  input.Exporter,
+		images:    input.Images,
+		deleter:   input.Deleter,
+		sessions:  input.Sessions,
+		shares:    input.Shares,
+		occasions: input.Occasions,
+		validate:  validator.New(),
 	}
 }
 
@@ -171,7 +185,46 @@ func (h *SettingsHandler) ShowSettings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	templ.Handler(pages.Settings(settings)).ServeHTTP(w, r)
+
+	links, err := h.shares.ListShareLinks(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list share links", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	occasions, err := h.occasions.List(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list occasions", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	templ.Handler(pages.Settings(pages.SettingsView{
+		Settings:       settings,
+		ShareLinkCount: countActiveShareLinks(links, time.Now()),
+		OccasionCount:  countActiveOccasions(occasions),
+	})).ServeHTTP(w, r)
+}
+
+func countActiveShareLinks(links []service.ShareLink, now time.Time) int {
+	var n int
+	for _, link := range links {
+		if !link.Expired(now) {
+			n++
+		}
+	}
+	return n
+}
+
+func countActiveOccasions(occasions []service.Occasion) int {
+	var n int
+	for _, occasion := range occasions {
+		if !occasion.Archived {
+			n++
+		}
+	}
+	return n
 }
 
 func (h *SettingsHandler) SetLocation(w http.ResponseWriter, r *http.Request) {
@@ -206,6 +259,7 @@ func (h *SettingsHandler) SetLocation(w http.ResponseWriter, r *http.Request) {
 
 	templ.Handler(templ.Join(
 		pages.WeatherLocation(&loc),
+		pages.WeatherValue(&loc, true),
 		components.Toast("Location saved", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -222,6 +276,7 @@ func (h *SettingsHandler) ClearLocation(w http.ResponseWriter, r *http.Request) 
 
 	templ.Handler(templ.Join(
 		pages.WeatherLocation(nil),
+		pages.WeatherValue(nil, true),
 		components.Toast("Location cleared", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -262,6 +317,7 @@ func (h *SettingsHandler) SetLaundryThresholds(w http.ResponseWriter, r *http.Re
 
 	templ.Handler(templ.Join(
 		pages.LaundryThresholdForm(thresholds),
+		pages.LaundryValue(thresholds.Default, true),
 		components.Toast("Laundry thresholds saved", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

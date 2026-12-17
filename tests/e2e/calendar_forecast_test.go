@@ -18,6 +18,7 @@ func TestE2ECalendarForecast(t *testing.T) {
 	createOutfitViaUI(t, page, "Rainy Plan", "Forecast Test Shirt")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
+	expandSettingsRow(t, page, "weather")
 	require.NoError(t, page.GetByLabel("City").Fill("London"))
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save location"}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#weather-location")).ToContainText("London, England, United Kingdom"))

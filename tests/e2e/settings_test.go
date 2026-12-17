@@ -18,6 +18,7 @@ func TestE2ESettings_WeatherLocation(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
 	waitForAlpine(t, page)
+	expandSettingsRow(t, page, "weather")
 
 	location := page.Locator("#weather-location")
 	city := page.GetByLabel("City")
@@ -40,6 +41,7 @@ func TestE2ESettings_WeatherLocation(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
 	require.NoError(t, expect.Locator(location).ToContainText("London, England, United Kingdom"))
+	expandSettingsRow(t, page, "weather")
 
 	require.NoError(t, location.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Clear"}).Click())
 	require.NoError(t, expect.Locator(location).ToContainText("No location set"))
@@ -55,11 +57,14 @@ func TestE2ESettings_LaundryThreshold(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
 	waitForAlpine(t, page)
+	expandSettingsRow(t, page, "laundry")
 
 	threshold := page.GetByLabel("Wears per wash")
 	require.NoError(t, expect.Locator(threshold).ToHaveValue("5"))
 	require.NoError(t, threshold.Fill("9"))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Per category"}).Click())
 	require.NoError(t, page.GetByLabel("Tops", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("2"))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Done"}).Click())
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save thresholds"}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Laundry thresholds saved"))
 
@@ -90,6 +95,12 @@ func mustCount(t *testing.T, l playwright.Locator) int {
 	n, err := l.Count()
 	require.NoError(t, err)
 	return n
+}
+
+func expandSettingsRow(t *testing.T, page playwright.Page, id string) {
+	t.Helper()
+
+	require.NoError(t, page.Locator("#" + id + " summary").Click())
 }
 
 func TestE2ESettings_ExportData(t *testing.T) {

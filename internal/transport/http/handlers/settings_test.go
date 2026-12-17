@@ -25,10 +25,14 @@ import (
 func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 	t.Parallel()
 
+	pastTime := time.Now().Add(-time.Hour)
+
 	tests := []struct {
 		name       string
 		settings   service.Settings
 		err        error
+		links      []service.ShareLink
+		occasions  []service.Occasion
 		wantStatus int
 		wantInBody []string
 	}{
@@ -48,15 +52,27 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 			settings:   service.Settings{Laundry: service.LaundryThresholds{Default: 7, ByCategory: map[string]int{"Bottoms": 12}}},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{
-				`hx-put="/settings/laundry-threshold"`, `name="laundry_threshold"`, `value="7"`, `min="1"`, `max="30"`,
+				`hx-put="/settings/laundry-threshold"`, `name="laundry_threshold"`, `x-model.number="wears"`, `&#34;wears&#34;:7`, `min="1"`, `max="30"`,
 				`name="laundry_threshold_bottoms" value="12" placeholder="Default (7)"`, `name="laundry_threshold_tops" value="" placeholder="Default (7)"`,
 			},
+		},
+		{
+			name:       "share and occasion counts",
+			links:      []service.ShareLink{{ID: uuid.Must(uuid.NewV7())}, {ID: uuid.Must(uuid.NewV7()), ExpiresAt: &pastTime}},
+			occasions:  []service.Occasion{{ID: uuid.Must(uuid.NewV7()), Name: "Work"}, {ID: uuid.Must(uuid.NewV7()), Name: "Old", Archived: true}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"1 active link", "1 occasion"},
+		},
+		{
+			name:       "no share links or occasions",
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"No share links yet", "No occasions"},
 		},
 		{
 			name:       "danger zone asks for the account email",
 			settings:   service.Settings{AccountEmail: "me@example.com"},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Danger zone", `hx-post="/account/delete"`, "me@example.com", "fresh, empty account"},
+			wantInBody: []string{"Delete account", `hx-post="/account/delete"`, "me@example.com", "fresh, empty account"},
 		},
 		{
 			name:       "danger zone asks for DELETE without an email",
@@ -74,8 +90,12 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc := setupSettingsTest(t)
+			handler, svc, shares, occasions := setupSettingsShowTest(t)
 			svc.EXPECT().GetSettings(mock.Anything).Return(tt.settings, tt.err)
+			if tt.err == nil {
+				shares.EXPECT().ListShareLinks(mock.Anything).Return(tt.links, nil)
+				occasions.EXPECT().List(mock.Anything).Return(tt.occasions, nil)
+			}
 
 			w := httptest.NewRecorder()
 			handler.ShowSettings(w, authedRequest(t, http.MethodGet, "/settings", nil, uuid.Must(uuid.NewV7())))
@@ -175,7 +195,7 @@ func TestUnitSettingsHandler_SetLaundryThresholds(t *testing.T) {
 			body:       `{"laundry_threshold":"12","laundry_threshold_tops":"","laundry_threshold_bottoms":" "}`,
 			saves:      &service.LaundryThresholds{Default: 12, ByCategory: map[string]int{}},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="laundry-threshold"`, `value="12"`, "Laundry thresholds saved"},
+			wantInBody: []string{`id="laundry-threshold"`, `&#34;wears&#34;:12`, "Laundry thresholds saved"},
 		},
 		{
 			name:       "saves category overrides",
@@ -423,6 +443,23 @@ func TestUnitSettingsHandler_DeleteAccount(t *testing.T) {
 			assert.Contains(t, w.Body.String(), tt.wantInBody)
 		})
 	}
+}
+
+func setupSettingsShowTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService, *mocks.MockShareService, *mocks.MockOccasionService) {
+	t.Helper()
+
+	svc := mocks.NewMockSettingsService(t)
+	shares := mocks.NewMockShareService(t)
+	occasions := mocks.NewMockOccasionService(t)
+	handler := handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
+		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Settings:  svc,
+		Exporter:  mocks.NewMockAccountExporter(t),
+		Images:    mocks.NewMockExportImages(t),
+		Shares:    shares,
+		Occasions: occasions,
+	})
+	return handler, svc, shares, occasions
 }
 
 func setupSettingsTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService) {

@@ -21,7 +21,7 @@ func TestE2EWishlistBuyCheck(t *testing.T) {
 	require.NoError(t, page.GetByLabel("Should I buy this? Paste a shop link").Fill(smockerURL("/products/linen-shirt")))
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Check a link"}).Click())
 
-	card := page.Locator(`#wishlist-product-cards article`).First()
+	card := page.Locator(`#wishlist-cards article`).First()
 	panel := card.Locator(`section[aria-label="Buy check"]`)
 	require.NoError(t, expect.Locator(panel.GetByText("Buy", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible(
 		playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(30000)},

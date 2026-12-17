@@ -95,6 +95,24 @@ Everything is configured through `GOTHREADS_*` environment variables. `.env.exam
 | `GOTHREADS_S3_*` | S3 endpoint, keys, bucket and public URL for images |
 | `GOTHREADS_AI_*` | AI base URL, vision model and text model |
 | `GOTHREADS_REMBG_URL` | Background-removal service |
+| `GOTHREADS_OTEL_ENDPOINT` | OTLP/HTTP metrics endpoint, e.g. `http://localhost:4318/v1/metrics`. Metrics are off when unset |
+| `GOTHREADS_OTEL_INTERVAL` | How often metrics are pushed (default `30s`) |
+
+### Metrics
+
+With `GOTHREADS_OTEL_ENDPOINT` set, the app pushes OpenTelemetry metrics:
+
+| Metric | What it tells you |
+| --- | --- |
+| `gothreads.river.backlog{queue,state}` | Jobs available, running, retryable or scheduled |
+| `gothreads.river.oldest_job_age{queue,state}` | Seconds since the oldest job was due; alert on `state="available"` |
+| `river.work_count`, `river.work_duration_histogram{kind,queue,status}` | Job outcomes and durations (from `otelriver`) |
+| `gothreads.http.requests`, `gothreads.http.duration{route,method,status}` | Traffic, errors and latency per route |
+| `gothreads.ai.calls`, `gothreads.ai.duration{model,outcome}` | AI provider calls, failures and latency |
+| `gothreads.db.pool.*` | Connections by state, pool size and acquire waits |
+| `go.*` | Go runtime: goroutines, memory, GC |
+
+Locally, `docker compose --profile monitoring up -d otelcol` starts a collector that accepts OTLP on `14318` and serves the metrics for Prometheus at `localhost:19464/metrics`.
 
 ## Gopher art
 

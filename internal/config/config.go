@@ -21,6 +21,7 @@ type Config struct {
 	Rembg       Rembg       `env:", prefix=GOTHREADS_REMBG_"`
 	Weather     Weather     `env:", prefix=GOTHREADS_WEATHER_"`
 	ProductPage ProductPage `env:", prefix=GOTHREADS_PRODUCT_PAGE_"`
+	Otel        Otel        `env:", prefix=GOTHREADS_OTEL_"`
 }
 
 type Database struct {
@@ -89,6 +90,11 @@ type Weather struct {
 type ProductPage struct {
 	Timeout      time.Duration `env:"TIMEOUT, default=10s"`
 	AllowPrivate bool          `env:"ALLOW_PRIVATE, default=false"`
+}
+
+type Otel struct {
+	Endpoint string        `env:"ENDPOINT"`
+	Interval time.Duration `env:"INTERVAL, default=30s"`
 }
 
 type Rembg struct {

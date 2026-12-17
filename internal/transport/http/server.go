@@ -25,6 +25,7 @@ import (
 )
 
 type Handlers struct {
+	RequestMetrics      middleware.RequestRecorder
 	Item                *handlers.ItemHandler
 	Fit                 *handlers.FitHandler
 	ItemBulk            *handlers.ItemBulkHandler
@@ -113,6 +114,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	recoveryMW := middleware.NewRecoveryMiddleware(s.logger)
 
 	router := routegroup.New(mux)
+	if s.handlers.RequestMetrics != nil {
+		router.Use(middleware.Metrics(mux, s.handlers.RequestMetrics))
+	}
 	router.Use(middleware.NoCacheMiddleware)
 	router.NotFoundHandler(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)

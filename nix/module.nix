@@ -36,6 +36,13 @@ in
       description = "Web interface port.";
     };
 
+    otelEndpoint = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "http://localhost:4318/v1/metrics";
+      description = "OTLP/HTTP metrics endpoint. Metrics are off when null.";
+    };
+
     openFirewall = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -266,6 +273,9 @@ in
         GOTHREADS_DB_USER = cfg.user;
         GOTHREADS_DB_NAME = "gothreads";
         GOTHREADS_DB_SSL_MODE = "disable";
+      }
+      // lib.optionalAttrs (cfg.otelEndpoint != null) {
+        GOTHREADS_OTEL_ENDPOINT = cfg.otelEndpoint;
       }
       // lib.optionalAttrs cfg.ai.ollama {
         GOTHREADS_AI_BASE_URL = "http://localhost:11434";

@@ -2,9 +2,11 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
@@ -19,11 +21,67 @@ type AIClient struct {
 	logger      *slog.Logger
 }
 
-func NewAIClient(baseURL, visionModel, textModel string, logger *slog.Logger) *AIClient {
-	opts := []option.RequestOption{
+type CallRecorder interface {
+	Record(ctx context.Context, model string, err error, elapsed time.Duration)
+}
+
+type NewAIClientInput struct {
+	BaseURL     string
+	VisionModel string
+	TextModel   string
+	Logger      *slog.Logger
+	Calls       CallRecorder
+}
+
+func NewInstrumentedAIClient(in NewAIClientInput) *AIClient {
+	c := NewAIClient(in.BaseURL, in.VisionModel, in.TextModel, in.Logger)
+	if in.Calls != nil {
+		c.client = openai.NewClient(append(clientOptions(in.BaseURL), option.WithMiddleware(recordCalls(in.Calls)))...)
+	}
+	return c
+}
+
+func clientOptions(baseURL string) []option.RequestOption {
+	return []option.RequestOption{
 		option.WithBaseURL(strings.TrimRight(baseURL, "/") + "/v1"),
 		option.WithAPIKey("unused"),
 	}
+}
+
+func recordCalls(calls CallRecorder) option.Middleware {
+	return func(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+		model := requestModel(req)
+		start := time.Now()
+		resp, err := next(req)
+		callErr := err
+		if callErr == nil && resp.StatusCode >= http.StatusBadRequest {
+			callErr = fmt.Errorf("status %d", resp.StatusCode)
+		}
+		calls.Record(req.Context(), model, callErr, time.Since(start))
+		return resp, err
+	}
+}
+
+func requestModel(req *http.Request) string {
+	if req.GetBody == nil {
+		return "unknown"
+	}
+	body, err := req.GetBody()
+	if err != nil {
+		return "unknown"
+	}
+	defer func() { _ = body.Close() }()
+	var payload struct {
+		Model string `json:"model"`
+	}
+	if json.NewDecoder(body).Decode(&payload) != nil || payload.Model == "" {
+		return "unknown"
+	}
+	return payload.Model
+}
+
+func NewAIClient(baseURL, visionModel, textModel string, logger *slog.Logger) *AIClient {
+	opts := clientOptions(baseURL)
 
 	return &AIClient{
 		client:      openai.NewClient(opts...),

@@ -15,6 +15,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/rivercontrib/otelriver"
 
 	"gothreads/internal/config"
 	"gothreads/internal/jobs"
@@ -27,6 +28,7 @@ import (
 	"gothreads/internal/store/db"
 	"gothreads/internal/store/queue"
 	"gothreads/internal/store/s3"
+	"gothreads/internal/telemetry"
 	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
@@ -74,6 +76,33 @@ func mainLogic() error {
 	}
 	defer pool.Close()
 
+	meters, stopMetrics, err := telemetry.Setup(ctx, telemetry.SetupInput{Endpoint: conf.Otel.Endpoint, Interval: conf.Otel.Interval, Version: version})
+	if err != nil {
+		return fmt.Errorf("failed to set up metrics: %w", err)
+	}
+	defer func() {
+		flushCtx, flushCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer flushCancel()
+		if err := stopMetrics(flushCtx); err != nil {
+			logger.WarnContext(flushCtx, "failed to flush metrics", slog.Any("error", err))
+		}
+	}()
+	riverStats := store.NewRiverStats(pool)
+	if err := telemetry.RegisterRiverBacklog(meters, riverStats, logger); err != nil {
+		return fmt.Errorf("failed to register river metrics: %w", err)
+	}
+	if err := telemetry.RegisterPoolStats(meters, pool); err != nil {
+		return fmt.Errorf("failed to register pool metrics: %w", err)
+	}
+	aiMetrics, err := telemetry.NewAIMetrics(meters)
+	if err != nil {
+		return fmt.Errorf("failed to create ai metrics: %w", err)
+	}
+	httpMetrics, err := telemetry.NewHTTPMetrics(meters)
+	if err != nil {
+		return fmt.Errorf("failed to create http metrics: %w", err)
+	}
+
 	queries := db.New(pool)
 	itemTransactions := store.NewItemTransactions(pool)
 	itemUploadStore := store.NewItemUploadStore(queries)
@@ -92,7 +121,9 @@ func mainLogic() error {
 		logger.Warn("failed to ensure S3 bucket exists", slog.Any("error", err))
 	}
 
-	aiClient := ai.NewAIClient(conf.AI.BaseURL, conf.AI.VisionModel, conf.AI.TextModel, logger)
+	aiClient := ai.NewInstrumentedAIClient(ai.NewAIClientInput{
+		BaseURL: conf.AI.BaseURL, VisionModel: conf.AI.VisionModel, TextModel: conf.AI.TextModel, Logger: logger, Calls: aiMetrics,
+	})
 	rembgClient := ai.NewRembgClient(conf.Rembg.URL, conf.Rembg.Model)
 
 	queueStore, err := queue.New(pool)
@@ -200,7 +231,7 @@ func mainLogic() error {
 	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
 	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
 
-	workerClient, err := jobs.NewWorkerClient(pool, handler)
+	workerClient, err := jobs.NewWorkerClient(pool, handler, otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true}))
 	if err != nil {
 		return fmt.Errorf("failed to create worker client: %w", err)
 	}
@@ -239,9 +270,10 @@ func mainLogic() error {
 	})
 
 	httpHandlers := httptransport.Handlers{
-		Auth: authHandler,
-		Item: handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWants(wishlistStore).WithFit(fitService),
-		Fit:  handlers.NewFitHandler(handlers.NewFitHandlerInput{Logger: logger, Service: fitService, Items: itemService, Validate: httptransport.NewRequestValidator()}),
+		RequestMetrics: httpMetrics,
+		Auth:           authHandler,
+		Item:           handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWants(wishlistStore).WithFit(fitService),
+		Fit:            handlers.NewFitHandler(handlers.NewFitHandlerInput{Logger: logger, Service: fitService, Items: itemService, Validate: httptransport.NewRequestValidator()}),
 		ItemBulk: handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
 			Logger: logger, Service: itemService, Validate: httptransport.NewRequestValidator(),
 		}),

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -69,11 +70,52 @@ type TripDraftPreview struct {
 	Notes         string
 	Packing       Packing
 	ItemNames     map[uuid.UUID]string
+	LeftOut       []TripLeftOut
+}
+
+type TripLeftOut struct {
+	ItemID uuid.UUID `json:"item_id"`
+	Name   string    `json:"name"`
+	Level  FitLevel  `json:"level"`
 }
 
 func (s *TripService) WithDrafts(jobs jobLifecycleStore, dispatcher TripDraftDispatcher, suggester TripSuggester) *TripService {
 	s.jobs, s.draftDispatcher, s.suggester = jobs, dispatcher, suggester
 	return s
+}
+
+func (s *TripService) WithMinFit(r MinFitReader) *TripService {
+	s.minFit = r
+	return s
+}
+
+func (s *TripService) minimumFit(ctx context.Context) FitLevel {
+	if s.minFit == nil {
+		return FitNone
+	}
+	level, err := s.minFit.MinFit(ctx)
+	if err != nil {
+		logger := s.logger
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.WarnContext(ctx, "failed to read minimum fit", slog.Any("error", err))
+		return FitNone
+	}
+	return level
+}
+
+func splitByMinFit(items []Item, minimum FitLevel) ([]Item, []TripLeftOut) {
+	kept := make([]Item, 0, len(items))
+	var left []TripLeftOut
+	for _, item := range items {
+		if ItemBelowMinFit(item, minimum) {
+			left = append(left, TripLeftOut{ItemID: item.ID, Name: item.Name, Level: item.Fit.Level})
+			continue
+		}
+		kept = append(kept, item)
+	}
+	return kept, left
 }
 
 func (s *TripService) EnqueueDraft(ctx context.Context, owner, tripID uuid.UUID) (uuid.UUID, error) {
@@ -129,6 +171,7 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 	if err != nil {
 		return err
 	}
+	wardrobe, leftOut := splitByMinFit(wardrobe, s.minimumFit(ctx))
 	if len(wardrobe) == 0 {
 		return ErrTripDraftFailed
 	}
@@ -154,7 +197,7 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 	if len(days) == 0 {
 		return ErrTripDraftFailed
 	}
-	result, err := json.Marshal(tripDraftResult{Plan: &plan, Days: days, Notes: shortTripDraftText(suggestion.Notes, 280)})
+	result, err := json.Marshal(tripDraftResult{Plan: &plan, Days: days, Notes: shortTripDraftText(suggestion.Notes, 280), LeftOut: leftOut})
 	if err != nil {
 		return ErrTripDraftFailed
 	}
@@ -173,9 +216,10 @@ func (s *TripService) tripAtDraftVersion(ctx context.Context, owner uuid.UUID, s
 }
 
 type tripDraftResult struct {
-	Plan  *TripDraftPlan `json:"plan"`
-	Days  []TripDay      `json:"days"`
-	Notes string         `json:"notes,omitempty"`
+	Plan    *TripDraftPlan `json:"plan"`
+	Days    []TripDay      `json:"days"`
+	Notes   string         `json:"notes,omitempty"`
+	LeftOut []TripLeftOut  `json:"left_out,omitempty"`
 }
 
 func (s *TripService) loadTripDraft(ctx context.Context, owner, tripID, jobID uuid.UUID) (Trip, JobSnapshot, error) {
@@ -219,7 +263,7 @@ func (s *TripService) GetDraft(ctx context.Context, owner, tripID, jobID uuid.UU
 		}
 	}
 	preview := projectTripDraft(trip, result.Days, wardrobe, replaceOccupied)
-	preview.Status, preview.Notes = job.Status, result.Notes
+	preview.Status, preview.Notes, preview.LeftOut = job.Status, result.Notes, result.LeftOut
 	return preview, nil
 }
 

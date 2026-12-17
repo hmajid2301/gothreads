@@ -14,6 +14,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
@@ -356,6 +357,7 @@ func TestUnitTripFillStatus(t *testing.T) {
 		jobStatus  string
 		resultDays []service.TripDay
 		tripDays   []service.TripDay
+		leftOut    []service.TripLeftOut
 		wantBody   string
 		wantLoc    string
 		wantCode   int
@@ -363,6 +365,7 @@ func TestUnitTripFillStatus(t *testing.T) {
 		{name: "still queued keeps polling", jobStatus: service.JobStatusQueued, wantCode: http.StatusOK, wantBody: "/fill/" + jobID.String()},
 		{name: "completed fills empty days", jobStatus: service.JobStatusCompleted, resultDays: []service.TripDay{filledDay}, wantCode: http.StatusNoContent, wantLoc: pages.TripURL(trip.ID) + "?status=" + url.QueryEscape("Filled 1 day")},
 		{name: "completed with nothing empty says so", jobStatus: service.JobStatusCompleted, resultDays: []service.TripDay{filledDay}, tripDays: []service.TripDay{{Date: filledDay.Date, Title: "Already there", ItemIDs: []uuid.UUID{item.ID}}}, wantCode: http.StatusNoContent, wantLoc: pages.TripURL(trip.ID) + "?status=" + url.QueryEscape("No empty days to fill")},
+		{name: "names pieces left out for fit", jobStatus: service.JobStatusCompleted, resultDays: []service.TripDay{filledDay}, leftOut: []service.TripLeftOut{{Name: "Rust Bomber Jacket", Level: service.FitBadly}, {Name: "Grey Tee", Level: service.FitDoesntFit}}, wantCode: http.StatusNoContent, wantLoc: pages.TripURL(trip.ID) + "?status=" + url.QueryEscape("Filled 1 day · Left out for fit: Rust Bomber Jacket (Fits badly), Grey Tee (Doesn't fit)")},
 		{name: "failed shows an error", jobStatus: service.JobStatusFailed, wantCode: http.StatusOK, wantBody: "Could not fill the empty days"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -370,7 +373,7 @@ func TestUnitTripFillStatus(t *testing.T) {
 			trip.Days = tt.tripDays
 			job := service.JobSnapshot{ID: jobID, UserID: owner, Status: tt.jobStatus, Payload: payload}
 			if tt.jobStatus == service.JobStatusCompleted {
-				job.Result = tripDraftResultJSON(t, trip, tt.resultDays)
+				job.Result = tripDraftResultJSON(t, trip, tt.resultDays, tt.leftOut...)
 			}
 			store := &tripDraftStore{trip: trip, owner: owner, job: job, items: []service.Item{item}}
 			svc := service.NewTripService(store).WithDrafts(nil, tripDispatcher{job: job}, nil)
@@ -390,6 +393,34 @@ func TestUnitTripFillStatus(t *testing.T) {
 			if tt.wantLoc != "" {
 				require.Equal(t, tt.wantLoc, w.Header().Get("HX-Redirect"))
 			}
+		})
+	}
+}
+
+func TestUnitLeftOutForFit(t *testing.T) {
+	t.Parallel()
+
+	left := func(names ...string) []service.TripLeftOut {
+		out := make([]service.TripLeftOut, len(names))
+		for i, n := range names {
+			out[i] = service.TripLeftOut{Name: n, Level: service.FitBadly}
+		}
+		return out
+	}
+	tests := []struct {
+		name string
+		in   []service.TripLeftOut
+		want string
+	}{
+		{name: "none", want: ""},
+		{name: "one", in: left("Coat"), want: " · Left out for fit: Coat (Fits badly)"},
+		{name: "three", in: left("A", "B", "C"), want: " · Left out for fit: A (Fits badly), B (Fits badly), C (Fits badly)"},
+		{name: "more than three", in: left("A", "B", "C", "D", "E"), want: " · Left out for fit: A (Fits badly), B (Fits badly), C (Fits badly) and 2 more"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, leftOutForFit(tt.in))
 		})
 	}
 }
@@ -508,15 +539,17 @@ func (d tripDispatcher) EnqueueTripSuggest(context.Context, service.EnqueueTripS
 	return d.job, nil
 }
 
-func tripDraftResultJSON(t *testing.T, trip service.Trip, days []service.TripDay) []byte {
+func tripDraftResultJSON(t *testing.T, trip service.Trip, days []service.TripDay, leftOut ...service.TripLeftOut) []byte {
 	t.Helper()
 	result, err := json.Marshal(struct {
-		Plan  service.TripDraftPlan `json:"plan"`
-		Days  []service.TripDay     `json:"days"`
-		Notes string                `json:"notes,omitempty"`
+		Plan    service.TripDraftPlan `json:"plan"`
+		Days    []service.TripDay     `json:"days"`
+		Notes   string                `json:"notes,omitempty"`
+		LeftOut []service.TripLeftOut `json:"left_out,omitempty"`
 	}{
-		Plan: trip.DraftPlan(),
-		Days: days,
+		Plan:    trip.DraftPlan(),
+		Days:    days,
+		LeftOut: leftOut,
 	})
 	require.NoError(t, err)
 	return result

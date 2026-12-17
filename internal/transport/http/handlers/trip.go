@@ -157,7 +157,24 @@ func (h *TripHandler) FillStatus(w http.ResponseWriter, r *http.Request) {
 		templ.Handler(pages.TripFillArea(pages.TripView{Trip: trip, FillNotice: "Could not apply the fill. Try again."})).ServeHTTP(w, r)
 		return
 	}
-	tripRedirect(w, r, tripStatusURL(trip.ID, fmt.Sprintf("Filled %d %s", filled, plural(filled, "day", "days"))))
+	tripRedirect(w, r, tripStatusURL(trip.ID, fmt.Sprintf("Filled %d %s%s", filled, plural(filled, "day", "days"), leftOutForFit(draft.LeftOut))))
+}
+
+const maxLeftOutNames = 3
+
+func leftOutForFit(left []service.TripLeftOut) string {
+	if len(left) == 0 {
+		return ""
+	}
+	names := make([]string, 0, maxLeftOutNames)
+	for _, l := range left[:min(len(left), maxLeftOutNames)] {
+		names = append(names, fmt.Sprintf("%s (%s)", l.Name, l.Level.Label()))
+	}
+	msg := fmt.Sprintf(" · Left out for fit: %s", strings.Join(names, ", "))
+	if extra := len(left) - maxLeftOutNames; extra > 0 {
+		msg = fmt.Sprintf("%s and %d more", msg, extra)
+	}
+	return msg
 }
 
 func tripStatusURL(id uuid.UUID, status string) string {

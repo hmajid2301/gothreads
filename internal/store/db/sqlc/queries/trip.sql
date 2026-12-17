@@ -60,7 +60,7 @@ FROM outfits o WHERE o.id = sqlc.arg(outfit_id) AND o.user_id = sqlc.arg(user_id
 SELECT * FROM jobs WHERE id = $1 AND user_id = $2 AND kind = 'trip.suggest';
 
 -- name: ListTripDraftWardrobe :many
-SELECT id, name, category, color FROM items WHERE user_id = $1 AND archived_at IS NULL ORDER BY id;
+SELECT id, name, category, color, fit_level FROM items WHERE user_id = $1 AND archived_at IS NULL ORDER BY id;
 
 -- name: LockTripDraftWardrobeItems :many
 SELECT id, (archived_at IS NULL)::boolean AS active FROM items

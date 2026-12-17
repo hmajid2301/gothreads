@@ -183,3 +183,63 @@ func TestUnitFitJobs_RuleSuggestions(t *testing.T) {
 }
 
 const fitCheckFailedMessage = "Couldn't check the fit right now. Try again in a moment."
+
+func TestUnitFitSaveCheck(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	checkID := uuid.Must(uuid.NewV7())
+	done := service.FitCheck{ID: checkID, ItemID: itemID, Status: "done", Level: service.FitBadly}
+
+	tests := []struct {
+		name      string
+		level     service.FitLevel
+		check     service.FitCheck
+		markErr   error
+		wantSetBy service.FitSetBy
+		wantErr   error
+	}{
+		{name: "invalid level", level: 0, check: done, wantErr: service.ErrInvalidFitLevel},
+		{name: "same level as ai is by ai", level: service.FitBadly, check: done, wantSetBy: service.FitSetByAI},
+		{name: "changed level is by you", level: service.FitWearable, check: done, wantSetBy: service.FitSetByYou},
+		{name: "not done", level: service.FitBadly, check: done, markErr: service.ErrFitCheckState, wantErr: service.ErrFitCheckState},
+		{name: "other item's check", level: service.FitBadly, check: service.FitCheck{ID: checkID, ItemID: uuid.Must(uuid.NewV7()), Status: "done"}, wantErr: service.ErrFitCheckNotFound},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			d := newFitDeps(t)
+			if tt.level.Valid() {
+				d.store.EXPECT().GetFitCheck(mock.Anything, checkID).Return(tt.check, nil)
+			}
+			if tt.level.Valid() && tt.check.ItemID == itemID {
+				d.store.EXPECT().MarkFitCheck(mock.Anything, service.MarkFitCheckParams{ID: checkID, From: []string{"done"}, To: "saved"}).Return(tt.markErr)
+			}
+			if tt.wantSetBy != "" {
+				d.store.EXPECT().SetItemFit(mock.Anything, service.SetItemFitParams{ItemID: itemID, Level: tt.level, SetBy: tt.wantSetBy, CheckID: checkID}).Return(nil)
+				d.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID}, nil)
+			}
+
+			_, err := d.svc.SaveCheck(t.Context(), service.SaveCheckInput{ItemID: itemID, CheckID: checkID, Level: tt.level})
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestUnitFitDiscardCheck(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	checkID := uuid.Must(uuid.NewV7())
+	d := newFitDeps(t)
+	d.store.EXPECT().GetFitCheck(mock.Anything, checkID).Return(service.FitCheck{ID: checkID, ItemID: itemID, Status: "failed"}, nil)
+	d.store.EXPECT().MarkFitCheck(mock.Anything, service.MarkFitCheckParams{ID: checkID, From: []string{"done", "failed"}, To: "discarded"}).Return(nil)
+
+	require.NoError(t, d.svc.DiscardCheck(t.Context(), itemID, checkID))
+}

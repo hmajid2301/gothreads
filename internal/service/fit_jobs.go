@@ -273,3 +273,38 @@ func (s *FitService) GetCheck(ctx context.Context, itemID, checkID uuid.UUID) (F
 	}
 	return check, nil
 }
+
+type SaveCheckInput struct {
+	ItemID  uuid.UUID
+	CheckID uuid.UUID
+	Level   FitLevel
+}
+
+func (s *FitService) SaveCheck(ctx context.Context, in SaveCheckInput) (Item, error) {
+	if !in.Level.Valid() {
+		return Item{}, ErrInvalidFitLevel
+	}
+	check, err := s.GetCheck(ctx, in.ItemID, in.CheckID)
+	if err != nil {
+		return Item{}, err
+	}
+	if err := s.store.MarkFitCheck(ctx, MarkFitCheckParams{ID: check.ID, From: []string{"done"}, To: "saved"}); err != nil {
+		return Item{}, err
+	}
+	setBy := FitSetByYou
+	if in.Level == check.Level {
+		setBy = FitSetByAI
+	}
+	if err := s.store.SetItemFit(ctx, SetItemFitParams{ItemID: in.ItemID, Level: in.Level, SetBy: setBy, CheckID: check.ID}); err != nil {
+		return Item{}, fmt.Errorf("failed to save fit: %w", err)
+	}
+	return s.items.GetItem(ctx, in.ItemID)
+}
+
+func (s *FitService) DiscardCheck(ctx context.Context, itemID, checkID uuid.UUID) error {
+	check, err := s.GetCheck(ctx, itemID, checkID)
+	if err != nil {
+		return err
+	}
+	return s.store.MarkFitCheck(ctx, MarkFitCheckParams{ID: check.ID, From: []string{"done", "failed"}, To: "discarded"})
+}

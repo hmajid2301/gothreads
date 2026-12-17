@@ -75,6 +75,45 @@ func TestIntegrationItemFitJobDeletedItem(t *testing.T) {
 	assert.Equal(t, string(db.JobStatusFailed), fetchProcessorJob(t, env.ctx, env.pool, check.JobID).Status)
 }
 
+func TestIntegrationFitCheckLifecycle(t *testing.T) {
+	t.Parallel()
+
+	env := newFitJobEnv(t)
+	item, err := env.items.CreateItem(env.ctx, env.userID, service.CreateItemInput{Name: "Rust Bomber Jacket", Category: "Outerwear"})
+	require.NoError(t, err)
+	_, err = env.fit.UploadFitPhoto(env.ctx, service.UploadFitPhotoInput{UserID: env.userID, ItemID: item.ID, Pose: service.FitPoseFront, ImageData: mustCreateProcessorTestPNG(t)})
+	require.NoError(t, err)
+	processor := &jobprocessors.ItemFit{Svc: env.fit}
+	runCheck := func() service.FitCheck {
+		check, err := env.fit.StartCheck(env.ctx, env.userID, item.ID)
+		require.NoError(t, err)
+		require.NoError(t, processor.Process(env.ctx, mustJSON(t, jobpayloads.ItemFitJob{JobID: check.JobID, CheckID: check.ID})))
+		return check
+	}
+
+	first := runCheck()
+	saved, err := env.fit.SaveCheck(env.ctx, service.SaveCheckInput{ItemID: item.ID, CheckID: first.ID, Level: service.FitWearable})
+	require.NoError(t, err)
+	assert.Equal(t, service.ItemFit{Level: service.FitWearable, SetAt: saved.Fit.SetAt, SetBy: service.FitSetByYou, CheckID: first.ID}, saved.Fit)
+
+	_, err = env.fit.SaveCheck(env.ctx, service.SaveCheckInput{ItemID: item.ID, CheckID: first.ID, Level: service.FitWearable})
+	require.ErrorIs(t, err, service.ErrFitCheckState)
+
+	second := runCheck()
+	require.NoError(t, env.fit.DiscardCheck(env.ctx, item.ID, second.ID))
+	err = env.fit.DiscardCheck(env.ctx, item.ID, second.ID)
+	require.ErrorIs(t, err, service.ErrFitCheckState)
+
+	view, err := env.fit.ItemFitView(env.ctx, item.ID)
+	require.NoError(t, err)
+	assert.Equal(t, service.FitWearable, view.Item.Fit.Level)
+	require.NotNil(t, view.LastCheck)
+	assert.Equal(t, first.ID, view.LastCheck.ID)
+	require.Len(t, view.Events, 1)
+	assert.Equal(t, 5, view.RuleCount)
+	assert.Len(t, view.Photos, 1)
+}
+
 type fitJobEnv struct {
 	pool   *pgxpool.Pool
 	ctx    context.Context

@@ -283,7 +283,7 @@ templ tripPastList(trips []service.Trip) {
 
 templ TripNewPage(v TripNewView) {
 	@layouts.Base("New trip", "trips") {
-		<form method="post" action="/trips/new" class={ tripPanel, "mx-auto mt-6 max-w-xl space-y-4" }>
+		<form method="post" action="/trips/new" hx-boost="false" hx-ext="ignore:json-enc" class={ tripPanel, "mx-auto mt-6 max-w-xl space-y-4" }>
 			<header>
 				<a class={ tripLink, "text-sm" } href="/trips">← All trips</a>
 				<h1 class="text-3xl font-extrabold">New trip</h1>

@@ -112,6 +112,8 @@ With `GOTHREADS_OTEL_ENDPOINT` set, the app pushes OpenTelemetry metrics:
 | `gothreads.db.pool.*` | Connections by state, pool size and acquire waits |
 | `go.*` | Go runtime: goroutines, memory, GC |
 
+`GET /health` pings the database (503 when it is down) and lists the job backlog per queue.
+
 Locally, `docker compose --profile monitoring up -d otelcol` starts a collector that accepts OTLP on `14318` and serves the metrics for Prometheus at `localhost:19464/metrics`.
 
 ## Gopher art

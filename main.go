@@ -270,6 +270,9 @@ func mainLogic() error {
 	})
 
 	httpHandlers := httptransport.Handlers{
+		Health: handlers.NewHealthHandler(handlers.NewHealthHandlerInput{
+			Logger: logger, DB: pool, Backlog: riverStats, Build: handlers.HealthBuild{Version: version, Commit: commit, Date: date},
+		}),
 		RequestMetrics: httpMetrics,
 		Auth:           authHandler,
 		Item:           handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWants(wishlistStore).WithFit(fitService),

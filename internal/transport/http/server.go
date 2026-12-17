@@ -25,6 +25,7 @@ import (
 )
 
 type Handlers struct {
+	Health              *handlers.HealthHandler
 	RequestMetrics      middleware.RequestRecorder
 	Item                *handlers.ItemHandler
 	Fit                 *handlers.FitHandler
@@ -131,7 +132,11 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	s.serveStaticFiles(router)
 	s.registerDebugRoutes(mux)
 
-	router.HandleFunc("GET /health", s.handleHealth)
+	if s.handlers.Health != nil {
+		router.HandleFunc("GET /health", s.handlers.Health.Health)
+	} else {
+		router.HandleFunc("GET /health", s.handleHealth)
+	}
 	router.HandleFunc("GET /login", s.handlers.Auth.ShowLogin)
 	router.HandleFunc("GET /auth/login", s.handlers.Auth.Login)
 	router.HandleFunc("GET /callback", s.handlers.Auth.Callback)

@@ -36,13 +36,13 @@ func TestUnitSharingHandler_ShowSharing(t *testing.T) {
 			name: "lists links without their tokens",
 			setupMock: func(s *mocks.MockShareService) {
 				s.EXPECT().ListShareLinks(mock.Anything).Return([]service.ShareLink{
-					{ID: linkID, Label: "For Sam", ExpiresAt: &expires},
-					{ID: uuid.Must(uuid.NewV7())},
+					{ID: linkID, Label: "For Sam", OutfitName: "Weekend", ExpiresAt: &expires, Collage: []service.Item{{Name: "Linen Shirt", ImageURL: "/images/shirt.png"}}},
+					{ID: uuid.Must(uuid.NewV7()), OutfitName: "Office"},
 				}, nil)
 			},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"For Sam", "Untitled link", "Never expires", "/sharing/links/" + linkID.String(), "Share an outfit from its page."},
-			wantNotInBody: []string{"No share links yet", "/s/", "Whole wardrobe", `hx-post="/sharing/links"`},
+			wantInBody:    []string{"For Sam", "Office", `alt="Linen Shirt"`, "Never expires", "/sharing/links/" + linkID.String(), "Share an outfit from its page."},
+			wantNotInBody: []string{"No share links yet", "/s/", "Untitled link", `hx-post="/sharing/links"`},
 		},
 		{
 			name: "empty state",
@@ -99,14 +99,14 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 		wantInBody []string
 	}{
 		{
-			name: "creates link and shows its url once",
-			body: withOutfit(`{"label":"  For Sam ","expiry":"30d"}`),
+			name: "creates link and copies its url once",
+			body: withOutfit(`{"expiry":"30d"}`),
 			setupMock: func(s *mocks.MockShareService) {
-				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, Label: "For Sam", Expiry: service.ShareExpiry30Days, OutfitID: outfitID}).
-					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Label: "For Sam"}, "tok123", nil)
+				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, Expiry: service.ShareExpiry30Days, OutfitID: outfitID}).
+					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), OutfitName: "Weekend"}, "tok123", nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"For Sam", "http://localhost:9090/s/tok123", "Share link created", `id="share-links-empty" hx-swap-oob="delete"`},
+			wantInBody: []string{"Weekend", "http://localhost:9090/s/tok123", "navigator.clipboard.writeText", "Share link created", `id="share-links-empty" hx-swap-oob="delete"`},
 		},
 		{
 			name: "show sizes checkbox",
@@ -145,11 +145,10 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 			wantStatus: http.StatusNotFound,
 			wantInBody: []string{"Outfit not found"},
 		},
-		{name: "outfit is required", body: `{"label":"For Sam"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"is required"}},
+		{name: "outfit is required", body: `{"expiry":"7d"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"is required"}},
 		{name: "outfit must be a uuid", body: `{"outfit_id":"nope"}`, wantStatus: http.StatusBadRequest},
 		{name: "invalid json", body: `{`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},
 		{name: "unknown expiry", body: withOutfit(`{"expiry":"1y"}`), wantStatus: http.StatusBadRequest, wantInBody: []string{"must be one of"}},
-		{name: "label too long", body: withOutfit(`{"label":"` + strings.Repeat("a", 61) + `"}`), wantStatus: http.StatusBadRequest, wantInBody: []string{"at most 60"}},
 	}
 
 	for _, tt := range tests {

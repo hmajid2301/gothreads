@@ -36,14 +36,22 @@ func (s *ShareStore) CreateShareLink(ctx context.Context, params service.CreateS
 	if err != nil {
 		return service.ShareLink{}, fmt.Errorf("failed to create share link: %w", mapNotFound(err))
 	}
-	outfitName := ""
-	if row.OutfitID.Valid {
-		outfitName, err = s.queries.GetOutfitName(ctx, row.OutfitID.UUID)
-		if err != nil {
-			return service.ShareLink{}, fmt.Errorf("failed to get shared outfit name: %w", err)
-		}
+	if !row.OutfitID.Valid {
+		return toShareLink(row, ""), nil
 	}
-	return toShareLink(row, outfitName), nil
+	outfitName, err := s.queries.GetOutfitName(ctx, row.OutfitID.UUID)
+	if err != nil {
+		return service.ShareLink{}, fmt.Errorf("failed to get shared outfit name: %w", err)
+	}
+	items, err := s.queries.GetOutfitItems(ctx, row.OutfitID.UUID)
+	if err != nil {
+		return service.ShareLink{}, fmt.Errorf("failed to get shared outfit items: %w", err)
+	}
+	link := toShareLink(row, outfitName)
+	for _, item := range items {
+		link.Collage = append(link.Collage, service.Item{ID: item.ID, Name: item.Name, Category: item.Category, ImageURL: ptrToString(item.ImageUrl)})
+	}
+	return link, nil
 }
 
 func (s *ShareStore) ListShareLinks(ctx context.Context) ([]service.ShareLink, error) {
@@ -51,9 +59,19 @@ func (s *ShareStore) ListShareLinks(ctx context.Context) ([]service.ShareLink, e
 	if err != nil {
 		return nil, fmt.Errorf("failed to list share links: %w", err)
 	}
+	collageRows, err := s.queries.ListShareLinkCollageItems(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list share link collage items: %w", err)
+	}
+	collages := map[uuid.UUID][]service.Item{}
+	for _, r := range collageRows {
+		item := service.Item{ID: r.ID, Name: r.Name, Category: r.Category, ImageURL: ptrToString(r.ImageUrl)}
+		collages[r.ShareLinkID] = append(collages[r.ShareLinkID], item)
+	}
 	links := make([]service.ShareLink, len(rows))
 	for i, r := range rows {
 		links[i] = toShareLink(r.ShareLink, ptrToString(r.OutfitName))
+		links[i].Collage = collages[r.ShareLink.ID]
 	}
 	return links, nil
 }

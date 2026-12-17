@@ -234,7 +234,7 @@ func (q *Queries) GetWantLinkImage(ctx context.Context, arg GetWantLinkImagePara
 
 const listLinksForWant = `-- name: ListLinksForWant :many
 SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image FROM want_links l JOIN wants w ON w.id = l.want_id
-WHERE l.want_id = $1 AND w.user_id = app_current_user_id() ORDER BY l.created_at, l.position
+WHERE l.want_id = $1 AND w.user_id = app_current_user_id() ORDER BY l.position NULLS FIRST, l.created_at, l.id
 `
 
 func (q *Queries) ListLinksForWant(ctx context.Context, wantID uuid.UUID) ([]WantLink, error) {
@@ -270,7 +270,7 @@ func (q *Queries) ListLinksForWant(ctx context.Context, wantID uuid.UUID) ([]Wan
 
 const listWantLinks = `-- name: ListWantLinks :many
 SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image FROM want_links l JOIN wants w ON w.id = l.want_id
-WHERE w.user_id = app_current_user_id() ORDER BY l.created_at, l.position
+WHERE w.user_id = app_current_user_id() ORDER BY l.position NULLS FIRST, l.created_at, l.id
 `
 
 func (q *Queries) ListWantLinks(ctx context.Context) ([]WantLink, error) {

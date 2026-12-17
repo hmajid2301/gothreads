@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/png"
@@ -18,6 +19,40 @@ import (
 	"gothreads/internal/service/mocks"
 	handlermocks "gothreads/internal/transport/http/handlers/mocks"
 )
+
+func TestUnitWishlistCandidatePreviewDoesNotWaitForOneWorker(t *testing.T) {
+	ctx := t.Context()
+	store, reader := mocks.NewMockWishlistStore(t), handlermocks.NewMockProductScraper(t)
+	in := service.AddWantLinksInput{WantID: uuid.Must(uuid.NewV7())}
+	links := []service.WantLink{
+		{ID: uuid.Must(uuid.NewV7()), URL: "https://shop.example/slow"},
+		{ID: uuid.Must(uuid.NewV7()), URL: "https://shop.example/2"},
+		{ID: uuid.Must(uuid.NewV7()), URL: "https://shop.example/3"},
+		{ID: uuid.Must(uuid.NewV7()), URL: "https://shop.example/4"},
+		{ID: uuid.Must(uuid.NewV7()), URL: "https://shop.example/5"},
+	}
+	for _, link := range links {
+		in.URLs = append(in.URLs, link.URL)
+	}
+	fifthStarted := make(chan struct{})
+	store.EXPECT().AddWantLinks(ctx, in).Return(links, nil).Once()
+	reader.EXPECT().Scrape(mock.Anything, links[0].URL).Run(func(fetchCtx context.Context, _ string) {
+		select {
+		case <-fifthStarted:
+		case <-fetchCtx.Done():
+		}
+	}).Return(service.ProductDetails{}, service.ErrProductPageTimeout).Once()
+	for _, link := range links[1:4] {
+		reader.EXPECT().Scrape(mock.Anything, link.URL).Return(service.ProductDetails{}, service.ErrProductPageBlocked).Once()
+	}
+	reader.EXPECT().Scrape(mock.Anything, links[4].URL).Run(func(_ context.Context, _ string) { close(fifthStarted) }).
+		Return(service.ProductDetails{Title: "Fifth listing"}, nil).Once()
+	store.EXPECT().SetWantLinkPreview(ctx, service.SetWantLinkPreviewInput{
+		Key: service.WantLinkKey{WantID: in.WantID, LinkID: links[4].ID}, URL: links[4].URL, Title: "Fifth listing",
+	}).Return(nil).Once()
+	svc := service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: reader})
+	require.NoError(t, svc.AddLinks(ctx, in))
+}
 
 func TestUnitWishlistCandidatePreview(t *testing.T) {
 	const imageURL = "https://cdn.example/trousers.png"

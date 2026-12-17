@@ -3,12 +3,43 @@ package store_test
 import (
 	"testing"
 
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	"gothreads/internal/store"
 )
+
+func TestIntegrationWishlistStorePreviewMigrationPreservesLinks(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	ctx := authContext(t.Context(), createUser(t, pool))
+	gothreadstest.MigrateDownTo(t, pool, 20261217000002)
+
+	var wantID uuid.UUID
+	err := pool.QueryRow(ctx, `INSERT INTO wants (user_id, kind, name) VALUES (app_current_user_id(), 'style', 'Jacket') RETURNING id`).Scan(&wantID)
+	require.NoError(t, err)
+	const first = "https://shop.example/first"
+	const second = "https://shop.example/second"
+	const third = "https://shop.example/third"
+	_, err = pool.Exec(ctx, `INSERT INTO want_links (id, want_id, url, price_minor, currency, checked_at, created_at) VALUES
+		('00000000-0000-4000-8000-000000000002', $1, $2, NULL, NULL, NULL, '2026-12-01 10:00:00+00'),
+		('00000000-0000-4000-8000-000000000001', $1, $3, 2400, 'GBP', '2026-12-01 10:00:00+00', '2026-12-01 10:00:00+00')`, wantID, second, first)
+	require.NoError(t, err)
+
+	gothreadstest.MigrateUpTo(t, pool, 20261217000003)
+	wants := store.NewWishlistStore(pool)
+	_, err = wants.AddWantLinks(ctx, service.AddWantLinksInput{WantID: wantID, URLs: []string{first, third}})
+	require.NoError(t, err)
+	want, err := wants.GetWant(ctx, wantID)
+	require.NoError(t, err)
+	require.Len(t, want.Links, 3)
+	require.Equal(t, first, want.Links[0].URL)
+	require.Equal(t, &service.Money{Minor: 2400, Currency: "GBP"}, want.Links[0].Price)
+	require.NotNil(t, want.Links[0].CheckedAt)
+	require.Equal(t, second, want.Links[1].URL)
+	require.Equal(t, third, want.Links[2].URL)
+}
 
 func TestIntegrationWishlistStoreCandidatePreviews(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
@@ -36,6 +67,10 @@ func TestIntegrationWishlistStoreCandidatePreviews(t *testing.T) {
 	require.Empty(t, added)
 	_, err = wants.AddWantLinks(other, appendLinks)
 	require.ErrorIs(t, err, service.ErrNotFound)
+
+	// A transaction that acquired the style lock later can have an earlier start time.
+	_, err = pool.Exec(ctx, `UPDATE want_links SET created_at = created_at - interval '1 minute' WHERE want_id = $1 AND url = $2`, want.ID, third)
+	require.NoError(t, err)
 
 	key := service.WantLinkKey{WantID: want.ID, LinkID: want.Links[0].ID}
 	image := service.WantLinkImage{Data: []byte{1, 2, 3}, ContentType: "image/jpeg"}

@@ -1,8 +1,11 @@
 -- +goose Up
+CREATE SEQUENCE want_link_positions;
 ALTER TABLE want_links
-    ADD COLUMN position bigint GENERATED ALWAYS AS IDENTITY,
+    ADD COLUMN position bigint,
     ADD COLUMN preview_title text,
     ADD COLUMN has_preview_image boolean NOT NULL DEFAULT false;
+ALTER TABLE want_links ALTER COLUMN position SET DEFAULT nextval('want_link_positions');
+GRANT USAGE ON SEQUENCE want_link_positions TO gothreads_app_user;
 
 CREATE TABLE want_link_images (
     link_id uuid PRIMARY KEY REFERENCES want_links(id) ON DELETE CASCADE,
@@ -20,3 +23,4 @@ CREATE POLICY want_link_image_owner ON want_link_images USING (
 -- +goose Down
 DROP TABLE want_link_images;
 ALTER TABLE want_links DROP COLUMN position, DROP COLUMN preview_title, DROP COLUMN has_preview_image;
+DROP SEQUENCE want_link_positions;

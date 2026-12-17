@@ -19,6 +19,7 @@ import (
 
 const (
 	wishlistPreviewTimeout = 8 * time.Second
+	wishlistListingTimeout = 4 * time.Second
 	wishlistPreviewSize    = 320
 	wishlistPreviewBytes   = 256 << 10
 	wishlistPreviewPixels  = 16_000_000
@@ -56,16 +57,25 @@ func (s *WishlistService) previewLinks(ctx context.Context, wantID uuid.UUID, li
 	fetchCtx, cancel := context.WithTimeout(ctx, wishlistPreviewTimeout)
 	defer cancel()
 	previews := make([]SetWantLinkPreviewInput, len(links))
-	workers := min(4, len(links))
+	jobs := make(chan int, len(links))
+	for i := range links {
+		jobs <- i
+	}
+	close(jobs)
 	var wg sync.WaitGroup
-	for worker := range workers {
+	for range min(4, len(links)) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for i := worker; i < len(links) && fetchCtx.Err() == nil; i += workers {
+			for i := range jobs {
+				if fetchCtx.Err() != nil {
+					return
+				}
 				link := links[i]
 				key := WantLinkKey{WantID: wantID, LinkID: link.ID}
-				previews[i] = s.loadLinkPreview(fetchCtx, SetWantLinkPreviewInput{Key: key, URL: link.URL})
+				listingCtx, done := context.WithTimeout(fetchCtx, wishlistListingTimeout)
+				previews[i] = s.loadLinkPreview(listingCtx, SetWantLinkPreviewInput{Key: key, URL: link.URL})
+				done()
 			}
 		}()
 	}

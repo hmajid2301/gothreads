@@ -21,6 +21,7 @@ func TestUnitWishlistComparisonLayout(t *testing.T) {
 		{ID: styleID, Kind: service.WantStyle, Name: "Pleated trousers", Links: []service.WantLink{
 			{ID: linkID, URL: "https://www.vinted.co.uk/items/2-wool-pleats", Title: "Wool pleats", HasPreviewImage: true},
 			{ID: uuid.Must(uuid.NewV7()), URL: "https://www.vinted.co.uk/items/1-cotton-pleats"},
+			{ID: uuid.Must(uuid.NewV7()), URL: "https://www.vinted.co.uk/items/3-cotton-pleats"},
 		}},
 		{ID: uuid.Must(uuid.NewV7()), Kind: service.WantProduct, Name: "Loafers", Links: []service.WantLink{
 			{ID: uuid.Must(uuid.NewV7()), URL: "https://shop.example/loafers"},
@@ -30,7 +31,8 @@ func TestUnitWishlistComparisonLayout(t *testing.T) {
 	require.NoError(t, pages.Wishlist(view).Render(t.Context(), &buf))
 	html := buf.String()
 	require.Contains(t, html, "Wool pleats")
-	require.Contains(t, html, "cotton pleats")
+	require.Contains(t, html, ">2. cotton pleats ")
+	require.Contains(t, html, ">3. cotton pleats ")
 	require.Contains(t, html, fmt.Sprintf(`src="/wishlist/%s/links/%s/image"`, styleID, linkID))
 	require.Equal(t, 1, strings.Count(html, "/image\""))
 	require.Contains(t, html, `name="urls"`)

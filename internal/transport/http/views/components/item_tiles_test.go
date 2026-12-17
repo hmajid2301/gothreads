@@ -44,16 +44,3 @@ func TestUnitItemTiles(t *testing.T) {
 		})
 	}
 }
-
-func TestUnitCategoryCounts(t *testing.T) {
-	t.Parallel()
-
-	items := []service.Item{{Category: "Tops"}, {Category: "Accessories"}, {Category: "Accessories"}, {Category: "Shoes"}}
-	assert.Equal(t, []components.CategoryCount{{Category: "Tops", N: 1}, {Category: "Accessories", N: 2}, {Category: "Shoes", N: 1}}, components.CategoryCounts(items))
-	assert.Empty(t, components.CategoryCounts(nil))
-
-	var buf bytes.Buffer
-	require.NoError(t, components.ChipCategoryCount(components.CategoryCount{Category: "Accessories", N: 2}).Render(t.Context(), &buf))
-	assert.Contains(t, buf.String(), "2× Accessories")
-	assert.Contains(t, buf.String(), "bg-cat-accessories")
-}

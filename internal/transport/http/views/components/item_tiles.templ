@@ -6,25 +6,6 @@ import (
 	"gothreads/internal/service"
 )
 
-type CategoryCount struct {
-	Category string
-	N        int
-}
-
-func CategoryCounts(items []service.Item) []CategoryCount {
-	var out []CategoryCount
-	index := map[string]int{}
-	for _, item := range items {
-		if i, ok := index[item.Category]; ok {
-			out[i].N++
-			continue
-		}
-		index[item.Category] = len(out)
-		out = append(out, CategoryCount{Category: item.Category, N: 1})
-	}
-	return out
-}
-
 func tileItems(items []service.Item) ([]service.Item, int) {
 	if len(items) <= 4 {
 		return items, 0
@@ -49,19 +30,5 @@ templ itemTile(item service.Item) {
 		<img src={ Thumb(item.ImageURL) } alt={ item.Name } class="border-border bg-card aspect-square w-full rounded-lg border-2 object-cover dark:brightness-90"/>
 	} else {
 		<span class="border-border bg-card flex aspect-square w-full items-center justify-center rounded-lg border-2 text-base">{ CategoryEmoji(item.Category) }</span>
-	}
-}
-
-templ ChipCategoryCount(c CategoryCount) {
-	if c.Category != "" {
-		<span
-			class={ "inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", categoryChipClasses(c.Category) }
-		>
-			if c.N > 1 {
-				{ fmt.Sprintf("%d× %s", c.N, c.Category) }
-			} else {
-				{ c.Category }
-			}
-		</span>
 	}
 }

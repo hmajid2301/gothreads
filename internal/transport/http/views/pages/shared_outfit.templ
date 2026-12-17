@@ -18,18 +18,52 @@ templ ShareNotFound() {
 
 templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 	@layouts.Shared(outfit.Name, view) {
-		<div>
-			<div class="mb-6 flex items-center gap-4">
-				<h1 class="text-text text-2xl font-bold">{ outfit.Name }</h1>
+		<div class="grid gap-6 md:grid-cols-2">
+			<div class="flex flex-col gap-4">
+				<h1 class="text-text text-3xl font-bold">{ outfit.Name }</h1>
+				if outfit.Description != "" {
+					<p class="text-muted text-sm">{ outfit.Description }</p>
+				}
+				@outfitFlatLay(outfit)
 			</div>
-			<div class="grid gap-6 md:grid-cols-2">
-				<div>
-					@outfitSummary(outfit)
-				</div>
-				@outfitItemList(outfitItemListInput{Items: outfit.Items, Shared: true, ShowSizes: view.ShowSizes})
-			</div>
+			<section aria-labelledby="shared-items-heading">
+				<h2 id="shared-items-heading" class="text-text mb-3 text-lg font-semibold">Items</h2>
+				<ul class="flex flex-col gap-3">
+					for _, item := range outfit.Items {
+						<li>
+							@sharedItemRow(item, view.ShowSizes)
+						</li>
+					}
+				</ul>
+			</section>
 		</div>
 	}
+}
+
+templ sharedItemRow(item service.Item, showSizes bool) {
+	<div class="border-border bg-card shadow-card rounded-card flex items-center gap-4 border-3 p-3">
+		if item.ImageURL != "" {
+			<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="h-16 w-16 rounded-xl object-cover"/>
+		} else {
+			<div class="bg-surface flex h-16 w-16 items-center justify-center rounded-xl text-2xl" aria-hidden="true">
+				{ components.CategoryEmoji(item.Category) }
+			</div>
+		}
+		<div class="min-w-0 flex-1">
+			<p class="text-text font-semibold">{ item.Name }</p>
+			if item.Brand != "" {
+				<p class="text-muted text-sm">{ item.Brand }</p>
+			}
+			if showSizes && item.Size.Main != nil {
+				<div class="mt-1 flex flex-wrap gap-2">
+					@components.Chip(item.Size.Label())
+					if item.Size.Fit != "" {
+						@components.Chip(item.Size.Fit.Label())
+					}
+				</div>
+			}
+		</div>
+	</div>
 }
 
 type ShareUnlockView struct {

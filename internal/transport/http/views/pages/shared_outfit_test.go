@@ -59,6 +59,32 @@ func TestUnitSharedOutfitDetailSizes(t *testing.T) {
 	}
 }
 
+func TestUnitSharedOutfitDetailReadOnly(t *testing.T) {
+	t.Parallel()
+
+	outfit := service.Outfit{
+		Name:        "Weekend",
+		Description: "Saturday market run",
+		Seasons:     []string{"summer"},
+		Tags:        []string{"casual"},
+		CreatedAt:   time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC),
+		Items: []service.Item{
+			{ID: uuid.Must(uuid.NewV7()), Name: "Linen Shirt", Category: "Tops", Brand: "Uniqlo", ImageURL: "/images/shirt.png"},
+		},
+	}
+
+	var buf bytes.Buffer
+	require.NoError(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok", OwnerName: "Sam"}, outfit).Render(t.Context(), &buf))
+	body := buf.String()
+
+	for _, s := range []string{"Weekend", "Saturday market run", "Linen Shirt", "Uniqlo", `alt="Linen Shirt"`} {
+		assert.Contains(t, body, s)
+	}
+	for _, s := range []string{"casual", "May 1, 2026", "Created", "<a "} {
+		assert.NotContains(t, body, s)
+	}
+}
+
 func TestUnitOutfitDetailHidesSizes(t *testing.T) {
 	t.Parallel()
 

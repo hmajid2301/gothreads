@@ -272,6 +272,27 @@ func TestUnitShareService_ResolveShare(t *testing.T) {
 	}
 }
 
+func TestUnitShareLink_Title(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		link service.ShareLink
+		want string
+	}{
+		{name: "label wins", link: service.ShareLink{Label: "For Sam", OutfitName: "Weekend"}, want: "For Sam"},
+		{name: "falls back to outfit", link: service.ShareLink{OutfitName: "Weekend"}, want: "Weekend"},
+		{name: "outfit deleted", link: service.ShareLink{}, want: "Deleted outfit"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.link.Title())
+		})
+	}
+}
+
 func TestUnitShareLink_Expired(t *testing.T) {
 	t.Parallel()
 

@@ -41,6 +41,17 @@ type ShareLink struct {
 	OutfitName  string
 	HasPassword bool
 	ShowSizes   bool
+	Collage     []Item
+}
+
+func (l ShareLink) Title() string {
+	if l.Label != "" {
+		return l.Label
+	}
+	if l.OutfitName != "" {
+		return l.OutfitName
+	}
+	return "Deleted outfit"
 }
 
 func (l ShareLink) Expired(now time.Time) bool {

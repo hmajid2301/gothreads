@@ -14,6 +14,14 @@ LEFT JOIN outfits o ON o.id = s.outfit_id
 WHERE s.user_id = app_current_user_id()
 ORDER BY s.created_at DESC;
 
+-- name: ListShareLinkCollageItems :many
+SELECT s.id AS share_link_id, i.id, i.name, i.category, i.image_url
+FROM share_links s
+JOIN outfit_items oi ON oi.outfit_id = s.outfit_id
+JOIN items i ON i.id = oi.item_id
+WHERE s.user_id = app_current_user_id()
+ORDER BY s.id, oi.position ASC, i.id ASC;
+
 -- name: DeleteShareLink :execrows
 DELETE FROM share_links WHERE id = $1;
 

@@ -106,6 +106,49 @@ func (q *Queries) GetShareOwner(ctx context.Context) (GetShareOwnerRow, error) {
 	return i, err
 }
 
+const listShareLinkCollageItems = `-- name: ListShareLinkCollageItems :many
+SELECT s.id AS share_link_id, i.id, i.name, i.category, i.image_url
+FROM share_links s
+JOIN outfit_items oi ON oi.outfit_id = s.outfit_id
+JOIN items i ON i.id = oi.item_id
+WHERE s.user_id = app_current_user_id()
+ORDER BY s.id, oi.position ASC, i.id ASC
+`
+
+type ListShareLinkCollageItemsRow struct {
+	ShareLinkID uuid.UUID `json:"share_link_id"`
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Category    string    `json:"category"`
+	ImageUrl    *string   `json:"image_url"`
+}
+
+func (q *Queries) ListShareLinkCollageItems(ctx context.Context) ([]ListShareLinkCollageItemsRow, error) {
+	rows, err := q.db.Query(ctx, listShareLinkCollageItems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListShareLinkCollageItemsRow
+	for rows.Next() {
+		var i ListShareLinkCollageItemsRow
+		if err := rows.Scan(
+			&i.ShareLinkID,
+			&i.ID,
+			&i.Name,
+			&i.Category,
+			&i.ImageUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listShareLinks = `-- name: ListShareLinks :many
 SELECT s.id, s.user_id, s.token_hash, s.label, s.expires_at, s.created_at, s.outfit_id, s.password_hash, s.show_sizes, o.name AS outfit_name
 FROM share_links s

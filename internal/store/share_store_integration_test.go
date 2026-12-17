@@ -52,6 +52,43 @@ func TestIntegrationShareStore_Lifecycle(t *testing.T) {
 	require.ErrorIs(t, shares.DeleteShareLink(ownerCtx, forever.ID), service.ErrNotFound)
 }
 
+func TestIntegrationShareStore_ListCollage(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	queries := db.New(pool)
+	shares := store.NewShareStore(queries)
+	items := gothreadstest.NewItemService(pool)
+	ownerID := createUser(t, pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	shirt := createItem(t, ownerCtx, items, ownerID)
+	jeans := createItem(t, ownerCtx, items, ownerID)
+	full := createOutfitWith(t, ownerCtx, queries, ownerID, "Weekend", jeans.ID, shirt.ID)
+	empty := createOutfitWith(t, ownerCtx, queries, ownerID, "Bare")
+
+	created, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
+		UserID: ownerID, TokenHash: service.HashShareToken("full"), OutfitID: &full.ID,
+	})
+	require.NoError(t, err)
+	require.Len(t, created.Collage, 2)
+	assert.Equal(t, jeans.ID, created.Collage[0].ID)
+
+	_, err = shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
+		UserID: ownerID, TokenHash: service.HashShareToken("empty"), OutfitID: &empty.ID,
+	})
+	require.NoError(t, err)
+
+	links, err := shares.ListShareLinks(ownerCtx)
+	require.NoError(t, err)
+	collages := map[string][]uuid.UUID{}
+	for _, l := range links {
+		for _, item := range l.Collage {
+			collages[l.OutfitName] = append(collages[l.OutfitName], item.ID)
+		}
+	}
+	assert.Equal(t, map[string][]uuid.UUID{"Weekend": {jeans.ID, shirt.ID}}, collages)
+}
+
 func TestIntegrationShareStore_OwnerIsolation(t *testing.T) {
 	t.Parallel()
 

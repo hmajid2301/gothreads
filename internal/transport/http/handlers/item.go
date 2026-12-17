@@ -51,6 +51,10 @@ type OutfitGetter interface {
 	ListOutfitsForItem(ctx context.Context, itemID uuid.UUID) ([]service.Outfit, error)
 }
 
+type WantGetter interface {
+	GetWant(ctx context.Context, id uuid.UUID) (service.Want, error)
+}
+
 type createItemRequest struct {
 	Name        string      `json:"name" validate:"required,min=1,max=255"`
 	Description string      `json:"description" validate:"max=1000"`
@@ -112,11 +116,17 @@ type ItemHandler struct {
 	logger   *slog.Logger
 	service  ItemService
 	outfits  OutfitGetter
+	wants    WantGetter
 	validate *validator.Validate
 }
 
 func (h *ItemHandler) WithOutfits(outfits OutfitGetter) *ItemHandler {
 	h.outfits = outfits
+	return h
+}
+
+func (h *ItemHandler) WithWants(wants WantGetter) *ItemHandler {
+	h.wants = wants
 	return h
 }
 
@@ -132,7 +142,25 @@ func NewItemHandler(
 }
 
 func (h *ItemHandler) ShowNewItem(w http.ResponseWriter, r *http.Request) {
-	templ.Handler(pages.NewItem()).ServeHTTP(w, r)
+	input := pages.NewItemInput{}
+	if h.wants != nil {
+		if wantID, err := uuid.FromString(r.URL.Query().Get("want")); err == nil && wantID != uuid.Nil {
+			if want, err := h.wants.GetWant(r.Context(), wantID); err == nil {
+				input = pages.NewItemInput{Prefill: true, Name: want.Name, Category: want.Category, Brand: want.Brand}
+				if want.Size != nil {
+					input.Size = service.ItemSize{Main: want.Size}
+				}
+				if len(want.Links) > 0 {
+					input.SourceURL = want.Links[0].URL
+					if want.Links[0].Price != nil {
+						input.Price = want.Links[0].Price.Decimal()
+						input.Currency = want.Links[0].Price.Currency
+					}
+				}
+			}
+		}
+	}
+	templ.Handler(pages.NewItem(input)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
@@ -613,11 +641,20 @@ func (h *ItemHandler) CreateByHand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	price, err := parsePrice(r.FormValue("price"), r.FormValue("currency"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Price must be a positive amount like 79.99")
+		return
+	}
+
 	item, err := h.service.CreateItem(ctx, user.UserID, service.CreateItemInput{
-		Name:     req.Name,
-		Category: req.Category,
-		Brand:    req.Brand,
-		Color:    req.Color,
+		Name:      req.Name,
+		Category:  req.Category,
+		Brand:     req.Brand,
+		Color:     req.Color,
+		Size:      itemSizeFromForm(r),
+		Price:     price,
+		SourceURL: r.FormValue("source_url"),
 	})
 	if err != nil {
 		if msg, ok := sizeErrorMessage(err); ok {

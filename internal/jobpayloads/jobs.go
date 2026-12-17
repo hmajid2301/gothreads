@@ -126,6 +126,11 @@ type WardrobeAnalyzeJob struct {
 	JobID uuid.UUID `json:"job_id"`
 }
 
+type WantFitJob struct {
+	JobID  uuid.UUID `json:"job_id"`
+	WantID uuid.UUID `json:"want_id"`
+}
+
 type AccountPurgeStorageJob struct {
 	UserID uuid.UUID `json:"user_id"`
 }

@@ -10,6 +10,8 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
+	"fmt"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -17,7 +19,18 @@ import (
 
 var categories = service.ItemCategories
 
-func NewItem() templ.Component {
+type NewItemInput struct {
+	Prefill   bool
+	Name      string
+	Category  string
+	Brand     string
+	Size      service.ItemSize
+	Price     string
+	Currency  string
+	SourceURL string
+}
+
+func NewItem(input NewItemInput) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -46,7 +59,20 @@ func NewItem() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"@container\" x-data=\"{ byHand: false }\"><div class=\"mb-5\"><h1 class=\"text-text mb-1 text-2xl font-bold @3xl:text-3xl\">Add to your wardrobe</h1><p class=\"text-muted text-sm\">Add photos, shop links or both, as many as you like. AI fills in the details; you check each item after.</p></div><div class=\"grid gap-6 @3xl:grid-cols-3\"><div class=\"space-y-4 @3xl:col-span-2\"><form id=\"upload-form\" hx-post=\"/items/upload\" hx-encoding=\"multipart/form-data\" hx-swap=\"none\" hx-indicator=\"#upload-progress\" hx-disabled-elt=\"find button[type=submit]\" hx-ext=\"ignore:json-enc\" x-data=\"{\n\t\t\t\t\t\t\tselectedFiles: [],\n\t\t\t\t\t\t\tactiveIndex: 0,\n\t\t\t\t\t\t\tover: false,\n\t\t\t\t\t\t\tpick(files) {\n\t\t\t\t\t\t\t\tconst list = Array.from(files || []).filter(f => f.type.startsWith('image/'));\n\t\t\t\t\t\t\t\tif (!list.length) return;\n\t\t\t\t\t\t\t\tthis.selectedFiles.forEach(f => URL.revokeObjectURL(f.url));\n\t\t\t\t\t\t\t\tthis.selectedFiles = list.map(f => ({ name: f.name, url: URL.createObjectURL(f) }));\n\t\t\t\t\t\t\t\tthis.activeIndex = 0;\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\tdrop(files) {\n\t\t\t\t\t\t\t\tconst list = Array.from(files || []).filter(f => f.type.startsWith('image/'));\n\t\t\t\t\t\t\t\tif (!list.length) return;\n\t\t\t\t\t\t\t\tconst dt = new DataTransfer();\n\t\t\t\t\t\t\t\tlist.forEach(f => dt.items.add(f));\n\t\t\t\t\t\t\t\t$refs.fileInput.files = dt.files;\n\t\t\t\t\t\t\t\tthis.pick(list);\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\tclear() {\n\t\t\t\t\t\t\t\tthis.selectedFiles.forEach(f => URL.revokeObjectURL(f.url));\n\t\t\t\t\t\t\t\tthis.selectedFiles = [];\n\t\t\t\t\t\t\t\tthis.activeIndex = 0;\n\t\t\t\t\t\t\t\tif ($refs.fileInput) $refs.fileInput.value = '';\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\" @htmx:after-request=\"if ($event.detail.successful) clear()\" class=\"border-border bg-card shadow-card rounded-card border-3 p-4\"><label for=\"new-item-photo\" @dragover.prevent=\"over = true\" @dragleave=\"over = false\" @drop.prevent=\"over = false; drop($event.dataTransfer.files)\" @click.prevent=\"$refs.fileInput.click()\" :class=\"over ? 'bg-secondary border-solid' : 'bg-surface border-dashed'\" class=\"border-border focus-within:ring-primary rounded-card relative flex min-h-56 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden border-3 p-8 text-center transition-colors focus-within:ring-3\"><input id=\"new-item-photo\" type=\"file\" name=\"image\" x-ref=\"fileInput\" accept=\"image/jpeg,image/png,image/webp\" multiple required class=\"sr-only\" @click.stop @change=\"pick($event.target.files)\"><template x-if=\"selectedFiles.length === 0\"><div class=\"flex flex-col items-center gap-2\"><span class=\"text-4xl\" aria-hidden=\"true\">📷</span> <span class=\"text-text font-bold\">Drop photos or tap to choose</span> <span class=\"text-muted text-xs\">JPG, PNG or WebP, up to 10MB each</span></div></template><template x-if=\"selectedFiles.length > 0\"><div class=\"flex w-full flex-col gap-2\"><img :src=\"selectedFiles[activeIndex].url\" alt=\"Chosen photo\" class=\"border-border bg-card mx-auto max-h-64 rounded-xl border-2 object-contain\"><div class=\"border-border/50 flex gap-1.5 overflow-x-auto border-t pt-2\" x-show=\"selectedFiles.length > 1\" x-cloak><template x-for=\"(f, i) in selectedFiles\" :key=\"f.name\"><div class=\"relative shrink-0 cursor-pointer\" @click.stop.prevent=\"activeIndex = i\"><img :src=\"f.url\" :alt=\"f.name\" class=\"border-border h-14 w-14 rounded-lg border-2 object-cover\" :class=\"{ 'border-primary ring-1 ring-primary': i === activeIndex }\"></div></template></div></div></template><div class=\"pointer-events-none absolute inset-x-0 right-0 bottom-0 left-0 rounded-b-card bg-black/40 p-3 text-xs font-medium text-white\" x-show=\"selectedFiles.length > 0\" x-cloak x-text=\"selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} photos selected`\"></div></label><div class=\"mt-3 flex flex-wrap items-center justify-between gap-2\"><label class=\"border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5\">📷 Take photo <input type=\"file\" accept=\"image/jpeg,image/png,image/webp\" capture=\"environment\" class=\"hidden\" @change=\"$refs.fileInput.files = $event.target.files; $refs.fileInput.dispatchEvent(new Event('change'))\"></label>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"@container\" x-data=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var3 string
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(newItemXData(input)).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 26, Col: 54}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\"><div class=\"mb-5\"><h1 class=\"text-text mb-1 text-2xl font-bold @3xl:text-3xl\">Add to your wardrobe</h1><p class=\"text-muted text-sm\">Add photos, shop links or both, as many as you like. AI fills in the details; you check each item after.</p></div><div class=\"grid gap-6 @3xl:grid-cols-3\"><div class=\"space-y-4 @3xl:col-span-2\"><form id=\"upload-form\" hx-post=\"/items/upload\" hx-encoding=\"multipart/form-data\" hx-swap=\"none\" hx-indicator=\"#upload-progress\" hx-disabled-elt=\"find button[type=submit]\" hx-ext=\"ignore:json-enc\" x-data=\"{\n\t\t\t\t\t\t\tselectedFiles: [],\n\t\t\t\t\t\t\tactiveIndex: 0,\n\t\t\t\t\t\t\tover: false,\n\t\t\t\t\t\t\tpick(files) {\n\t\t\t\t\t\t\t\tconst list = Array.from(files || []).filter(f => f.type.startsWith('image/'));\n\t\t\t\t\t\t\t\tif (!list.length) return;\n\t\t\t\t\t\t\t\tthis.selectedFiles.forEach(f => URL.revokeObjectURL(f.url));\n\t\t\t\t\t\t\t\tthis.selectedFiles = list.map(f => ({ name: f.name, url: URL.createObjectURL(f) }));\n\t\t\t\t\t\t\t\tthis.activeIndex = 0;\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\tdrop(files) {\n\t\t\t\t\t\t\t\tconst list = Array.from(files || []).filter(f => f.type.startsWith('image/'));\n\t\t\t\t\t\t\t\tif (!list.length) return;\n\t\t\t\t\t\t\t\tconst dt = new DataTransfer();\n\t\t\t\t\t\t\t\tlist.forEach(f => dt.items.add(f));\n\t\t\t\t\t\t\t\t$refs.fileInput.files = dt.files;\n\t\t\t\t\t\t\t\tthis.pick(list);\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\tclear() {\n\t\t\t\t\t\t\t\tthis.selectedFiles.forEach(f => URL.revokeObjectURL(f.url));\n\t\t\t\t\t\t\t\tthis.selectedFiles = [];\n\t\t\t\t\t\t\t\tthis.activeIndex = 0;\n\t\t\t\t\t\t\t\tif ($refs.fileInput) $refs.fileInput.value = '';\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\" @htmx:after-request=\"if ($event.detail.successful) clear()\" class=\"border-border bg-card shadow-card rounded-card border-3 p-4\"><label for=\"new-item-photo\" @dragover.prevent=\"over = true\" @dragleave=\"over = false\" @drop.prevent=\"over = false; drop($event.dataTransfer.files)\" @click.prevent=\"$refs.fileInput.click()\" :class=\"over ? 'bg-secondary border-solid' : 'bg-surface border-dashed'\" class=\"border-border focus-within:ring-primary rounded-card relative flex min-h-56 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden border-3 p-8 text-center transition-colors focus-within:ring-3\"><input id=\"new-item-photo\" type=\"file\" name=\"image\" x-ref=\"fileInput\" accept=\"image/jpeg,image/png,image/webp\" multiple required class=\"sr-only\" @click.stop @change=\"pick($event.target.files)\"><template x-if=\"selectedFiles.length === 0\"><div class=\"flex flex-col items-center gap-2\"><span class=\"text-4xl\" aria-hidden=\"true\">📷</span> <span class=\"text-text font-bold\">Drop photos or tap to choose</span> <span class=\"text-muted text-xs\">JPG, PNG or WebP, up to 10MB each</span></div></template><template x-if=\"selectedFiles.length > 0\"><div class=\"flex w-full flex-col gap-2\"><img :src=\"selectedFiles[activeIndex].url\" alt=\"Chosen photo\" class=\"border-border bg-card mx-auto max-h-64 rounded-xl border-2 object-contain\"><div class=\"border-border/50 flex gap-1.5 overflow-x-auto border-t pt-2\" x-show=\"selectedFiles.length > 1\" x-cloak><template x-for=\"(f, i) in selectedFiles\" :key=\"f.name\"><div class=\"relative shrink-0 cursor-pointer\" @click.stop.prevent=\"activeIndex = i\"><img :src=\"f.url\" :alt=\"f.name\" class=\"border-border h-14 w-14 rounded-lg border-2 object-cover\" :class=\"{ 'border-primary ring-1 ring-primary': i === activeIndex }\"></div></template></div></div></template><div class=\"pointer-events-none absolute inset-x-0 right-0 bottom-0 left-0 rounded-b-card bg-black/40 p-3 text-xs font-medium text-white\" x-show=\"selectedFiles.length > 0\" x-cloak x-text=\"selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} photos selected`\"></div></label><div class=\"mt-3 flex flex-wrap items-center justify-between gap-2\"><label class=\"border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5\">📷 Take photo <input type=\"file\" accept=\"image/jpeg,image/png,image/webp\" capture=\"environment\" class=\"hidden\" @change=\"$refs.fileInput.files = $event.target.files; $refs.fileInput.dispatchEvent(new Event('change'))\"></label>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -58,7 +84,7 @@ func NewItem() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div><input type=\"hidden\" name=\"remove_background\" value=\"1\"><div id=\"upload-progress\" class=\"htmx-indicator mt-3 flex items-center gap-2\"><svg class=\"text-primary h-5 w-5 animate-spin\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"text-muted text-sm\" role=\"status\" aria-live=\"polite\">Uploading your photos…</p></div></form><form hx-post=\"/items/from-link/batch\" hx-ext=\"ignore:json-enc\" hx-swap=\"none\" x-data @htmx:after-request=\"if ($event.detail.successful) $el.reset()\" class=\"border-border bg-card shadow-card rounded-card border-3 p-4\"><label for=\"import-urls\" class=\"text-text mb-1.5 block text-sm font-medium\">…or paste shop links</label> <textarea id=\"import-urls\" name=\"urls\" required rows=\"3\" placeholder=\"One per line, up to 10\" autocomplete=\"off\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></textarea><div class=\"mt-2 flex flex-wrap items-center justify-between gap-2\"><span class=\"text-muted text-xs\">Fills in name, brand, price and photo</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div><input type=\"hidden\" name=\"remove_background\" value=\"1\"><div id=\"upload-progress\" class=\"htmx-indicator mt-3 flex items-center gap-2\"><svg class=\"text-primary h-5 w-5 animate-spin\" viewBox=\"0 0 24 24\" fill=\"none\"><circle class=\"opacity-25\" cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"4\"></circle> <path class=\"opacity-75\" fill=\"currentColor\" d=\"M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z\"></path></svg><p class=\"text-muted text-sm\" role=\"status\" aria-live=\"polite\">Uploading your photos…</p></div></form><form hx-post=\"/items/from-link/batch\" hx-ext=\"ignore:json-enc\" hx-swap=\"none\" x-data @htmx:after-request=\"if ($event.detail.successful) $el.reset()\" class=\"border-border bg-card shadow-card rounded-card border-3 p-4\"><label for=\"import-urls\" class=\"text-text mb-1.5 block text-sm font-medium\">…or paste shop links</label> <textarea id=\"import-urls\" name=\"urls\" required rows=\"3\" placeholder=\"One per line, up to 10\" autocomplete=\"off\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"></textarea><div class=\"mt-2 flex flex-wrap items-center justify-between gap-2\"><span class=\"text-muted text-xs\">Fills in name, brand, price and photo</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -66,19 +92,19 @@ func NewItem() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div></form><p class=\"text-muted text-center text-xs\">No photo? <a id=\"add-by-hand-link\" href=\"#\" @click.prevent=\"byHand = true\" class=\"text-primary font-semibold hover:underline\">Add by hand</a></p><form id=\"by-hand-form\" hx-post=\"/items/by-hand\" hx-ext=\"ignore:json-enc\" hx-swap=\"none\" x-show=\"byHand\" x-cloak class=\"border-border bg-card shadow-card rounded-card border-3 p-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div></form><p class=\"text-muted text-center text-xs\">No photo? <a id=\"add-by-hand-link\" href=\"#\" @click.prevent=\"byHand = true\" class=\"text-primary font-semibold hover:underline\">Add by hand</a></p><form id=\"by-hand-form\" hx-post=\"/items/by-hand\" hx-ext=\"ignore:json-enc\" hx-swap=\"none\" x-show=\"byHand\" x-cloak class=\"border-border bg-card shadow-card rounded-card border-3 p-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = components.InputField("name", "Name", "", true).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.InputField("name", "Name", input.Name, true).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = components.Select("category", "Category", categories, "Tops").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.Select("category", "Category", categories, newItemCategory(input.Category)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = components.InputField("brand", "Brand (optional)", "", false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.InputField("brand", "Brand (optional)", input.Brand, false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -86,7 +112,67 @@ func NewItem() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div class=\"flex flex-wrap items-center justify-between gap-2\">")
+			if input.Prefill {
+				templ_7745c5c3_Err = components.SizeField(components.SizeFieldInput{IDPrefix: "by-hand-", Category: input.Category, Size: input.Size, HideExtras: true, HideFit: true}).Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"grid grid-cols-2 gap-3\"><div>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = components.FieldLabel("price", "Price", false).Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"flex gap-2\"><input type=\"text\" inputmode=\"decimal\" pattern=\"[0-9]+(\\.[0-9]{1,2})?\" name=\"price\" id=\"price\" aria-label=\"Price\" placeholder=\"79.99\" value=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var4 string
+				templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(input.Price).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 191, Col: 30}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = currencySelect(input.Currency, false).Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</div></div><div>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = components.FieldLabel("source_url", "Shop link", false).Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<input type=\"url\" name=\"source_url\" id=\"source_url\" aria-label=\"Shop link\" placeholder=\"https://\" value=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var5 string
+				templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(input.SourceURL).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/new_item.templ`, Line: 205, Col: 33}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none\"></div></div>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<div class=\"flex flex-wrap items-center justify-between gap-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -98,7 +184,7 @@ func NewItem() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></form></div><div class=\"@3xl:col-span-1\"><div id=\"item-upload-queue-card\" hx-get=\"/items/new/queue\" hx-trigger=\"load\" hx-swap=\"outerHTML\"></div></div></div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div></form></div><div class=\"@3xl:col-span-1\"><div id=\"item-upload-queue-card\" hx-get=\"/items/new/queue\" hx-trigger=\"load\" hx-swap=\"outerHTML\"></div></div></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -110,6 +196,17 @@ func NewItem() templ.Component {
 		}
 		return nil
 	})
+}
+
+func newItemXData(in NewItemInput) string {
+	return fmt.Sprintf("{ byHand: %t }", in.Prefill)
+}
+
+func newItemCategory(category string) string {
+	if category == "" {
+		return "Tops"
+	}
+	return category
 }
 
 var _ = templruntime.GeneratedTemplate

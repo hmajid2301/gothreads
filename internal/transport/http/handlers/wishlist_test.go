@@ -19,6 +19,7 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
+	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers"
 	handlermocks "gothreads/internal/transport/http/handlers/mocks"
 )
@@ -186,12 +187,96 @@ func TestUnitWishlistHandler(t *testing.T) {
 		require.Contains(t, body, `hx-history="false"`)
 		style := strings.Index(body, ">Olive chore jacket</h3>")
 		product := strings.Index(body, ">Brown suede loafers</h3>")
-		lookingFor := strings.Index(body, ">Looking for</h2>")
-		savedProducts := strings.Index(body, ">Saved products</h2>")
-		require.GreaterOrEqual(t, lookingFor, 0)
-		require.Less(t, lookingFor, style)
-		require.Less(t, style, savedProducts)
-		require.Less(t, savedProducts, product)
+		require.GreaterOrEqual(t, style, 0)
+		require.GreaterOrEqual(t, product, 0)
+		require.NotContains(t, body, ">Looking for</h2>")
+		require.NotContains(t, body, ">Saved products</h2>")
+	})
+}
+
+func TestUnitWishlistHandlerFit(t *testing.T) {
+	want := service.Want{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Boots", Category: "Shoes"}
+	jobID := uuid.Must(uuid.NewV7())
+	userID := uuid.Must(uuid.NewV7())
+
+	fit := newHandlerWantFitService(t, want, userID, jobID, service.JobStatusQueued)
+	store := mocks.NewMockWishlistStore(t)
+	store.EXPECT().ListWants(mock.Anything).Return([]service.Want{want}, nil).Once()
+
+	h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, Fit: fit})
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/wishlist/"+want.ID.String()+"/fit", nil)
+	r = r.WithContext(auth.SetInContext(r.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+	r.Header.Set("HX-Request", "true")
+	r.SetPathValue("id", want.ID.String())
+	w := httptest.NewRecorder()
+
+	h.Fit(w, r)
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Contains(t, w.Body.String(), "Working out how this fits")
+}
+
+func TestUnitWishlistHandlerFitStatus(t *testing.T) {
+	userID := uuid.Must(uuid.NewV7())
+	jobID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name     string
+		status   string
+		fitLine  string
+		contains string
+		absent   string
+	}{
+		{name: "completed renders the stored fit line", status: service.JobStatusCompleted, fitLine: "Goes with your neutral tees", contains: "Goes with your neutral tees", absent: "Working out how this fits"},
+		{name: "queued keeps polling", status: service.JobStatusQueued, contains: "Working out how this fits"},
+		{name: "failed shows notice and retry button", status: service.JobStatusFailed, contains: "Try again.", absent: "Working out how this fits"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			want := service.Want{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Boots", Category: "Shoes", FitLine: tt.fitLine}
+			fit := newHandlerWantFitService(t, want, userID, jobID, tt.status)
+			store := mocks.NewMockWishlistStore(t)
+			store.EXPECT().ListWants(mock.Anything).Return([]service.Want{want}, nil).Once()
+
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, Fit: fit})
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/wishlist/"+want.ID.String()+"/fit/"+jobID.String(), nil)
+			r = r.WithContext(auth.SetInContext(r.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+			r.Header.Set("HX-Request", "true")
+			r.SetPathValue("id", want.ID.String())
+			r.SetPathValue("jobID", jobID.String())
+			w := httptest.NewRecorder()
+
+			h.FitStatus(w, r)
+			require.Equal(t, http.StatusOK, w.Code)
+			require.Contains(t, w.Body.String(), tt.contains)
+			if tt.absent != "" {
+				require.NotContains(t, w.Body.String(), tt.absent)
+			}
+		})
+	}
+}
+
+func newHandlerWantFitService(t *testing.T, want service.Want, userID, jobID uuid.UUID, status string) *service.WantFitService {
+	t.Helper()
+
+	fitStore := mocks.NewMockWantFitStore(t)
+	fitStore.EXPECT().GetWant(mock.Anything, want.ID).Return(want, nil).Maybe()
+
+	items := mocks.NewMockItemLister(t)
+	items.EXPECT().ListItems(mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil).Maybe()
+
+	jobs := mocks.NewMockWantFitJobs(t)
+	jobs.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{Status: status}, nil).Maybe()
+
+	dispatcher := mocks.NewMockWantFitDispatcher(t)
+	dispatcher.EXPECT().EnqueueWantFit(mock.Anything, mock.Anything).Return(service.JobSnapshot{ID: jobID, Status: status}, nil).Maybe()
+
+	return service.NewWantFitService(service.WantFitServiceInput{
+		Items:      items,
+		Analyzer:   mocks.NewMockWantFitAnalyzer(t),
+		Wants:      fitStore,
+		Jobs:       jobs,
+		Dispatcher: dispatcher,
 	})
 }
 
@@ -324,8 +409,8 @@ type wishlistHandlerTestInput struct {
 	Reader     service.WishlistProductReader
 	MySizes    []service.MySize
 	MySizesErr error
+	Fit        *service.WantFitService
 }
-
 func wishlistHandlerForTest(t *testing.T, in wishlistHandlerTestInput) *handlers.WishlistHandler {
 	lister := mocks.NewMockMySizeLister(t)
 	lister.EXPECT().ListMySizes(mock.Anything).Return(in.MySizes, in.MySizesErr).Maybe()
@@ -340,6 +425,7 @@ func wishlistHandlerForTest(t *testing.T, in wishlistHandlerTestInput) *handlers
 	return handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Store: in.Store, BuyCheck: checks, Items: items,
 		Wishlist: service.NewWishlistService(service.NewWishlistServiceInput{Store: in.Store, Reader: in.Reader, MySizes: lister}),
+		Fit:      in.Fit,
 		Validate: validator.New(),
 	})
 }

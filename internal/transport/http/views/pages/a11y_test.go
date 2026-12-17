@@ -26,12 +26,12 @@ func TestUnitFormControlsHaveAccessibleNames(t *testing.T) {
 	}{
 		{
 			name:      "new item photo",
-			component: pages.NewItem(),
+			component: pages.NewItem(pages.NewItemInput{}),
 			want:      []string{`<label for="new-item-photo"`, `id="new-item-photo"`},
 		},
 		{
 			name:      "new item links",
-			component: pages.NewItem(),
+			component: pages.NewItem(pages.NewItemInput{}),
 			want:      []string{`for="import-urls"`, `id="import-urls"`, `name="urls"`},
 		},
 		{

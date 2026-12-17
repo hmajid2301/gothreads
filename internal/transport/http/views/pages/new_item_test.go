@@ -12,7 +12,7 @@ import (
 func TestUnitNewItem(t *testing.T) {
 	t.Parallel()
 
-	html := render(t, pages.NewItem())
+	html := render(t, pages.NewItem(pages.NewItemInput{}))
 
 	tests := []struct {
 		name    string

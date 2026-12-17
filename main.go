@@ -150,7 +150,8 @@ func mainLogic() error {
 		WithDraftWriter(store.NewOutfitDraftWriter(pool)).
 		WithWeather(weatherService).
 		WithPhotoStorage(s3Client).
-		WithNamer(aiClient)
+		WithNamer(aiClient).
+		WithMinFit(settingsService)
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.ItemImportLinkJobKind, &jobprocessors.ImportLink{Svc: productImportService})

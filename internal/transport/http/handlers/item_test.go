@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"gothreads/internal/service"
+	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
@@ -1432,6 +1433,33 @@ func TestUnitItemHandler_CreateByHand(t *testing.T) {
 			wantStatus: http.StatusBadRequest,
 			wantBody:   "toast-container",
 		},
+		{
+			name: "parses price currency size and source url",
+			form: url.Values{
+				"name":        {"Brown Loafers"},
+				"category":    {"Shoes"},
+				"brand":       {"Dr Martens"},
+				"size_system": {"uk"},
+				"size_value":  {"9"},
+				"price":       {"75.00"},
+				"currency":    {"GBP"},
+				"source_url":  {"https://shop.example/loafers"},
+			},
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().CreateItem(mock.Anything, userID, service.CreateItemInput{
+					Name:      "Brown Loafers",
+					Category:  "Shoes",
+					Brand:     "Dr Martens",
+					Size:      service.ItemSize{Main: &service.Size{System: service.SizeUK, Value: "9"}},
+					Price:     &service.Money{Minor: 7500, Currency: "GBP"},
+					SourceURL: "https://shop.example/loafers",
+				}).Return(service.Item{
+					ID: newItemID, UserID: userID, Name: "Brown Loafers", Category: "Shoes",
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantHeader: fmt.Sprintf("/items/%s/edit", newItemID.String()),
+		},
 	}
 
 	for _, tt := range tests {
@@ -1459,4 +1487,41 @@ func TestUnitItemHandler_CreateByHand(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnitItemHandler_ShowNewItemPrefill(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	wantID := uuid.Must(uuid.NewV7())
+
+	wantStore := servicemocks.NewMockWishlistStore(t)
+	wantStore.EXPECT().GetWant(mock.Anything, wantID).Return(service.Want{
+		ID:       wantID,
+		Kind:     service.WantProduct,
+		Name:     "Brown Loafers",
+		Category: "Shoes",
+		Brand:    "Dr Martens",
+		Size:     &service.Size{System: service.SizeUK, Value: "9"},
+		Links: []service.WantLink{{
+			URL:   "https://shop.example/loafers",
+			Price: &service.Money{Minor: 7500, Currency: "GBP"},
+		}},
+	}, nil).Once()
+
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	handler := handlers.NewItemHandler(logger, mocks.NewMockItemService(t)).WithWants(wantStore)
+
+	req := authedRequest(t, http.MethodGet, "/items/new?want="+wantID.String(), nil, userID)
+	w := httptest.NewRecorder()
+
+	handler.ShowNewItem(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	body := w.Body.String()
+	assert.Contains(t, body, `value="Brown Loafers"`)
+	assert.Contains(t, body, `value="Dr Martens"`)
+	assert.Contains(t, body, `value="https://shop.example/loafers"`)
+	assert.Contains(t, body, "75.00")
+	assert.Contains(t, body, "byHand: true")
 }

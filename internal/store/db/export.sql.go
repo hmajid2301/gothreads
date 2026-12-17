@@ -12,6 +12,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const exportFitPhotos = `-- name: ExportFitPhotos :many
+SELECT item_id, pose, image_key FROM item_fit_photos
+ORDER BY item_id, array_position(ARRAY['front','back','side','arms_up','sitting']::text[], pose)
+`
+
+type ExportFitPhotosRow struct {
+	ItemID   uuid.UUID `json:"item_id"`
+	Pose     string    `json:"pose"`
+	ImageKey string    `json:"image_key"`
+}
+
+func (q *Queries) ExportFitPhotos(ctx context.Context) ([]ExportFitPhotosRow, error) {
+	rows, err := q.db.Query(ctx, exportFitPhotos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportFitPhotosRow
+	for rows.Next() {
+		var i ExportFitPhotosRow
+		if err := rows.Scan(&i.ItemID, &i.Pose, &i.ImageKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportItemPhotos = `-- name: ExportItemPhotos :many
 SELECT id, item_id, image_url FROM item_photos ORDER BY item_id, created_at, id
 `

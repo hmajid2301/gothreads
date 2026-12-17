@@ -131,6 +131,9 @@ func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, erro
 			archived := row.ArchivedAt.Time
 			item.ArchivedAt = &archived
 		}
+		if fit := service.ItemFromRow(row).Fit; fit.Level.Valid() {
+			item.Fit = &service.ExportFit{Level: int(fit.Level), Label: fit.Level.Label(), SetBy: string(fit.SetBy), SetAt: fit.SetAt}
+		}
 		items[i] = item
 	}
 
@@ -147,6 +150,15 @@ func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, erro
 			img := exportImage(p.ImageUrl)
 			img.ID = p.ID
 			items[i].Photos = append(items[i].Photos, *img)
+		}
+	}
+	fitPhotos, err := q.ExportFitPhotos(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export fit photos: %w", err)
+	}
+	for _, p := range fitPhotos {
+		if i, ok := index[p.ItemID]; ok {
+			items[i].FitPhotos = append(items[i].FitPhotos, service.ExportFitPhoto{Pose: p.Pose, Image: service.ExportImage{Key: p.ImageKey, URL: fmt.Sprintf("/images/%s", p.ImageKey)}})
 		}
 	}
 	return items, nil

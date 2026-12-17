@@ -265,7 +265,7 @@ func wishlistContent(view WishlistView) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, ">Save to Wishlist</button></form></details></div><form method=\"post\" action=\"/wishlist/check-link\" hx-post=\"/wishlist/check-link\" hx-disabled-elt=\"find button\" x-data @htmx:after-request=\"if ($event.detail.successful) $el.reset()\" class=\"border-border bg-card shadow-sm mb-5 flex flex-wrap items-end gap-3 rounded-xl border-2 p-3\"><label class=\"grid min-w-0 flex-1 gap-1 text-sm font-semibold\">Should I buy this? Paste a shop link ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, ">Save to Wishlist</button></form></details></div><form method=\"post\" action=\"/wishlist/check-link\" hx-post=\"/wishlist/check-link\" hx-disabled-elt=\"find button\" x-data @htmx:after-request=\"if ($event.detail.successful) $el.reset()\" class=\"border-border bg-card mb-5 flex flex-wrap items-end gap-3 rounded-xl border-2 p-3 shadow-sm\"><label class=\"grid min-w-0 flex-1 gap-1 text-sm font-semibold\">Should I buy this? Paste a shop link ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

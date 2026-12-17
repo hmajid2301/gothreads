@@ -60,7 +60,7 @@ templ wishlistContent(view WishlistView) {
 				</form>
 			</details>
 		</div>
-		<form method="post" action="/wishlist/check-link" hx-post="/wishlist/check-link" hx-disabled-elt="find button" x-data @htmx:after-request="if ($event.detail.successful) $el.reset()" class="border-border bg-card shadow-sm mb-5 flex flex-wrap items-end gap-3 rounded-xl border-2 p-3">
+		<form method="post" action="/wishlist/check-link" hx-post="/wishlist/check-link" hx-disabled-elt="find button" x-data @htmx:after-request="if ($event.detail.successful) $el.reset()" class="border-border bg-card mb-5 flex flex-wrap items-end gap-3 rounded-xl border-2 p-3 shadow-sm">
 			<label class="grid min-w-0 flex-1 gap-1 text-sm font-semibold">
 				Should I buy this? Paste a shop link
 				<input type="url" name="url" placeholder="https://…" maxlength="2048" required class={ wishlistField }/>

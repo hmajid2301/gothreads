@@ -66,4 +66,14 @@ func TestE2EItemFit(t *testing.T) {
 	require.NoError(t, rules.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "+ Add rule"}).Click())
 	require.NoError(t, expect.Locator(rules.GetByLabel("Rule name").Last()).ToHaveValue("Collar"))
 	require.NoError(t, expect.Locator(rules.GetByText("built-in")).ToHaveCount(0))
+
+	require.NoError(t, rules.GetByLabel("Guide link").Fill(smockerURL("/guides/jacket-fit")))
+	require.NoError(t, rules.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Add link"}).Click())
+	require.NoError(t, expect.Locator(rules).ToContainText("How a jacket should fit"))
+	require.NoError(t, rules.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "✨ Suggest rules"}).Click())
+	suggestion := rules.Locator("[id^=guide-suggest-] li", playwright.LocatorLocatorOptions{HasText: "Hugs the back of the neck"})
+	require.NoError(t, expect.Locator(suggestion).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(20000)}))
+	require.NoError(t, suggestion.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Add", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(rules.Locator("ol input[name=name]").Last()).ToHaveValue("Neckline"))
+	require.NoError(t, expect.Locator(rules).ToContainText("from How a jacket should fit"))
 }

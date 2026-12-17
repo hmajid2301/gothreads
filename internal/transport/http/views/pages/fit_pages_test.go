@@ -71,7 +71,7 @@ func TestUnitFitPages(t *testing.T) {
 			want: []string{
 				"Collar", "from Bomber fit", fmt.Sprintf(`hx-put="/fit/rules/Outerwear/%s"`, saved[0].ID),
 				fmt.Sprintf(`hx-delete="/fit/rules/Outerwear/%s"`, saved[1].ID), "Bomber fit", "Reference",
-				fmt.Sprintf(`hx-post="/fit/guides/%s/suggest"`, guideID), "Only for this item",
+				fmt.Sprintf(`hx-post="/fit/guides/%s/suggest" hx-vals="{&#34;category&#34;:&#34;Outerwear&#34;}"`, guideID), "Only for this item",
 			},
 			missing: []string{"built-in", "Only for Rust Bomber Jacket"},
 		},

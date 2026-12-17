@@ -1,6 +1,31 @@
 - request:
+    method: GET
+    path: /guides/jacket-fit
+  response:
+    status: 200
+    headers:
+      Content-Type: text/html
+    body: >
+      <html><head><title>How a jacket should fit</title></head><body><article><h1>How a jacket should fit</h1>
+      <p>The collar should hug the back of your neck without a gap when you stand straight.</p></article></body></html>
+- request:
     method: POST
     path: /v1/chat/completions
+    body:
+      matcher: ShouldContainSubstring
+      value: "Suggest up to 5 short fit rules"
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {"id":"chatcmpl-fit-rules-test","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":"{\"rules\":[{\"name\":\"Neckline\",\"rule\":\"Hugs the back of the neck with no gap\"}]}"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":20,"total_tokens":30}}
+- request:
+    method: POST
+    path: /v1/chat/completions
+    body:
+      matcher: ShouldContainSubstring
+      value: "Judge how this"
   response:
     status: 200
     headers:

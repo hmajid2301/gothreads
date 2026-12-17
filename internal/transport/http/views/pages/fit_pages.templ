@@ -223,7 +223,7 @@ templ fitGuideRow(in FitRulesPageInput, g service.FitGuide) {
 					<p class="text-muted text-xs">Only for this item</p>
 				}
 			</div>
-			<button type="button" hx-post={ fmt.Sprintf("/fit/guides/%s/suggest", g.ID) } hx-target={ fmt.Sprintf("#guide-suggest-%s", g.ID) } class="text-ink cursor-pointer text-xs font-semibold underline">✨ Suggest rules</button>
+			<button type="button" hx-post={ fmt.Sprintf("/fit/guides/%s/suggest", g.ID) } hx-vals={ categoryVals(in) } hx-target={ fmt.Sprintf("#guide-suggest-%s", g.ID) } class="text-ink cursor-pointer text-xs font-semibold underline">✨ Suggest rules</button>
 			<button type="button" hx-delete={ fmt.Sprintf("/fit/guides/%s", g.ID) } hx-vals={ categoryVals(in) } hx-target="#fit-rules" hx-swap="outerHTML" aria-label="Remove guide" class="border-border bg-card text-text cursor-pointer rounded-full border-2 px-2 text-xs">✕</button>
 		</div>
 		<div id={ fmt.Sprintf("guide-suggest-%s", g.ID) }></div>

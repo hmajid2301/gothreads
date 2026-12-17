@@ -33,7 +33,7 @@ func WarningWithToast(w http.ResponseWriter, r *http.Request, message string) {
 func ValidationErrors(errs validator.ValidationErrors) string {
 	for _, e := range errs {
 		switch e.Tag() {
-		case "required":
+		case "required", "required_if":
 			return fmt.Sprintf("%s is required", e.Field())
 		case "min":
 			return fmt.Sprintf("%s must be at least %s characters", e.Field(), e.Param())

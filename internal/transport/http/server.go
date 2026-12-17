@@ -26,6 +26,7 @@ import (
 
 type Handlers struct {
 	Item                *handlers.ItemHandler
+	ItemBulk            *handlers.ItemBulkHandler
 	Wardrobe            *handlers.WardrobeHandler
 	Wishlist            *handlers.WishlistHandler
 	Sizes               *handlers.SizesHandler
@@ -190,6 +191,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	}))
 	authed.HandleFunc("POST /items/upload", s.handlers.Item.UploadAndAnalyze)
 	authed.HandleFunc("POST /items/by-hand", s.handlers.Item.CreateByHand)
+	authed.HandleFunc("POST /items/bulk", s.handlers.ItemBulk.Update)
 	authed.HandleFunc("POST /items/product-page", s.handlers.ProductPage.FillFromLink)
 	authed.HandleFunc("GET /items/from-link", s.handlers.ProductImport.ShowFromLink)
 	authed.HandleFunc("POST /items/from-link/batch", s.handlers.ProductImport.Batch)

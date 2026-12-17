@@ -67,6 +67,7 @@ packages:
       CalendarService:
       CalendarForecaster:
       TripForecaster:
+      ItemBulkService:
       CalendarOccasions:
       OccasionService:
       LastWornLister:

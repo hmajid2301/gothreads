@@ -228,6 +228,9 @@ func mainLogic() error {
 	httpHandlers := httptransport.Handlers{
 		Auth: authHandler,
 		Item: handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWants(wishlistStore),
+		ItemBulk: handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
+			Logger: logger, Service: itemService, Validate: httptransport.NewRequestValidator(),
+		}),
 		Wardrobe: handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
 			Logger:   logger,
 			Service:  itemService,

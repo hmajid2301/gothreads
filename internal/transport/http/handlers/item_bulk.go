@@ -1,0 +1,104 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/go-playground/validator/v10"
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/response"
+)
+
+const bulkItemsDone = "bulk-items-done"
+
+type ItemBulkService interface {
+	BulkUpdate(ctx context.Context, in service.BulkItemsInput) (int, error)
+}
+
+type ItemBulkHandler struct {
+	logger   *slog.Logger
+	service  ItemBulkService
+	validate *validator.Validate
+}
+
+type NewItemBulkHandlerInput struct {
+	Logger   *slog.Logger
+	Service  ItemBulkService
+	Validate *validator.Validate
+}
+
+func NewItemBulkHandler(input NewItemBulkHandlerInput) *ItemBulkHandler {
+	return &ItemBulkHandler{logger: input.Logger, service: input.Service, validate: input.Validate}
+}
+
+type stringList []string
+
+func (l *stringList) UnmarshalJSON(data []byte) error {
+	var one string
+	if err := json.Unmarshal(data, &one); err == nil {
+		*l = stringList{one}
+		return nil
+	}
+	var many []string
+	if err := json.Unmarshal(data, &many); err != nil {
+		return err
+	}
+	*l = many
+	return nil
+}
+
+type bulkItemsRequest struct {
+	Action   string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed delete add_seasons remove_seasons set_category"`
+	IDs      stringList `json:"ids" validate:"required,min=1,max=500"`
+	Seasons  stringList `json:"seasons" validate:"required_if=Action add_seasons,required_if=Action remove_seasons"`
+	Category string     `json:"category" validate:"required_if=Action set_category"`
+}
+
+func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+
+	var req bulkItemsRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose items to update")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var errs validator.ValidationErrors
+		if errors.As(err, &errs) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose items to update")
+		return
+	}
+	ids := make([]uuid.UUID, 0, len(req.IDs))
+	for _, raw := range req.IDs {
+		id, err := uuid.FromString(raw)
+		if err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose items to update")
+			return
+		}
+		ids = append(ids, id)
+	}
+
+	action := service.BulkAction(req.Action)
+	n, err := h.service.BulkUpdate(ctx, service.BulkItemsInput{Action: action, IDs: ids, Seasons: req.Seasons, Category: req.Category})
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidBulkEdit) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose items to update")
+			return
+		}
+		h.logger.ErrorContext(ctx, "failed to bulk update items", slog.Any("error", err), slog.String("action", req.Action), slog.Int("count", len(ids)))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update items")
+		return
+	}
+
+	w.Header().Set("HX-Trigger", bulkItemsDone)
+	response.SuccessWithToast(w, r, action.Done(n))
+}

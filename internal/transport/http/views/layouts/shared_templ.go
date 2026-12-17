@@ -35,20 +35,35 @@ func Shared(title string, view ShareView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<body hx-boost=\"true\" class=\"bg-canvas text-text min-h-screen font-sans antialiased\"><header class=\"border-border bg-card border-b-3 px-4 py-3 md:px-6\"><div class=\"mx-auto flex max-w-6xl flex-wrap items-center gap-3\"><span class=\"border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 py-1 pr-3 pl-1 text-lg font-bold shadow-sm\"><img src=\"/static/favicon.svg\" alt=\"\" class=\"h-7 w-7\"> go threads</span><p class=\"text-text text-sm\">Viewing <span class=\"font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<body hx-boost=\"true\" class=\"bg-canvas text-text min-h-screen font-sans antialiased\"><header class=\"border-border bg-card border-b-3 px-4 py-3 md:px-6\"><div class=\"mx-auto flex max-w-6xl flex-wrap items-center gap-3\"><span class=\"border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 py-1 pr-3 pl-1 text-lg font-bold shadow-sm\"><img src=\"/static/favicon.svg\" alt=\"\" class=\"h-7 w-7\"> go threads</span><p class=\"text-text text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var2 string
-		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(view.OwnerName)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/shared.templ`, Line: 21, Col: 54}
+		if owner := OwnerLabel(view.OwnerName); owner != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "Viewing <span class=\"font-bold\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var2 string
+			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(owner)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/shared.templ`, Line: 22, Col: 46}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span>'s outfit ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		} else {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "Viewing a shared outfit ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</span>'s outfit <span class=\"border-border bg-info text-ink ml-1 inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold\">read-only</span></p><div class=\"flex-1\"></div></div></header><main class=\"mx-auto max-w-6xl px-4 py-6\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<span class=\"border-border bg-info text-ink ml-1 inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold\">read-only</span></p><div class=\"flex-1\"></div></div></header><main class=\"mx-auto max-w-6xl px-4 py-6\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -56,7 +71,7 @@ func Shared(title string, view ShareView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</main>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</main>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -64,7 +79,7 @@ func Shared(title string, view ShareView) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -90,7 +105,7 @@ func Bare(title string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var3 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<!doctype html><html lang=\"en\" x-data=\"{ theme: localStorage.getItem('theme') || 'auto', sysDark: matchMedia('(prefers-color-scheme: dark)').matches, get dark() { return this.theme === 'dark' || (this.theme === 'auto' && this.sysDark) } }\" x-init=\"matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => sysDark = e.matches)\" :data-theme=\"dark ? 'dark' : 'light'\" x-effect=\"localStorage.setItem('theme', theme)\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<!doctype html><html lang=\"en\" x-data=\"{ theme: localStorage.getItem('theme') || 'auto', sysDark: matchMedia('(prefers-color-scheme: dark)').matches, get dark() { return this.theme === 'dark' || (this.theme === 'auto' && this.sysDark) } }\" x-init=\"matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => sysDark = e.matches)\" :data-theme=\"dark ? 'dark' : 'light'\" x-effect=\"localStorage.setItem('theme', theme)\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -98,7 +113,7 @@ func Bare(title string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<body class=\"bg-canvas text-text min-h-screen font-sans antialiased\"><main class=\"mx-auto max-w-6xl px-4 py-6\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<body class=\"bg-canvas text-text min-h-screen font-sans antialiased\"><main class=\"mx-auto max-w-6xl px-4 py-6\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -106,7 +121,7 @@ func Bare(title string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</main>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</main>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -114,7 +129,7 @@ func Bare(title string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

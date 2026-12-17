@@ -14,6 +14,38 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
+func TestUnitSharedPagesHideOwnerEmail(t *testing.T) {
+	t.Parallel()
+
+	outfit := service.Outfit{Name: "Weekend"}
+	tests := []struct {
+		name, owner          string
+		wantHeader, wantLock string
+	}{
+		{name: "real name", owner: "Sam", wantHeader: `Viewing <span class="font-bold">Sam</span>'s outfit`, wantLock: "Sam shared this with a password"},
+		{name: "padded name", owner: "  Sam ", wantHeader: `Viewing <span class="font-bold">Sam</span>'s outfit`, wantLock: "Sam shared this with a password"},
+		{name: "email as name", owner: "sam@example.com", wantHeader: "Viewing a shared outfit", wantLock: "This outfit is password protected"},
+		{name: "blank name", owner: "  ", wantHeader: "Viewing a shared outfit", wantLock: "This outfit is password protected"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var page bytes.Buffer
+			require.NoError(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok", OwnerName: tt.owner}, outfit).Render(t.Context(), &page))
+			assert.Contains(t, page.String(), tt.wantHeader)
+
+			var lock bytes.Buffer
+			require.NoError(t, pages.ShareUnlock(pages.ShareUnlockView{OwnerName: tt.owner, Action: "/s/tok/unlock"}).Render(t.Context(), &lock))
+			assert.Contains(t, lock.String(), tt.wantLock)
+
+			for _, body := range []string{page.String(), lock.String()} {
+				assert.NotContains(t, body, "@example.com")
+			}
+		})
+	}
+}
+
 func TestUnitSharedOutfitDetailSizes(t *testing.T) {
 	t.Parallel()
 

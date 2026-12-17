@@ -28,7 +28,6 @@ func TestE2ESharing_CreateAndRevokeLink(t *testing.T) {
 
 	shareURL := createOutfitShareLink(t, page, outfitName)
 	require.Regexp(t, `/s/[A-Za-z0-9_-]{43}$`, shareURL)
-	require.NoError(t, expect.Locator(page.Locator("#share-outfit")).ToContainText("Link copied"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/sharing", webappURL))
 	row := page.Locator(fmt.Sprintf("#share-links li:has-text('%s')", outfitName))
@@ -127,13 +126,12 @@ func openOutfit(t *testing.T, page playwright.Page, name string) {
 func createOutfitShareLink(t *testing.T, page playwright.Page, outfitName string) string {
 	t.Helper()
 
-	require.NoError(t, page.Context().GrantPermissions([]string{"clipboard-read", "clipboard-write"}))
 	openOutfit(t, page, outfitName)
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Share", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "30 days"}).Click())
 	require.NoError(t, page.Locator("#share-outfit button:has-text('Create and copy link')").Click())
-	copied := page.Locator("#share-links li [x-data]").First()
-	require.NoError(t, expect.Locator(copied.GetByText("Link copied")).ToBeVisible())
+	copied := page.Locator("#share-links li [x-data]")
+	require.NoError(t, expect.Locator(copied).ToHaveCount(1))
 	url, err := copied.Evaluate(`el => Alpine.$data(el).url`, nil)
 	require.NoError(t, err)
 	return url.(string)

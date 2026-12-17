@@ -80,6 +80,45 @@ func TestIntegrationTripOwnership(t *testing.T) {
 	require.ErrorIs(t, err, service.ErrNotFound)
 }
 
+func TestIntegrationTripLocation(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	trips := store.NewTripStore(pool)
+	depart := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+	lisbon := &service.Location{Name: "Lisbon", Latitude: 38.72, Longitude: -9.14}
+	base := service.TripSettings{Destination: "Lisbon", Depart: depart, Return: depart.AddDate(0, 0, 2), Bag: service.TripBagCarryOn}
+
+	for _, tc := range []struct {
+		name           string
+		create, update *service.Location
+	}{
+		{name: "location round-trips", create: lisbon, update: lisbon},
+		{name: "no location", create: nil, update: nil},
+		{name: "update clears location", create: lisbon, update: nil},
+		{name: "update adds location", create: nil, update: lisbon},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings := base
+			settings.Location = tc.create
+			created, err := trips.CreateTrip(ctx, owner, settings)
+			require.NoError(t, err)
+			assert.Equal(t, tc.create, created.Settings.Location)
+
+			settings.Location = tc.update
+			updated, err := trips.UpdateTripSettings(ctx, service.UpdateTripSettingsInput{
+				Owner: owner, TripID: created.ID, ExpectedVersion: created.PlanVersion, Settings: settings,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.update, updated.Settings.Location)
+
+			got, err := trips.GetTrip(ctx, owner, created.ID)
+			require.NoError(t, err)
+			assert.Equal(t, tc.update, got.Settings.Location)
+		})
+	}
+}
+
 func TestIntegrationTripSettingsShrink(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	owner := createUser(t, pool)

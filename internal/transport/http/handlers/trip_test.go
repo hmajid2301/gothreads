@@ -14,11 +14,13 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/handlers/mocks"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -35,6 +37,58 @@ func TestUnitTripPagesOptOutOfHTMXHistory(t *testing.T) {
 			require.NoError(t, tc.page.Render(t.Context(), &body))
 			require.Regexp(t, `<div id="`+tc.root+`"[^>]* hx-history="false"`, body.String())
 		})
+	}
+}
+
+func TestUnitTripDestinationForecast(t *testing.T) {
+	owner := uuid.Must(uuid.NewV7())
+	today := todayUTC()
+	lisbon := &service.Location{Name: "Lisbon", Latitude: 38.72, Longitude: -9.14}
+
+	for _, tc := range []struct {
+		name         string
+		location     *service.Location
+		departIn     int
+		wantForecast bool
+	}{
+		{name: "destination in range uses its forecast", location: lisbon, departIn: 2, wantForecast: true},
+		{name: "trip under way uses its forecast", location: lisbon, departIn: -1, wantForecast: true},
+		{name: "last forecast day", location: lisbon, departIn: 15, wantForecast: true},
+		{name: "beyond the forecast window", location: lisbon, departIn: 16},
+		{name: "destination not found", departIn: 2},
+	} {
+		for _, page := range []string{"detail", "list"} {
+			t.Run(tc.name+"/"+page, func(t *testing.T) {
+				depart := today.AddDate(0, 0, tc.departIn)
+				trip := service.Trip{ID: uuid.Must(uuid.NewV7()), Settings: service.TripSettings{
+					Destination: "Lisbon", Depart: depart, Return: depart.AddDate(0, 0, 3), Bag: service.TripBagCarryOn, Location: tc.location,
+				}}
+				weather := mocks.NewMockTripForecaster(t)
+				if tc.wantForecast {
+					sunny := map[string]service.Weather{depart.Format(time.DateOnly): {Code: 0, TempMin: 14, TempMax: 20}}
+					weather.EXPECT().ForecastAt(mock.Anything, 38.72, -9.14).Return(sunny, nil)
+				}
+				store := &tripFormStore{trip: trip, owner: owner}
+				h := NewTripHandler(NewTripHandlerInput{Logger: slog.Default(), Trips: service.NewTripService(store), Wardrobe: emptyTripWardrobe{}, Weather: weather})
+
+				target := "/trips"
+				if page == "detail" {
+					target = fmt.Sprintf("/trips/%s", trip.ID)
+				}
+				req := httptest.NewRequest(http.MethodGet, target, nil)
+				req.SetPathValue("id", trip.ID.String())
+				req = req.WithContext(auth.SetInContext(req.Context(), auth.User{UserID: owner, IsAuthenticated: true}))
+				w := httptest.NewRecorder()
+				if page == "detail" {
+					h.Show(w, req)
+				} else {
+					h.List(w, req)
+				}
+
+				require.Equal(t, http.StatusOK, w.Code)
+				require.Equal(t, tc.wantForecast, strings.Contains(w.Body.String(), "☀️ 20°"))
+			})
+		}
 	}
 }
 
@@ -341,6 +395,13 @@ func TestUnitTripFillStatus(t *testing.T) {
 }
 
 // Stand in for the database; validation, error mapping and HTML rendering are real.
+func (s *tripFormStore) ListTrips(_ context.Context, owner uuid.UUID) ([]service.Trip, error) {
+	if owner != s.owner {
+		return nil, service.ErrNotFound
+	}
+	return []service.Trip{s.trip}, nil
+}
+
 type tripFormStore struct {
 	service.TripStore
 	trip        service.Trip

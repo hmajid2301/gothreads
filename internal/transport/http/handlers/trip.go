@@ -25,18 +25,24 @@ type TripWardrobe interface {
 	ListOutfits(context.Context) ([]service.Outfit, error)
 }
 
+type TripForecaster interface {
+	ForecastAt(ctx context.Context, lat, lon float64) (map[string]service.Weather, error)
+}
+
+const tripForecastDays = 16
+
 type TripHandler struct {
 	logger   *slog.Logger
 	trips    *service.TripService
 	wardrobe TripWardrobe
-	weather  CalendarForecaster
+	weather  TripForecaster
 }
 
 type NewTripHandlerInput struct {
 	Logger   *slog.Logger
 	Trips    *service.TripService
 	Wardrobe TripWardrobe
-	Weather  CalendarForecaster
+	Weather  TripForecaster
 }
 
 func NewTripHandler(input NewTripHandlerInput) *TripHandler {
@@ -418,14 +424,26 @@ func (h *TripHandler) renderList(w http.ResponseWriter, r *http.Request, status 
 	today := todayUTC()
 	next, past := splitTrips(trips, today)
 	view := pages.TripListView{Next: next, Past: past, Today: today, Notice: notice}
-	if h.weather != nil && next != nil && !next.Settings.Depart.Before(today) && !next.Settings.Depart.After(today.AddDate(0, 0, 7)) {
-		if forecast, err := h.weather.Forecast(r.Context()); err == nil {
-			view.Forecast = forecast
-		} else {
-			h.logger.WarnContext(r.Context(), "trip list forecast unavailable", slog.Any("error", err))
-		}
+	if next != nil {
+		view.Forecast = h.tripForecast(r.Context(), *next, today)
 	}
 	templ.Handler(pages.TripList(view), templ.WithStatus(status)).ServeHTTP(w, r)
+}
+
+func (h *TripHandler) tripForecast(ctx context.Context, trip service.Trip, today time.Time) map[string]service.Weather {
+	loc := trip.Settings.Location
+	if h.weather == nil || loc == nil {
+		return nil
+	}
+	if trip.Settings.Return.Before(today) || !trip.Settings.Depart.Before(today.AddDate(0, 0, tripForecastDays)) {
+		return nil
+	}
+	forecast, err := h.weather.ForecastAt(ctx, loc.Latitude, loc.Longitude)
+	if err != nil {
+		h.logger.WarnContext(ctx, "trip forecast unavailable", slog.Any("error", err))
+		return nil
+	}
+	return forecast
 }
 
 func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status int, view pages.TripView) {
@@ -440,13 +458,7 @@ func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status 
 		h.fail(w, r, err)
 		return
 	}
-	if h.weather != nil {
-		if forecast, err := h.weather.Forecast(r.Context()); err == nil {
-			view.Forecast = forecast
-		} else {
-			h.logger.WarnContext(r.Context(), "trip forecast unavailable", slog.Any("error", err))
-		}
-	}
+	view.Forecast = h.tripForecast(r.Context(), view.Trip, view.Today)
 	page := pages.TripPage(view)
 	if r.Header.Get("HX-Request") == "true" && r.Method == http.MethodPost {
 		page = pages.TripWorkspace(view)

@@ -18,7 +18,11 @@ templ Shared(title string, view ShareView) {
 						go threads
 					</span>
 					<p class="text-text text-sm">
-						Viewing <span class="font-bold">{ view.OwnerName }</span>'s outfit
+						if owner := OwnerLabel(view.OwnerName); owner != "" {
+							Viewing <span class="font-bold">{ owner }</span>'s outfit
+						} else {
+							Viewing a shared outfit
+						}
 						<span class="border-border bg-info text-ink ml-1 inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">read-only</span>
 					</p>
 					<div class="flex-1"></div>

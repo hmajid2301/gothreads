@@ -104,8 +104,11 @@ func (s *WeatherService) Forecast(ctx context.Context) (map[string]Weather, erro
 	if settings.Location == nil {
 		return nil, nil
 	}
+	return s.ForecastAt(ctx, settings.Location.Latitude, settings.Location.Longitude)
+}
 
-	days, err := s.forecaster.Forecast(ctx, settings.Location.Latitude, settings.Location.Longitude)
+func (s *WeatherService) ForecastAt(ctx context.Context, lat, lon float64) (map[string]Weather, error) {
+	days, err := s.forecaster.Forecast(ctx, lat, lon)
 	if err != nil {
 		s.logger.WarnContext(ctx, "weather forecast unavailable", slog.Any("error", err))
 		return nil, nil

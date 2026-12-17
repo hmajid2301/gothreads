@@ -259,6 +259,7 @@ func (h *SettingsHandler) SetLocation(w http.ResponseWriter, r *http.Request) {
 
 	templ.Handler(templ.Join(
 		pages.WeatherLocation(&loc),
+		pages.WeatherValue(&loc, true),
 		components.Toast("Location saved", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -275,6 +276,7 @@ func (h *SettingsHandler) ClearLocation(w http.ResponseWriter, r *http.Request) 
 
 	templ.Handler(templ.Join(
 		pages.WeatherLocation(nil),
+		pages.WeatherValue(nil, true),
 		components.Toast("Location cleared", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -315,6 +317,7 @@ func (h *SettingsHandler) SetLaundryThresholds(w http.ResponseWriter, r *http.Re
 
 	templ.Handler(templ.Join(
 		pages.LaundryThresholdForm(thresholds),
+		pages.LaundryValue(thresholds.Default, true),
 		components.Toast("Laundry thresholds saved", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

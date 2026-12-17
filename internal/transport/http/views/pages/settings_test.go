@@ -27,7 +27,7 @@ func TestUnitThemeAndLogoutReachable(t *testing.T) {
 		{
 			name:  "settings offers appearance and log out",
 			page:  pages.Settings(pages.SettingsView{Settings: service.Settings{}}),
-			want:  []string{`aria-labelledby="appearance-heading"`, `value="light"`, `value="dark"`, `value="auto"`, `aria-labelledby="account-heading"`, `href="/logout"`, "Log out"},
+			want:  []string{`aria-label="Theme"`, `value="light"`, `value="dark"`, `value="auto"`, `href="/logout"`, "Log out", "Delete account", "Weather location", "Share links"},
 			count: map[string]int{`x-model="theme"`: 3},
 		},
 		{
@@ -124,7 +124,8 @@ func TestUnitLaundryThresholdForm(t *testing.T) {
 			name: "blank categories show the default they inherit",
 			in:   service.LaundryThresholds{Default: 5, ByCategory: map[string]int{"Tops": 3}},
 			want: []string{
-				`name="laundry_threshold" value="5"`,
+				`name="laundry_threshold" x-model.number="wears"`,
+				`&#34;wears&#34;:5`,
 				`name="laundry_threshold_tops" value="3"`,
 				`name="laundry_threshold_shoes" value="" placeholder="Default (5)"`,
 				"Blank means it inherits the default.",

@@ -8,18 +8,9 @@ import (
 	"gothreads/internal/transport/http/views/components"
 )
 
-templ OccasionSettingsSection() {
-	<section aria-labelledby="occasions-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
-		<h2 id="occasions-heading" class="text-text mb-1 text-lg font-semibold">Occasions</h2>
-		<p class="text-muted mb-4 text-sm">Where you wear your outfits, like Work, Date or Friday prayer. Tag calendar days with them to see how each outfit gets used.</p>
-		<div hx-get="/settings/occasions" hx-trigger="load" hx-swap="outerHTML">
-			<p class="text-muted text-sm">Loading…</p>
-		</div>
-	</section>
-}
-
 templ OccasionSettings(occasions []service.Occasion) {
 	{{ active, archived := splitOccasions(occasions) }}
+	<span id="occasions-value" hx-swap-oob="true" class="text-muted text-sm">{ occasionSummary(len(active)) }</span>
 	<div id="occasion-settings" class="flex flex-col gap-4">
 		if len(active) == 0 {
 			<p class="text-muted text-sm">No occasions yet. Add one below or from a calendar day.</p>

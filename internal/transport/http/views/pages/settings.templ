@@ -16,61 +16,282 @@ type SettingsView struct {
 	OccasionCount  int
 }
 
+const settingsField = "border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+
+var laundryPresets = []int{1, 3, 5, 7}
+
 templ Settings(view SettingsView) {
 	@layouts.Base("Settings", "settings") {
-		<div class="max-w-2xl">
-			@components.PageHeader("Settings", "Preferences for your wardrobe.") {
-			}
-			<section aria-labelledby="weather-heading" class="rounded-card border-border bg-card shadow-card border-3 p-5">
-				<h2 id="weather-heading" class="text-text mb-1 text-lg font-semibold">Weather location</h2>
-				<p class="text-muted mb-4 text-sm">Used for the weather in the outfit builder and calendar, and to suggest outfits for it.</p>
-				@WeatherLocation(view.Settings.Location)
-				<form
-					hx-put="/settings/location"
-					hx-target="#weather-location"
-					hx-swap="outerHTML"
-					x-data
-					@htmx:after-request="if ($event.detail.successful) $el.reset()"
-					class="mt-4 flex flex-wrap items-end gap-3"
-				>
-					<label class="min-w-0 flex-1">
-						<span class="text-text mb-1.5 block text-sm font-medium">City</span>
-						<input
-							type="text"
-							name="location"
-							required
-							maxlength="100"
-							placeholder="e.g. London"
-							autocomplete="address-level2"
-							class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-						/>
-					</label>
-					@components.ButtonPrimary("Save location", templ.Attributes{"type": "submit"})
-				</form>
-			</section>
-			<section aria-labelledby="laundry-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
-				<h2 id="laundry-heading" class="text-text mb-1 text-lg font-semibold">Laundry</h2>
-				<p class="text-muted mb-4 text-sm">How many wears before an item shows as due for a wash. Leave a category blank to use the default, or set 0 for things that never need washing, like belts and watches.</p>
-				@LaundryThresholdForm(view.Settings.Laundry)
-			</section>
-			@OccasionSettingsSection()
-			@AppearanceSettings()
-			<section aria-labelledby="data-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
-				<h2 id="data-heading" class="text-text mb-1 text-lg font-semibold">Your data</h2>
-				<p class="text-muted mb-4 text-sm">Download a zip with your photos and an export.json of your items, outfits, wear history, calendar and settings.</p>
-				<a
-					href="/settings/export"
-					download
-					hx-boost="false"
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-flex cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-				>
-					Download (zip with photos)
-				</a>
-			</section>
-			@AccountSettings()
-			@DangerZone(view.Settings.DeleteConfirmPhrase())
+		<div class="lg:flex lg:items-start lg:gap-8">
+			@settingsNav()
+			<div class="flex flex-col gap-3 lg:min-w-0 lg:flex-1">
+				@components.PageHeader("Settings", "Preferences for your wardrobe.") {
+				}
+				@weatherRow(view.Settings.Location)
+				@laundryRow(view.Settings.Laundry)
+				@occasionsRow(view.OccasionCount)
+				@appearanceRow()
+				@shareLinksRow(view.ShareLinkCount)
+				@dataRow()
+				@accountRow()
+				@deleteRow(view.Settings.DeleteConfirmPhrase())
+			</div>
 		</div>
 	}
+}
+
+templ settingsNav() {
+	<nav aria-label="Settings" class="hidden lg:sticky lg:top-24 lg:block lg:w-56 lg:shrink-0">
+		<ul class="flex flex-col gap-1">
+			@navItem("#weather", "Weather location")
+			@navItem("#laundry", "Laundry")
+			@navItem("#occasions", "Occasions")
+			@navItem("#appearance", "Appearance")
+			@navItem("#sharing", "Share links")
+			@navItem("#data", "Your data")
+			@navItem("#account", "Account")
+			@navItem("#delete", "Delete account")
+		</ul>
+	</nav>
+}
+
+templ navItem(href, label string) {
+	<li>
+		<a href={ templ.SafeURL(href) } class="text-muted hover:text-text hover:bg-surface block rounded-xl px-3 py-2 text-sm font-semibold transition-colors">{ label }</a>
+	</li>
+}
+
+templ settingRow(id, label string, value templ.Component) {
+	<details id={ id } class="group rounded-card border-border bg-card shadow-card scroll-mt-24 border-3">
+		<summary class="text-text flex cursor-pointer list-none items-center justify-between gap-3 p-5">
+			<span class="text-base font-semibold">{ label }</span>
+			<span class="flex items-center gap-2">
+				@value
+				@chevron()
+			</span>
+		</summary>
+		<div class="border-border-soft border-t-2 p-5">
+			{ children... }
+		</div>
+	</details>
+}
+
+templ chevron() {
+	<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted h-4 w-4 shrink-0 transition-transform duration-200 group-open:rotate-180">
+		<path d="m6 9 6 6 6-6"></path>
+	</svg>
+}
+
+templ weatherRow(loc *service.Location) {
+	@settingRow("weather", "Weather location", WeatherValue(loc, false)) {
+		<div class="flex flex-col gap-4">
+			<p class="text-muted text-sm">Used for the weather in the outfit builder and calendar, and to suggest outfits for it.</p>
+			@WeatherLocation(loc)
+			<form
+				hx-put="/settings/location"
+				hx-target="#weather-location"
+				hx-swap="outerHTML"
+				x-data
+				@htmx:after-request="if ($event.detail.successful) $el.reset()"
+				class="flex flex-wrap items-end gap-3"
+			>
+				<label class="min-w-0 flex-1">
+					<span class="text-text mb-1.5 block text-sm font-medium">City</span>
+					<input
+						type="text"
+						name="location"
+						required
+						maxlength="100"
+						placeholder="e.g. London"
+						autocomplete="address-level2"
+						class={ settingsField }
+					/>
+				</label>
+				@components.ButtonPrimary("Save location", templ.Attributes{"type": "submit"})
+			</form>
+		</div>
+	}
+}
+
+templ WeatherValue(loc *service.Location, oob bool) {
+	<span
+		id="weather-value"
+		class="text-muted text-sm"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		if loc != nil {
+			{ loc.Name }
+		} else {
+			Not set
+		}
+	</span>
+}
+
+templ laundryRow(t service.LaundryThresholds) {
+	@settingRow("laundry", "Laundry", LaundryValue(t.Default, false)) {
+		@LaundryThresholdForm(t)
+	}
+}
+
+templ LaundryValue(defaultWears int, oob bool) {
+	<span
+		id="laundry-value"
+		class="text-muted text-sm"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		Wears per wash: { strconv.Itoa(defaultWears) }
+	</span>
+}
+
+templ occasionsRow(count int) {
+	@settingRow("occasions", "Occasions", occasionsValue(count, false)) {
+		<p class="text-muted mb-4 text-sm">Where you wear your outfits, like Work, Date or Friday prayer. Tag calendar days with them to see how each outfit gets used.</p>
+		<div hx-get="/settings/occasions" hx-trigger="load" hx-swap="outerHTML">
+			<p class="text-muted text-sm">Loading…</p>
+		</div>
+	}
+}
+
+templ occasionsValue(count int, oob bool) {
+	<span
+		id="occasions-value"
+		class="text-muted text-sm"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		{ occasionSummary(count) }
+	</span>
+}
+
+func occasionSummary(count int) string {
+	switch count {
+	case 0:
+		return "No occasions"
+	case 1:
+		return "1 occasion"
+	default:
+		return fmt.Sprintf("%d occasions", count)
+	}
+}
+
+templ appearanceRow() {
+	@settingRow("appearance", "Appearance", themeValue()) {
+		<p class="text-muted mb-3 text-sm">Auto follows your device's light or dark setting.</p>
+		<div role="radiogroup" aria-label="Theme" class="flex flex-wrap gap-2">
+			@themeOption("light", "☀️ Light")
+			@themeOption("dark", "🌙 Dark")
+			@themeOption("auto", "🌗 Auto")
+		</div>
+	}
+}
+
+templ themeValue() {
+	<span class="text-muted text-sm" x-text="theme === 'auto' ? 'Auto' : theme === 'light' ? 'Light' : 'Dark'"></span>
+}
+
+templ shareLinksRow(count int) {
+	<a id="sharing" href="/sharing" class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover flex scroll-mt-24 items-center justify-between gap-3 border-3 p-5 transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5">
+		<span class="text-text text-base font-semibold">Share links</span>
+		<span id="share-value" class="text-muted text-sm">{ shareLinksSummary(count) }</span>
+	</a>
+}
+
+func shareLinksSummary(count int) string {
+	switch count {
+	case 0:
+		return "No share links yet"
+	case 1:
+		return "1 active link"
+	default:
+		return fmt.Sprintf("%d active links", count)
+	}
+}
+
+templ dataRow() {
+	<div id="data" class="rounded-card border-border bg-card shadow-card flex scroll-mt-24 flex-wrap items-center justify-between gap-3 border-3 p-5">
+		<span class="text-text text-base font-semibold">Your data</span>
+		<a
+			href="/settings/export"
+			download
+			hx-boost="false"
+			class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-flex cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+		>
+			Download (zip with photos)
+		</a>
+	</div>
+}
+
+templ accountRow() {
+	<div id="account" class="rounded-card border-border bg-card shadow-card flex scroll-mt-24 items-center justify-between gap-3 border-3 p-5">
+		<span class="text-text text-base font-semibold">Account</span>
+		<a href="/logout" hx-boost="false" class="text-muted hover:text-text cursor-pointer text-sm font-semibold underline">Log out</a>
+	</div>
+}
+
+templ deleteRow(phrase string) {
+	<div
+		id="delete"
+		class="rounded-card border-border bg-card shadow-card flex scroll-mt-24 items-center justify-between gap-3 border-3 p-5"
+		x-data={ templ.JSONString(map[string]any{"open": false, "typed": "", "phrase": phrase}) }
+	>
+		<span class="text-text text-base font-semibold">Delete account</span>
+		<button type="button" @click="open = true; typed = ''; $nextTick(() => $refs.confirm.focus())" class="text-error cursor-pointer text-sm font-semibold underline">
+			Delete account…
+		</button>
+		<div
+			x-show="open"
+			x-cloak
+			class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+			@click="open = false"
+		>
+			<form
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="delete-account-title"
+				hx-post="/account/delete"
+				hx-swap="none"
+				@click.stop
+				@keydown.escape.window="open = false"
+				class="rounded-card border-border bg-card shadow-raised w-full max-w-md border-3 p-5"
+			>
+				<h3 id="delete-account-title" class="text-text mb-2 text-lg font-semibold">Delete your account?</h3>
+				<p class="text-muted mb-2 text-sm">All your data and photos will be permanently deleted and you'll be signed out.</p>
+				<p class="text-muted mb-4 text-sm">Signing in again later creates a fresh, empty account.</p>
+				<label class="mb-4 block">
+					<span class="text-text mb-1.5 block text-sm font-medium">
+						Type <span class="font-semibold" x-text="phrase"></span> to confirm
+					</span>
+					<input
+						type="text"
+						name="confirm"
+						x-ref="confirm"
+						x-model="typed"
+						required
+						maxlength="320"
+						autocomplete="off"
+						autocapitalize="off"
+						spellcheck="false"
+						class={ settingsField }
+					/>
+				</label>
+				<div class="flex flex-wrap justify-end gap-3">
+					@components.ButtonGhost("Cancel", templ.Attributes{"type": "button", "@click": "open = false"})
+					<button
+						type="submit"
+						:disabled="typed.trim().toLowerCase() !== phrase.toLowerCase()"
+						class="rounded-btn border-error bg-card text-error shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+					>
+						Delete my account
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
 }
 
 templ LaundryThresholdForm(t service.LaundryThresholds) {
@@ -78,26 +299,68 @@ templ LaundryThresholdForm(t service.LaundryThresholds) {
 		id="laundry-threshold"
 		hx-put="/settings/laundry-threshold"
 		hx-swap="outerHTML"
+		x-data={ templ.JSONString(map[string]any{"drawer": false, "wears": t.Default}) }
 		class="flex flex-col gap-4"
 	>
-		<label class="w-32">
+		<div>
 			<span class="text-text mb-1.5 block text-sm font-medium">Wears per wash</span>
-			@thresholdInput("laundry_threshold", strconv.Itoa(t.Default), "", service.MinLaundryThreshold)
-		</label>
-		<fieldset>
-			<legend class="text-text mb-0.5 text-sm font-medium">Per category</legend>
-			<p class="text-muted mb-2 text-xs">Blank means it inherits the default.</p>
-			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-				for _, category := range service.ItemCategories {
-					<label>
-						<span class="text-muted mb-1 block text-xs font-medium">{ category }</span>
-						@thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), fmt.Sprintf("Default (%d)", t.Default), service.NeverWashThreshold)
-					</label>
+			<div class="flex flex-wrap items-center gap-2">
+				for _, n := range laundryPresets {
+					<button
+						type="button"
+						@click={ fmt.Sprintf("wears = %d", n) }
+						class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium"
+						:class={ fmt.Sprintf("{ 'bg-primary text-ink border-primary': wears === %d }", n) }
+					>
+						{ n } wears
+					</button>
 				}
 			</div>
-		</fieldset>
-		<div>
+			<label class="mt-3 block w-32">
+				<input
+					type="number"
+					name="laundry_threshold"
+					x-model.number="wears"
+					aria-label="Wears per wash"
+					required
+					min={ strconv.Itoa(service.MinLaundryThreshold) }
+					max={ strconv.Itoa(service.MaxLaundryThreshold) }
+					step="1"
+					inputmode="numeric"
+					class={ settingsField }
+				/>
+			</label>
+		</div>
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<button
+				type="button"
+				@click="drawer = true"
+				class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-4 py-2 text-sm font-semibold"
+			>
+				Per category
+			</button>
 			@components.ButtonPrimary("Save thresholds", templ.Attributes{"type": "submit"})
+		</div>
+		<div x-show="drawer" x-cloak class="fixed inset-0 z-50" @keydown.escape.window="drawer = false">
+			<div class="absolute inset-0 bg-black/50" @click="drawer = false"></div>
+			<div class="border-border bg-card shadow-raised absolute inset-y-0 right-0 w-full max-w-sm overflow-y-auto border-l-3 p-5">
+				<div class="mb-4 flex items-center justify-between gap-3">
+					<h3 class="text-text text-lg font-semibold">Per category</h3>
+					<button type="button" @click="drawer = false" class="text-muted hover:text-text hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full" aria-label="Close per category">✕</button>
+				</div>
+				<p class="text-muted mb-3 text-xs">Blank means it inherits the default.</p>
+				<div class="grid grid-cols-2 gap-3">
+					for _, category := range service.ItemCategories {
+						<label>
+							<span class="text-muted mb-1 block text-xs font-medium">{ category }</span>
+							@thresholdInput(categoryThresholdName(category), categoryThresholdValue(t, category), fmt.Sprintf("Default (%d)", t.Default), service.NeverWashThreshold)
+						</label>
+					}
+				</div>
+				<div class="mt-5">
+					@components.ButtonPrimary("Done", templ.Attributes{"type": "button", "@click": "drawer = false"})
+				</div>
+			</div>
 		</div>
 	</form>
 }
@@ -113,7 +376,7 @@ templ thresholdInput(name, value, placeholder string, minimum int) {
 		max={ strconv.Itoa(service.MaxLaundryThreshold) }
 		step="1"
 		inputmode="numeric"
-		class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+		class={ settingsField }
 	/>
 }
 
@@ -150,101 +413,9 @@ templ WeatherLocation(loc *service.Location) {
 	</div>
 }
 
-templ DangerZone(phrase string) {
-	<section
-		aria-labelledby="danger-heading"
-		class="rounded-card border-error bg-card shadow-card mt-6 border-3 p-5"
-		x-data={ templ.JSONString(map[string]any{"open": false, "typed": "", "phrase": phrase}) }
-	>
-		<h2 id="danger-heading" class="text-error mb-1 text-lg font-semibold">Danger zone</h2>
-		<p class="text-muted mb-4 text-sm">Delete your account and everything in it: items, photos, outfits, wear history, calendar, share links and settings. This can't be undone.</p>
-		<button
-			type="button"
-			@click="open = true; typed = ''; $nextTick(() => $refs.confirm.focus())"
-			class="rounded-btn border-border bg-card text-error shadow-btn hover:border-error hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-		>
-			Delete account
-		</button>
-		<div
-			x-show="open"
-			x-cloak
-			class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-			@click="open = false"
-		>
-			<form
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="delete-account-title"
-				hx-post="/account/delete"
-				hx-swap="none"
-				@click.stop
-				@keydown.escape.window="open = false"
-				class="rounded-card border-border bg-card shadow-raised w-full max-w-md border-3 p-5"
-			>
-				<h3 id="delete-account-title" class="text-text mb-2 text-lg font-semibold">Delete your account?</h3>
-				<p class="text-muted mb-2 text-sm">All your data and photos will be permanently deleted and you'll be signed out.</p>
-				<p class="text-muted mb-4 text-sm">Signing in again later creates a fresh, empty account.</p>
-				<label class="mb-4 block">
-					<span class="text-text mb-1.5 block text-sm font-medium">
-						Type <span class="font-semibold" x-text="phrase"></span> to confirm
-					</span>
-					<input
-						type="text"
-						name="confirm"
-						x-ref="confirm"
-						x-model="typed"
-						required
-						maxlength="320"
-						autocomplete="off"
-						autocapitalize="off"
-						spellcheck="false"
-						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-					/>
-				</label>
-				<div class="flex flex-wrap justify-end gap-3">
-					@components.ButtonGhost("Cancel", templ.Attributes{"type": "button", "@click": "open = false"})
-					<button
-						type="submit"
-						:disabled="typed.trim().toLowerCase() !== phrase.toLowerCase()"
-						class="rounded-btn border-error bg-card text-error shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-					>
-						Delete my account
-					</button>
-				</div>
-			</form>
-		</div>
-	</section>
-}
-
-templ AppearanceSettings() {
-	<section aria-labelledby="appearance-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
-		<h2 id="appearance-heading" class="text-text mb-1 text-lg font-semibold">Appearance</h2>
-		<p class="text-muted mb-4 text-sm">Auto follows your device's light or dark setting.</p>
-		<div role="radiogroup" aria-labelledby="appearance-heading" class="flex flex-wrap gap-2">
-			@themeOption("light", "☀️ Light")
-			@themeOption("dark", "🌙 Dark")
-			@themeOption("auto", "🌗 Auto")
-		</div>
-	</section>
-}
-
 templ themeOption(value, label string) {
 	<label class="relative cursor-pointer">
 		<input type="radio" name="theme" value={ value } x-model="theme" class="peer sr-only"/>
 		<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-text peer-checked:text-canvas peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ label }</span>
 	</label>
-}
-
-templ AccountSettings() {
-	<section aria-labelledby="account-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
-		<h2 id="account-heading" class="text-text mb-1 text-lg font-semibold">Account</h2>
-		<p class="text-muted mb-4 text-sm">Sign out of gothreads on this device.</p>
-		<a
-			href="/logout"
-			hx-boost="false"
-			class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover inline-flex cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-		>
-			Log out
-		</a>
-	</section>
 }

@@ -77,7 +77,10 @@ func TestE2EWishlist(t *testing.T) {
 	require.NoError(t, candidate.GetByLabel("Add listing photo").SetInputFiles(photo))
 	require.NoError(t, candidate.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Upload photo"}).Click())
 	require.NoError(t, expect.Locator(candidate.GetByAltText("listing photo 1")).ToBeVisible())
-	require.NoError(t, candidate.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Refresh preview"}).Click())
+	_, err := page.ExpectResponse("**/links/*/refresh", func() error {
+		return candidate.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Refresh preview"}).Click()
+	})
+	require.NoError(t, err)
 	require.NoError(t, expect.Locator(candidate.GetByAltText("listing photo 1")).ToBeVisible())
 	require.NoError(t, expect.Locator(candidate.GetByText("Carhartt", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
 
@@ -103,7 +106,7 @@ func TestE2EWishlist(t *testing.T) {
 
 	require.NoError(t, row.Press("Enter"))
 	require.NoError(t, expect.Page(page).ToHaveURL(detailURL))
-	_, err := page.GoBack()
+	_, err = page.GoBack()
 	require.NoError(t, err)
 	require.NoError(t, expect.Locator(row).ToBeVisible())
 

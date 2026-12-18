@@ -222,6 +222,46 @@ func TestItemService_ListItems(t *testing.T) {
 	})
 }
 
+func TestUnitItemService_CountWardrobeItems(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		row     db.CountWardrobeItemsRow
+		err     error
+		want    service.WardrobeCounts
+		wantErr string
+	}{
+		{
+			name: "maps each count",
+			row:  db.CountWardrobeItemsRow{Archived: 3, FitGood: 4, FitPoor: 1, FitUnset: 7},
+			want: service.WardrobeCounts{Archived: 3, Fit: map[service.FitFilter]int{
+				service.FitFilterGood: 4, service.FitFilterPoor: 1, service.FitFilterUnset: 7,
+			}},
+		},
+		{name: "store error", err: assert.AnError, wantErr: "failed to count wardrobe items"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _, _, _ := newTestItemService(t)
+			store.EXPECT().CountWardrobeItems(mock.Anything).Return(tt.row, tt.err)
+
+			got, err := svc.CountWardrobeItems(t.Context())
+
+			if tt.wantErr != "" {
+				require.ErrorIs(t, err, tt.err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestItemService_ListItemsByID(t *testing.T) {
 	t.Parallel()
 

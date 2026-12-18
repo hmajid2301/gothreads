@@ -48,6 +48,66 @@ func (_m *MockItemQueries) EXPECT() *MockItemQueries_Expecter {
 	return &MockItemQueries_Expecter{mock: &_m.Mock}
 }
 
+// CountWardrobeItems provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) CountWardrobeItems(ctx context.Context) (db.CountWardrobeItemsRow, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountWardrobeItems")
+	}
+
+	var r0 db.CountWardrobeItemsRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (db.CountWardrobeItemsRow, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) db.CountWardrobeItemsRow); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(db.CountWardrobeItemsRow)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemQueries_CountWardrobeItems_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountWardrobeItems'
+type MockItemQueries_CountWardrobeItems_Call struct {
+	*mock.Call
+}
+
+// CountWardrobeItems is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockItemQueries_Expecter) CountWardrobeItems(ctx any) *MockItemQueries_CountWardrobeItems_Call {
+	return &MockItemQueries_CountWardrobeItems_Call{Call: _e.mock.On("CountWardrobeItems", ctx)}
+}
+
+func (_c *MockItemQueries_CountWardrobeItems_Call) Run(run func(ctx context.Context)) *MockItemQueries_CountWardrobeItems_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemQueries_CountWardrobeItems_Call) Return(countWardrobeItemsRow db.CountWardrobeItemsRow, err error) *MockItemQueries_CountWardrobeItems_Call {
+	_c.Call.Return(countWardrobeItemsRow, err)
+	return _c
+}
+
+func (_c *MockItemQueries_CountWardrobeItems_Call) RunAndReturn(run func(ctx context.Context) (db.CountWardrobeItemsRow, error)) *MockItemQueries_CountWardrobeItems_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateItem provides a mock function for the type MockItemQueries
 func (_mock *MockItemQueries) CreateItem(ctx context.Context, input db.CreateItemParams) (db.Item, error) {
 	ret := _mock.Called(ctx, input)

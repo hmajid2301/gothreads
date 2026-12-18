@@ -100,6 +100,13 @@ func (h *WishlistHandler) Detail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if mediaType == "multipart/form-data" {
+		if !parseWishlistMultipart(w, r) {
+			return
+		}
+		defer func() { _ = r.MultipartForm.RemoveAll() }()
+	}
 	draft, ok := h.readWant(w, r)
 	if !ok {
 		return
@@ -129,9 +136,16 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		wishlistFormError(w, r, http.StatusBadRequest, "Pick a size system for that size.")
 		return
 	}
+	var photo *service.WantLinkImage
+	if r.MultipartForm != nil {
+		photo, ok = readWishlistPhoto(w, r)
+		if !ok {
+			return
+		}
+	}
 	want, err := h.wishlist.CreateWant(r.Context(), service.CreateWantInput{
 		Kind: kind, Name: draft.Name, Notes: draft.Notes, URL: draft.URL, CandidateURLs: urls,
-		Brand: draft.Brand, Category: draft.Category, Size: size,
+		Brand: draft.Brand, Category: draft.Category, Size: size, Photo: photo,
 	})
 	if err != nil {
 		h.finish(w, r, err)
@@ -212,6 +226,10 @@ func (h *WishlistHandler) LinkImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	img, err := h.store.GetWantLinkImage(r.Context(), key)
+	h.writeWishlistImage(w, r, img, err)
+}
+
+func (h *WishlistHandler) writeWishlistImage(w http.ResponseWriter, r *http.Request, img service.WantLinkImage, err error) {
 	if errors.Is(err, service.ErrNotFound) {
 		http.NotFound(w, r)
 		return

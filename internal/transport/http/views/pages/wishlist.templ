@@ -114,7 +114,7 @@ templ WishlistNew() {
 			<h1 class="text-text mt-3 text-4xl font-bold">Add to wishlist</h1>
 			<p class="text-muted mt-1 mb-4">Save something you’re looking for, even if you haven’t found a shop yet.</p>
 			<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
-			<form method="post" action="/wishlist" hx-post="/wishlist" hx-disabled-elt="find button" class="border-border bg-card shadow-card rounded-card grid gap-4 border-3 p-5">
+			<form method="post" action="/wishlist" enctype="multipart/form-data" hx-post="/wishlist" hx-encoding="multipart/form-data" hx-ext="ignore:json-enc" hx-disabled-elt="find button" class="border-border bg-card shadow-card rounded-card grid gap-4 border-3 p-5">
 				@wantNameField("")
 				<label class="grid gap-1 text-sm font-semibold">
 					Save as
@@ -127,6 +127,10 @@ templ WishlistNew() {
 					Shop links
 					<textarea name="urls" rows="2" placeholder="https://…" class={ wishlistField }></textarea>
 					<span class="text-muted text-xs font-normal">Add one URL per line. An exact product needs exactly one link.</span>
+				</label>
+				<label class="grid gap-1 text-sm font-semibold">
+					Reference photo (optional)
+					<input type="file" name="image" accept="image/jpeg,image/png,image/webp" class={ wishlistField }/>
 				</label>
 				<details>
 					<summary class="text-muted hover:text-text cursor-pointer text-sm font-semibold">Add notes, category or size</summary>
@@ -161,10 +165,9 @@ type WishlistCardInput struct {
 
 templ WishlistCard(in WishlistCardInput) {
 	{{ want := in.Want }}
-	{{ compact := want.Kind == service.WantStyle && len(want.Links) == 0 }}
 	<article hx-target="closest article" hx-swap="outerHTML" hx-sync="closest article:drop" class="border-border bg-card shadow-card rounded-card min-w-0 overflow-hidden border-3 p-4">
 		<fieldset aria-label={ want.Name } hx-disabled-elt="closest fieldset" class="min-w-0">
-			<div class={ templ.KV("lg:flex lg:flex-wrap lg:items-start lg:justify-between lg:gap-4", compact) }>
+			<div>
 				<div class="min-w-0">
 					<div class="flex flex-wrap items-center gap-2">
 						<h1 class="text-text text-3xl font-bold wrap-anywhere">{ want.Name }</h1>
@@ -188,6 +191,10 @@ templ WishlistCard(in WishlistCardInput) {
 						<p class="text-muted mt-1 text-sm wrap-anywhere whitespace-pre-wrap">{ want.Notes }</p>
 					}
 				</div>
+				<section class="mt-4" aria-label="Reference photos">
+					<h2 class="text-text mb-2 text-sm font-semibold">Reference photos</h2>
+					@wishlistPhotos(WishlistPhotosInput{Base: wantURL(want, "photos"), IDs: want.PhotoIDs, Label: "reference photo"})
+				</section>
 				if want.Kind == service.WantStyle && len(want.Links) > 0 {
 					<h3 class="text-text mt-4 mb-2 text-sm font-semibold">{ fmt.Sprintf("Candidate listings (%d)", len(want.Links)) }</h3>
 					<ul class={ "grid gap-3", templ.KV("sm:grid-cols-2", len(want.Links) > 1), templ.KV("lg:grid-cols-3", len(want.Links) > 2) }>
@@ -199,7 +206,7 @@ templ WishlistCard(in WishlistCardInput) {
 					@wantLink(want, want.Links[0])
 					@BuyCheckPanel(BuyCheckPanelInput{Want: want, State: in.Check, Items: in.Items})
 				}
-				<div class={ "mt-3 flex flex-wrap items-center gap-2", templ.KV("lg:mt-0", compact) }>
+				<div class="mt-4 flex flex-wrap items-center gap-2">
 					if want.Kind == service.WantStyle {
 						<details class="min-w-0 open:basis-full">
 							<summary class={ wishlistAction }>Add candidates</summary>
@@ -277,7 +284,8 @@ templ wantLink(want service.Want, link service.WantLink) {
 			</p>
 		}
 		@wishlistLinkBrand(want, link)
-		<div class="mt-1 flex flex-wrap gap-3">
+		@wishlistListingPhotos(want, link)
+		<div class="mt-2 flex flex-wrap gap-3">
 			<form method="post" action={ wantLinkURL(want, link, "check-price") } hx-post={ wantLinkURL(want, link, "check-price") }>
 				<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Check price</button>
 			</form>
@@ -304,6 +312,7 @@ templ wishlistCandidate(want service.Want, link service.WantLink, position int) 
 			</div>
 		</div>
 		@wishlistLinkBrand(want, link)
+		@wishlistListingPhotos(want, link)
 		<div class="mt-auto flex flex-wrap gap-x-3 gap-y-1">
 			<form method="post" action={ wantLinkURL(want, link, "refresh") } hx-post={ wantLinkURL(want, link, "refresh") }>
 				<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Refresh preview</button>
@@ -313,6 +322,46 @@ templ wishlistCandidate(want service.Want, link service.WantLink, position int) 
 			</form>
 		</div>
 	</li>
+}
+
+templ wishlistListingPhotos(want service.Want, link service.WantLink) {
+	<details class="mt-2 text-sm" open?={ len(link.PhotoIDs) > 0 }>
+		<summary class="text-muted hover:text-text cursor-pointer font-semibold">Listing photos</summary>
+		<div class="mt-2">
+			@wishlistPhotos(WishlistPhotosInput{Base: wantLinkURL(want, link, "photos"), IDs: link.PhotoIDs, Label: "listing photo"})
+		</div>
+	</details>
+}
+
+type WishlistPhotosInput struct {
+	Base  string
+	IDs   []uuid.UUID
+	Label string
+}
+
+templ wishlistPhotos(in WishlistPhotosInput) {
+	if len(in.IDs) > 0 {
+		<ul class="mb-2 flex flex-wrap gap-2">
+			for i, id := range in.IDs {
+				{{ photo := wishlistPhotoURL(in.Base, id) }}
+				<li>
+					<a href={ photo } target="_blank" rel="noopener noreferrer" hx-boost="false" class="block w-fit">
+						<img src={ photo } alt={ fmt.Sprintf("%s %d", in.Label, i+1) } loading="lazy" class="bg-surface border-border-soft size-24 rounded-lg border-2 object-cover"/>
+					</a>
+					<form method="post" action={ fmt.Sprintf("%s/remove", photo) } hx-post={ fmt.Sprintf("%s/remove", photo) } hx-confirm="Remove this photo?">
+						<button type="submit" aria-label={ fmt.Sprintf("Remove %s %d", in.Label, i+1) } class="text-muted hover:text-text cursor-pointer text-xs underline">Remove</button>
+					</form>
+				</li>
+			}
+		</ul>
+	}
+	<form method="post" action={ in.Base } enctype="multipart/form-data" hx-post={ in.Base } hx-encoding="multipart/form-data" hx-ext="ignore:json-enc" class="flex flex-wrap items-end gap-2">
+		<label class="min-w-0 text-xs font-semibold">
+			{ fmt.Sprintf("Add %s", in.Label) }
+			<input type="file" name="image" required accept="image/jpeg,image/png,image/webp" class={ wishlistField }/>
+		</label>
+		<button type="submit" class={ wishlistAction }>Upload photo</button>
+	</form>
 }
 
 templ wishlistLinkBrand(want service.Want, link service.WantLink) {
@@ -376,12 +425,22 @@ func wantDetailURL(want service.Want) string {
 }
 
 func wishlistCover(want service.Want) string {
+	if len(want.PhotoIDs) > 0 {
+		return wishlistPhotoURL(wantURL(want, "photos"), want.PhotoIDs[0])
+	}
 	for _, link := range want.Links {
+		if len(link.PhotoIDs) > 0 {
+			return wishlistPhotoURL(wantLinkURL(want, link, "photos"), link.PhotoIDs[0])
+		}
 		if link.HasPreviewImage {
 			return wantLinkURL(want, link, "image")
 		}
 	}
 	return ""
+}
+
+func wishlistPhotoURL(base string, id uuid.UUID) string {
+	return fmt.Sprintf("%s/%s", base, id)
 }
 
 func wishlistListingCount(n int) string {

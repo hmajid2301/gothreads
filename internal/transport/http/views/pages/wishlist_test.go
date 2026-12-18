@@ -28,6 +28,33 @@ func TestUnitWishlistOverviewSummary(t *testing.T) {
 	}
 }
 
+func TestUnitWishlistCoverPhoto(t *testing.T) {
+	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
+	link := uuid.Must(uuid.FromString("edc28361-9543-429b-b782-386b64b6179f"))
+	photo := uuid.Must(uuid.FromString("8972c746-a318-4008-9358-7acb3fa76812"))
+	for _, tt := range []struct {
+		name string
+		want service.Want
+		path string
+	}{
+		{"reference wins", service.Want{PhotoIDs: []uuid.UUID{photo}, Links: []service.WantLink{{ID: link, HasPreviewImage: true}}}, fmt.Sprintf("/wishlist/%s/photos/%s", id, photo)},
+		{"listing upload", service.Want{Links: []service.WantLink{{ID: link, PhotoIDs: []uuid.UUID{photo}, HasPreviewImage: true}}}, fmt.Sprintf("/wishlist/%s/links/%s/photos/%s", id, link, photo)},
+		{"shop preview", service.Want{Links: []service.WantLink{{ID: link, HasPreviewImage: true}}}, fmt.Sprintf("/wishlist/%s/links/%s/image", id, link)},
+		{"placeholder", service.Want{}, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.want.ID, tt.want.Kind = id, service.WantStyle
+			var buf bytes.Buffer
+			require.NoError(t, pages.Wishlist(pages.WishlistView{Wants: []service.Want{tt.want}}).Render(t.Context(), &buf))
+			if tt.path == "" {
+				require.NotContains(t, buf.String(), fmt.Sprintf(`src="/wishlist/%s`, id))
+			} else {
+				require.Contains(t, buf.String(), fmt.Sprintf(`src="%s"`, tt.path))
+			}
+		})
+	}
+}
+
 func TestUnitWishlistDetailHidesFit(t *testing.T) {
 	want := service.Want{Kind: service.WantProduct, Name: "Boots", FitLine: "Historic AI fit", Size: &service.Size{System: service.SizeUK, Value: "9"}, Links: []service.WantLink{{Brand: "Carhartt", URL: "https://shop.example/boots"}}}
 	var buf bytes.Buffer

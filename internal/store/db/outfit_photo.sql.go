@@ -71,6 +71,38 @@ func (q *Queries) LatestOutfitPhoto(ctx context.Context, outfitID uuid.UUID) (st
 	return image_url, err
 }
 
+const latestOutfitPhotos = `-- name: LatestOutfitPhotos :many
+SELECT DISTINCT ON (outfit_id) outfit_id, image_url
+FROM outfit_photos
+WHERE outfit_id = ANY($1::uuid[])
+ORDER BY outfit_id, created_at DESC, id DESC
+`
+
+type LatestOutfitPhotosRow struct {
+	OutfitID uuid.UUID `json:"outfit_id"`
+	ImageUrl string    `json:"image_url"`
+}
+
+func (q *Queries) LatestOutfitPhotos(ctx context.Context, outfitIds []uuid.UUID) ([]LatestOutfitPhotosRow, error) {
+	rows, err := q.db.Query(ctx, latestOutfitPhotos, outfitIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LatestOutfitPhotosRow
+	for rows.Next() {
+		var i LatestOutfitPhotosRow
+		if err := rows.Scan(&i.OutfitID, &i.ImageUrl); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutfitPhotos = `-- name: ListOutfitPhotos :many
 SELECT id, image_url, created_at
 FROM outfit_photos

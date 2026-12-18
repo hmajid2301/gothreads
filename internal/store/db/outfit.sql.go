@@ -279,6 +279,74 @@ func (q *Queries) ListDraftOutfits(ctx context.Context, rowLimit int32) ([]Outfi
 	return items, nil
 }
 
+const listOutfitItemsByOutfit = `-- name: ListOutfitItemsByOutfit :many
+SELECT oi.outfit_id, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id FROM items i JOIN outfit_items oi ON i.id = oi.item_id
+WHERE oi.outfit_id = ANY($1::uuid[])
+ORDER BY oi.outfit_id, oi.position ASC, i.id ASC
+`
+
+type ListOutfitItemsByOutfitRow struct {
+	OutfitID uuid.UUID `json:"outfit_id"`
+	Item     Item      `json:"item"`
+}
+
+func (q *Queries) ListOutfitItemsByOutfit(ctx context.Context, outfitIds []uuid.UUID) ([]ListOutfitItemsByOutfitRow, error) {
+	rows, err := q.db.Query(ctx, listOutfitItemsByOutfit, outfitIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOutfitItemsByOutfitRow
+	for rows.Next() {
+		var i ListOutfitItemsByOutfitRow
+		if err := rows.Scan(
+			&i.OutfitID,
+			&i.Item.ID,
+			&i.Item.UserID,
+			&i.Item.Name,
+			&i.Item.Description,
+			&i.Item.Category,
+			&i.Item.Brand,
+			&i.Item.Color,
+			&i.Item.ImageUrl,
+			&i.Item.CreatedAt,
+			&i.Item.UpdatedAt,
+			&i.Item.WearCount,
+			&i.Item.WearsSinceWash,
+			&i.Item.PriceMinor,
+			&i.Item.Currency,
+			&i.Item.SourceUrl,
+			&i.Item.AccessoryType,
+			&i.Item.ArchivedAt,
+			&i.Item.WashingDetails,
+			&i.Item.AcquiredOn,
+			&i.Item.LaundryThreshold,
+			&i.Item.Materials,
+			&i.Item.CareAi,
+			&i.Item.OutdoorLayer,
+			&i.Item.Favourite,
+			&i.Item.Seasons,
+			&i.Item.IsDraft,
+			&i.Item.SizeSystem,
+			&i.Item.SizeValue,
+			&i.Item.SizeExtra,
+			&i.Item.SizeFit,
+			&i.Item.SizeFitNote,
+			&i.Item.FitLevel,
+			&i.Item.FitSetAt,
+			&i.Item.FitSetBy,
+			&i.Item.FitCheckID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutfitTags = `-- name: ListOutfitTags :many
 SELECT outfit_id, tag FROM outfit_tags
 WHERE outfit_id = ANY($1::uuid[])

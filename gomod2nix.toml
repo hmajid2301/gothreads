@@ -309,13 +309,25 @@ schema = 3
     version = 'v1.2.2'
     hash = 'sha256-x5epx/sIXtSnyiazTd5LPNGzC+VznnxBmzuI0gR26Ig='
 
+  [mod.'go.opentelemetry.io/contrib/bridges/otelslog']
+    version = 'v0.21.1'
+    hash = 'sha256-KTL2hPT2b1T5m9cNmuFKFM/bowsJ4dwFnvTa3+sz9pM='
+
   [mod.'go.opentelemetry.io/contrib/instrumentation/runtime']
     version = 'v0.73.0'
     hash = 'sha256-Xu7wNHA+Nt65/piL24PDwVcZWf+jYQPaDlsgMu1tefE='
 
+  [mod.'go.opentelemetry.io/contrib/processors/minsev']
+    version = 'v0.17.1'
+    hash = 'sha256-MNxqOO/pP06+Pf6WObzamXvCPvgkg8w13wFK6heZLcI='
+
   [mod.'go.opentelemetry.io/otel']
     version = 'v1.48.0'
     hash = 'sha256-XubZAHzCVRp9eaS0iPqhKfKvspscOOL83HW4OrjU3sQ='
+
+  [mod.'go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp']
+    version = 'v0.24.0'
+    hash = 'sha256-HQ6Cz0Hasi8ucg9u8lTyvdhWcXJMvlFgJmeZSkBZSLM='
 
   [mod.'go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp']
     version = 'v1.48.0'
@@ -336,6 +348,10 @@ schema = 3
   [mod.'go.opentelemetry.io/otel/sdk']
     version = 'v1.48.0'
     hash = 'sha256-5IT9ZABG6hmZtU999LIR8/kIx2wjCwrb+nXZLPTSFeU='
+
+  [mod.'go.opentelemetry.io/otel/sdk/log']
+    version = 'v1.48.0'
+    hash = 'sha256-XAltMuglUbqhTWdmnvx1Cfv8cip1b7QSgMqvsiJfgRI='
 
   [mod.'go.opentelemetry.io/otel/sdk/metric']
     version = 'v1.48.0'

@@ -65,9 +65,19 @@ func mainLogic() error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: conf.GetSlogLevel(),
-	}))
+	logger, stopLogs, err := telemetry.NewLogger(ctx, telemetry.LoggerInput{
+		Output: os.Stdout, Level: conf.GetSlogLevel(), Endpoint: conf.Otel.LogsEndpoint, Version: version,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to set up logging: %w", err)
+	}
+	defer func() {
+		flushCtx, flushCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer flushCancel()
+		if err := stopLogs(flushCtx); err != nil {
+			logger.WarnContext(flushCtx, "failed to flush logs", slog.Any("error", err))
+		}
+	}()
 
 	logger.InfoContext(ctx, "starting gothreads", "version", version, "commit", commit, "host", conf.Server.Host, "port", conf.Server.Port)
 

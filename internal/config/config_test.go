@@ -96,6 +96,59 @@ func TestConfig_GetSlogLevel(t *testing.T) {
 	}
 }
 
+func TestUnitMCPConfig(t *testing.T) {
+	tests := []struct {
+		name          string
+		env           map[string]string
+		wantErr       string
+		wantAudiences []string
+	}{
+		{name: "disabled by default", wantAudiences: []string{""}},
+		{
+			name:    "enabled requires resource url",
+			env:     map[string]string{"GOTHREADS_MCP_ENABLED": "true"},
+			wantErr: `expected GOTHREADS_MCP_RESOURCE_URL to be an absolute URL but received: ""`,
+		},
+		{
+			name:    "rejects relative resource url",
+			env:     map[string]string{"GOTHREADS_MCP_ENABLED": "true", "GOTHREADS_MCP_RESOURCE_URL": "/mcp"},
+			wantErr: `expected GOTHREADS_MCP_RESOURCE_URL to be an absolute URL but received: "/mcp"`,
+		},
+		{
+			name:    "rejects identical scopes",
+			env:     map[string]string{"GOTHREADS_MCP_ENABLED": "true", "GOTHREADS_MCP_RESOURCE_URL": "https://x/mcp", "GOTHREADS_MCP_WRITE_SCOPE": "gothreads:read"},
+			wantErr: "expected distinct non-empty MCP read and write scopes",
+		},
+		{
+			name:          "audience defaults to resource url",
+			env:           map[string]string{"GOTHREADS_MCP_ENABLED": "true", "GOTHREADS_MCP_RESOURCE_URL": "https://x/mcp"},
+			wantAudiences: []string{"https://x/mcp"},
+		},
+		{
+			name:          "explicit audiences",
+			env:           map[string]string{"GOTHREADS_MCP_ENABLED": "true", "GOTHREADS_MCP_RESOURCE_URL": "https://x/mcp", "GOTHREADS_MCP_AUDIENCES": "a,b"},
+			wantAudiences: []string{"a", "b"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setRequiredEnv(t)
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+
+			cfg, err := LoadConfig(t.Context())
+			if tt.wantErr != "" {
+				require.EqualError(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.wantAudiences, cfg.MCP.AllowedAudiences())
+		})
+	}
+}
+
 func setRequiredEnv(t *testing.T) {
 	t.Helper()
 

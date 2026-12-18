@@ -89,6 +89,9 @@ func (s *WishlistService) previewLinks(ctx context.Context, wantID uuid.UUID, li
 			continue
 		}
 		links[i].Title, links[i].Price = preview.Title, preview.Price
+		if links[i].Brand == "" {
+			links[i].Brand = preview.Brand
+		}
 		links[i].HasPreviewImage = preview.Image != nil
 		if preview.Price != nil {
 			now := time.Now()
@@ -109,6 +112,7 @@ func (s *WishlistService) loadLinkPreview(ctx context.Context, preview SetWantLi
 	if title := []rune(preview.Title); len(title) > 160 {
 		preview.Title = string(title[:160])
 	}
+	preview.Brand = truncateRunes(strings.TrimSpace(details.Brand), 100)
 	preview.Price = details.Price
 	if s.images != nil && len(details.ImageURLs) > 0 {
 		data, _, err := s.images.FetchImage(ctx, details.ImageURLs[0])
@@ -120,7 +124,7 @@ func (s *WishlistService) loadLinkPreview(ctx context.Context, preview SetWantLi
 }
 
 func hasWishlistPreview(preview SetWantLinkPreviewInput) bool {
-	return preview.Title != "" || preview.Image != nil || preview.Price != nil
+	return preview.Title != "" || preview.Brand != "" || preview.Image != nil || preview.Price != nil
 }
 
 func wishlistThumbnail(data []byte) *WantLinkImage {

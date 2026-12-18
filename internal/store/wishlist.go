@@ -45,6 +45,15 @@ func (s *WishlistStore) ListWants(ctx context.Context) ([]service.Want, error) {
 			wants[index].Links = append(wants[index].Links, toWantLink(link))
 		}
 	}
+	photos, err := s.queries.ListWantPhotos(ctx, uuid.NullUUID{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list wishlist photos: %w", err)
+	}
+	for _, photo := range photos {
+		if index, ok := positions[photo.WantID]; ok {
+			appendWantPhoto(&wants[index], photo)
+		}
+	}
 	return wants, nil
 }
 
@@ -80,6 +89,13 @@ func (s *WishlistStore) CreateWant(ctx context.Context, input service.CreateWant
 			want.Links = append(want.Links, toWantLink(link))
 			seen[rawURL] = true
 		}
+		if input.Photo != nil {
+			id, err := q.AddWantPhoto(ctx, db.AddWantPhotoParams{WantID: row.ID, Data: input.Photo.Data, ContentType: input.Photo.ContentType})
+			if err != nil {
+				return err
+			}
+			want.PhotoIDs = []uuid.UUID{id}
+		}
 		return nil
 	})
 	if err != nil {
@@ -113,6 +129,9 @@ func (s *WishlistStore) UpdateWant(ctx context.Context, input service.UpdateWant
 			return err
 		}
 		if err := q.DeleteWantLinkImage(ctx, oldLink); err != nil {
+			return err
+		}
+		if err := q.DeleteWantLinkPhotos(ctx, db.DeleteWantLinkPhotosParams{WantID: input.ID, LinkID: uuid.NullUUID{UUID: oldLink, Valid: true}}); err != nil {
 			return err
 		}
 		_, err = q.ReplaceProductWantLink(ctx, db.ReplaceProductWantLinkParams{WantID: input.ID, Url: input.URL})
@@ -204,7 +223,7 @@ func (s *WishlistStore) GetWantLinkImage(ctx context.Context, key service.WantLi
 func (s *WishlistStore) SetWantLinkPreview(ctx context.Context, input service.SetWantLinkPreviewInput) error {
 	params := db.SetWantLinkPreviewParams{
 		WantID: input.Key.WantID, LinkID: input.Key.LinkID, Url: input.URL,
-		Title: nullableText(input.Title), HasImage: input.Image != nil,
+		Title: nullableText(input.Title), Brand: nullableText(input.Brand), HasImage: input.Image != nil,
 	}
 	if input.Price != nil {
 		params.PriceMinor, params.Currency = &input.Price.Minor, &input.Price.Currency
@@ -257,6 +276,13 @@ func (s *WishlistStore) GetWant(ctx context.Context, id uuid.UUID) (service.Want
 	}
 	for _, link := range links {
 		want.Links = append(want.Links, toWantLink(link))
+	}
+	photos, err := s.queries.ListWantPhotos(ctx, uuid.NullUUID{UUID: id, Valid: true})
+	if err != nil {
+		return service.Want{}, fmt.Errorf("failed to list wishlist photos: %w", err)
+	}
+	for _, photo := range photos {
+		appendWantPhoto(&want, photo)
 	}
 	return want, nil
 }
@@ -326,6 +352,9 @@ func sizeValueText(size *service.Size) *string {
 
 func toWantLink(row db.WantLink) service.WantLink {
 	link := service.WantLink{ID: row.ID, URL: row.Url, HasPreviewImage: row.HasPreviewImage}
+	if row.Brand != nil {
+		link.Brand = *row.Brand
+	}
 	if row.PreviewTitle != nil {
 		link.Title = *row.PreviewTitle
 	}

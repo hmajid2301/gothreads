@@ -11,6 +11,79 @@ import (
 	"gothreads/internal/store"
 )
 
+func TestIntegrationWishlistListingBrand(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	ctx := authContext(t.Context(), createUser(t, pool))
+	other := authContext(t.Context(), createUser(t, pool))
+	wants := store.NewWishlistStore(pool)
+	want, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantStyle, Name: "Chore jacket", CandidateURLs: []string{"https://shop.example/one", "https://shop.example/two"}})
+	require.NoError(t, err)
+	require.Len(t, want.Links, 2)
+	first := service.WantLinkKey{WantID: want.ID, LinkID: want.Links[0].ID}
+	second := service.WantLinkKey{WantID: want.ID, LinkID: want.Links[1].ID}
+	edit := service.SetWantLinkBrandInput{Key: first, Brand: "Carhartt"}
+	require.ErrorIs(t, wants.SetWantLinkBrand(other, edit), service.ErrNotFound)
+	require.NoError(t, wants.SetWantLinkBrand(ctx, edit))
+	require.NoError(t, wants.SetWantLinkPreview(ctx, service.SetWantLinkPreviewInput{Key: first, URL: want.Links[0].URL, Brand: "Wrong"}))
+	require.NoError(t, wants.SetWantLinkPreview(ctx, service.SetWantLinkPreviewInput{Key: second, URL: want.Links[1].URL, Brand: "Uniqlo"}))
+	require.ErrorIs(t, wants.SetWantLinkPreview(ctx, service.SetWantLinkPreviewInput{Key: second, URL: "https://shop.example/stale", Brand: "Wrong"}), service.ErrNotFound)
+	got, err := wants.GetWant(ctx, want.ID)
+	require.NoError(t, err)
+	require.Equal(t, "Carhartt", got.Links[0].Brand)
+	require.Equal(t, "Uniqlo", got.Links[1].Brand)
+}
+
+func TestIntegrationWishlistPhotos(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	ctx := authContext(t.Context(), createUser(t, pool))
+	other := authContext(t.Context(), createUser(t, pool))
+	wants := store.NewWishlistStore(pool)
+	image := service.WantLinkImage{Data: []byte{1, 2, 3}, ContentType: "image/jpeg"}
+	want, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantStyle, Name: "Boots", URL: "https://shop.example/boots", Photo: &image})
+	require.NoError(t, err)
+	require.Len(t, want.PhotoIDs, 1)
+	require.Len(t, want.Links, 1)
+	unrelated, err := wants.CreateWant(ctx, service.CreateWantInput{Kind: service.WantStyle, Name: "Another want"})
+	require.NoError(t, err)
+	linkID := want.Links[0].ID
+	_, err = wants.AddWantPhoto(other, service.AddWantPhotoInput{WantID: want.ID, Image: image})
+	require.ErrorIs(t, err, service.ErrNotFound)
+	_, err = wants.AddWantPhoto(ctx, service.AddWantPhotoInput{WantID: unrelated.ID, LinkID: &linkID, Image: image})
+	require.ErrorIs(t, err, service.ErrNotFound)
+	second, err := wants.AddWantPhoto(ctx, service.AddWantPhotoInput{WantID: want.ID, Image: image})
+	require.NoError(t, err)
+	listing, err := wants.AddWantPhoto(ctx, service.AddWantPhotoInput{WantID: want.ID, LinkID: &linkID, Image: image})
+	require.NoError(t, err)
+	got, err := wants.GetWant(ctx, want.ID)
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{want.PhotoIDs[0], second}, got.PhotoIDs)
+	require.Equal(t, []uuid.UUID{listing}, got.Links[0].PhotoIDs)
+	list, err := wants.ListWants(ctx)
+	require.NoError(t, err)
+	require.Contains(t, list, got)
+	key := service.WantPhotoKey{WantID: want.ID, LinkID: &linkID, PhotoID: listing}
+	stored, err := wants.GetWantPhoto(ctx, key)
+	require.NoError(t, err)
+	require.Equal(t, image, stored)
+	_, err = wants.GetWantPhoto(other, key)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	wrongScope := service.WantPhotoKey{WantID: want.ID, PhotoID: listing}
+	_, err = wants.GetWantPhoto(ctx, wrongScope)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, wants.RemoveWantPhoto(ctx, wrongScope), service.ErrNotFound)
+	require.ErrorIs(t, wants.RemoveWantPhoto(other, key), service.ErrNotFound)
+	require.NoError(t, wants.RemoveWantPhoto(ctx, service.WantPhotoKey{WantID: want.ID, PhotoID: second}))
+	require.NoError(t, wants.RemoveWantLink(ctx, service.WantLinkKey{WantID: want.ID, LinkID: linkID}))
+	_, err = wants.GetWantPhoto(ctx, key)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	got, err = wants.GetWant(ctx, want.ID)
+	require.NoError(t, err)
+	require.Equal(t, want.PhotoIDs, got.PhotoIDs)
+	require.NoError(t, wants.DeleteWant(ctx, want.ID))
+	_, err = wants.GetWantPhoto(ctx, service.WantPhotoKey{WantID: want.ID, PhotoID: want.PhotoIDs[0]})
+	require.ErrorIs(t, err, service.ErrNotFound)
+}
+
 func TestIntegrationWishlistStorePreviewMigrationPreservesLinks(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	ctx := authContext(t.Context(), createUser(t, pool))
@@ -27,7 +100,7 @@ func TestIntegrationWishlistStorePreviewMigrationPreservesLinks(t *testing.T) {
 		('00000000-0000-4000-8000-000000000001', $1, $3, 2400, 'GBP', '2026-12-01 10:00:00+00', '2026-12-01 10:00:00+00')`, wantID, second, first)
 	require.NoError(t, err)
 
-	gothreadstest.MigrateUpTo(t, pool, 20261217000004)
+	gothreadstest.MigrateUpTo(t, pool, 20261218000001)
 	wants := store.NewWishlistStore(pool)
 	_, err = wants.AddWantLinks(ctx, service.AddWantLinksInput{WantID: wantID, URLs: []string{first, third}})
 	require.NoError(t, err)

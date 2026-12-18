@@ -28,7 +28,7 @@ SELECT id FROM wants WHERE id = $1 AND kind = 'style' AND user_id = app_current_
 
 -- name: ReplaceProductWantLink :execrows
 UPDATE want_links l SET id = gen_random_uuid(), url = sqlc.arg(url), price_minor = NULL, currency = NULL,
-    checked_at = NULL, preview_title = NULL, has_preview_image = false
+    checked_at = NULL, preview_title = NULL, has_preview_image = false, brand = NULL
 FROM wants w WHERE l.want_id = sqlc.arg(want_id) AND l.url <> sqlc.arg(url)
 AND w.id = l.want_id AND w.user_id = app_current_user_id() AND w.kind = 'product';
 
@@ -57,6 +57,7 @@ AND w.id = l.want_id AND w.user_id = app_current_user_id();
 -- name: SetWantLinkPreview :execrows
 UPDATE want_links l SET
     preview_title = COALESCE(sqlc.narg(title)::text, l.preview_title),
+    brand = COALESCE(l.brand, sqlc.narg(brand)::text),
     price_minor = COALESCE(sqlc.narg(price_minor)::bigint, l.price_minor),
     currency = COALESCE(sqlc.narg(currency)::text, l.currency),
     checked_at = CASE WHEN sqlc.narg(price_minor)::bigint IS NOT NULL THEN now() ELSE l.checked_at END,
@@ -72,6 +73,33 @@ ON CONFLICT (link_id) DO UPDATE SET data = EXCLUDED.data, content_type = EXCLUDE
 SELECT i.data, i.content_type FROM want_link_images i JOIN want_links l ON l.id = i.link_id
 JOIN wants w ON w.id = l.want_id
 WHERE l.id = sqlc.arg(link_id) AND l.want_id = sqlc.arg(want_id) AND w.user_id = app_current_user_id();
+
+-- name: SetWantLinkBrand :execrows
+UPDATE want_links l SET brand = sqlc.arg(brand)::text FROM wants w
+WHERE l.id = sqlc.arg(link_id) AND l.want_id = sqlc.arg(want_id)
+AND w.id = l.want_id AND w.user_id = app_current_user_id();
+
+-- name: AddWantPhoto :one
+INSERT INTO want_photos (want_id, link_id, data, content_type)
+SELECT w.id, sqlc.narg(link_id)::uuid, sqlc.arg(data)::bytea, sqlc.arg(content_type)::text FROM wants w
+WHERE w.id = sqlc.arg(want_id) AND w.user_id = app_current_user_id()
+AND (sqlc.narg(link_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM want_links l WHERE l.want_id = w.id AND l.id = sqlc.narg(link_id)::uuid))
+RETURNING id;
+
+-- name: ListWantPhotos :many
+SELECT id, want_id, link_id FROM want_photos
+WHERE sqlc.narg(want_id)::uuid IS NULL OR want_id = sqlc.narg(want_id)::uuid ORDER BY position;
+
+-- name: GetWantPhoto :one
+SELECT data, content_type FROM want_photos
+WHERE id = sqlc.arg(photo_id) AND want_id = sqlc.arg(want_id) AND link_id IS NOT DISTINCT FROM sqlc.narg(link_id)::uuid;
+
+-- name: RemoveWantPhoto :execrows
+DELETE FROM want_photos
+WHERE id = sqlc.arg(photo_id) AND want_id = sqlc.arg(want_id) AND link_id IS NOT DISTINCT FROM sqlc.narg(link_id)::uuid;
+
+-- name: DeleteWantLinkPhotos :exec
+DELETE FROM want_photos WHERE want_id = $1 AND link_id = $2;
 
 -- name: GetWant :one
 SELECT * FROM wants WHERE id = $1 AND user_id = app_current_user_id();

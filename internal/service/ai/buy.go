@@ -212,6 +212,7 @@ func (c *AIClient) CheckPurchase(ctx context.Context, in PurchaseInput) (Purchas
 		}
 		v, ok := parsePurchaseVerdict(text)
 		if !ok {
+			c.logRejectedReply(ctx, modelReply{model: params.Model, text: text})
 			return PurchaseVerdict{}, fmt.Errorf("failed to check purchase: %w", ErrUnparsableResponse)
 		}
 		return v, nil

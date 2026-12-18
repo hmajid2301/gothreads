@@ -82,6 +82,9 @@ func requestModel(req *http.Request) string {
 
 func NewAIClient(baseURL, visionModel, textModel string, logger *slog.Logger) *AIClient {
 	opts := clientOptions(baseURL)
+	if logger == nil {
+		logger = slog.Default()
+	}
 
 	return &AIClient{
 		client:      openai.NewClient(opts...),
@@ -189,7 +192,10 @@ func (c *AIClient) AnalyzeImage(ctx context.Context, imageBase64 string) (Analyz
 		return AnalyzeResult{}, err
 	}
 
-	result := parseAnalyzeResult(responseText)
+	result, ok := parseAnalyzeResult(responseText)
+	if !ok && err == nil {
+		c.logRejectedReply(ctx, modelReply{model: params.Model, text: responseText})
+	}
 	c.logger.DebugContext(ctx, "ai parsed result", "name", result.Name, "category", result.Category, "color", result.Color, "brand", result.Brand, "tags", result.Tags)
 
 	return result, nil
@@ -229,7 +235,10 @@ func (c *AIClient) FindStyleMatches(ctx context.Context, baseItem ItemSummary, a
 		return StyleMatchResult{}, err
 	}
 
-	result := parseStyleMatchResult(responseText)
+	result, ok := parseStyleMatchResult(responseText)
+	if !ok && err == nil {
+		c.logRejectedReply(ctx, modelReply{model: params.Model, text: responseText})
+	}
 	c.logger.DebugContext(ctx, "ai style match parsed", "count", len(result.MatchingItems))
 
 	return result, nil
@@ -322,7 +331,10 @@ func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) 
 		return OutfitSuggestion{}, err
 	}
 
-	result := parseOutfitSuggestion(responseText)
+	result, ok := parseOutfitSuggestion(responseText)
+	if !ok && err == nil {
+		c.logRejectedReply(ctx, modelReply{model: params.Model, text: responseText})
+	}
 	c.logger.DebugContext(ctx, "ai outfit suggestion parsed", "count", len(result.Items))
 
 	return result, nil
@@ -366,7 +378,10 @@ func (c *AIClient) RateOutfit(ctx context.Context, items []ItemSummary) (OutfitR
 		return OutfitRating{}, err
 	}
 
-	result := parseOutfitRating(responseText)
+	result, ok := parseOutfitRating(responseText)
+	if !ok && err == nil {
+		c.logRejectedReply(ctx, modelReply{model: params.Model, text: responseText})
+	}
 	c.logger.DebugContext(ctx, "ai outfit rating parsed", "score", result.Score)
 
 	return result, nil
@@ -505,7 +520,7 @@ func (c *AIClient) AnalyzeWardrobe(ctx context.Context, items []WardrobeItem) (W
 	}
 
 	result, err := retryOnce(func() (WardrobeAnalysis, error) {
-		resp, err := c.client.Chat.Completions.New(ctx, params)
+		resp, err := c.completeChat(ctx, params)
 		if err != nil {
 			return WardrobeAnalysis{}, fmt.Errorf("failed to ai chat: %w", err)
 		}
@@ -513,11 +528,10 @@ func (c *AIClient) AnalyzeWardrobe(ctx context.Context, items []WardrobeItem) (W
 			return WardrobeAnalysis{}, fmt.Errorf("failed to analyse wardrobe: %w", ErrUnparsableResponse)
 		}
 
-		responseText := resp.Choices[0].Message.Content
-		c.logger.DebugContext(ctx, "ai wardrobe analysis raw response", "model", c.textModel, "response", responseText)
-
-		result, ok := parseWardrobeAnalysis(responseText)
+		text := resp.Choices[0].Message.Content
+		result, ok := parseWardrobeAnalysis(text)
 		if !ok {
+			c.logRejectedReply(ctx, modelReply{model: params.Model, text: text})
 			return WardrobeAnalysis{}, fmt.Errorf("failed to analyse wardrobe: %w", ErrUnparsableResponse)
 		}
 		return result, nil
@@ -573,7 +587,11 @@ func (c *AIClient) ExtractProduct(ctx context.Context, pageText string) (Product
 	if err != nil {
 		return ProductExtract{}, fmt.Errorf("failed to extract product: %w", err)
 	}
-	return parseProductExtract(responseText), nil
+	result, ok := parseProductExtract(responseText)
+	if !ok {
+		c.logRejectedReply(ctx, modelReply{model: params.Model, text: responseText})
+	}
+	return result, nil
 }
 
 type CareItem struct {
@@ -618,15 +636,17 @@ func (c *AIClient) SuggestCare(ctx context.Context, item CareItem) ([]string, er
 	}
 
 	tips, err := retryOnce(func() ([]string, error) {
-		resp, err := c.client.Chat.Completions.New(ctx, params)
+		resp, err := c.completeChat(ctx, params)
 		if err != nil {
 			return nil, fmt.Errorf("failed to ai chat: %w", err)
 		}
 		if len(resp.Choices) == 0 {
 			return nil, fmt.Errorf("failed to suggest care: %w", ErrUnparsableResponse)
 		}
-		tips, err := parseCareTips(resp.Choices[0].Message.Content)
+		text := resp.Choices[0].Message.Content
+		tips, err := parseCareTips(text)
 		if err != nil {
+			c.logRejectedReply(ctx, modelReply{model: params.Model, text: text})
 			return nil, fmt.Errorf("failed to suggest care: %w", err)
 		}
 		return tips, nil
@@ -677,15 +697,17 @@ func (c *AIClient) SuggestWantFit(ctx context.Context, want WantFitItem, items [
 	}
 
 	line, err := retryOnce(func() (string, error) {
-		resp, err := c.client.Chat.Completions.New(ctx, params)
+		resp, err := c.completeChat(ctx, params)
 		if err != nil {
 			return "", fmt.Errorf("failed to ai chat: %w", err)
 		}
 		if len(resp.Choices) == 0 {
 			return "", fmt.Errorf("failed to suggest want fit: %w", ErrUnparsableResponse)
 		}
-		line, err := parseWantFitLine(resp.Choices[0].Message.Content)
+		text := resp.Choices[0].Message.Content
+		line, err := parseWantFitLine(text)
 		if err != nil {
+			c.logRejectedReply(ctx, modelReply{model: params.Model, text: text})
 			return "", fmt.Errorf("failed to suggest want fit: %w", err)
 		}
 		return line, nil

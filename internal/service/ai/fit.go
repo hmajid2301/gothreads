@@ -122,10 +122,12 @@ func (c *AIClient) CheckFit(ctx context.Context, in CheckFitInput) (CheckFitResu
 		var raw CheckFitResult
 		jsonStr, _ := extractJSONObject(text)
 		if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
+			c.logRejectedReply(ctx, modelReply{model: params.Model, text: text})
 			return CheckFitResult{}, fmt.Errorf("failed to check fit: %w", ErrUnparsableResponse)
 		}
 		res, err := sanitizeCheckFit(raw, in.Rules, poses)
 		if err != nil {
+			c.logRejectedReply(ctx, modelReply{model: params.Model, text: text})
 			return CheckFitResult{}, fmt.Errorf("failed to check fit: %w", err)
 		}
 		return res, nil
@@ -240,6 +242,7 @@ func (c *AIClient) SuggestFitRules(ctx context.Context, in SuggestFitRulesInput)
 	var raw fitRuleSuggestions
 	jsonStr, _ := extractJSONObject(text)
 	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
+		c.logRejectedReply(ctx, modelReply{model: params.Model, text: text})
 		return nil, fmt.Errorf("failed to suggest fit rules: %w", ErrUnparsableResponse)
 	}
 

@@ -97,7 +97,7 @@ func TestParseAnalyzeResult(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := parseAnalyzeResult(tt.input)
+			got, _ := parseAnalyzeResult(tt.input)
 			assert.Equal(t, tt.want, got)
 		})
 	}
@@ -172,7 +172,7 @@ func TestParseStyleMatchResult(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := parseStyleMatchResult(tt.input)
+			got, _ := parseStyleMatchResult(tt.input)
 			assert.Equal(t, tt.want, got)
 		})
 	}
@@ -263,7 +263,7 @@ func TestParseOutfitSuggestion(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := parseOutfitSuggestion(tt.input)
+			got, _ := parseOutfitSuggestion(tt.input)
 			assert.Equal(t, tt.want, got)
 		})
 	}
@@ -272,7 +272,7 @@ func TestParseOutfitSuggestion(t *testing.T) {
 func TestParseOutfitSuggestion_NilItemsExplicit(t *testing.T) {
 	t.Parallel()
 
-	got := parseOutfitSuggestion(`{"items": null, "reasoning": "nothing"}`)
+	got, _ := parseOutfitSuggestion(`{"items": null, "reasoning": "nothing"}`)
 	assert.NotNil(t, got.Items)
 	assert.Empty(t, got.Items)
 	assert.Equal(t, "nothing", got.Reasoning)
@@ -281,21 +281,21 @@ func TestParseOutfitSuggestion_NilItemsExplicit(t *testing.T) {
 func TestParseOutfitSuggestion_EndBeforeStart(t *testing.T) {
 	t.Parallel()
 
-	got := parseOutfitSuggestion(`}not json{`)
+	got, _ := parseOutfitSuggestion(`}not json{`)
 	assert.Empty(t, got.Items)
 }
 
 func TestParseOutfitSuggestion_NoClosingBrace(t *testing.T) {
 	t.Parallel()
 
-	got := parseOutfitSuggestion(`{"items": []`)
+	got, _ := parseOutfitSuggestion(`{"items": []`)
 	assert.Empty(t, got.Items)
 }
 
 func TestParseOutfitSuggestion_InvalidJsonBetweenBraces(t *testing.T) {
 	t.Parallel()
 
-	got := parseOutfitSuggestion(`{not valid json}`)
+	got, _ := parseOutfitSuggestion(`{not valid json}`)
 	assert.Empty(t, got.Items)
 }
 
@@ -308,7 +308,7 @@ The combination works because the colors complement each other.
 
 JSON:{"items": [{"id": "abc-123", "name": "Blue Shirt", "category": "Tops", "reason": "Classic look"}, {"id": "def-456", "name": "Dark Jeans", "category": "Bottoms", "reason": "Versatile base"}], "reasoning": "Casual and clean", "name": "Weekend Vibes", "description": "Laid-back yet put together"}`
 
-	got := parseOutfitSuggestion(input)
+	got, _ := parseOutfitSuggestion(input)
 	assert.Len(t, got.Items, 2)
 	assert.Equal(t, "abc-123", got.Items[0].ID)
 	assert.Equal(t, "Blue Shirt", got.Items[0].Name)
@@ -322,7 +322,7 @@ func TestParseOutfitSuggestion_JSONSentinelWithTrailingText(t *testing.T) {
 
 	input := `JSON:{"items": [{"id": "x", "name": "Hat", "category": "Accessories", "reason": "Nice"}], "reasoning": "ok"}`
 
-	got := parseOutfitSuggestion(input)
+	got, _ := parseOutfitSuggestion(input)
 	assert.Len(t, got.Items, 1)
 	assert.Equal(t, "x", got.Items[0].ID)
 }
@@ -334,7 +334,7 @@ func TestParseOutfitSuggestion_JSONSentinelWithTrailingGarbage(t *testing.T) {
 
 JSON:{"items":[{"id":"abc","name":"Shirt","category":"Tops","reason":"Nice"}],"reasoning":"combo","name":"Weekend","description":"Casual"}},{"item":"Casual Outfit","items":["<JSON Output Above>"}]}`
 
-	got := parseOutfitSuggestion(input)
+	got, _ := parseOutfitSuggestion(input)
 	assert.Len(t, got.Items, 1)
 	assert.Equal(t, "abc", got.Items[0].ID)
 	assert.Equal(t, "Shirt", got.Items[0].Name)
@@ -355,7 +355,7 @@ JSON:{"items":[
 "items": [{"id": "14ecc0b3-6cdc-4020-b6d9-cdf84df4b57a", "name": "Dark Jacket", "category": "Outerwear", (reason": "polish"})]
 }`
 
-	got := parseOutfitSuggestion(input)
+	got, _ := parseOutfitSuggestion(input)
 	assert.GreaterOrEqual(t, len(got.Items), 3)
 	found := map[string]bool{}
 	for _, item := range got.Items {
@@ -444,7 +444,7 @@ func TestParseOutfitRating(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := parseOutfitRating(tt.input)
+			got, _ := parseOutfitRating(tt.input)
 			assert.Equal(t, tt.want, got)
 		})
 	}
@@ -488,7 +488,8 @@ func TestParseProductExtract(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, parseProductExtract(tt.input))
+			got, _ := parseProductExtract(tt.input)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

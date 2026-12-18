@@ -44,7 +44,7 @@ func (c *AIClient) NameOutfit(ctx context.Context, items []ItemSummary) (OutfitN
 	}
 
 	name, err := retryOnce(func() (OutfitName, error) {
-		resp, err := c.client.Chat.Completions.New(ctx, params)
+		resp, err := c.completeChat(ctx, params)
 		if err != nil {
 			return OutfitName{}, fmt.Errorf("failed to ai chat: %w", err)
 		}
@@ -52,8 +52,10 @@ func (c *AIClient) NameOutfit(ctx context.Context, items []ItemSummary) (OutfitN
 			return OutfitName{}, fmt.Errorf("failed to name outfit: %w", ErrUnparsableResponse)
 		}
 
-		name, err := parseOutfitName(resp.Choices[0].Message.Content)
+		text := resp.Choices[0].Message.Content
+		name, err := parseOutfitName(text)
 		if err != nil {
+			c.logRejectedReply(ctx, modelReply{model: params.Model, text: text})
 			return OutfitName{}, fmt.Errorf("failed to name outfit: %w", err)
 		}
 		return name, nil

@@ -103,3 +103,11 @@ WHERE id = sqlc.arg(id)::uuid AND status = 'pending';
 -- name: MarkFitCheck :execrows
 UPDATE item_fit_checks SET status = sqlc.arg(to_status)::text
 WHERE id = sqlc.arg(id)::uuid AND status = ANY(sqlc.arg(from_status)::text[]);
+
+-- name: SaveFitCheck :execrows
+UPDATE item_fit_checks SET status = 'saved', saved_level = sqlc.arg(level)::smallint
+WHERE id = sqlc.arg(id)::uuid AND item_id = sqlc.arg(item_id)::uuid AND status = 'done';
+
+-- name: GetFitCheckSave :one
+SELECT status, saved_level FROM item_fit_checks
+WHERE id = sqlc.arg(id)::uuid AND item_id = sqlc.arg(item_id)::uuid;

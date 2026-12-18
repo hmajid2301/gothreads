@@ -25,7 +25,7 @@ func TestE2EOutfitWearTodayShowsOnCalendar(t *testing.T) {
 	require.NoError(t, err)
 	gotoAndWait(t, page, webappURL+href)
 
-	wear := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Plan again", Exact: playwright.Bool(true)})
+	wear := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Wear today", Exact: playwright.Bool(true)})
 	for range 2 {
 		resp, err := page.ExpectResponse("**/calendar/days/*", func() error { return wear.Click() })
 		require.NoError(t, err)
@@ -67,7 +67,7 @@ func TestE2EOutfitWearTodayThenBackToCalendar(t *testing.T) {
 	require.NoError(t, page.Locator(fmt.Sprintf("a[href^='/outfits/']:has-text('%s')", outfitName)).First().Click())
 	require.NoError(t, page.WaitForURL("**/outfits/*"))
 
-	wear := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Plan again", Exact: playwright.Bool(true)})
+	wear := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Wear today", Exact: playwright.Bool(true)})
 	require.NoError(t, wear.Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Logged %s as worn", outfitName)))
 

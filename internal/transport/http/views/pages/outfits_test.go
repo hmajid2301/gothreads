@@ -56,9 +56,9 @@ func TestUnitOutfitCard(t *testing.T) {
 			want:   []string{`text-muted">Last worn 3d ago · 2×`},
 		},
 		{
-			name:  "never worn is bold",
+			name:   "never worn is bold",
 			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee}},
-			want:  []string{`text-text font-semibold">Never worn`},
+			want:   []string{`text-text font-semibold">Never worn`},
 		},
 		{
 			name:    "cards drop item count and category pills",
@@ -107,7 +107,7 @@ func TestUnitOutfitDetailHeader(t *testing.T) {
 	assert.Contains(t, body, "#casual")
 	assert.Contains(t, body, "wash me")
 	assert.Contains(t, body, "Uniqlo")
-	assert.Contains(t, body, "Plan again")
+	assert.Contains(t, body, "Wear today")
 	assert.Contains(t, body, "Edit outfit")
 	assert.Contains(t, body, "Rate ✨")
 	assert.Contains(t, body, "Delete")
@@ -164,7 +164,7 @@ func TestUnitOutfitDetailWear(t *testing.T) {
 				`hx-put="/calendar/days/2026-12-11"`,
 				fmt.Sprintf(`hx-vals="{&#34;outfit_id&#34;:&#34;%s&#34;}"`, outfitID),
 				`hx-swap="none"`,
-				"Plan again",
+				"Wear today",
 			) {
 				assert.Contains(t, html, s)
 			}
@@ -202,9 +202,9 @@ func TestUnitOutfitsTagFilter(t *testing.T) {
 			notWant: []string{`aria-label="Filter by tag"`},
 		},
 		{
-			name: "empty result for an active tag",
-			view: pages.OutfitsView{Tags: counts, Tab: "season", Tag: "travel", Today: today},
-			want: []string{"No #travel outfits", "Show all outfits"},
+			name:    "empty result for an active tag",
+			view:    pages.OutfitsView{Tags: counts, Tab: "season", Tag: "travel", Today: today},
+			want:    []string{"No #travel outfits", "Show all outfits"},
 			notWant: []string{"No outfits yet"},
 		},
 		{

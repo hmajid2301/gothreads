@@ -96,6 +96,7 @@ Everything is configured through `GOTHREADS_*` environment variables. `.env.exam
 | `GOTHREADS_AI_*` | AI base URL, vision model and text model |
 | `GOTHREADS_REMBG_URL` | Background-removal service |
 | `GOTHREADS_OTEL_ENDPOINT` | OTLP/HTTP metrics endpoint, e.g. `http://localhost:4318/v1/metrics`. Metrics are off when unset |
+| `GOTHREADS_OTEL_LOGS_ENDPOINT` | OTLP/HTTP logs endpoint, e.g. `http://localhost:4318/v1/logs`. When unset, logs go only to stdout |
 | `GOTHREADS_OTEL_INTERVAL` | How often metrics are pushed (default `30s`) |
 | `GOTHREADS_MCP_*` | MCP server for LLM clients (off by default, see below) |
 
@@ -116,6 +117,14 @@ With `GOTHREADS_OTEL_ENDPOINT` set, the app pushes OpenTelemetry metrics:
 `GET /health` pings the database (503 when it is down) and lists the job backlog per queue.
 
 Locally, `docker compose --profile monitoring up -d otelcol` starts a collector that accepts OTLP on `14318` and serves the metrics for Prometheus at `localhost:19464/metrics`.
+
+### Logs
+
+Set `GOTHREADS_OTEL_LOGS_ENDPOINT` to export structured logs with `service.name=gothreads`. Both stdout and OTLP respect `GOTHREADS_LOG_LEVEL`. If your collector also reads stdout or journald, you may see both copies. In Loki, use the OTLP severity field to find structured AI warnings:
+
+```logql
+{service_name="gothreads"} |= "ai outfit naming failed" | severity_text="WARN"
+```
 
 ## MCP server
 

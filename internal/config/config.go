@@ -95,8 +95,9 @@ type ProductPage struct {
 }
 
 type Otel struct {
-	Endpoint string        `env:"ENDPOINT"`
-	Interval time.Duration `env:"INTERVAL, default=30s"`
+	Endpoint     string        `env:"ENDPOINT"`
+	LogsEndpoint string        `env:"LOGS_ENDPOINT"`
+	Interval     time.Duration `env:"INTERVAL, default=30s"`
 }
 
 type MCP struct {

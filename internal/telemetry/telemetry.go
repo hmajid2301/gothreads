@@ -34,10 +34,7 @@ func Setup(ctx context.Context, in SetupInput) (metric.MeterProvider, Stop, erro
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create otlp metric exporter: %w", err)
 	}
-	res, err := resource.Merge(resource.Default(), resource.NewWithAttributes(semconv.SchemaURL,
-		semconv.ServiceName(meterName),
-		semconv.ServiceVersion(in.Version),
-	))
+	res, err := appResource(in.Version)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to build otel resource: %w", err)
 	}
@@ -50,4 +47,11 @@ func Setup(ctx context.Context, in SetupInput) (metric.MeterProvider, Stop, erro
 		return nil, nil, errors.Join(fmt.Errorf("failed to start runtime metrics: %w", err), provider.Shutdown(ctx))
 	}
 	return provider, provider.Shutdown, nil
+}
+
+func appResource(version string) (*resource.Resource, error) {
+	return resource.Merge(resource.Default(), resource.NewWithAttributes(semconv.SchemaURL,
+		semconv.ServiceName(meterName),
+		semconv.ServiceVersion(version),
+	))
 }

@@ -635,6 +635,74 @@ func (_c *MockOutfitQueries_LatestOutfitPhoto_Call) RunAndReturn(run func(contex
 	return _c
 }
 
+// LatestOutfitPhotos provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) LatestOutfitPhotos(context1 context.Context, uUIDs []uuid.UUID) ([]db.LatestOutfitPhotosRow, error) {
+	ret := _mock.Called(context1, uUIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LatestOutfitPhotos")
+	}
+
+	var r0 []db.LatestOutfitPhotosRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ([]db.LatestOutfitPhotosRow, error)); ok {
+		return returnFunc(context1, uUIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) []db.LatestOutfitPhotosRow); ok {
+		r0 = returnFunc(context1, uUIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.LatestOutfitPhotosRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(context1, uUIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_LatestOutfitPhotos_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LatestOutfitPhotos'
+type MockOutfitQueries_LatestOutfitPhotos_Call struct {
+	*mock.Call
+}
+
+// LatestOutfitPhotos is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUIDs []uuid.UUID
+func (_e *MockOutfitQueries_Expecter) LatestOutfitPhotos(context1 any, uUIDs any) *MockOutfitQueries_LatestOutfitPhotos_Call {
+	return &MockOutfitQueries_LatestOutfitPhotos_Call{Call: _e.mock.On("LatestOutfitPhotos", context1, uUIDs)}
+}
+
+func (_c *MockOutfitQueries_LatestOutfitPhotos_Call) Run(run func(context1 context.Context, uUIDs []uuid.UUID)) *MockOutfitQueries_LatestOutfitPhotos_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_LatestOutfitPhotos_Call) Return(latestOutfitPhotosRows []db.LatestOutfitPhotosRow, err error) *MockOutfitQueries_LatestOutfitPhotos_Call {
+	_c.Call.Return(latestOutfitPhotosRows, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_LatestOutfitPhotos_Call) RunAndReturn(run func(context1 context.Context, uUIDs []uuid.UUID) ([]db.LatestOutfitPhotosRow, error)) *MockOutfitQueries_LatestOutfitPhotos_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListDraftOutfits provides a mock function for the type MockOutfitQueries
 func (_mock *MockOutfitQueries) ListDraftOutfits(context1 context.Context, n int32) ([]db.Outfit, error) {
 	ret := _mock.Called(context1, n)
@@ -699,6 +767,74 @@ func (_c *MockOutfitQueries_ListDraftOutfits_Call) Return(outfits []db.Outfit, e
 }
 
 func (_c *MockOutfitQueries_ListDraftOutfits_Call) RunAndReturn(run func(context1 context.Context, n int32) ([]db.Outfit, error)) *MockOutfitQueries_ListDraftOutfits_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListOutfitItemsByOutfit provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) ListOutfitItemsByOutfit(context1 context.Context, uUIDs []uuid.UUID) ([]db.ListOutfitItemsByOutfitRow, error) {
+	ret := _mock.Called(context1, uUIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListOutfitItemsByOutfit")
+	}
+
+	var r0 []db.ListOutfitItemsByOutfitRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ([]db.ListOutfitItemsByOutfitRow, error)); ok {
+		return returnFunc(context1, uUIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) []db.ListOutfitItemsByOutfitRow); ok {
+		r0 = returnFunc(context1, uUIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.ListOutfitItemsByOutfitRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(context1, uUIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_ListOutfitItemsByOutfit_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOutfitItemsByOutfit'
+type MockOutfitQueries_ListOutfitItemsByOutfit_Call struct {
+	*mock.Call
+}
+
+// ListOutfitItemsByOutfit is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUIDs []uuid.UUID
+func (_e *MockOutfitQueries_Expecter) ListOutfitItemsByOutfit(context1 any, uUIDs any) *MockOutfitQueries_ListOutfitItemsByOutfit_Call {
+	return &MockOutfitQueries_ListOutfitItemsByOutfit_Call{Call: _e.mock.On("ListOutfitItemsByOutfit", context1, uUIDs)}
+}
+
+func (_c *MockOutfitQueries_ListOutfitItemsByOutfit_Call) Run(run func(context1 context.Context, uUIDs []uuid.UUID)) *MockOutfitQueries_ListOutfitItemsByOutfit_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListOutfitItemsByOutfit_Call) Return(listOutfitItemsByOutfitRows []db.ListOutfitItemsByOutfitRow, err error) *MockOutfitQueries_ListOutfitItemsByOutfit_Call {
+	_c.Call.Return(listOutfitItemsByOutfitRows, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListOutfitItemsByOutfit_Call) RunAndReturn(run func(context1 context.Context, uUIDs []uuid.UUID) ([]db.ListOutfitItemsByOutfitRow, error)) *MockOutfitQueries_ListOutfitItemsByOutfit_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -121,10 +120,8 @@ func TestUnitOutfitService_SuggestForDay(t *testing.T) {
 
 		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{never, old}, nil)
 		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{never.ID, old.ID}).Return(nil, nil)
-		store.EXPECT().GetOutfitItems(mock.Anything, never.ID).Return([]db.Item{}, nil)
-		store.EXPECT().GetOutfitItems(mock.Anything, old.ID).Return([]db.Item{}, nil)
-		store.EXPECT().LatestOutfitPhoto(mock.Anything, never.ID).Return("", pgx.ErrNoRows)
-		store.EXPECT().LatestOutfitPhoto(mock.Anything, old.ID).Return("", pgx.ErrNoRows)
+		store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{never.ID, old.ID}).Return(nil, nil)
+		store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{never.ID, old.ID}).Return(nil, nil)
 		store.EXPECT().ListOutfitWearStats(mock.Anything).Return([]db.ListOutfitWearStatsRow{
 			{OutfitID: old.ID, WornCount: 1, LastWorn: pgtype.Date{Time: day.AddDate(0, 0, -44), Valid: true}},
 		}, nil)

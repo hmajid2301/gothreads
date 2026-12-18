@@ -288,15 +288,12 @@ func (s *FitService) SaveCheck(ctx context.Context, in SaveCheckInput) (Item, er
 	if err != nil {
 		return Item{}, err
 	}
-	if err := s.store.MarkFitCheck(ctx, MarkFitCheckParams{ID: check.ID, From: []string{"done"}, To: "saved"}); err != nil {
-		return Item{}, err
-	}
 	setBy := FitSetByYou
 	if in.Level == check.Level {
 		setBy = FitSetByAI
 	}
-	if err := s.store.SetItemFit(ctx, SetItemFitParams{ItemID: in.ItemID, Level: in.Level, SetBy: setBy, CheckID: check.ID}); err != nil {
-		return Item{}, fmt.Errorf("failed to save fit: %w", err)
+	if err := s.store.SaveFitCheck(ctx, SetItemFitParams{ItemID: in.ItemID, Level: in.Level, SetBy: setBy, CheckID: check.ID}); err != nil {
+		return Item{}, err
 	}
 	return s.items.GetItem(ctx, in.ItemID)
 }

@@ -916,6 +916,63 @@ func (_c *MockFitStore_ReplaceFitRules_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// SaveFitCheck provides a mock function for the type MockFitStore
+func (_mock *MockFitStore) SaveFitCheck(ctx context.Context, in service.SetItemFitParams) error {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveFitCheck")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetItemFitParams) error); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFitStore_SaveFitCheck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveFitCheck'
+type MockFitStore_SaveFitCheck_Call struct {
+	*mock.Call
+}
+
+// SaveFitCheck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.SetItemFitParams
+func (_e *MockFitStore_Expecter) SaveFitCheck(ctx any, in any) *MockFitStore_SaveFitCheck_Call {
+	return &MockFitStore_SaveFitCheck_Call{Call: _e.mock.On("SaveFitCheck", ctx, in)}
+}
+
+func (_c *MockFitStore_SaveFitCheck_Call) Run(run func(ctx context.Context, in service.SetItemFitParams)) *MockFitStore_SaveFitCheck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.SetItemFitParams
+		if args[1] != nil {
+			arg1 = args[1].(service.SetItemFitParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFitStore_SaveFitCheck_Call) Return(err error) *MockFitStore_SaveFitCheck_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFitStore_SaveFitCheck_Call) RunAndReturn(run func(ctx context.Context, in service.SetItemFitParams) error) *MockFitStore_SaveFitCheck_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetItemFit provides a mock function for the type MockFitStore
 func (_mock *MockFitStore) SetItemFit(ctx context.Context, in service.SetItemFitParams) error {
 	ret := _mock.Called(ctx, in)

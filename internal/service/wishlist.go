@@ -35,11 +35,14 @@ type Want struct {
 	Size        *Size
 	FitLine     string
 	Links       []WantLink
+	PhotoIDs    []uuid.UUID
 }
 
 type WantLink struct {
 	ID              uuid.UUID
 	URL, Title      string
+	Brand           string
+	PhotoIDs        []uuid.UUID
 	Price           *Money
 	CheckedAt       *time.Time
 	HasPreviewImage bool
@@ -51,6 +54,7 @@ type CreateWantInput struct {
 	Brand, Category  string
 	Size             *Size
 	CandidateURLs    []string
+	Photo            *WantLinkImage
 }
 
 type UpdateWantInput struct {
@@ -76,6 +80,22 @@ type AddWantLinksInput struct {
 
 type WantLinkKey struct{ WantID, LinkID uuid.UUID }
 
+type WantPhotoKey struct {
+	WantID, PhotoID uuid.UUID
+	LinkID          *uuid.UUID
+}
+
+type AddWantPhotoInput struct {
+	WantID uuid.UUID
+	LinkID *uuid.UUID
+	Image  WantLinkImage
+}
+
+type SetWantLinkBrandInput struct {
+	Key   WantLinkKey
+	Brand string
+}
+
 type WantLinkImage struct {
 	Data        []byte
 	ContentType string
@@ -84,6 +104,7 @@ type WantLinkImage struct {
 type SetWantLinkPreviewInput struct {
 	Key        WantLinkKey
 	URL, Title string
+	Brand      string
 	Price      *Money
 	Image      *WantLinkImage
 }
@@ -115,6 +136,10 @@ type WishlistStore interface {
 	GetWantLinkImage(context.Context, WantLinkKey) (WantLinkImage, error)
 	SetWantLinkPreview(context.Context, SetWantLinkPreviewInput) error
 	SetWantLinkPrice(context.Context, SetWantLinkPriceInput) error
+	SetWantLinkBrand(context.Context, SetWantLinkBrandInput) error
+	AddWantPhoto(context.Context, AddWantPhotoInput) (uuid.UUID, error)
+	GetWantPhoto(context.Context, WantPhotoKey) (WantLinkImage, error)
+	RemoveWantPhoto(context.Context, WantPhotoKey) error
 }
 
 type WishlistProductReader interface {

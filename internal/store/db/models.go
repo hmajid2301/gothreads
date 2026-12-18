@@ -515,12 +515,22 @@ type WantLink struct {
 	Position        *int64             `json:"position"`
 	PreviewTitle    *string            `json:"preview_title"`
 	HasPreviewImage bool               `json:"has_preview_image"`
+	Brand           *string            `json:"brand"`
 }
 
 type WantLinkImage struct {
 	LinkID      uuid.UUID `json:"link_id"`
 	Data        []byte    `json:"data"`
 	ContentType string    `json:"content_type"`
+}
+
+type WantPhoto struct {
+	ID          uuid.UUID     `json:"id"`
+	WantID      uuid.UUID     `json:"want_id"`
+	LinkID      uuid.NullUUID `json:"link_id"`
+	Position    *int64        `json:"position"`
+	Data        []byte        `json:"data"`
+	ContentType string        `json:"content_type"`
 }
 
 type WearHistory struct {

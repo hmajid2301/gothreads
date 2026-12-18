@@ -11,6 +11,33 @@ import (
 	uuid "github.com/gofrs/uuid/v5"
 )
 
+const addWantPhoto = `-- name: AddWantPhoto :one
+INSERT INTO want_photos (want_id, link_id, data, content_type)
+SELECT w.id, $1::uuid, $2::bytea, $3::text FROM wants w
+WHERE w.id = $4 AND w.user_id = app_current_user_id()
+AND ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM want_links l WHERE l.want_id = w.id AND l.id = $1::uuid))
+RETURNING id
+`
+
+type AddWantPhotoParams struct {
+	LinkID      uuid.NullUUID `json:"link_id"`
+	Data        []byte        `json:"data"`
+	ContentType string        `json:"content_type"`
+	WantID      uuid.UUID     `json:"want_id"`
+}
+
+func (q *Queries) AddWantPhoto(ctx context.Context, arg AddWantPhotoParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, addWantPhoto,
+		arg.LinkID,
+		arg.Data,
+		arg.ContentType,
+		arg.WantID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createWant = `-- name: CreateWant :one
 INSERT INTO wants (user_id, kind, name, notes, brand, category, size_system, size_value)
 VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7) RETURNING id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line
@@ -55,7 +82,7 @@ func (q *Queries) CreateWant(ctx context.Context, arg CreateWantParams) (Want, e
 
 const createWantLink = `-- name: CreateWantLink :one
 INSERT INTO want_links (want_id, url) SELECT w.id, $1::text FROM wants w
-WHERE w.id = $2 AND w.kind = $3 AND w.user_id = app_current_user_id() RETURNING id, want_id, url, price_minor, currency, checked_at, created_at, position, preview_title, has_preview_image
+WHERE w.id = $2 AND w.kind = $3 AND w.user_id = app_current_user_id() RETURNING id, want_id, url, price_minor, currency, checked_at, created_at, position, preview_title, has_preview_image, brand
 `
 
 type CreateWantLinkParams struct {
@@ -78,6 +105,7 @@ func (q *Queries) CreateWantLink(ctx context.Context, arg CreateWantLinkParams) 
 		&i.Position,
 		&i.PreviewTitle,
 		&i.HasPreviewImage,
+		&i.Brand,
 	)
 	return i, err
 }
@@ -119,6 +147,20 @@ DELETE FROM want_link_images WHERE link_id = $1
 
 func (q *Queries) DeleteWantLinkImage(ctx context.Context, linkID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteWantLinkImage, linkID)
+	return err
+}
+
+const deleteWantLinkPhotos = `-- name: DeleteWantLinkPhotos :exec
+DELETE FROM want_photos WHERE want_id = $1 AND link_id = $2
+`
+
+type DeleteWantLinkPhotosParams struct {
+	WantID uuid.UUID     `json:"want_id"`
+	LinkID uuid.NullUUID `json:"link_id"`
+}
+
+func (q *Queries) DeleteWantLinkPhotos(ctx context.Context, arg DeleteWantLinkPhotosParams) error {
+	_, err := q.db.Exec(ctx, deleteWantLinkPhotos, arg.WantID, arg.LinkID)
 	return err
 }
 
@@ -182,7 +224,7 @@ func (q *Queries) GetWant(ctx context.Context, id uuid.UUID) (Want, error) {
 }
 
 const getWantLink = `-- name: GetWantLink :one
-SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image FROM want_links l JOIN wants w ON w.id = l.want_id
+SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image, l.brand FROM want_links l JOIN wants w ON w.id = l.want_id
 WHERE l.id = $1 AND l.want_id = $2 AND w.user_id = app_current_user_id()
 `
 
@@ -205,6 +247,7 @@ func (q *Queries) GetWantLink(ctx context.Context, arg GetWantLinkParams) (WantL
 		&i.Position,
 		&i.PreviewTitle,
 		&i.HasPreviewImage,
+		&i.Brand,
 	)
 	return i, err
 }
@@ -232,8 +275,31 @@ func (q *Queries) GetWantLinkImage(ctx context.Context, arg GetWantLinkImagePara
 	return i, err
 }
 
+const getWantPhoto = `-- name: GetWantPhoto :one
+SELECT data, content_type FROM want_photos
+WHERE id = $1 AND want_id = $2 AND link_id IS NOT DISTINCT FROM $3::uuid
+`
+
+type GetWantPhotoParams struct {
+	PhotoID uuid.UUID     `json:"photo_id"`
+	WantID  uuid.UUID     `json:"want_id"`
+	LinkID  uuid.NullUUID `json:"link_id"`
+}
+
+type GetWantPhotoRow struct {
+	Data        []byte `json:"data"`
+	ContentType string `json:"content_type"`
+}
+
+func (q *Queries) GetWantPhoto(ctx context.Context, arg GetWantPhotoParams) (GetWantPhotoRow, error) {
+	row := q.db.QueryRow(ctx, getWantPhoto, arg.PhotoID, arg.WantID, arg.LinkID)
+	var i GetWantPhotoRow
+	err := row.Scan(&i.Data, &i.ContentType)
+	return i, err
+}
+
 const listLinksForWant = `-- name: ListLinksForWant :many
-SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image FROM want_links l JOIN wants w ON w.id = l.want_id
+SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image, l.brand FROM want_links l JOIN wants w ON w.id = l.want_id
 WHERE l.want_id = $1 AND w.user_id = app_current_user_id() ORDER BY l.position NULLS FIRST, l.created_at, l.id
 `
 
@@ -257,6 +323,7 @@ func (q *Queries) ListLinksForWant(ctx context.Context, wantID uuid.UUID) ([]Wan
 			&i.Position,
 			&i.PreviewTitle,
 			&i.HasPreviewImage,
+			&i.Brand,
 		); err != nil {
 			return nil, err
 		}
@@ -269,7 +336,7 @@ func (q *Queries) ListLinksForWant(ctx context.Context, wantID uuid.UUID) ([]Wan
 }
 
 const listWantLinks = `-- name: ListWantLinks :many
-SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image FROM want_links l JOIN wants w ON w.id = l.want_id
+SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.position, l.preview_title, l.has_preview_image, l.brand FROM want_links l JOIN wants w ON w.id = l.want_id
 WHERE w.user_id = app_current_user_id() ORDER BY l.position NULLS FIRST, l.created_at, l.id
 `
 
@@ -293,7 +360,39 @@ func (q *Queries) ListWantLinks(ctx context.Context) ([]WantLink, error) {
 			&i.Position,
 			&i.PreviewTitle,
 			&i.HasPreviewImage,
+			&i.Brand,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWantPhotos = `-- name: ListWantPhotos :many
+SELECT id, want_id, link_id FROM want_photos
+WHERE $1::uuid IS NULL OR want_id = $1::uuid ORDER BY position
+`
+
+type ListWantPhotosRow struct {
+	ID     uuid.UUID     `json:"id"`
+	WantID uuid.UUID     `json:"want_id"`
+	LinkID uuid.NullUUID `json:"link_id"`
+}
+
+func (q *Queries) ListWantPhotos(ctx context.Context, wantID uuid.NullUUID) ([]ListWantPhotosRow, error) {
+	rows, err := q.db.Query(ctx, listWantPhotos, wantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWantPhotosRow
+	for rows.Next() {
+		var i ListWantPhotosRow
+		if err := rows.Scan(&i.ID, &i.WantID, &i.LinkID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -369,9 +468,28 @@ func (q *Queries) LockStyleWant(ctx context.Context, id uuid.UUID) (uuid.UUID, e
 	return id_2, err
 }
 
+const removeWantPhoto = `-- name: RemoveWantPhoto :execrows
+DELETE FROM want_photos
+WHERE id = $1 AND want_id = $2 AND link_id IS NOT DISTINCT FROM $3::uuid
+`
+
+type RemoveWantPhotoParams struct {
+	PhotoID uuid.UUID     `json:"photo_id"`
+	WantID  uuid.UUID     `json:"want_id"`
+	LinkID  uuid.NullUUID `json:"link_id"`
+}
+
+func (q *Queries) RemoveWantPhoto(ctx context.Context, arg RemoveWantPhotoParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeWantPhoto, arg.PhotoID, arg.WantID, arg.LinkID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const replaceProductWantLink = `-- name: ReplaceProductWantLink :execrows
 UPDATE want_links l SET id = gen_random_uuid(), url = $1, price_minor = NULL, currency = NULL,
-    checked_at = NULL, preview_title = NULL, has_preview_image = false
+    checked_at = NULL, preview_title = NULL, has_preview_image = false, brand = NULL
 FROM wants w WHERE l.want_id = $2 AND l.url <> $1
 AND w.id = l.want_id AND w.user_id = app_current_user_id() AND w.kind = 'product'
 `
@@ -406,19 +524,41 @@ func (q *Queries) SetWantFitLine(ctx context.Context, arg SetWantFitLineParams) 
 	return result.RowsAffected(), nil
 }
 
+const setWantLinkBrand = `-- name: SetWantLinkBrand :execrows
+UPDATE want_links l SET brand = $1::text FROM wants w
+WHERE l.id = $2 AND l.want_id = $3
+AND w.id = l.want_id AND w.user_id = app_current_user_id()
+`
+
+type SetWantLinkBrandParams struct {
+	Brand  string    `json:"brand"`
+	LinkID uuid.UUID `json:"link_id"`
+	WantID uuid.UUID `json:"want_id"`
+}
+
+func (q *Queries) SetWantLinkBrand(ctx context.Context, arg SetWantLinkBrandParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWantLinkBrand, arg.Brand, arg.LinkID, arg.WantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setWantLinkPreview = `-- name: SetWantLinkPreview :execrows
 UPDATE want_links l SET
     preview_title = COALESCE($1::text, l.preview_title),
-    price_minor = COALESCE($2::bigint, l.price_minor),
-    currency = COALESCE($3::text, l.currency),
-    checked_at = CASE WHEN $2::bigint IS NOT NULL THEN now() ELSE l.checked_at END,
-    has_preview_image = l.has_preview_image OR $4::boolean
-FROM wants w WHERE l.id = $5 AND l.want_id = $6 AND l.url = $7
+    brand = COALESCE(l.brand, $2::text),
+    price_minor = COALESCE($3::bigint, l.price_minor),
+    currency = COALESCE($4::text, l.currency),
+    checked_at = CASE WHEN $3::bigint IS NOT NULL THEN now() ELSE l.checked_at END,
+    has_preview_image = l.has_preview_image OR $5::boolean
+FROM wants w WHERE l.id = $6 AND l.want_id = $7 AND l.url = $8
 AND w.id = l.want_id AND w.user_id = app_current_user_id()
 `
 
 type SetWantLinkPreviewParams struct {
 	Title      *string   `json:"title"`
+	Brand      *string   `json:"brand"`
 	PriceMinor *int64    `json:"price_minor"`
 	Currency   *string   `json:"currency"`
 	HasImage   bool      `json:"has_image"`
@@ -430,6 +570,7 @@ type SetWantLinkPreviewParams struct {
 func (q *Queries) SetWantLinkPreview(ctx context.Context, arg SetWantLinkPreviewParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setWantLinkPreview,
 		arg.Title,
+		arg.Brand,
 		arg.PriceMinor,
 		arg.Currency,
 		arg.HasImage,

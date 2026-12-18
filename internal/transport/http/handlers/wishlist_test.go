@@ -20,10 +20,39 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
-	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers"
 	handlermocks "gothreads/internal/transport/http/handlers/mocks"
 )
+
+func TestUnitWishlistNavigation(t *testing.T) {
+	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
+	for _, tt := range []struct {
+		name, body, header string
+		status             int
+	}{
+		{"plain form", "kind=product&name=Boots&urls=https%3A%2F%2Fshop.example%2Fboots", "Location", http.StatusSeeOther},
+		{"HTMX form", "kind=style&name=Boots", "HX-Redirect", http.StatusOK},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			in := service.CreateWantInput{Kind: service.WantStyle, Name: "Boots"}
+			if tt.header == "Location" {
+				in.Kind, in.URL = service.WantProduct, "https://shop.example/boots"
+			}
+			store := mocks.NewMockWishlistStore(t)
+			store.EXPECT().CreateWant(t.Context(), in).Return(service.Want{ID: id, Kind: in.Kind, Name: in.Name}, nil).Once()
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store})
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/wishlist", strings.NewReader(tt.body))
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			if tt.header == "HX-Redirect" {
+				r.Header.Set("HX-Request", "true")
+			}
+			w := httptest.NewRecorder()
+			h.Create(w, r)
+			require.Equal(t, tt.status, w.Code)
+			require.Equal(t, "/wishlist/"+id.String(), w.Header().Get(tt.header))
+		})
+	}
+}
 
 func TestUnitWishlistHandlerCandidateURLs(t *testing.T) {
 	const first = "https://www.vinted.co.uk/items/2-trousers"
@@ -153,8 +182,7 @@ func TestUnitWishlistHandlerCreateSurvivesMySizesFailure(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.Create(w, r)
 	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), "Boots")
-	require.NotContains(t, w.Body.String(), "usually")
+	require.Contains(t, w.Header().Get("HX-Redirect"), "/wishlist/")
 }
 
 func TestUnitWishlistHandlerRenderSurvivesMySizesFailure(t *testing.T) {
@@ -163,12 +191,12 @@ func TestUnitWishlistHandlerRenderSurvivesMySizesFailure(t *testing.T) {
 		name string
 		call func(h *handlers.WishlistHandler, w http.ResponseWriter, r *http.Request)
 	}{
-		{"show page", func(h *handlers.WishlistHandler, w http.ResponseWriter, r *http.Request) { h.Show(w, r) }},
+		{"detail page", func(h *handlers.WishlistHandler, w http.ResponseWriter, r *http.Request) { h.Detail(w, r) }},
 		{"edit card", func(h *handlers.WishlistHandler, w http.ResponseWriter, r *http.Request) { h.Edit(w, r) }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			store := mocks.NewMockWishlistStore(t)
-			store.EXPECT().ListWants(t.Context()).Return([]service.Want{want}, nil).Once()
+			store.EXPECT().GetWant(t.Context(), want.ID).Return(want, nil).Once()
 			if tt.name == "edit card" {
 				store.EXPECT().UpdateWant(t.Context(), service.UpdateWantInput{ID: want.ID, Name: "Boots", Category: "Shoes"}).Return(nil).Once()
 			}
@@ -231,10 +259,11 @@ func TestUnitWishlistHandler(t *testing.T) {
 		ctx := t.Context()
 		store.EXPECT().GetWantLink(ctx, key).Return(link, nil).Once()
 		reader.EXPECT().Scrape(ctx, link.URL).Return(service.ProductDetails{}, service.ErrProductPageUnavailable).Once()
+		productWant := service.Want{ID: key.WantID, Kind: service.WantProduct, Name: "Brown suede loafers", Links: []service.WantLink{link}}
+		store.EXPECT().GetWant(ctx, key.WantID).Return(productWant, nil).Once()
 		store.EXPECT().ListWants(ctx).Return([]service.Want{
-			{Kind: service.WantStyle, Name: "Olive chore jacket", Links: []service.WantLink{{URL: "https://shop.example/jacket"}}},
-			{ID: key.WantID, Kind: service.WantProduct, Name: "Brown suede loafers", Links: []service.WantLink{link}},
-		}, nil).Twice()
+			{Kind: service.WantStyle, Name: "Olive chore jacket", Links: []service.WantLink{{URL: "https://shop.example/jacket"}}}, productWant,
+		}, nil).Once()
 		r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/wishlist", nil)
 		r.Header.Set("HX-Request", "true")
 		r.SetPathValue("id", key.WantID.String())
@@ -261,92 +290,6 @@ func TestUnitWishlistHandler(t *testing.T) {
 		require.Greater(t, style, styleSection)
 		require.Greater(t, productSection, style)
 		require.Greater(t, product, productSection)
-	})
-}
-
-func TestUnitWishlistHandlerFit(t *testing.T) {
-	want := service.Want{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Boots", Category: "Shoes"}
-	jobID := uuid.Must(uuid.NewV7())
-	userID := uuid.Must(uuid.NewV7())
-
-	fit := newHandlerWantFitService(t, want, userID, jobID, service.JobStatusQueued)
-	store := mocks.NewMockWishlistStore(t)
-	store.EXPECT().ListWants(mock.Anything).Return([]service.Want{want}, nil).Once()
-
-	h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, Fit: fit})
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/wishlist/"+want.ID.String()+"/fit", nil)
-	r = r.WithContext(auth.SetInContext(r.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
-	r.Header.Set("HX-Request", "true")
-	r.SetPathValue("id", want.ID.String())
-	w := httptest.NewRecorder()
-
-	h.Fit(w, r)
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), "Working out how this fits")
-}
-
-func TestUnitWishlistHandlerFitStatus(t *testing.T) {
-	userID := uuid.Must(uuid.NewV7())
-	jobID := uuid.Must(uuid.NewV7())
-
-	tests := []struct {
-		name     string
-		status   string
-		fitLine  string
-		contains string
-		absent   string
-	}{
-		{name: "completed renders the stored fit line", status: service.JobStatusCompleted, fitLine: "Goes with your neutral tees", contains: "Goes with your neutral tees", absent: "Working out how this fits"},
-		{name: "queued keeps polling", status: service.JobStatusQueued, contains: "Working out how this fits"},
-		{name: "failed shows notice and retry button", status: service.JobStatusFailed, contains: "Try again.", absent: "Working out how this fits"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			want := service.Want{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Boots", Category: "Shoes", FitLine: tt.fitLine}
-			fit := newHandlerWantFitService(t, want, userID, jobID, tt.status)
-			store := mocks.NewMockWishlistStore(t)
-			store.EXPECT().ListWants(mock.Anything).Return([]service.Want{want}, nil).Once()
-
-			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, Fit: fit})
-			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/wishlist/"+want.ID.String()+"/fit/"+jobID.String(), nil)
-			r = r.WithContext(auth.SetInContext(r.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
-			r.Header.Set("HX-Request", "true")
-			r.SetPathValue("id", want.ID.String())
-			r.SetPathValue("jobID", jobID.String())
-			w := httptest.NewRecorder()
-
-			h.FitStatus(w, r)
-			require.Equal(t, http.StatusOK, w.Code)
-			require.Contains(t, w.Body.String(), tt.contains)
-			if tt.absent != "" {
-				require.NotContains(t, w.Body.String(), tt.absent)
-			}
-		})
-	}
-}
-
-func newHandlerWantFitService(t *testing.T, want service.Want, userID, jobID uuid.UUID, status string) *service.WantFitService {
-	t.Helper()
-
-	fitStore := mocks.NewMockWantFitStore(t)
-	fitStore.EXPECT().GetWant(mock.Anything, want.ID).Return(want, nil).Maybe()
-
-	items := mocks.NewMockItemLister(t)
-	items.EXPECT().ListItems(mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil).Maybe()
-
-	jobs := mocks.NewMockWantFitJobs(t)
-	jobs.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{Status: status}, nil).Maybe()
-
-	dispatcher := mocks.NewMockWantFitDispatcher(t)
-	dispatcher.EXPECT().EnqueueWantFit(mock.Anything, mock.Anything).Return(service.JobSnapshot{ID: jobID, Status: status}, nil).Maybe()
-
-	return service.NewWantFitService(service.WantFitServiceInput{
-		Items:      items,
-		Analyzer:   mocks.NewMockWantFitAnalyzer(t),
-		Wants:      fitStore,
-		Jobs:       jobs,
-		Dispatcher: dispatcher,
 	})
 }
 
@@ -398,7 +341,7 @@ func TestUnitWishlistBuyCheck(t *testing.T) {
 			if tt.method == http.MethodPost {
 				checks.EXPECT().Enqueue(mock.Anything, userID, want.ID).Return(tt.enqueueErr).Once()
 				if tt.enqueueErr == nil {
-					store.EXPECT().ListWants(mock.Anything).Return([]service.Want{want}, nil).Once()
+					store.EXPECT().GetWant(mock.Anything, want.ID).Return(want, nil).Once()
 				}
 			} else {
 				store.EXPECT().GetWant(mock.Anything, want.ID).Return(want, tt.getErr).Once()
@@ -445,8 +388,9 @@ func TestUnitWishlistCheckLink(t *testing.T) {
 			userID := uuid.Must(uuid.NewV7())
 			store := mocks.NewMockWishlistStore(t)
 			checks := handlermocks.NewMockBuyChecker(t)
+			var created service.Want
 			if tt.create {
-				created := service.Want{
+				created = service.Want{
 					ID: uuid.Must(uuid.NewV7()), Kind: service.WantProduct, Name: "shop.example",
 					Links: []service.WantLink{{ID: uuid.Must(uuid.NewV7()), URL: "https://www.shop.example/shirt"}},
 				}
@@ -454,8 +398,6 @@ func TestUnitWishlistCheckLink(t *testing.T) {
 					Kind: service.WantProduct, Name: "shop.example", URL: "https://www.shop.example/shirt",
 				}).Return(created, nil).Once()
 				checks.EXPECT().Enqueue(mock.Anything, userID, created.ID).Return(nil).Once()
-				checks.EXPECT().States(mock.Anything, []service.Want{created}).
-					Return(map[uuid.UUID]service.BuyCheckState{created.ID: {Running: true}}, nil).Once()
 			}
 			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, Checks: checks})
 			r := authedRequest(t, http.MethodPost, "/wishlist/check-link", strings.NewReader(tt.body), userID)
@@ -465,9 +407,7 @@ func TestUnitWishlistCheckLink(t *testing.T) {
 			h.CheckLink(w, r)
 			require.Equal(t, tt.wantStatus, w.Code)
 			if tt.create {
-				require.Equal(t, "afterbegin", w.Header().Get("HX-Reswap"))
-				require.Equal(t, "#wishlist-cards", w.Header().Get("HX-Retarget"))
-				require.Contains(t, w.Body.String(), "Checking")
+				require.Equal(t, "/wishlist/"+created.ID.String(), w.Header().Get("HX-Redirect"))
 			}
 		})
 	}
@@ -479,7 +419,6 @@ type wishlistHandlerTestInput struct {
 	Reader     service.WishlistProductReader
 	MySizes    []service.MySize
 	MySizesErr error
-	Fit        *service.WantFitService
 }
 
 func wishlistHandlerForTest(t *testing.T, in wishlistHandlerTestInput) *handlers.WishlistHandler {
@@ -496,7 +435,6 @@ func wishlistHandlerForTest(t *testing.T, in wishlistHandlerTestInput) *handlers
 	return handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Store: in.Store, BuyCheck: checks, Items: items,
 		Wishlist: service.NewWishlistService(service.NewWishlistServiceInput{Store: in.Store, Reader: in.Reader, MySizes: lister}),
-		Fit:      in.Fit,
 		Validate: validator.New(),
 	})
 }

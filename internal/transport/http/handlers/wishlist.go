@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -32,7 +33,6 @@ type WishlistHandler struct {
 	wishlist *service.WishlistService
 	buyCheck BuyChecker
 	items    service.ItemLister
-	fit      *service.WantFitService
 	validate *validator.Validate
 }
 
@@ -42,14 +42,13 @@ type NewWishlistHandlerInput struct {
 	Wishlist *service.WishlistService
 	BuyCheck BuyChecker
 	Items    service.ItemLister
-	Fit      *service.WantFitService
 	Validate *validator.Validate
 }
 
 func NewWishlistHandler(input NewWishlistHandlerInput) *WishlistHandler {
 	return &WishlistHandler{
 		logger: input.Logger, store: input.Store, wishlist: input.Wishlist,
-		buyCheck: input.BuyCheck, items: input.Items, fit: input.Fit, validate: input.Validate,
+		buyCheck: input.BuyCheck, items: input.Items, validate: input.Validate,
 	}
 }
 
@@ -87,6 +86,19 @@ func (h *WishlistHandler) Show(w http.ResponseWriter, r *http.Request) {
 	h.render(w, r, "")
 }
 
+func (h *WishlistHandler) New(w http.ResponseWriter, r *http.Request) {
+	templ.Handler(pages.WishlistNew()).ServeHTTP(w, r)
+}
+
+func (h *WishlistHandler) Detail(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		h.finish(w, r, service.ErrNotFound)
+		return
+	}
+	h.renderCard(w, r, id, "")
+}
+
 func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 	draft, ok := h.readWant(w, r)
 	if !ok {
@@ -97,17 +109,20 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		wishlistFormError(w, r, http.StatusBadRequest, "Choose a style or a saved product.")
 		return
 	}
-	if kind == service.WantProduct && (draft.URL == "" || strings.TrimSpace(draft.URLs) != "") {
-		wishlistFormError(w, r, http.StatusBadRequest, "Add one shop link for the saved product.")
-		return
-	}
 	urls, ok := h.candidateURLs(w, r, wantLinkDraft{URLs: draft.URLs})
 	if !ok {
 		return
 	}
 	if len(urls) > 0 && draft.URL != "" {
-		wishlistFormError(w, r, http.StatusBadRequest, "Paste all candidate links in the same field.")
+		wishlistFormError(w, r, http.StatusBadRequest, "Paste all shop links in the same field.")
 		return
+	}
+	if kind == service.WantProduct && draft.URL == "" {
+		if len(urls) != 1 {
+			wishlistFormError(w, r, http.StatusBadRequest, "Add one shop link for the saved product.")
+			return
+		}
+		draft.URL, urls = urls[0], nil
 	}
 	size, err := draft.size()
 	if err != nil {
@@ -118,17 +133,11 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Kind: kind, Name: draft.Name, Notes: draft.Notes, URL: draft.URL, CandidateURLs: urls,
 		Brand: draft.Brand, Category: draft.Category, Size: size,
 	})
-	if err != nil || r.Header.Get("HX-Request") != "true" {
+	if err != nil {
 		h.finish(w, r, err)
 		return
 	}
-	target := "#wishlist-cards"
-	if kind == service.WantStyle {
-		target = "#wishlist-styles"
-	}
-	w.Header().Set("HX-Retarget", target)
-	w.Header().Set("HX-Reswap", "afterbegin")
-	h.renderWant(w, r, want, "")
+	wishlistRedirect(w, r, wishlistDetailPath(want.ID))
 }
 
 func (h *WishlistHandler) Edit(w http.ResponseWriter, r *http.Request) {
@@ -159,13 +168,11 @@ func (h *WishlistHandler) Remove(w http.ResponseWriter, r *http.Request) {
 		h.finish(w, r, service.ErrNotFound)
 		return
 	}
-	err = h.store.DeleteWant(r.Context(), id)
-	if err != nil || r.Header.Get("HX-Request") != "true" {
+	if err := h.store.DeleteWant(r.Context(), id); err != nil {
 		h.finish(w, r, err)
 		return
 	}
-	w.Header().Set("HX-Reswap", "delete")
-	w.WriteHeader(http.StatusOK)
+	wishlistRedirect(w, r, "/wishlist")
 }
 
 func (h *WishlistHandler) AddLink(w http.ResponseWriter, r *http.Request) {
@@ -229,11 +236,7 @@ func (h *WishlistHandler) RefreshLink(w http.ResponseWriter, r *http.Request) {
 	err = h.wishlist.RefreshLink(r.Context(), key)
 	if errors.Is(err, service.ErrWantPreviewUnavailable) {
 		const notice = "That listing didn’t provide a preview. The saved link is unchanged."
-		if r.Header.Get("HX-Request") == "true" {
-			h.renderCard(w, r, key.WantID, notice)
-		} else {
-			h.render(w, r, notice)
-		}
+		h.renderCard(w, r, key.WantID, notice)
 		return
 	}
 	h.updated(w, r, key.WantID, err)
@@ -248,59 +251,30 @@ func (h *WishlistHandler) CheckPrice(w http.ResponseWriter, r *http.Request) {
 	err = h.wishlist.CheckPrice(r.Context(), key)
 	if errors.Is(err, service.ErrWantPriceUnavailable) {
 		const notice = "Couldn’t read a price from that shop. Any previous price is unchanged."
-		if r.Header.Get("HX-Request") != "true" {
-			h.render(w, r, notice)
-			return
-		}
 		h.renderCard(w, r, key.WantID, notice)
 		return
 	}
 	h.updated(w, r, key.WantID, err)
 }
 
-func (h *WishlistHandler) Fit(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.FromString(r.PathValue("id"))
-	if err != nil {
-		h.finish(w, r, service.ErrNotFound)
-		return
-	}
-	jobID, err := h.fit.EnqueueWantFit(r.Context(), auth.GetFromContext(r.Context()).UserID, id)
-	if err != nil {
-		if errors.Is(err, service.ErrEmptyWardrobe) {
-			h.renderCard(w, r, id, "Add a few items to your wardrobe first, then I can say how this fits.")
-			return
-		}
-		h.finish(w, r, err)
-		return
-	}
-	h.renderFitCard(w, r, id, jobID, "")
+type wantBrandDraft struct {
+	Brand string `json:"brand" validate:"max=100"`
 }
 
-func (h *WishlistHandler) FitStatus(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.FromString(r.PathValue("id"))
-	if err != nil {
-		h.finish(w, r, service.ErrNotFound)
-		return
-	}
-	jobID, err := uuid.FromString(r.PathValue("jobID"))
-	if err != nil || jobID == uuid.Nil {
-		http.NotFound(w, r)
-		return
-	}
-	status, err := h.fit.FitStatus(r.Context(), auth.GetFromContext(r.Context()).UserID, jobID)
+func (h *WishlistHandler) EditBrand(w http.ResponseWriter, r *http.Request) {
+	key, err := wantLinkKey(r)
 	if err != nil {
 		h.finish(w, r, err)
 		return
 	}
-	if status == service.JobStatusFailed {
-		h.renderCard(w, r, id, "AI couldn't work out how this fits. Try again.")
+	var draft wantBrandDraft
+	if !decodeWishlistForm(w, r, &draft) {
 		return
 	}
-	if status == service.JobStatusCompleted {
-		h.renderCard(w, r, id, "")
-		return
+	draft.Brand = strings.TrimSpace(draft.Brand)
+	if h.valid(w, r, draft, "") {
+		h.updated(w, r, key.WantID, h.store.SetWantLinkBrand(r.Context(), service.SetWantLinkBrandInput{Key: key, Brand: draft.Brand}))
 	}
-	h.renderFitCard(w, r, id, jobID, "")
 }
 
 func (h *WishlistHandler) readWant(w http.ResponseWriter, r *http.Request) (wantDraft, bool) {
@@ -383,6 +357,8 @@ func decodeWishlistForm(w http.ResponseWriter, r *http.Request, dst any) bool {
 			}
 		case *wantLinkDraft:
 			*draft = wantLinkDraft{URL: r.PostForm.Get("url"), URLs: r.PostForm.Get("urls")}
+		case *wantBrandDraft:
+			draft.Brand = r.PostForm.Get("brand")
 		}
 		return true
 	}
@@ -419,8 +395,12 @@ func (h *WishlistHandler) finish(w http.ResponseWriter, r *http.Request, err err
 }
 
 func (h *WishlistHandler) updated(w http.ResponseWriter, r *http.Request, id uuid.UUID, err error) {
-	if err != nil || r.Header.Get("HX-Request") != "true" {
+	if err != nil {
 		h.finish(w, r, err)
+		return
+	}
+	if r.Header.Get("HX-Request") != "true" {
+		wishlistRedirect(w, r, wishlistDetailPath(id))
 		return
 	}
 	h.renderCard(w, r, id, "")
@@ -432,30 +412,11 @@ func isWantSizeError(err error) bool {
 }
 
 func (h *WishlistHandler) renderCard(w http.ResponseWriter, r *http.Request, id uuid.UUID, notice string) {
-	h.renderWantCard(w, r, id, uuid.Nil, notice)
-}
-
-func (h *WishlistHandler) renderFitCard(w http.ResponseWriter, r *http.Request, id, fitID uuid.UUID, notice string) {
-	h.renderWantCard(w, r, id, fitID, notice)
-}
-
-func (h *WishlistHandler) renderWantCard(w http.ResponseWriter, r *http.Request, id, fitID uuid.UUID, notice string) {
-	wants, err := h.store.ListWants(r.Context())
+	want, err := h.store.GetWant(r.Context(), id)
 	if err != nil {
 		h.finish(w, r, err)
 		return
 	}
-	for _, want := range wants {
-		if want.ID == id {
-			checks, items := h.checks(r.Context(), []service.Want{want})
-			h.renderCardWith(w, r, pages.WishlistCardInput{Want: want, Notice: notice, FitID: fitID, Check: checks[want.ID], Items: items})
-			return
-		}
-	}
-	h.finish(w, r, service.ErrNotFound)
-}
-
-func (h *WishlistHandler) renderWant(w http.ResponseWriter, r *http.Request, want service.Want, notice string) {
 	checks, items := h.checks(r.Context(), []service.Want{want})
 	h.renderCardWith(w, r, pages.WishlistCardInput{Want: want, Notice: notice, Check: checks[want.ID], Items: items})
 }
@@ -467,6 +428,10 @@ func (h *WishlistHandler) renderCardWith(w http.ResponseWriter, r *http.Request,
 		mine = nil
 	}
 	in.Mine = mine
+	if r.Header.Get("HX-Request") != "true" || r.Method == http.MethodGet && r.PathValue("id") != "" && r.URL.Path == wishlistDetailPath(in.Want.ID) {
+		templ.Handler(pages.WishlistDetail(in)).ServeHTTP(w, r)
+		return
+	}
 	templ.Handler(pages.WishlistCard(in)).ServeHTTP(w, r)
 }
 
@@ -553,13 +518,7 @@ func (h *WishlistHandler) CheckLink(w http.ResponseWriter, r *http.Request) {
 	if err := h.buyCheck.Enqueue(r.Context(), auth.MustGetFromContext(r.Context()).UserID, want.ID); err != nil {
 		h.logger.ErrorContext(r.Context(), "failed to start buy check", slog.Any("error", err))
 	}
-	if r.Header.Get("HX-Request") != "true" {
-		h.finish(w, r, nil)
-		return
-	}
-	w.Header().Set("HX-Retarget", "#wishlist-cards")
-	w.Header().Set("HX-Reswap", "afterbegin")
-	h.renderWant(w, r, want, "")
+	wishlistRedirect(w, r, wishlistDetailPath(want.ID))
 }
 
 func (h *WishlistHandler) render(w http.ResponseWriter, r *http.Request, notice string) {
@@ -568,14 +527,20 @@ func (h *WishlistHandler) render(w http.ResponseWriter, r *http.Request, notice 
 		h.finish(w, r, err)
 		return
 	}
-	mine, err := h.wishlist.MySizes(r.Context())
-	if err != nil {
-		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
-		mine = nil
+	templ.Handler(pages.Wishlist(pages.WishlistView{Notice: notice, Wants: wants})).ServeHTTP(w, r)
+}
+
+func wishlistDetailPath(id uuid.UUID) string {
+	return fmt.Sprintf("/wishlist/%s", id)
+}
+
+func wishlistRedirect(w http.ResponseWriter, r *http.Request, path string) {
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Redirect", path)
+		w.WriteHeader(http.StatusOK)
+		return
 	}
-	view := pages.WishlistView{Notice: notice, MySizes: mine, Wants: wants}
-	view.Checks, view.Items = h.checks(r.Context(), wants)
-	templ.Handler(pages.Wishlist(view)).ServeHTTP(w, r)
+	http.Redirect(w, r, path, http.StatusSeeOther)
 }
 
 func wishlistFormError(w http.ResponseWriter, r *http.Request, status int, message string) {

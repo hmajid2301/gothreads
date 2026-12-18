@@ -15,6 +15,31 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
+func TestUnitWishlistOverviewSummary(t *testing.T) {
+	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
+	want := service.Want{ID: id, Name: "Chore jacket", Kind: service.WantStyle, Category: "Outerwear", Notes: "Detail notes only", FitLine: "Historic AI fit", Links: []service.WantLink{{Title: "Listing details only"}}}
+	var buf bytes.Buffer
+	require.NoError(t, pages.Wishlist(pages.WishlistView{Wants: []service.Want{want}}).Render(t.Context(), &buf))
+	for _, text := range []string{`href="/wishlist/new"`, fmt.Sprintf(`href="/wishlist/%s"`, id), "Chore jacket", "Outerwear", "1 listing"} {
+		require.Contains(t, buf.String(), text)
+	}
+	for _, text := range []string{"Detail notes only", "Historic AI fit", "Listing details only", "Bought it"} {
+		require.NotContains(t, buf.String(), text)
+	}
+}
+
+func TestUnitWishlistDetailHidesFit(t *testing.T) {
+	want := service.Want{Kind: service.WantProduct, Name: "Boots", FitLine: "Historic AI fit", Size: &service.Size{System: service.SizeUK, Value: "9"}, Links: []service.WantLink{{Brand: "Carhartt", URL: "https://shop.example/boots"}}}
+	var buf bytes.Buffer
+	require.NoError(t, pages.WishlistCard(pages.WishlistCardInput{Want: want}).Render(t.Context(), &buf))
+	for _, text := range []string{"Carhartt", "Planned: UK 9", "Bought it", "Check price"} {
+		require.Contains(t, buf.String(), text)
+	}
+	for _, text := range []string{"Historic AI fit", "How does this fit?", "Working out how this fits"} {
+		require.NotContains(t, buf.String(), text)
+	}
+}
+
 func TestUnitWishlistComparisonLayout(t *testing.T) {
 	styleID, linkID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	view := pages.WishlistView{Wants: []service.Want{
@@ -28,7 +53,9 @@ func TestUnitWishlistComparisonLayout(t *testing.T) {
 		}},
 	}}
 	var buf bytes.Buffer
-	require.NoError(t, pages.Wishlist(view).Render(t.Context(), &buf))
+	for _, want := range view.Wants {
+		require.NoError(t, pages.WishlistCard(pages.WishlistCardInput{Want: want}).Render(t.Context(), &buf))
+	}
 	html := buf.String()
 	require.Contains(t, html, "Wool pleats")
 	require.Contains(t, html, ">2. cotton pleats ")
@@ -79,14 +106,8 @@ func TestUnitWishlistCardUsualSizes(t *testing.T) {
 }
 
 func TestUnitWishlistPageUniqueIDs(t *testing.T) {
-	view := pages.WishlistView{
-		Wants: []service.Want{
-			{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Jacket", Category: "Tops"},
-			{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Boots", Category: "Shoes"},
-		},
-	}
 	var buf bytes.Buffer
-	require.NoError(t, pages.Wishlist(view).Render(t.Context(), &buf))
+	require.NoError(t, pages.WishlistNew().Render(t.Context(), &buf))
 	html := stripTemplates(buf.String())
 
 	ids := map[string]bool{}

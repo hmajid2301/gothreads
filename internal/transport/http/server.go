@@ -174,6 +174,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	}))
 
 	authed.HandleFunc("GET /wishlist", s.handlers.Wishlist.Show)
+	authed.HandleFunc("GET /wishlist/new", s.handlers.Wishlist.New)
+	authed.HandleFunc("GET /wishlist/{id}", s.handlers.Wishlist.Detail)
 	authed.HandleFunc("POST /wishlist", s.handlers.Wishlist.Create)
 	authed.HandleFunc("POST /wishlist/check-link", s.handlers.Wishlist.CheckLink)
 	authed.HandleFunc("POST /wishlist/{id}/buy-check", s.handlers.Wishlist.BuyCheck)
@@ -185,8 +187,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /wishlist/{id}/links/{linkID}/check-price", s.handlers.Wishlist.CheckPrice)
 	authed.HandleFunc("POST /wishlist/{id}/links/{linkID}/refresh", s.handlers.Wishlist.RefreshLink)
 	authed.HandleFunc("GET /wishlist/{id}/links/{linkID}/image", s.handlers.Wishlist.LinkImage)
-	authed.HandleFunc("POST /wishlist/{id}/fit", s.handlers.Wishlist.Fit)
-	authed.HandleFunc("GET /wishlist/{id}/fit/{jobID}", s.handlers.Wishlist.FitStatus)
+	authed.HandleFunc("POST /wishlist/{id}/links/{linkID}/brand", s.handlers.Wishlist.EditBrand)
 
 	authed.HandleFunc("GET /trips", s.handlers.Trip.List)
 	authed.HandleFunc("GET /trips/new", s.handlers.Trip.NewTrip)

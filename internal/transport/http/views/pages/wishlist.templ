@@ -3,6 +3,7 @@ package pages
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/gofrs/uuid/v5"
@@ -13,11 +14,8 @@ import (
 )
 
 type WishlistView struct {
-	Wants   []service.Want
-	Notice  string
-	MySizes []service.MySize
-	Checks  map[uuid.UUID]service.BuyCheckState
-	Items   map[uuid.UUID]service.Item
+	Wants  []service.Want
+	Notice string
 }
 
 const wishlistField = "border-border bg-canvas text-text w-full rounded-xl border-2 px-3 py-2"
@@ -39,69 +37,123 @@ templ WishlistRequestError(message string) {
 
 templ wishlistContent(view WishlistView) {
 	<div id="wishlist-content" hx-history="false" x-data @htmx:before-request="$refs.wishlistErrors.replaceChildren()">
-		<div class="mb-4">
-			<h1 class="text-text text-4xl font-bold md:text-5xl">Wishlist</h1>
-			<p class="text-muted mt-1">Save what you’re looking for and compare listings before you buy.</p>
+		<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+			<div>
+				<h1 class="text-text text-4xl font-bold md:text-5xl">Wishlist</h1>
+				<p class="text-muted mt-1">Save what you’re looking for and compare listings before you buy.</p>
+			</div>
+			<a href="/wishlist/new" class={ wishlistPrimary }>+ Add to wishlist</a>
 		</div>
-		<div class="mb-5 grid items-start gap-3 md:grid-cols-3">
-			<details x-data="{ kind: 'style' }" @htmx:after-request="if ($event.detail.successful) { $refs.addWant.reset(); kind = 'style'; $el.open = false }" class="border-border bg-card rounded-xl border-2 p-3 shadow-sm">
-				<summary class="text-text cursor-pointer font-semibold"><span class="ml-1">+ Add a want</span></summary>
-				<form x-ref="addWant" method="post" action="/wishlist" hx-post="/wishlist" hx-disabled-elt="find button" class="mt-3 grid gap-3">
-					<label class="grid gap-1 text-sm font-semibold">
-						Type
-						<select name="kind" x-model="kind" class={ wishlistField }>
-							<option value="style">Style I’m looking for</option>
-							<option value="product">Exact product</option>
-						</select>
-					</label>
-					@wantFields(service.Want{}, "want-new-")
-					<label class="grid gap-1 text-sm font-semibold" x-show="kind === 'style'" x-cloak>
-						Candidate links (optional)
-						<textarea name="urls" rows="3" :disabled="kind !== 'style'" placeholder="Paste one URL per line" class={ wishlistField }></textarea>
-					</label>
-					<label class="grid gap-1 text-sm font-semibold" x-show="kind === 'product'" x-cloak>
-						Shop link
-						<input type="url" name="url" placeholder="https://…" maxlength="2048" :required="kind === 'product'" :disabled="kind !== 'product'" class={ wishlistField }/>
-					</label>
-					<button type="submit" class={ wishlistPrimary }>Save to Wishlist</button>
-				</form>
-			</details>
-			<form method="post" action="/wishlist/check-link" hx-post="/wishlist/check-link" hx-disabled-elt="find button" x-data @htmx:after-request="if ($event.detail.successful) $el.reset()" class="border-border bg-card flex flex-wrap items-center gap-2 rounded-xl border-2 p-2 shadow-sm md:col-span-2">
+		<details class="mb-5">
+			<summary class="text-muted hover:text-text w-fit cursor-pointer text-sm font-semibold">Check a shop link</summary>
+			<form method="post" action="/wishlist/check-link" hx-post="/wishlist/check-link" hx-disabled-elt="find button" class="border-border bg-card mt-2 flex max-w-xl flex-wrap items-center gap-2 rounded-xl border-2 p-2">
 				<label class="min-w-0 flex-1">
 					<span class="sr-only">Should I buy this? Paste a shop link</span>
 					<input type="url" name="url" placeholder="Should I buy this? Paste a shop link" maxlength="2048" required class={ wishlistField }/>
 				</label>
-				<button type="submit" class={ wishlistPrimary }>Check a link</button>
+				<button type="submit" class={ wishlistAction }>Check a link</button>
 			</form>
-		</div>
+		</details>
 		<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
 		if view.Notice != "" {
 			<p role="status" class="border-border text-ink bg-highlight mb-4 rounded-xl border-2 px-4 py-2 text-sm">{ view.Notice }</p>
 		}
 		<div class="grid gap-5">
-			<section id="wishlist-styles" aria-label="Looking for" class="peer/styles grid items-start gap-4 empty:hidden">
-				for _, want := range view.Wants {
-					if want.Kind == service.WantStyle {
-						@WishlistCard(WishlistCardInput{Want: want, Mine: view.MySizes})
-					}
-				}
-			</section>
-			<section id="wishlist-cards" aria-label="Saved products" class="peer/products grid items-start gap-4 empty:hidden sm:grid-cols-2 lg:grid-cols-3">
-				for _, want := range view.Wants {
-					if want.Kind == service.WantProduct {
-						@WishlistCard(WishlistCardInput{Want: want, Mine: view.MySizes, Check: view.Checks[want.ID], Items: view.Items})
-					}
-				}
-			</section>
-			<p class="border-border-soft text-muted bg-card hidden rounded-xl border-2 border-dashed px-4 py-5 text-sm peer-empty/products:peer-empty/styles:block">Save a style or product you’d like to add to your wardrobe.</p>
+			@wishlistRows(WishlistRowsInput{Wants: view.Wants, Kind: service.WantStyle, ID: "wishlist-styles", Title: "Looking for"})
+			@wishlistRows(WishlistRowsInput{Wants: view.Wants, Kind: service.WantProduct, ID: "wishlist-cards", Title: "Saved products"})
+			if len(view.Wants) == 0 {
+				<p class="border-border-soft text-muted bg-card rounded-xl border-2 border-dashed px-4 py-5 text-sm">Save a style or product you’d like to add to your wardrobe.</p>
+			}
 		</div>
 	</div>
+}
+
+type WishlistRowsInput struct {
+	Wants     []service.Want
+	Kind      service.WantKind
+	ID, Title string
+}
+
+templ wishlistRows(in WishlistRowsInput) {
+	<section id={ in.ID } aria-label={ in.Title } hidden?={ !slices.ContainsFunc(in.Wants, func(w service.Want) bool { return w.Kind == in.Kind }) }>
+		<h2 class="text-muted mb-2 text-sm font-semibold">{ in.Title }</h2>
+		<ul class="grid gap-2">
+			for _, want := range in.Wants {
+				if want.Kind == in.Kind {
+					@wishlistRow(want)
+				}
+			}
+		</ul>
+	</section>
+}
+
+templ wishlistRow(want service.Want) {
+	<li>
+		<a href={ wantDetailURL(want) } class="border-border bg-card hover:bg-surface flex min-w-0 items-center gap-3 rounded-xl border-2 px-3 py-2">
+			if cover := wishlistCover(want); cover != "" {
+				<img src={ cover } alt="" loading="lazy" class="bg-surface size-12 shrink-0 rounded-lg object-cover"/>
+			} else {
+				<span aria-hidden="true" class="bg-surface size-12 shrink-0 rounded-lg"></span>
+			}
+			<div class="min-w-0 flex-1">
+				<h2 class="text-text font-bold wrap-anywhere">{ want.Name }</h2>
+				if want.Category != "" {
+					<p class="text-muted text-sm">{ want.Category }</p>
+				}
+			</div>
+			<span class="text-muted shrink-0 text-sm">{ wishlistListingCount(len(want.Links)) }</span>
+			<span aria-hidden="true" class="text-muted">→</span>
+		</a>
+	</li>
+}
+
+templ WishlistNew() {
+	@layouts.Base("Add to wishlist", "wishlist") {
+		<div hx-history="false" x-data class="mx-auto max-w-xl" @htmx:before-request="$refs.wishlistErrors.replaceChildren()">
+			<a href="/wishlist" class="text-muted hover:text-text text-sm font-semibold">← Back to Wishlist</a>
+			<h1 class="text-text mt-3 text-4xl font-bold">Add to wishlist</h1>
+			<p class="text-muted mt-1 mb-4">Save something you’re looking for, even if you haven’t found a shop yet.</p>
+			<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
+			<form method="post" action="/wishlist" hx-post="/wishlist" hx-disabled-elt="find button" class="border-border bg-card shadow-card rounded-card grid gap-4 border-3 p-5">
+				@wantNameField("")
+				<label class="grid gap-1 text-sm font-semibold">
+					Save as
+					<select name="kind" class={ wishlistField }>
+						<option value="style">Style I’m looking for</option>
+						<option value="product">Exact product</option>
+					</select>
+				</label>
+				<label class="grid gap-1 text-sm font-semibold">
+					Shop links
+					<textarea name="urls" rows="2" placeholder="https://…" class={ wishlistField }></textarea>
+					<span class="text-muted text-xs font-normal">Add one URL per line. An exact product needs exactly one link.</span>
+				</label>
+				<details>
+					<summary class="text-muted hover:text-text cursor-pointer text-sm font-semibold">Add notes, category or size</summary>
+					<div class="mt-3 grid gap-3">@wantOptionalFields(service.Want{}, "want-new-")</div>
+				</details>
+				<div class="flex flex-wrap items-center gap-3">
+					<button type="submit" class={ wishlistPrimary }>Save to Wishlist</button>
+					<a href="/wishlist" class={ wishlistAction }>Cancel</a>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+templ WishlistDetail(in WishlistCardInput) {
+	@layouts.Base(in.Want.Name, "wishlist") {
+		<div hx-history="false" x-data class="mx-auto max-w-5xl" @htmx:before-request="$refs.wishlistErrors.replaceChildren()">
+			<a href="/wishlist" class="text-muted hover:text-text mb-4 inline-block text-sm font-semibold">← Back to Wishlist</a>
+			<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
+			@WishlistCard(in)
+		</div>
+	}
 }
 
 type WishlistCardInput struct {
 	Want   service.Want
 	Notice string
-	FitID  uuid.UUID
 	Mine   []service.MySize
 	Check  service.BuyCheckState
 	Items  map[uuid.UUID]service.Item
@@ -115,7 +167,7 @@ templ WishlistCard(in WishlistCardInput) {
 			<div class={ templ.KV("lg:flex lg:flex-wrap lg:items-start lg:justify-between lg:gap-4", compact) }>
 				<div class="min-w-0">
 					<div class="flex flex-wrap items-center gap-2">
-						<h2 class="text-text text-xl font-bold wrap-anywhere">{ want.Name }</h2>
+						<h1 class="text-text text-3xl font-bold wrap-anywhere">{ want.Name }</h1>
 						if want.Category != "" {
 							<span class="bg-info text-ink rounded-full px-2 py-0.5 text-xs font-semibold">{ want.Category }</span>
 						}
@@ -135,13 +187,6 @@ templ WishlistCard(in WishlistCardInput) {
 					if want.Notes != "" {
 						<p class="text-muted mt-1 text-sm wrap-anywhere whitespace-pre-wrap">{ want.Notes }</p>
 					}
-					if want.FitLine != "" {
-						<p class="text-text mt-2 text-sm"><span aria-hidden="true">✨</span> { want.FitLine }</p>
-					} else if in.FitID != uuid.Nil {
-						<div role="status" hx-get={ wantFitURL(want, in.FitID) } hx-trigger="load delay:1s">
-							<p class="text-muted mt-2 text-sm">✨ Working out how this fits…</p>
-						</div>
-					}
 				</div>
 				if want.Kind == service.WantStyle && len(want.Links) > 0 {
 					<h3 class="text-text mt-4 mb-2 text-sm font-semibold">{ fmt.Sprintf("Candidate listings (%d)", len(want.Links)) }</h3>
@@ -155,11 +200,6 @@ templ WishlistCard(in WishlistCardInput) {
 					@BuyCheckPanel(BuyCheckPanelInput{Want: want, State: in.Check, Items: in.Items})
 				}
 				<div class={ "mt-3 flex flex-wrap items-center gap-2", templ.KV("lg:mt-0", compact) }>
-					if want.FitLine == "" && in.FitID == uuid.Nil {
-						<form method="post" action={ wantURL(want, "fit") } hx-post={ wantURL(want, "fit") }>
-							<button type="submit" class={ wishlistAction }>✨ How does this fit?</button>
-						</form>
-					}
 					if want.Kind == service.WantStyle {
 						<details class="min-w-0 open:basis-full">
 							<summary class={ wishlistAction }>Add candidates</summary>
@@ -190,10 +230,24 @@ templ WishlistCard(in WishlistCardInput) {
 }
 
 templ wantFields(want service.Want, idPrefix string) {
+	@wantNameField(want.Name)
+	@wantOptionalFields(want, idPrefix)
+	if want.Kind == service.WantProduct {
+		<label class="grid gap-1 text-sm font-semibold">
+			Shop link
+			<input type="url" name="url" value={ initialWantURL(want) } placeholder="https://…" maxlength="2048" required class={ wishlistField }/>
+		</label>
+	}
+}
+
+templ wantNameField(name string) {
 	<label class="grid gap-1 text-sm font-semibold">
 		Name
-		<input name="name" value={ want.Name } placeholder="e.g. Olive chore jacket" maxlength="120" required class={ wishlistField }/>
+		<input name="name" value={ name } placeholder="e.g. Olive chore jacket" maxlength="120" required class={ wishlistField }/>
 	</label>
+}
+
+templ wantOptionalFields(want service.Want, idPrefix string) {
 	<label class="grid gap-1 text-sm font-semibold">
 		Notes (optional)
 		<textarea name="notes" maxlength="2000" rows="2" class={ wishlistField }>{ want.Notes }</textarea>
@@ -212,12 +266,6 @@ templ wantFields(want service.Want, idPrefix string) {
 		</select>
 	</label>
 	@components.SizeField(components.SizeFieldInput{IDPrefix: idPrefix, Category: want.Category, Size: wantItemSize(want), HideExtras: true, HideFit: true})
-	if want.Kind == service.WantProduct {
-		<label class="grid gap-1 text-sm font-semibold">
-			Shop link
-			<input type="url" name="url" value={ initialWantURL(want) } placeholder="https://…" maxlength="2048" required class={ wishlistField }/>
-		</label>
-	}
 }
 
 templ wantLink(want service.Want, link service.WantLink) {
@@ -228,6 +276,7 @@ templ wantLink(want service.Want, link service.WantLink) {
 				{ fmt.Sprintf("%s %s · checked %s UTC", link.Price.Decimal(), link.Price.Currency, link.CheckedAt.UTC().Format("2 Jan 2006, 15:04")) }
 			</p>
 		}
+		@wishlistLinkBrand(want, link)
 		<div class="mt-1 flex flex-wrap gap-3">
 			<form method="post" action={ wantLinkURL(want, link, "check-price") } hx-post={ wantLinkURL(want, link, "check-price") }>
 				<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Check price</button>
@@ -254,6 +303,7 @@ templ wishlistCandidate(want service.Want, link service.WantLink, position int) 
 				}
 			</div>
 		</div>
+		@wishlistLinkBrand(want, link)
 		<div class="mt-auto flex flex-wrap gap-x-3 gap-y-1">
 			<form method="post" action={ wantLinkURL(want, link, "refresh") } hx-post={ wantLinkURL(want, link, "refresh") }>
 				<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Refresh preview</button>
@@ -263,6 +313,25 @@ templ wishlistCandidate(want service.Want, link service.WantLink, position int) 
 			</form>
 		</div>
 	</li>
+}
+
+templ wishlistLinkBrand(want service.Want, link service.WantLink) {
+	<details class="mt-2 text-sm">
+		<summary class="text-muted hover:text-text cursor-pointer">
+			if link.Brand == "" {
+				Add listing brand
+			} else {
+				{ link.Brand }
+			}
+		</summary>
+		<form method="post" action={ wantLinkURL(want, link, "brand") } hx-post={ wantLinkURL(want, link, "brand") } class="mt-2 flex flex-wrap items-end gap-2">
+			<label class="min-w-0 flex-1 text-xs font-semibold">
+				Listing brand
+				<input name="brand" value={ link.Brand } maxlength="100" class={ wishlistField }/>
+			</label>
+			<button type="submit" class={ wishlistAction }>Save brand</button>
+		</form>
+	</details>
 }
 
 func wishlistCandidateTitle(link service.WantLink) string {
@@ -302,8 +371,24 @@ func wantURL(want service.Want, action string) string {
 	return fmt.Sprintf("/wishlist/%s/%s", want.ID, action)
 }
 
-func wantFitURL(want service.Want, jobID uuid.UUID) string {
-	return fmt.Sprintf("/wishlist/%s/fit/%s", want.ID, jobID)
+func wantDetailURL(want service.Want) string {
+	return fmt.Sprintf("/wishlist/%s", want.ID)
+}
+
+func wishlistCover(want service.Want) string {
+	for _, link := range want.Links {
+		if link.HasPreviewImage {
+			return wantLinkURL(want, link, "image")
+		}
+	}
+	return ""
+}
+
+func wishlistListingCount(n int) string {
+	if n == 1 {
+		return "1 listing"
+	}
+	return fmt.Sprintf("%d listings", n)
 }
 
 func boughtItURL(want service.Want) string {

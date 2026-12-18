@@ -290,7 +290,7 @@ func mainLogic() error {
 			Weather:  weatherService,
 		}),
 		Wishlist: handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
-			Logger: logger, Store: wishlistStore, Wishlist: wishlistService, BuyCheck: buyCheckService, Items: itemService, Fit: wantFitService,
+			Logger: logger, Store: wishlistStore, Wishlist: wishlistService, BuyCheck: buyCheckService, Items: itemService,
 			Validate: httptransport.NewRequestValidator(),
 		}),
 		Sizes: handlers.NewSizesHandler(handlers.NewSizesHandlerInput{

@@ -130,6 +130,18 @@ func TestUnitFitHandler(t *testing.T) {
 			wantInBody: []string{"Couldn&#39;t start the fit check. Try again."},
 		},
 		{
+			name:   "save check with an unknown commit asks to retry",
+			method: http.MethodPost,
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.SaveCheck },
+			values: map[string]string{"id": itemID.String(), "checkID": checkID.String()},
+			body:   `{"level":"3"}`,
+			setup: func(svc *mocks.MockFitService) {
+				svc.EXPECT().SaveCheck(mock.Anything, service.SaveCheckInput{ItemID: itemID, CheckID: checkID, Level: service.FitWearable}).Return(service.Item{}, service.ErrFitSaveCommitUnknown)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Couldn&#39;t confirm the save. Try again."},
+		},
+		{
 			name:   "show check",
 			method: http.MethodGet,
 			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.ShowCheck },

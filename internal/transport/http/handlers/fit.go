@@ -237,6 +237,9 @@ func (h *FitHandler) writeError(w http.ResponseWriter, r *http.Request, err erro
 		response.ErrorWithToast(w, r, http.StatusNotFound, "Guide not found")
 	case errors.Is(err, service.ErrNotFound):
 		response.ErrorWithToast(w, r, http.StatusNotFound, "Not found")
+	case errors.Is(err, service.ErrFitSaveCommitUnknown):
+		h.logger.WarnContext(r.Context(), msg, slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Couldn't confirm the save. Try again.")
 	case errors.Is(err, service.ErrFitCheckState):
 		response.ErrorWithToast(w, r, http.StatusConflict, "This check was already saved or discarded")
 	case errors.Is(err, service.ErrFitPhotosRequired):

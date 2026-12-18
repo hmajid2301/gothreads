@@ -24,6 +24,10 @@ func TestE2EWishlistBuyCheck(t *testing.T) {
 
 	card := page.Locator(`article`).First()
 	panel := card.Locator(`section[aria-label="Buy check"]`)
+	require.NoError(t, card.GetByText("Add listing brand").Click())
+	brand := card.GetByLabel("Listing brand")
+	require.NoError(t, brand.Fill("Draft brand"))
+
 	require.NoError(t, expect.Locator(panel.GetByText("Buy", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible(
 		playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(30000)},
 	))
@@ -32,6 +36,7 @@ func TestE2EWishlistBuyCheck(t *testing.T) {
 	require.NoError(t, expect.Locator(panel.Locator(fmt.Sprintf(`a[href="/items/%s"]`, jeansID))).ToBeVisible())
 	require.NoError(t, expect.Locator(panel).ToContainText("per wear"))
 	require.NoError(t, expect.Locator(card.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "Linen Shirt"})).ToBeVisible())
+	require.NoError(t, expect.Locator(brand).ToHaveValue("Draft brand"))
 	require.NoError(t, expect.Locator(panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Re-check"})).ToBeVisible())
 }
 

@@ -131,9 +131,6 @@ func (s *WishlistStore) UpdateWant(ctx context.Context, input service.UpdateWant
 		if err := q.DeleteWantLinkImage(ctx, oldLink); err != nil {
 			return err
 		}
-		if err := q.DeleteWantLinkPhotos(ctx, db.DeleteWantLinkPhotosParams{WantID: input.ID, LinkID: uuid.NullUUID{UUID: oldLink, Valid: true}}); err != nil {
-			return err
-		}
 		_, err = q.ReplaceProductWantLink(ctx, db.ReplaceProductWantLinkParams{WantID: input.ID, Url: input.URL})
 		return err
 	})

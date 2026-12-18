@@ -264,6 +264,12 @@ func (s *WishlistService) FillFromProduct(ctx context.Context, want Want, detail
 	if want.Kind != WantProduct {
 		return
 	}
+	if brand := truncateRunes(strings.TrimSpace(details.Brand), 100); brand != "" && len(want.Links) == 1 {
+		link := want.Links[0]
+		if err := s.store.SetWantLinkPreview(ctx, SetWantLinkPreviewInput{Key: WantLinkKey{WantID: id, LinkID: link.ID}, URL: link.URL, Brand: brand}); err != nil {
+			s.logger.WarnContext(ctx, "failed to fill wishlist listing brand", "error", err)
+		}
+	}
 	fill := FillWantDetailsInput{ID: id}
 	if title := truncateRunes(strings.TrimSpace(details.Title), maxWantName); title != "" && isHostPlaceholder(want) {
 		fill.Name, fill.Placeholder = title, want.Name

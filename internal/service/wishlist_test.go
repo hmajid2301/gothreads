@@ -256,6 +256,9 @@ func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 			if tt.listsSizes {
 				lister.EXPECT().ListMySizes(ctx).Return(mine, tt.listErr).Once()
 			}
+			if !tt.skipsWant && tt.want.Kind == service.WantProduct {
+				store.EXPECT().SetWantLinkPreview(ctx, service.SetWantLinkPreviewInput{Key: key, URL: link.URL, Brand: "Nike"}).Return(nil).Once()
+			}
 			if tt.fill != nil {
 				fill := *tt.fill
 				fill.ID = key.WantID

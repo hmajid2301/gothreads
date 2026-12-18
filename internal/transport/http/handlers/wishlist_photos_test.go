@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -21,6 +22,8 @@ func TestUnitWishlistPhotoUpload(t *testing.T) {
 	listing := uuid.Must(uuid.FromString("edc28361-9543-429b-b782-386b64b6179f"))
 	var photo bytes.Buffer
 	require.NoError(t, png.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	truncated := photo.Bytes()[:41]
+
 	for _, tt := range []struct {
 		name                   string
 		data                   []byte
@@ -32,6 +35,8 @@ func TestUnitWishlistPhotoUpload(t *testing.T) {
 		{name: "no photo on create", create: true, saved: true, status: http.StatusSeeOther},
 		{name: "bad photo on create", data: []byte("not a photo"), create: true, status: http.StatusBadRequest},
 		{name: "bad photo on upload", data: []byte("not a photo"), status: http.StatusBadRequest},
+		{name: "truncated PNG on create", data: truncated, create: true, status: http.StatusBadRequest},
+		{name: "truncated PNG on upload", data: truncated, status: http.StatusBadRequest},
 		{name: "missing photo on upload", status: http.StatusBadRequest},
 		{name: "oversize", data: make([]byte, 16<<20), status: http.StatusRequestEntityTooLarge},
 	} {
@@ -44,6 +49,7 @@ func TestUnitWishlistPhotoUpload(t *testing.T) {
 				r.SetPathValue("linkID", listing.String())
 				linkID = &listing
 			}
+
 			if tt.saved {
 				var image *service.WantLinkImage
 				if tt.data != nil {
@@ -55,6 +61,7 @@ func TestUnitWishlistPhotoUpload(t *testing.T) {
 					store.EXPECT().AddWantPhoto(t.Context(), service.AddWantPhotoInput{WantID: id, LinkID: linkID, Image: *image}).Return(uuid.Nil, nil).Once()
 				}
 			}
+
 			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store})
 			w := httptest.NewRecorder()
 			if tt.create {
@@ -62,6 +69,7 @@ func TestUnitWishlistPhotoUpload(t *testing.T) {
 			} else {
 				h.UploadPhoto(w, r)
 			}
+
 			require.Equal(t, tt.status, w.Code)
 			if tt.saved {
 				require.Equal(t, "/wishlist/"+id.String(), w.Header().Get("Location"))
@@ -73,6 +81,7 @@ func TestUnitWishlistPhotoUpload(t *testing.T) {
 func TestUnitWishlistPhotoAccess(t *testing.T) {
 	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
 	photoID := uuid.Must(uuid.FromString("8972c746-a318-4008-9358-7acb3fa76812"))
+
 	for _, tt := range []struct {
 		name   string
 		pathID string
@@ -89,18 +98,66 @@ func TestUnitWishlistPhotoAccess(t *testing.T) {
 				store.EXPECT().GetWantPhoto(t.Context(), service.WantPhotoKey{WantID: id, PhotoID: photoID}).
 					Return(service.WantLinkImage{Data: []byte("photo bytes"), ContentType: "image/png"}, tt.err).Once()
 			}
+
 			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store})
 			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/wishlist/photo", nil)
 			r.SetPathValue("id", id.String())
 			r.SetPathValue("photoID", tt.pathID)
 			w := httptest.NewRecorder()
 			h.Photo(w, r)
+
 			require.Equal(t, tt.status, w.Code)
 			if tt.status == http.StatusOK {
 				require.Equal(t, "image/png", w.Header().Get("Content-Type"))
 				require.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
 				require.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
 				require.Equal(t, "photo bytes", w.Body.String())
+			}
+		})
+	}
+}
+
+func TestUnitWishlistPhotoRemoval(t *testing.T) {
+	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
+	photoID := uuid.Must(uuid.FromString("8972c746-a318-4008-9358-7acb3fa76812"))
+	removePath := "/wishlist/" + id.String() + "/photos/" + photoID.String() + "/remove"
+
+	for _, tt := range []struct {
+		name, body string
+		htmx       bool
+		removed    bool
+		status     int
+	}{
+		{name: "plain form asks first", status: http.StatusOK},
+		{name: "plain form confirmed", body: "confirm=yes", removed: true, status: http.StatusSeeOther},
+		{name: "HTMX confirmed in browser", htmx: true, removed: true, status: http.StatusOK},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := mocks.NewMockWishlistStore(t)
+			if tt.removed {
+				store.EXPECT().RemoveWantPhoto(t.Context(), service.WantPhotoKey{WantID: id, PhotoID: photoID}).Return(nil).Once()
+			}
+			if tt.htmx {
+				store.EXPECT().GetWant(t.Context(), id).Return(service.Want{ID: id, Kind: service.WantStyle, Name: "Boots"}, nil).Once()
+			}
+
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store})
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, removePath, strings.NewReader(tt.body))
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			if tt.htmx {
+				r.Header.Set("HX-Request", "true")
+			}
+			r.SetPathValue("id", id.String())
+			r.SetPathValue("photoID", photoID.String())
+			w := httptest.NewRecorder()
+
+			h.RemovePhoto(w, r)
+
+			require.Equal(t, tt.status, w.Code)
+			if !tt.removed {
+				require.Contains(t, w.Body.String(), "Remove this photo?")
+				require.Contains(t, w.Body.String(), `name="confirm" value="yes"`)
+				require.Contains(t, w.Body.String(), `action="`+removePath+`"`)
 			}
 		})
 	}

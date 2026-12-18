@@ -71,6 +71,7 @@ func TestE2EWishlist(t *testing.T) {
 		require.NoError(t, row.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save brand"}).Click())
 		require.NoError(t, expect.Locator(row.GetByText(listing.brand, playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
 	}
+
 	candidate := detail.Locator("li", playwright.LocatorLocatorOptions{HasText: "Olive twill jacket"})
 	require.NoError(t, candidate.GetByText("Listing photos", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, candidate.GetByLabel("Add listing photo").SetInputFiles(photo))
@@ -85,6 +86,7 @@ func TestE2EWishlist(t *testing.T) {
 	require.NoError(t, detail.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save candidates"}).Click())
 	require.NoError(t, expect.Locator(detail.GetByText("work jacket")).ToBeVisible())
 	require.NoError(t, expect.Locator(detail.GetByText("cotton jacket")).ToHaveCount(1))
+
 	require.NoError(t, detail.GetByText("Edit", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, detail.GetByLabel("Notes (optional)").Fill("Boxy fit, cotton twill, size M. Try on first."))
 	require.NoError(t, detail.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save changes"}).Click())
@@ -98,6 +100,7 @@ func TestE2EWishlist(t *testing.T) {
 	require.NoError(t, expect.Locator(row.Locator(`img[src*="/links/"][src*="/photos/"]`)).ToBeVisible())
 	require.NoError(t, expect.Locator(page.GetByText("Try on first.")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(empty).ToBeHidden())
+
 	require.NoError(t, row.Press("Enter"))
 	require.NoError(t, expect.Page(page).ToHaveURL(detailURL))
 	_, err := page.GoBack()
@@ -115,10 +118,12 @@ func TestE2EWishlist(t *testing.T) {
 	require.NoError(t, expect.Locator(checkPrice).ToBeDisabled())
 	releaseQuote()
 	require.NoError(t, expect.Locator(detail.GetByText("75.00 GBP", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
+
 	require.NoError(t, page.SetViewportSize(390, 844))
 	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= innerWidth`)
 	require.NoError(t, err)
 	require.Equal(t, true, fits)
+
 	require.NoError(t, detail.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(row).ToBeVisible())
 	require.NoError(t, expect.Locator(page.GetByText("Brown suede loafers")).ToHaveCount(0))
@@ -134,10 +139,44 @@ func TestE2EWishlistBoughtItPrefill(t *testing.T) {
 	_, err := add.GetByLabel("Category (optional)").SelectOption(playwright.SelectOptionValues{Values: &[]string{"Accessories"}})
 	require.NoError(t, err)
 	saveWishlistForm(t, add)
+
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Bought it →"}).Click())
 	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/items/new\?want=[0-9a-f-]+`)))
 	require.NoError(t, expect.Locator(page.GetByLabel("Name")).ToHaveValue("Wool scarf"))
 	require.NoError(t, expect.Locator(page.GetByLabel("Brand (optional)")).ToHaveValue("Johnstons of Elgin"))
+}
+
+func TestE2EWishlistNoJavaScript(t *testing.T) {
+	loggedIn := setupTestWithLogin(t, fmt.Sprintf("wishlist-plain-%s@example.com", uuid.Must(uuid.NewV4())))
+	state, err := loggedIn.Context().StorageState()
+	require.NoError(t, err)
+	ctx, err := browser.NewContext(playwright.BrowserNewContextOptions{
+		JavaScriptEnabled: playwright.Bool(false),
+		StorageState:      state.ToOptionalStorageState(),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = ctx.Close() })
+	page, err := ctx.NewPage()
+	require.NoError(t, err)
+
+	_, err = page.Goto(fmt.Sprintf("%s/wishlist/new", webappURL))
+	require.NoError(t, err)
+	add := page.Locator(`form[action="/wishlist"]`)
+	require.NoError(t, add.Locator(`input[name="name"]`).Fill("Indigo denim jacket"))
+	require.NoError(t, add.GetByLabel("Reference photo (optional)").SetInputFiles(wishlistPhotoFixture(t)))
+	saveWishlistForm(t, add)
+
+	detail := page.Locator("article")
+	photo := detail.GetByAltText("reference photo 1")
+	require.NoError(t, expect.Locator(photo).ToBeVisible())
+	require.NoError(t, detail.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove reference photo 1"}).Click())
+	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Remove this photo?"})).ToBeVisible())
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Keep photo"}).Click())
+	require.NoError(t, expect.Locator(photo).ToBeVisible())
+
+	require.NoError(t, detail.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Remove reference photo 1"}).Click())
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Remove photo"}).Click())
+	require.NoError(t, expect.Locator(photo).ToHaveCount(0))
 }
 
 func openWishlistAdd(t *testing.T, page playwright.Page) playwright.Locator {

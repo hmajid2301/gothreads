@@ -28,7 +28,7 @@ SELECT id FROM wants WHERE id = $1 AND kind = 'style' AND user_id = app_current_
 
 -- name: ReplaceProductWantLink :execrows
 UPDATE want_links l SET id = gen_random_uuid(), url = sqlc.arg(url), price_minor = NULL, currency = NULL,
-    checked_at = NULL, preview_title = NULL, has_preview_image = false, brand = NULL
+    checked_at = NULL, preview_title = NULL, has_preview_image = false
 FROM wants w WHERE l.want_id = sqlc.arg(want_id) AND l.url <> sqlc.arg(url)
 AND w.id = l.want_id AND w.user_id = app_current_user_id() AND w.kind = 'product';
 
@@ -97,9 +97,6 @@ WHERE id = sqlc.arg(photo_id) AND want_id = sqlc.arg(want_id) AND link_id IS NOT
 -- name: RemoveWantPhoto :execrows
 DELETE FROM want_photos
 WHERE id = sqlc.arg(photo_id) AND want_id = sqlc.arg(want_id) AND link_id IS NOT DISTINCT FROM sqlc.narg(link_id)::uuid;
-
--- name: DeleteWantLinkPhotos :exec
-DELETE FROM want_photos WHERE want_id = $1 AND link_id = $2;
 
 -- name: GetWant :one
 SELECT * FROM wants WHERE id = $1 AND user_id = app_current_user_id();

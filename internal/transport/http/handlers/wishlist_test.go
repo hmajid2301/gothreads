@@ -26,6 +26,7 @@ import (
 
 func TestUnitWishlistNavigation(t *testing.T) {
 	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
+
 	for _, tt := range []struct {
 		name, body, header string
 		status             int
@@ -47,7 +48,9 @@ func TestUnitWishlistNavigation(t *testing.T) {
 				r.Header.Set("HX-Request", "true")
 			}
 			w := httptest.NewRecorder()
+
 			h.Create(w, r)
+
 			require.Equal(t, tt.status, w.Code)
 			require.Equal(t, "/wishlist/"+id.String(), w.Header().Get(tt.header))
 		})
@@ -326,8 +329,9 @@ func TestUnitWishlistBuyCheck(t *testing.T) {
 			wantStatus: http.StatusOK, contains: []string{"every 2s"}, absent: []string{"<article"},
 		},
 		{
-			name: "poll when done swaps the whole card", method: http.MethodGet, state: done,
-			wantStatus: http.StatusOK, contains: []string{"Fills a gap.", "<article", "Linen shirt"}, absent: []string{"every 2s"},
+			name: "poll when done leaves draft forms in place", method: http.MethodGet, state: done,
+			wantStatus: http.StatusOK, contains: []string{"Fills a gap.", "Linen shirt", `hx-swap-oob="true"`},
+			absent: []string{"every 2s", "<article", `name="image"`, `name="brand"`},
 		},
 		{
 			name: "poll for missing want", method: http.MethodGet, getErr: service.ErrNotFound,
@@ -367,7 +371,7 @@ func TestUnitWishlistBuyCheck(t *testing.T) {
 				require.NotContains(t, w.Body.String(), s)
 			}
 			if tt.method == http.MethodGet && tt.wantStatus == http.StatusOK && !tt.state.Running {
-				require.Equal(t, "closest article", w.Header().Get("HX-Retarget"))
+				require.Empty(t, w.Header().Get("HX-Retarget"))
 			}
 		})
 	}

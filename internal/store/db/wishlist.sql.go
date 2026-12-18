@@ -150,20 +150,6 @@ func (q *Queries) DeleteWantLinkImage(ctx context.Context, linkID uuid.UUID) err
 	return err
 }
 
-const deleteWantLinkPhotos = `-- name: DeleteWantLinkPhotos :exec
-DELETE FROM want_photos WHERE want_id = $1 AND link_id = $2
-`
-
-type DeleteWantLinkPhotosParams struct {
-	WantID uuid.UUID     `json:"want_id"`
-	LinkID uuid.NullUUID `json:"link_id"`
-}
-
-func (q *Queries) DeleteWantLinkPhotos(ctx context.Context, arg DeleteWantLinkPhotosParams) error {
-	_, err := q.db.Exec(ctx, deleteWantLinkPhotos, arg.WantID, arg.LinkID)
-	return err
-}
-
 const fillWantDetails = `-- name: FillWantDetails :execrows
 UPDATE wants SET
   name = CASE WHEN name = $1::text AND COALESCE($2::text, '') <> '' THEN $2::text ELSE name END,
@@ -489,7 +475,7 @@ func (q *Queries) RemoveWantPhoto(ctx context.Context, arg RemoveWantPhotoParams
 
 const replaceProductWantLink = `-- name: ReplaceProductWantLink :execrows
 UPDATE want_links l SET id = gen_random_uuid(), url = $1, price_minor = NULL, currency = NULL,
-    checked_at = NULL, preview_title = NULL, has_preview_image = false, brand = NULL
+    checked_at = NULL, preview_title = NULL, has_preview_image = false
 FROM wants w WHERE l.want_id = $2 AND l.url <> $1
 AND w.id = l.want_id AND w.user_id = app_current_user_id() AND w.kind = 'product'
 `

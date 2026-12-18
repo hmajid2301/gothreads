@@ -9,6 +9,8 @@ import (
 
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
+	appstore "gothreads/internal/store"
+	"gothreads/internal/store/db"
 	storequeue "gothreads/internal/store/queue"
 )
 
@@ -28,12 +30,25 @@ func (p *ItemFit) Process(ctx context.Context, raw json.RawMessage) error {
 	return p.Svc.ProcessItemFitJob(ctx, payload.JobID, payload.CheckID)
 }
 
-func (d *JobEnqueuer) EnqueueItemFit(ctx context.Context, input service.EnqueueItemFitInput) (service.JobSnapshot, error) {
+func (d *JobEnqueuer) EnqueueItemFit(ctx context.Context, input service.EnqueueItemFitInput) (service.FitCheck, error) {
 	input.Job.Kind = service.ItemFitJobKind
-	return d.dispatch(ctx, dispatchInput{job: input.Job, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
-		return storequeue.EnqueueInput{
-			Payload: jobpayloads.ItemFitJob{JobID: jobID, CheckID: input.CheckID},
-			Options: storequeue.EnqueueOptions{Queue: "ai", MaxAttempts: 1},
-		}
-	}})
+	var check service.FitCheck
+	_, err := d.dispatch(ctx, dispatchInput{
+		job: input.Job,
+		args: func(jobID uuid.UUID) storequeue.EnqueueInput {
+			return storequeue.EnqueueInput{
+				Payload: jobpayloads.ItemFitJob{JobID: jobID, CheckID: input.CheckID},
+				Options: storequeue.EnqueueOptions{Queue: "ai", MaxAttempts: 1},
+			}
+		},
+		inTx: func(q *db.Queries, jobID uuid.UUID) error {
+			var err error
+			check, err = appstore.CreateFitCheck(ctx, q, service.CreateFitCheckParams{ID: input.CheckID, ItemID: input.ItemID, JobID: jobID, Rules: input.Rules})
+			return err
+		},
+	})
+	if err != nil {
+		return service.FitCheck{}, err
+	}
+	return check, nil
 }

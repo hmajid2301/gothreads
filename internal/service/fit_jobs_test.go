@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -22,14 +23,19 @@ func TestUnitFitJobs_StartCheck(t *testing.T) {
 	item := service.Item{ID: itemID, Category: "Outerwear"}
 
 	tests := []struct {
-		name     string
-		photos   []service.FitPhoto
-		checkErr error
-		wantErr  error
+		name        string
+		photos      []service.FitPhoto
+		dispatchErr error
+		wantErr     error
+		wantCheckID bool
 	}{
 		{name: "no photos", wantErr: service.ErrFitPhotosRequired},
-		{name: "enqueues with a rule snapshot", photos: []service.FitPhoto{{Pose: service.FitPoseFront}}},
-		{name: "check insert failure fails the job", photos: []service.FitPhoto{{Pose: service.FitPoseFront}}, checkErr: assert.AnError, wantErr: assert.AnError},
+		{name: "creates the check with the job and a rule snapshot", photos: []service.FitPhoto{{Pose: service.FitPoseFront}}},
+		{name: "dispatch failure returns no check", photos: []service.FitPhoto{{Pose: service.FitPoseFront}}, dispatchErr: assert.AnError, wantErr: assert.AnError},
+		{
+			name: "unknown commit still returns the check id", photos: []service.FitPhoto{{Pose: service.FitPoseFront}},
+			dispatchErr: service.ErrJobDispatchCommitUnknown, wantErr: service.ErrJobDispatchCommitUnknown, wantCheckID: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -39,26 +45,34 @@ func TestUnitFitJobs_StartCheck(t *testing.T) {
 			d := newFitDeps(t)
 			d.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
 			d.store.EXPECT().ListFitPhotos(mock.Anything, itemID).Return(tt.photos, nil)
+			var sentCheckID uuid.UUID
 			if tt.photos != nil {
 				d.store.EXPECT().ListFitRules(mock.Anything, "Outerwear").Return(nil, nil)
 				d.dispatcher.EXPECT().EnqueueItemFit(mock.Anything, mock.MatchedBy(func(in service.EnqueueItemFitInput) bool {
-					return in.Job.UserID == userID && in.Job.Label == "Fit check" && in.CheckID != uuid.Nil
-				})).Return(service.JobSnapshot{ID: jobID}, nil)
-				d.store.EXPECT().CreateFitCheck(mock.Anything, mock.MatchedBy(func(in service.CreateFitCheckParams) bool {
-					return in.ItemID == itemID && in.JobID == jobID && len(in.Rules) == 5
-				})).Return(service.FitCheck{ID: uuid.Must(uuid.NewV7()), Status: "pending"}, tt.checkErr)
-				if tt.checkErr != nil {
-					d.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, fitCheckFailedMessage).Return(service.JobSnapshot{}, nil)
-				}
+					sentCheckID = in.CheckID
+					return in.Job.UserID == userID && in.Job.Label == "Fit check" && in.CheckID != uuid.Nil && in.ItemID == itemID && len(in.Rules) == 5
+				})).RunAndReturn(func(_ context.Context, in service.EnqueueItemFitInput) (service.FitCheck, error) {
+					if tt.dispatchErr != nil {
+						return service.FitCheck{}, tt.dispatchErr
+					}
+					return service.FitCheck{ID: in.CheckID, ItemID: itemID, JobID: jobID, Status: "pending"}, nil
+				})
 			}
 
 			check, err := d.svc.StartCheck(t.Context(), userID, itemID)
+
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
+				if tt.wantCheckID {
+					assert.Equal(t, sentCheckID, check.ID)
+				} else {
+					assert.Equal(t, uuid.Nil, check.ID)
+				}
 				return
 			}
 			require.NoError(t, err)
 			assert.Equal(t, "pending", check.Status)
+			assert.Equal(t, sentCheckID, check.ID)
 		})
 	}
 }
@@ -76,12 +90,12 @@ func TestUnitFitJobs_ProcessItemFit(t *testing.T) {
 	x := 0.4
 
 	tests := []struct {
-		name    string
+		name     string
 		check    service.FitCheck
 		checkErr error
 		itemErr  error
-		aiErr   error
-		wantErr bool
+		aiErr    error
+		wantErr  bool
 	}{
 		{name: "deleted check fails without retry", checkErr: service.ErrFitCheckNotFound},
 		{name: "already finished is skipped", check: service.FitCheck{ID: checkID, ItemID: itemID, Status: "done"}},

@@ -28,6 +28,7 @@ type dispatchInput struct {
 	job      service.CreateJobInput
 	replaces uuid.UUID
 	args     func(uuid.UUID) storequeue.EnqueueInput
+	inTx     func(q *db.Queries, jobID uuid.UUID) error
 }
 
 func (d *JobEnqueuer) dispatch(ctx context.Context, input dispatchInput) (service.JobSnapshot, error) {
@@ -50,6 +51,11 @@ func (d *JobEnqueuer) dispatch(ctx context.Context, input dispatchInput) (servic
 			}
 			if n == 0 {
 				return service.ErrImportNotRetryable
+			}
+		}
+		if input.inTx != nil {
+			if err := input.inTx(q, job.ID); err != nil {
+				return err
 			}
 		}
 		args := input.args(job.ID)

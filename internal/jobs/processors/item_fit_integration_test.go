@@ -58,6 +58,30 @@ func TestIntegrationItemFitJob(t *testing.T) {
 	assert.Equal(t, service.FitNone, got.Fit.Level, "a check alone never changes the item's fit")
 }
 
+func TestIntegrationItemFitStartIsAtomic(t *testing.T) {
+	t.Parallel()
+
+	env := newFitJobEnv(t)
+	qstore, err := storequeue.New(env.pool)
+	require.NoError(t, err)
+	enqueuer := jobprocessors.NewJobEnqueuer(env.pool, qstore)
+
+	_, err = enqueuer.EnqueueItemFit(env.ctx, service.EnqueueItemFitInput{
+		Job:     service.CreateJobInput{UserID: env.userID, Label: "Fit check", Payload: []byte(`{}`)},
+		CheckID: uuid.Must(uuid.NewV7()),
+		ItemID:  uuid.Must(uuid.NewV7()),
+	})
+
+	require.ErrorIs(t, err, service.ErrItemNotFound)
+	var appJobs, riverJobs, checks int
+	require.NoError(t, env.pool.QueryRow(t.Context(), `SELECT count(*) FROM jobs`).Scan(&appJobs))
+	require.NoError(t, env.pool.QueryRow(t.Context(), `SELECT count(*) FROM river_job`).Scan(&riverJobs))
+	require.NoError(t, env.pool.QueryRow(t.Context(), `SELECT count(*) FROM item_fit_checks`).Scan(&checks))
+	assert.Zero(t, appJobs, "app job left behind")
+	assert.Zero(t, riverJobs, "river job left behind")
+	assert.Zero(t, checks, "check left behind")
+}
+
 func TestIntegrationItemFitJobDeletedItem(t *testing.T) {
 	t.Parallel()
 

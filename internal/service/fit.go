@@ -143,7 +143,6 @@ type FitStore interface {
 	ListFitGuides(ctx context.Context, category string, itemID uuid.UUID) ([]FitGuide, error)
 	GetFitGuide(ctx context.Context, id uuid.UUID) (FitGuide, error)
 	DeleteFitGuide(ctx context.Context, id uuid.UUID) (FitGuide, error)
-	CreateFitCheck(ctx context.Context, in CreateFitCheckParams) (FitCheck, error)
 	GetFitCheck(ctx context.Context, id uuid.UUID) (FitCheck, error)
 	LatestSavedFitCheck(ctx context.Context, itemID uuid.UUID) (FitCheck, error)
 	FinishFitCheck(ctx context.Context, in FinishFitCheckParams) error

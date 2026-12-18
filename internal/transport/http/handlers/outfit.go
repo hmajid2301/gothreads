@@ -25,6 +25,7 @@ import (
 type OutfitService interface {
 	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
+	HasOutfits(ctx context.Context) (bool, error)
 	FilterOutfits(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error)
 	SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error)
 	ListTagCounts(ctx context.Context) ([]service.TagCount, error)

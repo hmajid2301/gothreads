@@ -937,7 +937,7 @@ func TestUnitOutfitService_FilterOutfits(t *testing.T) {
 		store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil).Maybe()
 		store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, ids).Return(nil, nil).Maybe()
 		store.EXPECT().LatestOutfitPhotos(mock.Anything, ids).Return(nil, nil).Maybe()
-		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil)
+		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil).Once()
 	}
 
 	t.Run("loads wear stats onto each outfit", func(t *testing.T) {
@@ -1138,7 +1138,7 @@ func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 			store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil).Maybe()
 			store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, ids).Return(nil, nil).Maybe()
 			store.EXPECT().LatestOutfitPhotos(mock.Anything, ids).Return(nil, nil).Maybe()
-			store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil)
+			store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil).Once()
 
 			got, err := svc.ListNotWornLately(t.Context(), cutoff, tt.season, tt.limit)
 			require.NoError(t, err)
@@ -1160,7 +1160,7 @@ func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 			{OutfitID: winterOld.ID, Item: db.Item{ID: uuid.Must(uuid.NewV7()), Name: "Coat"}},
 		}, nil)
 		store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{winterOld.ID, untagged.ID}).Return(nil, nil)
-		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil)
+		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil).Once()
 
 		got, err := svc.ListNotWornLately(t.Context(), cutoff, "", 10)
 		require.NoError(t, err)
@@ -1177,11 +1177,11 @@ func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 
 		svc, store, _, _, _ := newTestOutfitService(t)
 		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{}, nil)
-		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, assert.AnError)
+		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, assert.AnError).Once()
 
 		_, err := svc.ListNotWornLately(t.Context(), cutoff, "winter", 3)
 		require.ErrorIs(t, err, assert.AnError)
-		assert.Contains(t, err.Error(), "failed to list outfit wear stats")
+		assert.Contains(t, err.Error(), "failed to list outfits not worn lately")
 	})
 
 	t.Run("returns an error when outfits fail", func(t *testing.T) {

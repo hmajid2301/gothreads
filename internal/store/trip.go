@@ -422,6 +422,7 @@ func (s *TripStore) FillTripFromCalendar(ctx context.Context, input service.Fill
 	var result service.TripBatchResult
 	trip, err := s.mutateTrip(ctx, tripMutation{
 		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,
+		shouldBump: func() bool { return result.Added > 0 },
 		apply: func(q *db.Queries, current db.Trip) error {
 			looks, err := q.ListTripCalendarLooks(ctx, db.ListTripCalendarLooksParams{FromDay: current.DepartOn, ToDay: current.ReturnOn})
 			if err != nil {
@@ -522,9 +523,10 @@ func (s *TripStore) SetTripPacked(ctx context.Context, input service.SetTripPack
 }
 
 type tripMutation struct {
-	owner, id uuid.UUID
-	version   *int64
-	apply     func(*db.Queries, db.Trip) error
+	owner, id  uuid.UUID
+	version    *int64
+	shouldBump func() bool
+	apply      func(*db.Queries, db.Trip) error
 }
 
 func (s *TripStore) mutateTrip(ctx context.Context, mutation tripMutation) (service.Trip, error) {
@@ -544,7 +546,7 @@ func (s *TripStore) mutateTrip(ctx context.Context, mutation tripMutation) (serv
 		if err := mutation.apply(q, current); err != nil {
 			return err
 		}
-		if mutation.version != nil {
+		if mutation.version != nil && (mutation.shouldBump == nil || mutation.shouldBump()) {
 			if err := q.PruneTripItems(ctx, mutation.id); err != nil {
 				return err
 			}

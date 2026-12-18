@@ -77,22 +77,70 @@ func (h *TripHandler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *TripHandler) Show(w http.ResponseWriter, r *http.Request) {
 	trip, ok := h.loadTrip(w, r)
 	if ok {
-		q := r.URL.Query()
-		season, ok := service.ParseSeason(q.Get("season"))
-		if !ok {
-			season = ""
+		view := tripShowView(trip, r.URL.Query())
+		if view.FillID == uuid.Nil {
+			view.CalendarImportURL = tripCalendarImportURL(view)
 		}
-		pick := service.OutfitFilter{Favourite: q.Get("fav") == "1", Season: season}
-		status := q.Get("status")
-		if utf8.RuneCountInString(status) > 200 {
-			status = ""
-		}
-		var fillID uuid.UUID
-		if raw := q.Get("fill"); raw != "" {
-			fillID, _ = uuid.FromString(raw)
-		}
-		h.renderTrip(w, r, 200, pages.TripView{Trip: trip, EditDay: q.Get("day"), Pick: pick, Status: status, FillID: fillID})
+		h.renderTrip(w, r, http.StatusOK, view)
 	}
+}
+
+func tripShowView(trip service.Trip, q url.Values) pages.TripView {
+	season, ok := service.ParseSeason(q.Get("season"))
+	if !ok {
+		season = ""
+	}
+	status := q.Get("status")
+	if utf8.RuneCountInString(status) > 200 {
+		status = ""
+	}
+	fillID, _ := uuid.FromString(q.Get("fill"))
+	return pages.TripView{
+		Trip: trip, EditDay: q.Get("day"), Status: status, FillID: fillID,
+		Pick: service.OutfitFilter{Favourite: q.Get("fav") == "1", Season: season},
+	}
+}
+
+func tripCalendarImportURL(view pages.TripView) string {
+	q := url.Values{"version": {strconv.FormatInt(view.Trip.PlanVersion, 10)}}
+	if _, err := time.Parse(time.DateOnly, view.EditDay); err == nil {
+		q.Set("day", view.EditDay)
+	}
+	if view.Pick.Favourite {
+		q.Set("fav", "1")
+	}
+	if view.Pick.Season != "" {
+		q.Set("season", view.Pick.Season)
+	}
+	if view.Status != "" {
+		q.Set("status", view.Status)
+	}
+	return fmt.Sprintf("%s/calendar-import?%s", pages.TripURL(view.Trip.ID), q.Encode())
+}
+
+func (h *TripHandler) ImportCalendar(w http.ResponseWriter, r *http.Request) {
+	trip, ok := h.loadTrip(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	updated, _, err := h.trips.FillTripFromCalendar(r.Context(), service.FillTripFromCalendarInput{
+		TripPlanEdit: service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: trip.PlanVersion},
+	})
+	if errors.Is(err, service.ErrTripConflict) {
+		updated, ok = h.loadTrip(w, r)
+		if !ok {
+			return
+		}
+	} else if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if strconv.FormatInt(updated.PlanVersion, 10) == q.Get("version") {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	h.renderTrip(w, r, http.StatusOK, tripShowView(updated, q))
 }
 
 func (h *TripHandler) Fill(w http.ResponseWriter, r *http.Request) {
@@ -574,6 +622,9 @@ func (h *TripHandler) formError(r *http.Request, err error) (int, string) {
 }
 
 func (h *TripHandler) fail(w http.ResponseWriter, r *http.Request, err error) {
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Reswap", "none")
+	}
 	if errors.Is(err, service.ErrNotFound) {
 		http.NotFound(w, r)
 		return

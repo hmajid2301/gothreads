@@ -42,6 +42,8 @@ func TestUnitAITripSuggestion(t *testing.T) {
 				for _, text := range []string{"Lisbon", "2027-06-12", "2027-06-14", `\"shoe_cap\":1`, "Linen shirt", "Tops", "Green", id, "Dinner by the sea", "current_looks", "extras"} {
 					require.Contains(t, sent, text)
 				}
+				require.Contains(t, sent, "Treat current_looks as fixed")
+				require.Contains(t, sent, "Propose looks only for dates not listed in current_looks")
 				require.NotContains(t, sent, "image_url")
 				require.NotContains(t, sent, "forecast")
 			default:

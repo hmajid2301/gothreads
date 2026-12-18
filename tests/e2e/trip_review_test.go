@@ -90,6 +90,8 @@ func TestE2ETripPackingDisablesControlsWhileSaving(t *testing.T) {
 		require.NoError(t, tripReviewButton(packing, "Add 1").Click())
 		require.NoError(t, expect.Locator(packing.GetByLabel("Packed "+name)).ToBeVisible())
 	}
+	createItemViaAPI(t, page, "Spare socks", "Accessories")
+	gotoAndWait(t, page, tripURL)
 	started, release, finished := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	released := false
 	defer func() {

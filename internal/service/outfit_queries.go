@@ -31,6 +31,8 @@ type OutfitQueries interface {
 	ListOutfitPhotos(context.Context, uuid.UUID) ([]db.ListOutfitPhotosRow, error)
 	DeleteOutfitPhoto(context.Context, db.DeleteOutfitPhotoParams) (string, error)
 	LatestOutfitPhoto(context.Context, uuid.UUID) (string, error)
+	ListOutfitItemsByOutfit(context.Context, []uuid.UUID) ([]db.ListOutfitItemsByOutfitRow, error)
+	LatestOutfitPhotos(context.Context, []uuid.UUID) ([]db.LatestOutfitPhotosRow, error)
 	SearchOutfits(context.Context, db.SearchOutfitsParams) ([]db.Outfit, error)
 }
 
@@ -86,10 +88,7 @@ func (s *OutfitService) getOutfitItems(ctx context.Context, outfitID uuid.UUID) 
 	}
 	items := make([]Item, len(rows))
 	for i, row := range rows {
-		items[i] = ItemFromRow(row)
-		if row.LaundryThreshold != nil {
-			items[i].Laundry.Threshold = int(*row.LaundryThreshold)
-		}
+		items[i] = outfitItemFromRow(row)
 	}
 	return items, nil
 }
@@ -100,4 +99,55 @@ func (s *OutfitService) getOutfitCover(ctx context.Context, outfitID uuid.UUID) 
 		return "", nil
 	}
 	return url, err
+}
+
+func (s *OutfitService) hydrateOutfits(ctx context.Context, rows []db.Outfit) ([]Outfit, error) {
+	if len(rows) == 0 {
+		return []Outfit{}, nil
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	tags, err := s.listOutfitTags(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	itemRows, err := s.queries.ListOutfitItemsByOutfit(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit items: %w", err)
+	}
+	items := make(map[uuid.UUID][]Item, len(rows))
+	for _, row := range itemRows {
+		items[row.OutfitID] = append(items[row.OutfitID], outfitItemFromRow(row.Item))
+	}
+	coverRows, err := s.queries.LatestOutfitPhotos(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit covers: %w", err)
+	}
+	covers := make(map[uuid.UUID]string, len(coverRows))
+	for _, row := range coverRows {
+		covers[row.OutfitID] = row.ImageUrl
+	}
+
+	outfits := make([]Outfit, len(rows))
+	for i, row := range rows {
+		o := outfitFromRow(row)
+		o.Tags = tags[row.ID]
+		o.Items = items[row.ID]
+		if o.Items == nil {
+			o.Items = []Item{}
+		}
+		o.Cover = covers[row.ID]
+		outfits[i] = o
+	}
+	return outfits, nil
+}
+
+func outfitItemFromRow(row db.Item) Item {
+	item := ItemFromRow(row)
+	if row.LaundryThreshold != nil {
+		item.Laundry.Threshold = int(*row.LaundryThreshold)
+	}
+	return item
 }

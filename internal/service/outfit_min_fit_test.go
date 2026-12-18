@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -118,13 +117,17 @@ func rowItem(category string, level int16) db.Item {
 func expectOutfits(store *mocks.MockOutfitQueries, fixtures []minFitFixture) {
 	rows := make([]db.Outfit, len(fixtures))
 	ids := make([]uuid.UUID, len(fixtures))
+	var items []db.ListOutfitItemsByOutfitRow
 	for i, f := range fixtures {
 		rows[i] = f.outfit
 		ids[i] = f.outfit.ID
-		store.EXPECT().GetOutfitItems(mock.Anything, f.outfit.ID).Return(f.items, nil)
-		store.EXPECT().LatestOutfitPhoto(mock.Anything, f.outfit.ID).Return("", pgx.ErrNoRows)
+		for _, item := range f.items {
+			items = append(items, db.ListOutfitItemsByOutfitRow{OutfitID: f.outfit.ID, Item: item})
+		}
 	}
 	store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(rows, nil)
 	store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil)
+	store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, ids).Return(items, nil)
+	store.EXPECT().LatestOutfitPhotos(mock.Anything, ids).Return(nil, nil)
 	store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil).Maybe()
 }

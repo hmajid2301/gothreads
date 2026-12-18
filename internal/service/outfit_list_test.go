@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -49,15 +48,14 @@ func TestUnitOutfitService_ListOutfitsForItem(t *testing.T) {
 					{OutfitID: firstID, WornCount: 3, LastWorn: pgtype.Date{Time: lastWorn, Valid: true}},
 					{OutfitID: secondID, WornCount: 1, LastWorn: pgtype.Date{Time: lastWorn.AddDate(0, 0, -2), Valid: true}},
 				}, nil)
-				store.EXPECT().GetOutfitItems(mock.Anything, firstID).Return([]db.Item{
-					{ID: firstItem, Name: "Jeans", Category: "Bottoms"},
-					{ID: secondItem, Name: "Tee", Category: "Tops"},
+				store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{firstID, secondID}).Return([]db.ListOutfitItemsByOutfitRow{
+					{OutfitID: firstID, Item: db.Item{ID: firstItem, Name: "Jeans", Category: "Bottoms"}},
+					{OutfitID: firstID, Item: db.Item{ID: secondItem, Name: "Tee", Category: "Tops"}},
+					{OutfitID: secondID, Item: db.Item{ID: secondItem, Name: "Tee", Category: "Tops"}},
 				}, nil)
-				store.EXPECT().GetOutfitItems(mock.Anything, secondID).Return([]db.Item{
-					{ID: secondItem, Name: "Tee", Category: "Tops"},
+				store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{firstID, secondID}).Return([]db.LatestOutfitPhotosRow{
+					{OutfitID: firstID, ImageUrl: "/images/cover.jpg"},
 				}, nil)
-				store.EXPECT().LatestOutfitPhoto(mock.Anything, firstID).Return("/images/cover.jpg", nil)
-				store.EXPECT().LatestOutfitPhoto(mock.Anything, secondID).Return("", pgx.ErrNoRows)
 			},
 			assertion: func(t *testing.T, got []service.Outfit, err error) {
 				require.NoError(t, err)
@@ -85,12 +83,61 @@ func TestUnitOutfitService_ListOutfitsForItem(t *testing.T) {
 			name: "returns an empty list when the item is in no outfits",
 			setup: func(store *mocks.MockOutfitQueries) {
 				store.EXPECT().ListOutfitsForItem(mock.Anything, itemID).Return([]db.Outfit{}, nil)
-				store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{}).Return(nil, nil)
 				store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
 			},
 			assertion: func(t *testing.T, got []service.Outfit, err error) {
 				require.NoError(t, err)
 				assert.Empty(t, got)
+			},
+		},
+		{
+			name: "outfit with no items gets an empty slice",
+			setup: func(store *mocks.MockOutfitQueries) {
+				store.EXPECT().ListOutfitsForItem(mock.Anything, itemID).Return(rows, nil)
+				store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{firstID, secondID}).Return(nil, nil)
+				store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
+				store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{firstID, secondID}).Return([]db.ListOutfitItemsByOutfitRow{
+					{OutfitID: firstID, Item: db.Item{ID: firstItem, Name: "Jeans", Category: "Bottoms"}},
+				}, nil)
+				store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{firstID, secondID}).Return(nil, nil)
+			},
+			assertion: func(t *testing.T, got []service.Outfit, err error) {
+				require.NoError(t, err)
+				require.Len(t, got, 2)
+				assert.Equal(t, []service.Item{}, got[1].Items)
+			},
+		},
+		{
+			name: "item laundry threshold is kept",
+			setup: func(store *mocks.MockOutfitQueries) {
+				threshold := int32(3)
+				store.EXPECT().ListOutfitsForItem(mock.Anything, itemID).Return(rows[:1], nil)
+				store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{firstID}).Return(nil, nil)
+				store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
+				store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{firstID}).Return([]db.ListOutfitItemsByOutfitRow{
+					{OutfitID: firstID, Item: db.Item{ID: firstItem, Name: "Jeans", Category: "Bottoms", LaundryThreshold: &threshold}},
+				}, nil)
+				store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{firstID}).Return(nil, nil)
+			},
+			assertion: func(t *testing.T, got []service.Outfit, err error) {
+				require.NoError(t, err)
+				require.Len(t, got, 1)
+				require.Len(t, got[0].Items, 1)
+				assert.Equal(t, 3, got[0].Items[0].Laundry.Threshold)
+			},
+		},
+		{
+			name: "wraps an item batch error",
+			setup: func(store *mocks.MockOutfitQueries) {
+				store.EXPECT().ListOutfitsForItem(mock.Anything, itemID).Return(rows, nil)
+				store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{firstID, secondID}).Return(nil, nil)
+				store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil).Maybe()
+				store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{firstID, secondID}).Return(nil, assert.AnError)
+			},
+			assertion: func(t *testing.T, got []service.Outfit, err error) {
+				require.ErrorIs(t, err, assert.AnError)
+				assert.Contains(t, err.Error(), "failed to list outfit items")
+				assert.Nil(t, got)
 			},
 		},
 		{

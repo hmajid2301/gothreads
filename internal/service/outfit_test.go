@@ -115,12 +115,12 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 			{ID: outfitID, Name: "Casual Friday"},
 		}, nil)
 
-		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
-			{ID: itemID, Name: "Jeans", Category: "Bottoms"},
+		store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{outfitID}).Return([]db.ListOutfitItemsByOutfitRow{
+			{OutfitID: outfitID, Item: db.Item{ID: itemID, Name: "Jeans", Category: "Bottoms"}},
 		}, nil)
 
 		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{outfitID}).Return([]db.ListOutfitTagsRow{{OutfitID: outfitID, Tag: "work"}}, nil).Once()
-		store.EXPECT().LatestOutfitPhoto(mock.Anything, outfitID).Return("", pgx.ErrNoRows)
+		store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{outfitID}).Return(nil, nil)
 		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
 
 		result, err := svc.ListOutfits(ctx)
@@ -140,7 +140,6 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 		svc, store, _, _, _ := newTestOutfitService(t)
 
 		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{}, nil)
-		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{}).Return(nil, nil)
 		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
 
 		result, err := svc.ListOutfits(ctx)
@@ -295,7 +294,6 @@ func TestUnitOutfitService_Tags(t *testing.T) {
 		svc, store, _, _, _ := newTestOutfitService(t)
 		tag := "work"
 		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{Tag: &tag}).Return(nil, nil)
-		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{}).Return(nil, nil)
 		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
 		got, err := svc.FilterOutfits(t.Context(), service.OutfitFilter{Tag: tag})
 		require.NoError(t, err)
@@ -902,11 +900,11 @@ func TestUnitOutfitService_FilterOutfits(t *testing.T) {
 		ids := make([]uuid.UUID, len(rows))
 		for i, r := range rows {
 			ids[i] = r.ID
-			store.EXPECT().GetOutfitItems(mock.Anything, r.ID).Return([]db.Item{}, nil).Maybe()
-			store.EXPECT().LatestOutfitPhoto(mock.Anything, r.ID).Return("", pgx.ErrNoRows).Maybe()
 		}
 		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(rows, nil)
-		store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil)
+		store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil).Maybe()
+		store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, ids).Return(nil, nil).Maybe()
+		store.EXPECT().LatestOutfitPhotos(mock.Anything, ids).Return(nil, nil).Maybe()
 		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil)
 	}
 
@@ -1068,11 +1066,11 @@ func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 			ids := make([]uuid.UUID, len(tt.rows))
 			for i, row := range tt.rows {
 				ids[i] = row.ID
-				store.EXPECT().GetOutfitItems(mock.Anything, row.ID).Return([]db.Item{}, nil).Maybe()
-				store.EXPECT().LatestOutfitPhoto(mock.Anything, row.ID).Return("", pgx.ErrNoRows).Maybe()
 			}
 			store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(tt.rows, nil)
-			store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil)
+			store.EXPECT().ListOutfitTags(mock.Anything, ids).Return(nil, nil).Maybe()
+			store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, ids).Return(nil, nil).Maybe()
+			store.EXPECT().LatestOutfitPhotos(mock.Anything, ids).Return(nil, nil).Maybe()
 			store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil)
 
 			got, err := svc.ListNotWornLately(t.Context(), cutoff, tt.season, tt.limit)
@@ -1091,10 +1089,10 @@ func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 		svc, store, _, _, _ := newTestOutfitService(t)
 		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{winterOld, untagged}, nil)
 		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{winterOld.ID, untagged.ID}).Return(nil, nil)
-		store.EXPECT().GetOutfitItems(mock.Anything, winterOld.ID).Return([]db.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Coat"}}, nil)
-		store.EXPECT().GetOutfitItems(mock.Anything, untagged.ID).Return([]db.Item{}, nil)
-		store.EXPECT().LatestOutfitPhoto(mock.Anything, winterOld.ID).Return("", pgx.ErrNoRows)
-		store.EXPECT().LatestOutfitPhoto(mock.Anything, untagged.ID).Return("", pgx.ErrNoRows)
+		store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{winterOld.ID, untagged.ID}).Return([]db.ListOutfitItemsByOutfitRow{
+			{OutfitID: winterOld.ID, Item: db.Item{ID: uuid.Must(uuid.NewV7()), Name: "Coat"}},
+		}, nil)
+		store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{winterOld.ID, untagged.ID}).Return(nil, nil)
 		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil)
 
 		got, err := svc.ListNotWornLately(t.Context(), cutoff, "", 10)
@@ -1112,7 +1110,6 @@ func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 
 		svc, store, _, _, _ := newTestOutfitService(t)
 		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{}, nil)
-		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{}).Return(nil, nil)
 		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, assert.AnError)
 
 		_, err := svc.ListNotWornLately(t.Context(), cutoff, "winter", 3)

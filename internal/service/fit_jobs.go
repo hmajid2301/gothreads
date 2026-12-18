@@ -34,6 +34,8 @@ type FitJobs interface {
 type EnqueueItemFitInput struct {
 	Job     CreateJobInput
 	CheckID uuid.UUID
+	ItemID  uuid.UUID
+	Rules   []FitRule
 }
 
 type EnqueueFitRulesInput struct {
@@ -43,7 +45,7 @@ type EnqueueFitRulesInput struct {
 }
 
 type FitJobDispatcher interface {
-	EnqueueItemFit(ctx context.Context, in EnqueueItemFitInput) (JobSnapshot, error)
+	EnqueueItemFit(ctx context.Context, in EnqueueItemFitInput) (FitCheck, error)
 	EnqueueFitRules(ctx context.Context, in EnqueueFitRulesInput) (JobSnapshot, error)
 }
 
@@ -65,19 +67,17 @@ func (s *FitService) StartCheck(ctx context.Context, userID, itemID uuid.UUID) (
 	}
 
 	checkID := uuid.Must(uuid.NewV7())
-	job, err := s.dispatcher.EnqueueItemFit(ctx, EnqueueItemFitInput{
+	check, err := s.dispatcher.EnqueueItemFit(ctx, EnqueueItemFitInput{
 		Job:     CreateJobInput{UserID: userID, Label: "Fit check", Payload: []byte(`{}`)},
 		CheckID: checkID,
+		ItemID:  itemID,
+		Rules:   rules,
 	})
 	if err != nil {
-		return FitCheck{}, fmt.Errorf("failed to enqueue fit check: %w", err)
-	}
-	check, err := s.store.CreateFitCheck(ctx, CreateFitCheckParams{ID: checkID, ItemID: itemID, JobID: job.ID, Rules: rules})
-	if err != nil {
-		if _, markErr := s.jobs.MarkJobFailed(ctx, job.ID, fitCheckFailed); markErr != nil {
-			s.logger.WarnContext(ctx, "failed to mark fit check job failed", slog.Any("error", markErr))
+		if errors.Is(err, ErrJobDispatchCommitUnknown) {
+			return FitCheck{ID: checkID, ItemID: itemID}, fmt.Errorf("failed to start fit check: %w", err)
 		}
-		return FitCheck{}, fmt.Errorf("failed to create fit check: %w", err)
+		return FitCheck{}, fmt.Errorf("failed to start fit check: %w", err)
 	}
 	return check, nil
 }

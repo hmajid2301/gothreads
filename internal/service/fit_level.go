@@ -178,15 +178,3 @@ func (f FitFilter) Matches(level FitLevel) bool {
 	}
 	return false
 }
-
-func FitFilterCounts(items []Item) map[FitFilter]int {
-	counts := map[FitFilter]int{}
-	for _, item := range items {
-		for _, f := range FitFilters {
-			if f.Matches(item.Fit.Level) {
-				counts[f]++
-			}
-		}
-	}
-	return counts
-}

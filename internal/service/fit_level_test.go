@@ -120,13 +120,6 @@ func TestUnitParseFitFilter(t *testing.T) {
 	assert.True(t, service.ItemFilter{Fit: service.FitFilterPoor}.Active())
 }
 
-func TestUnitFitFilterCounts(t *testing.T) {
-	t.Parallel()
-
-	items := []service.Item{fitItem("Tops", 0), fitItem("Tops", 1), fitItem("Tops", 2), fitItem("Tops", 3), fitItem("Tops", 4), fitItem("Accessories", 5)}
-	assert.Equal(t, map[service.FitFilter]int{service.FitFilterGood: 2, service.FitFilterPoor: 2, service.FitFilterUnset: 1}, service.FitFilterCounts(items))
-}
-
 func TestUnitParseFitPose(t *testing.T) {
 	t.Parallel()
 

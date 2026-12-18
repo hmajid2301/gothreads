@@ -24,6 +24,14 @@ JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
 ORDER BY array_position(ARRAY['Outerwear','Tops','Bottoms','Dresses','Shoes','Accessories']::text[], i.category) NULLS LAST, i.category, i.created_at DESC, i.id;
 
+-- name: CountWardrobeItems :one
+SELECT
+    count(*) FILTER (WHERE archived_at IS NOT NULL)::int AS archived,
+    count(*) FILTER (WHERE archived_at IS NULL AND fit_level >= 4)::int AS fit_good,
+    count(*) FILTER (WHERE archived_at IS NULL AND fit_level <= 2)::int AS fit_poor,
+    count(*) FILTER (WHERE archived_at IS NULL AND fit_level IS NULL)::int AS fit_unset
+FROM items;
+
 -- name: SearchItems :many
 SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i

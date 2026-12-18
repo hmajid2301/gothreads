@@ -186,6 +186,66 @@ func (_c *MockItemService_CloneItem_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// CountWardrobeItems provides a mock function for the type MockItemService
+func (_mock *MockItemService) CountWardrobeItems(ctx context.Context) (service.WardrobeCounts, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountWardrobeItems")
+	}
+
+	var r0 service.WardrobeCounts
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (service.WardrobeCounts, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) service.WardrobeCounts); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(service.WardrobeCounts)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_CountWardrobeItems_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountWardrobeItems'
+type MockItemService_CountWardrobeItems_Call struct {
+	*mock.Call
+}
+
+// CountWardrobeItems is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockItemService_Expecter) CountWardrobeItems(ctx any) *MockItemService_CountWardrobeItems_Call {
+	return &MockItemService_CountWardrobeItems_Call{Call: _e.mock.On("CountWardrobeItems", ctx)}
+}
+
+func (_c *MockItemService_CountWardrobeItems_Call) Run(run func(ctx context.Context)) *MockItemService_CountWardrobeItems_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_CountWardrobeItems_Call) Return(wardrobeCounts service.WardrobeCounts, err error) *MockItemService_CountWardrobeItems_Call {
+	_c.Call.Return(wardrobeCounts, err)
+	return _c
+}
+
+func (_c *MockItemService_CountWardrobeItems_Call) RunAndReturn(run func(ctx context.Context) (service.WardrobeCounts, error)) *MockItemService_CountWardrobeItems_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateItem provides a mock function for the type MockItemService
 func (_mock *MockItemService) CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error) {
 	ret := _mock.Called(ctx, userID, input)

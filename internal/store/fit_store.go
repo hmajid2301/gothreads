@@ -183,6 +183,10 @@ func (s *FitStore) DeleteFitGuide(ctx context.Context, id uuid.UUID) (service.Fi
 }
 
 func (s *FitStore) CreateFitCheck(ctx context.Context, in service.CreateFitCheckParams) (service.FitCheck, error) {
+	return CreateFitCheck(ctx, s.queries, in)
+}
+
+func CreateFitCheck(ctx context.Context, q *db.Queries, in service.CreateFitCheckParams) (service.FitCheck, error) {
 	rules := in.Rules
 	if rules == nil {
 		rules = []service.FitRule{}
@@ -191,7 +195,7 @@ func (s *FitStore) CreateFitCheck(ctx context.Context, in service.CreateFitCheck
 	if err != nil {
 		return service.FitCheck{}, fmt.Errorf("failed to marshal fit rules: %w", err)
 	}
-	r, err := s.queries.CreateFitCheck(ctx, db.CreateFitCheckParams{ID: fitNullUUID(in.ID), ItemID: in.ItemID, JobID: fitNullUUID(in.JobID), Rules: data})
+	r, err := q.CreateFitCheck(ctx, db.CreateFitCheckParams{ID: fitNullUUID(in.ID), ItemID: in.ItemID, JobID: fitNullUUID(in.JobID), Rules: data})
 	if err != nil {
 		return service.FitCheck{}, fitNotFound(err, service.ErrItemNotFound, "failed to create fit check")
 	}

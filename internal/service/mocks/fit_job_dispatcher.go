@@ -114,22 +114,22 @@ func (_c *MockFitJobDispatcher_EnqueueFitRules_Call) RunAndReturn(run func(ctx c
 }
 
 // EnqueueItemFit provides a mock function for the type MockFitJobDispatcher
-func (_mock *MockFitJobDispatcher) EnqueueItemFit(ctx context.Context, in service.EnqueueItemFitInput) (service.JobSnapshot, error) {
+func (_mock *MockFitJobDispatcher) EnqueueItemFit(ctx context.Context, in service.EnqueueItemFitInput) (service.FitCheck, error) {
 	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for EnqueueItemFit")
 	}
 
-	var r0 service.JobSnapshot
+	var r0 service.FitCheck
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueItemFitInput) (service.JobSnapshot, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueItemFitInput) (service.FitCheck, error)); ok {
 		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueItemFitInput) service.JobSnapshot); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.EnqueueItemFitInput) service.FitCheck); ok {
 		r0 = returnFunc(ctx, in)
 	} else {
-		r0 = ret.Get(0).(service.JobSnapshot)
+		r0 = ret.Get(0).(service.FitCheck)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, service.EnqueueItemFitInput) error); ok {
 		r1 = returnFunc(ctx, in)
@@ -169,12 +169,12 @@ func (_c *MockFitJobDispatcher_EnqueueItemFit_Call) Run(run func(ctx context.Con
 	return _c
 }
 
-func (_c *MockFitJobDispatcher_EnqueueItemFit_Call) Return(jobSnapshot service.JobSnapshot, err error) *MockFitJobDispatcher_EnqueueItemFit_Call {
-	_c.Call.Return(jobSnapshot, err)
+func (_c *MockFitJobDispatcher_EnqueueItemFit_Call) Return(fitCheck service.FitCheck, err error) *MockFitJobDispatcher_EnqueueItemFit_Call {
+	_c.Call.Return(fitCheck, err)
 	return _c
 }
 
-func (_c *MockFitJobDispatcher_EnqueueItemFit_Call) RunAndReturn(run func(ctx context.Context, in service.EnqueueItemFitInput) (service.JobSnapshot, error)) *MockFitJobDispatcher_EnqueueItemFit_Call {
+func (_c *MockFitJobDispatcher_EnqueueItemFit_Call) RunAndReturn(run func(ctx context.Context, in service.EnqueueItemFitInput) (service.FitCheck, error)) *MockFitJobDispatcher_EnqueueItemFit_Call {
 	_c.Call.Return(run)
 	return _c
 }

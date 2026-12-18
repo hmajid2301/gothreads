@@ -387,6 +387,14 @@ func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
 	return s.FilterOutfits(ctx, OutfitFilter{})
 }
 
+func (s *OutfitService) HasOutfits(ctx context.Context) (bool, error) {
+	has, err := s.queries.HasOutfits(ctx)
+	if err != nil {
+		return false, fmt.Errorf("failed to check for outfits: %w", err)
+	}
+	return has, nil
+}
+
 func (s *OutfitService) ListTagCounts(ctx context.Context) ([]TagCount, error) {
 	rows, err := s.queries.ListTagCounts(ctx)
 	if err != nil {

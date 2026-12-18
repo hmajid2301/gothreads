@@ -242,6 +242,17 @@ func (q *Queries) GetOutfitWearStats(ctx context.Context, outfitID uuid.UUID) (G
 	return i, err
 }
 
+const hasOutfits = `-- name: HasOutfits :one
+SELECT EXISTS (SELECT 1 FROM outfits WHERE NOT is_draft)
+`
+
+func (q *Queries) HasOutfits(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOutfits)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listDraftOutfits = `-- name: ListDraftOutfits :many
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft FROM outfits
 WHERE is_draft

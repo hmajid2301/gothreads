@@ -1024,6 +1024,41 @@ func TestUnitOutfitService_FilterOutfits(t *testing.T) {
 	}
 }
 
+func TestUnitOutfitService_HasOutfits(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		has     bool
+		err     error
+		want    bool
+		wantErr string
+	}{
+		{name: "user has outfits", has: true, want: true},
+		{name: "user has no outfits", has: false, want: false},
+		{name: "store error", err: assert.AnError, wantErr: "failed to check for outfits"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _ := newTestOutfitService(t)
+			store.EXPECT().HasOutfits(mock.Anything).Return(tt.has, tt.err)
+
+			got, err := svc.HasOutfits(t.Context())
+
+			if tt.wantErr != "" {
+				require.ErrorIs(t, err, tt.err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 	t.Parallel()
 

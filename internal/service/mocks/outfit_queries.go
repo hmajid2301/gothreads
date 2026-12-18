@@ -569,6 +569,66 @@ func (_c *MockOutfitQueries_GetOutfitWearStats_Call) RunAndReturn(run func(conte
 	return _c
 }
 
+// HasOutfits provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) HasOutfits(context1 context.Context) (bool, error) {
+	ret := _mock.Called(context1)
+
+	if len(ret) == 0 {
+		panic("no return value specified for HasOutfits")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (bool, error)); ok {
+		return returnFunc(context1)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) bool); ok {
+		r0 = returnFunc(context1)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(context1)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_HasOutfits_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'HasOutfits'
+type MockOutfitQueries_HasOutfits_Call struct {
+	*mock.Call
+}
+
+// HasOutfits is a helper method to define mock.On call
+//   - context1 context.Context
+func (_e *MockOutfitQueries_Expecter) HasOutfits(context1 any) *MockOutfitQueries_HasOutfits_Call {
+	return &MockOutfitQueries_HasOutfits_Call{Call: _e.mock.On("HasOutfits", context1)}
+}
+
+func (_c *MockOutfitQueries_HasOutfits_Call) Run(run func(context1 context.Context)) *MockOutfitQueries_HasOutfits_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_HasOutfits_Call) Return(b bool, err error) *MockOutfitQueries_HasOutfits_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_HasOutfits_Call) RunAndReturn(run func(context1 context.Context) (bool, error)) *MockOutfitQueries_HasOutfits_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // LatestOutfitPhoto provides a mock function for the type MockOutfitQueries
 func (_mock *MockOutfitQueries) LatestOutfitPhoto(context1 context.Context, uUID uuid.UUID) (string, error) {
 	ret := _mock.Called(context1, uUID)

@@ -14,6 +14,7 @@ import (
 type OutfitQueries interface {
 	CreateOutfit(context.Context, db.CreateOutfitParams) (db.CreateOutfitRow, error)
 	ListOutfits(context.Context, db.ListOutfitsParams) ([]db.Outfit, error)
+	HasOutfits(context.Context) (bool, error)
 	ListOutfitsForItem(context.Context, uuid.UUID) ([]db.Outfit, error)
 	SetOutfitFavourite(context.Context, db.SetOutfitFavouriteParams) (db.Outfit, error)
 	ListTagCounts(context.Context) ([]db.ListTagCountsRow, error)

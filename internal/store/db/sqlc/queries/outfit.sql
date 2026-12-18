@@ -28,6 +28,9 @@ WHERE NOT is_draft
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(seasons))
 ORDER BY created_at DESC;
 
+-- name: HasOutfits :one
+SELECT EXISTS (SELECT 1 FROM outfits WHERE NOT is_draft);
+
 -- name: ListOutfitsForItem :many
 SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft
 FROM outfits o

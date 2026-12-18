@@ -74,6 +74,47 @@ func TestIntegrationOutfitBatchQueries(t *testing.T) {
 	}
 }
 
+func TestIntegrationHasOutfits(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	queries := db.New(env.pool)
+
+	strangerID := createUser(t, env.pool)
+	strangerCtx := authContext(t.Context(), strangerID)
+	createOutfitWith(t, strangerCtx, queries, strangerID, "Theirs", createItem(t, strangerCtx, env.items, strangerID).ID)
+
+	draftOnlyID := createUser(t, env.pool)
+	draftOnlyCtx := authContext(t.Context(), draftOnlyID)
+	_, err := queries.CreateOutfit(draftOnlyCtx, db.CreateOutfitParams{
+		UserID: draftOnlyID, Name: "Draft", IsDraft: true, ItemIds: []uuid.UUID{createItem(t, draftOnlyCtx, env.items, draftOnlyID).ID}, Tags: []string{}, Seasons: []string{},
+	})
+	require.NoError(t, err)
+
+	publishedID := createUser(t, env.pool)
+	publishedCtx := authContext(t.Context(), publishedID)
+	createOutfitWith(t, publishedCtx, queries, publishedID, "Mine", createItem(t, publishedCtx, env.items, publishedID).ID)
+
+	tests := []struct {
+		name string
+		ctx  context.Context
+		want bool
+	}{
+		{name: "another user's outfits are not visible", ctx: authContext(t.Context(), createUser(t, env.pool)), want: false},
+		{name: "drafts do not count", ctx: draftOnlyCtx, want: false},
+		{name: "a published outfit counts", ctx: publishedCtx, want: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := newOutfitService(env.pool).HasOutfits(tt.ctx)
+			require.NoError(t, err)
+
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestIntegrationOutfitBatchHydration(t *testing.T) {
 	t.Parallel()
 

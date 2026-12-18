@@ -32,6 +32,7 @@ import (
 	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
+	transport_mcp "gothreads/internal/transport/mcp"
 	transport_sse "gothreads/internal/transport/sse"
 )
 
@@ -344,6 +345,20 @@ func mainLogic() error {
 		SSEWardrobeAnalysis: transport_sse.NewWardrobeAnalysisHandler(logger, analysisService),
 	}
 
+	if conf.MCP.Enabled {
+		mcpHandler, err := newMCPHandler(newMCPHandlerInput{
+			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
+			Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore),
+			Wear: service.NewWearService(wearStore), WishlistReader: wishlistStore, WishlistWriter: wishlistService,
+			Weather: weatherService,
+		})
+		if err != nil {
+			return err
+		}
+		httpHandlers.MCP = &mcpHandler
+		logger.InfoContext(ctx, "mcp server enabled", "resource", conf.MCP.ResourceURL)
+	}
+
 	server := httptransport.NewServer(logger, httpHandlers, conf.Server, authMiddleware, s3Client, httptransport.BuildInfo{
 		Version:     version,
 		Commit:      commit,
@@ -395,4 +410,42 @@ func terminateHandler(
 	} else {
 		logger.InfoContext(ctx, "server shutdown completed successfully")
 	}
+}
+
+type newMCPHandlerInput struct {
+	Logger         *slog.Logger
+	Conf           *config.Config
+	Provider       *oidc.Provider
+	Users          transport_mcp.UserLookup
+	Items          transport_mcp.ItemService
+	Outfits        transport_mcp.OutfitService
+	Calendar       transport_mcp.CalendarService
+	Wear           transport_mcp.WearService
+	WishlistReader transport_mcp.WishlistReader
+	WishlistWriter transport_mcp.WishlistWriter
+	Weather        transport_mcp.WeatherService
+}
+
+func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
+	scopes := transport_mcp.Scopes{Read: in.Conf.MCP.ReadScope, Write: in.Conf.MCP.WriteScope}
+	server := transport_mcp.NewServer(transport_mcp.NewServerInput{
+		Logger: in.Logger, Version: version, Scopes: scopes,
+		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
+		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
+	})
+	verifier := transport_mcp.NewVerifier(transport_mcp.NewVerifierInput{
+		Logger:    in.Logger,
+		Verifier:  in.Provider.Verifier(&oidc.Config{SkipClientIDCheck: true}),
+		Users:     in.Users,
+		Audiences: in.Conf.MCP.AllowedAudiences(),
+		Scopes:    scopes,
+	})
+	handler, err := transport_mcp.NewHandler(transport_mcp.NewHandlerInput{
+		Logger: in.Logger, Server: server, Verifier: verifier,
+		ResourceURL: in.Conf.MCP.ResourceURL, IssuerURL: in.Conf.OAuth.IssuerURL, Scopes: scopes,
+	})
+	if err != nil {
+		return transport_mcp.Handler{}, fmt.Errorf("failed to create mcp handler: %w", err)
+	}
+	return handler, nil
 }

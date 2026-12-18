@@ -97,6 +97,7 @@ Everything is configured through `GOTHREADS_*` environment variables. `.env.exam
 | `GOTHREADS_REMBG_URL` | Background-removal service |
 | `GOTHREADS_OTEL_ENDPOINT` | OTLP/HTTP metrics endpoint, e.g. `http://localhost:4318/v1/metrics`. Metrics are off when unset |
 | `GOTHREADS_OTEL_INTERVAL` | How often metrics are pushed (default `30s`) |
+| `GOTHREADS_MCP_*` | MCP server for LLM clients (off by default, see below) |
 
 ### Metrics
 
@@ -115,6 +116,29 @@ With `GOTHREADS_OTEL_ENDPOINT` set, the app pushes OpenTelemetry metrics:
 `GET /health` pings the database (503 when it is down) and lists the job backlog per queue.
 
 Locally, `docker compose --profile monitoring up -d otelcol` starts a collector that accepts OTLP on `14318` and serves the metrics for Prometheus at `localhost:19464/metrics`.
+
+## MCP server
+
+Gothreads can expose an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp` so Claude Code, Cursor, pi and other MCP clients can search the wardrobe, plan outfits and log wears for the signed-in user.
+
+| Variable | Purpose |
+|---|---|
+| `GOTHREADS_MCP_ENABLED` | `true` to mount `/mcp` (default `false`) |
+| `GOTHREADS_MCP_RESOURCE_URL` | Public URL of the endpoint, e.g. `https://threads.example.com/mcp` |
+| `GOTHREADS_MCP_AUDIENCES` | Comma-separated token audiences to accept (default: the resource URL) |
+| `GOTHREADS_MCP_READ_SCOPE` | Scope needed for any access (default `gothreads:read`) |
+| `GOTHREADS_MCP_WRITE_SCOPE` | Extra scope needed for write tools (default `gothreads:write`) |
+
+Security model:
+
+- Bearer tokens only. Browser cookies are ignored, and the route sits outside the web session middleware.
+- Tokens must be signed by `GOTHREADS_OAUTH_ISSUER_URL`, be unexpired, and carry an allowed `aud`. Tokens issued to the web login client are rejected unless you add its client ID to `GOTHREADS_MCP_AUDIENCES`.
+- The token `sub` must belong to an existing Gothreads account. MCP never creates accounts, so sign in to the web app once first.
+- Every tool runs as that user through the same Postgres row-level security as the web app, so it can only see or change what the user can in the UI.
+- Without the write scope, write tools (`log_wear`, `create_outfit`, `set_calendar_day`, `clear_calendar_day`, `add_to_wishlist`, `set_favourite`) return an error. Nothing can delete items or outfits.
+- Clients discover the authorization server from `/.well-known/oauth-protected-resource/mcp` (RFC 9728).
+
+Requires an OIDC provider that issues JWT access tokens with an `aud` and a `scope` (or `scp`) claim.
 
 ## Gopher art
 

@@ -266,7 +266,7 @@ AVAILABLE WARDROBE:
 
 RULES:
 %s
-- Items marked [outdoor layer] are optional; include one only if the weather is cold or wet
+- Items marked [outdoor layer] are optional when planning a full look; include one only if the weather is cold or wet
 - Copy id, name, category EXACTLY from the list above
 - Every item needs: id, name, category, reason (one sentence)
 - Category must be exactly "Tops" or "Bottoms" or "Shoes" etc — no extra words
@@ -275,7 +275,10 @@ RULES:
 Respond ONLY with JSON matching this schema:
 %s`
 
-const OutdoorCategory = "__outdoor"
+const (
+	OutdoorCategory            = "__outdoor"
+	OutdoorAccessoriesCategory = "__outdoor_accessories"
+)
 
 func suggestKeepSection(input SuggestOutfitInput) (string, string) {
 	var section strings.Builder
@@ -288,7 +291,9 @@ func suggestKeepSection(input SuggestOutfitInput) (string, string) {
 	}
 	switch {
 	case input.Category == OutdoorCategory:
-		return section.String(), "- Return exactly one item, marked [outdoor layer]"
+		return section.String(), "- Return one item marked [outdoor layer] that is not in Accessories, if available"
+	case input.Category == OutdoorAccessoriesCategory:
+		return section.String(), "- Return one Accessories item marked [outdoor layer], if available"
 	case input.Category != "":
 		return section.String(), fmt.Sprintf("- Return exactly one item, from category %q", input.Category)
 	case len(input.Keep) > 0:

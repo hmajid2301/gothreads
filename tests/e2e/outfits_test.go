@@ -171,6 +171,51 @@ func TestE2EOutfits_BuilderRows(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(2))
 }
 
+func TestE2EOutfits_OutdoorAccessories(t *testing.T) {
+	page := setupTestWithLogin(t, uniqueEmail("outfits-outdoor@example.com"))
+	for _, item := range []struct{ name, category, subtype string }{
+		{"Winter coat", "Outerwear", ""},
+		{"Wool beanie", "Accessories", "Hat"},
+		{"Wool scarf", "Accessories", "Scarf"},
+		{"Watch", "Accessories", "Watch"},
+	} {
+		createItemViaAPI(t, page, item.name, item.category)
+		gotoAndWait(t, page, webappURL+"/wardrobe")
+		href, err := page.Locator("#wardrobe-grid").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: regexp.MustCompile(item.name)}).First().GetAttribute("href")
+		require.NoError(t, err)
+		gotoAndWait(t, page, webappURL+href+"/edit")
+		waitForAlpine(t, page)
+		if item.subtype == "" {
+			openItemEditGroup(t, page, "Laundry & layering")
+			require.NoError(t, page.GetByLabel("Outdoor layer — taken off indoors").Check())
+		} else {
+			_, err := page.GetByLabel("Accessory type").SelectOption(playwright.SelectOptionValues{Labels: &[]string{item.subtype}})
+			require.NoError(t, err)
+		}
+		require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
+		require.NoError(t, page.WaitForURL(webappURL+href))
+	}
+
+	gotoAndWait(t, page, webappURL+"/outfits/new")
+	for _, item := range []struct{ row, name string }{
+		{"__outdoor", "Winter coat"}, {"__outdoor_accessories", "Wool beanie"}, {"Accessories", "Watch"},
+	} {
+		pickBuilderItem(t, page, item.row, item.name)
+		require.NoError(t, expect.Locator(builderRow(page, item.row).Locator("ul[data-picked]")).ToContainText(item.name))
+	}
+	outdoorAccessories := builderRow(page, "__outdoor_accessories")
+	require.NoError(t, outdoorAccessories.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Swap Wool beanie"}).Click())
+	require.NoError(t, expect.Locator(outdoorAccessories.Locator("[data-picker]")).ToBeVisible())
+	require.NoError(t, builderPickerItem(page, "__outdoor_accessories", "Wool scarf").Click())
+	require.NoError(t, expect.Locator(outdoorAccessories.Locator("ul[data-picked]")).ToContainText("Wool scarf"))
+	require.NoError(t, expect.Locator(builderRow(page, "__outdoor").Locator("ul[data-picked]")).Not().ToContainText("Wool scarf"))
+
+	require.NoError(t, outdoorAccessories.Locator("button[aria-expanded]").Click())
+	require.NoError(t, outdoorAccessories.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "New from link or photo"}).Click())
+	modal := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Add a missing item"})
+	require.NoError(t, expect.Locator(modal.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Accessories", Exact: playwright.Bool(true)})).ToHaveAttribute("aria-pressed", "true"))
+}
+
 func TestE2EOutfits_EditOutfit(t *testing.T) {
 	t.Parallel()
 
@@ -338,7 +383,7 @@ func TestE2EOutfits_SavedOrderFollowsRows(t *testing.T) {
 	pickBuilderItem(t, page, "Bottoms", jeansName)
 	pickBuilderItem(t, page, "Tops", teeName)
 
-	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("Order " + suffix))
+	require.NoError(t, page.GetByLabel("Name", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("Order "+suffix))
 	submitNewOutfit(t, page)
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
 

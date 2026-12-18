@@ -552,6 +552,7 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 		require.Equal(t, service.TripBatchResult{Added: 2}, result)
 		require.Equal(t, edit.ExpectedVersion+1, trip.PlanVersion)
 		assertLooks(t, trip, []service.TripDay{firstDinner, {Date: middle, Title: "Dinner", ItemIDs: []uuid.UUID{boots.ID}}, {Date: end, Title: "Walk", ItemIDs: []uuid.UUID{boots.ID}}})
+		require.NotEmpty(t, service.BuildPacking(trip).Rows)
 	})
 
 	t.Run("fill skips occupied", func(t *testing.T) {
@@ -561,7 +562,7 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 		trip, result, err := trips.FillTripFromCalendar(ctx, service.FillTripFromCalendarInput{TripPlanEdit: edit})
 		require.NoError(t, err)
 		require.Equal(t, service.TripBatchResult{Skipped: 1}, result)
-		require.Equal(t, edit.ExpectedVersion+1, trip.PlanVersion)
+		require.Equal(t, edit.ExpectedVersion, trip.PlanVersion)
 		assertLooks(t, trip, []service.TripDay{{Date: end, Title: "Walk", ItemIDs: []uuid.UUID{boots.ID}}})
 	})
 
@@ -577,6 +578,7 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 		trip, result, err := trips.FillTripFromCalendar(ctx, service.FillTripFromCalendarInput{TripPlanEdit: edit})
 		require.NoError(t, err)
 		require.Zero(t, result)
+		require.Equal(t, edit.ExpectedVersion, trip.PlanVersion)
 		require.Empty(t, trip.Days)
 		require.Empty(t, trip.Pieces)
 	})

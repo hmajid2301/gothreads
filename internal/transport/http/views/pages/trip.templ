@@ -18,8 +18,8 @@ import (
 
 const tripPanel = "min-w-0 rounded-2xl border-2 border-border bg-card p-4 shadow-sm"
 const tripField = "block w-full min-w-0 rounded-lg border-2 border-border bg-canvas p-2 text-sm text-text"
-const tripButton = "cursor-pointer rounded-lg border-2 border-border bg-card px-3 py-1.5 text-sm font-semibold text-text hover:bg-surface"
-const tripPrimary = "cursor-pointer rounded-lg border-2 border-border bg-primary px-3 py-1.5 text-sm font-bold text-ink hover:brightness-95"
+const tripButton = "cursor-pointer rounded-lg border-2 border-border bg-card px-3 py-1.5 text-sm font-semibold text-text hover:bg-surface disabled:opacity-50"
+const tripPrimary = "cursor-pointer rounded-lg border-2 border-border bg-primary px-3 py-1.5 text-sm font-bold text-ink hover:brightness-95 disabled:opacity-50"
 const tripLink = "font-semibold underline underline-offset-4"
 
 type TripListView struct {
@@ -48,6 +48,7 @@ type TripView struct {
 	Forecast                   map[string]service.Weather
 	FillID                     uuid.UUID
 	FillNotice                 string
+	CalendarImportURL          string
 	// Pick filters the look editor's pieces and saved outfits. Tag is unused.
 	Pick service.OutfitFilter
 }
@@ -60,13 +61,42 @@ func (v TripView) fillStatusURL() string {
 	return fmt.Sprintf("%s/fill/%s", TripURL(v.Trip.ID), v.FillID)
 }
 
-func (v TripView) hasEmptyDays() bool {
-	for _, day := range v.days() {
+func tripEmptyDays(days []service.TripDay) int {
+	count := 0
+	for _, day := range days {
 		if len(day.ItemIDs) == 0 {
-			return true
+			count++
 		}
 	}
-	return false
+	return count
+}
+
+func (v TripView) dayItems(day service.TripDay) []service.Item {
+	items := make([]service.Item, 0, len(day.ItemIDs))
+	for _, id := range day.ItemIDs {
+		if i := slices.IndexFunc(v.Trip.Pieces, func(piece service.TripPiece) bool { return piece.Item.ID == id }); i >= 0 {
+			items = append(items, v.Trip.Pieces[i].Item)
+		}
+	}
+	return items
+}
+
+func (v TripView) extraItems() []service.Item {
+	listed := make(map[uuid.UUID]bool, len(v.Packing.Rows))
+	for _, row := range v.Packing.Rows {
+		listed[row.Piece.Item.ID] = true
+	}
+	return slices.DeleteFunc(slices.Clone(v.Items), func(item service.Item) bool { return listed[item.ID] })
+}
+
+func tripUnpackedLookItems(packing service.Packing) int {
+	count := 0
+	for _, row := range packing.Rows {
+		if row.Uses > 0 && !row.Piece.Worn && !row.Piece.Packed {
+			count++
+		}
+	}
+	return count
 }
 
 func (v TripView) isTravelDay(day time.Time) bool {
@@ -327,6 +357,9 @@ templ tripSettingsFields(form url.Values) {
 templ TripPage(v TripView) {
 	@layouts.Base(v.Trip.Settings.Destination+" · Trips", "trips") {
 		@TripWorkspace(v)
+		if v.CalendarImportURL != "" && tripEmptyDays(v.days()) > 0 {
+			<div hidden hx-post={ v.CalendarImportURL } hx-trigger="load" hx-target="#trip-workspace" hx-swap="outerHTML show:none" hx-sync="#trip-workspace:drop" hx-disabled-elt="#trip-workspace :is(button,input:not([type=hidden]),select,textarea):not([disabled])" hx-ext="ignore:json-enc"></div>
+		}
 	}
 }
 
@@ -396,7 +429,7 @@ templ TripWorkspace(v TripView) {
 					@tripDay(v, day, days)
 				}
 			</section>
-			@tripPacking(v)
+			@tripPacking(v, tripEmptyDays(days))
 		</div>
 	</div>
 }
@@ -414,10 +447,10 @@ templ TripFillArea(v TripView) {
 		<div id="trip-fill" class={ tripPanel } role="status" hx-get={ v.fillStatusURL() } hx-trigger="load delay:1s" hx-target="#trip-fill" hx-swap="outerHTML show:none">
 			<p>Filling the empty days…</p>
 		</div>
-	} else if v.hasEmptyDays() {
+	} else if tripEmptyDays(v.days()) > 0 {
 		<div id="trip-fill" class="flex">
 			<form method="post" action={ path + "/fill" } hx-target="#trip-fill" hx-swap="outerHTML">
-				<button class={ tripPrimary } type="submit">✨ Fill the rest</button>
+				<button class={ tripPrimary } type="submit">✨ Fill the rest with AI</button>
 			</form>
 		</div>
 	}
@@ -443,14 +476,20 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 		if len(day.ItemIDs) == 0 {
 			<p class="text-muted">No look planned</p>
 		} else {
-			<p class="font-bold break-words">{ tripLookTitle(day.Title) }</p>
-			<ul class="flex flex-wrap gap-1.5">
-				for _, id := range day.ItemIDs {
-					if i := slices.IndexFunc(v.Trip.Pieces, func(piece service.TripPiece) bool { return piece.Item.ID == id }); i >= 0 {
-						<li class="border-border-soft bg-card max-w-full rounded-full border px-2.5 py-0.5 text-sm break-words">{ v.Trip.Pieces[i].Item.Name }</li>
-					}
-				}
-			</ul>
+			{{ items := v.dayItems(day) }}
+			<div class="flex items-start gap-3">
+				<span aria-hidden="true" class="shrink-0">
+					@components.ItemTiles(items, "grid w-20 grid-cols-2 gap-1")
+				</span>
+				<div class="min-w-0 space-y-1">
+					<p class="font-bold break-words">{ tripLookTitle(day.Title) }</p>
+					<ul class="flex flex-wrap gap-1.5">
+						for _, item := range items {
+							<li class="border-border-soft bg-card max-w-full rounded-full border px-2.5 py-0.5 text-sm break-words">{ item.Name }</li>
+						}
+					</ul>
+				</div>
+			</div>
 		}
 		if v.EditDay == date {
 			@tripLookEditor(v, day, false)
@@ -681,14 +720,30 @@ templ tripPackingStats(p service.Packing) {
 	}
 }
 
-templ tripPacking(v TripView) {
+templ tripPacking(v TripView, emptyDays int) {
 	{{ path := TripURL(v.Trip.ID) }}
+	{{ extraItems := v.extraItems() }}
+	{{ unpacked := tripUnpackedLookItems(v.Packing) }}
 	<section id="trip-packing" tabindex="-1" aria-labelledby="trip-packing-title" class={ tripPanel, "scroll-mt-20 space-y-4 lg:col-span-2" }>
 		<header class="flex flex-wrap items-center justify-between gap-2">
 			<h2 id="trip-packing-title" class="text-xl font-bold">Packing checklist</h2>
 			<span class="border-border-soft bg-surface rounded-full border px-2 py-0.5 text-sm font-semibold">{ tripBagLabel(v.Trip.Settings.Bag) }</span>
 		</header>
 		@tripPackingStats(v.Packing)
+		if emptyDays > 0 || unpacked > 0 {
+			<ul class="bg-highlight text-ink space-y-1 rounded-lg px-3 py-2 text-sm font-semibold" aria-label="Packing reminders">
+				if emptyDays == 1 {
+					<li>1 day still needs an outfit</li>
+				} else if emptyDays > 1 {
+					<li>{ fmt.Sprintf("%d days still need an outfit", emptyDays) }</li>
+				}
+				if unpacked == 1 {
+					<li>1 planned item isn’t packed yet</li>
+				} else if unpacked > 1 {
+					<li>{ fmt.Sprintf("%d planned items aren’t packed yet", unpacked) }</li>
+				}
+			</ul>
+		}
 		if len(v.Packing.CategoryCounts) > 0 {
 			<ul class="text-muted flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Item counts by category">
 				for _, category := range slices.Sorted(maps.Keys(v.Packing.CategoryCounts)) {
@@ -696,7 +751,7 @@ templ tripPacking(v TripView) {
 				}
 			</ul>
 		}
-		if len(v.Items) > 0 {
+		if len(extraItems) > 0 {
 			<details class="border-border-soft border-t-2 pt-3">
 				<summary class={ tripButton, "inline-block cursor-pointer" }>+ Add extra</summary>
 				<form id="trip-extra-form" method="post" action={ fmt.Sprintf("%s/extra", path) } hx-target="#trip-workspace" hx-swap="outerHTML show:none" x-data="{ q: '', n: 0 }" class="mt-3 space-y-3">
@@ -706,18 +761,16 @@ templ tripPacking(v TripView) {
 						<input type="search" x-model="q" class={ tripField }/>
 					</label>
 					<div class="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
-						for _, item := range v.Items {
-							if !slices.ContainsFunc(v.Trip.Pieces, func(piece service.TripPiece) bool { return piece.Item.ID == item.ID && piece.Extra }) {
-								<label x-show="!q || $el.dataset.name.includes(q.toLowerCase())" x-cloak data-name={ strings.ToLower(item.Name) } class="border-border-soft hover:bg-surface has-checked:bg-secondary has-checked:text-ink flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2 text-sm">
-									<input type="checkbox" name="item_ids" value={ item.ID.String() } @change="n += $event.target.checked ? 1 : -1" class="self-end"/>
-									if item.ImageURL != "" {
-										<img loading="lazy" src={ components.Thumb(item.ImageURL) } alt="" class="aspect-square w-full rounded object-cover"/>
-									} else {
-										<span aria-hidden="true" class="bg-surface grid aspect-square place-items-center rounded text-3xl">{ components.CategoryEmoji(item.Category) }</span>
-									}
-									<span class="break-words">{ item.Name }</span>
-								</label>
-							}
+						for _, item := range extraItems {
+							<label x-show="!q || $el.dataset.name.includes(q.toLowerCase())" x-cloak data-name={ strings.ToLower(item.Name) } class="border-border-soft hover:bg-surface has-checked:bg-secondary has-checked:text-ink flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2 text-sm">
+								<input type="checkbox" name="item_ids" value={ item.ID.String() } @change="n += $event.target.checked ? 1 : -1" class="self-end"/>
+								if item.ImageURL != "" {
+									<img loading="lazy" src={ components.Thumb(item.ImageURL) } alt="" class="aspect-square w-full rounded object-cover"/>
+								} else {
+									<span aria-hidden="true" class="bg-surface grid aspect-square place-items-center rounded text-3xl">{ components.CategoryEmoji(item.Category) }</span>
+								}
+								<span class="break-words">{ item.Name }</span>
+							</label>
 						}
 					</div>
 					<div class="flex flex-wrap items-center justify-between gap-2">
@@ -761,7 +814,10 @@ templ tripPackingRow(v TripView, row service.PackingRow) {
 	{{ packingPath := v.packingURL() }}
 	{{ itemID := row.Piece.Item.ID.String() }}
 	<li class="bg-surface flex flex-wrap items-center justify-between gap-2 rounded-lg p-2">
-		<div class="min-w-40 flex-1 break-words">
+		<span aria-hidden="true" class="shrink-0">
+			@components.ItemTiles([]service.Item{row.Piece.Item}, "block w-10")
+		</span>
+		<div class="min-w-24 flex-1 break-words">
 			if !row.Piece.Worn {
 				<form method="post" action={ packingPath } hx-post={ packingPath } hx-trigger="change, submit" hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="flex flex-wrap items-center gap-2">
 					<input type="hidden" name="item_id" value={ itemID }/>

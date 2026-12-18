@@ -744,6 +744,38 @@ func TestUnitSuggestOutfitKeep(t *testing.T) {
 	}
 }
 
+func TestUnitSuggestOutfitOutdoorRows(t *testing.T) {
+	yes := true
+	coat := service.Item{ID: uuid.UUID{1}, Name: "Coat", Category: "Outerwear", OutdoorLayer: &yes}
+	scarf := service.Item{ID: uuid.UUID{2}, Name: "Scarf", Category: "Accessories", AccessoryType: "Scarf"}
+	watch := service.Item{ID: uuid.UUID{3}, Name: "Watch", Category: "Accessories", AccessoryType: "Watch"}
+	wardrobe := []service.Item{coat, scarf, watch}
+	suggested := []ai.SuggestedItem{{ID: coat.ID.String(), Category: coat.Category}, {ID: scarf.ID.String(), Category: scarf.Category}, {ID: watch.ID.String(), Category: watch.Category}}
+
+	for _, tc := range []struct {
+		row  string
+		want uuid.UUID
+	}{
+		{row: "__outdoor", want: coat.ID},
+		{row: "__outdoor_accessories", want: scarf.ID},
+		{row: "Accessories", want: watch.ID},
+	} {
+		t.Run(tc.row, func(t *testing.T) {
+			svc, _, items, suggester, _ := newTestOutfitService(t)
+			items.EXPECT().ListItems(mock.Anything).Return(wardrobe, nil).Once()
+			suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
+				return in.Category == tc.row && len(in.Items) == 1 && in.Items[0].ID == tc.want.String()
+			})).Return(ai.OutfitSuggestion{Items: suggested}, nil).Once()
+
+			got, err := svc.SuggestOutfit(t.Context(), service.SuggestOutfitRequest{Category: tc.row})
+
+			require.NoError(t, err)
+			require.Len(t, got.Items, 1)
+			assert.Equal(t, tc.want.String(), got.Items[0].ID)
+		})
+	}
+}
+
 func TestOutfitService_SuggestOutfitWeather(t *testing.T) {
 	t.Parallel()
 

@@ -90,11 +90,12 @@ func TestUnitTripDetailAgendaAndPacking(t *testing.T) {
 
 	for _, want := range []string{
 		"Edit trip", "✨ Fill the rest",
-		"Travel day", "items", "shoes", "packed", "+ Add extra", "Wear 13 Jun",
+		"Travel day", "items", "shoes", "packed", "Wear 13 Jun",
 	} {
 		assert.Contains(t, html, want)
 	}
 	assert.NotContains(t, html, "Generate AI draft")
 	assert.NotContains(t, html, "Fill from calendar")
+	assert.NotContains(t, html, "+ Add extra")
 	assert.NotContains(t, html, `id="trip-draft"`)
 }

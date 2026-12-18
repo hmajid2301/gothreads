@@ -187,10 +187,12 @@ templ builderPreview() {
 				@builderPreviewSlot("")
 			</div>
 		</div>
-		<div x-show="rowItems('__outdoor').length || pendingIn('__outdoor')" x-cloak class="border-border-soft flex items-center justify-center gap-3 self-stretch border-t-2 border-dashed pt-3">
-			<p class="text-muted text-2xs font-semibold tracking-wider uppercase">Outdoor layer</p>
-			@builderPreviewSlot("__outdoor")
-		</div>
+		for _, row := range []string{"__outdoor", "__outdoor_accessories"} {
+			<div x-show={ fmt.Sprintf("%s.length || %s", builderRowCall("rowItems", row), builderRowCall("pendingIn", row)) } x-cloak class="border-border-soft flex flex-wrap items-center justify-center gap-3 self-stretch border-t-2 border-dashed pt-3">
+				<p class="text-muted text-2xs font-semibold tracking-wider uppercase">{ builderRowLabel(row) }</p>
+				@builderPreviewSlot(row)
+			</div>
+		}
 		<p x-show="selectedItems.length > 0" x-cloak class="text-muted absolute bottom-2 text-xs">Tap a piece to change it</p>
 	</div>
 }

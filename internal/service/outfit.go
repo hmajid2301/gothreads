@@ -776,9 +776,16 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 
 	minimum := s.minimumFit(ctx)
 	summaries := make([]ai.ItemSummary, 0, len(items))
+	candidates := make(map[string]bool)
 	for _, item := range items {
 		if keptIDs[item.ID.String()] || ItemBelowMinFit(item, minimum) {
 			continue
+		}
+		if req.Category != "" {
+			if OutfitItemRow(item) != req.Category {
+				continue
+			}
+			candidates[item.ID.String()] = true
 		}
 		summaries = append(summaries, suggestionSummary(item))
 	}
@@ -794,7 +801,7 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 	}
 
 	if req.Category != "" {
-		result.Items = onlyOneInCategory(result.Items, keptIDs, req.Category)
+		result.Items = firstSuggestedCandidate(result.Items, candidates)
 	}
 	if len(kept) > 0 {
 		result.Items = withKeptItems(kept, keptIDs, result.Items)
@@ -802,6 +809,16 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 
 	s.logger.DebugContext(ctx, "ai outfit suggestion complete", "suggested_items", len(result.Items))
 	return result, nil
+}
+
+func OutfitItemRow(item Item) string {
+	if IsOutdoorLayer(item) {
+		if item.Category == "Accessories" {
+			return ai.OutdoorAccessoriesCategory
+		}
+		return ai.OutdoorCategory
+	}
+	return item.Category
 }
 
 func suggestionSummary(item Item) ai.ItemSummary {
@@ -827,12 +844,9 @@ func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
 	return out
 }
 
-func onlyOneInCategory(items []ai.SuggestedItem, keptIDs map[string]bool, category string) []ai.SuggestedItem {
+func firstSuggestedCandidate(items []ai.SuggestedItem, candidates map[string]bool) []ai.SuggestedItem {
 	for _, item := range items {
-		if keptIDs[item.ID] {
-			continue
-		}
-		if category == ai.OutdoorCategory || item.Category == category {
+		if candidates[item.ID] {
 			return []ai.SuggestedItem{item}
 		}
 	}

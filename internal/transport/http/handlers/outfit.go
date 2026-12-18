@@ -439,7 +439,7 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	category := r.Form.Get("category")
-	if category != "" && category != ai.OutdoorCategory && !slices.Contains(service.ItemCategories, category) {
+	if category != "" && category != ai.OutdoorCategory && category != ai.OutdoorAccessoriesCategory && !slices.Contains(service.ItemCategories, category) {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Unknown category")
 		return
 	}

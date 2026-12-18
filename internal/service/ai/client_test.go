@@ -462,7 +462,13 @@ func TestUnitSuggestOutfit_PromptKeep(t *testing.T) {
 		{
 			name:    "scopes to an outdoor layer",
 			input:   SuggestOutfitInput{Category: OutdoorCategory},
-			want:    []string{"Return exactly one item, marked [outdoor layer]"},
+			want:    []string{"Return one item marked [outdoor layer] that is not in Accessories"},
+			notWant: []string{"Pick 3-5 items total"},
+		},
+		{
+			name:    "scopes to a single outdoor accessory",
+			input:   SuggestOutfitInput{Category: OutdoorAccessoriesCategory},
+			want:    []string{"Return one Accessories item marked [outdoor layer]"},
 			notWant: []string{"Pick 3-5 items total"},
 		},
 		{

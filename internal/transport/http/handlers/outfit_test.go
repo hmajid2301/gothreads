@@ -761,6 +761,15 @@ func TestUnitSuggestOutfit(t *testing.T) {
 			wantToast:  "Outfit suggestion started",
 		},
 		{
+			name: "outdoor accessories category",
+			form: url.Values{"category": {"__outdoor_accessories"}},
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{Category: "__outdoor_accessories"}).Return(jobID, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantToast:  "Outfit suggestion started",
+		},
+		{
 			name:       "unknown category",
 			form:       url.Values{"category": {"Hats"}},
 			setupMock:  func(*mocks.MockOutfitService) {},

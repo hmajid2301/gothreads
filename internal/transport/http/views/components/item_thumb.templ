@@ -39,7 +39,8 @@ templ ItemThumb(item ItemThumbData, index int) {
 	<div class="group relative">
 		<a
 			href={ templ.SafeURL(item.href()) }
-			class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1"
+			data-nav-card
+			class="focus-visible:outline-primary rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover relative block overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4"
 		>
 			<div class="border-border bg-surface relative aspect-3/4 w-full overflow-hidden border-b-3">
 				if item.ImageURL != "" {

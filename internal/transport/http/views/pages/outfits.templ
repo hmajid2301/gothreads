@@ -146,7 +146,7 @@ templ outfitFilterChip(href, label string, active bool) {
 }
 
 templ outfitCard(outfit service.Outfit, href string, today time.Time) {
-	<a href={ templ.SafeURL(href) } class="group flex h-full flex-col transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1">
+	<a href={ templ.SafeURL(href) } data-nav-card class="group focus-visible:outline-primary rounded-card flex h-full flex-col transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4">
 		<div class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover flex h-full flex-1 flex-col overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out">
 			<div class="border-border bg-surface flex h-56 items-center justify-center overflow-hidden border-b-3">
 				if outfit.Cover != "" {

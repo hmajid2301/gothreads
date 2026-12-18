@@ -165,7 +165,7 @@ func TestUnitItemDetailStats(t *testing.T) {
 			name:    "no price shows a dash per wear",
 			item:    service.Item{ID: itemID, Name: "Tee", WearCount: 4, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}},
 			want:    []string{"4×", ">—<", ">4 left<"},
-			missing: []string{"GBP", ".00"},
+			missing: []string{"GBP", ".00 "},
 		},
 		{
 			name:    "unworn item shows a dash per wear",

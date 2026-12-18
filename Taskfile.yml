@@ -31,6 +31,7 @@ tasks:
     sources:
       - static/css/input.css
       - internal/transport/http/views/**/*_templ.go
+      - internal/transport/http/views/components/icon.go
     generates:
       - static/css/output.css
     cmds:

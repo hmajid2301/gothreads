@@ -198,7 +198,7 @@ func TestUnitNavGroups(t *testing.T) {
 		add := section(t, html, `</nav>`, `data-menu="account"`)
 		assert.Equal(t, 1, strings.Count(html, `href="/items/new"`))
 		assert.Contains(t, add, `href="/items/new"`)
-		assert.Contains(t, add, `<span aria-hidden="true">+</span>`)
+		assert.Contains(t, add, `<svg class="h-4 w-4" aria-hidden="true"`)
 		assert.Contains(t, add, "Add")
 		assert.NotContains(t, html, "from-link")
 		assert.NotContains(t, html, "wardrobe?upload=1")

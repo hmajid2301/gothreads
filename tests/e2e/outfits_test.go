@@ -78,7 +78,7 @@ func TestE2EOutfits(t *testing.T) {
 		require.NoError(t, expect.Page(page).ToHaveURL(fmt.Sprintf("%s/outfits", webappURL)))
 		require.NoError(t, expect.Locator(menu).ToBeHidden())
 		require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Open menu"}).Click())
-		require.NoError(t, expect.Locator(menu.Locator("a[aria-current='page']")).ToHaveText("👗 Outfits"))
+		require.NoError(t, expect.Locator(menu.Locator("a[aria-current='page']")).ToHaveText("Outfits"))
 		require.NoError(t, page.Keyboard().Press("Escape"))
 		require.NoError(t, expect.Locator(menu).ToBeHidden())
 	})

@@ -23,7 +23,7 @@ type searchRow struct {
 	name     string
 	subtitle string
 	image    string
-	emoji    string
+	icon     string
 	exact    bool
 }
 
@@ -62,7 +62,7 @@ templ searchGroup(label string, rows []searchRow, offset int) {
 				if row.image != "" {
 					<img src={ Thumb(row.image) } alt="" class="h-full w-full object-cover"/>
 				} else {
-					<span aria-hidden="true">{ row.emoji }</span>
+					@Icon(row.icon, "text-muted h-5 w-5")
 				}
 			</span>
 			<span class="min-w-0 flex-1">
@@ -93,7 +93,7 @@ func itemRows(hits []SearchHit[service.Item]) []searchRow {
 			name:     item.Name,
 			subtitle: strings.Join(parts, " · "),
 			image:    item.ImageURL,
-			emoji:    CategoryEmoji(item.Category),
+			icon:     CategoryIcon(item.Category),
 			exact:    hit.Exact,
 		}
 	}
@@ -120,7 +120,7 @@ func outfitRows(hits []SearchHit[service.Outfit]) []searchRow {
 			name:     outfit.Name,
 			subtitle: subtitle,
 			image:    image,
-			emoji:    "👗",
+			icon:     "outfits",
 			exact:    hit.Exact,
 		}
 	}

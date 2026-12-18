@@ -79,7 +79,7 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 			check: func(t *testing.T, html string) {
 				t.Helper()
-				assert.Contains(t, html, components.CategoryEmoji("Shoes"))
+				assert.Contains(t, html, iconHTML(t, components.CategoryIcon("Shoes")))
 				assert.NotContains(t, html, "<img")
 			},
 		},
@@ -152,7 +152,7 @@ func TestUnitItemThumb(t *testing.T) {
 			check: func(t *testing.T, html string) {
 				t.Helper()
 				assert.NotContains(t, html, "rounded-full border-2 border-border px-3 py-1")
-				assert.Contains(t, html, components.CategoryEmoji(""))
+				assert.Contains(t, html, iconHTML(t, components.CategoryIcon("")))
 			},
 		},
 		{
@@ -257,4 +257,12 @@ func TestUnitCategoryEmoji(t *testing.T) {
 			assert.Equal(t, tt.want, components.CategoryEmoji(tt.category))
 		})
 	}
+}
+
+func iconHTML(t *testing.T, name string) string {
+	t.Helper()
+
+	var buf bytes.Buffer
+	require.NoError(t, components.Icon(name, "h-12 w-12").Render(t.Context(), &buf))
+	return buf.String()
 }

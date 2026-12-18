@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @source "../../internal/transport/http/views/**/*_templ.go";
+@source "../../internal/transport/http/views/components/icon.go";
 
 [x-cloak] {
   display: none !important;

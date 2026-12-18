@@ -110,8 +110,7 @@ func TestUnitCalendarDrawer(t *testing.T) {
 			view: pages.CalendarView{Anchor: month, Today: today, Grid: pages.MonthGrid(month)},
 			want: []string{
 				`<div id="calendar-page" hx-history="false">`,
-				`id="day-editor"`, `role="dialog"`, `aria-modal="true"`, `aria-labelledby="day-editor-title"`,
-				`x-show="open"`, `@keydown.escape.window="open = false"`, "md:right-0", "rounded-t-card",
+				`id="day-editor"`, `<dialog `, `aria-labelledby="day-editor-title"`, "md:right-0", "rounded-t-card",
 				`id="calendar-panel"`,
 			},
 			missing: []string{"show:#day-editor:top"},
@@ -214,7 +213,7 @@ func TestUnitDayEditor(t *testing.T) {
 		{
 			name:        "planned past day closes the drawer on success",
 			in:          pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: planned},
-			want:        []string{`id="day-editor-title"`, "if ($event.detail.successful) open = false", "Wore it"},
+			want:        []string{`id="day-editor-title"`, "if ($event.detail.successful) close()", "Wore it"},
 			missing:     []string{`x-data="{ open: true }"`},
 			wantSubmits: 1,
 		},

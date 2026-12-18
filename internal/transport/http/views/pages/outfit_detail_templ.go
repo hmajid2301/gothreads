@@ -237,7 +237,7 @@ func OutfitDetail(outfit service.Outfit, today time.Time) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" hx-swap=\"none\" class=\"border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm\">Plan again</button></div><div class=\"flex gap-2\"><a href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" hx-swap=\"none\" class=\"border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm\">Wear today</button></div><div class=\"flex gap-2\"><a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

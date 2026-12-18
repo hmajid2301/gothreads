@@ -17,13 +17,14 @@ import (
 )
 
 var (
-	ErrFitCheckState      = errors.New("fit check is not in a state that allows this")
-	ErrFitCheckNotFound   = errors.New("fit check not found")
-	ErrFitGuideNotFound   = errors.New("fit guide not found")
-	ErrInvalidFitLevel    = errors.New("invalid fit level")
-	ErrInvalidFitRules    = errors.New("invalid fit rules")
-	ErrFitGuideUnreadable = errors.New("fit guide page could not be read")
-	ErrFitPhotosRequired  = errors.New("at least one fit photo is required")
+	ErrFitCheckState        = errors.New("fit check is not in a state that allows this")
+	ErrFitSaveCommitUnknown = errors.New("fit check save commit outcome is unknown")
+	ErrFitCheckNotFound     = errors.New("fit check not found")
+	ErrFitGuideNotFound     = errors.New("fit guide not found")
+	ErrInvalidFitLevel      = errors.New("invalid fit level")
+	ErrInvalidFitRules      = errors.New("invalid fit rules")
+	ErrFitGuideUnreadable   = errors.New("fit guide page could not be read")
+	ErrFitPhotosRequired    = errors.New("at least one fit photo is required")
 )
 
 type ItemFit struct {
@@ -147,6 +148,7 @@ type FitStore interface {
 	LatestSavedFitCheck(ctx context.Context, itemID uuid.UUID) (FitCheck, error)
 	FinishFitCheck(ctx context.Context, in FinishFitCheckParams) error
 	MarkFitCheck(ctx context.Context, in MarkFitCheckParams) error
+	SaveFitCheck(ctx context.Context, in SetItemFitParams) error
 }
 
 type FitItemGetter interface {

@@ -25,6 +25,62 @@ func NewFitStore(pool *pgxpool.Pool) *FitStore {
 }
 
 func (s *FitStore) SetItemFit(ctx context.Context, in service.SetItemFitParams) error {
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		return setItemFit(ctx, s.queries.WithTx(tx), in)
+	})
+	if err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			return err
+		}
+		return fmt.Errorf("failed to set item fit: %w", err)
+	}
+	return nil
+}
+
+func (s *FitStore) SaveFitCheck(ctx context.Context, in service.SetItemFitParams) error {
+	level := int16(in.Level) //nolint:gosec // FitLevel is 1–5
+	readyToCommit := false
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		n, err := q.SaveFitCheck(ctx, db.SaveFitCheckParams{ID: in.CheckID, ItemID: in.ItemID, Level: level})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return repeatedFitCheckSave(ctx, q, in.CheckID, in.ItemID, level)
+		}
+		err = setItemFit(ctx, q, in)
+		readyToCommit = err == nil
+		return err
+	})
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, errFitCheckAlreadySaved):
+		return nil
+	case errors.Is(err, service.ErrFitCheckState), errors.Is(err, service.ErrFitCheckNotFound), errors.Is(err, service.ErrItemNotFound):
+		return err
+	case readyToCommit && JobCommitOutcomeUnknown(err):
+		return fmt.Errorf("failed to save fit check: %w", errors.Join(service.ErrFitSaveCommitUnknown, err))
+	default:
+		return fmt.Errorf("failed to save fit check: %w", err)
+	}
+}
+
+var errFitCheckAlreadySaved = errors.New("fit check already saved at this level")
+
+func repeatedFitCheckSave(ctx context.Context, q *db.Queries, checkID, itemID uuid.UUID, level int16) error {
+	row, err := q.GetFitCheckSave(ctx, db.GetFitCheckSaveParams{ID: checkID, ItemID: itemID})
+	if err != nil {
+		return fitNotFound(err, service.ErrFitCheckNotFound, "failed to get fit check")
+	}
+	if row.Status == "saved" && row.SavedLevel != nil && *row.SavedLevel == level {
+		return errFitCheckAlreadySaved
+	}
+	return service.ErrFitCheckState
+}
+
+func setItemFit(ctx context.Context, q *db.Queries, in service.SetItemFitParams) error {
 	var level *int16
 	var setBy *string
 	checkID := fitNullUUID(in.CheckID)
@@ -35,24 +91,14 @@ func (s *FitStore) SetItemFit(ctx context.Context, in service.SetItemFitParams) 
 	} else {
 		checkID = uuid.NullUUID{}
 	}
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
-		q := s.queries.WithTx(tx)
-		n, err := q.SetItemFit(ctx, db.SetItemFitParams{ItemID: in.ItemID, Level: level, SetBy: setBy, CheckID: checkID})
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return service.ErrItemNotFound
-		}
-		return q.InsertFitEvent(ctx, db.InsertFitEventParams{ItemID: in.ItemID, Level: level, SetBy: setBy, CheckID: checkID})
-	})
+	n, err := q.SetItemFit(ctx, db.SetItemFitParams{ItemID: in.ItemID, Level: level, SetBy: setBy, CheckID: checkID})
 	if err != nil {
-		if errors.Is(err, service.ErrItemNotFound) {
-			return err
-		}
-		return fmt.Errorf("failed to set item fit: %w", err)
+		return err
 	}
-	return nil
+	if n == 0 {
+		return service.ErrItemNotFound
+	}
+	return q.InsertFitEvent(ctx, db.InsertFitEventParams{ItemID: in.ItemID, Level: level, SetBy: setBy, CheckID: checkID})
 }
 
 func (s *FitStore) ListFitEvents(ctx context.Context, itemID uuid.UUID) ([]service.FitEvent, error) {
@@ -323,4 +369,3 @@ func levelFromRow(l *int16) service.FitLevel {
 func fitNullUUID(id uuid.UUID) uuid.NullUUID {
 	return uuid.NullUUID{UUID: id, Valid: id != uuid.Nil}
 }
-

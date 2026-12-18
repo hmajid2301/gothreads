@@ -238,6 +238,7 @@ type ItemFitCheck struct {
 	Rules      []byte             `json:"rules"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	FinishedAt pgtype.Timestamptz `json:"finished_at"`
+	SavedLevel *int16             `json:"saved_level"`
 }
 
 type ItemFitEvent struct {

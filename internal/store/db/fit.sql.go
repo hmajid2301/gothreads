@@ -254,6 +254,28 @@ func (q *Queries) GetFitCheck(ctx context.Context, id uuid.UUID) (GetFitCheckRow
 	return i, err
 }
 
+const getFitCheckSave = `-- name: GetFitCheckSave :one
+SELECT status, saved_level FROM item_fit_checks
+WHERE id = $1::uuid AND item_id = $2::uuid
+`
+
+type GetFitCheckSaveParams struct {
+	ID     uuid.UUID `json:"id"`
+	ItemID uuid.UUID `json:"item_id"`
+}
+
+type GetFitCheckSaveRow struct {
+	Status     string `json:"status"`
+	SavedLevel *int16 `json:"saved_level"`
+}
+
+func (q *Queries) GetFitCheckSave(ctx context.Context, arg GetFitCheckSaveParams) (GetFitCheckSaveRow, error) {
+	row := q.db.QueryRow(ctx, getFitCheckSave, arg.ID, arg.ItemID)
+	var i GetFitCheckSaveRow
+	err := row.Scan(&i.Status, &i.SavedLevel)
+	return i, err
+}
+
 const getFitGuide = `-- name: GetFitGuide :one
 SELECT id, category, item_id, kind, url, image_key, title, content, created_at FROM fit_guides
 WHERE id = $1::uuid
@@ -584,6 +606,25 @@ type MarkFitCheckParams struct {
 
 func (q *Queries) MarkFitCheck(ctx context.Context, arg MarkFitCheckParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markFitCheck, arg.ToStatus, arg.ID, arg.FromStatus)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const saveFitCheck = `-- name: SaveFitCheck :execrows
+UPDATE item_fit_checks SET status = 'saved', saved_level = $1::smallint
+WHERE id = $2::uuid AND item_id = $3::uuid AND status = 'done'
+`
+
+type SaveFitCheckParams struct {
+	Level  int16     `json:"level"`
+	ID     uuid.UUID `json:"id"`
+	ItemID uuid.UUID `json:"item_id"`
+}
+
+func (q *Queries) SaveFitCheck(ctx context.Context, arg SaveFitCheckParams) (int64, error) {
+	result, err := q.db.Exec(ctx, saveFitCheck, arg.Level, arg.ID, arg.ItemID)
 	if err != nil {
 		return 0, err
 	}

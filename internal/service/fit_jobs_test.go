@@ -209,14 +209,15 @@ func TestUnitFitSaveCheck(t *testing.T) {
 		name      string
 		level     service.FitLevel
 		check     service.FitCheck
-		markErr   error
+		saveErr   error
 		wantSetBy service.FitSetBy
 		wantErr   error
 	}{
 		{name: "invalid level", level: 0, check: done, wantErr: service.ErrInvalidFitLevel},
 		{name: "same level as ai is by ai", level: service.FitBadly, check: done, wantSetBy: service.FitSetByAI},
 		{name: "changed level is by you", level: service.FitWearable, check: done, wantSetBy: service.FitSetByYou},
-		{name: "not done", level: service.FitBadly, check: done, markErr: service.ErrFitCheckState, wantErr: service.ErrFitCheckState},
+		{name: "not done", level: service.FitBadly, check: done, wantSetBy: service.FitSetByAI, saveErr: service.ErrFitCheckState, wantErr: service.ErrFitCheckState},
+		{name: "unknown commit", level: service.FitBadly, check: done, wantSetBy: service.FitSetByAI, saveErr: service.ErrFitSaveCommitUnknown, wantErr: service.ErrFitSaveCommitUnknown},
 		{name: "other item's check", level: service.FitBadly, check: service.FitCheck{ID: checkID, ItemID: uuid.Must(uuid.NewV7()), Status: "done"}, wantErr: service.ErrFitCheckNotFound},
 	}
 
@@ -228,11 +229,10 @@ func TestUnitFitSaveCheck(t *testing.T) {
 			if tt.level.Valid() {
 				d.store.EXPECT().GetFitCheck(mock.Anything, checkID).Return(tt.check, nil)
 			}
-			if tt.level.Valid() && tt.check.ItemID == itemID {
-				d.store.EXPECT().MarkFitCheck(mock.Anything, service.MarkFitCheckParams{ID: checkID, From: []string{"done"}, To: "saved"}).Return(tt.markErr)
-			}
 			if tt.wantSetBy != "" {
-				d.store.EXPECT().SetItemFit(mock.Anything, service.SetItemFitParams{ItemID: itemID, Level: tt.level, SetBy: tt.wantSetBy, CheckID: checkID}).Return(nil)
+				d.store.EXPECT().SaveFitCheck(mock.Anything, service.SetItemFitParams{ItemID: itemID, Level: tt.level, SetBy: tt.wantSetBy, CheckID: checkID}).Return(tt.saveErr)
+			}
+			if tt.wantSetBy != "" && tt.saveErr == nil {
 				d.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID}, nil)
 			}
 

@@ -3,6 +3,8 @@ package pages
 import (
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -94,6 +96,16 @@ type FitCheckPageInput struct {
 templ FitCheckPage(in FitCheckPageInput) {
 	@layouts.Base("Fit check", "wardrobe") {
 		@FitCheckPanel(in)
+	}
+}
+
+templ FitCheckMissing(itemID uuid.UUID) {
+	@layouts.Base("Fit check", "wardrobe") {
+		<div class="flex flex-col items-center py-12 text-center">
+			<h1 class="text-text mb-2 text-3xl font-bold">Fit check not found</h1>
+			<p class="text-muted mb-8 max-w-sm text-sm">This check didn't start. Head back and try again.</p>
+			@components.ButtonLink("Back to fit", fmt.Sprintf("/items/%s?tab=fit", itemID))
+		</div>
 	}
 }
 

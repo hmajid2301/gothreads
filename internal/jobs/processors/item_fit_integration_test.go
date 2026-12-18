@@ -121,7 +121,12 @@ func TestIntegrationFitCheckLifecycle(t *testing.T) {
 	assert.Equal(t, service.ItemFit{Level: service.FitWearable, SetAt: saved.Fit.SetAt, SetBy: service.FitSetByYou, CheckID: first.ID}, saved.Fit)
 
 	_, err = env.fit.SaveCheck(env.ctx, service.SaveCheckInput{ItemID: item.ID, CheckID: first.ID, Level: service.FitWearable})
+	require.NoError(t, err, "saving again at the same level is a no-op")
+	_, err = env.fit.SaveCheck(env.ctx, service.SaveCheckInput{ItemID: item.ID, CheckID: first.ID, Level: service.FitWell})
 	require.ErrorIs(t, err, service.ErrFitCheckState)
+	events, err := appstore.NewFitStore(env.pool).ListFitEvents(env.ctx, item.ID)
+	require.NoError(t, err)
+	assert.Len(t, events, 1, "repeated saves add no history")
 
 	second := runCheck()
 	require.NoError(t, env.fit.DiscardCheck(env.ctx, item.ID, second.ID))
@@ -136,6 +141,69 @@ func TestIntegrationFitCheckLifecycle(t *testing.T) {
 	require.Len(t, view.Events, 1)
 	assert.Equal(t, 5, view.RuleCount)
 	assert.Len(t, view.Photos, 1)
+}
+
+func TestIntegrationFitCheckSaveIsAtomic(t *testing.T) {
+	t.Parallel()
+
+	env := newFitJobEnv(t)
+	item, check := doneFitCheck(t, env)
+	_, err := env.pool.Exec(t.Context(), `
+		CREATE FUNCTION fail_fit_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$;
+		CREATE TRIGGER fail_fit_event BEFORE INSERT ON item_fit_events FOR EACH ROW EXECUTE FUNCTION fail_fit_event();`)
+	require.NoError(t, err)
+
+	_, err = env.fit.SaveCheck(env.ctx, service.SaveCheckInput{ItemID: item.ID, CheckID: check.ID, Level: service.FitWearable})
+
+	require.Error(t, err)
+	got, err := env.fit.GetCheck(env.ctx, item.ID, check.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "done", got.Status)
+	unchanged, err := env.items.GetItem(env.ctx, item.ID)
+	require.NoError(t, err)
+	assert.Equal(t, service.FitNone, unchanged.Fit.Level)
+}
+
+func TestIntegrationFitCheckSaveRacesDiscard(t *testing.T) {
+	t.Parallel()
+
+	env := newFitJobEnv(t)
+	for range 10 {
+		item, check := doneFitCheck(t, env)
+		start := make(chan struct{})
+		errs := make(chan error, 2)
+		go func() {
+			<-start
+			_, err := env.fit.SaveCheck(env.ctx, service.SaveCheckInput{ItemID: item.ID, CheckID: check.ID, Level: service.FitWearable})
+			errs <- err
+		}()
+		go func() {
+			<-start
+			errs <- env.fit.DiscardCheck(env.ctx, item.ID, check.ID)
+		}()
+		close(start)
+		first, second := <-errs, <-errs
+
+		winners := 0
+		for _, err := range []error{first, second} {
+			if err == nil {
+				winners++
+				continue
+			}
+			require.ErrorIs(t, err, service.ErrFitCheckState)
+		}
+		assert.Equal(t, 1, winners)
+		got, err := env.fit.GetCheck(env.ctx, item.ID, check.ID)
+		require.NoError(t, err)
+		saved, err := env.items.GetItem(env.ctx, item.ID)
+		require.NoError(t, err)
+		if got.Status == "saved" {
+			assert.Equal(t, service.FitWearable, saved.Fit.Level)
+		} else {
+			assert.Equal(t, "discarded", got.Status)
+			assert.Equal(t, service.FitNone, saved.Fit.Level)
+		}
+	}
 }
 
 type fitJobEnv struct {
@@ -193,4 +261,18 @@ func (integrationFitAnalyzer) CheckFit(_ context.Context, in ai.CheckFitInput) (
 
 func (integrationFitAnalyzer) SuggestFitRules(context.Context, ai.SuggestFitRulesInput) ([]ai.FitRuleSuggestion, error) {
 	return nil, nil
+}
+
+func doneFitCheck(t *testing.T, env fitJobEnv) (service.Item, service.FitCheck) {
+	t.Helper()
+
+	item, err := env.items.CreateItem(env.ctx, env.userID, service.CreateItemInput{Name: "Rust Bomber Jacket", Category: "Outerwear"})
+	require.NoError(t, err)
+	_, err = env.fit.UploadFitPhoto(env.ctx, service.UploadFitPhotoInput{UserID: env.userID, ItemID: item.ID, Pose: service.FitPoseFront, ImageData: mustCreateProcessorTestPNG(t)})
+	require.NoError(t, err)
+	check, err := env.fit.StartCheck(env.ctx, env.userID, item.ID)
+	require.NoError(t, err)
+	processor := &jobprocessors.ItemFit{Svc: env.fit}
+	require.NoError(t, processor.Process(env.ctx, mustJSON(t, jobpayloads.ItemFitJob{JobID: check.JobID, CheckID: check.ID})))
+	return item, check
 }

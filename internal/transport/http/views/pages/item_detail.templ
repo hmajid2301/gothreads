@@ -81,6 +81,15 @@ templ ItemDetailPage(in ItemDetailInput) {
 						>
 							Wear today
 						</button>
+						if !item.Archived {
+							<button
+								type="button"
+								hx-post={ fmt.Sprintf("/items/%s/wash", item.ID) }
+								hx-swap="none"
+								hx-disabled-elt="this"
+								class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold disabled:opacity-50"
+							>Mark washed</button>
+						}
 						<a
 							href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) }
 							class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"

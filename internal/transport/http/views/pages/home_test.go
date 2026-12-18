@@ -189,7 +189,7 @@ func TestUnitHomeChips(t *testing.T) {
 	}
 
 	empty := render(t, pages.Home(pages.HomeView{Today: today}))
-	for _, href := range []string{"/wardrobe?due=1", "/wardrobe?filter=drafts", "/wardrobe?notworn=1"} {
-		assert.NotContains(t, empty, href)
+	for _, chip := range chips {
+		assert.NotContains(t, empty, chip.Label)
 	}
 }

@@ -1,0 +1,94 @@
+package e2e
+
+import (
+	"testing"
+
+	"github.com/mxschmitt/playwright-go"
+	"github.com/stretchr/testify/require"
+)
+
+func TestE2ELaundry(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("laundry@example.com")
+	page := setupTestWithLogin(t, email)
+	seedUser(t, email)
+	require.NoError(t, page.SetViewportSize(1440, 1000))
+	gotoAndWait(t, page, webappURL)
+
+	button := func(name string) playwright.Locator {
+		return page.GetByRole("button", playwright.PageGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
+	}
+	link := func(name string) playwright.Locator {
+		return page.GetByRole("link", playwright.PageGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
+	}
+	grid := page.Locator("#wardrobe-grid")
+
+	require.NoError(t, button("More").Click())
+	require.NoError(t, expect.Locator(link("Wishlist")).ToBeVisible())
+	require.NoError(t, link("Laundry").Click())
+	require.NoError(t, expect.Locator(grid).ToContainText("Chambray Shirt"))
+	require.NoError(t, expect.Locator(page.Locator("#more-links")).ToBeHidden())
+	require.NoError(t, expect.Locator(button("Mark all shown as washed")).ToBeVisible())
+
+	filters := page.Locator("#wardrobe-filters")
+	require.NoError(t, filters.Locator(`a[href*="fit=unset"]`).Click())
+	require.NoError(t, expect.Locator(filters.Locator(`input[name="fit"]`)).ToHaveValue("unset"))
+	pendingFilter := holdNextWardrobeRequest(t, page)
+	require.NoError(t, filters.GetByText("Shoes", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	releaseFilter := holdWardrobeResponse(t, pendingFilter)
+	require.NoError(t, expect.Locator(page.Locator("[inert] > #wardrobe-results")).ToHaveCount(1))
+	releaseFilter()
+	boots := button("Mark washed: Brown Work Boots")
+	sneakers := button("Mark washed: Tan Leather Sneakers")
+	require.NoError(t, expect.Locator(boots).ToBeVisible())
+	require.NoError(t, expect.Locator(sneakers).ToBeVisible())
+	require.NoError(t, expect.Locator(grid).Not().ToContainText("Chambray Shirt"))
+	washAll := button("Mark all shown as washed")
+	confirmation := make(chan string, 1)
+	page.Once("dialog", func(d playwright.Dialog) {
+		confirmation <- d.Message()
+		_ = d.Dismiss()
+	})
+	require.NoError(t, washAll.Click())
+	select {
+	case message := <-confirmation:
+		require.Equal(t, "Mark 2 items as washed?", message)
+	default:
+		t.Fatal("expected a bulk wash confirmation")
+	}
+	gotoAndWait(t, page, page.URL())
+	require.NoError(t, expect.Locator(boots).ToBeVisible())
+	require.NoError(t, expect.Locator(sneakers).ToBeVisible())
+
+	page.Once("dialog", func(d playwright.Dialog) { _ = d.Accept() })
+	require.NoError(t, washAll.Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Marked washed: 2 items"))
+	require.NoError(t, expect.Locator(washAll).ToBeHidden())
+	require.Contains(t, page.URL(), "fit=unset")
+
+	require.NoError(t, page.SetViewportSize(390, 844))
+	require.NoError(t, button("Open menu").Click())
+	require.NoError(t, expect.Locator(page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "More"}).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Laundry"})).ToHaveAttribute("aria-current", "page"))
+	require.NoError(t, link("Laundry").Click())
+	require.NoError(t, expect.Locator(grid).ToContainText("Chambray Shirt"))
+	require.NoError(t, expect.Locator(grid).Not().ToContainText("Brown Work Boots"))
+	pendingWash := make(chan playwright.Route, 1)
+	require.NoError(t, page.Route("**/items/bulk", func(route playwright.Route) {
+		pendingWash <- route
+		<-t.Context().Done()
+	}, 1))
+	require.NoError(t, button("Mark washed: Chambray Shirt").Click())
+	require.NoError(t, page.GetByRole("searchbox").Fill("Chambray"))
+	require.NoError(t, expect.Locator(grid.Locator("a")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(grid).ToContainText("Chambray Shirt"))
+	holdWardrobeResponse(t, pendingWash)()
+	require.NoError(t, expect.Locator(grid).Not().ToContainText("Chambray Shirt"))
+
+	gotoAndWait(t, page, webappURL+"/wardrobe?q=Grey+Everyday+Tee")
+	require.NoError(t, grid.GetByText("Grey Everyday Tee", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToHaveText("1 left"))
+	require.NoError(t, button("Mark washed").Click())
+	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToHaveText("5 left"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("4×"))
+}

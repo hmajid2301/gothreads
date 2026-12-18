@@ -116,7 +116,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			want:       []string{"Build your first outfit", `href="/outfits/new"`, "What are you wearing?"},
 			missing: []string{
 				"Or change to", "Suggest an outfit for today",
-				`href="/wardrobe?due=1"`, `href="/wardrobe?filter=drafts"`, `href="/wardrobe?notworn=1"`,
+				"to wash", `href="/wardrobe?filter=drafts"`, `href="/wardrobe?notworn=1"`,
 			},
 		},
 		{
@@ -659,7 +659,7 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			values: values,
 			want: []string{
 				`id="wardrobe-filters"`, `hx-get="/wardrobe"`, `hx-select="#wardrobe-results"`, `hx-target="#wardrobe-results"`,
-				`hx-push-url="true"`, `hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state, #wardrobe-shelves"`,
+				`hx-push-url="true"`, `hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state, #wardrobe-shelves, #wardrobe-filter-state"`,
 				`hx-select-oob="#wardrobe-count, #wardrobe-empty-state, #wardrobe-shelves"`, `id="wardrobe-shelves"`, `role="search"`,
 				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit, bulk-items-done from:body"`,
 				`@item-upload-completed.window=`, `hx-push-url="false"`, `hx-include="closest form"`, `hx-sync="closest form:abort"`,

@@ -76,8 +76,8 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	}
 	main := owner.Locator("main")
 	gotoAndWait(t, owner, webappURL+"/wardrobe")
-	require.NoError(t, button(owner.Locator("header"), "Account menu").Click())
-	require.NoError(t, owner.Locator("header").GetByRole("menuitem", playwright.LocatorGetByRoleOptions{Name: "Trips", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, button(owner.Locator("header"), "More").Click())
+	require.NoError(t, owner.Locator("header").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Trips", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Page(owner).ToHaveURL(webappURL+"/trips"))
 	require.NoError(t, owner.GetByRole("link", playwright.PageGetByRoleOptions{Name: "New trip", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Page(owner).ToHaveURL(webappURL+"/trips/new"))

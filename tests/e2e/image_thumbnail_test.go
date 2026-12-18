@@ -38,7 +38,7 @@ func TestE2EImage_WardrobeLoadsThumbnails(t *testing.T) {
 	require.NoError(t, err)
 
 	gotoAndWait(t, page, webappURL+"/wardrobe")
-	card := page.Locator(fmt.Sprintf("#wardrobe-shelves img[alt='%s']", name))
+	card := page.Locator(fmt.Sprintf("#wardrobe-grid img[alt='%s']", name))
 	require.NoError(t, expect.Locator(card).ToHaveAttribute("src", original+"?w=480"))
 
 	requireThumbnail(t, page, original, 1200)

@@ -13,94 +13,38 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
-func TestUnitWardrobeShelves(t *testing.T) {
+func TestUnitWardrobeSingleGrid(t *testing.T) {
 	t.Parallel()
 
-	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blue Tee", Category: "Tops", ImageURL: "/images/tee.png"}
-	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Leather Boots", Category: "Shoes"}
-	html := render(t, pages.Wardrobe(pages.WardrobeView{Items: []service.Item{tee, boots}}))
-
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blue Tee", Category: "Tops"}
 	tests := []struct {
-		category     string
-		count        int
-		items        []string
-		missingItems []string
+		name   string
+		filter service.ItemFilter
 	}{
-		{category: "Tops", count: 1, items: []string{"Blue Tee"}, missingItems: []string{"Leather Boots"}},
-		{category: "Bottoms", count: 0, missingItems: []string{"Blue Tee", "Leather Boots"}},
-		{category: "Shoes", count: 1, items: []string{"Leather Boots"}, missingItems: []string{"Blue Tee"}},
-		{category: "Outerwear", count: 0, missingItems: []string{"Blue Tee", "Leather Boots"}},
-		{category: "Accessories", count: 0, missingItems: []string{"Blue Tee", "Leather Boots"}},
-		{category: "Dresses", count: 0, missingItems: []string{"Blue Tee", "Leather Boots"}},
+		{name: "unfiltered wardrobe"},
+		{name: "search", filter: service.ItemFilter{Query: "tee"}},
+		{name: "category", filter: service.ItemFilter{Category: "Tops"}},
+		{name: "laundry", filter: service.ItemFilter{Due: true}},
+		{name: "archive", filter: service.ItemFilter{Archived: true}},
 	}
-	require.Len(t, tests, len(service.ItemCategories))
-
-	for _, tt := range tests {
-		t.Run(tt.category, func(t *testing.T) {
-			t.Parallel()
-
-			shelf := shelfHTML(t, html, tt.category)
-			assert.Contains(t, shelf, fmt.Sprintf(">%d</span>", tt.count))
-			assert.Contains(t, shelf, fmt.Sprintf(`href="/wardrobe?category=%s"`, tt.category))
-			assert.Contains(t, shelf, "See all")
-			assert.Contains(t, shelf, fmt.Sprintf("+ Add %s", tt.category))
-			assert.Contains(t, shelf, `href="/items/new"`)
-			for _, item := range tt.items {
-				assert.Contains(t, shelf, item)
-			}
-			for _, item := range tt.missingItems {
-				assert.NotContains(t, shelf, item)
-			}
-		})
-	}
-}
-
-func TestUnitWardrobeSeeAllArchived(t *testing.T) {
-	t.Parallel()
-
-	html := render(t, pages.Wardrobe(pages.WardrobeView{ShowArchived: true, Filter: service.ItemFilter{Archived: true}}))
-	shelf := shelfHTML(t, html, "Tops")
-	assert.Contains(t, shelf, `href="/wardrobe?category=Tops&amp;archived=1"`)
-}
-
-func TestUnitWardrobeToggle(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name     string
-		filter   service.ItemFilter
-		wantView string
-	}{
-		{name: "unfiltered defaults to by type", filter: service.ItemFilter{}, wantView: "type"},
-		{name: "search filter starts on the grid", filter: service.ItemFilter{Query: "tee"}, wantView: "grid"},
-		{name: "category filter starts on the grid", filter: service.ItemFilter{Category: "Tops"}, wantView: "grid"},
-	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.Wardrobe(pages.WardrobeView{Filter: tt.filter}))
-			for _, s := range []string{
-				`x-show="view === 'type'" x-cloak`,
-				`x-show="view === 'grid'" x-cloak`,
-				`@click="view = 'type'"`,
-				`@click="view = 'grid'"`,
-				fmt.Sprintf("view: &#39;%s&#39;", tt.wantView),
-				`href="/wardrobe/analysis"`,
-				`@input="view = 'grid'"`,
-				`form="wardrobe-filters"`,
-				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit, bulk-items-done from:body"`,
+			html := render(t, pages.Wardrobe(pages.WardrobeView{Items: []service.Item{tee}, Filter: tt.filter}))
+			for _, want := range []string{
+				`role="search"`, `aria-keyshortcuts="/"`, `id="wardrobe-grid"`,
+				`aria-label="Clothing category"`, `name="category" value="Tops"`, `>Select</button>`,
 			} {
-				assert.Contains(t, html, s)
+				assert.Contains(t, html, want)
 			}
-
-			beforeSections := beforeViewSections(t, html)
-			for _, s := range []string{`role="search"`, `name="q"`, `@input="view = 'grid'"`, `aria-keyshortcuts="/"`} {
-				assert.Contains(t, beforeSections, s, "search must be visible outside both view sections")
+			assert.Equal(t, 1, strings.Count(html, fmt.Sprintf(`href="/items/%s"`, tee.ID)))
+			for _, obsolete := range []string{
+				`id="wardrobe-shelves"`, `aria-label="Wardrobe view"`,
+				`x-show="view === 'grid'"`, `@input="view = 'grid'"`,
+			} {
+				assert.NotContains(t, html, obsolete)
 			}
-			assert.Equal(t, 1, strings.Count(html, `role="search"`))
-			assert.NotContains(t, gridSectionHTML(t, html), `name="q"`)
 		})
 	}
 }
@@ -162,10 +106,10 @@ func TestUnitWardrobeEmptyState(t *testing.T) {
 			t.Parallel()
 
 			html := render(t, pages.Wardrobe(tt.view))
-			beforeSections := beforeViewSections(t, html)
-			assert.Contains(t, beforeSections, tt.copy, "empty state must render outside both view sections")
-			assert.Contains(t, beforeSections, tt.cta)
-			assert.NotContains(t, gridSectionHTML(t, html), tt.copy, "empty state must not be hidden inside the grid section")
+			beforeGrid, _, found := strings.Cut(html, `id="wardrobe-grid"`)
+			require.True(t, found)
+			assert.Contains(t, beforeGrid, tt.copy)
+			assert.Contains(t, beforeGrid, tt.cta)
 		})
 	}
 }
@@ -274,34 +218,6 @@ func TestUnitWardrobeFilterSheet(t *testing.T) {
 	}
 	assert.Equal(t, 1, strings.Count(html, `name="brand"`))
 	assert.Regexp(t, `<button[^>]*aria-label="Open filters"[^>]*class="[^"]*\bmd:hidden\b`, html)
-}
-
-func shelfHTML(t *testing.T, html, category string) string {
-	t.Helper()
-
-	_, rest, ok := strings.Cut(html, fmt.Sprintf(`data-shelf="%s"`, category))
-	require.True(t, ok, "missing shelf for %s", category)
-	shelf, _, ok := strings.Cut(rest, "</section>")
-	require.True(t, ok, "unterminated shelf for %s", category)
-	return shelf
-}
-
-func beforeViewSections(t *testing.T, html string) string {
-	t.Helper()
-
-	prefix, _, ok := strings.Cut(html, `<section id="wardrobe-shelves"`)
-	require.True(t, ok, "missing shelves section")
-	return prefix
-}
-
-func gridSectionHTML(t *testing.T, html string) string {
-	t.Helper()
-
-	_, rest, ok := strings.Cut(html, `<section x-show="view === 'grid'"`)
-	require.True(t, ok, "missing grid section")
-	grid, _, ok := strings.Cut(rest, "</section>")
-	require.True(t, ok, "unterminated grid section")
-	return grid
 }
 
 func TestUnitWardrobeLaundryActions(t *testing.T) {

@@ -24,11 +24,25 @@ func TestE2EWardrobe_SearchAndFilter(t *testing.T) {
 	cards := page.Locator("#wardrobe-grid a[href*='/items/']")
 	count := page.Locator("#wardrobe-count")
 	require.NoError(t, expect.Locator(cards).ToHaveCount(3))
+	require.NoError(t, expect.Locator(cards.First()).ToBeVisible())
+	selectItems := page.GetByRole("button", playwright.PageGetByRoleOptions{
+		Name: "Select", Exact: playwright.Bool(true),
+	})
+	require.NoError(t, selectItems.Click())
+	require.NoError(t, page.GetByLabel("Select Plain hoodie").Check())
+	require.NoError(t, page.GetByLabel("Select Zephyr cargo trousers").Check())
+	selection := page.Locator("#bulk-items")
+	require.NoError(t, expect.Locator(selection).ToContainText("2 selected"))
 
-	require.NoError(t, page.GetByRole("searchbox", playwright.PageGetByRoleOptions{Name: "Search wardrobe"}).Fill("zeph"))
+	search := page.GetByRole("searchbox", playwright.PageGetByRoleOptions{
+		Name: "Search wardrobe",
+	})
+	require.NoError(t, search.Fill("zeph"))
 	require.NoError(t, page.WaitForURL("**/wardrobe?q=zeph*"))
 	require.NoError(t, expect.Locator(cards).ToHaveCount(2))
 	require.NoError(t, expect.Locator(count).ToHaveText("2 items"))
+	require.NoError(t, expect.Locator(selection).ToContainText("1 selected"))
+	require.NoError(t, expect.Locator(page.GetByLabel("Select Zephyr cargo trousers")).ToBeChecked())
 
 	require.NoError(t, page.Locator("#wardrobe-filters label:has-text('Bottoms')").Click())
 	require.NoError(t, page.WaitForURL("**/wardrobe?q=zeph&category=Bottoms*"))
@@ -36,9 +50,10 @@ func TestE2EWardrobe_SearchAndFilter(t *testing.T) {
 	require.NoError(t, expect.Locator(cards.First()).ToContainText("Zephyr cargo trousers"))
 	require.NoError(t, expect.Locator(count).ToHaveText("1 item"))
 
-	require.NoError(t, page.GetByRole("searchbox", playwright.PageGetByRoleOptions{Name: "Search wardrobe"}).Fill("hoodie"))
+	require.NoError(t, search.Fill("hoodie"))
 	require.NoError(t, expect.Locator(cards).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.Locator("#wardrobe-empty-state")).ToContainText("No matches"))
+	require.NoError(t, expect.Locator(selection).ToBeHidden())
 
 	_, err := page.GoBack()
 	require.NoError(t, err)
@@ -46,8 +61,10 @@ func TestE2EWardrobe_SearchAndFilter(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe?q=hoodie", webappURL))
 	require.NoError(t, expect.Locator(cards).ToHaveCount(1))
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Clear filters"}).First().Click())
+	clearFilters := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Clear filters"})
+	require.NoError(t, clearFilters.First().Click())
 	require.NoError(t, expect.Locator(cards).ToHaveCount(3))
+	require.NoError(t, expect.Locator(search).ToHaveValue(""))
 }
 
 func TestE2EWardrobe_UploadCompletionRefresh(t *testing.T) {
@@ -71,7 +88,6 @@ func TestE2EWardrobe_UploadCompletionRefresh(t *testing.T) {
 
 			wardrobeURL := fmt.Sprintf("%s/wardrobe", webappURL)
 			gotoAndWait(t, page, wardrobeURL)
-			openGridView(t, page)
 			cards := page.Locator("#wardrobe-grid a[href*='/items/']")
 			require.NoError(t, expect.Locator(cards).ToHaveCount(2))
 			require.NoError(t, page.Locator("#wardrobe-filters label:has-text('Tops')").Click())
@@ -158,7 +174,6 @@ func TestE2EWardrobe_UploadCompletionFilterOverlap(t *testing.T) {
 			createItemViaAPI(t, page, "Original trousers", "Bottoms")
 			wardrobeURL := fmt.Sprintf("%s/wardrobe", webappURL)
 			gotoAndWait(t, page, wardrobeURL)
-			openGridView(t, page)
 			cards := page.Locator("#wardrobe-grid a[href*='/items/']")
 			require.NoError(t, expect.Locator(cards).ToHaveCount(2))
 			complete := func() {
@@ -201,6 +216,51 @@ func TestE2EWardrobe_UploadCompletionFilterOverlap(t *testing.T) {
 	}
 }
 
+func TestE2EWardrobe_UploadCompletionDuringFitNavigation(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("wardrobe-fit-overlap@example.com"))
+	createItemViaAPI(t, page, "Original tee", "Tops")
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
+	filters := page.Locator("#wardrobe-filters")
+	pendingFit := holdNextWardrobeRequest(t, page)
+	require.NoError(t, filters.Locator(`a[href*="fit=unset"]`).Click())
+	releaseFit := holdWardrobeResponse(t, pendingFit)
+	createItemViaAPI(t, page, "New tee", "Tops")
+	require.NoError(t, page.Locator("body").DispatchEvent("item-upload-completed", nil))
+	releaseFit()
+
+	require.NoError(t, expect.Locator(filters.Locator(`input[name="fit"]`)).ToHaveValue("unset"))
+	cards := page.Locator("#wardrobe-grid a[href*='/items/']")
+	require.NoError(t, expect.Locator(cards).ToHaveCount(2))
+	require.NoError(t, expect.Locator(cards.GetByText("New tee")).ToBeVisible())
+}
+
+func TestE2EWardrobe_ClearLaundryDuringSearch(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("laundry-clear-overlap@example.com"))
+	createItemViaAPI(t, page, "Original tee", "Tops")
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe?due=1", webappURL))
+	pendingSearch := holdNextWardrobeRequest(t, page)
+	search := page.GetByRole("searchbox")
+	require.NoError(t, search.Fill("tee"))
+	releaseSearch := holdWardrobeResponse(t, pendingSearch)
+
+	clear := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Clear filters"})
+	require.NoError(t, clear.Click())
+	wardrobe := page.GetByRole("heading", playwright.PageGetByRoleOptions{Name: "Wardrobe"})
+	require.NoError(t, expect.Locator(wardrobe).ToBeVisible())
+	releaseSearch()
+	require.NoError(t, expect.Locator(search).ToHaveValue(""))
+	require.NoError(t, search.Fill("Original"))
+	require.NoError(t, page.WaitForURL("**/wardrobe?q=Original&*", playwright.PageWaitForURLOptions{
+		Timeout: playwright.Float(5000),
+	}))
+	require.NoError(t, expect.Locator(page.Locator(`input[name="due"]`)).ToHaveCount(0))
+	require.NoError(t, expect.Locator(page.Locator("#wardrobe-grid")).ToContainText("Original tee"))
+}
+
 func TestE2EWardrobe_MobileFilterSheet(t *testing.T) {
 	t.Parallel()
 
@@ -211,10 +271,13 @@ func TestE2EWardrobe_MobileFilterSheet(t *testing.T) {
 	createItemWithBrandViaAPI(t, page, itemSeed{Name: "Sheet Jeans", Category: "Bottoms", Brand: "H&M"})
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-	waitForAlpine(t, page)
-	openGridView(t, page)
+	categories := page.GetByRole("group", playwright.PageGetByRoleOptions{
+		Name: "Clothing category",
+	})
+	require.NoError(t, expect.Locator(categories).ToBeVisible())
 
 	cards := page.Locator("#wardrobe-grid a[href*='/items/']")
+	require.NoError(t, expect.Locator(cards.First()).ToBeVisible())
 	brand := page.Locator("select[name='brand']")
 	require.NoError(t, expect.Locator(cards).ToHaveCount(2))
 	require.NoError(t, expect.Locator(brand).ToBeHidden())

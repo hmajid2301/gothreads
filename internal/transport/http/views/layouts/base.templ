@@ -28,79 +28,89 @@ templ Base(title string, activePage string) {
 	>
 		@head(title)
 		<body hx-boost="true" hx-ext="json-enc" class="bg-canvas text-text min-h-screen overflow-x-clip font-sans antialiased">
-			<div id="mobile-nav" x-data="{ navOpen: false }" @keydown.escape.window="navOpen = false" @htmx:before-request.window="navOpen = false" class="md:hidden">
-				<div class="border-border bg-card fixed top-0 right-0 left-0 z-40 flex h-14 items-center gap-3 border-b-3 px-4 md:hidden">
-					<button type="button" @click="navOpen = true" aria-label="Open menu" aria-controls="mobile-nav" :aria-expanded="navOpen.toString()" aria-expanded="false" class="border-border bg-card hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 text-lg">
-						<span aria-hidden="true">☰</span>
-					</button>
-					<a href="/" class="border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 py-0.5 pr-3 pl-1 text-base font-bold shadow-sm">
-						<img src="/static/favicon.svg" alt="" class="h-6 w-6"/>
-						go threads
+			<div
+				x-data={ shortcutsState }
+				data-routes={ templ.JSONString(shortcutRoutes()) }
+				@keydown.window="onKey($event)"
+			>
+				@skipLink()
+				<div id="mobile-nav" x-data="{ navOpen: false }" @keydown.escape.window="navOpen = false" @htmx:before-request.window="navOpen = false" class="md:hidden">
+					<div class="border-border bg-card fixed top-0 right-0 left-0 z-40 flex h-14 items-center gap-3 border-b-3 px-4 md:hidden">
+						<button type="button" @click="navOpen = true" aria-label="Open menu" aria-controls="mobile-nav" :aria-expanded="navOpen.toString()" aria-expanded="false" class="border-border bg-card hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 text-lg">
+							<span aria-hidden="true">☰</span>
+						</button>
+						<a href="/" class="border-border bg-primary text-ink inline-flex items-center gap-2 rounded-full border-3 py-0.5 pr-3 pl-1 text-base font-bold shadow-sm">
+							<img src="/static/favicon.svg" alt="" class="h-6 w-6"/>
+							go threads
+						</a>
+						<div class="flex-1"></div>
+						@mobileSearchButton()
+						@themeToggle()
+					</div>
+					<div x-show="navOpen" x-cloak x-transition.opacity @click="navOpen = false" class="bg-ink/50 fixed inset-0 z-50 md:hidden"></div>
+					<nav
+						aria-label="Main"
+						x-show="navOpen"
+						x-cloak
+						x-transition:enter="transition duration-200 ease-out"
+						x-transition:enter-start="-translate-x-full"
+						x-transition:enter-end="translate-x-0"
+						x-transition:leave="transition duration-150 ease-in"
+						x-transition:leave-start="translate-x-0"
+						x-transition:leave-end="-translate-x-full"
+						class="border-border bg-card fixed inset-y-0 left-0 z-50 flex w-64 max-w-4/5 flex-col gap-1 overflow-y-auto border-r-3 p-4 md:hidden"
+					>
+						<div class="mb-3 flex items-center justify-between gap-2">
+							<span class="text-text text-lg font-bold">go threads</span>
+							<button type="button" @click="navOpen = false" aria-label="Close menu" class="text-muted hover:text-text hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full">✕</button>
+						</div>
+						@drawerLink("/", "home", activePage, "🏠", "Home")
+						@drawerLink("/wardrobe", "wardrobe", activePage, "👕", "Wardrobe")
+						@drawerLink("/outfits", "outfits", activePage, "👗", "Outfits")
+						@drawerLink("/calendar", "calendar", activePage, "📅", "Calendar")
+						<hr class="border-border-soft my-2 border-t-2"/>
+						<div role="group" aria-label="More">
+							<p class="text-muted px-3 text-xs font-semibold">More</p>
+							for _, destination := range moreDestinations {
+								@drawerLink(destination.href, destination.page, activePage, destination.icon, destination.label)
+							}
+						</div>
+						<hr class="border-border-soft my-2 border-t-2"/>
+						<div role="group" aria-label="Account">
+							<p class="text-muted px-3 text-xs font-semibold">Account</p>
+							@drawerLink("/settings", "settings", activePage, "⚙️", "Settings")
+							@drawerLink("/logout", "logout", activePage, "👋", "Logout")
+						</div>
+					</nav>
+				</div>
+				<header class="border-border bg-card fixed top-0 right-0 left-0 z-40 hidden h-16 items-center border-b-3 px-6 md:flex">
+					<a href="/" aria-label="go threads home" class="border-border bg-primary text-ink mr-4 inline-flex shrink-0 items-center gap-2 rounded-full border-3 py-1 pr-3 pl-1 text-lg font-bold shadow-sm">
+						<img src="/static/favicon.svg" alt="" class="h-7 w-7"/>
+						<span class="hidden lg:inline">go threads</span>
 					</a>
+					<nav class="flex items-center gap-2">
+						@navLink("/", "home", activePage, "Home")
+						@navLink("/wardrobe", "wardrobe", activePage, "Wardrobe")
+						@navLink("/outfits", "outfits", activePage, "Outfits")
+						@navLink("/calendar", "calendar", activePage, "Calendar")
+						@moreMenu(activePage)
+					</nav>
+					<a href="/items/new" title="Add item (n i)" aria-keyshortcuts="n i" class="bg-primary text-ink border-border hover:bg-primary-hover ml-2 inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition-colors"><span aria-hidden="true">+</span> Add</a>
 					<div class="flex-1"></div>
-					@themeToggle()
-				</div>
-				<div x-show="navOpen" x-cloak x-transition.opacity @click="navOpen = false" class="bg-ink/50 fixed inset-0 z-50 md:hidden"></div>
-				<nav
-					aria-label="Main"
-					x-show="navOpen"
-					x-cloak
-					x-transition:enter="transition duration-200 ease-out"
-					x-transition:enter-start="-translate-x-full"
-					x-transition:enter-end="translate-x-0"
-					x-transition:leave="transition duration-150 ease-in"
-					x-transition:leave-start="translate-x-0"
-					x-transition:leave-end="-translate-x-full"
-					class="border-border bg-card fixed inset-y-0 left-0 z-50 flex w-64 max-w-4/5 flex-col gap-1 overflow-y-auto border-r-3 p-4 md:hidden"
-				>
-					<div class="mb-3 flex items-center justify-between gap-2">
-						<span class="text-text text-lg font-bold">go threads</span>
-						<button type="button" @click="navOpen = false" aria-label="Close menu" class="text-muted hover:text-text hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full">✕</button>
+					<div class="flex items-center gap-2">
+						@searchButton()
+						@themeToggle()
+						@accountMenu(activePage)
 					</div>
-					@drawerLink("/", "home", activePage, "🏠", "Home")
-					@drawerLink("/wardrobe", "wardrobe", activePage, "👕", "Wardrobe")
-					@drawerLink("/outfits", "outfits", activePage, "👗", "Outfits")
-					@drawerLink("/calendar", "calendar", activePage, "📅", "Calendar")
-					<hr class="border-border-soft my-2 border-t-2"/>
-					<div role="group" aria-label="More">
-						<p class="text-muted px-3 text-xs font-semibold">More</p>
-						for _, destination := range moreDestinations {
-							@drawerLink(destination.href, destination.page, activePage, destination.icon, destination.label)
-						}
-					</div>
-					<hr class="border-border-soft my-2 border-t-2"/>
-					<div role="group" aria-label="Account">
-						<p class="text-muted px-3 text-xs font-semibold">Account</p>
-						@drawerLink("/settings", "settings", activePage, "⚙️", "Settings")
-						@drawerLink("/logout", "logout", activePage, "👋", "Logout")
-					</div>
-				</nav>
+				</header>
+				<main id="main" tabindex="-1" class={ "mx-auto px-4 pt-20 pb-8 md:pt-24", templ.KV("max-w-7xl", activePage == "wishlist"), templ.KV("max-w-6xl", activePage != "wishlist") }>
+					{ children... }
+				</main>
+				if activePage != "add" {
+					<div id="item-upload-queue-panel" hx-get="/items/uploads" hx-trigger="load" hx-swap="outerHTML"></div>
+				}
+				@shortcutsUI()
 			</div>
-			<header class="border-border bg-card fixed top-0 right-0 left-0 z-40 hidden h-16 items-center border-b-3 px-6 md:flex">
-				<a href="/" aria-label="go threads home" class="border-border bg-primary text-ink mr-4 inline-flex shrink-0 items-center gap-2 rounded-full border-3 py-1 pr-3 pl-1 text-lg font-bold shadow-sm">
-					<img src="/static/favicon.svg" alt="" class="h-7 w-7"/>
-					<span class="hidden lg:inline">go threads</span>
-				</a>
-				<nav class="flex items-center gap-2">
-					@navLink("/", "home", activePage, "Home")
-					@navLink("/wardrobe", "wardrobe", activePage, "Wardrobe")
-					@navLink("/outfits", "outfits", activePage, "Outfits")
-					@navLink("/calendar", "calendar", activePage, "Calendar")
-					@moreMenu(activePage)
-				</nav>
-				<a href="/items/new" class="bg-primary text-ink border-border hover:bg-primary-hover ml-2 inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition-colors"><span aria-hidden="true">+</span> Add</a>
-				<div class="flex-1"></div>
-				<div class="flex items-center gap-2">
-					@themeToggle()
-					@accountMenu(activePage)
-				</div>
-			</header>
-			<main class={ "mx-auto px-4 pt-20 pb-8 md:pt-24", templ.KV("max-w-7xl", activePage == "wishlist"), templ.KV("max-w-6xl", activePage != "wishlist") }>
-				{ children... }
-			</main>
-			if activePage != "add" {
-				<div id="item-upload-queue-panel" hx-get="/items/uploads" hx-trigger="load" hx-swap="outerHTML"></div>
-			}
 			<div id="toast-container" class="pointer-events-none fixed top-16 right-4 left-4 z-50 flex flex-col items-end gap-2 md:top-auto md:bottom-4 md:left-auto"></div>
 			@scripts()
 		</body>
@@ -110,6 +120,10 @@ templ Base(title string, activePage string) {
 templ navLink(href, page, activePage, label string) {
 	<a
 		href={ templ.SafeURL(href) }
+		if keys := shortcutFor(href); keys != "" {
+			title={ label + " (" + keys + ")" }
+			aria-keyshortcuts={ keys }
+		}
 		class={
 			"rounded-full border-2 px-2 py-1.5 text-sm font-semibold transition-all duration-150 lg:px-4",
 			templ.KV("border-border bg-secondary text-ink", page == activePage),
@@ -189,6 +203,9 @@ templ drawerLink(href, page, activePage, icon, label string) {
 		if page == activePage {
 			aria-current="page"
 		}
+		if keys := shortcutFor(href); keys != "" {
+			aria-keyshortcuts={ keys }
+		}
 		class={
 			"flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-sm font-semibold transition-colors",
 			templ.KV("border-border bg-secondary text-ink", page == activePage),
@@ -196,7 +213,10 @@ templ drawerLink(href, page, activePage, icon, label string) {
 		}
 	>
 		<span aria-hidden="true">{ icon }</span>
-		{ label }
+		<span class="flex-1">{ label }</span>
+		if keys := shortcutFor(href); keys != "" {
+			<span class="text-muted hidden font-mono text-xs font-normal md:inline" aria-hidden="true">{ keys }</span>
+		}
 	</a>
 }
 

@@ -25,7 +25,7 @@ func TestIntegrationHomeQueryCount(t *testing.T) {
 	t.Parallel()
 
 	pool, log := gothreadstest.NewDBWithQueryLog(t)
-	handler := newHomeHandler(pool)
+	handler := newIntegrationWardrobeHandler(pool)
 	small := seedHomeUser(t, pool, 3)
 	large := seedHomeUser(t, pool, 30)
 
@@ -45,7 +45,7 @@ func TestIntegrationHomeQueryCount(t *testing.T) {
 	}
 }
 
-func newHomeHandler(pool *pgxpool.Pool) *handlers.WardrobeHandler {
+func newIntegrationWardrobeHandler(pool *pgxpool.Pool) *handlers.WardrobeHandler {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
 	queries := db.New(pool)
 	wear := store.NewWearStore(pool)

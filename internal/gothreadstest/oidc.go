@@ -54,6 +54,10 @@ func NewTestOIDCProvider(t *testing.T, clientID string) *TestOIDCProvider {
 	return provider
 }
 
+func (p *TestOIDCProvider) Issuer() string {
+	return p.issuer
+}
+
 func (p *TestOIDCProvider) Verifier(t *testing.T) *oidc.IDTokenVerifier {
 	t.Helper()
 

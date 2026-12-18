@@ -165,6 +165,10 @@ schema = 3
     version = 'v5.4.0'
     hash = 'sha256-kwc+FYbdmir9L9octyn+cQq6AFt2ldGV+cO5AuCAuD4='
 
+  [mod.'github.com/google/jsonschema-go']
+    version = 'v0.4.3'
+    hash = 'sha256-AJDx6ZY91bQV0/mPHGDwko7+FgH/ihCH0kHubcbJIU4='
+
   [mod.'github.com/google/uuid']
     version = 'v1.6.0'
     hash = 'sha256-VWl9sqUzdOuhW0KzQlv0gwwUQClYkmZwSydHG2sALYw='
@@ -208,6 +212,10 @@ schema = 3
   [mod.'github.com/mfridman/interpolate']
     version = 'v0.2.0'
     hash = 'sha256-4y5mXiKllPQis+FsxkFLmoRv/EP4RUTJg6S5+Qg+9nQ='
+
+  [mod.'github.com/modelcontextprotocol/go-sdk']
+    version = 'v1.9.1'
+    hash = 'sha256-x7JN3OL+J51guYWYud9xmkOq//TBm5GIc7Pk0l2qq6Y='
 
   [mod.'github.com/mxschmitt/playwright-go']
     version = 'v0.6401.0'
@@ -257,6 +265,14 @@ schema = 3
     version = 'v0.12.0'
     hash = 'sha256-80ufKlE2Rxd6sUA7rLVSPaalQ1UN1RqNfYa8Ob56HsY='
 
+  [mod.'github.com/segmentio/asm']
+    version = 'v1.2.1'
+    hash = 'sha256-XhAJObkSa7gjx3PqYrreVEcMHBc/rDVeY/lWvNccGB0='
+
+  [mod.'github.com/segmentio/encoding']
+    version = 'v0.5.4'
+    hash = 'sha256-AVIwCIh/L7X7CaGGX2gYOlurO/xifjjLpK+AIRTv2rQ='
+
   [mod.'github.com/sethvargo/go-envconfig']
     version = 'v1.4.3'
     hash = 'sha256-M7kdw72Qb9zwz3Gu74sF9f1It5SwFt9JccYQylFOV4U='
@@ -284,6 +300,10 @@ schema = 3
   [mod.'github.com/tidwall/sjson']
     version = 'v1.2.5'
     hash = 'sha256-OYGNolkmL7E1Qs2qrQ3IVpQp5gkcHNU/AB/z2O+Myps='
+
+  [mod.'github.com/yosida95/uritemplate/v3']
+    version = 'v3.0.2'
+    hash = 'sha256-znUsCrfogPwAUNsdxBL93jIW/joercUm7RxKSExuWTM='
 
   [mod.'go.opentelemetry.io/auto/sdk']
     version = 'v1.2.2'
@@ -368,6 +388,10 @@ schema = 3
   [mod.'golang.org/x/text']
     version = 'v0.45.0'
     hash = 'sha256-1HiaqQf9eLU4JZdFzwtRaMQXLYOp4aDmBu6r14ZUSZ4='
+
+  [mod.'golang.org/x/time']
+    version = 'v0.15.0'
+    hash = 'sha256-5D24A65wn7k93Jj3+918UKjB9ccmGHPBEqjD2XDB92E='
 
   [mod.'google.golang.org/protobuf']
     version = 'v1.36.12'

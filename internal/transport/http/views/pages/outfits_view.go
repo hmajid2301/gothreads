@@ -10,13 +10,14 @@ import (
 )
 
 type OutfitsView struct {
-	Outfits []service.Outfit
-	Tags    []service.TagCount
-	Tab     string
-	Tag     string
-	Season  string
-	Sort    service.OutfitSort
-	Today   time.Time
+	Outfits            []service.Outfit
+	Tags               []service.TagCount
+	Tab                string
+	Tag                string
+	Season             string
+	Sort               service.OutfitSort
+	Today              time.Time
+	NeedsWardrobeItems bool
 }
 
 func (v OutfitsView) subtitle() string {

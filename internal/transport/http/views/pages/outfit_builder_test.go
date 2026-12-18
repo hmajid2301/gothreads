@@ -171,10 +171,10 @@ func TestUnitOutfitBuilderRows(t *testing.T) {
 			wantRows: []string{"Outerwear", "Tops", "Bottoms", "Shoes", "Accessories"},
 		},
 		{
-			name:     "outdoor row only with outdoor items",
+			name:     "outdoor coats and accessories have separate rows",
 			input:    pages.OutfitBuilderInput{Items: []service.Item{tee, parka, scarf, watch}},
-			wantRows: []string{"Tops", "Bottoms", "Shoes", "Accessories", "__outdoor"},
-			want:     []string{">Outdoor layer</h2>"},
+			wantRows: []string{"Tops", "Bottoms", "Shoes", "Accessories", "__outdoor", "__outdoor_accessories"},
+			want:     []string{">Outdoor layer</h2>", ">Outdoor accessories</h2>"},
 		},
 		{
 			name:     "no outdoor items means no outdoor row",
@@ -245,7 +245,7 @@ func TestUnitOutfitBuilderRows(t *testing.T) {
 					visible = append(visible, m[1])
 				}
 			}
-			assert.Equal(t, []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories", "", "__outdoor"}, all)
+			assert.Equal(t, []string{"Outerwear", "Tops", "Dresses", "Bottoms", "Shoes", "Accessories", "", "__outdoor", "__outdoor_accessories"}, all)
 			if tt.wantRows != nil {
 				assert.Equal(t, tt.wantRows, visible)
 			}
@@ -276,6 +276,36 @@ func TestUnitOutfitBuilderOutdoorItemsOnlyInOutdoorRow(t *testing.T) {
 	assert.NotContains(t, outerwear, parka.ID.String())
 	assert.Contains(t, outdoor, parka.ID.String())
 	assert.NotContains(t, outdoor, jacket.ID.String())
+}
+
+func TestUnitOutfitBuilderOutdoorAccessoryPicker(t *testing.T) {
+	t.Parallel()
+	no := false
+	items := []struct {
+		name, kind, row string
+		override        *bool
+	}{
+		{name: "Beanie", kind: "Hat", row: "__outdoor_accessories"},
+		{name: "Wool scarf", kind: "Scarf", row: "__outdoor_accessories"},
+		{name: "Gloves", kind: "Gloves", row: "__outdoor_accessories"},
+		{name: "Silk scarf", kind: "Scarf", row: "Accessories", override: &no},
+		{name: "Watch", kind: "Watch", row: "Accessories"},
+	}
+	var wardrobe []service.Item
+	for _, item := range items {
+		wardrobe = append(wardrobe, service.Item{Name: item.name, Category: "Accessories", AccessoryType: item.kind, OutdoorLayer: item.override})
+	}
+
+	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: wardrobe}))
+
+	for _, item := range items {
+		t.Run(item.name, func(t *testing.T) {
+			_, row, found := strings.Cut(html, fmt.Sprintf(`<section data-row="%s"`, item.row))
+			assert.True(t, found)
+			row, _, _ = strings.Cut(row, "</section>")
+			assert.Contains(t, row, fmt.Sprintf(`aria-label="%s"`, item.name))
+		})
+	}
 }
 
 func TestUnitOutfitBuilderMobileBar(t *testing.T) {

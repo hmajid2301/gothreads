@@ -22,3 +22,9 @@ FROM outfit_photos
 WHERE outfit_id = @outfit_id
 ORDER BY created_at DESC, id DESC
 LIMIT 1;
+
+-- name: LatestOutfitPhotos :many
+SELECT DISTINCT ON (outfit_id) outfit_id, image_url
+FROM outfit_photos
+WHERE outfit_id = ANY(@outfit_ids::uuid[])
+ORDER BY outfit_id, created_at DESC, id DESC;

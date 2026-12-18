@@ -44,17 +44,20 @@ func TestShowOutfits(t *testing.T) {
 	seasonLabel := service.SeasonLabel(season)
 
 	tests := []struct {
-		name       string
-		query      string
+		name        string
+		query       string
 		withWeather bool
-		wantFilter service.OutfitFilter
-		outfits    []service.Outfit
-		counts     []service.TagCount
-		countsErr  error
-		err        error
-		wantStatus int
-		wantInBody []string
-		notInBody  []string
+		wantFilter  service.OutfitFilter
+		outfits     []service.Outfit
+		counts      []service.TagCount
+		countsErr   error
+		err         error
+		wantStatus  int
+		wantInBody  []string
+		notInBody   []string
+		checkItems  bool
+		items       []service.Item
+		itemsErr    error
 	}{
 		{
 			name:        "defaults to this season sorted by longest since worn",
@@ -111,13 +114,40 @@ func TestShowOutfits(t *testing.T) {
 			wantInBody:  []string{"Office Fit"},
 		},
 		{
+			name:       "empty wardrobe links to item creation instead of the builder",
+			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn},
+			checkItems: true,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Add an item", `href="/items/new"`},
+			notInBody:  []string{`href="/outfits/new"`},
+		},
+		{
+			name:       "items are available to build with",
+			query:      "?tab=all",
+			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn},
+			checkItems: true,
+			items:      []service.Item{{Name: "Shirt", Category: "Tops"}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Create an outfit", `href="/outfits/new"`},
+			notInBody:  []string{"Add an item", ">+ New<"},
+		},
+		{
+			name:       "wardrobe lookup errors do not claim the wardrobe is empty",
+			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn},
+			checkItems: true,
+			itemsErr:   assert.AnError,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Create an outfit"},
+			notInBody:  []string{"Add an item"},
+		},
+		{
 			name:       "empty favourites explains itself",
 			query:      "?fav=1",
 			wantFilter: service.OutfitFilter{Favourite: true, Sort: service.SortLongestWorn},
 			counts:     counts,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"No matching outfits", "Show all outfits"},
-			notInBody:  []string{"No outfits yet"},
+			notInBody:  []string{"Add an item", "Create an outfit"},
 		},
 		{
 			name:        "service error",
@@ -135,6 +165,9 @@ func TestShowOutfits(t *testing.T) {
 			handler, svc, weather := setupOutfitMockTest(t)
 			svc.EXPECT().FilterOutfits(mock.Anything, tt.wantFilter).Return(tt.outfits, tt.err)
 			svc.EXPECT().ListTagCounts(mock.Anything).Return(tt.counts, tt.countsErr).Maybe()
+			if tt.checkItems {
+				svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(tt.items, tt.itemsErr).Once()
+			}
 			if tt.withWeather {
 				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{Location: &service.Location{Latitude: 51.5}}, nil)
 			} else {

@@ -110,6 +110,14 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	}
 	view.Outfits = outfits
 	view.Tags = counts
+	if len(outfits) == 0 && view.Tag == "" && view.Tab != "fav" {
+		items, err := h.service.ListItemsForBuilder(ctx)
+		if err != nil {
+			h.logger.WarnContext(ctx, "failed to check for outfit builder items", slog.Any("error", err))
+		} else {
+			view.NeedsWardrobeItems = len(items) == 0
+		}
+	}
 
 	templ.Handler(pages.Outfits(view)).ServeHTTP(w, r)
 }

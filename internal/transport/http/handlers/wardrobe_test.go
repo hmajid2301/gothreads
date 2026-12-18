@@ -775,6 +775,7 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 				svc.EXPECT().FilterOutfits(mock.Anything, service.OutfitFilter{Sort: service.SortLongestWorn}).Return([]service.Outfit{}, nil)
 				svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
+				svc.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil)
 				w := httptest.NewRecorder()
 				handler.ShowOutfits(w, authedRequest(t, http.MethodGet, "/outfits", nil, userID))
 				require.Equal(t, http.StatusOK, w.Code)

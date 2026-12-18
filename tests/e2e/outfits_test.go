@@ -20,17 +20,24 @@ func TestE2EOutfits(t *testing.T) {
 	t.Run("EmptyState", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "outfits-empty@example.com")
-
+		email := uniqueEmail("outfits-empty@example.com")
+		page := setupTestWithLogin(t, email)
 		gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
 
-		err := expect.Locator(page.Locator("body")).ToContainText("No outfits yet")
-		require.NoError(t, err)
+		list := page.Locator("#outfits-list")
+		add := list.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Add an item"})
+		require.NoError(t, expect.Locator(add).ToBeVisible())
+		require.NoError(t, expect.Locator(list.Locator(`a[href="/outfits/new"]`)).ToHaveCount(0))
+		require.NoError(t, add.Click())
+		require.NoError(t, page.WaitForURL("**/items/new"))
 
-		buildBtn := page.Locator("a:has-text('Build First Outfit')")
-		count, err := buildBtn.Count()
-		require.NoError(t, err)
-		require.Equal(t, 1, count)
+		seedItem(t, email, "chambray")
+		gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
+		build := list.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Create an outfit"})
+		require.NoError(t, expect.Locator(build).ToBeVisible())
+		require.NoError(t, expect.Locator(list.Locator(`a[href="/outfits/new"]`)).ToHaveCount(1))
+		require.NoError(t, build.Click())
+		require.NoError(t, page.WaitForURL("**/outfits/new"))
 	})
 
 	t.Run("OutfitBuilderPageWithItems", func(t *testing.T) {

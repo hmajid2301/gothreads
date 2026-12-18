@@ -10,11 +10,13 @@ import (
 
 templ Outfits(v OutfitsView) {
 	@layouts.Base("Outfits", "outfits") {
-		<div>
+		<div id="outfits-list">
 			@components.PageHeader("Outfits", v.subtitle()) {
-				@components.ButtonLink("+ New", "/outfits/new")
+				if len(v.Outfits) > 0 || v.Tag != "" || v.Tab == "fav" {
+					@components.ButtonLink("+ New", "/outfits/new")
+				}
 			}
-			<div id="outfits-list">
+			<div>
 				@outfitSegments(v, false)
 				if len(v.Tags) > 0 {
 					<nav aria-label="Filter by tag" class="scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2">
@@ -57,13 +59,21 @@ templ Outfits(v OutfitsView) {
 						) {
 							@components.ButtonLink("Show all outfits", "/outfits?tab=all")
 						}
+					} else if v.NeedsWardrobeItems {
+						@components.EmptyState(
+							components.GopherEmptyOutfits,
+							"Start with an item",
+							"Add clothes to your wardrobe before putting together an outfit.",
+						) {
+							@components.ButtonLink("Add an item", "/items/new")
+						}
 					} else {
 						@components.EmptyState(
 							components.GopherEmptyOutfits,
-							"No outfits yet",
-							"Combine items from your wardrobe into outfits. Get styled in seconds.",
+							"No outfits to show",
+							"Pick pieces from your wardrobe and save them as a look.",
 						) {
-							@components.ButtonLink("Build First Outfit", "/outfits/new")
+							@components.ButtonLink("Create an outfit", "/outfits/new")
 						}
 					}
 				} else {

@@ -118,19 +118,19 @@ func Base(title string, activePage string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = drawerLink("/", "home", activePage, "home", "Home").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = drawerLink("/", "home", activePage, "home", "Home", false).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = drawerLink("/wardrobe", "wardrobe", activePage, "wardrobe", "Wardrobe").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = drawerLink("/wardrobe", "wardrobe", activePage, "wardrobe", "Wardrobe", false).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = drawerLink("/outfits", "outfits", activePage, "outfits", "Outfits").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = drawerLink("/outfits", "outfits", activePage, "outfits", "Outfits", false).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = drawerLink("/calendar", "calendar", activePage, "calendar", "Calendar").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = drawerLink("/calendar", "calendar", activePage, "calendar", "Calendar", false).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -139,7 +139,7 @@ func Base(title string, activePage string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		for _, destination := range moreDestinations {
-			templ_7745c5c3_Err = drawerLink(destination.href, destination.page, activePage, destination.icon, destination.label).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = drawerLink(destination.href, destination.page, activePage, destination.icon, destination.label, false).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -148,11 +148,11 @@ func Base(title string, activePage string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = drawerLink("/settings", "settings", activePage, "settings", "Settings").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = drawerLink("/settings", "settings", activePage, "settings", "Settings", false).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = drawerLink("/logout", "logout", activePage, "logout", "Logout").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = drawerLink("/logout", "logout", activePage, "logout", "Logout", false).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -480,7 +480,7 @@ func moreMenu(activePage string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		for _, destination := range moreDestinations {
-			templ_7745c5c3_Err = drawerLink(destination.href, destination.page, activePage, destination.icon, destination.label).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = drawerLink(destination.href, destination.page, activePage, destination.icon, destination.label, true).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -633,7 +633,7 @@ func menuLink(href, label string) templ.Component {
 	})
 }
 
-func drawerLink(href, page, activePage, icon, label string) templ.Component {
+func drawerLink(href, page, activePage, icon, label string, showKeys bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -756,15 +756,15 @@ func drawerLink(href, page, activePage, icon, label string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if keys := shortcutFor(href); keys != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<span class=\"text-muted hidden font-mono text-xs font-normal md:inline\" aria-hidden=\"true\">")
+		if keys := shortcutFor(href); keys != "" && showKeys {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<span class=\"text-muted font-mono text-xs font-normal\" aria-hidden=\"true\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var28 string
 			templ_7745c5c3_Var28, templ_7745c5c3_Err = templ.JoinStringErrs(keys)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 220, Col: 100}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/layouts/base.templ`, Line: 220, Col: 83}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var28))
 			if templ_7745c5c3_Err != nil {

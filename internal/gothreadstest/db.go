@@ -26,6 +26,11 @@ var templateMu sync.Mutex
 
 func NewDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
+	return newDB(t, nil)
+}
+
+func newDB(t *testing.T, tracer pgx.QueryTracer) *pgxpool.Pool {
+	t.Helper()
 
 	SetTestEnvDefaults()
 
@@ -56,6 +61,10 @@ func NewDB(t *testing.T) *pgxpool.Pool {
 	pgxConfig, err := pgxpool.ParseConfig(buildConnectionURL(sqlDB, cfg))
 	if err != nil {
 		t.Fatalf("failed to parse database URL: %v", err)
+	}
+
+	if tracer != nil {
+		pgxConfig.ConnConfig.Tracer = tracer
 	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))

@@ -33,6 +33,7 @@ type Handlers struct {
 	ItemBulk            *handlers.ItemBulkHandler
 	Wardrobe            *handlers.WardrobeHandler
 	Wishlist            *handlers.WishlistHandler
+	Search              *handlers.SearchHandler
 	Sizes               *handlers.SizesHandler
 	Trip                *handlers.TripHandler
 	Auth                *handlers.AuthHandler

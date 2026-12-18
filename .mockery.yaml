@@ -97,6 +97,8 @@ packages:
       SizesService:
       UnitsSetter:
       BuyChecker:
+      ItemSearcher:
+      OutfitSearcher:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:

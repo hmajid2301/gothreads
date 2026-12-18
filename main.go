@@ -289,6 +289,9 @@ func mainLogic() error {
 			LastWorn: wearStore,
 			Weather:  weatherService,
 		}),
+		Search: handlers.NewSearchHandler(handlers.NewSearchHandlerInput{
+			Logger: logger, Items: itemService, Outfits: outfitService,
+		}),
 		Wishlist: handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
 			Logger: logger, Store: wishlistStore, Wishlist: wishlistService, BuyCheck: buyCheckService, Items: itemService,
 			Validate: httptransport.NewRequestValidator(),

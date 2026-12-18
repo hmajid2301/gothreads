@@ -1,0 +1,127 @@
+package components
+
+import (
+	"fmt"
+	"strings"
+
+	"gothreads/internal/service"
+)
+
+type SearchHit[T any] struct {
+	Value T
+	Exact bool
+}
+
+type SearchResultsData struct {
+	Query   string
+	Items   []SearchHit[service.Item]
+	Outfits []SearchHit[service.Outfit]
+}
+
+type searchRow struct {
+	href     string
+	name     string
+	subtitle string
+	image    string
+	emoji    string
+	exact    bool
+}
+
+templ SearchResults(data SearchResultsData) {
+	<div id="search-results" role="listbox" aria-label="Search results">
+		if data.Query == "" {
+			<p class="text-muted px-3 py-6 text-center text-sm">Type to search your wardrobe and outfits</p>
+		} else if len(data.Items) == 0 && len(data.Outfits) == 0 {
+			<p class="text-muted px-3 py-6 text-center text-sm">Nothing matches “{ data.Query }”</p>
+		} else {
+			if len(data.Items) > 0 {
+				@searchGroup("Items", itemRows(data.Items), 0)
+			}
+			if len(data.Outfits) > 0 {
+				@searchGroup("Outfits", outfitRows(data.Outfits), len(data.Items))
+			}
+		}
+	</div>
+}
+
+templ searchGroup(label string, rows []searchRow, offset int) {
+	<p class="text-muted px-3 pt-3 pb-1 text-xs font-semibold">{ label }</p>
+	for i, row := range rows {
+		<a
+			data-search-result
+			data-exact?={ row.exact }
+			href={ templ.SafeURL(row.href) }
+			role="option"
+			:aria-selected={ fmt.Sprintf("(active === %d).toString()", offset+i) }
+			:class={ fmt.Sprintf("active === %d && 'bg-surface border-border'", offset+i) }
+			@mouseenter={ fmt.Sprintf("active = %d", offset+i) }
+			class="text-text hover:bg-surface flex items-center gap-3 rounded-xl border-2 border-transparent px-3 py-2"
+		>
+			<span class="border-border bg-surface flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2">
+				if row.image != "" {
+					<img src={ Thumb(row.image) } alt="" class="h-full w-full object-cover"/>
+				} else {
+					<span aria-hidden="true">{ row.emoji }</span>
+				}
+			</span>
+			<span class="min-w-0 flex-1">
+				<span class="block truncate text-sm font-semibold">{ row.name }</span>
+				if row.subtitle != "" {
+					<span class="text-muted block truncate text-xs">{ row.subtitle }</span>
+				}
+			</span>
+			if row.exact {
+				<span class="border-border bg-highlight text-ink shrink-0 rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Best match ↵</span>
+			}
+		</a>
+	}
+}
+
+func itemRows(hits []SearchHit[service.Item]) []searchRow {
+	rows := make([]searchRow, len(hits))
+	for i, hit := range hits {
+		item := hit.Value
+		var parts []string
+		for _, part := range []string{item.Brand, item.Category} {
+			if part != "" {
+				parts = append(parts, part)
+			}
+		}
+		rows[i] = searchRow{
+			href:     fmt.Sprintf("/items/%s", item.ID),
+			name:     item.Name,
+			subtitle: strings.Join(parts, " · "),
+			image:    item.ImageURL,
+			emoji:    CategoryEmoji(item.Category),
+			exact:    hit.Exact,
+		}
+	}
+	return rows
+}
+
+func outfitRows(hits []SearchHit[service.Outfit]) []searchRow {
+	rows := make([]searchRow, len(hits))
+	for i, hit := range hits {
+		outfit := hit.Value
+		image := outfit.Cover
+		for _, item := range outfit.Items {
+			if image != "" {
+				break
+			}
+			image = item.ImageURL
+		}
+		subtitle := fmt.Sprintf("%d items", len(outfit.Items))
+		if len(outfit.Items) == 1 {
+			subtitle = "1 item"
+		}
+		rows[i] = searchRow{
+			href:     fmt.Sprintf("/outfits/%s", outfit.ID),
+			name:     outfit.Name,
+			subtitle: subtitle,
+			image:    image,
+			emoji:    "👗",
+			exact:    hit.Exact,
+		}
+	}
+	return rows
+}

@@ -1167,6 +1167,74 @@ func (_c *MockOutfitQueries_ListTagCounts_Call) RunAndReturn(run func(context1 c
 	return _c
 }
 
+// SearchOutfits provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) SearchOutfits(context1 context.Context, searchOutfitsParams db.SearchOutfitsParams) ([]db.Outfit, error) {
+	ret := _mock.Called(context1, searchOutfitsParams)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SearchOutfits")
+	}
+
+	var r0 []db.Outfit
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.SearchOutfitsParams) ([]db.Outfit, error)); ok {
+		return returnFunc(context1, searchOutfitsParams)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.SearchOutfitsParams) []db.Outfit); ok {
+		r0 = returnFunc(context1, searchOutfitsParams)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.Outfit)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.SearchOutfitsParams) error); ok {
+		r1 = returnFunc(context1, searchOutfitsParams)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_SearchOutfits_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchOutfits'
+type MockOutfitQueries_SearchOutfits_Call struct {
+	*mock.Call
+}
+
+// SearchOutfits is a helper method to define mock.On call
+//   - context1 context.Context
+//   - searchOutfitsParams db.SearchOutfitsParams
+func (_e *MockOutfitQueries_Expecter) SearchOutfits(context1 any, searchOutfitsParams any) *MockOutfitQueries_SearchOutfits_Call {
+	return &MockOutfitQueries_SearchOutfits_Call{Call: _e.mock.On("SearchOutfits", context1, searchOutfitsParams)}
+}
+
+func (_c *MockOutfitQueries_SearchOutfits_Call) Run(run func(context1 context.Context, searchOutfitsParams db.SearchOutfitsParams)) *MockOutfitQueries_SearchOutfits_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.SearchOutfitsParams
+		if args[1] != nil {
+			arg1 = args[1].(db.SearchOutfitsParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_SearchOutfits_Call) Return(outfits []db.Outfit, err error) *MockOutfitQueries_SearchOutfits_Call {
+	_c.Call.Return(outfits, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_SearchOutfits_Call) RunAndReturn(run func(context1 context.Context, searchOutfitsParams db.SearchOutfitsParams) ([]db.Outfit, error)) *MockOutfitQueries_SearchOutfits_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetOutfitFavourite provides a mock function for the type MockOutfitQueries
 func (_mock *MockOutfitQueries) SetOutfitFavourite(context1 context.Context, setOutfitFavouriteParams db.SetOutfitFavouriteParams) (db.Outfit, error) {
 	ret := _mock.Called(context1, setOutfitFavouriteParams)

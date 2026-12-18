@@ -504,6 +504,39 @@ func (s *OutfitService) ListOutfitsForItem(ctx context.Context, itemID uuid.UUID
 	return outfits, nil
 }
 
+func (s *OutfitService) SearchOutfits(ctx context.Context, query string, limit int32) ([]Outfit, error) {
+	terms := searchTerms(query)
+	if len(terms) == 0 {
+		return []Outfit{}, nil
+	}
+	rows, err := s.queries.SearchOutfits(ctx, db.SearchOutfitsParams{Terms: terms, RowLimit: limit})
+	if err != nil {
+		return nil, fmt.Errorf("failed to search outfits: %w", err)
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	tags, err := s.listOutfitTags(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to search outfits: %w", err)
+	}
+
+	outfits := make([]Outfit, len(rows))
+	for i, row := range rows {
+		o := outfitFromRow(row)
+		o.Tags = tags[row.ID]
+		if o.Items, err = s.getOutfitItems(ctx, o.ID); err != nil {
+			return nil, fmt.Errorf("failed to get items for outfit %s: %w", o.ID, err)
+		}
+		if o.Cover, err = s.getOutfitCover(ctx, o.ID); err != nil {
+			return nil, fmt.Errorf("failed to get cover for outfit %s: %w", o.ID, err)
+		}
+		outfits[i] = o
+	}
+	return outfits, nil
+}
+
 func (s *OutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time, season string, limit int) ([]Outfit, error) {
 	outfits, err := s.ListOutfits(ctx)
 	if err != nil {

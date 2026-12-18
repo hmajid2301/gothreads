@@ -124,12 +124,7 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 		sizeSystem = optionalStringParam(string(filter.Size.System))
 		sizeValue = optionalStringParam(filter.Size.Value)
 	}
-	terms := strings.FieldsFunc(strings.ToLower(filter.Query), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
-	})
-	if terms == nil {
-		terms = []string{}
-	}
+	terms := searchTerms(filter.Query)
 	return db.SearchItemsParams{
 		Terms:      terms,
 		Archived:   filter.Archived,
@@ -144,6 +139,16 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 		DraftsOnly: filter.DraftsOnly,
 		Fit:        optionalStringParam(string(filter.Fit)),
 	}
+}
+
+func searchTerms(query string) []string {
+	terms := strings.FieldsFunc(strings.ToLower(query), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+	if terms == nil {
+		return []string{}
+	}
+	return terms
 }
 
 func ItemFromRow(row db.Item) Item {

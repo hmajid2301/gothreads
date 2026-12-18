@@ -133,3 +133,20 @@ LIMIT sqlc.arg(row_limit)::int;
 
 -- name: DeleteOutfitDraft :execrows
 DELETE FROM outfits WHERE id = $1 AND is_draft;
+
+-- name: SearchOutfits :many
+SELECT o.*
+FROM outfits o,
+LATERAL (
+    SELECT lower(concat_ws(' ', o.name, o.description,
+        (SELECT string_agg(t.tag, ' ') FROM outfit_tags t WHERE t.outfit_id = o.id))) AS haystack
+) s
+WHERE NOT o.is_draft
+  AND cardinality(sqlc.arg(terms)::text[]) > 0
+  AND NOT EXISTS (
+    SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) AS q(term)
+    WHERE strpos(s.haystack, q.term) = 0
+      AND NOT (char_length(q.term) >= 4 AND word_similarity(q.term, s.haystack) >= 0.45)
+  )
+ORDER BY word_similarity(array_to_string(sqlc.arg(terms)::text[], ' '), lower(o.name)) DESC, o.created_at DESC
+LIMIT sqlc.arg(row_limit)::int;

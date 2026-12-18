@@ -31,6 +31,7 @@ type OutfitQueries interface {
 	ListOutfitPhotos(context.Context, uuid.UUID) ([]db.ListOutfitPhotosRow, error)
 	DeleteOutfitPhoto(context.Context, db.DeleteOutfitPhotoParams) (string, error)
 	LatestOutfitPhoto(context.Context, uuid.UUID) (string, error)
+	SearchOutfits(context.Context, db.SearchOutfitsParams) ([]db.Outfit, error)
 }
 
 type OutfitDraftWriter interface {

@@ -481,6 +481,59 @@ func (q *Queries) OutfitExists(ctx context.Context, id uuid.UUID) (bool, error) 
 	return exists, err
 }
 
+const searchOutfits = `-- name: SearchOutfits :many
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft
+FROM outfits o,
+LATERAL (
+    SELECT lower(concat_ws(' ', o.name, o.description,
+        (SELECT string_agg(t.tag, ' ') FROM outfit_tags t WHERE t.outfit_id = o.id))) AS haystack
+) s
+WHERE NOT o.is_draft
+  AND cardinality($1::text[]) > 0
+  AND NOT EXISTS (
+    SELECT 1 FROM unnest($1::text[]) AS q(term)
+    WHERE strpos(s.haystack, q.term) = 0
+      AND NOT (char_length(q.term) >= 4 AND word_similarity(q.term, s.haystack) >= 0.45)
+  )
+ORDER BY word_similarity(array_to_string($1::text[], ' '), lower(o.name)) DESC, o.created_at DESC
+LIMIT $2::int
+`
+
+type SearchOutfitsParams struct {
+	Terms    []string `json:"terms"`
+	RowLimit int32    `json:"row_limit"`
+}
+
+func (q *Queries) SearchOutfits(ctx context.Context, arg SearchOutfitsParams) ([]Outfit, error) {
+	rows, err := q.db.Query(ctx, searchOutfits, arg.Terms, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Outfit
+	for rows.Next() {
+		var i Outfit
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Name,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Favourite,
+			&i.Seasons,
+			&i.IsDraft,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setOutfitDraft = `-- name: SetOutfitDraft :one
 UPDATE outfits SET is_draft = $1::boolean, updated_at = now()
 WHERE id = $2::uuid

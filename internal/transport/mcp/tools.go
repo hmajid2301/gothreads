@@ -1,0 +1,554 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"gothreads/internal/identity"
+	"gothreads/internal/service"
+)
+
+var errInvalidInput = errors.New("invalid input")
+
+const (
+	defaultLimit    = 50
+	maxLimit        = 200
+	maxCalendarDays = 92
+)
+
+type item struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Category    string   `json:"category"`
+	Brand       string   `json:"brand,omitempty"`
+	Color       string   `json:"color,omitempty"`
+	Size        string   `json:"size,omitempty"`
+	Seasons     []string `json:"seasons,omitempty"`
+	Favourite   bool     `json:"favourite,omitempty"`
+	Archived    bool     `json:"archived,omitempty"`
+	WearCount   int      `json:"wear_count"`
+	ImageURL    string   `json:"image_url,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Materials   []string `json:"materials,omitempty"`
+	Washing     string   `json:"washing,omitempty"`
+}
+
+type outfit struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+	Seasons     []string `json:"seasons,omitempty"`
+	Favourite   bool     `json:"favourite,omitempty"`
+	WornCount   int      `json:"worn_count"`
+	LastWorn    string   `json:"last_worn,omitempty"`
+	Items       []item   `json:"items"`
+}
+
+type calendarDay struct {
+	Date       string   `json:"date"`
+	Status     string   `json:"status"`
+	OutfitID   string   `json:"outfit_id,omitempty"`
+	OutfitName string   `json:"outfit_name,omitempty"`
+	Items      []item   `json:"items,omitempty"`
+	Occasions  []string `json:"occasions,omitempty"`
+}
+
+type want struct {
+	ID       string   `json:"id"`
+	Kind     string   `json:"kind"`
+	Name     string   `json:"name"`
+	Notes    string   `json:"notes,omitempty"`
+	Brand    string   `json:"brand,omitempty"`
+	Category string   `json:"category,omitempty"`
+	Links    []string `json:"links,omitempty"`
+}
+
+type searchItemsInput struct {
+	Query     string `json:"query,omitempty" jsonschema:"free text matched against name, brand, colour and notes"`
+	Category  string `json:"category,omitempty" jsonschema:"category e.g. tops, bottoms, shoes, outerwear, accessories"`
+	Brand     string `json:"brand,omitempty"`
+	Color     string `json:"color,omitempty"`
+	Season    string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
+	Favourite bool   `json:"favourite,omitempty" jsonschema:"only favourites"`
+	Archived  bool   `json:"archived,omitempty" jsonschema:"search archived items instead of active ones"`
+	Limit     int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
+}
+
+type itemsOutput struct {
+	Items []item `json:"items"`
+	Total int    `json:"total"`
+}
+
+func (t *tools) searchItems(ctx context.Context, _ *mcp.CallToolRequest, in searchItemsInput) (*mcp.CallToolResult, itemsOutput, error) {
+	season, err := optionalSeason(in.Season)
+	if err != nil {
+		return nil, itemsOutput{}, err
+	}
+	found, err := t.items.SearchItems(ctx, service.ItemFilter{
+		Query: in.Query, Category: in.Category, Brand: in.Brand, Color: in.Color,
+		Season: season, Favourite: in.Favourite, Archived: in.Archived,
+	})
+	if err != nil {
+		return nil, itemsOutput{}, t.toolError(ctx, "search_items", err)
+	}
+	limited := found[:min(len(found), clampLimit(in.Limit))]
+	out := itemsOutput{Items: make([]item, len(limited)), Total: len(found)}
+	for i, it := range limited {
+		out.Items[i] = toItem(it, false)
+	}
+	return nil, out, nil
+}
+
+type idInput struct {
+	ID string `json:"id" jsonschema:"UUID"`
+}
+
+func (t *tools) getItem(ctx context.Context, _ *mcp.CallToolRequest, in idInput) (*mcp.CallToolResult, item, error) {
+	id, err := parseID(in.ID)
+	if err != nil {
+		return nil, item{}, err
+	}
+	it, err := t.items.GetItem(ctx, id)
+	if err != nil {
+		return nil, item{}, t.toolError(ctx, "get_item", err)
+	}
+	return nil, toItem(it, true), nil
+}
+
+type listOutfitsInput struct {
+	Tag       string `json:"tag,omitempty"`
+	Season    string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
+	Favourite bool   `json:"favourite,omitempty"`
+	Limit     int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
+}
+
+type outfitsOutput struct {
+	Outfits []outfit `json:"outfits"`
+	Total   int      `json:"total"`
+}
+
+func (t *tools) listOutfits(ctx context.Context, _ *mcp.CallToolRequest, in listOutfitsInput) (*mcp.CallToolResult, outfitsOutput, error) {
+	season, err := optionalSeason(in.Season)
+	if err != nil {
+		return nil, outfitsOutput{}, err
+	}
+	found, err := t.outfits.FilterOutfits(ctx, service.OutfitFilter{Tag: in.Tag, Season: season, Favourite: in.Favourite})
+	if err != nil {
+		return nil, outfitsOutput{}, t.toolError(ctx, "list_outfits", err)
+	}
+	limited := found[:min(len(found), clampLimit(in.Limit))]
+	out := outfitsOutput{Outfits: make([]outfit, len(limited)), Total: len(found)}
+	for i, o := range limited {
+		out.Outfits[i] = toOutfit(o)
+	}
+	return nil, out, nil
+}
+
+func (t *tools) getOutfit(ctx context.Context, _ *mcp.CallToolRequest, in idInput) (*mcp.CallToolResult, outfit, error) {
+	id, err := parseID(in.ID)
+	if err != nil {
+		return nil, outfit{}, err
+	}
+	o, err := t.outfits.GetOutfit(ctx, id)
+	if err != nil {
+		return nil, outfit{}, t.toolError(ctx, "get_outfit", err)
+	}
+	return nil, toOutfit(o), nil
+}
+
+type calendarInput struct {
+	From string `json:"from" jsonschema:"start date YYYY-MM-DD"`
+	To   string `json:"to" jsonschema:"end date YYYY-MM-DD, inclusive"`
+}
+
+type calendarOutput struct {
+	Days []calendarDay `json:"days"`
+}
+
+func (t *tools) getCalendar(ctx context.Context, _ *mcp.CallToolRequest, in calendarInput) (*mcp.CallToolResult, calendarOutput, error) {
+	from, err := parseDate(in.From)
+	if err != nil {
+		return nil, calendarOutput{}, err
+	}
+	to, err := parseDate(in.To)
+	if err != nil {
+		return nil, calendarOutput{}, err
+	}
+	if to.Before(from) || to.Sub(from) > maxCalendarDays*24*time.Hour {
+		return nil, calendarOutput{}, fmt.Errorf("%w: range must be forwards and at most %d days", errInvalidInput, maxCalendarDays)
+	}
+	days, err := t.calendar.ListRange(ctx, from, to)
+	if err != nil {
+		return nil, calendarOutput{}, t.toolError(ctx, "get_calendar", err)
+	}
+	out := calendarOutput{Days: make([]calendarDay, len(days))}
+	for i, d := range days {
+		out.Days[i] = toCalendarDay(d)
+	}
+	return nil, out, nil
+}
+
+type suggestInput struct {
+	Date  string `json:"date,omitempty" jsonschema:"YYYY-MM-DD, defaults to today"`
+	Limit int    `json:"limit,omitempty" jsonschema:"max suggestions, default 3, max 10"`
+}
+
+type suggestion struct {
+	Outfit outfit `json:"outfit"`
+	Reason string `json:"reason"`
+}
+
+type suggestOutput struct {
+	Date         string       `json:"date"`
+	PrecipChance *int         `json:"precip_chance,omitempty"`
+	Suggestions  []suggestion `json:"suggestions"`
+}
+
+func (t *tools) suggestOutfits(ctx context.Context, _ *mcp.CallToolRequest, in suggestInput) (*mcp.CallToolResult, suggestOutput, error) {
+	day := t.today()
+	if in.Date != "" {
+		var err error
+		if day, err = parseDate(in.Date); err != nil {
+			return nil, suggestOutput{}, err
+		}
+	}
+	limit := 3
+	if in.Limit > 0 {
+		limit = min(in.Limit, 10)
+	}
+
+	out := suggestOutput{Date: day.Format(time.DateOnly)}
+	precip := 0
+	if t.weather != nil {
+		forecast, err := t.weather.Forecast(ctx)
+		if err != nil {
+			t.logger.WarnContext(ctx, "mcp forecast unavailable", "error", err)
+		}
+		if w, ok := forecast[out.Date]; ok {
+			precip = w.PrecipChance
+			out.PrecipChance = &w.PrecipChance
+		}
+	}
+
+	found, err := t.outfits.SuggestForDay(ctx, day, precip, limit)
+	if err != nil {
+		return nil, suggestOutput{}, t.toolError(ctx, "suggest_outfits_for_day", err)
+	}
+	out.Suggestions = make([]suggestion, len(found))
+	for i, s := range found {
+		out.Suggestions[i] = suggestion{Outfit: toOutfit(s.Outfit), Reason: s.Reason}
+	}
+	return nil, out, nil
+}
+
+type emptyInput struct{}
+
+type wishlistOutput struct {
+	Wants []want `json:"wants"`
+}
+
+func (t *tools) listWishlist(ctx context.Context, _ *mcp.CallToolRequest, _ emptyInput) (*mcp.CallToolResult, wishlistOutput, error) {
+	wants, err := t.wantsR.ListWants(ctx)
+	if err != nil {
+		return nil, wishlistOutput{}, t.toolError(ctx, "list_wishlist", err)
+	}
+	out := wishlistOutput{Wants: make([]want, len(wants))}
+	for i, w := range wants {
+		out.Wants[i] = toWant(w)
+	}
+	return nil, out, nil
+}
+
+type logWearInput struct {
+	ItemID string `json:"item_id" jsonschema:"UUID of the item"`
+	Date   string `json:"date,omitempty" jsonschema:"YYYY-MM-DD, defaults to today; cannot be in the future"`
+}
+
+type logWearOutput struct {
+	ItemID         string `json:"item_id"`
+	WornOn         string `json:"worn_on"`
+	WearCount      int    `json:"wear_count"`
+	WearsSinceWash int    `json:"wears_since_wash"`
+}
+
+func (t *tools) logWear(ctx context.Context, _ *mcp.CallToolRequest, in logWearInput) (*mcp.CallToolResult, logWearOutput, error) {
+	if !t.canWrite(ctx) {
+		return nil, logWearOutput{}, errInsufficientScope
+	}
+	id, err := parseID(in.ItemID)
+	if err != nil {
+		return nil, logWearOutput{}, err
+	}
+	day := t.today()
+	if in.Date != "" {
+		if day, err = parseDate(in.Date); err != nil {
+			return nil, logWearOutput{}, err
+		}
+	}
+	if day.After(t.today()) {
+		return nil, logWearOutput{}, fmt.Errorf("%w: date can't be in the future", errInvalidInput)
+	}
+	event, err := t.wear.LogWear(ctx, service.CreateWearEventInput{ItemID: id, WornOn: day, Source: service.WearSourceManual})
+	if err != nil {
+		return nil, logWearOutput{}, t.toolError(ctx, "log_wear", err)
+	}
+	return nil, logWearOutput{
+		ItemID: id.String(), WornOn: day.Format(time.DateOnly),
+		WearCount: event.WearCount, WearsSinceWash: event.Laundry.WearsSinceWash,
+	}, nil
+}
+
+type createOutfitInput struct {
+	Name        string   `json:"name,omitempty" jsonschema:"defaults to a name built from the items"`
+	Description string   `json:"description,omitempty"`
+	ItemIDs     []string `json:"item_ids" jsonschema:"UUIDs of items in the outfit"`
+	Tags        []string `json:"tags,omitempty"`
+	Seasons     []string `json:"seasons,omitempty" jsonschema:"subset of spring, summer, autumn, winter"`
+}
+
+func (t *tools) createOutfit(ctx context.Context, _ *mcp.CallToolRequest, in createOutfitInput) (*mcp.CallToolResult, outfit, error) {
+	if !t.canWrite(ctx) {
+		return nil, outfit{}, errInsufficientScope
+	}
+	if len(in.ItemIDs) == 0 || len(in.ItemIDs) > 30 {
+		return nil, outfit{}, fmt.Errorf("%w: an outfit needs between 1 and 30 items", errInvalidInput)
+	}
+	ids := make([]uuid.UUID, len(in.ItemIDs))
+	for i, raw := range in.ItemIDs {
+		id, err := parseID(raw)
+		if err != nil {
+			return nil, outfit{}, err
+		}
+		ids[i] = id
+	}
+	seasons := make([]string, 0, len(in.Seasons))
+	for _, raw := range in.Seasons {
+		s, err := optionalSeason(raw)
+		if err != nil {
+			return nil, outfit{}, err
+		}
+		seasons = append(seasons, s)
+	}
+	// Items are looked up under the caller's RLS context, so foreign IDs simply don't resolve.
+	for _, id := range ids {
+		if _, err := t.items.GetItem(ctx, id); err != nil {
+			return nil, outfit{}, t.toolError(ctx, "create_outfit", err)
+		}
+	}
+	user := identity.MustGetFromContext(ctx)
+	created, err := t.outfits.CreateOutfit(ctx, user.UserID, service.CreateOutfitInput{
+		Name: in.Name, Description: in.Description, Tags: in.Tags, Seasons: seasons, ItemIDs: ids,
+	})
+	if err != nil {
+		return nil, outfit{}, t.toolError(ctx, "create_outfit", err)
+	}
+	return nil, toOutfit(created), nil
+}
+
+type setCalendarDayInput struct {
+	Date     string `json:"date" jsonschema:"YYYY-MM-DD"`
+	OutfitID string `json:"outfit_id" jsonschema:"UUID of the outfit"`
+}
+
+func (t *tools) setCalendarDay(ctx context.Context, _ *mcp.CallToolRequest, in setCalendarDayInput) (*mcp.CallToolResult, calendarDay, error) {
+	if !t.canWrite(ctx) {
+		return nil, calendarDay{}, errInsufficientScope
+	}
+	day, err := parseDate(in.Date)
+	if err != nil {
+		return nil, calendarDay{}, err
+	}
+	id, err := parseID(in.OutfitID)
+	if err != nil {
+		return nil, calendarDay{}, err
+	}
+	od, err := t.calendar.SetOutfitDay(ctx, day, t.today(), id)
+	if err != nil {
+		return nil, calendarDay{}, t.toolError(ctx, "set_calendar_day", err)
+	}
+	return nil, toCalendarDay(od), nil
+}
+
+type dateInput struct {
+	Date string `json:"date" jsonschema:"YYYY-MM-DD"`
+}
+
+type okOutput struct {
+	OK bool `json:"ok"`
+}
+
+func (t *tools) clearCalendarDay(ctx context.Context, _ *mcp.CallToolRequest, in dateInput) (*mcp.CallToolResult, okOutput, error) {
+	if !t.canWrite(ctx) {
+		return nil, okOutput{}, errInsufficientScope
+	}
+	day, err := parseDate(in.Date)
+	if err != nil {
+		return nil, okOutput{}, err
+	}
+	if err := t.calendar.ClearOutfitDay(ctx, day); err != nil {
+		return nil, okOutput{}, t.toolError(ctx, "clear_calendar_day", err)
+	}
+	return nil, okOutput{OK: true}, nil
+}
+
+type addToWishlistInput struct {
+	Kind     string `json:"kind" jsonschema:"style or product"`
+	Name     string `json:"name,omitempty"`
+	Notes    string `json:"notes,omitempty"`
+	URL      string `json:"url,omitempty" jsonschema:"shop link, required for kind=product"`
+	Brand    string `json:"brand,omitempty"`
+	Category string `json:"category,omitempty"`
+}
+
+func (t *tools) addToWishlist(ctx context.Context, _ *mcp.CallToolRequest, in addToWishlistInput) (*mcp.CallToolResult, want, error) {
+	if !t.canWrite(ctx) {
+		return nil, want{}, errInsufficientScope
+	}
+	kind := service.WantKind(in.Kind)
+	switch {
+	case kind != service.WantStyle && kind != service.WantProduct:
+		return nil, want{}, fmt.Errorf("%w: kind must be style or product", errInvalidInput)
+	case kind == service.WantProduct && in.URL == "":
+		return nil, want{}, fmt.Errorf("%w: a product needs a url", errInvalidInput)
+	case kind == service.WantStyle && in.Name == "":
+		return nil, want{}, fmt.Errorf("%w: a style needs a name", errInvalidInput)
+	case len(in.Name) > 200 || len(in.Notes) > 2000 || len(in.URL) > 2000:
+		return nil, want{}, fmt.Errorf("%w: field too long", errInvalidInput)
+	}
+	created, err := t.wantsW.CreateWant(ctx, service.CreateWantInput{
+		Kind: kind, Name: in.Name, Notes: in.Notes, URL: in.URL, Brand: in.Brand, Category: in.Category,
+	})
+	if err != nil {
+		return nil, want{}, t.toolError(ctx, "add_to_wishlist", err)
+	}
+	return nil, toWant(created), nil
+}
+
+type setFavouriteInput struct {
+	Kind      string `json:"kind" jsonschema:"item or outfit"`
+	ID        string `json:"id" jsonschema:"UUID"`
+	Favourite bool   `json:"favourite"`
+}
+
+func (t *tools) setFavourite(ctx context.Context, _ *mcp.CallToolRequest, in setFavouriteInput) (*mcp.CallToolResult, okOutput, error) {
+	if !t.canWrite(ctx) {
+		return nil, okOutput{}, errInsufficientScope
+	}
+	id, err := parseID(in.ID)
+	if err != nil {
+		return nil, okOutput{}, err
+	}
+	switch in.Kind {
+	case "item":
+		_, err = t.items.SetItemFavourite(ctx, id, in.Favourite)
+	case "outfit":
+		_, err = t.outfits.SetFavourite(ctx, id, in.Favourite)
+	default:
+		return nil, okOutput{}, fmt.Errorf("%w: kind must be item or outfit", errInvalidInput)
+	}
+	if err != nil {
+		return nil, okOutput{}, t.toolError(ctx, "set_favourite", err)
+	}
+	return nil, okOutput{OK: true}, nil
+}
+
+func (t *tools) today() time.Time {
+	y, m, d := t.now().UTC().Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+func parseID(raw string) (uuid.UUID, error) {
+	id, err := uuid.FromString(raw)
+	if err != nil || id == uuid.Nil {
+		return uuid.Nil, fmt.Errorf("%w: %q is not a valid id", errInvalidInput, raw)
+	}
+	return id, nil
+}
+
+func parseDate(raw string) (time.Time, error) {
+	d, err := time.Parse(time.DateOnly, raw)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%w: %q is not a YYYY-MM-DD date", errInvalidInput, raw)
+	}
+	return d, nil
+}
+
+func optionalSeason(raw string) (string, error) {
+	if raw == "" {
+		return "", nil
+	}
+	s, ok := service.ParseSeason(raw)
+	if !ok {
+		return "", fmt.Errorf("%w: season must be spring, summer, autumn or winter", errInvalidInput)
+	}
+	return s, nil
+}
+
+func clampLimit(n int) int {
+	if n <= 0 {
+		return defaultLimit
+	}
+	return min(n, maxLimit)
+}
+
+func toItem(it service.Item, detailed bool) item {
+	out := item{
+		ID: it.ID.String(), Name: it.Name, Category: it.Category, Brand: it.Brand, Color: it.Color,
+		Size: it.Size.Label(), Seasons: it.Seasons, Favourite: it.Favourite, Archived: it.Archived,
+		WearCount: it.WearCount, ImageURL: it.ImageURL,
+	}
+	if detailed {
+		out.Description = it.Description
+		out.Washing = it.WashingDetails
+		for _, m := range it.Materials {
+			if m.Percent != nil {
+				out.Materials = append(out.Materials, fmt.Sprintf("%d%% %s", *m.Percent, m.Name))
+				continue
+			}
+			out.Materials = append(out.Materials, m.Name)
+		}
+	}
+	return out
+}
+
+func toOutfit(o service.Outfit) outfit {
+	out := outfit{
+		ID: o.ID.String(), Name: o.Name, Description: o.Description, Tags: o.Tags, Seasons: o.Seasons,
+		Favourite: o.Favourite, WornCount: o.WornCount, Items: make([]item, len(o.Items)),
+	}
+	if !o.LastWorn.IsZero() {
+		out.LastWorn = o.LastWorn.Format(time.DateOnly)
+	}
+	for i, it := range o.Items {
+		out.Items[i] = toItem(it, false)
+	}
+	return out
+}
+
+func toCalendarDay(d service.OutfitDay) calendarDay {
+	out := calendarDay{Date: d.Day.Format(time.DateOnly), Status: string(d.Status), OutfitName: d.OutfitName}
+	if d.OutfitID != uuid.Nil {
+		out.OutfitID = d.OutfitID.String()
+	}
+	for _, it := range d.Items {
+		out.Items = append(out.Items, toItem(it, false))
+	}
+	for _, o := range d.Occasions {
+		out.Occasions = append(out.Occasions, o.Name)
+	}
+	return out
+}
+
+func toWant(w service.Want) want {
+	out := want{ID: w.ID.String(), Kind: string(w.Kind), Name: w.Name, Notes: w.Notes, Brand: w.Brand, Category: w.Category}
+	for _, l := range w.Links {
+		out.Links = append(out.Links, l.URL)
+	}
+	return out
+}

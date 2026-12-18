@@ -21,6 +21,7 @@ import (
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
 	"gothreads/internal/transport/http/views/pages"
+	transport_mcp "gothreads/internal/transport/mcp"
 	transport_sse "gothreads/internal/transport/sse"
 )
 
@@ -49,6 +50,7 @@ type Handlers struct {
 	SSEOutfit           *transport_sse.OutfitHandler
 	WardrobeAnalysis    *handlers.WardrobeAnalysisHandler
 	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
+	MCP                 *transport_mcp.Handler
 }
 
 type BuildInfo struct {
@@ -146,6 +148,12 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	})
 
 	router.HandleFunc("GET /images/{key...}", handlers.NewImageProxyHandler(s.logger, s.s3Client).Serve)
+
+	if s.handlers.MCP != nil {
+		// Bearer-only: deliberately outside the cookie auth group so browser sessions can't drive it.
+		router.Handle("/mcp", s.handlers.MCP.MCP)
+		router.Handle(s.handlers.MCP.MetadataPath, s.handlers.MCP.Metadata)
+	}
 
 	shared := router.Group()
 	shared.Use(s.handlers.Shared.Middleware)

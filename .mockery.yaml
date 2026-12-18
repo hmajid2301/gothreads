@@ -100,3 +100,13 @@ packages:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:
+  gothreads/internal/transport/mcp:
+    interfaces:
+      UserLookup:
+      ItemService:
+      OutfitService:
+      CalendarService:
+      WearService:
+      WishlistReader:
+      WishlistWriter:
+      WeatherService:

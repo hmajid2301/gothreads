@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/url"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ type Config struct {
 	Weather     Weather     `env:", prefix=GOTHREADS_WEATHER_"`
 	ProductPage ProductPage `env:", prefix=GOTHREADS_PRODUCT_PAGE_"`
 	Otel        Otel        `env:", prefix=GOTHREADS_OTEL_"`
+	MCP         MCP         `env:", prefix=GOTHREADS_MCP_"`
 }
 
 type Database struct {
@@ -97,6 +99,35 @@ type Otel struct {
 	Interval time.Duration `env:"INTERVAL, default=30s"`
 }
 
+type MCP struct {
+	Enabled     bool     `env:"ENABLED, default=false"`
+	ResourceURL string   `env:"RESOURCE_URL"`
+	Audiences   []string `env:"AUDIENCES"`
+	ReadScope   string   `env:"READ_SCOPE, default=gothreads:read"`
+	WriteScope  string   `env:"WRITE_SCOPE, default=gothreads:write"`
+}
+
+func (m MCP) AllowedAudiences() []string {
+	if len(m.Audiences) > 0 {
+		return m.Audiences
+	}
+	return []string{m.ResourceURL}
+}
+
+func validateMCPConfig(cfg MCP) error {
+	if !cfg.Enabled {
+		return nil
+	}
+	u, err := url.Parse(cfg.ResourceURL)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return fmt.Errorf("expected GOTHREADS_MCP_RESOURCE_URL to be an absolute URL but received: %q", cfg.ResourceURL)
+	}
+	if cfg.ReadScope == "" || cfg.WriteScope == "" || cfg.ReadScope == cfg.WriteScope {
+		return fmt.Errorf("expected distinct non-empty MCP read and write scopes")
+	}
+	return nil
+}
+
 type Rembg struct {
 	URL   string `env:"URL, required"`
 	Model string `env:"MODEL, default=u2net"`
@@ -109,6 +140,10 @@ func LoadConfig(ctx context.Context) (*Config, error) {
 	}
 
 	if err := validateServerConfig(cfg.Server); err != nil {
+		return nil, err
+	}
+
+	if err := validateMCPConfig(cfg.MCP); err != nil {
 		return nil, err
 	}
 

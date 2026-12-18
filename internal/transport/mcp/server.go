@@ -1,0 +1,214 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"gothreads/internal/identity"
+	"gothreads/internal/service"
+)
+
+type ItemService interface {
+	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
+	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
+	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (service.Item, error)
+}
+
+type OutfitService interface {
+	FilterOutfits(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error)
+	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
+	SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error)
+	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
+	SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error)
+}
+
+type CalendarService interface {
+	ListRange(ctx context.Context, from, to time.Time) ([]service.OutfitDay, error)
+	SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (service.OutfitDay, error)
+	ClearOutfitDay(ctx context.Context, day time.Time) error
+}
+
+type WearService interface {
+	LogWear(ctx context.Context, input service.CreateWearEventInput) (service.WearEvent, error)
+}
+
+type WishlistReader interface {
+	ListWants(ctx context.Context) ([]service.Want, error)
+}
+
+type WishlistWriter interface {
+	CreateWant(ctx context.Context, in service.CreateWantInput) (service.Want, error)
+}
+
+type WeatherService interface {
+	Forecast(ctx context.Context) (map[string]service.Weather, error)
+}
+
+type NewServerInput struct {
+	Logger         *slog.Logger
+	Version        string
+	Scopes         Scopes
+	Items          ItemService
+	Outfits        OutfitService
+	Calendar       CalendarService
+	Wear           WearService
+	WishlistReader WishlistReader
+	WishlistWriter WishlistWriter
+	Weather        WeatherService
+	Now            func() time.Time
+}
+
+type tools struct {
+	logger   *slog.Logger
+	scopes   Scopes
+	items    ItemService
+	outfits  OutfitService
+	calendar CalendarService
+	wear     WearService
+	wantsR   WishlistReader
+	wantsW   WishlistWriter
+	weather  WeatherService
+	now      func() time.Time
+}
+
+var (
+	errUnauthenticated   = errors.New("request is not authenticated")
+	errInsufficientScope = errors.New("token lacks the write scope; reconnect and grant write access to use this tool")
+)
+
+const instructions = "Gothreads is a personal wardrobe. Every tool acts only on the signed-in user's own wardrobe. " +
+	"Dates use YYYY-MM-DD. IDs are UUIDs returned by the search/list tools."
+
+func NewServer(input NewServerInput) *mcp.Server {
+	now := input.Now
+	if now == nil {
+		now = time.Now
+	}
+	t := &tools{
+		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
+		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
+		weather: input.Weather, now: now,
+	}
+
+	srv := mcp.NewServer(
+		&mcp.Implementation{Name: "gothreads", Version: input.Version},
+		&mcp.ServerOptions{Instructions: instructions, Logger: input.Logger},
+	)
+	srv.AddReceivingMiddleware(t.authenticate)
+	t.register(srv)
+	return srv
+}
+
+// authenticate turns the verified bearer token into the request identity so the store's RLS
+// scopes every query to the token's user, exactly as the web session does.
+func (t *tools) authenticate(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		extra := req.GetExtra()
+		if extra == nil {
+			return nil, errUnauthenticated
+		}
+		user, ok := userFromTokenInfo(extra.TokenInfo)
+		if !ok {
+			return nil, errUnauthenticated
+		}
+		ctx = identity.SetInContext(ctx, user)
+		ctx = withScopes(ctx, extra.TokenInfo.Scopes)
+		return next(ctx, method, req)
+	}
+}
+
+type scopesKey struct{}
+
+func withScopes(ctx context.Context, scopes []string) context.Context {
+	return context.WithValue(ctx, scopesKey{}, scopes)
+}
+
+func (t *tools) canWrite(ctx context.Context) bool {
+	scopes, _ := ctx.Value(scopesKey{}).([]string)
+	return slices.Contains(scopes, t.scopes.Write)
+}
+
+func (t *tools) register(srv *mcp.Server) {
+	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
+	write := func(title string, idempotent bool) *mcp.ToolAnnotations {
+		return &mcp.ToolAnnotations{Title: title, IdempotentHint: idempotent, DestructiveHint: new(false), OpenWorldHint: new(false)}
+	}
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "search_items", Annotations: readOnly,
+		Description: "Search wardrobe items by free text and filters. Returns up to `limit` items (default 50).",
+	}, t.searchItems)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "get_item", Annotations: readOnly,
+		Description: "Get one wardrobe item with full details.",
+	}, t.getItem)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "list_outfits", Annotations: readOnly,
+		Description: "List saved outfits, optionally filtered by tag, season or favourites.",
+	}, t.listOutfits)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "get_outfit", Annotations: readOnly,
+		Description: "Get one outfit with its items.",
+	}, t.getOutfit)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "get_calendar", Annotations: readOnly,
+		Description: "List worn and planned outfits between two dates (inclusive, max 92 days).",
+	}, t.getCalendar)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "suggest_outfits_for_day", Annotations: readOnly,
+		Description: "Suggest saved outfits for a date using season, rain forecast and how recently they were worn.",
+	}, t.suggestOutfits)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "list_wishlist", Annotations: readOnly,
+		Description: "List wishlist entries.",
+	}, t.listWishlist)
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "log_wear", Annotations: write("Log wear", false),
+		Description: "Record that an item was worn on a date (today if omitted). Requires write access.",
+	}, t.logWear)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "create_outfit", Annotations: write("Create outfit", false),
+		Description: "Save a new outfit from item IDs. Requires write access.",
+	}, t.createOutfit)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "set_calendar_day", Annotations: write("Plan or log outfit for a day", true),
+		Description: "Put an outfit on a calendar day: future days are planned, today or earlier are marked worn. Requires write access.",
+	}, t.setCalendarDay)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "clear_calendar_day", Annotations: write("Clear calendar day", true),
+		Description: "Remove the outfit from a calendar day. Requires write access.",
+	}, t.clearCalendarDay)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "add_to_wishlist", Annotations: write("Add to wishlist", false),
+		Description: "Add a wishlist entry: kind 'style' for an idea, or 'product' with a shop url. Requires write access.",
+	}, t.addToWishlist)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "set_favourite", Annotations: write("Set favourite", true),
+		Description: "Mark or unmark an item or outfit as a favourite. Requires write access.",
+	}, t.setFavourite)
+}
+
+func (t *tools) toolError(ctx context.Context, tool string, err error) error {
+	switch {
+	case errors.Is(err, errInsufficientScope),
+		errors.Is(err, errInvalidInput),
+		errors.Is(err, service.ErrItemNotFound),
+		errors.Is(err, service.ErrOutfitNotFound),
+		errors.Is(err, service.ErrNotFound),
+		errors.Is(err, service.ErrInvalidOutfit),
+		errors.Is(err, service.ErrInvalidWant),
+		errors.Is(err, service.ErrWantSizeNeedsCategory):
+		return err
+	default:
+		t.logger.ErrorContext(ctx, "mcp tool failed", slog.String("tool", tool), slog.Any("error", err))
+		return fmt.Errorf("failed to run %s", tool)
+	}
+}

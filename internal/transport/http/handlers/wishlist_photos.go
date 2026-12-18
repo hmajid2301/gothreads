@@ -1,13 +1,17 @@
 package handlers
 
 import (
+	"bytes"
 	"errors"
+	"image"
 	"io"
 	"net/http"
 
+	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/pages"
 )
 
 func (h *WishlistHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
@@ -46,6 +50,10 @@ func (h *WishlistHandler) RemovePhoto(w http.ResponseWriter, r *http.Request) {
 	key, err := wishlistPhotoKey(r)
 	if err != nil {
 		h.finish(w, r, err)
+		return
+	}
+	if r.Header.Get("HX-Request") != "true" && r.PostFormValue("confirm") != "yes" {
+		templ.Handler(pages.WishlistPhotoRemoveConfirm(r.URL.Path, wishlistDetailPath(key.WantID))).ServeHTTP(w, r)
 		return
 	}
 	h.updated(w, r, key.WantID, h.store.RemoveWantPhoto(r.Context(), key))
@@ -119,6 +127,10 @@ func readWishlistPhoto(w http.ResponseWriter, r *http.Request) (*service.WantLin
 	}
 	if validateImageType(data) != nil || validateImageDimensions(data) != nil {
 		wishlistFormError(w, r, http.StatusBadRequest, "Choose a valid JPEG, PNG or WebP under 20 megapixels.")
+		return nil, false
+	}
+	if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
+		wishlistFormError(w, r, http.StatusBadRequest, "Couldn’t decode the photo. Choose another JPEG, PNG or WebP.")
 		return nil, false
 	}
 	return &service.WantLinkImage{Data: data, ContentType: http.DetectContentType(data)}, true

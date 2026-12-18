@@ -512,9 +512,11 @@ func (h *WishlistHandler) BuyCheckStatus(w http.ResponseWriter, r *http.Request)
 		templ.Handler(pages.BuyCheckPanel(pages.BuyCheckPanelInput{Want: want, State: state, Items: items})).ServeHTTP(w, r)
 		return
 	}
-	w.Header().Set("HX-Retarget", "closest article")
-	w.Header().Set("HX-Reswap", "outerHTML")
-	h.renderCardWith(w, r, pages.WishlistCardInput{Want: want, Check: state, Items: items})
+	mine, err := h.wishlist.MySizes(r.Context())
+	if err != nil {
+		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
+	}
+	templ.Handler(pages.BuyCheckDone(pages.WishlistCardInput{Want: want, Check: state, Items: items, Mine: mine})).ServeHTTP(w, r)
 }
 
 func (h *WishlistHandler) CheckLink(w http.ResponseWriter, r *http.Request) {

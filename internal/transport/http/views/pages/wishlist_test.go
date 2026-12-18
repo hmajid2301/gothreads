@@ -20,6 +20,7 @@ func TestUnitWishlistOverviewSummary(t *testing.T) {
 	want := service.Want{ID: id, Name: "Chore jacket", Kind: service.WantStyle, Category: "Outerwear", Notes: "Detail notes only", FitLine: "Historic AI fit", Links: []service.WantLink{{Title: "Listing details only"}}}
 	var buf bytes.Buffer
 	require.NoError(t, pages.Wishlist(pages.WishlistView{Wants: []service.Want{want}}).Render(t.Context(), &buf))
+
 	for _, text := range []string{`href="/wishlist/new"`, fmt.Sprintf(`href="/wishlist/%s"`, id), "Chore jacket", "Outerwear", "1 listing"} {
 		require.Contains(t, buf.String(), text)
 	}
@@ -32,6 +33,7 @@ func TestUnitWishlistCoverPhoto(t *testing.T) {
 	id := uuid.Must(uuid.FromString("58aaddde-adb6-4d4a-a81c-41b249701aca"))
 	link := uuid.Must(uuid.FromString("edc28361-9543-429b-b782-386b64b6179f"))
 	photo := uuid.Must(uuid.FromString("8972c746-a318-4008-9358-7acb3fa76812"))
+
 	for _, tt := range []struct {
 		name string
 		want service.Want
@@ -46,6 +48,7 @@ func TestUnitWishlistCoverPhoto(t *testing.T) {
 			tt.want.ID, tt.want.Kind = id, service.WantStyle
 			var buf bytes.Buffer
 			require.NoError(t, pages.Wishlist(pages.WishlistView{Wants: []service.Want{tt.want}}).Render(t.Context(), &buf))
+
 			if tt.path == "" {
 				require.NotContains(t, buf.String(), fmt.Sprintf(`src="/wishlist/%s`, id))
 			} else {
@@ -59,6 +62,7 @@ func TestUnitWishlistDetailHidesFit(t *testing.T) {
 	want := service.Want{Kind: service.WantProduct, Name: "Boots", FitLine: "Historic AI fit", Size: &service.Size{System: service.SizeUK, Value: "9"}, Links: []service.WantLink{{Brand: "Carhartt", URL: "https://shop.example/boots"}}}
 	var buf bytes.Buffer
 	require.NoError(t, pages.WishlistCard(pages.WishlistCardInput{Want: want}).Render(t.Context(), &buf))
+
 	for _, text := range []string{"Carhartt", "Planned: UK 9", "Bought it", "Check price"} {
 		require.Contains(t, buf.String(), text)
 	}

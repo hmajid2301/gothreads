@@ -42,6 +42,7 @@ These rules ensure maintainability, safety, and developer velocity.
 - **T-5 (MUST)** In tests, use `t.Context()` as the base context instead of `context.Background()`. Derive cancel/timeout contexts from `t.Context()`.
 - **T-6 (MUST)** Test files should start with test functions at the top; helper functions, helper types, and test fixtures belong at the bottom of the file.
 - **T-7 (MUST)** Use mockery-generated mocks + typed expecters (`mock.EXPECT().Method(...)`) in unit tests. Do not use `mock.On("Method", ...)` directly in test bodies, and do not hand-roll `EXPECT()`/expecter structs—add the interface to `.mockery.yaml` and run `mockery` (or `task generate`).
+- **T-8 (MUST)** Use blank lines to separate setup, actions, and assertions in tests where helpful. In longer tests, separate distinct scenarios or steps; keep each action with its immediate error check.
 
 ---
 

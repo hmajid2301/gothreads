@@ -18,6 +18,7 @@ import (
 type WardrobeService interface {
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
+	CountWardrobeItems(ctx context.Context) (service.WardrobeCounts, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
 }
@@ -69,33 +70,18 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	active, err := h.service.ListItems(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list items", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	archived, err := h.service.ListArchivedItems(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list archived items", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
 	filter := wardrobeFilter(r)
-	items := active
-	if filter.Archived {
-		items = archived
+	items, err := h.wardrobeItems(ctx, filter)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to load wardrobe items", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
 	}
-	if filter.Active() {
-		items, err = h.service.SearchItems(ctx, filter)
-		if err != nil {
-			h.logger.ErrorContext(ctx, "failed to search items", slog.Any("error", err))
-			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-			return
-		}
-		if filter.Due {
-			items = service.DueForWash(items, len(items))
-		}
+	counts, err := h.service.CountWardrobeItems(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to count wardrobe items", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
 	}
 
 	filterValues, err := h.service.ListItemFilterValues(ctx)
@@ -106,9 +92,27 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.Wardrobe(pages.WardrobeView{
-		Items: items, ShowArchived: filter.Archived, ArchivedCount: len(archived),
-		Filter: filter, FilterValues: filterValues, FitCounts: service.FitFilterCounts(active),
+		Items: items, ShowArchived: filter.Archived, ArchivedCount: counts.Archived,
+		Filter: filter, FilterValues: filterValues, FitCounts: counts.Fit,
 	})).ServeHTTP(w, r)
+}
+
+func (h *WardrobeHandler) wardrobeItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error) {
+	switch {
+	case filter.Active():
+		items, err := h.service.SearchItems(ctx, filter)
+		if err != nil {
+			return nil, err
+		}
+		if filter.Due {
+			items = service.DueForWash(items, len(items))
+		}
+		return items, nil
+	case filter.Archived:
+		return h.service.ListArchivedItems(ctx)
+	default:
+		return h.service.ListItems(ctx)
+	}
 }
 
 func wardrobeFilter(r *http.Request) service.ItemFilter {

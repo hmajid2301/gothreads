@@ -29,6 +29,7 @@ type ItemService interface {
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
+	CountWardrobeItems(ctx context.Context) (service.WardrobeCounts, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
 	ListMaterialSuggestions(ctx context.Context) ([]string, error)

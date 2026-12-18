@@ -329,7 +329,9 @@ func TestShowWardrobe(t *testing.T) {
 			{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"},
 		}
 		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
-		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+		itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{
+			Fit: map[service.FitFilter]int{service.FitFilterGood: 3, service.FitFilterPoor: 1, service.FitFilterUnset: 5},
+		}, nil)
 		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 		req := authedRequest(t, http.MethodGet, "/wardrobe", nil, userID)
@@ -342,6 +344,7 @@ func TestShowWardrobe(t *testing.T) {
 		for _, s := range []string{
 			"Shirt",
 			">Wardrobe</h1>",
+			"Fits well+ · 3", "Fits badly or worse · 1", "Not checked · 5",
 			`id="wardrobe-grid"`,
 			`aria-label="Clothing category"`,
 			`id="wardrobe-results"`,
@@ -393,7 +396,7 @@ func TestShowWardrobe(t *testing.T) {
 
 				handler, itemSvc, _ := setupWardrobeTest(t)
 				itemSvc.EXPECT().ListItems(mock.Anything).Return(tt.items, nil)
-				itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
 				itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 				w := httptest.NewRecorder()
@@ -429,12 +432,12 @@ func TestShowWardrobe(t *testing.T) {
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
 
-	t.Run("returns 500 on archived list error", func(t *testing.T) {
+	t.Run("returns 500 on count error", func(t *testing.T) {
 		t.Parallel()
 
 		handler, itemSvc, _ := setupWardrobeTest(t)
 		itemSvc.EXPECT().ListItems(mock.Anything).Return(nil, nil)
-		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, assert.AnError)
+		itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, assert.AnError)
 
 		w := httptest.NewRecorder()
 		handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
@@ -487,8 +490,12 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 			t.Parallel()
 
 			handler, itemSvc, _ := setupWardrobeTest(t)
-			itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
-			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(tt.archived, nil)
+			if strings.Contains(tt.url, "archived=1") {
+				itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(tt.archived, nil)
+			} else {
+				itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
+			}
+			itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{Archived: len(tt.archived)}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 			w := httptest.NewRecorder()
@@ -594,9 +601,8 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			t.Parallel()
 
 			handler, itemSvc, _ := setupWardrobeTest(t)
-			itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
-			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 			itemSvc.EXPECT().SearchItems(mock.Anything, tt.wantFilter).Return(tt.results, nil)
+			itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 			w := httptest.NewRecorder()
@@ -623,8 +629,6 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 		t.Parallel()
 
 		handler, itemSvc, _ := setupWardrobeTest(t)
-		itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
-		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 		itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Query: "x"}).Return(nil, assert.AnError)
 
 		w := httptest.NewRecorder()
@@ -692,9 +696,10 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			t.Parallel()
 
 			handler, itemSvc, _ := setupWardrobeTest(t)
-			itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
-			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+			itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil).Maybe()
+			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil).Maybe()
 			itemSvc.EXPECT().SearchItems(mock.Anything, mock.Anything).Return(items, nil).Maybe()
+			itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(tt.values, nil)
 
 			w := httptest.NewRecorder()
@@ -716,7 +721,7 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 
 		handler, itemSvc, _ := setupWardrobeTest(t)
 		itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil)
-		itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+		itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
 		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, assert.AnError)
 
 		w := httptest.NewRecorder()
@@ -757,7 +762,7 @@ func TestUnitDeadUIRemoved(t *testing.T) {
 				t.Helper()
 				handler, itemSvc, _ := setupWardrobeTest(t)
 				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
-				itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
 				itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 				w := httptest.NewRecorder()
 				handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
@@ -830,7 +835,7 @@ func TestUnitWardrobe_UploadRedirect(t *testing.T) {
 			url:  "/wardrobe",
 			setup: func(s *mocks.MockItemService) {
 				s.EXPECT().ListItems(mock.Anything).Return(nil, nil)
-				s.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				s.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
 				s.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 			},
 			wantStatus: http.StatusOK,

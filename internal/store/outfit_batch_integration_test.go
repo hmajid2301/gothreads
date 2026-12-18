@@ -133,6 +133,31 @@ func TestIntegrationOutfitBatchHydration(t *testing.T) {
 		})
 	}
 
+	t.Run("drafts list loads items in one query", func(t *testing.T) {
+		log.Reset()
+		drafts, err := outfits.ListDraftOutfits(fx.ownerCtx, 50)
+		require.NoError(t, err)
+
+		assert.Equal(t, []string{"ListDraftOutfits", "ListOutfitTags", "ListOutfitItemsByOutfit"}, log.Names())
+		require.Len(t, drafts, 1)
+		assert.Equal(t, fx.draft, drafts[0].ID)
+		want, err := outfits.GetOutfit(fx.ownerCtx, fx.draft)
+		require.NoError(t, err)
+		assert.Equal(t, want.Items, drafts[0].Items)
+		assert.Empty(t, drafts[0].Cover)
+	})
+
+	t.Run("empty drafts list skips the batch queries", func(t *testing.T) {
+		emptyCtx := authContext(t.Context(), createUser(t, pool))
+
+		log.Reset()
+		drafts, err := outfits.ListDraftOutfits(emptyCtx, 50)
+		require.NoError(t, err)
+
+		assert.Empty(t, drafts)
+		assert.Equal(t, []string{"ListDraftOutfits"}, log.Names())
+	})
+
 	t.Run("query count does not grow with outfits", func(t *testing.T) {
 		smallID := createUser(t, pool)
 		smallCtx := authContext(t.Context(), smallID)

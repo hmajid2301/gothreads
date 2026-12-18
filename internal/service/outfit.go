@@ -285,6 +285,9 @@ func (s *OutfitService) ListDraftOutfits(ctx context.Context, limit int32) ([]Ou
 	if err != nil {
 		return nil, fmt.Errorf("failed to list draft outfits: %w", err)
 	}
+	if len(rows) == 0 {
+		return []Outfit{}, nil
+	}
 	ids := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		ids[i] = row.ID
@@ -293,14 +296,15 @@ func (s *OutfitService) ListDraftOutfits(ctx context.Context, limit int32) ([]Ou
 	if err != nil {
 		return nil, fmt.Errorf("failed to list draft outfits: %w", err)
 	}
+	items, err := s.listItemsByOutfit(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list draft outfits: %w", err)
+	}
 	outfits := make([]Outfit, len(rows))
 	for i, row := range rows {
 		outfit := outfitFromRow(row)
 		outfit.Tags = tags[row.ID]
-		outfit.Items, err = s.getOutfitItems(ctx, row.ID)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get items for draft %s: %w", row.ID, err)
-		}
+		outfit.Items = itemsFor(items, row.ID)
 		outfits[i] = outfit
 	}
 	return outfits, nil

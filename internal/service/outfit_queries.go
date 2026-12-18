@@ -113,13 +113,9 @@ func (s *OutfitService) hydrateOutfits(ctx context.Context, rows []db.Outfit) ([
 	if err != nil {
 		return nil, err
 	}
-	itemRows, err := s.queries.ListOutfitItemsByOutfit(ctx, ids)
+	items, err := s.listItemsByOutfit(ctx, ids)
 	if err != nil {
-		return nil, fmt.Errorf("failed to list outfit items: %w", err)
-	}
-	items := make(map[uuid.UUID][]Item, len(rows))
-	for _, row := range itemRows {
-		items[row.OutfitID] = append(items[row.OutfitID], outfitItemFromRow(row.Item))
+		return nil, err
 	}
 	coverRows, err := s.queries.LatestOutfitPhotos(ctx, ids)
 	if err != nil {
@@ -134,14 +130,30 @@ func (s *OutfitService) hydrateOutfits(ctx context.Context, rows []db.Outfit) ([
 	for i, row := range rows {
 		o := outfitFromRow(row)
 		o.Tags = tags[row.ID]
-		o.Items = items[row.ID]
-		if o.Items == nil {
-			o.Items = []Item{}
-		}
+		o.Items = itemsFor(items, row.ID)
 		o.Cover = covers[row.ID]
 		outfits[i] = o
 	}
 	return outfits, nil
+}
+
+func (s *OutfitService) listItemsByOutfit(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]Item, error) {
+	rows, err := s.queries.ListOutfitItemsByOutfit(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit items: %w", err)
+	}
+	items := make(map[uuid.UUID][]Item, len(ids))
+	for _, row := range rows {
+		items[row.OutfitID] = append(items[row.OutfitID], outfitItemFromRow(row.Item))
+	}
+	return items, nil
+}
+
+func itemsFor(items map[uuid.UUID][]Item, outfitID uuid.UUID) []Item {
+	if got := items[outfitID]; got != nil {
+		return got
+	}
+	return []Item{}
 }
 
 func outfitItemFromRow(row db.Item) Item {

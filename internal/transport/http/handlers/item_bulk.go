@@ -14,7 +14,7 @@ import (
 	"gothreads/internal/transport/http/response"
 )
 
-const bulkItemsDone = "bulk-items-done"
+const bulkItemsDone = `{"bulk-items-done":{"target":"body"}}`
 
 type ItemBulkService interface {
 	BulkUpdate(ctx context.Context, in service.BulkItemsInput) (int, error)

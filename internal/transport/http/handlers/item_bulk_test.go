@@ -100,7 +100,7 @@ func TestUnitItemBulkHandler(t *testing.T) {
 
 			require.Equal(t, tt.wantStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.wantToast)
-			assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger") == "bulk-items-done")
+			assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger") == `{"bulk-items-done":{"target":"body"}}`)
 		})
 	}
 }

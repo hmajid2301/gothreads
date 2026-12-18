@@ -338,11 +338,13 @@ func TestUnitItemDetailActions(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "active item keeps wear and edit up front and the rest in a menu",
+			name: "active item offers washing before it is due",
 			item: service.Item{ID: itemID, Name: "Tee", Category: "Tops", Laundry: laundry},
 			want: []string{
 				"Wear today",
 				fmt.Sprintf(`hx-post="/items/%s/wear"`, itemID),
+				fmt.Sprintf(`hx-post="/items/%s/wash"`, itemID),
+				"Mark washed",
 				fmt.Sprintf(`href="/items/%s/edit"`, itemID),
 				`aria-label="Favourite"`, `id="item-favourite"`,
 				`aria-label="More actions"`, `aria-haspopup="menu"`, `role="menu"`, `@click.outside="open = false"`, `@keydown.escape="open = false"`,
@@ -477,7 +479,6 @@ func TestUnitItemDetailNoOldTilesOrRemoveLinks(t *testing.T) {
 	for _, s := range []string{
 		"Item Details",
 		"Ask AI for care tips",
-		"Mark washed",
 		"Outdoor layer",
 		"Acquired",
 		"Remove",

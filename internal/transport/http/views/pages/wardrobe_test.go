@@ -304,6 +304,39 @@ func gridSectionHTML(t *testing.T, html string) string {
 	return grid
 }
 
+func TestUnitWardrobeLaundryActions(t *testing.T) {
+	t.Parallel()
+
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Linen Shirt", Category: "Tops"}
+	oversized := make([]service.Item, service.MaxBulkItems+1)
+	tests := []struct {
+		name string
+		view pages.WardrobeView
+		want []string
+	}{
+		{name: "regular wardrobe", view: pages.WardrobeView{Items: []service.Item{item}}},
+		{name: "empty due list", view: pages.WardrobeView{Filter: service.ItemFilter{Due: true}}, want: []string{"All caught up"}},
+		{
+			name: "filtered due list",
+			view: pages.WardrobeView{Items: []service.Item{item}, Filter: service.ItemFilter{Due: true, Category: "Tops"}},
+			want: []string{`id="wash-all-shown"`, `hx-confirm="Mark 1 item as washed?"`, `type="hidden" name="ids" value="` + item.ID.String() + `"`, `aria-label="Mark washed: Linen Shirt"`},
+		},
+		{name: "oversized list", view: pages.WardrobeView{Items: oversized, Filter: service.ItemFilter{Due: true}}, want: []string{"Filter or select up to 500 items"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			html := render(t, pages.Wardrobe(tt.view))
+			for _, want := range tt.want {
+				assert.Contains(t, html, want)
+			}
+			if len(tt.view.Items) != 1 || !tt.view.Filter.Due {
+				assert.NotContains(t, html, `id="wash-all-shown"`)
+			}
+		})
+	}
+}
+
 func TestUnitWardrobeBulkSelect(t *testing.T) {
 	t.Parallel()
 

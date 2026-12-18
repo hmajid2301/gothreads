@@ -188,7 +188,8 @@ func TestUnitNavGroups(t *testing.T) {
 	t.Run("desktop primary links", func(t *testing.T) {
 		t.Parallel()
 		nav := section(t, render(t, "home"), `<nav class="flex items-center gap-2">`, `</nav>`)
-		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar"}, list(nav))
+		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar", "/wardrobe?due=1", "/wishlist", "/trips", "/sharing", "/sizes"}, list(nav))
+		assert.Contains(t, nav, `aria-controls="more-links"`)
 	})
 
 	t.Run("add link", func(t *testing.T) {
@@ -208,15 +209,20 @@ func TestUnitNavGroups(t *testing.T) {
 		t.Parallel()
 		menu := section(t, render(t, "home"), `data-menu="account"`, `</header>`)
 		assert.Contains(t, menu, `aria-haspopup="menu"`)
-		assert.Equal(t, []string{"/wishlist", "/trips", "/sharing", "/sizes", "/settings", "/logout"}, list(menu))
+		assert.Equal(t, []string{"/settings", "/logout"}, list(menu))
 		assert.NotContains(t, menu, "bg-secondary")
 	})
 
-	t.Run("account button active", func(t *testing.T) {
-		t.Parallel()
-		menu := section(t, render(t, "trips"), `data-menu="account"`, `</header>`)
-		assert.Contains(t, menu, "bg-secondary")
-	})
+	for _, tt := range []struct{ page, href string }{{"laundry", "/wardrobe?due=1"}, {"trips", "/trips"}} {
+		t.Run("more active on "+tt.page, func(t *testing.T) {
+			t.Parallel()
+			html := render(t, tt.page)
+			more := section(t, html, `data-menu="more"`, `</nav>`)
+			assert.Contains(t, more, "bg-secondary")
+			assert.Contains(t, more, `href="`+tt.href+`" aria-current="page"`)
+			assert.NotContains(t, section(t, html, `data-menu="account"`, `</header>`), "bg-secondary")
+		})
+	}
 
 	t.Run("x-show has x-cloak", func(t *testing.T) {
 		t.Parallel()
@@ -233,6 +239,8 @@ func TestUnitNavGroups(t *testing.T) {
 		hr := strings.Index(drawer, "<hr")
 		require.GreaterOrEqual(t, hr, 0)
 		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar"}, list(drawer[:hr]))
-		assert.Equal(t, []string{"/wishlist", "/trips", "/sharing", "/sizes", "/settings", "/logout"}, list(drawer[hr:]))
+		more := section(t, drawer[hr:], `aria-label="More"`, `</div>`)
+		assert.Equal(t, []string{"/wardrobe?due=1", "/wishlist", "/trips", "/sharing", "/sizes"}, list(more))
+		assert.Equal(t, []string{"/settings", "/logout"}, list(drawer[strings.Index(drawer, `aria-label="Account"`):]))
 	})
 }

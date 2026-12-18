@@ -57,7 +57,7 @@ templ Calendar(view CalendarView) {
 			@components.PageHeader("Calendar", "Log what you wore and plan what's next") {
 			}
 			<div class="rounded-card border-border bg-card shadow-card border-3 p-4 md:p-6">
-				<nav class="mb-4 flex justify-center" aria-label="Calendar view">
+				<nav id="calendar-view" tabindex="-1" class="mb-4 flex justify-center" aria-label="Calendar view">
 					<div class="border-border bg-card inline-flex gap-1 rounded-full border-2 p-1">
 						@viewToggle("Month", view.monthToggleLink(), !view.Week)
 						@viewToggle("Week", view.weekToggleLink(), view.Week)
@@ -107,30 +107,78 @@ templ Calendar(view CalendarView) {
 				hx-trigger="load, calendar-day-changed from:body"
 				hx-swap="none"
 			></div>
-			@dayEditorDrawer()
+			@dayEditorDrawer("calendar-view")
 		</div>
 	}
 }
 
-templ dayEditorDrawer() {
+templ dayEditorDrawer(fallbackID string) {
 	<div
-		x-data="{ open: false }"
-		@keydown.escape.window="open = false"
-		@htmx:after-swap="if ($event.detail.target.id === 'day-editor') open = true"
+		data-focus-fallback={ fallbackID }
+		x-data="{
+			launcher: null,
+			returnedTo: null,
+			afterSwap(event) {
+				const drawer = this.$refs.drawer;
+				if (drawer.open) {
+					if (!drawer.contains(drawer.ownerDocument.activeElement)) this.$refs.closeButton.focus();
+					return;
+				}
+				if (event.detail.target !== this.$refs.content || event.detail.xhr.status >= 400) return;
+				this.launcher = event.detail.requestConfig.elt;
+				this.returnedTo = null;
+				drawer.showModal();
+				this.moveToast(drawer);
+			},
+			moveToast(target) {
+				const toast = target.ownerDocument.getElementById('toast-container');
+				if (toast && toast.parentElement !== target) target.append(toast);
+			},
+			wrapTab(event) {
+				const drawer = this.$refs.drawer;
+				const controls = [...drawer.querySelectorAll('a[href], button, input, select')]
+					.filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+				const first = controls[0];
+				const last = controls.at(-1);
+				if (drawer.ownerDocument.activeElement !== (event.shiftKey ? first : last)) return;
+				event.preventDefault();
+				(event.shiftKey ? last : first).focus();
+			},
+			close() {
+				if (!this.$refs.drawer.open) return;
+				this.moveToast(this.$root.ownerDocument.body);
+				this.$refs.drawer.close();
+			},
+			restoreFocus() {
+				const page = this.$root.ownerDocument;
+				this.returnedTo = page.getElementById(this.launcher.id)
+					|| page.getElementById(this.launcher.dataset.dayEditorFallback)
+					|| page.getElementById(this.$root.dataset.focusFallback);
+				this.returnedTo?.focus();
+			},
+			afterSettle() {
+				const page = this.$root.ownerDocument;
+				if (this.returnedTo && !this.returnedTo.isConnected && page.activeElement === page.body) this.restoreFocus();
+			},
+		}"
+		@htmx:after-swap.window="afterSwap($event)"
+		@htmx:after-settle.window="afterSettle()"
+		@htmx:before-history-save.window="close()"
+		@focusin.window="if (returnedTo && $event.target !== returnedTo) returnedTo = null"
 	>
-		<div x-show="open" x-cloak x-transition.opacity @click="open = false" class="bg-ink/50 fixed inset-0 z-50"></div>
-		<div
-			x-show="open"
-			x-cloak
-			x-transition
-			role="dialog"
-			aria-modal="true"
+		<dialog
+			x-ref="drawer"
 			aria-labelledby="day-editor-title"
-			class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 z-50 max-h-11/12 overflow-y-auto rounded-t-card border-3 p-5 md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-full md:max-w-md md:rounded-none"
+			@click.self="close()"
+			@keydown.tab="wrapTab($event)"
+			@close="if (!$refs.drawer.open) { moveToast($root.ownerDocument.body); restoreFocus() }"
+			class="backdrop:bg-ink/50 fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
 		>
-			<button type="button" @click="open = false" aria-label="Close" class="text-muted hover:text-text hover:bg-surface absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg">✕</button>
-			<div id="day-editor"></div>
-		</div>
+			<div class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 max-h-11/12 overflow-y-auto rounded-t-card border-3 p-5 md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-full md:max-w-md md:rounded-none">
+				<button type="button" x-ref="closeButton" autofocus @click="close()" aria-label="Close" class="text-muted hover:text-text hover:bg-surface focus-visible:ring-primary absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg focus-visible:ring-2">✕</button>
+				<div id="day-editor" x-ref="content"></div>
+			</div>
+		</dialog>
 	</div>
 }
 
@@ -190,8 +238,11 @@ templ CalendarPanel(in CalendarPanelInput) {
 			}
 			<button
 				type="button"
+				id="calendar-today-edit"
+				data-day-editor-fallback={ dayEditorButtonID(in.Today) }
 				hx-get={ fmt.Sprintf("/calendar/days/%s/edit", in.Today.Format(time.DateOnly)) }
 				hx-target="#day-editor"
+				hx-sync="#day-editor:replace"
 				hx-swap="innerHTML"
 				class="border-border bg-card text-text hover:bg-surface mt-3 inline-flex cursor-pointer items-center rounded-full border-2 px-3 py-1.5 text-xs font-semibold shadow-sm transition-all duration-150 ease-out"
 			>Edit</button>
@@ -228,8 +279,11 @@ templ CalendarPanel(in CalendarPanelInput) {
 						} else if d.After(in.Today) {
 							<button
 								type="button"
+								id={ fmt.Sprintf("calendar-plan-%s", d.Format(time.DateOnly)) }
+								data-day-editor-fallback={ dayEditorButtonID(d) }
 								hx-get={ fmt.Sprintf("/calendar/days/%s/edit", d.Format(time.DateOnly)) }
 								hx-target="#day-editor"
+								hx-sync="#day-editor:replace"
 								hx-swap="innerHTML"
 								class="text-primary hover:text-primary-hover min-w-0 flex-1 cursor-pointer text-left text-xs font-semibold"
 							>+ Plan</button>
@@ -486,6 +540,10 @@ templ DayPhoto(day time.Time, cover string) {
 	</div>
 }
 
+func dayEditorButtonID(day time.Time) string {
+	return fmt.Sprintf("day-edit-%s", day.Format(time.DateOnly))
+}
+
 templ DayCell(in DayCellInput) {
 	{{ day, today, od := in.Day, in.Today, in.OutfitDay }}
 	<div
@@ -505,8 +563,10 @@ templ DayCell(in DayCellInput) {
 	>
 		<button
 			type="button"
+			id={ dayEditorButtonID(day) }
 			hx-get={ dayURL(day, "/edit", in.Week) }
 			hx-target="#day-editor"
+			hx-sync="#day-editor:replace"
 			hx-swap="innerHTML"
 			aria-label={ "Edit " + day.Format("Monday 2 January") }
 			class={
@@ -641,7 +701,7 @@ templ DayEditor(in DayEditorInput) {
 					type="button"
 					hx-post={ dayURL(day, "/worn", in.Week) }
 					hx-swap="none"
-					@htmx:after-request="if ($event.detail.successful) open = false"
+					@htmx:after-request="if ($event.detail.successful) close()"
 					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
 				>
 					Wore it
@@ -703,7 +763,7 @@ templ DayEditor(in DayEditorInput) {
 					<form
 						hx-put={ dayURL(day, "", in.Week) }
 						hx-swap="none"
-						@htmx:after-request="if ($event.detail.successful) open = false"
+						@htmx:after-request="if ($event.detail.successful) close()"
 					>
 						<input type="hidden" name="outfit_id" x-model="selected"/>
 						<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">
@@ -720,13 +780,13 @@ templ DayEditor(in DayEditorInput) {
 							type="button"
 							hx-delete={ dayURL(day, "", in.Week) }
 							hx-swap="none"
-							@htmx:after-request="if ($event.detail.successful) open = false"
+							@htmx:after-request="if ($event.detail.successful) close()"
 							class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
 						>
 							Clear
 						</button>
 					}
-					<button type="button" @click="open = false" class="text-muted hover:text-text cursor-pointer px-3 py-2.5 text-sm font-medium">
+					<button type="button" @click="close()" class="text-muted hover:text-text cursor-pointer px-3 py-2.5 text-sm font-medium">
 						Cancel
 					</button>
 				</div>
@@ -818,7 +878,7 @@ templ daySwaps(day time.Time, current *service.OutfitDay, items []service.Item, 
 					hx-put={ dayURL(day, "/items", week) }
 					hx-include="closest section"
 					hx-swap="none"
-					@htmx:after-request="if ($event.detail.successful) open = false"
+					@htmx:after-request="if ($event.detail.successful) close()"
 					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out"
 				>Save swaps</button>
 				if current.Swapped {
@@ -826,7 +886,7 @@ templ daySwaps(day time.Time, current *service.OutfitDay, items []service.Item, 
 						type="button"
 						hx-delete={ dayURL(day, "/items", week) }
 						hx-swap="none"
-						@htmx:after-request="if ($event.detail.successful) open = false"
+						@htmx:after-request="if ($event.detail.successful) close()"
 						class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
 					>Reset to outfit</button>
 					<button

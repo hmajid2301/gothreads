@@ -731,6 +731,66 @@ func (_c *MockOutfitService_GetOutfit_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// HasOutfits provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) HasOutfits(ctx context.Context) (bool, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for HasOutfits")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (bool, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) bool); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_HasOutfits_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'HasOutfits'
+type MockOutfitService_HasOutfits_Call struct {
+	*mock.Call
+}
+
+// HasOutfits is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockOutfitService_Expecter) HasOutfits(ctx any) *MockOutfitService_HasOutfits_Call {
+	return &MockOutfitService_HasOutfits_Call{Call: _e.mock.On("HasOutfits", ctx)}
+}
+
+func (_c *MockOutfitService_HasOutfits_Call) Run(run func(ctx context.Context)) *MockOutfitService_HasOutfits_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_HasOutfits_Call) Return(b bool, err error) *MockOutfitService_HasOutfits_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockOutfitService_HasOutfits_Call) RunAndReturn(run func(ctx context.Context) (bool, error)) *MockOutfitService_HasOutfits_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListDraftOutfits provides a mock function for the type MockOutfitService
 func (_mock *MockOutfitService) ListDraftOutfits(ctx context.Context, limit int32) ([]service.Outfit, error) {
 	ret := _mock.Called(ctx, limit)

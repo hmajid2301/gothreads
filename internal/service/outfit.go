@@ -387,6 +387,14 @@ func (s *OutfitService) ListOutfits(ctx context.Context) ([]Outfit, error) {
 	return s.FilterOutfits(ctx, OutfitFilter{})
 }
 
+func (s *OutfitService) HasOutfits(ctx context.Context) (bool, error) {
+	has, err := s.queries.HasOutfits(ctx)
+	if err != nil {
+		return false, fmt.Errorf("failed to check for outfits: %w", err)
+	}
+	return has, nil
+}
+
 func (s *OutfitService) ListTagCounts(ctx context.Context) ([]TagCount, error) {
 	rows, err := s.queries.ListTagCounts(ctx)
 	if err != nil {
@@ -491,15 +499,6 @@ func (s *OutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time,
 		return nil, fmt.Errorf("failed to list outfits not worn lately: %w", err)
 	}
 
-	rows, err := s.queries.ListOutfitWearStats(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to list outfit wear stats: %w", err)
-	}
-	stats := make(map[uuid.UUID]db.ListOutfitWearStatsRow, len(rows))
-	for _, row := range rows {
-		stats[row.OutfitID] = row
-	}
-
 	minimum := s.minimumFit(ctx)
 	kept := make([]Outfit, 0, len(outfits))
 	for _, outfit := range outfits {
@@ -509,14 +508,8 @@ func (s *OutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time,
 		if len(outfit.Seasons) > 0 && !MatchesSeason(outfit.Seasons, season) {
 			continue
 		}
-		if row, ok := stats[outfit.ID]; ok {
-			outfit.WornCount = int(row.WornCount)
-			if row.LastWorn.Valid {
-				outfit.LastWorn = row.LastWorn.Time
-			}
-			if !outfit.LastWorn.IsZero() && !outfit.LastWorn.Before(cutoff) {
-				continue
-			}
+		if !outfit.LastWorn.IsZero() && !outfit.LastWorn.Before(cutoff) {
+			continue
 		}
 		kept = append(kept, outfit)
 	}

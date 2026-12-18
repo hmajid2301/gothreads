@@ -1,12 +1,14 @@
 package ai
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/openai/openai-go"
@@ -14,6 +16,176 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestUnitAIClientFailureLogs(t *testing.T) {
+	t.Parallel()
+
+	longReply := strings.Repeat("é", 2048) + "not-in-log"
+	tests := []struct {
+		name       string
+		status     int
+		reply      string
+		envelope   string
+		nameOutfit bool
+		wantMsg    string
+		wantStatus float64
+		wantKind   string
+		wantReply  string
+		wantLogs   int
+	}{
+		{name: "provider error", status: http.StatusForbidden, wantMsg: "ai completion failed", wantStatus: 403, wantKind: "http", wantLogs: 1},
+		{name: "invalid envelope", envelope: "private provider error body", wantMsg: "ai completion failed", wantKind: "sdk", wantLogs: 1},
+		{name: "null completion", envelope: "null", nameOutfit: true, wantMsg: "ai reply rejected", wantKind: "no_choices", wantLogs: 2},
+		{name: "empty choices", envelope: `{"choices":[]}`, nameOutfit: true, wantMsg: "ai reply rejected", wantKind: "no_choices", wantLogs: 2},
+		{name: "invalid JSON", reply: longReply, wantMsg: "ai reply rejected", wantKind: "unparsable_reply", wantReply: strings.Repeat("é", 2048), wantLogs: 2},
+		{name: "valid JSON missing a name", reply: `{"name":""}`, nameOutfit: true, wantMsg: "ai reply rejected", wantKind: "unparsable_reply", wantReply: `{"name":""}`, wantLogs: 2},
+		{name: "valid reply", reply: `{"score": 7}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			client, _ := newTestAIClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				if tt.status != 0 {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(tt.status)
+					_, _ = io.WriteString(w, `{"error":{"message":"private provider error body"}}`)
+					return
+				}
+				if tt.envelope != "" {
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = io.WriteString(w, tt.envelope)
+					return
+				}
+				encodeChatResponse(t, w, tt.reply)
+			})
+			var logs bytes.Buffer
+			client.logger = slog.New(slog.NewJSONHandler(&logs, nil))
+			items := []ItemSummary{{Name: "private prompt input"}}
+			if tt.nameOutfit {
+				_, err := client.NameOutfit(t.Context(), items)
+				require.ErrorIs(t, err, ErrUnparsableResponse)
+			} else {
+				result, err := client.RateOutfit(t.Context(), items)
+				if tt.status != 0 {
+					var providerErr *openai.Error
+					require.ErrorAs(t, err, &providerErr)
+					assert.Equal(t, tt.status, providerErr.StatusCode)
+				} else if tt.wantKind == "sdk" {
+					require.Error(t, err)
+				} else {
+					require.NoError(t, err)
+					if tt.wantLogs == 0 {
+						assert.Equal(t, 7, result.Score)
+					}
+				}
+			}
+
+			assert.NotContains(t, logs.String(), "private prompt input")
+			assert.NotContains(t, logs.String(), "private provider error body")
+			decoder := json.NewDecoder(&logs)
+			for range tt.wantLogs {
+				var entry map[string]any
+				require.NoError(t, decoder.Decode(&entry))
+				assert.Equal(t, "WARN", entry["level"])
+				assert.Equal(t, tt.wantMsg, entry["msg"])
+				assert.Equal(t, "test-text", entry["model"])
+				assert.Equal(t, tt.wantKind, entry["kind"])
+				if tt.wantStatus != 0 {
+					assert.Equal(t, tt.wantStatus, entry["status"])
+				}
+				if tt.wantKind != "unparsable_reply" {
+					assert.Contains(t, entry, "elapsed_ms")
+					assert.NotContains(t, entry, "reply")
+				} else {
+					assert.Equal(t, tt.wantReply, entry["reply"])
+				}
+			}
+			assert.False(t, decoder.More(), "unexpected extra log entries")
+		})
+	}
+}
+
+func TestUnitAIClientSchemaRejectionLogs(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, reply, model string
+		warnings           int
+		call               func(*testing.T, *AIClient)
+	}{
+		{"trip", `{"days":false}`, "test-text", 1, func(t *testing.T, c *AIClient) {
+			_, err := c.SuggestTrip(t.Context(), SuggestTripInput{})
+			require.ErrorIs(t, err, ErrUnparsableResponse)
+		}},
+		{"purchase", `{"verdict":""}`, "test-text", 2, func(t *testing.T, c *AIClient) {
+			_, err := c.CheckPurchase(t.Context(), PurchaseInput{})
+			require.ErrorIs(t, err, ErrUnparsableResponse)
+		}},
+		{"fit invalid type", `{"level":"bad"}`, "test-vision", 2, func(t *testing.T, c *AIClient) {
+			_, err := c.CheckFit(t.Context(), CheckFitInput{})
+			require.ErrorIs(t, err, ErrUnparsableResponse)
+		}},
+		{"fit invalid level", `{"level":0}`, "test-vision", 2, func(t *testing.T, c *AIClient) {
+			_, err := c.CheckFit(t.Context(), CheckFitInput{})
+			require.ErrorIs(t, err, ErrUnparsableResponse)
+		}},
+		{"fit rules", `{"rules":false}`, "test-text", 1, func(t *testing.T, c *AIClient) {
+			_, err := c.SuggestFitRules(t.Context(), SuggestFitRulesInput{})
+			require.ErrorIs(t, err, ErrUnparsableResponse)
+		}},
+		{"rating fallback", `{"score":"seven"}`, "test-text", 1, func(t *testing.T, c *AIClient) {
+			got, err := c.RateOutfit(t.Context(), nil)
+			require.NoError(t, err)
+			assert.Equal(t, "Unable to rate outfit", got.Feedback)
+		}},
+		{"image fallback", `{"tags":false}`, "test-vision", 1, func(t *testing.T, c *AIClient) {
+			got, err := c.AnalyzeImage(t.Context(), "aW1hZ2U=")
+			require.NoError(t, err)
+			assert.Equal(t, "Unable to analyze", got.Description)
+		}},
+		{"style fallback", `{"matching_items":false}`, "test-text", 1, func(t *testing.T, c *AIClient) {
+			got, err := c.FindStyleMatches(t.Context(), ItemSummary{}, nil, 1)
+			require.NoError(t, err)
+			assert.Equal(t, []MatchedItem{}, got.MatchingItems)
+		}},
+		{"outfit salvage", `{"items":[{"id":"7fb44940-7da1-4f67-ab63-547b124c79c7"}],"name":false}`, "test-text", 1, func(t *testing.T, c *AIClient) {
+			got, err := c.SuggestOutfit(t.Context(), SuggestOutfitInput{})
+			require.NoError(t, err)
+			require.Len(t, got.Items, 1)
+			assert.Equal(t, "7fb44940-7da1-4f67-ab63-547b124c79c7", got.Items[0].ID)
+		}},
+		{"product fallback", `{"materials":false}`, "test-text", 1, func(t *testing.T, c *AIClient) {
+			got, err := c.ExtractProduct(t.Context(), "private page content")
+			require.NoError(t, err)
+			assert.Equal(t, ProductExtract{}, got)
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			client, _ := newTestAIClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				encodeChatResponse(t, w, tt.reply)
+			})
+			var logs bytes.Buffer
+			client.logger = slog.New(slog.NewJSONHandler(&logs, nil))
+			tt.call(t, client)
+
+			decoder := json.NewDecoder(&logs)
+			for range tt.warnings {
+				var entry map[string]any
+				require.NoError(t, decoder.Decode(&entry), "missing rejection warning")
+				assert.Equal(t, "WARN", entry["level"])
+				assert.Equal(t, "ai reply rejected", entry["msg"])
+				assert.Equal(t, tt.model, entry["model"])
+				assert.Equal(t, tt.reply, entry["reply"])
+			}
+			assert.False(t, decoder.More(), "unexpected extra log entries")
+		})
+	}
+}
 
 func TestStripDataURIPrefix(t *testing.T) {
 	t.Parallel()

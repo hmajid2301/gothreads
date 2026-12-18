@@ -40,15 +40,15 @@ func (c color) String() string {
 	return c.value
 }
 
-func parseAnalyzeResult(response string) AnalyzeResult {
+func parseAnalyzeResult(response string) (AnalyzeResult, bool) {
 	jsonStr, ok := extractJSONObject(response)
 	if !ok {
-		return defaultAnalyzeResult()
+		return defaultAnalyzeResult(), false
 	}
 
 	var raw analyzeResultJSON
 	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
-		return defaultAnalyzeResult()
+		return defaultAnalyzeResult(), false
 	}
 
 	tags := raw.Tags
@@ -63,7 +63,7 @@ func parseAnalyzeResult(response string) AnalyzeResult {
 		Color:       raw.Color.String(),
 		Brand:       raw.Brand,
 		Tags:        tags,
-	}
+	}, true
 }
 
 func stripCodeFences(s string) string {
@@ -84,24 +84,24 @@ func extractJSONObject(response string) (string, bool) {
 	return cleaned[start : end+1], true
 }
 
-func parseStyleMatchResult(response string) StyleMatchResult {
+func parseStyleMatchResult(response string) (StyleMatchResult, bool) {
 	jsonStr, ok := extractJSONObject(response)
 	if !ok {
-		return StyleMatchResult{MatchingItems: []MatchedItem{}}
+		return StyleMatchResult{MatchingItems: []MatchedItem{}}, false
 	}
 
 	var raw struct {
 		MatchingItems []MatchedItem `json:"matching_items"`
 	}
 	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
-		return StyleMatchResult{MatchingItems: []MatchedItem{}}
+		return StyleMatchResult{MatchingItems: []MatchedItem{}}, false
 	}
 
 	if raw.MatchingItems == nil {
 		raw.MatchingItems = []MatchedItem{}
 	}
 
-	return StyleMatchResult{MatchingItems: raw.MatchingItems}
+	return StyleMatchResult{MatchingItems: raw.MatchingItems}, true
 }
 
 func defaultAnalyzeResult() AnalyzeResult {
@@ -115,15 +115,15 @@ func defaultAnalyzeResult() AnalyzeResult {
 	}
 }
 
-func parseOutfitRating(response string) OutfitRating {
+func parseOutfitRating(response string) (OutfitRating, bool) {
 	jsonStr, ok := extractJSONObject(response)
 	if !ok {
-		return defaultOutfitRating()
+		return defaultOutfitRating(), false
 	}
 
 	var raw OutfitRating
 	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
-		return defaultOutfitRating()
+		return defaultOutfitRating(), false
 	}
 
 	if raw.Strengths == nil {
@@ -140,7 +140,7 @@ func parseOutfitRating(response string) OutfitRating {
 		raw.Score = 10
 	}
 
-	return raw
+	return raw, true
 }
 
 func defaultOutfitRating() OutfitRating {
@@ -154,7 +154,7 @@ func defaultOutfitRating() OutfitRating {
 
 var itemIDRe = regexp.MustCompile(`"id"\s*:\s*"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"`)
 
-func parseOutfitSuggestion(response string) OutfitSuggestion {
+func parseOutfitSuggestion(response string) (OutfitSuggestion, bool) {
 	cleaned := stripCodeFences(response)
 
 	if _, after, ok := strings.Cut(cleaned, "JSON:"); ok {
@@ -169,9 +169,9 @@ func parseOutfitSuggestion(response string) OutfitSuggestion {
 					if raw.Items == nil {
 						raw.Items = []SuggestedItem{}
 					}
-					return raw
+					return raw, true
 				}
-				return extractItemsByID(after[start : end+1])
+				return extractItemsByID(after[start : end+1]), false
 			}
 		}
 	}
@@ -179,7 +179,7 @@ func parseOutfitSuggestion(response string) OutfitSuggestion {
 	start := strings.Index(cleaned, "{")
 	end := strings.LastIndex(cleaned, "}")
 	if start == -1 || end == -1 || end < start {
-		return OutfitSuggestion{Items: []SuggestedItem{}}
+		return OutfitSuggestion{Items: []SuggestedItem{}}, false
 	}
 
 	jsonStr := cleaned[start : end+1]
@@ -188,10 +188,10 @@ func parseOutfitSuggestion(response string) OutfitSuggestion {
 		if raw.Items == nil {
 			raw.Items = []SuggestedItem{}
 		}
-		return raw
+		return raw, true
 	}
 
-	return extractItemsByID(jsonStr)
+	return extractItemsByID(jsonStr), false
 }
 
 func extractItemsByID(blob string) OutfitSuggestion {
@@ -298,15 +298,15 @@ func parseWardrobeAnalysis(response string) (WardrobeAnalysis, bool) {
 	return raw, true
 }
 
-func parseProductExtract(response string) ProductExtract {
+func parseProductExtract(response string) (ProductExtract, bool) {
 	jsonStr, ok := extractJSONObject(response)
 	if !ok {
-		return ProductExtract{}
+		return ProductExtract{}, false
 	}
 
 	var raw ProductExtract
 	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
-		return ProductExtract{}
+		return ProductExtract{}, false
 	}
 
 	if !validCategory(raw.Category) {
@@ -327,7 +327,7 @@ func parseProductExtract(response string) ProductExtract {
 		}
 	}
 	raw.Materials = materials
-	return raw
+	return raw, true
 }
 
 func validCategory(category string) bool {

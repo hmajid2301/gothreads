@@ -28,7 +28,7 @@ type searchRow struct {
 }
 
 templ SearchResults(data SearchResultsData) {
-	<div id="search-results" role="listbox" aria-label="Search results">
+	<div id="search-results" data-query={ data.Query } role="listbox" aria-label="Search results">
 		if data.Query == "" {
 			<p class="text-muted px-3 py-6 text-center text-sm">Type to search your wardrobe and outfits</p>
 		} else if len(data.Items) == 0 && len(data.Outfits) == 0 {
@@ -51,6 +51,7 @@ templ searchGroup(label string, rows []searchRow, offset int) {
 			data-search-result
 			data-exact?={ row.exact }
 			href={ templ.SafeURL(row.href) }
+			id={ fmt.Sprintf("search-result-%d", offset+i) }
 			role="option"
 			:aria-selected={ fmt.Sprintf("(active === %d).toString()", offset+i) }
 			:class={ fmt.Sprintf("active === %d && 'bg-surface border-border'", offset+i) }

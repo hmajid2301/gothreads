@@ -136,7 +136,7 @@ func resultHrefs(body string, exactOnly bool) []string {
 		if exactOnly && !strings.Contains(part, "data-exact") {
 			continue
 		}
-		start := strings.Index(part, `href="`) + len(`href="`)
+		start := strings.Index(part, ` href="`) + len(` href="`)
 		hrefs = append(hrefs, part[start:start+strings.Index(part[start:], `"`)])
 	}
 	return hrefs

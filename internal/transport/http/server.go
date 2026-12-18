@@ -174,6 +174,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 		s.handlers.SSEWardrobeAnalysis.StreamEvents(w, r, user.UserID)
 	}))
 
+	authed.HandleFunc("GET /search", s.handlers.Search.Search)
 	registerWishlistRoutes(authed, s.handlers.Wishlist)
 
 	authed.HandleFunc("GET /trips", s.handlers.Trip.List)

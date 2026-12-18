@@ -18,7 +18,6 @@ func TestE2EItem_ArchiveAndUnarchive(t *testing.T) {
 	createItemViaAPI(t, page, name, "Outerwear")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-	openGridView(t, page)
 	card := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", name))
 	href, err := card.First().GetAttribute("href")
 	require.NoError(t, err)
@@ -31,8 +30,8 @@ func TestE2EItem_ArchiveAndUnarchive(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	require.NoError(t, expect.Locator(card).ToHaveCount(0))
-	openGridView(t, page)
-	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Show archived"}).Click())
+	showArchived := page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Show archived"})
+	require.NoError(t, showArchived.Click())
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("%s/wardrobe?archived=1", webappURL)))
 	require.NoError(t, expect.Locator(card).ToHaveCount(1))
 

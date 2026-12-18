@@ -31,12 +31,6 @@ func waitForAlpine(t *testing.T, page playwright.Page) {
 	}
 }
 
-func openGridView(t *testing.T, page playwright.Page) {
-	t.Helper()
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Grid"}).Click())
-	require.NoError(t, expect.Locator(page.Locator("#wardrobe-filters")).ToBeVisible())
-}
-
 func mkdirAll(path string) error {
 	return os.MkdirAll(path, 0o755)
 }

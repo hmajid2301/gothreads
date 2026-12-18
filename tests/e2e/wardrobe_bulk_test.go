@@ -23,7 +23,6 @@ func TestE2EWardrobeBulkEdit(t *testing.T) {
 	toast := page.Locator("#toast-container")
 
 	gotoAndWait(t, page, webappURL+"/wardrobe")
-	require.NoError(t, btn("Grid").Click())
 	require.NoError(t, btn("Select").Click())
 	require.NoError(t, page.GetByLabel("Select Bulk Tee").Check())
 	require.NoError(t, expect.Locator(page.Locator("#bulk-items")).ToContainText("1 selected"))
@@ -57,7 +56,6 @@ func TestE2EWardrobeBulkEdit(t *testing.T) {
 	require.NoError(t, expect.Locator(grid).Not().ToContainText("Bulk"))
 
 	gotoAndWait(t, page, webappURL+"/wardrobe?archived=1")
-	require.NoError(t, btn("Grid").Click())
 	require.NoError(t, btn("Select").Click())
 	require.NoError(t, page.GetByLabel("Select Bulk Jeans").Check())
 	require.NoError(t, btn("Delete").Click())

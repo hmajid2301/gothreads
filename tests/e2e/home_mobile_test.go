@@ -22,7 +22,9 @@ func TestE2EHomeNoHorizontalOverflowOnMobile(t *testing.T) {
 	createItemViaAPI(t, page, neverWornName, "Tops")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-	item := page.Locator("#wardrobe-shelves").GetByRole("link", playwright.LocatorGetByRoleOptions{Name: dueName})
+	item := page.Locator("#wardrobe-grid").GetByRole("link", playwright.LocatorGetByRoleOptions{
+		Name: dueName,
+	})
 	href, err := item.GetAttribute("href")
 	require.NoError(t, err)
 	require.NotEmpty(t, href)

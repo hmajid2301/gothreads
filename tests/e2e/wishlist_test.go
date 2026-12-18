@@ -153,12 +153,10 @@ func TestE2EWishlistNoJavaScript(t *testing.T) {
 	loggedIn := setupTestWithLogin(t, fmt.Sprintf("wishlist-plain-%s@example.com", uuid.Must(uuid.NewV4())))
 	state, err := loggedIn.Context().StorageState()
 	require.NoError(t, err)
-	ctx, err := browser.NewContext(playwright.BrowserNewContextOptions{
-		JavaScriptEnabled: playwright.Bool(false),
-		StorageState:      state.ToOptionalStorageState(),
-	})
+	ctx, err := browser.NewContext(playwright.BrowserNewContextOptions{JavaScriptEnabled: playwright.Bool(false)})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ctx.Close() })
+	require.NoError(t, ctx.AddCookies(state.ToOptionalStorageState().Cookies))
 	page, err := ctx.NewPage()
 	require.NoError(t, err)
 

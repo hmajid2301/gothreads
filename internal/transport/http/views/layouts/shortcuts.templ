@@ -21,7 +21,7 @@ type shortcutGroup struct {
 var shortcutGroups = []shortcutGroup{
 	{title: "Anywhere", shortcuts: []shortcut{
 		{keys: "/", label: "Search items and outfits"},
-		{keys: "Ctrl K", label: "Search items and outfits, even while typing"},
+		{keys: "Ctrl K", label: "Search, even while typing"},
 		{keys: "?", label: "Show shortcuts"},
 		{keys: "Esc", label: "Close search, help or menus"},
 	}},
@@ -42,12 +42,12 @@ var shortcutGroups = []shortcutGroup{
 	{title: "Wardrobe and outfit grids", shortcuts: []shortcut{
 		{keys: "j", label: "Next card"},
 		{keys: "k", label: "Previous card"},
-		{keys: "Enter", label: "Open the highlighted card"},
+		{keys: "Enter", label: "Open the focused card"},
 	}},
 	{title: "In search", shortcuts: []shortcut{
 		{keys: "↓ Ctrl J", label: "Next result"},
 		{keys: "↑ Ctrl K", label: "Previous result"},
-		{keys: "Enter", label: "Open the highlighted result (exact name match first)"},
+		{keys: "Enter", label: "Open the highlighted result"},
 	}},
 }
 
@@ -222,7 +222,7 @@ templ searchButton() {
 		aria-keyshortcuts="Control+K"
 		class="border-border bg-card text-muted hover:bg-surface hover:text-text hidden cursor-pointer items-center gap-2 rounded-full border-2 py-1 pr-1.5 pl-3 text-sm font-semibold transition-colors md:inline-flex"
 	>
-		<span aria-hidden="true">🔍</span>
+		@components.Icon("search", "h-4 w-4")
 		<span>Search</span>
 		<span class="hidden lg:inline-flex" aria-hidden="true">
 			@keys("/")
@@ -235,7 +235,7 @@ templ searchButton() {
 
 templ mobileSearchButton() {
 	<button type="button" @click="openSearch()" aria-label="Search" class="border-border bg-card hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2">
-		<span aria-hidden="true">🔍</span>
+		@components.Icon("search", "h-4 w-4")
 	</button>
 }
 
@@ -250,7 +250,7 @@ templ shortcutsUI() {
 		class="backdrop:bg-ink/50 border-border bg-card text-text shadow-raised rounded-card mx-auto mt-20 w-full max-w-xl border-3 p-0"
 	>
 		<div class="border-border flex items-center gap-2 border-b-3 px-4 py-3">
-			<span aria-hidden="true">🔍</span>
+			@components.Icon("search", "text-muted h-5 w-5")
 			<input
 				type="text"
 				name="q"
@@ -295,13 +295,18 @@ templ shortcutsUI() {
 		aria-labelledby="shortcut-help-title"
 		@close="restoreFocus($el)"
 		@click.self="$refs.help.close()"
-		class="backdrop:bg-ink/50 border-border bg-card text-text shadow-raised rounded-card mx-auto mt-16 w-full max-w-2xl border-3 p-0"
+		class="backdrop:bg-ink/50 border-border bg-card text-text shadow-raised rounded-card mx-auto mt-16 w-full max-w-2xl overflow-y-auto border-3 p-0"
 	>
 		<div class="border-border flex items-center justify-between gap-2 border-b-3 px-5 py-3">
-			<h2 id="shortcut-help-title" class="text-lg font-bold">Keyboard shortcuts</h2>
-			<button type="button" @click="$refs.help.close()" aria-label="Close shortcuts" class="text-muted hover:text-text hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full">✕</button>
+			<h2 id="shortcut-help-title" class="flex items-center gap-2 text-lg font-bold">
+				@components.Icon("keyboard", "h-5 w-5")
+				Keyboard shortcuts
+			</h2>
+			<button type="button" @click="$refs.help.close()" aria-label="Close shortcuts" class="text-muted hover:text-text hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full">
+				@components.Icon("close", "h-5 w-5")
+			</button>
 		</div>
-		<div class="grid max-h-120 gap-5 overflow-y-auto p-5 sm:grid-cols-2">
+		<div class="grid gap-5 p-5 sm:grid-cols-2">
 			for _, group := range shortcutGroups {
 				<section>
 					<p class="text-muted mb-2 text-xs font-semibold">{ group.title }</p>

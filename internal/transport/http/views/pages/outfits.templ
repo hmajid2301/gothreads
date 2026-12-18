@@ -152,7 +152,9 @@ templ outfitCard(outfit service.Outfit, href string, today time.Time) {
 				if outfit.Cover != "" {
 					<img src={ components.Thumb(outfit.Cover) } alt="" class="h-full w-full object-cover object-top dark:brightness-90"/>
 				} else if len(outfit.Items) == 0 {
-					<span class="text-4xl" aria-hidden="true">🧺</span>
+					<span class="text-muted">
+						@components.Icon("basket", "h-10 w-10")
+					</span>
 				} else {
 					@components.ItemTiles(outfit.Items, "grid aspect-square h-full grid-cols-2 gap-2 p-3")
 				}

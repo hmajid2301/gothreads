@@ -52,8 +52,8 @@ templ ItemThumb(item ItemThumbData, index int) {
 					/>
 				} else {
 					<div class="flex h-full w-full flex-col items-center justify-center gap-2">
-						<span class="text-5xl transition-transform duration-300 group-hover:scale-110">
-							{ CategoryEmoji(item.Category) }
+						<span class="text-muted transition-transform duration-300 group-hover:scale-110">
+							@Icon(CategoryIcon(item.Category), "h-12 w-12")
 						</span>
 						<span class="text-muted text-xs">No photo yet</span>
 					</div>

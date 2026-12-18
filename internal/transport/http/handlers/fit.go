@@ -116,8 +116,15 @@ func (h *FitHandler) StartCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	user := auth.MustGetFromContext(r.Context())
 	check, err := h.service.StartCheck(r.Context(), user.UserID, itemID)
-	if err != nil {
+	switch {
+	case errors.Is(err, service.ErrJobDispatchCommitUnknown) && check.ID != uuid.Nil:
+		h.logger.WarnContext(r.Context(), "fit check start commit outcome unknown", slog.Any("error", err))
+	case errors.Is(err, service.ErrItemNotFound), errors.Is(err, service.ErrFitPhotosRequired):
 		h.writeError(w, r, err, "failed to start fit check")
+		return
+	case err != nil:
+		h.logger.ErrorContext(r.Context(), "failed to start fit check", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Couldn't start the fit check. Try again.")
 		return
 	}
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s/fit/checks/%s", itemID, check.ID))
@@ -134,6 +141,11 @@ func (h *FitHandler) ShowCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	check, err := h.service.GetCheck(r.Context(), itemID, checkID)
+	if errors.Is(err, service.ErrFitCheckNotFound) && r.Header.Get("HX-Request") != "true" {
+		w.WriteHeader(http.StatusNotFound)
+		templ.Handler(pages.FitCheckMissing(itemID)).ServeHTTP(w, r)
+		return
+	}
 	if err != nil {
 		h.writeError(w, r, err, "failed to get fit check")
 		return

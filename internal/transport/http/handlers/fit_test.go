@@ -108,6 +108,28 @@ func TestUnitFitHandler(t *testing.T) {
 			wantInBody: []string{"Add at least one fit photo first"},
 		},
 		{
+			name:   "start check with an unknown commit still redirects to the check page",
+			method: http.MethodPost,
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.StartCheck },
+			values: map[string]string{"id": itemID.String()},
+			setup: func(svc *mocks.MockFitService) {
+				svc.EXPECT().StartCheck(mock.Anything, userID, itemID).Return(service.FitCheck{ID: checkID, ItemID: itemID}, service.ErrJobDispatchCommitUnknown)
+			},
+			wantStatus: http.StatusNoContent,
+			wantHeader: map[string]string{"HX-Redirect": fmt.Sprintf("/items/%s/fit/checks/%s", itemID, checkID)},
+		},
+		{
+			name:   "start check rollback asks to try again",
+			method: http.MethodPost,
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.StartCheck },
+			values: map[string]string{"id": itemID.String()},
+			setup: func(svc *mocks.MockFitService) {
+				svc.EXPECT().StartCheck(mock.Anything, userID, itemID).Return(service.FitCheck{}, assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantInBody: []string{"Couldn&#39;t start the fit check. Try again."},
+		},
+		{
 			name:   "show check",
 			method: http.MethodGet,
 			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.ShowCheck },
@@ -128,6 +150,7 @@ func TestUnitFitHandler(t *testing.T) {
 				svc.EXPECT().GetCheck(mock.Anything, itemID, checkID).Return(service.FitCheck{}, service.ErrFitCheckNotFound)
 			},
 			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"Fit check not found", fmt.Sprintf(`href="/items/%s?tab=fit"`, itemID)},
 		},
 		{
 			name:   "save check",

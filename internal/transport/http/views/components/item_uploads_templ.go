@@ -631,7 +631,7 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if upload.Status == service.ItemUploadStatusFailed && upload.ErrorMessage != "" {
+		if showUploadError(upload) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<p class=\"text-error line-clamp-2 text-xs\" title=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -668,9 +668,9 @@ func ItemUploadRow(upload service.ItemUpload) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var32 string
-			templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.JoinStringErrs(uploadDescription(upload))
+			templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.JoinStringErrs(uploadDescription(upload, time.Now()))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 154, Col: 71}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/item_uploads.templ`, Line: 154, Col: 83}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var32))
 			if templ_7745c5c3_Err != nil {
@@ -1014,6 +1014,8 @@ func statusEmoji(status service.ItemUploadStatus) string {
 		return "✅"
 	case service.ItemUploadStatusFailed:
 		return "⚠️"
+	case service.ItemUploadStatusNeedsHelp:
+		return "✋"
 	default:
 		return "📤"
 	}
@@ -1025,7 +1027,9 @@ func statusBadgeClass(status service.ItemUploadStatus) string {
 		return "bg-secondary"
 	case service.ItemUploadStatusFailed:
 		return "bg-accent/20"
-	case service.ItemUploadStatusProcessing:
+	case service.ItemUploadStatusNeedsHelp:
+		return "bg-highlight"
+	case service.ItemUploadStatusProcessing, service.ItemUploadStatusRetrying:
 		return "bg-primary/20"
 	default:
 		return "bg-surface"
@@ -1038,7 +1042,9 @@ func statusPillClass(status service.ItemUploadStatus) string {
 		return "bg-secondary text-ink"
 	case service.ItemUploadStatusFailed:
 		return "bg-accent text-ink"
-	case service.ItemUploadStatusProcessing:
+	case service.ItemUploadStatusNeedsHelp:
+		return "bg-highlight text-ink"
+	case service.ItemUploadStatusProcessing, service.ItemUploadStatusRetrying:
 		return "bg-primary/20 text-primary"
 	default:
 		return "bg-surface text-muted"
@@ -1055,6 +1061,8 @@ func statusDescription(status service.ItemUploadStatus) string {
 		return "Added to wardrobe"
 	case service.ItemUploadStatusFailed:
 		return "Upload failed"
+	case service.ItemUploadStatusNeedsHelp:
+		return "Needs your help"
 	default:
 		return "Uploading…"
 	}

@@ -76,6 +76,9 @@ func recordUploadFailure(ctx context.Context, store uploadOutcomeStore, input re
 }
 
 func (u ItemUpload) Delayed(now time.Time) bool {
+	if u.NeedsOperator && u.Status != ItemUploadStatusCompleted {
+		return true
+	}
 	switch u.Status {
 	case ItemUploadStatusQueued, ItemUploadStatusProcessing:
 		return now.Sub(u.UpdatedAt) > uploadDelayedAfter

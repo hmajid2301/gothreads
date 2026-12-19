@@ -23,14 +23,15 @@ var (
 )
 
 type CreateJobInput struct {
-	UserID       uuid.UUID
-	Kind         string
-	Label        string
-	Status       string
-	Payload      []byte
-	ErrorMessage string
-	ResourceType string
-	ResourceID   uuid.UUID
+	UserID           uuid.UUID
+	Kind             string
+	Label            string
+	Status           string
+	Payload          []byte
+	ErrorMessage     string
+	ResourceType     string
+	FailureConfirmed bool
+	ResourceID       uuid.UUID
 }
 
 type MarkJobCompletedInput struct {
@@ -41,25 +42,26 @@ type MarkJobCompletedInput struct {
 }
 
 type JobSnapshot struct {
-	ID           uuid.UUID
-	UserID       uuid.UUID
-	Kind         string
-	Label        string
-	Status       string
-	RiverJobID   int64
-	HasRiverJob  bool
-	Payload      []byte
-	Result       []byte
-	ErrorMessage string
-	ResourceType string
-	ResourceID   uuid.UUID
-	HasResource  bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	ItemName     string
-	ItemCategory string
-	ItemBrand    string
-	ItemImageURL string
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	Kind          string
+	Label         string
+	Status        string
+	RiverJobID    int64
+	HasRiverJob   bool
+	Payload       []byte
+	Result        []byte
+	ErrorMessage  string
+	ResourceType  string
+	ResourceID    uuid.UUID
+	HasResource   bool
+	NeedsOperator bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	ItemName      string
+	ItemCategory  string
+	ItemBrand     string
+	ItemImageURL  string
 }
 
 type jobLifecycleStore interface {
@@ -82,6 +84,7 @@ func failedUpload(ctx context.Context, jobs jobLifecycleStore, input failedUploa
 	job := input.job
 	job.Status = JobStatusFailed
 	job.ErrorMessage = input.message
+	job.FailureConfirmed = true
 	row, err := jobs.CreateJob(ctx, job)
 	if err != nil {
 		return ItemUpload{}, fmt.Errorf("failed to record failed upload: %w", err)

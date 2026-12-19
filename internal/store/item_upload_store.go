@@ -23,14 +23,15 @@ func NewItemUploadStore(queries *db.Queries) *ItemUploadStore {
 
 func (s *ItemUploadStore) CreateJob(ctx context.Context, input service.CreateJobInput) (service.JobSnapshot, error) {
 	job, err := s.queries.CreateJob(ctx, db.CreateJobParams{
-		UserID:       input.UserID,
-		Kind:         input.Kind,
-		Label:        input.Label,
-		Status:       db.JobStatus(input.Status),
-		Payload:      input.Payload,
-		ErrorMessage: firstNonEmptyPtr(input.ErrorMessage),
-		ResourceType: firstNonEmptyPtr(input.ResourceType),
-		ResourceID:   uuid.NullUUID{UUID: input.ResourceID, Valid: input.ResourceID != uuid.Nil},
+		UserID:           input.UserID,
+		Kind:             input.Kind,
+		Label:            input.Label,
+		Status:           db.JobStatus(input.Status),
+		Payload:          input.Payload,
+		ErrorMessage:     firstNonEmptyPtr(input.ErrorMessage),
+		ResourceType:     firstNonEmptyPtr(input.ResourceType),
+		ResourceID:       uuid.NullUUID{UUID: input.ResourceID, Valid: input.ResourceID != uuid.Nil},
+		FailureConfirmed: input.FailureConfirmed,
 	})
 	if err != nil {
 		return service.JobSnapshot{}, err

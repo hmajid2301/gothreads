@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
-	"gothreads/internal/service/ai"
 )
 
 func TestDiffEvents(t *testing.T) {
@@ -49,7 +48,7 @@ func TestOutfitHandler_RenderOutfitAIEvent(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	itemID := uuid.Must(uuid.NewV7())
 	item := service.Item{ID: itemID, Name: "Oxford Shirt"}
-	ratingValue := ai.OutfitRating{
+	ratingValue := service.OutfitRatingResult{
 		Score:        8,
 		Feedback:     "Balanced outfit",
 		Strengths:    []string{"Strong color harmony"},

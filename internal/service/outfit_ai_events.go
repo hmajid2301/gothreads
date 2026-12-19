@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -13,6 +14,8 @@ import (
 )
 
 type OutfitAIEventType string
+
+const outfitRatingUnavailableMessage = "AI rating unavailable. Please try again."
 
 const (
 	OutfitAIEventSuggestApplied OutfitAIEventType = "suggest.applied"
@@ -37,7 +40,7 @@ type OutfitAIEvent struct {
 	Type       OutfitAIEventType
 	Message    string
 	Suggestion *OutfitAISuggestionView
-	Rating     *ai.OutfitRating
+	Rating     *OutfitRatingResult
 	UpdatedAt  time.Time
 }
 
@@ -78,7 +81,7 @@ func (s *OutfitService) ListRecentOutfitAIEvents(ctx context.Context, userID uui
 	for _, row := range rateRows {
 		event, ok, err := outfitRateEventFromSnapshot(row)
 		if err != nil {
-			return nil, err
+			s.logger.WarnContext(ctx, "stored outfit rating is unreadable", slog.String("job_id", row.ID.String()), slog.Any("error", err))
 		}
 		if ok {
 			events = append(events, event)
@@ -137,13 +140,18 @@ func outfitRateEventFromSnapshot(row JobSnapshot) (OutfitAIEvent, bool, error) {
 		return OutfitAIEvent{
 			ID:        row.ID,
 			Type:      OutfitAIEventRateFailed,
-			Message:   firstNonEmpty(row.ErrorMessage, "AI rating unavailable. Please try again."),
+			Message:   firstNonEmpty(row.ErrorMessage, outfitRatingUnavailableMessage),
 			UpdatedAt: row.UpdatedAt,
 		}, true, nil
 	case JobStatusCompleted:
-		var rating ai.OutfitRating
-		if err := json.Unmarshal(row.Result, &rating); err != nil {
-			return OutfitAIEvent{}, false, fmt.Errorf("failed to decode rate result: %w", err)
+		rating, err := decodeOutfitRatingResult(row.Result)
+		if err != nil {
+			return OutfitAIEvent{
+				ID:        row.ID,
+				Type:      OutfitAIEventRateFailed,
+				Message:   outfitRatingUnavailableMessage,
+				UpdatedAt: row.UpdatedAt,
+			}, true, err
 		}
 		return OutfitAIEvent{
 			ID:        row.ID,

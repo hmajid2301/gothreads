@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -21,6 +20,7 @@ var (
 	ErrFitSaveCommitUnknown = errors.New("fit check save commit outcome is unknown")
 	ErrFitCheckNotFound     = errors.New("fit check not found")
 	ErrFitGuideNotFound     = errors.New("fit guide not found")
+	ErrFitRuleNotFound      = errors.New("fit rule not found")
 	ErrInvalidFitLevel      = errors.New("invalid fit level")
 	ErrInvalidFitRules      = errors.New("invalid fit rules")
 	ErrFitGuideUnreadable   = errors.New("fit guide page could not be read")
@@ -139,7 +139,10 @@ type FitStore interface {
 	DeleteFitPhoto(ctx context.Context, itemID uuid.UUID, pose FitPose) (string, error)
 	ListFitPhotos(ctx context.Context, itemID uuid.UUID) ([]FitPhoto, error)
 	ListFitRules(ctx context.Context, category string) ([]FitRule, error)
-	ReplaceFitRules(ctx context.Context, category string, rules []FitRule) ([]FitRule, error)
+	AddFitRule(ctx context.Context, in FitRuleMutation, rule FitRule) error
+	UpdateFitRule(ctx context.Context, in FitRuleMutation, rule FitRule) error
+	DeleteFitRule(ctx context.Context, in FitRuleMutation) error
+	MoveFitRule(ctx context.Context, in FitRuleMutation, delta int) error
 	CreateFitGuide(ctx context.Context, g FitGuide) (FitGuide, error)
 	ListFitGuides(ctx context.Context, category string, itemID uuid.UUID) ([]FitGuide, error)
 	GetFitGuide(ctx context.Context, id uuid.UUID) (FitGuide, error)
@@ -309,38 +312,38 @@ func (s *FitService) ListRules(ctx context.Context, category string) ([]FitRule,
 	return rules, nil
 }
 
-func (s *FitService) SaveRules(ctx context.Context, category string, rules []FitRule) ([]FitRule, error) {
-	if len(rules) == 0 || len(rules) > maxFitRules {
-		return nil, ErrInvalidFitRules
+type FitRuleMutation struct {
+	Category string
+	ID       uuid.UUID
+	Defaults []FitRule
+	Max      int
+}
+
+func (s *FitService) ruleMutation(category string, id uuid.UUID) FitRuleMutation {
+	return FitRuleMutation{Category: category, ID: id, Defaults: defaultFitRules(category), Max: maxFitRules}
+}
+
+func cleanFitRule(r FitRule) (FitRule, error) {
+	r.Name = strings.TrimSpace(r.Name)
+	r.Rule = strings.TrimSpace(r.Rule)
+	if n := utf8.RuneCountInString(r.Name); n == 0 || n > maxFitRuleName {
+		return FitRule{}, ErrInvalidFitRules
 	}
-	clean := make([]FitRule, len(rules))
-	for i, r := range rules {
-		r.Name = strings.TrimSpace(r.Name)
-		r.Rule = strings.TrimSpace(r.Rule)
-		if n := utf8.RuneCountInString(r.Name); n == 0 || n > maxFitRuleName {
-			return nil, ErrInvalidFitRules
-		}
-		if n := utf8.RuneCountInString(r.Rule); n == 0 || n > maxFitRuleText {
-			return nil, ErrInvalidFitRules
-		}
-		r.Category = category
-		r.Position = i
-		r.BuiltIn = false
-		clean[i] = r
+	if n := utf8.RuneCountInString(r.Rule); n == 0 || n > maxFitRuleText {
+		return FitRule{}, ErrInvalidFitRules
 	}
-	saved, err := s.store.ReplaceFitRules(ctx, category, clean)
-	if err != nil {
-		return nil, fmt.Errorf("failed to save fit rules: %w", err)
-	}
-	return saved, nil
+	return r, nil
 }
 
 func (s *FitService) AddRule(ctx context.Context, category string, r FitRule) ([]FitRule, error) {
-	rules, err := s.ListRules(ctx, category)
+	rule, err := cleanFitRule(r)
 	if err != nil {
 		return nil, err
 	}
-	return s.SaveRules(ctx, category, append(slices.Clone(rules), r))
+	if err := s.store.AddFitRule(ctx, s.ruleMutation(category, uuid.Nil), rule); err != nil {
+		return nil, fmt.Errorf("failed to add fit rule: %w", err)
+	}
+	return s.ListRules(ctx, category)
 }
 
 type UpdateRuleInput struct {
@@ -351,21 +354,21 @@ type UpdateRuleInput struct {
 }
 
 func (s *FitService) UpdateRule(ctx context.Context, in UpdateRuleInput) ([]FitRule, error) {
-	rules, i, err := s.findRule(ctx, in.Category, in.ID)
+	rule, err := cleanFitRule(FitRule{Name: in.Name, Rule: in.Rule})
 	if err != nil {
 		return nil, err
 	}
-	rules[i].Name = in.Name
-	rules[i].Rule = in.Rule
-	return s.SaveRules(ctx, in.Category, rules)
+	if err := s.store.UpdateFitRule(ctx, s.ruleMutation(in.Category, in.ID), rule); err != nil {
+		return nil, fmt.Errorf("failed to update fit rule: %w", err)
+	}
+	return s.ListRules(ctx, in.Category)
 }
 
 func (s *FitService) DeleteRule(ctx context.Context, category string, id uuid.UUID) ([]FitRule, error) {
-	rules, i, err := s.findRule(ctx, category, id)
-	if err != nil {
-		return nil, err
+	if err := s.store.DeleteFitRule(ctx, s.ruleMutation(category, id)); err != nil {
+		return nil, fmt.Errorf("failed to delete fit rule: %w", err)
 	}
-	return s.SaveRules(ctx, category, slices.Delete(rules, i, i+1))
+	return s.ListRules(ctx, category)
 }
 
 type MoveRuleInput struct {
@@ -375,28 +378,10 @@ type MoveRuleInput struct {
 }
 
 func (s *FitService) MoveRule(ctx context.Context, in MoveRuleInput) ([]FitRule, error) {
-	rules, i, err := s.findRule(ctx, in.Category, in.ID)
-	if err != nil {
-		return nil, err
+	if err := s.store.MoveFitRule(ctx, s.ruleMutation(in.Category, in.ID), in.Delta); err != nil {
+		return nil, fmt.Errorf("failed to move fit rule: %w", err)
 	}
-	j := i + in.Delta
-	if j >= 0 && j < len(rules) {
-		rules[i], rules[j] = rules[j], rules[i]
-	}
-	return s.SaveRules(ctx, in.Category, rules)
-}
-
-func (s *FitService) findRule(ctx context.Context, category string, id uuid.UUID) ([]FitRule, int, error) {
-	rules, err := s.ListRules(ctx, category)
-	if err != nil {
-		return nil, 0, err
-	}
-	rules = slices.Clone(rules)
-	i := slices.IndexFunc(rules, func(r FitRule) bool { return r.ID == id })
-	if i < 0 {
-		return nil, 0, ErrNotFound
-	}
-	return rules, i, nil
+	return s.ListRules(ctx, in.Category)
 }
 
 type AddLinkGuideInput struct {

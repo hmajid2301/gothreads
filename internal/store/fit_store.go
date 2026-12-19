@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
@@ -156,32 +157,127 @@ func (s *FitStore) ListFitRules(ctx context.Context, category string) ([]service
 	return out, nil
 }
 
-func (s *FitStore) ReplaceFitRules(ctx context.Context, category string, rules []service.FitRule) ([]service.FitRule, error) {
-	out := make([]service.FitRule, 0, len(rules))
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+type fitRuleTx struct {
+	q      *db.Queries
+	seeded []uuid.UUID
+}
+
+func (t fitRuleTx) ruleID(in service.FitRuleMutation) uuid.UUID {
+	if i := slices.IndexFunc(in.Defaults, func(r service.FitRule) bool { return r.ID == in.ID }); i >= 0 && i < len(t.seeded) {
+		return t.seeded[i]
+	}
+	return in.ID
+}
+
+func (s *FitStore) mutateFitRules(ctx context.Context, in service.FitRuleMutation, apply func(t fitRuleTx) error) error {
+	return pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		if err := q.DeleteFitRules(ctx, category); err != nil {
+		if err := q.LockFitRules(ctx, in.Category); err != nil {
+			return fmt.Errorf("failed to lock fit rules: %w", err)
+		}
+		seeded, err := seedFitRules(ctx, q, in.Category, in.Defaults)
+		if err != nil {
 			return err
 		}
-		for i, r := range rules {
-			row, err := q.InsertFitRule(ctx, db.InsertFitRuleParams{
-				Category: category,
-				Position: int32(i), //nolint:gosec // bounded by service rule limit
-				Name:     r.Name,
-				Rule:     r.Rule,
-				GuideID:  fitNullUUID(r.GuideID),
-			})
-			if err != nil {
-				return err
-			}
-			out = append(out, service.FitRule{ID: row.ID, Category: row.Category, Position: int(row.Position), Name: row.Name, Rule: row.Rule, GuideID: row.GuideID.UUID})
+		return apply(fitRuleTx{q: q, seeded: seeded})
+	})
+}
+
+func seedFitRules(ctx context.Context, q *db.Queries, category string, defaults []service.FitRule) ([]uuid.UUID, error) {
+	stats, err := q.FitRuleStats(ctx, category)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count fit rules: %w", err)
+	}
+	if stats.N > 0 {
+		return nil, nil
+	}
+	ids := make([]uuid.UUID, len(defaults))
+	for i, r := range defaults {
+		row, err := q.InsertFitRule(ctx, db.InsertFitRuleParams{
+			Category: category, Position: int32(i), Name: r.Name, Rule: r.Rule, //nolint:gosec // defaults are a handful of rules
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to seed fit rules: %w", err)
+		}
+		ids[i] = row.ID
+	}
+	return ids, nil
+}
+
+func (s *FitStore) AddFitRule(ctx context.Context, in service.FitRuleMutation, rule service.FitRule) error {
+	return s.mutateFitRules(ctx, in, func(t fitRuleTx) error {
+		q := t.q
+		stats, err := q.FitRuleStats(ctx, in.Category)
+		if err != nil {
+			return fmt.Errorf("failed to count fit rules: %w", err)
+		}
+		if int(stats.N) >= in.Max {
+			return service.ErrInvalidFitRules
+		}
+		if _, err := q.InsertFitRule(ctx, db.InsertFitRuleParams{
+			Category: in.Category, Position: stats.NextPosition, Name: rule.Name, Rule: rule.Rule, GuideID: fitNullUUID(rule.GuideID),
+		}); err != nil {
+			return fmt.Errorf("failed to add fit rule: %w", err)
 		}
 		return nil
 	})
-	if err != nil {
-		return nil, fmt.Errorf("failed to replace fit rules: %w", err)
-	}
-	return out, nil
+}
+
+func (s *FitStore) UpdateFitRule(ctx context.Context, in service.FitRuleMutation, rule service.FitRule) error {
+	return s.mutateFitRules(ctx, in, func(t fitRuleTx) error {
+		q, id := t.q, t.ruleID(in)
+		n, err := q.UpdateFitRule(ctx, db.UpdateFitRuleParams{ID: id, Category: in.Category, Name: rule.Name, Rule: rule.Rule})
+		if err != nil {
+			return fmt.Errorf("failed to update fit rule: %w", err)
+		}
+		if n == 0 {
+			return service.ErrFitRuleNotFound
+		}
+		return nil
+	})
+}
+
+func (s *FitStore) DeleteFitRule(ctx context.Context, in service.FitRuleMutation) error {
+	return s.mutateFitRules(ctx, in, func(t fitRuleTx) error {
+		q, id := t.q, t.ruleID(in)
+		stats, err := q.FitRuleStats(ctx, in.Category)
+		if err != nil {
+			return fmt.Errorf("failed to count fit rules: %w", err)
+		}
+		position, err := q.DeleteFitRule(ctx, db.DeleteFitRuleParams{ID: id, Category: in.Category})
+		if err != nil {
+			return fitNotFound(err, service.ErrFitRuleNotFound, "failed to delete fit rule")
+		}
+		if stats.N <= 1 {
+			return service.ErrInvalidFitRules
+		}
+		if err := q.CloseFitRuleGap(ctx, db.CloseFitRuleGapParams{Category: in.Category, Position: position}); err != nil {
+			return fmt.Errorf("failed to close fit rule gap: %w", err)
+		}
+		return nil
+	})
+}
+
+func (s *FitStore) MoveFitRule(ctx context.Context, in service.FitRuleMutation, delta int) error {
+	return s.mutateFitRules(ctx, in, func(t fitRuleTx) error {
+		q, id := t.q, t.ruleID(in)
+		position, err := q.GetFitRulePosition(ctx, db.GetFitRulePositionParams{ID: id, Category: in.Category})
+		if err != nil {
+			return fitNotFound(err, service.ErrFitRuleNotFound, "failed to get fit rule")
+		}
+		stats, err := q.FitRuleStats(ctx, in.Category)
+		if err != nil {
+			return fmt.Errorf("failed to count fit rules: %w", err)
+		}
+		target := position + int32(delta) //nolint:gosec // delta is ±1
+		if target < 0 || target >= stats.N {
+			return nil
+		}
+		if err := q.SwapFitRulePositions(ctx, db.SwapFitRulePositionsParams{Category: in.Category, A: position, B: target}); err != nil {
+			return fmt.Errorf("failed to move fit rule: %w", err)
+		}
+		return nil
+	})
 }
 
 func (s *FitStore) CreateFitGuide(ctx context.Context, g service.FitGuide) (service.FitGuide, error) {

@@ -40,8 +40,31 @@ SELECT id, category, position, name, rule, guide_id FROM fit_rules
 WHERE category = sqlc.arg(category)::text
 ORDER BY position, created_at;
 
--- name: DeleteFitRules :exec
-DELETE FROM fit_rules WHERE category = sqlc.arg(category)::text;
+-- name: LockFitRules :exec
+SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':fit_rules:' || sqlc.arg(category)::text, 0));
+
+-- name: FitRuleStats :one
+SELECT count(*)::int AS n, COALESCE(max(position) + 1, 0)::int AS next_position
+FROM fit_rules WHERE category = sqlc.arg(category)::text;
+
+-- name: UpdateFitRule :execrows
+UPDATE fit_rules SET name = sqlc.arg(name)::text, rule = sqlc.arg(rule)::text
+WHERE id = sqlc.arg(id)::uuid AND category = sqlc.arg(category)::text;
+
+-- name: DeleteFitRule :one
+DELETE FROM fit_rules WHERE id = sqlc.arg(id)::uuid AND category = sqlc.arg(category)::text
+RETURNING position;
+
+-- name: CloseFitRuleGap :exec
+UPDATE fit_rules SET position = position - 1
+WHERE category = sqlc.arg(category)::text AND position > sqlc.arg(position)::int;
+
+-- name: GetFitRulePosition :one
+SELECT position FROM fit_rules WHERE id = sqlc.arg(id)::uuid AND category = sqlc.arg(category)::text;
+
+-- name: SwapFitRulePositions :exec
+UPDATE fit_rules SET position = CASE WHEN position = sqlc.arg(a)::int THEN sqlc.arg(b)::int ELSE sqlc.arg(a)::int END
+WHERE category = sqlc.arg(category)::text AND position IN (sqlc.arg(a)::int, sqlc.arg(b)::int);
 
 -- name: InsertFitRule :one
 INSERT INTO fit_rules (user_id, category, position, name, rule, guide_id)

@@ -170,12 +170,13 @@ func TestIntegrationMigration_ShareShowSizes(t *testing.T) {
 	ownerID := createUser(t, pool)
 	outfit := createOutfitWith(t, authContext(t.Context(), ownerID), db.New(pool), ownerID, "Weekend")
 
+	owner := gothreadstest.OwnerPool(t, pool)
 	gothreadstest.MigrateDownTo(t, pool, 20261216000004)
-	_, err := pool.Exec(t.Context(), `INSERT INTO share_links (user_id, token_hash, outfit_id) VALUES ($1, $2, $3)`, ownerID, service.HashShareToken("old"), outfit.ID)
+	_, err := owner.Exec(t.Context(), `INSERT INTO share_links (user_id, token_hash, outfit_id) VALUES ($1, $2, $3)`, ownerID, service.HashShareToken("old"), outfit.ID)
 	require.NoError(t, err)
 
 	gothreadstest.MigrateUpTo(t, pool, 20261216000005)
 	var showSizes bool
-	require.NoError(t, pool.QueryRow(t.Context(), `SELECT show_sizes FROM share_links WHERE user_id = $1`, ownerID).Scan(&showSizes))
+	require.NoError(t, owner.QueryRow(t.Context(), `SELECT show_sizes FROM share_links WHERE user_id = $1`, ownerID).Scan(&showSizes))
 	assert.False(t, showSizes)
 }

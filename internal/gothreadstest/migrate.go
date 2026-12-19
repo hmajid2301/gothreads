@@ -29,7 +29,7 @@ func migrationProvider(t *testing.T, pool *pgxpool.Pool) *goose.Provider {
 
 	root := findProjectRoot(t)
 	fsys := os.DirFS(filepath.Join(root, "internal/store/db/sqlc/migrations"))
-	sqlDB := stdlib.OpenDBFromPool(pool)
+	sqlDB := stdlib.OpenDBFromPool(OwnerPool(t, pool))
 	t.Cleanup(func() { _ = sqlDB.Close() })
 	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, fsys)
 	if err != nil {

@@ -148,7 +148,7 @@ func TestIntegrationFitCheckSaveIsAtomic(t *testing.T) {
 
 	env := newFitJobEnv(t)
 	item, check := doneFitCheck(t, env)
-	_, err := env.pool.Exec(t.Context(), `
+	_, err := gothreadstest.OwnerPool(t, env.pool).Exec(t.Context(), `
 		CREATE FUNCTION fail_fit_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$;
 		CREATE TRIGGER fail_fit_event BEFORE INSERT ON item_fit_events FOR EACH ROW EXECUTE FUNCTION fail_fit_event();`)
 	require.NoError(t, err)

@@ -197,7 +197,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			}
 
 			if tt.failCommit {
-				_, err := pool.Exec(t.Context(), `
+				_, err := gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `
 					CREATE FUNCTION reject_completion() RETURNS trigger LANGUAGE plpgsql AS $$
 					BEGIN
 						RAISE check_violation USING MESSAGE = 'rejected completion';
@@ -210,7 +210,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			}
 			args := mustJSON(t, jobpayloads.ImportLinkJob{JobID: jobID, SourceURL: sourceURL, OutfitID: outfitID})
 			if tt.failStatusWrite {
-				_, err := pool.Exec(t.Context(), `ALTER TABLE jobs ADD CONSTRAINT reject_failure CHECK (status <> 'failed')`)
+				_, err := gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE jobs ADD CONSTRAINT reject_failure CHECK (status <> 'failed')`)
 				require.NoError(t, err)
 
 				err = processor.Process(ctx, args)
@@ -222,7 +222,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 				require.ErrorIs(t, err, tt.pageErr)
 				require.Equal(t, string(db.JobStatusProcessing), fetchProcessorJob(t, ctx, pool, jobID).Status)
 
-				_, err = pool.Exec(t.Context(), `ALTER TABLE jobs DROP CONSTRAINT reject_failure`)
+				_, err = gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE jobs DROP CONSTRAINT reject_failure`)
 				require.NoError(t, err)
 			}
 			err = processor.Process(ctx, args)
@@ -308,7 +308,7 @@ func TestIntegrationImportDispatchRetryAtomic(t *testing.T) {
 	})
 
 	const source = "https://shop.example/rejected"
-	_, err = pool.Exec(t.Context(), `ALTER TABLE river_job ADD CONSTRAINT reject_import CHECK (args->'payload'->>'source_url' <> 'https://shop.example/rejected')`)
+	_, err = gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE river_job ADD CONSTRAINT reject_import CHECK (args->'payload'->>'source_url' <> 'https://shop.example/rejected')`)
 	require.NoError(t, err)
 	batch, err := svc.QueueImports(ctx, input.UserID, service.QueueImportsInput{Links: []string{
 		"https://shop.example/first", source, "https://shop.example/last",
@@ -327,7 +327,7 @@ func TestIntegrationImportDispatchRetryAtomic(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, string(before.Payload), string(unchanged.Payload))
 
-	_, err = pool.Exec(t.Context(), `ALTER TABLE river_job DROP CONSTRAINT reject_import`)
+	_, err = gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE river_job DROP CONSTRAINT reject_import`)
 	require.NoError(t, err)
 	type retryResult struct {
 		upload service.ItemUpload

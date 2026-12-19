@@ -276,9 +276,9 @@ func checkCalendarItemLockOrder(t *testing.T, name string) {
 	require.NoError(t, err)
 
 	// Make the unordered UPDATE's heap scan visit the higher UUID first.
-	_, err = env.pool.Exec(t.Context(), `CREATE INDEX items_reverse_id ON items (id DESC)`)
+	_, err = env.owner.Exec(t.Context(), `CREATE INDEX items_reverse_id ON items (id DESC)`)
 	require.NoError(t, err)
-	_, err = env.pool.Exec(t.Context(), `CLUSTER items USING items_reverse_id`)
+	_, err = env.owner.Exec(t.Context(), `CLUSTER items USING items_reverse_id`)
 	require.NoError(t, err)
 
 	raceCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -471,7 +471,7 @@ func TestIntegrationWearStore_SwapLifecycle(t *testing.T) {
 	require.NoError(t, err)
 	_, err = env.wear.SetOutfitDayItems(ctx, day, swap)
 	require.NoError(t, err)
-	_, err = env.pool.Exec(t.Context(), "DELETE FROM items WHERE id = ANY($1)", []uuid.UUID{items["chinos"].ID, items["tee"].ID})
+	_, err = env.owner.Exec(t.Context(), "DELETE FROM items WHERE id = ANY($1)", []uuid.UUID{items["chinos"].ID, items["tee"].ID})
 	require.NoError(t, err)
 	days, err := env.wear.ListOutfitDays(ctx, day, day)
 	require.NoError(t, err)
@@ -544,7 +544,7 @@ func countCalendarWears(t *testing.T, env wearStoreEnv, userID uuid.UUID) int {
 	t.Helper()
 
 	var n int
-	require.NoError(t, env.pool.QueryRow(t.Context(), `SELECT count(*) FROM wear_history WHERE user_id = $1 AND source = 'calendar'`, userID).Scan(&n))
+	require.NoError(t, env.owner.QueryRow(t.Context(), `SELECT count(*) FROM wear_history WHERE user_id = $1 AND source = 'calendar'`, userID).Scan(&n))
 	return n
 }
 
@@ -587,6 +587,6 @@ func countDayItemRows(t *testing.T, env wearStoreEnv, userID uuid.UUID) int {
 	t.Helper()
 
 	var n int
-	require.NoError(t, env.pool.QueryRow(t.Context(), `SELECT count(*) FROM outfit_day_items WHERE user_id = $1`, userID).Scan(&n))
+	require.NoError(t, env.owner.QueryRow(t.Context(), `SELECT count(*) FROM outfit_day_items WHERE user_id = $1`, userID).Scan(&n))
 	return n
 }

@@ -89,13 +89,13 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 		SourceImageKey:    sourceImageKey,
 		SourceContentType: "image/png",
 	})
-	_, err := pool.Exec(t.Context(), `ALTER TABLE jobs ADD CONSTRAINT reject_completion CHECK (status <> 'completed')`)
+	_, err := gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE jobs ADD CONSTRAINT reject_completion CHECK (status <> 'completed')`)
 	require.NoError(t, err)
 	require.Error(t, processor.Process(ctx, args))
 	leaked, err := itemService.ListItems(ctx)
 	require.NoError(t, err)
 	require.Empty(t, leaked)
-	_, err = pool.Exec(t.Context(), `ALTER TABLE jobs DROP CONSTRAINT reject_completion`)
+	_, err = gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE jobs DROP CONSTRAINT reject_completion`)
 	require.NoError(t, err)
 	require.NoError(t, processor.Process(ctx, args))
 	require.NoError(t, processor.Process(ctx, args))

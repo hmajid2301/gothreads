@@ -19,6 +19,7 @@ WHERE id = $2::uuid
   AND user_id = $3::uuid
   AND kind = 'item.import_link'
   AND status IN ('failed', 'needs_help')
+  AND needs_operator_at IS NULL
   AND coalesce(payload->>'retried_as', '') = ''
 `
 
@@ -38,22 +39,23 @@ func (q *Queries) ClaimImportRetry(ctx context.Context, arg ClaimImportRetryPara
 
 const createJob = `-- name: CreateJob :one
 INSERT INTO jobs (
-    user_id, kind, label, status, payload, error_message, resource_type, resource_id
+    user_id, kind, label, status, payload, error_message, resource_type, resource_id, failure_confirmed
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8
+    $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
-RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed
 `
 
 type CreateJobParams struct {
-	UserID       uuid.UUID     `json:"user_id"`
-	Kind         string        `json:"kind"`
-	Label        string        `json:"label"`
-	Status       JobStatus     `json:"status"`
-	Payload      []byte        `json:"payload"`
-	ErrorMessage *string       `json:"error_message"`
-	ResourceType *string       `json:"resource_type"`
-	ResourceID   uuid.NullUUID `json:"resource_id"`
+	UserID           uuid.UUID     `json:"user_id"`
+	Kind             string        `json:"kind"`
+	Label            string        `json:"label"`
+	Status           JobStatus     `json:"status"`
+	Payload          []byte        `json:"payload"`
+	ErrorMessage     *string       `json:"error_message"`
+	ResourceType     *string       `json:"resource_type"`
+	ResourceID       uuid.NullUUID `json:"resource_id"`
+	FailureConfirmed bool          `json:"failure_confirmed"`
 }
 
 func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, error) {
@@ -66,6 +68,7 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, erro
 		arg.ErrorMessage,
 		arg.ResourceType,
 		arg.ResourceID,
+		arg.FailureConfirmed,
 	)
 	var i Job
 	err := row.Scan(
@@ -82,6 +85,9 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, erro
 		&i.ResourceID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NeedsOperatorAt,
+		&i.OperatorReason,
+		&i.FailureConfirmed,
 	)
 	return i, err
 }
@@ -96,7 +102,7 @@ func (q *Queries) DeleteJob(ctx context.Context, id uuid.UUID) error {
 }
 
 const getCurrentOutfitRatingAttempt = `-- name: GetCurrentOutfitRatingAttempt :one
-SELECT j.id, j.user_id, j.kind, j.label, j.status, j.river_job_id, j.payload, j.result, j.error_message, j.resource_type, j.resource_id, j.created_at, j.updated_at,
+SELECT j.id, j.user_id, j.kind, j.label, j.status, j.river_job_id, j.payload, j.result, j.error_message, j.resource_type, j.resource_id, j.created_at, j.updated_at, j.needs_operator_at, j.operator_reason, j.failure_confirmed,
     (j.status IN ('pending', 'queued', 'processing') AND (r.id IS NULL OR r.finalized_at IS NOT NULL))::boolean AS interrupted
 FROM jobs j
 LEFT JOIN river_job r ON r.id = j.river_job_id
@@ -134,6 +140,9 @@ func (q *Queries) GetCurrentOutfitRatingAttempt(ctx context.Context, arg GetCurr
 		&i.Job.ResourceID,
 		&i.Job.CreatedAt,
 		&i.Job.UpdatedAt,
+		&i.Job.NeedsOperatorAt,
+		&i.Job.OperatorReason,
+		&i.Job.FailureConfirmed,
 		&i.Interrupted,
 	)
 	return i, err
@@ -154,6 +163,7 @@ SELECT
     j.resource_id,
     j.created_at,
     j.updated_at,
+    j.needs_operator_at,
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
@@ -169,23 +179,24 @@ type GetItemJobParams struct {
 }
 
 type GetItemJobRow struct {
-	ID           uuid.UUID          `json:"id"`
-	UserID       uuid.UUID          `json:"user_id"`
-	Kind         string             `json:"kind"`
-	Label        string             `json:"label"`
-	Status       JobStatus          `json:"status"`
-	RiverJobID   *int64             `json:"river_job_id"`
-	Payload      []byte             `json:"payload"`
-	Result       []byte             `json:"result"`
-	ErrorMessage *string            `json:"error_message"`
-	ResourceType *string            `json:"resource_type"`
-	ResourceID   uuid.NullUUID      `json:"resource_id"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
-	ItemName     *string            `json:"item_name"`
-	ItemCategory *string            `json:"item_category"`
-	ItemBrand    *string            `json:"item_brand"`
-	ItemImageUrl *string            `json:"item_image_url"`
+	ID              uuid.UUID          `json:"id"`
+	UserID          uuid.UUID          `json:"user_id"`
+	Kind            string             `json:"kind"`
+	Label           string             `json:"label"`
+	Status          JobStatus          `json:"status"`
+	RiverJobID      *int64             `json:"river_job_id"`
+	Payload         []byte             `json:"payload"`
+	Result          []byte             `json:"result"`
+	ErrorMessage    *string            `json:"error_message"`
+	ResourceType    *string            `json:"resource_type"`
+	ResourceID      uuid.NullUUID      `json:"resource_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	NeedsOperatorAt pgtype.Timestamptz `json:"needs_operator_at"`
+	ItemName        *string            `json:"item_name"`
+	ItemCategory    *string            `json:"item_category"`
+	ItemBrand       *string            `json:"item_brand"`
+	ItemImageUrl    *string            `json:"item_image_url"`
 }
 
 func (q *Queries) GetItemJob(ctx context.Context, arg GetItemJobParams) (GetItemJobRow, error) {
@@ -205,6 +216,7 @@ func (q *Queries) GetItemJob(ctx context.Context, arg GetItemJobParams) (GetItem
 		&i.ResourceID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NeedsOperatorAt,
 		&i.ItemName,
 		&i.ItemCategory,
 		&i.ItemBrand,
@@ -214,7 +226,7 @@ func (q *Queries) GetItemJob(ctx context.Context, arg GetItemJobParams) (GetItem
 }
 
 const getJob = `-- name: GetJob :one
-SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at FROM jobs WHERE id = $1 AND user_id = $2
+SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed FROM jobs WHERE id = $1 AND user_id = $2
 `
 
 type GetJobParams struct {
@@ -239,12 +251,15 @@ func (q *Queries) GetJob(ctx context.Context, arg GetJobParams) (Job, error) {
 		&i.ResourceID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NeedsOperatorAt,
+		&i.OperatorReason,
+		&i.FailureConfirmed,
 	)
 	return i, err
 }
 
 const listCompletedOutfitRatings = `-- name: ListCompletedOutfitRatings :many
-SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at FROM jobs
+SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed FROM jobs
 WHERE user_id = $1 AND resource_id = $2::uuid
   AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed'
 ORDER BY updated_at DESC, id DESC
@@ -278,6 +293,9 @@ func (q *Queries) ListCompletedOutfitRatings(ctx context.Context, arg ListComple
 			&i.ResourceID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.NeedsOperatorAt,
+			&i.OperatorReason,
+			&i.FailureConfirmed,
 		); err != nil {
 			return nil, err
 		}
@@ -290,7 +308,7 @@ func (q *Queries) ListCompletedOutfitRatings(ctx context.Context, arg ListComple
 }
 
 const listJobsForWants = `-- name: ListJobsForWants :many
-SELECT DISTINCT ON (want_id, j.status = 'completed') j.id, j.user_id, j.kind, j.label, j.status, j.river_job_id, j.payload, j.result, j.error_message, j.resource_type, j.resource_id, j.created_at, j.updated_at, COALESCE(j.resource_id, (j.payload->>'want_id')::uuid)::uuid AS want_id
+SELECT DISTINCT ON (want_id, j.status = 'completed') j.id, j.user_id, j.kind, j.label, j.status, j.river_job_id, j.payload, j.result, j.error_message, j.resource_type, j.resource_id, j.created_at, j.updated_at, j.needs_operator_at, j.operator_reason, j.failure_confirmed, COALESCE(j.resource_id, (j.payload->>'want_id')::uuid)::uuid AS want_id
 FROM jobs j
 WHERE j.kind = $1::text
   AND COALESCE(j.resource_id, (j.payload->>'want_id')::uuid) = ANY($2::uuid[])
@@ -303,20 +321,23 @@ type ListJobsForWantsParams struct {
 }
 
 type ListJobsForWantsRow struct {
-	ID           uuid.UUID          `json:"id"`
-	UserID       uuid.UUID          `json:"user_id"`
-	Kind         string             `json:"kind"`
-	Label        string             `json:"label"`
-	Status       JobStatus          `json:"status"`
-	RiverJobID   *int64             `json:"river_job_id"`
-	Payload      []byte             `json:"payload"`
-	Result       []byte             `json:"result"`
-	ErrorMessage *string            `json:"error_message"`
-	ResourceType *string            `json:"resource_type"`
-	ResourceID   uuid.NullUUID      `json:"resource_id"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
-	WantID       uuid.UUID          `json:"want_id"`
+	ID               uuid.UUID          `json:"id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	Kind             string             `json:"kind"`
+	Label            string             `json:"label"`
+	Status           JobStatus          `json:"status"`
+	RiverJobID       *int64             `json:"river_job_id"`
+	Payload          []byte             `json:"payload"`
+	Result           []byte             `json:"result"`
+	ErrorMessage     *string            `json:"error_message"`
+	ResourceType     *string            `json:"resource_type"`
+	ResourceID       uuid.NullUUID      `json:"resource_id"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	NeedsOperatorAt  pgtype.Timestamptz `json:"needs_operator_at"`
+	OperatorReason   *string            `json:"operator_reason"`
+	FailureConfirmed bool               `json:"failure_confirmed"`
+	WantID           uuid.UUID          `json:"want_id"`
 }
 
 func (q *Queries) ListJobsForWants(ctx context.Context, arg ListJobsForWantsParams) ([]ListJobsForWantsRow, error) {
@@ -342,6 +363,9 @@ func (q *Queries) ListJobsForWants(ctx context.Context, arg ListJobsForWantsPara
 			&i.ResourceID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.NeedsOperatorAt,
+			&i.OperatorReason,
+			&i.FailureConfirmed,
 			&i.WantID,
 		); err != nil {
 			return nil, err
@@ -369,6 +393,7 @@ SELECT
     j.resource_id,
     j.created_at,
     j.updated_at,
+    j.needs_operator_at,
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
@@ -387,23 +412,24 @@ type ListRecentJobsByKindParams struct {
 }
 
 type ListRecentJobsByKindRow struct {
-	ID           uuid.UUID          `json:"id"`
-	UserID       uuid.UUID          `json:"user_id"`
-	Kind         string             `json:"kind"`
-	Label        string             `json:"label"`
-	Status       JobStatus          `json:"status"`
-	RiverJobID   *int64             `json:"river_job_id"`
-	Payload      []byte             `json:"payload"`
-	Result       []byte             `json:"result"`
-	ErrorMessage *string            `json:"error_message"`
-	ResourceType *string            `json:"resource_type"`
-	ResourceID   uuid.NullUUID      `json:"resource_id"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
-	ItemName     *string            `json:"item_name"`
-	ItemCategory *string            `json:"item_category"`
-	ItemBrand    *string            `json:"item_brand"`
-	ItemImageUrl *string            `json:"item_image_url"`
+	ID              uuid.UUID          `json:"id"`
+	UserID          uuid.UUID          `json:"user_id"`
+	Kind            string             `json:"kind"`
+	Label           string             `json:"label"`
+	Status          JobStatus          `json:"status"`
+	RiverJobID      *int64             `json:"river_job_id"`
+	Payload         []byte             `json:"payload"`
+	Result          []byte             `json:"result"`
+	ErrorMessage    *string            `json:"error_message"`
+	ResourceType    *string            `json:"resource_type"`
+	ResourceID      uuid.NullUUID      `json:"resource_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	NeedsOperatorAt pgtype.Timestamptz `json:"needs_operator_at"`
+	ItemName        *string            `json:"item_name"`
+	ItemCategory    *string            `json:"item_category"`
+	ItemBrand       *string            `json:"item_brand"`
+	ItemImageUrl    *string            `json:"item_image_url"`
 }
 
 func (q *Queries) ListRecentJobsByKind(ctx context.Context, arg ListRecentJobsByKindParams) ([]ListRecentJobsByKindRow, error) {
@@ -429,6 +455,7 @@ func (q *Queries) ListRecentJobsByKind(ctx context.Context, arg ListRecentJobsBy
 			&i.ResourceID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.NeedsOperatorAt,
 			&i.ItemName,
 			&i.ItemCategory,
 			&i.ItemBrand,
@@ -459,6 +486,7 @@ SELECT
     j.resource_id,
     j.created_at,
     j.updated_at,
+    j.needs_operator_at,
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
@@ -477,23 +505,24 @@ type ListRecentJobsByKindsParams struct {
 }
 
 type ListRecentJobsByKindsRow struct {
-	ID           uuid.UUID          `json:"id"`
-	UserID       uuid.UUID          `json:"user_id"`
-	Kind         string             `json:"kind"`
-	Label        string             `json:"label"`
-	Status       JobStatus          `json:"status"`
-	RiverJobID   *int64             `json:"river_job_id"`
-	Payload      []byte             `json:"payload"`
-	Result       []byte             `json:"result"`
-	ErrorMessage *string            `json:"error_message"`
-	ResourceType *string            `json:"resource_type"`
-	ResourceID   uuid.NullUUID      `json:"resource_id"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
-	ItemName     *string            `json:"item_name"`
-	ItemCategory *string            `json:"item_category"`
-	ItemBrand    *string            `json:"item_brand"`
-	ItemImageUrl *string            `json:"item_image_url"`
+	ID              uuid.UUID          `json:"id"`
+	UserID          uuid.UUID          `json:"user_id"`
+	Kind            string             `json:"kind"`
+	Label           string             `json:"label"`
+	Status          JobStatus          `json:"status"`
+	RiverJobID      *int64             `json:"river_job_id"`
+	Payload         []byte             `json:"payload"`
+	Result          []byte             `json:"result"`
+	ErrorMessage    *string            `json:"error_message"`
+	ResourceType    *string            `json:"resource_type"`
+	ResourceID      uuid.NullUUID      `json:"resource_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	NeedsOperatorAt pgtype.Timestamptz `json:"needs_operator_at"`
+	ItemName        *string            `json:"item_name"`
+	ItemCategory    *string            `json:"item_category"`
+	ItemBrand       *string            `json:"item_brand"`
+	ItemImageUrl    *string            `json:"item_image_url"`
 }
 
 func (q *Queries) ListRecentJobsByKinds(ctx context.Context, arg ListRecentJobsByKindsParams) ([]ListRecentJobsByKindsRow, error) {
@@ -519,6 +548,7 @@ func (q *Queries) ListRecentJobsByKinds(ctx context.Context, arg ListRecentJobsB
 			&i.ResourceID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.NeedsOperatorAt,
 			&i.ItemName,
 			&i.ItemCategory,
 			&i.ItemBrand,
@@ -593,7 +623,7 @@ func (q *Queries) ListRecentOutfitRatingActivity(ctx context.Context, arg ListRe
 }
 
 const lockItemJob = `-- name: LockItemJob :one
-SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at FROM jobs
+SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed FROM jobs
 WHERE id = $1 AND user_id = $2 AND kind = $3
 FOR UPDATE
 `
@@ -621,6 +651,9 @@ func (q *Queries) LockItemJob(ctx context.Context, arg LockItemJobParams) (Job, 
 		&i.ResourceID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NeedsOperatorAt,
+		&i.OperatorReason,
+		&i.FailureConfirmed,
 	)
 	return i, err
 }
@@ -632,10 +665,13 @@ SET
     result = $2,
     resource_type = $3,
     resource_id = $4,
+    failure_confirmed = false,
+    needs_operator_at = NULL,
+    operator_reason = NULL,
     error_message = NULL,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed
 `
 
 type MarkJobCompletedParams struct {
@@ -667,6 +703,9 @@ func (q *Queries) MarkJobCompleted(ctx context.Context, arg MarkJobCompletedPara
 		&i.ResourceID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NeedsOperatorAt,
+		&i.OperatorReason,
+		&i.FailureConfirmed,
 	)
 	return i, err
 }
@@ -678,7 +717,7 @@ SET
     error_message = $2,
     updated_at = NOW()
 WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
-RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed
 `
 
 type MarkJobFailedParams struct {
@@ -703,6 +742,9 @@ func (q *Queries) MarkJobFailed(ctx context.Context, arg MarkJobFailedParams) (J
 		&i.ResourceID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NeedsOperatorAt,
+		&i.OperatorReason,
+		&i.FailureConfirmed,
 	)
 	return i, err
 }
@@ -711,10 +753,13 @@ const markJobOutcome = `-- name: MarkJobOutcome :one
 UPDATE jobs
 SET
     status = $1::job_status,
+    failure_confirmed = $1::job_status = 'failed',
+    needs_operator_at = NULL,
+    operator_reason = NULL,
     error_message = $2,
     updated_at = NOW()
 WHERE id = $3 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
-RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed
 `
 
 type MarkJobOutcomeParams struct {
@@ -740,6 +785,9 @@ func (q *Queries) MarkJobOutcome(ctx context.Context, arg MarkJobOutcomeParams) 
 		&i.ResourceID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NeedsOperatorAt,
+		&i.OperatorReason,
+		&i.FailureConfirmed,
 	)
 	return i, err
 }
@@ -748,10 +796,13 @@ const markJobProcessing = `-- name: MarkJobProcessing :one
 UPDATE jobs
 SET
     status = 'processing',
+    failure_confirmed = false,
+    needs_operator_at = NULL,
+    operator_reason = NULL,
     error_message = NULL,
     updated_at = NOW()
 WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
-RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed
 `
 
 func (q *Queries) MarkJobProcessing(ctx context.Context, id uuid.UUID) (Job, error) {
@@ -771,6 +822,9 @@ func (q *Queries) MarkJobProcessing(ctx context.Context, id uuid.UUID) (Job, err
 		&i.ResourceID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NeedsOperatorAt,
+		&i.OperatorReason,
+		&i.FailureConfirmed,
 	)
 	return i, err
 }
@@ -779,11 +833,12 @@ const setJobQueued = `-- name: SetJobQueued :one
 UPDATE jobs
 SET
     river_job_id = $2,
+    failure_confirmed = false,
     status = CASE WHEN status = 'pending' THEN 'queued'::job_status ELSE status END,
     error_message = CASE WHEN status = 'pending' THEN NULL ELSE error_message END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed
 `
 
 type SetJobQueuedParams struct {
@@ -808,6 +863,9 @@ func (q *Queries) SetJobQueued(ctx context.Context, arg SetJobQueuedParams) (Job
 		&i.ResourceID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NeedsOperatorAt,
+		&i.OperatorReason,
+		&i.FailureConfirmed,
 	)
 	return i, err
 }

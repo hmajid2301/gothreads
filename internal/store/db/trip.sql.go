@@ -232,7 +232,7 @@ func (q *Queries) GetTrip(ctx context.Context, arg GetTripParams) (Trip, error) 
 }
 
 const getTripDraftJob = `-- name: GetTripDraftJob :one
-SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at FROM jobs WHERE id = $1 AND user_id = $2 AND kind = 'trip.suggest'
+SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed FROM jobs WHERE id = $1 AND user_id = $2 AND kind = 'trip.suggest'
 `
 
 type GetTripDraftJobParams struct {
@@ -257,6 +257,9 @@ func (q *Queries) GetTripDraftJob(ctx context.Context, arg GetTripDraftJobParams
 		&i.ResourceID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NeedsOperatorAt,
+		&i.OperatorReason,
+		&i.FailureConfirmed,
 	)
 	return i, err
 }

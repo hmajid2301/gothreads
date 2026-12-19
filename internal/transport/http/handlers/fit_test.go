@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"mime/multipart"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -443,6 +443,38 @@ func TestUnitFitPhotoAndRuleHandlers(t *testing.T) {
 			wantStatus: http.StatusOK,
 		},
 		{
+			name: "update a stale rule returns the fresh list", method: http.MethodPut, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.UpdateRule },
+			values: map[string]string{"category": "Outerwear", "ruleID": ruleID.String()},
+			body:   `{"name":"Collar","rule":"Lies flat"}`,
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				svc.EXPECT().UpdateRule(mock.Anything, mock.Anything).Return(nil, service.ErrFitRuleNotFound)
+				expectRulesPage(svc, items, false)
+			},
+			wantStatus: http.StatusConflict, wantInBody: []string{`id="fit-rules"`, "Collar", "That rule changed in another tab"},
+		},
+		{
+			name: "move a stale rule returns the fresh list", method: http.MethodPost, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.MoveRule },
+			values: map[string]string{"category": "Outerwear", "ruleID": ruleID.String()},
+			body:   `{"delta":1}`,
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				svc.EXPECT().MoveRule(mock.Anything, mock.Anything).Return(nil, service.ErrFitRuleNotFound)
+				expectRulesPage(svc, items, false)
+			},
+			wantStatus: http.StatusConflict, wantInBody: []string{`id="fit-rules"`, "That rule changed in another tab"},
+		},
+		{
+			name: "delete a stale rule returns the fresh list", method: http.MethodDelete, target: "/x",
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.DeleteRule },
+			values: map[string]string{"category": "Outerwear", "ruleID": ruleID.String()},
+			setup: func(svc *mocks.MockFitService, items *mocks.MockItemService) {
+				svc.EXPECT().DeleteRule(mock.Anything, "Outerwear", ruleID).Return(nil, service.ErrFitRuleNotFound)
+				expectRulesPage(svc, items, false)
+			},
+			wantStatus: http.StatusConflict, wantInBody: []string{`id="fit-rules"`, "That rule changed in another tab"},
+		},
+		{
 			name: "add link guide", method: http.MethodPost, target: "/x",
 			call: func(h *handlers.FitHandler) http.HandlerFunc { return h.AddLinkGuide },
 			body: fmt.Sprintf(`{"category":"Outerwear","url":"https://example.com/fit","item_id":%q}`, itemID),
@@ -544,6 +576,9 @@ func TestUnitFitPhotoAndRuleHandlers(t *testing.T) {
 			assert.Equal(t, tt.wantStatus, w.Code, w.Body.String())
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
+			}
+			if tt.wantStatus == http.StatusConflict {
+				assert.Empty(t, w.Header().Get("HX-Reswap"), "the fresh list must swap in")
 			}
 		})
 	}

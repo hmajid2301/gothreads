@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -160,6 +162,10 @@ func (h *FitHandler) UpdateRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.service.UpdateRule(r.Context(), service.UpdateRuleInput{Category: category, ID: ruleID, Name: req.Name, Rule: req.Rule}); err != nil {
+		if errors.Is(err, service.ErrFitRuleNotFound) {
+			h.renderStaleRules(w, r, category, req.ItemID)
+			return
+		}
 		h.writeError(w, r, err, "failed to update fit rule")
 		return
 	}
@@ -180,6 +186,10 @@ func (h *FitHandler) MoveRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.service.MoveRule(r.Context(), service.MoveRuleInput{Category: category, ID: ruleID, Delta: req.Delta}); err != nil {
+		if errors.Is(err, service.ErrFitRuleNotFound) {
+			h.renderStaleRules(w, r, category, req.ItemID)
+			return
+		}
 		h.writeError(w, r, err, "failed to move fit rule")
 		return
 	}
@@ -200,6 +210,10 @@ func (h *FitHandler) DeleteRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.service.DeleteRule(r.Context(), category, ruleID); err != nil {
+		if errors.Is(err, service.ErrFitRuleNotFound) {
+			h.renderStaleRules(w, r, category, req.ItemID)
+			return
+		}
 		h.writeError(w, r, err, "failed to delete fit rule")
 		return
 	}
@@ -319,25 +333,8 @@ func (h *FitHandler) RuleSuggestions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *FitHandler) renderRules(w http.ResponseWriter, r *http.Request, category, itemRaw string, fullPage bool) {
-	ctx := r.Context()
-	in := pages.FitRulesPageInput{Category: category}
-	itemID := uuid.Nil
-	if id, err := uuid.FromString(itemRaw); err == nil && h.items != nil {
-		item, err := h.items.GetItem(ctx, id)
-		if err != nil {
-			h.writeError(w, r, err, "failed to get item")
-			return
-		}
-		in.Item = &item
-		itemID = id
-	}
-	var err error
-	if in.Rules, err = h.service.ListRules(ctx, category); err != nil {
-		h.writeError(w, r, err, "failed to list fit rules")
-		return
-	}
-	if in.Guides, err = h.service.ListGuides(ctx, category, itemID); err != nil {
-		h.writeError(w, r, err, "failed to list fit guides")
+	in, ok := h.rulesInput(w, r, category, itemRaw)
+	if !ok {
 		return
 	}
 	if fullPage {
@@ -345,6 +342,40 @@ func (h *FitHandler) renderRules(w http.ResponseWriter, r *http.Request, categor
 		return
 	}
 	templ.Handler(pages.FitRulesPanel(in)).ServeHTTP(w, r)
+}
+
+func (h *FitHandler) renderStaleRules(w http.ResponseWriter, r *http.Request, category, itemRaw string) {
+	in, ok := h.rulesInput(w, r, category, itemRaw)
+	if !ok {
+		return
+	}
+	panel := templ.Join(pages.FitRulesPanel(in), components.Toast("That rule changed in another tab", components.ToastWarning))
+	templ.Handler(panel, templ.WithStatus(http.StatusConflict)).ServeHTTP(w, r)
+}
+
+func (h *FitHandler) rulesInput(w http.ResponseWriter, r *http.Request, category, itemRaw string) (pages.FitRulesPageInput, bool) {
+	ctx := r.Context()
+	in := pages.FitRulesPageInput{Category: category}
+	itemID := uuid.Nil
+	if id, err := uuid.FromString(itemRaw); err == nil && h.items != nil {
+		item, err := h.items.GetItem(ctx, id)
+		if err != nil {
+			h.writeError(w, r, err, "failed to get item")
+			return in, false
+		}
+		in.Item = &item
+		itemID = id
+	}
+	var err error
+	if in.Rules, err = h.service.ListRules(ctx, category); err != nil {
+		h.writeError(w, r, err, "failed to list fit rules")
+		return in, false
+	}
+	if in.Guides, err = h.service.ListGuides(ctx, category, itemID); err != nil {
+		h.writeError(w, r, err, "failed to list fit guides")
+		return in, false
+	}
+	return in, true
 }
 
 func parseFitPose(w http.ResponseWriter, r *http.Request) (service.FitPose, bool) {

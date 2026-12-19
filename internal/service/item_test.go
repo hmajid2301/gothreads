@@ -661,13 +661,26 @@ func TestUnitProcessAnalyzeUploadFailureMessages(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name    string
-		image   []byte
-		aiErr   error
-		message string
+		name       string
+		image      []byte
+		aiErr      error
+		attempt    service.JobAttempt
+		wantStatus string
+		message    string
+		permanent  bool
 	}{
-		{name: "unreadable photo", image: []byte("not an image"), message: "Couldn't read that photo. Try a JPG, PNG or WebP."},
-		{name: "ai failure", image: testPNG, aiErr: errors.New("openai: 503"), message: "AI couldn't tag this photo. Try again, or use Quick Add."},
+		{
+			name: "unreadable photo fails without retrying", image: []byte("not an image"), attempt: service.JobAttempt{Attempt: 1, MaxAttempts: 5},
+			wantStatus: service.JobStatusFailed, message: "Couldn't read that photo. Try a JPG, PNG or WebP.", permanent: true,
+		},
+		{
+			name: "ai failure retries while attempts remain", image: testPNG, aiErr: errors.New("openai: 503"), attempt: service.JobAttempt{Attempt: 4, MaxAttempts: 5},
+			wantStatus: service.JobStatusRetrying,
+		},
+		{
+			name: "ai failure fails on the last attempt", image: testPNG, aiErr: errors.New("openai: 503"), attempt: service.JobAttempt{Attempt: 5, MaxAttempts: 5},
+			wantStatus: service.JobStatusFailed, message: "AI couldn't tag this photo. Try again, or use Quick Add.",
+		},
 	}
 
 	for _, tt := range tests {
@@ -676,6 +689,7 @@ func TestUnitProcessAnalyzeUploadFailureMessages(t *testing.T) {
 
 			userID := uuid.Must(uuid.NewV7())
 			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+			ctx = service.ContextWithJobAttempt(ctx, tt.attempt)
 			svc, _, uploads, photos, _, analyzer, _ := newTestItemService(t)
 			jobID := uuid.Must(uuid.NewV7())
 
@@ -685,10 +699,12 @@ func TestUnitProcessAnalyzeUploadFailureMessages(t *testing.T) {
 			if tt.aiErr != nil {
 				analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{}, tt.aiErr)
 			}
-			uploads.EXPECT().MarkJobFailed(mock.Anything, jobID, tt.message).Return(service.JobSnapshot{}, nil)
+			uploads.EXPECT().MarkJobOutcome(mock.Anything, service.MarkJobOutcomeInput{ID: jobID, Status: tt.wantStatus, Message: tt.message}).Return(nil)
 
 			_, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{JobID: jobID, SourceImageKey: "items/source.png"})
+
 			require.Error(t, err)
+			assert.Equal(t, tt.permanent, errors.Is(err, service.ErrJobPermanent))
 		})
 	}
 }
@@ -759,9 +775,9 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 		photos.EXPECT().DeleteImage(mock.Anything, mock.MatchedBy(func(key string) bool {
 			return key != "items/source.png"
 		})).Return(nil)
-		uploads.EXPECT().MarkJobFailed(mock.Anything, jobID, mock.MatchedBy(func(message string) bool {
-			return message == "Couldn't add this photo. Try again in a moment."
-		})).Return(service.JobSnapshot{ID: jobID, Status: service.JobStatusFailed}, nil)
+		uploads.EXPECT().MarkJobOutcome(mock.Anything, service.MarkJobOutcomeInput{
+			ID: jobID, Status: service.JobStatusFailed, Message: "Couldn't add this photo. Try again in a moment.",
+		}).Return(nil)
 
 		_, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
 			JobID:          jobID,
@@ -1092,7 +1108,6 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 		})
 		require.NoError(t, err)
 	})
-
 }
 
 type itemTestPersistence struct {

@@ -2,6 +2,8 @@ package processors_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"testing"
@@ -73,6 +75,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 		wantStatus      string
 		wantCategory    string
 		wantError       string
+		wantCancel      bool
 	}{
 		{
 			name:         "creates draft item in outfit",
@@ -123,17 +126,25 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			failCommit: true, wantStatus: string(db.JobStatusFailed),
 		},
 		{
-			name:       "fetch failure cancels with message",
+			name:       "fetch failure on the last attempt fails without cancelling",
 			pageErr:    service.ErrProductPageUnavailable,
 			wantStatus: string(db.JobStatusFailed),
 			wantError:  "Couldn't read that page",
 		},
 		{
+			name:       "blocked shop needs help and cancels",
+			pageErr:    fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageBlocked),
+			wantStatus: string(db.JobStatusNeedsHelp),
+			wantError:  "This shop blocks automatic reading. Paste the page source instead.",
+			wantCancel: true,
+		},
+		{
 			name:            "failed status write retries before cancelling",
-			pageErr:         service.ErrProductPageUnavailable,
+			pageErr:         fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageBlocked),
 			failStatusWrite: true,
-			wantStatus:      string(db.JobStatusFailed),
-			wantError:       "Couldn't read that page",
+			wantStatus:      string(db.JobStatusNeedsHelp),
+			wantError:       "This shop blocks automatic reading. Paste the page source instead.",
+			wantCancel:      true,
 		},
 	}
 
@@ -210,7 +221,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			}
 			args := mustJSON(t, jobpayloads.ImportLinkJob{JobID: jobID, SourceURL: sourceURL, OutfitID: outfitID})
 			if tt.failStatusWrite {
-				_, err := gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE jobs ADD CONSTRAINT reject_failure CHECK (status <> 'failed')`)
+				_, err := gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE jobs ADD CONSTRAINT reject_failure CHECK (status::text <> 'needs_help')`)
 				require.NoError(t, err)
 
 				err = processor.Process(ctx, args)
@@ -219,7 +230,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 				var dbErr *pgconn.PgError
 				require.ErrorAs(t, err, &dbErr)
 				require.Equal(t, "reject_failure", dbErr.ConstraintName)
-				require.ErrorIs(t, err, tt.pageErr)
+				require.ErrorIs(t, err, service.ErrProductPageBlocked)
 				require.Equal(t, string(db.JobStatusProcessing), fetchProcessorJob(t, ctx, pool, jobID).Status)
 
 				_, err = gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE jobs DROP CONSTRAINT reject_failure`)
@@ -244,7 +255,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			require.Equal(t, tt.wantStatus, job.Status)
 			if tt.wantError != "" {
 				var cancelErr *rivertype.JobCancelError
-				require.ErrorAs(t, err, &cancelErr)
+				require.Equal(t, tt.wantCancel, errors.As(err, &cancelErr))
 				uploadsList, listErr := uploads.ListRecentJobsByKinds(ctx, userID, []string{service.ItemImportLinkJobKind}, 1)
 				require.NoError(t, listErr)
 				require.Equal(t, tt.wantError, uploadsList[0].ErrorMessage)

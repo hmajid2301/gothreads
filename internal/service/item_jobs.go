@@ -112,9 +112,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 			return
 		}
 
-		if _, err := workflow.markFailed(ctx, input.JobID, uploadFailureMessage(retErr)); err != nil && !errors.Is(err, ErrNotFound) {
-			retErr = errors.Join(retErr, fmt.Errorf("failed to mark job %s as failed after processing error: %w", input.JobID, err))
-		}
+		retErr = recordUploadFailure(ctx, s.uploads, recordUploadFailureInput{jobID: input.JobID, err: retErr, message: uploadFailureMessage(retErr)})
 	}()
 
 	sourceBytes, _, err := s.photos.GetImage(ctx, input.SourceImageKey)
@@ -124,7 +122,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 
 	orientedBytes, err := imageprocessing.ProcessImage(sourceBytes)
 	if err != nil {
-		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to process image: %w: %w", errUploadUnreadable, err)
+		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to process image: %w: %w: %w", ErrJobPermanent, errUploadUnreadable, err)
 	}
 
 	base64Img := base64.StdEncoding.EncodeToString(orientedBytes)

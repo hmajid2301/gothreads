@@ -12,9 +12,9 @@ import (
 
 type OutfitRatingPanelInput struct {
 	OutfitID uuid.UUID
-	Builder bool
-	ItemIDs []uuid.UUID
-	State service.OutfitRatingState
+	Builder  bool
+	ItemIDs  []uuid.UUID
+	State    service.OutfitRatingState
 }
 
 func (in OutfitRatingPanelInput) status() string {
@@ -50,7 +50,8 @@ func ratingSelectionKey(ids []uuid.UUID) string {
 }
 
 templ LoadOutfitRating(in OutfitRatingPanelInput, oob bool) {
-	<div id="outfit-rating-panel"
+	<div
+		id="outfit-rating-panel"
 		if oob {
 			hx-swap-oob="outerHTML"
 		}
@@ -68,7 +69,10 @@ templ LoadOutfitRating(in OutfitRatingPanelInput, oob bool) {
 }
 
 templ OutfitRatingPanel(in OutfitRatingPanelInput) {
-	<section id="outfit-rating-panel" aria-label="Outfit rating" class="flex flex-col gap-2"
+	<section
+		id="outfit-rating-panel"
+		aria-label="Outfit rating"
+		class="flex flex-col gap-2"
 		if in.active() {
 			hx-get={ in.url("rating") }
 			hx-trigger="every 2s"
@@ -82,7 +86,8 @@ templ OutfitRatingPanel(in OutfitRatingPanelInput) {
 					<input type="hidden" name="item_ids" value={ id.String() }/>
 				}
 			}
-			<button type="button"
+			<button
+				type="button"
 				if in.active() || (!in.Builder && len(in.ItemIDs) == 0) {
 					disabled
 				}

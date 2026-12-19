@@ -563,7 +563,7 @@ func uploadDock(uploads []service.ItemUpload, ratings []service.OutfitRatingActi
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "\" class=\"border-border rounded-full bg-secondary text-ink shrink-0 border-2 px-2.5 py-0.5 text-xs font-semibold\">Open outfit</a></li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "\" class=\"border-border bg-secondary text-ink shrink-0 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold\">Open outfit</a></li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

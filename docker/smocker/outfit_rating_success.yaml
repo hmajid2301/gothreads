@@ -2,6 +2,7 @@
     method: POST
     path: /v1/chat/completions
   response:
+    delay: 12s
     status: 200
     headers:
       Content-Type: application/json

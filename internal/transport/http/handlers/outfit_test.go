@@ -837,6 +837,7 @@ func TestRateOutfit(t *testing.T) {
 	item1ID := uuid.Must(uuid.NewV7())
 	item2ID := uuid.Must(uuid.NewV7())
 	jobID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
 		name       string
@@ -848,10 +849,12 @@ func TestRateOutfit(t *testing.T) {
 		{
 			name:       "success",
 			itemIDs:    []string{item1ID.String(), item2ID.String()},
-			wantStatus: http.StatusNoContent,
+			wantStatus: http.StatusOK,
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().EnqueueRateOutfit(mock.Anything, mock.Anything, mock.MatchedBy(func(ids []uuid.UUID) bool {
-					return len(ids) == 2 && ids[0] == item1ID && ids[1] == item2ID
+				svc.EXPECT().OutfitRatingState(mock.Anything, mock.Anything, outfitID).Return(service.OutfitRatingState{Attempt: &service.JobSnapshot{Status: service.JobStatusQueued}}, nil)
+				svc.EXPECT().EnqueueRateOutfit(mock.Anything, mock.MatchedBy(func(in service.RateOutfitRequest) bool {
+					ids := in.ItemIDs
+					return in.OutfitID == outfitID && len(ids) == 2 && ids[0] == item1ID && ids[1] == item2ID
 				})).Return(jobID, nil)
 			},
 		},
@@ -879,7 +882,8 @@ func TestRateOutfit(t *testing.T) {
 			tt.setupMock(svc)
 
 			form := url.Values{"item_ids": tt.itemIDs}
-			req := authedRequest(t, http.MethodPost, "/outfits/rate", strings.NewReader(form.Encode()), uuid.Must(uuid.NewV7()))
+			req := authedRequest(t, http.MethodPost, fmt.Sprintf("/outfits/%s/rate?builder=1", outfitID), strings.NewReader(form.Encode()), uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", outfitID.String())
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 			w := httptest.NewRecorder()
@@ -891,7 +895,8 @@ func TestRateOutfit(t *testing.T) {
 				assert.Contains(t, w.Body.String(), "toast-container")
 				return
 			}
-			assert.Empty(t, w.Body.String())
+			assert.Contains(t, w.Body.String(), "Queued")
+			assert.Equal(t, "outfit-rating-started", w.Header().Get("HX-Trigger"))
 		})
 	}
 }

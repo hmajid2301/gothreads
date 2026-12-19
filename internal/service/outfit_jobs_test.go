@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/mocks"
@@ -21,7 +23,7 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		run     func(t *testing.T, svc *service.OutfitService, jobID uuid.UUID) error
+		run     func(ctx context.Context, svc *service.OutfitService, jobID uuid.UUID) error
 		setup   func(lister *mocks.MockItemLister, suggester *mocks.MockOutfitSuggester, rater *mocks.MockOutfitRater)
 		message string
 	}{
@@ -31,8 +33,8 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 				lister.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 				suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{}, errors.New("openai: 500 internal server error"))
 			},
-			run: func(t *testing.T, svc *service.OutfitService, jobID uuid.UUID) error {
-				return svc.ProcessSuggestOutfitJob(t.Context(), service.ProcessSuggestOutfitJobInput{JobID: jobID})
+			run: func(ctx context.Context, svc *service.OutfitService, jobID uuid.UUID) error {
+				return svc.ProcessSuggestOutfitJob(ctx, service.ProcessSuggestOutfitJobInput{JobID: jobID})
 			},
 			message: "AI couldn't suggest an outfit right now. Try again in a moment.",
 		},
@@ -42,8 +44,8 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 				lister.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 				suggester.EXPECT().SuggestOutfit(mock.Anything, mock.Anything).Return(ai.OutfitSuggestion{Name: "Nothing"}, nil)
 			},
-			run: func(t *testing.T, svc *service.OutfitService, jobID uuid.UUID) error {
-				return svc.ProcessSuggestOutfitJob(t.Context(), service.ProcessSuggestOutfitJobInput{JobID: jobID})
+			run: func(ctx context.Context, svc *service.OutfitService, jobID uuid.UUID) error {
+				return svc.ProcessSuggestOutfitJob(ctx, service.ProcessSuggestOutfitJobInput{JobID: jobID})
 			},
 			message: "AI couldn't find a good combination this time. Try again or add a tag.",
 		},
@@ -53,8 +55,8 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 				lister.EXPECT().ListItemsByID(mock.Anything, mock.Anything).Return([]service.Item{{Name: "Tee"}}, nil)
 				rater.EXPECT().RateOutfit(mock.Anything, mock.Anything).Return(ai.OutfitRating{}, errors.New("context deadline exceeded"))
 			},
-			run: func(t *testing.T, svc *service.OutfitService, jobID uuid.UUID) error {
-				return svc.ProcessRateOutfitJob(t.Context(), service.ProcessRateOutfitJobInput{JobID: jobID, ItemIDs: []uuid.UUID{uuid.Must(uuid.NewV7())}})
+			run: func(ctx context.Context, svc *service.OutfitService, jobID uuid.UUID) error {
+				return svc.ProcessRateOutfitJob(ctx, service.ProcessRateOutfitJobInput{JobID: jobID, ItemIDs: []uuid.UUID{uuid.Must(uuid.NewV7())}})
 			},
 			message: "AI couldn't rate this outfit right now. Try again in a moment.",
 		},
@@ -69,6 +71,11 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 			rater := mocks.NewMockOutfitRater(t)
 			jobs := mocks.NewMockOutfitJobStore(t)
 			jobID := uuid.Must(uuid.NewV7())
+			userID := uuid.Must(uuid.NewV7())
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+			if tt.name == "rate" {
+				jobs.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{Kind: service.OutfitRateJobKind}, nil)
+			}
 			tt.setup(lister, suggester, rater)
 			jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 			jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, tt.message).Return(service.JobSnapshot{}, nil)
@@ -76,7 +83,7 @@ func TestUnitOutfitJobsFailWithFriendlyMessage(t *testing.T) {
 			logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
 			svc := service.NewOutfitService(logger, nil, lister, suggester, rater, jobs, nil)
 
-			require.Error(t, tt.run(t, svc, jobID))
+			require.Error(t, tt.run(ctx, svc, jobID))
 		})
 	}
 }

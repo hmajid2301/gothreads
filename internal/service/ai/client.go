@@ -361,9 +361,20 @@ Respond ONLY with JSON matching this schema:
 
 Provide 2-3 strengths and 2-3 improvements. Score should be 0-10.`
 
-func (c *AIClient) RateOutfit(ctx context.Context, items []ItemSummary) (OutfitRating, error) {
+type RateOutfitInput struct {
+	Items  []ItemSummary
+	Photos []RatingPhoto
+}
+
+type RatingPhoto struct {
+	Label       string
+	ContentType string
+	Base64      string
+}
+
+func (c *AIClient) RateOutfit(ctx context.Context, in RateOutfitInput) (OutfitRating, error) {
 	var itemList strings.Builder
-	for _, item := range items {
+	for _, item := range in.Items {
 		fmt.Fprintf(&itemList, "- %s (%s, %s)\n", item.Name, item.Category, item.Color)
 	}
 
@@ -378,18 +389,41 @@ func (c *AIClient) RateOutfit(ctx context.Context, items []ItemSummary) (OutfitR
 		},
 	}
 
-	responseText, err := c.completeJSON(ctx, params)
-	if err != nil && !errors.Is(err, ErrUnparsableResponse) {
-		return OutfitRating{}, err
+	if len(in.Photos) > 0 {
+		var labels strings.Builder
+		for i, photo := range in.Photos {
+			fmt.Fprintf(&labels, "\n%d. %s", i+1, photo.Label)
+		}
+		parts := []openai.ChatCompletionContentPartUnionParam{
+			openai.TextContentPart(fmt.Sprintf("%s\nUse the photographs below as evidence. Outfit photos show the look; garment covers show individual pieces.%s", prompt, labels.String())),
+		}
+		for _, photo := range in.Photos {
+			parts = append(parts, openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{
+				URL: fmt.Sprintf("data:%s;base64,%s", photo.ContentType, photo.Base64),
+			}))
+		}
+		params.Model = c.visionModel
+		params.Messages[1] = openai.UserMessage(parts)
 	}
 
-	result, ok := parseOutfitRating(responseText)
-	if !ok && err == nil {
-		c.logRejectedReply(ctx, modelReply{model: params.Model, text: responseText})
-	}
-	c.logger.DebugContext(ctx, "ai outfit rating parsed", "score", result.Score)
-
-	return result, nil
+	return retryOnce(func() (OutfitRating, error) {
+		resp, err := c.completeChat(ctx, params)
+		if err != nil {
+			if ctx.Err() != nil {
+				return OutfitRating{}, fmt.Errorf("failed to rate outfit: %w", ctx.Err())
+			}
+			return OutfitRating{}, errors.New("failed to get outfit rating from AI provider")
+		}
+		if len(resp.Choices) == 0 {
+			return OutfitRating{}, ErrUnparsableResponse
+		}
+		rating, ok := parseOutfitRating(resp.Choices[0].Message.Content)
+		if !ok {
+			c.logger.WarnContext(ctx, "ai reply rejected", "model", params.Model, "kind", "unparsable_reply")
+			return OutfitRating{}, ErrUnparsableResponse
+		}
+		return rating, nil
+	})
 }
 
 func (c *AIClient) IsAvailable(ctx context.Context) bool {

@@ -92,18 +92,8 @@ templ OutfitDetail(outfit service.Outfit, today time.Time) {
 						>
 							Edit outfit
 						</a>
-						<form hx-post="/outfits/rate" hx-ext="ignore:json-enc" hx-swap="none" class="flex">
-							for _, item := range outfit.Items {
-								<input type="hidden" name="item_ids" value={ item.ID.String() }/>
-							}
-							<button
-								type="submit"
-								class="border-border rounded-btn bg-card text-text shadow-btn hover:bg-surface hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-							>
-								Rate ✨
-							</button>
-						</form>
 					</div>
+					@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: outfit.ID}, false)
 					@outfitDetailItems(outfit)
 					<section>
 						<h2 class="text-text mb-2 font-bold">You in this</h2>

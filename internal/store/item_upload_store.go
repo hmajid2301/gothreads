@@ -29,6 +29,8 @@ func (s *ItemUploadStore) CreateJob(ctx context.Context, input service.CreateJob
 		Status:       db.JobStatus(input.Status),
 		Payload:      input.Payload,
 		ErrorMessage: firstNonEmptyPtr(input.ErrorMessage),
+		ResourceType: firstNonEmptyPtr(input.ResourceType),
+		ResourceID:   uuid.NullUUID{UUID: input.ResourceID, Valid: input.ResourceID != uuid.Nil},
 	})
 	if err != nil {
 		return service.JobSnapshot{}, err
@@ -159,6 +161,42 @@ func (s *ItemUploadStore) GetJob(ctx context.Context, userID, jobID uuid.UUID) (
 		return service.JobSnapshot{}, mapNotFound(err)
 	}
 	return snapshotFromJob(job), nil
+}
+
+func (s *ItemUploadStore) GetCurrentOutfitRatingAttempt(ctx context.Context, userID, outfitID uuid.UUID) (service.JobSnapshot, error) {
+	row, err := s.queries.GetCurrentOutfitRatingAttempt(ctx, db.GetCurrentOutfitRatingAttemptParams{UserID: userID, OutfitID: outfitID})
+	if err != nil {
+		return service.JobSnapshot{}, mapNotFound(err)
+	}
+	attempt := snapshotFromJob(row.Job)
+	if row.Interrupted {
+		attempt.Status = service.JobStatusFailed
+	}
+	return attempt, nil
+}
+
+func (s *ItemUploadStore) ListCompletedOutfitRatings(ctx context.Context, userID, outfitID uuid.UUID) ([]service.JobSnapshot, error) {
+	jobs, err := s.queries.ListCompletedOutfitRatings(ctx, db.ListCompletedOutfitRatingsParams{UserID: userID, OutfitID: outfitID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]service.JobSnapshot, len(jobs))
+	for i, job := range jobs {
+		out[i] = snapshotFromJob(job)
+	}
+	return out, nil
+}
+
+func (s *ItemUploadStore) ListRecentOutfitRatingActivity(ctx context.Context, userID uuid.UUID, limit int32) ([]service.OutfitRatingActivity, error) {
+	rows, err := s.queries.ListRecentOutfitRatingActivity(ctx, db.ListRecentOutfitRatingActivityParams{UserID: userID, RowLimit: limit})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit rating activity: %w", err)
+	}
+	out := make([]service.OutfitRatingActivity, len(rows))
+	for i, row := range rows {
+		out[i] = service.OutfitRatingActivity{OutfitID: row.OutfitID, Name: row.Name, IsDraft: row.IsDraft, Status: string(row.Status), UpdatedAt: timeFromTimestamptz(row.UpdatedAt)}
+	}
+	return out, nil
 }
 
 func (s *ItemUploadStore) ListBuyCheckJobs(ctx context.Context, wantIDs []uuid.UUID) ([]service.BuyCheckJob, error) {

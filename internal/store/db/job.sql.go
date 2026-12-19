@@ -38,20 +38,22 @@ func (q *Queries) ClaimImportRetry(ctx context.Context, arg ClaimImportRetryPara
 
 const createJob = `-- name: CreateJob :one
 INSERT INTO jobs (
-    user_id, kind, label, status, payload, error_message
+    user_id, kind, label, status, payload, error_message, resource_type, resource_id
 ) VALUES (
-    $1, $2, $3, $4, $5, $6
+    $1, $2, $3, $4, $5, $6, $7, $8
 )
 RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
 `
 
 type CreateJobParams struct {
-	UserID       uuid.UUID `json:"user_id"`
-	Kind         string    `json:"kind"`
-	Label        string    `json:"label"`
-	Status       JobStatus `json:"status"`
-	Payload      []byte    `json:"payload"`
-	ErrorMessage *string   `json:"error_message"`
+	UserID       uuid.UUID     `json:"user_id"`
+	Kind         string        `json:"kind"`
+	Label        string        `json:"label"`
+	Status       JobStatus     `json:"status"`
+	Payload      []byte        `json:"payload"`
+	ErrorMessage *string       `json:"error_message"`
+	ResourceType *string       `json:"resource_type"`
+	ResourceID   uuid.NullUUID `json:"resource_id"`
 }
 
 func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, error) {
@@ -62,6 +64,8 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, erro
 		arg.Status,
 		arg.Payload,
 		arg.ErrorMessage,
+		arg.ResourceType,
+		arg.ResourceID,
 	)
 	var i Job
 	err := row.Scan(
@@ -89,6 +93,50 @@ DELETE FROM jobs WHERE id = $1
 func (q *Queries) DeleteJob(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteJob, id)
 	return err
+}
+
+const getCurrentOutfitRatingAttempt = `-- name: GetCurrentOutfitRatingAttempt :one
+SELECT j.id, j.user_id, j.kind, j.label, j.status, j.river_job_id, j.payload, j.result, j.error_message, j.resource_type, j.resource_id, j.created_at, j.updated_at,
+    (j.status IN ('pending', 'queued', 'processing') AND (r.id IS NULL OR r.finalized_at IS NOT NULL))::boolean AS interrupted
+FROM jobs j
+LEFT JOIN river_job r ON r.id = j.river_job_id
+WHERE j.user_id = $1 AND j.resource_id = $2::uuid
+  AND j.resource_type = 'outfit' AND j.kind = 'outfit.rate'
+ORDER BY (j.status IN ('pending', 'queued', 'processing') AND r.id IS NOT NULL AND r.finalized_at IS NULL) DESC,
+    j.created_at DESC, j.id DESC
+LIMIT 1
+`
+
+type GetCurrentOutfitRatingAttemptParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	OutfitID uuid.UUID `json:"outfit_id"`
+}
+
+type GetCurrentOutfitRatingAttemptRow struct {
+	Job         Job  `json:"job"`
+	Interrupted bool `json:"interrupted"`
+}
+
+func (q *Queries) GetCurrentOutfitRatingAttempt(ctx context.Context, arg GetCurrentOutfitRatingAttemptParams) (GetCurrentOutfitRatingAttemptRow, error) {
+	row := q.db.QueryRow(ctx, getCurrentOutfitRatingAttempt, arg.UserID, arg.OutfitID)
+	var i GetCurrentOutfitRatingAttemptRow
+	err := row.Scan(
+		&i.Job.ID,
+		&i.Job.UserID,
+		&i.Job.Kind,
+		&i.Job.Label,
+		&i.Job.Status,
+		&i.Job.RiverJobID,
+		&i.Job.Payload,
+		&i.Job.Result,
+		&i.Job.ErrorMessage,
+		&i.Job.ResourceType,
+		&i.Job.ResourceID,
+		&i.Job.CreatedAt,
+		&i.Job.UpdatedAt,
+		&i.Interrupted,
+	)
+	return i, err
 }
 
 const getItemJob = `-- name: GetItemJob :one
@@ -193,6 +241,52 @@ func (q *Queries) GetJob(ctx context.Context, arg GetJobParams) (Job, error) {
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listCompletedOutfitRatings = `-- name: ListCompletedOutfitRatings :many
+SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at FROM jobs
+WHERE user_id = $1 AND resource_id = $2::uuid
+  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed'
+ORDER BY updated_at DESC, id DESC
+`
+
+type ListCompletedOutfitRatingsParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	OutfitID uuid.UUID `json:"outfit_id"`
+}
+
+func (q *Queries) ListCompletedOutfitRatings(ctx context.Context, arg ListCompletedOutfitRatingsParams) ([]Job, error) {
+	rows, err := q.db.Query(ctx, listCompletedOutfitRatings, arg.UserID, arg.OutfitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Job
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Kind,
+			&i.Label,
+			&i.Status,
+			&i.RiverJobID,
+			&i.Payload,
+			&i.Result,
+			&i.ErrorMessage,
+			&i.ResourceType,
+			&i.ResourceID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listJobsForWants = `-- name: ListJobsForWants :many
@@ -429,6 +523,64 @@ func (q *Queries) ListRecentJobsByKinds(ctx context.Context, arg ListRecentJobsB
 			&i.ItemCategory,
 			&i.ItemBrand,
 			&i.ItemImageUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecentOutfitRatingActivity = `-- name: ListRecentOutfitRatingActivity :many
+SELECT o.id AS outfit_id, o.name, o.is_draft,
+    latest.status::job_status AS status, latest.updated_at::timestamptz AS updated_at
+FROM (
+    SELECT DISTINCT ON (j.resource_id) j.resource_id,
+        CASE WHEN j.status IN ('pending', 'queued', 'processing') AND (r.id IS NULL OR r.finalized_at IS NOT NULL)
+            THEN 'failed'::job_status ELSE j.status END AS status,
+        GREATEST(j.updated_at, r.finalized_at) AS updated_at
+    FROM jobs j
+    LEFT JOIN river_job r ON r.id = j.river_job_id
+    WHERE j.user_id = $1 AND j.kind = 'outfit.rate' AND j.resource_type = 'outfit'
+    ORDER BY j.resource_id, (j.status IN ('pending', 'queued', 'processing') AND r.id IS NOT NULL AND r.finalized_at IS NULL) DESC,
+        j.created_at DESC, j.id DESC
+) latest
+JOIN outfits o ON o.id = latest.resource_id AND o.user_id = $1
+ORDER BY (latest.status IN ('pending', 'queued', 'processing')) DESC, latest.updated_at DESC, o.id DESC
+LIMIT $2::int
+`
+
+type ListRecentOutfitRatingActivityParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	RowLimit int32     `json:"row_limit"`
+}
+
+type ListRecentOutfitRatingActivityRow struct {
+	OutfitID  uuid.UUID          `json:"outfit_id"`
+	Name      string             `json:"name"`
+	IsDraft   bool               `json:"is_draft"`
+	Status    JobStatus          `json:"status"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListRecentOutfitRatingActivity(ctx context.Context, arg ListRecentOutfitRatingActivityParams) ([]ListRecentOutfitRatingActivityRow, error) {
+	rows, err := q.db.Query(ctx, listRecentOutfitRatingActivity, arg.UserID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecentOutfitRatingActivityRow
+	for rows.Next() {
+		var i ListRecentOutfitRatingActivityRow
+		if err := rows.Scan(
+			&i.OutfitID,
+			&i.Name,
+			&i.IsDraft,
+			&i.Status,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -258,6 +258,7 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 	page := setupTestWithLogin(t, "outfits-rate-smocker@example.com")
 	setupSmockerMocks(t, "docker/smocker/outfit_rating_success.yaml")
 	createItemViaAPI(t, page, "Rating Blue Shirt", "Tops")
+	createItemViaAPI(t, page, "Rating Dark Chinos", "Bottoms")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 
@@ -269,12 +270,33 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 	require.NoError(t, expect.Locator(rateButton).ToBeVisible())
 	require.NoError(t, rateButton.Click())
 
+	panel := page.Locator("#outfit-rating-panel")
+	require.NoError(t, expect.Locator(panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Rating…"})).ToBeDisabled())
+	draftURL := page.URL()
+	gotoAndWait(t, page, fmt.Sprintf("%s/outfits", webappURL))
+	dock := page.Locator("#item-upload-queue-panel")
+	require.NoError(t, expect.Locator(dock).ToContainText("Rating…"))
+	require.NoError(t, dock.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Open outfit"}).Click())
+	require.NoError(t, expect.Page(page).ToHaveURL(draftURL))
+	require.NoError(t, expect.Locator(panel.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Rating…"})).ToBeDisabled())
+
 	waitForText(t, page, "#rating-result", "AI Outfit Rating")
 	waitForText(t, page, "#rating-result", "8")
 	waitForText(t, page, "#rating-result", "Smocker says this is a balanced outfit.")
 	waitForText(t, page, "#rating-result", "Strong color harmony")
 	waitForText(t, page, "#rating-result", "Add a textured accessory")
-	require.NoError(t, expect.Locator(rateButton.GetByText("Rating…")).ToBeHidden(), "rating event must reset the loading state inside the builder")
+	waitForText(t, page, "#rating-result", "Based on item details only.")
+	require.NoError(t, expect.Locator(dock).ToContainText("Rating ready"))
+	require.NoError(t, expect.Locator(rateButton).ToBeEnabled())
+
+	pickBuilderItem(t, page, "Bottoms", "Rating Dark Chinos")
+	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(2))
+	require.NoError(t, expect.Locator(page.GetByText("Rated before your latest changes.")).ToBeVisible())
+	setupSmockerMocks(t, "docker/smocker/outfit_rating_error.yaml")
+	require.NoError(t, rateButton.Click())
+	waitForText(t, page, "#outfit-rating-panel", "AI couldn't rate this outfit right now.")
+	waitForText(t, page, "#rating-result", "Strong color harmony")
+	require.NoError(t, expect.Locator(page.GetByText("Rated before your latest changes.")).ToBeVisible())
 }
 
 func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {
@@ -292,8 +314,8 @@ func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {
 	require.NoError(t, expect.Locator(rateButton).ToBeVisible())
 	require.NoError(t, rateButton.Click())
 
-	waitForText(t, page, "#rating-result", "AI Outfit Rating")
-	waitForText(t, page, "#rating-result", "AI couldn't rate this outfit right now.")
+	waitForText(t, page, "#outfit-rating-panel", "AI couldn't rate this outfit right now.")
+	require.NoError(t, expect.Locator(rateButton).ToBeEnabled())
 }
 
 func setupSmockerMocks(t *testing.T, path string) {

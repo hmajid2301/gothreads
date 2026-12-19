@@ -109,7 +109,7 @@ func TestUnitOutfitDetailHeader(t *testing.T) {
 	assert.Contains(t, body, "Uniqlo")
 	assert.Contains(t, body, "Wear today")
 	assert.Contains(t, body, "Edit outfit")
-	assert.Contains(t, body, "Rate ✨")
+	assert.Contains(t, body, fmt.Sprintf(`hx-get="/outfits/%s/rating"`, outfit.ID))
 	assert.Contains(t, body, "Delete")
 	assert.NotContains(t, body, "2× Accessories")
 }

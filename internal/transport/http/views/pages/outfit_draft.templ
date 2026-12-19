@@ -3,6 +3,8 @@ package pages
 import (
 	"fmt"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -82,6 +84,7 @@ templ DraftCreated(outfitID string) {
 	@BuilderSubmit(builderModeDraft, outfitID, true, true)
 	@DraftStatus("Saved", true)
 	@BuilderAddItemForms(outfitID, true)
+	@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: uuid.FromStringOrNil(outfitID), Builder: true}, true)
 }
 
 templ draftOutfitCard(outfit service.Outfit) {

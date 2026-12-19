@@ -60,6 +60,9 @@ func (h *OutfitHandler) StreamAIEvents(w http.ResponseWriter, r *http.Request, u
 			}
 
 			for _, event := range changed {
+				if r.URL.Query().Get("mode") == "suggest" && (event.Type == service.OutfitAIEventRateApplied || event.Type == service.OutfitAIEventRateFailed) {
+					continue
+				}
 				payload, err := renderOutfitAIEvent(ctx, event)
 				if err != nil {
 					h.logger.ErrorContext(ctx, "failed to render outfit ai event", "error", err)

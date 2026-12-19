@@ -257,7 +257,7 @@ func Base(title string, activePage string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if activePage != "add" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div id=\"item-upload-queue-panel\" hx-get=\"/items/uploads\" hx-trigger=\"load\" hx-swap=\"outerHTML\"></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div id=\"item-upload-queue-panel\" hx-get=\"/items/uploads\" hx-trigger=\"load, outfit-rating-started from:body\" hx-swap=\"outerHTML\"></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

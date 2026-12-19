@@ -29,6 +29,8 @@ type CreateJobInput struct {
 	Status       string
 	Payload      []byte
 	ErrorMessage string
+	ResourceType string
+	ResourceID   uuid.UUID
 }
 
 type MarkJobCompletedInput struct {
@@ -49,6 +51,7 @@ type JobSnapshot struct {
 	Payload      []byte
 	Result       []byte
 	ErrorMessage string
+	ResourceType string
 	ResourceID   uuid.UUID
 	HasResource  bool
 	CreatedAt    time.Time

@@ -97,8 +97,16 @@ func (h *ItemHandler) ListUploads(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var ratings []service.OutfitRatingActivity
+	if h.ratings != nil {
+		ratings, err = h.ratings.ListRecentOutfitRatingActivity(ctx, user.UserID, 20)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list rating activity", "error", err)
+		}
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	templ.Handler(components.ItemUploadQueuePanel(uploads)).ServeHTTP(w, r)
+	w.Header().Set("Cache-Control", "no-store")
+	templ.Handler(components.BackgroundActivityDock(uploads, ratings)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) ListUploadQueue(w http.ResponseWriter, r *http.Request) {

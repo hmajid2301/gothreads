@@ -26,6 +26,62 @@ func dockTrigger(s uploadSummary, oob bool) string {
 	}
 }
 
+func recentRatingActivity(ratings []service.OutfitRatingActivity, now time.Time) []service.OutfitRatingActivity {
+	cutoff := now.Add(-uploadDockWindow)
+	var visible []service.OutfitRatingActivity
+	for _, rating := range ratings {
+		if isActiveUpload(service.ItemUploadStatus(rating.Status)) || rating.UpdatedAt.After(cutoff) {
+			visible = append(visible, rating)
+		}
+	}
+	return visible
+}
+
+func activityDockState(uploads uploadSummary, ratings []service.OutfitRatingActivity) (bool, int64) {
+	active, latest := uploads.Active > 0, uploads.LatestUpdate
+	for _, rating := range ratings {
+		active = active || isActiveUpload(service.ItemUploadStatus(rating.Status))
+		latest = max(latest, rating.UpdatedAt.UnixMilli())
+	}
+	return active, latest
+}
+
+func activityDockTrigger(active, oob bool) string {
+	const ratingStarted = "outfit-rating-started from:body"
+	if oob {
+		if active {
+			return "load, every 2s"
+		}
+		return "load"
+	}
+	if active {
+		return fmt.Sprintf("every 2s, %s", ratingStarted)
+	}
+	return ratingStarted
+}
+
+func ratingActivityStatus(status string) string {
+	switch status {
+	case service.JobStatusPending, service.JobStatusQueued:
+		return "Rating queued"
+	case service.JobStatusProcessing:
+		return "Rating…"
+	case service.JobStatusCompleted:
+		return "Rating ready"
+	case service.JobStatusFailed:
+		return "Rating failed"
+	default:
+		return "Outfit rating"
+	}
+}
+
+func ratingActivityURL(rating service.OutfitRatingActivity) string {
+	if rating.IsDraft {
+		return fmt.Sprintf("/outfits/%s/edit", rating.OutfitID)
+	}
+	return fmt.Sprintf("/outfits/%s", rating.OutfitID)
+}
+
 func rowActionClass(primary bool) string {
 	if primary {
 		return "bg-primary text-ink"

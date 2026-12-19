@@ -28,7 +28,7 @@ import (
 
 type integrationOutfitRater struct{}
 
-func (integrationOutfitRater) RateOutfit(ctx context.Context, items []ai.ItemSummary) (ai.OutfitRating, error) {
+func (integrationOutfitRater) RateOutfit(context.Context, ai.RateOutfitInput) (ai.OutfitRating, error) {
 	return ai.OutfitRating{
 		Score:        8,
 		Feedback:     "Integration rater likes this outfit.",
@@ -399,16 +399,19 @@ func TestIntegrationOutfitHandler_RateOutfit(t *testing.T) {
 	})
 	require.NoError(t, err)
 
+	outfit, err := outfitSvc.CreateDraft(ctx, userID, service.CreateOutfitInput{ItemIDs: []uuid.UUID{item.ID}})
+	require.NoError(t, err)
 	body := strings.NewReader(fmt.Sprintf("item_ids=%s", item.ID.String()))
-	req := httptest.NewRequest(http.MethodPost, "/outfits/rate", body)
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/outfits/%s/rate", outfit.ID), body)
+	req.SetPathValue("id", outfit.ID.String())
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req = req.WithContext(ctx)
 	w := httptest.NewRecorder()
 
 	handler.RateOutfit(w, req)
 
-	assert.Equal(t, http.StatusNoContent, w.Code)
-	assert.Empty(t, w.Body.String())
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "Queued")
 
 	jobs, err := db.New(pool).ListRecentJobsByKind(ctx, db.ListRecentJobsByKindParams{UserID: userID, Kind: service.OutfitRateJobKind, Limit: 10})
 	require.NoError(t, err)

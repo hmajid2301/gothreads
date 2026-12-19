@@ -119,11 +119,21 @@ type ItemHandler struct {
 	outfits  OutfitGetter
 	wants    WantGetter
 	fit      ItemFitViewer
+	ratings  RatingActivityReader
 	validate *validator.Validate
 }
 
 type ItemFitViewer interface {
 	ItemFitView(ctx context.Context, itemID uuid.UUID) (service.ItemFitView, error)
+}
+
+type RatingActivityReader interface {
+	ListRecentOutfitRatingActivity(ctx context.Context, userID uuid.UUID, limit int32) ([]service.OutfitRatingActivity, error)
+}
+
+func (h *ItemHandler) WithRatingActivity(ratings RatingActivityReader) *ItemHandler {
+	h.ratings = ratings
+	return h
 }
 
 func (h *ItemHandler) WithFit(fit ItemFitViewer) *ItemHandler {

@@ -114,6 +114,13 @@ func mainLogic() error {
 		return fmt.Errorf("failed to create http metrics: %w", err)
 	}
 
+	uploadReconciler, err := service.NewUploadReconciler(service.NewUploadReconcilerInput{
+		Store: store.NewUploadReconcileStore(pool), Logger: logger, Meter: meters.Meter("gothreads"),
+	})
+	if err != nil {
+		return fmt.Errorf("failed to create upload reconciler: %w", err)
+	}
+
 	queries := db.New(pool)
 	itemTransactions := store.NewItemTransactions(pool)
 	itemUploadStore := store.NewItemUploadStore(queries)
@@ -385,6 +392,12 @@ func mainLogic() error {
 		}
 	}()
 
+	reconcilerDone := make(chan struct{})
+	go func() {
+		defer close(reconcilerDone)
+		jobs.RunReconciler(ctx, uploadReconciler, time.Minute)
+	}()
+
 	go func() {
 		if err := server.Serve(ctx, nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("failed to serve server", "error", err)
@@ -392,6 +405,7 @@ func mainLogic() error {
 	}()
 
 	terminateHandler(ctx, cancel, logger, server, workerClient)
+	<-reconcilerDone
 
 	return nil
 }

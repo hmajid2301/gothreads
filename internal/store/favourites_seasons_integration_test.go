@@ -40,7 +40,7 @@ func TestIntegrationItemStore_FavouritesAndSeasons(t *testing.T) {
 	assert.Equal(t, []string{"winter"}, updated.Seasons)
 	assert.True(t, updated.Favourite, "editing details keeps the star")
 
-	_, err = env.pool.Exec(t.Context(), "UPDATE items SET seasons = '{monsoon}' WHERE id = $1", plain.ID)
+	_, err = env.owner.Exec(t.Context(), "UPDATE items SET seasons = '{monsoon}' WHERE id = $1", plain.ID)
 	require.Error(t, err, "unknown seasons violate the CHECK constraint")
 
 	tests := []struct {

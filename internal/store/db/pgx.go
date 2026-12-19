@@ -26,12 +26,27 @@ func NewPool(ctx context.Context, dsn string, logger *slog.Logger) (*pgxpool.Poo
 	pgxConfig.HealthCheckPeriod = 5 * time.Minute
 	pgxConfig.ConnConfig.ConnectTimeout = 30 * time.Second
 
-	pgxConfig.AfterConnect = func(_ context.Context, conn *pgx.Conn) error {
+	ConfigurePool(pgxConfig, logger)
+
+	pool, err := pgxpool.NewWithConfig(ctx, pgxConfig)
+	if err != nil {
+		return nil, fmt.Errorf("create database pool: %w", err)
+	}
+
+	if err := pool.Ping(ctx); err != nil {
+		return nil, fmt.Errorf("failed to ping database: %w", err)
+	}
+
+	return pool, nil
+}
+
+func ConfigurePool(cfg *pgxpool.Config, logger *slog.Logger) {
+	cfg.AfterConnect = func(_ context.Context, conn *pgx.Conn) error {
 		pgxuuid.Register(conn.TypeMap())
 		return nil
 	}
 
-	pgxConfig.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
+	cfg.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
 		// INFO: always set gothreads_app_user so RLS applies even for unauth requests.
 		// The pool connects as gothreads (table owner, non-superuser) and drops to
 		// this non-owner role. Unauth requests get an empty user id, which makes
@@ -47,7 +62,7 @@ func NewPool(ctx context.Context, dsn string, logger *slog.Logger) (*pgxpool.Poo
 		return true, nil
 	}
 
-	pgxConfig.AfterRelease = func(conn *pgx.Conn) bool {
+	cfg.AfterRelease = func(conn *pgx.Conn) bool {
 		if _, err := conn.Exec(context.Background(), "RESET ROLE"); err != nil {
 			logger.Error("failed to reset role", slog.Any("error", err))
 			return false
@@ -58,17 +73,6 @@ func NewPool(ctx context.Context, dsn string, logger *slog.Logger) (*pgxpool.Poo
 		}
 		return true
 	}
-
-	pool, err := pgxpool.NewWithConfig(ctx, pgxConfig)
-	if err != nil {
-		return nil, fmt.Errorf("create database pool: %w", err)
-	}
-
-	if err := pool.Ping(ctx); err != nil {
-		return nil, fmt.Errorf("failed to ping database: %w", err)
-	}
-
-	return pool, nil
 }
 
 // RLSContext returns the session values for the row-level security policies.

@@ -55,17 +55,17 @@ func TestIntegrationJobDispatchAtomic(t *testing.T) {
 	svc := service.NewWardrobeAnalysisService(service.WardrobeAnalysisServiceInput{
 		Items: items, Jobs: jobs, Dispatcher: jobprocessors.NewJobEnqueuer(pool, queue),
 	})
-	_, err = pool.Exec(t.Context(), `ALTER TABLE river_job ADD CONSTRAINT reject_ai_queue CHECK (queue <> 'ai')`)
+	_, err = gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE river_job ADD CONSTRAINT reject_ai_queue CHECK (queue <> 'ai')`)
 	require.NoError(t, err)
 	require.Error(t, svc.EnqueueWardrobeAnalysis(ctx, userID))
 	appJobs, err := jobs.ListRecentJobsByKind(ctx, userID, service.WardrobeAnalyzeJobKind, 10)
 	require.NoError(t, err)
 	require.Empty(t, appJobs)
 	var riverCount int
-	require.NoError(t, pool.QueryRow(t.Context(), `SELECT count(*) FROM river_job`).Scan(&riverCount))
+	require.NoError(t, gothreadstest.OwnerPool(t, pool).QueryRow(t.Context(), `SELECT count(*) FROM river_job`).Scan(&riverCount))
 	require.Zero(t, riverCount)
 
-	_, err = pool.Exec(t.Context(), `ALTER TABLE river_job DROP CONSTRAINT reject_ai_queue`)
+	_, err = gothreadstest.OwnerPool(t, pool).Exec(t.Context(), `ALTER TABLE river_job DROP CONSTRAINT reject_ai_queue`)
 	require.NoError(t, err)
 	require.NoError(t, svc.EnqueueWardrobeAnalysis(ctx, userID))
 	appJobs, err = jobs.ListRecentJobsByKind(ctx, userID, service.WardrobeAnalyzeJobKind, 10)

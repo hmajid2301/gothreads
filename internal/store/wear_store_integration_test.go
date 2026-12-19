@@ -214,9 +214,9 @@ func TestIntegrationWearStore_MarkItemWashed(t *testing.T) {
 	ctx := authContext(t.Context(), userID)
 	item := createItem(t, ctx, env.items, userID)
 
-	_, err := env.pool.Exec(t.Context(), `UPDATE users SET laundry_threshold = 2 WHERE id = $1`, userID)
+	_, err := env.owner.Exec(t.Context(), `UPDATE users SET laundry_threshold = 2 WHERE id = $1`, userID)
 	require.NoError(t, err)
-	_, err = env.pool.Exec(t.Context(), `UPDATE items SET price_minor = 5000, currency = 'GBP' WHERE id = $1`, item.ID)
+	_, err = env.owner.Exec(t.Context(), `UPDATE items SET price_minor = 5000, currency = 'GBP' WHERE id = $1`, item.ID)
 	require.NoError(t, err)
 
 	for range 2 {
@@ -412,7 +412,7 @@ func TestIntegrationWearStore_DeleteWearEvent(t *testing.T) {
 			userID := createUser(t, env.pool)
 			ctx := authContext(t.Context(), userID)
 			item := createItem(t, ctx, env.items, userID)
-			_, err := env.pool.Exec(t.Context(), `UPDATE items SET price_minor = 5000, currency = 'GBP' WHERE id = $1`, item.ID)
+			_, err := env.owner.Exec(t.Context(), `UPDATE items SET price_minor = 5000, currency = 'GBP' WHERE id = $1`, item.ID)
 			require.NoError(t, err)
 
 			var last service.WearEvent
@@ -530,6 +530,7 @@ func TestIntegrationWearStore_ListLastWornDates(t *testing.T) {
 
 type wearStoreEnv struct {
 	pool  *pgxpool.Pool
+	owner *pgxpool.Pool
 	items *service.ItemService
 	wear  *store.WearStore
 }
@@ -541,6 +542,7 @@ func setupWearStore(t *testing.T) wearStoreEnv {
 
 	return wearStoreEnv{
 		pool:  pool,
+		owner: gothreadstest.OwnerPool(t, pool),
 		items: gothreadstest.NewItemService(pool),
 		wear:  store.NewWearStore(pool),
 	}

@@ -40,7 +40,7 @@ type storedEnvelope struct {
 func TestIntegrationStore_MigrationStateSeeded(t *testing.T) {
 	t.Parallel()
 
-	pool := gothreadstest.NewDB(t)
+	pool := gothreadstest.OwnerPool(t, gothreadstest.NewDB(t))
 
 	var versions []int64
 	rows, err := pool.Query(t.Context(), `SELECT version FROM river_migration WHERE line = 'main' ORDER BY version`)
@@ -59,7 +59,7 @@ func TestIntegrationStore_MigrationStateSeeded(t *testing.T) {
 func TestIntegrationStore_MigrationMatchesRiverMigrator(t *testing.T) {
 	t.Parallel()
 
-	pool := gothreadstest.NewDB(t)
+	pool := gothreadstest.OwnerPool(t, gothreadstest.NewDB(t))
 	migrator, err := rivermigrate.New(riverpgxv5.New(pool), &rivermigrate.Config{Schema: "public"})
 	require.NoError(t, err)
 

@@ -219,7 +219,7 @@ func TestIntegrationOutfitTags_RLS(t *testing.T) {
 func TestIntegrationMigration_OccasionToTags(t *testing.T) {
 	t.Parallel()
 
-	pool := gothreadstest.NewDB(t)
+	pool := gothreadstest.OwnerPool(t, gothreadstest.NewDB(t))
 	gothreadstest.MigrateDownTo(t, pool, 20261211000005)
 
 	userID := createUser(t, pool)

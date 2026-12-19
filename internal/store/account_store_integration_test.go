@@ -66,20 +66,20 @@ func TestIntegrationAccountStore_DeleteAccount(t *testing.T) {
 
 			if !tt.wantDeleted {
 				require.ErrorIs(t, err, service.ErrNotFound)
-				assert.Equal(t, 1, countRows(t, env.pool, "users", userID))
-				assert.Equal(t, 0, countPurgeJobs(t, env.pool, userID))
+				assert.Equal(t, 1, countRows(t, env.owner, "users", userID))
+				assert.Equal(t, 0, countPurgeJobs(t, env.owner, userID))
 				return
 			}
 
 			require.NoError(t, err)
 			assert.Equal(t, userID, got)
 			for _, table := range userTables {
-				assert.Equal(t, 0, countRows(t, env.pool, table, userID), table)
-				assert.Positive(t, countRows(t, env.pool, table, strangerID), "stranger %s", table)
+				assert.Equal(t, 0, countRows(t, env.owner, table, userID), table)
+				assert.Positive(t, countRows(t, env.owner, table, strangerID), "stranger %s", table)
 			}
-			assert.Equal(t, 0, countOutfitItems(t, env.pool, userID))
+			assert.Equal(t, 0, countOutfitItems(t, env.owner, userID))
 
-			job := purgeJob(t, env.pool, userID)
+			job := purgeJob(t, env.owner, userID)
 			assert.Equal(t, service.AccountPurgeStorageJobKind, job.Kind)
 			assert.Equal(t, userID.String(), job.UserID)
 			assert.JSONEq(t, fmt.Sprintf(`{"user_id":%q}`, userID), string(job.Payload))
@@ -104,6 +104,7 @@ var userTables = []string{"users", "items", "outfits", "wear_history", "outfit_d
 
 type accountStoreEnv struct {
 	pool     *pgxpool.Pool
+	owner    *pgxpool.Pool
 	accounts *store.AccountStore
 }
 
@@ -113,7 +114,7 @@ func setupAccountStore(t *testing.T) accountStoreEnv {
 	env := setupWearStore(t)
 	queue, err := storequeue.New(env.pool)
 	require.NoError(t, err)
-	return accountStoreEnv{pool: env.pool, accounts: store.NewAccountStore(env.pool, queue)}
+	return accountStoreEnv{pool: env.pool, owner: env.owner, accounts: store.NewAccountStore(env.pool, queue)}
 }
 
 func createUserWithEmail(t *testing.T, pool *pgxpool.Pool, email func(uuid.UUID) string) uuid.UUID {

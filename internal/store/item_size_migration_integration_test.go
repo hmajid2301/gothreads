@@ -48,7 +48,7 @@ func TestIntegrationItemSizeMigration(t *testing.T) {
 		{name: "null", category: "Tops"},
 	}
 
-	pool := gothreadstest.NewDB(t)
+	pool := gothreadstest.OwnerPool(t, gothreadstest.NewDB(t))
 	gothreadstest.MigrateDownTo(t, pool, 20261214000001)
 	userID := createUser(t, pool)
 

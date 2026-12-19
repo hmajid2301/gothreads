@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -11,6 +12,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -148,6 +150,70 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	}, 10*time.Second, 100*time.Millisecond)
 }
 
+func TestIntegrationWorker_RetryingUploadShowsRetryingThenAdded(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	queries := db.New(pool)
+	uploads := appstore.NewItemUploadStore(queries)
+	photos := newMemoryPhotoStorage()
+	queueStore, err := storequeue.New(pool)
+	require.NoError(t, err)
+	enqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
+	itemService := service.NewItemService(service.NewItemServiceInput{
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Queries: queries,
+		Transactions: appstore.NewItemTransactions(pool), Uploads: uploads,
+		Images: service.ItemImagePipeline{Storage: photos, BackgroundRemover: fakeBgRemover{}},
+		AI:     service.ItemAI{Analyzer: &failOnceDescriber{}},
+		Jobs:   enqueuer,
+	})
+	handler := jobs.NewJobHandler()
+	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
+	workerClient, err := jobs.NewWorkerClient(pool, handler)
+	require.NoError(t, err)
+	userID := createUser(t, pool)
+	authCtx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+	require.NoError(t, photos.UploadImage(authCtx, userID, mustCreateTestPNG(t), "items/source.png", "image/png"))
+	workerCtx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(func() {
+		cancel()
+		stopCtx, stopCancel := context.WithTimeout(context.WithoutCancel(t.Context()), 10*time.Second)
+		defer stopCancel()
+		_ = workerClient.Stop(stopCtx)
+	})
+	go func() { _ = workerClient.Start(workerCtx) }()
+
+	queued, err := enqueuer.EnqueueAnalyzeUpload(authCtx, service.EnqueueAnalyzeUploadInput{
+		Job:            service.CreateJobInput{UserID: userID, Label: "source.png", Payload: []byte(`{}`)},
+		SourceImageKey: "items/source.png", SourceContentType: "image/png", SourceFilename: "source.png",
+	})
+	require.NoError(t, err)
+
+	riverState := func() string {
+		var state string
+		require.NoError(t, pool.QueryRow(t.Context(), `SELECT state::text FROM river_job WHERE id = $1`, queued.RiverJobID).Scan(&state))
+		return state
+	}
+	require.Eventually(t, func() bool {
+		upload, err := itemService.GetItemUpload(authCtx, userID, queued.ID)
+		return err == nil && upload.Status == service.ItemUploadStatusRetrying
+	}, 30*time.Second, 50*time.Millisecond, "upload never showed retrying")
+	require.Contains(t, []string{"retryable", "available", "running"}, riverState())
+
+	require.Eventually(t, func() bool {
+		upload, err := itemService.GetItemUpload(authCtx, userID, queued.ID)
+		return err == nil && upload.Status == service.ItemUploadStatusCompleted
+	}, 60*time.Second, 100*time.Millisecond, "upload never completed after retry")
+	upload, err := itemService.GetItemUpload(authCtx, userID, queued.ID)
+	require.NoError(t, err)
+	require.Empty(t, upload.ErrorMessage)
+	require.NotNil(t, upload.CreatedItem)
+	items, err := itemService.ListItems(authCtx)
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	require.Eventually(t, func() bool { return riverState() == "completed" }, 10*time.Second, 50*time.Millisecond)
+}
+
 func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 	t.Parallel()
 
@@ -278,6 +344,17 @@ type fakeBgRemover struct{}
 
 func (r fakeBgRemover) RemoveBackground(context.Context, []byte) ([]byte, error) {
 	return []byte("clean-png"), nil
+}
+
+type failOnceDescriber struct {
+	calls atomic.Int32
+}
+
+func (d *failOnceDescriber) AnalyzeImage(ctx context.Context, img string) (ai.AnalyzeResult, error) {
+	if d.calls.Add(1) == 1 {
+		return ai.AnalyzeResult{}, errors.New("openai: 503")
+	}
+	return fakeImageDescriber{}.AnalyzeImage(ctx, img)
 }
 
 type blockingProcessor struct {

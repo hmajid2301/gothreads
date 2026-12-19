@@ -133,7 +133,7 @@ func mainLogic() error {
 	}
 
 	aiClient := ai.NewInstrumentedAIClient(ai.NewAIClientInput{
-		BaseURL: conf.AI.BaseURL, VisionModel: conf.AI.VisionModel, TextModel: conf.AI.TextModel, Logger: logger, Calls: aiMetrics,
+		BaseURL: conf.AI.BaseURL, APIKey: conf.AI.APIKey, VisionModel: conf.AI.VisionModel, TextModel: conf.AI.TextModel, Logger: logger, Calls: aiMetrics,
 	})
 	rembgClient := ai.NewRembgClient(conf.Rembg.URL, conf.Rembg.Model)
 

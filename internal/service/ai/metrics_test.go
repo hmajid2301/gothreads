@@ -54,6 +54,39 @@ func TestUnitAIClientRecordsCalls(t *testing.T) {
 	}
 }
 
+func TestUnitAIClientAuthentication(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		apiKey   string
+		wantAuth string
+	}{
+		{name: "local default", wantAuth: "Bearer unused"},
+		{name: "cloud key", apiKey: "test-key", wantAuth: "Bearer test-key"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, "/v1/chat/completions", r.URL.Path)
+				assert.Equal(t, tt.wantAuth, r.Header.Get("Authorization"))
+				encodeChatResponse(t, w, `{"name":"x"}`)
+			}))
+			t.Cleanup(srv.Close)
+			client := NewInstrumentedAIClient(NewAIClientInput{BaseURL: srv.URL, APIKey: tt.apiKey, Calls: &callRecorder{}})
+
+			_, err := client.client.Chat.Completions.New(t.Context(), openai.ChatCompletionNewParams{
+				Model:    "glm-5.3",
+				Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("hi")},
+			})
+
+			require.NoError(t, err)
+		})
+	}
+}
+
 type recordedCall struct {
 	model string
 	err   error

@@ -10,12 +10,14 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivertype"
 
+	"gothreads/internal/service"
 	storequeue "gothreads/internal/store/queue"
 )
 
 func NewWorkerClient(pool *pgxpool.Pool, handler *JobHandler, plugins ...rivertype.Plugin) (*river.Client[pgx.Tx], error) {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, river.WorkFunc(func(ctx context.Context, job *river.Job[storequeue.JobArgs]) error {
+		ctx = service.ContextWithJobAttempt(ctx, service.JobAttempt{Attempt: job.Attempt, MaxAttempts: job.MaxAttempts})
 		return handler.Work(ctx, job.Args)
 	}))
 

@@ -148,10 +148,10 @@ templ ItemUploadRow(upload service.ItemUpload) {
 			}
 			<div class="min-w-0 flex-1">
 				<p class="text-text truncate text-sm font-medium" title={ upload.SourceURL }>{ uploadTitle(upload) }</p>
-				if upload.Status == service.ItemUploadStatusFailed && upload.ErrorMessage != "" {
+				if showUploadError(upload) {
 					<p class="text-error line-clamp-2 text-xs" title={ upload.ErrorMessage }>{ upload.ErrorMessage }</p>
 				} else {
-					<p class="text-muted truncate text-xs">{ uploadDescription(upload) }</p>
+					<p class="text-muted truncate text-xs">{ uploadDescription(upload, time.Now()) }</p>
 				}
 			</div>
 			if upload.CreatedItem != nil && upload.Status == service.ItemUploadStatusCompleted && upload.Kind == service.ItemImportLinkJobKind {
@@ -256,6 +256,8 @@ func statusEmoji(status service.ItemUploadStatus) string {
 		return "✅"
 	case service.ItemUploadStatusFailed:
 		return "⚠️"
+	case service.ItemUploadStatusNeedsHelp:
+		return "✋"
 	default:
 		return "📤"
 	}
@@ -267,7 +269,9 @@ func statusBadgeClass(status service.ItemUploadStatus) string {
 		return "bg-secondary"
 	case service.ItemUploadStatusFailed:
 		return "bg-accent/20"
-	case service.ItemUploadStatusProcessing:
+	case service.ItemUploadStatusNeedsHelp:
+		return "bg-highlight"
+	case service.ItemUploadStatusProcessing, service.ItemUploadStatusRetrying:
 		return "bg-primary/20"
 	default:
 		return "bg-surface"
@@ -280,7 +284,9 @@ func statusPillClass(status service.ItemUploadStatus) string {
 		return "bg-secondary text-ink"
 	case service.ItemUploadStatusFailed:
 		return "bg-accent text-ink"
-	case service.ItemUploadStatusProcessing:
+	case service.ItemUploadStatusNeedsHelp:
+		return "bg-highlight text-ink"
+	case service.ItemUploadStatusProcessing, service.ItemUploadStatusRetrying:
 		return "bg-primary/20 text-primary"
 	default:
 		return "bg-surface text-muted"
@@ -297,6 +303,8 @@ func statusDescription(status service.ItemUploadStatus) string {
 		return "Added to wardrobe"
 	case service.ItemUploadStatusFailed:
 		return "Upload failed"
+	case service.ItemUploadStatusNeedsHelp:
+		return "Needs your help"
 	default:
 		return "Uploading…"
 	}

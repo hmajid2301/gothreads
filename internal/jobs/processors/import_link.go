@@ -3,12 +3,9 @@ package processors
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/gofrs/uuid/v5"
-
-	"github.com/riverqueue/river"
 
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
@@ -35,15 +32,7 @@ func (p *ImportLink) Process(ctx context.Context, raw json.RawMessage) error {
 		PageHTML:  payload.PageHTML,
 		OutfitID:  payload.OutfitID,
 	})
-	if errors.Is(err, service.ErrImportFailureStatusWrite) {
-		return err
-	}
-	var importErr *service.ImportFailedError
-	if errors.As(err, &importErr) {
-		// The user has to act (retry or paste the page source); River retries would just repeat the failure.
-		return river.JobCancel(err)
-	}
-	return err
+	return riverOutcome(err)
 }
 
 func (d *JobEnqueuer) EnqueueImportLink(ctx context.Context, input service.EnqueueImportLinkInput) (service.JobSnapshot, error) {

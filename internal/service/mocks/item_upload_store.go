@@ -547,6 +547,63 @@ func (_c *MockItemUploadStore_MarkJobFailed_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// MarkJobOutcome provides a mock function for the type MockItemUploadStore
+func (_mock *MockItemUploadStore) MarkJobOutcome(ctx context.Context, input service.MarkJobOutcomeInput) error {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MarkJobOutcome")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.MarkJobOutcomeInput) error); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemUploadStore_MarkJobOutcome_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkJobOutcome'
+type MockItemUploadStore_MarkJobOutcome_Call struct {
+	*mock.Call
+}
+
+// MarkJobOutcome is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.MarkJobOutcomeInput
+func (_e *MockItemUploadStore_Expecter) MarkJobOutcome(ctx any, input any) *MockItemUploadStore_MarkJobOutcome_Call {
+	return &MockItemUploadStore_MarkJobOutcome_Call{Call: _e.mock.On("MarkJobOutcome", ctx, input)}
+}
+
+func (_c *MockItemUploadStore_MarkJobOutcome_Call) Run(run func(ctx context.Context, input service.MarkJobOutcomeInput)) *MockItemUploadStore_MarkJobOutcome_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.MarkJobOutcomeInput
+		if args[1] != nil {
+			arg1 = args[1].(service.MarkJobOutcomeInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemUploadStore_MarkJobOutcome_Call) Return(err error) *MockItemUploadStore_MarkJobOutcome_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemUploadStore_MarkJobOutcome_Call) RunAndReturn(run func(ctx context.Context, input service.MarkJobOutcomeInput) error) *MockItemUploadStore_MarkJobOutcome_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // MarkJobProcessing provides a mock function for the type MockItemUploadStore
 func (_mock *MockItemUploadStore) MarkJobProcessing(ctx context.Context, jobID uuid.UUID) error {
 	ret := _mock.Called(ctx, jobID)

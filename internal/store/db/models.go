@@ -65,6 +65,8 @@ const (
 	JobStatusProcessing JobStatus = "processing"
 	JobStatusCompleted  JobStatus = "completed"
 	JobStatusFailed     JobStatus = "failed"
+	JobStatusRetrying   JobStatus = "retrying"
+	JobStatusNeedsHelp  JobStatus = "needs_help"
 )
 
 func (e *JobStatus) Scan(src interface{}) error {

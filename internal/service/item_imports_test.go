@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -45,6 +46,9 @@ func TestUnitProcessImport(t *testing.T) {
 		wantCategory  string
 		wantFailure   string
 		markFailedErr error
+		attempt       *service.JobAttempt
+		wantStatus    string
+		wantRiverStop error
 		wantReason    string
 		wantStages    []string
 	}{
@@ -97,32 +101,59 @@ func TestUnitProcessImport(t *testing.T) {
 			wantStages:    []string{"fetching"},
 		},
 		{
-			name:        "blocked shop suggests pasting",
-			pageErr:     fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageBlocked),
-			wantFailure: "This shop blocks automatic reading. Paste the page source instead.",
-			wantReason:  "blocked",
+			name:        "scraper error retries while attempts remain",
+			pageErr:     service.ErrProductPageUnavailable,
+			wantFailure: "Couldn't read that page",
+			attempt:     &service.JobAttempt{Attempt: 1, MaxAttempts: 3},
+			wantStatus:  service.JobStatusRetrying,
 			wantStages:  []string{"fetching"},
 		},
 		{
-			name:        "missing page",
-			pageErr:     fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageNotFound),
-			wantFailure: "Page not found. Check the link is right.",
-			wantReason:  "not_found",
+			name:        "scraper error fails on the last attempt",
+			pageErr:     service.ErrProductPageUnavailable,
+			wantFailure: "Couldn't read that page",
+			attempt:     &service.JobAttempt{Attempt: 3, MaxAttempts: 3},
+			wantStatus:  service.JobStatusFailed,
 			wantStages:  []string{"fetching"},
 		},
 		{
-			name:        "slow shop",
+			name:          "blocked shop needs help without retrying",
+			pageErr:       fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageBlocked),
+			wantFailure:   "This shop blocks automatic reading. Paste the page source instead.",
+			attempt:       &service.JobAttempt{Attempt: 1, MaxAttempts: 3},
+			wantStatus:    service.JobStatusNeedsHelp,
+			wantRiverStop: service.ErrJobNeedsHelp,
+			wantReason:    "blocked",
+			wantStages:    []string{"fetching"},
+		},
+		{
+			name:          "missing page fails without retrying",
+			pageErr:       fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageNotFound),
+			wantFailure:   "Page not found. Check the link is right.",
+			attempt:       &service.JobAttempt{Attempt: 1, MaxAttempts: 3},
+			wantStatus:    service.JobStatusFailed,
+			wantRiverStop: service.ErrJobPermanent,
+			wantReason:    "not_found",
+			wantStages:    []string{"fetching"},
+		},
+		{
+			name:        "slow shop retries while attempts remain",
 			pageErr:     fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageTimeout),
 			wantFailure: "The shop took too long to respond",
+			attempt:     &service.JobAttempt{Attempt: 2, MaxAttempts: 3},
+			wantStatus:  service.JobStatusRetrying,
 			wantReason:  "timeout",
 			wantStages:  []string{"fetching"},
 		},
 		{
-			name:        "pasted html parse error",
-			pageHTML:    "<html>",
-			pageErr:     service.ErrInvalidProductURL,
-			wantFailure: "Couldn't read that page source",
-			wantStages:  []string{"fetching"},
+			name:          "pasted html parse error",
+			pageHTML:      "<html>",
+			pageErr:       service.ErrInvalidProductURL,
+			wantFailure:   "Couldn't read that page source",
+			attempt:       &service.JobAttempt{Attempt: 1, MaxAttempts: 3},
+			wantStatus:    service.JobStatusFailed,
+			wantRiverStop: service.ErrJobPermanent,
+			wantStages:    []string{"fetching"},
 		},
 		{
 			name:         "pasted html success",
@@ -132,21 +163,27 @@ func TestUnitProcessImport(t *testing.T) {
 			wantStages:   []string{"fetching", "reading", "saving_photo"},
 		},
 		{
-			name:        "no details",
-			page:        service.ProductPage{Text: "nothing"},
-			extract:     &ai.ProductExtract{},
-			wantFailure: "No product details found on that page",
-			wantReason:  "no_details",
-			wantStages:  []string{"fetching", "reading"},
+			name:          "no details",
+			page:          service.ProductPage{Text: "nothing"},
+			extract:       &ai.ProductExtract{},
+			attempt:       &service.JobAttempt{Attempt: 1, MaxAttempts: 3},
+			wantStatus:    service.JobStatusFailed,
+			wantRiverStop: service.ErrJobPermanent,
+			wantFailure:   "No product details found on that page",
+			wantReason:    "no_details",
+			wantStages:    []string{"fetching", "reading"},
 		},
 		{
-			name:        "no details in pasted html",
-			pageHTML:    "<html>",
-			page:        service.ProductPage{Text: "nothing"},
-			extract:     &ai.ProductExtract{},
-			wantFailure: "No product details found in that page source",
-			wantReason:  "no_details",
-			wantStages:  []string{"fetching", "reading"},
+			name:          "no details in pasted html",
+			pageHTML:      "<html>",
+			page:          service.ProductPage{Text: "nothing"},
+			extract:       &ai.ProductExtract{},
+			attempt:       &service.JobAttempt{Attempt: 1, MaxAttempts: 3},
+			wantStatus:    service.JobStatusFailed,
+			wantRiverStop: service.ErrJobPermanent,
+			wantFailure:   "No product details found in that page source",
+			wantReason:    "no_details",
+			wantStages:    []string{"fetching", "reading"},
 		},
 		{
 			name:         "outfit gets new item",
@@ -165,6 +202,9 @@ func TestUnitProcessImport(t *testing.T) {
 			jobID := uuid.Must(uuid.NewV7())
 			batchID := uuid.Must(uuid.NewV7())
 			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+			if tt.attempt != nil {
+				ctx = service.ContextWithJobAttempt(ctx, *tt.attempt)
+			}
 			deps := newImportDeps(t)
 
 			var outfitID *uuid.UUID
@@ -209,7 +249,14 @@ func TestUnitProcessImport(t *testing.T) {
 
 			created := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Created", Category: tt.wantCategory, IsDraft: true}
 			if tt.wantFailure != "" {
-				deps.jobs.EXPECT().MarkJobFailed(mock.Anything, jobID, tt.wantFailure).Return(service.JobSnapshot{}, tt.markFailedErr)
+				outcome := service.MarkJobOutcomeInput{ID: jobID, Status: cmp.Or(tt.wantStatus, service.JobStatusFailed), Message: tt.wantFailure}
+				if outcome.Status == service.JobStatusRetrying {
+					outcome.Message = ""
+				}
+				if outcome.Status == service.JobStatusFailed && tt.wantReason == "blocked" {
+					outcome.Status = service.JobStatusNeedsHelp
+				}
+				deps.jobs.EXPECT().MarkJobOutcome(mock.Anything, outcome).Return(tt.markFailedErr)
 			} else {
 				if len(tt.page.Details.ImageURLs) > 0 {
 					deps.scraper.EXPECT().FetchImage(mock.Anything, tt.page.Details.ImageURLs[0]).Return(testPNG, "image/png", nil)
@@ -233,6 +280,12 @@ func TestUnitProcessImport(t *testing.T) {
 				require.ErrorAs(t, err, &importErr)
 				assert.Equal(t, tt.wantFailure, importErr.Message)
 				assert.Equal(t, tt.wantReason, reasonRecorded)
+				if tt.wantRiverStop != nil {
+					assert.ErrorIs(t, err, tt.wantRiverStop)
+				} else {
+					assert.NotErrorIs(t, err, service.ErrJobPermanent)
+					assert.NotErrorIs(t, err, service.ErrJobNeedsHelp)
+				}
 				return
 			}
 			require.NoError(t, err)

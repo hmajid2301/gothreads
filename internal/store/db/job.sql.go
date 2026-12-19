@@ -18,7 +18,7 @@ SET payload = jsonb_set(payload, '{retried_as}', to_jsonb($1::text)), updated_at
 WHERE id = $2::uuid
   AND user_id = $3::uuid
   AND kind = 'item.import_link'
-  AND status = 'failed'
+  AND status IN ('failed', 'needs_help')
   AND coalesce(payload->>'retried_as', '') = ''
 `
 
@@ -536,6 +536,43 @@ type MarkJobFailedParams struct {
 
 func (q *Queries) MarkJobFailed(ctx context.Context, arg MarkJobFailedParams) (Job, error) {
 	row := q.db.QueryRow(ctx, markJobFailed, arg.ID, arg.ErrorMessage)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Label,
+		&i.Status,
+		&i.RiverJobID,
+		&i.Payload,
+		&i.Result,
+		&i.ErrorMessage,
+		&i.ResourceType,
+		&i.ResourceID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const markJobOutcome = `-- name: MarkJobOutcome :one
+UPDATE jobs
+SET
+    status = $1::job_status,
+    error_message = $2,
+    updated_at = NOW()
+WHERE id = $3 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
+RETURNING id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at
+`
+
+type MarkJobOutcomeParams struct {
+	Status       JobStatus `json:"status"`
+	ErrorMessage *string   `json:"error_message"`
+	ID           uuid.UUID `json:"id"`
+}
+
+func (q *Queries) MarkJobOutcome(ctx context.Context, arg MarkJobOutcomeParams) (Job, error) {
+	row := q.db.QueryRow(ctx, markJobOutcome, arg.Status, arg.ErrorMessage, arg.ID)
 	var i Job
 	err := row.Scan(
 		&i.ID,

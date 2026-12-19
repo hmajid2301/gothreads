@@ -89,6 +89,34 @@ func TestUnitItemHandler_RenderUploadEventHTML(t *testing.T) {
 		require.NotContains(t, html, "item-upload-completed")
 	})
 
+	t.Run("toasts follow the persisted outcome", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name    string
+			status  service.ItemUploadStatus
+			want    string
+			missing []string
+		}{
+			{name: "retrying is not announced as a failure", status: service.ItemUploadStatusRetrying, missing: []string{" failed", "needs your help"}},
+			{name: "needs help asks the user to act", status: service.ItemUploadStatusNeedsHelp, want: "shop.example/p/1 needs your help", missing: []string{" failed"}},
+		}
+		for _, tt := range tests {
+			previous := map[string]service.ItemUpload{uploadID.String(): {ID: uploadID, Status: service.ItemUploadStatusProcessing, UpdatedAt: now}}
+			current := []service.ItemUpload{{ID: uploadID, Kind: service.ItemImportLinkJobKind, SourceURL: "shop.example/p/1", Status: tt.status, UpdatedAt: now.Add(time.Second)}}
+
+			html, err := handler.renderUploadEventHTML(t.Context(), previous, current)
+
+			require.NoError(t, err, tt.name)
+			if tt.want != "" {
+				require.Contains(t, html, tt.want, tt.name)
+			}
+			for _, m := range tt.missing {
+				require.NotContains(t, html, m, tt.name)
+			}
+		}
+	})
+
 	t.Run("no status change only renders queue panel", func(t *testing.T) {
 		t.Parallel()
 

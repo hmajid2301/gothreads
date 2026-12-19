@@ -1,7 +1,6 @@
 package gothreadstest
 
 import (
-	"context"
 	"database/sql"
 	"fmt"
 	"log/slog"
@@ -14,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	pgxuuid "github.com/jackc/pgx-gofrs-uuid"
 	"github.com/peterldowns/pgtestdb"
 	"github.com/peterldowns/pgtestdb/migrators/goosemigrator"
 
@@ -67,37 +65,7 @@ func newDB(t *testing.T, tracer pgx.QueryTracer) *pgxpool.Pool {
 		pgxConfig.ConnConfig.Tracer = tracer
 	}
 
-	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-
-	pgxConfig.AfterConnect = func(_ context.Context, conn *pgx.Conn) error {
-		pgxuuid.Register(conn.TypeMap())
-		return nil
-	}
-
-	pgxConfig.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
-		userID, shareToken := db.RLSContext(ctx)
-		if userID != "" || shareToken != "" {
-			if _, err := conn.Exec(ctx, "SET ROLE gothreads_app_user"); err != nil {
-				return false, fmt.Errorf("set role: %w", err)
-			}
-			if _, err := conn.Exec(ctx, "SELECT set_config('app.current_user_id', $1, false), set_config('app.share_token', $2, false)", userID, shareToken); err != nil {
-				return false, fmt.Errorf("failed to set RLS context: %w", err)
-			}
-		}
-		return true, nil
-	}
-
-	pgxConfig.AfterRelease = func(conn *pgx.Conn) bool {
-		if _, err := conn.Exec(context.Background(), "RESET ROLE"); err != nil {
-			logger.Error("failed to reset role", slog.Any("error", err))
-			return false
-		}
-		if _, err := conn.Exec(context.Background(), "SELECT set_config('app.current_user_id', '', false), set_config('app.share_token', '', false)"); err != nil {
-			logger.Error("failed to reset RLS user context", slog.Any("error", err))
-			return false
-		}
-		return true
-	}
+	db.ConfigurePool(pgxConfig, slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})))
 
 	pool, err := pgxpool.NewWithConfig(t.Context(), pgxConfig)
 	if err != nil {

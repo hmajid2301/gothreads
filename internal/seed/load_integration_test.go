@@ -5,8 +5,6 @@ package seed
 import (
 	"context"
 	"fmt"
-	"io"
-	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -63,14 +61,8 @@ type seedTestEnv struct {
 func setupSeedTest(t *testing.T) *seedTestEnv {
 	t.Helper()
 
-	adminPool := gothreadstest.NewDB(t)
-	prodPool, err := db.NewPool(
-		t.Context(),
-		adminPool.Config().ConnConfig.ConnString(),
-		slog.New(slog.NewTextHandler(io.Discard, nil)),
-	)
-	require.NoError(t, err)
-	t.Cleanup(prodPool.Close)
+	prodPool := gothreadstest.NewDB(t)
+	adminPool := gothreadstest.OwnerPool(t, prodPool)
 
 	userID := createSeedUser(t, adminPool)
 	otherUserID := createSeedUser(t, adminPool)

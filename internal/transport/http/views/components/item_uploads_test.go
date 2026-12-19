@@ -54,6 +54,24 @@ func TestUnitItemUploadDock(t *testing.T) {
 			want:    []string{"1 done, 1 failed"},
 		},
 		{
+			name:    "retrying uploads keep polling without a failure or retry",
+			uploads: []service.ItemUpload{upload(service.ItemUploadStatusRetrying, 0)},
+			want:    []string{"Uploads · processing 1 of 1", "Retrying…", `hx-trigger="every 2s"`},
+			missing: []string{"failed", ">Retry</button>", "text-error"},
+		},
+		{
+			name:    "stale processing shows delayed instead of failed",
+			uploads: []service.ItemUpload{upload(service.ItemUploadStatusProcessing, 11*time.Minute)},
+			want:    []string{"Taking longer than usual", `hx-trigger="every 2s"`},
+			missing: []string{"failed", ">Retry</button>", "Removing background"},
+		},
+		{
+			name:    "recent processing is not delayed",
+			uploads: []service.ItemUpload{upload(service.ItemUploadStatusProcessing, 9*time.Minute)},
+			want:    []string{"Removing background and tagging"},
+			missing: []string{"Taking longer than usual"},
+		},
+		{
 			name:    "old finished uploads are hidden",
 			uploads: []service.ItemUpload{upload(service.ItemUploadStatusCompleted, 48*time.Hour)},
 			missing: []string{"Uploads ·"},
@@ -186,6 +204,25 @@ func TestUnitUploadDock(t *testing.T) {
 			name:    "long errors wrap instead of truncating",
 			uploads: []service.ItemUpload{blocked},
 			want:    []string{`class="text-error line-clamp-2 text-xs"`},
+		},
+		{
+			name: "needs help leads with paste and is counted",
+			uploads: []service.ItemUpload{func() service.ItemUpload {
+				u := link(service.ItemUploadStatusNeedsHelp, service.ImportStageFetching)
+				u.ErrorMessage = "This shop blocks automatic reading. Paste the page source instead."
+				return u
+			}()},
+			want: []string{
+				"0 done, 1 need your help", "This shop blocks automatic reading",
+				`font-semibold bg-primary text-ink">Paste page source</button>`, "✋",
+			},
+			missing: []string{"failed", `hx-trigger="every 2s"`},
+		},
+		{
+			name:    "retrying link shows retrying instead of its stage",
+			uploads: []service.ItemUpload{link(service.ItemUploadStatusRetrying, service.ImportStageFetching)},
+			want:    []string{"Retrying…"},
+			missing: []string{"Fetching page", ">Retry</button>", "Paste page source"},
 		},
 		{
 			name:    "retried failure hides retry",

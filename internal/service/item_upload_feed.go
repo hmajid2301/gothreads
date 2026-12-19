@@ -7,6 +7,7 @@ type ItemUploadFeedEventType string
 const (
 	ItemUploadFeedEventCompleted ItemUploadFeedEventType = "completed"
 	ItemUploadFeedEventFailed    ItemUploadFeedEventType = "failed"
+	ItemUploadFeedEventNeedsHelp ItemUploadFeedEventType = "needs_help"
 )
 
 type ItemUploadFeedEvent struct {
@@ -45,6 +46,12 @@ func BuildItemUploadFeedUpdate(previousByID map[string]ItemUpload, current []Ite
 				Type:    ItemUploadFeedEventFailed,
 				Upload:  upload,
 				Message: fmt.Sprintf("%s failed", upload.SourceFilename),
+			})
+		case ItemUploadStatusNeedsHelp:
+			update.Events = append(update.Events, ItemUploadFeedEvent{
+				Type:    ItemUploadFeedEventNeedsHelp,
+				Upload:  upload,
+				Message: fmt.Sprintf("%s needs your help", firstNonEmpty(upload.SourceFilename, upload.SourceURL)),
 			})
 		}
 	}

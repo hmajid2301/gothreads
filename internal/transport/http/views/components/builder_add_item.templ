@@ -3,6 +3,7 @@ package components
 import (
 	"fmt"
 	"net/url"
+	"time"
 
 	"gothreads/internal/service"
 )
@@ -22,7 +23,7 @@ templ BuilderPendingItem(outfitID string, upload service.ItemUpload) {
 				x-init="addJustAdded($el.dataset); donePending($el.id); forgetPending($el.id); $nextTick(() => $el.remove())"
 				class="hidden"
 			></li>
-		case upload.Status == service.ItemUploadStatusFailed:
+		case upload.Status == service.ItemUploadStatusFailed || upload.Status == service.ItemUploadStatusNeedsHelp:
 			<li id={ builderPendingID(upload) } x-init="donePending($el.id)" class="border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-2">
 				<span class="bg-accent text-ink border-border flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2" aria-hidden="true">⚠️</span>
 				<div class="min-w-0 flex-1">
@@ -47,7 +48,7 @@ templ BuilderPendingItem(outfitID string, upload service.ItemUpload) {
 				</span>
 				<div class="min-w-0 flex-1">
 					<p class="text-text truncate text-sm font-medium">{ uploadTitle(upload) }</p>
-					<p class="text-muted truncate text-xs">{ uploadDescription(upload) }</p>
+					<p class="text-muted truncate text-xs">{ uploadDescription(upload, time.Now()) }</p>
 				</div>
 			</li>
 	}

@@ -29,7 +29,7 @@ func renderUploadEventsHTML(ctx context.Context, previousByID map[string]service
 			if err := components.Toast(event.Message, components.ToastSuccess).Render(ctx, &buf); err != nil {
 				return "", fmt.Errorf("failed to render completed upload toast: %w", err)
 			}
-		case service.ItemUploadFeedEventFailed:
+		case service.ItemUploadFeedEventFailed, service.ItemUploadFeedEventNeedsHelp:
 			if err := components.Toast(event.Message, components.ToastWarning).Render(ctx, &buf); err != nil {
 				return "", fmt.Errorf("failed to render failed upload toast: %w", err)
 			}

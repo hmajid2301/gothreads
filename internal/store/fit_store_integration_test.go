@@ -2,7 +2,9 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -11,6 +13,7 @@ import (
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/service"
 	"gothreads/internal/store"
+	"gothreads/internal/store/db"
 )
 
 func TestIntegrationFitStoreSetItemFit(t *testing.T) {
@@ -86,32 +89,162 @@ func TestIntegrationFitStoreRules(t *testing.T) {
 	t.Parallel()
 
 	env := setupFitStore(t)
-	rules := []service.FitRule{{Name: "Shoulders", Rule: "On the bone"}, {Name: "Sleeves", Rule: "At the wrist"}, {Name: "Hem", Rule: "At the belt"}}
+	defaults := service.DefaultFitRules["Outerwear"]
+	outerwear := fitRules("Outerwear", defaults)
 
-	saved, err := env.fit.ReplaceFitRules(env.ctx, "Outerwear", rules)
-	require.NoError(t, err)
-	require.Len(t, saved, 3)
-	_, err = env.fit.ReplaceFitRules(env.ctx, "Tops", rules[:1])
-	require.NoError(t, err)
+	require.NoError(t, env.fit.UpdateFitRule(env.ctx, outerwear(defaults[1].ID), service.FitRule{Name: "Cuffs", Rule: "At the wrist"}))
+	list := listFitRules(t, env, "Outerwear")
+	require.Len(t, list, len(defaults))
+	assert.Equal(t, "Cuffs", list[1].Name)
+	assert.NotEqual(t, defaults[1].ID, list[1].ID)
+	assertContiguous(t, list, "Outerwear")
+	ids := ruleIDs(list)
 
-	list, err := env.fit.ListFitRules(env.ctx, "Outerwear")
-	require.NoError(t, err)
-	require.Len(t, list, 3)
-	for i, r := range list {
-		assert.Equal(t, i, r.Position)
-		assert.Equal(t, "Outerwear", r.Category)
-		assert.False(t, r.BuiltIn)
+	require.ErrorIs(t, env.fit.UpdateFitRule(env.ctx, outerwear(defaults[0].ID), service.FitRule{Name: "A", Rule: "B"}), service.ErrFitRuleNotFound)
+	require.NoError(t, env.fit.MoveFitRule(env.ctx, outerwear(ids[1]), -1))
+	require.NoError(t, env.fit.MoveFitRule(env.ctx, outerwear(ids[1]), -1))
+	require.NoError(t, env.fit.DeleteFitRule(env.ctx, outerwear(ids[2])))
+	require.NoError(t, env.fit.AddFitRule(env.ctx, outerwear(uuid.Nil), service.FitRule{Name: "Collar", Rule: "Sits flat"}))
+	require.ErrorIs(t, env.fit.DeleteFitRule(env.ctx, outerwear(ids[2])), service.ErrFitRuleNotFound)
+
+	list = listFitRules(t, env, "Outerwear")
+	assertContiguous(t, list, "Outerwear")
+	assert.Equal(t, append([]uuid.UUID{ids[1], ids[0]}, ids[3:]...), ruleIDs(list)[:len(ids)-1])
+	assert.Equal(t, "Collar", list[len(list)-1].Name)
+	assert.Empty(t, listFitRules(t, env, "Tops"))
+}
+
+func TestIntegrationFitStoreRuleLimits(t *testing.T) {
+	t.Parallel()
+
+	env := setupFitStore(t)
+	tops := fitRules("Tops", nil)
+	for range 20 {
+		require.NoError(t, env.fit.AddFitRule(env.ctx, tops(uuid.Nil), service.FitRule{Name: "A", Rule: "B"}))
 	}
-	assert.Equal(t, "Sleeves", list[1].Name)
+	require.ErrorIs(t, env.fit.AddFitRule(env.ctx, tops(uuid.Nil), service.FitRule{Name: "A", Rule: "B"}), service.ErrInvalidFitRules)
+	assert.Len(t, listFitRules(t, env, "Tops"), 20)
 
-	_, err = env.fit.ReplaceFitRules(env.ctx, "Outerwear", rules[1:])
-	require.NoError(t, err)
-	list, err = env.fit.ListFitRules(env.ctx, "Outerwear")
-	require.NoError(t, err)
-	assert.Len(t, list, 2)
-	tops, err := env.fit.ListFitRules(env.ctx, "Tops")
-	require.NoError(t, err)
-	assert.Len(t, tops, 1)
+	shoes := fitRules("Shoes", nil)
+	require.NoError(t, env.fit.AddFitRule(env.ctx, shoes(uuid.Nil), service.FitRule{Name: "Toe", Rule: "Thumb width"}))
+	only := listFitRules(t, env, "Shoes")[0].ID
+	require.ErrorIs(t, env.fit.DeleteFitRule(env.ctx, shoes(only)), service.ErrInvalidFitRules)
+	assert.Len(t, listFitRules(t, env, "Shoes"), 1)
+}
+
+func TestIntegrationFitStoreConcurrentRuleEdits(t *testing.T) {
+	t.Parallel()
+
+	defaults := service.DefaultFitRules["Outerwear"]
+	tests := []struct {
+		name    string
+		seed    int
+		first   func(t *testing.T, ctx context.Context, q *db.Queries, ids []uuid.UUID)
+		second  func(ctx context.Context, fit *store.FitStore, ids []uuid.UUID) error
+		wantErr error
+		want    func(t *testing.T, list []service.FitRule, ids []uuid.UUID)
+	}{
+		{
+			name: "edits to different rules both persist",
+			seed: 3,
+			first: func(t *testing.T, ctx context.Context, q *db.Queries, ids []uuid.UUID) {
+				_, err := q.UpdateFitRule(ctx, db.UpdateFitRuleParams{ID: ids[0], Category: "Outerwear", Name: "First", Rule: "x"})
+				require.NoError(t, err)
+			},
+			second: func(ctx context.Context, fit *store.FitStore, ids []uuid.UUID) error {
+				return fit.UpdateFitRule(ctx, fitRules("Outerwear", defaults)(ids[2]), service.FitRule{Name: "Second", Rule: "y"})
+			},
+			want: func(t *testing.T, list []service.FitRule, ids []uuid.UUID) {
+				assert.Equal(t, ids, ruleIDs(list))
+				assert.Equal(t, "First", list[0].Name)
+				assert.Equal(t, "Second", list[2].Name)
+			},
+		},
+		{
+			name: "first edits on defaults seed once",
+			first: func(t *testing.T, ctx context.Context, q *db.Queries, _ []uuid.UUID) {
+				for i, r := range defaults {
+					_, err := q.InsertFitRule(ctx, db.InsertFitRuleParams{Category: "Outerwear", Position: int32(i), Name: r.Name, Rule: r.Rule}) //nolint:gosec // a handful of defaults
+					require.NoError(t, err)
+				}
+			},
+			second: func(ctx context.Context, fit *store.FitStore, _ []uuid.UUID) error {
+				return fit.UpdateFitRule(ctx, fitRules("Outerwear", defaults)(defaults[0].ID), service.FitRule{Name: "Stale", Rule: "y"})
+			},
+			wantErr: service.ErrFitRuleNotFound,
+			want: func(t *testing.T, list []service.FitRule, _ []uuid.UUID) {
+				require.Len(t, list, len(defaults))
+				assert.Equal(t, defaults[0].Name, list[0].Name)
+			},
+		},
+		{
+			name: "move after a concurrent delete stays contiguous",
+			seed: 3,
+			first: func(t *testing.T, ctx context.Context, q *db.Queries, ids []uuid.UUID) {
+				position, err := q.DeleteFitRule(ctx, db.DeleteFitRuleParams{ID: ids[0], Category: "Outerwear"})
+				require.NoError(t, err)
+				require.NoError(t, q.CloseFitRuleGap(ctx, db.CloseFitRuleGapParams{Category: "Outerwear", Position: position}))
+			},
+			second: func(ctx context.Context, fit *store.FitStore, ids []uuid.UUID) error {
+				return fit.MoveFitRule(ctx, fitRules("Outerwear", defaults)(ids[2]), -1)
+			},
+			want: func(t *testing.T, list []service.FitRule, ids []uuid.UUID) {
+				assert.Equal(t, []uuid.UUID{ids[2], ids[1]}, ruleIDs(list))
+			},
+		},
+		{
+			name: "appends at 19 rules stop at the cap",
+			seed: 19,
+			first: func(t *testing.T, ctx context.Context, q *db.Queries, _ []uuid.UUID) {
+				_, err := q.InsertFitRule(ctx, db.InsertFitRuleParams{Category: "Outerwear", Position: 19, Name: "Twentieth", Rule: "x"})
+				require.NoError(t, err)
+			},
+			second: func(ctx context.Context, fit *store.FitStore, _ []uuid.UUID) error {
+				return fit.AddFitRule(ctx, fitRules("Outerwear", defaults)(uuid.Nil), service.FitRule{Name: "Extra", Rule: "y"})
+			},
+			wantErr: service.ErrInvalidFitRules,
+			want: func(t *testing.T, list []service.FitRule, ids []uuid.UUID) {
+				require.Len(t, list, 20)
+				assert.Equal(t, ids, ruleIDs(list)[:19])
+				assert.Equal(t, "Twentieth", list[19].Name)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := setupFitStore(t)
+			ctx, cancel := context.WithTimeout(env.ctx, 8*time.Second)
+			defer cancel()
+			for i := range tt.seed {
+				require.NoError(t, env.fit.AddFitRule(ctx, fitRules("Outerwear", nil)(uuid.Nil), service.FitRule{Name: fmt.Sprintf("Rule %d", i), Rule: "x"}))
+			}
+			ids := ruleIDs(listFitRules(t, env, "Outerwear"))
+
+			first, err := env.pool.Begin(ctx)
+			require.NoError(t, err)
+			defer func() { _ = first.Rollback(t.Context()) }()
+			q := db.New(first)
+			require.NoError(t, q.LockFitRules(ctx, "Outerwear"))
+			tt.first(t, ctx, q, ids)
+			done := make(chan error, 1)
+			go func() { done <- tt.second(ctx, env.fit, ids) }()
+			waitForWriter(t, ctx, env.pool, first.Conn().PgConn().PID(), done)
+			require.NoError(t, first.Commit(ctx))
+
+			err = <-done
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			list := listFitRules(t, env, "Outerwear")
+			assertContiguous(t, list, "Outerwear")
+			tt.want(t, list, ids)
+		})
+	}
 }
 
 func TestIntegrationFitStoreGuides(t *testing.T) {
@@ -195,8 +328,7 @@ func TestIntegrationFitStoreRLS(t *testing.T) {
 	item := createItem(t, env.ctx, env.items, env.userID)
 	_, _, err := env.fit.UpsertFitPhoto(env.ctx, service.UpsertFitPhotoParams{ItemID: item.ID, Pose: service.FitPoseFront, ImageKey: "k/a.jpg"})
 	require.NoError(t, err)
-	_, err = env.fit.ReplaceFitRules(env.ctx, "Outerwear", []service.FitRule{{Name: "A", Rule: "B"}})
-	require.NoError(t, err)
+	require.NoError(t, env.fit.AddFitRule(env.ctx, fitRules("Outerwear", nil)(uuid.Nil), service.FitRule{Name: "A", Rule: "B"}))
 	guide, err := env.fit.CreateFitGuide(env.ctx, service.FitGuide{Category: "Outerwear", Kind: "link", URL: "https://e.com", Title: "G"})
 	require.NoError(t, err)
 	check, err := env.fit.CreateFitCheck(env.ctx, service.CreateFitCheckParams{ItemID: item.ID})
@@ -234,8 +366,7 @@ func TestIntegrationFitStoreCascade(t *testing.T) {
 	require.NoError(t, env.fit.SetItemFit(env.ctx, service.SetItemFitParams{ItemID: item.ID, Level: service.FitWell, SetBy: service.FitSetByYou}))
 	guide, err := env.fit.CreateFitGuide(env.ctx, service.FitGuide{Category: "Outerwear", Kind: "link", URL: "https://e.com", Title: "G"})
 	require.NoError(t, err)
-	_, err = env.fit.ReplaceFitRules(env.ctx, "Outerwear", []service.FitRule{{Name: "A", Rule: "B", GuideID: guide.ID}})
-	require.NoError(t, err)
+	require.NoError(t, env.fit.AddFitRule(env.ctx, fitRules("Outerwear", nil)(uuid.Nil), service.FitRule{Name: "A", Rule: "B", GuideID: guide.ID}))
 
 	_, err = env.fit.DeleteFitGuide(env.ctx, guide.ID)
 	require.NoError(t, err)
@@ -272,5 +403,37 @@ func setupFitStore(t *testing.T) fitStoreEnv {
 		fit:          store.NewFitStore(pool),
 		userID:       userID,
 		ctx:          authContext(t.Context(), userID),
+	}
+}
+
+func fitRules(category string, defaults []service.FitRule) func(uuid.UUID) service.FitRuleMutation {
+	return func(id uuid.UUID) service.FitRuleMutation {
+		return service.FitRuleMutation{Category: category, ID: id, Defaults: defaults, Max: 20}
+	}
+}
+
+func listFitRules(t *testing.T, env fitStoreEnv, category string) []service.FitRule {
+	t.Helper()
+
+	list, err := env.fit.ListFitRules(env.ctx, category)
+	require.NoError(t, err)
+	return list
+}
+
+func ruleIDs(rules []service.FitRule) []uuid.UUID {
+	ids := make([]uuid.UUID, len(rules))
+	for i, r := range rules {
+		ids[i] = r.ID
+	}
+	return ids
+}
+
+func assertContiguous(t *testing.T, rules []service.FitRule, category string) {
+	t.Helper()
+
+	for i, r := range rules {
+		assert.Equal(t, i, r.Position)
+		assert.Equal(t, category, r.Category)
+		assert.False(t, r.BuiltIn)
 	}
 }

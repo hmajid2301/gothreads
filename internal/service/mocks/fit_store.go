@@ -48,6 +48,69 @@ func (_m *MockFitStore) EXPECT() *MockFitStore_Expecter {
 	return &MockFitStore_Expecter{mock: &_m.Mock}
 }
 
+// AddFitRule provides a mock function for the type MockFitStore
+func (_mock *MockFitStore) AddFitRule(ctx context.Context, in service.FitRuleMutation, rule service.FitRule) error {
+	ret := _mock.Called(ctx, in, rule)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddFitRule")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.FitRuleMutation, service.FitRule) error); ok {
+		r0 = returnFunc(ctx, in, rule)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFitStore_AddFitRule_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddFitRule'
+type MockFitStore_AddFitRule_Call struct {
+	*mock.Call
+}
+
+// AddFitRule is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.FitRuleMutation
+//   - rule service.FitRule
+func (_e *MockFitStore_Expecter) AddFitRule(ctx any, in any, rule any) *MockFitStore_AddFitRule_Call {
+	return &MockFitStore_AddFitRule_Call{Call: _e.mock.On("AddFitRule", ctx, in, rule)}
+}
+
+func (_c *MockFitStore_AddFitRule_Call) Run(run func(ctx context.Context, in service.FitRuleMutation, rule service.FitRule)) *MockFitStore_AddFitRule_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.FitRuleMutation
+		if args[1] != nil {
+			arg1 = args[1].(service.FitRuleMutation)
+		}
+		var arg2 service.FitRule
+		if args[2] != nil {
+			arg2 = args[2].(service.FitRule)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFitStore_AddFitRule_Call) Return(err error) *MockFitStore_AddFitRule_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFitStore_AddFitRule_Call) RunAndReturn(run func(ctx context.Context, in service.FitRuleMutation, rule service.FitRule) error) *MockFitStore_AddFitRule_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateFitGuide provides a mock function for the type MockFitStore
 func (_mock *MockFitStore) CreateFitGuide(ctx context.Context, g service.FitGuide) (service.FitGuide, error) {
 	ret := _mock.Called(ctx, g)
@@ -248,6 +311,63 @@ func (_c *MockFitStore_DeleteFitPhoto_Call) Return(s string, err error) *MockFit
 }
 
 func (_c *MockFitStore_DeleteFitPhoto_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID, pose service.FitPose) (string, error)) *MockFitStore_DeleteFitPhoto_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteFitRule provides a mock function for the type MockFitStore
+func (_mock *MockFitStore) DeleteFitRule(ctx context.Context, in service.FitRuleMutation) error {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteFitRule")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.FitRuleMutation) error); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFitStore_DeleteFitRule_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteFitRule'
+type MockFitStore_DeleteFitRule_Call struct {
+	*mock.Call
+}
+
+// DeleteFitRule is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.FitRuleMutation
+func (_e *MockFitStore_Expecter) DeleteFitRule(ctx any, in any) *MockFitStore_DeleteFitRule_Call {
+	return &MockFitStore_DeleteFitRule_Call{Call: _e.mock.On("DeleteFitRule", ctx, in)}
+}
+
+func (_c *MockFitStore_DeleteFitRule_Call) Run(run func(ctx context.Context, in service.FitRuleMutation)) *MockFitStore_DeleteFitRule_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.FitRuleMutation
+		if args[1] != nil {
+			arg1 = args[1].(service.FitRuleMutation)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFitStore_DeleteFitRule_Call) Return(err error) *MockFitStore_DeleteFitRule_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFitStore_DeleteFitRule_Call) RunAndReturn(run func(ctx context.Context, in service.FitRuleMutation) error) *MockFitStore_DeleteFitRule_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -842,60 +962,49 @@ func (_c *MockFitStore_MarkFitCheck_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
-// ReplaceFitRules provides a mock function for the type MockFitStore
-func (_mock *MockFitStore) ReplaceFitRules(ctx context.Context, category string, rules []service.FitRule) ([]service.FitRule, error) {
-	ret := _mock.Called(ctx, category, rules)
+// MoveFitRule provides a mock function for the type MockFitStore
+func (_mock *MockFitStore) MoveFitRule(ctx context.Context, in service.FitRuleMutation, delta int) error {
+	ret := _mock.Called(ctx, in, delta)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ReplaceFitRules")
+		panic("no return value specified for MoveFitRule")
 	}
 
-	var r0 []service.FitRule
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []service.FitRule) ([]service.FitRule, error)); ok {
-		return returnFunc(ctx, category, rules)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []service.FitRule) []service.FitRule); ok {
-		r0 = returnFunc(ctx, category, rules)
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.FitRuleMutation, int) error); ok {
+		r0 = returnFunc(ctx, in, delta)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]service.FitRule)
-		}
+		r0 = ret.Error(0)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []service.FitRule) error); ok {
-		r1 = returnFunc(ctx, category, rules)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
-// MockFitStore_ReplaceFitRules_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceFitRules'
-type MockFitStore_ReplaceFitRules_Call struct {
+// MockFitStore_MoveFitRule_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveFitRule'
+type MockFitStore_MoveFitRule_Call struct {
 	*mock.Call
 }
 
-// ReplaceFitRules is a helper method to define mock.On call
+// MoveFitRule is a helper method to define mock.On call
 //   - ctx context.Context
-//   - category string
-//   - rules []service.FitRule
-func (_e *MockFitStore_Expecter) ReplaceFitRules(ctx any, category any, rules any) *MockFitStore_ReplaceFitRules_Call {
-	return &MockFitStore_ReplaceFitRules_Call{Call: _e.mock.On("ReplaceFitRules", ctx, category, rules)}
+//   - in service.FitRuleMutation
+//   - delta int
+func (_e *MockFitStore_Expecter) MoveFitRule(ctx any, in any, delta any) *MockFitStore_MoveFitRule_Call {
+	return &MockFitStore_MoveFitRule_Call{Call: _e.mock.On("MoveFitRule", ctx, in, delta)}
 }
 
-func (_c *MockFitStore_ReplaceFitRules_Call) Run(run func(ctx context.Context, category string, rules []service.FitRule)) *MockFitStore_ReplaceFitRules_Call {
+func (_c *MockFitStore_MoveFitRule_Call) Run(run func(ctx context.Context, in service.FitRuleMutation, delta int)) *MockFitStore_MoveFitRule_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 service.FitRuleMutation
 		if args[1] != nil {
-			arg1 = args[1].(string)
+			arg1 = args[1].(service.FitRuleMutation)
 		}
-		var arg2 []service.FitRule
+		var arg2 int
 		if args[2] != nil {
-			arg2 = args[2].([]service.FitRule)
+			arg2 = args[2].(int)
 		}
 		run(
 			arg0,
@@ -906,12 +1015,12 @@ func (_c *MockFitStore_ReplaceFitRules_Call) Run(run func(ctx context.Context, c
 	return _c
 }
 
-func (_c *MockFitStore_ReplaceFitRules_Call) Return(fitRules []service.FitRule, err error) *MockFitStore_ReplaceFitRules_Call {
-	_c.Call.Return(fitRules, err)
+func (_c *MockFitStore_MoveFitRule_Call) Return(err error) *MockFitStore_MoveFitRule_Call {
+	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockFitStore_ReplaceFitRules_Call) RunAndReturn(run func(ctx context.Context, category string, rules []service.FitRule) ([]service.FitRule, error)) *MockFitStore_ReplaceFitRules_Call {
+func (_c *MockFitStore_MoveFitRule_Call) RunAndReturn(run func(ctx context.Context, in service.FitRuleMutation, delta int) error) *MockFitStore_MoveFitRule_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1026,6 +1135,69 @@ func (_c *MockFitStore_SetItemFit_Call) Return(err error) *MockFitStore_SetItemF
 }
 
 func (_c *MockFitStore_SetItemFit_Call) RunAndReturn(run func(ctx context.Context, in service.SetItemFitParams) error) *MockFitStore_SetItemFit_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateFitRule provides a mock function for the type MockFitStore
+func (_mock *MockFitStore) UpdateFitRule(ctx context.Context, in service.FitRuleMutation, rule service.FitRule) error {
+	ret := _mock.Called(ctx, in, rule)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateFitRule")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.FitRuleMutation, service.FitRule) error); ok {
+		r0 = returnFunc(ctx, in, rule)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockFitStore_UpdateFitRule_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateFitRule'
+type MockFitStore_UpdateFitRule_Call struct {
+	*mock.Call
+}
+
+// UpdateFitRule is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.FitRuleMutation
+//   - rule service.FitRule
+func (_e *MockFitStore_Expecter) UpdateFitRule(ctx any, in any, rule any) *MockFitStore_UpdateFitRule_Call {
+	return &MockFitStore_UpdateFitRule_Call{Call: _e.mock.On("UpdateFitRule", ctx, in, rule)}
+}
+
+func (_c *MockFitStore_UpdateFitRule_Call) Run(run func(ctx context.Context, in service.FitRuleMutation, rule service.FitRule)) *MockFitStore_UpdateFitRule_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.FitRuleMutation
+		if args[1] != nil {
+			arg1 = args[1].(service.FitRuleMutation)
+		}
+		var arg2 service.FitRule
+		if args[2] != nil {
+			arg2 = args[2].(service.FitRule)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFitStore_UpdateFitRule_Call) Return(err error) *MockFitStore_UpdateFitRule_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockFitStore_UpdateFitRule_Call) RunAndReturn(run func(ctx context.Context, in service.FitRuleMutation, rule service.FitRule) error) *MockFitStore_UpdateFitRule_Call {
 	_c.Call.Return(run)
 	return _c
 }

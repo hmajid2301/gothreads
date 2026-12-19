@@ -164,67 +164,84 @@ func TestUnitFitService_EditRules(t *testing.T) {
 	t.Parallel()
 
 	defaults := service.DefaultFitRules["Outerwear"]
+	ruleID := uuid.Must(uuid.NewV7())
+	mutation := func(id uuid.UUID) service.FitRuleMutation {
+		return service.FitRuleMutation{Category: "Outerwear", ID: id, Defaults: defaults, Max: 20}
+	}
 	tests := []struct {
 		name    string
-		run     func(svc *service.FitService, d fitDeps) ([]service.FitRule, error)
-		want    []string
+		expect  func(d fitDeps)
+		run     func(svc *service.FitService) ([]service.FitRule, error)
 		wantErr error
 	}{
 		{
-			name: "add materialises defaults",
-			run: func(svc *service.FitService, _ fitDeps) ([]service.FitRule, error) {
+			name: "add trims and appends",
+			expect: func(d fitDeps) {
+				d.store.EXPECT().AddFitRule(mock.Anything, mutation(uuid.Nil), service.FitRule{Name: "Collar", Rule: "Sits flat"}).Return(nil)
+			},
+			run: func(svc *service.FitService) ([]service.FitRule, error) {
 				return svc.AddRule(t.Context(), "Outerwear", service.FitRule{Name: " Collar ", Rule: " Sits flat "})
 			},
-			want: []string{"Shoulders", "Sleeves", "Hem", "Chest", "Room to layer", "Collar"},
 		},
 		{
-			name: "move second up",
-			run: func(svc *service.FitService, _ fitDeps) ([]service.FitRule, error) {
-				return svc.MoveRule(t.Context(), service.MoveRuleInput{Category: "Outerwear", ID: defaults[1].ID, Delta: -1})
+			name: "add keeps the guide link",
+			expect: func(d fitDeps) {
+				d.store.EXPECT().AddFitRule(mock.Anything, mutation(uuid.Nil), mock.MatchedBy(func(r service.FitRule) bool { return r.GuideID != uuid.Nil })).Return(nil)
 			},
-			want: []string{"Sleeves", "Shoulders", "Hem", "Chest", "Room to layer"},
-		},
-		{
-			name: "move first up is a no-op",
-			run: func(svc *service.FitService, _ fitDeps) ([]service.FitRule, error) {
-				return svc.MoveRule(t.Context(), service.MoveRuleInput{Category: "Outerwear", ID: defaults[0].ID, Delta: -1})
+			run: func(svc *service.FitService) ([]service.FitRule, error) {
+				return svc.AddRule(t.Context(), "Outerwear", service.FitRule{Name: "Length", Rule: "Below the hip", GuideID: uuid.Must(uuid.NewV7())})
 			},
-			want: []string{"Shoulders", "Sleeves", "Hem", "Chest", "Room to layer"},
 		},
 		{
-			name: "delete",
-			run: func(svc *service.FitService, _ fitDeps) ([]service.FitRule, error) {
+			name: "update targets one rule",
+			expect: func(d fitDeps) {
+				d.store.EXPECT().UpdateFitRule(mock.Anything, mutation(ruleID), service.FitRule{Name: "Shoulder seam", Rule: "On the bone"}).Return(nil)
+			},
+			run: func(svc *service.FitService) ([]service.FitRule, error) {
+				return svc.UpdateRule(t.Context(), service.UpdateRuleInput{Category: "Outerwear", ID: ruleID, Name: "Shoulder seam", Rule: "On the bone"})
+			},
+		},
+		{
+			name: "delete targets one rule",
+			expect: func(d fitDeps) {
+				d.store.EXPECT().DeleteFitRule(mock.Anything, mutation(defaults[2].ID)).Return(nil)
+			},
+			run: func(svc *service.FitService) ([]service.FitRule, error) {
 				return svc.DeleteRule(t.Context(), "Outerwear", defaults[2].ID)
 			},
-			want: []string{"Shoulders", "Sleeves", "Chest", "Room to layer"},
 		},
 		{
-			name: "update",
-			run: func(svc *service.FitService, _ fitDeps) ([]service.FitRule, error) {
-				return svc.UpdateRule(t.Context(), service.UpdateRuleInput{Category: "Outerwear", ID: defaults[0].ID, Name: "Shoulder seam", Rule: "On the bone"})
+			name: "move passes the delta",
+			expect: func(d fitDeps) {
+				d.store.EXPECT().MoveFitRule(mock.Anything, mutation(ruleID), -1).Return(nil)
 			},
-			want: []string{"Shoulder seam", "Sleeves", "Hem", "Chest", "Room to layer"},
+			run: func(svc *service.FitService) ([]service.FitRule, error) {
+				return svc.MoveRule(t.Context(), service.MoveRuleInput{Category: "Outerwear", ID: ruleID, Delta: -1})
+			},
+		},
+		{
+			name: "stale rule id",
+			expect: func(d fitDeps) {
+				d.store.EXPECT().UpdateFitRule(mock.Anything, mutation(ruleID), mock.Anything).Return(service.ErrFitRuleNotFound)
+			},
+			run: func(svc *service.FitService) ([]service.FitRule, error) {
+				return svc.UpdateRule(t.Context(), service.UpdateRuleInput{Category: "Outerwear", ID: ruleID, Name: "A", Rule: "B"})
+			},
+			wantErr: service.ErrFitRuleNotFound,
 		},
 		{
 			name: "name too long",
-			run: func(svc *service.FitService, _ fitDeps) ([]service.FitRule, error) {
+			run: func(svc *service.FitService) ([]service.FitRule, error) {
 				return svc.AddRule(t.Context(), "Outerwear", service.FitRule{Name: strings.Repeat("a", 33), Rule: "x"})
 			},
 			wantErr: service.ErrInvalidFitRules,
 		},
 		{
 			name: "blank rule",
-			run: func(svc *service.FitService, _ fitDeps) ([]service.FitRule, error) {
-				return svc.AddRule(t.Context(), "Outerwear", service.FitRule{Name: "a", Rule: "  "})
+			run: func(svc *service.FitService) ([]service.FitRule, error) {
+				return svc.UpdateRule(t.Context(), service.UpdateRuleInput{Category: "Outerwear", ID: ruleID, Name: "a", Rule: "  "})
 			},
 			wantErr: service.ErrInvalidFitRules,
-		},
-		{
-			name: "unknown rule",
-			run: func(svc *service.FitService, _ fitDeps) ([]service.FitRule, error) {
-				return svc.DeleteRule(t.Context(), "Outerwear", uuid.Must(uuid.NewV7()))
-			},
-			wantErr: service.ErrNotFound,
 		},
 	}
 
@@ -233,25 +250,21 @@ func TestUnitFitService_EditRules(t *testing.T) {
 			t.Parallel()
 
 			d := newFitDeps(t)
-			d.store.EXPECT().ListFitRules(mock.Anything, "Outerwear").Return(nil, nil)
+			if tt.expect != nil {
+				tt.expect(d)
+			}
 			if tt.wantErr == nil {
-				d.store.EXPECT().ReplaceFitRules(mock.Anything, "Outerwear", mock.Anything).
-					RunAndReturn(func(_ context.Context, _ string, rules []service.FitRule) ([]service.FitRule, error) { return rules, nil })
+				d.store.EXPECT().ListFitRules(mock.Anything, "Outerwear").Return([]service.FitRule{{ID: ruleID, Name: "Collar"}}, nil)
 			}
 
-			got, err := tt.run(d.svc, d)
+			got, err := tt.run(d.svc)
+
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				return
 			}
 			require.NoError(t, err)
-			names := make([]string, len(got))
-			for i, r := range got {
-				names[i] = r.Name
-				assert.Equal(t, i, r.Position)
-				assert.False(t, r.BuiltIn)
-			}
-			assert.Equal(t, tt.want, names)
+			assert.Equal(t, []service.FitRule{{ID: ruleID, Name: "Collar"}}, got)
 		})
 	}
 }
@@ -322,10 +335,10 @@ func TestUnitFitService_PhotoGuide(t *testing.T) {
 }
 
 type fitDeps struct {
-	svc     *service.FitService
-	store   *mocks.MockFitStore
-	items   *mocks.MockFitItemGetter
-	images  *mocks.MockImageStorage
+	svc        *service.FitService
+	store      *mocks.MockFitStore
+	items      *mocks.MockFitItemGetter
+	images     *mocks.MockImageStorage
 	scraper    *mocks.MockFitPageScraper
 	analyzer   *mocks.MockFitAnalyzer
 	jobs       *mocks.MockFitJobs
@@ -336,9 +349,9 @@ func newFitDeps(t *testing.T) fitDeps {
 	t.Helper()
 
 	d := fitDeps{
-		store:   mocks.NewMockFitStore(t),
-		items:   mocks.NewMockFitItemGetter(t),
-		images:  mocks.NewMockImageStorage(t),
+		store:      mocks.NewMockFitStore(t),
+		items:      mocks.NewMockFitItemGetter(t),
+		images:     mocks.NewMockImageStorage(t),
 		scraper:    mocks.NewMockFitPageScraper(t),
 		analyzer:   mocks.NewMockFitAnalyzer(t),
 		jobs:       mocks.NewMockFitJobs(t),

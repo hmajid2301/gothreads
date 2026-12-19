@@ -12,6 +12,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const closeFitRuleGap = `-- name: CloseFitRuleGap :exec
+UPDATE fit_rules SET position = position - 1
+WHERE category = $1::text AND position > $2::int
+`
+
+type CloseFitRuleGapParams struct {
+	Category string `json:"category"`
+	Position int32  `json:"position"`
+}
+
+func (q *Queries) CloseFitRuleGap(ctx context.Context, arg CloseFitRuleGapParams) error {
+	_, err := q.db.Exec(ctx, closeFitRuleGap, arg.Category, arg.Position)
+	return err
+}
+
 const createFitCheck = `-- name: CreateFitCheck :one
 INSERT INTO item_fit_checks (id, user_id, item_id, job_id, rules)
 SELECT COALESCE($1::uuid, gen_random_uuid()), app_current_user_id(), i.id, $2::uuid, $3::jsonb
@@ -172,13 +187,21 @@ func (q *Queries) DeleteFitPhoto(ctx context.Context, arg DeleteFitPhotoParams) 
 	return image_key, err
 }
 
-const deleteFitRules = `-- name: DeleteFitRules :exec
-DELETE FROM fit_rules WHERE category = $1::text
+const deleteFitRule = `-- name: DeleteFitRule :one
+DELETE FROM fit_rules WHERE id = $1::uuid AND category = $2::text
+RETURNING position
 `
 
-func (q *Queries) DeleteFitRules(ctx context.Context, category string) error {
-	_, err := q.db.Exec(ctx, deleteFitRules, category)
-	return err
+type DeleteFitRuleParams struct {
+	ID       uuid.UUID `json:"id"`
+	Category string    `json:"category"`
+}
+
+func (q *Queries) DeleteFitRule(ctx context.Context, arg DeleteFitRuleParams) (int32, error) {
+	row := q.db.QueryRow(ctx, deleteFitRule, arg.ID, arg.Category)
+	var position int32
+	err := row.Scan(&position)
+	return position, err
 }
 
 const finishFitCheck = `-- name: FinishFitCheck :execrows
@@ -214,6 +237,23 @@ func (q *Queries) FinishFitCheck(ctx context.Context, arg FinishFitCheckParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const fitRuleStats = `-- name: FitRuleStats :one
+SELECT count(*)::int AS n, COALESCE(max(position) + 1, 0)::int AS next_position
+FROM fit_rules WHERE category = $1::text
+`
+
+type FitRuleStatsRow struct {
+	N            int32 `json:"n"`
+	NextPosition int32 `json:"next_position"`
+}
+
+func (q *Queries) FitRuleStats(ctx context.Context, category string) (FitRuleStatsRow, error) {
+	row := q.db.QueryRow(ctx, fitRuleStats, category)
+	var i FitRuleStatsRow
+	err := row.Scan(&i.N, &i.NextPosition)
+	return i, err
 }
 
 const getFitCheck = `-- name: GetFitCheck :one
@@ -308,6 +348,22 @@ func (q *Queries) GetFitGuide(ctx context.Context, id uuid.UUID) (GetFitGuideRow
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const getFitRulePosition = `-- name: GetFitRulePosition :one
+SELECT position FROM fit_rules WHERE id = $1::uuid AND category = $2::text
+`
+
+type GetFitRulePositionParams struct {
+	ID       uuid.UUID `json:"id"`
+	Category string    `json:"category"`
+}
+
+func (q *Queries) GetFitRulePosition(ctx context.Context, arg GetFitRulePositionParams) (int32, error) {
+	row := q.db.QueryRow(ctx, getFitRulePosition, arg.ID, arg.Category)
+	var position int32
+	err := row.Scan(&position)
+	return position, err
 }
 
 const insertFitEvent = `-- name: InsertFitEvent :exec
@@ -593,6 +649,15 @@ func (q *Queries) ListFitRules(ctx context.Context, category string) ([]ListFitR
 	return items, nil
 }
 
+const lockFitRules = `-- name: LockFitRules :exec
+SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':fit_rules:' || $1::text, 0))
+`
+
+func (q *Queries) LockFitRules(ctx context.Context, category string) error {
+	_, err := q.db.Exec(ctx, lockFitRules, category)
+	return err
+}
+
 const markFitCheck = `-- name: MarkFitCheck :execrows
 UPDATE item_fit_checks SET status = $1::text
 WHERE id = $2::uuid AND status = ANY($3::text[])
@@ -653,6 +718,47 @@ func (q *Queries) SetItemFit(ctx context.Context, arg SetItemFitParams) (int64, 
 		arg.SetBy,
 		arg.CheckID,
 		arg.ItemID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const swapFitRulePositions = `-- name: SwapFitRulePositions :exec
+UPDATE fit_rules SET position = CASE WHEN position = $1::int THEN $2::int ELSE $1::int END
+WHERE category = $3::text AND position IN ($1::int, $2::int)
+`
+
+type SwapFitRulePositionsParams struct {
+	A        int32  `json:"a"`
+	B        int32  `json:"b"`
+	Category string `json:"category"`
+}
+
+func (q *Queries) SwapFitRulePositions(ctx context.Context, arg SwapFitRulePositionsParams) error {
+	_, err := q.db.Exec(ctx, swapFitRulePositions, arg.A, arg.B, arg.Category)
+	return err
+}
+
+const updateFitRule = `-- name: UpdateFitRule :execrows
+UPDATE fit_rules SET name = $1::text, rule = $2::text
+WHERE id = $3::uuid AND category = $4::text
+`
+
+type UpdateFitRuleParams struct {
+	Name     string    `json:"name"`
+	Rule     string    `json:"rule"`
+	ID       uuid.UUID `json:"id"`
+	Category string    `json:"category"`
+}
+
+func (q *Queries) UpdateFitRule(ctx context.Context, arg UpdateFitRuleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateFitRule,
+		arg.Name,
+		arg.Rule,
+		arg.ID,
+		arg.Category,
 	)
 	if err != nil {
 		return 0, err

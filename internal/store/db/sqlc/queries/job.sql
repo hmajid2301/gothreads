@@ -51,6 +51,15 @@ SET
 WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
 RETURNING *;
 
+-- name: MarkJobOutcome :one
+UPDATE jobs
+SET
+    status = sqlc.arg(status)::job_status,
+    error_message = sqlc.narg(error_message),
+    updated_at = NOW()
+WHERE id = sqlc.arg(id) AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
+RETURNING *;
+
 -- name: ListRecentJobsByKind :many
 SELECT
     j.id,
@@ -111,7 +120,7 @@ SET payload = jsonb_set(payload, '{retried_as}', to_jsonb(sqlc.arg(retried_as)::
 WHERE id = sqlc.arg(id)::uuid
   AND user_id = sqlc.arg(user_id)::uuid
   AND kind = 'item.import_link'
-  AND status = 'failed'
+  AND status IN ('failed', 'needs_help')
   AND coalesce(payload->>'retried_as', '') = '';
 
 -- name: DeleteJob :exec

@@ -22,7 +22,7 @@ func TestE2EItem_AddFromLink(t *testing.T) {
 	require.NoError(t, expect.Locator(page.GetByText("Importing in the background")).ToBeVisible())
 
 	card := page.Locator("#item-upload-queue-card")
-	failedInline := card.Locator("li", playwright.LocatorLocatorOptions{HasText: "Couldn't read that page"})
+	failedInline := card.Locator("li", playwright.LocatorLocatorOptions{HasText: "Page not found"})
 	require.NoError(t, expect.Locator(failedInline.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Retry"})).ToBeVisible())
 
 	doneInline := card.Locator("li", playwright.LocatorLocatorOptions{HasText: "Oxford Shirt"})
@@ -34,7 +34,7 @@ func TestE2EItem_AddFromLink(t *testing.T) {
 	waitForAlpine(t, page)
 
 	dock := page.Locator("#item-upload-queue-panel")
-	failed := dock.Locator("li", playwright.LocatorLocatorOptions{HasText: "Couldn't read that page"})
+	failed := dock.Locator("li", playwright.LocatorLocatorOptions{HasText: "Page not found"})
 	require.NoError(t, expect.Locator(failed.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Retry"})).ToBeVisible())
 
 	done := dock.Locator("li", playwright.LocatorLocatorOptions{HasText: "Oxford Shirt"})

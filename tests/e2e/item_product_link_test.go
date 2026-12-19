@@ -72,4 +72,12 @@ const productPageMocks = `
     headers:
       Content-Type: text/html
     body: <html><body>Nothing here</body></html>
+- request:
+    method: GET
+    path: /products/missing
+  response:
+    status: 404
+    headers:
+      Content-Type: text/html
+    body: <html><body>Not found</body></html>
 `

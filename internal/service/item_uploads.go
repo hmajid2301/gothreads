@@ -20,6 +20,8 @@ const (
 	ItemUploadStatusProcessing ItemUploadStatus = "processing"
 	ItemUploadStatusCompleted  ItemUploadStatus = "completed"
 	ItemUploadStatusFailed     ItemUploadStatus = "failed"
+	ItemUploadStatusRetrying   ItemUploadStatus = "retrying"
+	ItemUploadStatusNeedsHelp  ItemUploadStatus = "needs_help"
 )
 
 type ItemUploadCreatedItem struct {
@@ -51,6 +53,7 @@ type ItemUpload struct {
 
 type ItemUploadStore interface {
 	jobLifecycleStore
+	uploadOutcomeStore
 	GetJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
 	GetItemJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
 	UpdateJobPayload(ctx context.Context, jobID uuid.UUID, payload []byte) error

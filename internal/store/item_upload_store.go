@@ -91,6 +91,15 @@ func (s *ItemUploadStore) MarkJobFailed(ctx context.Context, jobID uuid.UUID, me
 	return snapshotFromJob(job), nil
 }
 
+func (s *ItemUploadStore) MarkJobOutcome(ctx context.Context, input service.MarkJobOutcomeInput) error {
+	_, err := s.queries.MarkJobOutcome(ctx, db.MarkJobOutcomeParams{
+		ID:           input.ID,
+		Status:       db.JobStatus(input.Status),
+		ErrorMessage: firstNonEmptyPtr(input.Message),
+	})
+	return mapNotFound(err)
+}
+
 func (s *ItemUploadStore) ListRecentJobsByKind(ctx context.Context, userID uuid.UUID, kind string, limit int32) ([]service.JobSnapshot, error) {
 	rows, err := s.queries.ListRecentJobsByKind(ctx, db.ListRecentJobsByKindParams{UserID: userID, Kind: kind, Limit: limit})
 	if err != nil {

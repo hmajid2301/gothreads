@@ -50,16 +50,16 @@ const (
 )
 
 var (
-	ErrNoLinks                  = errors.New("no links to import")
-	ErrTooManyLinks             = errors.New("too many links to import")
-	ErrImportNotRetryable       = errors.New("import cannot be retried")
-	ErrImportFailureStatusWrite = errors.New("failed to write import failure status")
+	ErrNoLinks            = errors.New("no links to import")
+	ErrTooManyLinks       = errors.New("too many links to import")
+	ErrImportNotRetryable = errors.New("import cannot be retried")
 )
 
 type ImportFailedError struct {
-	Message string
-	Reason  ImportFailReason
-	Err     error
+	Message   string
+	Reason    ImportFailReason
+	Permanent bool
+	Err       error
 }
 
 func (e *ImportFailedError) Error() string {
@@ -69,7 +69,19 @@ func (e *ImportFailedError) Error() string {
 	return fmt.Sprintf("%s: %v", e.Message, e.Err)
 }
 
-func (e *ImportFailedError) Unwrap() error { return e.Err }
+func (e *ImportFailedError) Unwrap() []error {
+	var errs []error
+	if e.Err != nil {
+		errs = append(errs, e.Err)
+	}
+	switch {
+	case e.Reason == ImportFailBlocked:
+		errs = append(errs, ErrJobNeedsHelp)
+	case e.Permanent || e.Reason == ImportFailNotFound || e.Reason == ImportFailNoDetails:
+		errs = append(errs, ErrJobPermanent)
+	}
+	return errs
+}
 
 type EnqueueImportLinkInput struct {
 	Job       CreateJobInput
@@ -158,7 +170,7 @@ func (s *ProductImportService) RetryImport(ctx context.Context, userID uuid.UUID
 	if err != nil {
 		return ItemUpload{}, err
 	}
-	if job.Status != JobStatusFailed || state.RetriedAs != "" {
+	if (job.Status != JobStatusFailed && job.Status != JobStatusNeedsHelp) || state.RetriedAs != "" {
 		return ItemUpload{}, ErrImportNotRetryable
 	}
 
@@ -250,9 +262,7 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 				}
 			}
 		}
-		if _, err := workflow.markFailed(ctx, input.JobID, message); err != nil && !errors.Is(err, ErrNotFound) {
-			retErr = fmt.Errorf("%w for job %s: %w", ErrImportFailureStatusWrite, input.JobID, errors.Join(err, retErr))
-		}
+		retErr = recordUploadFailure(ctx, s.jobs, recordUploadFailureInput{jobID: input.JobID, err: retErr, message: message})
 	}()
 
 	completion := CompleteItemJobInput{JobID: input.JobID, UserID: userID, Kind: ItemImportLinkJobKind, OutfitID: input.OutfitID}
@@ -267,7 +277,7 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 	page, err := s.fetchImportPage(ctx, input)
 	if err != nil {
 		if pasted {
-			return Item{}, &ImportFailedError{Message: importFailedParse, Err: err}
+			return Item{}, &ImportFailedError{Message: importFailedParse, Permanent: true, Err: err}
 		}
 		return Item{}, fetchFailure(err)
 	}

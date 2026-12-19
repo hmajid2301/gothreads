@@ -35,7 +35,7 @@ func (p *AnalyzeUpload) Process(ctx context.Context, raw json.RawMessage) error 
 		OutfitID:          payload.OutfitID,
 		CategoryHint:      payload.CategoryHint,
 	})
-	return err
+	return riverOutcome(err)
 }
 
 func (d *JobEnqueuer) EnqueueAnalyzeUpload(ctx context.Context, input service.EnqueueAnalyzeUploadInput) (service.JobSnapshot, error) {

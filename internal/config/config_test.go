@@ -52,6 +52,7 @@ func TestLoadConfig(t *testing.T) {
 		require.Equal(t, "127.0.0.1", cfg.Server.Host)
 		require.Equal(t, "debug", cfg.App.LogLevel)
 		require.Equal(t, "http://ai", cfg.AI.BaseURL)
+		require.Equal(t, "test-ai-key", cfg.AI.APIKey)
 		require.Equal(t, "u2net", cfg.Rembg.Model)
 	})
 
@@ -178,6 +179,7 @@ func setRequiredEnv(t *testing.T) {
 	t.Setenv("GOTHREADS_S3_REGION", "us-east-1")
 
 	t.Setenv("GOTHREADS_AI_BASE_URL", "http://ai")
+	t.Setenv("GOTHREADS_AI_API_KEY", "test-ai-key")
 	t.Setenv("GOTHREADS_AI_VISION_MODEL", "vision")
 	t.Setenv("GOTHREADS_AI_TEXT_MODEL", "text")
 

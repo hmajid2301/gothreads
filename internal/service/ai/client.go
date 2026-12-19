@@ -27,6 +27,7 @@ type CallRecorder interface {
 
 type NewAIClientInput struct {
 	BaseURL     string
+	APIKey      string
 	VisionModel string
 	TextModel   string
 	Logger      *slog.Logger
@@ -34,17 +35,24 @@ type NewAIClientInput struct {
 }
 
 func NewInstrumentedAIClient(in NewAIClientInput) *AIClient {
-	c := NewAIClient(in.BaseURL, in.VisionModel, in.TextModel, in.Logger)
-	if in.Calls != nil {
-		c.client = openai.NewClient(append(clientOptions(in.BaseURL), option.WithMiddleware(recordCalls(in.Calls)))...)
+	if in.APIKey == "" {
+		in.APIKey = "unused"
 	}
-	return c
-}
-
-func clientOptions(baseURL string) []option.RequestOption {
-	return []option.RequestOption{
-		option.WithBaseURL(strings.TrimRight(baseURL, "/") + "/v1"),
-		option.WithAPIKey("unused"),
+	if in.Logger == nil {
+		in.Logger = slog.Default()
+	}
+	opts := []option.RequestOption{
+		option.WithBaseURL(fmt.Sprintf("%s/v1", strings.TrimRight(in.BaseURL, "/"))),
+		option.WithAPIKey(in.APIKey),
+	}
+	if in.Calls != nil {
+		opts = append(opts, option.WithMiddleware(recordCalls(in.Calls)))
+	}
+	return &AIClient{
+		client:      openai.NewClient(opts...),
+		visionModel: in.VisionModel,
+		textModel:   in.TextModel,
+		logger:      in.Logger,
 	}
 }
 
@@ -81,17 +89,9 @@ func requestModel(req *http.Request) string {
 }
 
 func NewAIClient(baseURL, visionModel, textModel string, logger *slog.Logger) *AIClient {
-	opts := clientOptions(baseURL)
-	if logger == nil {
-		logger = slog.Default()
-	}
-
-	return &AIClient{
-		client:      openai.NewClient(opts...),
-		visionModel: visionModel,
-		textModel:   textModel,
-		logger:      logger,
-	}
+	return NewInstrumentedAIClient(NewAIClientInput{
+		BaseURL: baseURL, VisionModel: visionModel, TextModel: textModel, Logger: logger,
+	})
 }
 
 type ItemSummary struct {

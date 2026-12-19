@@ -58,6 +58,8 @@ The app runs at `http://localhost:9090`.
 
 For AI tagging, start Ollama with `task docker:ai`, or point `GOTHREADS_AI_BASE_URL` at your own Ollama server. Set `GOTHREADS_AI_VISION_MODEL` and `GOTHREADS_AI_TEXT_MODEL` to models you have pulled.
 
+For direct Ollama Cloud access, set `GOTHREADS_AI_BASE_URL=https://ollama.com` (without `/v1`), set `GOTHREADS_AI_API_KEY` from your secret store, and use Cloud model IDs such as `glm-5.3` for text and `gemma4:31b` for vision.
+
 ### Local login
 
 `task dev` starts a mock OAuth server. On its login page, enter any username, and these claims:

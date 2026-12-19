@@ -79,6 +79,7 @@ type S3 struct {
 
 type AI struct {
 	BaseURL     string `env:"BASE_URL, required"`
+	APIKey      string `env:"API_KEY"`
 	VisionModel string `env:"VISION_MODEL, required"`
 	TextModel   string `env:"TEXT_MODEL, required"`
 }

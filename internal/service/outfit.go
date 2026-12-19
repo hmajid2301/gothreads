@@ -85,7 +85,7 @@ type OutfitNamer interface {
 }
 
 type OutfitRater interface {
-	RateOutfit(ctx context.Context, items []ai.ItemSummary) (ai.OutfitRating, error)
+	RateOutfit(ctx context.Context, in ai.RateOutfitInput) (ai.OutfitRating, error)
 }
 
 type OutfitService struct {
@@ -898,7 +898,7 @@ func (s *OutfitService) RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai
 	}
 
 	s.logger.DebugContext(ctx, "ai generating outfit rating", "item_count", len(summaries))
-	result, err := s.rater.RateOutfit(ctx, summaries)
+	result, err := s.rater.RateOutfit(ctx, ai.RateOutfitInput{Items: summaries})
 	if err != nil {
 		s.logger.WarnContext(ctx, "ai outfit rating failed", "error", err)
 		return ai.OutfitRating{}, err

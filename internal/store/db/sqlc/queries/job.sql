@@ -1,8 +1,8 @@
 -- name: CreateJob :one
 INSERT INTO jobs (
-    user_id, kind, label, status, payload, error_message
+    user_id, kind, label, status, payload, error_message, resource_type, resource_id
 ) VALUES (
-    $1, $2, $3, $4, $5, sqlc.narg(error_message)
+    $1, $2, $3, $4, $5, sqlc.narg(error_message), sqlc.narg(resource_type), sqlc.narg(resource_id)
 )
 RETURNING *;
 
@@ -128,6 +128,41 @@ DELETE FROM jobs WHERE id = $1;
 
 -- name: GetJob :one
 SELECT * FROM jobs WHERE id = $1 AND user_id = $2;
+
+-- name: GetCurrentOutfitRatingAttempt :one
+SELECT sqlc.embed(j),
+    (j.status IN ('pending', 'queued', 'processing') AND (r.id IS NULL OR r.finalized_at IS NOT NULL))::boolean AS interrupted
+FROM jobs j
+LEFT JOIN river_job r ON r.id = j.river_job_id
+WHERE j.user_id = sqlc.arg(user_id) AND j.resource_id = sqlc.arg(outfit_id)::uuid
+  AND j.resource_type = 'outfit' AND j.kind = 'outfit.rate'
+ORDER BY (j.status IN ('pending', 'queued', 'processing') AND r.id IS NOT NULL AND r.finalized_at IS NULL) DESC,
+    j.created_at DESC, j.id DESC
+LIMIT 1;
+
+-- name: ListCompletedOutfitRatings :many
+SELECT * FROM jobs
+WHERE user_id = sqlc.arg(user_id) AND resource_id = sqlc.arg(outfit_id)::uuid
+  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed'
+ORDER BY updated_at DESC, id DESC;
+
+-- name: ListRecentOutfitRatingActivity :many
+SELECT o.id AS outfit_id, o.name, o.is_draft,
+    latest.status::job_status AS status, latest.updated_at::timestamptz AS updated_at
+FROM (
+    SELECT DISTINCT ON (j.resource_id) j.resource_id,
+        CASE WHEN j.status IN ('pending', 'queued', 'processing') AND (r.id IS NULL OR r.finalized_at IS NOT NULL)
+            THEN 'failed'::job_status ELSE j.status END AS status,
+        GREATEST(j.updated_at, r.finalized_at) AS updated_at
+    FROM jobs j
+    LEFT JOIN river_job r ON r.id = j.river_job_id
+    WHERE j.user_id = sqlc.arg(user_id) AND j.kind = 'outfit.rate' AND j.resource_type = 'outfit'
+    ORDER BY j.resource_id, (j.status IN ('pending', 'queued', 'processing') AND r.id IS NOT NULL AND r.finalized_at IS NULL) DESC,
+        j.created_at DESC, j.id DESC
+) latest
+JOIN outfits o ON o.id = latest.resource_id AND o.user_id = sqlc.arg(user_id)
+ORDER BY (latest.status IN ('pending', 'queued', 'processing')) DESC, latest.updated_at DESC, o.id DESC
+LIMIT sqlc.arg(row_limit)::int;
 
 -- name: GetItemJob :one
 SELECT

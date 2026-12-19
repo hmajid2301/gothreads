@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/jobpayloads"
 )
 
@@ -25,6 +28,9 @@ var ErrEmptySuggestion = errors.New("ai suggested no items")
 
 type OutfitJobStore interface {
 	jobLifecycleStore
+	GetJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
+	GetCurrentOutfitRatingAttempt(ctx context.Context, userID, outfitID uuid.UUID) (JobSnapshot, error)
+	ListCompletedOutfitRatings(ctx context.Context, userID, outfitID uuid.UUID) ([]JobSnapshot, error)
 }
 
 type OutfitJobDispatcher interface {
@@ -75,15 +81,33 @@ type EnqueueOutfitRateInput struct {
 	ItemIDs []uuid.UUID
 }
 
-func (s *OutfitService) EnqueueRateOutfit(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) (uuid.UUID, error) {
-	payload, err := jobpayloads.MarshalOutfitRateState(jobpayloads.OutfitRateState{ItemIDs: itemIDs})
+type RateOutfitRequest struct {
+	UserID   uuid.UUID
+	OutfitID uuid.UUID
+	ItemIDs  []uuid.UUID
+}
+
+func (s *OutfitService) EnqueueRateOutfit(ctx context.Context, in RateOutfitRequest) (uuid.UUID, error) {
+	if in.OutfitID == uuid.Nil {
+		return uuid.Nil, ErrOutfitNotFound
+	}
+	if err := s.checkRatingOutfitOwner(ctx, in.UserID, in.OutfitID); err != nil {
+		return uuid.Nil, err
+	}
+	in.ItemIDs = slices.Compact(slices.SortedFunc(slices.Values(in.ItemIDs), func(a, b uuid.UUID) int {
+		return strings.Compare(a.String(), b.String())
+	}))
+	if _, err := s.selectedRatingItems(ctx, in.ItemIDs); err != nil {
+		return uuid.Nil, err
+	}
+	job := CreateJobInput{UserID: in.UserID, Label: "rate", ResourceType: outfitRatingResource, ResourceID: in.OutfitID}
+	payload, err := jobpayloads.MarshalOutfitRateState(jobpayloads.OutfitRateState{ItemIDs: in.ItemIDs})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("failed to marshal rate payload: %w", err)
 	}
 
-	jobRow, err := s.dispatcher.EnqueueOutfitRate(ctx, EnqueueOutfitRateInput{
-		Job: CreateJobInput{UserID: userID, Label: "rate", Payload: payload}, ItemIDs: itemIDs,
-	})
+	job.Payload = payload
+	jobRow, err := s.dispatcher.EnqueueOutfitRate(ctx, EnqueueOutfitRateInput{Job: job, ItemIDs: in.ItemIDs})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("failed to enqueue rate job: %w", err)
 	}
@@ -142,6 +166,20 @@ type ProcessRateOutfitJobInput struct {
 }
 
 func (s *OutfitService) ProcessRateOutfitJob(ctx context.Context, input ProcessRateOutfitJobInput) (err error) {
+	owner := identity.GetFromContext(ctx)
+	if !owner.IsAuthenticated {
+		return ErrNotFound
+	}
+	job, err := s.jobs.GetJob(ctx, owner.UserID, input.JobID)
+	if err != nil {
+		return fmt.Errorf("failed to get rating job: %w", err)
+	}
+	if job.Kind != OutfitRateJobKind {
+		return ErrNotFound
+	}
+	if job.Status == JobStatusCompleted {
+		return nil
+	}
 	workflow := newJobWorkflow(s.jobs)
 	if err := workflow.markProcessing(ctx, input.JobID); err != nil {
 		if errors.Is(err, ErrJobAlreadyCompleted) {
@@ -154,20 +192,22 @@ func (s *OutfitService) ProcessRateOutfitJob(ctx context.Context, input ProcessR
 		if err == nil {
 			return
 		}
-		_, _ = workflow.markFailed(ctx, input.JobID, outfitRateFailedMessage)
+		statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		_, _ = workflow.markFailed(statusCtx, input.JobID, outfitRateFailedMessage)
 	}()
 
-	rating, err := s.RateOutfit(ctx, input.ItemIDs)
+	result, err := s.rateStoredSelection(ctx, RateOutfitRequest{UserID: owner.UserID, OutfitID: job.ResourceID, ItemIDs: input.ItemIDs}, job.Payload)
 	if err != nil {
 		return err
 	}
 
-	resultJSON, err := json.Marshal(newOutfitRatingResult(rating))
+	resultJSON, err := json.Marshal(result)
 	if err != nil {
 		return fmt.Errorf("failed to marshal rating result: %w", err)
 	}
 
-	if err := workflow.markCompleted(ctx, input.JobID, resultJSON, "", uuid.Nil); err != nil {
+	if err := workflow.markCompleted(ctx, input.JobID, resultJSON, job.ResourceType, job.ResourceID); err != nil {
 		return fmt.Errorf("failed to mark rate job completed: %w", err)
 	}
 

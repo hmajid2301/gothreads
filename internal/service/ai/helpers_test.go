@@ -56,11 +56,12 @@ func TestUnitCompleteJSON_RetriesUnparsableReplies(t *testing.T) {
 		replies   []string
 		wantCalls int32
 		wantScore int
+		wantErr   bool
 	}{
-		{name: "valid json first time", replies: []string{`{"score": 7}`}, wantCalls: 1, wantScore: 7},
-		{name: "prose then json", replies: []string{"Sure! Here you go", `{"score": 8}`}, wantCalls: 2, wantScore: 8},
-		{name: "broken json then json", replies: []string{`{"score": }`, `{"score": 6}`}, wantCalls: 2, wantScore: 6},
-		{name: "falls back to default after two failures", replies: []string{"nope", "still nope"}, wantCalls: 2, wantScore: 0},
+		{name: "valid json first time", replies: []string{`{"score": 7, "feedback":"Good outfit"}`}, wantCalls: 1, wantScore: 7},
+		{name: "prose then json", replies: []string{"Sure! Here you go", `{"score": 8, "feedback":"Good outfit"}`}, wantCalls: 2, wantScore: 8},
+		{name: "broken json then json", replies: []string{`{"score": }`, `{"score": 6, "feedback":"Good outfit"}`}, wantCalls: 2, wantScore: 6},
+		{name: "returns an error after two failures", replies: []string{"nope", "still nope"}, wantCalls: 2, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -73,9 +74,14 @@ func TestUnitCompleteJSON_RetriesUnparsableReplies(t *testing.T) {
 				encodeChatResponse(t, w, tt.replies[n-1])
 			})
 
-			got, err := aiClient.RateOutfit(t.Context(), []ItemSummary{{Name: "Tee", Category: "Tops", Color: "White"}})
-			require.NoError(t, err)
+			got, err := aiClient.RateOutfit(t.Context(), RateOutfitInput{Items: []ItemSummary{{Name: "Tee", Category: "Tops", Color: "White"}}})
+
 			assert.Equal(t, tt.wantCalls, calls.Load())
+			if tt.wantErr {
+				require.ErrorIs(t, err, ErrUnparsableResponse)
+				return
+			}
+			require.NoError(t, err)
 			assert.Equal(t, tt.wantScore, got.Score)
 		})
 	}

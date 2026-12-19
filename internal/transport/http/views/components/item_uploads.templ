@@ -8,11 +8,16 @@ import (
 )
 
 templ ItemUploadQueuePanel(uploads []service.ItemUpload) {
-	@uploadDock(dockUploads(uploads, time.Now()), false)
+	@BackgroundActivityDock(uploads, nil)
+}
+
+templ BackgroundActivityDock(uploads []service.ItemUpload, ratings []service.OutfitRatingActivity) {
+	{{ now := time.Now() }}
+	@uploadDock(dockUploads(uploads, now), recentRatingActivity(ratings, now), false)
 }
 
 templ ItemUploadQueuePanelOOB(uploads []service.ItemUpload) {
-	@uploadDock(dockUploads(uploads, time.Now()), true)
+	@uploadDock(dockUploads(uploads, time.Now()), nil, true)
 }
 
 templ ItemUploadQueueCard(uploads []service.ItemUpload) {
@@ -70,28 +75,30 @@ templ uploadCard(visible []service.ItemUpload, oob bool) {
 	}
 }
 
-templ uploadDock(uploads []service.ItemUpload, oob bool) {
-	if len(uploads) == 0 {
+templ uploadDock(uploads []service.ItemUpload, ratings []service.OutfitRatingActivity, oob bool) {
+	if len(uploads) == 0 && len(ratings) == 0 {
 		<div
 			id="item-upload-queue-panel"
+			hx-get="/items/uploads"
+			hx-swap="outerHTML"
+			hx-trigger={ activityDockTrigger(false, oob) }
 			if oob {
 				hx-swap-oob="outerHTML"
 			}
 		></div>
 	} else {
 		{{ summary := summariseUploads(uploads) }}
+		{{ active, latest := activityDockState(summary, ratings) }}
 		<section
 			id="item-upload-queue-panel"
 			aria-label="Uploads"
 			if oob {
 				hx-swap-oob="outerHTML"
 			}
-			if summary.Active > 0 || oob {
-				hx-get="/items/uploads"
-				hx-trigger={ dockTrigger(summary, oob) }
-				hx-swap="outerHTML"
-			}
-			data-latest={ fmt.Sprint(summary.LatestUpdate) }
+			hx-get="/items/uploads"
+			hx-trigger={ activityDockTrigger(active, oob) }
+			hx-swap="outerHTML"
+			data-latest={ fmt.Sprint(latest) }
 			x-data="{ minimized: false, dismissedAt: Number(localStorage.getItem('uploadsDismissedAt') || 0) }"
 			x-show="Number($el.dataset.latest) > dismissedAt"
 			x-cloak
@@ -99,7 +106,11 @@ templ uploadDock(uploads []service.ItemUpload, oob bool) {
 		>
 			<div class="border-border bg-surface flex items-center gap-2 border-b-2 px-4 py-3">
 				<p class="text-text min-w-0 flex-1 truncate text-sm font-semibold" aria-live="polite">
-					{ summary.Title() } · { summary.Headline() }
+					if len(uploads) > 0 {
+						{ summary.Title() } · { summary.Headline() }
+					} else {
+						Outfit ratings
+					}
 				</p>
 				<button
 					type="button"
@@ -110,7 +121,7 @@ templ uploadDock(uploads []service.ItemUpload, oob bool) {
 				>
 					<span x-text="minimized ? '▴' : '▾'" aria-hidden="true">▾</span>
 				</button>
-				if summary.Active == 0 {
+				if !active {
 					<button
 						type="button"
 						@click="dismissedAt = Number($root.dataset.latest); localStorage.setItem('uploadsDismissedAt', dismissedAt)"
@@ -120,10 +131,21 @@ templ uploadDock(uploads []service.ItemUpload, oob bool) {
 					>✕</button>
 				}
 			</div>
-			<div class="bg-surface h-1.5 w-full" role="progressbar" aria-valuemin="0" aria-valuemax={ fmt.Sprint(summary.Total) } aria-valuenow={ fmt.Sprint(summary.Done) } aria-label="Upload progress">
-				<div class={ "h-full transition-all", progressWidth(summary) , templ.KV("bg-secondary", summary.Active == 0), templ.KV("bg-primary", summary.Active > 0) }></div>
-			</div>
-			<ul x-show="!minimized" class="divide-border-soft max-h-72 divide-y overflow-y-auto">
+			if len(uploads) > 0 {
+				<div class="bg-surface h-1.5 w-full" role="progressbar" aria-valuemin="0" aria-valuemax={ fmt.Sprint(summary.Total) } aria-valuenow={ fmt.Sprint(summary.Done) } aria-label="Upload progress">
+					<div class={ "h-full transition-all", progressWidth(summary), templ.KV("bg-secondary", summary.Active == 0), templ.KV("bg-primary", summary.Active > 0) }></div>
+				</div>
+			}
+			<ul x-show="!minimized" x-cloak class="divide-border-soft max-h-72 divide-y overflow-y-auto">
+				for _, rating := range ratings {
+					<li class="flex items-center justify-between gap-2 px-4 py-2.5">
+						<div class="min-w-0">
+							<p class="text-text truncate text-sm font-medium">{ rating.Name }</p>
+							<p class="text-muted text-xs">{ ratingActivityStatus(rating.Status) }</p>
+						</div>
+						<a href={ templ.SafeURL(ratingActivityURL(rating)) } class="border-border rounded-full bg-secondary text-ink shrink-0 border-2 px-2.5 py-0.5 text-xs font-semibold">Open outfit</a>
+					</li>
+				}
 				for _, upload := range uploads {
 					@ItemUploadRow(upload)
 				}

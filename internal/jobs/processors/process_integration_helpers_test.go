@@ -66,11 +66,11 @@ func (integrationOutfitSuggester) SuggestOutfit(_ context.Context, input ai.Sugg
 	}, nil
 }
 
-func (integrationOutfitRater) RateOutfit(_ context.Context, items []ai.ItemSummary) (ai.OutfitRating, error) {
+func (integrationOutfitRater) RateOutfit(_ context.Context, in ai.RateOutfitInput) (ai.OutfitRating, error) {
 	return ai.OutfitRating{
 		Score:        8,
 		Feedback:     "Strong outfit",
-		Strengths:    []string{items[0].Name},
+		Strengths:    []string{in.Items[0].Name},
 		Improvements: []string{"Add accessory"},
 	}, nil
 }

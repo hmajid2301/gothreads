@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/mocks"
@@ -99,6 +100,8 @@ func TestUnitProcessRateOutfitJobStoresVersionedResult(t *testing.T) {
 	rater.EXPECT().RateOutfit(mock.Anything, mock.Anything).Return(ai.OutfitRating{
 		Score: 8, Feedback: "Sharp", Strengths: []string{"Fit"}, Improvements: []string{"Belt"},
 	}, nil)
+	userID := uuid.Must(uuid.NewV7())
+	jobs.EXPECT().GetJob(mock.Anything, userID, jobID).Return(service.JobSnapshot{Kind: service.OutfitRateJobKind}, nil)
 	jobs.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 	var stored []byte
 	jobs.EXPECT().MarkJobCompleted(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, in service.MarkJobCompletedInput) error {
@@ -107,7 +110,8 @@ func TestUnitProcessRateOutfitJobStoresVersionedResult(t *testing.T) {
 	})
 	svc := service.NewOutfitService(discardLogger(), nil, lister, nil, rater, jobs, nil)
 
-	err := svc.ProcessRateOutfitJob(t.Context(), service.ProcessRateOutfitJobInput{JobID: jobID, ItemIDs: []uuid.UUID{itemID}})
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+	err := svc.ProcessRateOutfitJob(ctx, service.ProcessRateOutfitJobInput{JobID: jobID, ItemIDs: []uuid.UUID{itemID}})
 
 	require.NoError(t, err)
 	var got map[string]any

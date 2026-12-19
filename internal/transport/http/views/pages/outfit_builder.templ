@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -25,6 +27,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 				@input="if ($event.target.name) $dispatch('draft-change')"
 			}
 			@submit.prevent
+			@outfit-rating-selection="ratedKey = $event.detail"
 			hx-ext="ignore:json-enc"
 			hx-target="#toast-container"
 			hx-swap="innerHTML"
@@ -33,7 +36,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 			if input.mode() != builderModeEdit {
 				@BuilderAutosave(input.outfitID(), false, false)
 			}
-			<div hx-ext="sse" sse-connect="/outfits/ai/events" sse-swap="message" hx-target="this" class="hidden"></div>
+			<div hx-ext="sse" sse-connect="/outfits/ai/events?mode=suggest" sse-swap="message" hx-target="this" class="hidden"></div>
 			<div id="selected-items-list" class="hidden" aria-hidden="true">
 				<template x-for="item in selectedItems" :key="'id-' + item.id">
 					<input type="hidden" name="item_ids" :value="item.id"/>
@@ -103,34 +106,13 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 									Thinking…
 								</span>
 							</button>
-							<button
-								@click="startRate()"
-								@htmx:after-request="if (!$event.detail.successful) stopAI('ratingLoading', 'ratingNote')"
-								hx-post="/outfits/rate"
-								hx-swap="none"
-								hx-include="#selected-items-list input[name='item_ids']"
-								:disabled="selectedItems.length === 0 || ratingLoading"
-								:aria-busy="ratingLoading.toString()"
-								type="button"
-								class="text-text bg-card border-border rounded-btn shadow-btn hover:bg-surface inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-3 px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
-							>
-								<span x-show="!ratingLoading" x-cloak>Rate This Outfit</span>
-								<span x-show="ratingLoading" x-cloak class="inline-flex items-center gap-1.5">
-									@aiSpinner()
-									Rating…
-								</span>
-							</button>
 							<p x-show="selectedItems.length && !undo && !aiLoading" x-cloak class="text-muted basis-full text-xs">
 								AI keeps your <span x-text="selectedItems.length"></span> picks and fills what's missing.
 							</p>
 							@builderAIStatus(len(items))
 						</div>
-						<div class="relative">
-							<div id="rating-result" class="empty:hidden"></div>
-							<p x-show="ratedKey !== '' && ratedKey !== itemsKey() && !ratingLoading" x-cloak class="border-border bg-highlight text-ink mt-2 rounded-xl border-2 px-3 py-2 text-xs font-semibold" role="status">
-								Your outfit changed since this rating. Rate it again for fresh feedback.
-							</p>
-						</div>
+						@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: uuid.FromStringOrNil(input.outfitID()), Builder: true}, false)
+						<p role="status" class="text-muted text-xs" x-show="ratedKey !== '' && ratedKey !== selectedItems.map(item => item.id).sort().join()" x-cloak>Rated before your latest changes.</p>
 						<div>
 							<label for="outfit-description" class="text-muted mb-1.5 block text-xs font-medium">Description</label>
 							@OutfitDescriptionInput(builderDescription(outfit), false)
@@ -455,9 +437,7 @@ templ builderAIStatus(itemCount int) {
 		<p x-show="aiLoading" x-cloak class="text-muted" role="status">
 			<span x-text={ fmt.Sprintf("'Picking from %d items' + (tags.length ? ' for #' + tags.join(', #') : '') + '…'", itemCount) }></span>
 		</p>
-		<p x-show="ratingLoading" x-cloak class="text-muted" role="status">Asking AI how these pieces work together…</p>
 		<p x-show="aiNote" x-cloak class="text-muted" role="status" x-text="aiNote"></p>
-		<p x-show="ratingNote" x-cloak class="text-muted" role="status" x-text="ratingNote"></p>
 		<p x-show="undo && !aiLoading" x-cloak class="border-border bg-surface text-text inline-flex items-center gap-2 rounded-full border-2 py-0.5 pr-0.5 pl-3 font-semibold">
 			<span x-text="'AI added ' + aiAdded + (aiAdded === 1 ? ' item' : ' items')">AI added items</span>
 			<button type="button" @click="undoSuggestion()" class="border-border bg-card text-text hover:bg-canvas cursor-pointer rounded-full border-2 px-2.5 py-0.5">Undo</button>

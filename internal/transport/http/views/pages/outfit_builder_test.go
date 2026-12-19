@@ -390,7 +390,7 @@ func TestUnitOutfitBuilderAIEventsSwapInPlace(t *testing.T) {
 		{name: "editing an outfit", outfit: &service.Outfit{Name: "Office"}},
 	}
 
-	sse := regexp.MustCompile(`<div[^>]*sse-connect="/outfits/ai/events"[^>]*>`)
+	sse := regexp.MustCompile(`<div[^>]*sse-connect="/outfits/ai/events\?mode=suggest"[^>]*>`)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -419,23 +419,21 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 				`@click="startSuggest()"`,
 				`@htmx:after-request="if (!$event.detail.successful) { stopAI(&#39;aiLoading&#39;, &#39;aiNote&#39;); undo = null }"`,
 				`:disabled="aiLoading"`,
-				`@htmx:after-request="if (!$event.detail.successful) stopAI('ratingLoading', 'ratingNote')"`,
-				`:disabled="selectedItems.length === 0 || ratingLoading"`,
+				`id="outfit-rating-panel"`,
+				`Saving draft…`,
 				"Still working, this can take up to a minute…",
 				"That took too long. Try again.&#39;; if (flag === &#39;aiLoading&#39;) this.undo = null",
 			},
 			notWant: []string{`id="ai-spinner"`, `id="rating-spinner"`},
 		},
 		{
-			name: "progress, undo and stale rating are shown",
+			name: "suggestion progress and undo are shown",
 			page: pages.OutfitBuilder(pages.OutfitBuilderInput{Items: builderItems("Tops")}),
 			want: []string{
 				"&#39;Picking from 1 items&#39;",
-				"Asking AI how these pieces work together…",
 				"'AI added ' + aiAdded",
 				"Your outfit already looks complete",
 				`@click="undoSuggestion()"`,
-				"Your outfit changed since this rating.",
 			},
 		},
 		{

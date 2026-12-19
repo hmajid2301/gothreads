@@ -304,7 +304,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 		s.handlers.SSEOutfit.StreamAIEvents(w, r, user.UserID)
 	}))
 	authed.HandleFunc("POST /outfits/suggest", s.handlers.Outfit.SuggestOutfit)
-	authed.HandleFunc("POST /outfits/rate", s.handlers.Outfit.RateOutfit)
+	authed.HandleFunc("POST /outfits/{id}/rate", s.handlers.Outfit.RateOutfit)
+	authed.HandleFunc("GET /outfits/{id}/rating", s.handlers.Outfit.ShowRating)
 	authed.HandleFunc("POST /outfits/name", s.handlers.Outfit.NameOutfit)
 
 	return recoveryMW.Middleware(loggingMW.Middleware(router))

@@ -48,8 +48,8 @@ func (_m *MockOutfitRater) EXPECT() *MockOutfitRater_Expecter {
 }
 
 // RateOutfit provides a mock function for the type MockOutfitRater
-func (_mock *MockOutfitRater) RateOutfit(ctx context.Context, items []ai.ItemSummary) (ai.OutfitRating, error) {
-	ret := _mock.Called(ctx, items)
+func (_mock *MockOutfitRater) RateOutfit(ctx context.Context, in ai.RateOutfitInput) (ai.OutfitRating, error) {
+	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for RateOutfit")
@@ -57,16 +57,16 @@ func (_mock *MockOutfitRater) RateOutfit(ctx context.Context, items []ai.ItemSum
 
 	var r0 ai.OutfitRating
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []ai.ItemSummary) (ai.OutfitRating, error)); ok {
-		return returnFunc(ctx, items)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.RateOutfitInput) (ai.OutfitRating, error)); ok {
+		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []ai.ItemSummary) ai.OutfitRating); ok {
-		r0 = returnFunc(ctx, items)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.RateOutfitInput) ai.OutfitRating); ok {
+		r0 = returnFunc(ctx, in)
 	} else {
 		r0 = ret.Get(0).(ai.OutfitRating)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, []ai.ItemSummary) error); ok {
-		r1 = returnFunc(ctx, items)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ai.RateOutfitInput) error); ok {
+		r1 = returnFunc(ctx, in)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -80,20 +80,20 @@ type MockOutfitRater_RateOutfit_Call struct {
 
 // RateOutfit is a helper method to define mock.On call
 //   - ctx context.Context
-//   - items []ai.ItemSummary
-func (_e *MockOutfitRater_Expecter) RateOutfit(ctx any, items any) *MockOutfitRater_RateOutfit_Call {
-	return &MockOutfitRater_RateOutfit_Call{Call: _e.mock.On("RateOutfit", ctx, items)}
+//   - in ai.RateOutfitInput
+func (_e *MockOutfitRater_Expecter) RateOutfit(ctx any, in any) *MockOutfitRater_RateOutfit_Call {
+	return &MockOutfitRater_RateOutfit_Call{Call: _e.mock.On("RateOutfit", ctx, in)}
 }
 
-func (_c *MockOutfitRater_RateOutfit_Call) Run(run func(ctx context.Context, items []ai.ItemSummary)) *MockOutfitRater_RateOutfit_Call {
+func (_c *MockOutfitRater_RateOutfit_Call) Run(run func(ctx context.Context, in ai.RateOutfitInput)) *MockOutfitRater_RateOutfit_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 []ai.ItemSummary
+		var arg1 ai.RateOutfitInput
 		if args[1] != nil {
-			arg1 = args[1].([]ai.ItemSummary)
+			arg1 = args[1].(ai.RateOutfitInput)
 		}
 		run(
 			arg0,
@@ -108,7 +108,7 @@ func (_c *MockOutfitRater_RateOutfit_Call) Return(outfitRating ai.OutfitRating, 
 	return _c
 }
 
-func (_c *MockOutfitRater_RateOutfit_Call) RunAndReturn(run func(ctx context.Context, items []ai.ItemSummary) (ai.OutfitRating, error)) *MockOutfitRater_RateOutfit_Call {
+func (_c *MockOutfitRater_RateOutfit_Call) RunAndReturn(run func(ctx context.Context, in ai.RateOutfitInput) (ai.OutfitRating, error)) *MockOutfitRater_RateOutfit_Call {
 	_c.Call.Return(run)
 	return _c
 }

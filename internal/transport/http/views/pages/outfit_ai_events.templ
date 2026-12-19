@@ -43,6 +43,12 @@ templ OutfitAISuggestErrorEvent(message string) {
 
 templ OutfitAIRateAppliedEvent(rating service.OutfitRatingResult) {
 	<div id="rating-result" hx-swap-oob="outerHTML" x-init="ratingArrived($el)" class="mt-4 scroll-mt-24">
+		@OutfitRatingCard(rating)
+	</div>
+	@components.Toast("AI rating ready", components.ToastSuccess)
+}
+
+templ OutfitRatingCard(rating service.OutfitRatingResult) {
 		<div class="border-border bg-card shadow-card rounded-card border-3 p-4">
 			<div class="flex items-start gap-4">
 				<div class="text-ink bg-primary flex h-16 w-16 flex-col items-center justify-center rounded-2xl">
@@ -52,6 +58,9 @@ templ OutfitAIRateAppliedEvent(rating service.OutfitRatingResult) {
 				<div class="min-w-0 flex-1">
 					<h3 class="text-text mb-1 text-sm font-semibold">AI Outfit Rating</h3>
 					<p class="text-muted text-sm">{ rating.Feedback }</p>
+					if len(rating.ItemIDs) > 0 && rating.PhotoCount == 0 {
+						<p class="text-muted mt-1 text-xs">Based on item details only.</p>
+					}
 				</div>
 			</div>
 			<div class="mt-4 grid gap-4 md:grid-cols-2">
@@ -81,8 +90,6 @@ templ OutfitAIRateAppliedEvent(rating service.OutfitRatingResult) {
 				</div>
 			</div>
 		</div>
-	</div>
-	@components.Toast("AI rating ready", components.ToastSuccess)
 }
 
 templ OutfitAIRateErrorEvent(message string) {

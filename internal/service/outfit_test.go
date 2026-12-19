@@ -834,8 +834,8 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 			Strengths:    []string{"Nice palette"},
 			Improvements: []string{"Add a belt"},
 		}
-		rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
-			return len(summaries) == 1 && summaries[0].ID == itemID.String()
+		rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(in ai.RateOutfitInput) bool {
+			return len(in.Items) == 1 && in.Items[0].ID == itemID.String() && len(in.Photos) == 0
 		})).Return(want, nil)
 
 		got, err := svc.RateOutfit(ctx, []uuid.UUID{itemID})
@@ -855,8 +855,8 @@ func TestOutfitService_RateOutfit(t *testing.T) {
 			{ID: item1, Name: "Shirt", Category: "Tops", Color: "Blue"},
 		}, nil)
 
-		rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(summaries []ai.ItemSummary) bool {
-			return len(summaries) == 1 && summaries[0].Name == "Shirt"
+		rater.EXPECT().RateOutfit(mock.Anything, mock.MatchedBy(func(in ai.RateOutfitInput) bool {
+			return len(in.Items) == 1 && in.Items[0].Name == "Shirt"
 		})).Return(ai.OutfitRating{Score: 5}, nil)
 
 		got, err := svc.RateOutfit(ctx, []uuid.UUID{item1})

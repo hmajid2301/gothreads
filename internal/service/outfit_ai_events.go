@@ -79,6 +79,9 @@ func (s *OutfitService) ListRecentOutfitAIEvents(ctx context.Context, userID uui
 		}
 	}
 	for _, row := range rateRows {
+		if row.ResourceType == outfitRatingResource {
+			continue
+		}
 		event, ok, err := outfitRateEventFromSnapshot(row)
 		if err != nil {
 			s.logger.WarnContext(ctx, "stored outfit rating is unreadable", slog.String("job_id", row.ID.String()), slog.Any("error", err))

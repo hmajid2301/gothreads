@@ -37,9 +37,9 @@ func TestUnitAIClientFailureLogs(t *testing.T) {
 		{name: "invalid envelope", envelope: "private provider error body", wantMsg: "ai completion failed", wantKind: "sdk", wantLogs: 1},
 		{name: "null completion", envelope: "null", nameOutfit: true, wantMsg: "ai reply rejected", wantKind: "no_choices", wantLogs: 2},
 		{name: "empty choices", envelope: `{"choices":[]}`, nameOutfit: true, wantMsg: "ai reply rejected", wantKind: "no_choices", wantLogs: 2},
-		{name: "invalid JSON", reply: longReply, wantMsg: "ai reply rejected", wantKind: "unparsable_reply", wantReply: strings.Repeat("é", 2048), wantLogs: 2},
+		{name: "invalid JSON", reply: longReply, wantMsg: "ai reply rejected", wantKind: "unparsable_reply", wantLogs: 2},
 		{name: "valid JSON missing a name", reply: `{"name":""}`, nameOutfit: true, wantMsg: "ai reply rejected", wantKind: "unparsable_reply", wantReply: `{"name":""}`, wantLogs: 2},
-		{name: "valid reply", reply: `{"score": 7}`},
+		{name: "valid reply", reply: `{"score": 7, "feedback":"Good outfit"}`},
 	}
 
 	for _, tt := range tests {
@@ -67,18 +67,16 @@ func TestUnitAIClientFailureLogs(t *testing.T) {
 				_, err := client.NameOutfit(t.Context(), items)
 				require.ErrorIs(t, err, ErrUnparsableResponse)
 			} else {
-				result, err := client.RateOutfit(t.Context(), items)
-				if tt.status != 0 {
-					var providerErr *openai.Error
-					require.ErrorAs(t, err, &providerErr)
-					assert.Equal(t, tt.status, providerErr.StatusCode)
-				} else if tt.wantKind == "sdk" {
+				result, err := client.RateOutfit(t.Context(), RateOutfitInput{Items: items})
+				switch {
+				case tt.status != 0 || tt.wantKind == "sdk":
 					require.Error(t, err)
-				} else {
+					assert.NotContains(t, err.Error(), "private provider error body")
+				case tt.wantKind == "unparsable_reply":
+					require.ErrorIs(t, err, ErrUnparsableResponse)
+				default:
 					require.NoError(t, err)
-					if tt.wantLogs == 0 {
-						assert.Equal(t, 7, result.Score)
-					}
+					assert.Equal(t, 7, result.Score)
 				}
 			}
 
@@ -97,6 +95,8 @@ func TestUnitAIClientFailureLogs(t *testing.T) {
 				}
 				if tt.wantKind != "unparsable_reply" {
 					assert.Contains(t, entry, "elapsed_ms")
+					assert.NotContains(t, entry, "reply")
+				} else if tt.wantReply == "" {
 					assert.NotContains(t, entry, "reply")
 				} else {
 					assert.Equal(t, tt.wantReply, entry["reply"])
@@ -134,11 +134,6 @@ func TestUnitAIClientSchemaRejectionLogs(t *testing.T) {
 		{"fit rules", `{"rules":false}`, "test-text", 1, func(t *testing.T, c *AIClient) {
 			_, err := c.SuggestFitRules(t.Context(), SuggestFitRulesInput{})
 			require.ErrorIs(t, err, ErrUnparsableResponse)
-		}},
-		{"rating fallback", `{"score":"seven"}`, "test-text", 1, func(t *testing.T, c *AIClient) {
-			got, err := c.RateOutfit(t.Context(), nil)
-			require.NoError(t, err)
-			assert.Equal(t, "Unable to rate outfit", got.Feedback)
 		}},
 		{"image fallback", `{"tags":false}`, "test-vision", 1, func(t *testing.T, c *AIClient) {
 			got, err := c.AnalyzeImage(t.Context(), "aW1hZ2U=")

@@ -39,7 +39,7 @@ func TestUnitItemUploadDock(t *testing.T) {
 		{
 			name:    "active uploads poll and show progress",
 			uploads: []service.ItemUpload{upload(service.ItemUploadStatusProcessing, 0), upload(service.ItemUploadStatusQueued, 0), done},
-			want:    []string{"Uploads · processing 2 of 3", `hx-trigger="every 2s"`, `aria-valuenow="1"`, "Removing background and tagging"},
+			want:    []string{"Uploads · processing 2 of 3", `hx-trigger="every 2s, outfit-rating-started from:body"`, `aria-valuenow="1"`, "Removing background and tagging"},
 			missing: []string{"Clear finished uploads"},
 		},
 		{
@@ -56,13 +56,13 @@ func TestUnitItemUploadDock(t *testing.T) {
 		{
 			name:    "retrying uploads keep polling without a failure or retry",
 			uploads: []service.ItemUpload{upload(service.ItemUploadStatusRetrying, 0)},
-			want:    []string{"Uploads · processing 1 of 1", "Retrying…", `hx-trigger="every 2s"`},
+			want:    []string{"Uploads · processing 1 of 1", "Retrying…", `hx-trigger="every 2s, outfit-rating-started from:body"`},
 			missing: []string{"failed", ">Retry</button>", "text-error"},
 		},
 		{
 			name:    "stale processing shows delayed instead of failed",
 			uploads: []service.ItemUpload{upload(service.ItemUploadStatusProcessing, 11*time.Minute)},
-			want:    []string{"Taking longer than usual", `hx-trigger="every 2s"`},
+			want:    []string{"Taking longer than usual", `hx-trigger="every 2s, outfit-rating-started from:body"`},
 			missing: []string{"failed", ">Retry</button>", "Removing background"},
 		},
 		{
@@ -131,7 +131,7 @@ func TestUnitUploadDock(t *testing.T) {
 		{
 			name:    "active link row shows host and stage",
 			uploads: []service.ItemUpload{link(service.ItemUploadStatusProcessing, service.ImportStageFetching)},
-			want:    []string{"Adding items · processing 1 of 1", "www.mr-marvis.com · 1", "Fetching page", `hx-trigger="every 2s"`},
+			want:    []string{"Adding items · processing 1 of 1", "www.mr-marvis.com · 1", "Fetching page", `hx-trigger="every 2s, outfit-rating-started from:body"`},
 			missing: []string{"Retry"},
 		},
 		{

@@ -114,6 +114,224 @@ func (_c *MockOutfitJobStore_CreateJob_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// GetCurrentOutfitRatingAttempt provides a mock function for the type MockOutfitJobStore
+func (_mock *MockOutfitJobStore) GetCurrentOutfitRatingAttempt(ctx context.Context, userID uuid.UUID, outfitID uuid.UUID) (service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, userID, outfitID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCurrentOutfitRatingAttempt")
+	}
+
+	var r0 service.JobSnapshot
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, userID, outfitID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, userID, outfitID)
+	} else {
+		r0 = ret.Get(0).(service.JobSnapshot)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, outfitID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitJobStore_GetCurrentOutfitRatingAttempt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCurrentOutfitRatingAttempt'
+type MockOutfitJobStore_GetCurrentOutfitRatingAttempt_Call struct {
+	*mock.Call
+}
+
+// GetCurrentOutfitRatingAttempt is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - outfitID uuid.UUID
+func (_e *MockOutfitJobStore_Expecter) GetCurrentOutfitRatingAttempt(ctx any, userID any, outfitID any) *MockOutfitJobStore_GetCurrentOutfitRatingAttempt_Call {
+	return &MockOutfitJobStore_GetCurrentOutfitRatingAttempt_Call{Call: _e.mock.On("GetCurrentOutfitRatingAttempt", ctx, userID, outfitID)}
+}
+
+func (_c *MockOutfitJobStore_GetCurrentOutfitRatingAttempt_Call) Run(run func(ctx context.Context, userID uuid.UUID, outfitID uuid.UUID)) *MockOutfitJobStore_GetCurrentOutfitRatingAttempt_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitJobStore_GetCurrentOutfitRatingAttempt_Call) Return(jobSnapshot service.JobSnapshot, err error) *MockOutfitJobStore_GetCurrentOutfitRatingAttempt_Call {
+	_c.Call.Return(jobSnapshot, err)
+	return _c
+}
+
+func (_c *MockOutfitJobStore_GetCurrentOutfitRatingAttempt_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, outfitID uuid.UUID) (service.JobSnapshot, error)) *MockOutfitJobStore_GetCurrentOutfitRatingAttempt_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetJob provides a mock function for the type MockOutfitJobStore
+func (_mock *MockOutfitJobStore) GetJob(ctx context.Context, userID uuid.UUID, jobID uuid.UUID) (service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, userID, jobID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetJob")
+	}
+
+	var r0 service.JobSnapshot
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, userID, jobID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, userID, jobID)
+	} else {
+		r0 = ret.Get(0).(service.JobSnapshot)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, jobID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitJobStore_GetJob_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetJob'
+type MockOutfitJobStore_GetJob_Call struct {
+	*mock.Call
+}
+
+// GetJob is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - jobID uuid.UUID
+func (_e *MockOutfitJobStore_Expecter) GetJob(ctx any, userID any, jobID any) *MockOutfitJobStore_GetJob_Call {
+	return &MockOutfitJobStore_GetJob_Call{Call: _e.mock.On("GetJob", ctx, userID, jobID)}
+}
+
+func (_c *MockOutfitJobStore_GetJob_Call) Run(run func(ctx context.Context, userID uuid.UUID, jobID uuid.UUID)) *MockOutfitJobStore_GetJob_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitJobStore_GetJob_Call) Return(jobSnapshot service.JobSnapshot, err error) *MockOutfitJobStore_GetJob_Call {
+	_c.Call.Return(jobSnapshot, err)
+	return _c
+}
+
+func (_c *MockOutfitJobStore_GetJob_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, jobID uuid.UUID) (service.JobSnapshot, error)) *MockOutfitJobStore_GetJob_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListCompletedOutfitRatings provides a mock function for the type MockOutfitJobStore
+func (_mock *MockOutfitJobStore) ListCompletedOutfitRatings(ctx context.Context, userID uuid.UUID, outfitID uuid.UUID) ([]service.JobSnapshot, error) {
+	ret := _mock.Called(ctx, userID, outfitID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListCompletedOutfitRatings")
+	}
+
+	var r0 []service.JobSnapshot
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) ([]service.JobSnapshot, error)); ok {
+		return returnFunc(ctx, userID, outfitID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) []service.JobSnapshot); ok {
+		r0 = returnFunc(ctx, userID, outfitID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.JobSnapshot)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, outfitID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitJobStore_ListCompletedOutfitRatings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListCompletedOutfitRatings'
+type MockOutfitJobStore_ListCompletedOutfitRatings_Call struct {
+	*mock.Call
+}
+
+// ListCompletedOutfitRatings is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - outfitID uuid.UUID
+func (_e *MockOutfitJobStore_Expecter) ListCompletedOutfitRatings(ctx any, userID any, outfitID any) *MockOutfitJobStore_ListCompletedOutfitRatings_Call {
+	return &MockOutfitJobStore_ListCompletedOutfitRatings_Call{Call: _e.mock.On("ListCompletedOutfitRatings", ctx, userID, outfitID)}
+}
+
+func (_c *MockOutfitJobStore_ListCompletedOutfitRatings_Call) Run(run func(ctx context.Context, userID uuid.UUID, outfitID uuid.UUID)) *MockOutfitJobStore_ListCompletedOutfitRatings_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitJobStore_ListCompletedOutfitRatings_Call) Return(jobSnapshots []service.JobSnapshot, err error) *MockOutfitJobStore_ListCompletedOutfitRatings_Call {
+	_c.Call.Return(jobSnapshots, err)
+	return _c
+}
+
+func (_c *MockOutfitJobStore_ListCompletedOutfitRatings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, outfitID uuid.UUID) ([]service.JobSnapshot, error)) *MockOutfitJobStore_ListCompletedOutfitRatings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListRecentJobsByKind provides a mock function for the type MockOutfitJobStore
 func (_mock *MockOutfitJobStore) ListRecentJobsByKind(ctx context.Context, userID uuid.UUID, kind string, limit int32) ([]service.JobSnapshot, error) {
 	ret := _mock.Called(ctx, userID, kind, limit)

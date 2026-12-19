@@ -109,7 +109,7 @@ templ Base(title string, activePage string) {
 					{ children... }
 				</main>
 				if activePage != "add" {
-					<div id="item-upload-queue-panel" hx-get="/items/uploads" hx-trigger="load" hx-swap="outerHTML"></div>
+					<div id="item-upload-queue-panel" hx-get="/items/uploads" hx-trigger="load, outfit-rating-started from:body" hx-swap="outerHTML"></div>
 				}
 				@shortcutsUI()
 			</div>

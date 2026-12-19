@@ -38,6 +38,11 @@ func (p *OutfitRate) Process(ctx context.Context, raw json.RawMessage) error {
 
 func (d *JobEnqueuer) EnqueueOutfitRate(ctx context.Context, input service.EnqueueOutfitRateInput) (service.JobSnapshot, error) {
 	input.Job.Kind = service.OutfitRateJobKind
+	attempts := 3
+	if input.Job.ResourceID != uuid.Nil {
+		attempts = 1
+		input.ItemIDs = nil
+	}
 	return d.dispatch(ctx, dispatchInput{job: input.Job, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
 		return storequeue.EnqueueInput{
 			Payload: jobpayloads.OutfitRateJob{
@@ -46,7 +51,7 @@ func (d *JobEnqueuer) EnqueueOutfitRate(ctx context.Context, input service.Enque
 			},
 			Options: storequeue.EnqueueOptions{
 				Queue:       "ai",
-				MaxAttempts: 3,
+				MaxAttempts: attempts,
 			},
 		}
 	}})

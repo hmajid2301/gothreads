@@ -1,0 +1,131 @@
+package pages
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+)
+
+type OutfitRatingPanelInput struct {
+	OutfitID uuid.UUID
+	Builder bool
+	ItemIDs []uuid.UUID
+	State service.OutfitRatingState
+}
+
+func (in OutfitRatingPanelInput) status() string {
+	if in.State.Attempt == nil {
+		return ""
+	}
+	return in.State.Attempt.Status
+}
+
+func (in OutfitRatingPanelInput) active() bool {
+	switch in.status() {
+	case service.JobStatusPending, service.JobStatusQueued, service.JobStatusProcessing:
+		return true
+	default:
+		return false
+	}
+}
+
+func (in OutfitRatingPanelInput) url(action string) string {
+	if in.Builder {
+		return fmt.Sprintf("/outfits/%s/%s?builder=1", in.OutfitID, action)
+	}
+	return fmt.Sprintf("/outfits/%s/%s", in.OutfitID, action)
+}
+
+func ratingSelectionKey(ids []uuid.UUID) string {
+	keys := make([]string, len(ids))
+	for i, id := range ids {
+		keys[i] = id.String()
+	}
+	slices.Sort(keys)
+	return strings.Join(keys, ",")
+}
+
+templ LoadOutfitRating(in OutfitRatingPanelInput, oob bool) {
+	<div id="outfit-rating-panel"
+		if oob {
+			hx-swap-oob="outerHTML"
+		}
+		if in.OutfitID != uuid.Nil {
+			hx-get={ in.url("rating") }
+			hx-trigger="load"
+			hx-swap="outerHTML"
+			hx-target="this"
+		}
+	>
+		if in.OutfitID == uuid.Nil {
+			<button type="button" disabled class="border-border rounded-btn bg-card text-muted border-2 px-3 py-2 text-sm" x-show="selectedItems.length" x-cloak>Saving draft…</button>
+		}
+	</div>
+}
+
+templ OutfitRatingPanel(in OutfitRatingPanelInput) {
+	<section id="outfit-rating-panel" aria-label="Outfit rating" class="flex flex-col gap-2"
+		if in.active() {
+			hx-get={ in.url("rating") }
+			hx-trigger="every 2s"
+			hx-swap="outerHTML"
+			hx-target="this"
+		}
+	>
+		<div class="flex flex-wrap items-center gap-2">
+			if !in.Builder {
+				for _, id := range in.ItemIDs {
+					<input type="hidden" name="item_ids" value={ id.String() }/>
+				}
+			}
+			<button type="button"
+				if in.active() || (!in.Builder && len(in.ItemIDs) == 0) {
+					disabled
+				}
+				if in.Builder && !in.active() {
+					:disabled="selectedItems.length === 0"
+				}
+				hx-post={ in.url("rate") }
+				hx-target="#outfit-rating-panel"
+				hx-swap="outerHTML"
+				hx-ext="ignore:json-enc"
+				hx-disabled-elt="this"
+				if in.Builder {
+					hx-include="#selected-items-list input[name='item_ids']"
+				} else {
+					hx-include="#outfit-rating-panel input[name='item_ids']"
+				}
+				class="border-border rounded-btn bg-card text-text shadow-btn hover:bg-surface cursor-pointer border-2 px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+			>
+				switch in.status() {
+					case service.JobStatusPending, service.JobStatusQueued:
+						Queued
+					case service.JobStatusProcessing:
+						Rating…
+					default:
+						Rate This Outfit
+				}
+			</button>
+			<p class="text-muted text-xs">Outfit photos and selected items’ cover photos are sent to the configured AI provider.</p>
+		</div>
+		if in.status() == service.JobStatusFailed {
+			<p role="status" class="text-error text-sm">{ in.State.Attempt.ErrorMessage }</p>
+		}
+		if rating := in.State.Rating; rating != nil {
+			<div id="rating-result" class="scroll-mt-24">
+				@OutfitRatingCard(*rating)
+			</div>
+			if len(rating.ItemIDs) > 0 {
+				if in.Builder {
+					<span hidden data-rated-selection={ ratingSelectionKey(rating.ItemIDs) } x-init="$dispatch('outfit-rating-selection', $el.dataset.ratedSelection)"></span>
+				} else if ratingSelectionKey(in.ItemIDs) != ratingSelectionKey(rating.ItemIDs) {
+					<p role="status" class="text-muted text-xs">Rated before your latest changes.</p>
+				}
+			}
+		}
+	</section>
+}

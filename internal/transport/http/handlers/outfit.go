@@ -42,7 +42,8 @@ type OutfitService interface {
 	SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error)
 
 	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, req service.SuggestOutfitRequest) (uuid.UUID, error)
-	EnqueueRateOutfit(ctx context.Context, userID uuid.UUID, itemIDs []uuid.UUID) (uuid.UUID, error)
+	EnqueueRateOutfit(ctx context.Context, in service.RateOutfitRequest) (uuid.UUID, error)
+	OutfitRatingState(ctx context.Context, userID, outfitID uuid.UUID) (service.OutfitRatingState, error)
 	NameOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitName, bool, error)
 	CreateOutfitPhoto(ctx context.Context, userID, outfitID uuid.UUID, imageData []byte) (service.OutfitPhoto, error)
 	ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]service.OutfitPhoto, error)
@@ -587,11 +588,53 @@ func (h *OutfitHandler) RateOutfit(w http.ResponseWriter, r *http.Request) {
 		itemIDs = append(itemIDs, id)
 	}
 
-	if _, err := h.service.EnqueueRateOutfit(ctx, user.UserID, itemIDs); err != nil {
-		h.logger.ErrorContext(ctx, "failed to enqueue rate outfit", slog.Any("error", err))
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to start AI rating")
+	outfitID := uuid.FromStringOrNil(r.PathValue("id"))
+	if outfitID == uuid.Nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit ID")
+		return
+	}
+	if _, err := h.service.EnqueueRateOutfit(ctx, service.RateOutfitRequest{UserID: user.UserID, OutfitID: outfitID, ItemIDs: itemIDs}); err != nil {
+		h.ratingError(w, r, err)
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	w.Header().Set("HX-Trigger", "outfit-rating-started")
+	h.ShowRating(w, r)
+}
+
+func (h *OutfitHandler) ShowRating(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+	outfitID := uuid.FromStringOrNil(r.PathValue("id"))
+	if outfitID == uuid.Nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit ID")
+		return
+	}
+	state, err := h.service.OutfitRatingState(ctx, user.UserID, outfitID)
+	if err != nil {
+		h.ratingError(w, r, err)
+		return
+	}
+	in := pages.OutfitRatingPanelInput{OutfitID: outfitID, Builder: r.URL.Query().Get("builder") == "1", State: state}
+	if !in.Builder {
+		outfit, err := h.service.GetOutfit(ctx, outfitID)
+		if err != nil {
+			h.ratingError(w, r, err)
+			return
+		}
+		for _, item := range outfit.Items {
+			in.ItemIDs = append(in.ItemIDs, item.ID)
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	templ.Handler(pages.OutfitRatingPanel(in)).ServeHTTP(w, r)
+}
+
+func (h *OutfitHandler) ratingError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, service.ErrOutfitNotFound) || errors.Is(err, service.ErrItemNotFound) {
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit or selected item not found")
+		return
+	}
+	h.logger.ErrorContext(r.Context(), "failed to load or start outfit rating", slog.Any("error", err))
+	response.ErrorWithToast(w, r, http.StatusInternalServerError, "Couldn’t load the AI rating. Try again.")
 }

@@ -122,9 +122,14 @@ func parseOutfitRating(response string) (OutfitRating, bool) {
 	}
 
 	var raw OutfitRating
-	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
+	wire := struct {
+		*OutfitRating
+		Score *int `json:"score"`
+	}{OutfitRating: &raw}
+	if err := json.Unmarshal([]byte(jsonStr), &wire); err != nil || wire.Score == nil || strings.TrimSpace(raw.Feedback) == "" {
 		return defaultOutfitRating(), false
 	}
+	raw.Score = *wire.Score
 
 	if raw.Strengths == nil {
 		raw.Strengths = []string{}

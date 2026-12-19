@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"gothreads/internal/service"
-	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -446,7 +445,7 @@ func TestUnitOutfitBuilderAIFeedback(t *testing.T) {
 		},
 		{
 			name: "rating arrival scrolls into view",
-			page: pages.OutfitAIRateAppliedEvent(ai.OutfitRating{Score: 7, Feedback: "Nice"}),
+			page: pages.OutfitAIRateAppliedEvent(service.OutfitRatingResult{Score: 7, Feedback: "Nice"}),
 			want: []string{`x-init="ratingArrived($el)"`, `id="rating-result"`},
 		},
 	}

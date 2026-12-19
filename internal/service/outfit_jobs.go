@@ -162,7 +162,7 @@ func (s *OutfitService) ProcessRateOutfitJob(ctx context.Context, input ProcessR
 		return err
 	}
 
-	resultJSON, err := json.Marshal(rating)
+	resultJSON, err := json.Marshal(newOutfitRatingResult(rating))
 	if err != nil {
 		return fmt.Errorf("failed to marshal rating result: %w", err)
 	}

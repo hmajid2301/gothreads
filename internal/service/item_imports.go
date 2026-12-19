@@ -170,7 +170,7 @@ func (s *ProductImportService) RetryImport(ctx context.Context, userID uuid.UUID
 	if err != nil {
 		return ItemUpload{}, err
 	}
-	if (job.Status != JobStatusFailed && job.Status != JobStatusNeedsHelp) || state.RetriedAs != "" {
+	if job.NeedsOperator || (job.Status != JobStatusFailed && job.Status != JobStatusNeedsHelp) || state.RetriedAs != "" {
 		return ItemUpload{}, ErrImportNotRetryable
 	}
 

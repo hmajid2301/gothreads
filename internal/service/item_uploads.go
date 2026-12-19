@@ -43,6 +43,7 @@ type ItemUpload struct {
 	Pasted         bool
 	FailReason     ImportFailReason
 	PhotoMissing   bool
+	NeedsOperator  bool
 	OutfitID       *uuid.UUID
 	Status         ItemUploadStatus
 	ErrorMessage   string
@@ -188,12 +189,13 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 
 func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 	upload := ItemUpload{
-		ID:           row.ID,
-		Kind:         row.Kind,
-		Status:       ItemUploadStatus(row.Status),
-		ErrorMessage: row.ErrorMessage,
-		CreatedAt:    row.CreatedAt,
-		UpdatedAt:    row.UpdatedAt,
+		ID:            row.ID,
+		Kind:          row.Kind,
+		Status:        ItemUploadStatus(row.Status),
+		ErrorMessage:  row.ErrorMessage,
+		NeedsOperator: row.NeedsOperator,
+		CreatedAt:     row.CreatedAt,
+		UpdatedAt:     row.UpdatedAt,
 	}
 
 	if row.Kind == ItemImportLinkJobKind {

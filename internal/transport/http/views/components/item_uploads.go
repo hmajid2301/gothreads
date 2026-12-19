@@ -99,6 +99,7 @@ type uploadSummary struct {
 	Done         int
 	Failed       int
 	NeedsHelp    int
+	Delayed      int
 	Links        int
 	LatestUpdate int64
 }
@@ -114,6 +115,8 @@ func (s uploadSummary) Headline() string {
 	switch {
 	case s.Active > 0:
 		return fmt.Sprintf("processing %d of %d", s.Active, s.Total)
+	case s.Delayed > 0:
+		return fmt.Sprintf("%d delayed", s.Delayed)
 	case s.NeedsHelp > 0 && s.Failed > 0:
 		return fmt.Sprintf("%d done, %d failed, %d need your help", s.Total-s.Failed-s.NeedsHelp, s.Failed, s.NeedsHelp)
 	case s.NeedsHelp > 0:
@@ -142,6 +145,8 @@ func summariseUploads(uploads []service.ItemUpload) uploadSummary {
 	s := uploadSummary{Total: len(uploads)}
 	for _, u := range uploads {
 		switch {
+		case u.NeedsOperator:
+			s.Delayed++
 		case isActiveUpload(u.Status):
 			s.Active++
 		case u.Status == service.ItemUploadStatusFailed:
@@ -214,6 +219,8 @@ func uploadTitle(u service.ItemUpload) string {
 
 func uploadDescription(u service.ItemUpload, now time.Time) string {
 	switch {
+	case u.NeedsOperator:
+		return "Delayed. We'll keep checking."
 	case u.Status == service.ItemUploadStatusRetrying:
 		return "Retrying…"
 	case u.Delayed(now):
@@ -245,10 +252,10 @@ func uploadDescription(u service.ItemUpload, now time.Time) string {
 }
 
 func canRetryImport(u service.ItemUpload) bool {
-	return u.Kind == service.ItemImportLinkJobKind && !u.RetriedAs &&
+	return u.Kind == service.ItemImportLinkJobKind && !u.RetriedAs && !u.NeedsOperator &&
 		(u.Status == service.ItemUploadStatusFailed || u.Status == service.ItemUploadStatusNeedsHelp)
 }
 
 func showUploadError(u service.ItemUpload) bool {
-	return u.ErrorMessage != "" && (u.Status == service.ItemUploadStatusFailed || u.Status == service.ItemUploadStatusNeedsHelp)
+	return !u.NeedsOperator && u.ErrorMessage != "" && (u.Status == service.ItemUploadStatusFailed || u.Status == service.ItemUploadStatusNeedsHelp)
 }

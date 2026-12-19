@@ -1,8 +1,8 @@
 -- name: CreateJob :one
 INSERT INTO jobs (
-    user_id, kind, label, status, payload, error_message, resource_type, resource_id
+    user_id, kind, label, status, payload, error_message, resource_type, resource_id, failure_confirmed
 ) VALUES (
-    $1, $2, $3, $4, $5, sqlc.narg(error_message), sqlc.narg(resource_type), sqlc.narg(resource_id)
+    $1, $2, $3, $4, $5, sqlc.narg(error_message), sqlc.narg(resource_type), sqlc.narg(resource_id), sqlc.arg(failure_confirmed)
 )
 RETURNING *;
 
@@ -10,6 +10,7 @@ RETURNING *;
 UPDATE jobs
 SET
     river_job_id = $2,
+    failure_confirmed = false,
     status = CASE WHEN status = 'pending' THEN 'queued'::job_status ELSE status END,
     error_message = CASE WHEN status = 'pending' THEN NULL ELSE error_message END,
     updated_at = NOW()
@@ -20,6 +21,9 @@ RETURNING *;
 UPDATE jobs
 SET
     status = 'processing',
+    failure_confirmed = false,
+    needs_operator_at = NULL,
+    operator_reason = NULL,
     error_message = NULL,
     updated_at = NOW()
 WHERE id = $1 AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
@@ -37,6 +41,9 @@ SET
     result = $2,
     resource_type = $3,
     resource_id = $4,
+    failure_confirmed = false,
+    needs_operator_at = NULL,
+    operator_reason = NULL,
     error_message = NULL,
     updated_at = NOW()
 WHERE id = $1
@@ -55,6 +62,9 @@ RETURNING *;
 UPDATE jobs
 SET
     status = sqlc.arg(status)::job_status,
+    failure_confirmed = sqlc.arg(status)::job_status = 'failed',
+    needs_operator_at = NULL,
+    operator_reason = NULL,
     error_message = sqlc.narg(error_message),
     updated_at = NOW()
 WHERE id = sqlc.arg(id) AND status <> 'completed' AND COALESCE(payload->>'retried_as', '') = ''
@@ -75,6 +85,7 @@ SELECT
     j.resource_id,
     j.created_at,
     j.updated_at,
+    j.needs_operator_at,
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
@@ -100,6 +111,7 @@ SELECT
     j.resource_id,
     j.created_at,
     j.updated_at,
+    j.needs_operator_at,
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
@@ -121,6 +133,7 @@ WHERE id = sqlc.arg(id)::uuid
   AND user_id = sqlc.arg(user_id)::uuid
   AND kind = 'item.import_link'
   AND status IN ('failed', 'needs_help')
+  AND needs_operator_at IS NULL
   AND coalesce(payload->>'retried_as', '') = '';
 
 -- name: DeleteJob :exec
@@ -179,6 +192,7 @@ SELECT
     j.resource_id,
     j.created_at,
     j.updated_at,
+    j.needs_operator_at,
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,

@@ -286,19 +286,22 @@ type ItemUpload struct {
 }
 
 type Job struct {
-	ID           uuid.UUID          `json:"id"`
-	UserID       uuid.UUID          `json:"user_id"`
-	Kind         string             `json:"kind"`
-	Label        string             `json:"label"`
-	Status       JobStatus          `json:"status"`
-	RiverJobID   *int64             `json:"river_job_id"`
-	Payload      []byte             `json:"payload"`
-	Result       []byte             `json:"result"`
-	ErrorMessage *string            `json:"error_message"`
-	ResourceType *string            `json:"resource_type"`
-	ResourceID   uuid.NullUUID      `json:"resource_id"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ID               uuid.UUID          `json:"id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	Kind             string             `json:"kind"`
+	Label            string             `json:"label"`
+	Status           JobStatus          `json:"status"`
+	RiverJobID       *int64             `json:"river_job_id"`
+	Payload          []byte             `json:"payload"`
+	Result           []byte             `json:"result"`
+	ErrorMessage     *string            `json:"error_message"`
+	ResourceType     *string            `json:"resource_type"`
+	ResourceID       uuid.NullUUID      `json:"resource_id"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	NeedsOperatorAt  pgtype.Timestamptz `json:"needs_operator_at"`
+	OperatorReason   *string            `json:"operator_reason"`
+	FailureConfirmed bool               `json:"failure_confirmed"`
 }
 
 type MySize struct {

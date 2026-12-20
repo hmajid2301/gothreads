@@ -178,3 +178,117 @@ func (_c *MockItemTransactions_CreateItemPhoto_Call) RunAndReturn(run func(ctx c
 	_c.Call.Return(run)
 	return _c
 }
+
+// RecordReplacementImage provides a mock function for the type MockItemTransactions
+func (_mock *MockItemTransactions) RecordReplacementImage(ctx context.Context, key string) error {
+	ret := _mock.Called(ctx, key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RecordReplacementImage")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, key)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemTransactions_RecordReplacementImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RecordReplacementImage'
+type MockItemTransactions_RecordReplacementImage_Call struct {
+	*mock.Call
+}
+
+// RecordReplacementImage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key string
+func (_e *MockItemTransactions_Expecter) RecordReplacementImage(ctx any, key any) *MockItemTransactions_RecordReplacementImage_Call {
+	return &MockItemTransactions_RecordReplacementImage_Call{Call: _e.mock.On("RecordReplacementImage", ctx, key)}
+}
+
+func (_c *MockItemTransactions_RecordReplacementImage_Call) Run(run func(ctx context.Context, key string)) *MockItemTransactions_RecordReplacementImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemTransactions_RecordReplacementImage_Call) Return(err error) *MockItemTransactions_RecordReplacementImage_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemTransactions_RecordReplacementImage_Call) RunAndReturn(run func(ctx context.Context, key string) error) *MockItemTransactions_RecordReplacementImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ReplaceCover provides a mock function for the type MockItemTransactions
+func (_mock *MockItemTransactions) ReplaceCover(ctx context.Context, input service.ReplaceCoverInput) error {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReplaceCover")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ReplaceCoverInput) error); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockItemTransactions_ReplaceCover_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceCover'
+type MockItemTransactions_ReplaceCover_Call struct {
+	*mock.Call
+}
+
+// ReplaceCover is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.ReplaceCoverInput
+func (_e *MockItemTransactions_Expecter) ReplaceCover(ctx any, input any) *MockItemTransactions_ReplaceCover_Call {
+	return &MockItemTransactions_ReplaceCover_Call{Call: _e.mock.On("ReplaceCover", ctx, input)}
+}
+
+func (_c *MockItemTransactions_ReplaceCover_Call) Run(run func(ctx context.Context, input service.ReplaceCoverInput)) *MockItemTransactions_ReplaceCover_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.ReplaceCoverInput
+		if args[1] != nil {
+			arg1 = args[1].(service.ReplaceCoverInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemTransactions_ReplaceCover_Call) Return(err error) *MockItemTransactions_ReplaceCover_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockItemTransactions_ReplaceCover_Call) RunAndReturn(run func(ctx context.Context, input service.ReplaceCoverInput) error) *MockItemTransactions_ReplaceCover_Call {
+	_c.Call.Return(run)
+	return _c
+}

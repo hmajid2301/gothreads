@@ -11,6 +11,19 @@ import (
 	uuid "github.com/gofrs/uuid/v5"
 )
 
+const adoptReplacementImage = `-- name: AdoptReplacementImage :execrows
+UPDATE upload_objects SET state = 'adopted', updated_at = now()
+WHERE key = $1 AND role = 'replacement' AND state = 'owned'
+`
+
+func (q *Queries) AdoptReplacementImage(ctx context.Context, key string) (int64, error) {
+	result, err := q.db.Exec(ctx, adoptReplacementImage, key)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const adoptUploadCandidate = `-- name: AdoptUploadCandidate :execrows
 UPDATE upload_objects SET state = 'adopted', updated_at = now()
 WHERE key = $1 AND job_id = $2 AND state = 'owned' AND role = 'candidate'
@@ -170,6 +183,18 @@ func (q *Queries) ReleaseUploadCandidate(ctx context.Context, key string) (int64
 	return result.RowsAffected(), nil
 }
 
+const retireItemImage = `-- name: RetireItemImage :exec
+UPDATE upload_objects o SET state = 'claimed_for_delete', updated_at = now()
+WHERE o.key = $1 AND o.role IN ('candidate', 'replacement') AND o.state = 'adopted'
+  AND NOT EXISTS (SELECT 1 FROM items i WHERE i.image_url = '/images/' || o.key)
+  AND NOT EXISTS (SELECT 1 FROM item_photos p WHERE p.image_url = '/images/' || o.key)
+`
+
+func (q *Queries) RetireItemImage(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, retireItemImage, key)
+	return err
+}
+
 const settleOrphanUploadCandidate = `-- name: SettleOrphanUploadCandidate :one
 UPDATE upload_objects o SET
     state = CASE
@@ -179,8 +204,9 @@ UPDATE upload_objects o SET
     updated_at = now()
 FROM upload_objects src
 LEFT JOIN jobs j ON j.id = src.job_id
-WHERE src.key = o.key AND o.key = $1 AND o.state = 'owned' AND o.role = 'candidate'
-  AND public.upload_candidate_orphaned(j.id IS NULL, j.status, j.payload->>'retried_as', j.failure_confirmed)
+WHERE src.key = o.key AND o.key = $1 AND o.state = 'owned'
+  AND ((o.role = 'candidate' AND public.upload_candidate_orphaned(j.id IS NULL, j.status, j.payload->>'retried_as', j.failure_confirmed))
+    OR (o.role = 'replacement' AND o.updated_at < now() - interval '1 hour'))
 RETURNING o.state
 `
 

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -175,6 +176,7 @@ type finalImageInput struct {
 	userID, jobID  uuid.UUID
 	image          []byte
 	keepBackground bool
+	replacement    bool
 }
 
 func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImageInput) (string, error) {
@@ -182,7 +184,7 @@ func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImag
 		cleanBytes, err := s.rembg.RemoveBackground(ctx, in.image)
 		if err == nil {
 			key := fmt.Sprintf("items/%s/%s.png", in.userID.String(), uuid.Must(uuid.NewV7()).String())
-			if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: cleanBytes, contentType: "image/png"}); err != nil {
+			if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: cleanBytes, contentType: "image/png", replacement: in.replacement}); err != nil {
 				return "", fmt.Errorf("failed to upload cleaned image: %w", err)
 			}
 			return key, nil
@@ -191,7 +193,7 @@ func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImag
 
 	media := imageprocessing.DetectMedia(in.image)
 	key := fmt.Sprintf("items/%s/%s%s", in.userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
-	if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: in.image, contentType: media.ContentType}); err != nil {
+	if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: in.image, contentType: media.ContentType, replacement: in.replacement}); err != nil {
 		return "", fmt.Errorf("failed to upload processed image: %w", err)
 	}
 	return key, nil
@@ -203,10 +205,19 @@ type candidateImage struct {
 	key         string
 	data        []byte
 	contentType string
+	replacement bool
 }
 
 func (s *ItemService) putUploadCandidate(ctx context.Context, in candidateImage) error {
-	if in.jobID != uuid.Nil {
+	if in.replacement {
+		// The write deadline must be shorter than the orphan grace period.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		if err := s.transactions.RecordReplacementImage(ctx, in.key); err != nil {
+			return err
+		}
+	} else if in.jobID != uuid.Nil {
 		if err := s.objects.RecordUploadCandidate(ctx, in.jobID, in.key); err != nil {
 			return err
 		}

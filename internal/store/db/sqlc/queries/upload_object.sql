@@ -30,9 +30,20 @@ UPDATE upload_objects o SET
     updated_at = now()
 FROM upload_objects src
 LEFT JOIN jobs j ON j.id = src.job_id
-WHERE src.key = o.key AND o.key = sqlc.arg(key) AND o.state = 'owned' AND o.role = 'candidate'
-  AND public.upload_candidate_orphaned(j.id IS NULL, j.status, j.payload->>'retried_as', j.failure_confirmed)
+WHERE src.key = o.key AND o.key = sqlc.arg(key) AND o.state = 'owned'
+  AND ((o.role = 'candidate' AND public.upload_candidate_orphaned(j.id IS NULL, j.status, j.payload->>'retried_as', j.failure_confirmed))
+    OR (o.role = 'replacement' AND o.updated_at < now() - interval '1 hour'))
 RETURNING o.state;
+
+-- name: AdoptReplacementImage :execrows
+UPDATE upload_objects SET state = 'adopted', updated_at = now()
+WHERE key = sqlc.arg(key) AND role = 'replacement' AND state = 'owned';
+
+-- name: RetireItemImage :exec
+UPDATE upload_objects o SET state = 'claimed_for_delete', updated_at = now()
+WHERE o.key = sqlc.arg(key) AND o.role IN ('candidate', 'replacement') AND o.state = 'adopted'
+  AND NOT EXISTS (SELECT 1 FROM items i WHERE i.image_url = '/images/' || o.key)
+  AND NOT EXISTS (SELECT 1 FROM item_photos p WHERE p.image_url = '/images/' || o.key);
 
 -- name: MarkUploadObjectDeleted :execrows
 UPDATE upload_objects SET state = 'deleted', last_error = NULL, updated_at = now()

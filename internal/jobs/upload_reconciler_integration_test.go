@@ -98,15 +98,22 @@ func TestIntegrationUploadReconciler_RechecksRacesUnderRLS(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	repairs := store.NewUploadReconcileStore(pool)
 
-	for _, tc := range []struct{ name, changed, wantStatus string }{
-		{"completion won", `UPDATE jobs SET status = 'completed', result = '{"created_item_id":"saved"}' WHERE id = $1`, "completed"},
-		{"manual retry won", `UPDATE jobs SET payload = '{"retried_as":"replacement"}' WHERE id = $1`, "failed"},
-		{"River link changed", `UPDATE jobs SET river_job_id = NULL WHERE id = $1`, "failed"},
-		{"persisted result", `UPDATE jobs SET result = '{"created_item_id":"saved"}' WHERE id = $1`, "failed"},
+	retryable := reconcileFixture{"failed", "retryable", `{}`}
+	for _, tc := range []struct {
+		name    string
+		fixture reconcileFixture
+		changed string
+		want    string
+	}{
+		{"completion won", retryable, `UPDATE jobs SET status = 'completed', result = '{"created_item_id":"saved"}' WHERE id = $1`, "completed"},
+		{"manual retry won", retryable, `UPDATE jobs SET payload = '{"retried_as":"replacement"}' WHERE id = $1`, "failed"},
+		{"River link changed", retryable, `UPDATE jobs SET river_job_id = NULL WHERE id = $1`, "failed"},
+		{"persisted result", retryable, `UPDATE jobs SET result = '{"created_item_id":"saved"}' WHERE id = $1`, "failed"},
+		{"worker recorded needs help", reconcileFixture{"processing", "discarded", `{}`}, `UPDATE jobs SET status = 'needs_help' WHERE id = $1`, "needs_help"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := reconcileUser(t, pool)
-			job := seedReconcileUpload(t, ctx, pool, reconcileFixture{"failed", "retryable", `{}`})
+			job := seedReconcileUpload(t, ctx, pool, tc.fixture)
 			candidates, err := repairs.ListUnresolvedUploads(t.Context(), 100)
 			require.NoError(t, err)
 			var candidate service.UploadReconcileCandidate
@@ -139,7 +146,104 @@ func TestIntegrationUploadReconciler_RechecksRacesUnderRLS(t *testing.T) {
 			require.Empty(t, changed.Rule, "a stale candidate must be skipped")
 			row, err := db.New(pool).GetJob(ctx, db.GetJobParams{ID: job.ID, UserID: job.UserID})
 			require.NoError(t, err)
+			require.Equal(t, tc.want, string(row.Status))
+		})
+	}
+}
+
+func TestIntegrationUploadReconciler_SkipsRiverRowInUse(t *testing.T) {
+	t.Parallel()
+	pool := gothreadstest.NewDB(t)
+	repairs := store.NewUploadReconcileStore(pool)
+	ctx := reconcileUser(t, pool)
+	job := seedReconcileUpload(t, ctx, pool, reconcileFixture{"processing", "discarded", `{}`})
+	candidate := service.UploadReconcileCandidate{JobID: job.ID, UserID: job.UserID, RiverJobID: *job.RiverJobID}
+
+	tx, err := pool.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx, `SELECT id FROM river_job WHERE id = $1 FOR UPDATE`, job.RiverJobID)
+	require.NoError(t, err)
+	lockCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	locked, err := repairs.RepairUpload(lockCtx, candidate)
+	require.NoError(t, err)
+	require.Empty(t, locked.Rule, "a River row in use must be skipped")
+	require.NoError(t, tx.Commit(ctx))
+
+	repaired, err := repairs.RepairUpload(ctx, candidate)
+	require.NoError(t, err)
+	require.Equal(t, "failed", repaired.Rule)
+}
+
+func TestIntegrationUploadReconciler_WorkerWritesKeepFlagsConsistent(t *testing.T) {
+	t.Parallel()
+	pool := gothreadstest.NewDB(t)
+	reconciler := newUploadReconciler(t, pool)
+	uploads := store.NewItemUploadStore(db.New(pool))
+
+	for _, tc := range []struct {
+		name          string
+		fixture       reconcileFixture
+		flagFirst     bool
+		write         func(ctx context.Context, job db.Job) error
+		dropRiver     bool
+		wantStatus    string
+		wantFlagged   bool
+		wantConfirmed bool
+	}{
+		{
+			name:    "permanent failure stays failed after River retention",
+			fixture: reconcileFixture{"processing", "running", `{}`},
+			write: func(ctx context.Context, job db.Job) error {
+				return uploads.MarkJobOutcome(ctx, service.MarkJobOutcomeInput{ID: job.ID, Status: service.JobStatusFailed, Message: "gone"})
+			},
+			dropRiver:     true,
+			wantStatus:    "failed",
+			wantConfirmed: true,
+		},
+		{
+			name:      "River rerun clears operator flag",
+			fixture:   reconcileFixture{"failed", "completed", `{}`},
+			flagFirst: true,
+			write: func(ctx context.Context, job db.Job) error {
+				return uploads.MarkJobProcessing(ctx, job.ID)
+			},
+			wantStatus: "processing",
+		},
+		{
+			name:      "completion clears operator flag",
+			fixture:   reconcileFixture{"failed", "completed", `{}`},
+			flagFirst: true,
+			write: func(ctx context.Context, job db.Job) error {
+				return uploads.MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: job.ID, Result: []byte(`{"created_item_id":"saved"}`)})
+			},
+			wantStatus: "completed",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := reconcileUser(t, pool)
+			job := seedReconcileUpload(t, ctx, pool, tc.fixture)
+			if tc.flagFirst {
+				require.NoError(t, reconciler.RunOnce(t.Context()))
+				flagged, err := db.New(pool).GetJob(ctx, db.GetJobParams{ID: job.ID, UserID: job.UserID})
+				require.NoError(t, err)
+				require.True(t, flagged.NeedsOperatorAt.Valid)
+			}
+
+			require.NoError(t, tc.write(ctx, job))
+			if tc.dropRiver {
+				_, err := pool.Exec(ctx, `DELETE FROM river_job WHERE id = $1`, job.RiverJobID)
+				require.NoError(t, err)
+				require.NoError(t, reconciler.RunOnce(t.Context()))
+			}
+
+			row, err := db.New(pool).GetJob(ctx, db.GetJobParams{ID: job.ID, UserID: job.UserID})
+			require.NoError(t, err)
 			require.Equal(t, tc.wantStatus, string(row.Status))
+			require.Equal(t, tc.wantFlagged, row.NeedsOperatorAt.Valid)
+			require.Equal(t, tc.wantFlagged, row.OperatorReason != nil)
+			require.Equal(t, tc.wantConfirmed, row.FailureConfirmed)
 		})
 	}
 }
@@ -220,6 +324,9 @@ func TestIntegrationUploadReconciler_BoundedPassAndMetrics(t *testing.T) {
 	SELECT $1, 'item.analyze_upload', 'processing', id FROM river_jobs`, identity.GetFromContext(ctx).UserID)
 	require.NoError(t, err)
 	seedReconcileUpload(t, ctx, pool, reconcileFixture{"processing", "", `{}`})
+	capped, err := store.NewUploadReconcileStore(pool).ListUnresolvedUploads(t.Context(), 1000)
+	require.NoError(t, err)
+	require.Equal(t, 100, len(capped), "the cross-user lister must cap every batch at 100")
 	reader := sdkmetric.NewManualReader()
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
 	defer func() { require.NoError(t, provider.Shutdown(ctx)) }()

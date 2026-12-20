@@ -496,7 +496,7 @@ func TestItemService_UploadAndAnalyzeMany(t *testing.T) {
 
 		photos.EXPECT().UploadImage(mock.Anything, userID, testPNG, mock.Anything, "image/png").Return(errors.New("upload failed"))
 		uploads.EXPECT().CreateJob(mock.Anything, mock.MatchedBy(func(in service.CreateJobInput) bool {
-			return in.Status == service.JobStatusFailed && in.ErrorMessage == "Couldn't save this photo. Try again in a moment."
+			return in.Status == service.JobStatusFailed && in.FailureConfirmed && in.ErrorMessage == "Couldn't save this photo. Try again in a moment."
 		})).RunAndReturn(func(_ context.Context, in service.CreateJobInput) (service.JobSnapshot, error) {
 			return service.JobSnapshot{ID: uploadID, Kind: in.Kind, Label: in.Label, Status: in.Status, ErrorMessage: in.ErrorMessage, Payload: in.Payload}, nil
 		})

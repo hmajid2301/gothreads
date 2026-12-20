@@ -192,12 +192,51 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 		return err
 	}
 	allowed := tripDraftItems(wardrobe)
+	current, _ = splitByMinFit(current, s.minimumFit(ctx))
 	current = slices.DeleteFunc(current, func(item Item) bool { _, sent := allowed[item.ID]; return !sent })
 	days := validateTripDraft(trip, suggestion.Days, tripDraftItems(current))
 	if len(days) == 0 {
 		return ErrTripDraftFailed
 	}
-	result, err := json.Marshal(tripDraftResult{Plan: &plan, Days: days, Notes: shortTripDraftText(suggestion.Notes, 280), LeftOut: leftOut})
+	draft := tripDraftResult{Plan: &plan, Days: days, Notes: shortTripDraftText(suggestion.Notes, 280), LeftOut: leftOut}
+	attempt := s.reviewTrip(ctx, tripReviewRequest{Owner: owner, Trip: live, Days: days, Wardrobe: current, Notes: draft.Notes})
+	if attempt.attempted {
+		live, err = s.tripAtDraftVersion(ctx, owner, state)
+		if err != nil {
+			return err
+		}
+		if !plan.Equal(live.DraftPlan()) {
+			return ErrTripConflict
+		}
+		current, err = s.store.ListTripDraftWardrobe(ctx, owner)
+		if err != nil {
+			return err
+		}
+		current, _ = splitByMinFit(current, s.minimumFit(ctx))
+		current = slices.DeleteFunc(current, func(item Item) bool { _, sent := allowed[item.ID]; return !sent })
+		eligible := tripDraftItems(current)
+		for _, day := range days {
+			for _, id := range day.ItemIDs {
+				if _, ok := eligible[id]; !ok {
+					return ErrTripConflict
+				}
+			}
+		}
+		photoSetUnchanged := true
+		for id, key := range attempt.pictured {
+			if itemCoverKey(eligible[id], owner) != key {
+				photoSetUnchanged = false
+				break
+			}
+		}
+		if photoSetUnchanged {
+			in := tripReviewValidation{Original: attempt.original, Proposed: attempt.proposed.Days, Allowed: eligible, Pictured: attempt.pictured}
+			if reviewed, ok := validateTripReview(live, in); ok {
+				draft = applyTripReview(draft, reviewed, attempt.proposed.Notes)
+			}
+		}
+	}
+	result, err := json.Marshal(draft)
 	if err != nil {
 		return ErrTripDraftFailed
 	}

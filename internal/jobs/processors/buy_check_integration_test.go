@@ -123,6 +123,10 @@ func (integrationChartFinder) FindSizeChart(context.Context, string) (service.Pr
 
 type integrationPurchaseChecker struct{}
 
+func (integrationPurchaseChecker) ComparePurchasePhotos(context.Context, ai.PurchasePhotoInput) ([]string, error) {
+	return nil, nil
+}
+
 func (integrationPurchaseChecker) CheckPurchase(_ context.Context, in ai.PurchaseInput) (ai.PurchaseVerdict, error) {
 	ids := make([]string, 0, len(in.Pairable))
 	for _, item := range in.Pairable {

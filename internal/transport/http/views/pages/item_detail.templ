@@ -97,6 +97,13 @@ templ ItemDetailPage(in ItemDetailInput) {
 							Edit
 						</a>
 					</div>
+					if !item.Archived && !item.IsDraft {
+						<section class="space-y-2" aria-label="Style matches">
+							<button type="button" hx-post={ fmt.Sprintf("/items/%s/style-matches", item.ID) } hx-target="#item-style-matches" hx-disabled-elt="this" class="border-border bg-card text-text shadow-sm hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1 text-sm font-semibold disabled:opacity-50">Find style matches</button>
+							<p class="text-muted text-xs">AI may use this item’s cover and up to five wardrobe covers.</p>
+							<div id="item-style-matches" aria-live="polite"></div>
+						</section>
+					}
 					@itemTabs(item, itemTab(in.Tab))
 					<div id="item-tab" class="flex flex-col gap-5">
 						@ItemTabPanel(in)
@@ -316,23 +323,58 @@ templ ItemCare(item service.Item, editable bool) {
 				</div>
 			}
 			if editable {
-				<button
-					type="button"
-					hx-post={ fmt.Sprintf("/items/%s/care", item.ID) }
-					hx-target="#item-care"
-					hx-swap="outerHTML"
-					hx-disabled-elt="this"
-					class="text-text cursor-pointer text-xs font-semibold underline disabled:cursor-wait disabled:opacity-50"
-				>
-					if item.CareAI == "" {
-						✨ Get care tips
-					} else {
-						Refresh AI tips
+				<form hx-post={ fmt.Sprintf("/items/%s/care", item.ID) } hx-ext="ignore:json-enc" hx-target="#item-care" hx-swap="outerHTML" hx-disabled-elt="find button" class="flex flex-col items-start gap-2">
+					if len(galleryImages(item)) > 0 {
+						<fieldset class="flex flex-wrap items-center gap-2">
+							<legend class="text-muted text-xs font-semibold">Care label photo (optional)</legend>
+							<label class="flex items-center gap-1 text-xs"><input type="radio" name="photo" value="" checked/>No photo (general tips)</label>
+							for i, photo := range galleryImages(item) {
+								<label class="flex cursor-pointer items-center gap-1">
+									<input type="radio" name="photo" value={ orCover(photo.PhotoID) } aria-label={ fmt.Sprintf("Gallery photo %d", i+1) }/>
+									<img src={ photo.URL } class="border-border h-12 w-12 rounded-lg border object-cover" alt="" loading="lazy"/>
+								</label>
+							}
+						</fieldset>
 					}
-				</button>
+					<p class="text-muted text-xs">Only the photo you select is sent to AI.</p>
+					<button type="submit" class="text-text cursor-pointer text-xs font-semibold underline disabled:cursor-wait disabled:opacity-50">
+						if item.CareAI == "" {
+							✨ Get care tips
+						} else {
+							Refresh AI tips
+						}
+					</button>
+				</form>
 			}
 		</div>
 	}
+}
+
+templ ItemStyleMatches(matches []service.StyleMatch) {
+	if len(matches) == 0 {
+		<p class="text-muted text-sm">No style matches found.</p>
+	} else {
+		<ul class="grid gap-2 sm:grid-cols-2">
+			for _, match := range matches {
+				<li class="border-border bg-card flex items-center gap-2 rounded-xl border-2 p-2">
+					if match.Item.ImageURL != "" {
+						<img src={ match.Item.ImageURL } class="h-12 w-12 rounded-lg object-cover" alt="" loading="lazy"/>
+					}
+					<div class="min-w-0">
+						<a class="text-text break-words text-sm font-semibold underline" href={ templ.SafeURL(fmt.Sprintf("/items/%s", match.Item.ID)) }>{ match.Item.Name }</a>
+						<p class="text-muted break-words text-xs">{ match.Reason }</p>
+					</div>
+				</li>
+			}
+		</ul>
+	}
+}
+
+func orCover(id string) string {
+	if id == "" {
+		return "cover"
+	}
+	return id
 }
 
 func orDash(s string) string {

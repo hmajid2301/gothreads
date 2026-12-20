@@ -42,7 +42,8 @@ type ItemService interface {
 	SetItemDraft(ctx context.Context, itemID uuid.UUID, draft bool) (service.Item, error)
 	PublishItem(ctx context.Context, itemID uuid.UUID) error
 	CloneItem(ctx context.Context, userID, itemID uuid.UUID) (service.Item, error)
-	SuggestCare(ctx context.Context, itemID uuid.UUID) (service.Item, error)
+	SuggestCare(ctx context.Context, in service.SuggestCareInput) (service.Item, error)
+	StyleMatches(ctx context.Context, itemID uuid.UUID) ([]service.StyleMatch, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 	AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemPhoto, error)
 	DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.UUID) error
@@ -299,7 +300,23 @@ func (h *ItemHandler) SuggestCare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item, err := h.service.SuggestCare(ctx, itemID)
+	if err := r.ParseForm(); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid care request")
+		return
+	}
+	form := struct {
+		Photo string `json:"photo" validate:"omitempty,uuid|eq=cover"`
+	}{Photo: r.PostForm.Get("photo")}
+	if err := h.validate.Struct(form); err != nil {
+		var invalid validator.ValidationErrors
+		if errors.As(err, &invalid) {
+			templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+		} else {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid care request")
+		}
+		return
+	}
+	item, err := h.service.SuggestCare(ctx, service.SuggestCareInput{ItemID: itemID, Photo: form.Photo})
 	switch {
 	case errors.Is(err, service.ErrItemNotFound):
 		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
@@ -315,6 +332,24 @@ func (h *ItemHandler) SuggestCare(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.ItemCare(item, true)).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) StyleMatches(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+	matches, err := h.service.StyleMatches(r.Context(), id)
+	if errors.Is(err, service.ErrItemNotFound) {
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+		return
+	}
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadGateway, "Couldn’t find style matches right now. Try again later.")
+		return
+	}
+	templ.Handler(pages.ItemStyleMatches(matches)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {

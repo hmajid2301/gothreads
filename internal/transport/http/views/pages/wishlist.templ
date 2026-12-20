@@ -53,6 +53,7 @@ templ wishlistContent(view WishlistView) {
 				</label>
 				<button type="submit" class={ wishlistAction }>Check a link</button>
 			</form>
+			@buyCheckPhotoDisclosure()
 		</details>
 		<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
 		if view.Notice != "" {

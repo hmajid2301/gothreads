@@ -17,10 +17,19 @@ func NewMockStyleMatcher(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockStyleMatcher {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockStyleMatcher{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -39,8 +48,8 @@ func (_m *MockStyleMatcher) EXPECT() *MockStyleMatcher_Expecter {
 }
 
 // FindStyleMatches provides a mock function for the type MockStyleMatcher
-func (_mock *MockStyleMatcher) FindStyleMatches(ctx context.Context, baseItem ai.ItemSummary, allItems []ai.ItemSummary, maxItems int) (ai.StyleMatchResult, error) {
-	ret := _mock.Called(ctx, baseItem, allItems, maxItems)
+func (_mock *MockStyleMatcher) FindStyleMatches(ctx context.Context, in ai.StyleMatchInput) (ai.StyleMatchResult, error) {
+	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindStyleMatches")
@@ -48,16 +57,16 @@ func (_mock *MockStyleMatcher) FindStyleMatches(ctx context.Context, baseItem ai
 
 	var r0 ai.StyleMatchResult
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.ItemSummary, []ai.ItemSummary, int) (ai.StyleMatchResult, error)); ok {
-		return returnFunc(ctx, baseItem, allItems, maxItems)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.StyleMatchInput) (ai.StyleMatchResult, error)); ok {
+		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.ItemSummary, []ai.ItemSummary, int) ai.StyleMatchResult); ok {
-		r0 = returnFunc(ctx, baseItem, allItems, maxItems)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.StyleMatchInput) ai.StyleMatchResult); ok {
+		r0 = returnFunc(ctx, in)
 	} else {
 		r0 = ret.Get(0).(ai.StyleMatchResult)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, ai.ItemSummary, []ai.ItemSummary, int) error); ok {
-		r1 = returnFunc(ctx, baseItem, allItems, maxItems)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ai.StyleMatchInput) error); ok {
+		r1 = returnFunc(ctx, in)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -71,36 +80,24 @@ type MockStyleMatcher_FindStyleMatches_Call struct {
 
 // FindStyleMatches is a helper method to define mock.On call
 //   - ctx context.Context
-//   - baseItem ai.ItemSummary
-//   - allItems []ai.ItemSummary
-//   - maxItems int
-func (_e *MockStyleMatcher_Expecter) FindStyleMatches(ctx interface{}, baseItem interface{}, allItems interface{}, maxItems interface{}) *MockStyleMatcher_FindStyleMatches_Call {
-	return &MockStyleMatcher_FindStyleMatches_Call{Call: _e.mock.On("FindStyleMatches", ctx, baseItem, allItems, maxItems)}
+//   - in ai.StyleMatchInput
+func (_e *MockStyleMatcher_Expecter) FindStyleMatches(ctx any, in any) *MockStyleMatcher_FindStyleMatches_Call {
+	return &MockStyleMatcher_FindStyleMatches_Call{Call: _e.mock.On("FindStyleMatches", ctx, in)}
 }
 
-func (_c *MockStyleMatcher_FindStyleMatches_Call) Run(run func(ctx context.Context, baseItem ai.ItemSummary, allItems []ai.ItemSummary, maxItems int)) *MockStyleMatcher_FindStyleMatches_Call {
+func (_c *MockStyleMatcher_FindStyleMatches_Call) Run(run func(ctx context.Context, in ai.StyleMatchInput)) *MockStyleMatcher_FindStyleMatches_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 ai.ItemSummary
+		var arg1 ai.StyleMatchInput
 		if args[1] != nil {
-			arg1 = args[1].(ai.ItemSummary)
-		}
-		var arg2 []ai.ItemSummary
-		if args[2] != nil {
-			arg2 = args[2].([]ai.ItemSummary)
-		}
-		var arg3 int
-		if args[3] != nil {
-			arg3 = args[3].(int)
+			arg1 = args[1].(ai.StyleMatchInput)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
-			arg3,
 		)
 	})
 	return _c
@@ -111,7 +108,7 @@ func (_c *MockStyleMatcher_FindStyleMatches_Call) Return(styleMatchResult ai.Sty
 	return _c
 }
 
-func (_c *MockStyleMatcher_FindStyleMatches_Call) RunAndReturn(run func(ctx context.Context, baseItem ai.ItemSummary, allItems []ai.ItemSummary, maxItems int) (ai.StyleMatchResult, error)) *MockStyleMatcher_FindStyleMatches_Call {
+func (_c *MockStyleMatcher_FindStyleMatches_Call) RunAndReturn(run func(ctx context.Context, in ai.StyleMatchInput) (ai.StyleMatchResult, error)) *MockStyleMatcher_FindStyleMatches_Call {
 	_c.Call.Return(run)
 	return _c
 }

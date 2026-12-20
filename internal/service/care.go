@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/store/db"
 )
@@ -84,8 +86,13 @@ func CareHints(materials []Material) []CareHint {
 	return hints
 }
 
-func (s *ItemService) SuggestCare(ctx context.Context, itemID uuid.UUID) (Item, error) {
-	item, err := s.GetItem(ctx, itemID)
+type SuggestCareInput struct {
+	ItemID uuid.UUID
+	Photo  string
+}
+
+func (s *ItemService) SuggestCare(ctx context.Context, in SuggestCareInput) (Item, error) {
+	item, err := s.GetItem(ctx, in.ItemID)
 	if err != nil {
 		return Item{}, err
 	}
@@ -97,16 +104,45 @@ func (s *ItemService) SuggestCare(ctx context.Context, itemID uuid.UUID) (Item, 
 	for i, m := range item.Materials {
 		materials[i] = m.String()
 	}
-	tips, err := s.care.SuggestCare(ctx, ai.CareItem{Name: item.Name, Category: item.Category, Materials: materials})
-	if err != nil {
-		return Item{}, fmt.Errorf("failed to suggest care: %w: %w", ErrCareUnavailable, err)
+	facts := ai.CareItem{Name: item.Name, Category: item.Category, Materials: materials}
+	var tips []string
+	var notice string
+	if in.Photo != "" {
+		owner := identity.GetFromContext(ctx).UserID
+		key, err := carePhotoKey(item, carePhotoChoice{Owner: owner, Photo: in.Photo})
+		if err != nil {
+			return Item{}, err
+		}
+		visionCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		var batch aiPhotoBatch
+		notice = "Couldn’t check the selected photo."
+		if batch.appendImage(visionCtx, storedAIPhoto{Reader: s.photos, Key: key, Label: "Selected care label photo"}) {
+			label, err := s.care.ReadCareLabel(visionCtx, ai.CareLabelInput{Item: facts, Photo: batch.photos[0]})
+			if err == nil {
+				if label.Readable && len(label.Tips) > 0 {
+					tips, notice = label.Tips, ""
+				} else {
+					notice = "Couldn’t read the care label."
+				}
+			}
+		}
+		cancel()
 	}
 	if len(tips) == 0 {
-		return Item{}, ErrCareUnavailable
+		if ctx.Err() != nil {
+			return Item{}, fmt.Errorf("failed to suggest care: %w", ctx.Err())
+		}
+		tips, err = s.care.SuggestCare(ctx, facts)
+		if err != nil || len(tips) == 0 {
+			return Item{}, ErrCareUnavailable
+		}
+	}
+	if notice != "" {
+		tips = append([]string{notice}, tips...)
 	}
 
 	item.CareAI = strings.Join(tips, "\n")
-	n, err := s.queries.SetItemCareAI(ctx, db.SetItemCareAIParams{ID: itemID, CareAi: optionalStringParam(item.CareAI)})
+	n, err := s.queries.SetItemCareAI(ctx, db.SetItemCareAIParams{ID: in.ItemID, CareAi: optionalStringParam(item.CareAI)})
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to save care advice: %w", err)
 	}
@@ -114,4 +150,28 @@ func (s *ItemService) SuggestCare(ctx context.Context, itemID uuid.UUID) (Item, 
 		return Item{}, ErrItemNotFound
 	}
 	return item, nil
+}
+
+type carePhotoChoice struct {
+	Owner uuid.UUID
+	Photo string
+}
+
+func carePhotoKey(item Item, choice carePhotoChoice) (string, error) {
+	if choice.Owner == uuid.Nil || item.UserID != choice.Owner {
+		return "", ErrItemNotFound
+	}
+	if choice.Photo == "cover" && item.ImageURL != "" {
+		return itemCoverKey(item, choice.Owner), nil
+	}
+	id, err := uuid.FromString(choice.Photo)
+	if err != nil {
+		return "", ErrItemNotFound
+	}
+	for _, photo := range item.Photos {
+		if photo.ID == id {
+			return aiPhotoKey(photo.ImageURL, fmt.Sprintf("items/%s/photos/%s/", choice.Owner, item.ID)), nil
+		}
+	}
+	return "", ErrItemNotFound
 }

@@ -1188,8 +1188,8 @@ func (_c *MockOutfitService_ListTagCounts_Call) RunAndReturn(run func(ctx contex
 }
 
 // NameOutfit provides a mock function for the type MockOutfitService
-func (_mock *MockOutfitService) NameOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitName, bool, error) {
-	ret := _mock.Called(ctx, itemIDs)
+func (_mock *MockOutfitService) NameOutfit(ctx context.Context, in service.NameOutfitInput) (ai.OutfitName, bool, error) {
+	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for NameOutfit")
@@ -1198,21 +1198,21 @@ func (_mock *MockOutfitService) NameOutfit(ctx context.Context, itemIDs []uuid.U
 	var r0 ai.OutfitName
 	var r1 bool
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) (ai.OutfitName, bool, error)); ok {
-		return returnFunc(ctx, itemIDs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.NameOutfitInput) (ai.OutfitName, bool, error)); ok {
+		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ai.OutfitName); ok {
-		r0 = returnFunc(ctx, itemIDs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.NameOutfitInput) ai.OutfitName); ok {
+		r0 = returnFunc(ctx, in)
 	} else {
 		r0 = ret.Get(0).(ai.OutfitName)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) bool); ok {
-		r1 = returnFunc(ctx, itemIDs)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.NameOutfitInput) bool); ok {
+		r1 = returnFunc(ctx, in)
 	} else {
 		r1 = ret.Get(1).(bool)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, []uuid.UUID) error); ok {
-		r2 = returnFunc(ctx, itemIDs)
+	if returnFunc, ok := ret.Get(2).(func(context.Context, service.NameOutfitInput) error); ok {
+		r2 = returnFunc(ctx, in)
 	} else {
 		r2 = ret.Error(2)
 	}
@@ -1226,20 +1226,20 @@ type MockOutfitService_NameOutfit_Call struct {
 
 // NameOutfit is a helper method to define mock.On call
 //   - ctx context.Context
-//   - itemIDs []uuid.UUID
-func (_e *MockOutfitService_Expecter) NameOutfit(ctx any, itemIDs any) *MockOutfitService_NameOutfit_Call {
-	return &MockOutfitService_NameOutfit_Call{Call: _e.mock.On("NameOutfit", ctx, itemIDs)}
+//   - in service.NameOutfitInput
+func (_e *MockOutfitService_Expecter) NameOutfit(ctx any, in any) *MockOutfitService_NameOutfit_Call {
+	return &MockOutfitService_NameOutfit_Call{Call: _e.mock.On("NameOutfit", ctx, in)}
 }
 
-func (_c *MockOutfitService_NameOutfit_Call) Run(run func(ctx context.Context, itemIDs []uuid.UUID)) *MockOutfitService_NameOutfit_Call {
+func (_c *MockOutfitService_NameOutfit_Call) Run(run func(ctx context.Context, in service.NameOutfitInput)) *MockOutfitService_NameOutfit_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 []uuid.UUID
+		var arg1 service.NameOutfitInput
 		if args[1] != nil {
-			arg1 = args[1].([]uuid.UUID)
+			arg1 = args[1].(service.NameOutfitInput)
 		}
 		run(
 			arg0,
@@ -1254,7 +1254,7 @@ func (_c *MockOutfitService_NameOutfit_Call) Return(outfitName ai.OutfitName, b 
 	return _c
 }
 
-func (_c *MockOutfitService_NameOutfit_Call) RunAndReturn(run func(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitName, bool, error)) *MockOutfitService_NameOutfit_Call {
+func (_c *MockOutfitService_NameOutfit_Call) RunAndReturn(run func(ctx context.Context, in service.NameOutfitInput) (ai.OutfitName, bool, error)) *MockOutfitService_NameOutfit_Call {
 	_c.Call.Return(run)
 	return _c
 }

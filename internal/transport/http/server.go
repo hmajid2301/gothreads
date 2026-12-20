@@ -223,6 +223,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/{id}/unarchive", s.handlers.Item.UnarchiveItem)
 	authed.HandleFunc("POST /items/{id}/clone", s.handlers.Item.CloneItem)
 	authed.HandleFunc("POST /items/{id}/care", s.handlers.Item.SuggestCare)
+	authed.HandleFunc("POST /items/{id}/style-matches", s.handlers.Item.StyleMatches)
 	authed.HandleFunc("POST /items/{id}/wear", s.handlers.Wear.LogWear)
 	authed.HandleFunc("POST /items/{id}/wash", s.handlers.Wear.MarkWashed)
 	authed.HandleFunc("GET /items/{id}/wears", s.handlers.Wear.ListItemWear)

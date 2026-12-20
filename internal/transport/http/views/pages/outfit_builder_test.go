@@ -36,9 +36,10 @@ func TestUnitOutfitBuilderNameButton(t *testing.T) {
 			name: "new outfit",
 			want: []string{
 				`hx-post="/outfits/name"`,
-				`hx-include="#selected-items-list input[name='item_ids'], #outfit-description"`,
+				`hx-include="#selected-items-list input[name='item_ids'], #outfit-description, #name-outfit-context"`,
 				`:disabled="selectedItems.length === 0 || naming"`,
 				`aria-label="Name with AI"`,
+				`AI may use one attached outfit photo or covers of selected pieces.`,
 				`id="outfit-name"`, `id="outfit-description"`,
 			},
 		},

@@ -221,7 +221,7 @@ func newFitJobEnv(t *testing.T) fitJobEnv {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	queries := db.New(pool)
 	uploads := appstore.NewItemUploadStore(queries)
-	items := service.NewItemService(service.NewItemServiceInput{Logger: logger, Queries: queries, Transactions: appstore.NewItemTransactions(pool), Uploads: uploads})
+	items := service.NewItemService(service.NewItemServiceInput{Objects: appstore.NewUploadObjectStore(pool), Logger: logger, Queries: queries, Transactions: appstore.NewItemTransactions(pool), Uploads: uploads})
 	qstore, err := storequeue.New(pool)
 	require.NoError(t, err)
 	fit := service.NewFitService(service.FitServiceInput{

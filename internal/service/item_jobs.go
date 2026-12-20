@@ -133,7 +133,9 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to analyze image: %w: %w", errUploadAnalysis, err)
 	}
 
-	finalImageKey, err := s.uploadFinalAnalyzedImage(ctx, userID, orientedBytes, input.KeepBackground)
+	finalImageKey, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{
+		userID: userID, jobID: input.JobID, image: orientedBytes, keepBackground: input.KeepBackground,
+	})
 	if err != nil {
 		return ProcessAnalyzeUploadResult{}, err
 	}
@@ -150,7 +152,9 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 		},
 	})
 	if (err != nil || result.Item.ID == uuid.Nil) && !errors.Is(err, ErrItemJobCommitUnknown) {
-		_ = s.photos.DeleteImage(ctx, finalImageKey)
+		if releaseErr := releaseUploadCandidate(ctx, s.objects, finalImageKey); releaseErr != nil {
+			s.logger.WarnContext(ctx, "failed to release analyzed image", "job_id", input.JobID, "error", releaseErr)
+		}
 	}
 	if err != nil {
 		return ProcessAnalyzeUploadResult{}, fmt.Errorf("failed to create analyzed item: %w", err)
@@ -162,39 +166,48 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 		s.logger.WarnContext(ctx, "failed to add uploaded item to outfit", "outfit_id", input.OutfitID, "item_id", result.Item.ID, "error", result.AttachmentErr)
 	}
 
-	if err := s.photos.DeleteImage(ctx, input.SourceImageKey); err != nil {
-		s.logger.WarnContext(ctx, "failed to delete source image after analysis", "source_image_key", input.SourceImageKey, "error", err)
-	}
-
 	return ProcessAnalyzeUploadResult{Item: result.Item, Analysis: analysis}, nil
 }
 
-func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, userID uuid.UUID, orientedBytes []byte, keepBackground bool) (string, error) {
-	if !keepBackground {
-		if key, ok, err := s.uploadBackgroundRemoved(ctx, userID, orientedBytes); ok || err != nil {
-			return key, err
+type finalImageInput struct {
+	userID, jobID  uuid.UUID
+	image          []byte
+	keepBackground bool
+}
+
+func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImageInput) (string, error) {
+	if !in.keepBackground {
+		cleanBytes, err := s.rembg.RemoveBackground(ctx, in.image)
+		if err == nil {
+			key := fmt.Sprintf("items/%s/%s.png", in.userID.String(), uuid.Must(uuid.NewV7()).String())
+			if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: cleanBytes, contentType: "image/png"}); err != nil {
+				return "", fmt.Errorf("failed to upload cleaned image: %w", err)
+			}
+			return key, nil
 		}
 	}
 
-	media := imageprocessing.DetectMedia(orientedBytes)
-	finalKey := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
-	if err := s.photos.UploadImage(ctx, userID, orientedBytes, finalKey, media.ContentType); err != nil {
+	media := imageprocessing.DetectMedia(in.image)
+	key := fmt.Sprintf("items/%s/%s%s", in.userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: in.image, contentType: media.ContentType}); err != nil {
 		return "", fmt.Errorf("failed to upload processed image: %w", err)
 	}
-
-	return finalKey, nil
+	return key, nil
 }
 
-func (s *ItemService) uploadBackgroundRemoved(ctx context.Context, userID uuid.UUID, orientedBytes []byte) (string, bool, error) {
-	cleanBytes, err := s.rembg.RemoveBackground(ctx, orientedBytes)
-	if err != nil {
-		return "", false, nil
-	}
+type candidateImage struct {
+	userID      uuid.UUID
+	jobID       uuid.UUID
+	key         string
+	data        []byte
+	contentType string
+}
 
-	cleanKey := fmt.Sprintf("items/%s/%s.png", userID.String(), uuid.Must(uuid.NewV7()).String())
-	if err := s.photos.UploadImage(ctx, userID, cleanBytes, cleanKey, "image/png"); err != nil {
-		return "", false, fmt.Errorf("failed to upload cleaned image: %w", err)
+func (s *ItemService) putUploadCandidate(ctx context.Context, in candidateImage) error {
+	if in.jobID != uuid.Nil {
+		if err := s.objects.RecordUploadCandidate(ctx, in.jobID, in.key); err != nil {
+			return err
+		}
 	}
-
-	return cleanKey, true, nil
+	return s.photos.UploadImage(ctx, in.userID, in.data, in.key, in.contentType)
 }

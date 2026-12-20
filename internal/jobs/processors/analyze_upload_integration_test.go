@@ -63,6 +63,7 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 	itemUploadStore := appstore.NewItemUploadStore(queries)
 	photoStorage := newIntegrationMemoryPhotoStorage()
 	itemService := service.NewItemService(service.NewItemServiceInput{
+		Objects:      appstore.NewUploadObjectStore(pool),
 		Logger:       logger,
 		Queries:      queries,
 		Transactions: appstore.NewItemTransactions(pool),
@@ -108,7 +109,7 @@ func TestIntegrationAnalyzeUpload_Process(t *testing.T) {
 	require.Equal(t, "TestBrand", items[0].Brand)
 	require.Equal(t, "Blue", items[0].Color)
 	require.NotEmpty(t, items[0].ImageURL)
-	require.True(t, photoStorage.deleted(sourceImageKey))
+	require.False(t, photoStorage.deleted(sourceImageKey), "only the cleaner deletes, and only keys it owns")
 
 	job := fetchProcessorJob(t, ctx, pool, jobID)
 	require.Equal(t, string(db.JobStatusCompleted), job.Status)
@@ -123,6 +124,7 @@ func TestIntegrationAnalyzeUpload_ProcessKeepBackground(t *testing.T) {
 	queries := db.New(pool)
 	photoStorage := newIntegrationMemoryPhotoStorage()
 	itemService := service.NewItemService(service.NewItemServiceInput{
+		Objects:      appstore.NewUploadObjectStore(pool),
 		Logger:       logger,
 		Queries:      queries,
 		Transactions: appstore.NewItemTransactions(pool),

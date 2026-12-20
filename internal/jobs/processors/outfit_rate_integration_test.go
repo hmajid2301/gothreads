@@ -91,6 +91,7 @@ func TestIntegrationOutfitRate_Process(t *testing.T) {
 	queries := db.New(pool)
 	itemUploadStore := appstore.NewItemUploadStore(queries)
 	itemService := service.NewItemService(service.NewItemServiceInput{
+		Objects:      appstore.NewUploadObjectStore(pool),
 		Logger:       logger,
 		Queries:      queries,
 		Transactions: appstore.NewItemTransactions(pool),

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
@@ -51,6 +52,9 @@ func (s *ItemTransactions) CompleteItemJob(ctx context.Context, input service.Co
 				return fmt.Errorf("failed to save import result payload: %w", err)
 			}
 		}
+		if err := settleUploadObjects(ctx, q, settleUploadObjectsInput{completion: input, job: job, item: item}); err != nil {
+			return err
+		}
 		if input.OutfitID != nil {
 			result.AttachmentErr = pgx.BeginFunc(ctx, tx, func(savepoint pgx.Tx) error {
 				return NewOutfitItemAppender(q.WithTx(savepoint)).AddItemToOutfit(ctx, *input.OutfitID, item.ID)
@@ -73,6 +77,42 @@ func (s *ItemTransactions) CompleteItemJob(ctx context.Context, input service.Co
 		return service.CompleteItemJobResult{}, fmt.Errorf("failed to save item job result: %w", err)
 	}
 	return result, nil
+}
+
+type settleUploadObjectsInput struct {
+	completion service.CompleteItemJobInput
+	job        db.Job
+	item       service.Item
+}
+
+func settleUploadObjects(ctx context.Context, q *db.Queries, input settleUploadObjectsInput) error {
+	if key, ok := strings.CutPrefix(input.completion.Item.ImageURL, imageProxyPrefix); ok && key != "" && input.item.ImageURL == input.completion.Item.ImageURL {
+		if _, err := q.AdoptUploadCandidate(ctx, db.AdoptUploadCandidateParams{
+			Key: key, JobID: uuid.NullUUID{UUID: input.completion.JobID, Valid: true},
+		}); err != nil {
+			return fmt.Errorf("failed to adopt upload candidate: %w", err)
+		}
+	}
+	if input.completion.Kind != service.ItemAnalyzeUploadJobKind {
+		return nil
+	}
+	jobID := uuid.NullUUID{UUID: input.completion.JobID, Valid: true}
+	if _, err := q.ClaimJobUploadOriginals(ctx, jobID); err != nil {
+		return fmt.Errorf("failed to claim upload originals: %w", err)
+	}
+	state, err := jobpayloads.UnmarshalAnalyzeUploadState(input.job.Payload)
+	if err != nil {
+		return err
+	}
+	if state.SourceImageKey == "" {
+		return nil
+	}
+	if err := q.ClaimUploadOriginal(ctx, db.ClaimUploadOriginalParams{
+		Key: state.SourceImageKey, UserID: input.completion.UserID, JobID: jobID,
+	}); err != nil {
+		return fmt.Errorf("failed to claim upload original: %w", err)
+	}
+	return nil
 }
 
 type itemForJobInput struct {

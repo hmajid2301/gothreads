@@ -30,6 +30,7 @@ func TestIntegrationOutfitSuggest_Process(t *testing.T) {
 	queries := db.New(pool)
 	itemUploadStore := appstore.NewItemUploadStore(queries)
 	itemService := service.NewItemService(service.NewItemServiceInput{
+		Objects:      appstore.NewUploadObjectStore(pool),
 		Logger:       logger,
 		Queries:      queries,
 		Transactions: appstore.NewItemTransactions(pool),
@@ -136,7 +137,7 @@ func TestIntegrationOutfitSuggest_ProcessEmptySuggestionCancels(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	queries := db.New(pool)
 	itemUploadStore := appstore.NewItemUploadStore(queries)
-	itemService := service.NewItemService(service.NewItemServiceInput{Logger: logger, Queries: queries})
+	itemService := service.NewItemService(service.NewItemServiceInput{Objects: appstore.NewUploadObjectStore(pool), Logger: logger, Queries: queries})
 	outfitService := service.NewOutfitService(logger, queries, itemService, emptyOutfitSuggester{}, integrationOutfitRater{}, itemUploadStore, nil)
 	processor := &jobprocessors.OutfitSuggest{Svc: outfitService}
 
@@ -161,6 +162,7 @@ func TestIntegrationOutfitSuggest_ProcessKeepsPickedItems(t *testing.T) {
 	queries := db.New(pool)
 	itemUploadStore := appstore.NewItemUploadStore(queries)
 	itemService := service.NewItemService(service.NewItemServiceInput{
+		Objects:      appstore.NewUploadObjectStore(pool),
 		Logger:       logger,
 		Queries:      queries,
 		Transactions: appstore.NewItemTransactions(pool),

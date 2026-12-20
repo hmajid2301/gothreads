@@ -50,6 +50,7 @@ func setupOutfitIntegration(t *testing.T) (*pgxpool.Pool, *slog.Logger, *service
 	require.NoError(t, err)
 	jobEnqueuer := processors.NewJobEnqueuer(pool, queueStore)
 	itemService := service.NewItemService(service.NewItemServiceInput{
+		Objects:      store.NewUploadObjectStore(pool),
 		Logger:       logger,
 		Queries:      queries,
 		Transactions: store.NewItemTransactions(pool),

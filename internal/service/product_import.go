@@ -32,6 +32,7 @@ type ProductImportService struct {
 	dispatcher   ImportJobDispatcher
 	outfits      OutfitItemAppender
 	mySizes      MySizeLister
+	objects      UploadObjectRecorder
 }
 
 type NewProductImportServiceInput struct {
@@ -45,6 +46,7 @@ type NewProductImportServiceInput struct {
 	Dispatcher   ImportJobDispatcher
 	Outfits      OutfitItemAppender
 	MySizes      MySizeLister
+	Objects      UploadObjectRecorder
 }
 
 func NewProductImportService(input NewProductImportServiceInput) *ProductImportService {
@@ -59,6 +61,7 @@ func NewProductImportService(input NewProductImportServiceInput) *ProductImportS
 		dispatcher:   input.Dispatcher,
 		outfits:      input.Outfits,
 		mySizes:      input.MySizes,
+		objects:      input.Objects,
 	}
 }
 
@@ -75,7 +78,13 @@ func (s *ProductImportService) preview(ctx context.Context, page ProductPage) Pr
 	return ProductLinkPreview{Details: details}
 }
 
-func (s *ProductImportService) storeImage(ctx context.Context, userID uuid.UUID, input CreateItemFromLinkInput) (string, error) {
+type storeImageInput struct {
+	userID, jobID uuid.UUID
+	link          CreateItemFromLinkInput
+}
+
+func (s *ProductImportService) storeImage(ctx context.Context, in storeImageInput) (string, error) {
+	userID, input := in.userID, in.link
 	data := input.ImageData
 	if data == nil {
 		if input.ImageURL == "" {
@@ -97,6 +106,9 @@ func (s *ProductImportService) storeImage(ctx context.Context, userID uuid.UUID,
 	}
 	media := imageprocessing.DetectMedia(processed)
 	key := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	if err := s.objects.RecordUploadCandidate(ctx, in.jobID, key); err != nil {
+		return "", err
+	}
 	if err := s.photos.UploadImage(ctx, userID, processed, key, media.ContentType); err != nil {
 		return "", fmt.Errorf("failed to upload product image: %w", err)
 	}

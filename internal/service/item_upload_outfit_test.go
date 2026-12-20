@@ -109,7 +109,7 @@ func TestUnitProcessAnalyzeUploadAppendsToOutfit(t *testing.T) {
 			store.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.MatchedBy(func(in service.CompleteItemJobInput) bool {
 				return in.JobID == jobID && in.UserID == userID && in.OutfitID == tt.outfitID && in.Item.Name == "Tee" && in.Item.Category == tt.wantCategory
 			})).Return(service.CompleteItemJobResult{Item: service.Item{ID: itemID, Name: "Tee", Category: "Tops"}, AttachmentErr: tt.appendErr}, nil)
-			photos.EXPECT().DeleteImage(mock.Anything, "items/source.png").Return(nil)
+			store.objects.EXPECT().RecordUploadCandidate(mock.Anything, jobID, mock.Anything).Return(nil)
 
 			result, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
 				JobID: jobID, SourceImageKey: "items/source.png", OutfitID: tt.outfitID, CategoryHint: tt.categoryHint,

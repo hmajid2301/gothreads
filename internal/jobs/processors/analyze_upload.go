@@ -9,6 +9,8 @@ import (
 
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
+	appstore "gothreads/internal/store"
+	"gothreads/internal/store/db"
 	storequeue "gothreads/internal/store/queue"
 )
 
@@ -40,7 +42,9 @@ func (p *AnalyzeUpload) Process(ctx context.Context, raw json.RawMessage) error 
 
 func (d *JobEnqueuer) EnqueueAnalyzeUpload(ctx context.Context, input service.EnqueueAnalyzeUploadInput) (service.JobSnapshot, error) {
 	input.Job.Kind = service.ItemAnalyzeUploadJobKind
-	return d.dispatch(ctx, dispatchInput{job: input.Job, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
+	return d.dispatch(ctx, dispatchInput{job: input.Job, inTx: func(q *db.Queries, jobID uuid.UUID) error {
+		return appstore.RecordUploadOriginal(ctx, q, input.SourceImageKey, jobID)
+	}, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
 		return storequeue.EnqueueInput{
 			Payload: jobpayloads.AnalyzeUploadJob{
 				JobID:             jobID,

@@ -260,6 +260,7 @@ func TestUnitProcessImport(t *testing.T) {
 			} else {
 				if len(tt.page.Details.ImageURLs) > 0 {
 					deps.scraper.EXPECT().FetchImage(mock.Anything, tt.page.Details.ImageURLs[0]).Return(testPNG, "image/png", nil)
+					deps.objects.EXPECT().RecordUploadCandidate(mock.Anything, jobID, mock.Anything).Return(nil)
 					deps.photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, mock.Anything, "image/png").Return(nil)
 				}
 				deps.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.MatchedBy(func(in service.CompleteItemJobInput) bool {
@@ -397,6 +398,7 @@ func TestUnitProcessImportPassesOptionalPhotoToCompletion(t *testing.T) {
 					deps.scraper.EXPECT().FetchImage(mock.Anything, tt.imageURLs[0]).Return(nil, "", tt.imageErr)
 				} else {
 					deps.scraper.EXPECT().FetchImage(mock.Anything, tt.imageURLs[0]).Return(testPNG, "image/png", nil)
+					deps.objects.EXPECT().RecordUploadCandidate(mock.Anything, jobID, mock.Anything).Return(nil)
 					deps.photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, mock.Anything, "image/png").Return(nil)
 				}
 			}
@@ -675,6 +677,7 @@ type importDeps struct {
 	jobs         *mocks.MockItemUploadStore
 	dispatcher   *mocks.MockImportJobDispatcher
 	outfits      *mocks.MockOutfitItemAppender
+	objects      *mocks.MockUploadObjectRecorder
 }
 
 func newImportDeps(t *testing.T) importDeps {
@@ -696,6 +699,7 @@ func newImportDepsWithSizes(t *testing.T, lister service.MySizeLister) importDep
 		jobs:         mocks.NewMockItemUploadStore(t),
 		dispatcher:   mocks.NewMockImportJobDispatcher(t),
 		outfits:      mocks.NewMockOutfitItemAppender(t),
+		objects:      mocks.NewMockUploadObjectRecorder(t),
 	}
 	deps.svc = service.NewProductImportService(service.NewProductImportServiceInput{
 		Logger:       discardLogger(),
@@ -708,6 +712,7 @@ func newImportDepsWithSizes(t *testing.T, lister service.MySizeLister) importDep
 		Dispatcher:   deps.dispatcher,
 		Outfits:      deps.outfits,
 		MySizes:      lister,
+		Objects:      deps.objects,
 	})
 	return deps
 }

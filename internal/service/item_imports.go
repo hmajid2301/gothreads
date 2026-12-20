@@ -298,7 +298,9 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 	}
 	imageURL := ""
 	if len(details.ImageURLs) > 0 {
-		imageURL, err = s.storeImage(ctx, userID, CreateItemFromLinkInput{ImageURL: details.ImageURLs[0]})
+		imageURL, err = s.storeImage(ctx, storeImageInput{
+			userID: userID, jobID: input.JobID, link: CreateItemFromLinkInput{ImageURL: details.ImageURLs[0]},
+		})
 		if err != nil {
 			s.logger.WarnContext(ctx, "failed to save imported product photo", "job_id", input.JobID, "error", err)
 			imageURL = ""
@@ -328,7 +330,9 @@ func (s *ProductImportService) completeImport(ctx context.Context, input Complet
 	result, err := s.transactions.CompleteItemJob(ctx, input)
 	if key, ok := strings.CutPrefix(input.Item.ImageURL, imageProxyURL("")); ok && key != "" &&
 		(err != nil || result.Item.ID == uuid.Nil || result.Item.ImageURL != input.Item.ImageURL) && !errors.Is(err, ErrItemJobCommitUnknown) {
-		_ = s.photos.DeleteImage(ctx, key)
+		if releaseErr := releaseUploadCandidate(ctx, s.objects, key); releaseErr != nil {
+			s.logger.WarnContext(ctx, "failed to release imported product photo", "job_id", input.JobID, "error", releaseErr)
+		}
 	}
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to create imported item: %w", err)

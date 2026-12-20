@@ -528,6 +528,58 @@ func TestIntegrationWearStore_ListLastWornDates(t *testing.T) {
 	assert.NotContains(t, got, unworn.ID)
 }
 
+func TestIntegrationWearStore_RangeQueries(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	outfits := db.New(env.pool)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+	other := createItem(t, ctx, env.items, userID)
+	work := createOutfitWith(t, ctx, outfits, userID, "Work", other.ID)
+	today := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+
+	for _, day := range []time.Time{today.AddDate(0, 0, -10), today.AddDate(0, 0, -100)} {
+		_, err := env.wear.CreateWearEvent(ctx, service.CreateWearEventInput{ItemID: item.ID, WornOn: day, Source: service.WearSourceManual})
+		require.NoError(t, err)
+	}
+	_, err := env.wear.SetOutfitDay(ctx, worn(today.AddDate(0, 0, -5), work.ID))
+	require.NoError(t, err)
+	_, err = env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: today.AddDate(0, 0, 1), OutfitID: work.ID, Status: service.OutfitDayPlanned})
+	require.NoError(t, err)
+
+	tests := []struct {
+		name        string
+		from        time.Time
+		itemWears   int
+		outfitWears []service.OutfitWear
+	}{
+		{name: "last 30 days", from: today.AddDate(0, 0, -30), itemWears: 2, outfitWears: []service.OutfitWear{{OutfitID: work.ID, WornOn: today.AddDate(0, 0, -5)}}},
+		{name: "all time", from: time.Time{}, itemWears: 3, outfitWears: []service.OutfitWear{{OutfitID: work.ID, WornOn: today.AddDate(0, 0, -5)}}},
+		{name: "future", from: today.AddDate(0, 0, 1), itemWears: 0, outfitWears: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			itemWears, err := env.wear.ListItemWearsSince(ctx, tt.from)
+			require.NoError(t, err)
+			assert.Len(t, itemWears, tt.itemWears)
+
+			outfitWears, err := env.wear.ListOutfitWearsSince(ctx, tt.from)
+			require.NoError(t, err)
+			assert.Equal(t, tt.outfitWears, outfitWears)
+		})
+	}
+
+	strangerCtx := authContext(t.Context(), createUser(t, env.pool))
+	itemWears, err := env.wear.ListItemWearsSince(strangerCtx, time.Time{})
+	require.NoError(t, err)
+	assert.Empty(t, itemWears)
+	outfitWears, err := env.wear.ListOutfitWearsSince(strangerCtx, time.Time{})
+	require.NoError(t, err)
+	assert.Empty(t, outfitWears)
+}
+
 type wearStoreEnv struct {
 	pool  *pgxpool.Pool
 	owner *pgxpool.Pool

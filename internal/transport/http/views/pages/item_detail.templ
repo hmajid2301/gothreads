@@ -272,18 +272,9 @@ templ itemMoreMenu(item service.Item) {
 }
 
 templ WearHistory(events []service.WearEvent) {
-	{{ grid := wearGrid(events, time.Now()) }}
 	<section aria-label="Wear history" class="flex flex-col gap-2">
 		<h2 class="text-text font-bold">Wear history</h2>
-		<div class="flex gap-1" aria-hidden="true">
-			for _, column := range grid {
-				<div class="flex flex-col gap-1">
-					for _, filled := range column {
-						<span class={ "h-3 w-3 rounded-sm", templ.KV("bg-primary ring-1 ring-ink", filled), templ.KV("bg-border-soft", !filled) }></span>
-					}
-				</div>
-			}
-		</div>
+		@components.WearCalendar(components.WearCalendarInput{Dates: wearDates(events), Today: time.Now(), Weeks: 52})
 		if len(events) == 0 {
 			<p class="text-muted text-xs">Not worn yet</p>
 		} else {
@@ -446,23 +437,12 @@ func outfitWornLine(outfit service.Outfit) string {
 	return fmt.Sprintf("Worn %d× · %s", outfit.WornCount, last)
 }
 
-func wearGrid(events []service.WearEvent, now time.Time) [12][7]bool {
-	var grid [12][7]bool
-	worn := make(map[string]bool, len(events))
-	for _, event := range events {
-		worn[event.WornOn.Format(time.DateOnly)] = true
+func wearDates(events []service.WearEvent) []time.Time {
+	dates := make([]time.Time, len(events))
+	for i, event := range events {
+		dates[i] = event.WornOn
 	}
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	weekday := (int(today.Weekday()) + 6) % 7
-	weekStart := today.AddDate(0, 0, -weekday)
-	oldest := weekStart.AddDate(0, 0, -11*7)
-	for week := range 12 {
-		for day := range 7 {
-			date := oldest.AddDate(0, 0, week*7+day)
-			grid[week][day] = worn[date.Format(time.DateOnly)]
-		}
-	}
-	return grid
+	return dates
 }
 
 func wearCaption(events []service.WearEvent) string {
@@ -472,7 +452,7 @@ func wearCaption(events []service.WearEvent) string {
 			latest = event
 		}
 	}
-	caption := fmt.Sprintf("Last 12 weeks · last worn %s", latest.WornOn.Format("2 Jan 2006"))
+	caption := fmt.Sprintf("Last 12 months · last worn %s", latest.WornOn.Format("2 Jan 2006"))
 	if latest.OutfitName != "" {
 		caption = fmt.Sprintf("%s with %s", caption, latest.OutfitName)
 	}

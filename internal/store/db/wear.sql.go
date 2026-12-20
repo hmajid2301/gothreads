@@ -267,6 +267,38 @@ func (q *Queries) ListItemWearEvents(ctx context.Context, itemID uuid.UUID) ([]L
 	return items, nil
 }
 
+const listItemWearsSince = `-- name: ListItemWearsSince :many
+SELECT item_id, worn_on
+FROM wear_history
+WHERE worn_on >= $1::date
+ORDER BY worn_on, item_id
+`
+
+type ListItemWearsSinceRow struct {
+	ItemID uuid.UUID   `json:"item_id"`
+	WornOn pgtype.Date `json:"worn_on"`
+}
+
+func (q *Queries) ListItemWearsSince(ctx context.Context, fromDay pgtype.Date) ([]ListItemWearsSinceRow, error) {
+	rows, err := q.db.Query(ctx, listItemWearsSince, fromDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemWearsSinceRow
+	for rows.Next() {
+		var i ListItemWearsSinceRow
+		if err := rows.Scan(&i.ItemID, &i.WornOn); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLastWornDates = `-- name: ListLastWornDates :many
 SELECT item_id, MAX(worn_on)::date AS last_worn
 FROM wear_history
@@ -393,6 +425,38 @@ func (q *Queries) ListOutfitDays(ctx context.Context, arg ListOutfitDaysParams) 
 			&i.PhotoUrl,
 			&i.Swapped,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOutfitWearsSince = `-- name: ListOutfitWearsSince :many
+SELECT outfit_id, worn_on
+FROM outfit_days
+WHERE status = 'worn' AND worn_on >= $1::date
+ORDER BY worn_on
+`
+
+type ListOutfitWearsSinceRow struct {
+	OutfitID uuid.UUID   `json:"outfit_id"`
+	WornOn   pgtype.Date `json:"worn_on"`
+}
+
+func (q *Queries) ListOutfitWearsSince(ctx context.Context, fromDay pgtype.Date) ([]ListOutfitWearsSinceRow, error) {
+	rows, err := q.db.Query(ctx, listOutfitWearsSince, fromDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOutfitWearsSinceRow
+	for rows.Next() {
+		var i ListOutfitWearsSinceRow
+		if err := rows.Scan(&i.OutfitID, &i.WornOn); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -59,7 +59,7 @@ func TestE2EWear_HistoryShowsWornDay(t *testing.T) {
 	require.NoError(t, page.Locator("button:has-text('Wear today')").Click())
 	wearCount := page.Locator("#wear-count")
 	require.NoError(t, expect.Locator(wearCount).ToHaveText("1×"))
-	require.NoError(t, expect.Locator(history).ToContainText("Last 12 weeks · last worn"))
+	require.NoError(t, expect.Locator(history).ToContainText("Last 12 months · last worn"))
 	require.NoError(t, expect.Locator(history).Not().ToContainText("Not worn yet"))
 	require.NoError(t, expect.Locator(history.Locator("button")).ToHaveCount(0))
 }

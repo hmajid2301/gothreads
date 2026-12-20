@@ -396,21 +396,22 @@ func TestUnitWearHistory(t *testing.T) {
 			name:    "empty history renders an empty grid and caption",
 			events:  nil,
 			want:    []string{"Wear history", "Not worn yet", "bg-border-soft"},
-			missing: []string{"bg-primary ring-1 ring-ink", "Last 12 weeks", "0001", "Remove", "hx-delete"},
+			missing: []string{"ring-1 ring-ink", "Last 12 months", "0001", "Remove", "hx-delete"},
 		},
 		{
 			name:   "calendar wear names the outfit",
 			events: []service.WearEvent{calendarEvent},
 			want: []string{
-				"Last 12 weeks · last worn " + today.Format("2 Jan 2006") + " with Saturday Market Run",
-				"bg-primary ring-1 ring-ink",
+				"Last 12 months · last worn " + today.Format("2 Jan 2006") + " with Saturday Market Run",
+				"bg-primary-light ring-1 ring-ink",
+				`href="/calendar?date=` + today.Format("2006-01-02") + `"`,
 			},
 			missing: []string{"Remove", "hx-delete", "Calendar"},
 		},
 		{
 			name:    "manual wear has no outfit name",
 			events:  []service.WearEvent{manualEvent},
-			want:    []string{"Last 12 weeks · last worn " + today.Format("2 Jan 2006")},
+			want:    []string{"Last 12 months · last worn " + today.Format("2 Jan 2006")},
 			missing: []string{"with ", "Remove", "hx-delete"},
 		},
 		{
@@ -420,7 +421,7 @@ func TestUnitWearHistory(t *testing.T) {
 				{WornOn: today.AddDate(0, 0, -1), OutfitName: "Work"},
 				{WornOn: today.AddDate(0, 0, -10)},
 			},
-			want: []string{"Last 12 weeks · last worn " + today.AddDate(0, 0, -1).Format("2 Jan 2006") + " with Work"},
+			want: []string{"Last 12 months · last worn " + today.AddDate(0, 0, -1).Format("2 Jan 2006") + " with Work"},
 		},
 		{
 			name: "tallies occasions across wears, most first",
@@ -450,10 +451,10 @@ func TestUnitWearHistory(t *testing.T) {
 				assert.NotContains(t, html, s)
 			}
 			if len(tt.events) == 0 {
-				assert.Equal(t, 84, strings.Count(html, "bg-border-soft"))
+				assert.Equal(t, 52*7-futureDaysThisWeek(today), strings.Count(html, "bg-border-soft"))
 			}
 			if len(tt.events) == 1 && tt.events[0].OutfitName != "" {
-				assert.Equal(t, 1, strings.Count(html, "bg-primary ring-1 ring-ink"))
+				assert.Equal(t, 1, strings.Count(html, "bg-primary-light ring-1 ring-ink"))
 			}
 		})
 	}
@@ -487,4 +488,8 @@ func TestUnitItemDetailNoOldTilesOrRemoveLinks(t *testing.T) {
 		assert.NotContains(t, html, s)
 	}
 	assert.Contains(t, html, "Soft cotton tee")
+}
+
+func futureDaysThisWeek(today time.Time) int {
+	return 6 - (int(today.Weekday())+6)%7
 }

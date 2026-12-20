@@ -14,6 +14,7 @@ import (
 templ OutfitBuilder(input OutfitBuilderInput) {
 	{{ items, outfit, suggestions := input.Items, input.Outfit, input.Suggestions }}
 	@layouts.Base(builderTitle(input.mode()), "outfits") {
+		<form id="outfit-suggestion-context"></form>
 		<form
 			x-data={ builderXData(outfit) }
 			if outfit != nil {
@@ -87,6 +88,11 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 				<div class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
 					<section id="selected-items" aria-label="Your outfit" class="rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-6">
 						@builderPreview()
+						<div>
+							<label for="outfit-suggestion-brief" class="text-muted mb-1.5 block text-xs font-medium">What are you dressing for? <span>(optional)</span></label>
+							<textarea id="outfit-suggestion-brief" name="brief" maxlength="300" form="outfit-suggestion-context" rows="2" placeholder="Rainy work dinner; keep it smart casual" @input.stop="$refs.outfitSuggestionErrors.replaceChildren()" @change.stop class="border-border bg-surface text-text placeholder:text-muted focus:border-primary w-full rounded-xl border-2 px-3 py-2 text-sm" aria-describedby="outfit-suggestion-errors"></textarea>
+							<div id="outfit-suggestion-errors" x-ref="outfitSuggestionErrors" aria-live="polite"></div>
+						</div>
 						<div class="flex flex-wrap items-center gap-2">
 							<button
 								@click="startSuggest()"
@@ -97,7 +103,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 								:disabled="aiLoading"
 								:aria-busy="aiLoading.toString()"
 								type="button"
-								title="Uses your tags, or casual if none."
+								title="Uses your preferences, tags and selected pieces."
 								class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-3 px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70"
 							>
 								<span x-show="!aiLoading" x-cloak x-text="selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI'">✨ Dress with AI</span>

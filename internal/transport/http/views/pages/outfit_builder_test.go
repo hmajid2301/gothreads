@@ -14,6 +14,16 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
+func TestUnitOutfitBuilderBrief(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{}))
+	assert.Contains(t, html, "What are you dressing for?")
+	assert.Contains(t, html, `name="brief" maxlength="300"`)
+	assert.NotContains(t, html, `name="brief" maxlength="300" required`)
+	assert.Contains(t, html, `#outfit-suggestion-brief`)
+}
+
 func TestUnitOutfitBuilderNameButton(t *testing.T) {
 	t.Parallel()
 
@@ -119,7 +129,7 @@ func TestUnitOutfitBuilderTags(t *testing.T) {
 				`@keydown.enter.prevent="addTag(tagDraft)"`, `@keydown.comma.prevent="addTag(tagDraft)"`, `@blur="addTag(tagDraft)"`,
 				`maxlength="24"`, `type="hidden" name="tags" :value="t"`, `:aria-label="'Remove tag ' + t"`,
 				`@click="addTag(&#34;date night&#34;)"`, `x-show="!tags.includes(&#34;date night&#34;) &amp;&amp; tags.length &lt; 8"`,
-				`hx-include="[name=&#39;tags&#39;], #selected-items-list input[name=&#39;keep_item_ids&#39;]"`, "tags: []", "tagDraft: &#39;&#39;",
+				`hx-include="[name=&#39;tags&#39;], #selected-items-list input[name=&#39;keep_item_ids&#39;], #outfit-suggestion-brief"`, "tags: []", "tagDraft: &#39;&#39;",
 			},
 			notWant: []string{`name="occasion"`, "Occasion"},
 		},

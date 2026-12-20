@@ -91,8 +91,12 @@ func tripShowView(trip service.Trip, q url.Values) pages.TripView {
 		status = ""
 	}
 	fillID, _ := uuid.FromString(q.Get("fill"))
+	packingView := "bag"
+	if q.Get("view") == "day" {
+		packingView = "day"
+	}
 	return pages.TripView{
-		Trip: trip, EditDay: q.Get("day"), Status: status, FillID: fillID,
+		Trip: trip, EditDay: q.Get("day"), Status: status, FillID: fillID, Mode: q.Get("mode"), PackingView: packingView,
 		Pick: service.OutfitFilter{Favourite: q.Get("fav") == "1", Season: season},
 	}
 }
@@ -363,16 +367,24 @@ func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string
 	}
 	trip, statusNotice, err := apply(current)
 	if err == nil {
-		view := pages.TripView{Trip: trip}
+		view := tripShowView(trip, r.URL.Query())
 		path := pages.TripURL(trip.ID)
+		params := url.Values{}
+		if view.Mode == "packing" {
+			params.Set("mode", "packing")
+			params.Set("view", view.PackingView)
+		}
+		if r.Header.Get("HX-Request") != "true" && statusNotice != "" {
+			params.Set("status", statusNotice)
+		}
+		if len(params) != 0 {
+			path = fmt.Sprintf("%s?%s", path, params.Encode())
+		}
 		if r.Header.Get("HX-Request") == "true" {
 			w.Header().Set("HX-Replace-Url", path)
 			view.Status = statusNotice
 			h.renderTrip(w, r, 200, view)
 		} else {
-			if statusNotice != "" {
-				path = fmt.Sprintf("%s?status=%s", path, url.QueryEscape(statusNotice))
-			}
 			tripRedirect(w, r, path)
 		}
 		return
@@ -387,7 +399,8 @@ func (h *TripHandler) edit(w http.ResponseWriter, r *http.Request, action string
 		err, confirmDrop = service.ErrTripConflict, false
 	}
 	status, message := h.formError(r, err)
-	view := pages.TripView{Trip: current, Action: action, Form: r.PostForm, Notice: message, ConfirmDrop: confirmDrop}
+	view := tripShowView(current, r.URL.Query())
+	view.Action, view.Form, view.Notice, view.ConfirmDrop = action, r.PostForm, message, confirmDrop
 	h.renderTrip(w, r, status, view)
 }
 

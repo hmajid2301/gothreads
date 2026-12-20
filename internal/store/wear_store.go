@@ -190,6 +190,9 @@ func setCalendarOutfit(ctx context.Context, q *db.Queries, params service.SetOut
 	if err := q.DropTripLooksOnCalendarDay(ctx, date); err != nil {
 		return db.SetOutfitDayRow{}, fmt.Errorf("failed to drop superseded trip looks: %w", err)
 	}
+	if err := q.DropTripDayDraftsOnCalendarDay(ctx, date); err != nil {
+		return db.SetOutfitDayRow{}, fmt.Errorf("failed to drop superseded trip drafts: %w", err)
+	}
 	return row, nil
 }
 

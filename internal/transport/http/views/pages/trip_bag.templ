@@ -1,0 +1,55 @@
+package pages
+
+import (
+ "fmt"
+
+ "gothreads/internal/service"
+ "gothreads/internal/transport/http/views/components"
+)
+
+type TripBagPiece struct {
+ Item service.Item
+ DaysWorn int
+ DueWash, Unused bool
+}
+
+func TripBag(p service.Packing) []TripBagPiece {
+ rows := make([]TripBagPiece, 0, len(p.Rows))
+ for _, row := range p.Rows {
+  item := row.Piece.Item
+  rows = append(rows, TripBagPiece{Item:item, DaysWorn:len(row.Days), DueWash:item.Laundry.Threshold > 0 && item.Laundry.WearsSinceWash >= item.Laundry.Threshold, Unused:row.Piece.Extra && len(row.Days)==0 && !row.Piece.Worn})
+ }
+ return rows
+}
+
+templ tripBagStrip(v TripView) {
+ <section class={tripPanel, "space-y-3"} aria-labelledby="trip-bag-title">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+   <h2 id="trip-bag-title" class="text-xl font-bold">🧳 Your bag · { fmt.Sprint(len(v.Bag)) } pieces</h2>
+   <a class={tripLink} href={templ.SafeURL(fmt.Sprintf("%s?mode=packing",TripURL(v.Trip.ID)))}>Packing checklist →</a>
+  </div>
+  @tripPackingStats(v.Packing)
+  if len(v.Bag) == 0 {
+   <p class="text-muted">Plan an outfit or add an extra to start packing.</p>
+  }
+  <ul class="flex gap-3 overflow-x-auto pb-2">
+   for _, piece := range v.Bag {
+    <li class="border-border-soft bg-surface w-28 shrink-0 rounded-xl border p-2 text-sm">
+     @components.ItemTiles([]service.Item{piece.Item}, "grid w-full")
+     <span class="block font-semibold break-words">{ piece.Item.Name }</span>
+     <span class="text-muted" title={fmt.Sprintf("%d planned days",piece.DaysWorn)}>
+      for range piece.DaysWorn {
+       <span aria-hidden="true">●</span>
+      }
+      if piece.Unused {
+       <span>unused</span>
+      }
+      if piece.DueWash {
+       <span aria-label="Due a wash">🧺</span>
+      }
+     </span>
+    </li>
+   }
+  </ul>
+ </section>
+}

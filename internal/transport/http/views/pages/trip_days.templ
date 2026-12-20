@@ -1,0 +1,134 @@
+package pages
+
+import (
+ "fmt"
+ "time"
+
+ "github.com/gofrs/uuid/v5"
+
+ "gothreads/internal/service"
+ "gothreads/internal/transport/http/views/components"
+)
+
+func TripDayURL(trip service.Trip, day time.Time) string {
+ return fmt.Sprintf("%s/days/%s",TripURL(trip.ID),day.Format(time.DateOnly))
+}
+
+func TripDayAnchor(day time.Time) string { return fmt.Sprintf("trip-day-%s", day.Format(time.DateOnly)) }
+
+func tripDayNoun(n int) string {
+ if n == 1 { return "day" }
+ return "days"
+}
+
+func tripProposedCount(days []service.TripDay) int {
+ var count int
+ for _, day := range days { if day.Proposed { count++ } }
+ return count
+}
+
+type TripPickerOption struct {
+ Outfit service.Outfit
+ InBag int
+ DueWash bool
+}
+
+type TripPicker struct {
+ Trip service.Trip
+ Date time.Time
+ Weather, Bag, Favourite, New bool
+ Options []TripPickerOption
+}
+
+templ TripDayPicker(p TripPicker) {
+ {{ path := TripDayURL(p.Trip,p.Date) }}
+ {{ target := fmt.Sprintf("#picker-%s", p.Date.Format(time.DateOnly)) }}
+ <div class="bg-card space-y-3 rounded-xl p-3">
+  <h4 class="font-bold">Pick a saved outfit</h4>
+  <form hx-get={fmt.Sprintf("%s/pick",path)} hx-target={target} class="flex flex-wrap gap-3 text-sm">
+   <input type="hidden" name="filters" value="1"/>
+   <label><input type="checkbox" name="weather" value="1" checked?={p.Weather}/> Fits the weather</label>
+   <label><input type="checkbox" name="bag" value="1" checked?={p.Bag}/> 🧳 Mostly from bag</label>
+   <label><input type="checkbox" name="fav" value="1" checked?={p.Favourite}/> ★ Favourites</label>
+   <label><input type="checkbox" name="new" value="1" checked?={p.New}/> Not on this trip</label>
+   <button type="submit" class={tripButton}>Apply filters</button>
+  </form>
+  <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+   for _, option := range p.Options {
+    <form hx-post={fmt.Sprintf("%s/outfit",path)} hx-target="#trip-workspace" hx-swap="outerHTML">
+     @tripVersionField(p.Trip)
+     <input type="hidden" name="outfit_id" value={option.Outfit.ID.String()}/>
+     <button type="submit" class="border-border-soft bg-surface h-full w-full space-y-1 rounded-xl border p-3 text-left">
+      @components.ItemTiles(option.Outfit.Items,"grid grid-cols-3 gap-1")
+      <span class="block font-bold">{ option.Outfit.Name }</span>
+      <span class="text-muted text-sm">{ fmt.Sprintf("%d of %d in bag",option.InBag,len(option.Outfit.Items)) }</span>
+      if option.DueWash {
+       <span aria-label="Contains an item due a wash">🧺</span>
+      }
+     </button>
+    </form>
+   }
+   <a class={tripButton} href={templ.SafeURL(fmt.Sprintf("%s/build",path))}>🧩 Build new / ✨ AI</a>
+  </div>
+ </div>
+}
+
+templ tripDayActions(v TripView, day service.TripDay, days []service.TripDay) {
+ {{ path := TripDayURL(v.Trip,day.Date) }}
+ {{ picker := fmt.Sprintf("picker-%s",day.Date.Format(time.DateOnly)) }}
+ {{ calendar := fmt.Sprintf("/calendar?view=week&day=%s",day.Date.Format(time.DateOnly)) }}
+ if day.Proposed {
+  <div class="flex flex-wrap gap-2">
+   <a class={tripLink} href={templ.SafeURL(fmt.Sprintf("%s/build",path))}>✏ Edit proposed look</a>
+   <button class={tripPrimary} type="button" hx-get={fmt.Sprintf("%s/confirm?day=%s",TripURL(v.Trip.ID),day.Date.Format(time.DateOnly))} hx-target="#trip-confirm-slot">✓ Keep</button>
+  </div>
+ } else if day.OutfitID == uuid.Nil {
+  <div class="flex flex-wrap gap-2">
+   <button class={tripPrimary} type="button" hx-get={fmt.Sprintf("%s/pick",path)} hx-target={fmt.Sprintf("#%s",picker)}>Pick saved</button>
+   <a class={tripButton} href={templ.SafeURL(fmt.Sprintf("%s/build",path))}>🧩 Build</a>
+  </div>
+ }
+ if tripHasLook(day) {
+  <details class="space-y-2">
+   <summary class={tripLink}>Day options</summary>
+   <div class="flex flex-wrap items-center gap-2">
+    if day.OutfitID != uuid.Nil {
+     <a class={tripLink} href={templ.SafeURL(fmt.Sprintf("%s/build",path))}>Edit outfit (everywhere)</a>
+     <button class={tripButton} type="button" hx-get={fmt.Sprintf("%s/pick",path)} hx-target={fmt.Sprintf("#%s",picker)}>Swap for another outfit</button>
+     <a class={tripLink} href={templ.SafeURL(calendar)}>Swap one item, this day only</a>
+     <a class={tripLink} href={templ.SafeURL(calendar)}>Occasion</a>
+     @tripCopyDay(v.Trip, day, days)
+    }
+    <form hx-post={fmt.Sprintf("%s/clear",path)} hx-target="#trip-workspace" hx-swap="outerHTML">
+     @tripVersionField(v.Trip)
+     <button class={tripButton} type="submit">Clear day</button>
+    </form>
+   </div>
+   if len(days) > 1 {
+    @tripMoveForm(v.Trip, day, days, "")
+   }
+  </details>
+ }
+ <div id={picker}></div>
+}
+
+templ tripCopyDay(trip service.Trip, source service.TripDay, days []service.TripDay) {
+ if tripEmptyDays(days) > 0 {
+  <form hx-post={fmt.Sprintf("%s/look",TripURL(trip.ID))} hx-target="#trip-workspace" hx-swap="outerHTML" class="flex flex-wrap gap-2">
+   @tripVersionField(trip)
+   <input type="hidden" name="action" value="copy"/>
+   <input type="hidden" name="day" value={source.Date.Format(time.DateOnly)}/>
+   <input type="hidden" name="outfit_id" value={source.OutfitID.String()}/>
+   <label>Copy to another day…
+    <select name="days" class={tripField} required>
+     for _, target := range days {
+      if !tripHasLook(target) {
+       <option value={target.Date.Format(time.DateOnly)}>{ target.Date.Format("Mon 2 Jan") }</option>
+      }
+     }
+    </select>
+   </label>
+   <button type="submit" class={tripButton}>Copy</button>
+  </form>
+ }
+}

@@ -1,0 +1,89 @@
+package pages
+
+import (
+ "fmt"
+ "slices"
+ "time"
+
+ "gothreads/internal/service"
+ "gothreads/internal/transport/http/views/components"
+)
+
+func (v TripView) actionURL(action string) string {
+ path:=fmt.Sprintf("%s/%s",TripURL(v.Trip.ID),action)
+ if v.Mode=="packing" { return fmt.Sprintf("%s?mode=packing&view=%s",path,v.PackingView) }
+ return path
+}
+
+templ tripPackingNav(v TripView) {
+ {{ path := TripURL(v.Trip.ID) }}
+ <nav class="flex flex-wrap gap-2" aria-label="Packing views">
+  <a class={tripLink} href={templ.SafeURL(path)}>← Trip plan</a>
+  <a class={tripButton} aria-current={tripPackingCurrent(v.PackingView!="day")} href={templ.SafeURL(fmt.Sprintf("%s?mode=packing&view=bag",path))}>Bag</a>
+  <a class={tripButton} aria-current={tripPackingCurrent(v.PackingView=="day")} href={templ.SafeURL(fmt.Sprintf("%s?mode=packing&view=day",path))}>By day</a>
+ </nav>
+}
+
+func tripPackingCurrent(active bool) string {
+ if active { return "page" }
+ return "false"
+}
+
+func tripPackingOnDate(p service.Packing, day time.Time) []service.PackingRow {
+ var rows []service.PackingRow
+ for _,row:=range p.Rows {
+  if slices.ContainsFunc(row.Days, day.Equal) { rows=append(rows,row) }
+ }
+ return rows
+}
+
+templ tripPackingTiles(v TripView, rows []service.PackingRow) {
+ <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+  for _, row := range rows {
+   <li class="border-border-soft bg-card space-y-2 rounded-xl border p-2">
+    if row.Piece.Worn {
+     <div class="font-semibold">
+      @components.ItemTiles([]service.Item{row.Piece.Item}, "grid")
+      <span>{ row.Piece.Item.Name }</span>
+      <span class="bg-info text-ink block rounded px-2 text-sm">{ fmt.Sprintf("✈ wear %s",v.Trip.Settings.Depart.Format("Mon")) }</span>
+     </div>
+    } else {
+     <form hx-post={v.actionURL("packing")} hx-target="#trip-workspace" hx-swap="outerHTML show:none">
+      <input type="hidden" name="item_id" value={row.Piece.Item.ID.String()}/>
+      <input type="hidden" name="action" value="tick"/>
+      if !row.Piece.Packed {
+       <input type="hidden" name="packed" value="yes"/>
+      }
+      <button type="submit" aria-pressed={fmt.Sprint(row.Piece.Packed)} class={"block w-full text-left font-semibold",templ.KV("opacity-60",row.Piece.Packed)}>
+       @components.ItemTiles([]service.Item{row.Piece.Item},"grid")
+       <span>{ row.Piece.Item.Name }</span>
+       if row.Piece.Packed {
+        <span aria-label="Packed">✓</span>
+       }
+      </button>
+     </form>
+    }
+    if row.Piece.Extra {
+     <span class="bg-secondary text-ink rounded px-2 text-sm">extra</span>
+    }
+    <div class="flex flex-wrap gap-1">
+     <form hx-post={v.actionURL("packing")} hx-target="#trip-workspace" hx-swap="outerHTML show:none">
+      <input type="hidden" name="item_id" value={row.Piece.Item.ID.String()}/>
+      if row.Piece.Worn {
+       <button class={tripLink} type="submit" name="action" value="pack">Put in bag</button>
+      } else {
+       <button class={tripLink} type="submit" name="action" value="wear">Wear on departure</button>
+      }
+     </form>
+     if row.Piece.Extra {
+      <form hx-post={v.actionURL("extra")} hx-target="#trip-workspace" hx-swap="outerHTML show:none">
+       @tripVersionField(v.Trip)
+       <input type="hidden" name="item_id" value={row.Piece.Item.ID.String()}/>
+       <button class={tripLink} type="submit" name="remove" value="yes">Remove extra</button>
+      </form>
+     }
+    </div>
+   </li>
+  }
+ </ul>
+}

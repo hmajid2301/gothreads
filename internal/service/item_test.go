@@ -745,7 +745,9 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 			Color:       "Red",
 			ImageURL:    "/images/final.png",
 		}}, nil)
-		photos.EXPECT().DeleteImage(mock.Anything, "items/source.png").Return(nil)
+		store.objects.EXPECT().RecordUploadCandidate(mock.Anything, jobID, mock.MatchedBy(func(key string) bool {
+			return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && key != "items/source.png"
+		})).Return(nil)
 
 		result, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
 			JobID:          jobID,
@@ -772,8 +774,13 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 		photos.EXPECT().UploadImage(mock.Anything, userID, []byte("clean"), mock.Anything, "image/png").Return(nil)
 		store.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.Anything).Return(service.CompleteItemJobResult{}, errors.New("db error"))
-		photos.EXPECT().DeleteImage(mock.Anything, mock.MatchedBy(func(key string) bool {
-			return key != "items/source.png"
+		var candidate string
+		store.objects.EXPECT().RecordUploadCandidate(mock.Anything, jobID, mock.Anything).RunAndReturn(func(_ context.Context, _ uuid.UUID, key string) error {
+			candidate = key
+			return nil
+		})
+		store.objects.EXPECT().ReleaseUploadCandidate(mock.Anything, mock.MatchedBy(func(key string) bool {
+			return key == candidate && key != "items/source.png"
 		})).Return(nil)
 		uploads.EXPECT().MarkJobOutcome(mock.Anything, service.MarkJobOutcomeInput{
 			ID: jobID, Status: service.JobStatusFailed, Message: "Couldn't add this photo. Try again in a moment.",
@@ -1098,8 +1105,8 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 		photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, mock.MatchedBy(func(key string) bool {
 			return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && key != "items/source.png"
 		}), "image/png").Return(nil)
+		store.objects.EXPECT().RecordUploadCandidate(mock.Anything, jobID, mock.Anything).Return(nil)
 		store.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.Anything).Return(service.CompleteItemJobResult{Item: service.Item{ID: itemID, Name: "Tee"}}, nil)
-		photos.EXPECT().DeleteImage(mock.Anything, "items/source.png").Return(nil)
 
 		_, err := svc.ProcessAnalyzeUpload(ctx, service.ProcessAnalyzeUploadInput{
 			JobID:          jobID,
@@ -1113,6 +1120,7 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 type itemTestPersistence struct {
 	*mocks.MockItemQueries
 	transactions *mocks.MockItemTransactions
+	objects      *mocks.MockUploadObjectRecorder
 }
 
 func newTestItemService(t *testing.T) (
@@ -1135,6 +1143,7 @@ func newTestItemService(t *testing.T) (
 	analyzer := mocks.NewMockImageDescriber(t)
 	matcher := mocks.NewMockStyleMatcher(t)
 	jobs := mocks.NewMockItemJobDispatcher(t)
+	objects := mocks.NewMockUploadObjectRecorder(t)
 
 	return service.NewItemService(service.NewItemServiceInput{
 		Logger:       logger,
@@ -1149,8 +1158,9 @@ func newTestItemService(t *testing.T) (
 			Analyzer: analyzer,
 			Matcher:  matcher,
 		},
-		Jobs: jobs,
-	}), itemTestPersistence{MockItemQueries: queries, transactions: transactions}, uploads, photos, rembg, analyzer, jobs
+		Jobs:    jobs,
+		Objects: objects,
+	}), itemTestPersistence{MockItemQueries: queries, transactions: transactions, objects: objects}, uploads, photos, rembg, analyzer, jobs
 }
 
 func expectItemWithPhotos(queries *mocks.MockItemQueries, item db.Item, photos []db.ListItemPhotosRow) {

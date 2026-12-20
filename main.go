@@ -139,6 +139,14 @@ func mainLogic() error {
 		logger.Warn("failed to ensure S3 bucket exists", slog.Any("error", err))
 	}
 
+	uploadObjectStore := store.NewUploadObjectStore(pool)
+	uploadObjectCleaner, err := service.NewUploadObjectCleaner(service.NewUploadObjectCleanerInput{
+		Store: uploadObjectStore, Objects: s3Client, Logger: logger, Meter: meters.Meter("gothreads"),
+	})
+	if err != nil {
+		return fmt.Errorf("failed to create upload object cleaner: %w", err)
+	}
+
 	aiClient := ai.NewInstrumentedAIClient(ai.NewAIClientInput{
 		BaseURL: conf.AI.BaseURL, APIKey: conf.AI.APIKey, VisionModel: conf.AI.VisionModel, TextModel: conf.AI.TextModel, Logger: logger, Calls: aiMetrics,
 	})
@@ -165,7 +173,8 @@ func mainLogic() error {
 			Matcher:  aiClient,
 			Care:     aiClient,
 		},
-		Jobs: itemJobEnqueuer,
+		Jobs:    itemJobEnqueuer,
+		Objects: uploadObjectStore,
 	}).WithOutfits(store.NewOutfitItemAppender(queries)).WithBulk(store.NewItemBulkStore(queries))
 	productPageClient := productpage.NewClient(productpage.NewClientInput{
 		Timeout:      conf.ProductPage.Timeout,
@@ -183,6 +192,7 @@ func mainLogic() error {
 		Dispatcher:   itemJobEnqueuer,
 		Outfits:      store.NewOutfitItemAppender(queries),
 		MySizes:      sizesStore,
+		Objects:      uploadObjectStore,
 	})
 	wishlistStore := store.NewWishlistStore(pool)
 	wishlistService := service.NewWishlistService(service.NewWishlistServiceInput{Store: wishlistStore, Reader: productPageClient, Images: productPageClient, MySizes: sizesStore, Logger: logger})
@@ -395,7 +405,7 @@ func mainLogic() error {
 	reconcilerDone := make(chan struct{})
 	go func() {
 		defer close(reconcilerDone)
-		jobs.RunReconciler(ctx, uploadReconciler, time.Minute)
+		jobs.RunReconciler(ctx, time.Minute, uploadReconciler, uploadObjectCleaner)
 	}()
 
 	go func() {

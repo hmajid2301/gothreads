@@ -368,7 +368,7 @@ func startUploadReconciler(t *testing.T, pool *pgxpool.Pool, interval time.Durat
 	reconciler := newUploadReconciler(t, pool)
 	go func() {
 		defer close(done)
-		jobs.RunReconciler(ctx, reconciler, interval)
+		jobs.RunReconciler(ctx, interval, reconciler)
 	}()
 	stop := func() {
 		t.Helper()

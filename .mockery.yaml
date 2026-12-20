@@ -62,6 +62,8 @@ packages:
       FitJobs:
       FitJobDispatcher:
       MinFitReader:
+      UploadObjectRecorder:
+      UploadObjectCleanerStore:
   gothreads/internal/transport/http/handlers:
     interfaces:
       DBPinger:

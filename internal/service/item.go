@@ -81,6 +81,7 @@ type ItemService struct {
 	jobs         ItemJobDispatcher
 	outfits      OutfitItemAppender
 	bulk         ItemBulkStore
+	objects      UploadObjectRecorder
 }
 
 func (s *ItemService) WithOutfits(outfits OutfitItemAppender) *ItemService {
@@ -107,6 +108,7 @@ type NewItemServiceInput struct {
 	Images       ItemImagePipeline
 	AI           ItemAI
 	Jobs         ItemJobDispatcher
+	Objects      UploadObjectRecorder
 }
 
 func NewItemService(input NewItemServiceInput) *ItemService {
@@ -121,6 +123,7 @@ func NewItemService(input NewItemServiceInput) *ItemService {
 		matcher:      input.AI.Matcher,
 		care:         input.AI.Care,
 		jobs:         input.Jobs,
+		objects:      input.Objects,
 	}
 }
 
@@ -455,7 +458,7 @@ func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.
 	if err != nil {
 		oriented = imageData
 	}
-	key, err := s.uploadFinalAnalyzedImage(ctx, userID, oriented, false)
+	key, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{userID: userID, image: oriented})
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to upload replacement image: %w", err)
 	}

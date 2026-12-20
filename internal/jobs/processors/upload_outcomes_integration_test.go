@@ -85,7 +85,8 @@ func TestIntegrationAnalyzeUploadOutcomes(t *testing.T) {
 			photos := newIntegrationMemoryPhotoStorage()
 			analyzer := &flakyImageDescriber{fails: tt.aiFails}
 			svc := service.NewItemService(service.NewItemServiceInput{
-				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Queries: queries,
+				Objects: appstore.NewUploadObjectStore(pool),
+				Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)), Queries: queries,
 				Transactions: appstore.NewItemTransactions(pool), Uploads: uploads,
 				Images: service.ItemImagePipeline{Storage: photos, BackgroundRemover: integrationBgRemover{}},
 				AI:     service.ItemAI{Analyzer: analyzer},
@@ -152,6 +153,7 @@ func TestIntegrationNeedsHelpImportConcurrentRetry(t *testing.T) {
 	queue, err := storequeue.New(pool)
 	require.NoError(t, err)
 	svc := service.NewProductImportService(service.NewProductImportServiceInput{
+		Objects:      appstore.NewUploadObjectStore(pool),
 		Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Scraper:      fakeScraper{err: fmt.Errorf("%w: %w", service.ErrProductPageUnavailable, service.ErrProductPageBlocked)},
 		Photos:       newIntegrationMemoryPhotoStorage(),

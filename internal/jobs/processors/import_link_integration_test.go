@@ -156,6 +156,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			queries := db.New(pool)
 			uploads := appstore.NewItemUploadStore(queries)
 			svc := service.NewProductImportService(service.NewProductImportServiceInput{
+				Objects:      appstore.NewUploadObjectStore(pool),
 				Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 				Scraper:      fakeScraper{page: tt.page, err: tt.pageErr},
 				Photos:       newIntegrationMemoryPhotoStorage(),
@@ -311,6 +312,7 @@ func TestIntegrationImportDispatchRetryAtomic(t *testing.T) {
 	queue, err := storequeue.New(pool)
 	require.NoError(t, err)
 	svc := service.NewProductImportService(service.NewProductImportServiceInput{
+		Objects:      appstore.NewUploadObjectStore(pool),
 		Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Materials:    q,
 		Transactions: transactions,

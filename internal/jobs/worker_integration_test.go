@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/metric/noop"
 
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/identity"
@@ -44,6 +46,7 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	handler := jobs.NewJobHandler()
 	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
 	itemService := service.NewItemService(service.NewItemServiceInput{
+		Objects:      appstore.NewUploadObjectStore(pool),
 		Logger:       logger,
 		Queries:      queries,
 		Transactions: appstore.NewItemTransactions(pool),
@@ -134,7 +137,12 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	require.Equal(t, "TestBrand", items[0].Brand)
 	require.Equal(t, "Blue", items[0].Color)
 	require.Contains(t, items[0].ImageURL, "/images/items/")
-	require.Eventually(t, func() bool { return photoStorage.deleted(sourceImageKey) }, 5*time.Second, 50*time.Millisecond)
+	require.False(t, photoStorage.deleted(sourceImageKey), "the worker leaves deletion to the cleaner")
+	require.NoError(t, newUploadObjectCleaner(t, pool, photoStorage).RunOnce(t.Context()))
+	require.True(t, photoStorage.deleted(sourceImageKey))
+	key, ok := strings.CutPrefix(items[0].ImageURL, "/images/")
+	require.True(t, ok)
+	require.False(t, photoStorage.deleted(key), "the draft keeps its photo")
 
 	completedJobs, err := itemUploadStore.ListRecentJobsByKind(authCtx, userID, service.ItemAnalyzeUploadJobKind, int32(10))
 	require.NoError(t, err)
@@ -161,7 +169,8 @@ func TestIntegrationWorker_RetryingUploadShowsRetryingThenAdded(t *testing.T) {
 	require.NoError(t, err)
 	enqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
 	itemService := service.NewItemService(service.NewItemServiceInput{
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Queries: queries,
+		Objects: appstore.NewUploadObjectStore(pool),
+		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)), Queries: queries,
 		Transactions: appstore.NewItemTransactions(pool), Uploads: uploads,
 		Images: service.ItemImagePipeline{Storage: photos, BackgroundRemover: fakeBgRemover{}},
 		AI:     service.ItemAI{Analyzer: &failOnceDescriber{}},
@@ -382,4 +391,13 @@ type memoryPhotoStorage struct {
 type storedObject struct {
 	data        []byte
 	contentType string
+}
+
+func newUploadObjectCleaner(t *testing.T, pool *pgxpool.Pool, photos service.ImageStorage) *service.UploadObjectCleaner {
+	t.Helper()
+	cleaner, err := service.NewUploadObjectCleaner(service.NewUploadObjectCleanerInput{
+		Store: appstore.NewUploadObjectStore(pool), Objects: photos, Logger: slog.New(slog.DiscardHandler), Meter: noop.NewMeterProvider().Meter("test"),
+	})
+	require.NoError(t, err)
+	return cleaner
 }

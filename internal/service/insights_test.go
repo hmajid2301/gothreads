@@ -190,7 +190,7 @@ func TestUnitBuildInsights(t *testing.T) {
 				require.NotNil(t, got.BestValue)
 				assert.Equal(t, "Tee", got.BestValue.Item.Name)
 				require.NotNil(t, got.Neglected)
-				assert.Equal(t, "Coat", got.Neglected.Item.Name)
+				assert.Equal(t, "Chinos", got.Neglected.Item.Name, "all never worn in range: first priced ghost wins")
 			},
 		},
 		{
@@ -268,6 +268,34 @@ func TestUnitBuildInsights(t *testing.T) {
 				assert.True(t, got.Ghosts[0].LastWorn.IsZero())
 				assert.Equal(t, "Coat", got.Ghosts[1].Item.Name)
 				assert.Equal(t, "Tee", got.Ghosts[2].Item.Name)
+			},
+		},
+		{
+			name: "most neglected is the priced item unworn longest, never worn first",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items:     []service.Item{tee, coat, dress, shirt},
+				ItemWears: []service.ItemWear{wear(tee, -40), wear(coat, -200)},
+				LastWorn:  map[uuid.UUID]time.Time{tee.ID: day(-40), coat.ID: day(-200)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.NotNil(t, got.Neglected)
+				assert.Equal(t, "Dress", got.Neglected.Item.Name)
+			},
+		},
+		{
+			name: "most neglected skips unpriced and prefers the oldest wear",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items:     []service.Item{tee, coat, shirt},
+				ItemWears: []service.ItemWear{wear(tee, -200), wear(coat, -40)},
+				LastWorn:  map[uuid.UUID]time.Time{tee.ID: day(-200), coat.ID: day(-40)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.NotNil(t, got.Neglected)
+				assert.Equal(t, "Tee", got.Neglected.Item.Name)
 			},
 		},
 		{

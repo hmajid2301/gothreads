@@ -359,16 +359,12 @@ func boolRank(b bool) int {
 }
 
 func neglected(ghosts []Ghost) *Ghost {
-	var best *Ghost
 	for i, g := range ghosts {
-		if g.Item.Price == nil {
-			continue
-		}
-		if best == nil || g.Item.Price.Minor > best.Item.Price.Minor {
-			best = &ghosts[i]
+		if g.Item.Price != nil {
+			return &ghosts[i]
 		}
 	}
-	return best
+	return nil
 }
 
 func facts(items []Item, wears []ItemWear, byID map[uuid.UUID]Item) Facts {

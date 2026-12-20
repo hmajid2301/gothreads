@@ -1,0 +1,100 @@
+package handlers_test
+
+import (
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/handlers"
+	"gothreads/internal/transport/http/handlers/mocks"
+)
+
+func TestUnitInsightsHandler_Show(t *testing.T) {
+	t.Parallel()
+
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blue Tee", Category: "Tops"}
+	insights := service.Insights{
+		Range: service.InsightsRange30d, DaysDressed: 3, Wears: 4, TotalItems: 1, ItemsWorn: 1, ClosetInUse: 100,
+		MostWornItems: []service.ItemCount{{Item: tee, Wears: 4}},
+	}
+
+	tests := []struct {
+		name         string
+		url          string
+		wantRange    service.InsightsRange
+		insightsErr  error
+		analysisErr  error
+		occasions    []service.OccasionCount
+		occasionsErr error
+		wantCode     int
+		want         []string
+		notWant      []string
+	}{
+		{
+			name: "renders the page for the requested range", url: "/insights?range=30d", wantRange: service.InsightsRange30d,
+			wantCode: http.StatusOK,
+			want:     []string{"<!doctype html>", "Insights", "You got dressed 3 times", "Blue Tee", `hx-post="/wardrobe/analysis"`},
+		},
+		{name: "unknown range falls back to 90 days", url: "/insights?range=bogus", wantRange: service.InsightsRange90d, wantCode: http.StatusOK},
+		{
+			name: "occasions render", url: "/insights", wantRange: service.InsightsRange90d,
+			occasions: []service.OccasionCount{{Occasion: service.Occasion{Name: "Work"}, Count: 3}},
+			wantCode:  http.StatusOK, want: []string{"Wears by occasion", "Work", "3 wears"},
+		},
+		{
+			name: "occasions error still renders the page", url: "/insights", wantRange: service.InsightsRange90d,
+			occasionsErr: assert.AnError, wantCode: http.StatusOK, want: []string{"Cost per wear"}, notWant: []string{"Wears by occasion"},
+		},
+		{name: "insights error", url: "/insights", wantRange: service.InsightsRange90d, insightsErr: assert.AnError, wantCode: http.StatusInternalServerError},
+		{name: "analysis error", url: "/insights", wantRange: service.InsightsRange90d, analysisErr: assert.AnError, wantCode: http.StatusInternalServerError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			pages := mocks.NewMockInsightsPager(t)
+			analysis := mocks.NewMockWardrobeAnalysisService(t)
+			occasions := mocks.NewMockOccasionCounter(t)
+			pages.EXPECT().Page(mock.Anything, tt.wantRange).Return(insights, tt.insightsErr)
+			if tt.insightsErr == nil {
+				analysis.EXPECT().LatestWardrobeAnalysis(mock.Anything, userID).Return(service.WardrobeAnalysisState{}, tt.analysisErr)
+			}
+			if tt.insightsErr == nil && tt.analysisErr == nil {
+				occasions.EXPECT().WearCounts(mock.Anything).Return(tt.occasions, tt.occasionsErr)
+			}
+			handler := handlers.NewInsightsHandler(handlers.NewInsightsHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Insights: pages, Analysis: analysis, Occasions: occasions,
+			})
+
+			w := httptest.NewRecorder()
+			handler.Show(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
+
+			assert.Equal(t, tt.wantCode, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitInsightsHandler_RedirectLegacy(t *testing.T) {
+	t.Parallel()
+
+	w := httptest.NewRecorder()
+	handlers.RedirectToInsights(w, httptest.NewRequest(http.MethodGet, "/wardrobe/analysis", nil))
+
+	assert.Equal(t, http.StatusMovedPermanently, w.Code)
+	assert.Equal(t, "/insights", w.Header().Get("Location"))
+}

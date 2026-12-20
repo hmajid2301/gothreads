@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"gothreads/internal/store/db"
 )
@@ -27,6 +28,7 @@ type OutfitQueries interface {
 	UpdateOutfit(context.Context, db.UpdateOutfitParams) (db.UpdateOutfitRow, error)
 	GetOutfitItems(context.Context, uuid.UUID) ([]db.Item, error)
 	GetOutfitWearStats(context.Context, uuid.UUID) (db.GetOutfitWearStatsRow, error)
+	ListOutfitWornDates(context.Context, uuid.UUID) ([]pgtype.Date, error)
 	ListOutfitOccasionCounts(context.Context, uuid.UUID) ([]db.ListOutfitOccasionCountsRow, error)
 	ListOutfitWearStats(context.Context) ([]db.ListOutfitWearStatsRow, error)
 	CreateOutfitPhoto(context.Context, db.CreateOutfitPhotoParams) (db.CreateOutfitPhotoRow, error)

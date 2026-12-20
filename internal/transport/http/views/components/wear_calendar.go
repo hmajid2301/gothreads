@@ -40,9 +40,9 @@ func WearWeeks(in WearCalendarInput) [][]WearCell {
 func wearCellClass(count int) string {
 	switch {
 	case count >= 2:
-		return "bg-primary ring-1 ring-ink"
+		return "bg-accent ring-1 ring-ink"
 	case count == 1:
-		return "bg-primary-light ring-1 ring-ink"
+		return "bg-primary ring-1 ring-ink"
 	default:
 		return "bg-border-soft"
 	}

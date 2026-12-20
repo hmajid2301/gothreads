@@ -156,7 +156,25 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{Items: items, Suggestions: h.tagSuggestions(ctx)})).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{
+		Items: items, Suggestions: h.tagSuggestions(ctx), Preselected: preselectedItems(items, r.URL.Query().Get("items")),
+	})).ServeHTTP(w, r)
+}
+
+func preselectedItems(items []service.Item, raw string) []service.Item {
+	wanted := map[uuid.UUID]bool{}
+	for _, part := range strings.Split(raw, ",") {
+		if id, err := uuid.FromString(strings.TrimSpace(part)); err == nil {
+			wanted[id] = true
+		}
+	}
+	var out []service.Item
+	for _, item := range items {
+		if wanted[item.ID] {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {

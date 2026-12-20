@@ -39,6 +39,8 @@ packages:
       WardrobeAnalyzer:
       WardrobeAnalysisJobStore:
       WardrobeAnalysisDispatcher:
+      InsightsStore:
+      InsightsOutfits:
       PurchaseChecker:
       BuySizes:
       BuyCheckJobStore:
@@ -96,6 +98,7 @@ packages:
       ProductImportService:
       WardrobeAnalysisService:
       OccasionCounter:
+      InsightsPager:
       ImageStore:
       SizesService:
       UnitsSetter:

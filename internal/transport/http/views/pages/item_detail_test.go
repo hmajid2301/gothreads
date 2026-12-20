@@ -403,7 +403,7 @@ func TestUnitWearHistory(t *testing.T) {
 			events: []service.WearEvent{calendarEvent},
 			want: []string{
 				"Last 12 months · last worn " + today.Format("2 Jan 2006") + " with Saturday Market Run",
-				"bg-primary-light ring-1 ring-ink",
+				"bg-primary ring-1 ring-ink",
 				`href="/calendar?date=` + today.Format("2006-01-02") + `"`,
 			},
 			missing: []string{"Remove", "hx-delete", "Calendar"},
@@ -454,7 +454,7 @@ func TestUnitWearHistory(t *testing.T) {
 				assert.Equal(t, 52*7-futureDaysThisWeek(today), strings.Count(html, "bg-border-soft"))
 			}
 			if len(tt.events) == 1 && tt.events[0].OutfitName != "" {
-				assert.Equal(t, 1, strings.Count(html, "bg-primary-light ring-1 ring-ink"))
+				assert.Equal(t, 1, strings.Count(html, "bg-primary ring-1 ring-ink"))
 			}
 		})
 	}

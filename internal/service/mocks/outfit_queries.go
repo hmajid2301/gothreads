@@ -9,6 +9,7 @@ import (
 	"gothreads/internal/store/db"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -1161,6 +1162,74 @@ func (_c *MockOutfitQueries_ListOutfitWearStats_Call) Return(listOutfitWearStats
 }
 
 func (_c *MockOutfitQueries_ListOutfitWearStats_Call) RunAndReturn(run func(context1 context.Context) ([]db.ListOutfitWearStatsRow, error)) *MockOutfitQueries_ListOutfitWearStats_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListOutfitWornDates provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) ListOutfitWornDates(context1 context.Context, uUID uuid.UUID) ([]pgtype.Date, error) {
+	ret := _mock.Called(context1, uUID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListOutfitWornDates")
+	}
+
+	var r0 []pgtype.Date
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]pgtype.Date, error)); ok {
+		return returnFunc(context1, uUID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []pgtype.Date); ok {
+		r0 = returnFunc(context1, uUID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]pgtype.Date)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(context1, uUID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_ListOutfitWornDates_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListOutfitWornDates'
+type MockOutfitQueries_ListOutfitWornDates_Call struct {
+	*mock.Call
+}
+
+// ListOutfitWornDates is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUID uuid.UUID
+func (_e *MockOutfitQueries_Expecter) ListOutfitWornDates(context1 any, uUID any) *MockOutfitQueries_ListOutfitWornDates_Call {
+	return &MockOutfitQueries_ListOutfitWornDates_Call{Call: _e.mock.On("ListOutfitWornDates", context1, uUID)}
+}
+
+func (_c *MockOutfitQueries_ListOutfitWornDates_Call) Run(run func(context1 context.Context, uUID uuid.UUID)) *MockOutfitQueries_ListOutfitWornDates_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListOutfitWornDates_Call) Return(dates []pgtype.Date, err error) *MockOutfitQueries_ListOutfitWornDates_Call {
+	_c.Call.Return(dates, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListOutfitWornDates_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID) ([]pgtype.Date, error)) *MockOutfitQueries_ListOutfitWornDates_Call {
 	_c.Call.Return(run)
 	return _c
 }

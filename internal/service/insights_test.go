@@ -1,14 +1,17 @@
 package service_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/mocks"
 )
 
 func TestUnitParseInsightsRange(t *testing.T) {
@@ -187,7 +190,7 @@ func TestUnitBuildInsights(t *testing.T) {
 				require.NotNil(t, got.BestValue)
 				assert.Equal(t, "Tee", got.BestValue.Item.Name)
 				require.NotNil(t, got.Neglected)
-				assert.Equal(t, "Coat", got.Neglected.Item.Name)
+				assert.Equal(t, "Chinos", got.Neglected.Item.Name, "all never worn in range: first priced ghost wins")
 			},
 		},
 		{
@@ -268,6 +271,34 @@ func TestUnitBuildInsights(t *testing.T) {
 			},
 		},
 		{
+			name: "most neglected is the priced item unworn longest, never worn first",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items:     []service.Item{tee, coat, dress, shirt},
+				ItemWears: []service.ItemWear{wear(tee, -40), wear(coat, -200)},
+				LastWorn:  map[uuid.UUID]time.Time{tee.ID: day(-40), coat.ID: day(-200)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.NotNil(t, got.Neglected)
+				assert.Equal(t, "Dress", got.Neglected.Item.Name)
+			},
+		},
+		{
+			name: "most neglected skips unpriced and prefers the oldest wear",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items:     []service.Item{tee, coat, shirt},
+				ItemWears: []service.ItemWear{wear(tee, -200), wear(coat, -40)},
+				LastWorn:  map[uuid.UUID]time.Time{tee.ID: day(-200), coat.ID: day(-40)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.NotNil(t, got.Neglected)
+				assert.Equal(t, "Tee", got.Neglected.Item.Name)
+			},
+		},
+		{
 			name: "categories use wears in range",
 			in: service.BuildInsightsInput{
 				Today: day(0), Range: service.InsightsRange30d,
@@ -307,4 +338,68 @@ func favourite(item service.Item) service.Item {
 
 func wear(item service.Item, offset int) service.ItemWear {
 	return service.ItemWear{ItemID: item.ID, WornOn: day(offset)}
+}
+
+func TestUnitInsightsServicePage(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	now := func() time.Time { return today.Add(15 * time.Hour) }
+	tee := insightItem("Tee", "Tops", "pink", 3, nil)
+	dbErr := errors.New("db down")
+
+	tests := []struct {
+		name    string
+		setup   func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, outfits *mocks.MockInsightsOutfits)
+		wantErr string
+		check   func(t *testing.T, got service.Insights)
+	}{
+		{
+			name: "loads wears from the start of the range",
+			setup: func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, outfits *mocks.MockInsightsOutfits) {
+				items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
+				outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				s.EXPECT().ListItemWearsSince(mock.Anything, today.AddDate(0, 0, -29)).Return([]service.ItemWear{{ItemID: tee.ID, WornOn: today}}, nil)
+				s.EXPECT().ListOutfitWearsSince(mock.Anything, today.AddDate(0, 0, -29)).Return(nil, nil)
+				s.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{tee.ID: today}, nil)
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, service.InsightsRange30d, got.Range)
+				assert.Equal(t, 1, got.Wears)
+				assert.Equal(t, 1, got.Streak)
+			},
+		},
+		{
+			name: "item wear error is wrapped",
+			setup: func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, outfits *mocks.MockInsightsOutfits) {
+				items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				s.EXPECT().ListItemWearsSince(mock.Anything, mock.Anything).Return(nil, dbErr)
+			},
+			wantErr: "failed to list item wears",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockInsightsStore(t)
+			items := mocks.NewMockItemLister(t)
+			outfits := mocks.NewMockInsightsOutfits(t)
+			tt.setup(store, items, outfits)
+			svc := service.NewInsightsService(service.NewInsightsServiceInput{Store: store, Items: items, Outfits: outfits, Now: now})
+
+			got, err := svc.Page(t.Context(), service.InsightsRange30d)
+
+			if tt.wantErr != "" {
+				require.ErrorIs(t, err, dbErr)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			tt.check(t, got)
+		})
+	}
 }

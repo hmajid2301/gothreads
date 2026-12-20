@@ -226,6 +226,27 @@ func TestShowOutfitBuilder(t *testing.T) {
 		}
 	})
 
+	t.Run("preselects items passed in the query", func(t *testing.T) {
+		t.Parallel()
+
+		handler, svc, _ := setupOutfitMockTest(t)
+		shirt := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Shirt", Category: "Tops"}
+		jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms"}
+		svc.EXPECT().ListItemsForBuilder(mock.Anything).Return([]service.Item{shirt, jeans}, nil)
+		svc.EXPECT().ListTagCounts(mock.Anything).Return(nil, nil)
+
+		url := fmt.Sprintf("/outfits/new?items=%s,not-a-uuid,%s", shirt.ID, uuid.Must(uuid.NewV7()))
+		w := httptest.NewRecorder()
+		handler.ShowOutfitBuilder(w, authedRequest(t, http.MethodGet, url, nil, uuid.Must(uuid.NewV7())))
+
+		assert.Equal(t, http.StatusOK, w.Code)
+		body := w.Body.String()
+		assert.Contains(t, body, "data-selected=")
+		assert.Contains(t, body, fmt.Sprintf("&#34;id&#34;:&#34;%s&#34;", shirt.ID))
+		assert.Contains(t, body, "setSelectedItems(JSON.parse($el.dataset.selected))")
+		assert.Equal(t, 1, strings.Count(body, "&#34;name&#34;:&#34;"))
+	})
+
 	t.Run("returns 500 on service error", func(t *testing.T) {
 		t.Parallel()
 

@@ -279,7 +279,7 @@ func ItemDetailPage(in ItemDetailInput) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\" hx-target=\"#item-style-matches\" hx-disabled-elt=\"this\" class=\"border-border bg-card text-text shadow-sm hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1 text-sm font-semibold disabled:opacity-50\">Find style matches</button><p class=\"text-muted text-xs\">AI may use this item’s cover and up to five wardrobe covers.</p><div id=\"item-style-matches\" aria-live=\"polite\"></div></section>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "\" hx-target=\"#item-style-matches\" hx-disabled-elt=\"this\" class=\"border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1 text-sm font-semibold shadow-sm disabled:opacity-50\">Find style matches</button><p class=\"text-muted text-xs\">AI may use this item’s cover and up to five wardrobe covers.</p><div id=\"item-style-matches\" aria-live=\"polite\"></div></section>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1255,7 +1255,7 @@ func ItemStyleMatches(matches []service.StyleMatch) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "<div class=\"min-w-0\"><a class=\"text-text break-words text-sm font-semibold underline\" href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "<div class=\"min-w-0\"><a class=\"text-text text-sm font-semibold break-words underline\" href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1281,7 +1281,7 @@ func ItemStyleMatches(matches []service.StyleMatch) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "</a><p class=\"text-muted break-words text-xs\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "</a><p class=\"text-muted text-xs break-words\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

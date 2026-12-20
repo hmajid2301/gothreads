@@ -137,7 +137,7 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 				}, nil)
 			},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"Wear history", "Last 12 weeks · last worn " + wornOn.Format("2 Jan 2006") + " with Saturday Market Run", "bg-primary ring-1 ring-ink"},
+			wantInBody:    []string{"Wear history", "Last 12 months · last worn " + wornOn.Format("2 Jan 2006") + " with Saturday Market Run", "bg-primary-light ring-1 ring-ink"},
 			wantNotInBody: []string{"Remove", fmt.Sprintf(`hx-delete="/items/%s/wears/`, itemID), "Calendar"},
 		},
 		{

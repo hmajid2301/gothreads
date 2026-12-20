@@ -1,0 +1,19 @@
+package components
+
+templ WearCalendar(in WearCalendarInput) {
+	<div class="overflow-x-auto pb-1">
+		<div class="flex w-max gap-1">
+			for _, week := range WearWeeks(in) {
+				<div class="flex flex-col gap-1">
+					for _, cell := range week {
+						if cell.Future {
+							<span class="h-3 w-3" aria-hidden="true"></span>
+						} else {
+							<a href={ templ.SafeURL(wearCellURL(cell)) } title={ wearCellTitle(cell) } aria-label={ wearCellTitle(cell) } class={ "block h-3 w-3 rounded-sm", wearCellClass(cell.Count) }></a>
+						}
+					}
+				</div>
+			}
+		</div>
+	</div>
+}

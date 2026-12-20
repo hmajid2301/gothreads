@@ -200,6 +200,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 		s.handlers.SSEItem.StreamUploadEvents(w, r, user.UserID)
 	}))
 	authed.HandleFunc("POST /items/upload", s.handlers.Item.UploadAndAnalyze)
+	authed.HandleFunc("POST /items/uploads/{jobID}/retry", s.handlers.Item.RetryUpload)
+	authed.HandleFunc("POST /items/uploads/{jobID}/photo", s.handlers.Item.ReuploadPhoto)
 	authed.HandleFunc("POST /items/by-hand", s.handlers.Item.CreateByHand)
 	authed.HandleFunc("POST /items/bulk", s.handlers.ItemBulk.Update)
 	authed.HandleFunc("POST /items/product-page", s.handlers.ProductPage.FillFromLink)

@@ -50,6 +50,69 @@ func (h *ItemHandler) UploadAndAnalyze(w http.ResponseWriter, r *http.Request) {
 	_ = components.UploadQueuedSignal().Render(ctx, w)
 }
 
+func (h *ItemHandler) RetryUpload(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+	jobID, err := uuid.FromString(r.PathValue("jobID"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid upload ID")
+		return
+	}
+
+	upload, err := h.service.RetryUpload(ctx, service.RetryUploadInput{UserID: user.UserID, JobID: jobID})
+	h.renderUploadRetry(w, r, uploadRetryResult{jobID: jobID, upload: upload, err: err})
+}
+
+func (h *ItemHandler) ReuploadPhoto(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+	jobID, err := uuid.FromString(r.PathValue("jobID"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid upload ID")
+		return
+	}
+	files, err := h.readImageFiles(w, r)
+	if err != nil {
+		return
+	}
+	if len(files) != 1 {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose one photo")
+		return
+	}
+
+	upload, err := h.service.ReuploadPhoto(ctx, service.ReuploadPhotoInput{UserID: user.UserID, JobID: jobID, File: files[0]})
+	h.renderUploadRetry(w, r, uploadRetryResult{jobID: jobID, upload: upload, err: err})
+}
+
+type uploadRetryResult struct {
+	jobID  uuid.UUID
+	upload service.ItemUpload
+	err    error
+}
+
+func (h *ItemHandler) renderUploadRetry(w http.ResponseWriter, r *http.Request, result uploadRetryResult) {
+	ctx := r.Context()
+	switch {
+	case errors.Is(result.err, service.ErrUploadPhotoGone):
+		response.ErrorWithToast(w, r, http.StatusConflict, "That photo is no longer kept. Upload it again.")
+		return
+	case errors.Is(result.err, service.ErrUploadNotRetryable):
+		response.ErrorWithToast(w, r, http.StatusConflict, "That upload can't be retried")
+		return
+	case errors.Is(result.err, service.ErrNotFound):
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Upload not found")
+		return
+	case result.err != nil:
+		h.logger.ErrorContext(ctx, "failed to retry photo upload", "job_id", result.jobID, "error", result.err)
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Couldn't retry that photo. Try again later.")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = components.ItemUploadQueuePanelOOB([]service.ItemUpload{result.upload}).Render(ctx, w)
+	_ = components.ItemUploadQueueCardOOB([]service.ItemUpload{result.upload}).Render(ctx, w)
+}
+
 func (h *ItemHandler) ReplaceImage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)

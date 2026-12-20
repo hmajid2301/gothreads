@@ -256,6 +256,11 @@ func canRetryImport(u service.ItemUpload) bool {
 		(u.Status == service.ItemUploadStatusFailed || u.Status == service.ItemUploadStatusNeedsHelp)
 }
 
+func canRetryPhoto(u service.ItemUpload) bool {
+	return u.Kind == service.ItemAnalyzeUploadJobKind && !u.RetriedAs && !u.NeedsOperator &&
+		(u.Status == service.ItemUploadStatusFailed || u.Status == service.ItemUploadStatusNeedsHelp)
+}
+
 func showUploadError(u service.ItemUpload) bool {
 	return !u.NeedsOperator && u.ErrorMessage != "" && (u.Status == service.ItemUploadStatusFailed || u.Status == service.ItemUploadStatusNeedsHelp)
 }

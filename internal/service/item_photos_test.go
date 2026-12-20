@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
-	"gothreads/internal/service/mocks"
 	"gothreads/internal/store/db"
 )
 
@@ -33,15 +32,13 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 		missing bool
 		full    bool
 		saveErr error
-		cleanup bool
 		wantErr error
 	}{
 		{name: "uploads and saves without background removal"},
 		{name: "missing item", missing: true, wantErr: service.ErrItemNotFound},
 		{name: "limit reached uploads nothing", full: true, wantErr: service.ErrItemPhotoLimit},
-		{name: "concurrent insert hits the limit and cleans up", saveErr: service.ErrNotFound, cleanup: true, wantErr: service.ErrItemPhotoLimit},
-		{name: "store failure cleans up the upload", saveErr: dbErr, cleanup: true, wantErr: dbErr},
-		{name: "unconfirmed commit keeps the uploaded object", saveErr: service.ErrItemPhotoCommitUnknown, wantErr: service.ErrItemPhotoCommitUnknown},
+		{name: "concurrent insert hits the limit and leaves cleanup to the worker", saveErr: service.ErrNotFound, wantErr: service.ErrItemPhotoLimit},
+		{name: "store failure leaves cleanup to the worker", saveErr: dbErr, wantErr: dbErr},
 	}
 
 	for _, tt := range tests {
@@ -56,13 +53,11 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID}, make([]db.ListItemPhotosRow, service.MaxItemPhotos))
 			default:
 				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID}, nil)
+				store.transactions.EXPECT().RecordReplacementImage(mock.Anything, isPhotoKey).Return(nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isPhotoKey, "image/png").Return(nil)
 				store.transactions.EXPECT().CreateItemPhoto(mock.Anything, mock.MatchedBy(func(p service.CreateItemPhotoParams) bool {
-					return p.ItemID == itemID && p.MaxPhotos == service.MaxItemPhotos && strings.HasPrefix(p.ImageURL, "/images/items/")
+					return p.ItemID == itemID && p.MaxPhotos == service.MaxItemPhotos && strings.HasPrefix(p.UploadKey, "items/")
 				})).Return(service.ItemPhoto{ID: photoID}, tt.saveErr)
-			}
-			if tt.cleanup {
-				photos.EXPECT().DeleteImage(mock.Anything, isPhotoKey).Return(nil)
 			}
 
 			got, err := svc.AddItemPhoto(t.Context(), service.AddItemPhotoInput{UserID: userID, ItemID: itemID, ImageData: testPNG})
@@ -81,42 +76,24 @@ func TestUnitItemService_DeleteItemPhoto(t *testing.T) {
 
 	itemID := uuid.Must(uuid.NewV7())
 	photoID := uuid.Must(uuid.NewV7())
-	params := db.DeleteItemPhotoParams{ItemID: itemID, ID: photoID}
-
+	params := service.DeleteItemPhotoInput{ItemID: itemID, PhotoID: photoID}
+	dbErr := errors.New("db down")
 	tests := []struct {
-		name    string
-		setup   func(*mocks.MockItemQueries, *mocks.MockImageStorage)
-		wantErr error
+		name     string
+		storeErr error
+		wantErr  error
 	}{
-		{
-			name: "deletes row and object",
-			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
-				store.EXPECT().DeleteItemPhoto(mock.Anything, params).Return("/images/items/u/photos/x.png", nil)
-				photos.EXPECT().DeleteImage(mock.Anything, "items/u/photos/x.png").Return(nil)
-			},
-		},
-		{
-			name: "object delete failure is not fatal",
-			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
-				store.EXPECT().DeleteItemPhoto(mock.Anything, params).Return("/images/items/u/photos/x.png", nil)
-				photos.EXPECT().DeleteImage(mock.Anything, mock.Anything).Return(errors.New("s3 down"))
-			},
-		},
-		{
-			name: "missing photo",
-			setup: func(store *mocks.MockItemQueries, _ *mocks.MockImageStorage) {
-				store.EXPECT().DeleteItemPhoto(mock.Anything, params).Return("", pgx.ErrNoRows)
-			},
-			wantErr: service.ErrItemNotFound,
-		},
+		{name: "retires photo in the store transaction"},
+		{name: "missing photo", storeErr: service.ErrNotFound, wantErr: service.ErrItemNotFound},
+		{name: "store failure", storeErr: dbErr, wantErr: dbErr},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc, store, _, photos, _, _, _ := newTestItemService(t)
-			tt.setup(store.MockItemQueries, photos)
+			svc, store, _, _, _, _, _ := newTestItemService(t)
+			store.transactions.EXPECT().DeleteItemPhoto(mock.Anything, params).Return(tt.storeErr)
 
 			err := svc.DeleteItemPhoto(t.Context(), itemID, photoID)
 

@@ -12,6 +12,74 @@ import (
 	"gothreads/internal/store/db"
 )
 
+func TestIntegrationItemPhotoStore_Ownership(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name      string
+		cover     bool
+		legacy    bool
+		wantState string
+	}{
+		{name: "last reference is retired", wantState: "claimed_for_delete"},
+		{name: "cover still references image", cover: true, wantState: "adopted"},
+		{name: "legacy key remains untracked", legacy: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := setupShareRLS(t)
+			ctx := env.ownerCtx
+			q := db.New(env.pool)
+			tx := store.NewItemTransactions(env.pool)
+			params := service.CreateItemPhotoParams{ItemID: env.item.ID, MaxPhotos: 2}
+			const key, url = "gallery.png", "/images/gallery.png"
+			if tc.legacy {
+				params.ImageURL = url
+			} else {
+				require.NoError(t, tx.RecordReplacementImage(ctx, key))
+				params.UploadKey = key
+			}
+			photo, err := tx.CreateItemPhoto(ctx, params)
+			require.NoError(t, err)
+			require.Equal(t, url, photo.ImageURL)
+			if tc.cover {
+				_, err := q.SetItemImage(ctx, db.SetItemImageParams{ID: env.item.ID, ImageUrl: url})
+				require.NoError(t, err)
+			}
+
+			require.NoError(t, tx.DeleteItemPhoto(ctx, service.DeleteItemPhotoInput{ItemID: env.item.ID, PhotoID: photo.ID}))
+
+			item, err := env.items.GetItem(ctx, env.item.ID)
+			require.NoError(t, err)
+			require.Empty(t, item.Photos)
+			state, err := q.GetUploadObjectState(ctx, key)
+			if tc.legacy {
+				require.ErrorIs(t, err, pgx.ErrNoRows)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, tc.wantState, state)
+			}
+		})
+	}
+}
+
+func TestIntegrationItemPhotoStore_AdoptionRollsBackAtLimit(t *testing.T) {
+	t.Parallel()
+
+	env := setupShareRLS(t)
+	ctx := env.ownerCtx
+	tx := store.NewItemTransactions(env.pool)
+	_, err := tx.CreateItemPhoto(ctx, service.CreateItemPhotoParams{ItemID: env.item.ID, ImageURL: "/images/existing.png", MaxPhotos: 1})
+	require.NoError(t, err)
+	require.NoError(t, tx.RecordReplacementImage(ctx, "excess.png"))
+
+	_, err = tx.CreateItemPhoto(ctx, service.CreateItemPhotoParams{ItemID: env.item.ID, UploadKey: "excess.png", MaxPhotos: 1})
+	require.ErrorIs(t, err, service.ErrNotFound)
+
+	state, err := db.New(env.pool).GetUploadObjectState(ctx, "excess.png")
+	require.NoError(t, err)
+	require.Equal(t, "owned", state)
+}
+
 func TestIntegrationItemPhotoStore_Lifecycle(t *testing.T) {
 	t.Parallel()
 

@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -16,10 +14,7 @@ import (
 
 const MaxItemPhotos = 8
 
-var (
-	ErrItemPhotoLimit         = errors.New("item photo limit reached")
-	ErrItemPhotoCommitUnknown = errors.New("item photo commit outcome is unknown")
-)
+var ErrItemPhotoLimit = errors.New("item photo limit reached")
 
 type ItemPhoto struct {
 	ID        uuid.UUID
@@ -30,6 +25,7 @@ type ItemPhoto struct {
 type CreateItemPhotoParams struct {
 	ItemID    uuid.UUID
 	ImageURL  string
+	UploadKey string
 	MaxPhotos int
 }
 
@@ -55,15 +51,12 @@ func (s *ItemService) AddItemPhoto(ctx context.Context, input AddItemPhotoInput)
 
 	media := imageprocessing.DetectMedia(processed)
 	key := fmt.Sprintf("items/%s/photos/%s/%s%s", input.UserID.String(), input.ItemID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
-	if err := s.photos.UploadImage(ctx, input.UserID, processed, key, media.ContentType); err != nil {
+	if err := s.putUploadCandidate(ctx, candidateImage{userID: input.UserID, key: key, data: processed, contentType: media.ContentType, itemEdit: true}); err != nil {
 		return ItemPhoto{}, fmt.Errorf("failed to upload item photo: %w", err)
 	}
 
-	photo, err := s.transactions.CreateItemPhoto(ctx, CreateItemPhotoParams{ItemID: input.ItemID, ImageURL: imageProxyURL(key), MaxPhotos: MaxItemPhotos})
+	photo, err := s.transactions.CreateItemPhoto(ctx, CreateItemPhotoParams{ItemID: input.ItemID, UploadKey: key, MaxPhotos: MaxItemPhotos})
 	if err != nil {
-		if !errors.Is(err, ErrItemPhotoCommitUnknown) {
-			_ = s.photos.DeleteImage(ctx, key)
-		}
 		if errors.Is(err, ErrNotFound) {
 			return ItemPhoto{}, ErrItemPhotoLimit
 		}
@@ -72,19 +65,16 @@ func (s *ItemService) AddItemPhoto(ctx context.Context, input AddItemPhotoInput)
 	return photo, nil
 }
 
+type DeleteItemPhotoInput struct {
+	ItemID, PhotoID uuid.UUID
+}
+
 func (s *ItemService) DeleteItemPhoto(ctx context.Context, itemID, photoID uuid.UUID) error {
-	imageURL, err := s.queries.DeleteItemPhoto(ctx, db.DeleteItemPhotoParams{ItemID: itemID, ID: photoID})
-	if err != nil {
-		if isRowNotFound(err) {
+	if err := s.transactions.DeleteItemPhoto(ctx, DeleteItemPhotoInput{ItemID: itemID, PhotoID: photoID}); err != nil {
+		if errors.Is(err, ErrNotFound) {
 			return ErrItemNotFound
 		}
 		return fmt.Errorf("failed to delete item photo: %w", err)
-	}
-
-	if key, ok := strings.CutPrefix(imageURL, imageProxyURL("")); ok && key != "" {
-		if err := s.photos.DeleteImage(ctx, key); err != nil {
-			s.logger.WarnContext(ctx, "failed to delete item photo object", slog.String("key", key), slog.Any("error", err))
-		}
 	}
 	return nil
 }

@@ -82,9 +82,18 @@ func (c *AIClient) logRejectedReply(ctx context.Context, reply modelReply) {
 	c.logger.WarnContext(ctx, "ai reply rejected", "model", reply.model, "kind", "unparsable_reply", "reply", text, "reply_truncated", len(text) != len(reply.text))
 }
 
+type jsonCompletion struct {
+	Params  openai.ChatCompletionNewParams
+	Private bool
+}
+
 func (c *AIClient) completeJSON(ctx context.Context, params openai.ChatCompletionNewParams) (string, error) {
+	return c.completeJSONReply(ctx, jsonCompletion{Params: params})
+}
+
+func (c *AIClient) completeJSONReply(ctx context.Context, in jsonCompletion) (string, error) {
 	return retryOnce(func() (string, error) {
-		resp, err := c.completeChat(ctx, params)
+		resp, err := c.completeChat(ctx, in.Params)
 		if err != nil {
 			return "", fmt.Errorf("failed to ai chat: %w", err)
 		}
@@ -93,7 +102,11 @@ func (c *AIClient) completeJSON(ctx context.Context, params openai.ChatCompletio
 		}
 		text := resp.Choices[0].Message.Content
 		if jsonStr, ok := extractJSONObject(text); !ok || !json.Valid([]byte(jsonStr)) {
-			c.logRejectedReply(ctx, modelReply{model: params.Model, text: text})
+			if in.Private {
+				c.logger.WarnContext(ctx, "ai reply rejected", "model", in.Params.Model, "kind", "unparsable_reply")
+			} else {
+				c.logRejectedReply(ctx, modelReply{model: in.Params.Model, text: text})
+			}
 			return text, ErrUnparsableResponse
 		}
 		return text, nil

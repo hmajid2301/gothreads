@@ -1301,6 +1301,74 @@ func (_c *MockOutfitQueries_ListOutfitsForItem_Call) RunAndReturn(run func(conte
 	return _c
 }
 
+// ListSuggestionLooks provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) ListSuggestionLooks(context1 context.Context, listSuggestionLooksParams db.ListSuggestionLooksParams) ([]db.ListSuggestionLooksRow, error) {
+	ret := _mock.Called(context1, listSuggestionLooksParams)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListSuggestionLooks")
+	}
+
+	var r0 []db.ListSuggestionLooksRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.ListSuggestionLooksParams) ([]db.ListSuggestionLooksRow, error)); ok {
+		return returnFunc(context1, listSuggestionLooksParams)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.ListSuggestionLooksParams) []db.ListSuggestionLooksRow); ok {
+		r0 = returnFunc(context1, listSuggestionLooksParams)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.ListSuggestionLooksRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.ListSuggestionLooksParams) error); ok {
+		r1 = returnFunc(context1, listSuggestionLooksParams)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_ListSuggestionLooks_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSuggestionLooks'
+type MockOutfitQueries_ListSuggestionLooks_Call struct {
+	*mock.Call
+}
+
+// ListSuggestionLooks is a helper method to define mock.On call
+//   - context1 context.Context
+//   - listSuggestionLooksParams db.ListSuggestionLooksParams
+func (_e *MockOutfitQueries_Expecter) ListSuggestionLooks(context1 any, listSuggestionLooksParams any) *MockOutfitQueries_ListSuggestionLooks_Call {
+	return &MockOutfitQueries_ListSuggestionLooks_Call{Call: _e.mock.On("ListSuggestionLooks", context1, listSuggestionLooksParams)}
+}
+
+func (_c *MockOutfitQueries_ListSuggestionLooks_Call) Run(run func(context1 context.Context, listSuggestionLooksParams db.ListSuggestionLooksParams)) *MockOutfitQueries_ListSuggestionLooks_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.ListSuggestionLooksParams
+		if args[1] != nil {
+			arg1 = args[1].(db.ListSuggestionLooksParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListSuggestionLooks_Call) Return(listSuggestionLooksRows []db.ListSuggestionLooksRow, err error) *MockOutfitQueries_ListSuggestionLooks_Call {
+	_c.Call.Return(listSuggestionLooksRows, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_ListSuggestionLooks_Call) RunAndReturn(run func(context1 context.Context, listSuggestionLooksParams db.ListSuggestionLooksParams) ([]db.ListSuggestionLooksRow, error)) *MockOutfitQueries_ListSuggestionLooks_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListTagCounts provides a mock function for the type MockOutfitQueries
 func (_mock *MockOutfitQueries) ListTagCounts(context1 context.Context) ([]db.ListTagCountsRow, error) {
 	ret := _mock.Called(context1)

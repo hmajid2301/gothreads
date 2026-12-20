@@ -34,6 +34,7 @@ func (p *OutfitSuggest) Process(ctx context.Context, raw json.RawMessage) error 
 			Tags:        payload.AllTags(),
 			KeepItemIDs: payload.KeepItemIDs,
 			Category:    payload.Category,
+			Brief:       payload.Brief,
 		},
 	}); err != nil {
 		if errors.Is(err, service.ErrEmptySuggestion) {
@@ -54,6 +55,7 @@ func (d *JobEnqueuer) EnqueueOutfitSuggest(ctx context.Context, input service.En
 				Tags:        input.Tags,
 				KeepItemIDs: input.KeepItemIDs,
 				Category:    input.Category,
+				Brief:       input.Brief,
 			},
 			Options: storequeue.EnqueueOptions{
 				Queue:       "ai",

@@ -363,13 +363,13 @@ func TestUnitSuggestOutfit_PromptOutdoorLayers(t *testing.T) {
 		{
 			name: "marks outdoor layers as optional",
 			item: ItemSummary{ID: "1", Name: "Parka", Category: "Outerwear", Color: "Green", OutdoorLayer: true},
-			want: []string{"Parka (Outerwear, Green, image: ) [outdoor layer]", "Items marked [outdoor layer] are optional", "The 3-5 item count excludes outdoor layers"},
+			want: []string{"Parka (Outerwear, Green) [outdoor layer]", "Items marked [outdoor layer] are optional", "The 3-5 item count excludes outdoor layers"},
 		},
 		{
 			name:    "core items stay unmarked",
 			item:    ItemSummary{ID: "1", Name: "Tee", Category: "Tops", Color: "White"},
-			want:    []string{"Tee (Tops, White, image: )\\n"},
-			notWant: []string{"Tee (Tops, White, image: ) [outdoor layer]"},
+			want:    []string{"Tee (Tops, White)\\n"},
+			notWant: []string{"Tee (Tops, White) [outdoor layer]"},
 		},
 	}
 

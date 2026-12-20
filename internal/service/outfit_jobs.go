@@ -43,12 +43,14 @@ type EnqueueOutfitSuggestInput struct {
 	Tags        []string
 	KeepItemIDs []uuid.UUID
 	Category    string
+	Brief       string
 }
 
 type SuggestOutfitRequest struct {
 	Tags        []string
 	KeepItemIDs []uuid.UUID
 	Category    string
+	Brief       string
 }
 
 func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, req SuggestOutfitRequest) (uuid.UUID, error) {
@@ -57,7 +59,7 @@ func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UU
 		return uuid.Nil, err
 	}
 	payload, err := jobpayloads.MarshalOutfitSuggestState(jobpayloads.OutfitSuggestState{
-		Tags: tags, KeepItemIDs: req.KeepItemIDs, Category: req.Category,
+		Tags: tags, KeepItemIDs: req.KeepItemIDs, Category: req.Category, Brief: req.Brief,
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("failed to marshal suggest payload: %w", err)
@@ -68,6 +70,7 @@ func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UU
 		Tags:        tags,
 		KeepItemIDs: req.KeepItemIDs,
 		Category:    req.Category,
+		Brief:       req.Brief,
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("failed to enqueue suggest job: %w", err)

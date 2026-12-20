@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
@@ -72,9 +73,32 @@ func TestE2EShortcuts(t *testing.T) {
 			start: "/calendar",
 			run: func(t *testing.T, page playwright.Page) {
 				pressKeys(t, page, "/")
-				require.NoError(t, page.Keyboard().Type("gig night"))
+				_, err := page.Evaluate(`() => {
+					htmx.config.defaultSettleDelay = 1500;
+					window.searchSettles = [];
+					const dialog = document.getElementById('global-search');
+					dialog.addEventListener('htmx:afterSettle', () => {
+						window.searchSettles.push([dialog.querySelector('#search-results').dataset.query, dialog.querySelector('input').value, dialog.open]);
+					});
+				}`)
+				require.NoError(t, err)
+				require.NoError(t, page.Route("**/search?*", func(route playwright.Route) {
+					if route.Request().URL() != fmt.Sprintf("%s/search?q=zzznomatch", webappURL) {
+						time.Sleep(2200 * time.Millisecond)
+					}
+					_ = route.Continue()
+				}))
+				search := page.GetByRole("combobox")
+				require.NoError(t, search.Fill("zzznomatch"))
+				require.NoError(t, expect.Locator(page.Locator("#search-results[data-query=zzznomatch]")).ToBeVisible())
+				require.NoError(t, search.Fill("gig night"))
 				pressKeys(t, page, "Enter")
-				require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`)))
+				err = page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]+$`), playwright.PageWaitForURLOptions{Timeout: playwright.Float(9000)})
+				if err != nil {
+					settles, _ := page.Evaluate(`() => window.searchSettles`)
+					t.Logf("search settles (response, input, dialog open): %v", settles)
+				}
+				require.NoError(t, err)
 				require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText("Gig Night"))
 			},
 		},

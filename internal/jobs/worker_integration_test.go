@@ -231,7 +231,8 @@ func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 	require.NoError(t, err)
 
 	processor := &blockingProcessor{
-		started: make(chan struct{}, 1),
+		started:   make(chan struct{}, 1),
+		cancelled: make(chan struct{}, 1),
 	}
 	handler := jobs.NewJobHandler()
 	handler.Register(service.ItemAnalyzeUploadJobKind, processor)
@@ -267,10 +268,17 @@ func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 		t.Fatalf("job %d did not start within 30s", riverJobID)
 	}
 
-	stopCtx, stopCancel := context.WithTimeout(t.Context(), 10*time.Second)
+	// River gives each completer write 10s before retrying, so a loaded database needs more than that.
+	stopCtx, stopCancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer stopCancel()
 	err = workerClient.StopAndCancel(stopCtx)
 	require.NoError(t, err, "StopAndCancel should complete without error")
+
+	select {
+	case <-processor.cancelled:
+	default:
+		t.Fatal("running job context was not cancelled")
+	}
 }
 
 func mustCreateTestPNG(t *testing.T) []byte {
@@ -367,7 +375,8 @@ func (d *failOnceDescriber) AnalyzeImage(ctx context.Context, img string) (ai.An
 }
 
 type blockingProcessor struct {
-	started chan struct{}
+	started   chan struct{}
+	cancelled chan struct{}
 }
 
 func (p *blockingProcessor) Process(ctx context.Context, _ json.RawMessage) error {
@@ -377,6 +386,10 @@ func (p *blockingProcessor) Process(ctx context.Context, _ json.RawMessage) erro
 	}
 
 	<-ctx.Done()
+	select {
+	case p.cancelled <- struct{}{}:
+	default:
+	}
 
 	return ctx.Err()
 }

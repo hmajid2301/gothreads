@@ -62,10 +62,11 @@ type ImageDescriber interface {
 
 type CareAdvisor interface {
 	SuggestCare(ctx context.Context, item ai.CareItem) ([]string, error)
+	ReadCareLabel(ctx context.Context, in ai.CareLabelInput) (ai.CareLabelResult, error)
 }
 
 type StyleMatcher interface {
-	FindStyleMatches(ctx context.Context, baseItem ai.ItemSummary, allItems []ai.ItemSummary, maxItems int) (ai.StyleMatchResult, error)
+	FindStyleMatches(ctx context.Context, in ai.StyleMatchInput) (ai.StyleMatchResult, error)
 }
 
 type ItemService struct {

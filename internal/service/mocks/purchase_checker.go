@@ -112,3 +112,71 @@ func (_c *MockPurchaseChecker_CheckPurchase_Call) RunAndReturn(run func(ctx cont
 	_c.Call.Return(run)
 	return _c
 }
+
+// ComparePurchasePhotos provides a mock function for the type MockPurchaseChecker
+func (_mock *MockPurchaseChecker) ComparePurchasePhotos(ctx context.Context, in ai.PurchasePhotoInput) ([]string, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ComparePurchasePhotos")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.PurchasePhotoInput) ([]string, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.PurchasePhotoInput) []string); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ai.PurchasePhotoInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockPurchaseChecker_ComparePurchasePhotos_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ComparePurchasePhotos'
+type MockPurchaseChecker_ComparePurchasePhotos_Call struct {
+	*mock.Call
+}
+
+// ComparePurchasePhotos is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in ai.PurchasePhotoInput
+func (_e *MockPurchaseChecker_Expecter) ComparePurchasePhotos(ctx any, in any) *MockPurchaseChecker_ComparePurchasePhotos_Call {
+	return &MockPurchaseChecker_ComparePurchasePhotos_Call{Call: _e.mock.On("ComparePurchasePhotos", ctx, in)}
+}
+
+func (_c *MockPurchaseChecker_ComparePurchasePhotos_Call) Run(run func(ctx context.Context, in ai.PurchasePhotoInput)) *MockPurchaseChecker_ComparePurchasePhotos_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 ai.PurchasePhotoInput
+		if args[1] != nil {
+			arg1 = args[1].(ai.PurchasePhotoInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockPurchaseChecker_ComparePurchasePhotos_Call) Return(strings []string, err error) *MockPurchaseChecker_ComparePurchasePhotos_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockPurchaseChecker_ComparePurchasePhotos_Call) RunAndReturn(run func(ctx context.Context, in ai.PurchasePhotoInput) ([]string, error)) *MockPurchaseChecker_ComparePurchasePhotos_Call {
+	_c.Call.Return(run)
+	return _c
+}

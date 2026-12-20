@@ -63,10 +63,10 @@ func TestUnitNameOutfit_PromptAndResult(t *testing.T) {
 		encodeChatResponse(t, w, `{"name":"Rainy Commute","description":"Warm layers for a wet walk."}`)
 	})
 
-	got, err := client.NameOutfit(t.Context(), []ItemSummary{
+	got, err := client.NameOutfit(t.Context(), NameOutfitInput{Items: []ItemSummary{
 		{Name: "Corrib Overcoat", Category: "Outerwear", Color: "Navy"},
 		{Name: "Heritage Jeans", Category: "Bottoms", Color: "Indigo"},
-	})
+	}})
 	require.NoError(t, err)
 	assert.Equal(t, OutfitName{Name: "Rainy Commute", Description: "Warm layers for a wet walk."}, got)
 	assert.Contains(t, prompt, "- Corrib Overcoat (Outerwear, Navy)")

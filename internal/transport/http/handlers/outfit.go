@@ -44,7 +44,7 @@ type OutfitService interface {
 	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, req service.SuggestOutfitRequest) (uuid.UUID, error)
 	EnqueueRateOutfit(ctx context.Context, in service.RateOutfitRequest) (uuid.UUID, error)
 	OutfitRatingState(ctx context.Context, userID, outfitID uuid.UUID) (service.OutfitRatingState, error)
-	NameOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitName, bool, error)
+	NameOutfit(ctx context.Context, in service.NameOutfitInput) (ai.OutfitName, bool, error)
 	CreateOutfitPhoto(ctx context.Context, userID, outfitID uuid.UUID, imageData []byte) (service.OutfitPhoto, error)
 	ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]service.OutfitPhoto, error)
 	DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) error
@@ -498,9 +498,23 @@ func (h *OutfitHandler) NameOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name, byAI, err := h.service.NameOutfit(ctx, itemIDs)
+	request := struct {
+		OutfitID string `json:"outfit_id" validate:"omitempty,uuid"`
+	}{OutfitID: r.PostForm.Get("outfit_id")}
+	if err := h.validate.Struct(request); err != nil {
+		var invalid validator.ValidationErrors
+		if errors.As(err, &invalid) {
+			templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+		} else {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit ID")
+		}
+		return
+	}
+	name, byAI, err := h.service.NameOutfit(ctx, service.NameOutfitInput{ItemIDs: itemIDs, OutfitID: uuid.FromStringOrNil(request.OutfitID)})
 	if err != nil {
 		switch {
+		case errors.Is(err, service.ErrOutfitNotFound), errors.Is(err, service.ErrItemNotFound):
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit or selected item not found")
 		case errors.Is(err, service.ErrNoItemsSelected):
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick some items first")
 		default:

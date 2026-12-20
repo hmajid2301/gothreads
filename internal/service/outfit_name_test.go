@@ -97,10 +97,10 @@ func TestUnitOutfitService_NameOutfit(t *testing.T) {
 				namer.EXPECT().NameOutfit(mock.MatchedBy(func(ctx context.Context) bool {
 					deadline, ok := ctx.Deadline()
 					return ok && time.Until(deadline) <= 10*time.Second
-				}), summaries).Return(tt.aiName, tt.aiErr)
+				}), ai.NameOutfitInput{Items: summaries}).Return(tt.aiName, tt.aiErr)
 			}
 
-			got, byAI, err := svc.NameOutfit(t.Context(), ids)
+			got, byAI, err := svc.NameOutfit(t.Context(), service.NameOutfitInput{ItemIDs: ids})
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				return

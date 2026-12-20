@@ -300,6 +300,7 @@ var ErrWantNoLink = errors.New("want has no link")
 
 type PurchaseChecker interface {
 	CheckPurchase(ctx context.Context, in ai.PurchaseInput) (ai.PurchaseVerdict, error)
+	ComparePurchasePhotos(ctx context.Context, in ai.PurchasePhotoInput) ([]string, error)
 }
 
 type BuySizes interface {
@@ -331,6 +332,11 @@ type BuyCheckWishlist interface {
 }
 
 type BuyCheckServiceInput struct {
+	Photos        aiImageReader
+	ProductImages WishlistImageReader
+	LinkPreviews  interface {
+		GetWantLinkImage(context.Context, WantLinkKey) (WantLinkImage, error)
+	}
 	Wishlist   BuyCheckWishlist
 	Chart      SizeChartFinder
 	Items      ItemLister
@@ -341,6 +347,11 @@ type BuyCheckServiceInput struct {
 }
 
 type BuyCheckService struct {
+	photos        aiImageReader
+	productImages WishlistImageReader
+	linkPreviews  interface {
+		GetWantLinkImage(context.Context, WantLinkKey) (WantLinkImage, error)
+	}
 	wishlist   BuyCheckWishlist
 	chart      SizeChartFinder
 	items      ItemLister
@@ -352,6 +363,7 @@ type BuyCheckService struct {
 
 func NewBuyCheckService(in BuyCheckServiceInput) *BuyCheckService {
 	return &BuyCheckService{
+		photos: in.Photos, productImages: in.ProductImages, linkPreviews: in.LinkPreviews,
 		wishlist: in.Wishlist, chart: in.Chart, items: in.Items, sizes: in.Sizes,
 		ai: in.AI, jobs: in.Jobs, dispatcher: in.Dispatcher,
 	}
@@ -518,7 +530,11 @@ func (s *BuyCheckService) check(ctx context.Context, wantID uuid.UUID) (BuyCheck
 			known[item.ID] = true
 		}
 	}
-	return sanitizeBuyCheck(sanitizeInput{Raw: raw, Base: base, KnownIDs: known, HasSizeData: hasSizeData(facts)}), nil
+	result := sanitizeBuyCheck(sanitizeInput{Raw: raw, Base: base, KnownIDs: known, HasSizeData: hasSizeData(facts)})
+	if similar, ok := s.comparePhotoSimilarity(ctx, purchasePhotoFacts{Facts: facts, Input: input}); ok {
+		result.SimilarTo = similar
+	}
+	return result, nil
 }
 
 func hasSizeData(f buyFacts) bool {

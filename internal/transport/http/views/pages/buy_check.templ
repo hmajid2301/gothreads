@@ -38,10 +38,15 @@ templ BuyCheckPanel(in BuyCheckPanelInput) {
 			}
 			<form method="post" action={ wantURL(in.Want, "buy-check") } hx-post={ wantURL(in.Want, "buy-check") } class="mt-2">
 				<button type="submit" class={ wishlistPrimary }>{ buyCheckButton(state) }</button>
+				@buyCheckPhotoDisclosure()
 			</form>
 			@buyCheckResult(in)
 		</section>
 	}
+}
+
+templ buyCheckPhotoDisclosure() {
+	<p class="text-muted mt-1 text-xs">AI may compare this product’s cover with up to three wardrobe covers; sizing uses size data.</p>
 }
 
 templ buyCheckResult(in BuyCheckPanelInput) {

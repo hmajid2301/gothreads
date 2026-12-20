@@ -2,17 +2,13 @@ package service
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"path"
-	"strings"
 
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service/ai"
-	"gothreads/internal/service/imageprocessing"
 )
 
 func (s *OutfitService) rateStoredSelection(ctx context.Context, req RateOutfitRequest, payload []byte) (OutfitRatingResult, error) {
@@ -36,24 +32,16 @@ func (s *OutfitService) rateStoredSelection(ctx context.Context, req RateOutfitR
 		return OutfitRatingResult{}, err
 	}
 	var in ai.RateOutfitInput
+	var batch aiPhotoBatch
 	outfitPrefix := fmt.Sprintf("outfit-photos/%s/", req.OutfitID)
 	for i, photo := range photos {
-		key := ratingPhotoKey(photo.ImageURL, outfitPrefix)
-		if prepared := s.prepareRatingPhoto(ctx, key, fmt.Sprintf("Outfit photo %d", i+1)); prepared != nil {
-			in.Photos = append(in.Photos, *prepared)
-		}
+		batch.appendImage(ctx, storedAIPhoto{Reader: s.photos, Key: aiPhotoKey(photo.ImageURL, outfitPrefix), Label: fmt.Sprintf("Outfit photo %d", i+1)})
 	}
-	itemPrefix := fmt.Sprintf("items/%s/", req.UserID)
 	for _, item := range items {
 		in.Items = append(in.Items, ai.ItemSummary{ID: item.ID.String(), Name: item.Name, Category: item.Category, Color: item.Color})
-		key := ratingPhotoKey(item.ImageURL, itemPrefix)
-		if key == "" {
-			key = ratingPhotoKey(item.ImageURL, fmt.Sprintf("%sphotos/%s/", itemPrefix, item.ID))
-		}
-		if prepared := s.prepareRatingPhoto(ctx, key, fmt.Sprintf("Cover of %s", item.Name)); prepared != nil {
-			in.Photos = append(in.Photos, *prepared)
-		}
+		batch.appendImage(ctx, storedAIPhoto{Reader: s.photos, Key: itemCoverKey(item, req.UserID), Label: fmt.Sprintf("Cover of %s", item.Name)})
 	}
+	in.Photos = batch.photos
 	result, err := s.rater.RateOutfit(ctx, in)
 	if err != nil {
 		return OutfitRatingResult{}, fmt.Errorf("failed to rate outfit: %w", err)
@@ -90,29 +78,32 @@ func (s *OutfitService) selectedRatingItems(ctx context.Context, ids []uuid.UUID
 	return items, nil
 }
 
-func ratingPhotoKey(url, prefix string) string {
-	key, ok := strings.CutPrefix(url, imageProxyURL(""))
-	if !ok || path.Clean(key) != key {
-		return ""
-	}
-	name, ok := strings.CutPrefix(key, prefix)
-	if !ok || name == "" || strings.ContainsAny(name, "/\\%?#") {
-		return ""
-	}
-	return key
+type namingPhotoSelection struct {
+	Owner, OutfitID uuid.UUID
+	Items           []Item
 }
 
-func (s *OutfitService) prepareRatingPhoto(ctx context.Context, key, label string) *ai.RatingPhoto {
-	if key == "" || s.photos == nil {
+func (s *OutfitService) namingPhotos(ctx context.Context, in namingPhotoSelection) []ai.RatingPhoto {
+	if s.photos == nil || in.Owner == uuid.Nil {
 		return nil
 	}
-	data, _, err := s.photos.GetImage(ctx, key)
-	if err != nil {
-		return nil
+	var batch aiPhotoBatch
+	if in.OutfitID != uuid.Nil {
+		photos, err := s.ListOutfitPhotos(ctx, in.OutfitID)
+		if err == nil {
+			prefix := fmt.Sprintf("outfit-photos/%s/", in.OutfitID)
+			for _, photo := range photos {
+				if batch.appendImage(ctx, storedAIPhoto{Reader: s.photos, Key: aiPhotoKey(photo.ImageURL, prefix), Label: "Attached outfit photo"}) {
+					return batch.photos
+				}
+			}
+		}
 	}
-	resized, err := imageprocessing.RatingImage(data)
-	if err != nil {
-		return nil
+	for _, item := range in.Items {
+		batch.appendImage(ctx, storedAIPhoto{Reader: s.photos, Key: itemCoverKey(item, in.Owner), Label: fmt.Sprintf("Garment cover: %s (%s)", item.Name, item.ID)})
+		if len(batch.photos) == 3 {
+			break
+		}
 	}
-	return &ai.RatingPhoto{Label: label, ContentType: resized.ContentType, Base64: base64.StdEncoding.EncodeToString(resized.Data)}
+	return batch.photos
 }

@@ -928,7 +928,7 @@ func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
 
 	coatID := uuid.Must(uuid.NewV7())
 	teeID := uuid.Must(uuid.NewV7())
-	ids := []uuid.UUID{coatID, teeID}
+	in := service.NameOutfitInput{ItemIDs: []uuid.UUID{coatID, teeID}}
 
 	tests := []struct {
 		name       string
@@ -942,7 +942,7 @@ func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
 			name: "ai fills name and empty description",
 			form: url.Values{"item_ids": {coatID.String(), teeID.String()}, "description": {""}},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().NameOutfit(mock.Anything, ids).Return(ai.OutfitName{Name: "Rainy Commute", Description: "Warm layers."}, true, nil)
+				svc.EXPECT().NameOutfit(mock.Anything, in).Return(ai.OutfitName{Name: "Rainy Commute", Description: "Warm layers."}, true, nil)
 			},
 			wantStatus: http.StatusOK,
 			want: []string{
@@ -955,7 +955,7 @@ func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
 			name: "existing description is kept",
 			form: url.Values{"item_ids": {coatID.String(), teeID.String()}, "description": {"Mine"}},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().NameOutfit(mock.Anything, ids).Return(ai.OutfitName{Name: "Rainy Commute", Description: "Warm layers."}, true, nil)
+				svc.EXPECT().NameOutfit(mock.Anything, in).Return(ai.OutfitName{Name: "Rainy Commute", Description: "Warm layers."}, true, nil)
 			},
 			wantStatus: http.StatusOK,
 			want:       []string{`value="Rainy Commute"`},
@@ -965,7 +965,7 @@ func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
 			name: "fallback name says so",
 			form: url.Values{"item_ids": {coatID.String(), teeID.String()}},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().NameOutfit(mock.Anything, ids).Return(ai.OutfitName{Name: "Rain Coat + Tee"}, false, nil)
+				svc.EXPECT().NameOutfit(mock.Anything, in).Return(ai.OutfitName{Name: "Rain Coat + Tee"}, false, nil)
 			},
 			wantStatus: http.StatusOK,
 			want:       []string{`value="Rain Coat + Tee"`, "toast-container", "Used a simple name"},
@@ -979,10 +979,17 @@ func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
 			want:       []string{"Pick some items first"},
 		},
 		{
+			name:       "invalid attached outfit context",
+			form:       url.Values{"item_ids": {coatID.String()}, "outfit_id": {"nope"}},
+			setupMock:  func(*mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+			want:       []string{`role="alert"`, "Invalid value for"},
+		},
+		{
 			name: "items gone",
 			form: url.Values{"item_ids": {coatID.String(), teeID.String()}},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().NameOutfit(mock.Anything, ids).Return(ai.OutfitName{}, false, service.ErrNoItemsSelected)
+				svc.EXPECT().NameOutfit(mock.Anything, in).Return(ai.OutfitName{}, false, service.ErrNoItemsSelected)
 			},
 			wantStatus: http.StatusBadRequest,
 			want:       []string{"Pick some items first"},
@@ -991,7 +998,7 @@ func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
 			name: "service error",
 			form: url.Values{"item_ids": {coatID.String(), teeID.String()}},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().NameOutfit(mock.Anything, ids).Return(ai.OutfitName{}, false, assert.AnError)
+				svc.EXPECT().NameOutfit(mock.Anything, in).Return(ai.OutfitName{}, false, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 			want:       []string{"Failed to name outfit"},

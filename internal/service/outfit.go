@@ -82,7 +82,7 @@ type TodayWeather interface {
 }
 
 type OutfitNamer interface {
-	NameOutfit(ctx context.Context, items []ai.ItemSummary) (ai.OutfitName, error)
+	NameOutfit(ctx context.Context, in ai.NameOutfitInput) (ai.OutfitName, error)
 }
 
 type OutfitRater interface {
@@ -944,8 +944,19 @@ func DefaultOutfitName(items []Item) string {
 	return strings.Join(names, " + ")
 }
 
-func (s *OutfitService) NameOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitName, bool, error) {
-	items, err := s.itemLister.ListItemsByID(ctx, itemIDs)
+type NameOutfitInput struct {
+	OutfitID uuid.UUID
+	ItemIDs  []uuid.UUID
+}
+
+func (s *OutfitService) NameOutfit(ctx context.Context, in NameOutfitInput) (ai.OutfitName, bool, error) {
+	owner := identity.GetFromContext(ctx).UserID
+	if in.OutfitID != uuid.Nil {
+		if err := s.checkRatingOutfitOwner(ctx, owner, in.OutfitID); err != nil {
+			return ai.OutfitName{}, false, err
+		}
+	}
+	items, err := s.itemLister.ListItemsByID(ctx, in.ItemIDs)
 	if err != nil {
 		return ai.OutfitName{}, false, fmt.Errorf("failed to list items for naming: %w", err)
 	}
@@ -963,11 +974,29 @@ func (s *OutfitService) NameOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai
 		summaries[i] = ai.ItemSummary{ID: item.ID.String(), Name: item.Name, Category: item.Category, Color: item.Color}
 	}
 
+	if len(items) != len(in.ItemIDs) {
+		return ai.OutfitName{}, false, ErrItemNotFound
+	}
 	ctx, cancel := context.WithTimeout(ctx, nameOutfitTimeout)
 	defer cancel()
-	name, err := s.namer.NameOutfit(ctx, summaries)
+	request := ai.NameOutfitInput{Items: summaries}
+	visionCtx, stopVision := context.WithTimeout(ctx, 4*time.Second)
+	request.Photos = s.namingPhotos(visionCtx, namingPhotoSelection{Owner: owner, OutfitID: in.OutfitID, Items: items})
+	if len(request.Photos) > 0 {
+		name, err := s.namer.NameOutfit(visionCtx, request)
+		if err == nil {
+			stopVision()
+			return name, true, nil
+		}
+	}
+	stopVision()
+	if ctx.Err() != nil {
+		return fallback, false, nil
+	}
+	request.Photos = nil
+	name, err := s.namer.NameOutfit(ctx, request)
 	if err != nil {
-		s.logger.WarnContext(ctx, "ai outfit naming failed, using fallback", slog.Any("error", err))
+		s.logger.WarnContext(ctx, "ai outfit naming failed, using fallback")
 		return fallback, false, nil
 	}
 	return name, true, nil

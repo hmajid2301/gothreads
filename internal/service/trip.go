@@ -168,6 +168,7 @@ type TripService struct {
 	jobs            jobLifecycleStore
 	draftDispatcher TripDraftDispatcher
 	suggester       TripSuggester
+	visualReview    TripVisualReview
 	logger          *slog.Logger
 	geocoder        Geocoder
 	minFit          MinFitReader

@@ -24,7 +24,9 @@ templ BuilderAutosave(outfitID string, fresh bool, oob bool) {
 				hx-swap-oob="true"
 			}
 			class="hidden"
-		></div>
+		>
+			<input id="name-outfit-context" type="hidden" name="outfit_id"/>
+		</div>
 	} else {
 		<div
 			id="draft-autosave"
@@ -41,7 +43,9 @@ templ BuilderAutosave(outfitID string, fresh bool, oob bool) {
 				hx-swap-oob="true"
 			}
 			class="hidden"
-		></div>
+		>
+			<input id="name-outfit-context" type="hidden" name="outfit_id" value={ outfitID }/>
+		</div>
 	}
 }
 

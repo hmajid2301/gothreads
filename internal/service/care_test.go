@@ -104,7 +104,7 @@ func TestUnitItemService_SuggestCare(t *testing.T) {
 				}).Return(rows, nil)
 			}
 
-			got, err := svc.SuggestCare(t.Context(), itemID)
+			got, err := svc.SuggestCare(t.Context(), service.SuggestCareInput{ItemID: itemID})
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				return
@@ -121,7 +121,7 @@ func TestUnitItemService_SuggestCare(t *testing.T) {
 		expectItemWithPhotos(store, shoe, nil)
 		svc := service.NewItemService(service.NewItemServiceInput{Logger: slog.New(slog.DiscardHandler), Queries: store})
 
-		_, err := svc.SuggestCare(t.Context(), itemID)
+		_, err := svc.SuggestCare(t.Context(), service.SuggestCareInput{ItemID: itemID})
 		require.ErrorIs(t, err, service.ErrCareUnavailable)
 	})
 }

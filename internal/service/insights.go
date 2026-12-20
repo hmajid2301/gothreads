@@ -26,10 +26,10 @@ const (
 	InsightsRangeYear InsightsRange = "year"
 	InsightsRangeAll  InsightsRange = "all"
 
-	insightsTopN         = 5
-	costPerWearTarget    = 100
-	minPairCoWears       = 2
-	percent              = 100
+	insightsTopN      = 5
+	costPerWearTarget = 100
+	minPairCoWears    = 2
+	percent           = 100
 )
 
 var InsightsRanges = []InsightsRange{InsightsRange30d, InsightsRange90d, InsightsRangeYear, InsightsRangeAll}

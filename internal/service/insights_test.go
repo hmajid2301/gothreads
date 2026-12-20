@@ -211,8 +211,10 @@ func TestUnitBuildInsights(t *testing.T) {
 				Today: day(0), Range: service.InsightsRange30d,
 				Outfits: []service.Outfit{work, brunch},
 				OutfitWears: []service.OutfitWear{
-					{OutfitID: work.ID, WornOn: day(-1)}, {OutfitID: brunch.ID, WornOn: day(-2)},
-					{OutfitID: brunch.ID, WornOn: day(-3)}, {OutfitID: work.ID, WornOn: day(-60)},
+					{OutfitID: work.ID, WornOn: day(-1)},
+					{OutfitID: brunch.ID, WornOn: day(-2)},
+					{OutfitID: brunch.ID, WornOn: day(-3)},
+					{OutfitID: work.ID, WornOn: day(-60)},
 					{OutfitID: work.ID, WornOn: day(-61)},
 				},
 			},

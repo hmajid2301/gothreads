@@ -510,7 +510,7 @@ func (h *OutfitHandler) NameOutfit(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	name, byAI, err := h.service.NameOutfit(ctx, service.NameOutfitInput{ItemIDs: itemIDs, OutfitID: uuid.FromStringOrNil(request.OutfitID)})
+	name, byAI, err := h.service.NameOutfit(ctx, service.NameOutfitInput{ItemIDs: itemIDs, OutfitID: uuid.FromStringOrNil(request.OutfitID), Current: r.PostForm.Get("name")})
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrOutfitNotFound), errors.Is(err, service.ErrItemNotFound):

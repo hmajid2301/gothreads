@@ -940,9 +940,9 @@ func TestUnitOutfitHandler_NameOutfit(t *testing.T) {
 	}{
 		{
 			name: "ai fills name and empty description",
-			form: url.Values{"item_ids": {coatID.String(), teeID.String()}, "description": {""}},
+			form: url.Values{"item_ids": {coatID.String(), teeID.String()}, "description": {""}, "name": {"Old Name"}},
 			setupMock: func(svc *mocks.MockOutfitService) {
-				svc.EXPECT().NameOutfit(mock.Anything, in).Return(ai.OutfitName{Name: "Rainy Commute", Description: "Warm layers."}, true, nil)
+				svc.EXPECT().NameOutfit(mock.Anything, service.NameOutfitInput{ItemIDs: in.ItemIDs, Current: "Old Name"}).Return(ai.OutfitName{Name: "Rainy Commute", Description: "Warm layers."}, true, nil)
 			},
 			wantStatus: http.StatusOK,
 			want: []string{

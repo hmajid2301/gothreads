@@ -77,11 +77,11 @@ func (s *TripStore) GetTrip(ctx context.Context, owner, id uuid.UUID) (service.T
 	var trips [1]service.Trip
 	read := func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		row, err := q.GetTrip(ctx, db.GetTripParams{UserID: owner, ID: id})
+		row, err := q.LockTrip(ctx, db.LockTripParams{UserID: owner, ID: id})
 		if err != nil {
 			return mapNotFound(err)
 		}
-		if err := syncTripItems(ctx, q, owner, row); err != nil {
+		if err := syncTripItems(ctx, tripSync{q: q, trip: row}); err != nil {
 			return err
 		}
 		trips[0] = toTrip(row)
@@ -157,11 +157,7 @@ func (s *TripStore) UpdateTripSettings(ctx context.Context, input service.Update
 		if err != nil {
 			return mapNotFound(err)
 		}
-		// New dates can pull calendar days in and push others out, so sync and prune against the saved range.
-		if err := syncTripItems(ctx, q, input.Owner, row); err != nil {
-			return err
-		}
-		if err := q.PruneTripItems(ctx, input.TripID); err != nil {
+		if err := syncTripItems(ctx, tripSync{q: q, trip: row}); err != nil {
 			return err
 		}
 		trips[0] = toTrip(row)
@@ -434,8 +430,19 @@ func (s *TripStore) CopyOutfitToDays(ctx context.Context, input service.CopyOutf
 	return trip, result, nil
 }
 
-// Confirmed days live on the calendar, so the trip's packing rows have to catch up with them on every read and write.
-func syncTripItems(ctx context.Context, q *db.Queries, owner uuid.UUID, trip db.Trip) error {
+type tripSync struct {
+	q    *db.Queries
+	trip db.Trip
+}
+
+func syncTripItems(ctx context.Context, input tripSync) error {
+	q, trip := input.q, input.trip
+	if err := q.DropShadowedTripLooks(ctx, trip.ID); err != nil {
+		return fmt.Errorf("failed to drop superseded trip looks: %w", err)
+	}
+	if err := q.PruneTripItems(ctx, trip.ID); err != nil {
+		return fmt.Errorf("failed to prune trip pieces: %w", err)
+	}
 	days, err := q.ListCalendarDaysInRange(ctx, db.ListCalendarDaysInRangeParams{FromDay: trip.DepartOn, ToDay: trip.ReturnOn})
 	if err != nil {
 		return fmt.Errorf("failed to load calendar days in range: %w", err)
@@ -464,7 +471,7 @@ func syncTripItems(ctx context.Context, q *db.Queries, owner uuid.UUID, trip db.
 	if len(missing) == 0 {
 		return nil
 	}
-	ids, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: owner, ItemIds: missing})
+	ids, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: trip.UserID, ItemIds: missing})
 	if err != nil {
 		return err
 	}
@@ -567,13 +574,10 @@ func (s *TripStore) mutateTrip(ctx context.Context, mutation tripMutation) (serv
 		if err := mutation.apply(q, current); err != nil {
 			return err
 		}
-		if err := syncTripItems(ctx, q, mutation.owner, current); err != nil {
+		if err := syncTripItems(ctx, tripSync{q: q, trip: current}); err != nil {
 			return err
 		}
 		if mutation.version != nil && (mutation.shouldBump == nil || mutation.shouldBump()) {
-			if err := q.PruneTripItems(ctx, mutation.id); err != nil {
-				return err
-			}
 			current, err = q.BumpTripPlanVersion(ctx, db.BumpTripPlanVersionParams{ID: mutation.id, UserID: mutation.owner})
 			if err != nil {
 				return mapNotFound(err)

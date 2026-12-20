@@ -5,7 +5,11 @@ CREATE FUNCTION public.trip_item_in_plan(trip_id uuid, item_id uuid) RETURNS boo
 LANGUAGE sql STABLE AS $$
     SELECT EXISTS (
         SELECT 1 FROM public.trip_look_items li
+        JOIN public.trips t ON t.id = li.trip_id
         WHERE li.trip_id = trip_item_in_plan.trip_id AND li.item_id = trip_item_in_plan.item_id
+          AND NOT EXISTS (
+              SELECT 1 FROM public.outfit_days od WHERE od.user_id = t.user_id AND od.worn_on = li.look_date
+          )
     ) OR EXISTS (
         SELECT 1 FROM public.trips t
         JOIN public.outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on

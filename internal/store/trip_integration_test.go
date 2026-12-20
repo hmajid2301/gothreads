@@ -901,7 +901,7 @@ func TestIntegrationTripMergedDays(t *testing.T) {
 			want: []service.TripDay{
 				{Date: middle, Title: "Dinner", ItemIDs: []uuid.UUID{tee.ID, chinos.ID}, OutfitID: dinner.ID, Status: service.OutfitDayPlanned},
 			},
-			wantPieceIDs: []uuid.UUID{tee.ID, chinos.ID, boots.ID},
+			wantPieceIDs: []uuid.UUID{tee.ID, chinos.ID},
 		},
 		{
 			name:         "a look without a calendar day stays proposed",
@@ -925,6 +925,14 @@ func TestIntegrationTripMergedDays(t *testing.T) {
 				{Date: middle, Title: "Dinner", ItemIDs: []uuid.UUID{tee.ID}, OutfitID: dinner.ID, Status: service.OutfitDayPlanned},
 			},
 			wantPieceIDs: []uuid.UUID{tee.ID},
+		},
+		{
+			name:     "calendar day stays confirmed without active items",
+			calendar: []calendarDay{{day: middle, status: service.OutfitDayPlanned}},
+			archive:  []uuid.UUID{tee.ID, chinos.ID},
+			want: []service.TripDay{
+				{Date: middle, Title: "Dinner", OutfitID: dinner.ID, Status: service.OutfitDayPlanned},
+			},
 		},
 		{
 			name:     "calendar day outside the trip is ignored",

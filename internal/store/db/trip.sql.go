@@ -186,6 +186,17 @@ func (q *Queries) DeleteTripLook(ctx context.Context, arg DeleteTripLookParams) 
 	return err
 }
 
+const dropShadowedTripLooks = `-- name: DropShadowedTripLooks :exec
+DELETE FROM trip_looks l USING trips t, outfit_days od
+WHERE l.trip_id = $1 AND t.id = l.trip_id
+    AND od.user_id = t.user_id AND od.worn_on = l.look_date
+`
+
+func (q *Queries) DropShadowedTripLooks(ctx context.Context, tripID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, dropShadowedTripLooks, tripID)
+	return err
+}
+
 const dropTripLooksOutsideDates = `-- name: DropTripLooksOutsideDates :exec
 DELETE FROM trip_looks
 WHERE trip_looks.trip_id = $1
@@ -288,10 +299,10 @@ func (q *Queries) GetTripOutfit(ctx context.Context, arg GetTripOutfitParams) (G
 
 const listCalendarDaysInRange = `-- name: ListCalendarDaysInRange :many
 SELECT od.worn_on, od.outfit_id, o.name AS outfit_name, od.status,
-    array_agg(i.id ORDER BY i.id)::uuid[] AS item_ids
+    COALESCE(array_agg(i.id ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '{}')::uuid[] AS item_ids
 FROM outfit_days od
 JOIN outfits o ON o.id = od.outfit_id
-JOIN LATERAL (
+LEFT JOIN LATERAL (
     SELECT di.item_id FROM outfit_day_items di
     WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
     UNION ALL
@@ -299,7 +310,7 @@ JOIN LATERAL (
     WHERE oi.outfit_id = od.outfit_id
         AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
 ) effective ON true
-JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
+LEFT JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
 WHERE od.worn_on BETWEEN $1::date AND $2::date
 GROUP BY od.worn_on, od.outfit_id, o.name, od.status
 ORDER BY od.worn_on
@@ -464,7 +475,7 @@ FROM trip_items ti
 JOIN items i ON i.id = ti.item_id AND i.user_id = $1
 JOIN users u ON u.id = i.user_id
 LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category = i.category
-WHERE ti.trip_id = ANY($2::uuid[])
+WHERE ti.trip_id = ANY($2::uuid[]) AND i.archived_at IS NULL
   AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id))
 ORDER BY ti.trip_id, i.category, i.name, i.id
 `

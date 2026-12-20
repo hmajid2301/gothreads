@@ -78,7 +78,7 @@ func TestUnitNameOutfitVisionProviderErrorsAreRedacted(t *testing.T) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = io.WriteString(w, `{"error":{"message":"provider echoed private image bytes"}}`)
 	})
-	_, err := client.NameOutfit(t.Context(), NameOutfitInput{Items: []ItemSummary{{Name: "Coat"}}, Photos: []RatingPhoto{{Label: "Attached outfit photo", ContentType: "image/jpeg", Base64: "YQ=="}}})
+	_, err := client.NameOutfit(t.Context(), NameOutfitInput{Items: []OutfitNameItem{{Name: "Coat"}}, Photos: []RatingPhoto{{Label: "Attached outfit photo", ContentType: "image/jpeg", Base64: "YQ=="}}})
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "private image bytes")
 }

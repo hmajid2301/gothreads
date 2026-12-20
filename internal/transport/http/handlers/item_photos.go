@@ -97,6 +97,7 @@ func (h *ItemHandler) renderItemGallery(ctx context.Context, w http.ResponseWrit
 	}
 	templ.Handler(templ.Join(
 		pages.ItemGallery(item, true),
+		pages.CarePhotoOptionsUpdate(item),
 		components.Toast(toast, components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

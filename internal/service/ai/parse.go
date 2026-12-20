@@ -93,12 +93,8 @@ func parseStyleMatchResult(response string) (StyleMatchResult, bool) {
 	var raw struct {
 		MatchingItems []MatchedItem `json:"matching_items"`
 	}
-	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
+	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil || raw.MatchingItems == nil {
 		return StyleMatchResult{MatchingItems: []MatchedItem{}}, false
-	}
-
-	if raw.MatchingItems == nil {
-		raw.MatchingItems = []MatchedItem{}
 	}
 
 	return StyleMatchResult{MatchingItems: raw.MatchingItems}, true

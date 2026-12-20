@@ -140,10 +140,13 @@ func TestUnitAIClientSchemaRejectionLogs(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, "Unable to analyze", got.Description)
 		}},
-		{"style fallback", `{"matching_items":false}`, "test-text", 1, func(t *testing.T, c *AIClient) {
-			got, err := c.FindStyleMatches(t.Context(), StyleMatchInput{MaxItems: 1})
-			require.NoError(t, err)
-			assert.Equal(t, []MatchedItem{}, got.MatchingItems)
+		{"style malformed array", `{"matching_items":false}`, "test-text", 1, func(t *testing.T, c *AIClient) {
+			_, err := c.FindStyleMatches(t.Context(), StyleMatchInput{MaxItems: 1})
+			require.ErrorIs(t, err, ErrUnparsableResponse)
+		}},
+		{"style missing array", `{}`, "test-text", 1, func(t *testing.T, c *AIClient) {
+			_, err := c.FindStyleMatches(t.Context(), StyleMatchInput{MaxItems: 1})
+			require.ErrorIs(t, err, ErrUnparsableResponse)
 		}},
 		{"outfit salvage", `{"items":[{"id":"7fb44940-7da1-4f67-ab63-547b124c79c7"}],"name":false}`, "test-text", 1, func(t *testing.T, c *AIClient) {
 			got, err := c.SuggestOutfit(t.Context(), SuggestOutfitInput{})

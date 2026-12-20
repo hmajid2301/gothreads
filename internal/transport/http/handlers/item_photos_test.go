@@ -148,7 +148,7 @@ func TestUnitItemHandler_PhotoActions(t *testing.T) {
 					svc.EXPECT().SetItemPhotoAsCover(mock.Anything, itemID, photoID).Return(tt.svcErr)
 				}
 				if tt.svcErr == nil {
-					svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Tee"}, nil)
+					svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Tee", ImageURL: "/images/items/owner/tee.jpg"}, nil)
 				}
 			}
 
@@ -165,6 +165,10 @@ func TestUnitItemHandler_PhotoActions(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.wantInBody)
+			if tt.wantStatus == http.StatusOK {
+				assert.Contains(t, w.Body.String(), `hx-swap-oob="innerHTML:#care-photo-options"`)
+				assert.Contains(t, w.Body.String(), `name="photo" value="/images/items/owner/tee.jpg"`)
+			}
 		})
 	}
 }

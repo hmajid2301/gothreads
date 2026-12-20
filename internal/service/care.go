@@ -161,16 +161,13 @@ func carePhotoKey(item Item, choice carePhotoChoice) (string, error) {
 	if choice.Owner == uuid.Nil || item.UserID != choice.Owner {
 		return "", ErrItemNotFound
 	}
-	if choice.Photo == "cover" && item.ImageURL != "" {
+	if choice.Photo == item.ImageURL {
 		return itemCoverKey(item, choice.Owner), nil
 	}
-	id, err := uuid.FromString(choice.Photo)
-	if err != nil {
-		return "", ErrItemNotFound
-	}
 	for _, photo := range item.Photos {
-		if photo.ID == id {
-			return aiPhotoKey(photo.ImageURL, fmt.Sprintf("items/%s/photos/%s/", choice.Owner, item.ID)), nil
+		if photo.ImageURL == choice.Photo {
+			item.ImageURL = photo.ImageURL
+			return itemCoverKey(item, choice.Owner), nil
 		}
 	}
 	return "", ErrItemNotFound

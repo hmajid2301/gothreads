@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -24,8 +23,11 @@ func (s *BuyCheckService) comparePhotoSimilarity(ctx context.Context, in purchas
 	if owner == uuid.Nil {
 		return nil, false
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := optionalJobPhotoContext(ctx)
 	defer cancel()
+	if ctx.Err() != nil {
+		return nil, false
+	}
 	batch := s.purchaseCover(ctx, in.Facts)
 	if len(batch.photos) == 0 {
 		return nil, false

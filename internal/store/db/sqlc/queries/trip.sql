@@ -149,11 +149,12 @@ FROM trip_items ti
 JOIN items i ON i.id = ti.item_id AND i.user_id = sqlc.arg(user_id)
 JOIN users u ON u.id = i.user_id
 LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category = i.category
-WHERE ti.trip_id = ANY(sqlc.arg(trip_ids)::uuid[]) AND i.archived_at IS NULL
+WHERE ti.trip_id = ANY(sqlc.arg(trip_ids)::uuid[])
   AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id))
 ORDER BY ti.trip_id, i.category, i.name, i.id;
 
 -- name: TripOverlaps :one
 SELECT id, destination FROM trips
 WHERE user_id = @user_id AND id <> @exclude_id AND depart_on <= @return_on AND return_on >= @depart_on
+ORDER BY depart_on, id
 LIMIT 1;

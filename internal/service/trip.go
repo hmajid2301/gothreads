@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ var (
 	ErrInvalidTripSettings = errors.New("invalid trip settings")
 	ErrInvalidTripDay      = errors.New("look date is outside the trip")
 	ErrTripConflict        = errors.New("trip plan has changed")
+	ErrTripOverlap         = errors.New("trip overlaps another trip")
 	ErrTripWouldDropLooks  = errors.New("trip dates would drop saved looks")
 	ErrEmptyTripOutfit     = errors.New("saved outfit has no pieces")
 )
@@ -81,7 +83,16 @@ type TripPiece struct {
 	Extra, Worn, Packed bool
 }
 
+type TripOverlapError struct{ Destination string }
+
+func (e TripOverlapError) Error() string {
+	return fmt.Sprintf("%s: %s", ErrTripOverlap, e.Destination)
+}
+
+func (e TripOverlapError) Unwrap() error { return ErrTripOverlap }
+
 type Trip struct {
+	OverlapWith string
 	ID          uuid.UUID
 	Settings    TripSettings
 	Days        []TripDay

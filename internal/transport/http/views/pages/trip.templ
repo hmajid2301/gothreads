@@ -373,6 +373,9 @@ templ TripWorkspace(v TripView) {
 		if v.Notice != "" {
 			@components.FormError(v.Notice)
 		}
+		if v.Trip.OverlapWith != "" {
+			@components.FormError(fmt.Sprintf("These dates overlap your %s trip", v.Trip.OverlapWith))
+		}
 		if v.Status != "" {
 			<p role="status" class="bg-secondary text-ink rounded-lg px-3 py-2 text-sm font-semibold break-words">{ v.Status }</p>
 		}

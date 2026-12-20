@@ -35,16 +35,52 @@ func (s *TripStore) CreateTrip(ctx context.Context, owner uuid.UUID, settings se
 	if !tripOwner(ctx, owner) {
 		return service.Trip{}, service.ErrNotFound
 	}
-	row, err := s.queries.CreateTrip(ctx, db.CreateTripParams{
+	params := db.CreateTripParams{
 		UserID: owner, Destination: settings.Destination, Bag: string(settings.Bag),
 		DepartOn: pgtype.Date{Time: settings.Depart, Valid: true}, ReturnOn: pgtype.Date{Time: settings.Return, Valid: true},
 		ShoeCap: tripShoeCap(settings.ShoeCap), Prompt: settings.Prompt,
 		Latitude: tripLatitude(settings.Location), Longitude: tripLongitude(settings.Location),
-	})
+	}
+	var row db.Trip
+	create := func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		if err := rejectTripOverlap(ctx, q, db.TripOverlapsParams{UserID: owner, DepartOn: params.DepartOn, ReturnOn: params.ReturnOn}); err != nil {
+			return err
+		}
+		var err error
+		row, err = q.CreateTrip(ctx, params)
+		return err
+	}
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.Serializable}, create)
+	if isSerializationFailure(err) {
+		err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.Serializable}, create)
+	}
 	if err != nil {
 		return service.Trip{}, fmt.Errorf("failed to create trip: %w", mapNotFound(err))
 	}
 	return toTrip(row), nil
+}
+
+func tripOverlap(ctx context.Context, q *db.Queries, params db.TripOverlapsParams) (string, error) {
+	row, err := q.TripOverlaps(ctx, params)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("failed to check trip dates: %w", err)
+	}
+	return row.Destination, nil
+}
+
+func rejectTripOverlap(ctx context.Context, q *db.Queries, params db.TripOverlapsParams) error {
+	destination, err := tripOverlap(ctx, q, params)
+	if err != nil {
+		return err
+	}
+	if destination != "" {
+		return service.TripOverlapError{Destination: destination}
+	}
+	return nil
 }
 
 func (s *TripStore) ListTrips(ctx context.Context, owner uuid.UUID) ([]service.Trip, error) {
@@ -85,6 +121,10 @@ func (s *TripStore) GetTrip(ctx context.Context, owner, id uuid.UUID) (service.T
 			return err
 		}
 		trips[0] = toTrip(row)
+		trips[0].OverlapWith, err = tripOverlap(ctx, q, db.TripOverlapsParams{UserID: owner, ExcludeID: id, DepartOn: row.DepartOn, ReturnOn: row.ReturnOn})
+		if err != nil {
+			return err
+		}
 		return loadTripPlans(ctx, q, owner, trips[:])
 	}
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, read)
@@ -111,7 +151,7 @@ func (s *TripStore) UpdateTripSettings(ctx context.Context, input service.Update
 	depart := pgtype.Date{Time: settings.Depart, Valid: true}
 	ret := pgtype.Date{Time: settings.Return, Valid: true}
 	var trips [1]service.Trip
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.Serializable}, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 		current, err := q.LockTrip(ctx, db.LockTripParams{UserID: input.Owner, ID: input.TripID})
 		if err != nil {
@@ -119,6 +159,12 @@ func (s *TripStore) UpdateTripSettings(ctx context.Context, input service.Update
 		}
 		if current.PlanVersion != input.ExpectedVersion {
 			return service.ErrTripConflict
+		}
+		if err := rejectTripOverlap(ctx, q, db.TripOverlapsParams{UserID: input.Owner, ExcludeID: input.TripID, DepartOn: depart, ReturnOn: ret}); err != nil {
+			return err
+		}
+		if err := q.DropShadowedTripLooks(ctx, input.TripID); err != nil {
+			return err
 		}
 		if !depart.Time.Equal(current.DepartOn.Time) || !ret.Time.Equal(current.ReturnOn.Time) {
 			if !input.AllowDrop {

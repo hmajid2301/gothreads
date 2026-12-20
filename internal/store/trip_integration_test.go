@@ -106,6 +106,7 @@ func TestIntegrationTripLocation(t *testing.T) {
 			settings.Location = tc.create
 			created, err := trips.CreateTrip(ctx, owner, settings)
 			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, trips.DeleteTrip(context.WithoutCancel(ctx), owner, created.ID)) })
 			assert.Equal(t, tc.create, created.Settings.Location)
 
 			settings.Location = tc.update
@@ -138,6 +139,7 @@ func TestIntegrationTripSettingsShrink(t *testing.T) {
 	removed := createItem(t, ctx, items, owner)
 	kept := createItem(t, ctx, items, owner)
 	extra := createItem(t, ctx, items, owner)
+	outfit := createOutfitWith(t, ctx, db.New(pool), owner, "Arrival", extra.ID)
 	for _, item := range []service.Item{removed, kept, extra} {
 		_, err := pool.Exec(ctx, `INSERT INTO trip_items (trip_id, item_id, packed, extra) VALUES ($1, $2, true, $3)`, trip.ID, item.ID, item.ID == extra.ID)
 		require.NoError(t, err)
@@ -170,6 +172,7 @@ func TestIntegrationTripSettingsShrink(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, before, afterFailedUpdate)
 
+	seedCalendarDay(t, pool, owner, outfit.ID, calendarDay{day: depart, status: service.OutfitDayPlanned})
 	updated, err := trips.UpdateSettings(ctx, owner, trip.ID, before.PlanVersion, settings, true)
 	require.NoError(t, err)
 	require.Equal(t, before.PlanVersion+1, updated.PlanVersion)
@@ -199,6 +202,35 @@ func TestIntegrationTripSettingsShrink(t *testing.T) {
 	require.NoError(t, trips.Delete(ctx, owner, trip.ID))
 	require.NoError(t, pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM trip_items WHERE trip_id = $1) + (SELECT count(*) FROM trip_looks WHERE trip_id = $1)`, trip.ID).Scan(&pieceCount))
 	require.Zero(t, pieceCount)
+	var calendarOutfit uuid.UUID
+	require.NoError(t, pool.QueryRow(ctx, `SELECT outfit_id FROM outfit_days WHERE worn_on = $1`, depart).Scan(&calendarOutfit))
+	require.Equal(t, outfit.ID, calendarOutfit)
+}
+
+func TestIntegrationTripOverlapRejected(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	trips := service.NewTripService(store.NewTripStore(pool))
+	day := func(n int) time.Time { return time.Date(2027, time.January, n, 0, 0, 0, 0, time.UTC) }
+	settings := service.TripSettings{Destination: "Lisbon", Depart: day(7), Return: day(11), Bag: service.TripBagCarryOn}
+	trip, err := trips.Create(ctx, owner, settings)
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		name        string
+		depart, end int
+	}{{"overlap", 10, 12}, {"touching", 11, 12}} {
+		t.Run(tc.name, func(t *testing.T) {
+			candidate := settings
+			candidate.Depart, candidate.Return = day(tc.depart), day(tc.end)
+			_, err := trips.Create(ctx, owner, candidate)
+			require.ErrorIs(t, err, service.ErrTripOverlap)
+		})
+	}
+	settings.Depart, settings.Return = day(1), day(3)
+	_, err = trips.UpdateSettings(ctx, owner, trip.ID, trip.PlanVersion, settings, false)
+	require.NoError(t, err)
 }
 
 func TestIntegrationTripLooksAndPacking(t *testing.T) {
@@ -417,6 +449,7 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 		t.Helper()
 		trip, err := trips.Create(ctx, owner, settings)
 		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, trips.Delete(context.WithoutCancel(ctx), owner, trip.ID)) })
 		return service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion}
 	}
 	setBootsLook := func(t *testing.T, edit *service.TripPlanEdit, day time.Time) {
@@ -772,6 +805,7 @@ func TestIntegrationTripChildConstraints(t *testing.T) {
 	settings := service.TripSettings{Destination: "Lisbon", Depart: date, Return: date, Bag: service.TripBagPersonalItem}
 	tripWithLook, err := trips.Create(ctx, owner, settings)
 	require.NoError(t, err)
+	settings.Depart, settings.Return = date.AddDate(0, 0, 1), date.AddDate(0, 0, 1)
 	tripWithPiece, err := trips.Create(ctx, owner, settings)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `INSERT INTO trip_looks (trip_id, look_date) VALUES ($1, $2)`, tripWithLook.ID, date)
@@ -950,6 +984,7 @@ func TestIntegrationTripMergedDays(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: depart, Return: end, Bag: service.TripBagCarryOn})
 			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, trips.Delete(context.WithoutCancel(ctx), owner, trip.ID)) })
 
 			for _, day := range tc.calendar {
 				seedCalendarDay(t, pool, owner, dinner.ID, day)

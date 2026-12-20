@@ -554,7 +554,10 @@ func plural(n int, one, many string) string {
 
 func (h *TripHandler) formError(r *http.Request, err error) (int, string) {
 	var problem tripFormProblem
+	var overlap service.TripOverlapError
 	switch {
+	case errors.As(err, &overlap):
+		return http.StatusBadRequest, fmt.Sprintf("These dates overlap your %s trip", overlap.Destination)
 	case errors.As(err, &problem):
 		return http.StatusUnprocessableEntity, problem.Error()
 	case errors.Is(err, service.ErrInvalidTripSettings):

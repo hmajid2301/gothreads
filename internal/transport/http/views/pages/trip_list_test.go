@@ -89,7 +89,7 @@ func TestUnitTripDetailAgendaAndPacking(t *testing.T) {
 	html := render(t, pages.TripPage(view))
 
 	for _, want := range []string{
-		"Edit trip", "✨ Fill the rest",
+		"Edit trip", "✨ Fill",
 		"Travel day", "items", "shoes", "packed", "Wear 13 Jun",
 	} {
 		assert.Contains(t, html, want)

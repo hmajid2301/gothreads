@@ -472,6 +472,7 @@ func (h *TripHandler) tripForecast(ctx context.Context, trip service.Trip, today
 
 func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status int, view pages.TripView) {
 	view.Packing = service.BuildPacking(view.Trip)
+	view.Bag = pages.TripBag(view.Packing)
 	view.Today = todayUTC()
 	var err error
 	view.Items, err = h.wardrobe.ListItemsForBuilder(r.Context())

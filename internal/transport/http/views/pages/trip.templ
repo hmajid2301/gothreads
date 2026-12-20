@@ -39,6 +39,9 @@ type TripView struct {
 	Trip                       service.Trip
 	Today                      time.Time
 	Packing                    service.Packing
+	Bag                        []TripBagPiece
+	Mode, PackingView          string
+	ConfirmPlans               []service.TripConfirmPlan
 	Items                      []service.Item
 	Outfits                    []service.Outfit
 	Form                       url.Values
@@ -416,7 +419,18 @@ templ TripWorkspace(v TripView) {
 				}
 			</form>
 		</details>
-		@TripFillArea(v)
+		<div class="flex flex-wrap gap-2">
+			@TripFillArea(v)
+			if count := tripProposedCount(v.Trip.Days); count > 0 {
+				<button class={tripButton} type="button" hx-get={fmt.Sprintf("%s/confirm",path)} hx-target="#trip-confirm-slot">{ fmt.Sprintf("✓ Confirm %d",count) }</button>
+			}
+		</div>
+		<div id="trip-confirm-slot">
+			if len(v.ConfirmPlans) > 0 {
+				@TripConfirmSheet(v.Trip,v.ConfirmPlans)
+			}
+		</div>
+		@tripBagStrip(v)
 		<section class={ tripPanel, "lg:hidden" } aria-label="Packing summary">
 			@tripPackingStats(v.Packing)
 			<a href="#trip-packing" hx-boost="false" class={ tripLink, "mt-2 inline-block" }>Go to packing checklist</a>
@@ -425,6 +439,7 @@ templ TripWorkspace(v TripView) {
 			<section class={ tripPanel, "space-y-3 lg:col-span-3" } aria-labelledby="trip-days-title">
 				<header class="space-y-2">
 					<h2 id="trip-days-title" class="text-xl font-bold">Outfits by date</h2>
+					<p class="text-muted text-sm">Solid: on your calendar · Dashed: proposed, trip only</p>
 				</header>
 				if v.Action == "look" || v.Action == "move" {
 					@tripRejectedEdit(v, days)
@@ -455,7 +470,7 @@ templ TripFillArea(v TripView) {
 	} else if tripEmptyDays(v.days()) > 0 {
 		<div id="trip-fill" class="space-y-2">
 			<form method="post" action={ path + "/fill" } hx-target="#trip-fill" hx-swap="outerHTML">
-				<button class={ tripPrimary } type="submit">✨ Fill the rest with AI</button>
+				<button class={ tripPrimary } type="submit">{ fmt.Sprintf("✨ Fill %d %s", tripEmptyDays(v.days()), tripDayNoun(tripEmptyDays(v.days()))) }</button>
 			</form>
 			@tripAIPhotoDisclosure()
 		</div>
@@ -473,9 +488,12 @@ templ tripVersionField(trip service.Trip) {
 templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 	{{ date := day.Date.Format(time.DateOnly) }}
 	{{ path := TripURL(v.Trip.ID) }}
-	<article id={ "trip-day-" + date } class="border-border-soft bg-surface scroll-mt-20 space-y-2 rounded-xl border-2 p-3">
+	<article id={ TripDayAnchor(day.Date) } class={"border-border-soft scroll-mt-20 space-y-2 rounded-xl border-2 p-3",templ.KV("border-dashed bg-highlight/20",day.Proposed),templ.KV("bg-surface",!day.Proposed)}>
 		<header class="flex flex-wrap items-center gap-2">
 			<h3 class="font-bold"><time datetime={ date }>{ day.Date.Format("Mon, 2 Jan") }</time></h3>
+			if day.Proposed {
+				<span class="bg-highlight text-ink rounded-full px-2 py-0.5 text-xs font-semibold">✨ proposed</span>
+			}
 			if v.isTravelDay(day.Date) {
 				<span class="bg-info text-ink rounded-full px-2 py-0.5 text-xs font-semibold">Travel day</span>
 			}
@@ -501,6 +519,7 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 				</div>
 			</div>
 		}
+		@tripDayActions(v,day,days)
 		if v.EditDay == date {
 			@tripLookEditor(v, day, false)
 		} else {

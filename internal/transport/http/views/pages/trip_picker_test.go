@@ -52,11 +52,11 @@ func TestUnitTripPackingRowsAndExtraPicker(t *testing.T) {
 			if tc.blank {
 				assert.Contains(t, packing, "1 day still needs an outfit")
 				assert.Contains(t, packing, "1 planned item isn’t packed yet")
-				assert.Contains(t, before, "Fill the rest")
+				assert.Contains(t, before, "✨ Fill 1 day")
 			} else {
 				assert.NotContains(t, packing, "still needs an outfit")
 				assert.NotContains(t, packing, "isn’t packed yet")
-				assert.NotContains(t, before, "Fill the rest")
+				assert.NotContains(t, before, "✨ Fill")
 			}
 			_, form, found := strings.Cut(packing, `id="trip-extra-form"`)
 			require.Equal(t, tc.available, found)

@@ -30,7 +30,6 @@ type ItemQueries interface {
 	ListItemFilterValues(ctx context.Context) ([]db.ListItemFilterValuesRow, error)
 	MaterialNameReader
 	UpdateItem(ctx context.Context, input db.UpdateItemParams) (db.Item, error)
-	SetItemImage(ctx context.Context, input db.SetItemImageParams) (*string, error)
 	SetItemArchived(ctx context.Context, input db.SetItemArchivedParams) (db.Item, error)
 	SetItemFavourite(ctx context.Context, input db.SetItemFavouriteParams) (db.Item, error)
 	SetItemDraft(ctx context.Context, input db.SetItemDraftParams) (db.Item, error)
@@ -42,6 +41,8 @@ type ItemQueries interface {
 }
 
 type ItemTransactions interface {
+	RecordReplacementImage(ctx context.Context, key string) error
+	ReplaceCover(ctx context.Context, input ReplaceCoverInput) error
 	ItemJobCompleter
 	CreateItemPhoto(ctx context.Context, params CreateItemPhotoParams) (ItemPhoto, error)
 }
@@ -450,6 +451,11 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 	return ItemFromRow(row), nil
 }
 
+type ReplaceCoverInput struct {
+	ItemID uuid.UUID
+	Key    string
+}
+
 func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (Item, error) {
 	if _, err := s.GetItem(ctx, itemID); err != nil {
 		return Item{}, err
@@ -459,24 +465,16 @@ func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.
 	if err != nil {
 		oriented = imageData
 	}
-	key, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{userID: userID, image: oriented})
+	key, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{userID: userID, image: oriented, replacement: true})
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to upload replacement image: %w", err)
 	}
 
-	oldURL, err := s.queries.SetItemImage(ctx, db.SetItemImageParams{ID: itemID, ImageUrl: imageProxyURL(key)})
-	if err != nil {
-		_ = s.photos.DeleteImage(ctx, key)
-		if isRowNotFound(err) {
+	if err := s.transactions.ReplaceCover(ctx, ReplaceCoverInput{ItemID: itemID, Key: key}); err != nil {
+		if errors.Is(err, ErrNotFound) {
 			return Item{}, ErrItemNotFound
 		}
 		return Item{}, fmt.Errorf("failed to set item image: %w", err)
-	}
-
-	if oldKey, ok := strings.CutPrefix(rowString(oldURL), imageProxyURL("")); ok && oldKey != "" {
-		if err := s.photos.DeleteImage(ctx, oldKey); err != nil {
-			s.logger.WarnContext(ctx, "failed to delete replaced item image", slog.String("key", oldKey), slog.Any("error", err))
-		}
 	}
 
 	return s.GetItem(ctx, itemID)

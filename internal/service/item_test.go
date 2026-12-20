@@ -814,64 +814,54 @@ func TestUnitItemService_ReplaceItemImage(t *testing.T) {
 	isNewKey := mock.MatchedBy(func(key string) bool {
 		return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".png") && !strings.HasSuffix(key, "old.png")
 	})
-	isNewImage := mock.MatchedBy(func(params db.SetItemImageParams) bool {
-		return params.ID == itemID && strings.HasPrefix(params.ImageUrl, "/images/items/") && params.ImageUrl != oldURL
+	isNewImage := mock.MatchedBy(func(params service.ReplaceCoverInput) bool {
+		return params.ItemID == itemID && strings.HasPrefix(params.Key, fmt.Sprintf("items/%s/", userID))
 	})
 
 	tests := []struct {
 		name    string
-		setup   func(*mocks.MockItemQueries, *mocks.MockImageStorage, *mocks.MockBgRemover)
+		setup   func(*mocks.MockItemQueries, *mocks.MockItemTransactions, *mocks.MockImageStorage, *mocks.MockBgRemover)
 		wantErr error
 	}{
 		{
-			name: "uploads the cleaned photo and deletes the old one",
-			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+			name: "records and adopts the cleaned photo",
+			setup: func(store *mocks.MockItemQueries, tx *mocks.MockItemTransactions, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
 				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: &oldURL}, nil)
 				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
+				tx.EXPECT().RecordReplacementImage(mock.Anything, isNewKey).Return(nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, []byte("clean"), isNewKey, "image/png").Return(nil)
-				store.EXPECT().SetItemImage(mock.Anything, isNewImage).Return(&oldURL, nil)
-				photos.EXPECT().DeleteImage(mock.Anything, fmt.Sprintf("items/%s/old.png", userID)).Return(nil)
+				tx.EXPECT().ReplaceCover(mock.Anything, isNewImage).Return(nil)
 				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: itemPtr("/images/new")}, nil)
 			},
 		},
 		{
-			name: "keeps the original when background removal fails, nothing old to delete",
-			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+			name: "keeps the original when background removal fails",
+			setup: func(store *mocks.MockItemQueries, tx *mocks.MockItemTransactions, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
 				expectItemWithPhotos(store, db.Item{ID: itemID}, nil)
 				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return(nil, errors.New("rembg down"))
+				tx.EXPECT().RecordReplacementImage(mock.Anything, isNewKey).Return(nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isNewKey, "image/png").Return(nil)
-				store.EXPECT().SetItemImage(mock.Anything, isNewImage).Return(nil, nil)
+				tx.EXPECT().ReplaceCover(mock.Anything, isNewImage).Return(nil)
 				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: itemPtr("/images/new")}, nil)
 			},
 		},
 		{
 			name: "missing item uploads nothing",
-			setup: func(store *mocks.MockItemQueries, _ *mocks.MockImageStorage, _ *mocks.MockBgRemover) {
+			setup: func(store *mocks.MockItemQueries, _ *mocks.MockItemTransactions, _ *mocks.MockImageStorage, _ *mocks.MockBgRemover) {
 				store.EXPECT().GetItem(mock.Anything, itemID).Return(db.GetItemRow{}, pgx.ErrNoRows)
 			},
 			wantErr: service.ErrItemNotFound,
 		},
 		{
-			name: "store failure removes the new upload",
-			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
+			name: "store failure leaves cleanup to the reconciler",
+			setup: func(store *mocks.MockItemQueries, tx *mocks.MockItemTransactions, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
 				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: &oldURL}, nil)
 				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
+				tx.EXPECT().RecordReplacementImage(mock.Anything, isNewKey).Return(nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isNewKey, "image/png").Return(nil)
-				store.EXPECT().SetItemImage(mock.Anything, isNewImage).Return(nil, pgx.ErrNoRows)
-				photos.EXPECT().DeleteImage(mock.Anything, isNewKey).Return(nil)
+				tx.EXPECT().ReplaceCover(mock.Anything, isNewImage).Return(service.ErrNotFound)
 			},
 			wantErr: service.ErrItemNotFound,
-		},
-		{
-			name: "failing to delete the old image still succeeds",
-			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage, rembg *mocks.MockBgRemover) {
-				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: &oldURL}, nil)
-				rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
-				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isNewKey, "image/png").Return(nil)
-				store.EXPECT().SetItemImage(mock.Anything, isNewImage).Return(&oldURL, nil)
-				photos.EXPECT().DeleteImage(mock.Anything, mock.Anything).Return(errors.New("s3 down"))
-				expectItemWithPhotos(store, db.Item{ID: itemID, ImageUrl: itemPtr("/images/new")}, nil)
-			},
 		},
 	}
 
@@ -880,7 +870,7 @@ func TestUnitItemService_ReplaceItemImage(t *testing.T) {
 			t.Parallel()
 
 			svc, store, _, photos, rembg, _, _ := newTestItemService(t)
-			tt.setup(store.MockItemQueries, photos, rembg)
+			tt.setup(store.MockItemQueries, store.transactions, photos, rembg)
 
 			_, err := svc.ReplaceItemImage(t.Context(), userID, itemID, testPNG)
 

@@ -44,9 +44,11 @@ func TestE2EItem_ReplacePhoto(t *testing.T) {
 		{Name: "newer.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
 	}))
 	require.NoError(t, expect.Locator(img).Not().ToHaveAttribute("src", first))
-	old, err := page.Request().Get(webappURL + first)
+	second, err := img.GetAttribute("src")
 	require.NoError(t, err)
-	require.NotEqual(t, 200, old.Status(), "replaced image is deleted")
+	resp, err = page.Request().Get(fmt.Sprintf("%s%s", webappURL, second))
+	require.NoError(t, err)
+	require.Equal(t, 200, resp.Status(), "new cover is available before background cleanup")
 
 	gotoAndWait(t, page, webappURL+href)
 	require.NoError(t, expect.Locator(page.Locator("body")).ToContainText("Photo Swap Shirt"))

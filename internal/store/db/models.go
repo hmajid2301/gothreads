@@ -452,6 +452,12 @@ type Trip struct {
 	Longitude   *float64    `json:"longitude"`
 }
 
+type TripDayDraft struct {
+	TripID   uuid.UUID   `json:"trip_id"`
+	Day      pgtype.Date `json:"day"`
+	OutfitID uuid.UUID   `json:"outfit_id"`
+}
+
 type TripItem struct {
 	TripID uuid.UUID `json:"trip_id"`
 	ItemID uuid.UUID `json:"item_id"`

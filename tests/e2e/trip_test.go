@@ -260,20 +260,8 @@ func TestE2ETripStartedAlreadyPacked(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	importReady := make(chan playwright.Route, 1)
-	importPattern := regexp.MustCompile(`/trips/[^/]+/calendar-import\?`)
-	require.NoError(t, page.Route(importPattern, func(route playwright.Route) { importReady <- route }))
 	createTrip("Lisbon", yesterday)
 	packing := page.Locator("#trip-packing")
-	require.NoError(t, expect.Locator(button("✨ Fill the rest with AI")).ToBeDisabled())
-	require.NoError(t, expect.Locator(day(yesterday)).ToContainText("No look planned"))
-	select {
-	case route := <-importReady:
-		require.NoError(t, route.Continue())
-	case <-time.After(5 * time.Second):
-		t.Fatal("calendar import was not requested")
-	}
-	require.NoError(t, page.Unroute(importPattern))
 	require.NoError(t, expect.Locator(day(yesterday)).ToContainText("Dinner"))
 	require.NoError(t, expect.Locator(packing.GetByLabel("Packed Tee")).ToBeVisible())
 	require.NoError(t, expect.Locator(packing).ToContainText("1 planned item isn’t packed yet"))
@@ -298,14 +286,10 @@ func TestE2ETripStartedAlreadyPacked(t *testing.T) {
 	require.LessOrEqual(t, pickerBox.Y+pickerBox.Height, firstRow.Y)
 
 	status := page.Locator(`#trip-workspace > p[role="status"]`)
-	require.NoError(t, day(yesterday).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Edit look"}).Click())
-	require.NoError(t, page.GetByLabel("Look name").Fill("Dinner downtown"))
-	require.NoError(t, button("Save look").Click())
-	require.NoError(t, expect.Locator(day(yesterday)).ToContainText("Dinner downtown"))
 	tripURL := page.URL()
 	gotoAndWait(t, page, tripURL)
 	require.NoError(t, expect.Locator(button("✨ Fill the rest with AI")).ToBeEnabled())
-	require.NoError(t, expect.Locator(day(yesterday)).ToContainText("Dinner downtown"))
+	require.NoError(t, expect.Locator(day(yesterday)).ToContainText("Dinner"))
 	require.NoError(t, day(today).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Add look"}).Click())
 	chooseDinner()
 	require.NoError(t, expect.Locator(dayBox(today)).ToBeChecked())
@@ -314,6 +298,14 @@ func TestE2ETripStartedAlreadyPacked(t *testing.T) {
 	require.NoError(t, expect.Locator(status).ToHaveText("Added 2 looks."))
 	require.NoError(t, expect.Locator(day(today)).ToContainText("Dinner"))
 	require.NoError(t, expect.Locator(day(tomorrow)).ToContainText("Dinner"))
+
+	// Only proposed looks are editable here; the departure day is a calendar day owned by the calendar.
+	require.NoError(t, day(today).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Edit look"}).Click())
+	require.NoError(t, page.GetByLabel("Look name").Fill("Dinner downtown"))
+	require.NoError(t, button("Save look").Click())
+	require.NoError(t, expect.Locator(day(today)).ToContainText("Dinner downtown"))
+	gotoAndWait(t, page, tripURL)
+	require.NoError(t, expect.Locator(day(today)).ToContainText("Dinner downtown"))
 
 	require.NoError(t, day(yesterday).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Edit look"}).Click())
 	chooseDinner()

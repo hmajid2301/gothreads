@@ -48,7 +48,6 @@ type TripView struct {
 	Forecast                   map[string]service.Weather
 	FillID                     uuid.UUID
 	FillNotice                 string
-	CalendarImportURL          string
 	// Pick filters the look editor's pieces and saved outfits. Tag is unused.
 	Pick service.OutfitFilter
 }
@@ -358,9 +357,6 @@ templ tripSettingsFields(form url.Values) {
 templ TripPage(v TripView) {
 	@layouts.Base(v.Trip.Settings.Destination+" · Trips", "trips") {
 		@TripWorkspace(v)
-		if v.CalendarImportURL != "" && tripEmptyDays(v.days()) > 0 {
-			<div hidden hx-post={ v.CalendarImportURL } hx-trigger="load" hx-target="#trip-workspace" hx-swap="outerHTML show:none" hx-sync="#trip-workspace:drop" hx-disabled-elt="#trip-workspace :is(button,input:not([type=hidden]),select,textarea):not([disabled])" hx-ext="ignore:json-enc"></div>
-		}
 	}
 }
 

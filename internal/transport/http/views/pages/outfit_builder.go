@@ -331,7 +331,7 @@ func builderSuggestVals(category string) string {
 }
 
 const (
-	builderSuggestInclude = "[name='tags'], #selected-items-list input[name='keep_item_ids']"
+	builderSuggestInclude = "[name='tags'], #selected-items-list input[name='keep_item_ids'], #outfit-suggestion-brief"
 	builderSuggestRecover = "if (!$event.detail.successful) { stopAI('aiLoading', 'aiNote'); undo = null }"
 )
 

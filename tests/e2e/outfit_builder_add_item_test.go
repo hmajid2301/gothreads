@@ -121,13 +121,14 @@ func TestE2EOutfitBuilder_SuggestOneFillsTheRow(t *testing.T) {
 	require.NoError(t, shoes.Locator("button[aria-expanded]").Click())
 	bootsID, err := builderPickerItem(page, "Shoes", bootsName).GetAttribute("data-id")
 	require.NoError(t, err)
+	require.NoError(t, page.GetByLabel("What are you dressing for? (optional)").Fill("Pick practical boots for rain"))
 	registerSmockerMocks(t, fmt.Sprintf(`
 - request:
     method: POST
     path: /v1/chat/completions
     body:
       matcher: ShouldContainSubstring
-      value: Return exactly one item, from category
+      value: Pick practical boots for rain
   response:
     status: 200
     headers:

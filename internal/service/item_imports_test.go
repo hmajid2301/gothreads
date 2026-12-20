@@ -612,12 +612,14 @@ func TestUnitRetryImport(t *testing.T) {
 		pageHTML string
 		outfitID *uuid.UUID
 		lostRace bool
+		flagged  bool
 		wantErr  error
 	}{
 		{name: "retry fetch", kind: service.ItemImportLinkJobKind, status: service.JobStatusFailed},
 		{name: "concurrent retry already claimed", kind: service.ItemImportLinkJobKind, status: service.JobStatusFailed, lostRace: true, wantErr: service.ErrImportNotRetryable},
 		{name: "retry with pasted html", kind: service.ItemImportLinkJobKind, status: service.JobStatusFailed, pageHTML: "<html>page</html>", outfitID: &outfitID},
 		{name: "not failed", kind: service.ItemImportLinkJobKind, status: service.JobStatusProcessing, wantErr: service.ErrImportNotRetryable},
+		{name: "flagged for operator review", kind: service.ItemImportLinkJobKind, status: service.JobStatusFailed, flagged: true, wantErr: service.ErrImportNotRetryable},
 		{name: "wrong kind", kind: service.ItemAnalyzeUploadJobKind, status: service.JobStatusFailed, wantErr: service.ErrNotFound},
 	}
 
@@ -637,7 +639,7 @@ func TestUnitRetryImport(t *testing.T) {
 			}
 			oldState := jobpayloads.ImportLinkState{BatchID: batchID, SourceURL: sourceURL, OutfitID: wantOutfit, Stage: "fetching"}
 			deps.jobs.EXPECT().GetJob(mock.Anything, userID, oldJobID).Return(service.JobSnapshot{
-				ID: oldJobID, Kind: tt.kind, Status: tt.status, Payload: importStatePayload(t, oldState),
+				ID: oldJobID, Kind: tt.kind, Status: tt.status, NeedsOperator: tt.flagged, Payload: importStatePayload(t, oldState),
 			}, nil)
 
 			if tt.wantErr == nil || tt.lostRace {

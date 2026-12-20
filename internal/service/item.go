@@ -35,7 +35,6 @@ type ItemQueries interface {
 	SetItemDraft(ctx context.Context, input db.SetItemDraftParams) (db.Item, error)
 	SetItemCareAI(ctx context.Context, input db.SetItemCareAIParams) (int64, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
-	DeleteItemPhoto(ctx context.Context, input db.DeleteItemPhotoParams) (string, error)
 	ListItemPhotos(ctx context.Context, itemID uuid.UUID) ([]db.ListItemPhotosRow, error)
 	SwapItemPhotoWithCover(ctx context.Context, input db.SwapItemPhotoWithCoverParams) (string, error)
 }
@@ -45,6 +44,7 @@ type ItemTransactions interface {
 	ReplaceCover(ctx context.Context, input ReplaceCoverInput) error
 	ItemJobCompleter
 	CreateItemPhoto(ctx context.Context, params CreateItemPhotoParams) (ItemPhoto, error)
+	DeleteItemPhoto(ctx context.Context, input DeleteItemPhotoInput) error
 }
 
 type ImageStorage interface {
@@ -465,7 +465,7 @@ func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.
 	if err != nil {
 		oriented = imageData
 	}
-	key, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{userID: userID, image: oriented, replacement: true})
+	key, err := s.uploadFinalAnalyzedImage(ctx, finalImageInput{userID: userID, image: oriented, itemEdit: true})
 	if err != nil {
 		return Item{}, fmt.Errorf("failed to upload replacement image: %w", err)
 	}

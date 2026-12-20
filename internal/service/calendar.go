@@ -86,12 +86,15 @@ func (s *CalendarService) GetDay(ctx context.Context, day time.Time) (*OutfitDay
 	return &days[0], nil
 }
 
-func (s *CalendarService) SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (OutfitDay, error) {
-	status := OutfitDayWorn
+func OutfitDayStatusForDate(day, today time.Time) OutfitDayStatus {
 	if day.After(today) {
-		status = OutfitDayPlanned
+		return OutfitDayPlanned
 	}
-	od, err := s.store.SetOutfitDay(ctx, SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: status})
+	return OutfitDayWorn
+}
+
+func (s *CalendarService) SetOutfitDay(ctx context.Context, day, today time.Time, outfitID uuid.UUID) (OutfitDay, error) {
+	od, err := s.store.SetOutfitDay(ctx, SetOutfitDayParams{Day: day, OutfitID: outfitID, Status: OutfitDayStatusForDate(day, today)})
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return OutfitDay{}, ErrOutfitNotFound

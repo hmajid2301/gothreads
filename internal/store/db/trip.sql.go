@@ -105,6 +105,53 @@ func (q *Queries) BumpTripPlanVersion(ctx context.Context, arg BumpTripPlanVersi
 	return i, err
 }
 
+const closestOutfits = `-- name: ClosestOutfits :many
+SELECT o.id, o.name, count(*)::int AS shared, cardinality($1::uuid[])::int AS total
+FROM outfits o JOIN outfit_items oi ON oi.outfit_id = o.id
+WHERE o.user_id = $2 AND NOT o.is_draft AND oi.item_id = ANY($1::uuid[])
+GROUP BY o.id
+HAVING count(*) >= 2 AND count(*) * 2 >= cardinality($1::uuid[])
+ORDER BY shared DESC, o.updated_at DESC, o.id
+LIMIT 1
+`
+
+type ClosestOutfitsParams struct {
+	ItemIds []uuid.UUID `json:"item_ids"`
+	UserID  uuid.UUID   `json:"user_id"`
+}
+
+type ClosestOutfitsRow struct {
+	ID     uuid.UUID `json:"id"`
+	Name   string    `json:"name"`
+	Shared int32     `json:"shared"`
+	Total  int32     `json:"total"`
+}
+
+func (q *Queries) ClosestOutfits(ctx context.Context, arg ClosestOutfitsParams) ([]ClosestOutfitsRow, error) {
+	rows, err := q.db.Query(ctx, closestOutfits, arg.ItemIds, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ClosestOutfitsRow
+	for rows.Next() {
+		var i ClosestOutfitsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Shared,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createTrip = `-- name: CreateTrip :one
 INSERT INTO trips (user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, latitude, longitude)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -172,6 +219,20 @@ func (q *Queries) DeleteTrip(ctx context.Context, arg DeleteTripParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const deleteTripDayDraft = `-- name: DeleteTripDayDraft :exec
+DELETE FROM trip_day_drafts WHERE trip_id = $1 AND day = $2
+`
+
+type DeleteTripDayDraftParams struct {
+	TripID uuid.UUID   `json:"trip_id"`
+	Day    pgtype.Date `json:"day"`
+}
+
+func (q *Queries) DeleteTripDayDraft(ctx context.Context, arg DeleteTripDayDraftParams) error {
+	_, err := q.db.Exec(ctx, deleteTripDayDraft, arg.TripID, arg.Day)
+	return err
+}
+
 const deleteTripLook = `-- name: DeleteTripLook :exec
 DELETE FROM trip_looks WHERE trip_id = $1 AND look_date = $2
 `
@@ -212,6 +273,32 @@ type DropTripLooksOutsideDatesParams struct {
 func (q *Queries) DropTripLooksOutsideDates(ctx context.Context, arg DropTripLooksOutsideDatesParams) error {
 	_, err := q.db.Exec(ctx, dropTripLooksOutsideDates, arg.TripID, arg.DepartOn, arg.ReturnOn)
 	return err
+}
+
+const findOutfitByExactItems = `-- name: FindOutfitByExactItems :one
+SELECT o.id, o.name FROM outfits o
+WHERE o.user_id = $1 AND NOT o.is_draft
+    AND ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.item_id)
+        = ARRAY(SELECT id FROM unnest($2::uuid[]) AS id ORDER BY id)
+ORDER BY o.updated_at DESC, o.id
+LIMIT 1
+`
+
+type FindOutfitByExactItemsParams struct {
+	UserID  uuid.UUID   `json:"user_id"`
+	ItemIds []uuid.UUID `json:"item_ids"`
+}
+
+type FindOutfitByExactItemsRow struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+func (q *Queries) FindOutfitByExactItems(ctx context.Context, arg FindOutfitByExactItemsParams) (FindOutfitByExactItemsRow, error) {
+	row := q.db.QueryRow(ctx, findOutfitByExactItems, arg.UserID, arg.ItemIds)
+	var i FindOutfitByExactItemsRow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
 }
 
 const getTrip = `-- name: GetTrip :one
@@ -769,6 +856,22 @@ func (q *Queries) SetTripItemPacking(ctx context.Context, arg SetTripItemPacking
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const tripDayIsConfirmed = `-- name: TripDayIsConfirmed :one
+SELECT EXISTS (SELECT 1 FROM outfit_days WHERE user_id = $1 AND worn_on = $2)
+`
+
+type TripDayIsConfirmedParams struct {
+	UserID uuid.UUID   `json:"user_id"`
+	WornOn pgtype.Date `json:"worn_on"`
+}
+
+func (q *Queries) TripDayIsConfirmed(ctx context.Context, arg TripDayIsConfirmedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, tripDayIsConfirmed, arg.UserID, arg.WornOn)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const tripOverlaps = `-- name: TripOverlaps :one

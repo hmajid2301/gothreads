@@ -172,6 +172,8 @@ type TripStore interface {
 	GetTripDraftJob(ctx context.Context, owner, jobID uuid.UUID) (JobSnapshot, error)
 	ListTripDraftWardrobe(ctx context.Context, owner uuid.UUID) ([]Item, error)
 	ApplyTripDraft(context.Context, ApplyTripDraftInput) (Trip, error)
+	PreviewTripConfirm(context.Context, uuid.UUID, uuid.UUID) ([]TripConfirmPlan, error)
+	ConfirmTripDays(context.Context, ConfirmTripDaysInput) (Trip, error)
 }
 
 type TripService struct {

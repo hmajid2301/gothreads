@@ -142,6 +142,29 @@ WHERE od.worn_on BETWEEN @from_day::date AND @to_day::date
 GROUP BY od.worn_on, od.outfit_id, o.name, od.status
 ORDER BY od.worn_on;
 
+-- name: FindOutfitByExactItems :one
+SELECT o.id, o.name FROM outfits o
+WHERE o.user_id = @user_id AND NOT o.is_draft
+    AND ARRAY(SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.item_id)
+        = ARRAY(SELECT id FROM unnest(@item_ids::uuid[]) AS id ORDER BY id)
+ORDER BY o.updated_at DESC, o.id
+LIMIT 1;
+
+-- name: ClosestOutfits :many
+SELECT o.id, o.name, count(*)::int AS shared, cardinality(@item_ids::uuid[])::int AS total
+FROM outfits o JOIN outfit_items oi ON oi.outfit_id = o.id
+WHERE o.user_id = @user_id AND NOT o.is_draft AND oi.item_id = ANY(@item_ids::uuid[])
+GROUP BY o.id
+HAVING count(*) >= 2 AND count(*) * 2 >= cardinality(@item_ids::uuid[])
+ORDER BY shared DESC, o.updated_at DESC, o.id
+LIMIT 1;
+
+-- name: DeleteTripDayDraft :exec
+DELETE FROM trip_day_drafts WHERE trip_id = $1 AND day = $2;
+
+-- name: TripDayIsConfirmed :one
+SELECT EXISTS (SELECT 1 FROM outfit_days WHERE user_id = @user_id AND worn_on = @worn_on);
+
 -- name: ListTripPieces :many
 SELECT sqlc.embed(ti), sqlc.embed(i),
     COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold

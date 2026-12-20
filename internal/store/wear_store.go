@@ -171,7 +171,7 @@ func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDa
 	var row db.SetOutfitDayRow
 	err := s.writeCalendarDay(ctx, calendarDayWrite{date: date, apply: func(q *db.Queries) error {
 		var err error
-		row, err = q.SetOutfitDay(ctx, db.SetOutfitDayParams{WornOn: date, OutfitID: params.OutfitID, Status: string(params.Status)})
+		row, err = setCalendarOutfit(ctx, q, params)
 		return err
 	}})
 	if err != nil {
@@ -179,6 +179,12 @@ func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDa
 	}
 	od := service.OutfitDay{Day: row.WornOn.Time, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: service.OutfitDayStatus(row.Status), Swapped: row.Swapped}
 	return od, nil
+}
+
+func setCalendarOutfit(ctx context.Context, q *db.Queries, params service.SetOutfitDayParams) (db.SetOutfitDayRow, error) {
+	return q.SetOutfitDay(ctx, db.SetOutfitDayParams{
+		WornOn: pgtype.Date{Time: params.Day, Valid: true}, OutfitID: params.OutfitID, Status: string(params.Status),
+	})
 }
 
 func (s *WearStore) SetOutfitDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (service.OutfitDay, error) {

@@ -233,6 +233,90 @@ func TestIntegrationTripOverlapRejected(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestIntegrationTripConfirm(t *testing.T) {
+	for _, tc := range []struct {
+		name                      string
+		match, draft, worn, stale bool
+	}{
+		{name: "exact match", match: true},
+		{name: "ignores drafts", draft: true},
+		{name: "creates from title"},
+		{name: "today records wear", worn: true},
+		{name: "stale is atomic", stale: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pool := gothreadstest.NewDB(t)
+			owner := createUser(t, pool)
+			ctx := authContext(t.Context(), owner)
+			trips := service.NewTripService(store.NewTripStore(pool))
+			item := createItem(t, ctx, gothreadstest.NewItemService(pool), owner)
+			date := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+			trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: date, Return: date, Bag: service.TripBagCarryOn})
+			require.NoError(t, err)
+			trip, err = trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, date, "Dinner", []uuid.UUID{item.ID})
+			require.NoError(t, err)
+			var existing uuid.UUID
+			if tc.match || tc.draft {
+				outfit := createOutfitWith(t, ctx, db.New(pool), owner, "Existing", item.ID)
+				existing = outfit.ID
+				if tc.draft {
+					_, err := pool.Exec(ctx, `UPDATE outfits SET is_draft = true WHERE id = $1`, existing)
+					require.NoError(t, err)
+				}
+			}
+			preview, err := trips.PreviewConfirm(ctx, owner, trip.ID)
+			require.NoError(t, err)
+			require.Len(t, preview, 1)
+			if tc.match {
+				require.Equal(t, existing, preview[0].ReuseID)
+			} else {
+				require.Equal(t, uuid.Nil, preview[0].ReuseID)
+			}
+			today, version := date.AddDate(0, 0, -1), trip.PlanVersion
+			if tc.worn {
+				today = date
+			}
+			if tc.stale {
+				version--
+			}
+
+			got, err := trips.ConfirmDays(ctx, service.ConfirmTripDaysInput{
+				TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: version},
+				Today:        today, Days: []service.ConfirmTripDay{{Date: date}},
+			})
+
+			if tc.stale {
+				require.ErrorIs(t, err, service.ErrTripConflict)
+				unchanged, err := trips.Get(ctx, owner, trip.ID)
+				require.NoError(t, err)
+				require.Equal(t, trip, unchanged)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, got.Days, 1)
+			day := got.Days[0]
+			require.False(t, day.Proposed)
+			if tc.match {
+				require.Equal(t, existing, day.OutfitID)
+			} else {
+				require.NotEqual(t, existing, day.OutfitID)
+				require.Equal(t, "Dinner", day.Title)
+			}
+			var looks, wears int
+			require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM trip_looks WHERE trip_id = $1`, trip.ID).Scan(&looks))
+			require.Zero(t, looks)
+			require.NoError(t, pool.QueryRow(ctx, `SELECT wears_since_wash FROM items WHERE id = $1`, item.ID).Scan(&wears))
+			if tc.worn {
+				require.Equal(t, service.OutfitDayWorn, day.Status)
+				require.Equal(t, 1, wears)
+			} else {
+				require.Equal(t, service.OutfitDayPlanned, day.Status)
+				require.Zero(t, wears)
+			}
+		})
+	}
+}
+
 func TestIntegrationTripLooksAndPacking(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	owner := createUser(t, pool)

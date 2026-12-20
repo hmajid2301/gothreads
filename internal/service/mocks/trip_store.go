@@ -180,6 +180,72 @@ func (_c *MockTripStore_ApplyTripDraft_Call) RunAndReturn(run func(context1 cont
 	return _c
 }
 
+// ConfirmTripDays provides a mock function for the type MockTripStore
+func (_mock *MockTripStore) ConfirmTripDays(context1 context.Context, confirmTripDaysInput service.ConfirmTripDaysInput) (service.Trip, error) {
+	ret := _mock.Called(context1, confirmTripDaysInput)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ConfirmTripDays")
+	}
+
+	var r0 service.Trip
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ConfirmTripDaysInput) (service.Trip, error)); ok {
+		return returnFunc(context1, confirmTripDaysInput)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ConfirmTripDaysInput) service.Trip); ok {
+		r0 = returnFunc(context1, confirmTripDaysInput)
+	} else {
+		r0 = ret.Get(0).(service.Trip)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.ConfirmTripDaysInput) error); ok {
+		r1 = returnFunc(context1, confirmTripDaysInput)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripStore_ConfirmTripDays_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ConfirmTripDays'
+type MockTripStore_ConfirmTripDays_Call struct {
+	*mock.Call
+}
+
+// ConfirmTripDays is a helper method to define mock.On call
+//   - context1 context.Context
+//   - confirmTripDaysInput service.ConfirmTripDaysInput
+func (_e *MockTripStore_Expecter) ConfirmTripDays(context1 any, confirmTripDaysInput any) *MockTripStore_ConfirmTripDays_Call {
+	return &MockTripStore_ConfirmTripDays_Call{Call: _e.mock.On("ConfirmTripDays", context1, confirmTripDaysInput)}
+}
+
+func (_c *MockTripStore_ConfirmTripDays_Call) Run(run func(context1 context.Context, confirmTripDaysInput service.ConfirmTripDaysInput)) *MockTripStore_ConfirmTripDays_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.ConfirmTripDaysInput
+		if args[1] != nil {
+			arg1 = args[1].(service.ConfirmTripDaysInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripStore_ConfirmTripDays_Call) Return(trip service.Trip, err error) *MockTripStore_ConfirmTripDays_Call {
+	_c.Call.Return(trip, err)
+	return _c
+}
+
+func (_c *MockTripStore_ConfirmTripDays_Call) RunAndReturn(run func(context1 context.Context, confirmTripDaysInput service.ConfirmTripDaysInput) (service.Trip, error)) *MockTripStore_ConfirmTripDays_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CopyOutfitToDays provides a mock function for the type MockTripStore
 func (_mock *MockTripStore) CopyOutfitToDays(context1 context.Context, copyOutfitToDaysInput service.CopyOutfitToDaysInput) (service.Trip, service.TripBatchResult, error) {
 	ret := _mock.Called(context1, copyOutfitToDaysInput)
@@ -729,6 +795,80 @@ func (_c *MockTripStore_MoveTripLook_Call) Return(trip service.Trip, err error) 
 }
 
 func (_c *MockTripStore_MoveTripLook_Call) RunAndReturn(run func(context1 context.Context, moveTripLookInput service.MoveTripLookInput) (service.Trip, error)) *MockTripStore_MoveTripLook_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PreviewTripConfirm provides a mock function for the type MockTripStore
+func (_mock *MockTripStore) PreviewTripConfirm(context1 context.Context, uUID uuid.UUID, uUID1 uuid.UUID) ([]service.TripConfirmPlan, error) {
+	ret := _mock.Called(context1, uUID, uUID1)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PreviewTripConfirm")
+	}
+
+	var r0 []service.TripConfirmPlan
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) ([]service.TripConfirmPlan, error)); ok {
+		return returnFunc(context1, uUID, uUID1)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) []service.TripConfirmPlan); ok {
+		r0 = returnFunc(context1, uUID, uUID1)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.TripConfirmPlan)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(context1, uUID, uUID1)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripStore_PreviewTripConfirm_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PreviewTripConfirm'
+type MockTripStore_PreviewTripConfirm_Call struct {
+	*mock.Call
+}
+
+// PreviewTripConfirm is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUID uuid.UUID
+//   - uUID1 uuid.UUID
+func (_e *MockTripStore_Expecter) PreviewTripConfirm(context1 any, uUID any, uUID1 any) *MockTripStore_PreviewTripConfirm_Call {
+	return &MockTripStore_PreviewTripConfirm_Call{Call: _e.mock.On("PreviewTripConfirm", context1, uUID, uUID1)}
+}
+
+func (_c *MockTripStore_PreviewTripConfirm_Call) Run(run func(context1 context.Context, uUID uuid.UUID, uUID1 uuid.UUID)) *MockTripStore_PreviewTripConfirm_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripStore_PreviewTripConfirm_Call) Return(tripConfirmPlans []service.TripConfirmPlan, err error) *MockTripStore_PreviewTripConfirm_Call {
+	_c.Call.Return(tripConfirmPlans, err)
+	return _c
+}
+
+func (_c *MockTripStore_PreviewTripConfirm_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID, uUID1 uuid.UUID) ([]service.TripConfirmPlan, error)) *MockTripStore_PreviewTripConfirm_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -182,9 +182,15 @@ func (s *WearStore) SetOutfitDay(ctx context.Context, params service.SetOutfitDa
 }
 
 func setCalendarOutfit(ctx context.Context, q *db.Queries, params service.SetOutfitDayParams) (db.SetOutfitDayRow, error) {
-	return q.SetOutfitDay(ctx, db.SetOutfitDayParams{
-		WornOn: pgtype.Date{Time: params.Day, Valid: true}, OutfitID: params.OutfitID, Status: string(params.Status),
-	})
+	date := pgtype.Date{Time: params.Day, Valid: true}
+	row, err := q.SetOutfitDay(ctx, db.SetOutfitDayParams{WornOn: date, OutfitID: params.OutfitID, Status: string(params.Status)})
+	if err != nil {
+		return db.SetOutfitDayRow{}, err
+	}
+	if err := q.DropTripLooksOnCalendarDay(ctx, date); err != nil {
+		return db.SetOutfitDayRow{}, fmt.Errorf("failed to drop superseded trip looks: %w", err)
+	}
+	return row, nil
 }
 
 func (s *WearStore) SetOutfitDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (service.OutfitDay, error) {

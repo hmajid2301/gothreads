@@ -60,7 +60,8 @@ func (trip Trip) DraftPlan() TripDraftPlan {
 
 func (plan TripDraftPlan) Equal(other TripDraftPlan) bool {
 	return maps.Equal(plan.Extras, other.Extras) && slices.EqualFunc(plan.Days, other.Days, func(a, b TripDay) bool {
-		return a.Date.Equal(b.Date) && a.Title == b.Title && slices.Equal(a.ItemIDs, b.ItemIDs)
+		return a.Date.Equal(b.Date) && a.Title == b.Title && slices.Equal(a.ItemIDs, b.ItemIDs) &&
+			a.Proposed == b.Proposed && a.OutfitID == b.OutfitID && a.Status == b.Status
 	})
 }
 
@@ -427,8 +428,9 @@ func projectTripDraft(trip Trip, days []TripDay, wardrobe []Item, replaceOccupie
 		for _, id := range day.ItemIDs {
 			preview.ItemNames[id] = items[id].Name
 		}
+		day.Proposed = true
 		if i, exists := positions[day.Date]; exists {
-			if !replaceOccupied && len(projected.Days[i].ItemIDs) > 0 {
+			if projected.Days[i].OutfitID != uuid.Nil || (!replaceOccupied && len(projected.Days[i].ItemIDs) > 0) {
 				continue
 			}
 			projected.Days[i] = day

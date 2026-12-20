@@ -60,10 +60,14 @@ func (v TripView) fillStatusURL() string {
 	return fmt.Sprintf("%s/fill/%s", TripURL(v.Trip.ID), v.FillID)
 }
 
+func tripHasLook(day service.TripDay) bool {
+	return day.OutfitID != uuid.Nil || len(day.ItemIDs) > 0
+}
+
 func tripEmptyDays(days []service.TripDay) int {
 	count := 0
 	for _, day := range days {
-		if len(day.ItemIDs) == 0 {
+		if !tripHasLook(day) {
 			count++
 		}
 	}
@@ -479,7 +483,7 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 				<span class="text-text text-sm font-semibold" title={ w.Summary() }>{ w.Badge() }</span>
 			}
 		</header>
-		if len(day.ItemIDs) == 0 {
+		if !tripHasLook(day) {
 			<p class="text-muted">No look planned</p>
 		} else {
 			{{ items := v.dayItems(day) }}
@@ -501,14 +505,14 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 			@tripLookEditor(v, day, false)
 		} else {
 			<a href={ templ.SafeURL(path + "?day=" + date + "#trip-day-" + date) } hx-boost="false" class={ tripLink, "inline-block text-sm" }>
-				if len(day.ItemIDs) == 0 {
+				if !tripHasLook(day) {
 					Add look
 				} else {
 					Edit look
 				}
 			</a>
 		}
-		if len(day.ItemIDs) > 0 && len(days) > 1 && !(v.Action == "move" && v.Form.Get("day") == date) {
+		if tripHasLook(day) && len(days) > 1 && !(v.Action == "move" && v.Form.Get("day") == date) {
 			@tripMoveForm(v.Trip, day, days, "")
 		}
 	</article>
@@ -521,7 +525,7 @@ templ tripRejectedEdit(v TripView, days []service.TripDay) {
 		<section aria-labelledby="trip-rejected-move-title" tabindex="-1" autofocus class={ tripPanel, "scroll-mt-20 space-y-2" }>
 			<h3 id="trip-rejected-move-title" class="font-bold">Rejected move</h3>
 			<p>Requested move: { original } → { v.Form.Get("to") }.</p>
-			if source < 0 || len(days[source].ItemIDs) == 0 {
+			if source < 0 || !tripHasLook(days[source]) {
 				<p>There’s no longer a look to move from the original date. To use another date, plan a new look there.</p>
 			} else if len(days) == 1 {
 				<p>There’s no other trip date to move this look to. Edit the trip dates if you need more days.</p>
@@ -587,7 +591,7 @@ templ tripLookDate(v TripView, date string) {
 					{{ value := target.Date.Format(time.DateOnly) }}
 					<option value={ value } selected?={ value == v.Form.Get("day") }>
 						{ target.Date.Format("Mon, 2 Jan") }
-						if len(target.ItemIDs) > 0 {
+						if tripHasLook(target) {
 							– { tripLookTitle(target.Title) }
 						}
 					</option>
@@ -642,7 +646,13 @@ templ tripLookEditor(v TripView, day service.TripDay, retry bool) {
 				<small class="text-muted block">Replaces this day’s look. Other days that already have a look are skipped.</small>
 			</form>
 		}
-		if !retry || v.Form.Get("action") != "copy" {
+		if day.OutfitID != uuid.Nil {
+			<form method="post" action={ path + "/look" } hx-target="#trip-workspace" hx-swap="outerHTML show:none">
+				@tripVersionField(v.Trip)
+				@tripLookDate(v, date)
+				<button type="submit" class={ tripButton } name="action" value="clear">Clear look</button>
+			</form>
+		} else if !retry || v.Form.Get("action") != "copy" {
 			<form method="post" action={ path + "/look" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="space-y-2">
 				@tripVersionField(v.Trip)
 				@tripLookDate(v, date)

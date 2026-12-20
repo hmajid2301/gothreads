@@ -180,6 +180,72 @@ func (_c *MockTripStore_ApplyTripDraft_Call) RunAndReturn(run func(context1 cont
 	return _c
 }
 
+// ClearTripDay provides a mock function for the type MockTripStore
+func (_mock *MockTripStore) ClearTripDay(context1 context.Context, clearTripDayInput service.ClearTripDayInput) (service.Trip, error) {
+	ret := _mock.Called(context1, clearTripDayInput)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ClearTripDay")
+	}
+
+	var r0 service.Trip
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ClearTripDayInput) (service.Trip, error)); ok {
+		return returnFunc(context1, clearTripDayInput)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ClearTripDayInput) service.Trip); ok {
+		r0 = returnFunc(context1, clearTripDayInput)
+	} else {
+		r0 = ret.Get(0).(service.Trip)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.ClearTripDayInput) error); ok {
+		r1 = returnFunc(context1, clearTripDayInput)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripStore_ClearTripDay_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClearTripDay'
+type MockTripStore_ClearTripDay_Call struct {
+	*mock.Call
+}
+
+// ClearTripDay is a helper method to define mock.On call
+//   - context1 context.Context
+//   - clearTripDayInput service.ClearTripDayInput
+func (_e *MockTripStore_Expecter) ClearTripDay(context1 any, clearTripDayInput any) *MockTripStore_ClearTripDay_Call {
+	return &MockTripStore_ClearTripDay_Call{Call: _e.mock.On("ClearTripDay", context1, clearTripDayInput)}
+}
+
+func (_c *MockTripStore_ClearTripDay_Call) Run(run func(context1 context.Context, clearTripDayInput service.ClearTripDayInput)) *MockTripStore_ClearTripDay_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.ClearTripDayInput
+		if args[1] != nil {
+			arg1 = args[1].(service.ClearTripDayInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripStore_ClearTripDay_Call) Return(trip service.Trip, err error) *MockTripStore_ClearTripDay_Call {
+	_c.Call.Return(trip, err)
+	return _c
+}
+
+func (_c *MockTripStore_ClearTripDay_Call) RunAndReturn(run func(context1 context.Context, clearTripDayInput service.ClearTripDayInput) (service.Trip, error)) *MockTripStore_ClearTripDay_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ConfirmTripDays provides a mock function for the type MockTripStore
 func (_mock *MockTripStore) ConfirmTripDays(context1 context.Context, confirmTripDaysInput service.ConfirmTripDaysInput) (service.Trip, error) {
 	ret := _mock.Called(context1, confirmTripDaysInput)
@@ -1001,6 +1067,72 @@ func (_c *MockTripStore_SetTripLook_Call) Return(trip service.Trip, err error) *
 }
 
 func (_c *MockTripStore_SetTripLook_Call) RunAndReturn(run func(context1 context.Context, setTripLookInput service.SetTripLookInput) (service.Trip, error)) *MockTripStore_SetTripLook_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetTripOutfit provides a mock function for the type MockTripStore
+func (_mock *MockTripStore) SetTripOutfit(context1 context.Context, setTripOutfitInput service.SetTripOutfitInput) (service.Trip, error) {
+	ret := _mock.Called(context1, setTripOutfitInput)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetTripOutfit")
+	}
+
+	var r0 service.Trip
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetTripOutfitInput) (service.Trip, error)); ok {
+		return returnFunc(context1, setTripOutfitInput)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SetTripOutfitInput) service.Trip); ok {
+		r0 = returnFunc(context1, setTripOutfitInput)
+	} else {
+		r0 = ret.Get(0).(service.Trip)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.SetTripOutfitInput) error); ok {
+		r1 = returnFunc(context1, setTripOutfitInput)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripStore_SetTripOutfit_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetTripOutfit'
+type MockTripStore_SetTripOutfit_Call struct {
+	*mock.Call
+}
+
+// SetTripOutfit is a helper method to define mock.On call
+//   - context1 context.Context
+//   - setTripOutfitInput service.SetTripOutfitInput
+func (_e *MockTripStore_Expecter) SetTripOutfit(context1 any, setTripOutfitInput any) *MockTripStore_SetTripOutfit_Call {
+	return &MockTripStore_SetTripOutfit_Call{Call: _e.mock.On("SetTripOutfit", context1, setTripOutfitInput)}
+}
+
+func (_c *MockTripStore_SetTripOutfit_Call) Run(run func(context1 context.Context, setTripOutfitInput service.SetTripOutfitInput)) *MockTripStore_SetTripOutfit_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.SetTripOutfitInput
+		if args[1] != nil {
+			arg1 = args[1].(service.SetTripOutfitInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripStore_SetTripOutfit_Call) Return(trip service.Trip, err error) *MockTripStore_SetTripOutfit_Call {
+	_c.Call.Return(trip, err)
+	return _c
+}
+
+func (_c *MockTripStore_SetTripOutfit_Call) RunAndReturn(run func(context1 context.Context, setTripOutfitInput service.SetTripOutfitInput) (service.Trip, error)) *MockTripStore_SetTripOutfit_Call {
 	_c.Call.Return(run)
 	return _c
 }

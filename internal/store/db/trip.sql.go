@@ -258,6 +258,16 @@ func (q *Queries) DropShadowedTripLooks(ctx context.Context, tripID uuid.UUID) e
 	return err
 }
 
+const dropTripLooksOnCalendarDay = `-- name: DropTripLooksOnCalendarDay :exec
+DELETE FROM trip_looks l USING trips t
+WHERE l.trip_id = t.id AND t.user_id = app_current_user_id() AND l.look_date = $1
+`
+
+func (q *Queries) DropTripLooksOnCalendarDay(ctx context.Context, lookDate pgtype.Date) error {
+	_, err := q.db.Exec(ctx, dropTripLooksOnCalendarDay, lookDate)
+	return err
+}
+
 const dropTripLooksOutsideDates = `-- name: DropTripLooksOutsideDates :exec
 DELETE FROM trip_looks
 WHERE trip_looks.trip_id = $1
@@ -326,6 +336,31 @@ func (q *Queries) GetTrip(ctx context.Context, arg GetTripParams) (Trip, error) 
 		&i.Latitude,
 		&i.Longitude,
 	)
+	return i, err
+}
+
+const getTripDayMoveDetails = `-- name: GetTripDayMoveDetails :one
+SELECT d.photo_url,
+    ARRAY(SELECT di.item_id FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on ORDER BY di.position, di.item_id)::uuid[] AS swaps,
+    ARRAY(SELECT oc.occasion_id FROM outfit_day_occasions oc WHERE oc.user_id = d.user_id AND oc.worn_on = d.worn_on)::uuid[] AS occasions
+FROM outfit_days d WHERE d.user_id = $1 AND d.worn_on = $2
+`
+
+type GetTripDayMoveDetailsParams struct {
+	UserID uuid.UUID   `json:"user_id"`
+	WornOn pgtype.Date `json:"worn_on"`
+}
+
+type GetTripDayMoveDetailsRow struct {
+	PhotoUrl  *string     `json:"photo_url"`
+	Swaps     []uuid.UUID `json:"swaps"`
+	Occasions []uuid.UUID `json:"occasions"`
+}
+
+func (q *Queries) GetTripDayMoveDetails(ctx context.Context, arg GetTripDayMoveDetailsParams) (GetTripDayMoveDetailsRow, error) {
+	row := q.db.QueryRow(ctx, getTripDayMoveDetails, arg.UserID, arg.WornOn)
+	var i GetTripDayMoveDetailsRow
+	err := row.Scan(&i.PhotoUrl, &i.Swaps, &i.Occasions)
 	return i, err
 }
 
@@ -431,6 +466,76 @@ func (q *Queries) ListCalendarDaysInRange(ctx context.Context, arg ListCalendarD
 			&i.OutfitName,
 			&i.Status,
 			&i.ItemIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMissingTripPieceItems = `-- name: ListMissingTripPieceItems :many
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
+FROM items i JOIN users u ON u.id = i.user_id
+LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category = i.category
+WHERE i.user_id = app_current_user_id() AND i.id = ANY($1::uuid[]) AND i.archived_at IS NULL
+ORDER BY i.category, i.name, i.id
+`
+
+type ListMissingTripPieceItemsRow struct {
+	Item             Item  `json:"item"`
+	LaundryThreshold int32 `json:"laundry_threshold"`
+}
+
+func (q *Queries) ListMissingTripPieceItems(ctx context.Context, itemIds []uuid.UUID) ([]ListMissingTripPieceItemsRow, error) {
+	rows, err := q.db.Query(ctx, listMissingTripPieceItems, itemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMissingTripPieceItemsRow
+	for rows.Next() {
+		var i ListMissingTripPieceItemsRow
+		if err := rows.Scan(
+			&i.Item.ID,
+			&i.Item.UserID,
+			&i.Item.Name,
+			&i.Item.Description,
+			&i.Item.Category,
+			&i.Item.Brand,
+			&i.Item.Color,
+			&i.Item.ImageUrl,
+			&i.Item.CreatedAt,
+			&i.Item.UpdatedAt,
+			&i.Item.WearCount,
+			&i.Item.WearsSinceWash,
+			&i.Item.PriceMinor,
+			&i.Item.Currency,
+			&i.Item.SourceUrl,
+			&i.Item.AccessoryType,
+			&i.Item.ArchivedAt,
+			&i.Item.WashingDetails,
+			&i.Item.AcquiredOn,
+			&i.Item.LaundryThreshold,
+			&i.Item.Materials,
+			&i.Item.CareAi,
+			&i.Item.OutdoorLayer,
+			&i.Item.Favourite,
+			&i.Item.Seasons,
+			&i.Item.IsDraft,
+			&i.Item.SizeSystem,
+			&i.Item.SizeValue,
+			&i.Item.SizeExtra,
+			&i.Item.SizeFit,
+			&i.Item.SizeFitNote,
+			&i.Item.FitLevel,
+			&i.Item.FitSetAt,
+			&i.Item.FitSetBy,
+			&i.Item.FitCheckID,
+			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err
 		}

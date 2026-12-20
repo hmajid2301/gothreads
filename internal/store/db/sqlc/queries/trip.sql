@@ -43,6 +43,10 @@ DELETE FROM trip_looks
 WHERE trip_looks.trip_id = sqlc.arg(trip_id)
   AND look_date NOT BETWEEN sqlc.arg(depart_on)::date AND sqlc.arg(return_on)::date;
 
+-- name: DropTripLooksOnCalendarDay :exec
+DELETE FROM trip_looks l USING trips t
+WHERE l.trip_id = t.id AND t.user_id = app_current_user_id() AND l.look_date = $1;
+
 -- name: DropShadowedTripLooks :exec
 DELETE FROM trip_looks l USING trips t, outfit_days od
 WHERE l.trip_id = $1 AND t.id = l.trip_id
@@ -162,6 +166,12 @@ LIMIT 1;
 -- name: DeleteTripDayDraft :exec
 DELETE FROM trip_day_drafts WHERE trip_id = $1 AND day = $2;
 
+-- name: GetTripDayMoveDetails :one
+SELECT d.photo_url,
+    ARRAY(SELECT di.item_id FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on ORDER BY di.position, di.item_id)::uuid[] AS swaps,
+    ARRAY(SELECT oc.occasion_id FROM outfit_day_occasions oc WHERE oc.user_id = d.user_id AND oc.worn_on = d.worn_on)::uuid[] AS occasions
+FROM outfit_days d WHERE d.user_id = $1 AND d.worn_on = $2;
+
 -- name: TripDayIsConfirmed :one
 SELECT EXISTS (SELECT 1 FROM outfit_days WHERE user_id = @user_id AND worn_on = @worn_on);
 
@@ -175,6 +185,13 @@ LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category 
 WHERE ti.trip_id = ANY(sqlc.arg(trip_ids)::uuid[])
   AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id))
 ORDER BY ti.trip_id, i.category, i.name, i.id;
+
+-- name: ListMissingTripPieceItems :many
+SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
+FROM items i JOIN users u ON u.id = i.user_id
+LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category = i.category
+WHERE i.user_id = app_current_user_id() AND i.id = ANY(@item_ids::uuid[]) AND i.archived_at IS NULL
+ORDER BY i.category, i.name, i.id;
 
 -- name: TripOverlaps :one
 SELECT id, destination FROM trips

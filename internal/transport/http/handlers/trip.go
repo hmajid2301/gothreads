@@ -228,17 +228,19 @@ func (h *TripHandler) Look(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return service.Trip{}, "", service.ErrInvalidTripDay
 		}
-		var ids []uuid.UUID
-		if form.Get("action") != "clear" {
-			ids, err = tripItemIDs(form["item_ids"])
-			if err != nil {
-				return service.Trip{}, "", err
-			}
-			if len(ids) == 0 {
-				return service.Trip{}, "", tripFormProblem("Choose at least one wardrobe piece, or use Clear look.")
-			}
+		edit := service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version}
+		if form.Get("action") == "clear" {
+			updated, err := h.trips.ClearTripDay(r.Context(), service.ClearTripDayInput{TripPlanEdit: edit, Day: day})
+			return updated, "", err
 		}
-		updated, err := h.trips.SetLook(r.Context(), tripUser(r), trip.ID, version, day, strings.TrimSpace(form.Get("title")), ids)
+		ids, err := tripItemIDs(form["item_ids"])
+		if err != nil {
+			return service.Trip{}, "", err
+		}
+		if len(ids) == 0 {
+			return service.Trip{}, "", tripFormProblem("Choose at least one wardrobe piece, or use Clear look.")
+		}
+		updated, err := h.trips.SetLook(r.Context(), edit.Owner, edit.TripID, edit.ExpectedVersion, day, strings.TrimSpace(form.Get("title")), ids)
 		return updated, "", err
 	})
 }
@@ -266,7 +268,7 @@ func (h *TripHandler) copyOutfitToDays(r *http.Request, edit service.TripPlanEdi
 		days = append(days, day)
 	}
 	trip, result, err := h.trips.CopyOutfitToDays(r.Context(), service.CopyOutfitToDaysInput{
-		TripPlanEdit: edit, OutfitID: id, EditDay: editDay, Days: days,
+		TripPlanEdit: edit, OutfitID: id, EditDay: editDay, Today: todayUTC(), Days: days,
 	})
 	return trip, tripBatchStatus(result, false), err
 }
@@ -283,7 +285,10 @@ func (h *TripHandler) Move(w http.ResponseWriter, r *http.Request) {
 		if fromErr != nil || toErr != nil || from.Equal(to) {
 			return service.Trip{}, "", tripFormProblem("Choose a different trip date to move this look to.")
 		}
-		updated, err := h.trips.MoveLook(r.Context(), tripUser(r), trip.ID, version, from, to)
+		updated, err := h.trips.MoveLook(r.Context(), service.MoveTripLookInput{
+			TripPlanEdit: service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version},
+			From:         from, To: to, Today: todayUTC(),
+		})
 		return updated, "", err
 	})
 }
@@ -566,6 +571,8 @@ func (h *TripHandler) formError(r *http.Request, err error) (int, string) {
 		return http.StatusUnprocessableEntity, "Choose a date within this trip."
 	case errors.Is(err, service.ErrEmptyTripOutfit):
 		return http.StatusUnprocessableEntity, "That saved outfit has no pieces. Choose another outfit, or pick pieces directly."
+	case errors.Is(err, service.ErrTripDayConfirmed):
+		return http.StatusConflict, "That day already has a calendar outfit. Clear it or choose a saved outfit to replace it."
 	case errors.Is(err, service.ErrTripWouldDropLooks):
 		return http.StatusConflict, "These dates would remove looks outside the new range. Confirm dropping looks to save them."
 	case errors.Is(err, service.ErrTripConflict):

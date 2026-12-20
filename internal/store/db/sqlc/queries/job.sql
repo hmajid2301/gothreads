@@ -89,7 +89,12 @@ SELECT
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
-    i.image_url AS item_image_url
+    i.image_url AS item_image_url,
+    EXISTS (
+        SELECT 1 FROM upload_objects o
+        WHERE o.job_id = j.id AND o.role = 'original' AND o.state = 'owned'
+          AND NOT public.upload_original_expired(false, j.status, j.payload->>'retried_as', j.updated_at)
+    )::boolean AS photo_retryable
 FROM jobs j
 LEFT JOIN items i ON i.id = j.resource_id
 WHERE j.user_id = $1 AND j.kind = $2
@@ -115,7 +120,12 @@ SELECT
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
-    i.image_url AS item_image_url
+    i.image_url AS item_image_url,
+    EXISTS (
+        SELECT 1 FROM upload_objects o
+        WHERE o.job_id = j.id AND o.role = 'original' AND o.state = 'owned'
+          AND NOT public.upload_original_expired(false, j.status, j.payload->>'retried_as', j.updated_at)
+    )::boolean AS photo_retryable
 FROM jobs j
 LEFT JOIN items i ON i.id = j.resource_id
 WHERE j.user_id = $1 AND j.kind = ANY(sqlc.arg(kinds)::text[])
@@ -126,12 +136,12 @@ LIMIT sqlc.arg(row_limit)::int;
 UPDATE jobs SET payload = jobs.payload || sqlc.arg(payload)::jsonb, updated_at = now()
 WHERE id = $1 AND status <> 'completed' AND COALESCE(jobs.payload->>'retried_as', '') = '';
 
--- name: ClaimImportRetry :execrows
+-- name: ClaimJobRetry :execrows
 UPDATE jobs
 SET payload = jsonb_set(payload, '{retried_as}', to_jsonb(sqlc.arg(retried_as)::text)), updated_at = now()
 WHERE id = sqlc.arg(id)::uuid
   AND user_id = sqlc.arg(user_id)::uuid
-  AND kind = 'item.import_link'
+  AND kind = sqlc.arg(kind)::text
   AND status IN ('failed', 'needs_help')
   AND needs_operator_at IS NULL
   AND coalesce(payload->>'retried_as', '') = '';
@@ -196,7 +206,12 @@ SELECT
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
-    i.image_url AS item_image_url
+    i.image_url AS item_image_url,
+    EXISTS (
+        SELECT 1 FROM upload_objects o
+        WHERE o.job_id = j.id AND o.role = 'original' AND o.state = 'owned'
+          AND NOT public.upload_original_expired(false, j.status, j.payload->>'retried_as', j.updated_at)
+    )::boolean AS photo_retryable
 FROM jobs j
 LEFT JOIN items i ON i.id = j.resource_id
 WHERE j.id = $1 AND j.user_id = $2;

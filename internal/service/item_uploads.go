@@ -43,6 +43,7 @@ type ItemUpload struct {
 	Pasted         bool
 	FailReason     ImportFailReason
 	PhotoMissing   bool
+	PhotoRetryable bool
 	NeedsOperator  bool
 	OutfitID       *uuid.UUID
 	Status         ItemUploadStatus
@@ -147,6 +148,7 @@ type queueAnalyzeUploadInput struct {
 	KeepBackground bool
 	OutfitID       *uuid.UUID
 	CategoryHint   string
+	Replaces       uuid.UUID
 }
 
 func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyzeUploadInput) (ItemUpload, error) {
@@ -156,7 +158,7 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 	payload, err := jobpayloads.MarshalAnalyzeUploadState(jobpayloads.AnalyzeUploadState{
 		BatchID: input.BatchID.String(), SourceFilename: file.Filename,
 		SourceImageKey: sourceImageKey, SourceContentType: media.ContentType,
-		OutfitID: outfitIDString(input.OutfitID),
+		OutfitID: outfitIDString(input.OutfitID), KeepBackground: input.KeepBackground, CategoryHint: input.CategoryHint,
 	})
 	if err != nil {
 		return ItemUpload{}, err
@@ -164,6 +166,9 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 	job := CreateJobInput{UserID: userID, Kind: ItemAnalyzeUploadJobKind, Label: file.Filename, Payload: payload}
 	if err := s.photos.UploadImage(ctx, userID, file.ImageData, sourceImageKey, media.ContentType); err != nil {
 		s.logger.ErrorContext(ctx, "failed to upload source image", "source_image_key", sourceImageKey, "error", err)
+		if input.Replaces != uuid.Nil {
+			return ItemUpload{}, fmt.Errorf("failed to store replacement photo: %w", err)
+		}
 		return failedUpload(ctx, s.uploads, failedUploadInput{job: job, message: uploadFailedStore})
 	}
 
@@ -175,12 +180,16 @@ func (s *ItemService) queueAnalyzeUpload(ctx context.Context, input queueAnalyze
 		KeepBackground:    input.KeepBackground,
 		OutfitID:          input.OutfitID,
 		CategoryHint:      input.CategoryHint,
+		Replaces:          input.Replaces,
 	})
 	if err != nil {
 		if errors.Is(err, ErrJobDispatchCommitUnknown) {
 			return ItemUpload{}, err
 		}
 		_ = s.photos.DeleteImage(ctx, sourceImageKey)
+		if input.Replaces != uuid.Nil {
+			return ItemUpload{}, err
+		}
 		s.logger.ErrorContext(ctx, "failed to enqueue analyze upload job", "source_image_key", sourceImageKey, "error", err)
 		return failedUpload(ctx, s.uploads, failedUploadInput{job: job, message: uploadFailedQueue})
 	}
@@ -220,6 +229,8 @@ func itemUploadFromSnapshot(row JobSnapshot) ItemUpload {
 		}
 		upload.BatchID = parseUUIDOrNil(p.BatchID)
 		upload.SourceFilename = firstNonEmpty(p.SourceFilename, row.Label)
+		upload.RetriedAs = p.RetriedAs != ""
+		upload.PhotoRetryable = row.PhotoRetryable
 		if id, err := parseOptionalUUID(p.OutfitID); err == nil {
 			upload.OutfitID = id
 		}
@@ -244,4 +255,88 @@ func parseUUIDOrNil(raw string) uuid.UUID {
 		return uuid.Nil
 	}
 	return parsed
+}
+
+type RetryUploadInput struct {
+	UserID, JobID uuid.UUID
+}
+
+func (s *ItemService) RetryUpload(ctx context.Context, input RetryUploadInput) (ItemUpload, error) {
+	job, state, err := s.retryableUpload(ctx, input.UserID, input.JobID)
+	if err != nil {
+		return ItemUpload{}, err
+	}
+	if state.SourceImageKey == "" {
+		return ItemUpload{}, ErrUploadPhotoGone
+	}
+	payload, err := jobpayloads.MarshalAnalyzeUploadState(jobpayloads.AnalyzeUploadState{
+		BatchID: state.BatchID, SourceFilename: state.SourceFilename, SourceImageKey: state.SourceImageKey,
+		SourceContentType: state.SourceContentType, OutfitID: state.OutfitID,
+		KeepBackground: state.KeepBackground, CategoryHint: state.CategoryHint,
+	})
+	if err != nil {
+		return ItemUpload{}, err
+	}
+	outfitID, err := parseOptionalUUID(state.OutfitID)
+	if err != nil {
+		return ItemUpload{}, err
+	}
+	queued, err := s.jobs.EnqueueAnalyzeUpload(ctx, EnqueueAnalyzeUploadInput{
+		Job:            CreateJobInput{UserID: input.UserID, Kind: ItemAnalyzeUploadJobKind, Label: job.Label, Payload: payload},
+		SourceImageKey: state.SourceImageKey, SourceContentType: state.SourceContentType, SourceFilename: state.SourceFilename,
+		KeepBackground: state.KeepBackground, OutfitID: outfitID, CategoryHint: state.CategoryHint,
+		Replaces: job.ID, AdoptSource: true,
+	})
+	if errors.Is(err, ErrUploadPhotoGone) {
+		if _, _, recheck := s.retryableUpload(ctx, input.UserID, job.ID); errors.Is(recheck, ErrUploadNotRetryable) {
+			err = recheck
+		}
+	}
+	if err != nil {
+		return ItemUpload{}, fmt.Errorf("failed to retry upload %s: %w", job.ID, err)
+	}
+	return itemUploadFromSnapshot(queued), nil
+}
+
+type ReuploadPhotoInput struct {
+	UserID, JobID uuid.UUID
+	File          UploadFileInput
+}
+
+func (s *ItemService) ReuploadPhoto(ctx context.Context, input ReuploadPhotoInput) (ItemUpload, error) {
+	job, state, err := s.retryableUpload(ctx, input.UserID, input.JobID)
+	if err != nil {
+		return ItemUpload{}, err
+	}
+	outfitID, err := parseOptionalUUID(state.OutfitID)
+	if err != nil {
+		return ItemUpload{}, err
+	}
+	upload, err := s.queueAnalyzeUpload(ctx, queueAnalyzeUploadInput{
+		UserID: input.UserID, BatchID: parseUUIDOrNil(state.BatchID), File: input.File,
+		KeepBackground: state.KeepBackground, OutfitID: outfitID, CategoryHint: state.CategoryHint,
+		Replaces: job.ID,
+	})
+	if err != nil {
+		return ItemUpload{}, fmt.Errorf("failed to replace upload %s: %w", job.ID, err)
+	}
+	return upload, nil
+}
+
+func (s *ItemService) retryableUpload(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, jobpayloads.AnalyzeUploadState, error) {
+	job, err := s.uploads.GetJob(ctx, userID, jobID)
+	if err != nil {
+		return JobSnapshot{}, jobpayloads.AnalyzeUploadState{}, fmt.Errorf("failed to get upload job %s: %w", jobID, err)
+	}
+	if job.Kind != ItemAnalyzeUploadJobKind {
+		return JobSnapshot{}, jobpayloads.AnalyzeUploadState{}, fmt.Errorf("failed to find upload job %s: %w", jobID, ErrNotFound)
+	}
+	state, err := jobpayloads.UnmarshalAnalyzeUploadState(job.Payload)
+	if err != nil {
+		return JobSnapshot{}, jobpayloads.AnalyzeUploadState{}, err
+	}
+	if job.NeedsOperator || (job.Status != JobStatusFailed && job.Status != JobStatusNeedsHelp) || state.RetriedAs != "" {
+		return JobSnapshot{}, jobpayloads.AnalyzeUploadState{}, ErrUploadNotRetryable
+	}
+	return job, state, nil
 }

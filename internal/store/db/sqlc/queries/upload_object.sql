@@ -45,3 +45,19 @@ WHERE key = sqlc.arg(key) AND state = 'claimed_for_delete';
 
 -- name: GetUploadObjectState :one
 SELECT state FROM upload_objects WHERE key = sqlc.arg(key);
+
+-- name: AdoptUploadOriginalForRetry :execrows
+UPDATE upload_objects o SET job_id = sqlc.arg(new_job_id), updated_at = now()
+FROM jobs j
+WHERE o.key = sqlc.arg(key) AND o.state = 'owned' AND o.role = 'original'
+  AND o.job_id = sqlc.arg(old_job_id) AND j.id = o.job_id
+  AND j.status IN ('failed', 'needs_help') AND j.updated_at >= now() - interval '7 days';
+
+-- name: ClaimExpiredUploadOriginal :execrows
+UPDATE upload_objects o SET state = 'claimed_for_delete', updated_at = now()
+WHERE o.key = sqlc.arg(key) AND o.state = 'owned' AND o.role = 'original'
+  -- Rechecked against o.job_id so a Retry that moved the original to its replacement wins the race.
+  AND (o.job_id IS NULL OR EXISTS (
+      SELECT 1 FROM jobs j
+      WHERE j.id = o.job_id AND public.upload_original_expired(false, j.status, j.payload->>'retried_as', j.updated_at)
+  ));

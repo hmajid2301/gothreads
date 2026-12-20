@@ -134,7 +134,9 @@ func (s *ItemUploadStore) UpdateJobPayload(ctx context.Context, jobID uuid.UUID,
 }
 
 func (s *ItemUploadStore) ClaimImportRetry(ctx context.Context, jobID, retriedAs uuid.UUID) (bool, error) {
-	rows, err := s.queries.ClaimImportRetry(ctx, db.ClaimImportRetryParams{ID: jobID, UserID: identity.GetFromContext(ctx).UserID, RetriedAs: retriedAs.String()})
+	rows, err := s.queries.ClaimJobRetry(ctx, db.ClaimJobRetryParams{
+		ID: jobID, UserID: identity.GetFromContext(ctx).UserID, Kind: service.ItemImportLinkJobKind, RetriedAs: retriedAs.String(),
+	})
 	if err != nil {
 		return false, fmt.Errorf("failed to claim import retry %s: %w", jobID, err)
 	}

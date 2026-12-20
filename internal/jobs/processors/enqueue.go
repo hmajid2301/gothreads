@@ -25,10 +25,11 @@ func NewJobEnqueuer(pool *pgxpool.Pool, store *storequeue.Store) *JobEnqueuer {
 }
 
 type dispatchInput struct {
-	job      service.CreateJobInput
-	replaces uuid.UUID
-	args     func(uuid.UUID) storequeue.EnqueueInput
-	inTx     func(q *db.Queries, jobID uuid.UUID) error
+	job          service.CreateJobInput
+	replaces     uuid.UUID
+	notRetryable error
+	args         func(uuid.UUID) storequeue.EnqueueInput
+	inTx         func(q *db.Queries, jobID uuid.UUID) error
 }
 
 func (d *JobEnqueuer) dispatch(ctx context.Context, input dispatchInput) (service.JobSnapshot, error) {
@@ -42,20 +43,21 @@ func (d *JobEnqueuer) dispatch(ctx context.Context, input dispatchInput) (servic
 		if err != nil {
 			return fmt.Errorf("failed to create app job: %w", err)
 		}
-		if input.replaces != uuid.Nil {
-			n, err := q.ClaimImportRetry(ctx, db.ClaimImportRetryParams{
-				ID: input.replaces, UserID: input.job.UserID, RetriedAs: job.ID.String(),
-			})
-			if err != nil {
-				return fmt.Errorf("failed to reserve import retry: %w", err)
-			}
-			if n == 0 {
-				return service.ErrImportNotRetryable
-			}
-		}
+		// inTx runs before the retry claim, which bumps the old job's updated_at.
 		if input.inTx != nil {
 			if err := input.inTx(q, job.ID); err != nil {
 				return err
+			}
+		}
+		if input.replaces != uuid.Nil {
+			n, err := q.ClaimJobRetry(ctx, db.ClaimJobRetryParams{
+				ID: input.replaces, UserID: input.job.UserID, Kind: input.job.Kind, RetriedAs: job.ID.String(),
+			})
+			if err != nil {
+				return fmt.Errorf("failed to reserve job retry: %w", err)
+			}
+			if n == 0 {
+				return input.notRetryable
 			}
 		}
 		args := input.args(job.ID)

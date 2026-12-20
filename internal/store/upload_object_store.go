@@ -37,6 +37,34 @@ func RecordUploadOriginal(ctx context.Context, q *db.Queries, key string, jobID 
 	return nil
 }
 
+type AdoptUploadOriginalInput struct {
+	Key                string
+	OldJobID, NewJobID uuid.UUID
+}
+
+func AdoptUploadOriginalForRetry(ctx context.Context, q *db.Queries, input AdoptUploadOriginalInput) error {
+	n, err := q.AdoptUploadOriginalForRetry(ctx, db.AdoptUploadOriginalForRetryParams{
+		Key:      input.Key,
+		NewJobID: uuid.NullUUID{UUID: input.NewJobID, Valid: true},
+		OldJobID: uuid.NullUUID{UUID: input.OldJobID, Valid: true},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to adopt upload original for retry: %w", err)
+	}
+	if n == 0 {
+		return service.ErrUploadPhotoGone
+	}
+	return nil
+}
+
+func (s *UploadObjectStore) ClaimExpiredUploadOriginal(ctx context.Context, key string) (bool, error) {
+	n, err := s.queries.ClaimExpiredUploadOriginal(ctx, key)
+	if err != nil {
+		return false, fmt.Errorf("failed to claim expired upload original: %w", err)
+	}
+	return n > 0, nil
+}
+
 func (s *UploadObjectStore) RecordUploadCandidate(ctx context.Context, jobID uuid.UUID, key string) error {
 	if err := s.queries.RecordUploadObject(ctx, db.RecordUploadObjectParams{
 		Key: key, JobID: uuid.NullUUID{UUID: jobID, Valid: true}, Role: uploadObjectCandidate,

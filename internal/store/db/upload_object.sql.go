@@ -29,6 +29,46 @@ func (q *Queries) AdoptUploadCandidate(ctx context.Context, arg AdoptUploadCandi
 	return result.RowsAffected(), nil
 }
 
+const adoptUploadOriginalForRetry = `-- name: AdoptUploadOriginalForRetry :execrows
+UPDATE upload_objects o SET job_id = $1, updated_at = now()
+FROM jobs j
+WHERE o.key = $2 AND o.state = 'owned' AND o.role = 'original'
+  AND o.job_id = $3 AND j.id = o.job_id
+  AND j.status IN ('failed', 'needs_help') AND j.updated_at >= now() - interval '7 days'
+`
+
+type AdoptUploadOriginalForRetryParams struct {
+	NewJobID uuid.NullUUID `json:"new_job_id"`
+	Key      string        `json:"key"`
+	OldJobID uuid.NullUUID `json:"old_job_id"`
+}
+
+func (q *Queries) AdoptUploadOriginalForRetry(ctx context.Context, arg AdoptUploadOriginalForRetryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, adoptUploadOriginalForRetry, arg.NewJobID, arg.Key, arg.OldJobID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const claimExpiredUploadOriginal = `-- name: ClaimExpiredUploadOriginal :execrows
+UPDATE upload_objects o SET state = 'claimed_for_delete', updated_at = now()
+WHERE o.key = $1 AND o.state = 'owned' AND o.role = 'original'
+  -- Rechecked against o.job_id so a Retry that moved the original to its replacement wins the race.
+  AND (o.job_id IS NULL OR EXISTS (
+      SELECT 1 FROM jobs j
+      WHERE j.id = o.job_id AND public.upload_original_expired(false, j.status, j.payload->>'retried_as', j.updated_at)
+  ))
+`
+
+func (q *Queries) ClaimExpiredUploadOriginal(ctx context.Context, key string) (int64, error) {
+	result, err := q.db.Exec(ctx, claimExpiredUploadOriginal, key)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimJobUploadOriginals = `-- name: ClaimJobUploadOriginals :execrows
 UPDATE upload_objects SET state = 'claimed_for_delete', updated_at = now()
 WHERE job_id = $1 AND role = 'original' AND state = 'owned'

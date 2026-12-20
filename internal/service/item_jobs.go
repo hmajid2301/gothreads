@@ -23,6 +23,8 @@ type EnqueueAnalyzeUploadInput struct {
 	KeepBackground    bool
 	OutfitID          *uuid.UUID
 	CategoryHint      string
+	Replaces          uuid.UUID
+	AdoptSource       bool
 }
 
 type ItemJobDispatcher interface {

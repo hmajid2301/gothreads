@@ -37,7 +37,7 @@ func (p *ImportLink) Process(ctx context.Context, raw json.RawMessage) error {
 
 func (d *JobEnqueuer) EnqueueImportLink(ctx context.Context, input service.EnqueueImportLinkInput) (service.JobSnapshot, error) {
 	input.Job.Kind = service.ItemImportLinkJobKind
-	return d.dispatch(ctx, dispatchInput{job: input.Job, replaces: input.Replaces, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
+	return d.dispatch(ctx, dispatchInput{job: input.Job, replaces: input.Replaces, notRetryable: service.ErrImportNotRetryable, args: func(jobID uuid.UUID) storequeue.EnqueueInput {
 		return storequeue.EnqueueInput{
 			Payload: jobpayloads.ImportLinkJob{
 				JobID:     jobID,

@@ -24,6 +24,7 @@ func TestUnitUploadObjectCleanerRunOnce(t *testing.T) {
 		name        string
 		work        string
 		settled     service.UploadObjectState
+		expired     bool
 		deleteErr   error
 		wantDelete  bool
 		wantMarked  bool
@@ -34,6 +35,8 @@ func TestUnitUploadObjectCleanerRunOnce(t *testing.T) {
 		{name: "orphan claimed is deleted", work: "orphan", settled: service.UploadObjectClaimedForDelete, wantDelete: true, wantMarked: true},
 		{name: "orphan still used by an item is adopted, not deleted", work: "orphan", settled: service.UploadObjectAdopted},
 		{name: "orphan no longer eligible is skipped", work: "orphan"},
+		{name: "expired original is claimed and deleted", work: "expired_original", expired: true, wantDelete: true, wantMarked: true},
+		{name: "original retried before expiry is skipped", work: "expired_original"},
 	}
 
 	for _, tt := range tests {
@@ -52,6 +55,9 @@ func TestUnitUploadObjectCleanerRunOnce(t *testing.T) {
 				Return([]service.UploadObjectWork{{Key: key, UserID: userID, Work: tt.work}}, nil).Once()
 			if tt.work == "orphan" {
 				store.EXPECT().SettleOrphanUploadCandidate(mock.Anything, key).Return(tt.settled, nil)
+			}
+			if tt.work == "expired_original" {
+				store.EXPECT().ClaimExpiredUploadOriginal(mock.Anything, key).Return(tt.expired, nil)
 			}
 			if tt.wantDelete {
 				objects.EXPECT().DeleteImage(mock.Anything, key).Return(tt.deleteErr)

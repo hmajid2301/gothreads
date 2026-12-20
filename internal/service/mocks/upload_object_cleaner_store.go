@@ -47,6 +47,72 @@ func (_m *MockUploadObjectCleanerStore) EXPECT() *MockUploadObjectCleanerStore_E
 	return &MockUploadObjectCleanerStore_Expecter{mock: &_m.Mock}
 }
 
+// ClaimExpiredUploadOriginal provides a mock function for the type MockUploadObjectCleanerStore
+func (_mock *MockUploadObjectCleanerStore) ClaimExpiredUploadOriginal(ctx context.Context, key string) (bool, error) {
+	ret := _mock.Called(ctx, key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ClaimExpiredUploadOriginal")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (bool, error)); ok {
+		return returnFunc(ctx, key)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) bool); ok {
+		r0 = returnFunc(ctx, key)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, key)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockUploadObjectCleanerStore_ClaimExpiredUploadOriginal_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClaimExpiredUploadOriginal'
+type MockUploadObjectCleanerStore_ClaimExpiredUploadOriginal_Call struct {
+	*mock.Call
+}
+
+// ClaimExpiredUploadOriginal is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key string
+func (_e *MockUploadObjectCleanerStore_Expecter) ClaimExpiredUploadOriginal(ctx any, key any) *MockUploadObjectCleanerStore_ClaimExpiredUploadOriginal_Call {
+	return &MockUploadObjectCleanerStore_ClaimExpiredUploadOriginal_Call{Call: _e.mock.On("ClaimExpiredUploadOriginal", ctx, key)}
+}
+
+func (_c *MockUploadObjectCleanerStore_ClaimExpiredUploadOriginal_Call) Run(run func(ctx context.Context, key string)) *MockUploadObjectCleanerStore_ClaimExpiredUploadOriginal_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockUploadObjectCleanerStore_ClaimExpiredUploadOriginal_Call) Return(b bool, err error) *MockUploadObjectCleanerStore_ClaimExpiredUploadOriginal_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockUploadObjectCleanerStore_ClaimExpiredUploadOriginal_Call) RunAndReturn(run func(ctx context.Context, key string) (bool, error)) *MockUploadObjectCleanerStore_ClaimExpiredUploadOriginal_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListUploadObjectWork provides a mock function for the type MockUploadObjectCleanerStore
 func (_mock *MockUploadObjectCleanerStore) ListUploadObjectWork(ctx context.Context, batch int32) ([]service.UploadObjectWork, error) {
 	ret := _mock.Called(ctx, batch)

@@ -64,6 +64,9 @@ type AnalyzeUploadState struct {
 	SourceImageKey    string `json:"source_image_key"`
 	SourceContentType string `json:"source_content_type"`
 	OutfitID          string `json:"outfit_id,omitempty"`
+	KeepBackground    bool   `json:"keep_background,omitempty"`
+	CategoryHint      string `json:"category_hint,omitempty"`
+	RetriedAs         string `json:"retried_as,omitempty"`
 }
 
 func MarshalAnalyzeUploadState(state AnalyzeUploadState) ([]byte, error) {

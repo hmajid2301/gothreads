@@ -42,26 +42,27 @@ type MarkJobCompletedInput struct {
 }
 
 type JobSnapshot struct {
-	ID            uuid.UUID
-	UserID        uuid.UUID
-	Kind          string
-	Label         string
-	Status        string
-	RiverJobID    int64
-	HasRiverJob   bool
-	Payload       []byte
-	Result        []byte
-	ErrorMessage  string
-	ResourceType  string
-	ResourceID    uuid.UUID
-	HasResource   bool
-	NeedsOperator bool
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	ItemName      string
-	ItemCategory  string
-	ItemBrand     string
-	ItemImageURL  string
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	Kind           string
+	Label          string
+	Status         string
+	RiverJobID     int64
+	HasRiverJob    bool
+	Payload        []byte
+	Result         []byte
+	ErrorMessage   string
+	ResourceType   string
+	ResourceID     uuid.UUID
+	HasResource    bool
+	NeedsOperator  bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	ItemName       string
+	ItemCategory   string
+	ItemBrand      string
+	ItemImageURL   string
+	PhotoRetryable bool
 }
 
 type jobLifecycleStore interface {

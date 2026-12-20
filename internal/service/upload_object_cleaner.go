@@ -27,6 +27,7 @@ type UploadObjectWork struct {
 type UploadObjectCleanerStore interface {
 	ListUploadObjectWork(ctx context.Context, batch int32) ([]UploadObjectWork, error)
 	SettleOrphanUploadCandidate(ctx context.Context, key string) (UploadObjectState, error)
+	ClaimExpiredUploadOriginal(ctx context.Context, key string) (bool, error)
 	MarkUploadObjectDeleted(ctx context.Context, key string) error
 	RecordUploadObjectDeleteFailure(ctx context.Context, key string, deleteErr error) error
 }
@@ -97,6 +98,17 @@ func (c *UploadObjectCleaner) RunOnce(ctx context.Context) error {
 func (c *UploadObjectCleaner) process(ctx context.Context, w UploadObjectWork) (bool, error) {
 	userCtx := identity.SetInContext(ctx, identity.User{UserID: w.UserID, IsAuthenticated: true})
 	logger := c.logger.With("key", w.Key, "user_id", w.UserID, "work", w.Work)
+	if w.Work == "expired_original" {
+		claimed, err := c.store.ClaimExpiredUploadOriginal(userCtx, w.Key)
+		if err != nil {
+			return false, c.fail(ctx, logger, "expire", err)
+		}
+		if !claimed {
+			return false, nil
+		}
+		c.claimed.Add(ctx, 1, metric.WithAttributes(attribute.String("state", "expired")))
+		logger.InfoContext(ctx, "claimed expired upload original")
+	}
 	if w.Work == "orphan" {
 		state, err := c.store.SettleOrphanUploadCandidate(userCtx, w.Key)
 		if err != nil {

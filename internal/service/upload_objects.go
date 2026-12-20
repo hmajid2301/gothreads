@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"github.com/gofrs/uuid/v5"
 )
@@ -24,3 +25,8 @@ func releaseUploadCandidate(ctx context.Context, objects UploadObjectRecorder, k
 	}
 	return objects.ReleaseUploadCandidate(ctx, key)
 }
+
+var (
+	ErrUploadNotRetryable = errors.New("upload cannot be retried")
+	ErrUploadPhotoGone    = errors.New("upload photo is no longer kept")
+)

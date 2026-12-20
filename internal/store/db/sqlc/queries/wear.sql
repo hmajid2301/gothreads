@@ -270,3 +270,15 @@ SELECT day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, COALESCE(N
 FROM day
 CROSS JOIN same
 JOIN outfits o ON o.id = day.outfit_id;
+
+-- name: ListItemWearsSince :many
+SELECT item_id, worn_on
+FROM wear_history
+WHERE worn_on >= sqlc.arg(from_day)::date
+ORDER BY worn_on, item_id;
+
+-- name: ListOutfitWearsSince :many
+SELECT outfit_id, worn_on
+FROM outfit_days
+WHERE status = 'worn' AND worn_on >= sqlc.arg(from_day)::date
+ORDER BY worn_on;

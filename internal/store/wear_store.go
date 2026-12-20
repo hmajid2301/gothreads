@@ -279,3 +279,27 @@ func (s *WearStore) ClearOutfitDayPhoto(ctx context.Context, day time.Time) erro
 	}
 	return nil
 }
+
+func (s *WearStore) ListItemWearsSince(ctx context.Context, from time.Time) ([]service.ItemWear, error) {
+	rows, err := s.queries.ListItemWearsSince(ctx, pgtype.Date{Time: from, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list item wears: %w", err)
+	}
+	out := make([]service.ItemWear, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, service.ItemWear{ItemID: r.ItemID, WornOn: r.WornOn.Time})
+	}
+	return out, nil
+}
+
+func (s *WearStore) ListOutfitWearsSince(ctx context.Context, from time.Time) ([]service.OutfitWear, error) {
+	rows, err := s.queries.ListOutfitWearsSince(ctx, pgtype.Date{Time: from, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list outfit wears: %w", err)
+	}
+	var out []service.OutfitWear
+	for _, r := range rows {
+		out = append(out, service.OutfitWear{OutfitID: r.OutfitID, WornOn: r.WornOn.Time})
+	}
+	return out, nil
+}

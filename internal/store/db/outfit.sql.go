@@ -422,6 +422,33 @@ func (q *Queries) ListOutfitWearStats(ctx context.Context) ([]ListOutfitWearStat
 	return items, nil
 }
 
+const listOutfitWornDates = `-- name: ListOutfitWornDates :many
+SELECT worn_on
+FROM outfit_days
+WHERE outfit_id = $1 AND status = 'worn'
+ORDER BY worn_on DESC
+`
+
+func (q *Queries) ListOutfitWornDates(ctx context.Context, outfitID uuid.UUID) ([]pgtype.Date, error) {
+	rows, err := q.db.Query(ctx, listOutfitWornDates, outfitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.Date
+	for rows.Next() {
+		var worn_on pgtype.Date
+		if err := rows.Scan(&worn_on); err != nil {
+			return nil, err
+		}
+		items = append(items, worn_on)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutfits = `-- name: ListOutfits :many
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft FROM outfits
 WHERE NOT is_draft

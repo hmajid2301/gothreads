@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store/db"
@@ -760,42 +761,52 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 			return ai.OutfitSuggestion{}, fmt.Errorf("failed to list kept items for suggestion: %w", err)
 		}
 	}
+	owner := identity.GetFromContext(ctx).UserID
+	kept = slices.DeleteFunc(slices.Clone(kept), func(item Item) bool { return item.Archived || (owner != uuid.Nil && item.UserID != owner) })
 	keptIDs := make(map[string]bool, len(kept))
 	keep := make([]ai.ItemSummary, len(kept))
+	allowed := make([]uuid.UUID, 0, len(kept)+len(items))
 	for i, item := range kept {
 		keptIDs[item.ID.String()] = true
 		keep[i] = suggestionSummary(item)
+		if !item.IsDraft {
+			allowed = append(allowed, item.ID)
+		}
 	}
 
 	minimum := s.minimumFit(ctx)
 	summaries := make([]ai.ItemSummary, 0, len(items))
-	candidates := make(map[string]bool)
+	candidates := make(map[string]Item)
 	for _, item := range items {
-		if keptIDs[item.ID.String()] || ItemBelowMinFit(item, minimum) {
+		id := item.ID.String()
+		if keptIDs[id] || item.Archived || item.IsDraft || (owner != uuid.Nil && item.UserID != owner) || ItemBelowMinFit(item, minimum) {
 			continue
 		}
-		if req.Category != "" {
-			if OutfitItemRow(item) != req.Category {
-				continue
-			}
-			candidates[item.ID.String()] = true
+		if req.Category != "" && OutfitItemRow(item) != req.Category {
+			continue
 		}
+		if _, ok := candidates[id]; ok {
+			continue
+		}
+		candidates[id] = item
+		allowed = append(allowed, item.ID)
 		summaries = append(summaries, suggestionSummary(item))
 	}
 
-	weather := s.weatherSummary(ctx)
-	s.logger.DebugContext(ctx, "ai generating outfit suggestion", "item_count", len(summaries), "tags", req.Tags, "weather", weather)
-	result, err := s.suggester.SuggestOutfit(ctx, ai.SuggestOutfitInput{
-		Tags: req.Tags, Items: summaries, Weather: weather, Keep: keep, Category: req.Category,
-	})
+	weather := s.suggestionWeather(ctx)
+	preferSuggestionSeason(summaries, weather.Season)
+	in := ai.SuggestOutfitInput{Tags: req.Tags, Items: summaries, Weather: weather.Summary, CurrentSeason: weather.Season, Keep: keep, Category: req.Category, Brief: req.Brief}
+	if req.Category == "" {
+		in.SavedLooks = s.savedSuggestionLooks(ctx, db.ListSuggestionLooksParams{Owner: owner, AllowedItemIds: allowed, Season: weather.Season, Tags: req.Tags})
+	}
+	s.logger.DebugContext(ctx, "ai generating outfit suggestion", "item_count", len(summaries), "saved_look_count", len(in.SavedLooks))
+	result, err := s.suggester.SuggestOutfit(ctx, in)
 	if err != nil {
-		s.logger.WarnContext(ctx, "ai outfit suggestion failed", "error", err, "tags", req.Tags)
+		s.logger.WarnContext(ctx, "ai outfit suggestion failed", "tags", req.Tags)
 		return ai.OutfitSuggestion{}, err
 	}
 
-	if req.Category != "" {
-		result.Items = firstSuggestedCandidate(result.Items, candidates)
-	}
+	result.Items = resolveSuggestedItems(result.Items, suggestionCandidates{Items: candidates, One: req.Category != ""})
 	if len(kept) > 0 {
 		result.Items = withKeptItems(kept, keptIDs, result.Items)
 	}
@@ -820,7 +831,7 @@ func suggestionSummary(item Item) ai.ItemSummary {
 		Name:         item.Name,
 		Category:     item.Category,
 		Color:        item.Color,
-		ImageURL:     item.ImageURL,
+		Seasons:      item.Seasons,
 		OutdoorLayer: IsOutdoorLayer(item),
 	}
 }
@@ -837,15 +848,6 @@ func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
 	return out
 }
 
-func firstSuggestedCandidate(items []ai.SuggestedItem, candidates map[string]bool) []ai.SuggestedItem {
-	for _, item := range items {
-		if candidates[item.ID] {
-			return []ai.SuggestedItem{item}
-		}
-	}
-	return nil
-}
-
 func withKeptItems(kept []Item, keptIDs map[string]bool, suggested []ai.SuggestedItem) []ai.SuggestedItem {
 	out := make([]ai.SuggestedItem, 0, len(kept)+len(suggested))
 	for _, item := range kept {
@@ -858,21 +860,6 @@ func withKeptItems(kept []Item, keptIDs map[string]bool, suggested []ai.Suggeste
 		out = append(out, item)
 	}
 	return out
-}
-
-func (s *OutfitService) weatherSummary(ctx context.Context) string {
-	if s.weather == nil {
-		return ""
-	}
-	report, err := s.weather.Today(ctx)
-	if err != nil {
-		s.logger.WarnContext(ctx, "weather for outfit suggestion unavailable", slog.Any("error", err))
-		return ""
-	}
-	if report.Location == nil || report.Weather == nil {
-		return ""
-	}
-	return fmt.Sprintf("%s: %s", report.Location.Name, report.Weather.Summary())
 }
 
 func (s *OutfitService) RateOutfit(ctx context.Context, itemIDs []uuid.UUID) (ai.OutfitRating, error) {

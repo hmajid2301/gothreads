@@ -28,6 +28,22 @@ WHERE NOT is_draft
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(seasons))
 ORDER BY created_at DESC;
 
+-- name: ListSuggestionLooks :many
+SELECT o.name, ARRAY(
+    SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.position, oi.item_id
+)::uuid[] AS item_ids
+FROM outfits o
+WHERE o.user_id = sqlc.arg(owner)::uuid AND NOT o.is_draft
+  AND EXISTS (SELECT 1 FROM outfit_items oi WHERE oi.outfit_id = o.id)
+  AND NOT EXISTS (
+    SELECT 1 FROM outfit_items oi
+    WHERE oi.outfit_id = o.id AND NOT (oi.item_id = ANY(sqlc.arg(allowed_item_ids)::uuid[]))
+  )
+ORDER BY (sqlc.arg(season)::text = '' OR COALESCE(cardinality(o.seasons), 0) = 0 OR sqlc.arg(season)::text = ANY(o.seasons)) DESC,
+         EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = o.id AND t.tag = ANY(sqlc.arg(tags)::text[])) DESC,
+         o.id
+LIMIT 5;
+
 -- name: HasOutfits :one
 SELECT EXISTS (SELECT 1 FROM outfits WHERE NOT is_draft);
 

@@ -446,7 +446,22 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	req := service.SuggestOutfitRequest{Tags: formTags(r.Form["tags"]), Category: category}
+	form := struct {
+		Brief string `json:"brief" validate:"max=300"`
+	}{Brief: strings.TrimSpace(r.PostForm.Get("brief"))}
+	if err := h.validate.Struct(form); err != nil {
+		var invalid validator.ValidationErrors
+		if errors.As(err, &invalid) {
+			w.Header().Set("HX-Retarget", "#outfit-suggestion-errors")
+			w.Header().Set("HX-Reswap", "innerHTML")
+			templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+		} else {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		}
+		return
+	}
+
+	req := service.SuggestOutfitRequest{Tags: formTags(r.Form["tags"]), Category: category, Brief: form.Brief}
 	if keep := nonEmpty(r.Form["keep_item_ids"]); len(keep) > 0 {
 		if len(keep) > maxKeepItems {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Too many items picked")
@@ -461,7 +476,7 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, err := h.service.EnqueueSuggestOutfit(ctx, user.UserID, req); err != nil {
-		h.logger.ErrorContext(ctx, "failed to enqueue suggest outfit", slog.Any("error", err))
+		h.logger.ErrorContext(ctx, "failed to enqueue suggest outfit")
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to start AI suggestion")
 		return
 	}

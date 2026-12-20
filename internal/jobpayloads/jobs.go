@@ -23,6 +23,7 @@ type OutfitSuggestJob struct {
 	Occasion    string      `json:"occasion,omitempty"`
 	KeepItemIDs []uuid.UUID `json:"keep_item_ids,omitempty"`
 	Category    string      `json:"category,omitempty"`
+	Brief       string      `json:"brief,omitempty"`
 }
 
 func (j OutfitSuggestJob) AllTags() []string {
@@ -36,6 +37,7 @@ type OutfitSuggestState struct {
 	Tags        []string    `json:"tags"`
 	KeepItemIDs []uuid.UUID `json:"keep_item_ids,omitempty"`
 	Category    string      `json:"category,omitempty"`
+	Brief       string      `json:"brief,omitempty"`
 }
 
 type TripSuggestJob struct {

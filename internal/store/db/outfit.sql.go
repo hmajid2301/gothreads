@@ -507,6 +507,60 @@ func (q *Queries) ListOutfitsForItem(ctx context.Context, itemID uuid.UUID) ([]O
 	return items, nil
 }
 
+const listSuggestionLooks = `-- name: ListSuggestionLooks :many
+SELECT o.name, ARRAY(
+    SELECT oi.item_id FROM outfit_items oi WHERE oi.outfit_id = o.id ORDER BY oi.position, oi.item_id
+)::uuid[] AS item_ids
+FROM outfits o
+WHERE o.user_id = $1::uuid AND NOT o.is_draft
+  AND EXISTS (SELECT 1 FROM outfit_items oi WHERE oi.outfit_id = o.id)
+  AND NOT EXISTS (
+    SELECT 1 FROM outfit_items oi
+    WHERE oi.outfit_id = o.id AND NOT (oi.item_id = ANY($2::uuid[]))
+  )
+ORDER BY ($3::text = '' OR COALESCE(cardinality(o.seasons), 0) = 0 OR $3::text = ANY(o.seasons)) DESC,
+         EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = o.id AND t.tag = ANY($4::text[])) DESC,
+         o.id
+LIMIT 5
+`
+
+type ListSuggestionLooksParams struct {
+	Owner          uuid.UUID   `json:"owner"`
+	AllowedItemIds []uuid.UUID `json:"allowed_item_ids"`
+	Season         string      `json:"season"`
+	Tags           []string    `json:"tags"`
+}
+
+type ListSuggestionLooksRow struct {
+	Name    string      `json:"name"`
+	ItemIds []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) ListSuggestionLooks(ctx context.Context, arg ListSuggestionLooksParams) ([]ListSuggestionLooksRow, error) {
+	rows, err := q.db.Query(ctx, listSuggestionLooks,
+		arg.Owner,
+		arg.AllowedItemIds,
+		arg.Season,
+		arg.Tags,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSuggestionLooksRow
+	for rows.Next() {
+		var i ListSuggestionLooksRow
+		if err := rows.Scan(&i.Name, &i.ItemIds); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTagCounts = `-- name: ListTagCounts :many
 SELECT tag, COUNT(*)::int AS n FROM outfit_tags
 GROUP BY tag

@@ -1,0 +1,19 @@
+package components
+
+import (
+	"fmt"
+
+	"github.com/go-playground/validator/v10"
+)
+
+templ FormErrors(errs validator.ValidationErrors) {
+	<ul role="alert" class="text-error list-disc pl-5 text-sm">
+		for _, err := range errs {
+			if err.Tag() == "max" {
+				<li>{ fmt.Sprintf("Use at most %s characters.", err.Param()) }</li>
+			} else {
+				<li>{ fmt.Sprintf("Invalid value for %s.", err.Field()) }</li>
+			}
+		}
+	</ul>
+}

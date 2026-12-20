@@ -836,6 +836,20 @@ func suggestionSummary(item Item) ai.ItemSummary {
 	}
 }
 
+func outfitNameItem(item Item) ai.OutfitNameItem {
+	return ai.OutfitNameItem{
+		Name:          item.Name,
+		Category:      item.Category,
+		Color:         item.Color,
+		Brand:         item.Brand,
+		Description:   item.Description,
+		Materials:     FormatMaterials(item.Materials),
+		Seasons:       item.Seasons,
+		AccessoryType: item.AccessoryType,
+		OutdoorLayer:  IsOutdoorLayer(item),
+	}
+}
+
 func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
 	seen := make(map[uuid.UUID]bool, len(ids))
 	out := make([]uuid.UUID, 0, len(ids))
@@ -947,6 +961,7 @@ func DefaultOutfitName(items []Item) string {
 type NameOutfitInput struct {
 	OutfitID uuid.UUID
 	ItemIDs  []uuid.UUID
+	Current  string
 }
 
 func (s *OutfitService) NameOutfit(ctx context.Context, in NameOutfitInput) (ai.OutfitName, bool, error) {
@@ -969,9 +984,9 @@ func (s *OutfitService) NameOutfit(ctx context.Context, in NameOutfitInput) (ai.
 		return fallback, false, nil
 	}
 
-	summaries := make([]ai.ItemSummary, len(items))
+	summaries := make([]ai.OutfitNameItem, len(items))
 	for i, item := range items {
-		summaries[i] = ai.ItemSummary{ID: item.ID.String(), Name: item.Name, Category: item.Category, Color: item.Color}
+		summaries[i] = outfitNameItem(item)
 	}
 
 	if len(items) != len(in.ItemIDs) {
@@ -979,7 +994,7 @@ func (s *OutfitService) NameOutfit(ctx context.Context, in NameOutfitInput) (ai.
 	}
 	ctx, cancel := context.WithTimeout(ctx, nameOutfitTimeout)
 	defer cancel()
-	request := ai.NameOutfitInput{Items: summaries}
+	request := ai.NameOutfitInput{Items: summaries, Current: in.Current}
 	visionCtx, stopVision := context.WithTimeout(ctx, 4*time.Second)
 	request.Photos = s.namingPhotos(visionCtx, namingPhotoSelection{Owner: owner, OutfitID: in.OutfitID, Items: items})
 	if len(request.Photos) > 0 {

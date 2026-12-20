@@ -52,24 +52,32 @@ func TestUnitNameOutfit_PromptAndResult(t *testing.T) {
 	var prompt string
 	client, _ := newTestAIClient(t, func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			Model    string `json:"model"`
-			Messages []struct {
+			Model       string  `json:"model"`
+			Temperature float64 `json:"temperature"`
+			Messages    []struct {
 				Content string `json:"content"`
 			} `json:"messages"`
 		}
 		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
 		assert.Equal(t, "test-text", body.Model)
+		assert.InDelta(t, nameOutfitTemperature, body.Temperature, 0.001)
 		prompt = body.Messages[len(body.Messages)-1].Content
 		encodeChatResponse(t, w, `{"name":"Rainy Commute","description":"Warm layers for a wet walk."}`)
 	})
 
-	got, err := client.NameOutfit(t.Context(), NameOutfitInput{Items: []ItemSummary{
-		{Name: "Corrib Overcoat", Category: "Outerwear", Color: "Navy"},
-		{Name: "Heritage Jeans", Category: "Bottoms", Color: "Indigo"},
+	got, err := client.NameOutfit(t.Context(), NameOutfitInput{Current: "Winter City Stroll", Items: []OutfitNameItem{
+		{
+			Name: "Corrib Overcoat", Category: "Outerwear", Color: "Navy", Brand: "DAKS",
+			Materials: "80% wool, 20% cashmere", Seasons: []string{"autumn", "winter"}, OutdoorLayer: true,
+			Description: "  Long   double-breasted coat. ",
+		},
+		{Name: "Moonphase Watch", Category: "Accessories", AccessoryType: "Watch", Color: "Silver"},
 	}})
 	require.NoError(t, err)
 	assert.Equal(t, OutfitName{Name: "Rainy Commute", Description: "Warm layers for a wet walk."}, got)
-	assert.Contains(t, prompt, "- Corrib Overcoat (Outerwear, Navy)")
-	assert.Contains(t, prompt, "- Heritage Jeans (Bottoms, Indigo)")
-	assert.Contains(t, prompt, "no brand names")
+	assert.Contains(t, prompt, "- Corrib Overcoat | category: Outerwear | colour: Navy | brand: DAKS | materials: 80% wool, 20% cashmere | seasons: autumn, winter | outdoor layer | description: Long double-breasted coat.\n")
+	assert.Contains(t, prompt, "- Moonphase Watch | category: Accessories | type: Watch | colour: Silver\n")
+	assert.Contains(t, prompt, "distinctive name")
+	assert.Contains(t, prompt, "avoid vague words")
+	assert.Contains(t, prompt, `currently called "Winter City Stroll"`)
 }

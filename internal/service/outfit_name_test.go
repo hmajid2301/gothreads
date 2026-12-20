@@ -52,12 +52,18 @@ func TestUnitDefaultOutfitName(t *testing.T) {
 func TestUnitOutfitService_NameOutfit(t *testing.T) {
 	t.Parallel()
 
-	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rain Coat", Category: "Outerwear", Color: "Navy"}
+	coat := service.Item{
+		ID: uuid.Must(uuid.NewV7()), Name: "Rain Coat", Category: "Outerwear", Color: "Navy", Brand: "Rains",
+		Description: "Waterproof mac.", Materials: []service.Material{{Name: "Polyester"}}, Seasons: []string{"autumn"},
+	}
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Tee", Category: "Tops", Color: "White"}
 	ids := []uuid.UUID{coat.ID, tee.ID}
-	summaries := []ai.ItemSummary{
-		{ID: coat.ID.String(), Name: "Rain Coat", Category: "Outerwear", Color: "Navy"},
-		{ID: tee.ID.String(), Name: "White Tee", Category: "Tops", Color: "White"},
+	summaries := []ai.OutfitNameItem{
+		{
+			Name: "Rain Coat", Category: "Outerwear", Color: "Navy", Brand: "Rains",
+			Description: "Waterproof mac.", Materials: "Polyester", Seasons: []string{"autumn"},
+		},
+		{Name: "White Tee", Category: "Tops", Color: "White"},
 	}
 
 	tests := []struct {
@@ -97,10 +103,10 @@ func TestUnitOutfitService_NameOutfit(t *testing.T) {
 				namer.EXPECT().NameOutfit(mock.MatchedBy(func(ctx context.Context) bool {
 					deadline, ok := ctx.Deadline()
 					return ok && time.Until(deadline) <= 10*time.Second
-				}), ai.NameOutfitInput{Items: summaries}).Return(tt.aiName, tt.aiErr)
+				}), ai.NameOutfitInput{Items: summaries, Current: "Old Name"}).Return(tt.aiName, tt.aiErr)
 			}
 
-			got, byAI, err := svc.NameOutfit(t.Context(), service.NameOutfitInput{ItemIDs: ids})
+			got, byAI, err := svc.NameOutfit(t.Context(), service.NameOutfitInput{ItemIDs: ids, Current: "Old Name"})
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				return

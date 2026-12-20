@@ -64,7 +64,7 @@ func TestUnitAIClientFailureLogs(t *testing.T) {
 			client.logger = slog.New(slog.NewJSONHandler(&logs, nil))
 			items := []ItemSummary{{Name: "private prompt input"}}
 			if tt.nameOutfit {
-				_, err := client.NameOutfit(t.Context(), NameOutfitInput{Items: items})
+				_, err := client.NameOutfit(t.Context(), NameOutfitInput{Items: []OutfitNameItem{{Name: "private prompt input"}}})
 				require.ErrorIs(t, err, ErrUnparsableResponse)
 			} else {
 				result, err := client.RateOutfit(t.Context(), RateOutfitInput{Items: items})

@@ -20,88 +20,10 @@ import (
 
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
-	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers/mocks"
 	"gothreads/internal/transport/http/views/pages"
 )
-
-func TestUnitTripCalendarImport(t *testing.T) {
-	owner := uuid.Must(uuid.FromString("d43555c0-1c71-42e5-b079-f5073189670e"))
-	id := uuid.Must(uuid.FromString("abed3b23-094c-4897-abe4-393319615dda"))
-	day := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
-	item := service.Item{ID: owner, Name: "Linen trousers", Category: "Bottoms"}
-	trip := service.Trip{ID: id, PlanVersion: 5, Settings: service.TripSettings{Depart: day, Return: day.AddDate(0, 0, 1)}}
-	updated := trip
-	updated.PlanVersion++
-	updated.Days = []service.TripDay{{Date: day, Title: "Calendar outfit", ItemIDs: []uuid.UUID{item.ID}}}
-	updated.Pieces = []service.TripPiece{{Item: item}}
-
-	for _, tc := range []struct {
-		name, method string
-		result       service.TripBatchResult
-		err          error
-		status       int
-	}{
-		{name: "full page triggers import", method: http.MethodGet, status: http.StatusOK},
-		{name: "copies looks and renders the selected editor", method: http.MethodPost, result: service.TripBatchResult{Added: 1}, status: http.StatusOK},
-		{name: "no new looks leaves the workspace alone", method: http.MethodPost, status: http.StatusNoContent},
-		{name: "another tab already imported", method: http.MethodPost, status: http.StatusOK},
-		{name: "conflict refreshes the workspace", method: http.MethodPost, err: service.ErrTripConflict, status: http.StatusOK},
-		{name: "import failure does not replace the workspace", method: http.MethodPost, err: service.ErrInvalidTripSettings, status: http.StatusInternalServerError},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			store := servicemocks.NewMockTripStore(t)
-			current := trip
-			if tc.method == http.MethodPost && tc.status == http.StatusOK && tc.err == nil && tc.result.Added == 0 {
-				current = updated
-			}
-			store.EXPECT().GetTrip(mock.Anything, owner, id).Return(current, nil).Once()
-			wardrobe := mocks.NewMockOutfitService(t)
-			if tc.method == http.MethodPost {
-				resultTrip := updated
-				if tc.status == http.StatusNoContent {
-					resultTrip = trip
-				}
-				store.EXPECT().FillTripFromCalendar(mock.Anything, service.FillTripFromCalendarInput{
-					TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: id, ExpectedVersion: current.PlanVersion},
-				}).Return(resultTrip, tc.result, tc.err).Once()
-				if tc.err == service.ErrTripConflict {
-					store.EXPECT().GetTrip(mock.Anything, owner, id).Return(updated, nil).Once()
-				}
-			}
-			if tc.status == http.StatusOK {
-				wardrobe.EXPECT().ListItemsForBuilder(mock.Anything).Return([]service.Item{item}, nil).Once()
-				wardrobe.EXPECT().ListOutfits(mock.Anything).Return(nil, nil).Once()
-			}
-			h := NewTripHandler(NewTripHandlerInput{Logger: slog.New(slog.DiscardHandler), Trips: service.NewTripService(store), Wardrobe: wardrobe})
-			r := httptest.NewRequestWithContext(auth.SetInContext(t.Context(), auth.User{UserID: owner}), tc.method, "/?day=2027-06-12&fav=1&version=5", nil)
-			r.SetPathValue("id", id.String())
-			w := httptest.NewRecorder()
-
-			if tc.method == http.MethodGet {
-				h.Show(w, r)
-			} else {
-				r.Header.Set("HX-Request", "true")
-				h.ImportCalendar(w, r)
-			}
-
-			require.Equal(t, tc.status, w.Code)
-			if tc.method == http.MethodGet {
-				assert.Contains(t, w.Body.String(), "/calendar-import?day=2027-06-12&amp;fav=1&amp;version=5")
-			} else if tc.status == http.StatusOK {
-				assert.Contains(t, w.Body.String(), "Calendar outfit")
-				assert.Contains(t, w.Body.String(), "Linen trousers")
-				assert.Contains(t, w.Body.String(), "Plan this look")
-				assert.NotContains(t, w.Body.String(), "/calendar-import")
-			} else if tc.status == http.StatusInternalServerError {
-				assert.Equal(t, "none", w.Header().Get("HX-Reswap"))
-			} else {
-				assert.Empty(t, w.Body.String())
-			}
-		})
-	}
-}
 
 func TestUnitTripPagesOptOutOfHTMXHistory(t *testing.T) {
 	for _, tc := range []struct {
@@ -563,11 +485,6 @@ func (s *tripFormStore) AddTripExtras(_ context.Context, input service.AddTripEx
 }
 
 func (s *tripFormStore) CopyOutfitToDays(_ context.Context, input service.CopyOutfitToDaysInput) (service.Trip, service.TripBatchResult, error) {
-	trip, err := s.recordTripEdit(input, input.TripPlanEdit)
-	return trip, s.batchResult, err
-}
-
-func (s *tripFormStore) FillTripFromCalendar(_ context.Context, input service.FillTripFromCalendarInput) (service.Trip, service.TripBatchResult, error) {
 	trip, err := s.recordTripEdit(input, input.TripPlanEdit)
 	return trip, s.batchResult, err
 }

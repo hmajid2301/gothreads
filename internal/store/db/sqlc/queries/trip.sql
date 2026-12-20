@@ -45,9 +45,7 @@ WHERE trip_looks.trip_id = sqlc.arg(trip_id)
 
 -- name: PruneTripItems :exec
 DELETE FROM trip_items ti
-WHERE ti.trip_id = $1 AND NOT ti.extra AND NOT EXISTS (
-    SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
-);
+WHERE ti.trip_id = $1 AND NOT ti.extra AND NOT trip_item_in_plan(ti.trip_id, ti.item_id);
 
 -- name: BumpTripPlanVersion :one
 UPDATE trips SET plan_version = plan_version + 1 WHERE id = $1 AND user_id = $2 RETURNING *;
@@ -71,6 +69,9 @@ ORDER BY id FOR SHARE;
 SELECT id FROM items
 WHERE user_id = sqlc.arg(user_id) AND id = ANY(sqlc.arg(item_ids)::uuid[])
 ORDER BY id FOR KEY SHARE;
+
+-- name: ListTripItemIDs :many
+SELECT item_id FROM trip_items WHERE trip_id = $1;
 
 -- name: AddTripItems :exec
 INSERT INTO trip_items (trip_id, item_id)
@@ -101,17 +102,13 @@ SET extra = true, packed = trip_items.packed OR (EXCLUDED.packed AND NOT trip_it
 UPDATE trip_items ti SET worn = sqlc.arg(worn), packed = sqlc.arg(packed)
 WHERE ti.trip_id = sqlc.arg(trip_id) AND ti.item_id = sqlc.arg(item_id)
   AND EXISTS (SELECT 1 FROM items i WHERE i.id = ti.item_id AND i.user_id = sqlc.arg(user_id))
-  AND (ti.extra OR EXISTS (
-      SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
-  ));
+  AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id));
 
 -- name: SetTripItemPacked :execrows
 UPDATE trip_items ti SET packed = sqlc.arg(packed)
 WHERE ti.trip_id = sqlc.arg(trip_id) AND ti.item_id = sqlc.arg(item_id) AND NOT ti.worn
   AND EXISTS (SELECT 1 FROM items i WHERE i.id = ti.item_id AND i.user_id = sqlc.arg(user_id))
-  AND (ti.extra OR EXISTS (
-      SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
-  ));
+  AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id));
 
 -- name: ListTripDays :many
 SELECT l.trip_id, l.look_date, l.title, array_agg(li.item_id ORDER BY li.item_id)::uuid[] AS item_ids
@@ -122,8 +119,9 @@ WHERE l.trip_id = ANY(sqlc.arg(trip_ids)::uuid[])
 GROUP BY l.trip_id, l.look_date, l.title
 ORDER BY l.trip_id, l.look_date;
 
--- name: ListTripCalendarLooks :many
-SELECT od.worn_on, o.name AS outfit_name, array_agg(i.id ORDER BY i.id)::uuid[] AS item_ids
+-- name: ListCalendarDaysInRange :many
+SELECT od.worn_on, od.outfit_id, o.name AS outfit_name, od.status,
+    array_agg(i.id ORDER BY i.id)::uuid[] AS item_ids
 FROM outfit_days od
 JOIN outfits o ON o.id = od.outfit_id
 JOIN LATERAL (
@@ -134,9 +132,9 @@ JOIN LATERAL (
     WHERE oi.outfit_id = od.outfit_id
         AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
 ) effective ON true
-JOIN items i ON i.id = effective.item_id AND i.archived_at IS NULL
+JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
 WHERE od.worn_on BETWEEN @from_day::date AND @to_day::date
-GROUP BY od.worn_on, o.name
+GROUP BY od.worn_on, od.outfit_id, o.name, od.status
 ORDER BY od.worn_on;
 
 -- name: ListTripPieces :many
@@ -147,9 +145,7 @@ JOIN items i ON i.id = ti.item_id AND i.user_id = sqlc.arg(user_id)
 JOIN users u ON u.id = i.user_id
 LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category = i.category
 WHERE ti.trip_id = ANY(sqlc.arg(trip_ids)::uuid[])
-  AND (ti.extra OR EXISTS (
-      SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
-  ))
+  AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id))
 ORDER BY ti.trip_id, i.category, i.name, i.id;
 
 -- name: TripOverlaps :one

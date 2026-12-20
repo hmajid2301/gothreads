@@ -286,8 +286,9 @@ func (q *Queries) GetTripOutfit(ctx context.Context, arg GetTripOutfitParams) (G
 	return i, err
 }
 
-const listTripCalendarLooks = `-- name: ListTripCalendarLooks :many
-SELECT od.worn_on, o.name AS outfit_name, array_agg(i.id ORDER BY i.id)::uuid[] AS item_ids
+const listCalendarDaysInRange = `-- name: ListCalendarDaysInRange :many
+SELECT od.worn_on, od.outfit_id, o.name AS outfit_name, od.status,
+    array_agg(i.id ORDER BY i.id)::uuid[] AS item_ids
 FROM outfit_days od
 JOIN outfits o ON o.id = od.outfit_id
 JOIN LATERAL (
@@ -298,33 +299,41 @@ JOIN LATERAL (
     WHERE oi.outfit_id = od.outfit_id
         AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
 ) effective ON true
-JOIN items i ON i.id = effective.item_id AND i.archived_at IS NULL
+JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
 WHERE od.worn_on BETWEEN $1::date AND $2::date
-GROUP BY od.worn_on, o.name
+GROUP BY od.worn_on, od.outfit_id, o.name, od.status
 ORDER BY od.worn_on
 `
 
-type ListTripCalendarLooksParams struct {
+type ListCalendarDaysInRangeParams struct {
 	FromDay pgtype.Date `json:"from_day"`
 	ToDay   pgtype.Date `json:"to_day"`
 }
 
-type ListTripCalendarLooksRow struct {
+type ListCalendarDaysInRangeRow struct {
 	WornOn     pgtype.Date `json:"worn_on"`
+	OutfitID   uuid.UUID   `json:"outfit_id"`
 	OutfitName string      `json:"outfit_name"`
+	Status     string      `json:"status"`
 	ItemIds    []uuid.UUID `json:"item_ids"`
 }
 
-func (q *Queries) ListTripCalendarLooks(ctx context.Context, arg ListTripCalendarLooksParams) ([]ListTripCalendarLooksRow, error) {
-	rows, err := q.db.Query(ctx, listTripCalendarLooks, arg.FromDay, arg.ToDay)
+func (q *Queries) ListCalendarDaysInRange(ctx context.Context, arg ListCalendarDaysInRangeParams) ([]ListCalendarDaysInRangeRow, error) {
+	rows, err := q.db.Query(ctx, listCalendarDaysInRange, arg.FromDay, arg.ToDay)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListTripCalendarLooksRow
+	var items []ListCalendarDaysInRangeRow
 	for rows.Next() {
-		var i ListTripCalendarLooksRow
-		if err := rows.Scan(&i.WornOn, &i.OutfitName, &i.ItemIds); err != nil {
+		var i ListCalendarDaysInRangeRow
+		if err := rows.Scan(
+			&i.WornOn,
+			&i.OutfitID,
+			&i.OutfitName,
+			&i.Status,
+			&i.ItemIds,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -424,6 +433,30 @@ func (q *Queries) ListTripDraftWardrobe(ctx context.Context, userID uuid.UUID) (
 	return items, nil
 }
 
+const listTripItemIDs = `-- name: ListTripItemIDs :many
+SELECT item_id FROM trip_items WHERE trip_id = $1
+`
+
+func (q *Queries) ListTripItemIDs(ctx context.Context, tripID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listTripItemIDs, tripID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var item_id uuid.UUID
+		if err := rows.Scan(&item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, item_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTripPieces = `-- name: ListTripPieces :many
 SELECT ti.trip_id, ti.item_id, ti.extra, ti.worn, ti.packed, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id,
     COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
@@ -432,9 +465,7 @@ JOIN items i ON i.id = ti.item_id AND i.user_id = $1
 JOIN users u ON u.id = i.user_id
 LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category = i.category
 WHERE ti.trip_id = ANY($2::uuid[])
-  AND (ti.extra OR EXISTS (
-      SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
-  ))
+  AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id))
 ORDER BY ti.trip_id, i.category, i.name, i.id
 `
 
@@ -649,9 +680,7 @@ func (q *Queries) LockTripWardrobeItems(ctx context.Context, arg LockTripWardrob
 
 const pruneTripItems = `-- name: PruneTripItems :exec
 DELETE FROM trip_items ti
-WHERE ti.trip_id = $1 AND NOT ti.extra AND NOT EXISTS (
-    SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
-)
+WHERE ti.trip_id = $1 AND NOT ti.extra AND NOT trip_item_in_plan(ti.trip_id, ti.item_id)
 `
 
 func (q *Queries) PruneTripItems(ctx context.Context, tripID uuid.UUID) error {
@@ -679,9 +708,7 @@ const setTripItemPacked = `-- name: SetTripItemPacked :execrows
 UPDATE trip_items ti SET packed = $1
 WHERE ti.trip_id = $2 AND ti.item_id = $3 AND NOT ti.worn
   AND EXISTS (SELECT 1 FROM items i WHERE i.id = ti.item_id AND i.user_id = $4)
-  AND (ti.extra OR EXISTS (
-      SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
-  ))
+  AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id))
 `
 
 type SetTripItemPackedParams struct {
@@ -708,9 +735,7 @@ const setTripItemPacking = `-- name: SetTripItemPacking :execrows
 UPDATE trip_items ti SET worn = $1, packed = $2
 WHERE ti.trip_id = $3 AND ti.item_id = $4
   AND EXISTS (SELECT 1 FROM items i WHERE i.id = ti.item_id AND i.user_id = $5)
-  AND (ti.extra OR EXISTS (
-      SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
-  ))
+  AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id))
 `
 
 type SetTripItemPackingParams struct {

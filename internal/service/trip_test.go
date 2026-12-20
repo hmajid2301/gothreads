@@ -51,6 +51,37 @@ func TestUnitTripPacking(t *testing.T) {
 			require.Equal(t, tt.want, BuildPacking(trip))
 		})
 	}
+
+	for _, tt := range []struct {
+		name string
+		days []TripDay
+		want PackingRow
+	}{
+		{
+			name: "a confirmed day counts toward uses",
+			days: []TripDay{{Date: depart, OutfitID: uuid.FromStringOrNil("00000000-0000-0000-0000-0000000000a1"), Status: OutfitDayPlanned, ItemIDs: []uuid.UUID{loafers.Item.ID}}},
+			want: PackingRow{Piece: loafers, Uses: 1, Days: []time.Time{depart}},
+		},
+		{
+			name: "a proposed day counts toward uses",
+			days: []TripDay{{Date: depart, Title: "Walk", Proposed: true, ItemIDs: []uuid.UUID{loafers.Item.ID}}},
+			want: PackingRow{Piece: loafers, Uses: 1, Days: []time.Time{depart}},
+		},
+		{
+			name: "confirmed and proposed days both count",
+			days: []TripDay{
+				{Date: depart, OutfitID: uuid.FromStringOrNil("00000000-0000-0000-0000-0000000000a1"), Status: OutfitDayWorn, ItemIDs: []uuid.UUID{loafers.Item.ID}},
+				{Date: depart.AddDate(0, 0, 1), Title: "Walk", Proposed: true, ItemIDs: []uuid.UUID{loafers.Item.ID}},
+			},
+			want: PackingRow{Piece: loafers, Uses: 2, Days: []time.Time{depart, depart.AddDate(0, 0, 1)}},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			trip := Trip{Settings: TripSettings{Bag: TripBagCarryOn}, Pieces: []TripPiece{loafers}, Days: tt.days}
+
+			require.Equal(t, []PackingRow{tt.want}, BuildPacking(trip).Rows)
+		})
+	}
 }
 
 func TestUnitTripSettings(t *testing.T) {

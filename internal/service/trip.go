@@ -68,9 +68,12 @@ func tripDate(date time.Time) time.Time {
 }
 
 type TripDay struct {
-	Date    time.Time
-	Title   string
-	ItemIDs []uuid.UUID
+	Date     time.Time
+	Title    string
+	ItemIDs  []uuid.UUID
+	Proposed bool
+	OutfitID uuid.UUID
+	Status   OutfitDayStatus
 }
 
 type TripPiece struct {
@@ -132,8 +135,6 @@ type CopyOutfitToDaysInput struct {
 	Days     []time.Time
 }
 
-type FillTripFromCalendarInput struct{ TripPlanEdit }
-
 type SetTripPackingInput struct {
 	Owner, TripID, ItemID uuid.UUID
 	Worn, Packed          bool
@@ -155,7 +156,6 @@ type TripStore interface {
 	SetTripExtra(context.Context, SetTripExtraInput) (Trip, error)
 	AddTripExtras(context.Context, AddTripExtrasInput) (Trip, error)
 	CopyOutfitToDays(context.Context, CopyOutfitToDaysInput) (Trip, TripBatchResult, error)
-	FillTripFromCalendar(context.Context, FillTripFromCalendarInput) (Trip, TripBatchResult, error)
 	SetTripPacking(context.Context, SetTripPackingInput) (Trip, error)
 	SetTripPacked(context.Context, SetTripPackedInput) (Trip, error)
 	GetTripDraftJob(ctx context.Context, owner, jobID uuid.UUID) (JobSnapshot, error)
@@ -270,10 +270,6 @@ func (s *TripService) CopyOutfitToDays(ctx context.Context, input CopyOutfitToDa
 		input.EditDay = tripDate(input.EditDay)
 	}
 	return s.store.CopyOutfitToDays(ctx, input)
-}
-
-func (s *TripService) FillTripFromCalendar(ctx context.Context, input FillTripFromCalendarInput) (Trip, TripBatchResult, error) {
-	return s.store.FillTripFromCalendar(ctx, input)
 }
 
 func (s *TripService) SetPacking(ctx context.Context, owner, tripID, itemID uuid.UUID, worn, packed bool) (Trip, error) {

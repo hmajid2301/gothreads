@@ -411,14 +411,18 @@ type reconcileFixture struct {
 
 func seedReconcileUpload(t *testing.T, ctx context.Context, pool *pgxpool.Pool, f reconcileFixture) db.Job {
 	t.Helper()
+	tx, err := pool.Begin(ctx)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = tx.Rollback(context.WithoutCancel(ctx)) })
+
 	var riverID *int64
 	if f.riverState != "" {
-		err := pool.QueryRow(ctx, `INSERT INTO river_job (kind, args, state, max_attempts, finalized_at)
+		err := tx.QueryRow(ctx, `INSERT INTO river_job (kind, args, state, max_attempts, finalized_at)
 			VALUES ('gothreads_job', '{}', $1::river_job_state, 3,
 				CASE WHEN $1::river_job_state IN ('completed', 'cancelled', 'discarded') THEN now() END) RETURNING id`, f.riverState).Scan(&riverID)
 		require.NoError(t, err)
 	}
-	queries := db.New(pool)
+	queries := db.New(tx)
 	job, err := queries.CreateJob(ctx, db.CreateJobParams{
 		UserID: identity.GetFromContext(ctx).UserID, Kind: service.ItemImportLinkJobKind, Status: db.JobStatus(f.appStatus), Payload: []byte(f.payload),
 		FailureConfirmed: f.appStatus == "failed" && f.riverState == "",
@@ -428,5 +432,6 @@ func seedReconcileUpload(t *testing.T, ctx context.Context, pool *pgxpool.Pool, 
 		job, err = queries.SetJobQueued(ctx, db.SetJobQueuedParams{ID: job.ID, RiverJobID: riverID})
 		require.NoError(t, err)
 	}
+	require.NoError(t, tx.Commit(ctx))
 	return job
 }

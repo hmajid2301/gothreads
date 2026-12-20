@@ -1,0 +1,308 @@
+package service_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+)
+
+func TestUnitParseInsightsRange(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		in   string
+		want service.InsightsRange
+	}{
+		{in: "", want: service.InsightsRange90d},
+		{in: "bogus", want: service.InsightsRange90d},
+		{in: "30d", want: service.InsightsRange30d},
+		{in: "year", want: service.InsightsRangeYear},
+		{in: "all", want: service.InsightsRangeAll},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, service.ParseInsightsRange(tt.in))
+		})
+	}
+}
+
+func TestUnitInsightsRangeSince(t *testing.T) {
+	t.Parallel()
+
+	today := day(0)
+	tests := []struct {
+		r    service.InsightsRange
+		want time.Time
+	}{
+		{r: service.InsightsRange30d, want: day(-29)},
+		{r: service.InsightsRange90d, want: day(-89)},
+		{r: service.InsightsRangeYear, want: day(-364)},
+		{r: service.InsightsRangeAll, want: time.Time{}},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.r), func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.r.Since(today))
+		})
+	}
+}
+
+func TestUnitBuildInsights(t *testing.T) {
+	t.Parallel()
+
+	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
+	chinos := insightItem("Chinos", "Bottoms", "navy", 48, gbp(4000))
+	tee := insightItem("Tee", "Tops", "pink", 41, gbp(1200))
+	coat := insightItem("Coat", "Outerwear", "grey", 4, gbp(22000))
+	dress := insightItem("Dress", "Dresses", "", 0, gbp(8500))
+	shirt := insightItem("Shirt", "Tops", "", 0, nil)
+	archived := insightItem("Old", "Tops", "red", 9, gbp(100))
+	archived.Archived = true
+	work := service.Outfit{ID: uuid.Must(uuid.NewV4()), Name: "Work"}
+	brunch := service.Outfit{ID: uuid.Must(uuid.NewV4()), Name: "Brunch"}
+
+	tests := []struct {
+		name  string
+		in    service.BuildInsightsInput
+		check func(t *testing.T, got service.Insights)
+	}{
+		{
+			name: "empty",
+			in:   service.BuildInsightsInput{Today: day(0), Range: service.InsightsRange90d},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Zero(t, got.DaysDressed)
+				assert.Zero(t, got.ClosetInUse)
+				assert.Empty(t, got.MostWornItems)
+				assert.Nil(t, got.BestValue)
+				assert.Nil(t, got.Neglected)
+				assert.False(t, got.Facts.HasFavourites)
+				assert.False(t, got.Facts.HasWeekday)
+				assert.Nil(t, got.Facts.PairA)
+			},
+		},
+		{
+			name: "basic counts within range",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items: []service.Item{chinos, tee, shirt},
+				ItemWears: []service.ItemWear{
+					wear(chinos, -1), wear(chinos, -2), wear(tee, -2), wear(tee, -5), wear(chinos, -5),
+					wear(shirt, -40),
+				},
+				LastWorn: map[uuid.UUID]time.Time{chinos.ID: day(-1), tee.ID: day(-2), shirt.ID: day(-40)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, 3, got.DaysDressed)
+				assert.Equal(t, 5, got.Wears)
+				assert.Equal(t, 2, got.ItemsWorn)
+				assert.Equal(t, 3, got.TotalItems)
+				assert.Equal(t, 66, got.ClosetInUse)
+				require.Len(t, got.MostWornItems, 2)
+				assert.Equal(t, "Chinos", got.MostWornItems[0].Item.Name)
+				assert.Equal(t, 3, got.MostWornItems[0].Wears)
+				assert.Equal(t, day(-1), got.MostWornItems[0].LastWorn)
+				require.Len(t, got.Ghosts, 1)
+				assert.Equal(t, "Shirt", got.Ghosts[0].Item.Name)
+				assert.Equal(t, day(-40), got.Ghosts[0].LastWorn)
+			},
+		},
+		{
+			name: "streak counts back from today",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d, Items: []service.Item{tee},
+				ItemWears:   []service.ItemWear{wear(tee, 0), wear(tee, -1), wear(tee, -4), wear(tee, -5), wear(tee, -6), wear(tee, -7)},
+				OutfitWears: []service.OutfitWear{{OutfitID: work.ID, WornOn: day(-2)}},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, 3, got.Streak)
+				assert.Equal(t, 4, got.BestStreak)
+			},
+		},
+		{
+			name: "streak still counts from yesterday when today is empty",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d, Items: []service.Item{tee},
+				ItemWears: []service.ItemWear{wear(tee, -1), wear(tee, -2)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, 2, got.Streak)
+			},
+		},
+		{
+			name: "duplicate day counts two wears but one day",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d, Items: []service.Item{tee},
+				ItemWears: []service.ItemWear{wear(tee, 0), wear(tee, 0)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, 2, got.Wears)
+				assert.Equal(t, 1, got.DaysDressed)
+				assert.Equal(t, 1, got.Streak)
+			},
+		},
+		{
+			name: "archived items ignored",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d,
+				Items:     []service.Item{tee, archived},
+				ItemWears: []service.ItemWear{wear(archived, -1), wear(archived, -2)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, 1, got.TotalItems)
+				assert.Zero(t, got.Wears)
+				assert.Empty(t, got.MostWornItems)
+				require.Len(t, got.Ghosts, 1)
+				assert.Equal(t, "Tee", got.Ghosts[0].Item.Name)
+				for _, row := range got.CostPerWear {
+					assert.NotEqual(t, "Old", row.Item.Name)
+				}
+			},
+		},
+		{
+			name: "cost per wear target, best value and neglected",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d,
+				Items: []service.Item{chinos, tee, coat, dress, shirt},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.Len(t, got.CostPerWear, 3)
+				assert.Equal(t, "Coat", got.CostPerWear[0].Item.Name)
+				assert.Equal(t, 216, got.CostPerWear[0].WearsToTarget)
+				assert.False(t, got.CostPerWear[0].PaidOff)
+				assert.Equal(t, "Chinos", got.CostPerWear[1].Item.Name)
+				assert.True(t, got.CostPerWear[1].PaidOff)
+				require.NotNil(t, got.BestValue)
+				assert.Equal(t, "Tee", got.BestValue.Item.Name)
+				require.NotNil(t, got.Neglected)
+				assert.Equal(t, "Coat", got.Neglected.Item.Name)
+			},
+		},
+		{
+			name: "best value stays in the most common currency",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d,
+				Items: []service.Item{
+					chinos, coat,
+					insightItem("Cheap", "Tops", "", 100, &service.Money{Minor: 100, Currency: "EUR"}),
+				},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.NotNil(t, got.BestValue)
+				assert.Equal(t, "Chinos", got.BestValue.Item.Name)
+			},
+		},
+		{
+			name: "outfits ranked by worn days in range",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Outfits: []service.Outfit{work, brunch},
+				OutfitWears: []service.OutfitWear{
+					{OutfitID: work.ID, WornOn: day(-1)}, {OutfitID: brunch.ID, WornOn: day(-2)},
+					{OutfitID: brunch.ID, WornOn: day(-3)}, {OutfitID: work.ID, WornOn: day(-60)},
+					{OutfitID: work.ID, WornOn: day(-61)},
+				},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.Len(t, got.MostWornOutfits, 2)
+				assert.Equal(t, "Brunch", got.MostWornOutfits[0].Outfit.Name)
+				assert.Equal(t, 2, got.MostWornOutfits[0].Wears)
+				assert.Equal(t, 3, got.DaysDressed)
+			},
+		},
+		{
+			name: "fun facts",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d,
+				Items: []service.Item{favourite(chinos), tee, coat, shirt},
+				ItemWears: []service.ItemWear{
+					wear(chinos, -7), wear(tee, -7), wear(chinos, -14), wear(tee, -14), wear(coat, -14),
+					wear(chinos, -1),
+				},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.True(t, got.Facts.HasFavourites)
+				assert.Equal(t, 25, got.Facts.FavouriteItemsPct)
+				assert.Equal(t, 50, got.Facts.FavouriteWearsPct)
+				assert.True(t, got.Facts.HasWeekday)
+				assert.Equal(t, day(-7).Weekday(), got.Facts.BusiestWeekday)
+				assert.Equal(t, "navy", got.Facts.TopColour)
+				require.NotNil(t, got.Facts.PairA)
+				require.NotNil(t, got.Facts.PairB)
+				assert.ElementsMatch(t, []string{"Chinos", "Tee"}, []string{got.Facts.PairA.Name, got.Facts.PairB.Name})
+				assert.Equal(t, 2, got.Facts.PairCount)
+			},
+		},
+		{
+			name: "ghosts list never worn first, then longest unworn",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items:     []service.Item{tee, coat, dress},
+				ItemWears: []service.ItemWear{wear(tee, -40), wear(coat, -200)},
+				LastWorn:  map[uuid.UUID]time.Time{tee.ID: day(-40), coat.ID: day(-200)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.Len(t, got.Ghosts, 3)
+				assert.Equal(t, "Dress", got.Ghosts[0].Item.Name)
+				assert.True(t, got.Ghosts[0].LastWorn.IsZero())
+				assert.Equal(t, "Coat", got.Ghosts[1].Item.Name)
+				assert.Equal(t, "Tee", got.Ghosts[2].Item.Name)
+			},
+		},
+		{
+			name: "categories use wears in range",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items:     []service.Item{tee, shirt, chinos},
+				ItemWears: []service.ItemWear{wear(tee, -1), wear(shirt, -2), wear(chinos, -100)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, []service.CategoryCount{
+					{Category: "Bottoms", Items: 1, Wears: 0},
+					{Category: "Tops", Items: 2, Wears: 2},
+				}, got.Categories)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			tt.check(t, service.BuildInsights(tt.in))
+		})
+	}
+}
+
+func day(offset int) time.Time {
+	return time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC).AddDate(0, 0, offset)
+}
+
+func insightItem(name, category, colour string, wears int, price *service.Money) service.Item {
+	return service.Item{ID: uuid.Must(uuid.NewV4()), Name: name, Category: category, Color: colour, WearCount: wears, Price: price}
+}
+
+func favourite(item service.Item) service.Item {
+	item.Favourite = true
+	return item
+}
+
+func wear(item service.Item, offset int) service.ItemWear {
+	return service.ItemWear{ItemID: item.ID, WornOn: day(offset)}
+}

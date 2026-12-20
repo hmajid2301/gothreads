@@ -472,6 +472,18 @@ type TripLookItem struct {
 	ItemID   uuid.UUID   `json:"item_id"`
 }
 
+type UploadObject struct {
+	Key            string             `json:"key"`
+	UserID         uuid.UUID          `json:"user_id"`
+	JobID          uuid.NullUUID      `json:"job_id"`
+	Role           string             `json:"role"`
+	State          string             `json:"state"`
+	DeleteAttempts int32              `json:"delete_attempts"`
+	LastError      *string            `json:"last_error"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
 type User struct {
 	ID               uuid.UUID          `json:"id"`
 	Email            string             `json:"email"`

@@ -64,7 +64,7 @@ func TestUnitAIClientFailureLogs(t *testing.T) {
 			client.logger = slog.New(slog.NewJSONHandler(&logs, nil))
 			items := []ItemSummary{{Name: "private prompt input"}}
 			if tt.nameOutfit {
-				_, err := client.NameOutfit(t.Context(), items)
+				_, err := client.NameOutfit(t.Context(), NameOutfitInput{Items: items})
 				require.ErrorIs(t, err, ErrUnparsableResponse)
 			} else {
 				result, err := client.RateOutfit(t.Context(), RateOutfitInput{Items: items})
@@ -141,7 +141,7 @@ func TestUnitAIClientSchemaRejectionLogs(t *testing.T) {
 			assert.Equal(t, "Unable to analyze", got.Description)
 		}},
 		{"style fallback", `{"matching_items":false}`, "test-text", 1, func(t *testing.T, c *AIClient) {
-			got, err := c.FindStyleMatches(t.Context(), ItemSummary{}, nil, 1)
+			got, err := c.FindStyleMatches(t.Context(), StyleMatchInput{MaxItems: 1})
 			require.NoError(t, err)
 			assert.Equal(t, []MatchedItem{}, got.MatchingItems)
 		}},

@@ -383,15 +383,17 @@ func (q *Queries) ListTripDays(ctx context.Context, arg ListTripDaysParams) ([]L
 }
 
 const listTripDraftWardrobe = `-- name: ListTripDraftWardrobe :many
-SELECT id, name, category, color, fit_level FROM items WHERE user_id = $1 AND archived_at IS NULL ORDER BY id
+SELECT id, user_id, name, category, color, fit_level, image_url FROM items WHERE user_id = $1 AND archived_at IS NULL ORDER BY id
 `
 
 type ListTripDraftWardrobeRow struct {
 	ID       uuid.UUID `json:"id"`
+	UserID   uuid.UUID `json:"user_id"`
 	Name     string    `json:"name"`
 	Category string    `json:"category"`
 	Color    *string   `json:"color"`
 	FitLevel *int16    `json:"fit_level"`
+	ImageUrl *string   `json:"image_url"`
 }
 
 func (q *Queries) ListTripDraftWardrobe(ctx context.Context, userID uuid.UUID) ([]ListTripDraftWardrobeRow, error) {
@@ -405,10 +407,12 @@ func (q *Queries) ListTripDraftWardrobe(ctx context.Context, userID uuid.UUID) (
 		var i ListTripDraftWardrobeRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.UserID,
 			&i.Name,
 			&i.Category,
 			&i.Color,
 			&i.FitLevel,
+			&i.ImageUrl,
 		); err != nil {
 			return nil, err
 		}

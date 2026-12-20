@@ -292,6 +292,7 @@ templ tripNextCard(v TripListView) {
 				<button class={ tripButton } type="submit">✨ Draft with AI</button>
 			</form>
 		</div>
+		@tripAIPhotoDisclosure()
 	</section>
 }
 
@@ -442,18 +443,24 @@ templ TripFillArea(v TripView) {
 			<form method="post" action={ path + "/fill" } hx-target="#trip-fill" hx-swap="outerHTML">
 				<button class={ tripButton } type="submit">Try again</button>
 			</form>
+			@tripAIPhotoDisclosure()
 		</div>
 	} else if v.FillID != uuid.Nil {
 		<div id="trip-fill" class={ tripPanel } role="status" hx-get={ v.fillStatusURL() } hx-trigger="load delay:1s" hx-target="#trip-fill" hx-swap="outerHTML show:none">
 			<p>Filling the empty days…</p>
 		</div>
 	} else if tripEmptyDays(v.days()) > 0 {
-		<div id="trip-fill" class="flex">
+		<div id="trip-fill" class="space-y-2">
 			<form method="post" action={ path + "/fill" } hx-target="#trip-fill" hx-swap="outerHTML">
 				<button class={ tripPrimary } type="submit">✨ Fill the rest with AI</button>
 			</form>
+			@tripAIPhotoDisclosure()
 		</div>
 	}
+}
+
+templ tripAIPhotoDisclosure() {
+	<p class="text-muted text-xs">AI may review wardrobe covers from the draft and your trip pieces. It does not send calendar photos.</p>
 }
 
 templ tripVersionField(trip service.Trip) {

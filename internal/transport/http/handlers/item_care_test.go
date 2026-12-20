@@ -89,10 +89,10 @@ func TestUnitItemHandler_SuggestCare(t *testing.T) {
 			name:   "renders the care card with ai tips",
 			pathID: itemID.String(),
 			setup: func(s *mocks.MockItemService) {
-				s.EXPECT().SuggestCare(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Coat", CareAI: "Dry clean\nBrush after wear"}, nil)
+				s.EXPECT().SuggestCare(mock.Anything, service.SuggestCareInput{ItemID: itemID}).Return(service.Item{ID: itemID, Name: "Coat", CareAI: "Dry clean\nBrush after wear"}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="item-care"`, "<li>Dry clean</li>", "<li>Brush after wear</li>", "Refresh AI tips"},
+			wantInBody: []string{`id="item-care"`, "<li>Dry clean</li>", "<li>Brush after wear</li>", "Refresh AI tips", "Only the photo you select is sent to AI."},
 			notInBody:  []string{"<html"},
 		},
 		{name: "bad id", pathID: "nope", wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},
@@ -100,7 +100,7 @@ func TestUnitItemHandler_SuggestCare(t *testing.T) {
 			name:   "not found",
 			pathID: itemID.String(),
 			setup: func(s *mocks.MockItemService) {
-				s.EXPECT().SuggestCare(mock.Anything, itemID).Return(service.Item{}, service.ErrItemNotFound)
+				s.EXPECT().SuggestCare(mock.Anything, service.SuggestCareInput{ItemID: itemID}).Return(service.Item{}, service.ErrItemNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 			wantInBody: []string{"Item not found"},
@@ -109,7 +109,7 @@ func TestUnitItemHandler_SuggestCare(t *testing.T) {
 			name:   "ai unavailable",
 			pathID: itemID.String(),
 			setup: func(s *mocks.MockItemService) {
-				s.EXPECT().SuggestCare(mock.Anything, itemID).Return(service.Item{}, service.ErrCareUnavailable)
+				s.EXPECT().SuggestCare(mock.Anything, service.SuggestCareInput{ItemID: itemID}).Return(service.Item{}, service.ErrCareUnavailable)
 			},
 			wantStatus: http.StatusBadGateway,
 			wantInBody: []string{"Couldn&#39;t get care tips right now"},
@@ -118,7 +118,7 @@ func TestUnitItemHandler_SuggestCare(t *testing.T) {
 			name:   "unexpected error",
 			pathID: itemID.String(),
 			setup: func(s *mocks.MockItemService) {
-				s.EXPECT().SuggestCare(mock.Anything, itemID).Return(service.Item{}, assert.AnError)
+				s.EXPECT().SuggestCare(mock.Anything, service.SuggestCareInput{ItemID: itemID}).Return(service.Item{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 			wantInBody: []string{"Failed to get care tips"},

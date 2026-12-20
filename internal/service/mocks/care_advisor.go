@@ -47,6 +47,72 @@ func (_m *MockCareAdvisor) EXPECT() *MockCareAdvisor_Expecter {
 	return &MockCareAdvisor_Expecter{mock: &_m.Mock}
 }
 
+// ReadCareLabel provides a mock function for the type MockCareAdvisor
+func (_mock *MockCareAdvisor) ReadCareLabel(ctx context.Context, in ai.CareLabelInput) (ai.CareLabelResult, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReadCareLabel")
+	}
+
+	var r0 ai.CareLabelResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.CareLabelInput) (ai.CareLabelResult, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.CareLabelInput) ai.CareLabelResult); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(ai.CareLabelResult)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ai.CareLabelInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCareAdvisor_ReadCareLabel_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReadCareLabel'
+type MockCareAdvisor_ReadCareLabel_Call struct {
+	*mock.Call
+}
+
+// ReadCareLabel is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in ai.CareLabelInput
+func (_e *MockCareAdvisor_Expecter) ReadCareLabel(ctx any, in any) *MockCareAdvisor_ReadCareLabel_Call {
+	return &MockCareAdvisor_ReadCareLabel_Call{Call: _e.mock.On("ReadCareLabel", ctx, in)}
+}
+
+func (_c *MockCareAdvisor_ReadCareLabel_Call) Run(run func(ctx context.Context, in ai.CareLabelInput)) *MockCareAdvisor_ReadCareLabel_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 ai.CareLabelInput
+		if args[1] != nil {
+			arg1 = args[1].(ai.CareLabelInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCareAdvisor_ReadCareLabel_Call) Return(careLabelResult ai.CareLabelResult, err error) *MockCareAdvisor_ReadCareLabel_Call {
+	_c.Call.Return(careLabelResult, err)
+	return _c
+}
+
+func (_c *MockCareAdvisor_ReadCareLabel_Call) RunAndReturn(run func(ctx context.Context, in ai.CareLabelInput) (ai.CareLabelResult, error)) *MockCareAdvisor_ReadCareLabel_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SuggestCare provides a mock function for the type MockCareAdvisor
 func (_mock *MockCareAdvisor) SuggestCare(ctx context.Context, item ai.CareItem) ([]string, error) {
 	ret := _mock.Called(ctx, item)

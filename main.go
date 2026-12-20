@@ -206,7 +206,8 @@ func mainLogic() error {
 	handler.Register(service.ItemImportLinkJobKind, &jobprocessors.ImportLink{Svc: productImportService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
 	handler.Register(service.OutfitRateJobKind, &jobprocessors.OutfitRate{Svc: outfitService})
-	tripService := service.NewTripService(store.NewTripStore(pool)).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient).WithGeocoder(logger, weatherClient).WithMinFit(settingsService)
+	tripService := service.NewTripService(store.NewTripStore(pool)).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient).WithGeocoder(logger, weatherClient).WithMinFit(settingsService).
+		WithVisualReview(service.TripVisualReview{Reviewer: aiClient, Photos: s3Client})
 	handler.Register(service.TripSuggestJobKind, &jobprocessors.TripSuggest{Svc: tripService})
 	analysisService := service.NewWardrobeAnalysisService(service.WardrobeAnalysisServiceInput{
 		Items:      itemService,
@@ -217,13 +218,16 @@ func mainLogic() error {
 	handler.Register(service.WardrobeAnalyzeJobKind, &jobprocessors.WardrobeAnalyze{Svc: analysisService})
 	sizesService := service.NewSizesService(service.NewSizesServiceInput{Store: sizesStore, Settings: settingsStore})
 	buyCheckService := service.NewBuyCheckService(service.BuyCheckServiceInput{
-		Wishlist:   wishlistService,
-		Chart:      productPageClient,
-		Items:      itemService,
-		Sizes:      sizesService,
-		AI:         aiClient,
-		Jobs:       itemUploadStore,
-		Dispatcher: itemJobEnqueuer,
+		Photos:        s3Client,
+		ProductImages: productPageClient,
+		LinkPreviews:  wishlistStore,
+		Wishlist:      wishlistService,
+		Chart:         productPageClient,
+		Items:         itemService,
+		Sizes:         sizesService,
+		AI:            aiClient,
+		Jobs:          itemUploadStore,
+		Dispatcher:    itemJobEnqueuer,
 	})
 	handler.Register(service.BuyCheckJobKind, &jobprocessors.BuyCheck{Svc: buyCheckService})
 	wantFitService := service.NewWantFitService(service.WantFitServiceInput{

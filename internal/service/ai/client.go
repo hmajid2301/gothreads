@@ -214,13 +214,31 @@ For each matching item, give a score (0-100) and explain why it matches.
 Respond ONLY with JSON matching this schema:
 %s`
 
-func (c *AIClient) FindStyleMatches(ctx context.Context, baseItem ItemSummary, allItems []ItemSummary, maxItems int) (StyleMatchResult, error) {
+type StyleMatchInput struct {
+	Base       ItemSummary
+	Candidates []ItemSummary
+	MaxItems   int
+	Photos     []RatingPhoto
+}
+
+func (c *AIClient) FindStyleMatches(ctx context.Context, in StyleMatchInput) (StyleMatchResult, error) {
 	var candidates strings.Builder
-	for _, item := range allItems {
+	for _, item := range in.Candidates {
 		fmt.Fprintf(&candidates, "- ID %s: %s (%s, %s)\n", item.ID, item.Name, item.Category, item.Color)
 	}
 
-	prompt := fmt.Sprintf(styleMatchPrompt, baseItem.Name, baseItem.Category, baseItem.Color, maxItems, candidates.String(), schemaString(StyleMatchResult{}))
+	prompt := fmt.Sprintf(styleMatchPrompt, in.Base.Name, in.Base.Category, in.Base.Color, in.MaxItems, candidates.String(), schemaString(StyleMatchResult{}))
+	if len(in.Photos) > 0 {
+		text, err := c.completeVision(ctx, visionInput{System: systemFashionConsultant, Prompt: fmt.Sprintf("%s\nCompare the labeled covers; return only listed candidate IDs.", prompt), Photos: in.Photos})
+		if err != nil {
+			return StyleMatchResult{}, err
+		}
+		result, ok := parseStyleMatchResult(text)
+		if !ok {
+			return StyleMatchResult{}, ErrUnparsableResponse
+		}
+		return result, nil
+	}
 
 	params := openai.ChatCompletionNewParams{
 		Model:          c.textModel,

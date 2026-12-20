@@ -1306,23 +1306,25 @@ func (_c *MockItemService_SetItemPhotoAsCover_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
-// SuggestCare provides a mock function for the type MockItemService
-func (_mock *MockItemService) SuggestCare(ctx context.Context, itemID uuid.UUID) (service.Item, error) {
+// StyleMatches provides a mock function for the type MockItemService
+func (_mock *MockItemService) StyleMatches(ctx context.Context, itemID uuid.UUID) ([]service.StyleMatch, error) {
 	ret := _mock.Called(ctx, itemID)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SuggestCare")
+		panic("no return value specified for StyleMatches")
 	}
 
-	var r0 service.Item
+	var r0 []service.StyleMatch
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (service.Item, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]service.StyleMatch, error)); ok {
 		return returnFunc(ctx, itemID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) service.Item); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []service.StyleMatch); ok {
 		r0 = returnFunc(ctx, itemID)
 	} else {
-		r0 = ret.Get(0).(service.Item)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.StyleMatch)
+		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
 		r1 = returnFunc(ctx, itemID)
@@ -1332,19 +1334,19 @@ func (_mock *MockItemService) SuggestCare(ctx context.Context, itemID uuid.UUID)
 	return r0, r1
 }
 
-// MockItemService_SuggestCare_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SuggestCare'
-type MockItemService_SuggestCare_Call struct {
+// MockItemService_StyleMatches_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StyleMatches'
+type MockItemService_StyleMatches_Call struct {
 	*mock.Call
 }
 
-// SuggestCare is a helper method to define mock.On call
+// StyleMatches is a helper method to define mock.On call
 //   - ctx context.Context
 //   - itemID uuid.UUID
-func (_e *MockItemService_Expecter) SuggestCare(ctx any, itemID any) *MockItemService_SuggestCare_Call {
-	return &MockItemService_SuggestCare_Call{Call: _e.mock.On("SuggestCare", ctx, itemID)}
+func (_e *MockItemService_Expecter) StyleMatches(ctx any, itemID any) *MockItemService_StyleMatches_Call {
+	return &MockItemService_StyleMatches_Call{Call: _e.mock.On("StyleMatches", ctx, itemID)}
 }
 
-func (_c *MockItemService_SuggestCare_Call) Run(run func(ctx context.Context, itemID uuid.UUID)) *MockItemService_SuggestCare_Call {
+func (_c *MockItemService_StyleMatches_Call) Run(run func(ctx context.Context, itemID uuid.UUID)) *MockItemService_StyleMatches_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1362,12 +1364,78 @@ func (_c *MockItemService_SuggestCare_Call) Run(run func(ctx context.Context, it
 	return _c
 }
 
+func (_c *MockItemService_StyleMatches_Call) Return(styleMatchs []service.StyleMatch, err error) *MockItemService_StyleMatches_Call {
+	_c.Call.Return(styleMatchs, err)
+	return _c
+}
+
+func (_c *MockItemService_StyleMatches_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) ([]service.StyleMatch, error)) *MockItemService_StyleMatches_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SuggestCare provides a mock function for the type MockItemService
+func (_mock *MockItemService) SuggestCare(ctx context.Context, in service.SuggestCareInput) (service.Item, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SuggestCare")
+	}
+
+	var r0 service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SuggestCareInput) (service.Item, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SuggestCareInput) service.Item); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(service.Item)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.SuggestCareInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_SuggestCare_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SuggestCare'
+type MockItemService_SuggestCare_Call struct {
+	*mock.Call
+}
+
+// SuggestCare is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.SuggestCareInput
+func (_e *MockItemService_Expecter) SuggestCare(ctx any, in any) *MockItemService_SuggestCare_Call {
+	return &MockItemService_SuggestCare_Call{Call: _e.mock.On("SuggestCare", ctx, in)}
+}
+
+func (_c *MockItemService_SuggestCare_Call) Run(run func(ctx context.Context, in service.SuggestCareInput)) *MockItemService_SuggestCare_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.SuggestCareInput
+		if args[1] != nil {
+			arg1 = args[1].(service.SuggestCareInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
 func (_c *MockItemService_SuggestCare_Call) Return(item service.Item, err error) *MockItemService_SuggestCare_Call {
 	_c.Call.Return(item, err)
 	return _c
 }
 
-func (_c *MockItemService_SuggestCare_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) (service.Item, error)) *MockItemService_SuggestCare_Call {
+func (_c *MockItemService_SuggestCare_Call) RunAndReturn(run func(ctx context.Context, in service.SuggestCareInput) (service.Item, error)) *MockItemService_SuggestCare_Call {
 	_c.Call.Return(run)
 	return _c
 }

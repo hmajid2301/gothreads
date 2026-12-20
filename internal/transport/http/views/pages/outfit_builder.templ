@@ -36,6 +36,8 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 		>
 			if input.mode() != builderModeEdit {
 				@BuilderAutosave(input.outfitID(), false, false)
+			} else {
+				<input id="name-outfit-context" type="hidden" name="outfit_id" value={ input.outfitID() }/>
 			}
 			<div hx-ext="sse" sse-connect="/outfits/ai/events?mode=suggest" sse-swap="message" hx-target="this" class="hidden"></div>
 			<div id="selected-items-list" class="hidden" aria-hidden="true">
@@ -65,7 +67,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 						<button
 							type="button"
 							hx-post="/outfits/name"
-							hx-include="#selected-items-list input[name='item_ids'], #outfit-description"
+							hx-include="#selected-items-list input[name='item_ids'], #outfit-description, #name-outfit-context"
 							hx-swap="none"
 							@click="naming = true"
 							@htmx:after-request="naming = false"
@@ -78,6 +80,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 							<span x-show="naming" x-cloak>Naming…</span>
 						</button>
 					</div>
+					<p class="text-muted mt-1 text-xs">AI may use one attached outfit photo or covers of selected pieces.</p>
 				</div>
 				<div class="flex items-center gap-3">
 					@components.WeatherBadgeLoader()

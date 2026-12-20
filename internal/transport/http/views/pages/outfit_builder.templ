@@ -17,13 +17,13 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 		<form id="outfit-suggestion-context"></form>
 		<form
 			x-data={ builderXData(outfit) }
-			if outfit != nil {
-				data-selected={ templ.JSONString(selectedBuilderItems(outfit.Items)) }
+			if len(input.selected()) > 0 {
+				data-selected={ templ.JSONString(selectedBuilderItems(input.selected())) }
 			}
 			if input.mode() == builderModeEdit {
 				x-init={ builderEditInit() }
 			} else {
-				x-init={ builderDraftInit(outfit != nil) }
+				x-init={ builderDraftInit(len(input.selected()) > 0) }
 				@change="if ($event.target.name) $dispatch('draft-change')"
 				@input="if ($event.target.name) $dispatch('draft-change')"
 			}

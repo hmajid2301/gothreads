@@ -58,7 +58,7 @@ func TestUnitIconSetIsComplete(t *testing.T) {
 	t.Parallel()
 
 	for _, name := range []string{
-		"home", "wardrobe", "outfits", "calendar", "laundry", "wishlist", "trips", "sharing", "sizes",
+		"home", "wardrobe", "outfits", "calendar", "insights", "laundry", "wishlist", "trips", "sharing", "sizes",
 		"settings", "logout", "menu", "close", "search", "sun", "moon", "account", "add", "keyboard",
 		"tops", "bottoms", "shoes", "outerwear", "accessories", "dresses", "basket",
 	} {

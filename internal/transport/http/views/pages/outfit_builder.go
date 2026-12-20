@@ -27,6 +27,7 @@ type OutfitBuilderInput struct {
 	Outfit      *service.Outfit
 	Suggestions []string
 	Draft       bool
+	Preselected []service.Item
 }
 
 func (in OutfitBuilderInput) mode() builderMode {
@@ -279,6 +280,13 @@ const builderSnapshot = "$nextTick(() => { initialKey = stateKey(); savedIds = s
 
 func builderEditInit() string {
 	return "setSelectedItems(JSON.parse($el.dataset.selected)); " + builderSnapshot
+}
+
+func (in OutfitBuilderInput) selected() []service.Item {
+	if in.Outfit != nil {
+		return in.Outfit.Items
+	}
+	return in.Preselected
 }
 
 func builderDraftInit(existing bool) string {

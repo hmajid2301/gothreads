@@ -1,0 +1,410 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+type InsightsView struct {
+	Insights  service.Insights
+	Occasions []service.OccasionCount
+	Analysis  service.WardrobeAnalysisState
+}
+
+templ Insights(view InsightsView) {
+	{{ in := view.Insights }}
+	@layouts.Base("Insights", "insights") {
+		<header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+			<h1 class="text-text text-2xl font-bold md:text-3xl">Insights</h1>
+			@insightsRangeSwitch(in.Range)
+		</header>
+		@insightsHero(in)
+		<section aria-label="Summary" class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+			if len(in.Stats.Spend) == 0 {
+				@components.StatCard("Spent", "—", "Add prices to your items")
+			} else {
+				@moneyCard("Spent", spentAmounts(in.Stats.Spend))
+			}
+			if avg := avgPerWearAmounts(in.Stats.Spend); len(avg) > 0 {
+				@moneyCard("Avg cost / wear", avg)
+			} else {
+				@components.StatCard("Avg cost / wear", "—", avgPerWearHint(in.Stats.Spend))
+			}
+			@components.StatCard("Wears", fmt.Sprintf("%d", in.Wears), plural(in.DaysDressed, "day")+" logged")
+			@components.StatCard("Closet in use", fmt.Sprintf("%d%%", in.ClosetInUse), fmt.Sprintf("%d of %d worn", in.ItemsWorn, in.TotalItems))
+			@components.StatCard("Due a wash", fmt.Sprintf("%d", in.DueCount), "")
+		</section>
+		@insightsAwards(in)
+		<div class="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
+			@mostWornItems(in.MostWornItems)
+			@mostWornOutfits(in.MostWornOutfits)
+		</div>
+		<div class="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-3">
+			@costPerWearTable(in.CostPerWear)
+			@funFacts(in.Facts)
+		</div>
+		<div class="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-3">
+			@closetGhosts(in)
+			<div class="space-y-5">
+				@categoryBreakdown(in.Categories)
+				@occasionWears(view.Occasions)
+			</div>
+		</div>
+		@WardrobeAnalysis(view.Analysis)
+	}
+}
+
+templ insightsRangeSwitch(current service.InsightsRange) {
+	<nav aria-label="Time range" class="border-border flex w-fit overflow-hidden rounded-full border-2 text-sm font-semibold">
+		for _, r := range service.InsightsRanges {
+			<a
+				href={ templ.SafeURL(fmt.Sprintf("/insights?range=%s", r)) }
+				if r == current {
+					aria-current="page"
+				}
+				class={
+					"px-3 py-1.5 transition-colors",
+					templ.KV("bg-secondary text-ink", r == current),
+					templ.KV("text-muted hover:text-text hover:bg-surface", r != current),
+				}
+			>{ r.Short() }</a>
+		}
+	</nav>
+}
+
+templ insightsHero(in service.Insights) {
+	<section aria-label="Overview" class="rounded-card border-border bg-highlight text-ink shadow-card mb-6 border-3 p-6">
+		<p class="text-xs font-bold tracking-widest uppercase">Your { in.Range.Label() }</p>
+		if in.DaysDressed == 0 {
+			<p class="mt-2 text-2xl font-bold md:text-3xl">{ fmt.Sprintf("Nothing logged in the %s yet.", in.Range.Label()) }</p>
+			<p class="mt-2 text-sm">Log a wear on an item or plan a day in the calendar to fill this page.</p>
+		} else {
+			<p class="mt-2 text-2xl font-bold md:text-3xl">
+				{ fmt.Sprintf("You got dressed %s, wore %d of your %s", plural(in.DaysDressed, "time"), in.ItemsWorn, plural(in.TotalItems, "piece")) }
+				if avg := avgPerWearAmounts(in.Stats.Spend); len(avg) > 0 {
+					{ ", and each wear cost you " }
+					<span class="bg-card border-border rounded-lg border-2 px-2">{ fmt.Sprintf("%s %s", avg[0].Decimal(), avg[0].Currency) }</span>
+				}
+				.
+			</p>
+		}
+		<div class="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
+			if in.Streak > 0 {
+				<span class="bg-card text-text border-border rounded-full border-2 px-3 py-1">{ fmt.Sprintf("🔥 %d-day streak", in.Streak) }</span>
+			}
+			if in.BestStreak > 1 {
+				<span class="bg-card text-text border-border rounded-full border-2 px-3 py-1">{ fmt.Sprintf("🏅 best %d days", in.BestStreak) }</span>
+			}
+			if in.DueCount > 0 {
+				<a href="/wardrobe?due=1" class="bg-card text-text border-border hover:bg-surface rounded-full border-2 px-3 py-1">{ fmt.Sprintf("🧺 %d due a wash", in.DueCount) }</a>
+			}
+			if len(in.Ghosts) > 0 {
+				<a href="#closet-ghosts" class="bg-card text-text border-border hover:bg-surface rounded-full border-2 px-3 py-1">{ fmt.Sprintf("👻 %s", plural(len(in.Ghosts), "closet ghost")) }</a>
+			}
+		</div>
+	</section>
+}
+
+templ insightsAwards(in service.Insights) {
+	if len(in.MostWornItems) > 0 || len(in.MostWornOutfits) > 0 || in.BestValue != nil || in.Neglected != nil {
+		<section aria-label="Awards" class="mb-6">
+			<h2 class="text-text mb-3 text-xl font-bold">The awards 🏆</h2>
+			<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+				if len(in.MostWornItems) > 0 {
+					{{ top := in.MostWornItems[0] }}
+					@awardCard("MVP item", top.Item, fmt.Sprintf("worn %d× in the %s", top.Wears, in.Range.Label()))
+				}
+				if len(in.MostWornOutfits) > 0 {
+					{{ top := in.MostWornOutfits[0] }}
+					<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", top.Outfit.ID)) } class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover group block border-3 p-5 transition-all">
+						<p class="text-muted text-xs font-bold tracking-widest uppercase">Signature outfit</p>
+						<div class="border-border bg-surface my-3 flex h-32 gap-1 overflow-hidden rounded-xl border-2 p-1">
+							for _, item := range firstItems(top.Outfit.Items, 3) {
+								@awardThumb(item, "flex-1")
+							}
+						</div>
+						<p class="text-text font-bold group-hover:underline">{ top.Outfit.Name }</p>
+						<p class="text-muted text-sm">{ fmt.Sprintf("worn %d× in the %s", top.Wears, in.Range.Label()) }</p>
+					</a>
+				}
+				if in.BestValue != nil {
+					@awardCard("Best value", in.BestValue.Item, fmt.Sprintf("%s %s → %s / wear", in.BestValue.Item.Price.Decimal(), in.BestValue.Item.Price.Currency, in.BestValue.Cost.Decimal()))
+				}
+				if in.Neglected != nil {
+					<article class="rounded-card border-border bg-card shadow-card border-3 p-5">
+						<p class="text-muted text-xs font-bold tracking-widest uppercase">Most neglected</p>
+						<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", in.Neglected.Item.ID)) } class="group block">
+							<div class="border-border my-3 flex h-32 overflow-hidden rounded-xl border-2 grayscale">
+								@awardThumb(in.Neglected.Item, "flex-1")
+							</div>
+							<p class="text-text font-bold group-hover:underline">{ in.Neglected.Item.Name }</p>
+							<p class="text-muted text-sm">{ fmt.Sprintf("%s %s · %s", in.Neglected.Item.Price.Decimal(), in.Neglected.Item.Price.Currency, ghostWornLabel(in.Neglected.LastWorn)) }</p>
+						</a>
+						<a href={ templ.SafeURL(fmt.Sprintf("/outfits/new?items=%s", in.Neglected.Item.ID)) } class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover mt-3 block border-3 py-1.5 text-center text-sm font-semibold transition-all">✨ Style it</a>
+					</article>
+				}
+			</div>
+		</section>
+	}
+}
+
+templ awardCard(label string, item service.Item, caption string) {
+	<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover group block border-3 p-5 transition-all">
+		<p class="text-muted text-xs font-bold tracking-widest uppercase">{ label }</p>
+		<div class="border-border my-3 flex h-32 overflow-hidden rounded-xl border-2">
+			@awardThumb(item, "flex-1")
+		</div>
+		<p class="text-text font-bold group-hover:underline">{ item.Name }</p>
+		<p class="text-muted text-sm">{ caption }</p>
+	</a>
+}
+
+templ awardThumb(item service.Item, class string) {
+	<span class={ "flex items-center justify-center overflow-hidden rounded-lg", class, categoryFill(item.Category) }>
+		if item.ImageURL != "" {
+			<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain"/>
+		} else {
+			<span class="text-4xl" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
+		}
+	</span>
+}
+
+templ itemChip(item service.Item) {
+	<span class="border-border bg-surface flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2">
+		if item.ImageURL != "" {
+			<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-cover"/>
+		} else {
+			<span aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
+		}
+	</span>
+}
+
+templ mostWornItems(rows []service.ItemCount) {
+	<section id="most-worn-items" aria-label="Most worn items" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<h2 class="text-text mb-3 font-bold">Most worn items</h2>
+		if len(rows) == 0 {
+			<p class="text-muted text-sm">Log wears to see your favourites rise.</p>
+		} else {
+			<ol class="divide-border-soft divide-y">
+				for i, row := range rows {
+					<li class="flex items-center gap-3 py-2">
+						<span class="text-text w-5 font-bold">{ fmt.Sprintf("%d", i+1) }</span>
+						<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", row.Item.ID)) } class="group flex min-w-0 flex-1 items-center gap-3">
+							@itemChip(row.Item)
+							<span class="min-w-0">
+								<span class="text-text block truncate text-sm font-semibold group-hover:underline">
+									{ row.Item.Name }
+									if row.Item.Favourite {
+										<span class="text-muted" aria-label="favourite">♥</span>
+									}
+								</span>
+								<span class="text-muted block text-xs">{ fmt.Sprintf("%s · last worn %s", row.Item.Category, row.LastWorn.Format("2 Jan")) }</span>
+							</span>
+						</a>
+						<span class="text-text text-sm font-bold">{ fmt.Sprintf("%d×", row.Wears) }</span>
+					</li>
+				}
+			</ol>
+		}
+	</section>
+}
+
+templ mostWornOutfits(rows []service.OutfitCount) {
+	<section id="most-worn-outfits" aria-label="Most worn outfits" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<h2 class="text-text mb-3 font-bold">Most worn outfits</h2>
+		if len(rows) == 0 {
+			<p class="text-muted text-sm">Wear a saved outfit from the calendar to rank it here.</p>
+		} else {
+			<ol class="divide-border-soft divide-y">
+				for i, row := range rows {
+					<li class="flex items-center gap-3 py-2">
+						<span class="text-text w-5 font-bold">{ fmt.Sprintf("%d", i+1) }</span>
+						<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", row.Outfit.ID)) } class="group flex min-w-0 flex-1 items-center gap-3">
+							<span class="flex shrink-0 -space-x-2">
+								for _, item := range firstItems(row.Outfit.Items, 3) {
+									@itemChip(item)
+								}
+							</span>
+							<span class="min-w-0">
+								<span class="text-text block truncate text-sm font-semibold group-hover:underline">{ row.Outfit.Name }</span>
+								<span class="text-muted block text-xs">{ fmt.Sprintf("last worn %s", row.LastWorn.Format("2 Jan")) }</span>
+							</span>
+						</a>
+						<span class="text-text text-sm font-bold">{ fmt.Sprintf("%d×", row.Wears) }</span>
+					</li>
+				}
+			</ol>
+		}
+	</section>
+}
+
+templ costPerWearTable(rows []service.CostPerWearRow) {
+	<section id="cost-per-wear" aria-label="Cost per wear" x-data="{ sort: 'priciest' }" class="rounded-card border-border bg-card shadow-card border-3 p-5 lg:col-span-2">
+		<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+			<div>
+				<h2 class="text-text font-bold">Cost per wear</h2>
+				<p class="text-muted text-xs">All-time wears. Paid off at 1.00 per wear.</p>
+			</div>
+			if len(rows) > 1 {
+				<div class="border-border flex overflow-hidden rounded-full border-2 text-xs font-semibold">
+					<button type="button" @click="sort = 'priciest'" :class="sort === 'priciest' ? 'bg-secondary text-ink' : 'text-text'" class="cursor-pointer px-3 py-1">Priciest</button>
+					<button type="button" @click="sort = 'value'" :class="sort === 'value' ? 'bg-secondary text-ink' : 'text-text'" class="cursor-pointer px-3 py-1">Best value</button>
+				</div>
+			}
+		</div>
+		if len(rows) == 0 {
+			<p class="text-muted text-sm">Add prices and log wears to see cost per wear.</p>
+		} else {
+			<ul x-show="sort === 'priciest'" class="divide-border-soft divide-y">
+				for _, row := range rows {
+					@costPerWearRow(row)
+				}
+			</ul>
+			<ul x-show="sort === 'value'" x-cloak class="divide-border-soft divide-y">
+				for i := len(rows) - 1; i >= 0; i-- {
+					@costPerWearRow(rows[i])
+				}
+			</ul>
+		}
+	</section>
+}
+
+templ costPerWearRow(row service.CostPerWearRow) {
+	<li data-cost-per-wear-row class="flex items-center gap-3 py-2">
+		<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", row.Item.ID)) } class="group flex min-w-0 flex-1 items-center gap-3">
+			@itemChip(row.Item)
+			<span class="min-w-0">
+				<span class="text-text block truncate text-sm font-semibold group-hover:underline">{ row.Item.Name }</span>
+				<span class="text-muted block text-xs">{ costPerWearSubtitle(row.ItemCostPerWear) }</span>
+			</span>
+		</a>
+		<div class="hidden w-36 shrink-0 sm:block">
+			if row.PaidOff {
+				<span class="bg-secondary text-ink rounded-full px-2 py-0.5 text-xs font-bold">✓ Paid off</span>
+			} else {
+				<div class="bg-surface h-2 overflow-hidden rounded-full" aria-hidden="true">
+					<div class="bg-primary h-full" style={ fmt.Sprintf("width: %d%%", paidOffPercent(row)) }></div>
+				</div>
+				<span class="text-muted text-xs">{ fmt.Sprintf("%d more wears", row.WearsToTarget) }</span>
+			}
+		</div>
+		<span class="text-text flex w-20 shrink-0 items-baseline justify-end gap-1 text-right text-sm font-bold whitespace-nowrap">
+			{ row.Cost.Decimal() }
+			<span class="text-muted text-xs">{ row.Cost.Currency }</span>
+		</span>
+	</li>
+}
+
+templ funFacts(f service.Facts) {
+	if f.HasFavourites || f.HasWeekday || f.TopColour != "" || f.PairA != nil {
+		<section id="fun-facts" aria-label="Fun facts" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+			<h2 class="text-text mb-3 font-bold">Fun facts</h2>
+			<ul class="space-y-3 text-sm">
+				if f.HasFavourites {
+					<li class="bg-highlight text-ink rounded-xl p-3">♥ Favourites are <b>{ fmt.Sprintf("%d%%", f.FavouriteItemsPct) }</b> of your closet but <b>{ fmt.Sprintf("%d%%", f.FavouriteWearsPct) }</b> of your wears.</li>
+				}
+				if f.HasWeekday {
+					<li class="bg-info text-ink rounded-xl p-3">📅 You log the most outfits on <b>{ f.BusiestWeekday.String() }</b>.</li>
+				}
+				if f.TopColour != "" {
+					<li class="bg-accent text-ink rounded-xl p-3">🎨 Most worn colour: <b>{ f.TopColour }</b>.</li>
+				}
+				if f.PairA != nil && f.PairB != nil {
+					<li class="bg-secondary text-ink rounded-xl p-3">👯 Best pair: <b>{ f.PairA.Name } + { f.PairB.Name }</b>, { fmt.Sprintf("worn together %d×", f.PairCount) }.</li>
+				}
+			</ul>
+		</section>
+	}
+}
+
+templ closetGhosts(in service.Insights) {
+	<section id="closet-ghosts" aria-label="Closet ghosts" class="rounded-card border-border bg-card shadow-card border-3 p-5 lg:col-span-2">
+		<h2 class="text-text mb-1 font-bold">👻 Closet ghosts</h2>
+		<p class="text-muted mb-3 text-xs">{ fmt.Sprintf("Not worn in the %s.", in.Range.Label()) }</p>
+		if len(in.Ghosts) == 0 {
+			<p class="text-muted text-sm">No closet ghosts. You wore everything!</p>
+		} else {
+			<ul class="grid grid-cols-3 gap-3 md:grid-cols-5">
+				for _, g := range firstGhosts(in.Ghosts, ghostLimit) {
+					<li>
+						<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", g.Item.ID)) } class="group block text-center text-xs">
+							<span class="border-border flex h-20 overflow-hidden rounded-xl border-2">
+								@awardThumb(g.Item, "flex-1")
+							</span>
+							<span class="text-text mt-1 block truncate font-semibold group-hover:underline">{ g.Item.Name }</span>
+							<span class="text-muted">{ ghostWornLabel(g.LastWorn) }</span>
+						</a>
+					</li>
+				}
+			</ul>
+			if len(in.Ghosts) > ghostLimit {
+				<p class="text-muted mt-2 text-xs">{ fmt.Sprintf("+ %d more", len(in.Ghosts)-ghostLimit) }</p>
+			}
+			<a href={ templ.SafeURL(ghostOutfitURL(in.Ghosts)) } class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover mt-4 inline-block border-3 px-4 py-2 text-sm font-semibold transition-all">✨ Build an outfit from these</a>
+		}
+	</section>
+}
+
+templ categoryBreakdown(categories []service.CategoryCount) {
+	<section id="by-category" aria-label="By category" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<h2 class="text-text mb-3 font-bold">By category</h2>
+		if len(categories) == 0 {
+			<p class="text-muted text-sm">Add items to see your category breakdown.</p>
+		} else {
+			<div class="space-y-2">
+				for _, c := range categories {
+					<div data-category-row>
+						<div class="flex justify-between gap-2 text-xs">
+							<span class="text-text font-semibold">{ c.Category }</span>
+							<span class="text-muted">{ fmt.Sprintf("%s · %s", plural(c.Items, "item"), plural(c.Wears, "wear")) }</span>
+						</div>
+						<div class="bg-surface mt-1 h-2 overflow-hidden rounded-full" aria-hidden="true">
+							<div class={ "h-full", categoryFill(c.Category) } style={ fmt.Sprintf("width: %d%%", categoryBarPercent(c.Wears, maxCategoryWears(categories))) }></div>
+						</div>
+					</div>
+				}
+			</div>
+		}
+	</section>
+}
+
+templ moneyCard(label string, amounts []service.Money) {
+	<div class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<p class="text-muted text-xs font-semibold tracking-widest uppercase">{ label }</p>
+		for _, m := range amounts {
+			<p class="text-text mt-1.5 text-2xl font-bold">{ m.Decimal() } <span class="text-muted text-sm">{ m.Currency }</span></p>
+		}
+	</div>
+}
+
+templ occasionWears(counts []service.OccasionCount) {
+	if len(counts) > 0 {
+		<section id="by-occasion" aria-label="Wears by occasion" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+			<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+				<h2 class="text-text font-bold">Wears by occasion</h2>
+				<a href="/settings" class="text-muted hover:text-text text-xs font-semibold">Manage</a>
+			</div>
+			<div class="space-y-2">
+				for _, c := range counts {
+					<div data-occasion-row>
+						<div class="flex justify-between gap-2 text-xs">
+							<span class="text-text font-semibold">
+								{ c.Occasion.Name }
+								if c.Occasion.Archived {
+									<span class="text-muted font-normal">(archived)</span>
+								}
+							</span>
+							<span class="text-muted">{ plural(c.Count, "wear") }</span>
+						</div>
+						<div class="bg-surface mt-1 h-2 overflow-hidden rounded-full" aria-hidden="true">
+							<div class="bg-highlight h-full" style={ fmt.Sprintf("width: %d%%", categoryBarPercent(c.Count, counts[0].Count)) }></div>
+						</div>
+					</div>
+				}
+			</div>
+		</section>
+	}
+}

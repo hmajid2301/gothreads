@@ -348,7 +348,7 @@ func TestShowWardrobe(t *testing.T) {
 			`id="wardrobe-grid"`,
 			`aria-label="Clothing category"`,
 			`id="wardrobe-results"`,
-			`href="/wardrobe/analysis"`,
+			`href="/insights"`,
 			`form="wardrobe-filters"`,
 		} {
 			assert.Contains(t, body, s)

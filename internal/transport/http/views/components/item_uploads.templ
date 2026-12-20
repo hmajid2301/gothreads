@@ -200,7 +200,39 @@ templ ItemUploadRow(upload service.ItemUpload) {
 			</div>
 			@pasteForm(upload)
 		}
+		if canRetryPhoto(upload) {
+			<div class="flex flex-wrap gap-2">
+				if upload.PhotoRetryable {
+					<button
+						type="button"
+						hx-post={ fmt.Sprintf("/items/uploads/%s/retry", upload.ID.String()) }
+						hx-ext="ignore:json-enc"
+						hx-swap="none"
+						hx-disabled-elt="this"
+						class={ "border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold", rowActionClass(true) }
+					>Retry</button>
+				} else {
+					@reuploadForm(upload)
+				}
+			</div>
+		}
 	</li>
+}
+
+templ reuploadForm(upload service.ItemUpload) {
+	<form
+		hx-post={ fmt.Sprintf("/items/uploads/%s/photo", upload.ID.String()) }
+		hx-encoding="multipart/form-data"
+		hx-ext="ignore:json-enc"
+		hx-swap="none"
+		hx-trigger="change"
+		hx-disabled-elt="find input"
+	>
+		<label class={ "border-border rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold", rowActionClass(true) }>
+			Upload the photo again
+			<input type="file" name="image" accept="image/*" required class="sr-only"/>
+		</label>
+	</form>
 }
 
 templ retryButton(upload service.ItemUpload, primary bool) {

@@ -339,6 +339,7 @@ type ownershipEnv struct {
 	storage   *flakyDeleteStorage
 	completer *lossyCompleter
 	cleaner   *service.UploadObjectCleaner
+	objects   *appstore.UploadObjectStore
 }
 
 type ownershipUpload struct {
@@ -387,7 +388,7 @@ func newOwnershipEnv(t *testing.T) *ownershipEnv {
 	userID := createProcessorUser(t, pool)
 	return &ownershipEnv{
 		pool: pool, ctx: identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true}),
-		userID: userID, svc: svc, storage: storage, completer: completer, cleaner: cleaner,
+		userID: userID, svc: svc, storage: storage, completer: completer, cleaner: cleaner, objects: objects,
 	}
 }
 

@@ -2,6 +2,7 @@ package components_test
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -238,6 +239,57 @@ func TestUnitUploadDock(t *testing.T) {
 
 			var buf bytes.Buffer
 			require.NoError(t, components.ItemUploadQueuePanel(tt.uploads).Render(t.Context(), &buf))
+			html := buf.String()
+			for _, w := range tt.want {
+				assert.Contains(t, html, w)
+			}
+			for _, m := range tt.missing {
+				assert.NotContains(t, html, m)
+			}
+		})
+	}
+}
+
+func TestUnitUploadDockPhotoRetry(t *testing.T) {
+	t.Parallel()
+
+	jobID := uuid.Must(uuid.NewV7())
+	photo := func(status service.ItemUploadStatus) service.ItemUpload {
+		return service.ItemUpload{
+			ID: jobID, Kind: service.ItemAnalyzeUploadJobKind, SourceFilename: "linen-shirt.jpg",
+			Status: status, ErrorMessage: "AI couldn't tag this photo.", UpdatedAt: time.Now(),
+		}
+	}
+	kept := photo(service.ItemUploadStatusFailed)
+	kept.PhotoRetryable = true
+	gone := photo(service.ItemUploadStatusFailed)
+	retried := kept
+	retried.RetriedAs = true
+	flagged := kept
+	flagged.NeedsOperator = true
+	retryURL := fmt.Sprintf(`hx-post="/items/uploads/%s/retry"`, jobID)
+	againURL := fmt.Sprintf(`hx-post="/items/uploads/%s/photo"`, jobID)
+
+	tests := []struct {
+		name    string
+		upload  service.ItemUpload
+		want    []string
+		missing []string
+	}{
+		{name: "kept photo offers retry", upload: kept, want: []string{retryURL, ">Retry</button>"}, missing: []string{againURL, "Upload the photo again"}},
+		{name: "expired photo asks for a new upload", upload: gone, want: []string{againURL, "Upload the photo again", `type="file"`}, missing: []string{retryURL}},
+		{name: "retried upload offers nothing", upload: retried, missing: []string{retryURL, againURL}},
+		{name: "operator flagged upload offers nothing", upload: flagged, missing: []string{retryURL, againURL}},
+		{name: "running upload offers nothing", upload: func() service.ItemUpload { u := kept; u.Status = service.ItemUploadStatusRetrying; return u }(), missing: []string{retryURL, againURL}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, components.ItemUploadQueuePanel([]service.ItemUpload{tt.upload}).Render(t.Context(), &buf))
+
 			html := buf.String()
 			for _, w := range tt.want {
 				assert.Contains(t, html, w)

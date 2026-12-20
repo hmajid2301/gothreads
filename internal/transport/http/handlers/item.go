@@ -25,6 +25,8 @@ import (
 type ItemService interface {
 	UploadAndAnalyzeMany(ctx context.Context, userID uuid.UUID, input service.UploadAndAnalyzeManyInput) (service.UploadAndAnalyzeManyResult, error)
 	ListRecentItemUploads(ctx context.Context, userID uuid.UUID, limit int32) ([]service.ItemUpload, error)
+	RetryUpload(ctx context.Context, input service.RetryUploadInput) (service.ItemUpload, error)
+	ReuploadPhoto(ctx context.Context, input service.ReuploadPhotoInput) (service.ItemUpload, error)
 	CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error)
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	ListItems(ctx context.Context) ([]service.Item, error)

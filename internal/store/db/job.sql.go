@@ -12,25 +12,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const claimImportRetry = `-- name: ClaimImportRetry :execrows
+const claimJobRetry = `-- name: ClaimJobRetry :execrows
 UPDATE jobs
 SET payload = jsonb_set(payload, '{retried_as}', to_jsonb($1::text)), updated_at = now()
 WHERE id = $2::uuid
   AND user_id = $3::uuid
-  AND kind = 'item.import_link'
+  AND kind = $4::text
   AND status IN ('failed', 'needs_help')
   AND needs_operator_at IS NULL
   AND coalesce(payload->>'retried_as', '') = ''
 `
 
-type ClaimImportRetryParams struct {
+type ClaimJobRetryParams struct {
 	RetriedAs string    `json:"retried_as"`
 	ID        uuid.UUID `json:"id"`
 	UserID    uuid.UUID `json:"user_id"`
+	Kind      string    `json:"kind"`
 }
 
-func (q *Queries) ClaimImportRetry(ctx context.Context, arg ClaimImportRetryParams) (int64, error) {
-	result, err := q.db.Exec(ctx, claimImportRetry, arg.RetriedAs, arg.ID, arg.UserID)
+func (q *Queries) ClaimJobRetry(ctx context.Context, arg ClaimJobRetryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimJobRetry,
+		arg.RetriedAs,
+		arg.ID,
+		arg.UserID,
+		arg.Kind,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -167,7 +173,12 @@ SELECT
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
-    i.image_url AS item_image_url
+    i.image_url AS item_image_url,
+    EXISTS (
+        SELECT 1 FROM upload_objects o
+        WHERE o.job_id = j.id AND o.role = 'original' AND o.state = 'owned'
+          AND NOT public.upload_original_expired(false, j.status, j.payload->>'retried_as', j.updated_at)
+    )::boolean AS photo_retryable
 FROM jobs j
 LEFT JOIN items i ON i.id = j.resource_id
 WHERE j.id = $1 AND j.user_id = $2
@@ -197,6 +208,7 @@ type GetItemJobRow struct {
 	ItemCategory    *string            `json:"item_category"`
 	ItemBrand       *string            `json:"item_brand"`
 	ItemImageUrl    *string            `json:"item_image_url"`
+	PhotoRetryable  bool               `json:"photo_retryable"`
 }
 
 func (q *Queries) GetItemJob(ctx context.Context, arg GetItemJobParams) (GetItemJobRow, error) {
@@ -221,6 +233,7 @@ func (q *Queries) GetItemJob(ctx context.Context, arg GetItemJobParams) (GetItem
 		&i.ItemCategory,
 		&i.ItemBrand,
 		&i.ItemImageUrl,
+		&i.PhotoRetryable,
 	)
 	return i, err
 }
@@ -397,7 +410,12 @@ SELECT
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
-    i.image_url AS item_image_url
+    i.image_url AS item_image_url,
+    EXISTS (
+        SELECT 1 FROM upload_objects o
+        WHERE o.job_id = j.id AND o.role = 'original' AND o.state = 'owned'
+          AND NOT public.upload_original_expired(false, j.status, j.payload->>'retried_as', j.updated_at)
+    )::boolean AS photo_retryable
 FROM jobs j
 LEFT JOIN items i ON i.id = j.resource_id
 WHERE j.user_id = $1 AND j.kind = $2
@@ -430,6 +448,7 @@ type ListRecentJobsByKindRow struct {
 	ItemCategory    *string            `json:"item_category"`
 	ItemBrand       *string            `json:"item_brand"`
 	ItemImageUrl    *string            `json:"item_image_url"`
+	PhotoRetryable  bool               `json:"photo_retryable"`
 }
 
 func (q *Queries) ListRecentJobsByKind(ctx context.Context, arg ListRecentJobsByKindParams) ([]ListRecentJobsByKindRow, error) {
@@ -460,6 +479,7 @@ func (q *Queries) ListRecentJobsByKind(ctx context.Context, arg ListRecentJobsBy
 			&i.ItemCategory,
 			&i.ItemBrand,
 			&i.ItemImageUrl,
+			&i.PhotoRetryable,
 		); err != nil {
 			return nil, err
 		}
@@ -490,7 +510,12 @@ SELECT
     i.name AS item_name,
     i.category AS item_category,
     i.brand AS item_brand,
-    i.image_url AS item_image_url
+    i.image_url AS item_image_url,
+    EXISTS (
+        SELECT 1 FROM upload_objects o
+        WHERE o.job_id = j.id AND o.role = 'original' AND o.state = 'owned'
+          AND NOT public.upload_original_expired(false, j.status, j.payload->>'retried_as', j.updated_at)
+    )::boolean AS photo_retryable
 FROM jobs j
 LEFT JOIN items i ON i.id = j.resource_id
 WHERE j.user_id = $1 AND j.kind = ANY($2::text[])
@@ -523,6 +548,7 @@ type ListRecentJobsByKindsRow struct {
 	ItemCategory    *string            `json:"item_category"`
 	ItemBrand       *string            `json:"item_brand"`
 	ItemImageUrl    *string            `json:"item_image_url"`
+	PhotoRetryable  bool               `json:"photo_retryable"`
 }
 
 func (q *Queries) ListRecentJobsByKinds(ctx context.Context, arg ListRecentJobsByKindsParams) ([]ListRecentJobsByKindsRow, error) {
@@ -553,6 +579,7 @@ func (q *Queries) ListRecentJobsByKinds(ctx context.Context, arg ListRecentJobsB
 			&i.ItemCategory,
 			&i.ItemBrand,
 			&i.ItemImageUrl,
+			&i.PhotoRetryable,
 		); err != nil {
 			return nil, err
 		}

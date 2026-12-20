@@ -959,6 +959,138 @@ func (_c *MockItemService_ReplaceItemImage_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// RetryUpload provides a mock function for the type MockItemService
+func (_mock *MockItemService) RetryUpload(ctx context.Context, input service.RetryUploadInput) (service.ItemUpload, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RetryUpload")
+	}
+
+	var r0 service.ItemUpload
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.RetryUploadInput) (service.ItemUpload, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.RetryUploadInput) service.ItemUpload); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(service.ItemUpload)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.RetryUploadInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_RetryUpload_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RetryUpload'
+type MockItemService_RetryUpload_Call struct {
+	*mock.Call
+}
+
+// RetryUpload is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.RetryUploadInput
+func (_e *MockItemService_Expecter) RetryUpload(ctx any, input any) *MockItemService_RetryUpload_Call {
+	return &MockItemService_RetryUpload_Call{Call: _e.mock.On("RetryUpload", ctx, input)}
+}
+
+func (_c *MockItemService_RetryUpload_Call) Run(run func(ctx context.Context, input service.RetryUploadInput)) *MockItemService_RetryUpload_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.RetryUploadInput
+		if args[1] != nil {
+			arg1 = args[1].(service.RetryUploadInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_RetryUpload_Call) Return(itemUpload service.ItemUpload, err error) *MockItemService_RetryUpload_Call {
+	_c.Call.Return(itemUpload, err)
+	return _c
+}
+
+func (_c *MockItemService_RetryUpload_Call) RunAndReturn(run func(ctx context.Context, input service.RetryUploadInput) (service.ItemUpload, error)) *MockItemService_RetryUpload_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ReuploadPhoto provides a mock function for the type MockItemService
+func (_mock *MockItemService) ReuploadPhoto(ctx context.Context, input service.ReuploadPhotoInput) (service.ItemUpload, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReuploadPhoto")
+	}
+
+	var r0 service.ItemUpload
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ReuploadPhotoInput) (service.ItemUpload, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.ReuploadPhotoInput) service.ItemUpload); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(service.ItemUpload)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.ReuploadPhotoInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_ReuploadPhoto_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReuploadPhoto'
+type MockItemService_ReuploadPhoto_Call struct {
+	*mock.Call
+}
+
+// ReuploadPhoto is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input service.ReuploadPhotoInput
+func (_e *MockItemService_Expecter) ReuploadPhoto(ctx any, input any) *MockItemService_ReuploadPhoto_Call {
+	return &MockItemService_ReuploadPhoto_Call{Call: _e.mock.On("ReuploadPhoto", ctx, input)}
+}
+
+func (_c *MockItemService_ReuploadPhoto_Call) Run(run func(ctx context.Context, input service.ReuploadPhotoInput)) *MockItemService_ReuploadPhoto_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.ReuploadPhotoInput
+		if args[1] != nil {
+			arg1 = args[1].(service.ReuploadPhotoInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_ReuploadPhoto_Call) Return(itemUpload service.ItemUpload, err error) *MockItemService_ReuploadPhoto_Call {
+	_c.Call.Return(itemUpload, err)
+	return _c
+}
+
+func (_c *MockItemService_ReuploadPhoto_Call) RunAndReturn(run func(ctx context.Context, input service.ReuploadPhotoInput) (service.ItemUpload, error)) *MockItemService_ReuploadPhoto_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SearchItems provides a mock function for the type MockItemService
 func (_mock *MockItemService) SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error) {
 	ret := _mock.Called(ctx, filter)

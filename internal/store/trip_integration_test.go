@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -842,6 +844,70 @@ func TestIntegrationTripChildConstraints(t *testing.T) {
 			var pgErr *pgconn.PgError
 			require.ErrorAs(t, err, &pgErr)
 			require.Equal(t, tc.code, pgErr.Code)
+		})
+	}
+}
+
+func TestIntegrationTripDayDraftsCascade(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	trips := service.NewTripService(store.NewTripStore(pool))
+	date := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+	trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: date, Return: date, Bag: service.TripBagPersonalItem})
+	require.NoError(t, err)
+	outfit := createOutfitWith(t, ctx, db.New(pool), owner, "Draft")
+	_, err = pool.Exec(ctx, `INSERT INTO trip_day_drafts (trip_id, day, outfit_id) VALUES ($1, $2, $3)`, trip.ID, date, outfit.ID)
+	require.NoError(t, err)
+
+	require.NoError(t, trips.Delete(ctx, owner, trip.ID))
+
+	var drafts, outfits int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM trip_day_drafts WHERE trip_id = $1`, trip.ID).Scan(&drafts))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM outfits WHERE id = $1`, outfit.ID).Scan(&outfits))
+	require.Zero(t, drafts)
+	require.Equal(t, 1, outfits)
+
+	_, err = pool.Exec(ctx, `DELETE FROM outfits WHERE id = $1`, outfit.ID)
+	require.NoError(t, err)
+}
+
+func TestIntegrationTripOverlaps(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner := createUser(t, pool)
+	other := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	trips := service.NewTripService(store.NewTripStore(pool))
+	queries := db.New(pool)
+	day := func(n int) time.Time { return time.Date(2027, time.June, n, 0, 0, 0, 0, time.UTC) }
+	existing, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: day(10), Return: day(14), Bag: service.TripBagCarryOn})
+	require.NoError(t, err)
+	_, err = trips.Create(authContext(t.Context(), other), other, service.TripSettings{Destination: "Porto", Depart: day(20), Return: day(22), Bag: service.TripBagCarryOn})
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		name         string
+		user         uuid.UUID
+		exclude      uuid.UUID
+		depart, ret  time.Time
+		wantOverlaps bool
+	}{
+		{name: "same dates", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(10), ret: day(14), wantOverlaps: true},
+		{name: "return touches depart", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(14), ret: day(16), wantOverlaps: true},
+		{name: "depart touches return", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(8), ret: day(10), wantOverlaps: true},
+		{name: "disjoint", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(15), ret: day(17)},
+		{name: "excluded self", user: owner, exclude: existing.ID, depart: day(10), ret: day(14)},
+		{name: "other user's trip", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(20), ret: day(22)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := queries.TripOverlaps(ctx, db.TripOverlapsParams{UserID: tc.user, ExcludeID: tc.exclude, ReturnOn: pgtype.Date{Time: tc.ret, Valid: true}, DepartOn: pgtype.Date{Time: tc.depart, Valid: true}})
+			if !tc.wantOverlaps {
+				require.ErrorIs(t, err, pgx.ErrNoRows)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, existing.ID, got.ID)
+			require.Equal(t, "Lisbon", got.Destination)
 		})
 	}
 }

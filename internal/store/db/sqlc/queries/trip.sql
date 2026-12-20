@@ -151,3 +151,8 @@ WHERE ti.trip_id = ANY(sqlc.arg(trip_ids)::uuid[])
       SELECT 1 FROM trip_look_items li WHERE li.trip_id = ti.trip_id AND li.item_id = ti.item_id
   ))
 ORDER BY ti.trip_id, i.category, i.name, i.id;
+
+-- name: TripOverlaps :one
+SELECT id, destination FROM trips
+WHERE user_id = @user_id AND id <> @exclude_id AND depart_on <= @return_on AND return_on >= @depart_on
+LIMIT 1;

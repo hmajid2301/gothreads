@@ -735,6 +735,36 @@ func (q *Queries) SetTripItemPacking(ctx context.Context, arg SetTripItemPacking
 	return result.RowsAffected(), nil
 }
 
+const tripOverlaps = `-- name: TripOverlaps :one
+SELECT id, destination FROM trips
+WHERE user_id = $1 AND id <> $2 AND depart_on <= $3 AND return_on >= $4
+LIMIT 1
+`
+
+type TripOverlapsParams struct {
+	UserID    uuid.UUID   `json:"user_id"`
+	ExcludeID uuid.UUID   `json:"exclude_id"`
+	ReturnOn  pgtype.Date `json:"return_on"`
+	DepartOn  pgtype.Date `json:"depart_on"`
+}
+
+type TripOverlapsRow struct {
+	ID          uuid.UUID `json:"id"`
+	Destination string    `json:"destination"`
+}
+
+func (q *Queries) TripOverlaps(ctx context.Context, arg TripOverlapsParams) (TripOverlapsRow, error) {
+	row := q.db.QueryRow(ctx, tripOverlaps,
+		arg.UserID,
+		arg.ExcludeID,
+		arg.ReturnOn,
+		arg.DepartOn,
+	)
+	var i TripOverlapsRow
+	err := row.Scan(&i.ID, &i.Destination)
+	return i, err
+}
+
 const tripWouldDropLooks = `-- name: TripWouldDropLooks :one
 SELECT EXISTS (
     SELECT 1 FROM trip_look_items li

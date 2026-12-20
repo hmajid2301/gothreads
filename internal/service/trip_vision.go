@@ -45,8 +45,11 @@ func (s *TripService) reviewTrip(ctx context.Context, in tripReviewRequest) trip
 	if s.visualReview.Reviewer == nil || s.visualReview.Photos == nil {
 		return out
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := optionalJobPhotoContext(ctx)
 	defer cancel()
+	if ctx.Err() != nil {
+		return out
+	}
 	trip := in.Trip
 	fixed := make(map[time.Time]bool)
 	for _, day := range trip.Days {
@@ -62,6 +65,7 @@ func (s *TripService) reviewTrip(ctx context.Context, in tripReviewRequest) trip
 	if len(out.original) == 0 {
 		return out
 	}
+	out.attempted = true
 	var packed []uuid.UUID
 	for _, piece := range trip.Pieces {
 		if piece.Packed || piece.Worn || piece.Extra {
@@ -101,7 +105,6 @@ func (s *TripService) reviewTrip(ctx context.Context, in tripReviewRequest) trip
 	for _, day := range out.original {
 		input.Draft.Days = append(input.Draft.Days, tripReviewDay(day))
 	}
-	out.attempted = true
 	suggestion, err := s.visualReview.Reviewer.ReviewTrip(ctx, input)
 	if err == nil && ctx.Err() == nil {
 		out.proposed, out.pictured = suggestion, pictured

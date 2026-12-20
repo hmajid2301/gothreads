@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -17,6 +18,14 @@ const (
 	maxAIPhotos     = 6
 	maxAIPhotoBytes = 4 << 20
 )
+
+func optionalJobPhotoContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	deadline := time.Now().Add(10 * time.Second)
+	if parent, ok := ctx.Deadline(); ok && parent.Add(-2*time.Second).Before(deadline) {
+		deadline = parent.Add(-2 * time.Second)
+	}
+	return context.WithDeadline(ctx, deadline)
+}
 
 type aiImageReader interface {
 	GetImage(context.Context, string) ([]byte, string, error)

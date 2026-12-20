@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -9,6 +10,29 @@ import (
 
 	"gothreads/internal/service/ai"
 )
+
+func TestUnitTripReviewRechecksAfterPhotoPreparation(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		budget time.Duration
+		want   bool
+	}{
+		{"no usable photo still requires a recheck", time.Minute, true},
+		{"short budget preserves time to finish", time.Second, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), tt.budget)
+			defer cancel()
+			service := TripService{visualReview: TripVisualReview{Reviewer: &ai.AIClient{}, Photos: struct{ aiImageReader }{}}}
+			date := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+
+			got := service.reviewTrip(ctx, tripReviewRequest{Days: []TripDay{{Date: date}}})
+
+			require.Equal(t, tt.want, got.attempted)
+			require.Empty(t, got.proposed.Days)
+		})
+	}
+}
 
 func TestUnitTripReviewKeepsFixedDaysAndUnpicturedPieces(t *testing.T) {
 	date := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)

@@ -303,7 +303,7 @@ func (h *ItemHandler) SuggestCare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := struct {
-		Photo string `json:"photo" validate:"omitempty,uuid|eq=cover"`
+		Photo string `json:"photo" validate:"omitempty,max=512,startswith=/images/"`
 	}{Photo: r.PostForm.Get("photo")}
 	if err := h.validate.Struct(form); err != nil {
 		var invalid validator.ValidationErrors

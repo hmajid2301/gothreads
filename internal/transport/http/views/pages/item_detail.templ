@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -324,18 +325,9 @@ templ ItemCare(item service.Item, editable bool) {
 			}
 			if editable {
 				<form hx-post={ fmt.Sprintf("/items/%s/care", item.ID) } hx-ext="ignore:json-enc" hx-target="#item-care" hx-swap="outerHTML" hx-disabled-elt="find button" class="flex flex-col items-start gap-2">
-					if len(galleryImages(item)) > 0 {
-						<fieldset class="flex flex-wrap items-center gap-2">
-							<legend class="text-muted text-xs font-semibold">Care label photo (optional)</legend>
-							<label class="flex items-center gap-1 text-xs"><input type="radio" name="photo" value="" checked/>No photo (general tips)</label>
-							for i, photo := range galleryImages(item) {
-								<label class="flex cursor-pointer items-center gap-1">
-									<input type="radio" name="photo" value={ orCover(photo.PhotoID) } aria-label={ fmt.Sprintf("Gallery photo %d", i+1) }/>
-									<img src={ photo.URL } class="border-border h-12 w-12 rounded-lg border object-cover" alt="" loading="lazy"/>
-								</label>
-							}
-						</fieldset>
-					}
+					<div id="care-photo-options">
+						@CarePhotoOptions(item)
+					</div>
 					<p class="text-muted text-xs">Only the photo you select is sent to AI.</p>
 					<button type="submit" class="text-text cursor-pointer text-xs font-semibold underline disabled:cursor-wait disabled:opacity-50">
 						if item.CareAI == "" {
@@ -370,11 +362,26 @@ templ ItemStyleMatches(matches []service.StyleMatch) {
 	}
 }
 
-func orCover(id string) string {
-	if id == "" {
-		return "cover"
+templ CarePhotoOptions(item service.Item) {
+	{{ images := slices.DeleteFunc(galleryImages(item), func(photo galleryImage) bool { return !strings.HasPrefix(photo.URL, "/images/") }) }}
+	if len(images) > 0 {
+		<fieldset class="flex flex-wrap items-center gap-2">
+			<legend class="text-muted text-xs font-semibold">Care label photo (optional)</legend>
+			<label class="flex items-center gap-1 text-xs"><input type="radio" name="photo" value="" checked/>No photo (general tips)</label>
+			for i, photo := range images {
+				<label class="flex cursor-pointer items-center gap-1">
+					<input type="radio" name="photo" value={ photo.URL } aria-label={ fmt.Sprintf("Gallery photo %d", i+1) }/>
+					<img src={ photo.URL } class="border-border h-12 w-12 rounded-lg border object-cover" alt="" loading="lazy"/>
+				</label>
+			}
+		</fieldset>
 	}
-	return id
+}
+
+templ CarePhotoOptionsUpdate(item service.Item) {
+	<div hx-swap-oob="innerHTML:#care-photo-options">
+		@CarePhotoOptions(item)
+	</div>
 }
 
 func orDash(s string) string {

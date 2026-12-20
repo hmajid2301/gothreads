@@ -250,13 +250,14 @@ func (c *AIClient) FindStyleMatches(ctx context.Context, in StyleMatchInput) (St
 	}
 
 	responseText, err := c.completeJSON(ctx, params)
-	if err != nil && !errors.Is(err, ErrUnparsableResponse) {
+	if err != nil {
 		return StyleMatchResult{}, err
 	}
 
 	result, ok := parseStyleMatchResult(responseText)
-	if !ok && err == nil {
+	if !ok {
 		c.logRejectedReply(ctx, modelReply{model: params.Model, text: responseText})
+		return StyleMatchResult{}, ErrUnparsableResponse
 	}
 	c.logger.DebugContext(ctx, "ai style match parsed", "count", len(result.MatchingItems))
 

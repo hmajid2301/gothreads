@@ -78,7 +78,7 @@ const shortcutsState = `{
 	prefix: '',
 	prefixTimer: null,
 	active: 0,
-	pendingEnter: false,
+	pendingEnter: null,
 	returnTo: null,
 	routes: {},
 	init() {
@@ -182,10 +182,11 @@ const shortcutsState = `{
 		const query = this.$refs.q.value.trim();
 		if (!query) return;
 		if (this.$refs.search.querySelector('#search-results')?.dataset.query !== query) {
-			this.pendingEnter = true;
+			this.pendingEnter = query;
 			htmx.trigger(this.$refs.q, 'refresh-search');
 			return;
 		}
+		this.pendingEnter = null;
 		this.openResult(this.active);
 	},
 	openResult(index) {
@@ -196,9 +197,11 @@ const shortcutsState = `{
 		row.click();
 	},
 	resultsSwapped() {
+		const query = this.$refs.search.querySelector('#search-results')?.dataset.query;
+		if (query !== this.$refs.q.value.trim()) return;
 		this.active = 0;
-		if (!this.pendingEnter) return;
-		this.pendingEnter = false;
+		if (!this.$refs.search.open || this.pendingEnter !== query) return;
+		this.pendingEnter = null;
 		this.openResult(this.active);
 	},
 }`
@@ -246,7 +249,7 @@ templ shortcutsUI() {
 		aria-label="Search items and outfits"
 		@click.self="$refs.search.close()"
 		@htmx:after-settle="resultsSwapped()"
-		@close="restoreFocus($el)"
+		@close="pendingEnter = null; restoreFocus($el)"
 		class="backdrop:bg-ink/50 border-border bg-card text-text shadow-raised rounded-card mx-auto mt-20 w-full max-w-xl border-3 p-0"
 	>
 		<div class="border-border flex items-center gap-2 border-b-3 px-4 py-3">
@@ -268,6 +271,7 @@ templ shortcutsUI() {
 				hx-target="#search-results-box"
 				hx-swap="innerHTML"
 				hx-sync="this:replace"
+				@input="if (pendingEnter !== $el.value.trim()) pendingEnter = null"
 				@keydown.down.prevent="move(1)"
 				@keydown.up.prevent="move(-1)"
 				@keydown.ctrl.j.prevent="move(1)"

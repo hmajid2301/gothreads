@@ -67,7 +67,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 						<button
 							type="button"
 							hx-post="/outfits/name"
-							hx-include="#selected-items-list input[name='item_ids'], #outfit-description, #name-outfit-context"
+							hx-include="#selected-items-list input[name='item_ids'], #outfit-description, #outfit-name, #name-outfit-context"
 							hx-swap="none"
 							@click="naming = true"
 							@htmx:after-request="naming = false"

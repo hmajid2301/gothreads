@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -106,6 +107,7 @@ func TestIntegrationTripLocation(t *testing.T) {
 			settings.Location = tc.create
 			created, err := trips.CreateTrip(ctx, owner, settings)
 			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, trips.DeleteTrip(context.WithoutCancel(ctx), owner, created.ID)) })
 			assert.Equal(t, tc.create, created.Settings.Location)
 
 			settings.Location = tc.update
@@ -138,6 +140,7 @@ func TestIntegrationTripSettingsShrink(t *testing.T) {
 	removed := createItem(t, ctx, items, owner)
 	kept := createItem(t, ctx, items, owner)
 	extra := createItem(t, ctx, items, owner)
+	outfit := createOutfitWith(t, ctx, db.New(pool), owner, "Arrival", extra.ID)
 	for _, item := range []service.Item{removed, kept, extra} {
 		_, err := pool.Exec(ctx, `INSERT INTO trip_items (trip_id, item_id, packed, extra) VALUES ($1, $2, true, $3)`, trip.ID, item.ID, item.ID == extra.ID)
 		require.NoError(t, err)
@@ -170,6 +173,7 @@ func TestIntegrationTripSettingsShrink(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, before, afterFailedUpdate)
 
+	seedCalendarDay(t, pool, owner, outfit.ID, calendarDay{day: depart, status: service.OutfitDayPlanned})
 	updated, err := trips.UpdateSettings(ctx, owner, trip.ID, before.PlanVersion, settings, true)
 	require.NoError(t, err)
 	require.Equal(t, before.PlanVersion+1, updated.PlanVersion)
@@ -199,6 +203,256 @@ func TestIntegrationTripSettingsShrink(t *testing.T) {
 	require.NoError(t, trips.Delete(ctx, owner, trip.ID))
 	require.NoError(t, pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM trip_items WHERE trip_id = $1) + (SELECT count(*) FROM trip_looks WHERE trip_id = $1)`, trip.ID).Scan(&pieceCount))
 	require.Zero(t, pieceCount)
+	var calendarOutfit uuid.UUID
+	require.NoError(t, pool.QueryRow(ctx, `SELECT outfit_id FROM outfit_days WHERE worn_on = $1`, depart).Scan(&calendarOutfit))
+	require.Equal(t, outfit.ID, calendarOutfit)
+}
+
+func TestIntegrationTripOverlapRejected(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	trips := service.NewTripService(store.NewTripStore(pool))
+	day := func(n int) time.Time { return time.Date(2027, time.January, n, 0, 0, 0, 0, time.UTC) }
+	settings := service.TripSettings{Destination: "Lisbon", Depart: day(7), Return: day(11), Bag: service.TripBagCarryOn}
+	trip, err := trips.Create(ctx, owner, settings)
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		name        string
+		depart, end int
+	}{{"overlap", 10, 12}, {"touching", 11, 12}} {
+		t.Run(tc.name, func(t *testing.T) {
+			candidate := settings
+			candidate.Depart, candidate.Return = day(tc.depart), day(tc.end)
+			_, err := trips.Create(ctx, owner, candidate)
+			require.ErrorIs(t, err, service.ErrTripOverlap)
+		})
+	}
+	settings.Depart, settings.Return = day(1), day(3)
+	_, err = trips.UpdateSettings(ctx, owner, trip.ID, trip.PlanVersion, settings, false)
+	require.NoError(t, err)
+}
+
+func TestIntegrationTripConfirm(t *testing.T) {
+	for _, tc := range []struct {
+		name                                        string
+		match, draft, worn, stale, newest, override bool
+	}{
+		{name: "exact match", match: true},
+		{name: "most recently updated", match: true, newest: true},
+		{name: "explicit outfit overrides a match", match: true, override: true},
+		{name: "ignores drafts", draft: true},
+		{name: "creates from title"},
+		{name: "today records wear", worn: true},
+		{name: "stale is atomic", stale: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pool := gothreadstest.NewDB(t)
+			owner := createUser(t, pool)
+			ctx := authContext(t.Context(), owner)
+			trips := service.NewTripService(store.NewTripStore(pool))
+			item := createItem(t, ctx, gothreadstest.NewItemService(pool), owner)
+			date := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+			trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: date, Return: date, Bag: service.TripBagCarryOn})
+			require.NoError(t, err)
+			trip, err = trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, date, "Dinner", []uuid.UUID{item.ID})
+			require.NoError(t, err)
+			var existing uuid.UUID
+			if tc.match || tc.draft {
+				outfit := createOutfitWith(t, ctx, db.New(pool), owner, "Existing", item.ID)
+				existing = outfit.ID
+				if tc.draft {
+					_, err := pool.Exec(ctx, `UPDATE outfits SET is_draft = true WHERE id = $1`, existing)
+					require.NoError(t, err)
+				}
+			}
+			if tc.newest {
+				_, err := pool.Exec(ctx, `UPDATE outfits SET updated_at = '2020-01-01' WHERE id = $1`, existing)
+				require.NoError(t, err)
+				existing = createOutfitWith(t, ctx, db.New(pool), owner, "Newer", item.ID).ID
+			}
+			var chosen uuid.UUID
+			if tc.override {
+				other := createItem(t, ctx, gothreadstest.NewItemService(pool), owner)
+				chosen = createOutfitWith(t, ctx, db.New(pool), owner, "Chosen", other.ID).ID
+			}
+			preview, err := trips.PreviewConfirm(ctx, owner, trip.ID)
+			require.NoError(t, err)
+			require.Len(t, preview, 1)
+			if tc.match {
+				require.Equal(t, existing, preview[0].ReuseID)
+			} else {
+				require.Equal(t, uuid.Nil, preview[0].ReuseID)
+			}
+			today, version := date.AddDate(0, 0, -1), trip.PlanVersion
+			if tc.worn {
+				today = date
+			}
+			if tc.stale {
+				version--
+			}
+
+			got, err := trips.ConfirmDays(ctx, service.ConfirmTripDaysInput{
+				TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: version},
+				Today:        today, Days: []service.ConfirmTripDay{{Date: date, OutfitID: chosen}},
+			})
+
+			if tc.stale {
+				require.ErrorIs(t, err, service.ErrTripConflict)
+				unchanged, err := trips.Get(ctx, owner, trip.ID)
+				require.NoError(t, err)
+				require.Equal(t, trip, unchanged)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, got.Days, 1)
+			day := got.Days[0]
+			require.False(t, day.Proposed)
+			if chosen != uuid.Nil {
+				require.Equal(t, chosen, day.OutfitID)
+			} else if tc.match {
+				require.Equal(t, existing, day.OutfitID)
+			} else {
+				require.NotEqual(t, existing, day.OutfitID)
+				require.Equal(t, "Dinner", day.Title)
+			}
+			var looks, wears int
+			require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM trip_looks WHERE trip_id = $1`, trip.ID).Scan(&looks))
+			require.Zero(t, looks)
+			require.NoError(t, pool.QueryRow(ctx, `SELECT wears_since_wash FROM items WHERE id = $1`, item.ID).Scan(&wears))
+			if tc.worn {
+				require.Equal(t, service.OutfitDayWorn, day.Status)
+				require.Equal(t, 1, wears)
+			} else {
+				require.Equal(t, service.OutfitDayPlanned, day.Status)
+				require.Zero(t, wears)
+			}
+		})
+	}
+}
+
+func TestIntegrationTripPreviewConfirm(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	for _, shared := range []int{1, 3} {
+		t.Run(fmt.Sprintf("%d of 4", shared), func(t *testing.T) {
+			owner := createUser(t, pool)
+			ctx := authContext(t.Context(), owner)
+			items := gothreadstest.NewItemService(pool)
+			ids := make([]uuid.UUID, 4)
+			for i := range ids {
+				ids[i] = createItem(t, ctx, items, owner).ID
+			}
+			outfit := createOutfitWith(t, ctx, db.New(pool), owner, "Close", ids[:shared]...)
+			trips := service.NewTripService(store.NewTripStore(pool))
+			date := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+			trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: date, Return: date, Bag: service.TripBagCarryOn})
+			require.NoError(t, err)
+			_, err = trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, date, "Dinner", ids)
+			require.NoError(t, err)
+
+			preview, err := trips.PreviewConfirm(ctx, owner, trip.ID)
+
+			require.NoError(t, err)
+			require.Len(t, preview, 1)
+			require.Equal(t, uuid.Nil, preview[0].ReuseID)
+			if shared == 1 {
+				require.Nil(t, preview[0].Closest)
+			} else {
+				require.Equal(t, &service.OutfitMatch{ID: outfit.ID, Name: "Close", Shared: shared, Total: 4}, preview[0].Closest)
+			}
+		})
+	}
+}
+
+func TestIntegrationTripDayActions(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	for _, tc := range []struct {
+		name       string
+		worn, swap bool
+	}{
+		{name: "planned"}, {name: "worn", worn: true}, {name: "swap with proposal", swap: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			owner := createUser(t, pool)
+			ctx := authContext(t.Context(), owner)
+			trips := service.NewTripService(store.NewTripStore(pool))
+			items := gothreadstest.NewItemService(pool)
+			item, spare := createItem(t, ctx, items, owner), createItem(t, ctx, items, owner)
+			outfit := createOutfitWith(t, ctx, db.New(pool), owner, "Dinner", item.ID)
+			first := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+			last, today := first.AddDate(0, 0, 1), first.AddDate(0, 0, -1)
+			if tc.worn {
+				today = first
+			}
+			empty := last.AddDate(0, 0, 1)
+			trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: first, Return: empty, Bag: service.TripBagCarryOn})
+			require.NoError(t, err)
+			edit := func() service.TripPlanEdit {
+				return service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion}
+			}
+			if tc.swap {
+				trip, err = trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, last, "Walk", []uuid.UUID{spare.ID})
+				require.NoError(t, err)
+			}
+
+			trip, err = trips.SetLookFromOutfit(ctx, service.SetTripOutfitInput{TripPlanEdit: edit(), Day: first, Today: today, OutfitID: outfit.ID})
+			require.NoError(t, err)
+			require.Equal(t, outfit.ID, trip.Days[0].OutfitID)
+			require.Equal(t, service.OutfitDayStatusForDate(first, today), trip.Days[0].Status)
+			_, err = trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, first, "Loose", []uuid.UUID{spare.ID})
+			require.ErrorIs(t, err, service.ErrTripDayConfirmed)
+
+			if tc.swap {
+				for _, replace := range []bool{false, true} {
+					trip, err = store.NewTripStore(pool).ApplyTripDraft(ctx, service.ApplyTripDraftInput{
+						TripPlanEdit: edit(), Plan: trip.DraftPlan(), ReplaceOccupied: replace,
+						Days: []service.TripDay{{Date: first, Title: "AI", ItemIDs: []uuid.UUID{spare.ID}}, {Date: last, Title: "AI", ItemIDs: []uuid.UUID{spare.ID}}, {Date: empty, Title: "AI", ItemIDs: []uuid.UUID{spare.ID}}},
+					})
+					require.NoError(t, err)
+					require.Len(t, trip.Days, 3)
+					require.Equal(t, outfit.ID, trip.Days[0].OutfitID)
+					if !replace {
+						require.Equal(t, "Walk", trip.Days[1].Title)
+					} else {
+						require.Equal(t, "AI", trip.Days[1].Title)
+					}
+					require.True(t, trip.Days[2].Proposed)
+				}
+			}
+			wear := store.NewWearStore(pool)
+			_, err = wear.SetOutfitDayItems(ctx, first, []uuid.UUID{spare.ID})
+			require.NoError(t, err)
+			require.NoError(t, wear.SetOutfitDayPhoto(ctx, first, "calendar-photo"))
+			trip, err = trips.MoveLook(ctx, service.MoveTripLookInput{TripPlanEdit: edit(), From: first, To: last, Today: today})
+			require.NoError(t, err)
+			if tc.swap {
+				require.True(t, trip.Days[0].Proposed)
+				require.Equal(t, first, trip.Days[0].Date)
+			}
+			moved := trip.Days[0]
+			if tc.swap {
+				moved = trip.Days[1]
+			}
+			require.Equal(t, last, moved.Date)
+			require.Equal(t, []uuid.UUID{spare.ID}, moved.ItemIDs)
+			require.Equal(t, service.OutfitDayPlanned, moved.Status)
+			var photo string
+			require.NoError(t, pool.QueryRow(ctx, `SELECT photo_url FROM outfit_days WHERE worn_on = $1`, last).Scan(&photo))
+			require.Equal(t, "calendar-photo", photo)
+			var wears int
+			require.NoError(t, pool.QueryRow(ctx, `SELECT wears_since_wash FROM items WHERE id = $1`, spare.ID).Scan(&wears))
+			require.Zero(t, wears)
+
+			trip, err = trips.ClearTripDay(ctx, service.ClearTripDayInput{TripPlanEdit: edit(), Day: last})
+			require.NoError(t, err)
+			for _, day := range trip.Days {
+				require.True(t, day.Proposed)
+			}
+			_, err = db.New(pool).GetOutfit(ctx, outfit.ID)
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestIntegrationTripLooksAndPacking(t *testing.T) {
@@ -250,7 +504,17 @@ func TestIntegrationTripLooksAndPacking(t *testing.T) {
 		require.Equal(t, packed && !worn, piece(itemID).Packed)
 	}
 
-	plan(trips.SetLookFromOutfit(ctx, owner, id, trip.PlanVersion, depart, source.ID))
+	edit := func() service.TripPlanEdit {
+		return service.TripPlanEdit{Owner: owner, TripID: id, ExpectedVersion: trip.PlanVersion}
+	}
+	today := depart.AddDate(0, 0, -1)
+	pick := func(day time.Time, outfit uuid.UUID) (service.Trip, error) {
+		return trips.SetLookFromOutfit(ctx, service.SetTripOutfitInput{TripPlanEdit: edit(), Day: day, Today: today, OutfitID: outfit})
+	}
+	move := func(from, to time.Time) (service.Trip, error) {
+		return trips.MoveLook(ctx, service.MoveTripLookInput{TripPlanEdit: edit(), From: from, To: to, Today: today})
+	}
+	plan(trips.SetLook(ctx, owner, id, trip.PlanVersion, depart, "Dinner", []uuid.UUID{shoe.ID, top.ID}))
 	require.Len(t, trip.Days, 1)
 	require.Equal(t, "Dinner", trip.Days[0].Title)
 	require.ElementsMatch(t, []uuid.UUID{shoe.ID, top.ID}, trip.Days[0].ItemIDs)
@@ -269,7 +533,7 @@ func TestIntegrationTripLooksAndPacking(t *testing.T) {
 	require.ElementsMatch(t, []uuid.UUID{shoe.ID, top.ID}, []uuid.UUID{originalItems[0].ID, originalItems[1].ID})
 
 	plan(trips.SetLook(ctx, owner, id, trip.PlanVersion, middle, "Lunch", []uuid.UUID{top.ID}))
-	plan(trips.MoveLook(ctx, owner, id, trip.PlanVersion, depart, middle))
+	plan(move(depart, middle))
 	require.Equal(t, []service.TripDay{
 		{Date: depart, Title: "Lunch", ItemIDs: []uuid.UUID{top.ID}, Proposed: true},
 		{Date: middle, Title: "Walk", ItemIDs: []uuid.UUID{shoe.ID}, Proposed: true},
@@ -278,7 +542,7 @@ func TestIntegrationTripLooksAndPacking(t *testing.T) {
 
 	t.Run("copying an empty outfit preserves the saved look", func(t *testing.T) {
 		empty := createOutfitWith(t, ctx, outfits, owner, "Empty")
-		_, err := trips.SetLookFromOutfit(ctx, owner, id, trip.PlanVersion, middle, empty.ID)
+		_, err := pick(middle, empty.ID)
 		assert.ErrorIs(t, err, service.ErrEmptyTripOutfit, "an empty saved outfit is not a request to clear the look")
 		saved, err := trips.Get(ctx, owner, id)
 		require.NoError(t, err)
@@ -302,10 +566,10 @@ func TestIntegrationTripLooksAndPacking(t *testing.T) {
 			return trips.SetLook(ctx, owner, id, trip.PlanVersion, depart, "Wrong", []uuid.UUID{shoe.ID, foreign.ID})
 		}, service.ErrNotFound},
 		{"foreign outfit", func() (service.Trip, error) {
-			return trips.SetLookFromOutfit(ctx, owner, id, trip.PlanVersion, depart, foreignOutfit.ID)
+			return pick(depart, foreignOutfit.ID)
 		}, service.ErrNotFound},
 		{"owned outfit contains a foreign item", func() (service.Trip, error) {
-			return trips.SetLookFromOutfit(ctx, owner, id, trip.PlanVersion, depart, mixedOutfit.ID)
+			return pick(depart, mixedOutfit.ID)
 		}, service.ErrNotFound},
 		{"foreign extra", func() (service.Trip, error) {
 			return trips.SetExtra(ctx, owner, id, trip.PlanVersion, foreign.ID, true)
@@ -317,7 +581,7 @@ func TestIntegrationTripLooksAndPacking(t *testing.T) {
 			return trips.SetLook(ctx, owner, id, trip.PlanVersion-1, depart, "Wrong", nil)
 		}, service.ErrTripConflict},
 		{"date outside trip", func() (service.Trip, error) {
-			return trips.MoveLook(ctx, owner, id, trip.PlanVersion, depart, end.AddDate(0, 0, 1))
+			return move(depart, end.AddDate(0, 0, 1))
 		}, service.ErrInvalidTripDay},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -329,7 +593,7 @@ func TestIntegrationTripLooksAndPacking(t *testing.T) {
 		})
 	}
 
-	plan(trips.MoveLook(ctx, owner, id, trip.PlanVersion, middle, end))
+	plan(move(middle, end))
 	require.Equal(t, end, trip.Days[1].Date)
 	plan(trips.SetLook(ctx, owner, id, trip.PlanVersion, middle, "Walk again", []uuid.UUID{shoe.ID}))
 	plan(trips.SetLook(ctx, owner, id, trip.PlanVersion, end, "", nil))
@@ -417,6 +681,12 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 		t.Helper()
 		trip, err := trips.Create(ctx, owner, settings)
 		require.NoError(t, err)
+		t.Cleanup(func() {
+			cleanup := context.WithoutCancel(ctx)
+			require.NoError(t, trips.Delete(cleanup, owner, trip.ID))
+			_, err := pool.Exec(cleanup, `DELETE FROM outfit_days WHERE user_id = $1 AND worn_on BETWEEN $2 AND $3`, owner, depart, end)
+			require.NoError(t, err)
+		})
 		return service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion}
 	}
 	setBootsLook := func(t *testing.T, edit *service.TripPlanEdit, day time.Time) {
@@ -521,7 +791,7 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 			before, err := trips.Get(ctx, owner, edit.TripID)
 			require.NoError(t, err)
 			trip, result, err := trips.CopyOutfitToDays(ctx, service.CopyOutfitToDaysInput{
-				TripPlanEdit: edit, OutfitID: outfitID, Days: tc.days, EditDay: tc.editDay,
+				TripPlanEdit: edit, OutfitID: outfitID, Days: tc.days, EditDay: tc.editDay, Today: depart.AddDate(0, 0, -1),
 			})
 			if tc.err != nil {
 				require.ErrorIs(t, err, tc.err)
@@ -537,7 +807,7 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 		})
 	}
 
-	t.Run("copy keeps archived outfit items like single-day copy", func(t *testing.T) {
+	t.Run("copy keeps the confirmed day but omits archived items", func(t *testing.T) {
 		edit := newTrip(t)
 		outfit := createOutfitWith(t, ctx, outfits, owner, "Boots only", boots.ID)
 		_, err := pool.Exec(ctx, `UPDATE items SET archived_at = now() WHERE id = $1`, boots.ID)
@@ -546,10 +816,10 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 			_, err := pool.Exec(ctx, `UPDATE items SET archived_at = NULL WHERE id = $1`, boots.ID)
 			require.NoError(t, err)
 		})
-		trip, result, err := trips.CopyOutfitToDays(ctx, service.CopyOutfitToDaysInput{TripPlanEdit: edit, OutfitID: outfit.ID, Days: []time.Time{depart}})
+		trip, result, err := trips.CopyOutfitToDays(ctx, service.CopyOutfitToDaysInput{TripPlanEdit: edit, OutfitID: outfit.ID, Days: []time.Time{depart}, Today: depart.AddDate(0, 0, -1)})
 		require.NoError(t, err)
 		require.Equal(t, service.TripBatchResult{Added: 1}, result)
-		assertLooks(t, trip, []service.TripDay{{Date: depart, Title: "Boots only", ItemIDs: []uuid.UUID{boots.ID}}})
+		assertLooks(t, trip, []service.TripDay{{Date: depart, Title: "Boots only"}})
 	})
 
 	actions := []struct {
@@ -655,7 +925,7 @@ func TestIntegrationTripLookMutationDuringWardrobeDelete(t *testing.T) {
 					shorter.Return = depart
 					_, err = trips.UpdateSettings(raceCtx, owner, trip.ID, trip.PlanVersion, shorter, true)
 				case "move":
-					_, err = trips.MoveLook(raceCtx, owner, trip.ID, trip.PlanVersion, end, depart)
+					_, err = trips.MoveLook(raceCtx, service.MoveTripLookInput{TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion}, From: end, To: depart, Today: depart})
 				case "fill-empty draft":
 					_, err = tripStore.ApplyTripDraft(raceCtx, draft)
 				}
@@ -772,6 +1042,7 @@ func TestIntegrationTripChildConstraints(t *testing.T) {
 	settings := service.TripSettings{Destination: "Lisbon", Depart: date, Return: date, Bag: service.TripBagPersonalItem}
 	tripWithLook, err := trips.Create(ctx, owner, settings)
 	require.NoError(t, err)
+	settings.Depart, settings.Return = date.AddDate(0, 0, 1), date.AddDate(0, 0, 1)
 	tripWithPiece, err := trips.Create(ctx, owner, settings)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `INSERT INTO trip_looks (trip_id, look_date) VALUES ($1, $2)`, tripWithLook.ID, date)
@@ -883,6 +1154,7 @@ func TestIntegrationTripMergedDays(t *testing.T) {
 		calendar     []calendarDay
 		looks        []service.TripDay
 		archive      []uuid.UUID
+		setThenClear bool
 		want         []service.TripDay
 		wantPieceIDs []uuid.UUID
 	}{
@@ -902,6 +1174,11 @@ func TestIntegrationTripMergedDays(t *testing.T) {
 				{Date: middle, Title: "Dinner", ItemIDs: []uuid.UUID{tee.ID, chinos.ID}, OutfitID: dinner.ID, Status: service.OutfitDayPlanned},
 			},
 			wantPieceIDs: []uuid.UUID{tee.ID, chinos.ID},
+		},
+		{
+			name:         "clearing a calendar day does not revive its proposal",
+			looks:        []service.TripDay{{Date: middle, Title: "Walk", ItemIDs: []uuid.UUID{boots.ID}}},
+			setThenClear: true,
 		},
 		{
 			name:         "a look without a calendar day stays proposed",
@@ -950,18 +1227,34 @@ func TestIntegrationTripMergedDays(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: depart, Return: end, Bag: service.TripBagCarryOn})
 			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, trips.Delete(context.WithoutCancel(ctx), owner, trip.ID)) })
 
-			for _, day := range tc.calendar {
-				seedCalendarDay(t, pool, owner, dinner.ID, day)
-			}
 			for _, look := range tc.looks {
 				updated, err := trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, look.Date, look.Title, look.ItemIDs)
 				require.NoError(t, err)
 				trip = updated
 			}
+			for _, day := range tc.calendar {
+				seedCalendarDay(t, pool, owner, dinner.ID, day)
+			}
 			for _, id := range tc.archive {
 				archiveItem(t, pool, ctx, id)
 			}
+			if tc.setThenClear {
+				wear := store.NewWearStore(pool)
+				_, err := wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: middle, OutfitID: dinner.ID, Status: service.OutfitDayPlanned})
+				require.NoError(t, err)
+				require.NoError(t, wear.ClearOutfitDay(ctx, middle))
+			}
+
+			listed, err := trips.List(ctx, owner)
+			require.NoError(t, err)
+			require.Len(t, listed, 1)
+			var listedPieces []uuid.UUID
+			for _, piece := range listed[0].Pieces {
+				listedPieces = append(listedPieces, piece.Item.ID)
+			}
+			require.ElementsMatch(t, tc.wantPieceIDs, listedPieces)
 
 			got, err := trips.Get(ctx, owner, trip.ID)
 			require.NoError(t, err)

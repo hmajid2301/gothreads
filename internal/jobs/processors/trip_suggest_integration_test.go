@@ -71,7 +71,10 @@ func TestIntegrationTripDraftLifecycle(t *testing.T) {
 	require.NoError(t, err)
 	trip, err = svc.SetExtra(ctx, owner, trip.ID, trip.PlanVersion, worn, true)
 	require.NoError(t, err)
-	otherTrip, err := svc.Create(ctx, owner, settings)
+	otherSettings := settings
+	otherSettings.Depart = settings.Return.AddDate(0, 0, 1)
+	otherSettings.Return = otherSettings.Depart
+	otherTrip, err := svc.Create(ctx, owner, otherSettings)
 	require.NoError(t, err)
 	enqueue := func() uuid.UUID { id, err := svc.EnqueueDraft(ctx, owner, trip.ID); require.NoError(t, err); return id }
 	process := func(ctx context.Context, id uuid.UUID) error {

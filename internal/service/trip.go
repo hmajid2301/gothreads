@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -14,6 +15,8 @@ var (
 	ErrInvalidTripSettings = errors.New("invalid trip settings")
 	ErrInvalidTripDay      = errors.New("look date is outside the trip")
 	ErrTripConflict        = errors.New("trip plan has changed")
+	ErrTripOverlap         = errors.New("trip overlaps another trip")
+	ErrTripDayConfirmed    = errors.New("day already has an outfit")
 	ErrTripWouldDropLooks  = errors.New("trip dates would drop saved looks")
 	ErrEmptyTripOutfit     = errors.New("saved outfit has no pieces")
 )
@@ -81,7 +84,16 @@ type TripPiece struct {
 	Extra, Worn, Packed bool
 }
 
+type TripOverlapError struct{ Destination string }
+
+func (e TripOverlapError) Error() string {
+	return fmt.Sprintf("%s: %s", ErrTripOverlap, e.Destination)
+}
+
+func (e TripOverlapError) Unwrap() error { return ErrTripOverlap }
+
 type Trip struct {
+	OverlapWith string
 	ID          uuid.UUID
 	Settings    TripSettings
 	Days        []TripDay
@@ -103,15 +115,25 @@ type TripPlanEdit struct {
 
 type SetTripLookInput struct {
 	TripPlanEdit
-	Day      time.Time
-	Title    string
-	ItemIDs  []uuid.UUID
-	OutfitID *uuid.UUID
+	Day     time.Time
+	Title   string
+	ItemIDs []uuid.UUID
+}
+
+type SetTripOutfitInput struct {
+	TripPlanEdit
+	Day, Today time.Time
+	OutfitID   uuid.UUID
+}
+
+type ClearTripDayInput struct {
+	TripPlanEdit
+	Day time.Time
 }
 
 type MoveTripLookInput struct {
 	TripPlanEdit
-	From, To time.Time
+	From, To, Today time.Time
 }
 
 type SetTripExtraInput struct {
@@ -130,9 +152,9 @@ type AddTripExtrasInput struct {
 
 type CopyOutfitToDaysInput struct {
 	TripPlanEdit
-	OutfitID uuid.UUID
-	EditDay  time.Time
-	Days     []time.Time
+	OutfitID       uuid.UUID
+	EditDay, Today time.Time
+	Days           []time.Time
 }
 
 type SetTripPackingInput struct {
@@ -152,6 +174,8 @@ type TripStore interface {
 	UpdateTripSettings(context.Context, UpdateTripSettingsInput) (Trip, error)
 	DeleteTrip(context.Context, uuid.UUID, uuid.UUID) error
 	SetTripLook(context.Context, SetTripLookInput) (Trip, error)
+	SetTripOutfit(context.Context, SetTripOutfitInput) (Trip, error)
+	ClearTripDay(context.Context, ClearTripDayInput) (Trip, error)
 	MoveTripLook(context.Context, MoveTripLookInput) (Trip, error)
 	SetTripExtra(context.Context, SetTripExtraInput) (Trip, error)
 	AddTripExtras(context.Context, AddTripExtrasInput) (Trip, error)
@@ -161,6 +185,8 @@ type TripStore interface {
 	GetTripDraftJob(ctx context.Context, owner, jobID uuid.UUID) (JobSnapshot, error)
 	ListTripDraftWardrobe(ctx context.Context, owner uuid.UUID) ([]Item, error)
 	ApplyTripDraft(context.Context, ApplyTripDraftInput) (Trip, error)
+	PreviewTripConfirm(context.Context, uuid.UUID, uuid.UUID) ([]TripConfirmPlan, error)
+	ConfirmTripDays(context.Context, ConfirmTripDaysInput) (Trip, error)
 }
 
 type TripService struct {
@@ -230,18 +256,19 @@ func (s *TripService) SetLook(ctx context.Context, owner, tripID uuid.UUID, vers
 	})
 }
 
-func (s *TripService) SetLookFromOutfit(ctx context.Context, owner, tripID uuid.UUID, version int64, day time.Time, outfitID uuid.UUID) (Trip, error) {
-	return s.store.SetTripLook(ctx, SetTripLookInput{
-		TripPlanEdit: TripPlanEdit{Owner: owner, TripID: tripID, ExpectedVersion: version},
-		Day:          tripDate(day), OutfitID: &outfitID,
-	})
+func (s *TripService) SetLookFromOutfit(ctx context.Context, input SetTripOutfitInput) (Trip, error) {
+	input.Day, input.Today = tripDate(input.Day), tripDate(input.Today)
+	return s.store.SetTripOutfit(ctx, input)
 }
 
-func (s *TripService) MoveLook(ctx context.Context, owner, tripID uuid.UUID, version int64, from, to time.Time) (Trip, error) {
-	return s.store.MoveTripLook(ctx, MoveTripLookInput{
-		TripPlanEdit: TripPlanEdit{Owner: owner, TripID: tripID, ExpectedVersion: version},
-		From:         tripDate(from), To: tripDate(to),
-	})
+func (s *TripService) ClearTripDay(ctx context.Context, input ClearTripDayInput) (Trip, error) {
+	input.Day = tripDate(input.Day)
+	return s.store.ClearTripDay(ctx, input)
+}
+
+func (s *TripService) MoveLook(ctx context.Context, input MoveTripLookInput) (Trip, error) {
+	input.From, input.To, input.Today = tripDate(input.From), tripDate(input.To), tripDate(input.Today)
+	return s.store.MoveTripLook(ctx, input)
 }
 
 func (s *TripService) SetExtra(ctx context.Context, owner, tripID uuid.UUID, version int64, itemID uuid.UUID, extra bool) (Trip, error) {
@@ -266,6 +293,7 @@ func (s *TripService) CopyOutfitToDays(ctx context.Context, input CopyOutfitToDa
 		}
 	}
 	input.Days = days
+	input.Today = tripDate(input.Today)
 	if !input.EditDay.IsZero() {
 		input.EditDay = tripDate(input.EditDay)
 	}

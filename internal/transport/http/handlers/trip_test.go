@@ -20,6 +20,7 @@ import (
 
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
+	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers/mocks"
 	"gothreads/internal/transport/http/views/pages"
@@ -147,6 +148,22 @@ func TestUnitTripHandlerForms(t *testing.T) {
 	}
 }
 
+func TestUnitTripCreateOverlap(t *testing.T) {
+	owner := uuid.Must(uuid.NewV7())
+	store := servicemocks.NewMockTripStore(t)
+	store.EXPECT().CreateTrip(mock.Anything, owner, mock.Anything).Return(service.Trip{}, service.TripOverlapError{Destination: "Lisbon"})
+	h := NewTripHandler(NewTripHandlerInput{Logger: slog.Default(), Trips: service.NewTripService(store)})
+	form := url.Values{"destination": {"Cascais"}, "depart": {"2027-06-12"}, "return": {"2027-06-15"}, "bag": {"checked"}}
+	req := httptest.NewRequestWithContext(auth.SetInContext(t.Context(), auth.User{UserID: owner, IsAuthenticated: true}), http.MethodPost, "/trips", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+
+	h.Create(w, req)
+
+	require.Equal(t, http.StatusBadRequest, w.Code)
+	require.Contains(t, w.Body.String(), "These dates overlap your Lisbon trip")
+}
+
 func TestUnitTripBatchForms(t *testing.T) {
 	owner := uuid.Must(uuid.NewV7())
 	edited := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
@@ -183,7 +200,7 @@ func TestUnitTripBatchForms(t *testing.T) {
 			name: "copy to days", action: "look",
 			form:   url.Values{"version": {"4"}, "action": {"copy"}, "day": {"2027-06-12"}, "outfit_id": {outfit.String()}, "days": {"2027-06-13", "2027-06-15"}},
 			status: http.StatusOK, statusNotice: "Added 2 looks. Skipped 1 day that already had one.", result: service.TripBatchResult{Added: 2, Skipped: 1},
-			input: service.CopyOutfitToDaysInput{TripPlanEdit: edit, OutfitID: outfit, EditDay: edited, Days: []time.Time{edited.AddDate(0, 0, 1), trip.Settings.Return}},
+			input: service.CopyOutfitToDaysInput{TripPlanEdit: edit, OutfitID: outfit, EditDay: edited, Today: todayUTC(), Days: []time.Time{edited.AddDate(0, 0, 1), trip.Settings.Return}},
 		},
 		{
 			name: "copy no days", action: "look", form: url.Values{"version": {"4"}, "action": {"copy"}, "day": {"2027-06-12"}, "outfit_id": {outfit.String()}},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -35,16 +36,52 @@ func (s *TripStore) CreateTrip(ctx context.Context, owner uuid.UUID, settings se
 	if !tripOwner(ctx, owner) {
 		return service.Trip{}, service.ErrNotFound
 	}
-	row, err := s.queries.CreateTrip(ctx, db.CreateTripParams{
+	params := db.CreateTripParams{
 		UserID: owner, Destination: settings.Destination, Bag: string(settings.Bag),
 		DepartOn: pgtype.Date{Time: settings.Depart, Valid: true}, ReturnOn: pgtype.Date{Time: settings.Return, Valid: true},
 		ShoeCap: tripShoeCap(settings.ShoeCap), Prompt: settings.Prompt,
 		Latitude: tripLatitude(settings.Location), Longitude: tripLongitude(settings.Location),
-	})
+	}
+	var row db.Trip
+	create := func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		if err := rejectTripOverlap(ctx, q, db.TripOverlapsParams{UserID: owner, DepartOn: params.DepartOn, ReturnOn: params.ReturnOn}); err != nil {
+			return err
+		}
+		var err error
+		row, err = q.CreateTrip(ctx, params)
+		return err
+	}
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.Serializable}, create)
+	if isSerializationFailure(err) {
+		err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.Serializable}, create)
+	}
 	if err != nil {
 		return service.Trip{}, fmt.Errorf("failed to create trip: %w", mapNotFound(err))
 	}
 	return toTrip(row), nil
+}
+
+func tripOverlap(ctx context.Context, q *db.Queries, params db.TripOverlapsParams) (string, error) {
+	row, err := q.TripOverlaps(ctx, params)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("failed to check trip dates: %w", err)
+	}
+	return row.Destination, nil
+}
+
+func rejectTripOverlap(ctx context.Context, q *db.Queries, params db.TripOverlapsParams) error {
+	destination, err := tripOverlap(ctx, q, params)
+	if err != nil {
+		return err
+	}
+	if destination != "" {
+		return service.TripOverlapError{Destination: destination}
+	}
+	return nil
 }
 
 func (s *TripStore) ListTrips(ctx context.Context, owner uuid.UUID) ([]service.Trip, error) {
@@ -62,7 +99,10 @@ func (s *TripStore) ListTrips(ctx context.Context, owner uuid.UUID) ([]service.T
 		for i, row := range rows {
 			trips[i] = toTrip(row)
 		}
-		return loadTripPlans(ctx, q, owner, trips)
+		if err := loadTripPlans(ctx, q, owner, trips); err != nil {
+			return err
+		}
+		return projectMissingTripPieces(ctx, q, trips)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list trips: %w", err)
@@ -85,6 +125,10 @@ func (s *TripStore) GetTrip(ctx context.Context, owner, id uuid.UUID) (service.T
 			return err
 		}
 		trips[0] = toTrip(row)
+		trips[0].OverlapWith, err = tripOverlap(ctx, q, db.TripOverlapsParams{UserID: owner, ExcludeID: id, DepartOn: row.DepartOn, ReturnOn: row.ReturnOn})
+		if err != nil {
+			return err
+		}
 		return loadTripPlans(ctx, q, owner, trips[:])
 	}
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, read)
@@ -111,7 +155,7 @@ func (s *TripStore) UpdateTripSettings(ctx context.Context, input service.Update
 	depart := pgtype.Date{Time: settings.Depart, Valid: true}
 	ret := pgtype.Date{Time: settings.Return, Valid: true}
 	var trips [1]service.Trip
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.Serializable}, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 		current, err := q.LockTrip(ctx, db.LockTripParams{UserID: input.Owner, ID: input.TripID})
 		if err != nil {
@@ -119,6 +163,12 @@ func (s *TripStore) UpdateTripSettings(ctx context.Context, input service.Update
 		}
 		if current.PlanVersion != input.ExpectedVersion {
 			return service.ErrTripConflict
+		}
+		if err := rejectTripOverlap(ctx, q, db.TripOverlapsParams{UserID: input.Owner, ExcludeID: input.TripID, DepartOn: depart, ReturnOn: ret}); err != nil {
+			return err
+		}
+		if err := q.DropShadowedTripLooks(ctx, input.TripID); err != nil {
+			return err
 		}
 		if !depart.Time.Equal(current.DepartOn.Time) || !ret.Time.Equal(current.ReturnOn.Time) {
 			if !input.AllowDrop {
@@ -179,17 +229,18 @@ func (s *TripStore) SetTripLook(ctx context.Context, input service.SetTripLookIn
 			if !tripIncludesDay(current, input.Day) {
 				return service.ErrInvalidTripDay
 			}
-			title, ids := input.Title, input.ItemIDs
-			if input.OutfitID != nil {
-				outfit, err := q.GetTripOutfit(ctx, db.GetTripOutfitParams{OutfitID: *input.OutfitID, UserID: input.Owner})
-				if err != nil {
-					return mapNotFound(err)
-				}
-				if len(outfit.ItemIds) == 0 {
-					return service.ErrEmptyTripOutfit
-				}
-				title, ids = outfit.Name, outfit.ItemIds
+			date := tripDBDate(input.Day)
+			if err := q.LockCalendarDay(ctx, date); err != nil {
+				return err
 			}
+			confirmed, err := q.TripDayIsConfirmed(ctx, db.TripDayIsConfirmedParams{UserID: input.Owner, WornOn: date})
+			if err != nil {
+				return err
+			}
+			if confirmed {
+				return service.ErrTripDayConfirmed
+			}
+			ids := input.ItemIDs
 			days, err := q.ListTripDays(ctx, db.ListTripDaysParams{UserID: input.Owner, TripIds: []uuid.UUID{input.TripID}})
 			if err != nil {
 				return err
@@ -212,8 +263,8 @@ func (s *TripStore) SetTripLook(ctx context.Context, input service.SetTripLookIn
 				}
 			}
 			return replaceTripLook(ctx, q, db.AddTripLookItemsParams{
-				TripID: input.TripID, LookDate: pgtype.Date{Time: input.Day, Valid: true}, ItemIds: ids,
-			}, title)
+				TripID: input.TripID, LookDate: date, ItemIds: ids,
+			}, input.Title)
 		},
 	})
 }
@@ -259,9 +310,9 @@ func (s *TripStore) ApplyTripDraft(ctx context.Context, input service.ApplyTripD
 			if !input.Plan.Equal(plan[0].DraftPlan()) {
 				return service.ErrTripConflict
 			}
-			occupied := make(map[time.Time]bool, len(plan[0].Days))
+			occupied := make(map[time.Time]service.TripDay, len(plan[0].Days))
 			for _, day := range plan[0].Days {
-				occupied[day.Date] = true
+				occupied[day.Date] = day
 			}
 			mustBeActive := make(map[uuid.UUID]bool)
 			for _, piece := range plan[0].Pieces {
@@ -278,7 +329,7 @@ func (s *TripStore) ApplyTripDraft(ctx context.Context, input service.ApplyTripD
 				for _, id := range day.ItemIDs {
 					mustBeActive[id] = true
 				}
-				if occupied[day.Date] && !input.ReplaceOccupied {
+				if prior, exists := occupied[day.Date]; exists && (!prior.Proposed || !input.ReplaceOccupied) {
 					continue
 				}
 				incoming = append(incoming, day.ItemIDs...)
@@ -315,45 +366,6 @@ func (s *TripStore) ApplyTripDraft(ctx context.Context, input service.ApplyTripD
 				}
 			}
 			return nil
-		},
-	})
-}
-
-func (s *TripStore) MoveTripLook(ctx context.Context, input service.MoveTripLookInput) (service.Trip, error) {
-	return s.mutateTrip(ctx, tripMutation{
-		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,
-		apply: func(q *db.Queries, current db.Trip) error {
-			if !tripIncludesDay(current, input.From) || !tripIncludesDay(current, input.To) {
-				return service.ErrInvalidTripDay
-			}
-			days, err := q.ListTripDays(ctx, db.ListTripDaysParams{UserID: input.Owner, TripIds: []uuid.UUID{input.TripID}})
-			if err != nil {
-				return err
-			}
-			var from, to db.ListTripDaysRow
-			for _, day := range days {
-				if day.LookDate.Time.Equal(input.From) {
-					from = day
-				}
-				if day.LookDate.Time.Equal(input.To) {
-					to = day
-				}
-			}
-			if len(from.ItemIds) == 0 {
-				return service.ErrNotFound
-			}
-			ids := slices.Concat(from.ItemIds, to.ItemIds)
-			if _, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: input.Owner, ItemIds: ids}); err != nil {
-				return err
-			}
-			if err := replaceTripLook(ctx, q, db.AddTripLookItemsParams{
-				TripID: input.TripID, LookDate: pgtype.Date{Time: input.To, Valid: true}, ItemIds: from.ItemIds,
-			}, from.Title); err != nil {
-				return err
-			}
-			return replaceTripLook(ctx, q, db.AddTripLookItemsParams{
-				TripID: input.TripID, LookDate: pgtype.Date{Time: input.From, Valid: true}, ItemIds: to.ItemIds,
-			}, to.Title)
 		},
 	})
 }
@@ -396,27 +408,27 @@ func (s *TripStore) CopyOutfitToDays(ctx context.Context, input service.CopyOutf
 					return service.ErrInvalidTripDay
 				}
 			}
-			outfit, err := q.GetTripOutfit(ctx, db.GetTripOutfitParams{OutfitID: input.OutfitID, UserID: input.Owner})
-			if err != nil {
-				return mapNotFound(err)
+			dates := slices.Clone(input.Days)
+			slices.SortFunc(dates, time.Time.Compare)
+			for _, day := range dates {
+				if err := q.LockCalendarDay(ctx, tripDBDate(day)); err != nil {
+					return err
+				}
 			}
-			if len(outfit.ItemIds) == 0 {
-				return service.ErrEmptyTripOutfit
-			}
-			occupied, err := tripLookItemsByDay(ctx, q, db.ListTripDaysParams{UserID: input.Owner, TripIds: []uuid.UUID{input.TripID}})
-			if err != nil {
+			plans := []service.Trip{toTrip(current)}
+			if err := loadTripPlans(ctx, q, input.Owner, plans); err != nil {
 				return err
 			}
-			for _, day := range input.Days {
-				priorIDs, exists := occupied[day]
-				if exists && !day.Equal(input.EditDay) {
+			if err := checkTripOutfit(ctx, q, db.GetTripOutfitParams{OutfitID: input.OutfitID, UserID: input.Owner}); err != nil {
+				return err
+			}
+			for _, day := range dates {
+				occupied := slices.ContainsFunc(plans[0].Days, func(planned service.TripDay) bool { return planned.Date.Equal(day) })
+				if occupied && !day.Equal(input.EditDay) {
 					result.Skipped++
 					continue
 				}
-				if err := writeTripBatchLook(ctx, q, tripBatchLook{
-					owner: input.Owner, tripID: input.TripID, date: pgtype.Date{Time: day, Valid: true},
-					title: outfit.Name, ids: outfit.ItemIds, priorIDs: priorIDs,
-				}); err != nil {
+				if err := writeConfirmedTripDay(ctx, q, confirmedTripDay{tripID: current.ID, outfitID: input.OutfitID, day: day, today: input.Today}); err != nil {
 					return err
 				}
 				result.Added++
@@ -479,39 +491,6 @@ func syncTripItems(ctx context.Context, input tripSync) error {
 		return fmt.Errorf("failed to add trip pieces from the calendar: %w", err)
 	}
 	return nil
-}
-
-func tripLookItemsByDay(ctx context.Context, q *db.Queries, params db.ListTripDaysParams) (map[time.Time][]uuid.UUID, error) {
-	days, err := q.ListTripDays(ctx, params)
-	if err != nil {
-		return nil, err
-	}
-	occupied := make(map[time.Time][]uuid.UUID, len(days))
-	for _, day := range days {
-		occupied[day.LookDate.Time.UTC()] = day.ItemIds
-	}
-	return occupied, nil
-}
-
-type tripBatchLook struct {
-	owner, tripID uuid.UUID
-	date          pgtype.Date
-	title         string
-	ids, priorIDs []uuid.UUID
-}
-
-func writeTripBatchLook(ctx context.Context, q *db.Queries, look tripBatchLook) error {
-	owned, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{
-		UserID: look.owner, ItemIds: slices.Concat(look.ids, look.priorIDs),
-	})
-	if err != nil {
-		return err
-	}
-	ids := slices.DeleteFunc(owned, func(id uuid.UUID) bool { return !slices.Contains(look.ids, id) })
-	if err := q.AddTripItems(ctx, db.AddTripItemsParams{TripID: look.tripID, ItemIds: ids}); err != nil {
-		return err
-	}
-	return replaceTripLook(ctx, q, db.AddTripLookItemsParams{TripID: look.tripID, LookDate: look.date, ItemIds: ids}, look.title)
 }
 
 func (s *TripStore) SetTripPacking(ctx context.Context, input service.SetTripPackingInput) (service.Trip, error) {
@@ -688,6 +667,43 @@ func loadTripPlans(ctx context.Context, q *db.Queries, owner uuid.UUID, trips []
 			Item:  item,
 			Extra: row.TripItem.Extra, Worn: row.TripItem.Worn, Packed: row.TripItem.Packed,
 		})
+	}
+	return nil
+}
+
+func projectMissingTripPieces(ctx context.Context, q *db.Queries, trips []service.Trip) error {
+	missing := make(map[uuid.UUID][]int)
+	for i, trip := range trips {
+		seen := make(map[uuid.UUID]bool, len(trip.Pieces))
+		for _, piece := range trip.Pieces {
+			seen[piece.Item.ID] = true
+		}
+		for _, day := range trip.Days {
+			if day.Proposed {
+				continue
+			}
+			for _, id := range day.ItemIDs {
+				if !seen[id] {
+					missing[id] = append(missing[id], i)
+					seen[id] = true
+				}
+			}
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	ids := slices.Collect(maps.Keys(missing))
+	items, err := q.ListMissingTripPieceItems(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("failed to load unpacked calendar pieces: %w", err)
+	}
+	for _, row := range items {
+		item := service.ItemFromRow(row.Item)
+		item.Laundry.Threshold = int(row.LaundryThreshold)
+		for _, i := range missing[item.ID] {
+			trips[i].Pieces = append(trips[i].Pieces, service.TripPiece{Item: item})
+		}
 	}
 	return nil
 }

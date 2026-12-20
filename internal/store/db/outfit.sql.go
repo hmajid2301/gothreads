@@ -256,6 +256,7 @@ func (q *Queries) HasOutfits(ctx context.Context) (bool, error) {
 const listDraftOutfits = `-- name: ListDraftOutfits :many
 SELECT id, user_id, name, description, created_at, updated_at, favourite, seasons, is_draft FROM outfits
 WHERE is_draft
+  AND NOT EXISTS (SELECT 1 FROM trip_day_drafts d WHERE d.outfit_id = outfits.id)
 ORDER BY updated_at DESC
 LIMIT $1::int
 `

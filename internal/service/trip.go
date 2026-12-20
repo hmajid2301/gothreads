@@ -187,6 +187,9 @@ type TripStore interface {
 	ApplyTripDraft(context.Context, ApplyTripDraftInput) (Trip, error)
 	PreviewTripConfirm(context.Context, uuid.UUID, uuid.UUID) ([]TripConfirmPlan, error)
 	ConfirmTripDays(context.Context, ConfirmTripDaysInput) (Trip, error)
+	GetTripBuilderDraft(context.Context, TripBuilderDay) (uuid.UUID, error)
+	SaveTripBuilderDraft(context.Context, TripBuilderSaveInput) (uuid.UUID, error)
+	PlanTripBuilderLook(context.Context, TripBuilderSaveInput) (Trip, error)
 }
 
 type TripService struct {

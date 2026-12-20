@@ -143,5 +143,8 @@ func deleteProposedTripDay(ctx context.Context, q *db.Queries, params db.DeleteT
 	if err := q.DeleteTripLook(ctx, params); err != nil {
 		return err
 	}
+	if err := q.DeleteTripDayDraftOutfit(ctx, db.DeleteTripDayDraftOutfitParams{TripID: params.TripID, Day: params.LookDate}); err != nil {
+		return err
+	}
 	return q.DeleteTripDayDraft(ctx, db.DeleteTripDayDraftParams{TripID: params.TripID, Day: params.LookDate})
 }

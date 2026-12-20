@@ -1067,6 +1067,133 @@ func TestIntegrationTripChildConstraints(t *testing.T) {
 	}
 }
 
+func TestIntegrationTripDayDraftsHiddenFromDrafts(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	day := time.Date(2027, 6, 10, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name        string
+		act         func(t *testing.T, ctx context.Context, env builderEnv) service.Trip
+		draftKept   bool
+		wantOutfit  func(env builderEnv, draft uuid.UUID) uuid.UUID
+		wantVersion bool
+	}{
+		{name: "clear", act: func(t *testing.T, ctx context.Context, env builderEnv) service.Trip {
+			trip, err := env.trips.ClearTripDay(ctx, service.ClearTripDayInput{TripPlanEdit: env.input.TripPlanEdit, Day: day})
+			require.NoError(t, err)
+			return trip
+		}},
+		{name: "delete", act: func(t *testing.T, ctx context.Context, env builderEnv) service.Trip {
+			require.NoError(t, env.trips.Delete(ctx, env.input.Owner, env.input.TripID))
+			return service.Trip{}
+		}},
+		{name: "calendar plans the day", act: func(t *testing.T, ctx context.Context, env builderEnv) service.Trip {
+			saved := createOutfitWith(t, ctx, db.New(pool), env.input.Owner, "Other", env.piece)
+			_, err := store.NewWearStore(pool).SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: saved.ID, Status: service.OutfitDayPlanned})
+			require.NoError(t, err)
+			return service.Trip{}
+		}},
+		{
+			name: "save with exact match",
+			act: func(t *testing.T, ctx context.Context, env builderEnv) service.Trip {
+				existing := createOutfitWith(t, ctx, db.New(pool), env.input.Owner, "Saved", env.piece)
+				trip, err := env.trips.SaveBuilderLook(ctx, env.input)
+				require.NoError(t, err)
+				require.Equal(t, existing.ID, trip.Days[0].OutfitID)
+				return trip
+			},
+			wantVersion: true,
+		},
+		{
+			name: "save publishes draft",
+			act: func(t *testing.T, ctx context.Context, env builderEnv) service.Trip {
+				trip, err := env.trips.SaveBuilderLook(ctx, env.input)
+				require.NoError(t, err)
+				return trip
+			},
+			draftKept:   true,
+			wantOutfit:  func(_ builderEnv, draft uuid.UUID) uuid.UUID { return draft },
+			wantVersion: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env, ctx := newBuilderEnv(t, pool, day)
+			draft, err := env.trips.SaveBuilderDraft(ctx, env.input)
+			require.NoError(t, err)
+			again, err := env.trips.SaveBuilderDraft(ctx, env.input)
+			require.NoError(t, err)
+			require.Equal(t, draft, again)
+			reopened, err := env.trips.BuilderDraft(ctx, service.TripBuilderDay{Owner: env.input.Owner, TripID: env.input.TripID, Day: day})
+			require.NoError(t, err)
+			require.Equal(t, draft, reopened)
+			queries := db.New(pool)
+			visible, err := queries.ListDraftOutfits(ctx, 50)
+			require.NoError(t, err)
+			require.Empty(t, visible)
+
+			trip := tc.act(t, ctx, env)
+
+			exists, err := queries.OutfitExists(ctx, draft)
+			require.NoError(t, err)
+			require.Equal(t, tc.draftKept, exists)
+			if tc.wantVersion {
+				require.Equal(t, env.input.ExpectedVersion+1, trip.PlanVersion)
+				require.Equal(t, service.OutfitDayWorn, trip.Days[0].Status)
+			}
+			if tc.wantOutfit != nil {
+				require.Equal(t, tc.wantOutfit(env, draft), trip.Days[0].OutfitID)
+				published, err := queries.GetOutfit(ctx, draft)
+				require.NoError(t, err)
+				require.False(t, published.IsDraft)
+				link, err := env.trips.BuilderDraft(ctx, service.TripBuilderDay{Owner: env.input.Owner, TripID: env.input.TripID, Day: day})
+				require.NoError(t, err)
+				require.Equal(t, uuid.Nil, link)
+			}
+		})
+	}
+}
+
+func TestIntegrationTripBuilderEdit(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	day := time.Date(2027, 6, 10, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name    string
+		planned bool
+		edit    func(planned uuid.UUID) uuid.UUID
+		wantErr error
+	}{
+		{name: "edits the planned outfit", planned: true, edit: func(planned uuid.UUID) uuid.UUID { return planned }},
+		{name: "rejects another outfit", planned: true, edit: func(uuid.UUID) uuid.UUID { return uuid.Must(uuid.NewV4()) }, wantErr: service.ErrTripConflict},
+		{name: "rejects new outfit when the day was planned meanwhile", planned: true, edit: func(uuid.UUID) uuid.UUID { return uuid.Nil }, wantErr: service.ErrTripConflict},
+		{name: "rejects edit when the day was cleared meanwhile", edit: func(planned uuid.UUID) uuid.UUID { return planned }, wantErr: service.ErrTripConflict},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env, ctx := newBuilderEnv(t, pool, day)
+			queries := db.New(pool)
+			saved := createOutfitWith(t, ctx, queries, env.input.Owner, "Office", env.piece)
+			if tc.planned {
+				_, err := store.NewWearStore(pool).SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: saved.ID, Status: service.OutfitDayWorn})
+				require.NoError(t, err)
+			}
+			second := createItem(t, ctx, gothreadstest.NewItemService(pool), env.input.Owner)
+			env.input.EditOutfitID = tc.edit(saved.ID)
+			env.input.Outfit = service.CreateOutfitInput{Name: "Office v2", ItemIDs: []uuid.UUID{env.piece, second.ID}}
+
+			trip, err := env.trips.SaveBuilderLook(ctx, env.input)
+
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, saved.ID, trip.Days[0].OutfitID)
+			require.ElementsMatch(t, []uuid.UUID{env.piece, second.ID}, trip.Days[0].ItemIDs)
+			updated, err := queries.GetOutfit(ctx, saved.ID)
+			require.NoError(t, err)
+			require.Equal(t, "Office v2", updated.Name)
+		})
+	}
+}
+
 func TestIntegrationTripDayDraftsCascade(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	owner := createUser(t, pool)
@@ -1313,4 +1440,29 @@ func archiveItem(t *testing.T, pool *pgxpool.Pool, ctx context.Context, id uuid.
 		_, err := pool.Exec(context.WithoutCancel(ctx), `UPDATE items SET archived_at = NULL WHERE id = $1`, id)
 		require.NoError(t, err)
 	})
+}
+
+type builderEnv struct {
+	trips *service.TripService
+	input service.TripBuilderSaveInput
+	piece uuid.UUID
+}
+
+func newBuilderEnv(t *testing.T, pool *pgxpool.Pool, day time.Time) (builderEnv, context.Context) {
+	t.Helper()
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	trips := service.NewTripService(store.NewTripStore(pool))
+	piece := createItem(t, ctx, gothreadstest.NewItemService(pool), owner)
+	trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: day, Return: day, Bag: service.TripBagCarryOn})
+	require.NoError(t, err)
+	return builderEnv{
+		trips: trips,
+		piece: piece.ID,
+		input: service.TripBuilderSaveInput{
+			TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion},
+			Day:          day, Today: day,
+			Outfit: service.CreateOutfitInput{Name: "Trip draft", ItemIDs: []uuid.UUID{piece.ID}},
+		},
+	}, ctx
 }

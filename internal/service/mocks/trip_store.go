@@ -591,6 +591,74 @@ func (_c *MockTripStore_GetTrip_Call) RunAndReturn(run func(context1 context.Con
 	return _c
 }
 
+// GetTripBuilderDraft provides a mock function for the type MockTripStore
+func (_mock *MockTripStore) GetTripBuilderDraft(context1 context.Context, tripBuilderDay service.TripBuilderDay) (uuid.UUID, error) {
+	ret := _mock.Called(context1, tripBuilderDay)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetTripBuilderDraft")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.TripBuilderDay) (uuid.UUID, error)); ok {
+		return returnFunc(context1, tripBuilderDay)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.TripBuilderDay) uuid.UUID); ok {
+		r0 = returnFunc(context1, tripBuilderDay)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.TripBuilderDay) error); ok {
+		r1 = returnFunc(context1, tripBuilderDay)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripStore_GetTripBuilderDraft_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetTripBuilderDraft'
+type MockTripStore_GetTripBuilderDraft_Call struct {
+	*mock.Call
+}
+
+// GetTripBuilderDraft is a helper method to define mock.On call
+//   - context1 context.Context
+//   - tripBuilderDay service.TripBuilderDay
+func (_e *MockTripStore_Expecter) GetTripBuilderDraft(context1 any, tripBuilderDay any) *MockTripStore_GetTripBuilderDraft_Call {
+	return &MockTripStore_GetTripBuilderDraft_Call{Call: _e.mock.On("GetTripBuilderDraft", context1, tripBuilderDay)}
+}
+
+func (_c *MockTripStore_GetTripBuilderDraft_Call) Run(run func(context1 context.Context, tripBuilderDay service.TripBuilderDay)) *MockTripStore_GetTripBuilderDraft_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.TripBuilderDay
+		if args[1] != nil {
+			arg1 = args[1].(service.TripBuilderDay)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripStore_GetTripBuilderDraft_Call) Return(uUID uuid.UUID, err error) *MockTripStore_GetTripBuilderDraft_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockTripStore_GetTripBuilderDraft_Call) RunAndReturn(run func(context1 context.Context, tripBuilderDay service.TripBuilderDay) (uuid.UUID, error)) *MockTripStore_GetTripBuilderDraft_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetTripDraftJob provides a mock function for the type MockTripStore
 func (_mock *MockTripStore) GetTripDraftJob(ctx context.Context, owner uuid.UUID, jobID uuid.UUID) (service.JobSnapshot, error) {
 	ret := _mock.Called(ctx, owner, jobID)
@@ -865,6 +933,72 @@ func (_c *MockTripStore_MoveTripLook_Call) RunAndReturn(run func(context1 contex
 	return _c
 }
 
+// PlanTripBuilderLook provides a mock function for the type MockTripStore
+func (_mock *MockTripStore) PlanTripBuilderLook(context1 context.Context, tripBuilderSaveInput service.TripBuilderSaveInput) (service.Trip, error) {
+	ret := _mock.Called(context1, tripBuilderSaveInput)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PlanTripBuilderLook")
+	}
+
+	var r0 service.Trip
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.TripBuilderSaveInput) (service.Trip, error)); ok {
+		return returnFunc(context1, tripBuilderSaveInput)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.TripBuilderSaveInput) service.Trip); ok {
+		r0 = returnFunc(context1, tripBuilderSaveInput)
+	} else {
+		r0 = ret.Get(0).(service.Trip)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.TripBuilderSaveInput) error); ok {
+		r1 = returnFunc(context1, tripBuilderSaveInput)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripStore_PlanTripBuilderLook_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PlanTripBuilderLook'
+type MockTripStore_PlanTripBuilderLook_Call struct {
+	*mock.Call
+}
+
+// PlanTripBuilderLook is a helper method to define mock.On call
+//   - context1 context.Context
+//   - tripBuilderSaveInput service.TripBuilderSaveInput
+func (_e *MockTripStore_Expecter) PlanTripBuilderLook(context1 any, tripBuilderSaveInput any) *MockTripStore_PlanTripBuilderLook_Call {
+	return &MockTripStore_PlanTripBuilderLook_Call{Call: _e.mock.On("PlanTripBuilderLook", context1, tripBuilderSaveInput)}
+}
+
+func (_c *MockTripStore_PlanTripBuilderLook_Call) Run(run func(context1 context.Context, tripBuilderSaveInput service.TripBuilderSaveInput)) *MockTripStore_PlanTripBuilderLook_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.TripBuilderSaveInput
+		if args[1] != nil {
+			arg1 = args[1].(service.TripBuilderSaveInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripStore_PlanTripBuilderLook_Call) Return(trip service.Trip, err error) *MockTripStore_PlanTripBuilderLook_Call {
+	_c.Call.Return(trip, err)
+	return _c
+}
+
+func (_c *MockTripStore_PlanTripBuilderLook_Call) RunAndReturn(run func(context1 context.Context, tripBuilderSaveInput service.TripBuilderSaveInput) (service.Trip, error)) *MockTripStore_PlanTripBuilderLook_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // PreviewTripConfirm provides a mock function for the type MockTripStore
 func (_mock *MockTripStore) PreviewTripConfirm(context1 context.Context, uUID uuid.UUID, uUID1 uuid.UUID) ([]service.TripConfirmPlan, error) {
 	ret := _mock.Called(context1, uUID, uUID1)
@@ -935,6 +1069,74 @@ func (_c *MockTripStore_PreviewTripConfirm_Call) Return(tripConfirmPlans []servi
 }
 
 func (_c *MockTripStore_PreviewTripConfirm_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID, uUID1 uuid.UUID) ([]service.TripConfirmPlan, error)) *MockTripStore_PreviewTripConfirm_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveTripBuilderDraft provides a mock function for the type MockTripStore
+func (_mock *MockTripStore) SaveTripBuilderDraft(context1 context.Context, tripBuilderSaveInput service.TripBuilderSaveInput) (uuid.UUID, error) {
+	ret := _mock.Called(context1, tripBuilderSaveInput)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveTripBuilderDraft")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.TripBuilderSaveInput) (uuid.UUID, error)); ok {
+		return returnFunc(context1, tripBuilderSaveInput)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.TripBuilderSaveInput) uuid.UUID); ok {
+		r0 = returnFunc(context1, tripBuilderSaveInput)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.TripBuilderSaveInput) error); ok {
+		r1 = returnFunc(context1, tripBuilderSaveInput)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripStore_SaveTripBuilderDraft_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveTripBuilderDraft'
+type MockTripStore_SaveTripBuilderDraft_Call struct {
+	*mock.Call
+}
+
+// SaveTripBuilderDraft is a helper method to define mock.On call
+//   - context1 context.Context
+//   - tripBuilderSaveInput service.TripBuilderSaveInput
+func (_e *MockTripStore_Expecter) SaveTripBuilderDraft(context1 any, tripBuilderSaveInput any) *MockTripStore_SaveTripBuilderDraft_Call {
+	return &MockTripStore_SaveTripBuilderDraft_Call{Call: _e.mock.On("SaveTripBuilderDraft", context1, tripBuilderSaveInput)}
+}
+
+func (_c *MockTripStore_SaveTripBuilderDraft_Call) Run(run func(context1 context.Context, tripBuilderSaveInput service.TripBuilderSaveInput)) *MockTripStore_SaveTripBuilderDraft_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.TripBuilderSaveInput
+		if args[1] != nil {
+			arg1 = args[1].(service.TripBuilderSaveInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripStore_SaveTripBuilderDraft_Call) Return(uUID uuid.UUID, err error) *MockTripStore_SaveTripBuilderDraft_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockTripStore_SaveTripBuilderDraft_Call) RunAndReturn(run func(context1 context.Context, tripBuilderSaveInput service.TripBuilderSaveInput) (uuid.UUID, error)) *MockTripStore_SaveTripBuilderDraft_Call {
 	_c.Call.Return(run)
 	return _c
 }

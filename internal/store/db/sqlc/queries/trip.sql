@@ -166,6 +166,34 @@ LIMIT 1;
 -- name: DeleteTripDayDraft :exec
 DELETE FROM trip_day_drafts WHERE trip_id = $1 AND day = $2;
 
+-- name: GetTripDayDraft :one
+SELECT d.outfit_id FROM trip_day_drafts d
+JOIN trips t ON t.id = d.trip_id AND t.user_id = sqlc.arg(user_id)
+WHERE d.trip_id = sqlc.arg(trip_id) AND d.day = sqlc.arg(day);
+
+-- name: UpsertTripDayDraft :exec
+INSERT INTO trip_day_drafts (trip_id, day, outfit_id) VALUES ($1, $2, $3)
+ON CONFLICT (trip_id, day) DO UPDATE SET outfit_id = EXCLUDED.outfit_id;
+
+-- name: DeleteTripDayDraftOutfit :exec
+DELETE FROM outfits o USING trip_day_drafts d
+WHERE d.outfit_id = o.id AND o.is_draft AND d.trip_id = $1 AND d.day = $2;
+
+-- name: DeleteTripDraftOutfits :exec
+DELETE FROM outfits o USING trip_day_drafts d
+WHERE d.outfit_id = o.id AND o.is_draft AND d.trip_id = $1;
+
+-- name: DropTripDayDraftsOnCalendarDay :exec
+WITH links AS (
+    DELETE FROM trip_day_drafts d USING trips t
+    WHERE d.trip_id = t.id AND t.user_id = app_current_user_id() AND d.day = $1
+    RETURNING d.outfit_id
+)
+DELETE FROM outfits o USING links WHERE o.id = links.outfit_id AND o.is_draft;
+
+-- name: GetCalendarDayOutfit :one
+SELECT outfit_id FROM outfit_days WHERE user_id = @user_id AND worn_on = @worn_on;
+
 -- name: GetTripDayMoveDetails :one
 SELECT d.photo_url,
     ARRAY(SELECT di.item_id FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on ORDER BY di.position, di.item_id)::uuid[] AS swaps,

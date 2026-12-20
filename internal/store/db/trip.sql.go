@@ -233,6 +233,31 @@ func (q *Queries) DeleteTripDayDraft(ctx context.Context, arg DeleteTripDayDraft
 	return err
 }
 
+const deleteTripDayDraftOutfit = `-- name: DeleteTripDayDraftOutfit :exec
+DELETE FROM outfits o USING trip_day_drafts d
+WHERE d.outfit_id = o.id AND o.is_draft AND d.trip_id = $1 AND d.day = $2
+`
+
+type DeleteTripDayDraftOutfitParams struct {
+	TripID uuid.UUID   `json:"trip_id"`
+	Day    pgtype.Date `json:"day"`
+}
+
+func (q *Queries) DeleteTripDayDraftOutfit(ctx context.Context, arg DeleteTripDayDraftOutfitParams) error {
+	_, err := q.db.Exec(ctx, deleteTripDayDraftOutfit, arg.TripID, arg.Day)
+	return err
+}
+
+const deleteTripDraftOutfits = `-- name: DeleteTripDraftOutfits :exec
+DELETE FROM outfits o USING trip_day_drafts d
+WHERE d.outfit_id = o.id AND o.is_draft AND d.trip_id = $1
+`
+
+func (q *Queries) DeleteTripDraftOutfits(ctx context.Context, tripID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteTripDraftOutfits, tripID)
+	return err
+}
+
 const deleteTripLook = `-- name: DeleteTripLook :exec
 DELETE FROM trip_looks WHERE trip_id = $1 AND look_date = $2
 `
@@ -255,6 +280,20 @@ WHERE l.trip_id = $1 AND t.id = l.trip_id
 
 func (q *Queries) DropShadowedTripLooks(ctx context.Context, tripID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, dropShadowedTripLooks, tripID)
+	return err
+}
+
+const dropTripDayDraftsOnCalendarDay = `-- name: DropTripDayDraftsOnCalendarDay :exec
+WITH links AS (
+    DELETE FROM trip_day_drafts d USING trips t
+    WHERE d.trip_id = t.id AND t.user_id = app_current_user_id() AND d.day = $1
+    RETURNING d.outfit_id
+)
+DELETE FROM outfits o USING links WHERE o.id = links.outfit_id AND o.is_draft
+`
+
+func (q *Queries) DropTripDayDraftsOnCalendarDay(ctx context.Context, day pgtype.Date) error {
+	_, err := q.db.Exec(ctx, dropTripDayDraftsOnCalendarDay, day)
 	return err
 }
 
@@ -311,6 +350,22 @@ func (q *Queries) FindOutfitByExactItems(ctx context.Context, arg FindOutfitByEx
 	return i, err
 }
 
+const getCalendarDayOutfit = `-- name: GetCalendarDayOutfit :one
+SELECT outfit_id FROM outfit_days WHERE user_id = $1 AND worn_on = $2
+`
+
+type GetCalendarDayOutfitParams struct {
+	UserID uuid.UUID   `json:"user_id"`
+	WornOn pgtype.Date `json:"worn_on"`
+}
+
+func (q *Queries) GetCalendarDayOutfit(ctx context.Context, arg GetCalendarDayOutfitParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getCalendarDayOutfit, arg.UserID, arg.WornOn)
+	var outfit_id uuid.UUID
+	err := row.Scan(&outfit_id)
+	return outfit_id, err
+}
+
 const getTrip = `-- name: GetTrip :one
 SELECT id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude FROM trips WHERE id = $1 AND user_id = $2
 `
@@ -337,6 +392,25 @@ func (q *Queries) GetTrip(ctx context.Context, arg GetTripParams) (Trip, error) 
 		&i.Longitude,
 	)
 	return i, err
+}
+
+const getTripDayDraft = `-- name: GetTripDayDraft :one
+SELECT d.outfit_id FROM trip_day_drafts d
+JOIN trips t ON t.id = d.trip_id AND t.user_id = $1
+WHERE d.trip_id = $2 AND d.day = $3
+`
+
+type GetTripDayDraftParams struct {
+	UserID uuid.UUID   `json:"user_id"`
+	TripID uuid.UUID   `json:"trip_id"`
+	Day    pgtype.Date `json:"day"`
+}
+
+func (q *Queries) GetTripDayDraft(ctx context.Context, arg GetTripDayDraftParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getTripDayDraft, arg.UserID, arg.TripID, arg.Day)
+	var outfit_id uuid.UUID
+	err := row.Scan(&outfit_id)
+	return outfit_id, err
 }
 
 const getTripDayMoveDetails = `-- name: GetTripDayMoveDetails :one
@@ -1087,4 +1161,20 @@ func (q *Queries) UpdateTripSettings(ctx context.Context, arg UpdateTripSettings
 		&i.Longitude,
 	)
 	return i, err
+}
+
+const upsertTripDayDraft = `-- name: UpsertTripDayDraft :exec
+INSERT INTO trip_day_drafts (trip_id, day, outfit_id) VALUES ($1, $2, $3)
+ON CONFLICT (trip_id, day) DO UPDATE SET outfit_id = EXCLUDED.outfit_id
+`
+
+type UpsertTripDayDraftParams struct {
+	TripID   uuid.UUID   `json:"trip_id"`
+	Day      pgtype.Date `json:"day"`
+	OutfitID uuid.UUID   `json:"outfit_id"`
+}
+
+func (q *Queries) UpsertTripDayDraft(ctx context.Context, arg UpsertTripDayDraftParams) error {
+	_, err := q.db.Exec(ctx, upsertTripDayDraft, arg.TripID, arg.Day, arg.OutfitID)
+	return err
 }

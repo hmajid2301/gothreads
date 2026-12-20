@@ -614,7 +614,16 @@ func (s *TripStore) DeleteTrip(ctx context.Context, owner, id uuid.UUID) error {
 	if !tripOwner(ctx, owner) {
 		return service.ErrNotFound
 	}
-	count, err := s.queries.DeleteTrip(ctx, db.DeleteTripParams{UserID: owner, ID: id})
+	var count int64
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		if err := q.DeleteTripDraftOutfits(ctx, id); err != nil {
+			return err
+		}
+		var err error
+		count, err = q.DeleteTrip(ctx, db.DeleteTripParams{UserID: owner, ID: id})
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("failed to delete trip: %w", err)
 	}

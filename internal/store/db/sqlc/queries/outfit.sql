@@ -158,6 +158,7 @@ RETURNING *;
 -- name: ListDraftOutfits :many
 SELECT * FROM outfits
 WHERE is_draft
+  AND NOT EXISTS (SELECT 1 FROM trip_day_drafts d WHERE d.outfit_id = outfits.id)
 ORDER BY updated_at DESC
 LIMIT sqlc.arg(row_limit)::int;
 

@@ -2,6 +2,8 @@ package service
 
 import (
 	"cmp"
+	"context"
+	"fmt"
 	"slices"
 	"time"
 
@@ -467,4 +469,68 @@ func rangeCategories(items []Item, wears []ItemWear, byID map[uuid.UUID]Item) []
 	}
 	slices.SortFunc(out, func(a, b CategoryCount) int { return cmp.Compare(a.Category, b.Category) })
 	return out
+}
+
+type InsightsStore interface {
+	ListItemWearsSince(ctx context.Context, from time.Time) ([]ItemWear, error)
+	ListOutfitWearsSince(ctx context.Context, from time.Time) ([]OutfitWear, error)
+	ListLastWornDates(ctx context.Context) (map[uuid.UUID]time.Time, error)
+}
+
+type InsightsOutfits interface {
+	ListOutfits(ctx context.Context) ([]Outfit, error)
+}
+
+type NewInsightsServiceInput struct {
+	Store   InsightsStore
+	Items   ItemLister
+	Outfits InsightsOutfits
+	Now     func() time.Time
+}
+
+type InsightsService struct {
+	store   InsightsStore
+	items   ItemLister
+	outfits InsightsOutfits
+	now     func() time.Time
+}
+
+func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
+	now := in.Now
+	if now == nil {
+		now = time.Now
+	}
+	return &InsightsService{store: in.Store, items: in.Items, outfits: in.Outfits, now: now}
+}
+
+func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, error) {
+	now := s.now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	since := r.Since(today)
+
+	items, err := s.items.ListItems(ctx)
+	if err != nil {
+		return Insights{}, fmt.Errorf("failed to list items: %w", err)
+	}
+	outfits, err := s.outfits.ListOutfits(ctx)
+	if err != nil {
+		return Insights{}, fmt.Errorf("failed to list outfits: %w", err)
+	}
+	itemWears, err := s.store.ListItemWearsSince(ctx, since)
+	if err != nil {
+		return Insights{}, fmt.Errorf("failed to list item wears: %w", err)
+	}
+	outfitWears, err := s.store.ListOutfitWearsSince(ctx, since)
+	if err != nil {
+		return Insights{}, fmt.Errorf("failed to list outfit wears: %w", err)
+	}
+	lastWorn, err := s.store.ListLastWornDates(ctx)
+	if err != nil {
+		return Insights{}, fmt.Errorf("failed to list last worn dates: %w", err)
+	}
+
+	return BuildInsights(BuildInsightsInput{
+		Today: today, Range: r, Items: items, Outfits: outfits,
+		ItemWears: itemWears, OutfitWears: outfitWears, LastWorn: lastWorn,
+	}), nil
 }

@@ -39,6 +39,8 @@ packages:
       WardrobeAnalyzer:
       WardrobeAnalysisJobStore:
       WardrobeAnalysisDispatcher:
+      InsightsStore:
+      InsightsOutfits:
       PurchaseChecker:
       BuySizes:
       BuyCheckJobStore:

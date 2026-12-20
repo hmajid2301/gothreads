@@ -714,7 +714,24 @@ func TestUnitSuggestOutfit(t *testing.T) {
 		setupMock  func(*mocks.MockOutfitService)
 		wantStatus int
 		wantToast  string
+		wantError  string
 	}{
+		{
+			name: "trims an optional brief",
+			form: url.Values{"brief": {"  Rainy work dinner  "}},
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{Brief: "Rainy work dinner"}).Return(jobID, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantToast:  "Outfit suggestion started",
+		},
+		{
+			name:       "rejects an oversized brief without queuing a job",
+			form:       url.Values{"brief": {strings.Repeat("é", 301)}},
+			setupMock:  func(*mocks.MockOutfitService) {},
+			wantStatus: http.StatusBadRequest,
+			wantError:  "Use at most 300 characters.",
+		},
 		{
 			name: "sends every tag",
 			form: url.Values{"tags": {"work", "rainy"}},
@@ -734,8 +751,8 @@ func TestUnitSuggestOutfit(t *testing.T) {
 			wantToast:  "Failed to start AI suggestion",
 		},
 		{
-			name: "no tags is left to the AI default",
-			form: url.Values{},
+			name: "no tags and a whitespace-only brief use the default",
+			form: url.Values{"brief": {" \t\n "}},
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().EnqueueSuggestOutfit(mock.Anything, mock.Anything, service.SuggestOutfitRequest{}).Return(jobID, nil)
 			},
@@ -806,6 +823,11 @@ func TestUnitSuggestOutfit(t *testing.T) {
 			handler.SuggestOutfit(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
+			if tt.wantError != "" {
+				assert.Equal(t, "#outfit-suggestion-errors", w.Header().Get("HX-Retarget"))
+				assert.Contains(t, w.Body.String(), tt.wantError)
+				return
+			}
 			if tt.wantToast != "" {
 				assert.Contains(t, w.Body.String(), "toast-container")
 				assert.Contains(t, w.Body.String(), tt.wantToast)

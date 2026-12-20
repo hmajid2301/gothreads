@@ -38,15 +38,15 @@ templ Insights(view InsightsView) {
 			@components.StatCard("Due a wash", fmt.Sprintf("%d", in.DueCount), "")
 		</section>
 		@insightsAwards(in)
-		<div class="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
+		<div class="mb-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
 			@mostWornItems(in.MostWornItems)
 			@mostWornOutfits(in.MostWornOutfits)
 		</div>
-		<div class="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-3">
+		<div class="mb-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
 			@costPerWearTable(in.CostPerWear)
 			@funFacts(in.Facts)
 		</div>
-		<div class="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-3">
+		<div class="mb-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
 			@closetGhosts(in)
 			<div class="space-y-5">
 				@categoryBreakdown(in.Categories)
@@ -82,13 +82,13 @@ templ insightsHero(in service.Insights) {
 			<p class="mt-2 text-2xl font-bold md:text-3xl">{ fmt.Sprintf("Nothing logged in the %s yet.", in.Range.Label()) }</p>
 			<p class="mt-2 text-sm">Log a wear on an item or plan a day in the calendar to fill this page.</p>
 		} else {
+			{{ avg := avgPerWearAmounts(in.Stats.Spend) }}
 			<p class="mt-2 text-2xl font-bold md:text-3xl">
-				{ fmt.Sprintf("You got dressed %s, wore %d of your %s", plural(in.DaysDressed, "time"), in.ItemsWorn, plural(in.TotalItems, "piece")) }
-				if avg := avgPerWearAmounts(in.Stats.Spend); len(avg) > 0 {
-					{ ", and each wear cost you " }
-					<span class="bg-card border-border rounded-lg border-2 px-2">{ fmt.Sprintf("%s %s", avg[0].Decimal(), avg[0].Currency) }</span>
+				if len(avg) > 0 {
+					{ heroLead(in) }, and each wear cost you <span class="bg-card border-border rounded-lg border-2 px-2">{ fmt.Sprintf("%s %s", avg[0].Decimal(), avg[0].Currency) }</span>.
+				} else {
+					{ heroLead(in) }.
 				}
-				.
 			</p>
 		}
 		<div class="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
@@ -259,15 +259,18 @@ templ costPerWearTable(rows []service.CostPerWearRow) {
 			<p class="text-muted text-sm">Add prices and log wears to see cost per wear.</p>
 		} else {
 			<ul x-show="sort === 'priciest'" class="divide-border-soft divide-y">
-				for _, row := range rows {
+				for _, row := range firstCostRows(rows, costRowLimit) {
 					@costPerWearRow(row)
 				}
 			</ul>
 			<ul x-show="sort === 'value'" x-cloak class="divide-border-soft divide-y">
-				for i := len(rows) - 1; i >= 0; i-- {
-					@costPerWearRow(rows[i])
+				for _, row := range firstCostRows(reversedCostRows(rows), costRowLimit) {
+					@costPerWearRow(row)
 				}
 			</ul>
+			if len(rows) > costRowLimit {
+				<p class="text-muted mt-2 text-xs">{ fmt.Sprintf("Showing %d of %d priced items.", costRowLimit, len(rows)) }</p>
+			}
 		}
 	</section>
 }

@@ -83,7 +83,7 @@ func TestUnitWearCalendar(t *testing.T) {
 	assert.Contains(t, html, `href="/calendar?date=2026-12-16"`)
 	assert.Contains(t, html, `title="16 Dec 2026 · worn 2×"`)
 	assert.Contains(t, html, `title="15 Dec 2026 · worn 1×"`)
-	assert.Equal(t, 1, strings.Count(html, "bg-primary "))
-	assert.Equal(t, 1, strings.Count(html, "bg-primary-light"))
+	assert.Equal(t, 1, strings.Count(html, "bg-accent ring-1"))
+	assert.Equal(t, 1, strings.Count(html, "bg-primary ring-1"))
 	assert.Equal(t, 10, strings.Count(html, "<a "))
 }

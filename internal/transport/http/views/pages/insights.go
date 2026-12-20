@@ -2,13 +2,17 @@ package pages
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"gothreads/internal/service"
 )
 
-const ghostLimit = 10
+const (
+	ghostLimit   = 10
+	costRowLimit = 8
+)
 
 func spentAmounts(spend []service.CurrencySpend) []service.Money {
 	amounts := make([]service.Money, 0, len(spend))
@@ -112,4 +116,18 @@ func ghostOutfitURL(ghosts []service.Ghost) string {
 		ids = append(ids, g.Item.ID.String())
 	}
 	return fmt.Sprintf("/outfits/new?items=%s", strings.Join(ids, ","))
+}
+
+func heroLead(in service.Insights) string {
+	return fmt.Sprintf("You got dressed %s, wore %d of your %s", plural(in.DaysDressed, "time"), in.ItemsWorn, plural(in.TotalItems, "piece"))
+}
+
+func firstCostRows(rows []service.CostPerWearRow, n int) []service.CostPerWearRow {
+	return rows[:min(n, len(rows))]
+}
+
+func reversedCostRows(rows []service.CostPerWearRow) []service.CostPerWearRow {
+	out := slices.Clone(rows)
+	slices.Reverse(out)
+	return out
 }

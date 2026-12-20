@@ -74,7 +74,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				Analysis:  service.WardrobeAnalysisState{Status: service.WardrobeAnalysisDone, Result: ai.WardrobeAnalysis{Summary: "Solid basics."}},
 			},
 			want: []string{
-				"You got dressed 68 times", "wore 3 of your 4 pieces", "each wear cost you",
+				"You got dressed 68 times, wore 3 of your 4 pieces, and each wear cost you",
 				"6-day streak", "2 due a wash", "2 closet ghosts",
 				`href="/insights?range=30d"`, `href="/insights?range=all"`,
 				`aria-current="page"`,

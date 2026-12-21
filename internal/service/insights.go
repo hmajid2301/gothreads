@@ -111,35 +111,35 @@ type BuildInsightsInput struct {
 }
 
 type Insights struct {
-	Range           InsightsRange
-	Since           time.Time
-	RangeDays       int
-	Previous        *PeriodSummary
-	Weekly          []int
-	SavedOutfitPct  int
-	MostOverdue     *Item
-	NeverWorn       int
+	Range            InsightsRange
+	Since            time.Time
+	RangeDays        int
+	Previous         *PeriodSummary
+	Weekly           []int
+	SavedOutfitPct   int
+	MostOverdue      *Item
+	NeverWorn        int
 	SeasonFavourites []SeasonFavourites
-	YearRoundCore   []Item
-	AvgOutfit       float64
-	Spend           *CurrencySpend
-	DaysDressed     int
-	Wears           int
-	ItemsWorn       int
-	TotalItems      int
-	ClosetInUse     int
-	Streak          int
-	BestStreak      int
-	Stats           WardrobeStats
-	DueCount        int
-	MostWornItems   []ItemCount
-	MostWornOutfits []OutfitCount
-	BestValue       *ItemCostPerWear
-	Neglected       *Ghost
-	CostPerWear     []CostPerWearRow
-	Ghosts          []Ghost
-	Facts           Facts
-	Categories      []CategoryCount
+	YearRoundCore    []Item
+	AvgOutfit        float64
+	Spend            *CurrencySpend
+	DaysDressed      int
+	Wears            int
+	ItemsWorn        int
+	TotalItems       int
+	ClosetInUse      int
+	Streak           int
+	BestStreak       int
+	Stats            WardrobeStats
+	DueCount         int
+	MostWornItems    []ItemCount
+	MostWornOutfits  []OutfitCount
+	BestValue        *ItemCostPerWear
+	Neglected        *Ghost
+	CostPerWear      []CostPerWearRow
+	Ghosts           []Ghost
+	Facts            Facts
+	Categories       []CategoryCount
 }
 
 type PeriodSummary struct {

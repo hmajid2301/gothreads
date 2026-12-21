@@ -61,6 +61,22 @@ func TestUnitOutfitCard(t *testing.T) {
 			want:   []string{`text-text font-semibold">Never worn`},
 		},
 		{
+			name:    "manual score sticker names its source for assistive tech",
+			outfit:  service.Outfit{Name: "Walk", Items: []service.Item{tee}, ManualRating: new(8), AIRatingScore: new(7)},
+			want:    []string{`aria-hidden="true">8/10<`, `<span class="sr-only">Your rating: 8 out of 10</span>`},
+			notWant: []string{"AI · 7/10"},
+		},
+		{
+			name:   "ai-only sticker",
+			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee}, AIRatingScore: new(7)},
+			want:   []string{`aria-hidden="true">AI · 7/10<`, `<span class="sr-only">AI rating: 7 out of 10</span>`},
+		},
+		{
+			name:    "unrated has no sticker",
+			outfit:  service.Outfit{Name: "Walk", Items: []service.Item{tee}},
+			notWant: []string{"/10", "out of 10"},
+		},
+		{
 			name:    "cards drop item count and category pills",
 			outfit:  service.Outfit{Name: "Walk", Items: []service.Item{tee, beanie, scarf}},
 			notWant: []string{"3 items", "2× Accessories", "> Accessories <"},

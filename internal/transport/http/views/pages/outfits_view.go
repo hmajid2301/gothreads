@@ -108,3 +108,25 @@ func outfitWearHeadline(outfit service.Outfit, today time.Time) string {
 func itemDueForWash(item service.Item) bool {
 	return item.Laundry.Threshold > 0 && item.Laundry.WearsSinceWash >= item.Laundry.Threshold
 }
+
+func outfitScoreSticker(outfit service.Outfit) string {
+	switch {
+	case outfit.ManualRating != nil:
+		return fmt.Sprintf("%d/10", *outfit.ManualRating)
+	case outfit.AIRatingScore != nil:
+		return fmt.Sprintf("AI · %d/10", *outfit.AIRatingScore)
+	default:
+		return ""
+	}
+}
+
+func outfitScoreLabel(outfit service.Outfit) string {
+	switch {
+	case outfit.ManualRating != nil:
+		return fmt.Sprintf("Your rating: %d out of 10", *outfit.ManualRating)
+	case outfit.AIRatingScore != nil:
+		return fmt.Sprintf("AI rating: %d out of 10", *outfit.AIRatingScore)
+	default:
+		return ""
+	}
+}

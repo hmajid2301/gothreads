@@ -1072,3 +1072,94 @@ func tooManyKeepIDs() []string {
 	}
 	return ids
 }
+
+func TestUnitOutfitHandler_ManualRating(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	tests := []struct {
+		name       string
+		method     string
+		pathID     string
+		body       string
+		setupMock  func(*mocks.MockOutfitService)
+		wantStatus int
+		want       []string
+	}{
+		{
+			name: "zero", method: http.MethodPut, body: `{"score":0}`,
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().SetManualRating(mock.Anything, service.SetManualRatingInput{OutfitID: outfitID, Score: new(0)}).Return(nil)
+			},
+			wantStatus: http.StatusOK, want: []string{`id="manual-outfit-rating"`, "0/10"},
+		},
+		{
+			name: "ten", method: http.MethodPut, body: `{"score":10}`,
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().SetManualRating(mock.Anything, service.SetManualRatingInput{OutfitID: outfitID, Score: new(10)}).Return(nil)
+			},
+			wantStatus: http.StatusOK, want: []string{"10/10"},
+		},
+		{
+			name: "clear", method: http.MethodDelete,
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().SetManualRating(mock.Anything, service.SetManualRatingInput{OutfitID: outfitID}).Return(nil)
+			},
+			wantStatus: http.StatusOK, want: []string{"Not rated"},
+		},
+		{name: "missing", method: http.MethodPut, body: `{}`, wantStatus: http.StatusBadRequest, want: []string{`role="alert"`}},
+		{name: "null", method: http.MethodPut, body: `{"score":null}`, wantStatus: http.StatusBadRequest, want: []string{`role="alert"`}},
+		{name: "fractional", method: http.MethodPut, body: `{"score":8.5}`, wantStatus: http.StatusBadRequest},
+		{name: "string", method: http.MethodPut, body: `{"score":"eight"}`, wantStatus: http.StatusBadRequest},
+		{name: "not json", method: http.MethodPut, body: `score=8`, wantStatus: http.StatusBadRequest},
+		{name: "below range", method: http.MethodPut, body: `{"score":-1}`, wantStatus: http.StatusBadRequest, want: []string{`role="alert"`}},
+		{name: "above range", method: http.MethodPut, body: `{"score":11}`, wantStatus: http.StatusBadRequest, want: []string{`role="alert"`}},
+		{name: "invalid id", method: http.MethodPut, pathID: "nope", body: `{"score":5}`, wantStatus: http.StatusBadRequest},
+		{
+			name: "foreign or draft", method: http.MethodPut, body: `{"score":5}`,
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().SetManualRating(mock.Anything, service.SetManualRatingInput{OutfitID: outfitID, Score: new(5)}).Return(service.ErrOutfitNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "clear foreign or draft", method: http.MethodDelete,
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().SetManualRating(mock.Anything, service.SetManualRatingInput{OutfitID: outfitID}).Return(service.ErrOutfitNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "store error", method: http.MethodPut, body: `{"score":5}`,
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().SetManualRating(mock.Anything, mock.Anything).Return(assert.AnError)
+			},
+			wantStatus: http.StatusInternalServerError,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc, _ := setupOutfitMockTest(t)
+			if tt.setupMock != nil {
+				tt.setupMock(svc)
+			}
+			pathID := tt.pathID
+			if pathID == "" {
+				pathID = outfitID.String()
+			}
+			req := authedRequest(t, tt.method, fmt.Sprintf("/outfits/%s/manual-rating", pathID), strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", pathID)
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+
+			handler.SetManualRating(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}

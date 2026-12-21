@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -44,6 +45,7 @@ type OutfitService interface {
 	EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, req service.SuggestOutfitRequest) (uuid.UUID, error)
 	EnqueueRateOutfit(ctx context.Context, in service.RateOutfitRequest) (uuid.UUID, error)
 	OutfitRatingState(ctx context.Context, userID, outfitID uuid.UUID) (service.OutfitRatingState, error)
+	SetManualRating(ctx context.Context, in service.SetManualRatingInput) error
 	NameOutfit(ctx context.Context, in service.NameOutfitInput) (ai.OutfitName, bool, error)
 	CreateOutfitPhoto(ctx context.Context, userID, outfitID uuid.UUID, imageData []byte) (service.OutfitPhoto, error)
 	ListOutfitPhotos(ctx context.Context, outfitID uuid.UUID) ([]service.OutfitPhoto, error)
@@ -675,6 +677,54 @@ func (h *OutfitHandler) ShowRating(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	templ.Handler(pages.OutfitRatingPanel(in)).ServeHTTP(w, r)
+}
+
+type manualRatingRequest struct {
+	Score *int `json:"score" validate:"required,min=0,max=10"`
+}
+
+func (h *OutfitHandler) SetManualRating(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	outfitID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid outfit ID")
+		return
+	}
+
+	in := service.SetManualRatingInput{OutfitID: outfitID}
+	if r.Method == http.MethodPut {
+		var req manualRatingRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick a whole score from 0 to 10")
+			return
+		}
+		if err := h.validate.Struct(req); err != nil {
+			var invalid validator.ValidationErrors
+			if !errors.As(err, &invalid) {
+				response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+				return
+			}
+			w.Header().Set("HX-Retarget", "#manual-rating-errors")
+			w.Header().Set("HX-Reswap", "innerHTML")
+			templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+			return
+		}
+		in.Score = req.Score
+	}
+
+	if err := h.service.SetManualRating(ctx, in); err != nil {
+		switch {
+		case errors.Is(err, service.ErrOutfitNotFound):
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+		case errors.Is(err, service.ErrInvalidOutfitRating):
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick a whole score from 0 to 10")
+		default:
+			h.logger.ErrorContext(ctx, "failed to set manual outfit rating", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save your rating")
+		}
+		return
+	}
+	templ.Handler(pages.ManualOutfitRating(outfitID, in.Score)).ServeHTTP(w, r)
 }
 
 func (h *OutfitHandler) ratingError(w http.ResponseWriter, r *http.Request, err error) {

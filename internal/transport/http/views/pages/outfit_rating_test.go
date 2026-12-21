@@ -24,7 +24,7 @@ func TestUnitOutfitRatingPanel(t *testing.T) {
 		{status: service.JobStatusQueued, want: "Queued", poll: true},
 		{status: service.JobStatusProcessing, want: "Rating…", poll: true},
 		{status: service.JobStatusFailed, want: "Could not re-rate"},
-		{status: service.JobStatusCompleted, want: "Rate This Outfit"},
+		{status: service.JobStatusCompleted, want: "Get an AI rating"},
 	} {
 		t.Run(tc.status, func(t *testing.T) {
 			t.Parallel()
@@ -60,6 +60,63 @@ func TestUnitOutfitRatingPanel(t *testing.T) {
 			} else {
 				assert.Contains(t, html, `:disabled="selectedItems.length === 0"`)
 			}
+		})
+	}
+}
+
+func TestUnitManualOutfitRating(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.NewV7())
+	tests := []struct {
+		name    string
+		score   *int
+		want    []string
+		notWant []string
+	}{
+		{name: "unrated", want: []string{"Not rated", "Rate it yourself"}, notWant: []string{"hx-delete"}},
+		{name: "zero", score: new(0), want: []string{">0/10<", "hx-delete", `aria-pressed="true"`}},
+		{name: "eight", score: new(8), want: []string{">8/10<", `hx-vals="{&#34;score&#34;:8}"`, "Clear"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var out bytes.Buffer
+
+			require.NoError(t, ManualOutfitRating(id, tt.score).Render(t.Context(), &out))
+
+			html := out.String()
+			assert.Contains(t, html, `id="manual-outfit-rating"`)
+			assert.Contains(t, html, "/outfits/"+id.String()+"/manual-rating")
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitOutfitScoreSticker(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		outfit service.Outfit
+		want   string
+	}{
+		{name: "neither"},
+		{name: "manual only", outfit: service.Outfit{ManualRating: new(8)}, want: "8/10"},
+		{name: "ai only", outfit: service.Outfit{AIRatingScore: new(7)}, want: "AI · 7/10"},
+		{name: "both prefers manual", outfit: service.Outfit{ManualRating: new(6), AIRatingScore: new(9)}, want: "6/10"},
+		{name: "manual zero beats higher ai", outfit: service.Outfit{ManualRating: new(0), AIRatingScore: new(9)}, want: "0/10"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, outfitScoreSticker(tt.outfit))
 		})
 	}
 }

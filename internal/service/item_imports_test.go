@@ -30,7 +30,7 @@ func TestUnitProcessImport(t *testing.T) {
 	fullPage := service.ProductPage{
 		Details: service.ProductDetails{
 			Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy",
-			Description: "Slim chinos.", Materials: []service.Material{{Name: "Cotton"}},
+			Description: "Slim chinos.", Materials: []service.Material{{Name: "Cotton", Percent: pct(100)}},
 			ImageURLs:        []string{"https://cdn.example.com/img.png"},
 			CareInstructions: []carelabel.Instruction{{Kind: carelabel.DoNotTumbleDry, Text: "Do not tumble dry"}},
 		},
@@ -46,6 +46,7 @@ func TestUnitProcessImport(t *testing.T) {
 		pageErr       error
 		extract       *ai.ProductExtract
 		wantCategory  string
+		wantMaterials []service.Material
 		wantFailure   string
 		markFailedErr error
 		attempt       *service.JobAttempt
@@ -66,6 +67,23 @@ func TestUnitProcessImport(t *testing.T) {
 			extract:      &ai.ProductExtract{Category: "Tops", CareInstructions: []carelabel.Instruction{{Kind: carelabel.HandWash, Text: "Hand wash cold"}}},
 			wantCategory: "Tops",
 			wantStages:   []string{"fetching", "reading", "saving_photo"},
+		},
+		{
+			name: "ai fills incomplete URL materials without overriding retailer percentages",
+			page: service.ProductPage{Details: service.ProductDetails{
+				Title: "Jacket", Brand: "Shop", Category: "Outerwear", Color: "Navy", Description: "Wool jacket",
+				Materials:        []service.Material{{Name: "Wool", Part: "Shell", Percent: pct(80)}, {Name: "Cotton", Part: "Lining"}},
+				CareInstructions: []carelabel.Instruction{{Kind: carelabel.DryFlat, Text: "Dry flat"}},
+			}, Text: "Materials evidence:\nShell: 80% Wool, 20% Nylon\nLining: 100% Cotton"},
+			extract: &ai.ProductExtract{Materials: []ai.ProductMaterial{
+				{Name: "wool", Part: "shell", Percent: pct(81)},
+				{Name: "Cotton", Part: "Lining", Percent: pct(100)},
+				{Name: "Nylon", Part: "Shell", Percent: pct(20)},
+				{Name: "Acetate", Part: "Shell", Percent: pct(10)},
+			}},
+			wantCategory:  "Outerwear",
+			wantMaterials: []service.Material{{Name: "Wool", Part: "Shell", Percent: pct(80)}, {Name: "Cotton", Part: "Lining", Percent: pct(100)}, {Name: "Nylon", Part: "Shell", Percent: pct(20)}},
+			wantStages:    []string{"fetching", "reading", "saving_photo"},
 		},
 		{
 			name:         "empty category saved as draft",
@@ -273,6 +291,9 @@ func TestUnitProcessImport(t *testing.T) {
 						wantCare = tt.extract.CareInstructions
 					}
 					assert.Equal(t, wantCare, in.Item.CareInstructions)
+					if tt.wantMaterials != nil {
+						assert.Equal(t, tt.wantMaterials, in.Item.Materials)
+					}
 					created.ImageURL = in.Item.ImageURL
 					return service.CompleteItemJobResult{Item: created}, nil
 				})

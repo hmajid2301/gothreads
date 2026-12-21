@@ -30,6 +30,16 @@ func TestParseAnalyzeResult(t *testing.T) {
 			},
 		},
 		{
+			name:  "photo label keeps partial composition and care wording",
+			input: `{"name":"Jacket","materials":[{"name":"Wool","part":"Shell","percent":80},{"name":"Cotton","part":"Lining"}],"care_instructions":[{"kind":"gentle_wash","text":"Gentle wash at max 30°C","max_temp_c":30},{"kind":"iron","text":"Iron","heat":"high"}]}`,
+			want:  AnalyzeResult{Name: "Jacket", Tags: []string{}, Materials: []ProductMaterial{{Name: "Wool", Part: "Shell", Percent: intPtr(80)}, {Name: "Cotton", Part: "Lining"}}, CareInstructions: []carelabel.Instruction{{Kind: carelabel.GentleWash, Text: "Gentle wash at max 30°C", MaxTempC: intPtr(30)}, {Kind: carelabel.Iron, Text: "Iron"}}},
+		},
+		{
+			name:  "malformed optional label data preserves visible details",
+			input: `{"name":"Jacket","materials":"illegible","care_instructions":false}`,
+			want:  AnalyzeResult{Name: "Jacket", Tags: []string{}},
+		},
+		{
 			name:  "json in code fence",
 			input: "```json\n{\"name\": \"Jeans\", \"category\": \"Bottoms\", \"color\": \"Denim\", \"tags\": []}\n```",
 			want: AnalyzeResult{

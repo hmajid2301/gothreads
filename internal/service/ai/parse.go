@@ -10,12 +10,14 @@ import (
 )
 
 type analyzeResultJSON struct {
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Category    string   `json:"category"`
-	Color       color    `json:"color"`
-	Brand       string   `json:"brand"`
-	Tags        []string `json:"tags"`
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Category    string          `json:"category"`
+	Color       color           `json:"color"`
+	Brand       string          `json:"brand"`
+	Tags        []string        `json:"tags"`
+	Materials   json.RawMessage `json:"materials"`
+	Care        json.RawMessage `json:"care_instructions"`
 }
 
 type color struct {
@@ -58,13 +60,26 @@ func parseAnalyzeResult(response string) (AnalyzeResult, bool) {
 		tags = []string{}
 	}
 
+	var materialEntries []json.RawMessage
+	_ = json.Unmarshal(raw.Materials, &materialEntries)
+	var materials []ProductMaterial
+	for _, entry := range materialEntries {
+		var material ProductMaterial
+		_ = json.Unmarshal(entry, &material)
+		if strings.TrimSpace(material.Name) != "" {
+			materials = append(materials, material)
+		}
+	}
+
 	return AnalyzeResult{
-		Name:        raw.Name,
-		Description: raw.Description,
-		Category:    raw.Category,
-		Color:       raw.Color.String(),
-		Brand:       raw.Brand,
-		Tags:        tags,
+		Name:             raw.Name,
+		Description:      raw.Description,
+		Category:         raw.Category,
+		Color:            raw.Color.String(),
+		Brand:            raw.Brand,
+		Tags:             tags,
+		Materials:        materials,
+		CareInstructions: parseCareInstructions(raw.Care),
 	}, true
 }
 
@@ -334,9 +349,14 @@ func parseProductExtract(response string) (ProductExtract, bool) {
 		}
 	}
 	raw.Materials = materials
+	raw.CareInstructions = parseCareInstructions(wire.Care)
+	return raw, true
+}
+
+func parseCareInstructions(raw json.RawMessage) []carelabel.Instruction {
 	var care []carelabel.Instruction
 	var entries []json.RawMessage
-	_ = json.Unmarshal(wire.Care, &entries)
+	_ = json.Unmarshal(raw, &entries)
 	for _, entry := range entries {
 		var instruction carelabel.Instruction
 		_ = json.Unmarshal(entry, &instruction)
@@ -353,8 +373,7 @@ func parseProductExtract(response string) (ProductExtract, bool) {
 			break
 		}
 	}
-	raw.CareInstructions = care
-	return raw, true
+	return care
 }
 
 var (

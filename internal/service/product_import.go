@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 
 	"github.com/gofrs/uuid/v5"
 
@@ -124,7 +126,26 @@ func (s *ProductImportService) ListMaterialSuggestions(ctx context.Context) ([]s
 }
 
 func detailsComplete(d ProductDetails) bool {
-	return d.Title != "" && d.Brand != "" && d.Category != "" && d.Color != "" && d.Description != "" && len(d.Materials) > 0 && len(d.CareInstructions) > 0
+	return d.Title != "" && d.Brand != "" && d.Category != "" && d.Color != "" && d.Description != "" && len(d.CareInstructions) > 0 && materialsComplete(d.Materials)
+}
+
+func materialsComplete(materials []Material) bool {
+	if len(materials) == 0 {
+		return false
+	}
+	totals := make(map[string]int)
+	for _, material := range materials {
+		if material.Percent == nil {
+			return false
+		}
+		totals[strings.ToLower(material.Part)] += *material.Percent
+	}
+	for _, total := range totals {
+		if total != 100 {
+			return false
+		}
+	}
+	return true
 }
 
 func mergeProductExtract(d *ProductDetails, e ai.ProductExtract) {
@@ -149,22 +170,52 @@ func mergeProductExtract(d *ProductDetails, e ai.ProductExtract) {
 	if d.WashingDetails == "" && len(d.CareInstructions) == 0 {
 		d.WashingDetails = e.WashingDetails
 	}
-	if len(e.Materials) > 0 && !hasMaterialComposition(d.Materials) {
-		materials := make([]Material, len(e.Materials))
-		for i, m := range e.Materials {
-			materials[i] = Material{Name: m.Name, Percent: m.Percent, Part: m.Part}
-		}
-		if materials = SanitizeMaterials(materials); len(d.Materials) == 0 || hasMaterialComposition(materials) {
-			d.Materials = materials
-		}
-	}
+	d.Materials = enrichProductMaterials(d.Materials, materialsFromAI(e.Materials))
 }
 
-func hasMaterialComposition(materials []Material) bool {
-	for _, m := range materials {
-		if m.Part != "" || m.Percent != nil {
-			return true
+func enrichProductMaterials(existing, extracted []Material) []Material {
+	for _, row := range extracted {
+		clean := SanitizeMaterials([]Material{row})
+		if len(clean) == 0 {
+			continue
+		}
+		material := clean[0]
+		match := slices.IndexFunc(existing, func(current Material) bool {
+			return materialKey(current) == materialKey(material)
+		})
+		if match < 0 && material.Part != "" {
+			match = slices.IndexFunc(existing, func(current Material) bool {
+				return current.Part == "" && current.Percent == nil && strings.EqualFold(current.Name, material.Name)
+			})
+		}
+		candidate := slices.Clone(existing)
+		if match >= 0 {
+			current := &candidate[match]
+			if current.Part == "" {
+				current.Part = material.Part
+			}
+			if current.Percent == nil {
+				current.Percent = material.Percent
+			}
+		} else {
+			if material.Part == "" && slices.ContainsFunc(existing, func(current Material) bool {
+				return strings.EqualFold(current.Name, material.Name)
+			}) {
+				continue
+			}
+			candidate = append(candidate, material)
+		}
+		if normalized, err := NormalizeMaterials(candidate); err == nil {
+			existing = normalized
 		}
 	}
-	return false
+	return existing
+}
+
+func materialsFromAI(extracted []ai.ProductMaterial) []Material {
+	materials := make([]Material, len(extracted))
+	for i, m := range extracted {
+		materials[i] = Material{Name: m.Name, Percent: m.Percent, Part: m.Part}
+	}
+	return materials
 }

@@ -180,7 +180,7 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.DayEditor(pages.DayEditorInput{
-		Trip:        pages.CalendarTripOn(h.tripSpans(ctx, day, day), day),
+		Trip:        h.tripOn(ctx, day),
 		Occasions:   occasions,
 		Items:       items,
 		Week:        isWeekView(r),
@@ -351,7 +351,7 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		components.Toast(setDayToast(od), components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -379,7 +379,7 @@ func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		components.Toast(setDayToast(od), components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -439,7 +439,7 @@ func (h *CalendarHandler) saveDayItems(w http.ResponseWriter, r *http.Request, d
 	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		components.Toast(toast, components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -494,7 +494,7 @@ func (h *CalendarHandler) SetDayOccasions(w http.ResponseWriter, r *http.Request
 
 	parts := []templ.Component{
 		pages.DayOccasionPicker(pages.DayOccasionPickerInput{Day: day, Week: isWeekView(r), Occasions: h.pickerOccasions(ctx, od.Occasions), Selected: od.Occasions}),
-		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 	}
 	if added != "" {
 		parts = append(parts, components.Toast(fmt.Sprintf("Added %s", added), components.ToastSuccess))
@@ -582,7 +582,7 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), InMonth: true, OOB: true, Week: isWeekView(r)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		components.Toast("Day cleared", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -645,7 +645,7 @@ func (h *CalendarHandler) renderDayPhoto(ctx context.Context, w http.ResponseWri
 
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
-		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: od, InMonth: true, OOB: true, Week: isWeekView(r)}),
+		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
 		pages.DayPhoto(day, cover),
 		components.Toast(toast, components.ToastSuccess),
 	)).ServeHTTP(w, r)
@@ -754,4 +754,8 @@ func (h *CalendarHandler) tripSpans(ctx context.Context, from, to time.Time) []s
 		return nil
 	}
 	return spans
+}
+
+func (h *CalendarHandler) tripOn(ctx context.Context, day time.Time) *pages.CalendarTrip {
+	return pages.CalendarTripOn(h.tripSpans(ctx, day, day), day)
 }

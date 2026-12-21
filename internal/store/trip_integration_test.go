@@ -762,22 +762,19 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 		name       string
 		outfitID   uuid.UUID
 		days       []time.Time
-		editDay    time.Time
 		presetLook bool
 		want       service.TripBatchResult
 		looks      []service.TripDay
 		err        error
 	}{
 		{name: "copy skips occupied days", days: []time.Time{depart, middle, end}, presetLook: true, want: service.TripBatchResult{Added: 2, Skipped: 1}, looks: []service.TripDay{firstDinner, walk, lastDinner}},
-		{name: "copy replaces the edited day", days: []time.Time{middle, end}, editDay: middle, presetLook: true, want: service.TripBatchResult{Added: 2}, looks: []service.TripDay{middleDinner, lastDinner}},
-		{name: "copy leaves unselected edited day unchanged", days: []time.Time{end}, editDay: middle, presetLook: true, want: service.TripBatchResult{Added: 1}, looks: []service.TripDay{walk, lastDinner}},
+		{name: "copy leaves other occupied days unchanged", days: []time.Time{end}, presetLook: true, want: service.TripBatchResult{Added: 1}, looks: []service.TripDay{walk, lastDinner}},
 		{name: "copy dedupes days", days: []time.Time{depart, depart}, want: service.TripBatchResult{Added: 1}, looks: []service.TripDay{firstDinner}},
-		{name: "copy normalizes local days and edited day", days: []time.Time{depart, localDepart, localMiddle}, editDay: localMiddle, presetLook: true, want: service.TripBatchResult{Added: 2}, looks: []service.TripDay{firstDinner, middleDinner}},
+		{name: "copy normalizes local days", days: []time.Time{depart, localDepart, localMiddle}, want: service.TripBatchResult{Added: 2}, looks: []service.TripDay{firstDinner, middleDinner}},
 		{name: "copy rejects out-of-range day", days: []time.Time{outside}, err: service.ErrInvalidTripDay},
 		{name: "copy validates every day", days: []time.Time{depart, outside}, err: service.ErrInvalidTripDay},
-		{name: "copy rejects out-of-range edited day", days: []time.Time{depart}, editDay: outside, err: service.ErrInvalidTripDay},
 		{name: "copy rejects no days", err: service.ErrInvalidTripDay},
-		{name: "copy empty outfit", outfitID: empty.ID, days: []time.Time{middle}, editDay: middle, presetLook: true, err: service.ErrEmptyTripOutfit},
+		{name: "copy empty outfit", outfitID: empty.ID, days: []time.Time{middle}, err: service.ErrEmptyTripOutfit},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			edit := newTrip(t)
@@ -791,7 +788,7 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 			before, err := trips.Get(ctx, owner, edit.TripID)
 			require.NoError(t, err)
 			trip, result, err := trips.CopyOutfitToDays(ctx, service.CopyOutfitToDaysInput{
-				TripPlanEdit: edit, OutfitID: outfitID, Days: tc.days, EditDay: tc.editDay, Today: depart.AddDate(0, 0, -1),
+				TripPlanEdit: edit, OutfitID: outfitID, Days: tc.days, Today: depart.AddDate(0, 0, -1),
 			})
 			if tc.err != nil {
 				require.ErrorIs(t, err, tc.err)

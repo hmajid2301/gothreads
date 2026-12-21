@@ -166,7 +166,7 @@ func calendarTripChip(trip *CalendarTrip) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" class=\"bg-info text-ink border-border relative z-10 inline-block max-w-full truncate rounded-full border px-1.5 text-2xs font-bold md:text-xs\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" class=\"bg-info text-ink border-border text-2xs relative z-10 inline-block max-w-full truncate rounded-full border px-1.5 font-bold md:text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

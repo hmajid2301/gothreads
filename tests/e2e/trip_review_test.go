@@ -9,30 +9,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestE2ETripStaleLookKeepsDraft(t *testing.T) {
+func TestE2ETripStalePickExplainsConflict(t *testing.T) {
 	t.Parallel()
-	page, tripURL := createReviewTrip(t, "trip-stale-look@example.com")
+	page, tripURL := createReviewTrip(t, "trip-stale-pick@example.com")
 	createItemViaAPI(t, page, "Linen shirt", "Tops")
-	gotoAndWait(t, page, tripURL+"?day=2027-06-15")
-	require.NoError(t, page.GetByLabel("Look name").Fill("Dinner draft"))
-	pieces := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe pieces"})
-	require.NoError(t, pieces.GetByLabel("Linen shirt").Check())
-	reviewTripShrinkInOtherTab(t, page, tripURL, "2027-06-14", false)
-	require.NoError(t, tripReviewButton(page.Locator("main"), "Save look").Click())
-
-	retry := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Retry look edit"})
-	require.NoError(t, expect.Locator(retry).ToContainText("2027-06-15"))
-	require.NoError(t, expect.Locator(retry).ToBeFocused(), "recovery must take focus after the rejected edit")
-	require.NoError(t, expect.Locator(retry).ToBeInViewport())
-	require.NoError(t, expect.Locator(retry.GetByLabel("Look name")).ToHaveValue("Dinner draft"))
-	require.NoError(t, expect.Locator(retry.GetByLabel("Linen shirt")).ToBeChecked())
-	date := retry.GetByLabel("Look date")
-	require.NoError(t, expect.Locator(date).ToHaveValue(""))
-	require.NoError(t, expect.Locator(date.Locator(`option[value="2027-06-15"]`)).ToHaveCount(0))
-	_, err := date.SelectOption(playwright.SelectOptionValues{Values: &[]string{"2027-06-14"}})
-	require.NoError(t, err)
-	require.NoError(t, tripReviewButton(retry, "Save look").Click())
-	require.NoError(t, expect.Locator(page.Locator("#trip-day-2027-06-14")).ToContainText("Dinner draft"))
+	createOutfitViaUI(t, page, "Dinner", "Linen shirt")
+	gotoAndWait(t, page, tripURL)
+	openTripPicker(t, page, "2027-06-15")
+	reviewTripShrinkInOtherTab(t, page, tripURL, "2027-06-14")
+	require.NoError(t, page.Locator("#picker-2027-06-15").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Dinner"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("main")).ToContainText("Choose a date within this trip."))
+	require.NoError(t, expect.Locator(page.Locator("#trip-day-2027-06-15")).ToHaveCount(0))
+	openTripPicker(t, page, "2027-06-14")
+	require.NoError(t, page.Locator("#picker-2027-06-14").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Dinner"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#trip-day-2027-06-14")).ToContainText("Dinner"))
 }
 
 func TestE2ETripStaleMoveExplainsMissingDates(t *testing.T) {
@@ -47,19 +37,17 @@ func TestE2ETripStaleMoveExplainsMissingDates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			page, tripURL := createReviewTrip(t, "trip-stale-move-"+tc.source+"@example.com")
 			createItemViaAPI(t, page, "Linen shirt", "Tops")
-			gotoAndWait(t, page, tripURL+"?day="+tc.source)
-			require.NoError(t, page.GetByLabel("Look name").Fill("Dinner"))
-			pieces := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe pieces"})
-			shirt := pieces.GetByRole("checkbox", playwright.LocatorGetByRoleOptions{Name: "Linen shirt", Exact: playwright.Bool(true)})
-			require.NoError(t, shirt.Press("Space"))
-			require.NoError(t, expect.Locator(shirt).ToBeChecked())
-			require.NoError(t, tripReviewButton(page.Locator("main"), "Save look").Click())
+			createOutfitViaUI(t, page, "Dinner", "Linen shirt")
+			gotoAndWait(t, page, tripURL)
+			openTripPicker(t, page, tc.source)
+			require.NoError(t, page.Locator("#picker-"+tc.source).GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Dinner"}).Click())
 			from := page.Locator("#trip-day-" + tc.source)
 			require.NoError(t, expect.Locator(from).ToContainText("Dinner"))
+			require.NoError(t, from.GetByText("Day options").Click())
 			to := from.GetByLabel("Move to")
 			_, err := to.SelectOption(playwright.SelectOptionValues{Values: &[]string{"2027-06-15"}})
 			require.NoError(t, err)
-			reviewTripShrinkInOtherTab(t, page, tripURL, "2027-06-13", tc.removed)
+			reviewTripShrinkInOtherTab(t, page, tripURL, "2027-06-13")
 			require.NoError(t, tripReviewButton(from, "Move look").Click())
 
 			retry := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Rejected move"})
@@ -137,6 +125,16 @@ func TestE2ETripPackingDisablesControlsWhileSaving(t *testing.T) {
 	require.NoError(t, expect.Locator(second).ToBeChecked())
 }
 
+func openTripPicker(t *testing.T, page playwright.Page, date string) {
+	t.Helper()
+	day := page.Locator("#trip-day-" + date)
+	require.NoError(t, tripReviewButton(day, "Pick saved").Click())
+	picker := page.Locator("#picker-" + date)
+	require.NoError(t, picker.GetByLabel("Fits the weather").Uncheck())
+	require.NoError(t, tripReviewButton(picker, "Apply filters").Click())
+	require.NoError(t, expect.Locator(picker.GetByLabel("Fits the weather")).Not().ToBeChecked())
+}
+
 func tripReviewButton(scope playwright.Locator, name string) playwright.Locator {
 	return scope.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
 }
@@ -155,7 +153,7 @@ func createReviewTrip(t *testing.T, email string) (playwright.Page, string) {
 	return page, page.URL()
 }
 
-func reviewTripShrinkInOtherTab(t *testing.T, page playwright.Page, tripURL, end string, drop bool) {
+func reviewTripShrinkInOtherTab(t *testing.T, page playwright.Page, tripURL, end string) {
 	t.Helper()
 	tab, err := page.Context().NewPage()
 	require.NoError(t, err)
@@ -165,8 +163,5 @@ func reviewTripShrinkInOtherTab(t *testing.T, page playwright.Page, tripURL, end
 	require.NoError(t, main.GetByText("Edit trip", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, main.GetByLabel("Return").Fill(end))
 	require.NoError(t, tripReviewButton(main, "Save settings").Click())
-	if drop {
-		require.NoError(t, tripReviewButton(main, "Confirm dropping looks").Click())
-	}
 	require.NoError(t, expect.Locator(tab.Locator("#trip-day-2027-06-15")).ToHaveCount(0))
 }

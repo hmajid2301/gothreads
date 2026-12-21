@@ -1,44 +1,44 @@
 package pages
 
 import (
- "fmt"
- "time"
+	"fmt"
+	"time"
 
- "github.com/gofrs/uuid/v5"
+	"github.com/gofrs/uuid/v5"
 
- "gothreads/internal/service"
+	"gothreads/internal/service"
 )
 
 templ TripConfirmSheet(trip service.Trip, plans []service.TripConfirmPlan) {
- <section id="trip-confirm" class={tripPanel, "space-y-3"} aria-labelledby="trip-confirm-title">
-  <h2 id="trip-confirm-title" class="text-xl font-bold">Confirm proposed looks</h2>
-  if len(plans) == 0 {
-   <p>No proposed looks to confirm.</p>
-  } else {
-   <form hx-post={fmt.Sprintf("%s/confirm", TripURL(trip.ID))} hx-target="#trip-workspace" hx-swap="outerHTML" class="space-y-3">
-    @tripVersionField(trip)
-    for _, plan := range plans {
-     {{ date := plan.Date.Format(time.DateOnly) }}
-     <fieldset class="border-border-soft rounded-xl border-2 p-3">
-      <legend class="font-bold">{ plan.Date.Format("Mon 2 Jan") }</legend>
-      <label class="flex items-center gap-2"><input type="checkbox" name="days[]" value={date} checked/> { service.TripConfirmName("", plan.Title) }</label>
-      if plan.ReuseID != uuid.Nil {
-       <p class="text-muted text-sm">{ fmt.Sprintf("Same items as saved “%s” → will reuse it", plan.ReuseName) }</p>
-      } else {
-       <p class="text-muted text-sm">New combination → becomes a new outfit</p>
-       <label class="block text-sm">Outfit name <input class={tripField} name={fmt.Sprintf("name_%s", date)} value={service.TripConfirmName("", plan.Title)}/></label>
-       if plan.Closest != nil {
-        <label class="flex items-center gap-2 text-sm">
-         <input type="checkbox" name={fmt.Sprintf("outfit_%s",date)} value={plan.Closest.ID.String()}/>
-         { fmt.Sprintf("Closest saved: %s (%d of %d items) · Use that instead",plan.Closest.Name,plan.Closest.Shared,plan.Closest.Total) }
-        </label>
-       }
-      }
-     </fieldset>
-    }
-    <button class={tripPrimary} type="submit">✓ Confirm selected</button>
-   </form>
-  }
-  <a class={tripLink} href={templ.SafeURL(TripURL(trip.ID))}>Close</a>
- </section>
+	<section id="trip-confirm" class={ tripPanel, "space-y-3" } aria-labelledby="trip-confirm-title">
+		<h2 id="trip-confirm-title" class="text-xl font-bold">Confirm proposed looks</h2>
+		if len(plans) == 0 {
+			<p>No proposed looks to confirm.</p>
+		} else {
+			<form hx-post={ fmt.Sprintf("%s/confirm", TripURL(trip.ID)) } hx-target="#trip-workspace" hx-swap="outerHTML" class="space-y-3">
+				@tripVersionField(trip)
+				for _, plan := range plans {
+					{{ date := plan.Date.Format(time.DateOnly) }}
+					<fieldset class="border-border-soft rounded-xl border-2 p-3">
+						<legend class="font-bold">{ plan.Date.Format("Mon 2 Jan") }</legend>
+						<label class="flex items-center gap-2"><input type="checkbox" name="days[]" value={ date } checked/> { service.TripConfirmName("", plan.Title) }</label>
+						if plan.ReuseID != uuid.Nil {
+							<p class="text-muted text-sm">{ fmt.Sprintf("Same items as saved “%s” → will reuse it", plan.ReuseName) }</p>
+						} else {
+							<p class="text-muted text-sm">New combination → becomes a new outfit</p>
+							<label class="block text-sm">Outfit name <input class={ tripField } name={ fmt.Sprintf("name_%s", date) } value={ service.TripConfirmName("", plan.Title) }/></label>
+							if plan.Closest != nil {
+								<label class="flex items-center gap-2 text-sm">
+									<input type="checkbox" name={ fmt.Sprintf("outfit_%s", date) } value={ plan.Closest.ID.String() }/>
+									{ fmt.Sprintf("Closest saved: %s (%d of %d items) · Use that instead",plan.Closest.Name,plan.Closest.Shared,plan.Closest.Total) }
+								</label>
+							}
+						}
+					</fieldset>
+				}
+				<button class={ tripPrimary } type="submit">✓ Confirm selected</button>
+			</form>
+		}
+		<a class={ tripLink } href={ templ.SafeURL(TripURL(trip.ID)) }>Close</a>
+	</section>
 }

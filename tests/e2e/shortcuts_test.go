@@ -108,6 +108,8 @@ func TestE2EShortcuts(t *testing.T) {
 			run: func(t *testing.T, page playwright.Page) {
 				pressKeys(t, page, "/")
 				require.NoError(t, page.Keyboard().Type("weekend"))
+				require.NoError(t, expect.Locator(page.Locator("#search-results[data-query=weekend]")).ToBeAttached())
+				require.NoError(t, expect.Locator(page.Locator("#global-search .htmx-request, #global-search .htmx-settling")).ToHaveCount(0))
 				results := page.Locator("#global-search [data-search-result]")
 				require.NoError(t, expect.Locator(results.Nth(1)).ToBeVisible())
 				require.NoError(t, expect.Locator(results.Nth(0)).ToHaveAttribute("aria-selected", "true"))

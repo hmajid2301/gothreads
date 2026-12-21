@@ -206,7 +206,7 @@ tasks:
       - mkdir -p coverage/e2e
       - docker compose up -d --wait smocker
       - |
-        COVERPKG=$(go list ./... | grep -v -E '^gothreads$|tests/|mocks' | paste -sd, -)
+        COVERPKG=$(go list ./... | grep -v -E 'tests/|mocks' | paste -sd, -)
         go build \
           -cover \
           -covermode=atomic \

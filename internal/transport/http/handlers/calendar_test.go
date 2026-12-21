@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -89,6 +90,27 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}
+		})
+	}
+}
+
+func TestUnitCalendarHandler_InvalidEntryID(t *testing.T) {
+	t.Parallel()
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for _, entry := range []string{"not-an-id", uuid.Nil.String()} {
+		t.Run(entry, func(t *testing.T) {
+			handler, cal, _, _ := setupCalendarTest(t)
+			outfit := uuid.Must(uuid.NewV7())
+			cal.EXPECT().SetOutfitDay(mock.Anything, day, mock.Anything, outfit).
+				Return(service.OutfitDay{Day: day, OutfitID: outfit}, nil).Maybe()
+			req := authedRequest(t, http.MethodPut, "/calendar/days/2026-12-01/entries", strings.NewReader(fmt.Sprintf(`{"outfit_id":%q}`, outfit)), uuid.Must(uuid.NewV7()))
+			req.SetPathValue("date", "2026-12-01")
+			req.SetPathValue("entry", entry)
+			w := httptest.NewRecorder()
+
+			handler.SetDay(w, req)
+
+			assert.Equal(t, http.StatusBadRequest, w.Code)
 		})
 	}
 }

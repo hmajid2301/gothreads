@@ -77,6 +77,12 @@ type CalendarStore interface {
 	SetOutfitDayPhoto(ctx context.Context, day time.Time, photoURL string) error
 	ClearOutfitDayPhoto(ctx context.Context, day time.Time) error
 	SetOutfitDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) error
+	ConfirmCalendarEntry(ctx context.Context, ref EntryRef) (OutfitDay, error)
+	ClearCalendarEntry(ctx context.Context, ref EntryRef) error
+	SetCalendarEntryItems(ctx context.Context, in SetCalendarEntryItemsInput) (OutfitDay, error)
+	SetCalendarEntryOccasions(ctx context.Context, in SetCalendarEntryOccasionsInput) error
+	SetCalendarEntryPhoto(ctx context.Context, in SetCalendarEntryPhotoInput) error
+	ClearCalendarEntryPhoto(ctx context.Context, ref EntryRef) error
 }
 
 type CalendarService struct {
@@ -110,6 +116,91 @@ func (s *CalendarService) GetDay(ctx context.Context, day time.Time) (*OutfitDay
 		return nil, nil
 	}
 	return &days[0], nil
+}
+
+func (s *CalendarService) GetEntries(ctx context.Context, day time.Time) ([]OutfitDay, error) {
+	return s.ListRange(ctx, day, day)
+}
+
+func (s *CalendarService) GetEntry(ctx context.Context, ref EntryRef) (*OutfitDay, error) {
+	entries, err := s.GetEntries(ctx, ref.Day)
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if entry.ID == ref.ID {
+			return &entry, nil
+		}
+	}
+	return nil, ErrOutfitDayNotFound
+}
+
+type CalendarSetEntryInput struct {
+	Ref      EntryRef
+	Today    time.Time
+	OutfitID uuid.UUID
+	Label    *string
+	Append   bool
+}
+
+func (s *CalendarService) SetEntry(ctx context.Context, in CalendarSetEntryInput) (OutfitDay, error) {
+	if in.Ref.ID != uuid.Nil {
+		if _, err := s.GetEntry(ctx, in.Ref); err != nil {
+			return OutfitDay{}, err
+		}
+	}
+	od, err := s.store.SetOutfitDay(ctx, SetOutfitDayParams{
+		Day: in.Ref.Day, EntryID: in.Ref.ID, OutfitID: in.OutfitID, Status: OutfitDayStatusForDate(in.Ref.Day, in.Today), Label: in.Label, Append: in.Append,
+	})
+	if errors.Is(err, ErrNotFound) {
+		return OutfitDay{}, ErrOutfitNotFound
+	}
+	if err != nil {
+		return OutfitDay{}, fmt.Errorf("failed to save calendar entry: %w", err)
+	}
+	return od, nil
+}
+
+type ConfirmEntryInput struct {
+	Ref   EntryRef
+	Today time.Time
+}
+
+func (s *CalendarService) ConfirmEntry(ctx context.Context, in ConfirmEntryInput) (OutfitDay, error) {
+	if in.Ref.Day.After(in.Today) {
+		return OutfitDay{}, ErrFutureDay
+	}
+	od, err := s.store.ConfirmCalendarEntry(ctx, in.Ref)
+	return od, calendarEntryError(err)
+}
+
+func (s *CalendarService) ClearEntry(ctx context.Context, ref EntryRef) error {
+	return calendarEntryError(s.store.ClearCalendarEntry(ctx, ref))
+}
+
+func (s *CalendarService) SetEntryItems(ctx context.Context, in SetCalendarEntryItemsInput) (OutfitDay, error) {
+	in.ItemIDs = nonNilUniqueIDs(in.ItemIDs)
+	od, err := s.store.SetCalendarEntryItems(ctx, in)
+	return od, calendarEntryError(err)
+}
+
+func (s *CalendarService) SetEntryOccasions(ctx context.Context, in SetCalendarEntryOccasionsInput) (OutfitDay, error) {
+	in.OccasionIDs = nonNilUniqueIDs(in.OccasionIDs)
+	if err := s.store.SetCalendarEntryOccasions(ctx, in); err != nil {
+		return OutfitDay{}, calendarEntryError(err)
+	}
+	od, err := s.GetEntry(ctx, in.Ref)
+	if err != nil {
+		return OutfitDay{}, err
+	}
+	return *od, nil
+}
+
+func calendarEntryError(err error) error {
+	if errors.Is(err, ErrNotFound) {
+		return ErrOutfitDayNotFound
+	}
+	return err
 }
 
 func OutfitDayStatusForDate(day, today time.Time) OutfitDayStatus {
@@ -179,23 +270,33 @@ func (s *CalendarService) ClearOutfitDay(ctx context.Context, day time.Time) err
 	return nil
 }
 
+type UploadCalendarEntryPhotoInput struct {
+	Ref       EntryRef
+	UserID    uuid.UUID
+	ImageData []byte
+}
+
 func (s *CalendarService) SetOutfitDayPhoto(ctx context.Context, userID uuid.UUID, day time.Time, imageData []byte) error {
+	return s.SetEntryPhoto(ctx, UploadCalendarEntryPhotoInput{Ref: EntryRef{Day: day}, UserID: userID, ImageData: imageData})
+}
+
+func (s *CalendarService) SetEntryPhoto(ctx context.Context, in UploadCalendarEntryPhotoInput) error {
 	if s.photos == nil {
 		return errors.New("photo storage unavailable")
 	}
 
-	processed, err := imageprocessing.ProcessImage(imageData)
+	processed, err := imageprocessing.ProcessImage(in.ImageData)
 	if err != nil {
 		return fmt.Errorf("failed to process day photo: %w", err)
 	}
 
 	media := imageprocessing.DetectMedia(processed)
-	key := fmt.Sprintf("outfit-days/%s/%s%s", day.Format(time.DateOnly), uuid.Must(uuid.NewV7()).String(), media.Extension)
-	if err := s.photos.UploadImage(ctx, userID, processed, key, media.ContentType); err != nil {
+	key := fmt.Sprintf("outfit-days/%s/%s%s", in.Ref.Day.Format(time.DateOnly), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	if err := s.photos.UploadImage(ctx, in.UserID, processed, key, media.ContentType); err != nil {
 		return fmt.Errorf("failed to upload day photo: %w", err)
 	}
 
-	if err := s.store.SetOutfitDayPhoto(ctx, day, imageProxyURL(key)); err != nil {
+	if err := s.saveEntryPhoto(ctx, SetCalendarEntryPhotoInput{Ref: in.Ref, PhotoURL: imageProxyURL(key)}); err != nil {
 		_ = s.photos.DeleteImage(ctx, key)
 		if errors.Is(err, ErrNotFound) {
 			return ErrOutfitDayNotFound
@@ -205,16 +306,32 @@ func (s *CalendarService) SetOutfitDayPhoto(ctx context.Context, userID uuid.UUI
 	return nil
 }
 
+func (s *CalendarService) saveEntryPhoto(ctx context.Context, in SetCalendarEntryPhotoInput) error {
+	if in.Ref.ID == uuid.Nil {
+		return s.store.SetOutfitDayPhoto(ctx, in.Ref.Day, in.PhotoURL)
+	}
+	return s.store.SetCalendarEntryPhoto(ctx, in)
+}
+
 func (s *CalendarService) ClearOutfitDayPhoto(ctx context.Context, day time.Time) error {
-	current, err := s.GetDay(ctx, day)
+	return s.ClearEntryPhoto(ctx, EntryRef{Day: day})
+}
+
+func (s *CalendarService) ClearEntryPhoto(ctx context.Context, ref EntryRef) error {
+	current, err := s.photoEntry(ctx, ref)
 	if err != nil {
 		return err
 	}
 	if current == nil || current.Cover == "" {
 		return nil
 	}
-	if err := s.store.ClearOutfitDayPhoto(ctx, day); err != nil {
-		return fmt.Errorf("failed to clear day photo: %w", err)
+	if ref.ID == uuid.Nil {
+		err = s.store.ClearOutfitDayPhoto(ctx, ref.Day)
+	} else {
+		err = s.store.ClearCalendarEntryPhoto(ctx, ref)
+	}
+	if err != nil {
+		return fmt.Errorf("failed to clear day photo: %w", calendarEntryError(err))
 	}
 	if s.photos != nil {
 		if key, ok := strings.CutPrefix(current.Cover, imageProxyURL("")); ok && key != "" {
@@ -222,6 +339,13 @@ func (s *CalendarService) ClearOutfitDayPhoto(ctx context.Context, day time.Time
 		}
 	}
 	return nil
+}
+
+func (s *CalendarService) photoEntry(ctx context.Context, ref EntryRef) (*OutfitDay, error) {
+	if ref.ID == uuid.Nil {
+		return s.GetDay(ctx, ref.Day)
+	}
+	return s.GetEntry(ctx, ref)
 }
 
 func nonNilUniqueIDs(in []uuid.UUID) []uuid.UUID {

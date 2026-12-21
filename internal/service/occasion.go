@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/gofrs/uuid/v5"
@@ -35,7 +36,7 @@ type OccasionStore interface {
 	EnsureOccasion(ctx context.Context, name string) (Occasion, error)
 	RenameOccasion(ctx context.Context, id uuid.UUID, name string) (Occasion, error)
 	ArchiveOccasion(ctx context.Context, id uuid.UUID) (Occasion, error)
-	ListOccasionWearCounts(ctx context.Context) ([]OccasionCount, error)
+	ListOccasionWearCounts(ctx context.Context, from time.Time) ([]OccasionCount, error)
 }
 
 type OccasionService struct {
@@ -106,8 +107,8 @@ func (s *OccasionService) Archive(ctx context.Context, id uuid.UUID) (Occasion, 
 	return occasion, nil
 }
 
-func (s *OccasionService) WearCounts(ctx context.Context) ([]OccasionCount, error) {
-	counts, err := s.store.ListOccasionWearCounts(ctx)
+func (s *OccasionService) WearCounts(ctx context.Context, from time.Time) ([]OccasionCount, error) {
+	counts, err := s.store.ListOccasionWearCounts(ctx, from)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list occasion wear counts: %w", err)
 	}

@@ -7,6 +7,7 @@ package mocks
 import (
 	"context"
 	"gothreads/internal/service"
+	"time"
 
 	mock "github.com/stretchr/testify/mock"
 )
@@ -48,8 +49,8 @@ func (_m *MockOccasionCounter) EXPECT() *MockOccasionCounter_Expecter {
 }
 
 // WearCounts provides a mock function for the type MockOccasionCounter
-func (_mock *MockOccasionCounter) WearCounts(ctx context.Context) ([]service.OccasionCount, error) {
-	ret := _mock.Called(ctx)
+func (_mock *MockOccasionCounter) WearCounts(ctx context.Context, from time.Time) ([]service.OccasionCount, error) {
+	ret := _mock.Called(ctx, from)
 
 	if len(ret) == 0 {
 		panic("no return value specified for WearCounts")
@@ -57,18 +58,18 @@ func (_mock *MockOccasionCounter) WearCounts(ctx context.Context) ([]service.Occ
 
 	var r0 []service.OccasionCount
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]service.OccasionCount, error)); ok {
-		return returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) ([]service.OccasionCount, error)); ok {
+		return returnFunc(ctx, from)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []service.OccasionCount); ok {
-		r0 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) []service.OccasionCount); ok {
+		r0 = returnFunc(ctx, from)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]service.OccasionCount)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
-		r1 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time) error); ok {
+		r1 = returnFunc(ctx, from)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -82,18 +83,24 @@ type MockOccasionCounter_WearCounts_Call struct {
 
 // WearCounts is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockOccasionCounter_Expecter) WearCounts(ctx any) *MockOccasionCounter_WearCounts_Call {
-	return &MockOccasionCounter_WearCounts_Call{Call: _e.mock.On("WearCounts", ctx)}
+//   - from time.Time
+func (_e *MockOccasionCounter_Expecter) WearCounts(ctx any, from any) *MockOccasionCounter_WearCounts_Call {
+	return &MockOccasionCounter_WearCounts_Call{Call: _e.mock.On("WearCounts", ctx, from)}
 }
 
-func (_c *MockOccasionCounter_WearCounts_Call) Run(run func(ctx context.Context)) *MockOccasionCounter_WearCounts_Call {
+func (_c *MockOccasionCounter_WearCounts_Call) Run(run func(ctx context.Context, from time.Time)) *MockOccasionCounter_WearCounts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
@@ -104,7 +111,7 @@ func (_c *MockOccasionCounter_WearCounts_Call) Return(occasionCounts []service.O
 	return _c
 }
 
-func (_c *MockOccasionCounter_WearCounts_Call) RunAndReturn(run func(ctx context.Context) ([]service.OccasionCount, error)) *MockOccasionCounter_WearCounts_Call {
+func (_c *MockOccasionCounter_WearCounts_Call) RunAndReturn(run func(ctx context.Context, from time.Time) ([]service.OccasionCount, error)) *MockOccasionCounter_WearCounts_Call {
 	_c.Call.Return(run)
 	return _c
 }

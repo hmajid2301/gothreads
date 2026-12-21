@@ -123,7 +123,7 @@ SELECT o.id, o.name, o.archived_at, COUNT(*)::int AS worn_count
 FROM outfit_day_occasions dox
 JOIN occasions o ON o.id = dox.occasion_id
 JOIN outfit_days d ON d.user_id = dox.user_id AND d.worn_on = dox.worn_on
-WHERE d.status = 'worn'
+WHERE d.status = 'worn' AND d.worn_on >= $1::date
 GROUP BY o.id, o.name, o.archived_at
 ORDER BY worn_count DESC, lower(o.name)
 `
@@ -135,8 +135,8 @@ type ListOccasionWearCountsRow struct {
 	WornCount  int32              `json:"worn_count"`
 }
 
-func (q *Queries) ListOccasionWearCounts(ctx context.Context) ([]ListOccasionWearCountsRow, error) {
-	rows, err := q.db.Query(ctx, listOccasionWearCounts)
+func (q *Queries) ListOccasionWearCounts(ctx context.Context, fromDay pgtype.Date) ([]ListOccasionWearCountsRow, error) {
+	rows, err := q.db.Query(ctx, listOccasionWearCounts, fromDay)
 	if err != nil {
 		return nil, err
 	}

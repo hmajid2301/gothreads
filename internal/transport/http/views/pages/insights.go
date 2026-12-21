@@ -14,31 +14,6 @@ const (
 	costRowLimit = 8
 )
 
-func spentAmounts(spend []service.CurrencySpend) []service.Money {
-	amounts := make([]service.Money, 0, len(spend))
-	for _, s := range spend {
-		amounts = append(amounts, s.Total)
-	}
-	return amounts
-}
-
-func avgPerWearAmounts(spend []service.CurrencySpend) []service.Money {
-	var amounts []service.Money
-	for _, s := range spend {
-		if cpw, ok := s.PerWear(); ok {
-			amounts = append(amounts, cpw)
-		}
-	}
-	return amounts
-}
-
-func avgPerWearHint(spend []service.CurrencySpend) string {
-	if len(spend) == 0 {
-		return "Needs prices and wears"
-	}
-	return "Wear your priced items to see this"
-}
-
 func plural(n int, noun string) string {
 	if n == 1 {
 		return fmt.Sprintf("1 %s", noun)
@@ -119,7 +94,7 @@ func ghostOutfitURL(ghosts []service.Ghost) string {
 }
 
 func heroLead(in service.Insights) string {
-	return fmt.Sprintf("You got dressed %s, wore %d of your %s", plural(in.DaysDressed, "time"), in.ItemsWorn, plural(in.TotalItems, "piece"))
+	return fmt.Sprintf("You got dressed %s and reached for %d of your %s", plural(in.DaysDressed, "time"), in.ItemsWorn, plural(in.TotalItems, "piece"))
 }
 
 func firstCostRows(rows []service.CostPerWearRow, n int) []service.CostPerWearRow {

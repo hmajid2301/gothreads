@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -61,8 +62,8 @@ func (s *OccasionStore) ArchiveOccasion(ctx context.Context, id uuid.UUID) (serv
 	return toOccasion(r.ID, r.Name, r.ArchivedAt), nil
 }
 
-func (s *OccasionStore) ListOccasionWearCounts(ctx context.Context) ([]service.OccasionCount, error) {
-	rows, err := s.queries.ListOccasionWearCounts(ctx)
+func (s *OccasionStore) ListOccasionWearCounts(ctx context.Context, from time.Time) ([]service.OccasionCount, error) {
+	rows, err := s.queries.ListOccasionWearCounts(ctx, pgtype.Date{Time: from, Valid: true})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list occasion wear counts: %w", err)
 	}

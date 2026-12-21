@@ -101,6 +101,7 @@ func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, erro
 			Color:            ptrToString(row.Color),
 			Materials:        unmarshalMaterials(row.Materials),
 			WashingDetails:   ptrToString(row.WashingDetails),
+			CareInstructions: service.ItemCareFromJSON(row.CareInstructions),
 			SourceURL:        ptrToString(row.SourceUrl),
 			WearCount:        int(row.WearCount),
 			WearsSinceWash:   int(row.WearsSinceWash),

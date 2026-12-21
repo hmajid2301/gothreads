@@ -13,6 +13,12 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
+func TestUnitCareFieldMarkerRequiresInitialization(t *testing.T) {
+	t.Parallel()
+	html := render(t, pages.CareField(nil))
+	assert.Contains(t, html, `<template x-if="true"><input type="hidden" name="care_present" value="1"></template>`)
+}
+
 func TestUnitMaterialsFieldFitsPhones(t *testing.T) {
 	t.Parallel()
 

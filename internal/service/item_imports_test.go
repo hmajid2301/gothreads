@@ -19,6 +19,7 @@ import (
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/carelabel"
 	"gothreads/internal/service/mocks"
 )
 
@@ -30,7 +31,8 @@ func TestUnitProcessImport(t *testing.T) {
 		Details: service.ProductDetails{
 			Title: "Chinos", Brand: "Mr Marvis", Category: "Bottoms", Color: "Navy",
 			Description: "Slim chinos.", Materials: []service.Material{{Name: "Cotton"}},
-			ImageURLs: []string{"https://cdn.example.com/img.png"},
+			ImageURLs:        []string{"https://cdn.example.com/img.png"},
+			CareInstructions: []carelabel.Instruction{{Kind: carelabel.DoNotTumbleDry, Text: "Do not tumble dry"}},
 		},
 		Text: "Title: Chinos",
 	}
@@ -59,9 +61,9 @@ func TestUnitProcessImport(t *testing.T) {
 			wantStages:   []string{"fetching", "reading", "saving_photo"},
 		},
 		{
-			name:         "ai fills category",
+			name:         "ai fills category and care instructions",
 			page:         service.ProductPage{Details: service.ProductDetails{Title: "Tee"}, Text: "Title: Tee"},
-			extract:      &ai.ProductExtract{Category: "Tops"},
+			extract:      &ai.ProductExtract{Category: "Tops", CareInstructions: []carelabel.Instruction{{Kind: carelabel.HandWash, Text: "Hand wash cold"}}},
 			wantCategory: "Tops",
 			wantStages:   []string{"fetching", "reading", "saving_photo"},
 		},
@@ -266,6 +268,11 @@ func TestUnitProcessImport(t *testing.T) {
 				deps.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.MatchedBy(func(in service.CompleteItemJobInput) bool {
 					return in.UserID == userID && in.JobID == jobID && in.OutfitID == outfitID && in.Item.IsDraft && in.Item.Category == tt.wantCategory && in.Item.SourceURL == sourceURL && in.Item.Name != ""
 				})).RunAndReturn(func(_ context.Context, in service.CompleteItemJobInput) (service.CompleteItemJobResult, error) {
+					wantCare := tt.page.Details.CareInstructions
+					if tt.extract != nil && len(wantCare) == 0 {
+						wantCare = tt.extract.CareInstructions
+					}
+					assert.Equal(t, wantCare, in.Item.CareInstructions)
 					created.ImageURL = in.Item.ImageURL
 					return service.CompleteItemJobResult{Item: created}, nil
 				})

@@ -308,17 +308,18 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 	}
 
 	completion.Item = CreateItemInput{
-		Name:           firstNonEmpty(details.Title, "Untitled"),
-		Description:    details.Description,
-		Category:       firstNonEmpty(details.Category, state.CategoryHint),
-		Brand:          details.Brand,
-		Color:          details.Color,
-		ImageURL:       imageURL,
-		Price:          details.Price,
-		SourceURL:      input.SourceURL,
-		Materials:      SanitizeMaterials(details.Materials),
-		WashingDetails: details.WashingDetails,
-		IsDraft:        true,
+		Name:             firstNonEmpty(details.Title, "Untitled"),
+		Description:      details.Description,
+		Category:         firstNonEmpty(details.Category, state.CategoryHint),
+		Brand:            details.Brand,
+		Color:            details.Color,
+		ImageURL:         imageURL,
+		Price:            details.Price,
+		SourceURL:        input.SourceURL,
+		Materials:        SanitizeMaterials(details.Materials),
+		WashingDetails:   details.WashingDetails,
+		CareInstructions: details.CareInstructions,
+		IsDraft:          true,
 	}
 	if size, ok := s.usualSize(ctx, completion.Item.Category, details.Brand); ok {
 		completion.Item.Size = ItemSize{Main: &size}

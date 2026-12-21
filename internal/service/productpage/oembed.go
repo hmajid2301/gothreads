@@ -71,7 +71,7 @@ func (c *Client) fetchOEmbed(ctx context.Context, u *url.URL) (service.ProductPa
 	if d.Empty() {
 		return service.ProductPage{}, fmt.Errorf("failed to read oembed: %w", service.ErrProductPageUnavailable)
 	}
-	return service.ProductPage{Details: d, Text: summary(page{}, d)}, nil
+	return service.ProductPage{Details: d, Text: summary(page{}, d, careEvidence{})}, nil
 }
 
 func htmlText(s string) string {

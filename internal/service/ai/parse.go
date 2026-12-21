@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"gothreads/internal/service/carelabel"
 )
 
 type analyzeResultJSON struct {
@@ -306,7 +308,11 @@ func parseProductExtract(response string) (ProductExtract, bool) {
 	}
 
 	var raw ProductExtract
-	if err := json.Unmarshal([]byte(jsonStr), &raw); err != nil {
+	wire := struct {
+		*ProductExtract
+		Care json.RawMessage `json:"care_instructions"`
+	}{ProductExtract: &raw}
+	if err := json.Unmarshal([]byte(jsonStr), &wire); err != nil {
 		return ProductExtract{}, false
 	}
 
@@ -328,7 +334,47 @@ func parseProductExtract(response string) (ProductExtract, bool) {
 		}
 	}
 	raw.Materials = materials
+	var care []carelabel.Instruction
+	var entries []json.RawMessage
+	_ = json.Unmarshal(wire.Care, &entries)
+	for _, entry := range entries {
+		var instruction carelabel.Instruction
+		_ = json.Unmarshal(entry, &instruction)
+		checkCareSettings(&instruction)
+		rows, err := carelabel.Normalize([]carelabel.Instruction{instruction})
+		if err != nil {
+			rows, err = carelabel.Normalize([]carelabel.Instruction{{Kind: carelabel.Other, Text: instruction.Text}})
+			if err != nil {
+				continue
+			}
+		}
+		care = append(care, rows[0])
+		if len(care) == carelabel.MaxInstructions {
+			break
+		}
+	}
+	raw.CareInstructions = care
 	return raw, true
+}
+
+var (
+	careHeatSetting  = regexp.MustCompile(`\b(low|medium|high)\s+(?:heat|temperature)\b|\btumble dry (low|medium|high)\b`)
+	careShadeSetting = regexp.MustCompile(`\bin (?:the )?shade\b`)
+)
+
+func checkCareSettings(row *carelabel.Instruction) {
+	text := strings.ToLower(strings.Join(strings.Fields(row.Text), " "))
+	heat := careHeatSetting.FindStringSubmatch(text)
+	if heat == nil || string(row.Heat) != fmt.Sprintf("%s%s", heat[1], heat[2]) {
+		row.Heat = ""
+	}
+	if row.MaxTempC != nil {
+		limit := regexp.MustCompile(fmt.Sprintf(`\b(?:max(?:imum)?\.?\s*(?:of\s+)?|(?:at most|up to)\s+)%d\s*°?\s*c\b`, *row.MaxTempC))
+		if !limit.MatchString(text) {
+			row.MaxTempC = nil
+		}
+	}
+	row.Shade = row.Shade && careShadeSetting.MatchString(text)
 }
 
 func validCategory(category string) bool {

@@ -225,6 +225,7 @@ type Item struct {
 	FitSetAt         pgtype.Timestamptz `json:"fit_set_at"`
 	FitSetBy         *string            `json:"fit_set_by"`
 	FitCheckID       uuid.NullUUID      `json:"fit_check_id"`
+	CareInstructions []byte             `json:"care_instructions"`
 }
 
 type ItemFitCheck struct {

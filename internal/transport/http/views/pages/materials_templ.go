@@ -131,7 +131,7 @@ func MaterialsField(materials []service.Material) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" placeholder=\"Part\" :aria-label=\"`Material ${i + 1} part`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-24 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-28\"> <input type=\"text\" name=\"material_name\" x-model=\"row.name\" list=\"material-suggestions\" maxlength=\"50\" placeholder=\"e.g. Cotton\" :aria-label=\"`Material ${i + 1}`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"> <input type=\"number\" name=\"material_percent\" x-model=\"row.percent\" min=\"1\" max=\"100\" placeholder=\"%\" :aria-label=\"`Material ${i + 1} percent`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-16 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-20\"> <button type=\"button\" @click=\"rows.splice(i, 1); if (!rows.length) add()\" :aria-label=\"`Remove material ${i + 1}`\" class=\"text-muted hover:text-text hover:bg-surface flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg\">✕</button></div></template><div class=\"flex flex-wrap items-center gap-3\"><button type=\"button\" x-show=\"rows.length < max\" x-cloak @click=\"add()\" class=\"text-text hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium\">+ Add material</button> <button type=\"button\" @click=\"parts = !parts\" :aria-expanded=\"parts\" class=\"text-text hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium\" x-text=\"parts ? 'Hide material parts' : '+ Add material parts'\"></button><p x-show=\"over()\" x-cloak class=\"text-error text-sm font-medium\">Percentages add up to more than 100%</p></div></fieldset>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" placeholder=\"Part\" :aria-label=\"`Material ${i + 1} part`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-24 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-28 lg:w-36\"> <input type=\"text\" name=\"material_name\" x-model=\"row.name\" list=\"material-suggestions\" maxlength=\"50\" placeholder=\"e.g. Cotton\" :aria-label=\"`Material ${i + 1}`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"> <input type=\"number\" name=\"material_percent\" x-model=\"row.percent\" min=\"1\" max=\"100\" placeholder=\"%\" :aria-label=\"`Material ${i + 1} percent`\" class=\"border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-16 rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none sm:w-20\"> <button type=\"button\" @click=\"rows.splice(i, 1); if (!rows.length) add()\" :aria-label=\"`Remove material ${i + 1}`\" class=\"text-muted hover:text-text hover:bg-surface flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg\">✕</button></div></template><div class=\"flex flex-wrap items-center gap-3\"><button type=\"button\" x-show=\"rows.length < max\" x-cloak @click=\"add()\" class=\"text-text hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium\">+ Add material</button> <button type=\"button\" @click=\"parts = !parts\" :aria-expanded=\"parts\" class=\"text-text hover:bg-surface border-border cursor-pointer rounded-xl border-2 px-3 py-1.5 text-sm font-medium\" x-text=\"parts ? 'Hide material parts' : '+ Add material parts'\"></button><p x-show=\"over()\" x-cloak class=\"text-error text-sm font-medium\">Percentages add up to more than 100%</p></div></fieldset>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -148,7 +148,9 @@ type materialRow struct {
 
 func materialsState(materials []service.Material) string {
 	rows := make([]materialRow, 0, len(materials)+1)
+	hasParts := false
 	for i, m := range materials {
+		hasParts = hasParts || m.Part != ""
 		row := materialRow{ID: i, Name: m.Name, Part: m.Part}
 		if m.Percent != nil {
 			row.Percent = strconv.Itoa(*m.Percent)
@@ -167,8 +169,8 @@ func materialsState(materials []service.Material) string {
 		partSuggestions = []byte("[]")
 	}
 	return fmt.Sprintf(
-		"{ rows: %s, next: %d, max: %d, parts: false, partSuggestions: %s, add() { this.rows.push({ id: this.next++, name: '', percent: '', part: '' }) }, over() { const totals = {}; for (const r of this.rows) { const key = (r.part || '').trim().toLowerCase(); totals[key] = (totals[key] || 0) + (parseInt(r.percent, 10) || 0); } return Object.values(totals).some((v) => v > 100); } }",
-		data, len(rows), service.MaxMaterials, partSuggestions,
+		"{ rows: %s, next: %d, max: %d, parts: %t, partSuggestions: %s, add() { this.rows.push({ id: this.next++, name: '', percent: '', part: '' }) }, over() { const totals = {}; for (const r of this.rows) { const key = (r.part || '').trim().toLowerCase(); totals[key] = (totals[key] || 0) + (parseInt(r.percent, 10) || 0); } return Object.values(totals).some((v) => v > 100); } }",
+		data, len(rows), service.MaxMaterials, hasParts, partSuggestions,
 	)
 }
 

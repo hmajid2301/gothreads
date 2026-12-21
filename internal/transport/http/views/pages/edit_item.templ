@@ -223,8 +223,8 @@ templ EditItem(input EditItemInput) {
 						</details>
 						<details class="rounded-card border-border bg-card shadow-card border-3 p-4">
 							<summary class="flex cursor-pointer items-center justify-between gap-3 font-semibold">
-								<span class="text-text">Materials &amp; care</span>
-								<span class="text-muted shrink-0 text-xs">{ materialsSummary(item) }</span>
+								<span class="text-text shrink-0">Materials &amp; care</span>
+								<span class="text-muted min-w-0 text-right text-xs">{ materialsSummary(item) }</span>
 							</summary>
 							<div class="mt-4 flex flex-col gap-4">
 								@MaterialsField(item.Materials)
@@ -238,8 +238,9 @@ templ EditItem(input EditItemInput) {
 										class="placeholder:text-muted border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 									>{ item.Description }</textarea>
 								</div>
+								@CareField(item.CareInstructions)
 								<div>
-									<label for="washing_details" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Washing / care</label>
+									<label for="washing_details" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Care notes</label>
 									<textarea
 										name="washing_details"
 										id="washing_details"

@@ -12,6 +12,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/carelabel"
 	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store/db"
 )
@@ -147,6 +148,7 @@ type Item struct {
 	AccessoryType    string
 	Materials        []Material
 	WashingDetails   string
+	CareInstructions []carelabel.Instruction
 	AcquiredOn       *time.Time
 	LaundryThreshold *int
 	OutdoorLayer     *bool
@@ -218,6 +220,7 @@ type CreateItemInput struct {
 	AccessoryType    string
 	Materials        []Material
 	WashingDetails   string
+	CareInstructions []carelabel.Instruction
 	LaundryThreshold *int
 	OutdoorLayer     *bool
 	Seasons          []string
@@ -383,6 +386,7 @@ type UpdateItemInput struct {
 	AccessoryType    string
 	Materials        []Material
 	WashingDetails   string
+	CareInstructions *[]carelabel.Instruction
 	AcquiredOn       *time.Time
 	LaundryThreshold *int
 	OutdoorLayer     *bool
@@ -509,6 +513,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		AccessoryType:    src.AccessoryType,
 		Materials:        src.Materials,
 		WashingDetails:   src.WashingDetails,
+		CareInstructions: src.CareInstructions,
 		LaundryThreshold: src.LaundryThreshold,
 		OutdoorLayer:     src.OutdoorLayer,
 		// Seasons describe the garment, so a copy keeps them; the star is a personal pick and isn't copied.

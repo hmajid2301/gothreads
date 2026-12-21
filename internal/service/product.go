@@ -1,6 +1,10 @@
 package service
 
-import "errors"
+import (
+	"errors"
+
+	"gothreads/internal/service/carelabel"
+)
 
 var (
 	ErrInvalidProductURL      = errors.New("invalid product url")
@@ -11,15 +15,16 @@ var (
 )
 
 type ProductDetails struct {
-	Title          string
-	Brand          string
-	Price          *Money
-	Description    string
-	Category       string
-	Color          string
-	Materials      []Material
-	WashingDetails string
-	ImageURLs      []string
+	Title            string
+	Brand            string
+	Price            *Money
+	Description      string
+	Category         string
+	Color            string
+	Materials        []Material
+	WashingDetails   string
+	CareInstructions []carelabel.Instruction
+	ImageURLs        []string
 }
 
 func (d ProductDetails) Empty() bool {

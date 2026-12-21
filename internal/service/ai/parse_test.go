@@ -5,6 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service/carelabel"
 )
 
 func TestParseAnalyzeResult(t *testing.T) {
@@ -467,6 +469,21 @@ func TestParseProductExtract(t *testing.T) {
 			name:  "care and material part",
 			input: `{"name": "Chinos", "materials": [{"name": "Cotton", "part": " Shell "}], "washing_details": " Machine wash cold. "}`,
 			want:  ProductExtract{Name: "Chinos", Materials: []ProductMaterial{{Name: "Cotton", Part: "Shell"}}, WashingDetails: "Machine wash cold."},
+		},
+		{
+			name:  "care preserves ordered text and falls back on unknown kind",
+			input: `{"care_instructions":[{"kind":"machine_wash","text":"Machine wash inside out at max 30°C","max_temp_c":30},{"kind":"unlisted","text":"Reshape while damp"},{"kind":"other","text":" "}]}`,
+			want:  ProductExtract{CareInstructions: []carelabel.Instruction{{Kind: carelabel.MachineWash, Text: "Machine wash inside out at max 30°C", MaxTempC: intPtr(30)}, {Kind: carelabel.Other, Text: "Reshape while damp"}}},
+		},
+		{
+			name:  "malformed setting does not drop product or other instructions",
+			input: `{"name":"Chinos","care_instructions":[{"kind":"iron","text":"Iron","max_temp_c":"hot"},{"kind":"dry_flat","text":"Dry flat"}]}`,
+			want:  ProductExtract{Name: "Chinos", CareInstructions: []carelabel.Instruction{{Kind: carelabel.Iron, Text: "Iron"}, {Kind: carelabel.DryFlat, Text: "Dry flat"}}},
+		},
+		{
+			name:  "unspecified settings are not inferred",
+			input: `{"care_instructions":[{"kind":"iron","text":"Iron","heat":"high"},{"kind":"dry_flat","text":"Dry flat","shade":true},{"kind":"machine_wash","text":"Wash at 30°C","max_temp_c":30}]}`,
+			want:  ProductExtract{CareInstructions: []carelabel.Instruction{{Kind: carelabel.Iron, Text: "Iron"}, {Kind: carelabel.DryFlat, Text: "Dry flat"}, {Kind: carelabel.MachineWash, Text: "Wash at 30°C"}}},
 		},
 		{
 			name:  "invalid category is dropped",

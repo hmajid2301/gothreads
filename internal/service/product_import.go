@@ -124,7 +124,7 @@ func (s *ProductImportService) ListMaterialSuggestions(ctx context.Context) ([]s
 }
 
 func detailsComplete(d ProductDetails) bool {
-	return d.Title != "" && d.Brand != "" && d.Category != "" && d.Color != "" && d.Description != "" && len(d.Materials) > 0
+	return d.Title != "" && d.Brand != "" && d.Category != "" && d.Color != "" && d.Description != "" && len(d.Materials) > 0 && len(d.CareInstructions) > 0
 }
 
 func mergeProductExtract(d *ProductDetails, e ai.ProductExtract) {
@@ -143,14 +143,28 @@ func mergeProductExtract(d *ProductDetails, e ai.ProductExtract) {
 	if d.Description == "" && e.Description != "" {
 		d.Description = e.Description
 	}
-	if d.WashingDetails == "" && e.WashingDetails != "" {
+	if len(d.CareInstructions) == 0 {
+		d.CareInstructions = e.CareInstructions
+	}
+	if d.WashingDetails == "" && len(d.CareInstructions) == 0 {
 		d.WashingDetails = e.WashingDetails
 	}
-	if len(d.Materials) == 0 && len(e.Materials) > 0 {
+	if len(e.Materials) > 0 && !hasMaterialComposition(d.Materials) {
 		materials := make([]Material, len(e.Materials))
 		for i, m := range e.Materials {
 			materials[i] = Material{Name: m.Name, Percent: m.Percent, Part: m.Part}
 		}
-		d.Materials = SanitizeMaterials(materials)
+		if materials = SanitizeMaterials(materials); len(d.Materials) == 0 || hasMaterialComposition(materials) {
+			d.Materials = materials
+		}
 	}
+}
+
+func hasMaterialComposition(materials []Material) bool {
+	for _, m := range materials {
+		if m.Part != "" || m.Percent != nil {
+			return true
+		}
+	}
+	return false
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"gothreads/internal/service/carelabel"
 	"gothreads/internal/store/db"
 )
 
@@ -43,6 +44,14 @@ func (s *ItemService) listItems(ctx context.Context, archived bool) ([]Item, err
 }
 
 func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemParams, error) {
+	var care []byte
+	if len(input.CareInstructions) > 0 {
+		var err error
+		care, err = encodeCare(input.CareInstructions)
+		if err != nil {
+			return db.CreateItemParams{}, err
+		}
+	}
 	materials, err := encodeItemMaterials(input.Materials)
 	if err != nil {
 		return db.CreateItemParams{}, err
@@ -71,6 +80,7 @@ func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemPar
 		AccessoryType:    optionalStringParam(input.AccessoryType),
 		Materials:        materials,
 		WashingDetails:   optionalStringParam(input.WashingDetails),
+		CareInstructions: care,
 		LaundryThreshold: itemThresholdParam(input.LaundryThreshold),
 		OutdoorLayer:     input.OutdoorLayer,
 		Seasons:          NormalizeSeasons(input.Seasons),
@@ -79,6 +89,14 @@ func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemPar
 }
 
 func itemUpdateParams(itemID uuid.UUID, input UpdateItemInput) (db.UpdateItemParams, error) {
+	var care []byte
+	if input.CareInstructions != nil {
+		var err error
+		care, err = encodeCare(*input.CareInstructions)
+		if err != nil {
+			return db.UpdateItemParams{}, err
+		}
+	}
 	materials, err := encodeItemMaterials(input.Materials)
 	if err != nil {
 		return db.UpdateItemParams{}, err
@@ -111,6 +129,7 @@ func itemUpdateParams(itemID uuid.UUID, input UpdateItemInput) (db.UpdateItemPar
 		AccessoryType:    optionalStringParam(input.AccessoryType),
 		Materials:        materials,
 		WashingDetails:   optionalStringParam(input.WashingDetails),
+		CareInstructions: care,
 		AcquiredOn:       acquired,
 		LaundryThreshold: itemThresholdParam(input.LaundryThreshold),
 		OutdoorLayer:     input.OutdoorLayer,
@@ -153,27 +172,28 @@ func searchTerms(query string) []string {
 
 func ItemFromRow(row db.Item) Item {
 	item := Item{
-		ID:             row.ID,
-		UserID:         row.UserID,
-		Name:           row.Name,
-		Description:    rowString(row.Description),
-		Category:       row.Category,
-		Brand:          rowString(row.Brand),
-		Color:          rowString(row.Color),
-		Size:           itemSizeFromRow(row),
-		ImageURL:       rowString(row.ImageUrl),
-		WearCount:      int(row.WearCount),
-		Laundry:        Laundry{WearsSinceWash: int(row.WearsSinceWash)},
-		SourceURL:      rowString(row.SourceUrl),
-		AccessoryType:  rowString(row.AccessoryType),
-		WashingDetails: rowString(row.WashingDetails),
-		OutdoorLayer:   row.OutdoorLayer,
-		CareAI:         rowString(row.CareAi),
-		Favourite:      row.Favourite,
-		IsDraft:        row.IsDraft,
-		Seasons:        NormalizeSeasons(row.Seasons),
-		Archived:       row.ArchivedAt.Valid,
-		CreatedAt:      rowTimestamp(row.CreatedAt),
+		ID:               row.ID,
+		UserID:           row.UserID,
+		Name:             row.Name,
+		Description:      rowString(row.Description),
+		Category:         row.Category,
+		Brand:            rowString(row.Brand),
+		Color:            rowString(row.Color),
+		Size:             itemSizeFromRow(row),
+		ImageURL:         rowString(row.ImageUrl),
+		WearCount:        int(row.WearCount),
+		Laundry:          Laundry{WearsSinceWash: int(row.WearsSinceWash)},
+		SourceURL:        rowString(row.SourceUrl),
+		AccessoryType:    rowString(row.AccessoryType),
+		WashingDetails:   rowString(row.WashingDetails),
+		CareInstructions: ItemCareFromJSON(row.CareInstructions),
+		OutdoorLayer:     row.OutdoorLayer,
+		CareAI:           rowString(row.CareAi),
+		Favourite:        row.Favourite,
+		IsDraft:          row.IsDraft,
+		Seasons:          NormalizeSeasons(row.Seasons),
+		Archived:         row.ArchivedAt.Valid,
+		CreatedAt:        rowTimestamp(row.CreatedAt),
 	}
 	if row.PriceMinor != nil && row.Currency != nil {
 		item.Price = &Money{Minor: *row.PriceMinor, Currency: *row.Currency}
@@ -196,6 +216,26 @@ func ItemFromRow(row db.Item) Item {
 		}
 	}
 	return item
+}
+
+func ItemCareFromJSON(raw []byte) []carelabel.Instruction {
+	var out []carelabel.Instruction
+	if json.Unmarshal(raw, &out) != nil {
+		return nil
+	}
+	return out
+}
+
+func encodeCare(in []carelabel.Instruction) ([]byte, error) {
+	rows, err := carelabel.Normalize(in)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(rows)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode care instructions: %w", err)
+	}
+	return raw, nil
 }
 
 func encodeItemMaterials(materials []Material) ([]byte, error) {

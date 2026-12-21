@@ -179,6 +179,7 @@ func mainLogic() error {
 	productPageClient := productpage.NewClient(productpage.NewClientInput{
 		Timeout:      conf.ProductPage.Timeout,
 		AllowPrivate: conf.ProductPage.AllowPrivate,
+		CareBrowser:  productpage.CareBrowserConfig{Chromium: conf.ProductPage.CareChromium, Bwrap: conf.ProductPage.CareBwrap},
 	})
 	sizesStore := store.NewSizesStore(pool)
 	productImportService := service.NewProductImportService(service.NewProductImportServiceInput{

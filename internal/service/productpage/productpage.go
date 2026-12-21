@@ -26,11 +26,13 @@ var errBlockedAddress = errors.New("address is not public")
 
 type Client struct {
 	httpClient *http.Client
+	renderCare careRenderer
 }
 
 type NewClientInput struct {
 	Timeout      time.Duration
 	AllowPrivate bool
+	CareBrowser  CareBrowserConfig
 }
 
 func NewClient(input NewClientInput) *Client {
@@ -55,7 +57,7 @@ func NewClient(input NewClientInput) *Client {
 		TLSHandshakeTimeout:   input.Timeout,
 		ResponseHeaderTimeout: input.Timeout,
 	}
-	return &Client{httpClient: &http.Client{
+	client := &Client{httpClient: &http.Client{
 		Timeout:   input.Timeout,
 		Transport: transport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
@@ -68,10 +70,14 @@ func NewClient(input NewClientInput) *Client {
 			return nil
 		},
 	}}
+	if input.CareBrowser.Chromium != "" && input.CareBrowser.Bwrap != "" {
+		client.renderCare = newCareRenderer(input.CareBrowser)
+	}
+	return client
 }
 
 func (c *Client) Scrape(ctx context.Context, rawURL string) (service.ProductDetails, error) {
-	page, err := c.ScrapePage(ctx, rawURL)
+	page, err := c.scrapePage(ctx, rawURL, false)
 	if err != nil {
 		return service.ProductDetails{}, err
 	}
@@ -79,12 +85,16 @@ func (c *Client) Scrape(ctx context.Context, rawURL string) (service.ProductDeta
 }
 
 func (c *Client) ScrapePage(ctx context.Context, rawURL string) (service.ProductPage, error) {
+	return c.scrapePage(ctx, rawURL, true)
+}
+
+func (c *Client) scrapePage(ctx context.Context, rawURL string, render bool) (service.ProductPage, error) {
 	u, err := parseURL(rawURL)
 	if err != nil {
 		return service.ProductPage{}, err
 	}
 
-	page, err := c.fetchPage(ctx, u)
+	page, err := c.fetchPage(ctx, u, render)
 	var status statusError
 	if errors.As(err, &status) {
 		if fallback, oerr := c.fetchOEmbed(ctx, u); oerr == nil {
@@ -138,7 +148,7 @@ func parseURL(rawURL string) (*url.URL, error) {
 	return u, nil
 }
 
-func (c *Client) fetchPage(ctx context.Context, u *url.URL) (service.ProductPage, error) {
+func (c *Client) fetchPage(ctx context.Context, u *url.URL, render bool) (service.ProductPage, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return service.ProductPage{}, fmt.Errorf("failed to build product page request: %w", err)
@@ -163,11 +173,27 @@ func (c *Client) fetchPage(ctx context.Context, u *url.URL) (service.ProductPage
 		return service.ProductPage{}, fmt.Errorf("failed to fetch product page: %w: content type %q", service.ErrProductPageUnavailable, ct)
 	}
 
-	details, text, err := parse(io.LimitReader(resp.Body, maxPageBytes), resp.Request.URL)
+	page, evidence, err := parseDocument(io.LimitReader(resp.Body, maxPageBytes), resp.Request.URL)
 	if err != nil {
 		return service.ProductPage{}, fmt.Errorf("failed to parse product page: %w: %w", service.ErrProductPageUnavailable, err)
 	}
-	return service.ProductPage{Details: details, Text: text}, nil
+	if render && c.renderCare != nil && evidence.missing() {
+		ctx, cancel := context.WithTimeout(ctx, careRenderTimeout)
+		defer cancel()
+		if rendered, err := c.renderCare(ctx, resp.Request.URL, evidence); err == nil {
+			var extra careEvidence
+			if len(evidence.materials) == 0 {
+				extra.materials = rendered.materials
+			}
+			if len(evidence.care) == 0 {
+				extra.care = rendered.care
+			}
+			var prefix strings.Builder
+			writeCareEvidence(&prefix, extra)
+			page.Text = fmt.Sprintf("%s%s", prefix.String(), page.Text)
+		}
+	}
+	return page, nil
 }
 
 func (c *Client) FetchImage(ctx context.Context, rawURL string) ([]byte, string, error) {

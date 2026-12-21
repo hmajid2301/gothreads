@@ -182,15 +182,16 @@ func exportOutfits(ctx context.Context, q *db.Queries) ([]service.ExportOutfit, 
 	outfits := make([]service.ExportOutfit, len(rows))
 	for i, row := range rows {
 		outfits[i] = service.ExportOutfit{
-			ID:          row.ID,
-			Name:        row.Name,
-			Description: ptrToString(row.Description),
-			Tags:        row.Tags,
-			Favourite:   row.Favourite,
-			Seasons:     service.NormalizeSeasons(row.Seasons),
-			ItemIDs:     row.ItemIds,
-			IsDraft:     row.IsDraft,
-			CreatedAt:   timeFromTimestamptz(row.CreatedAt),
+			ID:           row.ID,
+			Name:         row.Name,
+			Description:  ptrToString(row.Description),
+			Tags:         row.Tags,
+			Favourite:    row.Favourite,
+			ManualRating: optionalInt(row.ManualRating),
+			Seasons:      service.NormalizeSeasons(row.Seasons),
+			ItemIDs:      row.ItemIds,
+			IsDraft:      row.IsDraft,
+			CreatedAt:    timeFromTimestamptz(row.CreatedAt),
 		}
 	}
 
@@ -295,4 +296,12 @@ func exportSizes(ctx context.Context, q *db.Queries) (service.ExportSizes, error
 		sizes.MySizes = append(sizes.MySizes, service.ExportMySize{Category: m.Category, Brand: m.Brand, System: m.SizeSystem, Value: m.SizeValue})
 	}
 	return sizes, nil
+}
+
+func optionalInt(v *int16) *int {
+	if v == nil {
+		return nil
+	}
+	n := int(*v)
+	return &n
 }

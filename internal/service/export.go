@@ -129,16 +129,17 @@ type ExportImage struct {
 }
 
 type ExportOutfit struct {
-	ID          uuid.UUID     `json:"id"`
-	Name        string        `json:"name"`
-	Description string        `json:"description,omitempty"`
-	Tags        []string      `json:"tags,omitempty"`
-	Favourite   bool          `json:"favourite,omitempty"`
-	Seasons     []string      `json:"seasons,omitempty"`
-	ItemIDs     []uuid.UUID   `json:"item_ids"`
-	Photos      []ExportImage `json:"photos,omitempty"`
-	IsDraft     bool          `json:"is_draft,omitempty"`
-	CreatedAt   time.Time     `json:"created_at"`
+	ID           uuid.UUID     `json:"id"`
+	Name         string        `json:"name"`
+	Description  string        `json:"description,omitempty"`
+	Tags         []string      `json:"tags,omitempty"`
+	Favourite    bool          `json:"favourite,omitempty"`
+	ManualRating *int          `json:"manual_rating,omitempty"`
+	Seasons      []string      `json:"seasons,omitempty"`
+	ItemIDs      []uuid.UUID   `json:"item_ids"`
+	Photos       []ExportImage `json:"photos,omitempty"`
+	IsDraft      bool          `json:"is_draft,omitempty"`
+	CreatedAt    time.Time     `json:"created_at"`
 }
 
 type ExportWear struct {

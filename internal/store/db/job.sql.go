@@ -320,6 +320,55 @@ func (q *Queries) ListCompletedOutfitRatings(ctx context.Context, arg ListComple
 	return items, nil
 }
 
+const listCompletedRatingsForOutfits = `-- name: ListCompletedRatingsForOutfits :many
+SELECT id, user_id, kind, label, status, river_job_id, payload, result, error_message, resource_type, resource_id, created_at, updated_at, needs_operator_at, operator_reason, failure_confirmed FROM jobs
+WHERE user_id = $1 AND resource_id = ANY($2::uuid[])
+  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed'
+ORDER BY resource_id, updated_at DESC, id DESC
+`
+
+type ListCompletedRatingsForOutfitsParams struct {
+	UserID    uuid.UUID   `json:"user_id"`
+	OutfitIds []uuid.UUID `json:"outfit_ids"`
+}
+
+func (q *Queries) ListCompletedRatingsForOutfits(ctx context.Context, arg ListCompletedRatingsForOutfitsParams) ([]Job, error) {
+	rows, err := q.db.Query(ctx, listCompletedRatingsForOutfits, arg.UserID, arg.OutfitIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Job
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Kind,
+			&i.Label,
+			&i.Status,
+			&i.RiverJobID,
+			&i.Payload,
+			&i.Result,
+			&i.ErrorMessage,
+			&i.ResourceType,
+			&i.ResourceID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.NeedsOperatorAt,
+			&i.OperatorReason,
+			&i.FailureConfirmed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJobsForWants = `-- name: ListJobsForWants :many
 SELECT DISTINCT ON (want_id, j.status = 'completed') j.id, j.user_id, j.kind, j.label, j.status, j.river_job_id, j.payload, j.result, j.error_message, j.resource_type, j.resource_id, j.created_at, j.updated_at, j.needs_operator_at, j.operator_reason, j.failure_confirmed, COALESCE(j.resource_id, (j.payload->>'want_id')::uuid)::uuid AS want_id
 FROM jobs j

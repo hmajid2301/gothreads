@@ -269,7 +269,7 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 	require.NoError(t, expect.Locator(builderRow(page, "Tops").Locator("ul[data-picked]")).ToContainText("Rating Blue Shirt"))
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(1))
 
-	rateButton := page.Locator("button:has-text('Rate This Outfit')")
+	rateButton := page.Locator("button:has-text('Get an AI rating')")
 	require.NoError(t, expect.Locator(rateButton).ToBeVisible())
 	require.NoError(t, rateButton.Click())
 
@@ -314,7 +314,7 @@ func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {
 	require.NoError(t, expect.Locator(builderRow(page, "Tops").Locator("ul[data-picked]")).ToContainText("Rating Error Shirt"))
 	require.NoError(t, expect.Locator(page.Locator("#selected-items-list input[name='item_ids']")).ToHaveCount(1))
 
-	rateButton := page.Locator("button:has-text('Rate This Outfit')")
+	rateButton := page.Locator("button:has-text('Get an AI rating')")
 	require.NoError(t, expect.Locator(rateButton).ToBeVisible())
 	require.NoError(t, rateButton.Click())
 

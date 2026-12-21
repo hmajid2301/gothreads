@@ -10,7 +10,9 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/service/ai"
+	"gothreads/internal/store/db"
 )
 
 const (
@@ -18,7 +20,20 @@ const (
 	outfitRatingResource = "outfit"
 )
 
-var errUnknownOutfitRatingVersion = errors.New("unknown outfit rating version")
+var (
+	errUnknownOutfitRatingVersion = errors.New("unknown outfit rating version")
+	ErrInvalidOutfitRating        = errors.New("outfit rating must be between 0 and 10")
+)
+
+const (
+	minOutfitRating = 0
+	maxOutfitRating = 10
+)
+
+type SetManualRatingInput struct {
+	OutfitID uuid.UUID
+	Score    *int
+}
 
 type OutfitRatingResult struct {
 	V            int         `json:"v"`
@@ -91,11 +106,66 @@ func (s *OutfitService) OutfitRatingState(ctx context.Context, userID, outfitID 
 	}
 	out := OutfitRatingState{Attempt: &attempt}
 	for _, job := range results {
-		rating, err := decodeOutfitRatingResult(job.Result)
-		if err == nil && rating.Feedback != "Unable to rate outfit" {
+		if rating, ok := usableOutfitRating(job.Result); ok {
 			out.Rating = &rating
 			break
 		}
 	}
 	return out, nil
+}
+
+func usableOutfitRating(result []byte) (OutfitRatingResult, bool) {
+	rating, err := decodeOutfitRatingResult(result)
+	if err != nil || rating.Feedback == "Unable to rate outfit" {
+		return OutfitRatingResult{}, false
+	}
+	return rating, rating.Score >= minOutfitRating && rating.Score <= maxOutfitRating
+}
+
+func (s *OutfitService) SetManualRating(ctx context.Context, in SetManualRatingInput) error {
+	params := db.SetOutfitManualRatingParams{OutfitID: in.OutfitID, Owner: identity.GetFromContext(ctx).UserID}
+	if in.Score != nil {
+		if *in.Score < minOutfitRating || *in.Score > maxOutfitRating {
+			return ErrInvalidOutfitRating
+		}
+		score := int16(*in.Score)
+		params.Score = &score
+	}
+	n, err := s.queries.SetOutfitManualRating(ctx, params)
+	if err != nil {
+		return fmt.Errorf("failed to set outfit manual rating: %w", err)
+	}
+	if n == 0 {
+		return ErrOutfitNotFound
+	}
+	return nil
+}
+
+func (s *OutfitService) attachOutfitRatings(ctx context.Context, outfits []Outfit) error {
+	if s.jobs == nil || len(outfits) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(outfits))
+	for i, o := range outfits {
+		ids[i] = o.ID
+	}
+	jobs, err := s.jobs.ListCompletedRatingsForOutfits(ctx, identity.GetFromContext(ctx).UserID, ids)
+	if err != nil {
+		return fmt.Errorf("failed to list outfit ratings: %w", err)
+	}
+	scores := make(map[uuid.UUID]int, len(outfits))
+	for _, job := range jobs {
+		if _, seen := scores[job.ResourceID]; seen {
+			continue
+		}
+		if rating, ok := usableOutfitRating(job.Result); ok {
+			scores[job.ResourceID] = rating.Score
+		}
+	}
+	for i := range outfits {
+		if score, ok := scores[outfits[i].ID]; ok {
+			outfits[i].AIRatingScore = &score
+		}
+	}
+	return nil
 }

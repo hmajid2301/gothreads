@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -15,6 +16,91 @@ import (
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 )
+
+func TestIntegrationOutfitManualRating(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+	look := createOutfitWith(t, ctx, db.New(env.pool), userID, "Weekender", item.ID)
+	draft := createOutfitWith(t, ctx, db.New(env.pool), userID, "Draft", item.ID)
+	_, err := env.owner.Exec(t.Context(), `UPDATE outfits SET is_draft = true, manual_rating = 3 WHERE id = $1`, draft.ID)
+	require.NoError(t, err)
+	otherID := createUser(t, env.pool)
+	otherCtx := authContext(t.Context(), otherID)
+	svc := newOutfitService(env.pool)
+
+	steps := []struct {
+		name    string
+		ctx     context.Context
+		id      uuid.UUID
+		score   *int
+		wantErr error
+		want    *int
+	}{
+		{name: "zero is stored", ctx: ctx, id: look.ID, score: ptr(0), want: ptr(0)},
+		{name: "replace", ctx: ctx, id: look.ID, score: ptr(8), want: ptr(8)},
+		{name: "below range", ctx: ctx, id: look.ID, score: ptr(-1), wantErr: service.ErrInvalidOutfitRating, want: ptr(8)},
+		{name: "above range", ctx: ctx, id: look.ID, score: ptr(11), wantErr: service.ErrInvalidOutfitRating, want: ptr(8)},
+		{name: "other owner", ctx: otherCtx, id: look.ID, score: ptr(2), wantErr: service.ErrOutfitNotFound, want: ptr(8)},
+		{name: "clear", ctx: ctx, id: look.ID, want: nil},
+		{name: "draft", ctx: ctx, id: draft.ID, score: ptr(9), wantErr: service.ErrOutfitNotFound},
+	}
+	for _, step := range steps {
+		err := svc.SetManualRating(step.ctx, service.SetManualRatingInput{OutfitID: step.id, Score: step.score})
+
+		if step.wantErr != nil {
+			require.ErrorIs(t, err, step.wantErr, step.name)
+		} else {
+			require.NoError(t, err, step.name)
+		}
+		if step.id == draft.ID {
+			assert.Equal(t, ptr(3), storedManualRating(t, env.owner, draft.ID), step.name)
+			continue
+		}
+		assert.Equal(t, step.want, storedManualRating(t, env.owner, look.ID), step.name)
+	}
+
+	require.NoError(t, svc.SetManualRating(ctx, service.SetManualRatingInput{OutfitID: look.ID, Score: ptr(0)}))
+	got, err := svc.GetOutfit(ctx, look.ID)
+	require.NoError(t, err)
+	assert.Equal(t, ptr(0), got.ManualRating)
+}
+
+func TestIntegrationOutfitAIRatingSummaries(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+	queries := db.New(env.pool)
+	first := createOutfitWith(t, ctx, queries, userID, "First", item.ID)
+	second := createOutfitWith(t, ctx, queries, userID, "Second", item.ID)
+	unrated := createOutfitWith(t, ctx, queries, userID, "Unrated", item.ID)
+	jobs := store.NewItemUploadStore(queries)
+
+	completeRating(t, ctx, jobs, userID, first.ID, `{"score":4,"feedback":"Legacy v0"}`)
+	completeRating(t, ctx, jobs, userID, first.ID, `{"v":1,"score":7,"feedback":"Sharp"}`)
+	completeRating(t, ctx, jobs, userID, first.ID, `{"score":"high"}`)
+	completeRating(t, ctx, jobs, userID, second.ID, `{"v":1,"score":6,"feedback":"Fine"}`)
+	completeRating(t, ctx, jobs, userID, second.ID, `{"v":1,"score":0,"feedback":"Unable to rate outfit"}`)
+	completeRating(t, ctx, jobs, userID, second.ID, `{"v":1,"score":12,"feedback":"Out of range"}`)
+	_, err := jobs.CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: service.OutfitRateJobKind, Status: "failed", Payload: []byte(`{}`), ResourceType: "outfit", ResourceID: second.ID})
+	require.NoError(t, err)
+	svc := service.NewOutfitService(nil, queries, nil, nil, nil, jobs, nil)
+
+	got, err := svc.FilterOutfits(ctx, service.OutfitFilter{})
+
+	require.NoError(t, err)
+	scores := map[uuid.UUID]*int{}
+	for _, o := range got {
+		scores[o.ID] = o.AIRatingScore
+	}
+	assert.Equal(t, map[uuid.UUID]*int{first.ID: ptr(7), second.ID: ptr(6), unrated.ID: nil}, scores)
+}
 
 func TestIntegrationOutfitService_WearStats(t *testing.T) {
 	t.Parallel()
@@ -264,4 +350,24 @@ func rawTags(t *testing.T, pool *pgxpool.Pool, outfitID uuid.UUID) []string {
 	tags, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)
 	return tags
+}
+
+func storedManualRating(t *testing.T, pool *pgxpool.Pool, outfitID uuid.UUID) *int {
+	t.Helper()
+
+	var score *int
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT manual_rating FROM outfits WHERE id = $1`, outfitID).Scan(&score))
+	return score
+}
+
+func completeRating(t *testing.T, ctx context.Context, jobs *store.ItemUploadStore, userID, outfitID uuid.UUID, result string) {
+	t.Helper()
+
+	job, err := jobs.CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: service.OutfitRateJobKind, Status: "queued", Payload: []byte(`{}`), ResourceType: "outfit", ResourceID: outfitID})
+	require.NoError(t, err)
+	require.NoError(t, jobs.MarkJobCompleted(ctx, service.MarkJobCompletedInput{ID: job.ID, Result: []byte(result), ResourceType: "outfit", ResourceID: outfitID}))
+}
+
+func ptr[T any](v T) *T {
+	return &v
 }

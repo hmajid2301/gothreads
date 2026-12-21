@@ -22,6 +22,7 @@ type OutfitQueries interface {
 	ListTagCounts(context.Context) ([]db.ListTagCountsRow, error)
 	ListOutfitTags(context.Context, []uuid.UUID) ([]db.ListOutfitTagsRow, error)
 	GetOutfit(context.Context, uuid.UUID) (db.Outfit, error)
+	SetOutfitManualRating(context.Context, db.SetOutfitManualRatingParams) (int64, error)
 	DeleteOutfit(context.Context, uuid.UUID) error
 	ListDraftOutfits(context.Context, int32) ([]db.Outfit, error)
 	DeleteOutfitDraft(context.Context, uuid.UUID) (int64, error)
@@ -45,7 +46,7 @@ type OutfitDraftWriter interface {
 }
 
 func outfitFromRow(row db.Outfit) Outfit {
-	return Outfit{
+	outfit := Outfit{
 		ID:          row.ID,
 		Name:        row.Name,
 		Description: rowString(row.Description),
@@ -54,6 +55,11 @@ func outfitFromRow(row db.Outfit) Outfit {
 		Seasons:     NormalizeSeasons(row.Seasons),
 		CreatedAt:   rowTimestamp(row.CreatedAt),
 	}
+	if row.ManualRating != nil {
+		score := int(*row.ManualRating)
+		outfit.ManualRating = &score
+	}
+	return outfit
 }
 
 func nonNilTags(tags []string) []string {

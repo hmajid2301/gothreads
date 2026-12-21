@@ -43,6 +43,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	work := createOutfitWith(t, ctx, outfits, userID, "Work", shirt.ID, coat.ID)
 	_, err = outfits.SetOutfitFavourite(ctx, db.SetOutfitFavouriteParams{ID: work.ID, Favourite: true})
 	require.NoError(t, err)
+	require.NoError(t, newOutfitService(env.pool).SetManualRating(ctx, service.SetManualRatingInput{OutfitID: work.ID, Score: ptr(0)}))
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	wornEntry, err := env.wear.SetOutfitDay(ctx, worn(day, work.ID))
 	require.NoError(t, err)
@@ -144,6 +145,8 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	assert.Equal(t, "outfit-photos/work.jpg", got.Outfits[0].Photos[0].Key)
 	assert.Equal(t, draft.ID, got.Outfits[1].ID)
 	assert.True(t, got.Outfits[1].IsDraft)
+	assert.Equal(t, ptr(0), got.Outfits[0].ManualRating)
+	assert.Nil(t, got.Outfits[1].ManualRating)
 
 	assert.Equal(t, []service.ExportCalendarDay{
 		{ID: wornEntry.ID, Date: "2026-12-01", OutfitID: work.ID, Status: "worn", Photo: &service.ExportImage{Key: "days/dec1.jpg", URL: "/images/days/dec1.jpg"}, OccasionIDs: []uuid.UUID{office.ID}},

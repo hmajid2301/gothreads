@@ -190,6 +190,18 @@ func (s *ItemUploadStore) ListCompletedOutfitRatings(ctx context.Context, userID
 	return out, nil
 }
 
+func (s *ItemUploadStore) ListCompletedRatingsForOutfits(ctx context.Context, userID uuid.UUID, outfitIDs []uuid.UUID) ([]service.JobSnapshot, error) {
+	jobs, err := s.queries.ListCompletedRatingsForOutfits(ctx, db.ListCompletedRatingsForOutfitsParams{UserID: userID, OutfitIds: outfitIDs})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list completed ratings for outfits: %w", err)
+	}
+	out := make([]service.JobSnapshot, len(jobs))
+	for i, job := range jobs {
+		out[i] = snapshotFromJob(job)
+	}
+	return out, nil
+}
+
 func (s *ItemUploadStore) ListRecentOutfitRatingActivity(ctx context.Context, userID uuid.UUID, limit int32) ([]service.OutfitRatingActivity, error) {
 	rows, err := s.queries.ListRecentOutfitRatingActivity(ctx, db.ListRecentOutfitRatingActivityParams{UserID: userID, RowLimit: limit})
 	if err != nil {

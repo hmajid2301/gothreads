@@ -38,6 +38,11 @@ func TestUnitOutfitDetailWearCalendar(t *testing.T) {
 			missing: []string{"Not worn yet"},
 		},
 		{
+			name:   "ratings section offers both sources",
+			outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Rated", ManualRating: new(8)},
+			want:   []string{"Ratings", "Your rating", "Rate it yourself", "AI rating", `id="manual-outfit-rating"`, ">8/10<", `id="outfit-rating-panel"`},
+		},
+		{
 			name:    "never worn outfit",
 			outfit:  service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "New"},
 			want:    []string{"Wear history", "Not worn yet"},

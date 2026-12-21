@@ -112,7 +112,7 @@ templ OutfitRatingPanel(in OutfitRatingPanelInput) {
 					case service.JobStatusProcessing:
 						Rating…
 					default:
-						Rate This Outfit
+						Get an AI rating
 				}
 			</button>
 			<p class="text-muted text-xs">Outfit photos and selected items’ cover photos are sent to the configured AI provider.</p>
@@ -132,5 +132,83 @@ templ OutfitRatingPanel(in OutfitRatingPanelInput) {
 				}
 			}
 		}
+	</section>
+}
+
+func manualRatingURL(outfitID uuid.UUID) string {
+	return fmt.Sprintf("/outfits/%s/manual-rating", outfitID)
+}
+
+func manualRatingVals(score int) string {
+	return fmt.Sprintf(`{"score":%d}`, score)
+}
+
+func manualScoreButtonClass(selected bool) string {
+	base := "border-border rounded-btn h-8 min-w-8 cursor-pointer border-2 px-1.5 text-sm font-semibold shadow-sm"
+	if selected {
+		return base + " bg-secondary text-ink"
+	}
+	return base + " bg-card text-text hover:bg-canvas"
+}
+
+templ ManualOutfitRating(outfitID uuid.UUID, score *int) {
+	<section id="manual-outfit-rating" aria-labelledby="manual-rating-heading" class="border-border bg-surface flex flex-col gap-2 rounded-2xl border-2 p-3">
+		<h3 id="manual-rating-heading" class="text-text font-bold">Your rating</h3>
+		<p class="text-text text-2xl leading-none font-bold">
+			if score != nil {
+				{ fmt.Sprintf("%d/10", *score) }
+			} else {
+				<span class="text-muted text-base font-semibold">Not rated</span>
+			}
+		</p>
+		<p class="text-muted text-xs">Shown on your outfit card.</p>
+		<div role="group" aria-labelledby="manual-rating-action" class="flex flex-col gap-2">
+			<p id="manual-rating-action" class="text-text text-sm font-semibold">Rate it yourself</p>
+			<div class="flex flex-wrap gap-1">
+				for n := 0; n <= 10; n++ {
+					<button
+						type="button"
+						hx-put={ manualRatingURL(outfitID) }
+						hx-vals={ manualRatingVals(n) }
+						hx-target="#manual-outfit-rating"
+						hx-swap="outerHTML"
+						hx-disabled-elt="find button"
+						aria-pressed={ fmt.Sprint(score != nil && *score == n) }
+						aria-label={ fmt.Sprintf("%d out of 10", n) }
+						class={ manualScoreButtonClass(score != nil && *score == n) }
+					>
+						{ fmt.Sprint(n) }
+					</button>
+				}
+			</div>
+			if score != nil {
+				<button
+					type="button"
+					hx-delete={ manualRatingURL(outfitID) }
+					hx-target="#manual-outfit-rating"
+					hx-swap="outerHTML"
+					class="text-muted hover:text-text self-start cursor-pointer text-xs font-semibold underline"
+				>
+					Clear
+				</button>
+			}
+		</div>
+		<div id="manual-rating-errors" aria-live="polite"></div>
+	</section>
+}
+
+templ outfitRatings(outfit service.Outfit) {
+	<section aria-labelledby="ratings-heading" class="flex flex-col gap-2">
+		<div>
+			<h2 id="ratings-heading" class="text-text font-bold">Ratings</h2>
+			<p class="text-muted text-xs">Rate it yourself or get an AI second opinion.</p>
+		</div>
+		<div class="grid gap-3 lg:grid-cols-2">
+			@ManualOutfitRating(outfit.ID, outfit.ManualRating)
+			<section aria-labelledby="ai-rating-heading" class="border-border bg-surface flex min-w-0 flex-col gap-2 rounded-2xl border-2 p-3">
+				<h3 id="ai-rating-heading" class="text-text font-bold">AI rating</h3>
+				@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: outfit.ID}, false)
+			</section>
+		</div>
 	</section>
 }

@@ -169,6 +169,12 @@ WHERE user_id = sqlc.arg(user_id) AND resource_id = sqlc.arg(outfit_id)::uuid
   AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed'
 ORDER BY updated_at DESC, id DESC;
 
+-- name: ListCompletedRatingsForOutfits :many
+SELECT * FROM jobs
+WHERE user_id = sqlc.arg(user_id) AND resource_id = ANY(sqlc.arg(outfit_ids)::uuid[])
+  AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed'
+ORDER BY resource_id, updated_at DESC, id DESC;
+
 -- name: ListRecentOutfitRatingActivity :many
 SELECT o.id AS outfit_id, o.name, o.is_draft,
     latest.status::job_status AS status, latest.updated_at::timestamptz AS updated_at

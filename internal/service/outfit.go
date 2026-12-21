@@ -149,21 +149,23 @@ func (s *OutfitService) WithPhotoStorage(photos ImageStorage) *OutfitService {
 }
 
 type Outfit struct {
-	ID          uuid.UUID
-	Name        string
-	Description string
-	Tags        []string
-	Favourite   bool
-	IsDraft     bool
-	Seasons     []string
-	Cover       string
-	Items       []Item
-	Photos      []OutfitPhoto
-	CreatedAt   time.Time
-	WornCount   int
-	LastWorn    time.Time
-	WornDates   []time.Time
-	Occasions   []OccasionCount
+	ManualRating  *int
+	AIRatingScore *int
+	ID            uuid.UUID
+	Name          string
+	Description   string
+	Tags          []string
+	Favourite     bool
+	IsDraft       bool
+	Seasons       []string
+	Cover         string
+	Items         []Item
+	Photos        []OutfitPhoto
+	CreatedAt     time.Time
+	WornCount     int
+	LastWorn      time.Time
+	WornDates     []time.Time
+	Occasions     []OccasionCount
 }
 
 type OutfitPhoto struct {
@@ -425,6 +427,10 @@ func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) 
 		result = slices.DeleteFunc(result, func(o Outfit) bool {
 			return len(o.Seasons) > 0 && !MatchesSeason(o.Seasons, filter.SeasonNow)
 		})
+	}
+
+	if err := s.attachOutfitRatings(ctx, result); err != nil {
+		return nil, err
 	}
 
 	stats, err := s.queries.ListOutfitWearStats(ctx)

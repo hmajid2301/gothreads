@@ -21,7 +21,7 @@ templ Insights(view InsightsView) {
 			<header class="mb-5 flex flex-wrap items-end justify-between gap-3">
 				<div>
 					<h1 class="text-text text-2xl font-bold md:text-3xl">Insights</h1>
-					if in.RangeDays > 0 {
+					if in.Previous != nil {
 						<p class="text-muted text-sm">{ fmt.Sprintf("Compared with the previous %d days", in.RangeDays) }</p>
 					}
 				</div>
@@ -41,7 +41,7 @@ templ Insights(view InsightsView) {
 				@mostWornOutfits(in)
 			</div>
 			@seasonFavourites(in)
-			@costPerWearTable(in.CostPerWear, in.BestValue)
+			@costPerWearTable(in.CostPerWear, in.BestValue, in.Spend)
 			<h2 class="text-text mb-3 text-xl font-bold">Closet health</h2>
 			<div class="mb-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
 				@categoryBreakdown(in.Categories)
@@ -435,12 +435,12 @@ templ seasonFavourites(in service.Insights) {
 	}
 }
 
-templ costPerWearTable(rows []service.CostPerWearRow, best *service.ItemCostPerWear) {
+templ costPerWearTable(rows []service.CostPerWearRow, best *service.ItemCostPerWear, spend *service.CurrencySpend) {
 	<section id="cost-per-wear" aria-label="Cost per wear" x-data="{ sort: 'priciest' }" class="rounded-card border-border bg-card shadow-card mb-6 border-3 p-5">
 		<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
 			<div>
 				<h2 class="text-text font-bold">Cost per wear 💸</h2>
-				<p class="text-muted text-xs">{ paidOffCopy(rows) }</p>
+				<p class="text-muted text-xs">{ paidOffCopy(rows, spend) }</p>
 			</div>
 			if len(rows) > 1 {
 				<div class="border-border flex overflow-hidden rounded-full border-2 text-xs font-semibold">
@@ -491,7 +491,7 @@ templ costPerWearRows(rows []service.CostPerWearRow, best *service.ItemCostPerWe
 					<td class="text-right">{ row.Item.Price.Decimal() }</td>
 					<td class="text-right">{ fmt.Sprintf("%d", row.Item.WearCount) }</td>
 					<td class="pl-6">
-						@paidOffProgress(row)
+						@paidOffProgress(row, isBest(row, best))
 					</td>
 					<td class="text-right font-bold whitespace-nowrap">{ row.Cost.Decimal() } <span class="text-xs font-normal">{ row.Cost.Currency }</span></td>
 				</tr>
@@ -507,22 +507,22 @@ templ costPerWearRows(rows []service.CostPerWearRow, best *service.ItemCostPerWe
 				</div>
 				<p class={ "text-xs", templ.KV("text-muted", !isBest(row, best)) }>{ costPerWearSubtitle(row.ItemCostPerWear) }</p>
 				<div class="mt-1">
-					@paidOffProgress(row)
+					@paidOffProgress(row, isBest(row, best))
 				</div>
 			</li>
 		}
 	</ul>
 }
 
-templ paidOffProgress(row service.CostPerWearRow) {
+templ paidOffProgress(row service.CostPerWearRow, best bool) {
 	if row.PaidOff {
 		<span class="bg-secondary text-ink rounded-full px-2 py-0.5 text-xs font-bold">✓ Paid off</span>
 	} else {
 		<div class="flex items-center gap-2">
-			<div class="bg-surface h-2 max-w-xs flex-1 overflow-hidden rounded-full" aria-hidden="true">
+			<div class={ "h-2 max-w-xs flex-1 overflow-hidden rounded-full", templ.KV("bg-surface", !best), templ.KV("bg-card", best) } aria-hidden="true">
 				<div class="bg-primary h-full" style={ fmt.Sprintf("width: %d%%", paidOffPercent(row)) }></div>
 			</div>
-			<span class="text-muted shrink-0 text-xs">{ fmt.Sprintf("%d to go", row.WearsToTarget) }</span>
+			<span class={ "shrink-0 text-xs", templ.KV("text-muted", !best) }>{ fmt.Sprintf("%d to go", row.WearsToTarget) }</span>
 		</div>
 	}
 }
@@ -602,8 +602,8 @@ templ funFacts(f service.Facts) {
 				}
 				if f.HasWeekday {
 					<div class="bg-info text-ink rounded-xl p-3">
+						<p class="text-xs">You get dressed most on</p>
 						<p class="font-bold">{ fmt.Sprintf("%ss 📅", f.BusiestWeekday) }</p>
-						<p class="text-xs">the day you get dressed most</p>
 					</div>
 				}
 			</div>

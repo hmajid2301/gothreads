@@ -212,7 +212,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 	out.DaysDressed = len(days)
 	out.SavedOutfitPct = savedOutfitPct(outfitWears, out.DaysDressed)
 	out.Previous = previousPeriod(in.Range, since, activeWears, in.OutfitWears, len(items))
-	out.Weekly = weekly(in.Range, in.Today, activeWears, in.OutfitWears)
+	out.Weekly = weekly(in.Range, in.Today, since, activeWears, in.OutfitWears)
 	if due := DueForWash(items, 1); len(due) > 0 {
 		out.MostOverdue = &due[0]
 	}
@@ -308,7 +308,7 @@ func previousPeriod(r InsightsRange, since time.Time, wears []ItemWear, outfitWe
 	return summary
 }
 
-func weekly(r InsightsRange, today time.Time, wears []ItemWear, outfitWears []OutfitWear) []int {
+func weekly(r InsightsRange, today, since time.Time, wears []ItemWear, outfitWears []OutfitWear) []int {
 	weeks := maxWeeks
 	if d := r.Days(); d > 0 {
 		weeks = min((d+daysPerWeek-1)/daysPerWeek, maxWeeks)
@@ -318,7 +318,7 @@ func weekly(r InsightsRange, today time.Time, wears []ItemWear, outfitWears []Ou
 	for i := range out {
 		end := today.AddDate(0, 0, -daysPerWeek*(weeks-1-i))
 		for d := range daysPerWeek {
-			if days[end.AddDate(0, 0, -d)] {
+			if day := end.AddDate(0, 0, -d); !day.Before(since) && days[day] {
 				out[i]++
 			}
 		}

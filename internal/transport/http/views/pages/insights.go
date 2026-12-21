@@ -36,14 +36,18 @@ func heroPieces(in service.Insights) string {
 
 func signedDelta(cur, prev int, unit string) (string, bool, bool) {
 	d := cur - prev
-	switch {
-	case d > 0:
-		return strings.TrimSpace(fmt.Sprintf("▲ %d %s", d, unit)), true, true
-	case d < 0:
-		return strings.TrimSpace(fmt.Sprintf("▼ %d %s", -d, unit)), true, false
-	default:
+	if d == 0 {
 		return "", false, false
 	}
+	abs := max(d, -d)
+	label := fmt.Sprintf("%d", abs)
+	if unit != "" {
+		label = plural(abs, unit)
+	}
+	if d > 0 {
+		return fmt.Sprintf("▲ %s", label), true, true
+	}
+	return fmt.Sprintf("▼ %s", label), true, false
 }
 
 func daysDelta(in service.Insights) (string, bool, bool) {
@@ -57,7 +61,7 @@ func closetDelta(in service.Insights) (string, bool, bool) {
 	if in.Previous == nil {
 		return "", false, false
 	}
-	return signedDelta(in.ClosetInUse, in.Previous.ClosetInUse, "pts")
+	return signedDelta(in.ClosetInUse, in.Previous.ClosetInUse, "pt")
 }
 
 func previousDaysLabel(in service.Insights) (string, bool) {
@@ -67,9 +71,9 @@ func previousDaysLabel(in service.Insights) (string, bool) {
 	d := in.DaysDressed - in.Previous.DaysDressed
 	switch {
 	case d > 0:
-		return fmt.Sprintf("▲ %d more days than last period", d), true
+		return fmt.Sprintf("▲ %s more than last period", plural(d, "day")), true
 	case d < 0:
-		return fmt.Sprintf("▼ %d fewer days than last period", -d), true
+		return fmt.Sprintf("▼ %s fewer than last period", plural(-d, "day")), true
 	default:
 		return "", false
 	}
@@ -86,11 +90,15 @@ func costPerWearSubtitle(row service.ItemCostPerWear) string {
 	return fmt.Sprintf("%s %s · worn %d×", row.Item.Price.Decimal(), row.Item.Price.Currency, row.Item.WearCount)
 }
 
-func paidOffCopy(rows []service.CostPerWearRow) string {
-	if len(rows) == 0 {
+func paidOffCopy(rows []service.CostPerWearRow, spend *service.CurrencySpend) string {
+	switch {
+	case spend != nil:
+		return fmt.Sprintf("All-time wears. Paid off = under 1.00 %s per wear.", spend.Total.Currency)
+	case len(rows) > 0:
+		return fmt.Sprintf("All-time wears. Paid off = under 1.00 %s per wear.", rows[0].Cost.Currency)
+	default:
 		return "All-time wears."
 	}
-	return fmt.Sprintf("All-time wears. Paid off = under 1.00 %s per wear.", rows[0].Cost.Currency)
 }
 
 func isBest(row service.CostPerWearRow, best *service.ItemCostPerWear) bool {

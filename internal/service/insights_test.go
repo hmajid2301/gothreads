@@ -462,7 +462,7 @@ func TestUnitBuildInsights(t *testing.T) {
 				Today: day(0), Range: service.InsightsRange30d,
 				Items:       []service.Item{tee, chinos},
 				Outfits:     []service.Outfit{work},
-				ItemWears:   []service.ItemWear{wear(tee, 0), wear(chinos, 0), wear(tee, -1), wear(tee, -8)},
+				ItemWears:   []service.ItemWear{wear(tee, 0), wear(chinos, 0), wear(tee, -1), wear(tee, -8), wear(tee, -32)},
 				OutfitWears: []service.OutfitWear{{OutfitID: work.ID, WornOn: day(-29)}},
 			},
 			check: func(t *testing.T, got service.Insights) {

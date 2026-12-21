@@ -59,7 +59,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 				"28 December 2026 – 3 January 2027", "New Year Fit", `id="day-2027-01-03"`,
 				`href="/calendar?view=week&amp;date=2026-12-21"`, `href="/calendar?view=week&amp;date=2027-01-04"`,
 				`aria-label="Previous week"`, `href="/calendar?month=2026-12"`, `href="/calendar?view=week&amp;date=2026-12-31" aria-current="page"`,
-				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?view=week"`, "min-h-16", `id="calendar-grid"`,
+				`hx-get="/calendar/forecast?from=2026-12-28&amp;to=2027-01-03"`, `hx-get="/calendar/days/2026-12-28/edit?view=week&amp;entries=1"`, "min-h-16", `id="calendar-grid"`,
 			},
 		},
 		{name: "invalid week date", query: "?view=week&date=nope", wantStatus: http.StatusBadRequest},

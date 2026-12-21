@@ -154,17 +154,36 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	current, err := h.calendar.GetDay(ctx, day)
+	in := pages.DayEditorInput{Day: day, Week: isWeekView(r), Modern: r.URL.Query().Get("entries") == "1"}
+	var err error
+	if in.Modern {
+		in.Entries, err = h.calendar.GetEntries(ctx, day)
+		in.Adding = r.URL.Query().Get("add") == "1"
+		in.Current = currentCalendarEntry(in.Entries, uuid.FromStringOrNil(r.URL.Query().Get("entry")))
+		if in.Adding {
+			in.Current = nil
+		}
+	} else {
+		in.Current, err = h.calendar.GetDay(ctx, day)
+	}
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to get calendar day", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load day")
 		return
 	}
+	if in, ok := h.completeDayEditor(w, r, in); ok {
+		templ.Handler(pages.DayEditor(in)).ServeHTTP(w, r)
+	}
+}
+
+func (h *CalendarHandler) completeDayEditor(w http.ResponseWriter, r *http.Request, in pages.DayEditorInput) (pages.DayEditorInput, bool) {
+	ctx := r.Context()
+	day, current := in.Day, in.Current
 	outfits, err := h.outfits.ListOutfits(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list outfits", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load outfits")
-		return
+		return in, false
 	}
 
 	var items []service.Item
@@ -189,18 +208,9 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		occasions = h.pickerOccasions(ctx, current.Occasions)
 	}
 
-	templ.Handler(pages.DayEditor(pages.DayEditorInput{
-		Trip:        h.tripOn(ctx, day),
-		Occasions:   occasions,
-		Items:       items,
-		Week:        isWeekView(r),
-		Day:         day,
-		WornCutoff:  h.wornCutoff(),
-		Outfits:     outfits,
-		Current:     current,
-		Forecast:    forecast,
-		Suggestions: suggestions,
-	})).ServeHTTP(w, r)
+	in.Trip, in.Occasions, in.Items = h.tripOn(ctx, day), occasions, items
+	in.WornCutoff, in.Outfits, in.Forecast, in.Suggestions = h.wornCutoff(), outfits, forecast, suggestions
+	return in, true
 }
 
 func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
@@ -371,7 +381,7 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if entryWrite {
-		h.renderEntryChange(w, r, entryChange{day: ref.Day, toast: setDayToast(od)})
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, toast: setDayToast(od), entry: od.ID})
 		return
 	}
 	day := ref.Day

@@ -50,10 +50,21 @@ func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Reque
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload day")
 		return
 	}
-	in := pages.DayCellInput{Day: change.day, Today: h.today(), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, change.day)}
-	if len(entries) != 0 {
-		in.OutfitDay = &entries[0]
+	week := isWeekView(r)
+	editor, ok := h.completeDayEditor(w, r, pages.DayEditorInput{Day: change.day, Week: week, Modern: true, Entries: entries, Current: currentCalendarEntry(entries, change.entry)})
+	if !ok {
+		return
 	}
+	in := pages.DayCellInput{Day: change.day, Today: h.today(), InMonth: true, OOB: true, Week: week, Trip: editor.Trip, Entries: entries}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
-	templ.Handler(templ.Join(pages.DayCell(in), components.Toast(change.toast, components.ToastSuccess))).ServeHTTP(w, r)
+	templ.Handler(templ.Join(pages.DayCell(in), pages.DayEditorRefresh(editor), components.Toast(change.toast, components.ToastSuccess))).ServeHTTP(w, r)
+}
+
+func currentCalendarEntry(entries []service.OutfitDay, id uuid.UUID) *service.OutfitDay {
+	for i := range entries {
+		if id == uuid.Nil || entries[i].ID == id {
+			return &entries[i]
+		}
+	}
+	return nil
 }

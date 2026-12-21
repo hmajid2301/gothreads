@@ -74,16 +74,8 @@ func (s *TripStore) ConfirmTripDays(ctx context.Context, input service.ConfirmTr
 				if !tripIncludesDay(trip, day.Date) {
 					return service.ErrInvalidTripDay
 				}
-				date := pgtype.Date{Time: day.Date, Valid: true}
-				if err := q.LockCalendarDay(ctx, date); err != nil {
+				if err := rejectConfirmedTripDay(ctx, q, db.TripDayIsConfirmedParams{UserID: input.Owner, WornOn: tripDBDate(day.Date)}); err != nil {
 					return err
-				}
-				confirmed, err := q.TripDayIsConfirmed(ctx, db.TripDayIsConfirmedParams{UserID: input.Owner, WornOn: date})
-				if err != nil {
-					return err
-				}
-				if confirmed {
-					return service.ErrTripConflict
 				}
 				i := slices.IndexFunc(looks, func(look db.ListTripDaysRow) bool { return look.LookDate.Time.Equal(day.Date) })
 				if i < 0 {
@@ -91,7 +83,11 @@ func (s *TripStore) ConfirmTripDays(ctx context.Context, input service.ConfirmTr
 				}
 				look := looks[i]
 				outfitID := day.OutfitID
-				if outfitID == uuid.Nil {
+				if outfitID != uuid.Nil {
+					if err := checkTripOutfit(ctx, q, db.GetTripOutfitParams{UserID: input.Owner, OutfitID: outfitID}); err != nil {
+						return err
+					}
+				} else {
 					outfitID, err = resolveTripOutfit(ctx, q, proposedOutfit{owner: input.Owner, ids: look.ItemIds, name: service.TripConfirmName(day.Name, look.Title)})
 					if err != nil {
 						return err

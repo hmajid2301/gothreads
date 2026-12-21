@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -153,6 +154,9 @@ func (h *TripHandler) ConfirmTripDays(w http.ResponseWriter, r *http.Request) {
 				return service.Trip{}, "", service.ErrInvalidTripDay
 			}
 			day := service.ConfirmTripDay{Date: date, Name: strings.TrimSpace(r.PostForm.Get("name_" + raw))}
+			if utf8.RuneCountInString(day.Name) > 255 {
+				return service.Trip{}, "", tripFormProblem("Keep outfit names to 255 characters or fewer.")
+			}
 			if id := r.PostForm.Get("outfit_" + raw); id != "" {
 				day.OutfitID, err = tripItemID(id)
 				if err != nil {

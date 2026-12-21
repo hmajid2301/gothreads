@@ -116,3 +116,4 @@ These rules ensure maintainability, safety, and developer velocity.
 - **PR-2 (MUST)** Seed realistic data before taking screenshots: items with images, outfits with several items, and populated calendar days. Never screenshot empty states, emoji placeholders or `Keyboard Tee 185332.173`-style test data unless the empty state is the change.
 - **PR-3 (SHOULD)** Look at each screenshot before posting it. If it shows broken layout, stray text or truncated labels, fix the UI first.
 - **PR-4 (CAN)** Use `fj` for PR status, comments and edits. Upload attachments with `POST /api/v1/repos/{owner}/{repo}/issues/comments/{id}/assets` using the `fj` token.
+- **PR-5 (MUST)** Update a branch by rebasing onto `main`, never by merging `main` in. Push the rebased branch with `git push --force-with-lease`.

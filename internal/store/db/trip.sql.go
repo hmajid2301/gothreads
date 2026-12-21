@@ -689,6 +689,67 @@ func (q *Queries) ListMissingTripPieceItems(ctx context.Context, itemIds []uuid.
 	return items, nil
 }
 
+const listTripCalendarDays = `-- name: ListTripCalendarDays :many
+SELECT t.id AS trip_id, od.worn_on, od.outfit_id, o.name AS outfit_name, od.status,
+    COALESCE(array_agg(i.id ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '{}')::uuid[] AS item_ids
+FROM trips t
+JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
+JOIN outfits o ON o.id = od.outfit_id
+LEFT JOIN LATERAL (
+    SELECT di.item_id FROM outfit_day_items di
+    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    UNION ALL
+    SELECT oi.item_id FROM outfit_items oi
+    WHERE oi.outfit_id = od.outfit_id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+) effective ON true
+LEFT JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
+WHERE t.user_id = $1 AND t.id = ANY($2::uuid[])
+GROUP BY t.id, od.worn_on, od.outfit_id, o.name, od.status
+ORDER BY t.id, od.worn_on
+`
+
+type ListTripCalendarDaysParams struct {
+	UserID  uuid.UUID   `json:"user_id"`
+	TripIds []uuid.UUID `json:"trip_ids"`
+}
+
+type ListTripCalendarDaysRow struct {
+	TripID     uuid.UUID   `json:"trip_id"`
+	WornOn     pgtype.Date `json:"worn_on"`
+	OutfitID   uuid.UUID   `json:"outfit_id"`
+	OutfitName string      `json:"outfit_name"`
+	Status     string      `json:"status"`
+	ItemIds    []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) ListTripCalendarDays(ctx context.Context, arg ListTripCalendarDaysParams) ([]ListTripCalendarDaysRow, error) {
+	rows, err := q.db.Query(ctx, listTripCalendarDays, arg.UserID, arg.TripIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTripCalendarDaysRow
+	for rows.Next() {
+		var i ListTripCalendarDaysRow
+		if err := rows.Scan(
+			&i.TripID,
+			&i.WornOn,
+			&i.OutfitID,
+			&i.OutfitName,
+			&i.Status,
+			&i.ItemIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTripDays = `-- name: ListTripDays :many
 SELECT l.trip_id, l.look_date, l.title, array_agg(li.item_id ORDER BY li.item_id)::uuid[] AS item_ids
 FROM trip_looks l
@@ -803,6 +864,27 @@ func (q *Queries) ListTripItemIDs(ctx context.Context, tripID uuid.UUID) ([]uuid
 }
 
 const listTripPieces = `-- name: ListTripPieces :many
+WITH plan AS MATERIALIZED (
+    SELECT li.trip_id, li.item_id
+    FROM trip_look_items li
+    JOIN trips t ON t.id = li.trip_id
+    WHERE li.trip_id = ANY($2::uuid[])
+        AND NOT EXISTS (SELECT 1 FROM outfit_days od WHERE od.user_id = t.user_id AND od.worn_on = li.look_date)
+    UNION
+    SELECT t.id, effective.item_id
+    FROM trips t
+    JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
+    CROSS JOIN LATERAL (
+        SELECT di.item_id FROM outfit_day_items di
+        WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+        UNION ALL
+        SELECT oi.item_id FROM outfit_items oi
+        WHERE oi.outfit_id = od.outfit_id
+            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+    ) effective
+    JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
+    WHERE t.id = ANY($2::uuid[])
+)
 SELECT ti.trip_id, ti.item_id, ti.extra, ti.worn, ti.packed, ti.laundry_ignored, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id,
     COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
 FROM trip_items ti
@@ -810,7 +892,7 @@ JOIN items i ON i.id = ti.item_id AND i.user_id = $1
 JOIN users u ON u.id = i.user_id
 LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category = i.category
 WHERE ti.trip_id = ANY($2::uuid[])
-  AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id))
+  AND (ti.extra OR EXISTS (SELECT 1 FROM plan WHERE plan.trip_id = ti.trip_id AND plan.item_id = ti.item_id))
 ORDER BY ti.trip_id, i.category, i.name, i.id
 `
 
@@ -1071,8 +1153,30 @@ func (q *Queries) LockTripWardrobeItems(ctx context.Context, arg LockTripWardrob
 }
 
 const pruneTripItems = `-- name: PruneTripItems :exec
+WITH plan AS MATERIALIZED (
+    SELECT li.trip_id, li.item_id
+    FROM trip_look_items li
+    JOIN trips t ON t.id = li.trip_id
+    WHERE li.trip_id = ANY(ARRAY[$1::uuid])
+        AND NOT EXISTS (SELECT 1 FROM outfit_days od WHERE od.user_id = t.user_id AND od.worn_on = li.look_date)
+    UNION
+    SELECT t.id, effective.item_id
+    FROM trips t
+    JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
+    CROSS JOIN LATERAL (
+        SELECT di.item_id FROM outfit_day_items di
+        WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+        UNION ALL
+        SELECT oi.item_id FROM outfit_items oi
+        WHERE oi.outfit_id = od.outfit_id
+            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+    ) effective
+    JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
+    WHERE t.id = ANY(ARRAY[$1::uuid])
+)
 DELETE FROM trip_items ti
-WHERE ti.trip_id = $1 AND NOT ti.extra AND NOT trip_item_in_plan(ti.trip_id, ti.item_id)
+WHERE ti.trip_id = $1 AND NOT ti.extra
+    AND NOT EXISTS (SELECT 1 FROM plan WHERE plan.item_id = ti.item_id)
 `
 
 func (q *Queries) PruneTripItems(ctx context.Context, tripID uuid.UUID) error {

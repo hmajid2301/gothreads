@@ -238,10 +238,15 @@ func TestIntegrationTripConfirm(t *testing.T) {
 	for _, tc := range []struct {
 		name                                        string
 		match, draft, worn, stale, newest, override bool
+		closest, emptyOverride, confirmed           bool
+		wantErr                                     error
 	}{
 		{name: "exact match", match: true},
 		{name: "most recently updated", match: true, newest: true},
 		{name: "explicit outfit overrides a match", match: true, override: true},
+		{name: "closest saved outfit overrides", closest: true},
+		{name: "rejects an empty override outfit", emptyOverride: true, wantErr: service.ErrEmptyTripOutfit},
+		{name: "rejects a day confirmed meanwhile", confirmed: true, wantErr: service.ErrTripDayConfirmed},
 		{name: "ignores drafts", draft: true},
 		{name: "creates from title"},
 		{name: "today records wear", worn: true},
@@ -256,7 +261,12 @@ func TestIntegrationTripConfirm(t *testing.T) {
 			date := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
 			trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: date, Return: date, Bag: service.TripBagCarryOn})
 			require.NoError(t, err)
-			trip, err = trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, date, "Dinner", []uuid.UUID{item.ID})
+			look := []uuid.UUID{item.ID}
+			if tc.closest {
+				look = append(look, createItem(t, ctx, gothreadstest.NewItemService(pool), owner).ID)
+				look = append(look, createItem(t, ctx, gothreadstest.NewItemService(pool), owner).ID)
+			}
+			trip, err = trips.SetLook(ctx, owner, trip.ID, trip.PlanVersion, date, "Dinner", look)
 			require.NoError(t, err)
 			var existing uuid.UUID
 			if tc.match || tc.draft {
@@ -277,9 +287,24 @@ func TestIntegrationTripConfirm(t *testing.T) {
 				other := createItem(t, ctx, gothreadstest.NewItemService(pool), owner)
 				chosen = createOutfitWith(t, ctx, db.New(pool), owner, "Chosen", other.ID).ID
 			}
+			if tc.closest {
+				createOutfitWith(t, ctx, db.New(pool), owner, "Close", look[:2]...)
+			}
+			if tc.emptyOverride {
+				chosen = createOutfitWith(t, ctx, db.New(pool), owner, "Empty").ID
+			}
 			preview, err := trips.PreviewConfirm(ctx, owner, trip.ID)
 			require.NoError(t, err)
 			require.Len(t, preview, 1)
+			if tc.closest {
+				require.NotNil(t, preview[0].Closest)
+				chosen = preview[0].Closest.ID
+			}
+			if tc.confirmed {
+				other := createOutfitWith(t, ctx, db.New(pool), owner, "Calendar", item.ID)
+				_, err := pool.Exec(ctx, `INSERT INTO outfit_days (user_id, worn_on, outfit_id, status) VALUES ($1, $2, $3, 'planned')`, owner, date, other.ID)
+				require.NoError(t, err)
+			}
 			if tc.match {
 				require.Equal(t, existing, preview[0].ReuseID)
 			} else {
@@ -298,6 +323,10 @@ func TestIntegrationTripConfirm(t *testing.T) {
 				Today:        today, Days: []service.ConfirmTripDay{{Date: date, OutfitID: chosen}},
 			})
 
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				return
+			}
 			if tc.stale {
 				require.ErrorIs(t, err, service.ErrTripConflict)
 				unchanged, err := trips.Get(ctx, owner, trip.ID)
@@ -1187,6 +1216,39 @@ func TestIntegrationTripBuilderEdit(t *testing.T) {
 			updated, err := queries.GetOutfit(ctx, saved.ID)
 			require.NoError(t, err)
 			require.Equal(t, "Office v2", updated.Name)
+		})
+	}
+}
+
+func TestIntegrationTripBuilderDraftOnConfirmedDay(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	day := time.Date(2027, 6, 10, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name      string
+		confirmed bool
+		wantErr   error
+	}{
+		{name: "saves on an open day"},
+		{name: "rejects a day planned meanwhile", confirmed: true, wantErr: service.ErrTripDayConfirmed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env, ctx := newBuilderEnv(t, pool, day)
+			if tc.confirmed {
+				saved := createOutfitWith(t, ctx, db.New(pool), env.input.Owner, "Office", env.piece)
+				_, err := store.NewWearStore(pool).SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: saved.ID, Status: service.OutfitDayPlanned})
+				require.NoError(t, err)
+			}
+
+			_, err := env.trips.SaveBuilderDraft(ctx, env.input)
+
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				link, err := env.trips.BuilderDraft(ctx, service.TripBuilderDay{Owner: env.input.Owner, TripID: env.input.TripID, Day: day})
+				require.NoError(t, err)
+				require.Equal(t, uuid.Nil, link)
+				return
+			}
+			require.NoError(t, err)
 		})
 	}
 }

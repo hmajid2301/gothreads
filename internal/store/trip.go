@@ -142,6 +142,20 @@ func (s *TripStore) GetTrip(ctx context.Context, owner, id uuid.UUID) (service.T
 	return trips[0], nil
 }
 
+func rejectConfirmedTripDay(ctx context.Context, q *db.Queries, params db.TripDayIsConfirmedParams) error {
+	if err := q.LockCalendarDay(ctx, params.WornOn); err != nil {
+		return err
+	}
+	confirmed, err := q.TripDayIsConfirmed(ctx, params)
+	if err != nil {
+		return err
+	}
+	if confirmed {
+		return service.ErrTripDayConfirmed
+	}
+	return nil
+}
+
 func isSerializationFailure(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "40001"
@@ -230,15 +244,8 @@ func (s *TripStore) SetTripLook(ctx context.Context, input service.SetTripLookIn
 				return service.ErrInvalidTripDay
 			}
 			date := tripDBDate(input.Day)
-			if err := q.LockCalendarDay(ctx, date); err != nil {
+			if err := rejectConfirmedTripDay(ctx, q, db.TripDayIsConfirmedParams{UserID: input.Owner, WornOn: date}); err != nil {
 				return err
-			}
-			confirmed, err := q.TripDayIsConfirmed(ctx, db.TripDayIsConfirmedParams{UserID: input.Owner, WornOn: date})
-			if err != nil {
-				return err
-			}
-			if confirmed {
-				return service.ErrTripDayConfirmed
 			}
 			ids := input.ItemIDs
 			days, err := q.ListTripDays(ctx, db.ListTripDaysParams{UserID: input.Owner, TripIds: []uuid.UUID{input.TripID}})

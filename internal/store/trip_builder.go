@@ -34,10 +34,13 @@ func (s *TripStore) SaveTripBuilderDraft(ctx context.Context, input service.Trip
 			if !tripIncludesDay(trip, input.Day) {
 				return service.ErrInvalidTripDay
 			}
+			day := tripDBDate(input.Day)
+			if err := rejectConfirmedTripDay(ctx, q, db.TripDayIsConfirmedParams{UserID: input.Owner, WornOn: day}); err != nil {
+				return err
+			}
 			if _, err := lockTripWardrobe(ctx, q, db.LockTripWardrobeItemsParams{UserID: input.Owner, ItemIds: input.Outfit.ItemIDs}); err != nil {
 				return err
 			}
-			day := tripDBDate(input.Day)
 			current, err := q.GetTripDayDraft(ctx, db.GetTripDayDraftParams{UserID: input.Owner, TripID: trip.ID, Day: day})
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err

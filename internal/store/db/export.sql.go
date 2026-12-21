@@ -213,7 +213,7 @@ func (q *Queries) ExportOutfitPhotos(ctx context.Context) ([]ExportOutfitPhotosR
 }
 
 const exportOutfits = `-- name: ExportOutfits :many
-SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids,
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids,
     coalesce((SELECT array_agg(t.tag ORDER BY t.tag) FROM outfit_tags t WHERE t.outfit_id = o.id), '{}')::text[] AS tags
 FROM outfits o
 LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
@@ -222,17 +222,18 @@ ORDER BY o.created_at, o.id
 `
 
 type ExportOutfitsRow struct {
-	ID          uuid.UUID          `json:"id"`
-	UserID      uuid.UUID          `json:"user_id"`
-	Name        string             `json:"name"`
-	Description *string            `json:"description"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-	Favourite   bool               `json:"favourite"`
-	Seasons     []string           `json:"seasons"`
-	IsDraft     bool               `json:"is_draft"`
-	ItemIds     []uuid.UUID        `json:"item_ids"`
-	Tags        []string           `json:"tags"`
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	Name         string             `json:"name"`
+	Description  *string            `json:"description"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	Favourite    bool               `json:"favourite"`
+	Seasons      []string           `json:"seasons"`
+	IsDraft      bool               `json:"is_draft"`
+	ManualRating *int16             `json:"manual_rating"`
+	ItemIds      []uuid.UUID        `json:"item_ids"`
+	Tags         []string           `json:"tags"`
 }
 
 func (q *Queries) ExportOutfits(ctx context.Context) ([]ExportOutfitsRow, error) {
@@ -254,6 +255,7 @@ func (q *Queries) ExportOutfits(ctx context.Context) ([]ExportOutfitsRow, error)
 			&i.Favourite,
 			&i.Seasons,
 			&i.IsDraft,
+			&i.ManualRating,
 			&i.ItemIds,
 			&i.Tags,
 		); err != nil {

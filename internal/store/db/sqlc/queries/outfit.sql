@@ -48,7 +48,7 @@ LIMIT 5;
 SELECT EXISTS (SELECT 1 FROM outfits WHERE NOT is_draft);
 
 -- name: ListOutfitsForItem :many
-SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft
+SELECT o.*
 FROM outfits o
 JOIN outfit_items oi ON oi.outfit_id = o.id
 WHERE oi.item_id = $1
@@ -59,6 +59,10 @@ ORDER BY o.created_at DESC;
 UPDATE outfits SET favourite = sqlc.arg(favourite)::boolean, updated_at = now()
 WHERE id = sqlc.arg(id)::uuid
 RETURNING *;
+
+-- name: SetOutfitManualRating :execrows
+UPDATE outfits SET manual_rating = sqlc.narg(score)::smallint
+WHERE id = sqlc.arg(outfit_id)::uuid AND user_id = sqlc.arg(owner)::uuid AND NOT is_draft;
 
 -- name: GetOutfit :one
 SELECT * FROM outfits WHERE id = $1;

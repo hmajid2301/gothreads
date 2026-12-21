@@ -31,6 +31,7 @@ type OutfitJobStore interface {
 	GetJob(ctx context.Context, userID, jobID uuid.UUID) (JobSnapshot, error)
 	GetCurrentOutfitRatingAttempt(ctx context.Context, userID, outfitID uuid.UUID) (JobSnapshot, error)
 	ListCompletedOutfitRatings(ctx context.Context, userID, outfitID uuid.UUID) ([]JobSnapshot, error)
+	ListCompletedRatingsForOutfits(ctx context.Context, userID uuid.UUID, outfitIDs []uuid.UUID) ([]JobSnapshot, error)
 }
 
 type OutfitJobDispatcher interface {

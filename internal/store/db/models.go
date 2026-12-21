@@ -324,15 +324,16 @@ type Occasion struct {
 }
 
 type Outfit struct {
-	ID          uuid.UUID          `json:"id"`
-	UserID      uuid.UUID          `json:"user_id"`
-	Name        string             `json:"name"`
-	Description *string            `json:"description"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-	Favourite   bool               `json:"favourite"`
-	Seasons     []string           `json:"seasons"`
-	IsDraft     bool               `json:"is_draft"`
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	Name         string             `json:"name"`
+	Description  *string            `json:"description"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	Favourite    bool               `json:"favourite"`
+	Seasons      []string           `json:"seasons"`
+	IsDraft      bool               `json:"is_draft"`
+	ManualRating *int16             `json:"manual_rating"`
 }
 
 type OutfitDay struct {

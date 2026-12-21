@@ -17,6 +17,7 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/mocks"
+	"gothreads/internal/store/db"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -120,4 +121,47 @@ func TestUnitProcessRateOutfitJobStoresVersionedResult(t *testing.T) {
 		"v": float64(1), "score": float64(8), "feedback": "Sharp",
 		"strengths": []any{"Fit"}, "improvements": []any{"Belt"},
 	}, got)
+}
+
+func TestUnitOutfitService_SetManualRating(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+	tests := []struct {
+		name      string
+		score     *int
+		rows      int64
+		wantWrite bool
+		wantScore *int16
+		wantErr   error
+	}{
+		{name: "zero", score: new(0), rows: 1, wantWrite: true, wantScore: new(int16(0))},
+		{name: "ten", score: new(10), rows: 1, wantWrite: true, wantScore: new(int16(10))},
+		{name: "clear", rows: 1, wantWrite: true},
+		{name: "below range", score: new(-1), wantErr: service.ErrInvalidOutfitRating},
+		{name: "above range", score: new(11), wantErr: service.ErrInvalidOutfitRating},
+		{name: "missing, draft or foreign", score: new(5), rows: 0, wantWrite: true, wantScore: new(int16(5)), wantErr: service.ErrOutfitNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _ := newTestOutfitService(t)
+			if tt.wantWrite {
+				store.EXPECT().SetOutfitManualRating(mock.Anything, db.SetOutfitManualRatingParams{
+					Score: tt.wantScore, OutfitID: outfitID, Owner: userID,
+				}).Return(tt.rows, nil)
+			}
+			ctx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
+
+			err := svc.SetManualRating(ctx, service.SetManualRatingInput{OutfitID: outfitID, Score: tt.score})
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
 }

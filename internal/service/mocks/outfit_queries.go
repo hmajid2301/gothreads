@@ -1634,6 +1634,72 @@ func (_c *MockOutfitQueries_SetOutfitFavourite_Call) RunAndReturn(run func(conte
 	return _c
 }
 
+// SetOutfitManualRating provides a mock function for the type MockOutfitQueries
+func (_mock *MockOutfitQueries) SetOutfitManualRating(context1 context.Context, setOutfitManualRatingParams db.SetOutfitManualRatingParams) (int64, error) {
+	ret := _mock.Called(context1, setOutfitManualRatingParams)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetOutfitManualRating")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.SetOutfitManualRatingParams) (int64, error)); ok {
+		return returnFunc(context1, setOutfitManualRatingParams)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.SetOutfitManualRatingParams) int64); ok {
+		r0 = returnFunc(context1, setOutfitManualRatingParams)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.SetOutfitManualRatingParams) error); ok {
+		r1 = returnFunc(context1, setOutfitManualRatingParams)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitQueries_SetOutfitManualRating_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetOutfitManualRating'
+type MockOutfitQueries_SetOutfitManualRating_Call struct {
+	*mock.Call
+}
+
+// SetOutfitManualRating is a helper method to define mock.On call
+//   - context1 context.Context
+//   - setOutfitManualRatingParams db.SetOutfitManualRatingParams
+func (_e *MockOutfitQueries_Expecter) SetOutfitManualRating(context1 any, setOutfitManualRatingParams any) *MockOutfitQueries_SetOutfitManualRating_Call {
+	return &MockOutfitQueries_SetOutfitManualRating_Call{Call: _e.mock.On("SetOutfitManualRating", context1, setOutfitManualRatingParams)}
+}
+
+func (_c *MockOutfitQueries_SetOutfitManualRating_Call) Run(run func(context1 context.Context, setOutfitManualRatingParams db.SetOutfitManualRatingParams)) *MockOutfitQueries_SetOutfitManualRating_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.SetOutfitManualRatingParams
+		if args[1] != nil {
+			arg1 = args[1].(db.SetOutfitManualRatingParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitQueries_SetOutfitManualRating_Call) Return(n int64, err error) *MockOutfitQueries_SetOutfitManualRating_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockOutfitQueries_SetOutfitManualRating_Call) RunAndReturn(run func(context1 context.Context, setOutfitManualRatingParams db.SetOutfitManualRatingParams) (int64, error)) *MockOutfitQueries_SetOutfitManualRating_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateOutfit provides a mock function for the type MockOutfitQueries
 func (_mock *MockOutfitQueries) UpdateOutfit(context1 context.Context, updateOutfitParams db.UpdateOutfitParams) (db.UpdateOutfitRow, error) {
 	ret := _mock.Called(context1, updateOutfitParams)

@@ -363,12 +363,21 @@ func TestIntegrationTripConfirm(t *testing.T) {
 
 func TestIntegrationTripPreviewConfirm(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
-	for _, shared := range []int{1, 3} {
-		t.Run(fmt.Sprintf("%d of 4", shared), func(t *testing.T) {
+	for _, tc := range []struct {
+		shared, total int
+		wantMatch     bool
+	}{
+		{shared: 1, total: 4},
+		{shared: 2, total: 4, wantMatch: true},
+		{shared: 3, total: 4, wantMatch: true},
+		{shared: 2, total: 5},
+	} {
+		shared := tc.shared
+		t.Run(fmt.Sprintf("%d of %d", tc.shared, tc.total), func(t *testing.T) {
 			owner := createUser(t, pool)
 			ctx := authContext(t.Context(), owner)
 			items := gothreadstest.NewItemService(pool)
-			ids := make([]uuid.UUID, 4)
+			ids := make([]uuid.UUID, tc.total)
 			for i := range ids {
 				ids[i] = createItem(t, ctx, items, owner).ID
 			}
@@ -385,10 +394,10 @@ func TestIntegrationTripPreviewConfirm(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, preview, 1)
 			require.Equal(t, uuid.Nil, preview[0].ReuseID)
-			if shared == 1 {
+			if !tc.wantMatch {
 				require.Nil(t, preview[0].Closest)
 			} else {
-				require.Equal(t, &service.OutfitMatch{ID: outfit.ID, Name: "Close", Shared: shared, Total: 4}, preview[0].Closest)
+				require.Equal(t, &service.OutfitMatch{ID: outfit.ID, Name: "Close", Shared: shared, Total: tc.total}, preview[0].Closest)
 			}
 		})
 	}
@@ -1300,6 +1309,8 @@ func TestIntegrationTripOverlaps(t *testing.T) {
 		{name: "same dates", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(10), ret: day(14), wantOverlaps: true},
 		{name: "return touches depart", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(14), ret: day(16), wantOverlaps: true},
 		{name: "depart touches return", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(8), ret: day(10), wantOverlaps: true},
+		{name: "inside existing", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(11), ret: day(13), wantOverlaps: true},
+		{name: "contains existing", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(8), ret: day(16), wantOverlaps: true},
 		{name: "disjoint", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(15), ret: day(17)},
 		{name: "excluded self", user: owner, exclude: existing.ID, depart: day(10), ret: day(14)},
 		{name: "other user's trip", user: owner, exclude: uuid.Must(uuid.NewV4()), depart: day(20), ret: day(22)},

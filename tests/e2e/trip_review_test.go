@@ -10,6 +10,7 @@ import (
 )
 
 func TestE2ETripStaleLookKeepsDraft(t *testing.T) {
+	t.Parallel()
 	page, tripURL := createReviewTrip(t, "trip-stale-look@example.com")
 	createItemViaAPI(t, page, "Linen shirt", "Tops")
 	gotoAndWait(t, page, tripURL+"?day=2027-06-15")
@@ -35,6 +36,7 @@ func TestE2ETripStaleLookKeepsDraft(t *testing.T) {
 }
 
 func TestE2ETripStaleMoveExplainsMissingDates(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, source string
 		removed      bool
@@ -83,6 +85,7 @@ func TestE2ETripStaleMoveExplainsMissingDates(t *testing.T) {
 }
 
 func TestE2ETripPackingDisablesControlsWhileSaving(t *testing.T) {
+	t.Parallel()
 	page, tripURL := createReviewTrip(t, "trip-packing-race@example.com")
 	packing := page.Locator("#trip-packing")
 	for _, name := range []string{"Linen shirt", "Cotton shirt"} {

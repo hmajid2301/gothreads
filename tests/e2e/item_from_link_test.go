@@ -10,6 +10,7 @@ import (
 )
 
 func TestE2EItem_AddFromLink(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, fmt.Sprintf("item-from-link-%d@example.com", time.Now().UnixNano()))
 	registerSmockerMocks(t, productPageMocks)
 
@@ -59,6 +60,7 @@ func TestE2EItem_AddFromLink(t *testing.T) {
 }
 
 func TestE2EItem_AddFromLinkBlockedPage(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, fmt.Sprintf("item-from-link-blocked-%d@example.com", time.Now().UnixNano()))
 	registerSmockerMocks(t, blockedProductPageMocks)
 

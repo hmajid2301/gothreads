@@ -18,6 +18,7 @@ import (
 )
 
 func TestE2EWishlist(t *testing.T) {
+	t.Parallel()
 	quoteReady := make(chan struct{})
 	releaseQuote := sync.OnceFunc(func() { close(quoteReady) })
 	shop := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -133,6 +134,7 @@ func TestE2EWishlist(t *testing.T) {
 }
 
 func TestE2EWishlistBoughtItPrefill(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, fmt.Sprintf("wishlist-bought-%s@example.com", uuid.Must(uuid.NewV4())))
 	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
 	add := openWishlistAdd(t, page)
@@ -150,6 +152,7 @@ func TestE2EWishlistBoughtItPrefill(t *testing.T) {
 }
 
 func TestE2EWishlistNoJavaScript(t *testing.T) {
+	t.Parallel()
 	loggedIn := setupTestWithLogin(t, fmt.Sprintf("wishlist-plain-%s@example.com", uuid.Must(uuid.NewV4())))
 	state, err := loggedIn.Context().StorageState()
 	require.NoError(t, err)

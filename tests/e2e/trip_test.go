@@ -13,6 +13,7 @@ import (
 )
 
 func TestE2ETripFillTheRest(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, uniqueEmail("trip-draft@example.com"))
 	createItemViaAPI(t, page, "Trainers", "Shoes")
 	createItemViaAPI(t, page, "Loafers", "Shoes")
@@ -55,6 +56,7 @@ func TestE2ETripFillTheRest(t *testing.T) {
 }
 
 func TestE2ETripManualPlanning(t *testing.T) {
+	t.Parallel()
 	tag := uuid.Must(uuid.NewV7())
 	owner := setupTestWithLogin(t, fmt.Sprintf("trip-owner-%s@example.com", tag))
 	other := setupSecondUser(t, fmt.Sprintf("trip-other-%s@example.com", tag))
@@ -216,6 +218,7 @@ func TestE2ETripManualPlanning(t *testing.T) {
 }
 
 func TestE2ETripStartedAlreadyPacked(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, fmt.Sprintf("trip-started-%s@example.com", uuid.Must(uuid.NewV7())))
 	for name, category := range map[string]string{"Tee": "Tops", "Chinos": "Bottoms", "Boots": "Shoes", "Cap": "Accessories"} {
 		createItemViaAPI(t, page, name, category)

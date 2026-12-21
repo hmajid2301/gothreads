@@ -11,6 +11,7 @@ import (
 )
 
 func TestE2EItemFit(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, fmt.Sprintf("item-fit-%s@example.com", uuid.Must(uuid.NewV7())))
 	setupSmockerMocks(t, "docker/smocker/item_fit.yaml")
 	name := fmt.Sprintf("Fit Bomber %s", uuid.Must(uuid.NewV7()).String()[:8])

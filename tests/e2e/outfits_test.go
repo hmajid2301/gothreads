@@ -85,7 +85,8 @@ func TestE2EOutfits(t *testing.T) {
 }
 
 func TestE2EOutfits_BuilderKeyboardSelectAndCreate(t *testing.T) {
-	page := setupTestWithLogin(t, "outfits-builder-a11y@example.com")
+	t.Parallel()
+	page := setupTestWithLogin(t, uniqueEmail("outfits-builder-a11y@example.com"))
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Keyboard Tee %s", suffix)
 	jeansName := fmt.Sprintf("Keyboard Jeans %s", suffix)
@@ -172,6 +173,7 @@ func TestE2EOutfits_BuilderRows(t *testing.T) {
 }
 
 func TestE2EOutfits_OutdoorAccessories(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, uniqueEmail("outfits-outdoor@example.com"))
 	for _, item := range []struct{ name, category, subtype string }{
 		{"Winter coat", "Outerwear", ""},
@@ -255,7 +257,8 @@ func TestE2EOutfits_EditOutfit(t *testing.T) {
 }
 
 func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
-	page := setupTestWithLogin(t, "outfits-rate-smocker@example.com")
+	t.Parallel()
+	page := setupTestWithLogin(t, uniqueEmail("outfits-rate-smocker@example.com"))
 	setupSmockerMocks(t, "docker/smocker/outfit_rating_success.yaml")
 	createItemViaAPI(t, page, "Rating Blue Shirt", "Tops")
 	createItemViaAPI(t, page, "Rating Dark Chinos", "Bottoms")
@@ -300,7 +303,8 @@ func TestE2EOutfits_RateOutfitWithSmocker(t *testing.T) {
 }
 
 func TestE2EOutfits_RateOutfitSmockerError(t *testing.T) {
-	page := setupTestWithLogin(t, "outfits-rate-error@example.com")
+	t.Parallel()
+	page := setupTestWithLogin(t, uniqueEmail("outfits-rate-error@example.com"))
 	setupSmockerMocks(t, "docker/smocker/outfit_rating_error.yaml")
 	createItemViaAPI(t, page, "Rating Error Shirt", "Tops")
 
@@ -329,7 +333,7 @@ func setupSmockerMocks(t *testing.T, path string) {
 func registerSmockerMocks(t *testing.T, yaml string) {
 	t.Helper()
 
-	url := fmt.Sprintf("%s/mocks?reset=true", smockerAdminURL())
+	url := fmt.Sprintf("%s/mocks", smockerAdminURL())
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, strings.NewReader(yaml))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/x-yaml")

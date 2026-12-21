@@ -10,6 +10,7 @@ import (
 )
 
 func TestE2EWishlistBuyCheck(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, fmt.Sprintf("buy-check-%s@example.com", uuid.Must(uuid.NewV4())))
 	jeansID := createItemReturningID(t, page, itemSeed{Name: "Selvedge jeans", Category: "Bottoms"})
 	saveMySizeViaAPI(t, page)

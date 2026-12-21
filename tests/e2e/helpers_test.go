@@ -31,10 +31,6 @@ func waitForAlpine(t *testing.T, page playwright.Page) {
 	}
 }
 
-func mkdirAll(path string) error {
-	return os.MkdirAll(path, 0o755)
-}
-
 func testdataPath(parts ...string) string {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
@@ -154,56 +150,8 @@ func interactiveLogin(t *testing.T, page playwright.Page, email string) {
 
 func setupTestWithLogin(t *testing.T, email string) playwright.Page {
 	t.Helper()
-
-	testName := sanitizeTestName(t.Name())
-
-	tempVideoDir := filepath.Join("videos", "temp", testName)
-	require.NoError(t, os.MkdirAll(tempVideoDir, 0o755))
-
-	ctx, err := browser.NewContext(playwright.BrowserNewContextOptions{
-		RecordVideo:       &playwright.RecordVideo{Dir: playwright.String(tempVideoDir)},
-		IgnoreHttpsErrors: playwright.Bool(true),
-		ColorScheme:       playwright.ColorSchemeLight,
-	})
-	require.NoError(t, err, "context creation failed")
-
-	page, err := ctx.NewPage()
-	require.NoError(t, err, "page creation failed")
-	page.SetDefaultTimeout(30000)
-
+	page := setupBrowserPage(t, t.Name())
 	interactiveLogin(t, page, email)
-
-	t.Cleanup(func() {
-		statusDir := statusPassed
-		if t.Failed() {
-			statusDir = statusFailed
-		}
-
-		finalBaseDir := filepath.Join("videos", statusDir)
-		finalVideoPath := filepath.Join(finalBaseDir, fmt.Sprintf("%s.webm", testName))
-
-		files, err := filepath.Glob(filepath.Join(tempVideoDir, "*.webm"))
-		if err != nil {
-			log.Printf("Error finding video files: %v", err)
-		} else if len(files) > 0 {
-			if err := os.MkdirAll(finalBaseDir, 0o755); err != nil {
-				log.Printf("Error creating final video directory: %v", err)
-			} else if err := os.Rename(files[0], finalVideoPath); err != nil {
-				log.Printf("Error renaming video file: %v", err)
-			} else {
-				log.Printf("Video saved as: %s", finalVideoPath)
-			}
-		}
-
-		if err := os.RemoveAll(tempVideoDir); err != nil {
-			log.Printf("Error removing temp video directory: %v", err)
-		}
-
-		if err := ctx.Close(); err != nil {
-			log.Printf("Context close error: %v", err)
-		}
-	})
-
 	return page
 }
 
@@ -223,59 +171,45 @@ func mockOAuthClaimsJSON(t *testing.T, email string) string {
 
 func setupSecondUser(t *testing.T, email string) playwright.Page {
 	t.Helper()
-	return setupBrowserWithLogin(t, t.Name()+"_user2", email)
+	page := setupBrowserPage(t, fmt.Sprintf("%s_user2", t.Name()))
+	interactiveLogin(t, page, email)
+	return page
 }
 
-func setupBrowserWithLogin(t *testing.T, name, email string) playwright.Page {
+func setupBrowserPage(t *testing.T, name string) playwright.Page {
 	t.Helper()
 
-	testName := sanitizeTestName(name)
-	tempVideoDir := filepath.Join("videos", "temp", testName)
-	require.NoError(t, os.MkdirAll(tempVideoDir, 0o755))
-
-	ctx, err := browser.NewContext(playwright.BrowserNewContextOptions{
-		RecordVideo:       &playwright.RecordVideo{Dir: playwright.String(tempVideoDir)},
+	opts := playwright.BrowserNewContextOptions{
 		IgnoreHttpsErrors: playwright.Bool(true),
 		ColorScheme:       playwright.ColorSchemeLight,
-	})
+	}
+	if os.Getenv("GOTHREADS_E2E_VIDEO") != "false" {
+		opts.RecordVideo = &playwright.RecordVideo{Dir: playwright.String(t.TempDir())}
+	}
+	ctx, err := browser.NewContext(opts)
 	require.NoError(t, err)
 
-	page, err := ctx.NewPage()
+	var page playwright.Page
+	t.Cleanup(func() {
+		if err := ctx.Close(); err != nil {
+			log.Printf("failed to close browser context: %v", err)
+		}
+		if opts.RecordVideo == nil || page == nil {
+			return
+		}
+		status := statusPassed
+		if t.Failed() {
+			status = statusFailed
+		}
+		path := filepath.Join("videos", status, fmt.Sprintf("%s.webm", sanitizeTestName(name)))
+		if err := page.Video().SaveAs(path); err != nil {
+			log.Printf("failed to save browser video: %v", err)
+		}
+	})
+
+	page, err = ctx.NewPage()
 	require.NoError(t, err)
 	page.SetDefaultTimeout(30000)
-
-	interactiveLogin(t, page, email)
-
-	t.Cleanup(func() {
-		statusDir := statusPassed
-		if t.Failed() {
-			statusDir = statusFailed
-		}
-		finalBaseDir := filepath.Join("videos", statusDir)
-		finalVideoPath := filepath.Join(finalBaseDir, fmt.Sprintf("%s.webm", testName))
-
-		files, err := filepath.Glob(filepath.Join(tempVideoDir, "*.webm"))
-		if err != nil {
-			log.Printf("Error finding video files: %v", err)
-		} else if len(files) > 0 {
-			if err := os.MkdirAll(finalBaseDir, 0o755); err != nil {
-				log.Printf("Error creating final video directory: %v", err)
-			} else if err := os.Rename(files[0], finalVideoPath); err != nil {
-				log.Printf("Error renaming video file: %v", err)
-			} else {
-				log.Printf("Video saved as: %s", finalVideoPath)
-			}
-		}
-
-		if err := os.RemoveAll(tempVideoDir); err != nil {
-			log.Printf("Error removing temp video directory: %v", err)
-		}
-
-		if err := ctx.Close(); err != nil {
-			log.Printf("Context close error: %v", err)
-		}
-	})
-
 	return page
 }
 

@@ -28,6 +28,7 @@ jobs:
         GOTHREADS_PLAYWRIGHT_URL=http://localhost:8081
         GOTHREADS_PLAYWRIGHT_HEADLESS=true
         BROWSER=firefox
+        GOTHREADS_E2E_VIDEO=false
         E2E_PARALLEL=4
         GOTHREADS_DB_HOST=localhost
         GOTHREADS_DB_PORT=5434

@@ -3,13 +3,17 @@ package e2e
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
 )
 
 func TestE2EBuilderWeather(t *testing.T) {
-	page := setupTestWithLogin(t, "builder-weather@example.com")
+	t.Parallel()
+	page := setupTestWithLogin(t, uniqueEmail("builder-weather@example.com"))
+	setupSmockerMocks(t, "docker/smocker/geocoding.yaml")
+	registerSmockerMocks(t, forecastMocks(time.Now().UTC()))
 	setupSmockerMocks(t, "docker/smocker/builder_weather.yaml")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
@@ -36,6 +40,7 @@ func TestE2EBuilderWeather(t *testing.T) {
 	require.NoError(t, expect.Locator(badge).ToContainText("45% rain"))
 	require.NoError(t, expect.Locator(badge.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "London, England, United Kingdom"})).ToHaveAttribute("href", "/settings"))
 
+	require.NoError(t, page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "What are you dressing for? (optional)", Exact: playwright.Bool(true)}).Fill("Keep me dry on my commute"))
 	dress := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Dress with AI"})
 	require.NoError(t, dress.Click())
 	// The mock only answers when the prompt carries the weather, and with no items, so reaching the empty-suggestion message proves the weather was sent.

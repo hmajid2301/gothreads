@@ -25,9 +25,10 @@ func (s CurrencySpend) PerWear() (Money, bool) {
 }
 
 type CategoryCount struct {
-	Category string
-	Items    int
-	Wears    int
+	Category  string
+	Items     int
+	ItemsWorn int
+	Wears     int
 }
 
 type ItemCostPerWear struct {

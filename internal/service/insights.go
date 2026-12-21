@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gofrs/uuid/v5"
 )
@@ -32,6 +34,8 @@ const (
 	costPerWearTarget = 100
 	minPairCoWears    = 2
 	percent           = 100
+	daysPerWeek       = 7
+	maxWeeks          = 52
 )
 
 var InsightsRanges = []InsightsRange{InsightsRange30d, InsightsRange90d, InsightsRangeYear, InsightsRangeAll}
@@ -54,6 +58,19 @@ func (r InsightsRange) Since(today time.Time) time.Time {
 		return time.Time{}
 	default:
 		return today.AddDate(0, 0, -89)
+	}
+}
+
+func (r InsightsRange) Days() int {
+	switch r {
+	case InsightsRange30d:
+		return 30
+	case InsightsRangeYear:
+		return 365
+	case InsightsRangeAll:
+		return 0
+	default:
+		return 90
 	}
 }
 
@@ -96,6 +113,14 @@ type BuildInsightsInput struct {
 type Insights struct {
 	Range           InsightsRange
 	Since           time.Time
+	RangeDays       int
+	Previous        *PeriodSummary
+	Weekly          []int
+	SavedOutfitPct  int
+	MostOverdue     *Item
+	NeverWorn       int
+	SeasonFavourites []SeasonFavourites
+	YearRoundCore   []Item
 	AvgOutfit       float64
 	Spend           *CurrencySpend
 	DaysDressed     int
@@ -115,6 +140,11 @@ type Insights struct {
 	Ghosts          []Ghost
 	Facts           Facts
 	Categories      []CategoryCount
+}
+
+type PeriodSummary struct {
+	DaysDressed int
+	ClosetInUse int
 }
 
 type ItemCount struct {
@@ -159,36 +189,33 @@ func BuildInsights(in BuildInsightsInput) Insights {
 		byID[item.ID] = item
 	}
 	since := in.Range.Since(in.Today)
-	var wears []ItemWear
+	var activeWears []ItemWear
 	for _, w := range in.ItemWears {
-		if _, ok := byID[w.ItemID]; ok && !w.WornOn.Before(since) {
-			wears = append(wears, w)
+		if _, ok := byID[w.ItemID]; ok {
+			activeWears = append(activeWears, w)
 		}
 	}
-	var outfitWears []OutfitWear
-	for _, w := range in.OutfitWears {
-		if !w.WornOn.Before(since) {
-			outfitWears = append(outfitWears, w)
-		}
-	}
+	wears := itemWearsBetween(activeWears, since, time.Time{})
+	outfitWears := outfitWearsBetween(in.OutfitWears, since, time.Time{})
 
 	out := Insights{
 		Range:      in.Range,
 		Since:      since,
+		RangeDays:  in.Range.Days(),
 		Wears:      len(wears),
 		TotalItems: len(items),
 		Stats:      SummarizeWardrobe(items),
 		DueCount:   len(DueForWash(items, len(items))),
 	}
 
-	days := map[time.Time]bool{}
-	for _, w := range wears {
-		days[w.WornOn] = true
-	}
-	for _, w := range outfitWears {
-		days[w.WornOn] = true
-	}
+	days := dressedDays(wears, outfitWears)
 	out.DaysDressed = len(days)
+	out.SavedOutfitPct = savedOutfitPct(outfitWears, out.DaysDressed)
+	out.Previous = previousPeriod(in.Range, since, activeWears, in.OutfitWears, len(items))
+	out.Weekly = weekly(in.Range, in.Today, activeWears, in.OutfitWears)
+	if due := DueForWash(items, 1); len(due) > 0 {
+		out.MostOverdue = &due[0]
+	}
 	out.AvgOutfit = avgOutfit(wears)
 	out.Spend = dominantSpend(items, out.Stats.Spend)
 	out.Streak, out.BestStreak = streaks(days, in.Today)
@@ -207,8 +234,95 @@ func BuildInsights(in BuildInsightsInput) Insights {
 	out.BestValue = bestValue(items)
 	out.Ghosts = ghosts(items, wears, in.LastWorn)
 	out.Neglected = neglected(out.Ghosts)
+	for _, g := range out.Ghosts {
+		if g.LastWorn.IsZero() {
+			out.NeverWorn++
+		}
+	}
+	out.SeasonFavourites, out.YearRoundCore = seasonFavourites(in.Today, activeWears, in.OutfitWears, byID, in.Outfits)
 	out.Facts = facts(items, wears, byID)
 	out.Categories = rangeCategories(items, wears, byID)
+	return out
+}
+
+func itemWearsBetween(wears []ItemWear, from, to time.Time) []ItemWear {
+	var out []ItemWear
+	for _, w := range wears {
+		if !w.WornOn.Before(from) && (to.IsZero() || w.WornOn.Before(to)) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+func outfitWearsBetween(wears []OutfitWear, from, to time.Time) []OutfitWear {
+	var out []OutfitWear
+	for _, w := range wears {
+		if !w.WornOn.Before(from) && (to.IsZero() || w.WornOn.Before(to)) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+func dressedDays(wears []ItemWear, outfitWears []OutfitWear) map[time.Time]bool {
+	days := map[time.Time]bool{}
+	for _, w := range wears {
+		days[w.WornOn] = true
+	}
+	for _, w := range outfitWears {
+		days[w.WornOn] = true
+	}
+	return days
+}
+
+func savedOutfitPct(outfitWears []OutfitWear, daysDressed int) int {
+	if daysDressed == 0 {
+		return 0
+	}
+	days := map[time.Time]bool{}
+	for _, w := range outfitWears {
+		days[w.WornOn] = true
+	}
+	return len(days) * percent / daysDressed
+}
+
+func previousPeriod(r InsightsRange, since time.Time, wears []ItemWear, outfitWears []OutfitWear, totalItems int) *PeriodSummary {
+	if r.Days() == 0 {
+		return nil
+	}
+	from := since.AddDate(0, 0, -r.Days())
+	prevWears := itemWearsBetween(wears, from, since)
+	days := dressedDays(prevWears, outfitWearsBetween(outfitWears, from, since))
+	if len(days) == 0 {
+		return nil
+	}
+	worn := map[uuid.UUID]bool{}
+	for _, w := range prevWears {
+		worn[w.ItemID] = true
+	}
+	summary := &PeriodSummary{DaysDressed: len(days)}
+	if totalItems > 0 {
+		summary.ClosetInUse = len(worn) * percent / totalItems
+	}
+	return summary
+}
+
+func weekly(r InsightsRange, today time.Time, wears []ItemWear, outfitWears []OutfitWear) []int {
+	weeks := maxWeeks
+	if d := r.Days(); d > 0 {
+		weeks = min((d+daysPerWeek-1)/daysPerWeek, maxWeeks)
+	}
+	days := dressedDays(wears, outfitWears)
+	out := make([]int, weeks)
+	for i := range out {
+		end := today.AddDate(0, 0, -daysPerWeek*(weeks-1-i))
+		for d := range daysPerWeek {
+			if days[end.AddDate(0, 0, -d)] {
+				out[i]++
+			}
+		}
+	}
 	return out
 }
 
@@ -451,6 +565,7 @@ func facts(items []Item, wears []ItemWear, byID map[uuid.UUID]Item) Facts {
 			f.TopColour = c
 		}
 	}
+	f.TopColour = titleCase(f.TopColour)
 
 	type pair struct{ a, b uuid.UUID }
 	pairs := map[pair]int{}
@@ -480,6 +595,14 @@ func facts(items []Item, wears []ItemWear, byID map[uuid.UUID]Item) Facts {
 	return f
 }
 
+func titleCase(s string) string {
+	r, size := utf8.DecodeRuneInString(s)
+	if size == 0 {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[size:]
+}
+
 func rangeCategories(items []Item, wears []ItemWear, byID map[uuid.UUID]Item) []CategoryCount {
 	counts := map[string]*CategoryCount{}
 	get := func(category string) *CategoryCount {
@@ -494,14 +617,22 @@ func rangeCategories(items []Item, wears []ItemWear, byID map[uuid.UUID]Item) []
 	for _, item := range items {
 		get(item.Category).Items++
 	}
+	worn := map[uuid.UUID]bool{}
 	for _, w := range wears {
-		get(byID[w.ItemID].Category).Wears++
+		c := get(byID[w.ItemID].Category)
+		c.Wears++
+		if !worn[w.ItemID] {
+			worn[w.ItemID] = true
+			c.ItemsWorn++
+		}
 	}
 	out := make([]CategoryCount, 0, len(counts))
 	for _, c := range counts {
 		out = append(out, *c)
 	}
-	slices.SortFunc(out, func(a, b CategoryCount) int { return cmp.Compare(a.Category, b.Category) })
+	slices.SortFunc(out, func(a, b CategoryCount) int {
+		return cmp.Or(cmp.Compare(a.ItemsWorn*b.Items, b.ItemsWorn*a.Items), cmp.Compare(a.Category, b.Category))
+	})
 	return out
 }
 
@@ -540,8 +671,6 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, error) {
 	now := s.now().UTC()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	since := r.Since(today)
-
 	items, err := s.items.ListItems(ctx)
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list items: %w", err)
@@ -550,11 +679,11 @@ func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, 
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list outfits: %w", err)
 	}
-	itemWears, err := s.store.ListItemWearsSince(ctx, since)
+	itemWears, err := s.store.ListItemWearsSince(ctx, time.Time{})
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list item wears: %w", err)
 	}
-	outfitWears, err := s.store.ListOutfitWearsSince(ctx, since)
+	outfitWears, err := s.store.ListOutfitWearsSince(ctx, time.Time{})
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list outfit wears: %w", err)
 	}

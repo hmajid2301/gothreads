@@ -56,6 +56,26 @@ func TestUnitInsightsRangeSince(t *testing.T) {
 	}
 }
 
+func TestUnitInsightsRangeDays(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		r    service.InsightsRange
+		want int
+	}{
+		{r: service.InsightsRange30d, want: 30},
+		{r: service.InsightsRange90d, want: 90},
+		{r: service.InsightsRangeYear, want: 365},
+		{r: service.InsightsRangeAll, want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.r), func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.r.Days())
+		})
+	}
+}
+
 func TestUnitBuildInsights(t *testing.T) {
 	t.Parallel()
 
@@ -314,7 +334,7 @@ func TestUnitBuildInsights(t *testing.T) {
 				assert.Equal(t, 50, got.Facts.FavouriteWearsPct)
 				assert.True(t, got.Facts.HasWeekday)
 				assert.Equal(t, day(-7).Weekday(), got.Facts.BusiestWeekday)
-				assert.Equal(t, "navy", got.Facts.TopColour)
+				assert.Equal(t, "Navy", got.Facts.TopColour)
 				require.NotNil(t, got.Facts.PairA)
 				require.NotNil(t, got.Facts.PairB)
 				assert.ElementsMatch(t, []string{"Chinos", "Tee"}, []string{got.Facts.PairA.Name, got.Facts.PairB.Name})
@@ -376,9 +396,99 @@ func TestUnitBuildInsights(t *testing.T) {
 			check: func(t *testing.T, got service.Insights) {
 				t.Helper()
 				assert.Equal(t, []service.CategoryCount{
-					{Category: "Bottoms", Items: 1, Wears: 0},
-					{Category: "Tops", Items: 2, Wears: 2},
+					{Category: "Bottoms", Items: 1, ItemsWorn: 0, Wears: 0},
+					{Category: "Tops", Items: 2, ItemsWorn: 2, Wears: 2},
 				}, got.Categories)
+			},
+		},
+		{
+			name: "categories sort by share of pieces worn",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items:     []service.Item{tee, shirt, chinos, dress},
+				ItemWears: []service.ItemWear{wear(tee, -1), wear(chinos, -2)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, []service.CategoryCount{
+					{Category: "Dresses", Items: 1, ItemsWorn: 0, Wears: 0},
+					{Category: "Tops", Items: 2, ItemsWorn: 1, Wears: 1},
+					{Category: "Bottoms", Items: 1, ItemsWorn: 1, Wears: 1},
+				}, got.Categories)
+			},
+		},
+		{
+			name: "previous period summary",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items:       []service.Item{tee, chinos},
+				Outfits:     []service.Outfit{work},
+				ItemWears:   []service.ItemWear{wear(tee, -1), wear(chinos, -2), wear(tee, -3), wear(tee, -35)},
+				OutfitWears: []service.OutfitWear{{OutfitID: work.ID, WornOn: day(-40)}, {OutfitID: work.ID, WornOn: day(-90)}},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, 30, got.RangeDays)
+				assert.Equal(t, &service.PeriodSummary{DaysDressed: 2, ClosetInUse: 50}, got.Previous)
+			},
+		},
+		{
+			name: "no previous wears leaves previous nil",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items: []service.Item{tee}, ItemWears: []service.ItemWear{wear(tee, -1)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Nil(t, got.Previous)
+			},
+		},
+		{
+			name: "all time has no previous period",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRangeAll,
+				Items: []service.Item{tee}, ItemWears: []service.ItemWear{wear(tee, -1), wear(tee, -500)},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Nil(t, got.Previous)
+				assert.Zero(t, got.RangeDays)
+				assert.Len(t, got.Weekly, 52)
+			},
+		},
+		{
+			name: "weekly buckets end today",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items:       []service.Item{tee, chinos},
+				Outfits:     []service.Outfit{work},
+				ItemWears:   []service.ItemWear{wear(tee, 0), wear(chinos, 0), wear(tee, -1), wear(tee, -8)},
+				OutfitWears: []service.OutfitWear{{OutfitID: work.ID, WornOn: day(-29)}},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, []int{1, 0, 0, 1, 2}, got.Weekly)
+			},
+		},
+		{
+			name: "saved outfit share, overdue item and never worn count",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items: []service.Item{
+					tee, dress,
+					withLaundry(chinos, 2, 5), withLaundry(coat, 2, 3),
+				},
+				Outfits:     []service.Outfit{work},
+				ItemWears:   []service.ItemWear{wear(tee, -1), wear(tee, -2), wear(chinos, -3), wear(coat, -4)},
+				OutfitWears: []service.OutfitWear{{OutfitID: work.ID, WornOn: day(-1)}},
+				LastWorn:    map[uuid.UUID]time.Time{},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, 25, got.SavedOutfitPct)
+				require.NotNil(t, got.MostOverdue)
+				assert.Equal(t, "Chinos", got.MostOverdue.Name)
+				assert.Equal(t, 1, got.NeverWorn)
 			},
 		},
 	}
@@ -404,6 +514,11 @@ func favourite(item service.Item) service.Item {
 	return item
 }
 
+func withLaundry(item service.Item, threshold, sinceWash int) service.Item {
+	item.Laundry = service.Laundry{Threshold: threshold, WearsSinceWash: sinceWash}
+	return item
+}
+
 func wear(item service.Item, offset int) service.ItemWear {
 	return service.ItemWear{ItemID: item.ID, WornOn: day(offset)}
 }
@@ -423,12 +538,12 @@ func TestUnitInsightsServicePage(t *testing.T) {
 		check   func(t *testing.T, got service.Insights)
 	}{
 		{
-			name: "loads wears from the start of the range",
+			name: "loads all-time wears and filters to the range",
 			setup: func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, outfits *mocks.MockInsightsOutfits) {
 				items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
 				outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-				s.EXPECT().ListItemWearsSince(mock.Anything, today.AddDate(0, 0, -29)).Return([]service.ItemWear{{ItemID: tee.ID, WornOn: today}}, nil)
-				s.EXPECT().ListOutfitWearsSince(mock.Anything, today.AddDate(0, 0, -29)).Return(nil, nil)
+				s.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return([]service.ItemWear{{ItemID: tee.ID, WornOn: today}, {ItemID: tee.ID, WornOn: today.AddDate(0, 0, -40)}}, nil)
+				s.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
 				s.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{tee.ID: today}, nil)
 			},
 			check: func(t *testing.T, got service.Insights) {
@@ -436,6 +551,8 @@ func TestUnitInsightsServicePage(t *testing.T) {
 				assert.Equal(t, service.InsightsRange30d, got.Range)
 				assert.Equal(t, 1, got.Wears)
 				assert.Equal(t, 1, got.Streak)
+				require.NotNil(t, got.Previous)
+				assert.Equal(t, 1, got.Previous.DaysDressed)
 			},
 		},
 		{

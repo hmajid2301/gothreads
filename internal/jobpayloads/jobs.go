@@ -24,6 +24,13 @@ type OutfitSuggestJob struct {
 	KeepItemIDs []uuid.UUID `json:"keep_item_ids,omitempty"`
 	Category    string      `json:"category,omitempty"`
 	Brief       string      `json:"brief,omitempty"`
+	OutfitSuggestTrip
+}
+
+type OutfitSuggestTrip struct {
+	Context     string      `json:"trip_context,omitempty"`
+	Weather     string      `json:"trip_weather,omitempty"`
+	OnlyItemIDs []uuid.UUID `json:"only_item_ids,omitempty"`
 }
 
 func (j OutfitSuggestJob) AllTags() []string {
@@ -34,10 +41,11 @@ func (j OutfitSuggestJob) AllTags() []string {
 }
 
 type OutfitSuggestState struct {
-	Tags        []string    `json:"tags"`
-	KeepItemIDs []uuid.UUID `json:"keep_item_ids,omitempty"`
-	Category    string      `json:"category,omitempty"`
-	Brief       string      `json:"brief,omitempty"`
+	Tags        []string          `json:"tags"`
+	KeepItemIDs []uuid.UUID       `json:"keep_item_ids,omitempty"`
+	Category    string            `json:"category,omitempty"`
+	Brief       string            `json:"brief,omitempty"`
+	Trip        OutfitSuggestTrip `json:"trip,omitempty"`
 }
 
 type TripSuggestJob struct {

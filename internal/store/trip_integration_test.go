@@ -1409,6 +1409,119 @@ func TestIntegrationTripMergedDays(t *testing.T) {
 	}
 }
 
+func TestIntegrationTripLaundry(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	items := gothreadstest.NewItemService(pool)
+	queries := db.New(pool)
+	trips := service.NewTripService(store.NewTripStore(pool))
+	tee, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Tee", Category: "Tops"})
+	require.NoError(t, err)
+	chinos, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Chinos", Category: "Bottoms"})
+	require.NoError(t, err)
+	boots, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Boots", Category: "Shoes"})
+	require.NoError(t, err)
+	dinner := createOutfitWith(t, ctx, queries, owner, "Dinner", tee.ID, chinos.ID)
+	today := time.Date(2027, time.June, 1, 0, 0, 0, 0, time.UTC)
+	depart := today.AddDate(0, 0, 5)
+
+	seedCalendarDay(t, pool, owner, dinner.ID, calendarDay{day: today.AddDate(0, 0, 1), status: service.OutfitDayPlanned})
+	seedCalendarDay(t, pool, owner, dinner.ID, calendarDay{day: today.AddDate(0, 0, 2), status: service.OutfitDayPlanned, swapped: []uuid.UUID{boots.ID}})
+	seedCalendarDay(t, pool, owner, dinner.ID, calendarDay{day: today.AddDate(0, 0, 3), status: service.OutfitDayWorn})
+	seedCalendarDay(t, pool, owner, dinner.ID, calendarDay{day: today, status: service.OutfitDayPlanned})
+	seedCalendarDay(t, pool, owner, dinner.ID, calendarDay{day: depart, status: service.OutfitDayPlanned})
+
+	tripStore := store.NewTripStore(pool)
+	planned, err := tripStore.CountPlannedWears(ctx, service.PlannedWearsInput{Owner: owner, From: today.AddDate(0, 0, 1), To: depart.AddDate(0, 0, -1)})
+	require.NoError(t, err)
+	require.Equal(t, map[uuid.UUID]int{tee.ID: 1, chinos.ID: 1, boots.ID: 1}, planned)
+
+	other := createUser(t, pool)
+	_, err = tripStore.CountPlannedWears(authContext(t.Context(), other), service.PlannedWearsInput{Owner: owner, From: today, To: depart})
+	require.ErrorIs(t, err, service.ErrNotFound)
+
+	trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: depart, Return: depart.AddDate(0, 0, 1), Bag: service.TripBagCarryOn})
+	require.NoError(t, err)
+	trip, err = trips.Get(ctx, owner, trip.ID)
+	require.NoError(t, err)
+
+	_, err = trips.IgnoreLaundry(ctx, service.TripIgnoreLaundryInput{TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion}, ItemID: boots.ID})
+	require.ErrorIs(t, err, service.ErrNotFound, "items not on the trip can't be ignored")
+	_, err = trips.IgnoreLaundry(ctx, service.TripIgnoreLaundryInput{TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion - 1}, ItemID: tee.ID})
+	require.ErrorIs(t, err, service.ErrTripConflict)
+
+	updated, err := trips.IgnoreLaundry(ctx, service.TripIgnoreLaundryInput{TripPlanEdit: service.TripPlanEdit{Owner: owner, TripID: trip.ID, ExpectedVersion: trip.PlanVersion}, ItemID: tee.ID})
+	require.NoError(t, err)
+	require.Greater(t, updated.PlanVersion, trip.PlanVersion)
+	ignored := map[uuid.UUID]bool{}
+	for _, piece := range updated.Pieces {
+		ignored[piece.Item.ID] = piece.LaundryIgnored
+	}
+	require.Equal(t, map[uuid.UUID]bool{tee.ID: true, chinos.ID: false}, ignored)
+}
+
+func TestIntegrationTripWashPrompt(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	items := gothreadstest.NewItemService(pool)
+	queries := db.New(pool)
+	trips := store.NewTripStore(pool)
+	tee, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Tee", Category: "Tops"})
+	require.NoError(t, err)
+	jeans, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Jeans", Category: "Bottoms"})
+	require.NoError(t, err)
+	boots, err := items.CreateItem(ctx, owner, service.CreateItemInput{Name: "Boots", Category: "Shoes"})
+	require.NoError(t, err)
+	walk := createOutfitWith(t, ctx, queries, owner, "Walk", tee.ID, jeans.ID)
+	depart := time.Date(2027, time.June, 10, 0, 0, 0, 0, time.UTC)
+	ret := depart.AddDate(0, 0, 2)
+	trip, err := trips.CreateTrip(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: depart, Return: ret, Bag: service.TripBagCarryOn})
+	require.NoError(t, err)
+	seedCalendarDay(t, pool, owner, walk.ID, calendarDay{day: depart, status: service.OutfitDayWorn})
+	seedCalendarDay(t, pool, owner, walk.ID, calendarDay{day: depart.AddDate(0, 0, 1), status: service.OutfitDayWorn, swapped: []uuid.UUID{boots.ID}})
+	seedCalendarDay(t, pool, owner, walk.ID, calendarDay{day: ret, status: service.OutfitDayPlanned, swapped: []uuid.UUID{tee.ID}})
+
+	for _, tc := range []struct {
+		name  string
+		today time.Time
+		want  bool
+	}{
+		{name: "on the return date", today: ret},
+		{name: "the day after return", today: ret.AddDate(0, 0, 1), want: true},
+		{name: "two weeks after return", today: ret.AddDate(0, 0, 14), want: true},
+		{name: "more than two weeks after return", today: ret.AddDate(0, 0, 15)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := trips.TripWashPrompt(ctx, service.TripWashPromptQuery{Owner: owner, Today: tc.today, Since: tc.today.AddDate(0, 0, -service.TripWashPromptDays)})
+			require.NoError(t, err)
+			if !tc.want {
+				require.Nil(t, got)
+				return
+			}
+			require.NotNil(t, got)
+			require.Equal(t, trip.ID, got.TripID)
+			require.Equal(t, "Lisbon", got.Destination)
+			require.ElementsMatch(t, []uuid.UUID{tee.ID, jeans.ID, boots.ID}, got.ItemIDs)
+		})
+	}
+
+	spans, err := trips.TripSpans(ctx, service.TripSpansQuery{Owner: owner, From: ret, To: ret.AddDate(0, 0, 30)})
+	require.NoError(t, err)
+	require.Equal(t, []service.TripSpan{{ID: trip.ID, Destination: "Lisbon", Depart: depart, Return: ret}}, spans)
+	spans, err = trips.TripSpans(ctx, service.TripSpansQuery{Owner: owner, From: ret.AddDate(0, 0, 1), To: ret.AddDate(0, 0, 30)})
+	require.NoError(t, err)
+	require.Empty(t, spans)
+
+	other := createUser(t, pool)
+	require.ErrorIs(t, trips.DismissTripWashPrompt(authContext(t.Context(), other), other, trip.ID), service.ErrNotFound)
+	require.NoError(t, trips.DismissTripWashPrompt(ctx, owner, trip.ID))
+	got, err := trips.TripWashPrompt(ctx, service.TripWashPromptQuery{Owner: owner, Today: ret.AddDate(0, 0, 1), Since: ret.AddDate(0, 0, -13)})
+	require.NoError(t, err)
+	require.Nil(t, got, "dismissed prompts stay hidden")
+}
+
 type calendarDay struct {
 	day     time.Time
 	status  service.OutfitDayStatus

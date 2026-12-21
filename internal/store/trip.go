@@ -674,7 +674,7 @@ func loadTripPlans(ctx context.Context, q *db.Queries, owner uuid.UUID, trips []
 		item.Laundry.Threshold = int(row.LaundryThreshold)
 		trip.Pieces = append(trip.Pieces, service.TripPiece{
 			Item:  item,
-			Extra: row.TripItem.Extra, Worn: row.TripItem.Worn, Packed: row.TripItem.Packed,
+			Extra: row.TripItem.Extra, Worn: row.TripItem.Worn, Packed: row.TripItem.Packed, LaundryIgnored: row.TripItem.LaundryIgnored,
 		})
 	}
 	return nil

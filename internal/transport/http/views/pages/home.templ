@@ -23,6 +23,7 @@ type HomeView struct {
 	Alternatives []service.HomeAlternative
 	Chips        []HomeChip
 	HasOutfits   bool
+	TripWash     *service.TripWashPrompt
 }
 
 func (v HomeView) shortLocation() string {
@@ -54,6 +55,9 @@ templ Home(view HomeView) {
 				</p>
 				<h1 class="text-text mt-1 text-3xl font-bold">{ view.question() }</h1>
 			</div>
+			if view.TripWash != nil {
+				@TripWashPromptCard(view.TripWash)
+			}
 			@TodayCard(view)
 			if len(view.Chips) > 0 {
 				<div class="flex flex-wrap gap-2">

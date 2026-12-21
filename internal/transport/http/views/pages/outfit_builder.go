@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
@@ -27,6 +28,7 @@ type OutfitBuilderInput struct {
 	Outfit      *service.Outfit
 	Suggestions []string
 	Draft       bool
+	Trip        *BuilderTrip
 	Preselected []service.Item
 }
 
@@ -42,7 +44,7 @@ func (in OutfitBuilderInput) mode() builderMode {
 }
 
 func (in OutfitBuilderInput) outfitID() string {
-	if in.Outfit == nil {
+	if in.Outfit == nil || in.Outfit.ID == uuid.Nil {
 		return ""
 	}
 	return in.Outfit.ID.String()
@@ -79,6 +81,9 @@ func builderTitle(mode builderMode) string {
 }
 
 func builderBackURL(in OutfitBuilderInput) string {
+	if in.Trip != nil {
+		return in.Trip.backURL()
+	}
 	switch in.mode() {
 	case builderModeDraft:
 		return "/outfits?tab=drafts"
@@ -89,8 +94,18 @@ func builderBackURL(in OutfitBuilderInput) string {
 	}
 }
 
-func builderBackLabel(mode builderMode) string {
-	if mode == builderModeEdit {
+func builderActivePage(in OutfitBuilderInput) string {
+	if in.Trip != nil {
+		return "trips"
+	}
+	return "outfits"
+}
+
+func builderBackLabel(in OutfitBuilderInput) string {
+	if in.Trip != nil {
+		return "Back to trip"
+	}
+	if in.mode() == builderModeEdit {
 		return "Back to outfit"
 	}
 	return "Back to outfits"
@@ -250,7 +265,8 @@ const builderTags = `tags: %s, tagDraft: '', tagError: '', addTag(raw) { const t
 
 const builderNaming = `nameEdited: %t, defaultName() { const order = %s; const rank = c => { const i = order.indexOf(c); return i < 0 ? order.length : i }; const core = this.selectedItems.filter(i => !i.outdoor); return [...(core.length ? core : this.selectedItems)].sort((a, b) => rank(a.category) - rank(b.category)).slice(0, 2).map(i => i.name).join(' + ') }`
 
-func builderXData(outfit *service.Outfit) string {
+func builderXData(in OutfitBuilderInput) string {
+	outfit := in.Outfit
 	order, _ := json.Marshal(service.NameCategoryOrder)
 	rowOrder, _ := json.Marshal(builderRowOrder)
 	tags := []string{}
@@ -266,13 +282,14 @@ func builderXData(outfit *service.Outfit) string {
 	}
 	labelsJSON, _ := json.Marshal(labels)
 	pendingJSON, _ := json.Marshal(pendingIDs)
-	return fmt.Sprintf("{ rowOrder: %s, rowLabels: %s, pickedIds: %s, %s, %s, %s }",
+	return fmt.Sprintf("{ rowOrder: %s, rowLabels: %s, pickedIds: %s, %s, %s, %s%s }",
 		rowOrder,
 		labelsJSON,
 		pendingJSON,
 		builderState,
 		fmt.Sprintf(builderTags, tagsJSON, service.MaxTagLen, service.MaxTagLen, service.MaxTags, service.MaxTags),
 		fmt.Sprintf(builderNaming, outfit != nil, order),
+		builderTripState(in),
 	)
 }
 

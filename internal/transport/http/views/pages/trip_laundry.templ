@@ -1,0 +1,108 @@
+package pages
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+func tripWashNote(v TripView) string {
+	names := make([]string, 0, len(v.Laundry.WashFirst))
+	for _, wash := range v.Laundry.WashFirst {
+		names = append(names, wash.Item.Name)
+	}
+	return fmt.Sprintf("🧺 Wash before %s: %s", v.Trip.Settings.Depart.Format("Mon"), strings.Join(names, ", "))
+}
+
+func tripWashCount(wash service.TripWashFirst) string {
+	count := fmt.Sprintf("%d / limit %d", wash.Item.Laundry.WearsSinceWash, wash.Item.Laundry.Threshold)
+	if planned := wash.Wears - wash.Item.Laundry.WearsSinceWash; planned > 0 {
+		count = fmt.Sprintf("%s · %d by departure", count, wash.Wears)
+	}
+	return count
+}
+
+func tripExtraURL(v TripView, category string) string {
+	return fmt.Sprintf("%s?%s#trip-packing", TripURL(v.Trip.ID), url.Values{"extra": {category}}.Encode())
+}
+
+func tripExtraData(category string) string {
+	quoted, _ := json.Marshal(category)
+	return fmt.Sprintf("{ q: '', n: 0, cat: %s }", quoted)
+}
+
+func tripSwapURL(day time.Time) string {
+	return fmt.Sprintf("/calendar?view=week&date=%s", day.Format(time.DateOnly))
+}
+
+templ tripLaundry(v TripView) {
+	{{ washURL := fmt.Sprintf("%s/laundry/wash", TripURL(v.Trip.ID)) }}
+	if len(v.Laundry.WashFirst) > 0 || len(v.Laundry.OverLimit) > 0 {
+		<section id="trip-laundry" tabindex="-1" aria-labelledby="trip-laundry-title" class={ tripPanel, "scroll-mt-20 space-y-4" }>
+			<h2 id="trip-laundry-title" class="text-xl font-bold">🧺 Laundry</h2>
+			if len(v.Laundry.WashFirst) > 0 {
+				<div class="space-y-2">
+					<h3 class="font-bold">{ fmt.Sprintf("Wash before you go by %s", v.Trip.Settings.Depart.AddDate(0, 0, -1).Format("Mon 2 Jan")) }</h3>
+					<p class="text-muted text-sm">Planned for the trip and at their wash limit by departure, counting planned calendar days before you leave.</p>
+					<ul class="space-y-2">
+						for _, wash := range v.Laundry.WashFirst {
+							<li class="bg-surface flex flex-wrap items-center gap-2 rounded-lg p-2">
+								<span aria-hidden="true" class="shrink-0">
+									@components.ItemTiles([]service.Item{wash.Item}, "block w-10")
+								</span>
+								<span class="min-w-24 flex-1 font-semibold break-words">{ wash.Item.Name }</span>
+								<span class="text-muted text-sm">{ tripWashCount(wash) }</span>
+								<form hx-post={ washURL } hx-target="#trip-workspace" hx-swap="outerHTML show:none">
+									<input type="hidden" name="item_ids" value={ wash.Item.ID.String() }/>
+									<button class={ tripButton } type="submit">Mark washed</button>
+								</form>
+							</li>
+						}
+					</ul>
+					if len(v.Laundry.WashFirst) > 1 {
+						<form hx-post={ washURL } hx-target="#trip-workspace" hx-swap="outerHTML show:none">
+							for _, wash := range v.Laundry.WashFirst {
+								<input type="hidden" name="item_ids" value={ wash.Item.ID.String() }/>
+							}
+							<button class={ tripPrimary } type="submit">Mark all washed</button>
+						</form>
+					}
+				</div>
+			}
+			if len(v.Laundry.OverLimit) > 0 {
+				<div class="border-border-soft space-y-2 border-t-2 pt-3">
+					<h3 class="font-bold">{ fmt.Sprintf("During the trip %s", tripDates(v.Trip.Settings)) }</h3>
+					<p class="text-muted text-sm">Wears added up day by day, starting from each item’s count at departure.</p>
+					<ul class="space-y-2">
+						for _, over := range v.Laundry.OverLimit {
+							<li class="bg-surface space-y-2 rounded-lg p-2">
+								<div class="flex flex-wrap items-center gap-2">
+									<span aria-hidden="true" class="shrink-0">
+										@components.ItemTiles([]service.Item{over.Item}, "block w-10")
+									</span>
+									<span class="min-w-24 flex-1 font-semibold break-words">{ fmt.Sprintf("%s over limit on %s", over.Item.Name, over.Day.Format("Mon 2 Jan")) }</span>
+									<span class="text-muted text-sm">{ fmt.Sprintf("%d wears, limit %d", over.Wears, over.Limit) }</span>
+								</div>
+								<div class="flex flex-wrap items-center gap-2 text-sm">
+									<span class="text-muted">Fix it:</span>
+									<a class={ tripButton } hx-boost="false" href={ templ.SafeURL(tripExtraURL(v, over.Item.Category)) }>+ Pack a second one</a>
+									<a class={ tripButton } href={ templ.SafeURL(tripSwapURL(over.Day)) }>Swap on that day</a>
+									<form hx-post={ fmt.Sprintf("%s/laundry/ignore", TripURL(v.Trip.ID)) } hx-target="#trip-workspace" hx-swap="outerHTML show:none">
+										@tripVersionField(v.Trip)
+										<input type="hidden" name="item_id" value={ over.Item.ID.String() }/>
+										<button class={ tripLink } type="submit">Ignore</button>
+									</form>
+								</div>
+							</li>
+						}
+					</ul>
+				</div>
+			}
+		</section>
+	}
+}

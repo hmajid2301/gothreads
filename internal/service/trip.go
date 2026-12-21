@@ -80,8 +80,8 @@ type TripDay struct {
 }
 
 type TripPiece struct {
-	Item                Item
-	Extra, Worn, Packed bool
+	Item                                Item
+	Extra, Worn, Packed, LaundryIgnored bool
 }
 
 type TripOverlapError struct{ Destination string }
@@ -190,6 +190,8 @@ type TripStore interface {
 	GetTripBuilderDraft(context.Context, TripBuilderDay) (uuid.UUID, error)
 	SaveTripBuilderDraft(context.Context, TripBuilderSaveInput) (uuid.UUID, error)
 	PlanTripBuilderLook(context.Context, TripBuilderSaveInput) (Trip, error)
+	CountPlannedWears(context.Context, PlannedWearsInput) (map[uuid.UUID]int, error)
+	IgnoreTripLaundry(context.Context, TripIgnoreLaundryInput) (Trip, error)
 }
 
 type TripService struct {
@@ -201,6 +203,7 @@ type TripService struct {
 	logger          *slog.Logger
 	geocoder        Geocoder
 	minFit          MinFitReader
+	wash            TripWashStore
 }
 
 func NewTripService(store TripStore) *TripService {

@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/a-h/templ"
+	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
@@ -36,6 +38,9 @@ type TripHandler struct {
 	trips    *service.TripService
 	wardrobe TripWardrobe
 	weather  TripForecaster
+	outfits  TripBuilderOutfits
+	washer   ItemBulkService
+	validate *validator.Validate
 }
 
 type NewTripHandlerInput struct {
@@ -43,10 +48,13 @@ type NewTripHandlerInput struct {
 	Trips    *service.TripService
 	Wardrobe TripWardrobe
 	Weather  TripForecaster
+	Outfits  TripBuilderOutfits
+	Washer   ItemBulkService
+	Validate *validator.Validate
 }
 
 func NewTripHandler(input NewTripHandlerInput) *TripHandler {
-	return &TripHandler{logger: input.Logger, trips: input.Trips, wardrobe: input.Wardrobe, weather: input.Weather}
+	return &TripHandler{logger: input.Logger, trips: input.Trips, wardrobe: input.Wardrobe, weather: input.Weather, outfits: input.Outfits, washer: input.Washer, validate: input.Validate}
 }
 
 func (h *TripHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -95,8 +103,12 @@ func tripShowView(trip service.Trip, q url.Values) pages.TripView {
 	if q.Get("view") == "day" {
 		packingView = "day"
 	}
+	extra := q.Get("extra")
+	if !slices.Contains(service.ItemCategories, extra) {
+		extra = ""
+	}
 	return pages.TripView{
-		Trip: trip, EditDay: q.Get("day"), Status: status, FillID: fillID, Mode: q.Get("mode"), PackingView: packingView,
+		Trip: trip, EditDay: q.Get("day"), Status: status, FillID: fillID, Mode: q.Get("mode"), PackingView: packingView, ExtraCategory: extra,
 		Pick: service.OutfitFilter{Favourite: q.Get("fav") == "1", Season: season},
 	}
 }
@@ -497,6 +509,18 @@ func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status 
 		return
 	}
 	view.Forecast = h.tripForecast(r.Context(), view.Trip, view.Today)
+	if view.Trip.Settings.Return.Before(view.Today) {
+		prompt, err := h.trips.WashPrompt(r.Context(), tripUser(r), view.Today)
+		if err != nil {
+			h.logger.WarnContext(r.Context(), "trip wash prompt unavailable", slog.Any("error", err))
+		} else if prompt != nil && prompt.TripID == view.Trip.ID {
+			view.WashPrompt = prompt
+		}
+	}
+	view.Laundry, err = h.trips.Laundry(r.Context(), service.TripLaundryQuery{Owner: tripUser(r), Trip: view.Trip, Today: view.Today})
+	if err != nil {
+		h.logger.WarnContext(r.Context(), "trip laundry forecast unavailable", slog.Any("error", err))
+	}
 	page := pages.TripPage(view)
 	if r.Header.Get("HX-Request") == "true" && r.Method == http.MethodPost {
 		page = pages.TripWorkspace(view)

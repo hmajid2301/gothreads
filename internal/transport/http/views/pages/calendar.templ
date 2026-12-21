@@ -18,6 +18,20 @@ type CalendarView struct {
 	Grid     []time.Time
 	Days     []service.OutfitDay
 	PanelURL string
+	Trips    []service.TripSpan
+}
+
+func (v CalendarView) tripOn(day time.Time) *CalendarTrip {
+	return CalendarTripOn(v.Trips, day)
+}
+
+func CalendarTripOn(trips []service.TripSpan, day time.Time) *CalendarTrip {
+	for _, trip := range trips {
+		if !day.Before(trip.Depart) && !day.After(trip.Return) {
+			return &CalendarTrip{ID: trip.ID, Destination: trip.Destination, First: day.Equal(trip.Depart)}
+		}
+	}
+	return nil
 }
 
 func (v CalendarView) weekLink(day time.Time) string {
@@ -82,7 +96,7 @@ templ Calendar(view CalendarView) {
 							<div class={ "text-muted text-center text-xs font-semibold tracking-wider uppercase", templ.KV("hidden", view.Week) }>{ wd }</div>
 						}
 						for _, d := range view.Grid {
-							{{ in := DayCellInput{Day: d, Today: view.Today, InMonth: view.inRange(d), Week: view.Week} }}
+							{{ in := DayCellInput{Day: d, Today: view.Today, InMonth: view.inRange(d), Week: view.Week, Trip: view.tripOn(d)} }}
 							if od, ok := byDay[d.Format(time.DateOnly)]; ok {
 								{{ in.OutfitDay = &od }}
 								@DayCell(in)
@@ -312,6 +326,7 @@ type DayCellInput struct {
 	InMonth   bool
 	OOB       bool
 	Week      bool
+	Trip      *CalendarTrip
 }
 
 func dayURL(day time.Time, suffix string, week bool) string {
@@ -559,7 +574,10 @@ templ DayCell(in DayCellInput) {
 			@focusout="peek = false"
 			@keydown.escape="peek = false"
 		}
-		class={ "relative", templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("min-h-16", in.Week) }
+		class={ "relative", templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("min-h-16", in.Week), templ.KV("bg-info -mx-1 px-1 md:-mx-1.5 md:px-1.5", in.Trip != nil) }
+		if in.Trip != nil {
+			title={ fmt.Sprintf("%s trip", in.Trip.Destination) }
+		}
 	>
 		<button
 			type="button"
@@ -596,6 +614,11 @@ templ DayCell(in DayCellInput) {
 				@dayContent(od, "text-ink")
 			}
 		</button>
+		if in.Trip != nil && in.Trip.First {
+			<div class="absolute top-1 right-1 max-w-3/4 md:top-1.5 md:right-1.5">
+				@calendarTripChip(in.Trip)
+			</div>
+		}
 		if od != nil {
 			@dayPeek(od)
 		}
@@ -638,6 +661,7 @@ type DayEditorInput struct {
 	Suggestions []service.OutfitSuggestion
 	Items       []service.Item
 	Occasions   []service.Occasion
+	Trip        *CalendarTrip
 }
 
 type DayOccasionPickerInput struct {
@@ -689,6 +713,9 @@ templ DayEditor(in DayEditorInput) {
 		<h3 id="day-editor-title" class="text-text mb-4 pr-10 text-lg font-bold">{ day.Format("Monday 2 January") }</h3>
 		if current != nil {
 			<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", current.OutfitID)) } class="text-text hover:text-primary -mt-3 mb-4 inline-block text-sm font-semibold">View { current.OutfitName } →</a>
+		}
+		if in.Trip != nil {
+			@calendarTripLine(in.Trip)
 		}
 		if in.Forecast != nil {
 			{{ emoji, _ := in.Forecast.Condition() }}

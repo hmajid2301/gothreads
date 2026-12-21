@@ -346,7 +346,7 @@ func tripDayActions(v TripView, day service.TripDay, days []service.TripDay) tem
 		ctx = templ.ClearChildren(ctx)
 		path := TripDayURL(v.Trip, day.Date)
 		picker := fmt.Sprintf("picker-%s", day.Date.Format(time.DateOnly))
-		calendar := fmt.Sprintf("/calendar?view=week&day=%s", day.Date.Format(time.DateOnly))
+		calendar := tripSwapURL(day.Date)
 		if day.Proposed {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<div class=\"flex flex-wrap gap-2\">")
 			if templ_7745c5c3_Err != nil {

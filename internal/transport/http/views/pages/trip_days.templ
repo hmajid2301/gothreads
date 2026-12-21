@@ -76,7 +76,7 @@ templ TripDayPicker(p TripPicker) {
 templ tripDayActions(v TripView, day service.TripDay, days []service.TripDay) {
  {{ path := TripDayURL(v.Trip,day.Date) }}
  {{ picker := fmt.Sprintf("picker-%s",day.Date.Format(time.DateOnly)) }}
- {{ calendar := fmt.Sprintf("/calendar?view=week&day=%s",day.Date.Format(time.DateOnly)) }}
+ {{ calendar := tripSwapURL(day.Date) }}
  if day.Proposed {
   <div class="flex flex-wrap gap-2">
    <a class={tripLink} href={templ.SafeURL(fmt.Sprintf("%s/build",path))}>✏ Edit proposed look</a>

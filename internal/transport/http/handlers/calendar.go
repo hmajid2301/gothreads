@@ -78,6 +78,7 @@ type CalendarHandler struct {
 	outfits   CalendarOutfits
 	weather   CalendarForecaster
 	occasions CalendarOccasions
+	trips     CalendarTrips
 	validate  *validator.Validate
 }
 
@@ -87,6 +88,7 @@ type NewCalendarHandlerInput struct {
 	Outfits   CalendarOutfits
 	Weather   CalendarForecaster
 	Occasions CalendarOccasions
+	Trips     CalendarTrips
 }
 
 func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
@@ -96,6 +98,7 @@ func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
 		outfits:   input.Outfits,
 		weather:   input.Weather,
 		occasions: input.Occasions,
+		trips:     input.Trips,
 		validate:  validator.New(),
 	}
 }
@@ -129,6 +132,7 @@ func (h *CalendarHandler) ShowCalendar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view.Days = days
+	view.Trips = h.tripSpans(ctx, view.Grid[0], view.Grid[len(view.Grid)-1])
 
 	templ.Handler(pages.Calendar(view)).ServeHTTP(w, r)
 }
@@ -176,6 +180,7 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.DayEditor(pages.DayEditorInput{
+		Trip:        pages.CalendarTripOn(h.tripSpans(ctx, day, day), day),
 		Occasions:   occasions,
 		Items:       items,
 		Week:        isWeekView(r),
@@ -737,4 +742,16 @@ func (h *CalendarHandler) today() time.Time {
 func todayUTC() time.Time {
 	y, m, d := time.Now().UTC().Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+func (h *CalendarHandler) tripSpans(ctx context.Context, from, to time.Time) []service.TripSpan {
+	if h.trips == nil {
+		return nil
+	}
+	spans, err := h.trips.Spans(ctx, auth.GetFromContext(ctx).UserID, from, to)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to list trips for calendar", slog.Any("error", err))
+		return nil
+	}
+	return spans
 }

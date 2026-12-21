@@ -1474,9 +1474,49 @@ func TestIntegrationTripMergedDays(t *testing.T) {
 
 			reloaded, err := trips.Get(ctx, owner, trip.ID)
 			require.NoError(t, err)
-			assert.Equal(t, got, reloaded, "syncing trip items on read must be idempotent")
+			assert.Equal(t, got, reloaded, "reading a trip must be idempotent")
 		})
 	}
+}
+
+func TestIntegrationTripReadsProjectCalendarPieces(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	items := gothreadstest.NewItemService(pool)
+	trips := service.NewTripService(store.NewTripStore(pool))
+	tee := createItem(t, ctx, items, owner)
+	boots := createItem(t, ctx, items, owner)
+	lisbonDay := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+	portoDay := time.Date(2027, time.September, 3, 0, 0, 0, 0, time.UTC)
+	lisbon, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: lisbonDay, Return: lisbonDay, Bag: service.TripBagCarryOn})
+	require.NoError(t, err)
+	porto, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Porto", Depart: portoDay, Return: portoDay, Bag: service.TripBagCarryOn})
+	require.NoError(t, err)
+	seedCalendarDay(t, pool, owner, createOutfitWith(t, ctx, db.New(pool), owner, "Tee", tee.ID).ID, calendarDay{day: lisbonDay, status: service.OutfitDayPlanned})
+	seedCalendarDay(t, pool, owner, createOutfitWith(t, ctx, db.New(pool), owner, "Boots", boots.ID).ID, calendarDay{day: portoDay, status: service.OutfitDayPlanned})
+
+	listed, err := trips.List(ctx, owner)
+	require.NoError(t, err)
+	got, err := trips.Get(ctx, owner, lisbon.ID)
+	require.NoError(t, err)
+
+	pieces := make(map[uuid.UUID][]uuid.UUID)
+	for _, trip := range listed {
+		require.Len(t, trip.Days, 1)
+		for _, piece := range trip.Pieces {
+			pieces[trip.ID] = append(pieces[trip.ID], piece.Item.ID)
+		}
+	}
+	require.Equal(t, map[uuid.UUID][]uuid.UUID{lisbon.ID: {tee.ID}, porto.ID: {boots.ID}}, pieces)
+	require.Len(t, got.Pieces, 1)
+	var stored int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM trip_items WHERE trip_id = $1`, lisbon.ID).Scan(&stored))
+	require.Zero(t, stored, "reads must not write trip_items")
+
+	packed, err := trips.SetPacking(ctx, owner, lisbon.ID, tee.ID, false, true)
+	require.NoError(t, err)
+	require.True(t, packed.Pieces[0].Packed)
 }
 
 func TestIntegrationTripLaundry(t *testing.T) {

@@ -53,8 +53,30 @@ WHERE l.trip_id = $1 AND t.id = l.trip_id
     AND od.user_id = t.user_id AND od.worn_on = l.look_date;
 
 -- name: PruneTripItems :exec
+WITH plan AS MATERIALIZED (
+    SELECT li.trip_id, li.item_id
+    FROM trip_look_items li
+    JOIN trips t ON t.id = li.trip_id
+    WHERE li.trip_id = ANY(ARRAY[sqlc.arg(trip_id)::uuid])
+        AND NOT EXISTS (SELECT 1 FROM outfit_days od WHERE od.user_id = t.user_id AND od.worn_on = li.look_date)
+    UNION
+    SELECT t.id, effective.item_id
+    FROM trips t
+    JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
+    CROSS JOIN LATERAL (
+        SELECT di.item_id FROM outfit_day_items di
+        WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+        UNION ALL
+        SELECT oi.item_id FROM outfit_items oi
+        WHERE oi.outfit_id = od.outfit_id
+            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+    ) effective
+    JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
+    WHERE t.id = ANY(ARRAY[sqlc.arg(trip_id)::uuid])
+)
 DELETE FROM trip_items ti
-WHERE ti.trip_id = $1 AND NOT ti.extra AND NOT trip_item_in_plan(ti.trip_id, ti.item_id);
+WHERE ti.trip_id = sqlc.arg(trip_id) AND NOT ti.extra
+    AND NOT EXISTS (SELECT 1 FROM plan WHERE plan.item_id = ti.item_id);
 
 -- name: BumpTripPlanVersion :one
 UPDATE trips SET plan_version = plan_version + 1 WHERE id = $1 AND user_id = $2 RETURNING *;
@@ -146,6 +168,25 @@ WHERE od.worn_on BETWEEN @from_day::date AND @to_day::date
 GROUP BY od.worn_on, od.outfit_id, o.name, od.status
 ORDER BY od.worn_on;
 
+-- name: ListTripCalendarDays :many
+SELECT t.id AS trip_id, od.worn_on, od.outfit_id, o.name AS outfit_name, od.status,
+    COALESCE(array_agg(i.id ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '{}')::uuid[] AS item_ids
+FROM trips t
+JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
+JOIN outfits o ON o.id = od.outfit_id
+LEFT JOIN LATERAL (
+    SELECT di.item_id FROM outfit_day_items di
+    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    UNION ALL
+    SELECT oi.item_id FROM outfit_items oi
+    WHERE oi.outfit_id = od.outfit_id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+) effective ON true
+LEFT JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
+WHERE t.user_id = sqlc.arg(user_id) AND t.id = ANY(sqlc.arg(trip_ids)::uuid[])
+GROUP BY t.id, od.worn_on, od.outfit_id, o.name, od.status
+ORDER BY t.id, od.worn_on;
+
 -- name: FindOutfitByExactItems :one
 SELECT o.id, o.name FROM outfits o
 WHERE o.user_id = @user_id AND NOT o.is_draft
@@ -204,6 +245,27 @@ FROM outfit_days d WHERE d.user_id = $1 AND d.worn_on = $2;
 SELECT EXISTS (SELECT 1 FROM outfit_days WHERE user_id = @user_id AND worn_on = @worn_on);
 
 -- name: ListTripPieces :many
+WITH plan AS MATERIALIZED (
+    SELECT li.trip_id, li.item_id
+    FROM trip_look_items li
+    JOIN trips t ON t.id = li.trip_id
+    WHERE li.trip_id = ANY(sqlc.arg(trip_ids)::uuid[])
+        AND NOT EXISTS (SELECT 1 FROM outfit_days od WHERE od.user_id = t.user_id AND od.worn_on = li.look_date)
+    UNION
+    SELECT t.id, effective.item_id
+    FROM trips t
+    JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
+    CROSS JOIN LATERAL (
+        SELECT di.item_id FROM outfit_day_items di
+        WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+        UNION ALL
+        SELECT oi.item_id FROM outfit_items oi
+        WHERE oi.outfit_id = od.outfit_id
+            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+    ) effective
+    JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
+    WHERE t.id = ANY(sqlc.arg(trip_ids)::uuid[])
+)
 SELECT sqlc.embed(ti), sqlc.embed(i),
     COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
 FROM trip_items ti
@@ -211,7 +273,7 @@ JOIN items i ON i.id = ti.item_id AND i.user_id = sqlc.arg(user_id)
 JOIN users u ON u.id = i.user_id
 LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category = i.category
 WHERE ti.trip_id = ANY(sqlc.arg(trip_ids)::uuid[])
-  AND (ti.extra OR trip_item_in_plan(ti.trip_id, ti.item_id))
+  AND (ti.extra OR EXISTS (SELECT 1 FROM plan WHERE plan.trip_id = ti.trip_id AND plan.item_id = ti.item_id))
 ORDER BY ti.trip_id, i.category, i.name, i.id;
 
 -- name: ListMissingTripPieceItems :many

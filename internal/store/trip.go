@@ -115,27 +115,22 @@ func (s *TripStore) GetTrip(ctx context.Context, owner, id uuid.UUID) (service.T
 		return service.Trip{}, service.ErrNotFound
 	}
 	var trips [1]service.Trip
-	read := func(tx pgx.Tx) error {
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		row, err := q.LockTrip(ctx, db.LockTripParams{UserID: owner, ID: id})
+		row, err := q.GetTrip(ctx, db.GetTripParams{UserID: owner, ID: id})
 		if err != nil {
 			return mapNotFound(err)
-		}
-		if err := syncTripItems(ctx, tripSync{q: q, trip: row}); err != nil {
-			return err
 		}
 		trips[0] = toTrip(row)
 		trips[0].OverlapWith, err = tripOverlap(ctx, q, db.TripOverlapsParams{UserID: owner, ExcludeID: id, DepartOn: row.DepartOn, ReturnOn: row.ReturnOn})
 		if err != nil {
 			return err
 		}
-		return loadTripPlans(ctx, q, owner, trips[:])
-	}
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, read)
-	// Reading a trip also catches its pieces up with the calendar, so a concurrent write can abort it; a read must not surface that.
-	if isSerializationFailure(err) {
-		err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, read)
-	}
+		if err := loadTripPlans(ctx, q, owner, trips[:]); err != nil {
+			return err
+		}
+		return projectMissingTripPieces(ctx, q, trips[:])
+	})
 	if err != nil {
 		return service.Trip{}, fmt.Errorf("failed to get trip: %w", err)
 	}
@@ -557,6 +552,10 @@ func (s *TripStore) mutateTrip(ctx context.Context, mutation tripMutation) (serv
 		if mutation.version != nil && current.PlanVersion != *mutation.version {
 			return service.ErrTripConflict
 		}
+		// Reads only project calendar pieces, so persist them before apply targets their trip_items rows.
+		if err := syncTripItems(ctx, tripSync{q: q, trip: current}); err != nil {
+			return err
+		}
 		if err := mutation.apply(q, current); err != nil {
 			return err
 		}
@@ -660,16 +659,18 @@ func loadTripPlans(ctx context.Context, q *db.Queries, owner uuid.UUID, trips []
 			Date: row.LookDate.Time.UTC(), Title: row.Title, ItemIDs: row.ItemIds, Proposed: true,
 		})
 	}
-	for i := range trips {
-		trip := &trips[i]
-		confirmed, err := q.ListCalendarDaysInRange(ctx, db.ListCalendarDaysInRangeParams{
-			FromDay: pgtype.Date{Time: trip.Settings.Depart, Valid: true},
-			ToDay:   pgtype.Date{Time: trip.Settings.Return, Valid: true},
+	calendar, err := q.ListTripCalendarDays(ctx, db.ListTripCalendarDaysParams{UserID: owner, TripIds: ids})
+	if err != nil {
+		return fmt.Errorf("failed to load trip calendar days: %w", err)
+	}
+	confirmed := make(map[uuid.UUID][]db.ListCalendarDaysInRangeRow, len(trips))
+	for _, row := range calendar {
+		confirmed[row.TripID] = append(confirmed[row.TripID], db.ListCalendarDaysInRangeRow{
+			WornOn: row.WornOn, OutfitID: row.OutfitID, OutfitName: row.OutfitName, Status: row.Status, ItemIds: row.ItemIds,
 		})
-		if err != nil {
-			return fmt.Errorf("failed to load calendar days in range: %w", err)
-		}
-		trip.Days = mergeTripDays(confirmed, proposed[trip.ID])
+	}
+	for i := range trips {
+		trips[i].Days = mergeTripDays(confirmed[trips[i].ID], proposed[trips[i].ID])
 	}
 	pieces, err := q.ListTripPieces(ctx, db.ListTripPiecesParams{UserID: owner, TripIds: ids})
 	if err != nil {

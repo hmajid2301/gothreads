@@ -15,6 +15,63 @@ import (
 	"gothreads/internal/store/db"
 )
 
+func TestIntegrationCalendarEntries_CoexistOnDate(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	item := createItem(t, ctx, env.items, userID)
+	first := createOutfitWith(t, ctx, db.New(env.pool), userID, "Going out", item.ID)
+	second := createOutfitWith(t, ctx, db.New(env.pool), userID, "Lounging", item.ID)
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	firstEntry, err := env.wear.SetOutfitDay(ctx, worn(day, first.ID))
+	require.NoError(t, err)
+	label := "Lounging"
+	secondEntry, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{
+		Day: day, OutfitID: second.ID, Status: service.OutfitDayPlanned, Label: &label, Append: true,
+	})
+	require.NoError(t, err, "another outfit must fit on an occupied date")
+	require.NotEqual(t, uuid.Nil, firstEntry.ID)
+	require.NotEqual(t, firstEntry.ID, secondEntry.ID)
+	ref := service.EntryRef{Day: day, ID: secondEntry.ID}
+	require.NoError(t, env.wear.SetCalendarEntryPhoto(ctx, service.SetCalendarEntryPhotoInput{Ref: ref, PhotoURL: "/images/lounge.jpg"}))
+
+	entries, err := env.wear.ListOutfitDays(ctx, day, day)
+	require.NoError(t, err)
+	require.Len(t, entries, 2)
+	assert.Equal(t, first.ID, entries[0].OutfitID)
+	assert.Equal(t, service.OutfitDayWorn, entries[0].Status)
+	assert.Equal(t, second.ID, entries[1].OutfitID)
+	assert.Equal(t, service.OutfitDayPlanned, entries[1].Status)
+	assert.Equal(t, "Lounging", entries[1].Label)
+	assert.Equal(t, "/images/lounge.jpg", entries[1].Cover)
+	assert.Empty(t, entries[0].Cover)
+	assertWears(t, env, ctx, map[uuid.UUID]int{item.ID: 1})
+
+	_, err = env.wear.ConfirmCalendarEntry(ctx, ref)
+	require.NoError(t, err)
+	assertWears(t, env, ctx, map[uuid.UUID]int{item.ID: 2})
+	events, err := env.wear.ListItemWearEvents(ctx, item.ID)
+	require.NoError(t, err)
+	var names []string
+	for _, event := range events {
+		names = append(names, event.OutfitName)
+	}
+	assert.ElementsMatch(t, []string{"Going out", "Lounging"}, names)
+
+	other := authContext(t.Context(), createUser(t, env.pool))
+	require.ErrorIs(t, env.wear.ClearCalendarEntry(other, ref), service.ErrNotFound)
+	require.ErrorIs(t, env.wear.ClearCalendarEntry(ctx, service.EntryRef{Day: day.AddDate(0, 0, 1), ID: ref.ID}), service.ErrNotFound)
+	require.NoError(t, env.wear.ClearCalendarEntry(ctx, ref))
+	entries, err = env.wear.ListOutfitDays(ctx, day, day)
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	assert.Equal(t, firstEntry.ID, entries[0].ID)
+	assertWears(t, env, ctx, map[uuid.UUID]int{item.ID: 1})
+}
+
 func TestIntegrationWearStore_SetOutfitDay(t *testing.T) {
 	t.Parallel()
 
@@ -31,7 +88,8 @@ func TestIntegrationWearStore_SetOutfitDay(t *testing.T) {
 
 	od, err := env.wear.SetOutfitDay(ctx, worn(day, work.ID))
 	require.NoError(t, err)
-	assert.Equal(t, service.OutfitDay{Day: day, OutfitID: work.ID, OutfitName: "Work", Status: service.OutfitDayWorn}, od)
+	require.NotEqual(t, uuid.Nil, od.ID)
+	assert.Equal(t, service.OutfitDay{ID: od.ID, Day: day, OutfitID: work.ID, OutfitName: "Work", Status: service.OutfitDayWorn}, od)
 	assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: 1, jeans.ID: 1})
 
 	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
@@ -44,7 +102,7 @@ func TestIntegrationWearStore_SetOutfitDay(t *testing.T) {
 
 	days, err := env.wear.ListOutfitDays(ctx, day.AddDate(0, 0, -1), day.AddDate(0, 0, 1))
 	require.NoError(t, err)
-	assert.Equal(t, []service.OutfitDay{{Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn, Items: []service.Item{{ID: shirt.ID, Name: shirt.Name, Category: shirt.Category, ImageURL: shirt.ImageURL}}}}, days)
+	assert.Equal(t, []service.OutfitDay{{ID: od.ID, Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn, Items: []service.Item{{ID: shirt.ID, Name: shirt.Name, Category: shirt.Category, ImageURL: shirt.ImageURL}}}}, days)
 
 	require.NoError(t, env.wear.ClearOutfitDay(ctx, day))
 	days, err = env.wear.ListOutfitDays(ctx, day, day)
@@ -185,16 +243,21 @@ func TestIntegrationWearStore_SetOutfitDayPlanned(t *testing.T) {
 		{name: "saving it as worn again logs nothing", params: worn(day, gym.ID), wantWears: 1},
 	}
 
+	var firstID uuid.UUID
 	for _, tt := range tests {
 		od, err := env.wear.SetOutfitDay(ctx, tt.params)
 		require.NoError(t, err, tt.name)
+		if firstID == uuid.Nil {
+			firstID = od.ID
+		}
+		assert.Equal(t, firstID, od.ID, tt.name)
 		assert.Equal(t, tt.params.Status, od.Status, tt.name)
 		assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: tt.wantWears})
 	}
 
 	days, err := env.wear.ListOutfitDays(ctx, day, day)
 	require.NoError(t, err)
-	assert.Equal(t, []service.OutfitDay{{Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn, Items: []service.Item{{ID: shirt.ID, Name: shirt.Name, Category: shirt.Category, ImageURL: shirt.ImageURL}}}}, days)
+	assert.Equal(t, []service.OutfitDay{{ID: firstID, Day: day, OutfitID: gym.ID, OutfitName: "Gym", Status: service.OutfitDayWorn, Items: []service.Item{{ID: shirt.ID, Name: shirt.Name, Category: shirt.Category, ImageURL: shirt.ImageURL}}}}, days)
 }
 
 func TestIntegrationWearStore_ConfirmOutfitDay(t *testing.T) {
@@ -212,7 +275,7 @@ func TestIntegrationWearStore_ConfirmOutfitDay(t *testing.T) {
 	wornDay := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
 	emptyDay := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
 
-	_, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: plannedDay, OutfitID: work.ID, Status: service.OutfitDayPlanned})
+	plannedEntry, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: plannedDay, OutfitID: work.ID, Status: service.OutfitDayPlanned})
 	require.NoError(t, err)
 	_, err = env.wear.SetOutfitDay(ctx, worn(wornDay, work.ID))
 	require.NoError(t, err)
@@ -238,7 +301,7 @@ func TestIntegrationWearStore_ConfirmOutfitDay(t *testing.T) {
 			require.ErrorIs(t, err, tt.wantErr, tt.name)
 		} else {
 			require.NoError(t, err, tt.name)
-			assert.Equal(t, service.OutfitDay{Day: tt.day, OutfitID: work.ID, OutfitName: "Work", Status: service.OutfitDayWorn}, od, tt.name)
+			assert.Equal(t, service.OutfitDay{ID: plannedEntry.ID, Day: tt.day, OutfitID: work.ID, OutfitName: "Work", Status: service.OutfitDayWorn}, od, tt.name)
 		}
 		assertWears(t, env, ctx, map[uuid.UUID]int{shirt.ID: tt.wantWears, jeans.ID: tt.wantWears})
 	}
@@ -312,15 +375,22 @@ func checkCalendarItemLockOrder(t *testing.T, name string) {
 			result <- err
 			return
 		}
-		switch name {
-		case "confirm":
-			_, err = q.ConfirmOutfitDay(raceCtx, date)
-		case "set":
+		if name == "set" {
 			_, err = q.SetOutfitDay(raceCtx, db.SetOutfitDayParams{WornOn: date, OutfitID: outfit.ID, Status: "worn"})
-		case "clear":
-			err = q.ClearOutfitDay(raceCtx, date)
-		case "swap":
-			_, err = q.SetOutfitDayItems(raceCtx, db.SetOutfitDayItemsParams{WornOn: date, ItemIds: []uuid.UUID{low.ID}})
+		} else {
+			id, resolveErr := q.ResolveCalendarEntry(raceCtx, db.ResolveCalendarEntryParams{WornOn: date})
+			if resolveErr != nil {
+				result <- resolveErr
+				return
+			}
+			switch name {
+			case "confirm":
+				_, err = q.ConfirmOutfitDay(raceCtx, id)
+			case "clear":
+				err = q.ClearOutfitDay(raceCtx, id)
+			case "swap":
+				_, err = q.SetOutfitDayItems(raceCtx, db.SetOutfitDayItemsParams{EntryID: id, ItemIds: []uuid.UUID{low.ID}})
+			}
 		}
 		if err == nil {
 			err = calendar.Commit(raceCtx)

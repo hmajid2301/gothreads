@@ -21,7 +21,7 @@ RETURNING id, name, archived_at;
 SELECT o.id, o.name, o.archived_at, COUNT(*)::int AS worn_count
 FROM outfit_day_occasions dox
 JOIN occasions o ON o.id = dox.occasion_id
-JOIN outfit_days d ON d.user_id = dox.user_id AND d.worn_on = dox.worn_on
+JOIN outfit_days d ON d.user_id = dox.user_id AND d.id = dox.entry_id
 WHERE d.status = 'worn' AND d.worn_on >= sqlc.arg(from_day)::date
 GROUP BY o.id, o.name, o.archived_at
 ORDER BY worn_count DESC, lower(o.name);
@@ -30,30 +30,28 @@ ORDER BY worn_count DESC, lower(o.name);
 SELECT o.id, o.name, o.archived_at, COUNT(*)::int AS worn_count
 FROM outfit_day_occasions dox
 JOIN occasions o ON o.id = dox.occasion_id
-JOIN outfit_days d ON d.user_id = dox.user_id AND d.worn_on = dox.worn_on
+JOIN outfit_days d ON d.user_id = dox.user_id AND d.id = dox.entry_id
 WHERE d.status = 'worn' AND d.outfit_id = sqlc.arg(outfit_id)::uuid
 GROUP BY o.id, o.name, o.archived_at
 ORDER BY worn_count DESC, lower(o.name);
 
 -- name: ListOutfitDayOccasions :many
-SELECT dox.worn_on, o.id, o.name, o.archived_at
+SELECT dox.entry_id, o.id, o.name, o.archived_at
 FROM outfit_day_occasions dox
 JOIN occasions o ON o.id = dox.occasion_id
-WHERE dox.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
-ORDER BY dox.worn_on, lower(o.name);
-
--- name: OutfitDayExists :one
-SELECT EXISTS (SELECT 1 FROM outfit_days WHERE worn_on = sqlc.arg(worn_on)::date);
+JOIN outfit_days d ON d.user_id = dox.user_id AND d.id = dox.entry_id
+WHERE d.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
+ORDER BY d.worn_on, lower(o.name);
 
 -- name: DeleteOutfitDayOccasions :exec
-DELETE FROM outfit_day_occasions WHERE worn_on = sqlc.arg(worn_on)::date;
+DELETE FROM outfit_day_occasions WHERE entry_id = sqlc.arg(entry_id)::uuid;
 
 -- name: InsertOutfitDayOccasions :exec
-INSERT INTO outfit_day_occasions (user_id, worn_on, occasion_id)
-SELECT d.user_id, d.worn_on, o.id
+INSERT INTO outfit_day_occasions (user_id, entry_id, occasion_id)
+SELECT d.user_id, d.id, o.id
 FROM outfit_days d
 JOIN occasions o ON o.id = ANY(sqlc.arg(occasion_ids)::uuid[])
-WHERE d.worn_on = sqlc.arg(worn_on)::date
+WHERE d.id = sqlc.arg(entry_id)::uuid
 ON CONFLICT DO NOTHING;
 
 -- name: DeleteOccasions :exec

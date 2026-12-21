@@ -158,11 +158,11 @@ SELECT effective.item_id, count(*)::int AS wears
 FROM outfit_days od
 CROSS JOIN LATERAL (
     SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    WHERE di.user_id = od.user_id AND di.entry_id = od.id
     UNION ALL
     SELECT oi.item_id FROM outfit_items oi
     WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
 ) effective
 WHERE od.user_id = $1 AND od.status = 'planned'
     AND od.worn_on BETWEEN $2::date AND $3::date
@@ -419,6 +419,7 @@ func (q *Queries) FindOutfitByExactItems(ctx context.Context, arg FindOutfitByEx
 
 const getCalendarDayOutfit = `-- name: GetCalendarDayOutfit :one
 SELECT outfit_id FROM outfit_days WHERE user_id = $1 AND worn_on = $2
+ORDER BY created_at, id LIMIT 1
 `
 
 type GetCalendarDayOutfitParams struct {
@@ -482,10 +483,11 @@ func (q *Queries) GetTripDayDraft(ctx context.Context, arg GetTripDayDraftParams
 }
 
 const getTripDayMoveDetails = `-- name: GetTripDayMoveDetails :one
-SELECT d.photo_url,
-    ARRAY(SELECT di.item_id FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on ORDER BY di.position, di.item_id)::uuid[] AS swaps,
-    ARRAY(SELECT oc.occasion_id FROM outfit_day_occasions oc WHERE oc.user_id = d.user_id AND oc.worn_on = d.worn_on)::uuid[] AS occasions
+SELECT d.photo_url, d.label,
+    ARRAY(SELECT di.item_id FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id ORDER BY di.position, di.item_id)::uuid[] AS swaps,
+    ARRAY(SELECT oc.occasion_id FROM outfit_day_occasions oc WHERE oc.user_id = d.user_id AND oc.entry_id = d.id)::uuid[] AS occasions
 FROM outfit_days d WHERE d.user_id = $1 AND d.worn_on = $2
+ORDER BY d.created_at, d.id LIMIT 1
 `
 
 type GetTripDayMoveDetailsParams struct {
@@ -495,6 +497,7 @@ type GetTripDayMoveDetailsParams struct {
 
 type GetTripDayMoveDetailsRow struct {
 	PhotoUrl  *string     `json:"photo_url"`
+	Label     *string     `json:"label"`
 	Swaps     []uuid.UUID `json:"swaps"`
 	Occasions []uuid.UUID `json:"occasions"`
 }
@@ -502,7 +505,12 @@ type GetTripDayMoveDetailsRow struct {
 func (q *Queries) GetTripDayMoveDetails(ctx context.Context, arg GetTripDayMoveDetailsParams) (GetTripDayMoveDetailsRow, error) {
 	row := q.db.QueryRow(ctx, getTripDayMoveDetails, arg.UserID, arg.WornOn)
 	var i GetTripDayMoveDetailsRow
-	err := row.Scan(&i.PhotoUrl, &i.Swaps, &i.Occasions)
+	err := row.Scan(
+		&i.PhotoUrl,
+		&i.Label,
+		&i.Swaps,
+		&i.Occasions,
+	)
 	return i, err
 }
 
@@ -568,16 +576,16 @@ FROM outfit_days od
 JOIN outfits o ON o.id = od.outfit_id
 LEFT JOIN LATERAL (
     SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    WHERE di.user_id = od.user_id AND di.entry_id = od.id
     UNION ALL
     SELECT oi.item_id FROM outfit_items oi
     WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
 ) effective ON true
 LEFT JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
 WHERE od.worn_on BETWEEN $1::date AND $2::date
-GROUP BY od.worn_on, od.outfit_id, o.name, od.status
-ORDER BY od.worn_on
+GROUP BY od.id, o.name
+ORDER BY od.worn_on, od.created_at, od.id
 `
 
 type ListCalendarDaysInRangeParams struct {
@@ -698,16 +706,16 @@ JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on
 JOIN outfits o ON o.id = od.outfit_id
 LEFT JOIN LATERAL (
     SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    WHERE di.user_id = od.user_id AND di.entry_id = od.id
     UNION ALL
     SELECT oi.item_id FROM outfit_items oi
     WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
 ) effective ON true
 LEFT JOIN items i ON i.id = effective.item_id AND i.user_id = od.user_id AND i.archived_at IS NULL
 WHERE t.user_id = $1 AND t.id = ANY($2::uuid[])
-GROUP BY t.id, od.worn_on, od.outfit_id, o.name, od.status
-ORDER BY t.id, od.worn_on
+GROUP BY t.id, od.id, o.name
+ORDER BY t.id, od.worn_on, od.created_at, od.id
 `
 
 type ListTripCalendarDaysParams struct {
@@ -877,11 +885,11 @@ WITH plan AS MATERIALIZED (
     JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
     CROSS JOIN LATERAL (
         SELECT di.item_id FROM outfit_day_items di
-        WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+        WHERE di.user_id = od.user_id AND di.entry_id = od.id
         UNION ALL
         SELECT oi.item_id FROM outfit_items oi
         WHERE oi.outfit_id = od.outfit_id
-            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
     ) effective
     JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
     WHERE t.id = ANY($2::uuid[])
@@ -1167,11 +1175,11 @@ WITH plan AS MATERIALIZED (
     JOIN outfit_days od ON od.user_id = t.user_id AND od.worn_on BETWEEN t.depart_on AND t.return_on
     CROSS JOIN LATERAL (
         SELECT di.item_id FROM outfit_day_items di
-        WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+        WHERE di.user_id = od.user_id AND di.entry_id = od.id
         UNION ALL
         SELECT oi.item_id FROM outfit_items oi
         WHERE oi.outfit_id = od.outfit_id
-            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+            AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
     ) effective
     JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
     WHERE t.id = ANY(ARRAY[$1::uuid])
@@ -1361,11 +1369,11 @@ JOIN outfit_days od ON od.user_id = t.user_id AND od.status = 'worn'
     AND od.worn_on BETWEEN t.depart_on AND t.return_on
 CROSS JOIN LATERAL (
     SELECT di.item_id FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    WHERE di.user_id = od.user_id AND di.entry_id = od.id
     UNION ALL
     SELECT oi.item_id FROM outfit_items oi
     WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
 ) effective
 JOIN items i ON i.id = effective.item_id AND i.user_id = t.user_id AND i.archived_at IS NULL
 WHERE t.user_id = $1 AND NOT t.wash_prompt_dismissed

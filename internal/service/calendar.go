@@ -26,20 +26,46 @@ const (
 )
 
 type OutfitDay struct {
-	Day        time.Time
-	OutfitID   uuid.UUID
-	OutfitName string
-	Status     OutfitDayStatus
-	Items      []Item
-	Cover      string
-	Swapped    bool
-	Occasions  []Occasion
+	ID          uuid.UUID
+	Label       string
+	OutfitCover string
+	Day         time.Time
+	OutfitID    uuid.UUID
+	OutfitName  string
+	Status      OutfitDayStatus
+	Items       []Item
+	Cover       string
+	Swapped     bool
+	Occasions   []Occasion
+}
+
+type EntryRef struct {
+	Day time.Time
+	ID  uuid.UUID
 }
 
 type SetOutfitDayParams struct {
 	Day      time.Time
 	OutfitID uuid.UUID
 	Status   OutfitDayStatus
+	EntryID  uuid.UUID
+	Label    *string
+	Append   bool
+}
+
+type SetCalendarEntryItemsInput struct {
+	Ref     EntryRef
+	ItemIDs []uuid.UUID
+}
+
+type SetCalendarEntryOccasionsInput struct {
+	Ref         EntryRef
+	OccasionIDs []uuid.UUID
+}
+
+type SetCalendarEntryPhotoInput struct {
+	Ref      EntryRef
+	PhotoURL string
 }
 
 type CalendarStore interface {

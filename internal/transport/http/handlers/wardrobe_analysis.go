@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -21,7 +22,7 @@ type WardrobeAnalysisService interface {
 }
 
 type OccasionCounter interface {
-	WearCounts(ctx context.Context) ([]service.OccasionCount, error)
+	WearCounts(ctx context.Context, from time.Time) ([]service.OccasionCount, error)
 }
 
 type WardrobeAnalysisHandler struct {

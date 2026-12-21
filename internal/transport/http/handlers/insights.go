@@ -52,7 +52,7 @@ func (h *InsightsHandler) Show(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	occasions, err := h.occasions.WearCounts(ctx)
+	occasions, err := h.occasions.WearCounts(ctx, insights.Since)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to load occasion wear counts", slog.Any("error", err))
 	}

@@ -105,9 +105,26 @@ func TestIntegrationArchiveKeepsHistory(t *testing.T) {
 	_, err = occasions.Archive(ctx, work.ID)
 	require.NoError(t, err)
 
-	counts, err := occasions.WearCounts(ctx)
+	earlier := day.AddDate(0, 0, -40)
+	_, err = env.wear.SetOutfitDay(ctx, worn(earlier, outfit.ID))
 	require.NoError(t, err)
-	assert.Equal(t, []service.OccasionCount{{Occasion: service.Occasion{ID: work.ID, Name: "Work", Archived: true}, Count: 1}}, counts)
+	linkOccasions(t, env, ctx, earlier, work.ID)
+
+	tests := []struct {
+		name string
+		from time.Time
+		want int
+	}{
+		{name: "range excludes older days", from: day.AddDate(0, 0, -30), want: 1},
+		{name: "zero time counts all days", from: time.Time{}, want: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			counts, err := occasions.WearCounts(ctx, tt.from)
+			require.NoError(t, err)
+			assert.Equal(t, []service.OccasionCount{{Occasion: service.Occasion{ID: work.ID, Name: "Work", Archived: true}, Count: tt.want}}, counts)
+		})
+	}
 }
 
 func TestIntegrationDayOccasionsLifecycle(t *testing.T) {

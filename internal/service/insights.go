@@ -95,6 +95,9 @@ type BuildInsightsInput struct {
 
 type Insights struct {
 	Range           InsightsRange
+	Since           time.Time
+	AvgOutfit       float64
+	Spend           *CurrencySpend
 	DaysDressed     int
 	Wears           int
 	ItemsWorn       int
@@ -171,6 +174,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 
 	out := Insights{
 		Range:      in.Range,
+		Since:      since,
 		Wears:      len(wears),
 		TotalItems: len(items),
 		Stats:      SummarizeWardrobe(items),
@@ -185,6 +189,8 @@ func BuildInsights(in BuildInsightsInput) Insights {
 		days[w.WornOn] = true
 	}
 	out.DaysDressed = len(days)
+	out.AvgOutfit = avgOutfit(wears)
+	out.Spend = dominantSpend(items, out.Stats.Spend)
 	out.Streak, out.BestStreak = streaks(days, in.Today)
 
 	out.MostWornItems = rankItems(wears, byID)
@@ -320,18 +326,50 @@ func bestValue(items []Item) *ItemCostPerWear {
 	for _, r := range ranked {
 		perCurrency[r.Cost.Currency]++
 	}
-	currency := ""
-	for c, n := range perCurrency {
-		if n > perCurrency[currency] || (n == perCurrency[currency] && c < currency) {
-			currency = c
-		}
-	}
+	currency := dominantCurrency(perCurrency)
 	for i := len(ranked) - 1; i >= 0; i-- {
 		if ranked[i].Cost.Currency == currency {
 			return &ranked[i]
 		}
 	}
 	return nil
+}
+
+func dominantCurrency(counts map[string]int) string {
+	currency := ""
+	for c, n := range counts {
+		if currency == "" || n > counts[currency] || (n == counts[currency] && c < currency) {
+			currency = c
+		}
+	}
+	return currency
+}
+
+func dominantSpend(items []Item, spend []CurrencySpend) *CurrencySpend {
+	counts := map[string]int{}
+	for _, item := range items {
+		if item.Price != nil {
+			counts[item.Price.Currency]++
+		}
+	}
+	currency := dominantCurrency(counts)
+	for i, s := range spend {
+		if s.Total.Currency == currency {
+			return &spend[i]
+		}
+	}
+	return nil
+}
+
+func avgOutfit(wears []ItemWear) float64 {
+	days := map[time.Time]bool{}
+	for _, w := range wears {
+		days[w.WornOn] = true
+	}
+	if len(days) == 0 {
+		return 0
+	}
+	return float64(len(wears)) / float64(len(days))
 }
 
 func ghosts(items []Item, wears []ItemWear, lastWorn map[uuid.UUID]time.Time) []Ghost {

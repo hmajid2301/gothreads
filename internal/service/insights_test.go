@@ -88,6 +88,55 @@ func TestUnitBuildInsights(t *testing.T) {
 				assert.False(t, got.Facts.HasFavourites)
 				assert.False(t, got.Facts.HasWeekday)
 				assert.Nil(t, got.Facts.PairA)
+				assert.Zero(t, got.AvgOutfit)
+				assert.Nil(t, got.Spend)
+			},
+		},
+		{
+			name: "all time has a zero since",
+			in:   service.BuildInsightsInput{Today: day(0), Range: service.InsightsRangeAll},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.True(t, got.Since.IsZero())
+			},
+		},
+		{
+			name: "avg outfit ignores outfit-only days",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange30d,
+				Items:       []service.Item{chinos, tee},
+				Outfits:     []service.Outfit{work},
+				ItemWears:   []service.ItemWear{wear(chinos, -1), wear(tee, -1), wear(chinos, -2), wear(tee, -2), wear(tee, -3)},
+				OutfitWears: []service.OutfitWear{{OutfitID: work.ID, WornOn: day(-4)}},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.InDelta(t, 5.0/3.0, got.AvgOutfit, 0.001)
+			},
+		},
+		{
+			name: "spend uses the most common currency",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d,
+				Items: []service.Item{chinos, tee, insightItem("Euro", "Tops", "", 3, &service.Money{Minor: 900, Currency: "EUR"})},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.NotNil(t, got.Spend)
+				assert.Equal(t, service.Money{Minor: 5200, Currency: "GBP"}, got.Spend.Total)
+				assert.Equal(t, 89, got.Spend.Wears)
+			},
+		},
+		{
+			name: "spend currency tie goes alphabetical",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d,
+				Items: []service.Item{tee, insightItem("Euro", "Tops", "", 3, &service.Money{Minor: 900, Currency: "EUR"})},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.NotNil(t, got.Spend)
+				assert.Equal(t, "EUR", got.Spend.Total.Currency)
 			},
 		},
 		{
@@ -108,6 +157,8 @@ func TestUnitBuildInsights(t *testing.T) {
 				assert.Equal(t, 2, got.ItemsWorn)
 				assert.Equal(t, 3, got.TotalItems)
 				assert.Equal(t, 66, got.ClosetInUse)
+				assert.Equal(t, day(-29), got.Since)
+				assert.InDelta(t, 5.0/3.0, got.AvgOutfit, 0.001)
 				require.Len(t, got.MostWornItems, 2)
 				assert.Equal(t, "Chinos", got.MostWornItems[0].Item.Name)
 				assert.Equal(t, 3, got.MostWornItems[0].Wears)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -21,7 +22,7 @@ func TestUnitInsightsHandler_Show(t *testing.T) {
 
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blue Tee", Category: "Tops"}
 	insights := service.Insights{
-		Range: service.InsightsRange30d, DaysDressed: 3, Wears: 4, TotalItems: 1, ItemsWorn: 1, ClosetInUse: 100,
+		Range: service.InsightsRange30d, Since: time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC), DaysDressed: 3, Wears: 4, TotalItems: 1, ItemsWorn: 1, ClosetInUse: 100,
 		MostWornItems: []service.ItemCount{{Item: tee, Wears: 4}},
 	}
 
@@ -69,7 +70,7 @@ func TestUnitInsightsHandler_Show(t *testing.T) {
 				analysis.EXPECT().LatestWardrobeAnalysis(mock.Anything, userID).Return(service.WardrobeAnalysisState{}, tt.analysisErr)
 			}
 			if tt.insightsErr == nil && tt.analysisErr == nil {
-				occasions.EXPECT().WearCounts(mock.Anything).Return(tt.occasions, tt.occasionsErr)
+				occasions.EXPECT().WearCounts(mock.Anything, insights.Since).Return(tt.occasions, tt.occasionsErr)
 			}
 			handler := handlers.NewInsightsHandler(handlers.NewInsightsHandlerInput{
 				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Insights: pages, Analysis: analysis, Occasions: occasions,

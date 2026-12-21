@@ -131,8 +131,7 @@ func openTripPicker(t *testing.T, page playwright.Page, date string) {
 	require.NoError(t, tripReviewButton(day, "Pick saved").Click())
 	picker := page.Locator("#picker-" + date)
 	require.NoError(t, picker.GetByLabel("Fits the weather").Uncheck())
-	require.NoError(t, tripReviewButton(picker, "Apply filters").Click())
-	require.NoError(t, expect.Locator(picker.GetByLabel("Fits the weather")).Not().ToBeChecked())
+	applyTripPickerFilters(t, picker)
 }
 
 func tripReviewButton(scope playwright.Locator, name string) playwright.Locator {

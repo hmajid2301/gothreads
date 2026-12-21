@@ -91,7 +91,7 @@ func TestE2ETripPickerFavourites(t *testing.T) {
 	picker := page.Locator("#picker-2027-06-13")
 	require.NoError(t, expect.Locator(picker).ToContainText(plain))
 	require.NoError(t, picker.GetByLabel("★ Favourites").Check())
-	require.NoError(t, tripReviewButton(picker, "Apply filters").Click())
+	applyTripPickerFilters(t, picker)
 	require.NoError(t, expect.Locator(picker).ToContainText(starred))
 	require.NoError(t, expect.Locator(picker).Not().ToContainText(plain))
 	require.NoError(t, picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: starred}).Click())

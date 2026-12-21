@@ -509,6 +509,14 @@ func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status 
 		return
 	}
 	view.Forecast = h.tripForecast(r.Context(), view.Trip, view.Today)
+	if view.Trip.Settings.Return.Before(view.Today) {
+		prompt, err := h.trips.WashPrompt(r.Context(), tripUser(r), view.Today)
+		if err != nil {
+			h.logger.WarnContext(r.Context(), "trip wash prompt unavailable", slog.Any("error", err))
+		} else if prompt != nil && prompt.TripID == view.Trip.ID {
+			view.WashPrompt = prompt
+		}
+	}
 	view.Laundry, err = h.trips.Laundry(r.Context(), service.TripLaundryQuery{Owner: tripUser(r), Trip: view.Trip, Today: view.Today})
 	if err != nil {
 		h.logger.WarnContext(r.Context(), "trip laundry forecast unavailable", slog.Any("error", err))

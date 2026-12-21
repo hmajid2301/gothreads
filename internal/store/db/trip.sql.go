@@ -78,7 +78,7 @@ func (q *Queries) AddTripLookItems(ctx context.Context, arg AddTripLookItemsPara
 }
 
 const bumpTripPlanVersion = `-- name: BumpTripPlanVersion :one
-UPDATE trips SET plan_version = plan_version + 1 WHERE id = $1 AND user_id = $2 RETURNING id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude
+UPDATE trips SET plan_version = plan_version + 1 WHERE id = $1 AND user_id = $2 RETURNING id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude, wash_prompt_dismissed
 `
 
 type BumpTripPlanVersionParams struct {
@@ -101,6 +101,7 @@ func (q *Queries) BumpTripPlanVersion(ctx context.Context, arg BumpTripPlanVersi
 		&i.PlanVersion,
 		&i.Latitude,
 		&i.Longitude,
+		&i.WashPromptDismissed,
 	)
 	return i, err
 }
@@ -202,7 +203,7 @@ func (q *Queries) CountPlannedWears(ctx context.Context, arg CountPlannedWearsPa
 const createTrip = `-- name: CreateTrip :one
 INSERT INTO trips (user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, latitude, longitude)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude
+RETURNING id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude, wash_prompt_dismissed
 `
 
 type CreateTripParams struct {
@@ -242,6 +243,7 @@ func (q *Queries) CreateTrip(ctx context.Context, arg CreateTripParams) (Trip, e
 		&i.PlanVersion,
 		&i.Latitude,
 		&i.Longitude,
+		&i.WashPromptDismissed,
 	)
 	return i, err
 }
@@ -317,6 +319,24 @@ type DeleteTripLookParams struct {
 func (q *Queries) DeleteTripLook(ctx context.Context, arg DeleteTripLookParams) error {
 	_, err := q.db.Exec(ctx, deleteTripLook, arg.TripID, arg.LookDate)
 	return err
+}
+
+const dismissTripWashPrompt = `-- name: DismissTripWashPrompt :execrows
+UPDATE trips SET wash_prompt_dismissed = true
+WHERE id = $1 AND user_id = $2
+`
+
+type DismissTripWashPromptParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) DismissTripWashPrompt(ctx context.Context, arg DismissTripWashPromptParams) (int64, error) {
+	result, err := q.db.Exec(ctx, dismissTripWashPrompt, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const dropShadowedTripLooks = `-- name: DropShadowedTripLooks :exec
@@ -414,7 +434,7 @@ func (q *Queries) GetCalendarDayOutfit(ctx context.Context, arg GetCalendarDayOu
 }
 
 const getTrip = `-- name: GetTrip :one
-SELECT id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude FROM trips WHERE id = $1 AND user_id = $2
+SELECT id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude, wash_prompt_dismissed FROM trips WHERE id = $1 AND user_id = $2
 `
 
 type GetTripParams struct {
@@ -437,6 +457,7 @@ func (q *Queries) GetTrip(ctx context.Context, arg GetTripParams) (Trip, error) 
 		&i.PlanVersion,
 		&i.Latitude,
 		&i.Longitude,
+		&i.WashPromptDismissed,
 	)
 	return i, err
 }
@@ -867,8 +888,52 @@ func (q *Queries) ListTripPieces(ctx context.Context, arg ListTripPiecesParams) 
 	return items, nil
 }
 
+const listTripSpans = `-- name: ListTripSpans :many
+SELECT id, destination, depart_on, return_on FROM trips
+WHERE user_id = $1 AND depart_on <= $2::date AND return_on >= $3::date
+ORDER BY depart_on, id
+`
+
+type ListTripSpansParams struct {
+	UserID  uuid.UUID   `json:"user_id"`
+	ToDay   pgtype.Date `json:"to_day"`
+	FromDay pgtype.Date `json:"from_day"`
+}
+
+type ListTripSpansRow struct {
+	ID          uuid.UUID   `json:"id"`
+	Destination string      `json:"destination"`
+	DepartOn    pgtype.Date `json:"depart_on"`
+	ReturnOn    pgtype.Date `json:"return_on"`
+}
+
+func (q *Queries) ListTripSpans(ctx context.Context, arg ListTripSpansParams) ([]ListTripSpansRow, error) {
+	rows, err := q.db.Query(ctx, listTripSpans, arg.UserID, arg.ToDay, arg.FromDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTripSpansRow
+	for rows.Next() {
+		var i ListTripSpansRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Destination,
+			&i.DepartOn,
+			&i.ReturnOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTrips = `-- name: ListTrips :many
-SELECT id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude FROM trips WHERE user_id = $1 ORDER BY depart_on DESC, id
+SELECT id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude, wash_prompt_dismissed FROM trips WHERE user_id = $1 ORDER BY depart_on DESC, id
 `
 
 func (q *Queries) ListTrips(ctx context.Context, userID uuid.UUID) ([]Trip, error) {
@@ -892,6 +957,7 @@ func (q *Queries) ListTrips(ctx context.Context, userID uuid.UUID) ([]Trip, erro
 			&i.PlanVersion,
 			&i.Latitude,
 			&i.Longitude,
+			&i.WashPromptDismissed,
 		); err != nil {
 			return nil, err
 		}
@@ -907,7 +973,7 @@ const lockTrip = `-- name: LockTrip :one
 WITH owner AS MATERIALIZED (
     SELECT u.id FROM users u WHERE u.id = $2 AND u.id = app_current_user_id() FOR KEY SHARE
 )
-SELECT t.id, t.user_id, t.destination, t.depart_on, t.return_on, t.bag, t.shoe_cap, t.prompt, t.plan_version, t.latitude, t.longitude FROM trips t JOIN owner ON t.user_id = owner.id
+SELECT t.id, t.user_id, t.destination, t.depart_on, t.return_on, t.bag, t.shoe_cap, t.prompt, t.plan_version, t.latitude, t.longitude, t.wash_prompt_dismissed FROM trips t JOIN owner ON t.user_id = owner.id
 WHERE t.id = $1 FOR UPDATE OF t
 `
 
@@ -932,6 +998,7 @@ func (q *Queries) LockTrip(ctx context.Context, arg LockTripParams) (Trip, error
 		&i.PlanVersion,
 		&i.Latitude,
 		&i.Longitude,
+		&i.WashPromptDismissed,
 	)
 	return i, err
 }
@@ -1180,12 +1247,66 @@ func (q *Queries) TripWouldDropLooks(ctx context.Context, arg TripWouldDropLooks
 	return exists, err
 }
 
+const tripsNeedingWashPrompt = `-- name: TripsNeedingWashPrompt :many
+SELECT t.id, t.destination,
+    array_agg(DISTINCT i.id ORDER BY i.id)::uuid[] AS item_ids
+FROM trips t
+JOIN outfit_days od ON od.user_id = t.user_id AND od.status = 'worn'
+    AND od.worn_on BETWEEN t.depart_on AND t.return_on
+CROSS JOIN LATERAL (
+    SELECT di.item_id FROM outfit_day_items di
+    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    UNION ALL
+    SELECT oi.item_id FROM outfit_items oi
+    WHERE oi.outfit_id = od.outfit_id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+) effective
+JOIN items i ON i.id = effective.item_id AND i.user_id = t.user_id AND i.archived_at IS NULL
+WHERE t.user_id = $1 AND NOT t.wash_prompt_dismissed
+    AND t.return_on < $2::date AND t.return_on >= $3::date
+GROUP BY t.id, t.destination, t.return_on
+ORDER BY t.return_on DESC, t.id
+LIMIT 1
+`
+
+type TripsNeedingWashPromptParams struct {
+	UserID uuid.UUID   `json:"user_id"`
+	Today  pgtype.Date `json:"today"`
+	Since  pgtype.Date `json:"since"`
+}
+
+type TripsNeedingWashPromptRow struct {
+	ID          uuid.UUID   `json:"id"`
+	Destination string      `json:"destination"`
+	ItemIds     []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) TripsNeedingWashPrompt(ctx context.Context, arg TripsNeedingWashPromptParams) ([]TripsNeedingWashPromptRow, error) {
+	rows, err := q.db.Query(ctx, tripsNeedingWashPrompt, arg.UserID, arg.Today, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TripsNeedingWashPromptRow
+	for rows.Next() {
+		var i TripsNeedingWashPromptRow
+		if err := rows.Scan(&i.ID, &i.Destination, &i.ItemIds); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateTripSettings = `-- name: UpdateTripSettings :one
 UPDATE trips
 SET destination = $1, depart_on = $2, return_on = $3, bag = $4,
     shoe_cap = $5, prompt = $6, latitude = $7, longitude = $8, plan_version = plan_version + 1
 WHERE id = $9 AND user_id = $10
-RETURNING id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude
+RETURNING id, user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude, wash_prompt_dismissed
 `
 
 type UpdateTripSettingsParams struct {
@@ -1227,6 +1348,7 @@ func (q *Queries) UpdateTripSettings(ctx context.Context, arg UpdateTripSettings
 		&i.PlanVersion,
 		&i.Latitude,
 		&i.Longitude,
+		&i.WashPromptDismissed,
 	)
 	return i, err
 }

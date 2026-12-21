@@ -246,3 +246,33 @@ CROSS JOIN LATERAL (
 WHERE od.user_id = sqlc.arg(user_id) AND od.status = 'planned'
     AND od.worn_on BETWEEN @from_day::date AND @to_day::date
 GROUP BY effective.item_id;
+
+-- name: TripsNeedingWashPrompt :many
+SELECT t.id, t.destination,
+    array_agg(DISTINCT i.id ORDER BY i.id)::uuid[] AS item_ids
+FROM trips t
+JOIN outfit_days od ON od.user_id = t.user_id AND od.status = 'worn'
+    AND od.worn_on BETWEEN t.depart_on AND t.return_on
+CROSS JOIN LATERAL (
+    SELECT di.item_id FROM outfit_day_items di
+    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    UNION ALL
+    SELECT oi.item_id FROM outfit_items oi
+    WHERE oi.outfit_id = od.outfit_id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+) effective
+JOIN items i ON i.id = effective.item_id AND i.user_id = t.user_id AND i.archived_at IS NULL
+WHERE t.user_id = sqlc.arg(user_id) AND NOT t.wash_prompt_dismissed
+    AND t.return_on < @today::date AND t.return_on >= @since::date
+GROUP BY t.id, t.destination, t.return_on
+ORDER BY t.return_on DESC, t.id
+LIMIT 1;
+
+-- name: DismissTripWashPrompt :execrows
+UPDATE trips SET wash_prompt_dismissed = true
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
+
+-- name: ListTripSpans :many
+SELECT id, destination, depart_on, return_on FROM trips
+WHERE user_id = sqlc.arg(user_id) AND depart_on <= @to_day::date AND return_on >= @from_day::date
+ORDER BY depart_on, id;

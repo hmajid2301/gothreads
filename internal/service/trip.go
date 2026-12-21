@@ -203,6 +203,7 @@ type TripService struct {
 	logger          *slog.Logger
 	geocoder        Geocoder
 	minFit          MinFitReader
+	wash            TripWashStore
 }
 
 func NewTripService(store TripStore) *TripService {

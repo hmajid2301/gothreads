@@ -439,17 +439,18 @@ type ShareLink struct {
 }
 
 type Trip struct {
-	ID          uuid.UUID   `json:"id"`
-	UserID      uuid.UUID   `json:"user_id"`
-	Destination string      `json:"destination"`
-	DepartOn    pgtype.Date `json:"depart_on"`
-	ReturnOn    pgtype.Date `json:"return_on"`
-	Bag         string      `json:"bag"`
-	ShoeCap     *int64      `json:"shoe_cap"`
-	Prompt      string      `json:"prompt"`
-	PlanVersion int64       `json:"plan_version"`
-	Latitude    *float64    `json:"latitude"`
-	Longitude   *float64    `json:"longitude"`
+	ID                  uuid.UUID   `json:"id"`
+	UserID              uuid.UUID   `json:"user_id"`
+	Destination         string      `json:"destination"`
+	DepartOn            pgtype.Date `json:"depart_on"`
+	ReturnOn            pgtype.Date `json:"return_on"`
+	Bag                 string      `json:"bag"`
+	ShoeCap             *int64      `json:"shoe_cap"`
+	Prompt              string      `json:"prompt"`
+	PlanVersion         int64       `json:"plan_version"`
+	Latitude            *float64    `json:"latitude"`
+	Longitude           *float64    `json:"longitude"`
+	WashPromptDismissed bool        `json:"wash_prompt_dismissed"`
 }
 
 type TripDayDraft struct {

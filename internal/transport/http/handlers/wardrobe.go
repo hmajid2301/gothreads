@@ -12,6 +12,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/views/pages"
 )
 
@@ -41,6 +42,7 @@ type WardrobeHandler struct {
 	calendar     CalendarService
 	lastWorn     LastWornLister
 	weather      service.TodayWeather
+	trips        HomeTrips
 }
 
 type NewWardrobeHandlerInput struct {
@@ -50,6 +52,7 @@ type NewWardrobeHandlerInput struct {
 	Calendar CalendarService
 	LastWorn LastWornLister
 	Weather  service.TodayWeather
+	Trips    HomeTrips
 }
 
 func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
@@ -60,6 +63,7 @@ func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
 		calendar:     input.Calendar,
 		lastWorn:     input.LastWorn,
 		weather:      input.Weather,
+		trips:        input.Trips,
 	}
 }
 
@@ -233,7 +237,17 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("👕 %d not worn lately", stale), Href: "/wardrobe?notworn=1"})
 	}
 
+	var tripWash *service.TripWashPrompt
+	if h.trips != nil {
+		tripWash, err = h.trips.WashPrompt(ctx, auth.GetFromContext(ctx).UserID, today)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to load trip wash prompt", slog.Any("error", err))
+			tripWash = nil
+		}
+	}
+
 	view := pages.HomeView{
+		TripWash:     tripWash,
 		Today:        today,
 		Day:          day,
 		WornCount:    wornCount,

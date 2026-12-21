@@ -216,7 +216,8 @@ func mainLogic() error {
 	handler.Register(service.ItemImportLinkJobKind, &jobprocessors.ImportLink{Svc: productImportService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
 	handler.Register(service.OutfitRateJobKind, &jobprocessors.OutfitRate{Svc: outfitService})
-	tripService := service.NewTripService(store.NewTripStore(pool)).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient).WithGeocoder(logger, weatherClient).WithMinFit(settingsService).
+	tripStore := store.NewTripStore(pool)
+	tripService := service.NewTripService(tripStore).WithWash(tripStore).WithDrafts(itemUploadStore, itemJobEnqueuer, aiClient).WithGeocoder(logger, weatherClient).WithMinFit(settingsService).
 		WithVisualReview(service.TripVisualReview{Reviewer: aiClient, Photos: s3Client})
 	handler.Register(service.TripSuggestJobKind, &jobprocessors.TripSuggest{Svc: tripService})
 	analysisService := service.NewWardrobeAnalysisService(service.WardrobeAnalysisServiceInput{
@@ -319,6 +320,7 @@ func mainLogic() error {
 			Calendar: service.NewCalendarService(wearStore),
 			LastWorn: wearStore,
 			Weather:  weatherService,
+			Trips:    tripService,
 		}),
 		Search: handlers.NewSearchHandler(handlers.NewSearchHandlerInput{
 			Logger: logger, Items: itemService, Outfits: outfitService,
@@ -348,6 +350,7 @@ func mainLogic() error {
 		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:    logger,
+			Trips:     tripService,
 			Calendar:  service.NewCalendarService(wearStore).WithPhotoStorage(s3Client),
 			Outfits:   outfitService,
 			Weather:   weatherService,

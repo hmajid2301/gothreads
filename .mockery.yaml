@@ -49,6 +49,7 @@ packages:
       SizeChartFinder:
       PageScraper:
       TripStore:
+      TripWashStore:
       ItemBulkStore:
       SizesStore:
       ProductExtractor:
@@ -82,6 +83,8 @@ packages:
       CalendarService:
       CalendarForecaster:
       TripForecaster:
+      CalendarTrips:
+      HomeTrips:
       TripBuilderOutfits:
       ItemBulkService:
       CalendarOccasions:

@@ -253,7 +253,7 @@ func (s *WearStore) ClearCalendarEntry(ctx context.Context, ref service.EntryRef
 	err := s.writeCalendarEntry(ctx, calendarEntryWrite{ref: ref, apply: func(q *db.Queries, id uuid.UUID) error {
 		return q.ClearOutfitDay(ctx, id)
 	}})
-	if err != nil && !(ref.ID == uuid.Nil && errors.Is(err, service.ErrNotFound)) {
+	if err != nil && (ref.ID != uuid.Nil || !errors.Is(err, service.ErrNotFound)) {
 		return fmt.Errorf("failed to clear outfit day: %w", err)
 	}
 	return nil
@@ -336,7 +336,7 @@ func (s *WearStore) ClearCalendarEntryPhoto(ctx context.Context, ref service.Ent
 	err := s.writeCalendarEntry(ctx, calendarEntryWrite{ref: ref, apply: func(q *db.Queries, id uuid.UUID) error {
 		return q.ClearOutfitDayPhoto(ctx, id)
 	}})
-	if err != nil && !(ref.ID == uuid.Nil && errors.Is(err, service.ErrNotFound)) {
+	if err != nil && (ref.ID != uuid.Nil || !errors.Is(err, service.ErrNotFound)) {
 		return fmt.Errorf("failed to clear outfit day photo: %w", err)
 	}
 	return nil

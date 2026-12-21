@@ -487,67 +487,67 @@ templ bulkAction(value, label string) {
 }
 
 templ bulkBar(view WardrobeView) {
-	<form
-		id="bulk-items"
-		hx-post="/items/bulk"
-		hx-swap="none"
-		x-show="selecting"
-		x-cloak
-		@submit.prevent
-		class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 z-40 border-t-3 p-4"
-		aria-label="Bulk edit selected items"
-	>
-		<div class="mx-auto flex max-w-6xl flex-col gap-3">
-			<div class="flex flex-wrap items-center gap-3">
-				<p class="text-text font-bold" aria-live="polite"><span x-text="selected.length">0</span> selected</p>
-				<button type="button" @click="$dispatch('select-all')" class="text-text text-sm font-semibold underline">Select all shown</button>
-				<button type="button" @click="selected = []" class="text-muted text-sm font-semibold underline">Clear</button>
-			</div>
-			<div class="flex flex-wrap items-center gap-2">
-				<button type="button" @click="panel = panel === 'seasons' ? null : 'seasons'" :aria-expanded="panel === 'seasons'" class={ bulkButton }>Seasons…</button>
-				<button type="button" @click="panel = panel === 'category' ? null : 'category'" :aria-expanded="panel === 'category'" class={ bulkButton }>Category…</button>
-				@bulkAction("favourite", "★ Favourite")
-				@bulkAction("unfavourite", "Unfavourite")
-				@bulkAction("washed", "Mark washed")
-				if view.ShowArchived {
-					@bulkAction("unarchive", "Unarchive")
-				} else {
-					@bulkAction("archive", "Archive")
-				}
-				<button
-					type="button"
-					name="action"
-					value="delete"
-					hx-post="/items/bulk"
-					hx-confirm="Delete the selected items? Their wear history goes too, and they're removed from outfits."
-					:disabled="selected.length === 0"
-					class="border-error bg-card text-error hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
-				>Delete</button>
-			</div>
-			<fieldset x-show="panel === 'seasons'" x-cloak class="flex flex-wrap items-center gap-3">
-				<legend class="sr-only">Seasons</legend>
-				for _, season := range service.Seasons {
-					<label class="text-text inline-flex items-center gap-1.5 text-sm font-semibold">
-						<input type="checkbox" name="seasons" value={ season } class="accent-primary h-4 w-4"/>
-						{ service.SeasonLabel(season) }
+	<div x-show="selecting" x-cloak>
+		<form
+			id="bulk-items"
+			hx-post="/items/bulk"
+			hx-swap="none"
+			@submit.prevent
+			class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 z-40 border-t-3 p-4"
+			aria-label="Bulk edit selected items"
+		>
+			<div class="mx-auto flex max-w-6xl flex-col gap-3">
+				<div class="flex flex-wrap items-center gap-3">
+					<p class="text-text font-bold" aria-live="polite"><span x-text="selected.length">0</span> selected</p>
+					<button type="button" @click="$dispatch('select-all')" class="text-text text-sm font-semibold underline">Select all shown</button>
+					<button type="button" @click="selected = []" class="text-muted text-sm font-semibold underline">Clear</button>
+				</div>
+				<div class="flex flex-wrap items-center gap-2">
+					<button type="button" @click="panel = panel === 'seasons' ? null : 'seasons'" :aria-expanded="panel === 'seasons'" class={ bulkButton }>Seasons…</button>
+					<button type="button" @click="panel = panel === 'category' ? null : 'category'" :aria-expanded="panel === 'category'" class={ bulkButton }>Category…</button>
+					@bulkAction("favourite", "★ Favourite")
+					@bulkAction("unfavourite", "Unfavourite")
+					@bulkAction("washed", "Mark washed")
+					if view.ShowArchived {
+						@bulkAction("unarchive", "Unarchive")
+					} else {
+						@bulkAction("archive", "Archive")
+					}
+					<button
+						type="button"
+						name="action"
+						value="delete"
+						hx-post="/items/bulk"
+						hx-confirm="Delete the selected items? Their wear history goes too, and they're removed from outfits."
+						:disabled="selected.length === 0"
+						class="border-error bg-card text-error hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
+					>Delete</button>
+				</div>
+				<fieldset x-show="panel === 'seasons'" x-cloak class="flex flex-wrap items-center gap-3">
+					<legend class="sr-only">Seasons</legend>
+					for _, season := range service.Seasons {
+						<label class="text-text inline-flex items-center gap-1.5 text-sm font-semibold">
+							<input type="checkbox" name="seasons" value={ season } class="accent-primary h-4 w-4"/>
+							{ service.SeasonLabel(season) }
+						</label>
+					}
+					@bulkAction("add_seasons", "Add seasons")
+					@bulkAction("remove_seasons", "Remove seasons")
+				</fieldset>
+				<div x-show="panel === 'category'" x-cloak class="flex flex-wrap items-center gap-3">
+					<label class="text-text text-sm font-semibold">
+						Move to
+						<select name="category" class="border-border bg-card text-text ml-1 rounded-xl border-2 px-3 py-1.5 text-sm">
+							for _, category := range service.ItemCategories {
+								<option value={ category }>{ category }</option>
+							}
+						</select>
 					</label>
-				}
-				@bulkAction("add_seasons", "Add seasons")
-				@bulkAction("remove_seasons", "Remove seasons")
-			</fieldset>
-			<div x-show="panel === 'category'" x-cloak class="flex flex-wrap items-center gap-3">
-				<label class="text-text text-sm font-semibold">
-					Move to
-					<select name="category" class="border-border bg-card text-text ml-1 rounded-xl border-2 px-3 py-1.5 text-sm">
-						for _, category := range service.ItemCategories {
-							<option value={ category }>{ category }</option>
-						}
-					</select>
-				</label>
-				@bulkAction("set_category", "Move")
+					@bulkAction("set_category", "Move")
+				</div>
 			</div>
-		</div>
-	</form>
+		</form>
+	</div>
 }
 
 templ facetSelect(name, anyLabel string, values []string, selected string) {

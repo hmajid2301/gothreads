@@ -400,7 +400,7 @@ func (s *TripStore) CopyOutfitToDays(ctx context.Context, input service.CopyOutf
 	trip, err := s.mutateTrip(ctx, tripMutation{
 		owner: input.Owner, id: input.TripID, version: &input.ExpectedVersion,
 		apply: func(q *db.Queries, current db.Trip) error {
-			if len(input.Days) == 0 || (!input.EditDay.IsZero() && !tripIncludesDay(current, input.EditDay)) {
+			if len(input.Days) == 0 {
 				return service.ErrInvalidTripDay
 			}
 			for _, day := range input.Days {
@@ -424,7 +424,7 @@ func (s *TripStore) CopyOutfitToDays(ctx context.Context, input service.CopyOutf
 			}
 			for _, day := range dates {
 				occupied := slices.ContainsFunc(plans[0].Days, func(planned service.TripDay) bool { return planned.Date.Equal(day) })
-				if occupied && !day.Equal(input.EditDay) {
+				if occupied {
 					result.Skipped++
 					continue
 				}

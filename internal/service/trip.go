@@ -152,9 +152,9 @@ type AddTripExtrasInput struct {
 
 type CopyOutfitToDaysInput struct {
 	TripPlanEdit
-	OutfitID       uuid.UUID
-	EditDay, Today time.Time
-	Days           []time.Time
+	OutfitID uuid.UUID
+	Today    time.Time
+	Days     []time.Time
 }
 
 type SetTripPackingInput struct {
@@ -300,9 +300,6 @@ func (s *TripService) CopyOutfitToDays(ctx context.Context, input CopyOutfitToDa
 	}
 	input.Days = days
 	input.Today = tripDate(input.Today)
-	if !input.EditDay.IsZero() {
-		input.EditDay = tripDate(input.EditDay)
-	}
 	return s.store.CopyOutfitToDays(ctx, input)
 }
 

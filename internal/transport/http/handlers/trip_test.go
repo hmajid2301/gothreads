@@ -200,7 +200,7 @@ func TestUnitTripBatchForms(t *testing.T) {
 			name: "copy to days", action: "look",
 			form:   url.Values{"version": {"4"}, "action": {"copy"}, "day": {"2027-06-12"}, "outfit_id": {outfit.String()}, "days": {"2027-06-13", "2027-06-15"}},
 			status: http.StatusOK, statusNotice: "Added 2 looks. Skipped 1 day that already had one.", result: service.TripBatchResult{Added: 2, Skipped: 1},
-			input: service.CopyOutfitToDaysInput{TripPlanEdit: edit, OutfitID: outfit, EditDay: edited, Today: todayUTC(), Days: []time.Time{edited.AddDate(0, 0, 1), trip.Settings.Return}},
+			input: service.CopyOutfitToDaysInput{TripPlanEdit: edit, OutfitID: outfit, Today: todayUTC(), Days: []time.Time{edited.AddDate(0, 0, 1), trip.Settings.Return}},
 		},
 		{
 			name: "copy no days", action: "look", form: url.Values{"version": {"4"}, "action": {"copy"}, "day": {"2027-06-12"}, "outfit_id": {outfit.String()}},
@@ -489,9 +489,6 @@ func (s *tripFormStore) recordTripEdit(input any, edit service.TripPlanEdit) (se
 	return s.trip, nil
 }
 
-func (s *tripFormStore) SetTripLook(_ context.Context, input service.SetTripLookInput) (service.Trip, error) {
-	return s.recordTripEdit(input, input.TripPlanEdit)
-}
 
 func (s *tripFormStore) SetTripExtra(_ context.Context, input service.SetTripExtraInput) (service.Trip, error) {
 	return s.recordTripEdit(input, input.TripPlanEdit)

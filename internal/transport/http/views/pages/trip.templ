@@ -46,16 +46,13 @@ type TripView struct {
 	Mode, PackingView          string
 	ConfirmPlans               []service.TripConfirmPlan
 	Items                      []service.Item
-	Outfits                    []service.Outfit
 	Form                       url.Values
-	Action, Notice, EditDay    string
+	Action, Notice             string
 	Status                     string
 	ConfirmDrop, ConfirmDelete bool
 	Forecast                   map[string]service.Weather
 	FillID                     uuid.UUID
 	FillNotice                 string
-	// Pick filters the look editor's pieces and saved outfits. Tag is unused.
-	Pick service.OutfitFilter
 }
 
 func TripURL(id uuid.UUID) string { return "/trips/" + id.String() }
@@ -134,59 +131,6 @@ func (v TripView) settings() url.Values {
 		form.Set("shoe_cap", strconv.Itoa(*s.ShoeCap))
 	}
 	return form
-}
-
-func (v TripView) title(day service.TripDay) string {
-	if v.Action == "look" {
-		return v.Form.Get("title")
-	}
-	return day.Title
-}
-
-func (v TripView) selectedItems(day service.TripDay) []string {
-	if v.Action == "look" {
-		return v.Form["item_ids"]
-	}
-	var selected []string
-	for _, id := range day.ItemIDs {
-		selected = append(selected, id.String())
-	}
-	return selected
-}
-
-func (v TripView) pickerItems(selected []string) []service.Item {
-	// Filters narrow the list but never hide a piece already in the look.
-	items := slices.DeleteFunc(slices.Clone(v.Items), func(item service.Item) bool {
-		return !slices.Contains(selected, item.ID.String()) && !v.pickMatches(item.Favourite, item.Seasons)
-	})
-	for _, piece := range v.Trip.Pieces {
-		if slices.Contains(selected, piece.Item.ID.String()) && !slices.ContainsFunc(items, func(item service.Item) bool { return item.ID == piece.Item.ID }) {
-			items = append(items, piece.Item)
-		}
-	}
-	return items
-}
-
-func (v TripView) pickMatches(favourite bool, seasons []string) bool {
-	return (!v.Pick.Favourite || favourite) && service.MatchesSeason(seasons, v.Pick.Season)
-}
-
-func (v TripView) pickerOutfits() []service.Outfit {
-	return slices.DeleteFunc(slices.Clone(v.Outfits), func(outfit service.Outfit) bool {
-		return outfit.ID.String() != v.Form.Get("outfit_id") && !v.pickMatches(outfit.Favourite, outfit.Seasons)
-	})
-}
-
-// pickURL links to the look editor for date with a picker filter; the anchor keeps the editor in view.
-func (v TripView) pickURL(date string, pick service.OutfitFilter) string {
-	vals := url.Values{"day": {date}}
-	if pick.Favourite {
-		vals.Set("fav", "1")
-	}
-	if pick.Season != "" {
-		vals.Set("season", pick.Season)
-	}
-	return TripURL(v.Trip.ID) + "?" + vals.Encode() + "#trip-day-" + date
 }
 
 func tripBagLabel(bag service.TripBag) string {
@@ -454,8 +398,8 @@ templ TripWorkspace(v TripView) {
 						<h2 id="trip-days-title" class="text-xl font-bold">Outfits by date</h2>
 						<p class="text-muted text-sm">Solid: on your calendar · Dashed: proposed, trip only</p>
 					</header>
-					if v.Action == "look" || v.Action == "move" {
-						@tripRejectedEdit(v, days)
+					if v.Action == "move" {
+						@tripRejectedMove(v, days)
 					}
 					for _, day := range days {
 						@tripDay(v, day, days)
@@ -502,7 +446,6 @@ templ tripVersionField(trip service.Trip) {
 
 templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 	{{ date := day.Date.Format(time.DateOnly) }}
-	{{ path := TripURL(v.Trip.ID) }}
 	<article id={ TripDayAnchor(day.Date) } class={ "border-border-soft scroll-mt-20 space-y-2 rounded-xl border-2 p-3",templ.KV("border-dashed bg-highlight/20",day.Proposed),templ.KV("bg-surface",!day.Proposed) }>
 		<header class="flex flex-wrap items-center gap-2">
 			<h3 class="font-bold"><time datetime={ date }>{ day.Date.Format("Mon, 2 Jan") }</time></h3>
@@ -535,53 +478,25 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 			</div>
 		}
 		@tripDayActions(v, day, days)
-		if v.EditDay == date {
-			@tripLookEditor(v, day, false)
-		} else {
-			<a href={ templ.SafeURL(path + "?day=" + date + "#trip-day-" + date) } hx-boost="false" class={ tripLink, "inline-block text-sm" }>
-				if !tripHasLook(day) {
-					Add look
-				} else {
-					Edit look
-				}
-			</a>
-		}
-		if tripHasLook(day) && len(days) > 1 && !(v.Action == "move" && v.Form.Get("day") == date) {
-			@tripMoveForm(v.Trip, day, days, "")
-		}
 	</article>
 }
 
-templ tripRejectedEdit(v TripView, days []service.TripDay) {
+templ tripRejectedMove(v TripView, days []service.TripDay) {
 	{{ original := v.Form.Get("day") }}
 	{{ source := slices.IndexFunc(days, func(day service.TripDay) bool { return day.Date.Format(time.DateOnly) == original }) }}
-	if v.Action == "move" {
-		<section aria-labelledby="trip-rejected-move-title" tabindex="-1" autofocus class={ tripPanel, "scroll-mt-20 space-y-2" }>
-			<h3 id="trip-rejected-move-title" class="font-bold">Rejected move</h3>
-			<p>Requested move: { original } → { v.Form.Get("to") }.</p>
-			if source < 0 || !tripHasLook(days[source]) {
-				<p>There’s no longer a look to move from the original date. To use another date, plan a new look there.</p>
-			} else if len(days) == 1 {
-				<p>There’s no other trip date to move this look to. Edit the trip dates if you need more days.</p>
-			} else {
-				<p>Choose where to move the current look ({ tripLookTitle(days[source].Title) }).</p>
-				@tripMoveForm(v.Trip, days[source], days, v.Form.Get("to"))
-			}
-			<a href={ templ.SafeURL(TripURL(v.Trip.ID)) } class={ tripLink }>Dismiss move</a>
-		</section>
-	} else {
-		<section aria-labelledby="trip-retry-look-title" tabindex="-1" autofocus class={ tripPanel, "scroll-mt-20 space-y-2" }>
-			<h3 id="trip-retry-look-title" class="font-bold">Retry look edit</h3>
-			<p>Original date: { original }.</p>
-			if v.Form.Get("action") == "clear" {
-				<p>No look was cleared. To clear a look, open its current date below and review it first.</p>
-			} else {
-				<p>Choose a current trip date. This edit replaces any look on that date.</p>
-				@tripLookEditor(v, service.TripDay{}, true)
-			}
-			<a href={ templ.SafeURL(TripURL(v.Trip.ID)) } class={ tripLink }>Dismiss edit</a>
-		</section>
-	}
+	<section aria-labelledby="trip-rejected-move-title" tabindex="-1" autofocus class={ tripPanel, "scroll-mt-20 space-y-2" }>
+		<h3 id="trip-rejected-move-title" class="font-bold">Rejected move</h3>
+		<p>Requested move: { original } → { v.Form.Get("to") }.</p>
+		if source < 0 || !tripHasLook(days[source]) {
+			<p>There’s no longer a look to move from the original date. To use another date, plan a new look there.</p>
+		} else if len(days) == 1 {
+			<p>There’s no other trip date to move this look to. Edit the trip dates if you need more days.</p>
+		} else {
+			<p>Choose where to move the current look ({ tripLookTitle(days[source].Title) }).</p>
+			@tripMoveForm(v.Trip, days[source], days, v.Form.Get("to"))
+		}
+		<a href={ templ.SafeURL(TripURL(v.Trip.ID)) } class={ tripLink }>Dismiss move</a>
+	</section>
 }
 
 templ tripMoveForm(trip service.Trip, day service.TripDay, days []service.TripDay, selected string) {
@@ -611,143 +526,6 @@ func tripLookTitle(title string) string {
 		return "Planned look"
 	}
 	return title
-}
-
-templ tripLookDate(v TripView, date string) {
-	if date != "" {
-		<input type="hidden" name="day" value={ date }/>
-	} else {
-		<label class="block text-sm font-semibold">
-			Look date
-			<select class={ tripField } name="day" required>
-				<option value="">Pick a date</option>
-				for _, target := range v.days() {
-					{{ value := target.Date.Format(time.DateOnly) }}
-					<option value={ value } selected?={ value == v.Form.Get("day") }>
-						{ target.Date.Format("Mon, 2 Jan") }
-						if tripHasLook(target) {
-							– { tripLookTitle(target.Title) }
-						}
-					</option>
-				}
-			</select>
-		</label>
-	}
-}
-
-templ tripLookEditor(v TripView, day service.TripDay, retry bool) {
-	{{ date := "" }}
-	{{ path := TripURL(v.Trip.ID) }}
-	{{ selected := v.selectedItems(day) }}
-	<div class="bg-card space-y-3 rounded-lg p-3">
-		if !retry {
-			{{ date = day.Date.Format(time.DateOnly) }}
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<strong>Plan this look</strong>
-				<a class={ tripLink, "text-sm" } href={ templ.SafeURL(path + "#trip-day-" + date) } hx-boost="false">Close editor</a>
-			</div>
-		}
-		if !retry && (len(v.Outfits) > 0 || len(v.Items) > 0) {
-			@tripPickFilters(v, date)
-		}
-		if (!retry && len(v.Outfits) > 0) || (retry && v.Form.Get("action") == "copy") {
-			<form method="post" action={ path + "/look" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="space-y-2">
-				@tripVersionField(v.Trip)
-				@tripLookDate(v, date)
-				<input type="hidden" name="action" value="copy"/>
-				<label class="block min-w-0 text-sm font-semibold">
-					Saved outfit
-					<select name="outfit_id" class={ tripField } required>
-						<option value="">Choose an outfit</option>
-						for _, outfit := range v.pickerOutfits() {
-							<option value={ outfit.ID.String() } selected?={ v.Form.Get("outfit_id") == outfit.ID.String() }>{ outfit.Name }</option>
-						}
-					</select>
-				</label>
-				<fieldset class="min-w-0">
-					<legend class="text-sm font-semibold">Copy to</legend>
-					<div class="mt-1 flex flex-wrap gap-2">
-						for _, target := range v.days() {
-							{{ value := target.Date.Format(time.DateOnly) }}
-							<label class="border-border-soft hover:bg-surface flex cursor-pointer items-center gap-2 rounded-lg border px-2 py-1 text-sm">
-								<input type="checkbox" name="days" value={ value } checked?={ (!retry && value == date) || (retry && slices.Contains(v.Form["days"], value)) }/>
-								{ target.Date.Format("Mon, 2 Jan") }
-							</label>
-						}
-					</div>
-				</fieldset>
-				<button class={ tripButton } type="submit">Copy outfit</button>
-				<small class="text-muted block">Replaces this day’s look. Other days that already have a look are skipped.</small>
-			</form>
-		}
-		if day.OutfitID != uuid.Nil {
-			<form method="post" action={ path + "/look" } hx-target="#trip-workspace" hx-swap="outerHTML show:none">
-				@tripVersionField(v.Trip)
-				@tripLookDate(v, date)
-				<button type="submit" class={ tripButton } name="action" value="clear">Clear look</button>
-			</form>
-		} else if !retry || v.Form.Get("action") != "copy" {
-			<form method="post" action={ path + "/look" } hx-target="#trip-workspace" hx-swap="outerHTML show:none" class="space-y-2">
-				@tripVersionField(v.Trip)
-				@tripLookDate(v, date)
-				<label class="block text-sm font-semibold">Look name <input class={ tripField } name="title" value={ v.title(day) } placeholder="e.g. Dinner out"/></label>
-				<fieldset class="min-w-0">
-					<legend class="text-sm font-semibold">Wardrobe pieces</legend>
-					<div class="mt-1 grid max-h-80 gap-1 overflow-y-auto sm:grid-cols-2">
-						for _, item := range v.pickerItems(selected) {
-							<label class="border-border-soft hover:bg-surface flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm">
-								<input type="checkbox" name="item_ids" value={ item.ID.String() } checked?={ slices.Contains(selected, item.ID.String()) }/>
-								if item.ImageURL != "" {
-									<img loading="lazy" src={ components.Thumb(item.ImageURL) } alt="" class="h-9 w-9 shrink-0 rounded object-cover"/>
-								}
-								<span class="min-w-0 break-words">{ item.Name }</span>
-							</label>
-						}
-					</div>
-					if len(v.Items) == 0 && len(selected) == 0 {
-						<p class="text-muted text-sm">Add items to your wardrobe to plan a look.</p>
-					}
-				</fieldset>
-				<div class="flex flex-wrap gap-2">
-					<button type="submit" class={ tripPrimary } name="action" value="save">Save look</button>
-					if len(day.ItemIDs) > 0 {
-						<button type="submit" class={ tripButton } name="action" value="clear">Clear look</button>
-					}
-				</div>
-			</form>
-		}
-	</div>
-}
-
-templ tripPickFilters(v TripView, date string) {
-	<nav aria-label="Filter wardrobe pieces and outfits" class="flex flex-wrap items-center gap-1.5 text-sm">
-		@tripPickChip(v.pickURL(date, service.OutfitFilter{Favourite: !v.Pick.Favourite, Season: v.Pick.Season}), "★ Favourites", v.Pick.Favourite)
-		for _, season := range service.Seasons {
-			if v.Pick.Season == season {
-				@tripPickChip(v.pickURL(date, service.OutfitFilter{Favourite: v.Pick.Favourite}), service.SeasonLabel(season), true)
-			} else {
-				@tripPickChip(v.pickURL(date, service.OutfitFilter{Favourite: v.Pick.Favourite, Season: season}), service.SeasonLabel(season), false)
-			}
-		}
-		if v.Pick.Favourite || v.Pick.Season != "" {
-			<small class="text-muted basis-full">Untagged pieces work any season; use no filter to see them all.</small>
-		}
-	</nav>
-}
-
-templ tripPickChip(href, label string, active bool) {
-	<a
-		href={ templ.SafeURL(href) }
-		hx-boost="false"
-		if active {
-			aria-current="true"
-		}
-		class={
-			"border-border-soft rounded-full border px-2.5 py-0.5 font-semibold",
-			templ.KV("bg-text text-canvas", active),
-			templ.KV("bg-surface hover:bg-card", !active),
-		}
-	>{ label }</a>
 }
 
 templ tripPackingStats(p service.Packing) {

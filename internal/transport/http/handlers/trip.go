@@ -90,10 +90,6 @@ func (h *TripHandler) Show(w http.ResponseWriter, r *http.Request) {
 }
 
 func tripShowView(trip service.Trip, q url.Values) pages.TripView {
-	season, ok := service.ParseSeason(q.Get("season"))
-	if !ok {
-		season = ""
-	}
 	status := q.Get("status")
 	if utf8.RuneCountInString(status) > 200 {
 		status = ""
@@ -108,8 +104,7 @@ func tripShowView(trip service.Trip, q url.Values) pages.TripView {
 		extra = ""
 	}
 	return pages.TripView{
-		Trip: trip, EditDay: q.Get("day"), Status: status, FillID: fillID, Mode: q.Get("mode"), PackingView: packingView, ExtraCategory: extra,
-		Pick: service.OutfitFilter{Favourite: q.Get("fav") == "1", Season: season},
+		Trip: trip, Status: status, FillID: fillID, Mode: q.Get("mode"), PackingView: packingView, ExtraCategory: extra,
 	}
 }
 
@@ -232,32 +227,11 @@ func (h *TripHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *TripHandler) Look(w http.ResponseWriter, r *http.Request) {
 	h.edit(w, r, "look", func(trip service.Trip) (service.Trip, string, error) {
-		form := r.PostForm
-		version, err := tripVersion(form)
+		version, err := tripVersion(r.PostForm)
 		if err != nil {
 			return service.Trip{}, "", err
 		}
-		if form.Get("action") == "copy" {
-			return h.copyOutfitToDays(r, service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version})
-		}
-		day, err := time.Parse(time.DateOnly, form.Get("day"))
-		if err != nil {
-			return service.Trip{}, "", service.ErrInvalidTripDay
-		}
-		edit := service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version}
-		if form.Get("action") == "clear" {
-			updated, err := h.trips.ClearTripDay(r.Context(), service.ClearTripDayInput{TripPlanEdit: edit, Day: day})
-			return updated, "", err
-		}
-		ids, err := tripItemIDs(form["item_ids"])
-		if err != nil {
-			return service.Trip{}, "", err
-		}
-		if len(ids) == 0 {
-			return service.Trip{}, "", tripFormProblem("Choose at least one wardrobe piece, or use Clear look.")
-		}
-		updated, err := h.trips.SetLook(r.Context(), edit.Owner, edit.TripID, edit.ExpectedVersion, day, strings.TrimSpace(form.Get("title")), ids)
-		return updated, "", err
+		return h.copyOutfitToDays(r, service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version})
 	})
 }
 
@@ -266,10 +240,6 @@ func (h *TripHandler) copyOutfitToDays(r *http.Request, edit service.TripPlanEdi
 	targets := form["days"]
 	if len(targets) == 0 {
 		return service.Trip{}, "", tripFormProblem("Choose at least one day to copy to.")
-	}
-	editDay, err := time.Parse(time.DateOnly, form.Get("day"))
-	if err != nil {
-		return service.Trip{}, "", service.ErrInvalidTripDay
 	}
 	id, err := tripItemID(form.Get("outfit_id"))
 	if err != nil {
@@ -284,7 +254,7 @@ func (h *TripHandler) copyOutfitToDays(r *http.Request, edit service.TripPlanEdi
 		days = append(days, day)
 	}
 	trip, result, err := h.trips.CopyOutfitToDays(r.Context(), service.CopyOutfitToDaysInput{
-		TripPlanEdit: edit, OutfitID: id, EditDay: editDay, Today: todayUTC(), Days: days,
+		TripPlanEdit: edit, OutfitID: id, Today: todayUTC(), Days: days,
 	})
 	return trip, tripBatchStatus(result, false), err
 }
@@ -501,9 +471,6 @@ func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status 
 	view.Today = todayUTC()
 	var err error
 	view.Items, err = h.wardrobe.ListItemsForBuilder(r.Context())
-	if err == nil && (view.EditDay != "" || (view.Action == "look" && view.Form.Get("action") == "copy")) {
-		view.Outfits, err = h.wardrobe.ListOutfits(r.Context())
-	}
 	if err != nil {
 		h.fail(w, r, err)
 		return

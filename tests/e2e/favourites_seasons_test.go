@@ -2,7 +2,6 @@ package e2e
 
 import (
 	"fmt"
-	"regexp"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -80,26 +79,21 @@ func TestE2ETripPickerFavourites(t *testing.T) {
 	page, tripURL := createReviewTrip(t, "trip-picker-favourites@example.com")
 	suffix := uuid.Must(uuid.NewV7()).String()[:8]
 	starred, plain := "Picker Star "+suffix, "Picker Plain "+suffix
-	createItemViaAPI(t, page, starred, "Tops")
-	createItemViaAPI(t, page, plain, "Tops")
-	gotoAndWait(t, page, webappURL+"/wardrobe")
-	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", starred)).First().GetAttribute("href")
-	require.NoError(t, err)
-	gotoAndWait(t, page, webappURL+href)
-	require.NoError(t, page.Locator("#item-favourite").Click())
-	require.NoError(t, expect.Locator(page.Locator("#item-favourite")).ToHaveAttribute("aria-pressed", "true"))
+	createItemViaAPI(t, page, "Picker tee "+suffix, "Tops")
+	createOutfitViaUI(t, page, starred, "Picker tee "+suffix)
+	createOutfitViaUI(t, page, plain, "Picker tee "+suffix)
+	openOutfit(t, page, starred)
+	require.NoError(t, page.Locator("#outfit-favourite").Click())
+	require.NoError(t, expect.Locator(page.Locator("#outfit-favourite")).ToHaveAttribute("aria-pressed", "true"))
 
-	gotoAndWait(t, page, tripURL+"?day=2027-06-13")
-	pieces := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Wardrobe pieces"})
-	require.NoError(t, expect.Locator(pieces).ToContainText(plain))
-	filters := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Filter wardrobe pieces and outfits"})
-	require.NoError(t, filters.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "★ Favourites"}).Click())
-	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`fav=1`)))
-	require.NoError(t, expect.Locator(pieces).ToContainText(starred))
-	require.NoError(t, expect.Locator(pieces).Not().ToContainText(plain))
-
-	require.NoError(t, pieces.GetByLabel(starred).Check())
-	require.NoError(t, page.GetByLabel("Look name").Fill("Starred day"))
-	require.NoError(t, tripReviewButton(page.Locator("main"), "Save look").Click())
+	gotoAndWait(t, page, tripURL)
+	openTripPicker(t, page, "2027-06-13")
+	picker := page.Locator("#picker-2027-06-13")
+	require.NoError(t, expect.Locator(picker).ToContainText(plain))
+	require.NoError(t, picker.GetByLabel("★ Favourites").Check())
+	require.NoError(t, tripReviewButton(picker, "Apply filters").Click())
+	require.NoError(t, expect.Locator(picker).ToContainText(starred))
+	require.NoError(t, expect.Locator(picker).Not().ToContainText(plain))
+	require.NoError(t, picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: starred}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#trip-day-2027-06-13")).ToContainText(starred))
 }

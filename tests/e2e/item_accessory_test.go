@@ -77,8 +77,9 @@ func TestE2EItem_MaterialParts(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
 	waitForAlpine(t, page)
 	openItemEditGroup(t, page, "Materials & care")
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "+ Add material parts", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, expect.Locator(page.GetByLabel("Material 1 part", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})).ToHaveValue("Outer"))
+
+	require.NoError(t, expect.Locator(partField).ToBeVisible(), "saved material parts are shown on edit")
+	require.NoError(t, expect.Locator(partField).ToHaveValue("Outer"))
 	require.NoError(t, expect.Locator(page.GetByLabel("Material 2 part", playwright.PageGetByLabelOptions{Exact: playwright.Bool(true)})).ToHaveValue("Lining"))
 }
 

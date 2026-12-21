@@ -26,16 +26,19 @@ func TestUnitInsightsPage(t *testing.T) {
 	day := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
 
 	full := service.Insights{
-		Range: service.InsightsRange90d, DaysDressed: 68, Wears: 120, ItemsWorn: 3, TotalItems: 4, ClosetInUse: 75,
-		Streak: 6, BestStreak: 21, DueCount: 2,
+		Range: service.InsightsRange90d, RangeDays: 90, DaysDressed: 68, Wears: 120, ItemsWorn: 3, TotalItems: 4, ClosetInUse: 75,
+		Streak: 6, BestStreak: 21, DueCount: 2, NeverWorn: 1, SavedOutfitPct: 41,
+		Previous:  &service.PeriodSummary{DaysDressed: 59, ClosetInUse: 71},
+		Weekly:    []int{3, 0, 7},
 		Stats:     service.WardrobeStats{TotalItems: 4, TotalWears: 93, Spend: []service.CurrencySpend{{Total: service.Money{Minor: 27200, Currency: "GBP"}, Wears: 93}}},
 		Spend:     &service.CurrencySpend{Total: service.Money{Minor: 27200, Currency: "GBP"}, Wears: 93},
 		AvgOutfit: 1.76,
+		MostOverdue: &service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Black Jeans"},
 		MostWornItems: []service.ItemCount{
 			{Item: chinos, Wears: 30, LastWorn: day}, {Item: tee, Wears: 25, LastWorn: day},
 		},
 		MostWornOutfits: []service.OutfitCount{{Outfit: office, Wears: 14, LastWorn: day}},
-		BestValue:       &service.ItemCostPerWear{Item: tee, Cost: service.Money{Minor: 29, Currency: "GBP"}},
+		BestValue:       &service.ItemCostPerWear{Item: chinos, Cost: service.Money{Minor: 83, Currency: "GBP"}},
 		Neglected:       &service.Ghost{Item: coat, LastWorn: day.AddDate(0, -5, 0)},
 		CostPerWear: []service.CostPerWearRow{
 			{ItemCostPerWear: service.ItemCostPerWear{Item: coat, Cost: service.Money{Minor: 5500, Currency: "GBP"}}, WearsToTarget: 216},
@@ -44,11 +47,22 @@ func TestUnitInsightsPage(t *testing.T) {
 		Ghosts: []service.Ghost{{Item: dress}, {Item: coat, LastWorn: day.AddDate(0, -5, 0)}},
 		Facts: service.Facts{
 			HasFavourites: true, FavouriteItemsPct: 25, FavouriteWearsPct: 38,
-			HasWeekday: true, BusiestWeekday: time.Friday, TopColour: "navy",
+			HasWeekday: true, BusiestWeekday: time.Friday, TopColour: "Navy",
 			PairA: &chinos, PairB: &tee, PairCount: 22,
 		},
-		Categories: []service.CategoryCount{{Category: "Tops", Items: 1, Wears: 25}, {Category: "Bottoms", Items: 1, Wears: 30}},
+		Categories: []service.CategoryCount{{Category: "Dresses", Items: 1}, {Category: "Tops", Items: 1, ItemsWorn: 1, Wears: 25}},
+		SeasonFavourites: []service.SeasonFavourites{
+			{Season: service.SeasonWinter, Current: true, Days: 20, Items: []service.ItemCount{{Item: coat, Wears: 12}}, Outfit: &service.OutfitCount{Outfit: office, Wears: 4}},
+			{Season: service.SeasonSpring, Days: 15, Items: []service.ItemCount{{Item: chinos, Wears: 9}}},
+			{Season: service.SeasonSummer, Days: 30, Items: []service.ItemCount{{Item: tee, Wears: 22}}},
+			{Season: service.SeasonAutumn},
+		},
+		YearRoundCore: []service.Item{chinos},
 	}
+	allTime := full
+	allTime.Range, allTime.RangeDays, allTime.Previous = service.InsightsRangeAll, 0, nil
+	allSaved := full
+	allSaved.SavedOutfitPct = 100
 
 	tests := []struct {
 		name    string
@@ -58,7 +72,7 @@ func TestUnitInsightsPage(t *testing.T) {
 	}{
 		{
 			name: "empty wardrobe",
-			view: pages.InsightsView{Insights: service.Insights{Range: service.InsightsRange90d}},
+			view: pages.InsightsView{Insights: service.Insights{Range: service.InsightsRange90d, RangeDays: 90}},
 			want: []string{
 				"<!doctype html>", "Insights",
 				"Nothing logged in the last 90 days yet",
@@ -67,8 +81,9 @@ func TestUnitInsightsPage(t *testing.T) {
 				"Analyse my wardrobe",
 				"Add prices to your items",
 				"Log wears to see this",
+				"Log wears to see your favourites rise.",
 			},
-			notWant: []string{"MVP item", "Signature outfit", "Fun facts", "Build an outfit from these"},
+			notWant: []string{"Fun facts", `id="worth-a-look"`, `id="season-favourites"`, "▲", "▼"},
 		},
 		{
 			name: "full page",
@@ -78,24 +93,46 @@ func TestUnitInsightsPage(t *testing.T) {
 				Analysis:  service.WardrobeAnalysisState{Status: service.WardrobeAnalysisDone, Result: ai.WardrobeAnalysis{Summary: "Solid basics."}},
 			},
 			want: []string{
-				"You got dressed 68 times and reached for 3 of your 4 pieces.",
-				"Days dressed", "Avg outfit", ">1.8 <span", "all-time", "2.92", "272.00 GBP spent",
-				"6-day streak", "2 due a wash", "2 closet ghosts",
-				`href="/insights?range=30d"`, `href="/insights?range=all"`,
-				`aria-current="page"`,
-				"Closet in use", "75%",
-				"MVP item", "Mint Chinos", "Signature outfit", "Friday office",
-				"Best value", "0.29", "Most neglected", "Wool Overcoat",
-				fmt.Sprintf(`href="/outfits/new?items=%s"`, coat.ID),
-				"Most worn items", "30×", "Most worn outfits", "14×",
-				"Cost per wear", "216 more wears", "Paid off",
-				"Fun facts", "25%", "38%", "Friday", "navy", "worn together 22×",
-				"Closet ghosts", "Lilac Dress", "never worn",
-				fmt.Sprintf(`href="/outfits/new?items=%s,%s"`, dress.ID, coat.ID),
-				"By category", "Wears by occasion", "Work",
-				"Solid basics.",
+				`id="insights"`,
+				"68 of 90 days", "and reached for 3 of your 4 pieces.",
+				"Compared with the previous 90 days",
+				"6-day streak", "best 21 days", "9 more days than last period",
+				`hx-get="/insights?range=30d"`, `hx-select="#insights"`, `hx-target="#insights"`, `hx-push-url="true"`,
+				`href="/insights?range=all"`, `aria-current="page"`,
+				"Days dressed", "▲ 9", "75% of days logged",
+				"Closet in use", "75%", "▲ 4 pts",
+				"Avg outfit", ">1.8 <span", "all-time", "2.92", "272.00 GBP spent",
+				`id="worth-a-look"`, "2 items due a wash", "Black Jeans", `href="/wardrobe?due=1"`,
+				"2 closet ghosts", "1 never worn",
+				"Wool Overcoat", fmt.Sprintf(`href="/outfits/new?items=%s"`, coat.ID), "Style it",
+				`id="most-worn-items"`, `id="most-worn-outfits"`, "Mint Chinos", "30×", "Friday office", "14×",
+				"Best pair", "worn together 22×",
+				"41% of your dressed days used a saved outfit", "Save one",
+				`id="season-favourites"`, "Winter", "NOW", "Go-to outfit", "Nothing logged yet", "Year-round core",
+				`id="cost-per-wear"`, "Paid off = under 1.00 GBP per wear", "216 to go", "Paid off", "best value",
+				"data-cost-per-wear-card",
+				`id="by-category"`, "0/1", "1/1</b>", "· 25 wears",
+				`id="by-occasion"`, "Work · 32",
+				"Fun facts", "38%", "Navy", "Friday",
+				`id="closet-ghosts"`, "Never worn · 1", "Dormant · 1", "Lilac Dress",
+				fmt.Sprintf(`hx-post="/items/%s/wear"`, dress.ID), fmt.Sprintf(`hx-post="/items/%s/archive"`, dress.ID),
+				"Ask the stylist", "Solid basics.",
 			},
-			notWant: []string{"each wear cost you", "Avg cost / wear", ">Wears<", ">Due a wash<"},
+			notWant: []string{
+				"each wear cost you", "Avg cost / wear", `uppercase">Wears<`, `uppercase">Due a wash<`,
+				"The awards", "MVP item", "Signature outfit", "Build an outfit from these",
+			},
+		},
+		{
+			name:    "all time hides comparisons",
+			view:    pages.InsightsView{Insights: allTime},
+			want:    []string{">68 days</span>"},
+			notWant: []string{"Compared with", "▲", "▼", "more days than last period", "% of days logged"},
+		},
+		{
+			name:    "every day used a saved outfit",
+			view:    pages.InsightsView{Insights: allSaved},
+			notWant: []string{"Save one"},
 		},
 		{
 			name: "priced but never worn",

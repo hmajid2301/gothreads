@@ -10,8 +10,10 @@ import (
 )
 
 const (
-	ghostLimit   = 10
+	ghostLimit   = 9
 	costRowLimit = 8
+	podiumSize   = 3
+	daysPerWeek  = 7
 )
 
 func plural(n int, noun string) string {
@@ -21,11 +23,99 @@ func plural(n int, noun string) string {
 	return fmt.Sprintf("%d %ss", n, noun)
 }
 
+func heroDays(in service.Insights) string {
+	if in.RangeDays == 0 {
+		return plural(in.DaysDressed, "day")
+	}
+	return fmt.Sprintf("%d of %d days", in.DaysDressed, in.RangeDays)
+}
+
+func heroPieces(in service.Insights) string {
+	return fmt.Sprintf("and reached for %d of your %s.", in.ItemsWorn, plural(in.TotalItems, "piece"))
+}
+
+func signedDelta(cur, prev int, unit string) (string, bool, bool) {
+	d := cur - prev
+	switch {
+	case d > 0:
+		return strings.TrimSpace(fmt.Sprintf("▲ %d %s", d, unit)), true, true
+	case d < 0:
+		return strings.TrimSpace(fmt.Sprintf("▼ %d %s", -d, unit)), true, false
+	default:
+		return "", false, false
+	}
+}
+
+func daysDelta(in service.Insights) (string, bool, bool) {
+	if in.Previous == nil {
+		return "", false, false
+	}
+	return signedDelta(in.DaysDressed, in.Previous.DaysDressed, "")
+}
+
+func closetDelta(in service.Insights) (string, bool, bool) {
+	if in.Previous == nil {
+		return "", false, false
+	}
+	return signedDelta(in.ClosetInUse, in.Previous.ClosetInUse, "pts")
+}
+
+func previousDaysLabel(in service.Insights) (string, bool) {
+	if in.Previous == nil {
+		return "", false
+	}
+	d := in.DaysDressed - in.Previous.DaysDressed
+	switch {
+	case d > 0:
+		return fmt.Sprintf("▲ %d more days than last period", d), true
+	case d < 0:
+		return fmt.Sprintf("▼ %d fewer days than last period", -d), true
+	default:
+		return "", false
+	}
+}
+
+func weekBarPercent(days int) int {
+	return min(days, daysPerWeek) * 100 / daysPerWeek
+}
+
 func costPerWearSubtitle(row service.ItemCostPerWear) string {
 	if row.Item.Price == nil {
 		return fmt.Sprintf("worn %d×", row.Item.WearCount)
 	}
 	return fmt.Sprintf("%s %s · worn %d×", row.Item.Price.Decimal(), row.Item.Price.Currency, row.Item.WearCount)
+}
+
+func paidOffCopy(rows []service.CostPerWearRow) string {
+	if len(rows) == 0 {
+		return "All-time wears."
+	}
+	return fmt.Sprintf("All-time wears. Paid off = under 1.00 %s per wear.", rows[0].Cost.Currency)
+}
+
+func isBest(row service.CostPerWearRow, best *service.ItemCostPerWear) bool {
+	return best != nil && best.Item.ID == row.Item.ID
+}
+
+func costRowClass(row service.CostPerWearRow, best *service.ItemCostPerWear) string {
+	if isBest(row, best) {
+		return "bg-highlight text-ink"
+	}
+	return "text-text"
+}
+
+func costCardClass(row service.CostPerWearRow, best *service.ItemCostPerWear) string {
+	if isBest(row, best) {
+		return "bg-highlight text-ink -mx-2 rounded-xl px-2"
+	}
+	return "text-text"
+}
+
+func podiumStepHeight(rank int) string {
+	if rank == 2 {
+		return "h-14"
+	}
+	return "h-10"
 }
 
 func paidOffPercent(row service.CostPerWearRow) int {
@@ -36,19 +126,11 @@ func paidOffPercent(row service.CostPerWearRow) int {
 	return row.Item.WearCount * 100 / total
 }
 
-func maxCategoryWears(categories []service.CategoryCount) int {
-	var maxWears int
-	for _, c := range categories {
-		maxWears = max(maxWears, c.Wears)
-	}
-	return maxWears
-}
-
-func categoryBarPercent(wears, maxWears int) int {
-	if maxWears <= 0 {
+func categoryBarPercent(part, whole int) int {
+	if whole <= 0 {
 		return 0
 	}
-	return wears * 100 / maxWears
+	return part * 100 / whole
 }
 
 func categoryFill(category string) string {
@@ -70,31 +152,55 @@ func categoryFill(category string) string {
 	}
 }
 
+func occasionFill(i int) string {
+	fills := []string{"bg-primary", "bg-secondary", "bg-accent", "bg-info", "bg-highlight", "bg-cat-dresses"}
+	return fills[i%len(fills)]
+}
+
+func occasionSharePercent(count int, counts []service.OccasionCount) int {
+	total := 0
+	for _, c := range counts {
+		total += c.Count
+	}
+	return categoryBarPercent(count, total)
+}
+
+func podiumOrder(rank int) string {
+	switch rank {
+	case 1:
+		return "order-2"
+	case 2:
+		return "order-1"
+	default:
+		return "order-3"
+	}
+}
+
+func podiumTile(rank int) string {
+	switch rank {
+	case 1:
+		return "h-20 w-20"
+	case 2:
+		return "h-16 w-16"
+	default:
+		return "h-14 w-14"
+	}
+}
+
 func firstItems(items []service.Item, n int) []service.Item {
 	return items[:min(n, len(items))]
 }
 
+func firstItemCounts(rows []service.ItemCount, n int) []service.ItemCount {
+	return rows[:min(n, len(rows))]
+}
+
+func firstOutfitCounts(rows []service.OutfitCount, n int) []service.OutfitCount {
+	return rows[:min(n, len(rows))]
+}
+
 func firstGhosts(ghosts []service.Ghost, n int) []service.Ghost {
 	return ghosts[:min(n, len(ghosts))]
-}
-
-func ghostWornLabel(t time.Time) string {
-	if t.IsZero() {
-		return "never worn"
-	}
-	return fmt.Sprintf("last worn %s", t.Format("2 Jan 2006"))
-}
-
-func ghostOutfitURL(ghosts []service.Ghost) string {
-	ids := make([]string, 0, ghostLimit)
-	for _, g := range firstGhosts(ghosts, ghostLimit) {
-		ids = append(ids, g.Item.ID.String())
-	}
-	return fmt.Sprintf("/outfits/new?items=%s", strings.Join(ids, ","))
-}
-
-func heroLead(in service.Insights) string {
-	return fmt.Sprintf("You got dressed %s and reached for %d of your %s", plural(in.DaysDressed, "time"), in.ItemsWorn, plural(in.TotalItems, "piece"))
 }
 
 func firstCostRows(rows []service.CostPerWearRow, n int) []service.CostPerWearRow {
@@ -105,4 +211,87 @@ func reversedCostRows(rows []service.CostPerWearRow) []service.CostPerWearRow {
 	out := slices.Clone(rows)
 	slices.Reverse(out)
 	return out
+}
+
+func ghostWornLabel(t time.Time) string {
+	if t.IsZero() {
+		return "never worn"
+	}
+	return fmt.Sprintf("last worn %s", t.Format("2 Jan 2006"))
+}
+
+func ghostSubtitle(g service.Ghost) string {
+	parts := []string{ghostWornLabel(g.LastWorn)}
+	if g.LastWorn.IsZero() && !g.Item.CreatedAt.IsZero() {
+		parts = []string{fmt.Sprintf("added %s", g.Item.CreatedAt.Format("Jan 2006"))}
+	}
+	if g.Item.Price != nil {
+		parts = append(parts, fmt.Sprintf("%s %s", g.Item.Price.Decimal(), g.Item.Price.Currency))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func splitGhosts(ghosts []service.Ghost) (never, dormant []service.Ghost) {
+	for _, g := range ghosts {
+		if g.LastWorn.IsZero() {
+			never = append(never, g)
+		} else {
+			dormant = append(dormant, g)
+		}
+	}
+	return never, dormant
+}
+
+func ghostDefaultGroup(never []service.Ghost) string {
+	if len(never) > 0 {
+		return "never"
+	}
+	return "dormant"
+}
+
+func hasSeasonData(seasons []service.SeasonFavourites) bool {
+	return slices.ContainsFunc(seasons, func(s service.SeasonFavourites) bool { return s.Days > 0 })
+}
+
+func currentSeason(seasons []service.SeasonFavourites) string {
+	for _, s := range seasons {
+		if s.Current {
+			return s.Season
+		}
+	}
+	return service.SeasonWinter
+}
+
+func seasonEmoji(season string) string {
+	switch season {
+	case service.SeasonWinter:
+		return "❄️"
+	case service.SeasonSpring:
+		return "🌱"
+	case service.SeasonSummer:
+		return "☀️"
+	default:
+		return "🍂"
+	}
+}
+
+func seasonFill(season string) string {
+	switch season {
+	case service.SeasonWinter:
+		return "bg-info"
+	case service.SeasonSpring:
+		return "bg-secondary"
+	case service.SeasonSummer:
+		return "bg-highlight"
+	default:
+		return "bg-primary"
+	}
+}
+
+func joinItemNames(items []service.Item) string {
+	names := make([]string, 0, len(items))
+	for _, i := range items {
+		names = append(names, i.Name)
+	}
+	return strings.Join(names, " · ")
 }

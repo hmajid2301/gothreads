@@ -41,17 +41,17 @@ func TestUnitInsightsHandler_Show(t *testing.T) {
 		{
 			name: "renders the page for the requested range", url: "/insights?range=30d", wantRange: service.InsightsRange30d,
 			wantCode: http.StatusOK,
-			want:     []string{"<!doctype html>", "Insights", "You got dressed 3 times and reached for", "Blue Tee", `hx-post="/wardrobe/analysis"`},
+			want:     []string{"<!doctype html>", "Insights", "and reached for 1 of your 1 piece.", "Blue Tee", `hx-post="/wardrobe/analysis"`},
 		},
 		{name: "unknown range falls back to 90 days", url: "/insights?range=bogus", wantRange: service.InsightsRange90d, wantCode: http.StatusOK},
 		{
 			name: "occasions render", url: "/insights", wantRange: service.InsightsRange90d,
 			occasions: []service.OccasionCount{{Occasion: service.Occasion{Name: "Work"}, Count: 3}},
-			wantCode:  http.StatusOK, want: []string{"Wears by occasion", "Work", "3 wears"},
+			wantCode:  http.StatusOK, want: []string{"By occasion", "Work · 3"},
 		},
 		{
 			name: "occasions error still renders the page", url: "/insights", wantRange: service.InsightsRange90d,
-			occasionsErr: assert.AnError, wantCode: http.StatusOK, want: []string{"Cost per wear"}, notWant: []string{"Wears by occasion"},
+			occasionsErr: assert.AnError, wantCode: http.StatusOK, want: []string{"Cost per wear"}, notWant: []string{`id="by-occasion"`},
 		},
 		{name: "insights error", url: "/insights", wantRange: service.InsightsRange90d, insightsErr: assert.AnError, wantCode: http.StatusInternalServerError},
 		{name: "analysis error", url: "/insights", wantRange: service.InsightsRange90d, analysisErr: assert.AnError, wantCode: http.StatusInternalServerError},

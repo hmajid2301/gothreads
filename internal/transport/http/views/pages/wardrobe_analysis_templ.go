@@ -178,7 +178,7 @@ func analysisHeading() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<h2 class=\"text-muted mb-3 flex items-center gap-2 text-xs font-semibold tracking-widest uppercase\">AI analysis <span class=\"border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5 text-xs font-bold normal-case\">AI</span></h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<h2 class=\"text-text mb-3 flex items-center gap-2 text-lg font-bold\">Ask the stylist <span class=\"border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5 text-xs font-bold\">AI</span></h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

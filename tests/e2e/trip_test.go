@@ -33,7 +33,7 @@ func TestE2ETripFillTheRest(t *testing.T) {
 	first := page.Locator("#trip-day-2027-06-12")
 	require.NoError(t, first.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Pick saved", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, first.Locator("#picker-2027-06-12").GetByLabel("Fits the weather").Uncheck())
-	require.NoError(t, first.Locator("#picker-2027-06-12").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Apply filters"}).Click())
+	applyTripPickerFilters(t, first.Locator("#picker-2027-06-12"))
 	require.NoError(t, first.Locator("#picker-2027-06-12").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Manual walk"}).Click())
 	require.NoError(t, expect.Locator(first).ToContainText("Manual walk"))
 	registerSmockerMocks(t, fmt.Sprintf(`
@@ -111,7 +111,7 @@ func TestE2ETripManualPlanning(t *testing.T) {
 		require.NoError(t, button(day(date), "Pick saved").Click())
 		picker := day(date).Locator("#picker-2027-06-" + date)
 		require.NoError(t, picker.GetByLabel("Fits the weather").Uncheck())
-		require.NoError(t, button(picker, "Apply filters").Click())
+		applyTripPickerFilters(t, picker)
 		require.NoError(t, picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: outfit}).Click())
 	}
 	pick("13", "Loafer day")
@@ -285,7 +285,7 @@ func TestE2ETripStartedAlreadyPacked(t *testing.T) {
 	require.NoError(t, day(today).GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Pick saved", Exact: playwright.Bool(true)}).Click())
 	dayPicker := day(today).Locator(fmt.Sprintf("#picker-%s", today.Format(time.DateOnly)))
 	require.NoError(t, dayPicker.GetByLabel("Fits the weather").Uncheck())
-	require.NoError(t, dayPicker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Apply filters"}).Click())
+	applyTripPickerFilters(t, dayPicker)
 	require.NoError(t, dayPicker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Dinner"}).Click())
 	require.NoError(t, expect.Locator(day(today).GetByText("Day options")).ToBeVisible())
 	require.NoError(t, expect.Locator(day(today)).ToContainText("Dinner"))
@@ -323,4 +323,14 @@ func assertTripNoOverflow(t *testing.T, page playwright.Page) {
 	noOverflow, err := page.Evaluate(`() => document.documentElement.scrollWidth === document.documentElement.clientWidth && [...document.querySelectorAll('main section, main input, main select, main button')].every(el => el.getBoundingClientRect().right <= innerWidth)`)
 	require.NoError(t, err)
 	require.Equal(t, true, noOverflow)
+}
+
+func applyTripPickerFilters(t *testing.T, picker playwright.Locator) {
+	t.Helper()
+	page, err := picker.Page()
+	require.NoError(t, err)
+	apply := picker.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Apply filters", Exact: playwright.Bool(true)})
+	_, err = page.ExpectResponse(regexp.MustCompile(`/pick\?filters=1`), func() error { return apply.Click() })
+	require.NoError(t, err)
+	require.NoError(t, expect.Locator(picker.Locator(".htmx-request")).ToHaveCount(0))
 }

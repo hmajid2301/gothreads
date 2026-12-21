@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/carelabel"
+	"gothreads/internal/store"
 )
 
 func TestIntegrationItemStore_ListItemsCategoryOrder(t *testing.T) {
@@ -140,6 +142,38 @@ func TestIntegrationItemStore_CreateItemKeepsAccessoryFields(t *testing.T) {
 	assert.Equal(t, []service.Material{{Name: "Leather"}}, got.Materials)
 	assert.Zero(t, got.WearCount)
 	assert.False(t, got.Archived)
+}
+
+func TestIntegrationItemStore_StructuredCare(t *testing.T) {
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+	rows := []carelabel.Instruction{{Kind: carelabel.DryFlat, Text: "Dry flat in shade", Shade: true}, {Kind: carelabel.DoNotIron, Text: "Do not iron"}}
+	notes := "Original washing note"
+	item, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Tee", Category: "Tops", CareInstructions: rows, WashingDetails: notes})
+	require.NoError(t, err)
+
+	updated, err := env.items.UpdateItem(ctx, item.ID, service.UpdateItemInput{Name: "Tee", Category: "Tops", WashingDetails: notes})
+	require.NoError(t, err)
+	assert.Equal(t, rows, updated.CareInstructions)
+
+	clone, err := env.items.CloneItem(ctx, userID, item.ID)
+	require.NoError(t, err)
+	assert.Equal(t, rows, clone.CareInstructions)
+	assert.Equal(t, notes, clone.WashingDetails)
+
+	data, err := store.NewExportStore(env.pool).Export(ctx)
+	require.NoError(t, err)
+	require.Len(t, data.Items, 2)
+	assert.Equal(t, rows, data.Items[0].CareInstructions)
+	assert.Equal(t, notes, data.Items[0].WashingDetails)
+
+	_, err = env.items.UpdateItem(ctx, item.ID, service.UpdateItemInput{Name: "Tee", Category: "Tops", WashingDetails: notes, CareInstructions: &[]carelabel.Instruction{}})
+	require.NoError(t, err)
+	got, err := env.items.GetItem(ctx, item.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.CareInstructions)
+	assert.Equal(t, notes, got.WashingDetails)
 }
 
 func TestIntegrationItemStore_CareAndAcquired(t *testing.T) {

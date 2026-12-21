@@ -102,6 +102,12 @@ Everything is configured through `GOTHREADS_*` environment variables. `.env.exam
 | `GOTHREADS_OTEL_INTERVAL` | How often metrics are pushed (default `30s`) |
 | `GOTHREADS_MCP_*` | MCP server for LLM clients (off by default, see below) |
 
+### Optional browser fallback for product imports
+
+Product imports read material and care details from page HTML and embedded product data first. On Linux, set `GOTHREADS_PRODUCT_PAGE_CARE_CHROMIUM` and `GOTHREADS_PRODUCT_PAGE_CARE_BWRAP` to absolute paths to Chromium and Bubblewrap to open otherwise empty Materials and Care panels. Install the Playwright driver matching the Go dependency in advance; use `PLAYWRIGHT_CLI_PATH` and `PLAYWRIGHT_NODEJS_PATH` if it is managed by the host rather than installed in the default Playwright cache.
+
+The fallback requires working Linux user namespaces and Chromium sandboxing. Chromium runs in a fresh Bubblewrap network namespace with no direct network access or app credentials. Gothreads fetches allowed browser requests through its public-only product HTTP client, regardless of `GOTHREADS_PRODUCT_PAGE_ALLOW_PRIVATE`. Leave the two paths unset on hosts without this sandbox. Unavailable or unsuccessful rendering leaves the original import intact.
+
 ### Metrics
 
 With `GOTHREADS_OTEL_ENDPOINT` set, the app pushes OpenTelemetry metrics:

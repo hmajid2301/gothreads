@@ -146,12 +146,14 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 	result, err := s.transactions.CompleteItemJob(ctx, CompleteItemJobInput{
 		JobID: input.JobID, UserID: userID, Kind: ItemAnalyzeUploadJobKind, OutfitID: input.OutfitID,
 		Item: CreateItemInput{
-			Name:        firstNonEmpty(analysis.Name, "Untitled"),
-			Description: analysis.Description,
-			Category:    firstNonEmpty(analysis.Category, input.CategoryHint, "Tops"),
-			Brand:       analysis.Brand,
-			Color:       analysis.Color,
-			ImageURL:    imageProxyURL(finalImageKey),
+			Name:             firstNonEmpty(analysis.Name, "Untitled"),
+			Description:      analysis.Description,
+			Category:         firstNonEmpty(analysis.Category, input.CategoryHint, "Tops"),
+			Brand:            analysis.Brand,
+			Color:            analysis.Color,
+			ImageURL:         imageProxyURL(finalImageKey),
+			Materials:        SanitizeMaterials(materialsFromAI(analysis.Materials)),
+			CareInstructions: analysis.CareInstructions,
 		},
 	})
 	if (err != nil || result.Item.ID == uuid.Nil) && !errors.Is(err, ErrItemJobCommitUnknown) {

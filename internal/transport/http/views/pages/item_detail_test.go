@@ -13,8 +13,26 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/carelabel"
 	"gothreads/internal/transport/http/views/pages"
 )
+
+func TestUnitItemCareInstructions(t *testing.T) {
+	item := service.Item{
+		CareInstructions: []carelabel.Instruction{{Kind: carelabel.DryFlat, Text: "Dry flat <in shade>", Shade: true}, {Kind: carelabel.Other, Text: "Reshape when damp"}},
+		WashingDetails:   "My notes",
+		CareAI:           "AI suggestion",
+	}
+
+	var got bytes.Buffer
+	require.NoError(t, pages.ItemCare(item, false).Render(t.Context(), &got))
+
+	assert.Contains(t, got.String(), "Dry flat &lt;in shade&gt;")
+	assert.Contains(t, got.String(), "Reshape when damp")
+	assert.Contains(t, got.String(), "My notes")
+	assert.Contains(t, got.String(), "Care tips for this item")
+	assert.Equal(t, 1, strings.Count(got.String(), "<svg"))
+}
 
 func TestUnitArchivedItemRendering(t *testing.T) {
 	t.Parallel()

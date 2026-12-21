@@ -20,6 +20,7 @@ import (
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/carelabel"
 	"gothreads/internal/service/mocks"
 	"gothreads/internal/store/db"
 )
@@ -725,17 +726,22 @@ func TestItemService_ProcessAnalyzeUpload(t *testing.T) {
 		uploads.EXPECT().MarkJobProcessing(mock.Anything, jobID).Return(nil)
 		photos.EXPECT().GetImage(mock.Anything, "items/source.png").Return(testPNG, "image/png", nil)
 		analyzer.EXPECT().AnalyzeImage(mock.Anything, mock.Anything).Return(ai.AnalyzeResult{
-			Name:        "Red T-Shirt",
-			Description: "A bright red t-shirt",
-			Category:    "Tops",
-			Color:       "Red",
-			Brand:       "TestBrand",
+			Name:             "Red T-Shirt",
+			Description:      "A bright red t-shirt",
+			Category:         "Tops",
+			Color:            "Red",
+			Brand:            "TestBrand",
+			Materials:        []ai.ProductMaterial{{Name: " Cotton ", Percent: pct(100)}, {Name: " "}},
+			CareInstructions: []carelabel.Instruction{{Kind: carelabel.DryFlat, Text: "Dry flat"}},
 		}, nil)
 		rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
 		photos.EXPECT().UploadImage(mock.Anything, userID, []byte("clean"), mock.Anything, "image/png").Return(nil)
 		store.transactions.EXPECT().CompleteItemJob(mock.Anything, mock.MatchedBy(func(input service.CompleteItemJobInput) bool {
 			return input.JobID == jobID && input.UserID == userID && input.Item.Name == "Red T-Shirt" && input.Item.Category == "Tops" && strings.HasPrefix(input.Item.ImageURL, "/images/items/")
-		})).Return(service.CompleteItemJobResult{Item: service.Item{
+		})).Run(func(_ context.Context, input service.CompleteItemJobInput) {
+			assert.Equal(t, []service.Material{{Name: "Cotton", Percent: pct(100)}}, input.Item.Materials)
+			assert.Equal(t, []carelabel.Instruction{{Kind: carelabel.DryFlat, Text: "Dry flat"}}, input.Item.CareInstructions)
+		}).Return(service.CompleteItemJobResult{Item: service.Item{
 			ID:          itemID,
 			UserID:      userID,
 			Name:        "Red T-Shirt",

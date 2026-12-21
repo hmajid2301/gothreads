@@ -286,8 +286,18 @@ templ WearHistory(events []service.WearEvent) {
 
 templ ItemCare(item service.Item, editable bool) {
 	{{ hints := service.CareHints(item.Materials) }}
-	if editable || item.WashingDetails != "" || len(hints) > 0 || item.CareAI != "" {
+	if editable || len(item.CareInstructions) > 0 || item.WashingDetails != "" || len(hints) > 0 || item.CareAI != "" {
 		<div id="item-care" aria-label="Care" class="flex flex-col gap-2">
+			if len(item.CareInstructions) > 0 {
+				<ul aria-label="Care instructions" class="flex flex-col gap-2">
+					for _, instruction := range item.CareInstructions {
+						<li class="text-text flex items-center gap-3 text-sm">
+							@components.CareIcon(instruction)
+							<span>{ instruction.Text }</span>
+						</li>
+					}
+				</ul>
+			}
 			if item.WashingDetails != "" {
 				<p class="whitespace-pre-line">{ item.WashingDetails }</p>
 			}

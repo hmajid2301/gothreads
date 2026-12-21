@@ -1,6 +1,7 @@
 package productpage
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -21,9 +22,18 @@ type page struct {
 }
 
 func parse(r io.Reader, base *url.URL) (service.ProductDetails, string, error) {
-	p, err := collect(r)
+	product, _, err := parseDocument(r, base)
+	return product.Details, product.Text, err
+}
+
+func parseDocument(r io.Reader, base *url.URL) (service.ProductPage, careEvidence, error) {
+	raw, err := io.ReadAll(r)
 	if err != nil {
-		return service.ProductDetails{}, "", err
+		return service.ProductPage{}, careEvidence{}, fmt.Errorf("failed to read product HTML: %w", err)
+	}
+	p, err := collect(bytes.NewReader(raw))
+	if err != nil {
+		return service.ProductPage{}, careEvidence{}, err
 	}
 
 	var d service.ProductDetails
@@ -56,7 +66,8 @@ func parse(r io.Reader, base *url.URL) (service.ProductDetails, string, error) {
 	d.Description = strings.TrimSpace(d.Description)
 	d.Color = strings.TrimSpace(d.Color)
 	d.ImageURLs = cleanImageURLs(d.ImageURLs, base)
-	return d, summary(p, d), nil
+	evidence := readCareEvidence(raw)
+	return service.ProductPage{Details: d, Text: summary(p, d, evidence)}, evidence, nil
 }
 
 func imageURLsFromMeta(meta map[string]string) []string {
@@ -97,7 +108,7 @@ func cleanImageURLs(urls []string, base *url.URL) []string {
 	return out
 }
 
-func summary(p page, d service.ProductDetails) string {
+func summary(p page, d service.ProductDetails, evidence careEvidence) string {
 	var b strings.Builder
 	if d.Title != "" {
 		fmt.Fprintf(&b, "Title: %s\n", d.Title)
@@ -117,6 +128,7 @@ func summary(p page, d service.ProductDetails) string {
 	if len(d.Materials) > 0 {
 		fmt.Fprintf(&b, "Material: %s\n", service.FormatMaterials(d.Materials))
 	}
+	writeCareEvidence(&b, evidence)
 	for _, u := range d.ImageURLs {
 		fmt.Fprintf(&b, "Image: %s\n", u)
 	}
@@ -124,6 +136,15 @@ func summary(p page, d service.ProductDetails) string {
 		fmt.Fprintf(&b, "Page text: %s\n", truncateText(body, 4000))
 	}
 	return strings.TrimSpace(b.String())
+}
+
+func writeCareEvidence(out *strings.Builder, evidence careEvidence) {
+	if len(evidence.materials) > 0 {
+		fmt.Fprintf(out, "Materials evidence:\n%s\n", truncateText(strings.Join(evidence.materials, "\n"), 3000))
+	}
+	if len(evidence.care) > 0 {
+		fmt.Fprintf(out, "Care evidence:\n%s\n", truncateText(strings.Join(evidence.care, "\n"), 3000))
+	}
 }
 
 func truncateText(s string, n int) string {

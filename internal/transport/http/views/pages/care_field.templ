@@ -1,0 +1,54 @@
+package pages
+
+import "gothreads/internal/service/carelabel"
+
+var careKinds = []struct {
+	Kind  carelabel.Kind
+	Label string
+}{
+	{carelabel.MachineWash, "Machine wash"}, {carelabel.HandWash, "Hand wash"}, {carelabel.GentleWash, "Gentle wash"}, {carelabel.DoNotWash, "Do not wash"}, {carelabel.SimilarColours, "Wash with similar colours"},
+	{carelabel.TumbleDry, "Tumble dry"}, {carelabel.DoNotTumbleDry, "Do not tumble dry"}, {carelabel.DryFlat, "Dry flat"}, {carelabel.LineDry, "Line dry"}, {carelabel.DryInShade, "Dry in shade"},
+	{carelabel.DoNotBleach, "Do not bleach"}, {carelabel.OxygenBleachOnly, "Oxygen bleach only"}, {carelabel.Iron, "Iron"}, {carelabel.DoNotIron, "Do not iron"}, {carelabel.NoSteam, "No steam"},
+	{carelabel.DryClean, "Dry clean"}, {carelabel.DryCleanOnly, "Dry clean only"}, {carelabel.DoNotDryClean, "Do not dry clean"}, {carelabel.Other, "Other"},
+}
+
+templ CareField(rows []carelabel.Instruction) {
+	<fieldset
+		data-care={ templ.JSONString(rows) }
+		x-data="{ rows: (JSON.parse($el.dataset.care) || []).map(row => ({heat: '', max_temp_c: '', shade: false, ...row})) }"
+		class="flex flex-col gap-2"
+	>
+		<legend class="text-text mb-2 text-sm font-medium">Care instructions</legend>
+		<template x-for="(row, index) in rows">
+			<div class="border-border-soft flex flex-col gap-2 rounded-xl border-2 p-3">
+				<div class="flex flex-wrap gap-2">
+					<select aria-label="Care type" name="care_kind" x-model="row.kind" @change="row.heat = ''; row.max_temp_c = ''; row.shade = false" class="border-border bg-card text-text rounded-lg border-2 px-2 py-1 text-sm">
+						for _, kind := range careKinds {
+							<option value={ string(kind.Kind) }>{ kind.Label }</option>
+						}
+					</select>
+					<button type="button" @click="rows.splice(index, 1)" class="text-text cursor-pointer px-2 text-sm underline">Remove</button>
+				</div>
+				<input type="text" name="care_text" aria-label="Care wording" placeholder="e.g. Machine wash inside out at max 30°C" maxlength="500" required x-model="row.text" @input="row.heat = ''; row.max_temp_c = ''; row.shade = false" class="border-border bg-card text-text rounded-lg border-2 px-2 py-1 text-sm"/>
+				<div x-show="['machine_wash', 'hand_wash', 'gentle_wash', 'tumble_dry', 'iron', 'no_steam', 'dry_flat', 'line_dry'].includes(row.kind)" x-cloak class="flex flex-wrap items-center gap-2">
+					<label x-show="['machine_wash', 'hand_wash', 'gentle_wash', 'tumble_dry', 'iron', 'no_steam'].includes(row.kind)" x-cloak class="text-text flex items-center gap-2 text-sm">
+						Max °C
+						<input type="number" name="care_temp" min="0" max="250" x-model="row.max_temp_c" class="border-border bg-card text-text w-20 rounded-lg border-2 px-2 py-1 text-sm"/>
+					</label>
+					<select name="care_heat" aria-label="Heat" x-model="row.heat" x-show="['tumble_dry', 'iron', 'no_steam'].includes(row.kind)" x-cloak class="border-border bg-card text-text rounded-lg border-2 px-2 py-1 text-sm">
+						<option value="">Heat not specified</option>
+						<option value="low">Low heat</option>
+						<option value="medium">Medium heat</option>
+						<option value="high">High heat</option>
+					</select>
+					<label x-show="['dry_flat', 'line_dry'].includes(row.kind)" x-cloak class="text-text flex items-center gap-2 text-sm">
+						<input type="checkbox" x-model="row.shade"/> In shade
+					</label>
+					<input type="hidden" name="care_shade" :value="row.shade ? 'true' : 'false'"/>
+				</div>
+			</div>
+		</template>
+		<template x-if="true"><input type="hidden" name="care_present" value="1"/></template>
+		<button type="button" @click="rows.push({kind: 'other', text: '', max_temp_c: '', heat: '', shade: false})" :disabled="rows.length >= 24" class="text-text cursor-pointer self-start text-sm font-semibold underline disabled:opacity-50">Add care instruction</button>
+	</fieldset>
+}

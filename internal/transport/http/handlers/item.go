@@ -16,6 +16,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/carelabel"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
@@ -60,16 +61,17 @@ type WantGetter interface {
 }
 
 type createItemRequest struct {
-	Name        string      `json:"name" validate:"required,min=1,max=255"`
-	Description string      `json:"description" validate:"max=1000"`
-	Category    string      `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
-	Brand       string      `json:"brand" validate:"max=100"`
-	Color       string      `json:"color" validate:"max=50"`
-	Size        sizeRequest `json:"size"`
-	ImageURL    string      `json:"image_url" validate:"omitempty,url"`
-	Price       string      `json:"price" validate:"omitempty,max=12"`
-	Currency    string      `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
-	SourceURL   string      `json:"source_url" validate:"omitempty,http_url,max=2048"`
+	Name             string                  `json:"name" validate:"required,min=1,max=255"`
+	Description      string                  `json:"description" validate:"max=1000"`
+	Category         string                  `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
+	Brand            string                  `json:"brand" validate:"max=100"`
+	Color            string                  `json:"color" validate:"max=50"`
+	Size             sizeRequest             `json:"size"`
+	ImageURL         string                  `json:"image_url" validate:"omitempty,url"`
+	Price            string                  `json:"price" validate:"omitempty,max=12"`
+	Currency         string                  `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
+	SourceURL        string                  `json:"source_url" validate:"omitempty,http_url,max=2048"`
+	CareInstructions []carelabel.Instruction `json:"care_instructions"`
 }
 
 type createByHandRequest struct {
@@ -80,40 +82,42 @@ type createByHandRequest struct {
 }
 
 type updateItemRequest struct {
-	Name             string            `json:"name" validate:"required,min=1,max=255"`
-	Description      string            `json:"description" validate:"max=1000"`
-	Category         string            `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
-	Brand            string            `json:"brand" validate:"max=100"`
-	Color            string            `json:"color" validate:"max=50"`
-	Size             sizeRequest       `json:"size"`
-	ImageURL         string            `json:"image_url" validate:"omitempty,url"`
-	Price            string            `json:"price" validate:"omitempty,max=12"`
-	Currency         string            `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
-	SourceURL        string            `json:"source_url" validate:"omitempty,http_url,max=2048"`
-	AccessoryType    string            `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
-	Materials        []materialRequest `json:"materials" validate:"max=10"`
-	WashingDetails   string            `json:"washing_details" validate:"max=2000"`
-	AcquiredOn       string            `json:"acquired_on" validate:"omitempty,datetime=2006-01-02"`
-	LaundryThreshold string            `json:"laundry_threshold" validate:"omitempty,number"`
-	OutdoorLayer     string            `json:"outdoor_layer"`
-	OutdoorLayerMode string            `json:"outdoor_layer_mode" validate:"omitempty,oneof=default override"`
-	Seasons          []string          `json:"seasons" validate:"max=4,dive,oneof=spring summer autumn winter"`
-	ReturnTo         string            `json:"return_to"`
+	Name             string                   `json:"name" validate:"required,min=1,max=255"`
+	Description      string                   `json:"description" validate:"max=1000"`
+	Category         string                   `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
+	Brand            string                   `json:"brand" validate:"max=100"`
+	Color            string                   `json:"color" validate:"max=50"`
+	Size             sizeRequest              `json:"size"`
+	ImageURL         string                   `json:"image_url" validate:"omitempty,url"`
+	Price            string                   `json:"price" validate:"omitempty,max=12"`
+	Currency         string                   `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
+	SourceURL        string                   `json:"source_url" validate:"omitempty,http_url,max=2048"`
+	AccessoryType    string                   `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
+	Materials        []materialRequest        `json:"materials" validate:"max=10"`
+	WashingDetails   string                   `json:"washing_details" validate:"max=2000"`
+	CareInstructions *[]carelabel.Instruction `json:"care_instructions"`
+	AcquiredOn       string                   `json:"acquired_on" validate:"omitempty,datetime=2006-01-02"`
+	LaundryThreshold string                   `json:"laundry_threshold" validate:"omitempty,number"`
+	OutdoorLayer     string                   `json:"outdoor_layer"`
+	OutdoorLayerMode string                   `json:"outdoor_layer_mode" validate:"omitempty,oneof=default override"`
+	Seasons          []string                 `json:"seasons" validate:"max=4,dive,oneof=spring summer autumn winter"`
+	ReturnTo         string                   `json:"return_to"`
 }
 
 type itemResponse struct {
-	ID          uuid.UUID `json:"id"`
-	UserID      uuid.UUID `json:"user_id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description,omitempty"`
-	Category    string    `json:"category"`
-	Brand       string    `json:"brand,omitempty"`
-	Color       string    `json:"color,omitempty"`
-	Size        string    `json:"size,omitempty"`
-	ImageURL    string    `json:"image_url,omitempty"`
-	Price       string    `json:"price,omitempty"`
-	Currency    string    `json:"currency,omitempty"`
-	SourceURL   string    `json:"source_url,omitempty"`
+	ID               uuid.UUID               `json:"id"`
+	UserID           uuid.UUID               `json:"user_id"`
+	Name             string                  `json:"name"`
+	Description      string                  `json:"description,omitempty"`
+	Category         string                  `json:"category"`
+	Brand            string                  `json:"brand,omitempty"`
+	Color            string                  `json:"color,omitempty"`
+	Size             string                  `json:"size,omitempty"`
+	ImageURL         string                  `json:"image_url,omitempty"`
+	Price            string                  `json:"price,omitempty"`
+	Currency         string                  `json:"currency,omitempty"`
+	SourceURL        string                  `json:"source_url,omitempty"`
+	CareInstructions []carelabel.Instruction `json:"care_instructions,omitempty"`
 }
 
 type ItemHandler struct {
@@ -214,17 +218,22 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	item, err := h.service.CreateItem(ctx, user.UserID, service.CreateItemInput{
-		Name:        reqBody.Name,
-		Description: reqBody.Description,
-		Category:    reqBody.Category,
-		Brand:       reqBody.Brand,
-		Color:       reqBody.Color,
-		Size:        itemSizeFromRequest(reqBody.Size),
-		ImageURL:    reqBody.ImageURL,
-		Price:       price,
-		SourceURL:   reqBody.SourceURL,
+		Name:             reqBody.Name,
+		Description:      reqBody.Description,
+		Category:         reqBody.Category,
+		Brand:            reqBody.Brand,
+		Color:            reqBody.Color,
+		Size:             itemSizeFromRequest(reqBody.Size),
+		ImageURL:         reqBody.ImageURL,
+		Price:            price,
+		SourceURL:        reqBody.SourceURL,
+		CareInstructions: reqBody.CareInstructions,
 	})
 	if err != nil {
+		if errors.Is(err, carelabel.ErrInvalid) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Check the care instructions")
+			return
+		}
 		if msg, ok := sizeErrorMessage(err); ok {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
 			return
@@ -461,6 +470,12 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 
 	materials := materialsFromRequest(reqBody.Materials)
 	if !isJSON {
+		care, err := careFromForm(r.Form)
+		if err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Check the care instructions")
+			return
+		}
+		reqBody.CareInstructions = care
 		formMaterials, err := materialsFromForm(r)
 		if err != nil {
 			msg, _ := materialErrorMessage(err)
@@ -515,6 +530,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		AccessoryType:    reqBody.AccessoryType,
 		Materials:        materials,
 		WashingDetails:   reqBody.WashingDetails,
+		CareInstructions: reqBody.CareInstructions,
 		AcquiredOn:       acquiredOn,
 		LaundryThreshold: laundryThreshold,
 		OutdoorLayer:     parseOutdoorLayer(reqBody.OutdoorLayerMode, reqBody.OutdoorLayer),
@@ -531,6 +547,10 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		}
 		if msg, ok := sizeErrorMessage(err); ok {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+			return
+		}
+		if errors.Is(err, carelabel.ErrInvalid) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Check the care instructions")
 			return
 		}
 		h.logger.ErrorContext(ctx, "failed to update item", slog.Any("error", err))
@@ -749,16 +769,17 @@ func (h *ItemHandler) CreateByHand(w http.ResponseWriter, r *http.Request) {
 
 func toItemResponse(item service.Item) itemResponse {
 	resp := itemResponse{
-		ID:          item.ID,
-		UserID:      item.UserID,
-		Name:        item.Name,
-		Description: item.Description,
-		Category:    item.Category,
-		Brand:       item.Brand,
-		Color:       item.Color,
-		Size:        item.Size.Label(),
-		ImageURL:    item.ImageURL,
-		SourceURL:   item.SourceURL,
+		ID:               item.ID,
+		UserID:           item.UserID,
+		Name:             item.Name,
+		Description:      item.Description,
+		Category:         item.Category,
+		Brand:            item.Brand,
+		Color:            item.Color,
+		Size:             item.Size.Label(),
+		ImageURL:         item.ImageURL,
+		SourceURL:        item.SourceURL,
+		CareInstructions: item.CareInstructions,
 	}
 	if item.Price != nil {
 		resp.Price = item.Price.Decimal()

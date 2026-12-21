@@ -231,6 +231,20 @@ func ghostSubtitle(g service.Ghost) string {
 	return strings.Join(parts, " · ")
 }
 
+func ghostIntro(r service.InsightsRange) string {
+	if r == service.InsightsRangeAll {
+		return "Never worn. Give each one a job or let it go."
+	}
+	return fmt.Sprintf("Not worn in the %s. Give each one a job or let it go.", r.Label())
+}
+
+func ghostTeaser(neverWorn int) string {
+	if neverWorn == 0 {
+		return "Triage them below"
+	}
+	return fmt.Sprintf("%d never worn · triage below", neverWorn)
+}
+
 func splitGhosts(ghosts []service.Ghost) (never, dormant []service.Ghost) {
 	for _, g := range ghosts {
 		if g.LastWorn.IsZero() {

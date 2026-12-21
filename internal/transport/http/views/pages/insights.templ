@@ -223,7 +223,7 @@ templ worthALook(in service.Insights) {
 						<span class="bg-accent border-border text-ink flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-3 text-2xl" aria-hidden="true">👻</span>
 						<span class="min-w-0">
 							<span class="text-text block font-bold group-hover:underline">{ plural(len(in.Ghosts), "closet ghost") }</span>
-							<span class="text-muted block text-sm">{ fmt.Sprintf("%d never worn · triage below", in.NeverWorn) }</span>
+							<span class="text-muted block text-sm">{ ghostTeaser(in.NeverWorn) }</span>
 						</span>
 					</a>
 				}
@@ -622,7 +622,7 @@ templ closetGhosts(in service.Insights) {
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 			<div>
 				<h2 class="text-text font-bold">👻 Closet ghosts</h2>
-				<p class="text-muted text-xs">{ fmt.Sprintf("Not worn in the %s. Give each one a job or let it go.", in.Range.Label()) }</p>
+				<p class="text-muted text-xs">{ ghostIntro(in.Range) }</p>
 			</div>
 			if len(never) > 0 && len(dormant) > 0 {
 				<div class="border-border flex overflow-hidden rounded-full border-2 text-xs font-semibold">

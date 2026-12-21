@@ -103,7 +103,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				"Closet in use", "75%", "▲ 4 pts",
 				"Avg outfit", ">1.8 <span", "all-time", "2.92", "272.00 GBP spent",
 				`id="worth-a-look"`, "2 items due a wash", "Black Jeans", `href="/wardrobe?due=1"`,
-				"2 closet ghosts", "1 never worn",
+				"2 closet ghosts", "1 never worn · triage below", "Not worn in the last 90 days.",
 				"Wool Overcoat", fmt.Sprintf(`href="/outfits/new?items=%s"`, coat.ID), "Style it",
 				`id="most-worn-items"`, `id="most-worn-outfits"`, "Mint Chinos", "30×", "Friday office", "14×",
 				"Best pair", "worn together 22×",
@@ -126,7 +126,7 @@ func TestUnitInsightsPage(t *testing.T) {
 		{
 			name:    "all time hides comparisons",
 			view:    pages.InsightsView{Insights: allTime},
-			want:    []string{">68 days</span>"},
+			want:    []string{">68 days</span>", "Never worn. Give each one a job"},
 			notWant: []string{"Compared with", "▲", "▼", "more days than last period", "% of days logged"},
 		},
 		{

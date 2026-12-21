@@ -92,3 +92,25 @@ func TestE2ELaundry(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToHaveText("5 left"))
 	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("4×"))
 }
+
+func TestE2ELaundryBulkBarStaysHiddenAfterSingleWash(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("laundry-bulk-bar@example.com")
+	page := setupTestWithLogin(t, email)
+	seedUser(t, email)
+	require.NoError(t, page.SetViewportSize(390, 844))
+	gotoAndWait(t, page, webappURL+"/wardrobe?due=1")
+	grid := page.Locator("#wardrobe-grid")
+	bulkBar := page.Locator("#bulk-items")
+	require.NoError(t, expect.Locator(grid).ToContainText("Chambray Shirt"))
+	require.NoError(t, expect.Locator(bulkBar).ToBeHidden())
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Mark washed: Chambray Shirt"}).Click())
+
+	require.NoError(t, expect.Locator(grid).Not().ToContainText("Chambray Shirt"))
+	require.NoError(t, expect.Locator(page.Locator("#wardrobe-results.htmx-settling, #wardrobe-results .htmx-settling")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(grid.Locator("a").First()).ToBeVisible())
+	require.NoError(t, expect.Locator(bulkBar).ToBeAttached())
+	require.NoError(t, expect.Locator(bulkBar).ToBeHidden())
+}

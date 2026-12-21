@@ -338,6 +338,8 @@ func mainLogic() error {
 			Trips:    tripService,
 			Wardrobe: outfitService,
 			Weather:  weatherService,
+			Outfits:  outfitService,
+			Validate: httptransport.NewRequestValidator(),
 		}),
 		Outfit: handlers.NewOutfitHandler(logger, outfitService).
 			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}).

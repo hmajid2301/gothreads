@@ -1,0 +1,161 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+templ builderTripRail(trip BuilderTrip, items []service.Item) {
+	<nav x-data hx-boost="false" aria-label="Trip days" class="hidden w-40 shrink-0 flex-col gap-2 lg:sticky lg:top-24 lg:flex">
+		<p class="text-muted text-xs font-semibold tracking-wider uppercase">{ trip.Destination }</p>
+		for _, day := range trip.Days {
+			{{ current := day.Date.Equal(trip.Day) }}
+			<a
+				href={ templ.SafeURL(trip.dayURL(day.Date, "build")) }
+				data-trip-day={ builderTripDayKind(day) }
+				if current {
+					aria-current="page"
+				} else {
+					@click.prevent="$dispatch('trip-nav', $el.getAttribute('href'))"
+				}
+				class={ "flex items-center gap-2 rounded-xl border-2 px-2 py-1.5 text-xs font-semibold", builderTripDayClass(day, current) }
+			>
+				if tiles := trip.railItems(items, day); len(tiles) > 0 {
+					@components.ItemTiles(tiles, "grid w-8 shrink-0 grid-cols-2 gap-0.5")
+				}
+				<span class="min-w-0 flex-1">{ day.Date.Format("Mon 2") }</span>
+				<span aria-hidden="true">{ builderTripDayMark(day) }</span>
+			</a>
+		}
+		<p class="text-muted text-2xs">Switching days keeps this draft.</p>
+		<a href={ templ.SafeURL(TripURL(trip.TripID)) } @click.prevent="$dispatch('trip-nav', $el.getAttribute('href'))" class="border-border bg-card text-text hover:bg-surface rounded-full border-2 px-3 py-1 text-center text-xs font-semibold shadow-sm">← Trip</a>
+	</nav>
+}
+
+templ builderTripPills(trip BuilderTrip) {
+	<nav x-data hx-boost="false" aria-label="Trip days" class="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 lg:hidden">
+		for _, day := range trip.Days {
+			{{ current := day.Date.Equal(trip.Day) }}
+			<a
+				href={ templ.SafeURL(trip.dayURL(day.Date, "build")) }
+				data-trip-day={ builderTripDayKind(day) }
+				if current {
+					aria-current="page"
+				} else {
+					@click.prevent="$dispatch('trip-nav', $el.getAttribute('href'))"
+				}
+				class={ "shrink-0 rounded-full border-2 px-3 py-0.5 text-xs font-semibold", builderTripDayClass(day, current) }
+			>{ day.Date.Format("Mon 2") } { builderTripDayMark(day) }</a>
+		}
+	</nav>
+}
+
+templ builderTripFields(input OutfitBuilderInput) {
+	<input type="hidden" name="version" value={ fmt.Sprint(input.Trip.Version) }/>
+	if input.mode() == builderModeEdit {
+		<input type="hidden" name="edit_outfit_id" value={ input.outfitID() }/>
+	}
+	<input id="trip-bag-only" type="hidden" name="bag_only" :value="bagOnly ? '1' : ''" form="outfit-suggestion-context"/>
+}
+
+templ TripBuilderAutosave(trip BuilderTrip, outfitID string, oob bool) {
+	<div
+		id="draft-autosave"
+		x-ref="autosave"
+		hx-post={ trip.dayURL(trip.Day, "draft") }
+		hx-trigger="draft-change from:closest form delay:1500ms, trip-flush from:closest form"
+		hx-sync="this:queue last"
+		hx-swap="none"
+		@htmx:confirm="if (pendingAdds.length) $event.preventDefault()"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="hidden"
+	>
+		<input id="name-outfit-context" type="hidden" name="outfit_id" value={ outfitID }/>
+	</div>
+}
+
+templ TripDraftSaved(trip BuilderTrip, outfitID string) {
+	@TripBuilderAutosave(trip, outfitID, true)
+	@DraftStatus("Saved", true)
+	@BuilderAddItemForms(outfitID, true)
+}
+
+templ builderTripSubmit(trip BuilderTrip, mobile bool) {
+	<button
+		type="submit"
+		id={ builderSubmitID(mobile) }
+		hx-post={ trip.buildURL() }
+		@click="$refs.autosave?.remove()"
+		if mobile {
+			class="text-ink bg-primary border-border rounded-btn shadow-btn active:shadow-btn-active flex w-full cursor-pointer items-center justify-center border-3 px-6 py-2.5 text-sm font-semibold active:translate-x-0.5 active:translate-y-0.5"
+		} else {
+			class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden w-full cursor-pointer items-center justify-center gap-2 border-3 px-6 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 lg:inline-flex"
+		}
+	>{ trip.submitLabel(mobile) }</button>
+}
+
+templ builderTripWeather(trip BuilderTrip) {
+	if trip.Weather != nil {
+		{{ emoji, label := trip.Weather.Condition() }}
+		<span id="weather-badge" role="status" class="text-ink bg-info border-border inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap">
+			<span aria-hidden="true">{ emoji }</span>
+			<span>{ label }, { fmt.Sprintf("%.0f–%.0f°C", trip.Weather.TempMin, trip.Weather.TempMax) }</span>
+			if trip.Weather.PrecipChance > 0 {
+				<span class="font-medium">· { fmt.Sprintf("%d%% rain", trip.Weather.PrecipChance) }</span>
+			}
+		</span>
+	} else {
+		<span id="weather-badge" class="text-muted text-xs">{ fmt.Sprintf("No forecast for %s yet", trip.Day.Format(time.DateOnly)) }</span>
+	}
+}
+
+templ builderTripImpact(input OutfitBuilderInput) {
+	{{ trip := input.Trip }}
+	<div class="flex flex-wrap gap-1.5 text-xs font-semibold" aria-label="Trip impact">
+		<span class="border-border bg-surface text-text rounded-full border-2 px-2 py-0.5" x-text={ fmt.Sprintf("'🧳 %d→' + bagAfter", len(trip.BagItemIDs)) }>{ fmt.Sprintf("🧳 %d→%d", len(trip.BagItemIDs), len(trip.BagItemIDs)) }</span>
+		<span x-show="overCount" x-cloak class="border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5" x-text="'🧺 ' + overCount + ' over'"></span>
+		<span class="border-border bg-surface text-text rounded-full border-2 px-2 py-0.5" x-text={ fmt.Sprintf("'shoes ' + shoesAfter + '/%d'", trip.ShoeCap) }>{ fmt.Sprintf("shoes %d/%d", trip.BagShoes, trip.ShoeCap) }</span>
+	</div>
+	if input.mode() == builderModeEdit {
+		<p class="text-muted text-xs">Edits this outfit everywhere it is used.</p>
+	}
+	for _, warning := range builderTripWarnings(input.Items, trip) {
+		<p x-show={ fmt.Sprintf("isSelected('%s')", warning.ItemID) } x-cloak role="status" class="border-border bg-accent text-ink rounded-xl border-2 px-3 py-1 text-xs font-semibold">{ warning.Text }</p>
+	}
+}
+
+templ builderTripBagToggle() {
+	<div class="flex items-center justify-between gap-2">
+		<p class="text-muted text-xs">Picks from All join the bag when you save.</p>
+		<div class="bg-surface border-border inline-flex rounded-full border-2 p-0.5 text-xs font-semibold" role="group" aria-label="Show items from">
+			<button type="button" @click="bagOnly = true" :aria-pressed="bagOnly.toString()" class="text-muted aria-pressed:bg-primary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">🧳 Bag</button>
+			<button type="button" @click="bagOnly = false" :aria-pressed="(!bagOnly).toString()" class="text-muted aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5">All</button>
+		</div>
+	</div>
+}
+
+templ builderTripLeaveGuard(trip BuilderTrip) {
+	<div
+		x-show="leaveTo"
+		x-cloak
+		@click.self="leaveTo = ''"
+		@keydown.escape.window="leaveTo = ''"
+		class="bg-ink/40 fixed inset-0 z-50 flex items-center justify-center p-4"
+	>
+		<div role="alertdialog" aria-modal="true" aria-labelledby="builder-leave-title" class="rounded-card border-border bg-card shadow-raised w-full max-w-sm border-3 p-5">
+			<h2 id="builder-leave-title" class="text-text text-lg font-bold">Save your outfit changes first?</h2>
+			<p class="text-muted mt-1 text-sm">These changes edit the outfit everywhere it is used.</p>
+			<input type="hidden" name="return_to" :value="leaveTo" :disabled="!leaveTo"/>
+			<div class="mt-4 flex gap-2">
+				<button type="button" hx-post={ trip.buildURL() } hx-disabled-elt="this" class="text-ink bg-primary border-border rounded-btn shadow-btn flex-1 cursor-pointer border-3 py-2 text-sm font-bold">Save &amp; go</button>
+				<button type="button" @click="location.href = leaveTo" class="text-text bg-card border-border rounded-btn shadow-btn cursor-pointer border-3 px-3 py-2 text-sm font-semibold">Discard</button>
+				<button type="button" @click="leaveTo = ''" class="text-text bg-card border-border rounded-btn shadow-btn cursor-pointer border-3 px-3 py-2 text-sm font-semibold">Cancel</button>
+			</div>
+		</div>
+	</div>
+}

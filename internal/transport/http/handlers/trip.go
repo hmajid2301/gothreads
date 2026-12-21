@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/a-h/templ"
+	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
@@ -36,6 +37,8 @@ type TripHandler struct {
 	trips    *service.TripService
 	wardrobe TripWardrobe
 	weather  TripForecaster
+	outfits  TripBuilderOutfits
+	validate *validator.Validate
 }
 
 type NewTripHandlerInput struct {
@@ -43,10 +46,12 @@ type NewTripHandlerInput struct {
 	Trips    *service.TripService
 	Wardrobe TripWardrobe
 	Weather  TripForecaster
+	Outfits  TripBuilderOutfits
+	Validate *validator.Validate
 }
 
 func NewTripHandler(input NewTripHandlerInput) *TripHandler {
-	return &TripHandler{logger: input.Logger, trips: input.Trips, wardrobe: input.Wardrobe, weather: input.Weather}
+	return &TripHandler{logger: input.Logger, trips: input.Trips, wardrobe: input.Wardrobe, weather: input.Weather, outfits: input.Outfits, validate: input.Validate}
 }
 
 func (h *TripHandler) List(w http.ResponseWriter, r *http.Request) {

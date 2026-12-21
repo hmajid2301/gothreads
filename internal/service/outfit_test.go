@@ -746,6 +746,37 @@ func TestUnitSuggestOutfitKeep(t *testing.T) {
 	}
 }
 
+func TestUnitSuggestOutfitTripContext(t *testing.T) {
+	tee := service.Item{ID: uuid.UUID{1}, Name: "Tee", Category: "Tops"}
+	jeans := service.Item{ID: uuid.UUID{2}, Name: "Jeans", Category: "Bottoms"}
+	boots := service.Item{ID: uuid.UUID{3}, Name: "Boots", Category: "Shoes"}
+	for _, tc := range []struct {
+		name    string
+		only    []uuid.UUID
+		wantIDs []string
+	}{
+		{name: "whole wardrobe", wantIDs: []string{tee.ID.String(), jeans.ID.String(), boots.ID.String()}},
+		{name: "bag only", only: []uuid.UUID{tee.ID, boots.ID}, wantIDs: []string{tee.ID.String(), boots.ID.String()}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, _, items, suggester, _ := newTestOutfitService(t)
+			items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee, jeans, boots}, nil).Once()
+			suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
+				ids := make([]string, len(in.Items))
+				for i, item := range in.Items {
+					ids[i] = item.ID
+				}
+				return assert.ObjectsAreEqual(tc.wantIDs, ids) && in.Weather == "Lisbon: rain" && in.Context == "Trip to Lisbon"
+			})).Return(ai.OutfitSuggestion{Items: []ai.SuggestedItem{{ID: tee.ID.String(), Category: "Tops"}}}, nil).Once()
+
+			got, err := svc.SuggestOutfit(t.Context(), service.SuggestOutfitRequest{Context: "Trip to Lisbon", Weather: "Lisbon: rain", OnlyItemIDs: tc.only})
+
+			require.NoError(t, err)
+			require.Len(t, got.Items, 1)
+		})
+	}
+}
+
 func TestUnitSuggestOutfitOutdoorRows(t *testing.T) {
 	yes := true
 	coat := service.Item{ID: uuid.UUID{1}, Name: "Coat", Category: "Outerwear", OutdoorLayer: &yes}

@@ -143,3 +143,19 @@ func TestUnitSuggestOutfitBrief(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitSuggestOutfitTripContext(t *testing.T) {
+	const trip = "Trip to Lisbon on Sat 9 Jan. Prefer items already packed."
+	client, _ := newTestAIClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var request struct{ Messages []struct{ Content string } }
+		if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&request)) || !assert.Len(t, request.Messages, 2) {
+			return
+		}
+		assert.Contains(t, request.Messages[1].Content, "TRIP CONTEXT: "+trip)
+		encodeChatResponse(t, w, "")
+	})
+
+	_, err := client.SuggestOutfit(t.Context(), SuggestOutfitInput{Context: trip})
+
+	require.NoError(t, err)
+}

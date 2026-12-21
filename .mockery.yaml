@@ -82,6 +82,7 @@ packages:
       CalendarService:
       CalendarForecaster:
       TripForecaster:
+      TripBuilderOutfits:
       ItemBulkService:
       CalendarOccasions:
       OccasionService:

@@ -782,12 +782,19 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 		}
 	}
 
+	var only map[uuid.UUID]bool
+	if req.OnlyItemIDs != nil {
+		only = make(map[uuid.UUID]bool, len(req.OnlyItemIDs))
+		for _, id := range req.OnlyItemIDs {
+			only[id] = true
+		}
+	}
 	minimum := s.minimumFit(ctx)
 	summaries := make([]ai.ItemSummary, 0, len(items))
 	candidates := make(map[string]Item)
 	for _, item := range items {
 		id := item.ID.String()
-		if keptIDs[id] || item.Archived || item.IsDraft || (owner != uuid.Nil && item.UserID != owner) || ItemBelowMinFit(item, minimum) {
+		if keptIDs[id] || item.Archived || item.IsDraft || (owner != uuid.Nil && item.UserID != owner) || ItemBelowMinFit(item, minimum) || only != nil && !only[item.ID] {
 			continue
 		}
 		if req.Category != "" && OutfitItemRow(item) != req.Category {
@@ -802,9 +809,12 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 	}
 
 	weather := s.suggestionWeather(ctx)
+	if req.Weather != "" {
+		weather.Summary = req.Weather
+	}
 	preferSuggestionSeason(summaries, weather.Season)
-	in := ai.SuggestOutfitInput{Tags: req.Tags, Items: summaries, Weather: weather.Summary, CurrentSeason: weather.Season, Keep: keep, Category: req.Category, Brief: req.Brief}
-	if req.Category == "" {
+	in := ai.SuggestOutfitInput{Tags: req.Tags, Items: summaries, Weather: weather.Summary, CurrentSeason: weather.Season, Keep: keep, Category: req.Category, Brief: req.Brief, Context: req.Context}
+	if req.Category == "" && only == nil {
 		in.SavedLooks = s.savedSuggestionLooks(ctx, db.ListSuggestionLooksParams{Owner: owner, AllowedItemIds: allowed, Season: weather.Season, Tags: req.Tags})
 	}
 	s.logger.DebugContext(ctx, "ai generating outfit suggestion", "item_count", len(summaries), "saved_look_count", len(in.SavedLooks))

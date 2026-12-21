@@ -33,7 +33,7 @@ templ TripWashPromptCard(p *service.TripWashPrompt) {
 }
 
 templ calendarTripChip(trip *CalendarTrip) {
-	<a href={ templ.SafeURL(TripURL(trip.ID)) } class="bg-info text-ink border-border relative z-10 inline-block max-w-full truncate rounded-full border px-1.5 text-2xs font-bold md:text-xs">{ fmt.Sprintf("✈ %s", trip.Destination) }</a>
+	<a href={ templ.SafeURL(TripURL(trip.ID)) } class="bg-info text-ink border-border text-2xs relative z-10 inline-block max-w-full truncate rounded-full border px-1.5 font-bold md:text-xs">{ fmt.Sprintf("✈ %s", trip.Destination) }</a>
 }
 
 templ calendarTripLine(trip *CalendarTrip) {

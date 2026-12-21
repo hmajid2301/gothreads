@@ -432,38 +432,38 @@ templ TripWorkspace(v TripView) {
 			@tripPackingNav(v)
 			@tripPacking(v, tripEmptyDays(days))
 		} else {
-		<div class="flex flex-wrap gap-2">
-			@TripFillArea(v)
-			if count := tripProposedCount(v.Trip.Days); count > 0 {
-				<button class={tripButton} type="button" hx-get={fmt.Sprintf("%s/confirm",path)} hx-target="#trip-confirm-slot">{ fmt.Sprintf("✓ Confirm %d",count) }</button>
-			}
-		</div>
-		<div id="trip-confirm-slot">
-			if len(v.ConfirmPlans) > 0 {
-				@TripConfirmSheet(v.Trip,v.ConfirmPlans)
-			}
-		</div>
-		@tripBagStrip(v)
-		<section class={ tripPanel, "lg:hidden" } aria-label="Packing summary">
-			@tripPackingStats(v.Packing)
-			<a href="#trip-packing" hx-boost="false" class={ tripLink, "mt-2 inline-block" }>Go to packing checklist</a>
-		</section>
-		<div class="grid items-start gap-4 lg:grid-cols-5">
-			<section class={ tripPanel, "space-y-3 lg:col-span-3" } aria-labelledby="trip-days-title">
-				<header class="space-y-2">
-					<h2 id="trip-days-title" class="text-xl font-bold">Outfits by date</h2>
-					<p class="text-muted text-sm">Solid: on your calendar · Dashed: proposed, trip only</p>
-				</header>
-				if v.Action == "look" || v.Action == "move" {
-					@tripRejectedEdit(v, days)
+			<div class="flex flex-wrap gap-2">
+				@TripFillArea(v)
+				if count := tripProposedCount(v.Trip.Days); count > 0 {
+					<button class={ tripButton } type="button" hx-get={ fmt.Sprintf("%s/confirm", path) } hx-target="#trip-confirm-slot">{ fmt.Sprintf("✓ Confirm %d",count) }</button>
 				}
-				for _, day := range days {
-					@tripDay(v, day, days)
+			</div>
+			<div id="trip-confirm-slot">
+				if len(v.ConfirmPlans) > 0 {
+					@TripConfirmSheet(v.Trip, v.ConfirmPlans)
 				}
+			</div>
+			@tripBagStrip(v)
+			<section class={ tripPanel, "lg:hidden" } aria-label="Packing summary">
+				@tripPackingStats(v.Packing)
+				<a href="#trip-packing" hx-boost="false" class={ tripLink, "mt-2 inline-block" }>Go to packing checklist</a>
 			</section>
-			@tripPacking(v, tripEmptyDays(days))
-		</div>
-		@tripLaundry(v)
+			<div class="grid items-start gap-4 lg:grid-cols-5">
+				<section class={ tripPanel, "space-y-3 lg:col-span-3" } aria-labelledby="trip-days-title">
+					<header class="space-y-2">
+						<h2 id="trip-days-title" class="text-xl font-bold">Outfits by date</h2>
+						<p class="text-muted text-sm">Solid: on your calendar · Dashed: proposed, trip only</p>
+					</header>
+					if v.Action == "look" || v.Action == "move" {
+						@tripRejectedEdit(v, days)
+					}
+					for _, day := range days {
+						@tripDay(v, day, days)
+					}
+				</section>
+				@tripPacking(v, tripEmptyDays(days))
+			</div>
+			@tripLaundry(v)
 		}
 	</div>
 }
@@ -503,7 +503,7 @@ templ tripVersionField(trip service.Trip) {
 templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 	{{ date := day.Date.Format(time.DateOnly) }}
 	{{ path := TripURL(v.Trip.ID) }}
-	<article id={ TripDayAnchor(day.Date) } class={"border-border-soft scroll-mt-20 space-y-2 rounded-xl border-2 p-3",templ.KV("border-dashed bg-highlight/20",day.Proposed),templ.KV("bg-surface",!day.Proposed)}>
+	<article id={ TripDayAnchor(day.Date) } class={ "border-border-soft scroll-mt-20 space-y-2 rounded-xl border-2 p-3",templ.KV("border-dashed bg-highlight/20",day.Proposed),templ.KV("bg-surface",!day.Proposed) }>
 		<header class="flex flex-wrap items-center gap-2">
 			<h3 class="font-bold"><time datetime={ date }>{ day.Date.Format("Mon, 2 Jan") }</time></h3>
 			if day.Proposed {
@@ -534,7 +534,7 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 				</div>
 			</div>
 		}
-		@tripDayActions(v,day,days)
+		@tripDayActions(v, day, days)
 		if v.EditDay == date {
 			@tripLookEditor(v, day, false)
 		} else {
@@ -856,26 +856,26 @@ templ tripPacking(v TripView, emptyDays int) {
 				@tripPackingTiles(v, v.Packing.Rows)
 			}
 		} else {
-		for _, worn := range []bool{false, true} {
-			if slices.ContainsFunc(v.Packing.Rows, func(row service.PackingRow) bool { return row.Piece.Worn == worn }) {
-				<div class="border-border-soft border-t-2 pt-2">
-					<p class="font-bold">
-						if worn {
-							Wear on departure
-						} else {
-							In the bag
-						}
-					</p>
-					<ul class="space-y-2">
-						for _, row := range v.Packing.Rows {
-							if row.Piece.Worn == worn {
-								@tripPackingRow(v, row)
+			for _, worn := range []bool{false, true} {
+				if slices.ContainsFunc(v.Packing.Rows, func(row service.PackingRow) bool { return row.Piece.Worn == worn }) {
+					<div class="border-border-soft border-t-2 pt-2">
+						<p class="font-bold">
+							if worn {
+								Wear on departure
+							} else {
+								In the bag
 							}
-						}
-					</ul>
-				</div>
+						</p>
+						<ul class="space-y-2">
+							for _, row := range v.Packing.Rows {
+								if row.Piece.Worn == worn {
+									@tripPackingRow(v, row)
+								}
+							}
+						</ul>
+					</div>
+				}
 			}
-		}
 		}
 	</section>
 }

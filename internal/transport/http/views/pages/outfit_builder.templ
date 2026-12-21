@@ -19,181 +19,183 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 			@builderTripPills(*input.Trip)
 		}
 		<div class="flex items-start gap-6">
-		if input.Trip != nil {
-			@builderTripRail(*input.Trip, items)
-		}
-		<form
-			x-data={ builderXData(input) }
-			if len(input.selected()) > 0 {
-				data-selected={ templ.JSONString(selectedBuilderItems(input.selected())) }
-			}
-			if input.mode() == builderModeEdit {
-				x-init={ builderEditInit() }
-			} else {
-				x-init={ builderDraftInit(len(input.selected()) > 0) }
-				@change="if ($event.target.name) $dispatch('draft-change')"
-				@input="if ($event.target.name) $dispatch('draft-change')"
-			}
-			@submit.prevent
-			@outfit-rating-selection="ratedKey = $event.detail"
 			if input.Trip != nil {
-				@trip-nav.window="tripLeave($event.detail)"
-				@htmx:after-request={ builderTripArrived }
+				@builderTripRail(*input.Trip, items)
 			}
-			hx-ext="ignore:json-enc"
-			hx-target="#toast-container"
-			hx-swap="innerHTML"
-			class="flex min-w-0 flex-1 flex-col gap-6 pb-24 lg:pb-0"
-		>
-			if input.Trip != nil {
-				@builderTripFields(input)
-			}
-			if input.Trip != nil && input.mode() != builderModeEdit {
-				@TripBuilderAutosave(*input.Trip, input.outfitID(), false)
-			} else if input.mode() != builderModeEdit {
-				@BuilderAutosave(input.outfitID(), false, false)
-			} else {
-				<input id="name-outfit-context" type="hidden" name="outfit_id" value={ input.outfitID() }/>
-			}
-			<div hx-ext="sse" sse-connect="/outfits/ai/events?mode=suggest" sse-swap="message" hx-target="this" class="hidden"></div>
-			<div id="selected-items-list" class="hidden" aria-hidden="true">
-				<template x-for="item in selectedItems" :key="'id-' + item.id">
-					<input type="hidden" name="item_ids" :value="item.id"/>
-				</template>
-				<template x-for="item in selectedItems" :key="'keep-' + item.id">
-					<input type="hidden" name="keep_item_ids" :value="item.id"/>
-				</template>
-			</div>
-			<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
-				<a
-					href={ templ.SafeURL(builderBackURL(input)) }
-					aria-label={ builderBackLabel(input) }
-					if input.Trip != nil {
-						hx-boost="false"
-						@click.prevent="tripLeave($el.getAttribute('href'))"
-					} class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">
-					←
-				</a>
-				<div class="min-w-0 grow basis-64">
-					<div class="flex items-center gap-2">
-						<h1 class="text-muted text-xs font-semibold tracking-wider uppercase">
-							if input.Trip != nil {
-								{ input.Trip.eyebrow() } ·
-							} else {
-								{ builderEyebrow(input.mode()) } ·
+			<form
+				x-data={ builderXData(input) }
+				if len(input.selected()) > 0 {
+					data-selected={ templ.JSONString(selectedBuilderItems(input.selected())) }
+				}
+				if input.mode() == builderModeEdit {
+					x-init={ builderEditInit() }
+				} else {
+					x-init={ builderDraftInit(len(input.selected()) > 0) }
+					@change="if ($event.target.name) $dispatch('draft-change')"
+					@input="if ($event.target.name) $dispatch('draft-change')"
+				}
+				@submit.prevent
+				@outfit-rating-selection="ratedKey = $event.detail"
+				if input.Trip != nil {
+					@trip-nav.window="tripLeave($event.detail)"
+					@htmx:after-request={ builderTripArrived }
+				}
+				hx-ext="ignore:json-enc"
+				hx-target="#toast-container"
+				hx-swap="innerHTML"
+				class="flex min-w-0 flex-1 flex-col gap-6 pb-24 lg:pb-0"
+			>
+				if input.Trip != nil {
+					@builderTripFields(input)
+				}
+				if input.Trip != nil && input.mode() != builderModeEdit {
+					@TripBuilderAutosave(*input.Trip, input.outfitID(), false)
+				} else if input.mode() != builderModeEdit {
+					@BuilderAutosave(input.outfitID(), false, false)
+				} else {
+					<input id="name-outfit-context" type="hidden" name="outfit_id" value={ input.outfitID() }/>
+				}
+				<div hx-ext="sse" sse-connect="/outfits/ai/events?mode=suggest" sse-swap="message" hx-target="this" class="hidden"></div>
+				<div id="selected-items-list" class="hidden" aria-hidden="true">
+					<template x-for="item in selectedItems" :key="'id-' + item.id">
+						<input type="hidden" name="item_ids" :value="item.id"/>
+					</template>
+					<template x-for="item in selectedItems" :key="'keep-' + item.id">
+						<input type="hidden" name="keep_item_ids" :value="item.id"/>
+					</template>
+				</div>
+				<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+					<a
+						href={ templ.SafeURL(builderBackURL(input)) }
+						aria-label={ builderBackLabel(input) }
+						if input.Trip != nil {
+							hx-boost="false"
+							@click.prevent="tripLeave($el.getAttribute('href'))"
+						}
+						class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm"
+					>
+						←
+					</a>
+					<div class="min-w-0 grow basis-64">
+						<div class="flex items-center gap-2">
+							<h1 class="text-muted text-xs font-semibold tracking-wider uppercase">
+								if input.Trip != nil {
+									{ input.Trip.eyebrow() } ·
+								} else {
+									{ builderEyebrow(input.mode()) } ·
+								}
+								<span x-text="selectedItems.length === 1 ? '1 item' : selectedItems.length + ' items'">0 items</span>
+							</h1>
+							if input.mode() != builderModeEdit {
+								@DraftStatus("", false)
 							}
-							<span x-text="selectedItems.length === 1 ? '1 item' : selectedItems.length + ' items'">0 items</span>
-						</h1>
-						if input.mode() != builderModeEdit {
-							@DraftStatus("", false)
+						</div>
+						<div class="flex items-center gap-2">
+							<label for="outfit-name" class="sr-only">Name</label>
+							@OutfitNameInput(builderName(outfit), false)
+							<button
+								type="button"
+								hx-post="/outfits/name"
+								hx-include="#selected-items-list input[name='item_ids'], #outfit-description, #outfit-name, #name-outfit-context"
+								hx-swap="none"
+								@click="naming = true"
+								@htmx:after-request="naming = false"
+								:disabled="selectedItems.length === 0 || naming"
+								aria-label="Name with AI"
+								title="Pick some items, then let AI name the outfit"
+								class="border-border bg-card text-text hover:bg-surface inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold shadow-sm transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50"
+							>
+								<span x-show="!naming" x-cloak>✨ Name it</span>
+								<span x-show="naming" x-cloak>Naming…</span>
+							</button>
+						</div>
+						<p class="text-muted mt-1 text-xs">AI may use one attached outfit photo or covers of selected pieces.</p>
+					</div>
+					<div class="flex items-center gap-3">
+						if input.Trip != nil {
+							@builderTripWeather(*input.Trip)
+							@builderTripSubmit(*input.Trip, false)
+						} else {
+							@components.WeatherBadgeLoader()
+							@BuilderSubmit(input.mode(), input.outfitID(), false, false)
 						}
 					</div>
-					<div class="flex items-center gap-2">
-						<label for="outfit-name" class="sr-only">Name</label>
-						@OutfitNameInput(builderName(outfit), false)
-						<button
-							type="button"
-							hx-post="/outfits/name"
-							hx-include="#selected-items-list input[name='item_ids'], #outfit-description, #outfit-name, #name-outfit-context"
-							hx-swap="none"
-							@click="naming = true"
-							@htmx:after-request="naming = false"
-							:disabled="selectedItems.length === 0 || naming"
-							aria-label="Name with AI"
-							title="Pick some items, then let AI name the outfit"
-							class="border-border bg-card text-text hover:bg-surface inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold shadow-sm transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50"
-						>
-							<span x-show="!naming" x-cloak>✨ Name it</span>
-							<span x-show="naming" x-cloak>Naming…</span>
-						</button>
-					</div>
-					<p class="text-muted mt-1 text-xs">AI may use one attached outfit photo or covers of selected pieces.</p>
 				</div>
-				<div class="flex items-center gap-3">
+				<div class="grid gap-6 lg:grid-cols-2">
+					<div class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+						<section id="selected-items" aria-label="Your outfit" class="rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-6">
+							@builderPreview()
+							if input.Trip != nil {
+								@builderTripImpact(input)
+							}
+							<div>
+								<label for="outfit-suggestion-brief" class="text-muted mb-1.5 block text-xs font-medium">What are you dressing for? <span>(optional)</span></label>
+								<textarea id="outfit-suggestion-brief" name="brief" maxlength="300" form="outfit-suggestion-context" rows="2" placeholder="Rainy work dinner; keep it smart casual" @input.stop="$refs.outfitSuggestionErrors.replaceChildren()" @change.stop class="border-border bg-surface text-text placeholder:text-muted focus:border-primary w-full rounded-xl border-2 px-3 py-2 text-sm" aria-describedby="outfit-suggestion-errors"></textarea>
+								<div id="outfit-suggestion-errors" x-ref="outfitSuggestionErrors" aria-live="polite"></div>
+							</div>
+							<div class="flex flex-wrap items-center gap-2">
+								<button
+									@click="startSuggest()"
+									@htmx:after-request={ builderSuggestRecover }
+									hx-post={ builderSuggestURL(input.Trip) }
+									hx-swap="none"
+									hx-include={ builderSuggestFields(input.Trip) }
+									:disabled="aiLoading"
+									:aria-busy="aiLoading.toString()"
+									type="button"
+									title="Uses your preferences, tags and selected pieces."
+									class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-3 px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70"
+								>
+									if input.Trip != nil {
+										<span x-show="!aiLoading" x-cloak x-text="bagOnly ? '✨ Finish from bag' : (selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI')">✨ Dress with AI</span>
+									} else {
+										<span x-show="!aiLoading" x-cloak x-text="selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI'">✨ Dress with AI</span>
+									}
+									<span x-show="aiLoading" x-cloak class="inline-flex items-center gap-1.5">
+										@aiSpinner()
+										Thinking…
+									</span>
+								</button>
+								<p x-show="selectedItems.length && !undo && !aiLoading" x-cloak class="text-muted basis-full text-xs">
+									AI keeps your <span x-text="selectedItems.length"></span> picks and fills what's missing.
+								</p>
+								@builderAIStatus(len(items))
+							</div>
+							@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: uuid.FromStringOrNil(input.outfitID()), Builder: true}, false)
+							<p role="status" class="text-muted text-xs" x-show="ratedKey !== '' && ratedKey !== selectedItems.map(item => item.id).sort().join()" x-cloak>Rated before your latest changes.</p>
+							<div>
+								<label for="outfit-description" class="text-muted mb-1.5 block text-xs font-medium">Description</label>
+								@OutfitDescriptionInput(builderDescription(outfit), false)
+							</div>
+							@outfitTagsInput(suggestions)
+							@components.SeasonFields(builderSeasons(outfit))
+						</section>
+					</div>
+					<div class="min-w-0">
+						<div class="flex flex-col gap-3">
+							if input.Trip != nil {
+								@builderTripBagToggle()
+							}
+							@BuilderAddMissing(input.outfitID())
+							for _, row := range builderRows(items, outfit) {
+								@builderRowCard(row, input.mode() == builderModeEdit, input.Trip)
+							}
+						</div>
+					</div>
+				</div>
+				if input.mode() == builderModeEdit && input.Trip != nil {
+					@builderTripLeaveGuard(*input.Trip)
+				} else if input.mode() == builderModeEdit {
+					@builderLeaveGuard(input.outfitID())
+				}
+				<div class="border-border bg-card fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 py-2 lg:hidden">
 					if input.Trip != nil {
-						@builderTripWeather(*input.Trip)
-						@builderTripSubmit(*input.Trip, false)
+						@builderTripSubmit(*input.Trip, true)
 					} else {
-						@components.WeatherBadgeLoader()
-						@BuilderSubmit(input.mode(), input.outfitID(), false, false)
+						@BuilderSubmit(input.mode(), input.outfitID(), true, false)
 					}
 				</div>
-			</div>
-			<div class="grid gap-6 lg:grid-cols-2">
-				<div class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-					<section id="selected-items" aria-label="Your outfit" class="rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-6">
-						@builderPreview()
-						if input.Trip != nil {
-							@builderTripImpact(input)
-						}
-						<div>
-							<label for="outfit-suggestion-brief" class="text-muted mb-1.5 block text-xs font-medium">What are you dressing for? <span>(optional)</span></label>
-							<textarea id="outfit-suggestion-brief" name="brief" maxlength="300" form="outfit-suggestion-context" rows="2" placeholder="Rainy work dinner; keep it smart casual" @input.stop="$refs.outfitSuggestionErrors.replaceChildren()" @change.stop class="border-border bg-surface text-text placeholder:text-muted focus:border-primary w-full rounded-xl border-2 px-3 py-2 text-sm" aria-describedby="outfit-suggestion-errors"></textarea>
-							<div id="outfit-suggestion-errors" x-ref="outfitSuggestionErrors" aria-live="polite"></div>
-						</div>
-						<div class="flex flex-wrap items-center gap-2">
-							<button
-								@click="startSuggest()"
-								@htmx:after-request={ builderSuggestRecover }
-								hx-post={ builderSuggestURL(input.Trip) }
-								hx-swap="none"
-								hx-include={ builderSuggestFields(input.Trip) }
-								:disabled="aiLoading"
-								:aria-busy="aiLoading.toString()"
-								type="button"
-								title="Uses your preferences, tags and selected pieces."
-								class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 border-3 px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70"
-							>
-								if input.Trip != nil {
-									<span x-show="!aiLoading" x-cloak x-text="bagOnly ? '✨ Finish from bag' : (selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI')">✨ Dress with AI</span>
-								} else {
-									<span x-show="!aiLoading" x-cloak x-text="selectedItems.length ? '✨ Finish with AI' : '✨ Dress with AI'">✨ Dress with AI</span>
-								}
-								<span x-show="aiLoading" x-cloak class="inline-flex items-center gap-1.5">
-									@aiSpinner()
-									Thinking…
-								</span>
-							</button>
-							<p x-show="selectedItems.length && !undo && !aiLoading" x-cloak class="text-muted basis-full text-xs">
-								AI keeps your <span x-text="selectedItems.length"></span> picks and fills what's missing.
-							</p>
-							@builderAIStatus(len(items))
-						</div>
-						@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: uuid.FromStringOrNil(input.outfitID()), Builder: true}, false)
-						<p role="status" class="text-muted text-xs" x-show="ratedKey !== '' && ratedKey !== selectedItems.map(item => item.id).sort().join()" x-cloak>Rated before your latest changes.</p>
-						<div>
-							<label for="outfit-description" class="text-muted mb-1.5 block text-xs font-medium">Description</label>
-							@OutfitDescriptionInput(builderDescription(outfit), false)
-						</div>
-						@outfitTagsInput(suggestions)
-						@components.SeasonFields(builderSeasons(outfit))
-					</section>
-				</div>
-				<div class="min-w-0">
-					<div class="flex flex-col gap-3">
-						if input.Trip != nil {
-							@builderTripBagToggle()
-						}
-						@BuilderAddMissing(input.outfitID())
-						for _, row := range builderRows(items, outfit) {
-							@builderRowCard(row, input.mode() == builderModeEdit, input.Trip)
-						}
-					</div>
-				</div>
-			</div>
-			if input.mode() == builderModeEdit && input.Trip != nil {
-				@builderTripLeaveGuard(*input.Trip)
-			} else if input.mode() == builderModeEdit {
-				@builderLeaveGuard(input.outfitID())
-			}
-			<div class="border-border bg-card fixed right-0 bottom-0 left-0 z-30 border-t-3 px-4 py-2 lg:hidden">
-				if input.Trip != nil {
-					@builderTripSubmit(*input.Trip, true)
-				} else {
-					@BuilderSubmit(input.mode(), input.outfitID(), true, false)
-				}
-			</div>
-		</form>
+			</form>
 		</div>
 	}
 }

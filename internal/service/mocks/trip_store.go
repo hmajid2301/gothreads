@@ -384,6 +384,74 @@ func (_c *MockTripStore_CopyOutfitToDays_Call) RunAndReturn(run func(context1 co
 	return _c
 }
 
+// CountPlannedWears provides a mock function for the type MockTripStore
+func (_mock *MockTripStore) CountPlannedWears(context1 context.Context, plannedWearsInput service.PlannedWearsInput) (map[uuid.UUID]int, error) {
+	ret := _mock.Called(context1, plannedWearsInput)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountPlannedWears")
+	}
+
+	var r0 map[uuid.UUID]int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.PlannedWearsInput) (map[uuid.UUID]int, error)); ok {
+		return returnFunc(context1, plannedWearsInput)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.PlannedWearsInput) map[uuid.UUID]int); ok {
+		r0 = returnFunc(context1, plannedWearsInput)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID]int)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.PlannedWearsInput) error); ok {
+		r1 = returnFunc(context1, plannedWearsInput)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripStore_CountPlannedWears_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountPlannedWears'
+type MockTripStore_CountPlannedWears_Call struct {
+	*mock.Call
+}
+
+// CountPlannedWears is a helper method to define mock.On call
+//   - context1 context.Context
+//   - plannedWearsInput service.PlannedWearsInput
+func (_e *MockTripStore_Expecter) CountPlannedWears(context1 any, plannedWearsInput any) *MockTripStore_CountPlannedWears_Call {
+	return &MockTripStore_CountPlannedWears_Call{Call: _e.mock.On("CountPlannedWears", context1, plannedWearsInput)}
+}
+
+func (_c *MockTripStore_CountPlannedWears_Call) Run(run func(context1 context.Context, plannedWearsInput service.PlannedWearsInput)) *MockTripStore_CountPlannedWears_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.PlannedWearsInput
+		if args[1] != nil {
+			arg1 = args[1].(service.PlannedWearsInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripStore_CountPlannedWears_Call) Return(uUIDToInt map[uuid.UUID]int, err error) *MockTripStore_CountPlannedWears_Call {
+	_c.Call.Return(uUIDToInt, err)
+	return _c
+}
+
+func (_c *MockTripStore_CountPlannedWears_Call) RunAndReturn(run func(context1 context.Context, plannedWearsInput service.PlannedWearsInput) (map[uuid.UUID]int, error)) *MockTripStore_CountPlannedWears_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateTrip provides a mock function for the type MockTripStore
 func (_mock *MockTripStore) CreateTrip(context1 context.Context, uUID uuid.UUID, tripSettings service.TripSettings) (service.Trip, error) {
 	ret := _mock.Called(context1, uUID, tripSettings)
@@ -727,6 +795,72 @@ func (_c *MockTripStore_GetTripDraftJob_Call) Return(jobSnapshot service.JobSnap
 }
 
 func (_c *MockTripStore_GetTripDraftJob_Call) RunAndReturn(run func(ctx context.Context, owner uuid.UUID, jobID uuid.UUID) (service.JobSnapshot, error)) *MockTripStore_GetTripDraftJob_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// IgnoreTripLaundry provides a mock function for the type MockTripStore
+func (_mock *MockTripStore) IgnoreTripLaundry(context1 context.Context, tripIgnoreLaundryInput service.TripIgnoreLaundryInput) (service.Trip, error) {
+	ret := _mock.Called(context1, tripIgnoreLaundryInput)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IgnoreTripLaundry")
+	}
+
+	var r0 service.Trip
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.TripIgnoreLaundryInput) (service.Trip, error)); ok {
+		return returnFunc(context1, tripIgnoreLaundryInput)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.TripIgnoreLaundryInput) service.Trip); ok {
+		r0 = returnFunc(context1, tripIgnoreLaundryInput)
+	} else {
+		r0 = ret.Get(0).(service.Trip)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.TripIgnoreLaundryInput) error); ok {
+		r1 = returnFunc(context1, tripIgnoreLaundryInput)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripStore_IgnoreTripLaundry_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IgnoreTripLaundry'
+type MockTripStore_IgnoreTripLaundry_Call struct {
+	*mock.Call
+}
+
+// IgnoreTripLaundry is a helper method to define mock.On call
+//   - context1 context.Context
+//   - tripIgnoreLaundryInput service.TripIgnoreLaundryInput
+func (_e *MockTripStore_Expecter) IgnoreTripLaundry(context1 any, tripIgnoreLaundryInput any) *MockTripStore_IgnoreTripLaundry_Call {
+	return &MockTripStore_IgnoreTripLaundry_Call{Call: _e.mock.On("IgnoreTripLaundry", context1, tripIgnoreLaundryInput)}
+}
+
+func (_c *MockTripStore_IgnoreTripLaundry_Call) Run(run func(context1 context.Context, tripIgnoreLaundryInput service.TripIgnoreLaundryInput)) *MockTripStore_IgnoreTripLaundry_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.TripIgnoreLaundryInput
+		if args[1] != nil {
+			arg1 = args[1].(service.TripIgnoreLaundryInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripStore_IgnoreTripLaundry_Call) Return(trip service.Trip, err error) *MockTripStore_IgnoreTripLaundry_Call {
+	_c.Call.Return(trip, err)
+	return _c
+}
+
+func (_c *MockTripStore_IgnoreTripLaundry_Call) RunAndReturn(run func(context1 context.Context, tripIgnoreLaundryInput service.TripIgnoreLaundryInput) (service.Trip, error)) *MockTripStore_IgnoreTripLaundry_Call {
 	_c.Call.Return(run)
 	return _c
 }

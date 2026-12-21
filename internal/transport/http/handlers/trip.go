@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -38,6 +39,7 @@ type TripHandler struct {
 	wardrobe TripWardrobe
 	weather  TripForecaster
 	outfits  TripBuilderOutfits
+	washer   ItemBulkService
 	validate *validator.Validate
 }
 
@@ -47,11 +49,12 @@ type NewTripHandlerInput struct {
 	Wardrobe TripWardrobe
 	Weather  TripForecaster
 	Outfits  TripBuilderOutfits
+	Washer   ItemBulkService
 	Validate *validator.Validate
 }
 
 func NewTripHandler(input NewTripHandlerInput) *TripHandler {
-	return &TripHandler{logger: input.Logger, trips: input.Trips, wardrobe: input.Wardrobe, weather: input.Weather, outfits: input.Outfits, validate: input.Validate}
+	return &TripHandler{logger: input.Logger, trips: input.Trips, wardrobe: input.Wardrobe, weather: input.Weather, outfits: input.Outfits, washer: input.Washer, validate: input.Validate}
 }
 
 func (h *TripHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -100,8 +103,12 @@ func tripShowView(trip service.Trip, q url.Values) pages.TripView {
 	if q.Get("view") == "day" {
 		packingView = "day"
 	}
+	extra := q.Get("extra")
+	if !slices.Contains(service.ItemCategories, extra) {
+		extra = ""
+	}
 	return pages.TripView{
-		Trip: trip, EditDay: q.Get("day"), Status: status, FillID: fillID, Mode: q.Get("mode"), PackingView: packingView,
+		Trip: trip, EditDay: q.Get("day"), Status: status, FillID: fillID, Mode: q.Get("mode"), PackingView: packingView, ExtraCategory: extra,
 		Pick: service.OutfitFilter{Favourite: q.Get("fav") == "1", Season: season},
 	}
 }
@@ -502,6 +509,10 @@ func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status 
 		return
 	}
 	view.Forecast = h.tripForecast(r.Context(), view.Trip, view.Today)
+	view.Laundry, err = h.trips.Laundry(r.Context(), service.TripLaundryQuery{Owner: tripUser(r), Trip: view.Trip, Today: view.Today})
+	if err != nil {
+		h.logger.WarnContext(r.Context(), "trip laundry forecast unavailable", slog.Any("error", err))
+	}
 	page := pages.TripPage(view)
 	if r.Header.Get("HX-Request") == "true" && r.Method == http.MethodPost {
 		page = pages.TripWorkspace(view)

@@ -339,6 +339,7 @@ func mainLogic() error {
 			Wardrobe: outfitService,
 			Weather:  weatherService,
 			Outfits:  outfitService,
+			Washer:   itemService,
 			Validate: httptransport.NewRequestValidator(),
 		}),
 		Outfit: handlers.NewOutfitHandler(logger, outfitService).

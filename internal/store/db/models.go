@@ -459,11 +459,12 @@ type TripDayDraft struct {
 }
 
 type TripItem struct {
-	TripID uuid.UUID `json:"trip_id"`
-	ItemID uuid.UUID `json:"item_id"`
-	Extra  bool      `json:"extra"`
-	Worn   bool      `json:"worn"`
-	Packed bool      `json:"packed"`
+	TripID         uuid.UUID `json:"trip_id"`
+	ItemID         uuid.UUID `json:"item_id"`
+	Extra          bool      `json:"extra"`
+	Worn           bool      `json:"worn"`
+	Packed         bool      `json:"packed"`
+	LaundryIgnored bool      `json:"laundry_ignored"`
 }
 
 type TripLook struct {

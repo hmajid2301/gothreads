@@ -40,6 +40,8 @@ type TripView struct {
 	Today                      time.Time
 	Packing                    service.Packing
 	Bag                        []TripBagPiece
+	Laundry                    service.TripLaundry
+	ExtraCategory              string
 	Mode, PackingView          string
 	ConfirmPlans               []service.TripConfirmPlan
 	Items                      []service.Item
@@ -376,6 +378,9 @@ templ TripWorkspace(v TripView) {
 			<p class="text-muted text-sm font-bold tracking-wider uppercase">Trip planner</p>
 			<h1 class="text-3xl font-extrabold break-words">{ v.Trip.Settings.Destination }</h1>
 			<p class="text-muted">{ tripDates(v.Trip.Settings) } · { tripBagLabel(v.Trip.Settings.Bag) }</p>
+			if n := len(v.Laundry.WashFirst); n > 0 {
+				<a href="#trip-laundry" hx-boost="false" class="bg-highlight text-ink border-border inline-block rounded-full border-2 px-3 py-0.5 text-sm font-bold">{ fmt.Sprintf("🧺 %d to wash first", n) }</a>
+			}
 		</header>
 		if v.Notice != "" {
 			@components.FormError(v.Notice)
@@ -454,6 +459,7 @@ templ TripWorkspace(v TripView) {
 			</section>
 			@tripPacking(v, tripEmptyDays(days))
 		</div>
+		@tripLaundry(v)
 		}
 	</div>
 }
@@ -783,6 +789,11 @@ templ tripPacking(v TripView, emptyDays int) {
 				}
 			</ul>
 		}
+		if v.Mode == "packing" && len(v.Laundry.WashFirst) > 0 {
+			<p class="bg-highlight text-ink rounded-lg px-3 py-2 text-sm font-semibold">
+				<a href={ templ.SafeURL(fmt.Sprintf("%s#trip-laundry", TripURL(v.Trip.ID))) } class="underline underline-offset-4">{ tripWashNote(v) }</a>
+			</p>
+		}
 		if len(v.Packing.CategoryCounts) > 0 {
 			<ul class="text-muted flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Item counts by category">
 				for _, category := range slices.Sorted(maps.Keys(v.Packing.CategoryCounts)) {
@@ -791,17 +802,21 @@ templ tripPacking(v TripView, emptyDays int) {
 			</ul>
 		}
 		if len(extraItems) > 0 {
-			<details class="border-border-soft border-t-2 pt-3">
+			<details id="trip-extra" class="border-border-soft border-t-2 pt-3" open?={ v.ExtraCategory != "" }>
 				<summary class={ tripButton, "inline-block cursor-pointer" }>+ Add extra</summary>
-				<form id="trip-extra-form" method="post" action={ v.actionURL("extra") } hx-target="#trip-workspace" hx-swap="outerHTML show:none" x-data="{ q: '', n: 0 }" class="mt-3 space-y-3">
+				<form id="trip-extra-form" method="post" action={ v.actionURL("extra") } hx-target="#trip-workspace" hx-swap="outerHTML show:none" x-data={ tripExtraData(v.ExtraCategory) } class="mt-3 space-y-3">
 					@tripVersionField(v.Trip)
 					<label class="block text-sm font-semibold">
 						Search clothes
 						<input type="search" x-model="q" class={ tripField }/>
 					</label>
+					<p x-show="cat" x-cloak class="flex items-center gap-2 text-sm">
+						<span class="bg-secondary text-ink rounded-full px-2 font-semibold" x-text="cat"></span>
+						<button type="button" class={ tripLink } @click="cat = ''">Show all</button>
+					</p>
 					<div class="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
 						for _, item := range extraItems {
-							<label x-show="!q || $el.dataset.name.includes(q.toLowerCase())" x-cloak data-name={ strings.ToLower(item.Name) } class="border-border-soft hover:bg-surface has-checked:bg-secondary has-checked:text-ink flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2 text-sm">
+							<label x-show="(!q || $el.dataset.name.includes(q.toLowerCase())) && (!cat || $el.dataset.category === cat)" x-cloak data-name={ strings.ToLower(item.Name) } data-category={ item.Category } class="border-border-soft hover:bg-surface has-checked:bg-secondary has-checked:text-ink flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2 text-sm">
 								<input type="checkbox" name="item_ids" value={ item.ID.String() } @change="n += $event.target.checked ? 1 : -1" class="self-end"/>
 								if item.ImageURL != "" {
 									<img loading="lazy" src={ components.Thumb(item.ImageURL) } alt="" class="aspect-square w-full rounded object-cover"/>

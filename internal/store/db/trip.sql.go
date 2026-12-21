@@ -152,6 +152,53 @@ func (q *Queries) ClosestOutfits(ctx context.Context, arg ClosestOutfitsParams) 
 	return items, nil
 }
 
+const countPlannedWears = `-- name: CountPlannedWears :many
+SELECT effective.item_id, count(*)::int AS wears
+FROM outfit_days od
+CROSS JOIN LATERAL (
+    SELECT di.item_id FROM outfit_day_items di
+    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    UNION ALL
+    SELECT oi.item_id FROM outfit_items oi
+    WHERE oi.outfit_id = od.outfit_id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+) effective
+WHERE od.user_id = $1 AND od.status = 'planned'
+    AND od.worn_on BETWEEN $2::date AND $3::date
+GROUP BY effective.item_id
+`
+
+type CountPlannedWearsParams struct {
+	UserID  uuid.UUID   `json:"user_id"`
+	FromDay pgtype.Date `json:"from_day"`
+	ToDay   pgtype.Date `json:"to_day"`
+}
+
+type CountPlannedWearsRow struct {
+	ItemID uuid.UUID `json:"item_id"`
+	Wears  int32     `json:"wears"`
+}
+
+func (q *Queries) CountPlannedWears(ctx context.Context, arg CountPlannedWearsParams) ([]CountPlannedWearsRow, error) {
+	rows, err := q.db.Query(ctx, countPlannedWears, arg.UserID, arg.FromDay, arg.ToDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountPlannedWearsRow
+	for rows.Next() {
+		var i CountPlannedWearsRow
+		if err := rows.Scan(&i.ItemID, &i.Wears); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createTrip = `-- name: CreateTrip :one
 INSERT INTO trips (user_id, destination, depart_on, return_on, bag, shoe_cap, prompt, latitude, longitude)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -735,7 +782,7 @@ func (q *Queries) ListTripItemIDs(ctx context.Context, tripID uuid.UUID) ([]uuid
 }
 
 const listTripPieces = `-- name: ListTripPieces :many
-SELECT ti.trip_id, ti.item_id, ti.extra, ti.worn, ti.packed, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id,
+SELECT ti.trip_id, ti.item_id, ti.extra, ti.worn, ti.packed, ti.laundry_ignored, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id,
     COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
 FROM trip_items ti
 JOIN items i ON i.id = ti.item_id AND i.user_id = $1
@@ -772,6 +819,7 @@ func (q *Queries) ListTripPieces(ctx context.Context, arg ListTripPiecesParams) 
 			&i.TripItem.Extra,
 			&i.TripItem.Worn,
 			&i.TripItem.Packed,
+			&i.TripItem.LaundryIgnored,
 			&i.Item.ID,
 			&i.Item.UserID,
 			&i.Item.Name,
@@ -979,6 +1027,26 @@ type SetTripItemExtraParams struct {
 func (q *Queries) SetTripItemExtra(ctx context.Context, arg SetTripItemExtraParams) error {
 	_, err := q.db.Exec(ctx, setTripItemExtra, arg.TripID, arg.ItemID, arg.Extra)
 	return err
+}
+
+const setTripItemLaundryIgnored = `-- name: SetTripItemLaundryIgnored :execrows
+UPDATE trip_items ti SET laundry_ignored = true
+WHERE ti.trip_id = $1 AND ti.item_id = $2
+  AND EXISTS (SELECT 1 FROM items i WHERE i.id = ti.item_id AND i.user_id = $3)
+`
+
+type SetTripItemLaundryIgnoredParams struct {
+	TripID uuid.UUID `json:"trip_id"`
+	ItemID uuid.UUID `json:"item_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) SetTripItemLaundryIgnored(ctx context.Context, arg SetTripItemLaundryIgnoredParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setTripItemLaundryIgnored, arg.TripID, arg.ItemID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setTripItemPacked = `-- name: SetTripItemPacked :execrows

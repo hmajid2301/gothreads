@@ -226,3 +226,23 @@ SELECT id, destination FROM trips
 WHERE user_id = @user_id AND id <> @exclude_id AND depart_on <= @return_on AND return_on >= @depart_on
 ORDER BY depart_on, id
 LIMIT 1;
+
+-- name: SetTripItemLaundryIgnored :execrows
+UPDATE trip_items ti SET laundry_ignored = true
+WHERE ti.trip_id = sqlc.arg(trip_id) AND ti.item_id = sqlc.arg(item_id)
+  AND EXISTS (SELECT 1 FROM items i WHERE i.id = ti.item_id AND i.user_id = sqlc.arg(user_id));
+
+-- name: CountPlannedWears :many
+SELECT effective.item_id, count(*)::int AS wears
+FROM outfit_days od
+CROSS JOIN LATERAL (
+    SELECT di.item_id FROM outfit_day_items di
+    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    UNION ALL
+    SELECT oi.item_id FROM outfit_items oi
+    WHERE oi.outfit_id = od.outfit_id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+) effective
+WHERE od.user_id = sqlc.arg(user_id) AND od.status = 'planned'
+    AND od.worn_on BETWEEN @from_day::date AND @to_day::date
+GROUP BY effective.item_id;

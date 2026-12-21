@@ -41,11 +41,11 @@ func (q *Queries) DeleteOccasions(ctx context.Context) error {
 }
 
 const deleteOutfitDayOccasions = `-- name: DeleteOutfitDayOccasions :exec
-DELETE FROM outfit_day_occasions WHERE worn_on = $1::date
+DELETE FROM outfit_day_occasions WHERE entry_id = $1::uuid
 `
 
-func (q *Queries) DeleteOutfitDayOccasions(ctx context.Context, wornOn pgtype.Date) error {
-	_, err := q.db.Exec(ctx, deleteOutfitDayOccasions, wornOn)
+func (q *Queries) DeleteOutfitDayOccasions(ctx context.Context, entryID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteOutfitDayOccasions, entryID)
 	return err
 }
 
@@ -100,21 +100,21 @@ func (q *Queries) ExportOccasions(ctx context.Context) ([]ExportOccasionsRow, er
 }
 
 const insertOutfitDayOccasions = `-- name: InsertOutfitDayOccasions :exec
-INSERT INTO outfit_day_occasions (user_id, worn_on, occasion_id)
-SELECT d.user_id, d.worn_on, o.id
+INSERT INTO outfit_day_occasions (user_id, entry_id, occasion_id)
+SELECT d.user_id, d.id, o.id
 FROM outfit_days d
 JOIN occasions o ON o.id = ANY($1::uuid[])
-WHERE d.worn_on = $2::date
+WHERE d.id = $2::uuid
 ON CONFLICT DO NOTHING
 `
 
 type InsertOutfitDayOccasionsParams struct {
 	OccasionIds []uuid.UUID `json:"occasion_ids"`
-	WornOn      pgtype.Date `json:"worn_on"`
+	EntryID     uuid.UUID   `json:"entry_id"`
 }
 
 func (q *Queries) InsertOutfitDayOccasions(ctx context.Context, arg InsertOutfitDayOccasionsParams) error {
-	_, err := q.db.Exec(ctx, insertOutfitDayOccasions, arg.OccasionIds, arg.WornOn)
+	_, err := q.db.Exec(ctx, insertOutfitDayOccasions, arg.OccasionIds, arg.EntryID)
 	return err
 }
 
@@ -122,7 +122,7 @@ const listOccasionWearCounts = `-- name: ListOccasionWearCounts :many
 SELECT o.id, o.name, o.archived_at, COUNT(*)::int AS worn_count
 FROM outfit_day_occasions dox
 JOIN occasions o ON o.id = dox.occasion_id
-JOIN outfit_days d ON d.user_id = dox.user_id AND d.worn_on = dox.worn_on
+JOIN outfit_days d ON d.user_id = dox.user_id AND d.id = dox.entry_id
 WHERE d.status = 'worn' AND d.worn_on >= $1::date
 GROUP BY o.id, o.name, o.archived_at
 ORDER BY worn_count DESC, lower(o.name)
@@ -191,11 +191,12 @@ func (q *Queries) ListOccasions(ctx context.Context) ([]ListOccasionsRow, error)
 }
 
 const listOutfitDayOccasions = `-- name: ListOutfitDayOccasions :many
-SELECT dox.worn_on, o.id, o.name, o.archived_at
+SELECT dox.entry_id, o.id, o.name, o.archived_at
 FROM outfit_day_occasions dox
 JOIN occasions o ON o.id = dox.occasion_id
-WHERE dox.worn_on BETWEEN $1::date AND $2::date
-ORDER BY dox.worn_on, lower(o.name)
+JOIN outfit_days d ON d.user_id = dox.user_id AND d.id = dox.entry_id
+WHERE d.worn_on BETWEEN $1::date AND $2::date
+ORDER BY d.worn_on, lower(o.name)
 `
 
 type ListOutfitDayOccasionsParams struct {
@@ -204,7 +205,7 @@ type ListOutfitDayOccasionsParams struct {
 }
 
 type ListOutfitDayOccasionsRow struct {
-	WornOn     pgtype.Date        `json:"worn_on"`
+	EntryID    uuid.UUID          `json:"entry_id"`
 	ID         uuid.UUID          `json:"id"`
 	Name       string             `json:"name"`
 	ArchivedAt pgtype.Timestamptz `json:"archived_at"`
@@ -220,7 +221,7 @@ func (q *Queries) ListOutfitDayOccasions(ctx context.Context, arg ListOutfitDayO
 	for rows.Next() {
 		var i ListOutfitDayOccasionsRow
 		if err := rows.Scan(
-			&i.WornOn,
+			&i.EntryID,
 			&i.ID,
 			&i.Name,
 			&i.ArchivedAt,
@@ -239,7 +240,7 @@ const listOutfitOccasionCounts = `-- name: ListOutfitOccasionCounts :many
 SELECT o.id, o.name, o.archived_at, COUNT(*)::int AS worn_count
 FROM outfit_day_occasions dox
 JOIN occasions o ON o.id = dox.occasion_id
-JOIN outfit_days d ON d.user_id = dox.user_id AND d.worn_on = dox.worn_on
+JOIN outfit_days d ON d.user_id = dox.user_id AND d.id = dox.entry_id
 WHERE d.status = 'worn' AND d.outfit_id = $1::uuid
 GROUP BY o.id, o.name, o.archived_at
 ORDER BY worn_count DESC, lower(o.name)
@@ -275,17 +276,6 @@ func (q *Queries) ListOutfitOccasionCounts(ctx context.Context, outfitID uuid.UU
 		return nil, err
 	}
 	return items, nil
-}
-
-const outfitDayExists = `-- name: OutfitDayExists :one
-SELECT EXISTS (SELECT 1 FROM outfit_days WHERE worn_on = $1::date)
-`
-
-func (q *Queries) OutfitDayExists(ctx context.Context, wornOn pgtype.Date) (bool, error) {
-	row := q.db.QueryRow(ctx, outfitDayExists, wornOn)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const renameOccasion = `-- name: RenameOccasion :one

@@ -343,19 +343,21 @@ type OutfitDay struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 	Status    string             `json:"status"`
 	PhotoUrl  *string            `json:"photo_url"`
+	ID        uuid.UUID          `json:"id"`
+	Label     *string            `json:"label"`
 }
 
 type OutfitDayItem struct {
-	UserID   uuid.UUID   `json:"user_id"`
-	WornOn   pgtype.Date `json:"worn_on"`
-	ItemID   uuid.UUID   `json:"item_id"`
-	Position int32       `json:"position"`
+	UserID   uuid.UUID `json:"user_id"`
+	ItemID   uuid.UUID `json:"item_id"`
+	Position int32     `json:"position"`
+	EntryID  uuid.UUID `json:"entry_id"`
 }
 
 type OutfitDayOccasion struct {
-	UserID     uuid.UUID   `json:"user_id"`
-	WornOn     pgtype.Date `json:"worn_on"`
-	OccasionID uuid.UUID   `json:"occasion_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	OccasionID uuid.UUID `json:"occasion_id"`
+	EntryID    uuid.UUID `json:"entry_id"`
 }
 
 type OutfitItem struct {
@@ -561,11 +563,12 @@ type WantPhoto struct {
 }
 
 type WearHistory struct {
-	ID        uuid.UUID          `json:"id"`
-	UserID    uuid.UUID          `json:"user_id"`
-	ItemID    uuid.UUID          `json:"item_id"`
-	WornOn    pgtype.Date        `json:"worn_on"`
-	Source    string             `json:"source"`
-	Notes     *string            `json:"notes"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ID              uuid.UUID          `json:"id"`
+	UserID          uuid.UUID          `json:"user_id"`
+	ItemID          uuid.UUID          `json:"item_id"`
+	WornOn          pgtype.Date        `json:"worn_on"`
+	Source          string             `json:"source"`
+	Notes           *string            `json:"notes"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	CalendarEntryID uuid.NullUUID      `json:"calendar_entry_id"`
 }

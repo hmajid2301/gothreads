@@ -17,6 +17,35 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
+func TestUnitCalendarMultipleOutfits(t *testing.T) {
+	t.Parallel()
+	day := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	entries := []service.OutfitDay{
+		{Day: day, OutfitName: "Going out", Cover: "/images/wear.jpg", OutfitCover: "/images/outfit.jpg"},
+		{Day: day, OutfitName: "Lounging", OutfitCover: "/images/lounge.jpg"},
+		{Day: day, OutfitName: "Sleep"},
+	}
+	for _, tc := range []struct {
+		name string
+		week bool
+		want []string
+	}{
+		{name: "month", want: []string{"Going out", "+2", "wear.jpg"}},
+		{name: "week", week: true, want: []string{"Going out", "Lounging", "Sleep", "wear.jpg", "lounge.jpg"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			err := pages.Calendar(pages.CalendarView{Today: day, Anchor: day, Grid: pages.WeekGrid(day), Week: tc.week, Days: entries}).Render(t.Context(), &out)
+			require.NoError(t, err)
+
+			for _, want := range tc.want {
+				assert.Contains(t, out.String(), want)
+			}
+			assert.NotContains(t, out.String(), "outfit.jpg")
+		})
+	}
+}
+
 func TestUnitMonthGrid(t *testing.T) {
 	t.Parallel()
 
@@ -477,18 +506,17 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:    "day with an outfit opens the editor",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
-			want:    []string{`hx-get="/calendar/days/2026-12-01/edit"`},
+			want:    []string{`hx-get="/calendar/days/2026-12-01/edit?entries=1"`},
 			missing: []string{`title="View outfit"`},
 		},
 		{
-			name: "month shows readable name above a two by two grid",
+			name: "month shows readable name above a photo fan",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
 			want: []string{
 				`aria-label="Edit Tuesday 1 December"`,
 				`line-clamp-2 text-xs font-semibold md:text-sm">Cold Morning Walk</span>`,
-				"grid w-full grid-cols-2",
+				"relative block aspect-square",
 				`src="/images/knit.png?w=480"`, `src="/images/scarf.png?w=480"`,
-				">+2</span>",
 			},
 			missing: []string{`src="/images/jeans.png?w=480" alt="Dark Jeans" class="border-border bg-card aspect-square`},
 		},
@@ -501,13 +529,13 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:    "week shows a collage and the outfit name",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
-			want:    []string{"grid w-12 shrink-0 grid-cols-2 gap-0.5", "Cold Morning Walk"},
+			want:    []string{"w-12 shrink-0 relative block aspect-square", "Cold Morning Walk"},
 			missing: []string{"h-16 w-16", "<li class=\"truncate\">Oat Knit</li>"},
 		},
 		{
 			name:    "week is a horizontal agenda row",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, OutfitDay: &worn},
-			want:    []string{"flex-row", "Cold Morning Walk", "grid w-12 shrink-0 grid-cols-2 gap-0.5"},
+			want:    []string{"flex-row", "Cold Morning Walk", "w-12 shrink-0 relative block aspect-square"},
 			missing: []string{"md:flex-col", "md:min-h-40", "min-h-32", "h-16 w-16"},
 		},
 		{
@@ -539,9 +567,9 @@ func TestUnitDayCell(t *testing.T) {
 			wantMatch: []string{`md:hidden"><img src="/images/day.png\?w=480"`},
 		},
 		{
-			name:      "mobile month falls back to the first item image",
+			name:      "mobile month falls back to a photo fan",
 			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
-			wantMatch: []string{`md:hidden"><img src="/images/knit.png\?w=480"`},
+			wantMatch: []string{`md:hidden"><span class="w-full relative block aspect-square"[^>]*><img src="/images/knit.png\?w=480"`},
 		},
 		{
 			name:      "mobile month without images shows the category emoji",
@@ -551,7 +579,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:      "desktop preview hides on mobile",
 			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
-			wantMatch: []string{`hidden w-full md:block"><span class="[^"]*line-clamp-2[^"]*">Cold Morning Walk</span>\s*<span class="mt-1 grid w-full grid-cols-2`},
+			wantMatch: []string{`hidden w-full md:block"><span class="[^"]*line-clamp-2[^"]*">Cold Morning Walk</span>\s*<span class="mt-1 w-full relative block aspect-square`},
 		},
 		{
 			name: "swapped chip is a dot on mobile",

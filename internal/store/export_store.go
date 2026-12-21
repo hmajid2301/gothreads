@@ -237,7 +237,7 @@ func exportCalendar(ctx context.Context, q *db.Queries) ([]service.ExportCalenda
 	}
 	days := make([]service.ExportCalendarDay, len(rows))
 	for i, row := range rows {
-		days[i] = service.ExportCalendarDay{Date: row.WornOn.Time.Format(time.DateOnly), OutfitID: row.OutfitID, Status: row.Status, Photo: exportImage(ptrToString(row.PhotoUrl))}
+		days[i] = service.ExportCalendarDay{ID: row.ID, Label: ptrToString(row.Label), Date: row.WornOn.Time.Format(time.DateOnly), OutfitID: row.OutfitID, Status: row.Status, Photo: exportImage(ptrToString(row.PhotoUrl))}
 		if len(row.ItemIds) > 0 {
 			days[i].ItemIDs = row.ItemIds
 		}

@@ -733,6 +733,9 @@ func mergeTripDays(confirmed []db.ListCalendarDaysInRangeRow, proposed []service
 	taken := make(map[time.Time]struct{}, len(confirmed))
 	for _, row := range confirmed {
 		date := row.WornOn.Time.UTC()
+		if _, present := taken[date]; present {
+			continue
+		}
 		taken[date] = struct{}{}
 		merged = append(merged, service.TripDay{
 			Date: date, Title: row.OutfitName, ItemIDs: row.ItemIds,

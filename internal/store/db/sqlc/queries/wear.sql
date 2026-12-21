@@ -24,9 +24,9 @@ GROUP BY item_id;
 -- name: ListItemWearEvents :many
 SELECT wh.id, wh.user_id, wh.item_id, wh.worn_on, wh.source, wh.notes, wh.created_at, o.name AS outfit_name,
     coalesce((SELECT array_agg(oc.name ORDER BY lower(oc.name)) FROM outfit_day_occasions dox JOIN occasions oc ON oc.id = dox.occasion_id
-        WHERE d.worn_on IS NOT NULL AND dox.user_id = d.user_id AND dox.worn_on = d.worn_on), '{}')::text[] AS occasions
+        WHERE dox.user_id = d.user_id AND dox.entry_id = d.id), '{}')::text[] AS occasions
 FROM wear_history wh
-LEFT JOIN outfit_days d ON d.user_id = wh.user_id AND d.worn_on = wh.worn_on AND wh.source = 'calendar'
+LEFT JOIN outfit_days d ON d.user_id = wh.user_id AND d.id = wh.calendar_entry_id
 LEFT JOIN outfits o ON o.id = d.outfit_id
 WHERE wh.item_id = sqlc.arg(item_id)::uuid
 ORDER BY wh.worn_on DESC, wh.created_at DESC;
@@ -55,57 +55,70 @@ RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold 
 
 
 -- name: ListOutfitDays :many
-SELECT d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.photo_url,
-    EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.worn_on = d.worn_on) AS swapped
+SELECT d.id, d.worn_on, d.outfit_id, o.name AS outfit_name, d.status, d.photo_url, d.label,
+    coalesce((SELECT p.image_url FROM outfit_photos p WHERE p.outfit_id = d.outfit_id ORDER BY p.created_at DESC, p.id DESC LIMIT 1), '')::text AS outfit_cover,
+    EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id) AS swapped
 FROM outfit_days d
 JOIN outfits o ON o.id = d.outfit_id
 WHERE d.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
-ORDER BY d.worn_on;
+ORDER BY d.worn_on, d.created_at, d.id;
 
 -- name: ListOutfitDayItems :many
-SELECT od.worn_on, i.id, i.name, i.category, i.image_url
+SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url
 FROM outfit_days od
 JOIN LATERAL (
     SELECT di.item_id, di.position FROM outfit_day_items di
-    WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on
+    WHERE di.user_id = od.user_id AND di.entry_id = od.id
     UNION ALL
     SELECT oi.item_id, oi.position FROM outfit_items oi
     WHERE oi.outfit_id = od.outfit_id
-        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.worn_on = od.worn_on)
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
 ) effective ON true
 JOIN items i ON i.id = effective.item_id
 WHERE od.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
-ORDER BY od.worn_on, effective.position ASC, i.id ASC;
+ORDER BY od.id, effective.position ASC, i.id ASC;
 
 -- name: LockCalendarDay :exec
 SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':' || (sqlc.arg(worn_on)::date - DATE '2000-01-01')::text, 0));
 
+-- name: ResolveCalendarEntry :one
+SELECT id FROM outfit_days
+WHERE worn_on = sqlc.arg(worn_on)::date
+    AND (sqlc.narg(entry_id)::uuid IS NULL OR id = sqlc.narg(entry_id)::uuid)
+ORDER BY created_at, id LIMIT 1;
+
 -- name: SetOutfitDay :one
 WITH prev AS (
-    SELECT outfit_id, status FROM outfit_days WHERE worn_on = sqlc.arg(worn_on)::date
+    SELECT id, outfit_id, status, label FROM outfit_days
+    WHERE worn_on = sqlc.arg(worn_on)::date AND NOT sqlc.arg(append_entry)::boolean
+        AND (sqlc.narg(entry_id)::uuid IS NULL OR id = sqlc.narg(entry_id)::uuid)
+    ORDER BY created_at, id LIMIT 1
 ), day AS (
-    INSERT INTO outfit_days (user_id, worn_on, outfit_id, status)
-    SELECT o.user_id, sqlc.arg(worn_on)::date, o.id, sqlc.arg(status)::text
-    FROM outfits o
+    INSERT INTO outfit_days (id, user_id, worn_on, outfit_id, status, label)
+    SELECT coalesce(prev.id, gen_random_uuid()), o.user_id, sqlc.arg(worn_on)::date, o.id,
+        CASE WHEN sqlc.narg(entry_id)::uuid IS NULL THEN sqlc.arg(status)::text ELSE prev.status END,
+        CASE WHEN sqlc.narg(label)::text IS NULL THEN prev.label ELSE nullif(sqlc.narg(label)::text, '') END
+    FROM outfits o LEFT JOIN prev ON true
     WHERE o.id = sqlc.arg(outfit_id)::uuid AND NOT o.is_draft
-    ON CONFLICT (user_id, worn_on) DO UPDATE
-    SET outfit_id = EXCLUDED.outfit_id, status = EXCLUDED.status, updated_at = NOW()
-    RETURNING worn_on, outfit_id, status
+        AND (sqlc.narg(entry_id)::uuid IS NULL OR prev.id IS NOT NULL)
+    ON CONFLICT (id) DO UPDATE
+    SET outfit_id = EXCLUDED.outfit_id, status = EXCLUDED.status, label = EXCLUDED.label, updated_at = NOW()
+    RETURNING id, worn_on, outfit_id, status, label
 ), kept AS (
     SELECT EXISTS (SELECT 1 FROM prev, day WHERE prev.outfit_id = day.outfit_id)
-        AND EXISTS (SELECT 1 FROM outfit_day_items di, day WHERE di.worn_on = day.worn_on) AS swapped
+        AND EXISTS (SELECT 1 FROM outfit_day_items di, day WHERE di.entry_id = day.id) AS swapped
 ), unswapped AS (
     DELETE FROM outfit_day_items di
     USING day, kept
-    WHERE di.worn_on = day.worn_on AND NOT kept.swapped
+    WHERE di.entry_id = day.id AND NOT kept.swapped
 ), worn AS (
-    INSERT INTO wear_history (user_id, item_id, worn_on, source)
-    SELECT i.user_id, i.id, day.worn_on, 'calendar'
+    INSERT INTO wear_history (user_id, item_id, worn_on, source, calendar_entry_id)
+    SELECT i.user_id, i.id, day.worn_on, 'calendar', day.id
     FROM day
     CROSS JOIN kept
     JOIN LATERAL (
         SELECT di.item_id FROM outfit_day_items di
-        WHERE kept.swapped AND di.worn_on = day.worn_on
+        WHERE kept.swapped AND di.entry_id = day.id
         UNION ALL
         SELECT oi.item_id FROM outfit_items oi
         WHERE NOT kept.swapped AND oi.outfit_id = day.outfit_id
@@ -117,7 +130,7 @@ WITH prev AS (
 ), unworn AS (
     DELETE FROM wear_history w
     USING day, prev
-    WHERE w.worn_on = day.worn_on AND w.source = 'calendar'
+    WHERE w.calendar_entry_id = day.id
         AND prev.status = 'worn'
         AND NOT (prev.outfit_id = day.outfit_id AND day.status = 'worn')
     RETURNING w.item_id
@@ -136,7 +149,7 @@ WITH prev AS (
     FROM locked
     WHERE i.id = locked.id
 )
-SELECT day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, COALESCE(kept.swapped, false)::bool AS swapped
+SELECT day.id, day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, day.label, COALESCE(kept.swapped, false)::bool AS swapped
 FROM day
 CROSS JOIN kept
 JOIN outfits o ON o.id = day.outfit_id;
@@ -145,18 +158,18 @@ JOIN outfits o ON o.id = day.outfit_id;
 WITH day AS (
     UPDATE outfit_days
     SET status = 'worn', updated_at = NOW()
-    WHERE worn_on = sqlc.arg(worn_on)::date AND status = 'planned'
-    RETURNING worn_on, outfit_id, status
+    WHERE id = sqlc.arg(entry_id)::uuid AND status = 'planned'
+    RETURNING id, worn_on, outfit_id, status, label
 ), kept AS (
-    SELECT EXISTS (SELECT 1 FROM outfit_day_items di, day WHERE di.worn_on = day.worn_on) AS swapped
+    SELECT EXISTS (SELECT 1 FROM outfit_day_items di, day WHERE di.entry_id = day.id) AS swapped
 ), worn AS (
-    INSERT INTO wear_history (user_id, item_id, worn_on, source)
-    SELECT i.user_id, i.id, day.worn_on, 'calendar'
+    INSERT INTO wear_history (user_id, item_id, worn_on, source, calendar_entry_id)
+    SELECT i.user_id, i.id, day.worn_on, 'calendar', day.id
     FROM day
     CROSS JOIN kept
     JOIN LATERAL (
         SELECT di.item_id FROM outfit_day_items di
-        WHERE kept.swapped AND di.worn_on = day.worn_on
+        WHERE kept.swapped AND di.entry_id = day.id
         UNION ALL
         SELECT oi.item_id FROM outfit_items oi
         WHERE NOT kept.swapped AND oi.outfit_id = day.outfit_id
@@ -170,21 +183,17 @@ WITH day AS (
     SET wear_count = wear_count + 1, wears_since_wash = wears_since_wash + 1
     WHERE id IN (SELECT item_id FROM worn)
 )
-SELECT day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, COALESCE(kept.swapped, false)::bool AS swapped
+SELECT day.id, day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, day.label, COALESCE(kept.swapped, false)::bool AS swapped
 FROM day
 CROSS JOIN kept
 JOIN outfits o ON o.id = day.outfit_id;
 
 -- name: ClearOutfitDay :exec
-WITH day AS (
-    DELETE FROM outfit_days
-    WHERE worn_on = sqlc.arg(worn_on)::date
-    RETURNING worn_on, status
-), unworn AS (
-    DELETE FROM wear_history w
-    USING day
-    WHERE day.status = 'worn' AND w.worn_on = day.worn_on AND w.source = 'calendar'
-    RETURNING w.item_id
+WITH unworn AS (
+    DELETE FROM wear_history WHERE calendar_entry_id = sqlc.arg(entry_id)::uuid
+    RETURNING item_id
+), removed AS (
+    DELETE FROM outfit_days WHERE id = sqlc.arg(entry_id)::uuid AND (SELECT count(*) FROM unworn) >= 0
 ), delta AS (
     SELECT item_id, COUNT(*) AS n FROM unworn GROUP BY item_id
 ), locked AS MATERIALIZED (
@@ -199,13 +208,13 @@ WHERE i.id = locked.id;
 -- name: SetOutfitDayPhoto :one
 UPDATE outfit_days
 SET photo_url = sqlc.arg(photo_url)::text, updated_at = NOW()
-WHERE worn_on = sqlc.arg(worn_on)::date
+WHERE id = sqlc.arg(entry_id)::uuid
 RETURNING worn_on, outfit_id, status, photo_url;
 
 -- name: ClearOutfitDayPhoto :exec
 UPDATE outfit_days
 SET photo_url = NULL, updated_at = NOW()
-WHERE worn_on = sqlc.arg(worn_on)::date;
+WHERE id = sqlc.arg(entry_id)::uuid;
 
 -- name: SetOutfitDayItems :one
 WITH req AS (
@@ -213,9 +222,9 @@ WITH req AS (
     FROM unnest(sqlc.arg(item_ids)::uuid[]) WITH ORDINALITY AS t(item_id, ord)
     GROUP BY t.item_id
 ), day AS (
-    SELECT d.user_id, d.worn_on, d.outfit_id, d.status
+    SELECT d.id, d.user_id, d.worn_on, d.outfit_id, d.status, d.label
     FROM outfit_days d
-    WHERE d.worn_on = sqlc.arg(worn_on)::date
+    WHERE d.id = sqlc.arg(entry_id)::uuid
         AND (SELECT count(*) FROM items i WHERE i.id IN (SELECT item_id FROM req)) = (SELECT count(*) FROM req)
 ), outfit_set AS (
     SELECT oi.item_id, oi.position FROM day JOIN outfit_items oi ON oi.outfit_id = day.outfit_id
@@ -232,25 +241,25 @@ WITH req AS (
 ), cleared AS (
     DELETE FROM outfit_day_items di
     USING day, same
-    WHERE di.worn_on = day.worn_on AND (same.as_outfit OR di.item_id NOT IN (SELECT item_id FROM target))
+    WHERE di.entry_id = day.id AND (same.as_outfit OR di.item_id NOT IN (SELECT item_id FROM target))
 ), saved AS (
-    INSERT INTO outfit_day_items (user_id, worn_on, item_id, position)
-    SELECT day.user_id, day.worn_on, target.item_id, target.position
+    INSERT INTO outfit_day_items (user_id, entry_id, item_id, position)
+    SELECT day.user_id, day.id, target.item_id, target.position
     FROM day, same, target
     WHERE NOT same.as_outfit
-    ON CONFLICT (user_id, worn_on, item_id) DO UPDATE SET position = EXCLUDED.position
+    ON CONFLICT (user_id, entry_id, item_id) DO UPDATE SET position = EXCLUDED.position
 ), unworn AS (
     DELETE FROM wear_history w
     USING day
-    WHERE day.status = 'worn' AND w.worn_on = day.worn_on AND w.source = 'calendar'
+    WHERE day.status = 'worn' AND w.calendar_entry_id = day.id
         AND w.item_id NOT IN (SELECT item_id FROM target)
     RETURNING w.item_id
 ), worn AS (
-    INSERT INTO wear_history (user_id, item_id, worn_on, source)
-    SELECT day.user_id, target.item_id, day.worn_on, 'calendar'
+    INSERT INTO wear_history (user_id, item_id, worn_on, source, calendar_entry_id)
+    SELECT day.user_id, target.item_id, day.worn_on, 'calendar', day.id
     FROM day, target
     WHERE day.status = 'worn'
-        AND NOT EXISTS (SELECT 1 FROM wear_history w WHERE w.worn_on = day.worn_on AND w.source = 'calendar' AND w.item_id = target.item_id)
+        AND NOT EXISTS (SELECT 1 FROM wear_history w WHERE w.calendar_entry_id = day.id AND w.item_id = target.item_id)
     RETURNING item_id
 ), delta AS (
     SELECT item_id, SUM(n) AS n
@@ -266,7 +275,7 @@ WITH req AS (
     FROM locked
     WHERE i.id = locked.id
 )
-SELECT day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, COALESCE(NOT same.as_outfit, false)::bool AS swapped
+SELECT day.id, day.worn_on, day.outfit_id, o.name AS outfit_name, day.status, day.label, COALESCE(NOT same.as_outfit, false)::bool AS swapped
 FROM day
 CROSS JOIN same
 JOIN outfits o ON o.id = day.outfit_id;

@@ -123,11 +123,12 @@ func resolveTripOutfit(ctx context.Context, q *db.Queries, input proposedOutfit)
 type confirmedTripDay struct {
 	tripID, outfitID uuid.UUID
 	day, today       time.Time
+	label            *string
 }
 
 func writeConfirmedTripDay(ctx context.Context, q *db.Queries, input confirmedTripDay) error {
 	_, err := setCalendarOutfit(ctx, q, service.SetOutfitDayParams{
-		Day: input.day, OutfitID: input.outfitID, Status: service.OutfitDayStatusForDate(input.day, input.today),
+		Day: input.day, OutfitID: input.outfitID, Status: service.OutfitDayStatusForDate(input.day, input.today), Label: input.label,
 	})
 	if err != nil {
 		return mapNotFound(err)

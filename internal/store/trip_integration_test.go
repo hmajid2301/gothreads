@@ -742,7 +742,7 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 			require.NoError(t, err)
 		})
 		for _, id := range swapped {
-			_, err := pool.Exec(ctx, `INSERT INTO outfit_day_items (user_id, worn_on, item_id) VALUES ($1, $2, $3)`, owner, day, id)
+			_, err := pool.Exec(ctx, `INSERT INTO outfit_day_items (user_id, entry_id, item_id) SELECT user_id, id, $3 FROM outfit_days WHERE user_id = $1 AND worn_on = $2`, owner, day, id)
 			require.NoError(t, err)
 		}
 	}
@@ -1649,7 +1649,7 @@ func seedCalendarDay(t *testing.T, pool *pgxpool.Pool, owner, outfitID uuid.UUID
 		require.NoError(t, err)
 	})
 	for _, id := range day.swapped {
-		_, err := pool.Exec(ctx, `INSERT INTO outfit_day_items (user_id, worn_on, item_id) VALUES ($1, $2, $3)`, owner, day.day, id)
+		_, err := pool.Exec(ctx, `INSERT INTO outfit_day_items (user_id, entry_id, item_id) SELECT user_id, id, $3 FROM outfit_days WHERE user_id = $1 AND worn_on = $2`, owner, day.day, id)
 		require.NoError(t, err)
 	}
 }

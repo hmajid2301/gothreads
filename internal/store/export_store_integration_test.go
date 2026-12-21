@@ -44,10 +44,10 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	_, err = outfits.SetOutfitFavourite(ctx, db.SetOutfitFavouriteParams{ID: work.ID, Favourite: true})
 	require.NoError(t, err)
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	_, err = env.wear.SetOutfitDay(ctx, worn(day, work.ID))
+	wornEntry, err := env.wear.SetOutfitDay(ctx, worn(day, work.ID))
 	require.NoError(t, err)
 	swapDay := day.AddDate(0, 0, 2)
-	_, err = env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: swapDay, OutfitID: work.ID, Status: service.OutfitDayPlanned})
+	plannedEntry, err := env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: swapDay, OutfitID: work.ID, Status: service.OutfitDayPlanned})
 	require.NoError(t, err)
 	_, err = env.wear.SetOutfitDayItems(ctx, swapDay, []uuid.UUID{shirt.ID})
 	require.NoError(t, err)
@@ -146,8 +146,8 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	assert.True(t, got.Outfits[1].IsDraft)
 
 	assert.Equal(t, []service.ExportCalendarDay{
-		{Date: "2026-12-01", OutfitID: work.ID, Status: "worn", Photo: &service.ExportImage{Key: "days/dec1.jpg", URL: "/images/days/dec1.jpg"}, OccasionIDs: []uuid.UUID{office.ID}},
-		{Date: "2026-12-03", OutfitID: work.ID, Status: "planned", ItemIDs: []uuid.UUID{shirt.ID}},
+		{ID: wornEntry.ID, Date: "2026-12-01", OutfitID: work.ID, Status: "worn", Photo: &service.ExportImage{Key: "days/dec1.jpg", URL: "/images/days/dec1.jpg"}, OccasionIDs: []uuid.UUID{office.ID}},
+		{ID: plannedEntry.ID, Date: "2026-12-03", OutfitID: work.ID, Status: "planned", ItemIDs: []uuid.UUID{shirt.ID}},
 	}, got.Calendar)
 	assert.Equal(t, []service.ExportOccasion{{ID: oldJob.ID, Name: "Old job", Archived: true}, {ID: office.ID, Name: "Work"}}, got.Occasions)
 

@@ -31,6 +31,15 @@ type CalendarService interface {
 	ClearOutfitDayPhoto(ctx context.Context, day time.Time) error
 	SetDayOccasions(ctx context.Context, day time.Time, occasionIDs []uuid.UUID) (service.OutfitDay, error)
 	SetDayItems(ctx context.Context, day time.Time, itemIDs []uuid.UUID) (service.OutfitDay, error)
+	GetEntries(ctx context.Context, day time.Time) ([]service.OutfitDay, error)
+	GetEntry(ctx context.Context, ref service.EntryRef) (*service.OutfitDay, error)
+	SetEntry(ctx context.Context, in service.CalendarSetEntryInput) (service.OutfitDay, error)
+	ConfirmEntry(ctx context.Context, in service.ConfirmEntryInput) (service.OutfitDay, error)
+	ClearEntry(ctx context.Context, ref service.EntryRef) error
+	SetEntryItems(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error)
+	SetEntryOccasions(ctx context.Context, in service.SetCalendarEntryOccasionsInput) (service.OutfitDay, error)
+	SetEntryPhoto(ctx context.Context, in service.UploadCalendarEntryPhotoInput) error
+	ClearEntryPhoto(ctx context.Context, ref service.EntryRef) error
 }
 
 type CalendarOutfits interface {
@@ -61,7 +70,8 @@ type CalendarForecaster interface {
 }
 
 type setOutfitDayRequest struct {
-	OutfitID string `json:"outfit_id" validate:"required,uuid"`
+	OutfitID string  `json:"outfit_id" validate:"required,uuid"`
+	Label    *string `json:"label" validate:"omitempty,max=40"`
 }
 
 type setDayOccasionsRequest struct {
@@ -144,17 +154,36 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	current, err := h.calendar.GetDay(ctx, day)
+	in := pages.DayEditorInput{Day: day, Week: isWeekView(r), Modern: r.URL.Query().Get("entries") == "1"}
+	var err error
+	if in.Modern {
+		in.Entries, err = h.calendar.GetEntries(ctx, day)
+		in.Adding = r.URL.Query().Get("add") == "1"
+		in.Current = currentCalendarEntry(in.Entries, uuid.FromStringOrNil(r.URL.Query().Get("entry")))
+		if in.Adding {
+			in.Current = nil
+		}
+	} else {
+		in.Current, err = h.calendar.GetDay(ctx, day)
+	}
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to get calendar day", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load day")
 		return
 	}
+	if in, ok := h.completeDayEditor(w, r, in); ok {
+		templ.Handler(pages.DayEditor(in)).ServeHTTP(w, r)
+	}
+}
+
+func (h *CalendarHandler) completeDayEditor(w http.ResponseWriter, r *http.Request, in pages.DayEditorInput) (pages.DayEditorInput, bool) {
+	ctx := r.Context()
+	day, current := in.Day, in.Current
 	outfits, err := h.outfits.ListOutfits(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list outfits", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load outfits")
-		return
+		return in, false
 	}
 
 	var items []service.Item
@@ -179,18 +208,9 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		occasions = h.pickerOccasions(ctx, current.Occasions)
 	}
 
-	templ.Handler(pages.DayEditor(pages.DayEditorInput{
-		Trip:        h.tripOn(ctx, day),
-		Occasions:   occasions,
-		Items:       items,
-		Week:        isWeekView(r),
-		Day:         day,
-		WornCutoff:  h.wornCutoff(),
-		Outfits:     outfits,
-		Current:     current,
-		Forecast:    forecast,
-		Suggestions: suggestions,
-	})).ServeHTTP(w, r)
+	in.Trip, in.Occasions, in.Items = h.tripOn(ctx, day), occasions, items
+	in.WornCutoff, in.Outfits, in.Forecast, in.Suggestions = h.wornCutoff(), outfits, forecast, suggestions
+	return in, true
 }
 
 func (h *CalendarHandler) ShowForecast(w http.ResponseWriter, r *http.Request) {
@@ -322,7 +342,7 @@ func (h *CalendarHandler) currentSeason(ctx context.Context) string {
 
 func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	day, ok := h.parseDay(w, r)
+	ref, ok := h.parseEntry(w, r)
 	if !ok {
 		return
 	}
@@ -337,10 +357,21 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	od, err := h.calendar.SetOutfitDay(ctx, day, h.wornCutoff(), uuid.FromStringOrNil(req.OutfitID))
+	var od service.OutfitDay
+	var err error
+	entryWrite := ref.ID != uuid.Nil || r.Method == http.MethodPost
+	if entryWrite {
+		if req.Label != nil {
+			label := strings.TrimSpace(*req.Label)
+			req.Label = &label
+		}
+		od, err = h.calendar.SetEntry(ctx, service.CalendarSetEntryInput{Ref: ref, Today: h.wornCutoff(), OutfitID: uuid.FromStringOrNil(req.OutfitID), Label: req.Label, Append: r.Method == http.MethodPost})
+	} else {
+		od, err = h.calendar.SetOutfitDay(ctx, ref.Day, h.wornCutoff(), uuid.FromStringOrNil(req.OutfitID))
+	}
 	if err != nil {
 		switch {
-		case errors.Is(err, service.ErrOutfitNotFound):
+		case errors.Is(err, service.ErrOutfitNotFound), errors.Is(err, service.ErrOutfitDayNotFound):
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
 		default:
 			h.logger.ErrorContext(ctx, "failed to set calendar day", slog.Any("error", err))
@@ -349,6 +380,11 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if entryWrite {
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, toast: setDayToast(od), entry: od.ID})
+		return
+	}
+	day := ref.Day
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
 		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
@@ -358,12 +394,19 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 
 func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	day, ok := h.parseDay(w, r)
+	ref, ok := h.parseEntry(w, r)
 	if !ok {
 		return
 	}
 
-	od, err := h.calendar.ConfirmOutfitDay(ctx, day, h.wornCutoff())
+	day := ref.Day
+	var od service.OutfitDay
+	var err error
+	if ref.ID == uuid.Nil {
+		od, err = h.calendar.ConfirmOutfitDay(ctx, day, h.wornCutoff())
+	} else {
+		od, err = h.calendar.ConfirmEntry(ctx, service.ConfirmEntryInput{Ref: ref, Today: h.wornCutoff()})
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrFutureDay):
@@ -377,6 +420,10 @@ func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if ref.ID != uuid.Nil {
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, toast: setDayToast(od), entry: ref.ID})
+		return
+	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
 		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
@@ -385,7 +432,7 @@ func (h *CalendarHandler) ConfirmDay(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CalendarHandler) SetDayItems(w http.ResponseWriter, r *http.Request) {
-	day, ok := h.parseDay(w, r)
+	ref, ok := h.parseEntry(w, r)
 	if !ok {
 		return
 	}
@@ -402,20 +449,27 @@ func (h *CalendarHandler) SetDayItems(w http.ResponseWriter, r *http.Request) {
 	for i, id := range req.ItemIDs {
 		ids[i] = uuid.FromStringOrNil(id)
 	}
-	h.saveDayItems(w, r, day, ids)
+	h.saveDayItems(w, r, service.SetCalendarEntryItemsInput{Ref: ref, ItemIDs: ids})
 }
 
 func (h *CalendarHandler) ResetDayItems(w http.ResponseWriter, r *http.Request) {
-	day, ok := h.parseDay(w, r)
+	ref, ok := h.parseEntry(w, r)
 	if !ok {
 		return
 	}
-	h.saveDayItems(w, r, day, nil)
+	h.saveDayItems(w, r, service.SetCalendarEntryItemsInput{Ref: ref})
 }
 
-func (h *CalendarHandler) saveDayItems(w http.ResponseWriter, r *http.Request, day time.Time, ids []uuid.UUID) {
+func (h *CalendarHandler) saveDayItems(w http.ResponseWriter, r *http.Request, in service.SetCalendarEntryItemsInput) {
 	ctx := r.Context()
-	od, err := h.calendar.SetDayItems(ctx, day, ids)
+	day := in.Ref.Day
+	var od service.OutfitDay
+	var err error
+	if in.Ref.ID == uuid.Nil {
+		od, err = h.calendar.SetDayItems(ctx, day, in.ItemIDs)
+	} else {
+		od, err = h.calendar.SetEntryItems(ctx, in)
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrOutfitDayNotFound):
@@ -427,6 +481,10 @@ func (h *CalendarHandler) saveDayItems(w http.ResponseWriter, r *http.Request, d
 		return
 	}
 
+	if in.Ref.ID != uuid.Nil {
+		h.renderEntryChange(w, r, entryChange{day: in.Ref.Day, toast: "Outfit items updated", entry: in.Ref.ID})
+		return
+	}
 	if full, err := h.calendar.GetDay(ctx, day); err != nil {
 		h.logger.ErrorContext(ctx, "failed to reload calendar day", slog.Any("error", err))
 	} else if full != nil {
@@ -446,7 +504,7 @@ func (h *CalendarHandler) saveDayItems(w http.ResponseWriter, r *http.Request, d
 
 func (h *CalendarHandler) SetDayOccasions(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	day, ok := h.parseDay(w, r)
+	ref, ok := h.parseEntry(w, r)
 	if !ok {
 		return
 	}
@@ -480,7 +538,14 @@ func (h *CalendarHandler) SetDayOccasions(w http.ResponseWriter, r *http.Request
 		added = occasion.Name
 	}
 
-	od, err := h.calendar.SetDayOccasions(ctx, day, ids)
+	day := ref.Day
+	var od service.OutfitDay
+	var err error
+	if ref.ID == uuid.Nil {
+		od, err = h.calendar.SetDayOccasions(ctx, day, ids)
+	} else {
+		od, err = h.calendar.SetEntryOccasions(ctx, service.SetCalendarEntryOccasionsInput{Ref: ref, OccasionIDs: ids})
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrOutfitDayNotFound):
@@ -492,6 +557,10 @@ func (h *CalendarHandler) SetDayOccasions(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if ref.ID != uuid.Nil {
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, toast: "Occasions updated", entry: ref.ID})
+		return
+	}
 	parts := []templ.Component{
 		pages.DayOccasionPicker(pages.DayOccasionPickerInput{Day: day, Week: isWeekView(r), Occasions: h.pickerOccasions(ctx, od.Occasions), Selected: od.Occasions}),
 		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), OutfitDay: &od, InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
@@ -519,12 +588,16 @@ func (h *CalendarHandler) pickerOccasions(ctx context.Context, selected []servic
 func (h *CalendarHandler) SaveDayAsOutfit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
-	day, ok := h.parseDay(w, r)
+	ref, ok := h.parseEntry(w, r)
 	if !ok {
 		return
 	}
 
-	current, err := h.calendar.GetDay(ctx, day)
+	current, err := h.entryForRef(ctx, ref)
+	if errors.Is(err, service.ErrOutfitDayNotFound) {
+		response.ErrorWithToast(w, r, http.StatusNotFound, "No outfit on this day")
+		return
+	}
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to get calendar day", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save outfit")
@@ -559,7 +632,12 @@ func (h *CalendarHandler) SaveDayAsOutfit(w http.ResponseWriter, r *http.Request
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save outfit")
 		return
 	}
-	if _, err := h.calendar.SetOutfitDay(ctx, day, h.wornCutoff(), outfit.ID); err != nil {
+	if ref.ID == uuid.Nil {
+		_, err = h.calendar.SetOutfitDay(ctx, ref.Day, h.wornCutoff(), outfit.ID)
+	} else {
+		_, err = h.calendar.SetEntry(ctx, service.CalendarSetEntryInput{Ref: ref, Today: h.wornCutoff(), OutfitID: outfit.ID})
+	}
+	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to point day at saved outfit", slog.Any("error", err))
 	}
 
@@ -569,17 +647,32 @@ func (h *CalendarHandler) SaveDayAsOutfit(w http.ResponseWriter, r *http.Request
 
 func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	day, ok := h.parseDay(w, r)
+	ref, ok := h.parseEntry(w, r)
 	if !ok {
 		return
 	}
 
-	if err := h.calendar.ClearOutfitDay(ctx, day); err != nil {
+	day := ref.Day
+	var err error
+	if ref.ID == uuid.Nil {
+		err = h.calendar.ClearOutfitDay(ctx, day)
+	} else {
+		err = h.calendar.ClearEntry(ctx, ref)
+	}
+	if errors.Is(err, service.ErrOutfitDayNotFound) {
+		response.ErrorWithToast(w, r, http.StatusNotFound, "No outfit on this day")
+		return
+	}
+	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to clear calendar day", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to clear day")
 		return
 	}
 
+	if ref.ID != uuid.Nil {
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, toast: "Outfit removed"})
+		return
+	}
 	w.Header().Set("HX-Trigger", calendarDayChanged)
 	templ.Handler(templ.Join(
 		pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day)}),
@@ -590,7 +683,7 @@ func (h *CalendarHandler) ClearDay(w http.ResponseWriter, r *http.Request) {
 func (h *CalendarHandler) SetDayPhoto(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
-	day, ok := h.parseDay(w, r)
+	ref, ok := h.parseEntry(w, r)
 	if !ok {
 		return
 	}
@@ -600,7 +693,13 @@ func (h *CalendarHandler) SetDayPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.calendar.SetOutfitDayPhoto(ctx, user.UserID, day, imageData); err != nil {
+	var err error
+	if ref.ID == uuid.Nil {
+		err = h.calendar.SetOutfitDayPhoto(ctx, user.UserID, ref.Day, imageData)
+	} else {
+		err = h.calendar.SetEntryPhoto(ctx, service.UploadCalendarEntryPhotoInput{Ref: ref, UserID: user.UserID, ImageData: imageData})
+	}
+	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrOutfitDayNotFound):
 			response.ErrorWithToast(w, r, http.StatusNotFound, "No outfit planned for this day")
@@ -611,23 +710,41 @@ func (h *CalendarHandler) SetDayPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.renderDayPhoto(ctx, w, r, day, "Photo added")
+	if ref.ID != uuid.Nil {
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, toast: "Photo added", entry: ref.ID})
+		return
+	}
+	h.renderDayPhoto(ctx, w, r, ref.Day, "Photo added")
 }
 
 func (h *CalendarHandler) ClearDayPhoto(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	day, ok := h.parseDay(w, r)
+	ref, ok := h.parseEntry(w, r)
 	if !ok {
 		return
 	}
 
-	if err := h.calendar.ClearOutfitDayPhoto(ctx, day); err != nil {
+	var err error
+	if ref.ID == uuid.Nil {
+		err = h.calendar.ClearOutfitDayPhoto(ctx, ref.Day)
+	} else {
+		err = h.calendar.ClearEntryPhoto(ctx, ref)
+	}
+	if errors.Is(err, service.ErrOutfitDayNotFound) {
+		response.ErrorWithToast(w, r, http.StatusNotFound, "No outfit on this day")
+		return
+	}
+	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to clear day photo", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to clear photo")
 		return
 	}
 
-	h.renderDayPhoto(ctx, w, r, day, "Photo removed")
+	if ref.ID != uuid.Nil {
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, toast: "Photo removed", entry: ref.ID})
+		return
+	}
+	h.renderDayPhoto(ctx, w, r, ref.Day, "Photo removed")
 }
 
 func (h *CalendarHandler) renderDayPhoto(ctx context.Context, w http.ResponseWriter, r *http.Request, day time.Time, toast string) {

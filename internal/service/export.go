@@ -150,6 +150,8 @@ type ExportWear struct {
 }
 
 type ExportCalendarDay struct {
+	ID          uuid.UUID    `json:"id"`
+	Label       string       `json:"label,omitempty"`
 	Date        string       `json:"date"`
 	OutfitID    uuid.UUID    `json:"outfit_id"`
 	Status      string       `json:"status"`

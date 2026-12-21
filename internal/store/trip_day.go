@@ -2,10 +2,12 @@ package store
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"gothreads/internal/service"
@@ -57,12 +59,23 @@ func (s *TripStore) ClearTripDay(ctx context.Context, input service.ClearTripDay
 			if err := q.LockCalendarDay(ctx, date); err != nil {
 				return err
 			}
-			if err := q.ClearOutfitDay(ctx, date); err != nil {
+			if err := clearFirstCalendarEntry(ctx, q, date); err != nil {
 				return err
 			}
 			return deleteProposedTripDay(ctx, q, db.DeleteTripLookParams{TripID: trip.ID, LookDate: date})
 		},
 	})
+}
+
+func clearFirstCalendarEntry(ctx context.Context, q *db.Queries, date pgtype.Date) error {
+	id, err := q.ResolveCalendarEntry(ctx, db.ResolveCalendarEntryParams{WornOn: date})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return q.ClearOutfitDay(ctx, id)
 }
 
 func (s *TripStore) MoveTripLook(ctx context.Context, input service.MoveTripLookInput) (service.Trip, error) {
@@ -105,6 +118,17 @@ func moveTripDays(ctx context.Context, q *db.Queries, input service.MoveTripLook
 	}
 	dates := []time.Time{input.From, input.To}
 	plans := make([]dayPlan, len(dates))
+	for _, date := range dates {
+		count := 0
+		for _, day := range calendarDays {
+			if day.WornOn.Time.Equal(date) {
+				count++
+			}
+		}
+		if count > 1 {
+			return service.ErrTripDayConfirmed
+		}
+	}
 	var ids []uuid.UUID
 	for i, date := range dates {
 		if pos := slices.IndexFunc(calendarDays, func(day db.ListCalendarDaysInRangeRow) bool { return day.WornOn.Time.Equal(date) }); pos >= 0 {
@@ -129,7 +153,7 @@ func moveTripDays(ctx context.Context, q *db.Queries, input service.MoveTripLook
 	}
 	for i, date := range dates {
 		if plans[i].outfitID != uuid.Nil {
-			if err := q.ClearOutfitDay(ctx, tripDBDate(date)); err != nil {
+			if err := clearFirstCalendarEntry(ctx, q, tripDBDate(date)); err != nil {
 				return err
 			}
 		}
@@ -147,7 +171,7 @@ func moveTripDays(ctx context.Context, q *db.Queries, input service.MoveTripLook
 			}
 			continue
 		}
-		if err := writeConfirmedTripDay(ctx, q, confirmedTripDay{tripID: input.TripID, outfitID: plan.outfitID, day: date, today: input.Today}); err != nil {
+		if err := writeConfirmedTripDay(ctx, q, confirmedTripDay{tripID: input.TripID, outfitID: plan.outfitID, day: date, today: input.Today, label: plan.details.Label}); err != nil {
 			return err
 		}
 		if err := restoreTripDayDetails(ctx, q, movedTripDayDetails{date: tripDBDate(date), details: plan.details}); err != nil {
@@ -163,18 +187,22 @@ type movedTripDayDetails struct {
 }
 
 func restoreTripDayDetails(ctx context.Context, q *db.Queries, input movedTripDayDetails) error {
+	id, err := q.ResolveCalendarEntry(ctx, db.ResolveCalendarEntryParams{WornOn: input.date})
+	if err != nil {
+		return err
+	}
 	if len(input.details.Swaps) != 0 {
-		if _, err := q.SetOutfitDayItems(ctx, db.SetOutfitDayItemsParams{WornOn: input.date, ItemIds: input.details.Swaps}); err != nil {
+		if _, err := q.SetOutfitDayItems(ctx, db.SetOutfitDayItemsParams{EntryID: id, ItemIds: input.details.Swaps}); err != nil {
 			return err
 		}
 	}
 	if input.details.PhotoUrl != nil {
-		if _, err := q.SetOutfitDayPhoto(ctx, db.SetOutfitDayPhotoParams{WornOn: input.date, PhotoUrl: *input.details.PhotoUrl}); err != nil {
+		if _, err := q.SetOutfitDayPhoto(ctx, db.SetOutfitDayPhotoParams{EntryID: id, PhotoUrl: *input.details.PhotoUrl}); err != nil {
 			return err
 		}
 	}
 	if len(input.details.Occasions) != 0 {
-		return q.InsertOutfitDayOccasions(ctx, db.InsertOutfitDayOccasionsParams{WornOn: input.date, OccasionIds: input.details.Occasions})
+		return q.InsertOutfitDayOccasions(ctx, db.InsertOutfitDayOccasionsParams{EntryID: id, OccasionIds: input.details.Occasions})
 	}
 	return nil
 }

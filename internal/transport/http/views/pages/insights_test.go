@@ -28,7 +28,9 @@ func TestUnitInsightsPage(t *testing.T) {
 	full := service.Insights{
 		Range: service.InsightsRange90d, DaysDressed: 68, Wears: 120, ItemsWorn: 3, TotalItems: 4, ClosetInUse: 75,
 		Streak: 6, BestStreak: 21, DueCount: 2,
-		Stats: service.WardrobeStats{TotalItems: 4, TotalWears: 93, Spend: []service.CurrencySpend{{Total: service.Money{Minor: 27200, Currency: "GBP"}, Wears: 93}}},
+		Stats:     service.WardrobeStats{TotalItems: 4, TotalWears: 93, Spend: []service.CurrencySpend{{Total: service.Money{Minor: 27200, Currency: "GBP"}, Wears: 93}}},
+		Spend:     &service.CurrencySpend{Total: service.Money{Minor: 27200, Currency: "GBP"}, Wears: 93},
+		AvgOutfit: 1.76,
 		MostWornItems: []service.ItemCount{
 			{Item: chinos, Wears: 30, LastWorn: day}, {Item: tee, Wears: 25, LastWorn: day},
 		},
@@ -63,6 +65,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				"Add prices and log wears to see cost per wear.",
 				"No closet ghosts",
 				"Analyse my wardrobe",
+				"Add prices to your items",
 			},
 			notWant: []string{"MVP item", "Signature outfit", "Fun facts", "Build an outfit from these"},
 		},
@@ -74,11 +77,12 @@ func TestUnitInsightsPage(t *testing.T) {
 				Analysis:  service.WardrobeAnalysisState{Status: service.WardrobeAnalysisDone, Result: ai.WardrobeAnalysis{Summary: "Solid basics."}},
 			},
 			want: []string{
-				"You got dressed 68 times, wore 3 of your 4 pieces, and each wear cost you",
+				"You got dressed 68 times and reached for 3 of your 4 pieces.",
+				"Days dressed", "Avg outfit", "1.8", "all-time", "2.92", "272.00 GBP spent",
 				"6-day streak", "2 due a wash", "2 closet ghosts",
 				`href="/insights?range=30d"`, `href="/insights?range=all"`,
 				`aria-current="page"`,
-				"Spent", "272.00", "Closet in use", "75%",
+				"Closet in use", "75%",
 				"MVP item", "Mint Chinos", "Signature outfit", "Friday office",
 				"Best value", "0.29", "Most neglected", "Wool Overcoat",
 				fmt.Sprintf(`href="/outfits/new?items=%s"`, coat.ID),
@@ -90,6 +94,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				"By category", "Wears by occasion", "Work",
 				"Solid basics.",
 			},
+			notWant: []string{"each wear cost you", "Avg cost / wear", ">Wears<", ">Due a wash<"},
 		},
 	}
 

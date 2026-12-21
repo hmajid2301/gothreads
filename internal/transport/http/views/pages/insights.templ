@@ -22,20 +22,11 @@ templ Insights(view InsightsView) {
 			@insightsRangeSwitch(in.Range)
 		</header>
 		@insightsHero(in)
-		<section aria-label="Summary" class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
-			if len(in.Stats.Spend) == 0 {
-				@components.StatCard("Spent", "—", "Add prices to your items")
-			} else {
-				@moneyCard("Spent", spentAmounts(in.Stats.Spend))
-			}
-			if avg := avgPerWearAmounts(in.Stats.Spend); len(avg) > 0 {
-				@moneyCard("Avg cost / wear", avg)
-			} else {
-				@components.StatCard("Avg cost / wear", "—", avgPerWearHint(in.Stats.Spend))
-			}
-			@components.StatCard("Wears", fmt.Sprintf("%d", in.Wears), plural(in.DaysDressed, "day")+" logged")
+		<section aria-label="Summary" class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+			@components.StatCard("Days dressed", fmt.Sprintf("%d", in.DaysDressed), "")
 			@components.StatCard("Closet in use", fmt.Sprintf("%d%%", in.ClosetInUse), fmt.Sprintf("%d of %d worn", in.ItemsWorn, in.TotalItems))
-			@components.StatCard("Due a wash", fmt.Sprintf("%d", in.DueCount), "")
+			@avgOutfitCard(in)
+			@costPerWearCard(in.Spend)
 		</section>
 		@insightsAwards(in)
 		<div class="mb-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
@@ -82,14 +73,7 @@ templ insightsHero(in service.Insights) {
 			<p class="mt-2 text-2xl font-bold md:text-3xl">{ fmt.Sprintf("Nothing logged in the %s yet.", in.Range.Label()) }</p>
 			<p class="mt-2 text-sm">Log a wear on an item or plan a day in the calendar to fill this page.</p>
 		} else {
-			{{ avg := avgPerWearAmounts(in.Stats.Spend) }}
-			<p class="mt-2 text-2xl font-bold md:text-3xl">
-				if len(avg) > 0 {
-					{ heroLead(in) }, and each wear cost you <span class="bg-card border-border rounded-lg border-2 px-2">{ fmt.Sprintf("%s %s", avg[0].Decimal(), avg[0].Currency) }</span>.
-				} else {
-					{ heroLead(in) }.
-				}
-			</p>
+			<p class="mt-2 text-2xl font-bold md:text-3xl">{ heroLead(in) }.</p>
 		}
 		<div class="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
 			if in.Streak > 0 {
@@ -374,11 +358,34 @@ templ categoryBreakdown(categories []service.CategoryCount) {
 	</section>
 }
 
-templ moneyCard(label string, amounts []service.Money) {
+templ avgOutfitCard(in service.Insights) {
 	<div class="rounded-card border-border bg-card shadow-card border-3 p-5">
-		<p class="text-muted text-xs font-semibold tracking-widest uppercase">{ label }</p>
-		for _, m := range amounts {
-			<p class="text-text mt-1.5 text-2xl font-bold">{ m.Decimal() } <span class="text-muted text-sm">{ m.Currency }</span></p>
+		<p class="text-muted text-xs font-semibold tracking-widest uppercase">Avg outfit</p>
+		if in.AvgOutfit > 0 {
+			<p class="text-text mt-1.5 text-3xl font-bold">{ fmt.Sprintf("%.1f", in.AvgOutfit) } <span class="text-muted text-sm">pieces</span></p>
+			<p class="text-muted mt-1 text-xs">{ plural(in.Wears, "item-wear") } logged</p>
+		} else {
+			<p class="text-text mt-1.5 text-3xl font-bold">—</p>
+			<p class="text-muted mt-1 text-xs">Log wears to see this</p>
+		}
+	</div>
+}
+
+templ costPerWearCard(spend *service.CurrencySpend) {
+	<div class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<p class="text-muted flex flex-wrap items-center gap-1 text-xs font-semibold tracking-widest uppercase">
+			Cost / wear
+			<span class="bg-surface rounded-full px-1.5 tracking-normal normal-case">all-time</span>
+		</p>
+		if spend == nil {
+			<p class="text-text mt-1.5 text-3xl font-bold">—</p>
+			<p class="text-muted mt-1 text-xs">Add prices to your items</p>
+		} else if cpw, ok := spend.PerWear(); ok {
+			<p class="text-text mt-1.5 text-3xl font-bold">{ cpw.Decimal() } <span class="text-muted text-sm">{ cpw.Currency }</span></p>
+			<p class="text-muted mt-1 text-xs">{ fmt.Sprintf("%s %s spent", spend.Total.Decimal(), spend.Total.Currency) }</p>
+		} else {
+			<p class="text-text mt-1.5 text-3xl font-bold">—</p>
+			<p class="text-muted mt-1 text-xs">{ fmt.Sprintf("%s %s spent, wear your priced items to see this", spend.Total.Decimal(), spend.Total.Currency) }</p>
 		}
 	</div>
 }

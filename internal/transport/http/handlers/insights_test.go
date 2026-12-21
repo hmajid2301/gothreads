@@ -41,7 +41,7 @@ func TestUnitInsightsHandler_Show(t *testing.T) {
 		{
 			name: "renders the page for the requested range", url: "/insights?range=30d", wantRange: service.InsightsRange30d,
 			wantCode: http.StatusOK,
-			want:     []string{"<!doctype html>", "Insights", "You got dressed 3 times", "Blue Tee", `hx-post="/wardrobe/analysis"`},
+			want:     []string{"<!doctype html>", "Insights", "You got dressed 3 times and reached for", "Blue Tee", `hx-post="/wardrobe/analysis"`},
 		},
 		{name: "unknown range falls back to 90 days", url: "/insights?range=bogus", wantRange: service.InsightsRange90d, wantCode: http.StatusOK},
 		{

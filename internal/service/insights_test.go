@@ -128,6 +128,23 @@ func TestUnitBuildInsights(t *testing.T) {
 			},
 		},
 		{
+			name: "spend ignores unworn currencies like best value",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d,
+				Items: []service.Item{
+					tee,
+					insightItem("E1", "Tops", "", 0, &service.Money{Minor: 900, Currency: "EUR"}),
+					insightItem("E2", "Tops", "", 0, &service.Money{Minor: 900, Currency: "EUR"}),
+				},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.NotNil(t, got.Spend)
+				assert.Equal(t, "GBP", got.Spend.Total.Currency)
+				assert.Equal(t, got.BestValue.Cost.Currency, got.Spend.Total.Currency)
+			},
+		},
+		{
 			name: "spend currency tie goes alphabetical",
 			in: service.BuildInsightsInput{
 				Today: day(0), Range: service.InsightsRange90d,

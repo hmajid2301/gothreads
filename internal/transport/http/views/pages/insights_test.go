@@ -66,6 +66,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				"No closet ghosts",
 				"Analyse my wardrobe",
 				"Add prices to your items",
+				"Log wears to see this",
 			},
 			notWant: []string{"MVP item", "Signature outfit", "Fun facts", "Build an outfit from these"},
 		},
@@ -78,7 +79,7 @@ func TestUnitInsightsPage(t *testing.T) {
 			},
 			want: []string{
 				"You got dressed 68 times and reached for 3 of your 4 pieces.",
-				"Days dressed", "Avg outfit", "1.8", "all-time", "2.92", "272.00 GBP spent",
+				"Days dressed", "Avg outfit", ">1.8 <span", "all-time", "2.92", "272.00 GBP spent",
 				"6-day streak", "2 due a wash", "2 closet ghosts",
 				`href="/insights?range=30d"`, `href="/insights?range=all"`,
 				`aria-current="page"`,
@@ -95,6 +96,14 @@ func TestUnitInsightsPage(t *testing.T) {
 				"Solid basics.",
 			},
 			notWant: []string{"each wear cost you", "Avg cost / wear", ">Wears<", ">Due a wash<"},
+		},
+		{
+			name: "priced but never worn",
+			view: pages.InsightsView{Insights: service.Insights{
+				Range: service.InsightsRange90d,
+				Spend: &service.CurrencySpend{Total: service.Money{Minor: 8500, Currency: "GBP"}},
+			}},
+			want: []string{"85.00 GBP spent, wear your priced items to see this"},
 		},
 	}
 

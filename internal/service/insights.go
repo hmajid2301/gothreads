@@ -348,7 +348,7 @@ func dominantCurrency(counts map[string]int) string {
 func dominantSpend(items []Item, spend []CurrencySpend) *CurrencySpend {
 	counts := map[string]int{}
 	for _, item := range items {
-		if item.Price != nil {
+		if item.Price != nil && item.WearCount > 0 {
 			counts[item.Price.Currency]++
 		}
 	}

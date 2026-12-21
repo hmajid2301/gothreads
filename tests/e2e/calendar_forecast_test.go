@@ -11,8 +11,11 @@ import (
 )
 
 func TestE2ECalendarForecast(t *testing.T) {
-	page := setupTestWithLogin(t, "calendar-forecast@example.com")
-	registerSmockerMocks(t, forecastMocks(time.Now().UTC()))
+	t.Parallel()
+	page := setupTestWithLogin(t, uniqueEmail("calendar-forecast@example.com"))
+	setupSmockerMocks(t, "docker/smocker/geocoding.yaml")
+	today := time.Now().UTC()
+	registerSmockerMocks(t, forecastMocks(today))
 
 	createItemViaAPI(t, page, "Forecast Test Shirt", "Tops")
 	createOutfitViaUI(t, page, "Rainy Plan", "Forecast Test Shirt")
@@ -23,7 +26,7 @@ func TestE2ECalendarForecast(t *testing.T) {
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save location"}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#weather-location")).ToContainText("London, England, United Kingdom"))
 
-	day := time.Now().UTC().AddDate(0, 0, 3)
+	day := today.AddDate(0, 0, 3)
 	date := day.Format(time.DateOnly)
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
 	waitForAlpine(t, page)
@@ -49,15 +52,6 @@ func forecastMocks(today time.Time) string {
 	repeat := func(v string) string { return strings.TrimSuffix(strings.Repeat(v+",", 7), ",") }
 
 	return fmt.Sprintf(`
-- request:
-    method: GET
-    path: /v1/search
-  response:
-    status: 200
-    headers:
-      Content-Type: application/json
-    body: >
-      {"results":[{"name":"London","latitude":51.50853,"longitude":-0.12574,"admin1":"England","country":"United Kingdom"}]}
 - request:
     method: GET
     path: /v1/forecast

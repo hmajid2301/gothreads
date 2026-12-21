@@ -94,11 +94,12 @@ func TestE2ECalendar_DrawerFocusAfterUpdate(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
 	waitForAlpine(t, page)
 
-	panelLauncher := page.Locator(fmt.Sprintf(`#calendar-panel button[hx-get="/calendar/days/%s/edit"]`, day.Format(time.DateOnly)))
+	editDay := fmt.Sprintf(`button[hx-get="/calendar/days/%s/edit"]`, day.Format(time.DateOnly))
+	panelLauncher := page.Locator("#calendar-panel").Locator(editDay)
 	cellLauncher := page.Locator(fmt.Sprintf("#day-%s button", day.Format(time.DateOnly)))
 	dialog := page.GetByRole("dialog")
 	closeButton := dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Close", Exact: playwright.Bool(true)})
-	require.NoError(t, panelLauncher.Press("Enter"))
+	require.NoError(t, page.Locator("#calendar-panel:not(.htmx-settling)").Locator(editDay).Press("Enter"))
 	plan := dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)})
 	require.NoError(t, plan.Click())
 	require.NoError(t, expect.Locator(dialog.GetByText("Pick an outfit", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
@@ -170,6 +171,7 @@ func TestE2ECalendar_DrawerFocusAfterHomeRefresh(t *testing.T) {
 	require.NoError(t, logWear.Click())
 	require.NoError(t, expect.Locator(todayCard).ToContainText("Linen Weekend"))
 	require.NoError(t, expect.Locator(changeOutfit).ToBeFocused())
+	require.NoError(t, expect.Locator(todayCard).Not().ToHaveClass(regexp.MustCompile(`htmx-settling`)))
 
 	require.NoError(t, changeOutfit.Press("Enter"))
 	require.NoError(t, dialog.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "View Linen Weekend"}).Click())

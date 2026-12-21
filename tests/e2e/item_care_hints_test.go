@@ -9,7 +9,8 @@ import (
 )
 
 func TestE2EItem_CareHints(t *testing.T) {
-	page := setupTestWithLogin(t, "item-care-hints@example.com")
+	t.Parallel()
+	page := setupTestWithLogin(t, uniqueEmail("item-care-hints@example.com"))
 	registerSmockerMocks(t, careTipsMocks)
 	createItemViaAPI(t, page, "Suede Loafers", "Shoes")
 

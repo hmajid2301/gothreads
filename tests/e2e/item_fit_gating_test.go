@@ -11,6 +11,7 @@ import (
 )
 
 func TestE2EItemFitGating(t *testing.T) {
+	t.Parallel()
 	email := fmt.Sprintf("fit-gating-%s@example.com", uuid.Must(uuid.NewV7()))
 	page := setupTestWithLogin(t, email)
 	seedOutfit(t, email, "market")

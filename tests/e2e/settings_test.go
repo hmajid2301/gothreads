@@ -13,7 +13,8 @@ import (
 )
 
 func TestE2ESettings_WeatherLocation(t *testing.T) {
-	page := setupTestWithLogin(t, "settings-location@example.com")
+	t.Parallel()
+	page := setupTestWithLogin(t, uniqueEmail("settings-location@example.com"))
 	setupSmockerMocks(t, "docker/smocker/geocoding.yaml")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
@@ -100,7 +101,7 @@ func mustCount(t *testing.T, l playwright.Locator) int {
 func expandSettingsRow(t *testing.T, page playwright.Page, id string) {
 	t.Helper()
 
-	require.NoError(t, page.Locator("#" + id + " summary").Click())
+	require.NoError(t, page.Locator("#"+id+" summary").Click())
 }
 
 func TestE2ESettings_ExportData(t *testing.T) {

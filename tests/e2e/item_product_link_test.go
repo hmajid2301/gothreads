@@ -10,7 +10,8 @@ import (
 )
 
 func TestE2EItem_FillFromLink(t *testing.T) {
-	page := setupTestWithLogin(t, "item-product-link@example.com")
+	t.Parallel()
+	page := setupTestWithLogin(t, uniqueEmail("item-product-link@example.com"))
 	registerSmockerMocks(t, productPageMocks)
 
 	createItemViaAPI(t, page, "Placeholder Shirt", "Tops")

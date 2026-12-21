@@ -15,6 +15,7 @@ import (
 )
 
 func TestE2EOutfitSuggestionBrief(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct{ name, brief, matcher string }{
 		{name: "blank still reuses a saved look", matcher: "SAVED LOOKS"},
 		{name: "brief steers the suggestion", brief: "Rainy brunch without heels", matcher: "Rainy brunch without heels"},
@@ -35,12 +36,13 @@ func TestE2EOutfitSuggestionBrief(t *testing.T) {
 			}
 			reply, err := json.Marshal(result)
 			require.NoError(t, err)
+			matcher := fmt.Sprintf("(?s)%s.*%s", tt.matcher, rows[0].ID)
 			registerSmockerMocks(t, fmt.Sprintf(`
 - request:
     method: POST
     path: /v1/chat/completions
     body:
-      matcher: ShouldContainSubstring
+      matcher: ShouldMatch
       value: %q
   response:
     status: 200
@@ -48,7 +50,7 @@ func TestE2EOutfitSuggestionBrief(t *testing.T) {
       Content-Type: application/json
     body: >
       {"id":"chatcmpl-brief","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":%q},"finish_reason":"stop"}]}
-`, tt.matcher, string(reply)))
+`, matcher, string(reply)))
 
 			gotoAndWait(t, page, webappURL+"/outfits/new")
 			waitForAlpine(t, page)

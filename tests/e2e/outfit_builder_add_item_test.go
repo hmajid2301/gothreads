@@ -11,6 +11,7 @@ import (
 )
 
 func TestE2EOutfitBuilder_AddMissingItemFromLink(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, fmt.Sprintf("builder-add-item-%d@example.com", time.Now().UnixNano()))
 	registerSmockerMocks(t, productPageMocks)
 	suffix := time.Now().Format("150405.000")
@@ -45,6 +46,7 @@ func TestE2EOutfitBuilder_AddMissingItemFromLink(t *testing.T) {
 }
 
 func TestE2EOutfitBuilder_AddMissingToSavedOutfitAndReview(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, fmt.Sprintf("builder-add-saved-%d@example.com", time.Now().UnixNano()))
 	registerSmockerMocks(t, productPageMocks)
 	suffix := time.Now().Format("150405.000")
@@ -81,6 +83,7 @@ func TestE2EOutfitBuilder_AddMissingToSavedOutfitAndReview(t *testing.T) {
 }
 
 func TestE2EOutfitBuilder_ReviewGuardsUnsavedChanges(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, fmt.Sprintf("builder-guard-%d@example.com", time.Now().UnixNano()))
 	registerSmockerMocks(t, productPageMocks)
 	suffix := time.Now().Format("150405.000")
@@ -106,6 +109,7 @@ func TestE2EOutfitBuilder_ReviewGuardsUnsavedChanges(t *testing.T) {
 }
 
 func TestE2EOutfitBuilder_SuggestOneFillsTheRow(t *testing.T) {
+	t.Parallel()
 	page := setupTestWithLogin(t, fmt.Sprintf("builder-suggest-one-%d@example.com", time.Now().UnixNano()))
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Suggest Tee %s", suffix)

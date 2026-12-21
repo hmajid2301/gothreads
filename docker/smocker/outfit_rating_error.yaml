@@ -1,6 +1,9 @@
 - request:
     method: POST
     path: /v1/chat/completions
+    body:
+      matcher: ShouldMatch
+      value: '(?s)Rate this outfit.*(Rating Dark Chinos|Rating Error Shirt)'
   response:
     status: 500
     headers:

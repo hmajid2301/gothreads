@@ -96,14 +96,17 @@ func (s *TripService) minimumFit(ctx context.Context) FitLevel {
 	}
 	level, err := s.minFit.MinFit(ctx)
 	if err != nil {
-		logger := s.logger
-		if logger == nil {
-			logger = slog.Default()
-		}
-		logger.WarnContext(ctx, "failed to read minimum fit", slog.Any("error", err))
+		s.log().WarnContext(ctx, "failed to read minimum fit", slog.Any("error", err))
 		return FitNone
 	}
 	return level
+}
+
+func (s *TripService) log() *slog.Logger {
+	if s.logger == nil {
+		return slog.Default()
+	}
+	return s.logger
 }
 
 func splitByMinFit(items []Item, minimum FitLevel) ([]Item, []TripLeftOut) {
@@ -196,6 +199,9 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 	current, _ = splitByMinFit(current, s.minimumFit(ctx))
 	current = slices.DeleteFunc(current, func(item Item) bool { _, sent := allowed[item.ID]; return !sent })
 	days := validateTripDraft(trip, suggestion.Days, tripDraftItems(current))
+	if dropped := len(suggestion.Days) - len(days); dropped > 0 {
+		s.log().WarnContext(ctx, "trip draft dropped invalid days", slog.String("trip_id", trip.ID.String()), slog.Int("proposed", len(suggestion.Days)), slog.Int("dropped", dropped))
+	}
 	if len(days) == 0 {
 		return ErrTripDraftFailed
 	}

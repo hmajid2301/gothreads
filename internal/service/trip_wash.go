@@ -51,6 +51,9 @@ func (s *TripService) WashPrompt(ctx context.Context, owner uuid.UUID, today tim
 }
 
 func (s *TripService) DismissWashPrompt(ctx context.Context, owner, tripID uuid.UUID) error {
+	if s.wash == nil {
+		return nil
+	}
 	return s.wash.DismissTripWashPrompt(ctx, owner, tripID)
 }
 

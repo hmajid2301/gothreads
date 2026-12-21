@@ -46,7 +46,7 @@ func (s *TripStore) SaveTripBuilderDraft(ctx context.Context, input service.Trip
 				return err
 			}
 			if current != uuid.Nil {
-				_, err := q.UpdateOutfit(ctx, builderOutfitParams(current, input.Outfit, builderDraftOnly))
+				_, err := q.UpdateOutfit(ctx, builderOutfitParams(builderOutfitUpdate{id: current, outfit: input.Outfit, mode: builderDraftOnly}))
 				if err == nil {
 					id = current
 					return nil
@@ -115,7 +115,7 @@ type builderPlan struct {
 func planBuilderOutfit(ctx context.Context, q *db.Queries, plan builderPlan) (uuid.UUID, error) {
 	input := plan.input
 	if input.EditOutfitID != uuid.Nil {
-		_, err := q.UpdateOutfit(ctx, builderOutfitParams(input.EditOutfitID, input.Outfit, builderEdit))
+		_, err := q.UpdateOutfit(ctx, builderOutfitParams(builderOutfitUpdate{id: input.EditOutfitID, outfit: input.Outfit, mode: builderEdit}))
 		return input.EditOutfitID, mapNotFound(err)
 	}
 	exact, err := q.FindOutfitByExactItems(ctx, db.FindOutfitByExactItemsParams{UserID: input.Owner, ItemIds: input.Outfit.ItemIDs})
@@ -126,7 +126,7 @@ func planBuilderOutfit(ctx context.Context, q *db.Queries, plan builderPlan) (uu
 		return uuid.Nil, err
 	}
 	if plan.draft != uuid.Nil {
-		_, err := q.UpdateOutfit(ctx, builderOutfitParams(plan.draft, input.Outfit, builderPublish))
+		_, err := q.UpdateOutfit(ctx, builderOutfitParams(builderOutfitUpdate{id: plan.draft, outfit: input.Outfit, mode: builderPublish}))
 		if err == nil {
 			return plan.draft, nil
 		}
@@ -160,7 +160,14 @@ const (
 	builderPublish
 )
 
-func builderOutfitParams(id uuid.UUID, outfit service.CreateOutfitInput, mode builderUpdate) db.UpdateOutfitParams {
+type builderOutfitUpdate struct {
+	id     uuid.UUID
+	outfit service.CreateOutfitInput
+	mode   builderUpdate
+}
+
+func builderOutfitParams(input builderOutfitUpdate) db.UpdateOutfitParams {
+	id, outfit, mode := input.id, input.outfit, input.mode
 	positions := make([]int32, len(outfit.ItemIDs))
 	for i := range positions {
 		positions[i] = int32(i)

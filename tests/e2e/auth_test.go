@@ -73,6 +73,7 @@ type itemSeed struct {
 	Name     string `json:"name"`
 	Category string `json:"category"`
 	Brand    string `json:"brand,omitempty"`
+	Color    string `json:"color,omitempty"`
 }
 
 func createItemWithBrandViaAPI(t *testing.T, page playwright.Page, item itemSeed) {

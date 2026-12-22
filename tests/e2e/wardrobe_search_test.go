@@ -278,15 +278,13 @@ func TestE2EWardrobe_MobileFilterSheet(t *testing.T) {
 
 	cards := page.Locator("#wardrobe-grid a[href*='/items/']")
 	require.NoError(t, expect.Locator(cards.First()).ToBeVisible())
-	brand := page.Locator("select[name='brand']")
+	brand := page.Locator("#wardrobe-filters label").Filter(playwright.LocatorFilterOptions{Has: page.Locator("input[name='brand'][value='H&M']")})
 	require.NoError(t, expect.Locator(cards).ToHaveCount(2))
 	require.NoError(t, expect.Locator(brand).ToBeHidden())
 
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Open filters"}).Click())
 	require.NoError(t, expect.Locator(brand).ToBeVisible())
-	_, err := brand.SelectOption(playwright.SelectOptionValues{Values: &[]string{"H&M"}})
-	require.NoError(t, err)
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Done"}).Click())
+	require.NoError(t, brand.Click())
 
 	require.NoError(t, page.WaitForURL("**/wardrobe?*brand=H%26M*"))
 	require.NoError(t, expect.Locator(cards).ToHaveCount(1))

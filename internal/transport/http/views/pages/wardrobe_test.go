@@ -149,7 +149,7 @@ func TestUnitWardrobeActiveFilters(t *testing.T) {
 			view: pages.WardrobeView{FilterValues: values, Filter: service.ItemFilter{Size: &service.Size{System: service.SizeUK, Value: "9"}}},
 			want: []string{
 				`aria-label="Remove filter: Size: UK 9"`,
-				`<option value="uk:9" selected>UK 9</option>`,
+				`name="size" value="uk:9" checked`,
 				`href="/wardrobe"`,
 				"Filters (1)",
 				"Clear filters",
@@ -204,20 +204,21 @@ func TestUnitWardrobeFilterSheet(t *testing.T) {
 
 	for _, s := range []string{
 		`aria-label="Open filters"`,
-		`@click="sheetOpen = true"`,
+		`@click="sheetOpen = !sheetOpen"`,
 		`sheetOpen: false`,
-		`desktop: matchMedia('(min-width: 48rem)').matches`,
-		`x-show="sheetOpen || desktop"`,
 		`role="dialog"`,
 		`aria-label="Filters"`,
 		`@keydown.escape.window="sheetOpen = false"`,
 		`x-show="sheetOpen"`,
 		">Done</button>",
+		`<legend class="text-muted mb-1.5 text-xs font-semibold tracking-wider uppercase">Brand</legend>`,
+		`name="brand" value="Uniqlo"`,
+		`name="season" value="winter"`,
 	} {
 		assert.Contains(t, html, s)
 	}
-	assert.Equal(t, 1, strings.Count(html, `name="brand"`))
-	assert.Regexp(t, `<button[^>]*aria-label="Open filters"[^>]*class="[^"]*\bmd:hidden\b`, html)
+	assert.Equal(t, 2, strings.Count(html, `name="brand"`))
+	assert.NotContains(t, html, "<select")
 }
 
 func TestUnitWardrobeLaundryActions(t *testing.T) {

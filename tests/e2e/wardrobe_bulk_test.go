@@ -33,12 +33,11 @@ func TestE2EWardrobeBulkEdit(t *testing.T) {
 	require.NoError(t, expect.Locator(toast).ToContainText("Added seasons to 1 item"))
 	require.NoError(t, expect.Locator(page.Locator("#bulk-items")).ToContainText("0 selected"))
 
-	_, err = page.Locator("#wardrobe-filters select[name=season]").SelectOption(playwright.SelectOptionValues{Values: &[]string{"winter"}})
-	require.NoError(t, err)
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Open filters"}).Click())
+	require.NoError(t, page.Locator("#wardrobe-filters label").Filter(playwright.LocatorFilterOptions{Has: page.Locator("input[name=season][value=winter]")}).Click())
 	require.NoError(t, expect.Locator(grid).ToContainText("Bulk Tee"))
 	require.NoError(t, expect.Locator(grid).Not().ToContainText("Bulk Shirt"))
-	_, err = page.Locator("#wardrobe-filters select[name=season]").SelectOption(playwright.SelectOptionValues{Values: &[]string{""}})
-	require.NoError(t, err)
+	require.NoError(t, page.Locator("#wardrobe-filters label").Filter(playwright.LocatorFilterOptions{Has: page.Locator("input[name=season][value='']")}).Click())
 	require.NoError(t, expect.Locator(grid).ToContainText("Bulk Shirt"))
 
 	require.NoError(t, page.GetByLabel("Select Bulk Shirt").Check())

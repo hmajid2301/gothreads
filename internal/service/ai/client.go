@@ -14,6 +14,7 @@ import (
 	"github.com/openai/openai-go/option"
 
 	"gothreads/internal/service/carelabel"
+	"gothreads/internal/service/colours"
 )
 
 type AIClient struct {
@@ -145,6 +146,7 @@ type AnalyzeResult struct {
 	Description      string                  `json:"description"`
 	Category         string                  `json:"category"`
 	Color            string                  `json:"color"`
+	ColorSwatch      string                  `json:"color_swatch"`
 	Brand            string                  `json:"brand"`
 	Tags             []string                `json:"tags"`
 	Materials        []ProductMaterial       `json:"materials"`
@@ -163,7 +165,7 @@ const (
 const analyzeImagePrompt = `Look at this clothing item. Tell me:
 
 1. What type is it? (Tops, Bottoms, Outerwear, Shoes, Accessories, or Dresses)
-2. What color is it?
+2. What color is it? Give the shade in color, and in color_swatch pick the closest of: %s.
 3. Read any text on labels or tags - what brand name do you see?
 4. Give a short name (2–5 words) and a 1–3 sentence description covering visible fit, texture, style, and notable features. Use observable details in the name, description, and 3–5 style tags; do not present apparent texture as fibre content.
 5. Inspect all readable composition labels on this item. In materials, include one entry per confirmed material per garment part. Keep the label's material names and record the part and percentage only when readable. For example, if the shell says "80%% wool" and the lining says "cotton" with an unreadable percentage, keep both rows but omit the lining percentage. Do not infer fibres or complete percentages to reach 100%%.
@@ -184,7 +186,7 @@ func (c *AIClient) AnalyzeImage(ctx context.Context, imageBase64 string) (Analyz
 		Messages: []openai.ChatCompletionMessageParamUnion{
 			openai.SystemMessage(systemFashionConsultant),
 			openai.UserMessage([]openai.ChatCompletionContentPartUnionParam{
-				openai.TextContentPart(fmt.Sprintf(analyzeImagePrompt, schemaString(AnalyzeResult{}))),
+				openai.TextContentPart(fmt.Sprintf(analyzeImagePrompt, strings.Join(colours.Swatches, ", "), schemaString(AnalyzeResult{}))),
 				openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{
 					URL: dataURL,
 				}),

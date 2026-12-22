@@ -166,6 +166,7 @@ templ EditItem(input EditItemInput) {
 									@components.InputFieldAI("color", "Colour", item.Color, aiSource && item.Color != "")
 								</div>
 							</div>
+							@SwatchPicker(swatchPickerFor(item.ID, item.ColorSwatch, item.Color, item.ImageURL))
 							@components.SeasonFields(item.Seasons)
 						</section>
 						<details class="rounded-card border-border bg-card shadow-card border-3 p-4">

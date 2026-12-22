@@ -228,6 +228,7 @@ type Item struct {
 	CareInstructions []byte             `json:"care_instructions"`
 	InWash           bool               `json:"in_wash"`
 	OuterwearType    *string            `json:"outerwear_type"`
+	ColorSwatch      *string            `json:"color_swatch"`
 }
 
 type ItemFitCheck struct {

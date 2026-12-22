@@ -16,6 +16,7 @@ packages:
       BgRemover:
       ImageDescriber:
       CareAdvisor:
+      SwatchSuggester:
       StyleMatcher:
       OutfitQueries:
       OutfitDraftWriter:

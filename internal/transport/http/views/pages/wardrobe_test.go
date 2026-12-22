@@ -117,7 +117,7 @@ func TestUnitWardrobeEmptyState(t *testing.T) {
 func TestUnitWardrobeActiveFilters(t *testing.T) {
 	t.Parallel()
 
-	values := service.ItemFilterValues{Brands: []string{"H&M", "Uniqlo"}, Colors: []string{"Off white"}, Sizes: []service.Size{{System: service.SizeUK, Value: "9"}}}
+	values := service.ItemFilterValues{Brands: []string{"H&M", "Uniqlo"}, Swatches: []string{"White"}, Sizes: []service.Size{{System: service.SizeUK, Value: "9"}}}
 
 	tests := []struct {
 		name    string

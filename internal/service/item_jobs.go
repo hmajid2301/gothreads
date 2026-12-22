@@ -151,6 +151,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 			Category:         firstNonEmpty(analysis.Category, input.CategoryHint, "Tops"),
 			Brand:            analysis.Brand,
 			Color:            analysis.Color,
+			ColorSwatch:      analysis.ColorSwatch,
 			ImageURL:         imageProxyURL(finalImageKey),
 			Materials:        SanitizeMaterials(materialsFromAI(analysis.Materials)),
 			CareInstructions: analysis.CareInstructions,

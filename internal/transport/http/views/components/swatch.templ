@@ -1,0 +1,27 @@
+package components
+
+var swatchClasses = map[string]string{
+	"Beige":      "bg-swatch-beige",
+	"Black":      "bg-swatch-black",
+	"Blue":       "bg-swatch-blue",
+	"Brown":      "bg-swatch-brown",
+	"Burgundy":   "bg-swatch-burgundy",
+	"Green":      "bg-swatch-green",
+	"Grey":       "bg-swatch-grey",
+	"Light blue": "bg-swatch-light-blue",
+	"Navy":       "bg-swatch-navy",
+	"Orange":     "bg-swatch-orange",
+	"Pattern":    "swatch-pattern",
+	"Pink":       "bg-swatch-pink",
+	"Purple":     "bg-swatch-purple",
+	"Red":        "bg-swatch-red",
+	"Stripes":    "swatch-stripes",
+	"White":      "bg-swatch-white",
+	"Yellow":     "bg-swatch-yellow",
+}
+
+templ SwatchDot(name string, size string) {
+	if class, ok := swatchClasses[name]; ok {
+		<span aria-hidden="true" class={ "border-border inline-block shrink-0 rounded-full border-2", size, class }></span>
+	}
+}

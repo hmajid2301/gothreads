@@ -59,6 +59,8 @@ func TestIntegrationItemStore_SearchItems(t *testing.T) {
 		{name: "no match", filter: service.ItemFilter{Query: "sandals"}, want: []service.Item{}},
 		{name: "category exact", filter: service.ItemFilter{Category: "Bottoms"}, want: []service.Item{jeans}},
 		{name: "colour is case-insensitive", filter: service.ItemFilter{Color: "BLUE"}, want: []service.Item{shirt, jeans}},
+		{name: "swatch matches the keyword-filled swatch", filter: service.ItemFilter{Swatch: "Blue"}, want: []service.Item{shirt, jeans}},
+		{name: "unknown swatch is ignored", filter: service.ItemFilter{Swatch: "Teal", Category: "Bottoms"}, want: []service.Item{jeans}},
 		{name: "material matches any listed material case-insensitively", filter: service.ItemFilter{Material: "COTTON"}, want: []service.Item{shirt, jeans}},
 		{name: "material matches a minor material", filter: service.ItemFilter{Material: "elastane"}, want: []service.Item{jeans}},
 		{name: "brand and size combine", filter: service.ItemFilter{Brand: "Nike", Size: &service.Size{System: service.SizeLetter, Value: "M"}}, want: []service.Item{tee}},
@@ -90,6 +92,7 @@ func TestIntegrationItemStore_ListItemFilterValues(t *testing.T) {
 		{Name: "b", Category: "Tops", Brand: "nike", Color: "black", Size: service.ItemSize{Main: &service.Size{System: service.SizeLetter, Value: "L"}}, Materials: []service.Material{{Name: "wool"}}},
 		{Name: "c", Category: "Tops", Brand: "Adidas", Color: " Blue "},
 		{Name: "d", Category: "Tops"},
+		{Name: "f", Category: "Tops", Color: "Midnight", ColorSwatch: "Navy"},
 	}
 	for _, input := range inputs {
 		_, err := env.items.CreateItem(ctx, userID, input)
@@ -108,7 +111,8 @@ func TestIntegrationItemStore_ListItemFilterValues(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, service.ItemFilterValues{
 		Brands:    []string{"Adidas", "Nike"},
-		Colors:    []string{"black", "Blue"},
+		Colors:    []string{"black", "Blue", "Midnight"},
+		Swatches:  []string{"Black", "Blue", "Navy"},
 		Sizes:     []service.Size{{System: service.SizeLetter, Value: "M"}, {System: service.SizeLetter, Value: "L"}},
 		Materials: []string{"Nylon", "Wool"},
 	}, got)

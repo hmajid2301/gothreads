@@ -51,6 +51,22 @@
   --color-cat-accessories-text: #3A1F3D;
   --color-cat-dresses-text: #3A1F3D;
 
+  --color-swatch-beige: #D9C4A3;
+  --color-swatch-black: #1F1A1C;
+  --color-swatch-blue: #2F6FD6;
+  --color-swatch-brown: #7A4E2D;
+  --color-swatch-burgundy: #7A1F33;
+  --color-swatch-green: #3E8A4F;
+  --color-swatch-grey: #9A9599;
+  --color-swatch-light-blue: #A9D2F5;
+  --color-swatch-navy: #1F2E5A;
+  --color-swatch-orange: #F07F2E;
+  --color-swatch-pink: #F4A6C6;
+  --color-swatch-purple: #7D4FB0;
+  --color-swatch-red: #D33A3A;
+  --color-swatch-white: #FFFFFF;
+  --color-swatch-yellow: #F5D33F;
+
   --color-shadow: #3A1F3D;
   --shadow-sm: 2px 2px 0 var(--color-shadow);
   --shadow-card: 5px 5px 0 var(--color-shadow);
@@ -104,6 +120,14 @@
   --color-shadow: #120B14;
 
   color-scheme: dark;
+}
+
+@utility swatch-stripes {
+  background-image: repeating-linear-gradient(45deg, var(--color-swatch-navy) 0 4px, var(--color-swatch-white) 4px 8px);
+}
+
+@utility swatch-pattern {
+  background-image: conic-gradient(var(--color-swatch-red) 0 25%, var(--color-swatch-yellow) 0 50%, var(--color-swatch-green) 0 75%, var(--color-swatch-blue) 0);
 }
 
 .card-tilt > * {

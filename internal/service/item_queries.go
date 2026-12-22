@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"gothreads/internal/service/carelabel"
+	"gothreads/internal/service/colours"
 	"gothreads/internal/store/db"
 )
 
@@ -86,6 +87,7 @@ func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemPar
 		OutdoorLayer:     input.OutdoorLayer,
 		Seasons:          NormalizeSeasons(input.Seasons),
 		IsDraft:          input.IsDraft,
+		ColorSwatch:      optionalStringParam(swatchOrMatch(input.ColorSwatch, input.Color)),
 	}, nil
 }
 
@@ -136,6 +138,7 @@ func itemUpdateParams(itemID uuid.UUID, input UpdateItemInput) (db.UpdateItemPar
 		LaundryThreshold: itemThresholdParam(input.LaundryThreshold),
 		OutdoorLayer:     input.OutdoorLayer,
 		Seasons:          NormalizeSeasons(input.Seasons),
+		ColorSwatch:      optionalStringParam(validSwatch(input.ColorSwatch)),
 	}, nil
 }
 
@@ -147,19 +150,20 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 	}
 	terms := searchTerms(filter.Query)
 	return db.SearchItemsParams{
-		Terms:      terms,
-		Archived:   filter.Archived,
-		Category:   optionalStringParam(filter.Category),
-		Brand:      optionalStringParam(filter.Brand),
-		Color:      optionalStringParam(filter.Color),
-		Material:   optionalStringParam(filter.Material),
-		SizeSystem: sizeSystem,
-		SizeValue:  sizeValue,
-		Favourite:  filter.Favourite,
-		Season:     optionalStringParam(filter.Season),
-		DraftsOnly: filter.DraftsOnly,
-		InWash:     filter.InWash,
-		Fit:        optionalStringParam(string(filter.Fit)),
+		Terms:       terms,
+		Archived:    filter.Archived,
+		Category:    optionalStringParam(filter.Category),
+		Brand:       optionalStringParam(filter.Brand),
+		Color:       optionalStringParam(filter.Color),
+		ColorSwatch: optionalStringParam(validSwatch(filter.Swatch)),
+		Material:    optionalStringParam(filter.Material),
+		SizeSystem:  sizeSystem,
+		SizeValue:   sizeValue,
+		Favourite:   filter.Favourite,
+		Season:      optionalStringParam(filter.Season),
+		DraftsOnly:  filter.DraftsOnly,
+		InWash:      filter.InWash,
+		Fit:         optionalStringParam(string(filter.Fit)),
 	}
 }
 
@@ -182,6 +186,7 @@ func ItemFromRow(row db.Item) Item {
 		Category:         row.Category,
 		Brand:            rowString(row.Brand),
 		Color:            rowString(row.Color),
+		ColorSwatch:      rowString(row.ColorSwatch),
 		Size:             itemSizeFromRow(row),
 		ImageURL:         rowString(row.ImageUrl),
 		WearCount:        int(row.WearCount),
@@ -333,4 +338,18 @@ func itemSizeFromRow(row db.Item) ItemSize {
 		size.Extra = nil
 	}
 	return size
+}
+
+func validSwatch(name string) string {
+	if colours.Valid(name) {
+		return name
+	}
+	return ""
+}
+
+func swatchOrMatch(name, color string) string {
+	if colours.Valid(name) {
+		return name
+	}
+	return colours.Match(color)
 }

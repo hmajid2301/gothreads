@@ -193,15 +193,15 @@ func (q *Queries) CountWardrobeItems(ctx context.Context) (CountWardrobeItemsRow
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size_system, size_value, size_extra, size_fit, size_fit_note, image_url, price_minor, currency, source_url,
-    accessory_type, outerwear_type, materials, washing_details, care_instructions, laundry_threshold, outdoor_layer, seasons, is_draft
+    accessory_type, outerwear_type, materials, washing_details, care_instructions, laundry_threshold, outdoor_layer, seasons, is_draft, color_swatch
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     $11, $12, $13, $14, $15,
     $7, $8, $9, $10,
     $16, $17, $18, $19, COALESCE($20::jsonb, '[]'::jsonb), $21, $22,
-    $23::text[], $24
+    $23::text[], $24, $25
 )
-RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type
+RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch
 `
 
 type CreateItemParams struct {
@@ -229,6 +229,7 @@ type CreateItemParams struct {
 	OutdoorLayer     *bool     `json:"outdoor_layer"`
 	Seasons          []string  `json:"seasons"`
 	IsDraft          bool      `json:"is_draft"`
+	ColorSwatch      *string   `json:"color_swatch"`
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
@@ -257,6 +258,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.OutdoorLayer,
 		arg.Seasons,
 		arg.IsDraft,
+		arg.ColorSwatch,
 	)
 	var i Item
 	err := row.Scan(
@@ -298,6 +300,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.CareInstructions,
 		&i.InWash,
 		&i.OuterwearType,
+		&i.ColorSwatch,
 	)
 	return i, err
 }
@@ -313,7 +316,7 @@ func (q *Queries) DeleteItem(ctx context.Context, id uuid.UUID) error {
 }
 
 const getItem = `-- name: GetItem :one
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE i.id = $1
@@ -366,13 +369,14 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error)
 		&i.Item.CareInstructions,
 		&i.Item.InWash,
 		&i.Item.OuterwearType,
+		&i.Item.ColorSwatch,
 		&i.LaundryThreshold,
 	)
 	return i, err
 }
 
 const listDraftItems = `-- name: ListDraftItems :many
-SELECT id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type FROM items
+SELECT id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch FROM items
 WHERE is_draft AND archived_at IS NULL
 ORDER BY created_at DESC, id
 LIMIT $1::int
@@ -426,6 +430,7 @@ func (q *Queries) ListDraftItems(ctx context.Context, rowLimit int32) ([]Item, e
 			&i.CareInstructions,
 			&i.InWash,
 			&i.OuterwearType,
+			&i.ColorSwatch,
 		); err != nil {
 			return nil, err
 		}
@@ -443,6 +448,8 @@ FROM (
     SELECT 'brand' AS facet, btrim(brand) AS value FROM items WHERE archived_at IS NULL
     UNION ALL
     SELECT 'color', btrim(color) FROM items WHERE archived_at IS NULL
+    UNION ALL
+    SELECT 'color_swatch', color_swatch FROM items WHERE archived_at IS NULL AND color_swatch IS NOT NULL
     UNION ALL
     SELECT 'material', btrim(m.name) FROM items, jsonb_to_recordset(items.materials) AS m(name text) WHERE archived_at IS NULL
     UNION ALL
@@ -481,7 +488,7 @@ func (q *Queries) ListItemFilterValues(ctx context.Context) ([]ListItemFilterVal
 }
 
 const listItems = `-- name: ListItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id
 WHERE (i.archived_at IS NOT NULL) = $1::boolean
@@ -541,6 +548,7 @@ func (q *Queries) ListItems(ctx context.Context, archived bool) ([]ListItemsRow,
 			&i.Item.CareInstructions,
 			&i.Item.InWash,
 			&i.Item.OuterwearType,
+			&i.Item.ColorSwatch,
 			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err
@@ -582,7 +590,7 @@ func (q *Queries) ListMaterialNames(ctx context.Context) ([]string, error) {
 }
 
 const searchItems = `-- name: SearchItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
 FROM items i
 JOIN users u ON u.id = i.user_id,
 LATERAL (
@@ -611,37 +619,39 @@ WHERE (i.archived_at IS NOT NULL) = $2::boolean
   AND ($3::text IS NULL OR i.category = $3)
   AND ($4::text IS NULL OR lower(i.brand) = lower($4))
   AND ($5::text IS NULL OR lower(i.color) = lower($5))
-  AND ($6::text IS NULL OR EXISTS (
-    SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower($6)
+  AND ($6::text IS NULL OR i.color_swatch = $6)
+  AND ($7::text IS NULL OR EXISTS (
+    SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower($7)
   ))
-  AND ($7::text IS NULL OR (i.size_system = $7 AND i.size_value = $8) OR i.size_extra @> jsonb_build_array(jsonb_build_object('system', $7::text, 'value', $8::text)))
-  AND (NOT $9::boolean OR i.favourite)
-  AND ($10::text IS NULL OR $10::text = ANY(i.seasons))
-  AND (NOT $11::boolean OR i.is_draft)
-  AND (NOT $12::boolean OR i.in_wash)
+  AND ($8::text IS NULL OR (i.size_system = $8 AND i.size_value = $9) OR i.size_extra @> jsonb_build_array(jsonb_build_object('system', $8::text, 'value', $9::text)))
+  AND (NOT $10::boolean OR i.favourite)
+  AND ($11::text IS NULL OR $11::text = ANY(i.seasons))
+  AND (NOT $12::boolean OR i.is_draft)
+  AND (NOT $13::boolean OR i.in_wash)
   AND (
-    $13::text IS NULL
-    OR ($13::text = 'good' AND i.fit_level >= 4)
-    OR ($13::text = 'poor' AND i.fit_level <= 2)
-    OR ($13::text = 'unset' AND i.fit_level IS NULL)
+    $14::text IS NULL
+    OR ($14::text = 'good' AND i.fit_level >= 4)
+    OR ($14::text = 'poor' AND i.fit_level <= 2)
+    OR ($14::text = 'unset' AND i.fit_level IS NULL)
   )
 ORDER BY hit.score DESC, i.created_at DESC
 `
 
 type SearchItemsParams struct {
-	Terms      []string `json:"terms"`
-	Archived   bool     `json:"archived"`
-	Category   *string  `json:"category"`
-	Brand      *string  `json:"brand"`
-	Color      *string  `json:"color"`
-	Material   *string  `json:"material"`
-	SizeSystem *string  `json:"size_system"`
-	SizeValue  *string  `json:"size_value"`
-	Favourite  bool     `json:"favourite"`
-	Season     *string  `json:"season"`
-	DraftsOnly bool     `json:"drafts_only"`
-	InWash     bool     `json:"in_wash"`
-	Fit        *string  `json:"fit"`
+	Terms       []string `json:"terms"`
+	Archived    bool     `json:"archived"`
+	Category    *string  `json:"category"`
+	Brand       *string  `json:"brand"`
+	Color       *string  `json:"color"`
+	ColorSwatch *string  `json:"color_swatch"`
+	Material    *string  `json:"material"`
+	SizeSystem  *string  `json:"size_system"`
+	SizeValue   *string  `json:"size_value"`
+	Favourite   bool     `json:"favourite"`
+	Season      *string  `json:"season"`
+	DraftsOnly  bool     `json:"drafts_only"`
+	InWash      bool     `json:"in_wash"`
+	Fit         *string  `json:"fit"`
 }
 
 type SearchItemsRow struct {
@@ -656,6 +666,7 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 		arg.Category,
 		arg.Brand,
 		arg.Color,
+		arg.ColorSwatch,
 		arg.Material,
 		arg.SizeSystem,
 		arg.SizeValue,
@@ -711,6 +722,7 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 			&i.Item.CareInstructions,
 			&i.Item.InWash,
 			&i.Item.OuterwearType,
+			&i.Item.ColorSwatch,
 			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err
@@ -728,7 +740,7 @@ UPDATE items
 SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, NOW()) END,
     updated_at = NOW()
 WHERE id = $2::uuid
-RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type
+RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch
 `
 
 type SetItemArchivedParams struct {
@@ -778,6 +790,7 @@ func (q *Queries) SetItemArchived(ctx context.Context, arg SetItemArchivedParams
 		&i.CareInstructions,
 		&i.InWash,
 		&i.OuterwearType,
+		&i.ColorSwatch,
 	)
 	return i, err
 }
@@ -803,7 +816,7 @@ func (q *Queries) SetItemCareAI(ctx context.Context, arg SetItemCareAIParams) (i
 const setItemDraft = `-- name: SetItemDraft :one
 UPDATE items SET is_draft = $1::boolean, updated_at = now()
 WHERE id = $2::uuid
-RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type
+RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch
 `
 
 type SetItemDraftParams struct {
@@ -853,6 +866,7 @@ func (q *Queries) SetItemDraft(ctx context.Context, arg SetItemDraftParams) (Ite
 		&i.CareInstructions,
 		&i.InWash,
 		&i.OuterwearType,
+		&i.ColorSwatch,
 	)
 	return i, err
 }
@@ -860,7 +874,7 @@ func (q *Queries) SetItemDraft(ctx context.Context, arg SetItemDraftParams) (Ite
 const setItemFavourite = `-- name: SetItemFavourite :one
 UPDATE items SET favourite = $1::boolean, updated_at = NOW()
 WHERE id = $2::uuid
-RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type
+RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch
 `
 
 type SetItemFavouriteParams struct {
@@ -910,6 +924,7 @@ func (q *Queries) SetItemFavourite(ctx context.Context, arg SetItemFavouritePara
 		&i.CareInstructions,
 		&i.InWash,
 		&i.OuterwearType,
+		&i.ColorSwatch,
 	)
 	return i, err
 }
@@ -937,7 +952,7 @@ func (q *Queries) SetItemImage(ctx context.Context, arg SetItemImageParams) (*st
 const setItemInWash = `-- name: SetItemInWash :one
 UPDATE items SET in_wash = $1::boolean, updated_at = NOW()
 WHERE id = $2::uuid
-RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type
+RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch
 `
 
 type SetItemInWashParams struct {
@@ -987,6 +1002,7 @@ func (q *Queries) SetItemInWash(ctx context.Context, arg SetItemInWashParams) (I
 		&i.CareInstructions,
 		&i.InWash,
 		&i.OuterwearType,
+		&i.ColorSwatch,
 	)
 	return i, err
 }
@@ -1010,18 +1026,19 @@ SET
     source_url = $10,
     accessory_type = $16,
     outerwear_type = $17,
-    materials = $18,
-    care_ai = CASE WHEN materials = $18::jsonb THEN care_ai END,
-    washing_details = $19,
-    care_instructions = COALESCE($20::jsonb, care_instructions),
-    acquired_on = $21,
-    laundry_threshold = $22,
-    outdoor_layer = $23,
-    seasons = $24::text[],
+    color_swatch = $18,
+    materials = $19,
+    care_ai = CASE WHEN materials = $19::jsonb THEN care_ai END,
+    washing_details = $20,
+    care_instructions = COALESCE($21::jsonb, care_instructions),
+    acquired_on = $22,
+    laundry_threshold = $23,
+    outdoor_layer = $24,
+    seasons = $25::text[],
     is_draft = false,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type
+RETURNING id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch
 `
 
 type UpdateItemParams struct {
@@ -1042,6 +1059,7 @@ type UpdateItemParams struct {
 	SizeFitNote      *string     `json:"size_fit_note"`
 	AccessoryType    *string     `json:"accessory_type"`
 	OuterwearType    *string     `json:"outerwear_type"`
+	ColorSwatch      *string     `json:"color_swatch"`
 	Materials        []byte      `json:"materials"`
 	WashingDetails   *string     `json:"washing_details"`
 	CareInstructions []byte      `json:"care_instructions"`
@@ -1070,6 +1088,7 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		arg.SizeFitNote,
 		arg.AccessoryType,
 		arg.OuterwearType,
+		arg.ColorSwatch,
 		arg.Materials,
 		arg.WashingDetails,
 		arg.CareInstructions,
@@ -1118,6 +1137,7 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		&i.CareInstructions,
 		&i.InWash,
 		&i.OuterwearType,
+		&i.ColorSwatch,
 	)
 	return i, err
 }

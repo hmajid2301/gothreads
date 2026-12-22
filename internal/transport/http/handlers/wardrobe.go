@@ -132,6 +132,7 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		Favourite:  q.Get("fav") == "1",
 		Season:     wardrobeSeason(q.Get("season")),
 		DraftsOnly: q.Get("filter") == "drafts",
+		InWash:     q.Get("wash") == "1",
 	}
 	if fit, ok := service.ParseFitFilter(q.Get("fit")); ok {
 		filter.Fit = fit

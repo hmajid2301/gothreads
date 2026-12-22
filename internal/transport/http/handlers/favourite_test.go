@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -48,6 +49,52 @@ func TestUnitItemFavourite(t *testing.T) {
 			req.SetPathValue("id", tt.path)
 			w := httptest.NewRecorder()
 			handler.SetFavourite(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitItemInWash(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	tests := []struct {
+		name       string
+		method     string
+		path       string
+		want       bool
+		err        error
+		wantStatus int
+		wantBody   []string
+	}{
+		{
+			name: "PUT puts it in the wash", method: http.MethodPut, path: itemID.String(), want: true, wantStatus: http.StatusOK,
+			wantBody: []string{`aria-pressed="true"`, fmt.Sprintf(`hx-delete="/items/%s/in-wash"`, itemID), "In the wash"},
+		},
+		{
+			name: "DELETE takes it out", method: http.MethodDelete, path: itemID.String(), want: false, wantStatus: http.StatusOK,
+			wantBody: []string{`aria-pressed="false"`, fmt.Sprintf(`hx-put="/items/%s/in-wash"`, itemID), "Put in wash"},
+		},
+		{name: "another user's item is not found", method: http.MethodPut, path: itemID.String(), want: true, err: service.ErrItemNotFound, wantStatus: http.StatusNotFound},
+		{name: "invalid id", method: http.MethodPut, path: "nope", wantStatus: http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc := setupMockTest(t)
+			if tt.wantStatus != http.StatusBadRequest {
+				svc.EXPECT().SetItemInWash(mock.Anything, itemID, tt.want).Return(service.Item{ID: itemID, InWash: tt.want}, tt.err)
+			}
+			req := authedRequest(t, tt.method, fmt.Sprintf("/items/%s/in-wash", tt.path), nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", tt.path)
+			w := httptest.NewRecorder()
+
+			handler.SetInWash(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			for _, s := range tt.wantBody {

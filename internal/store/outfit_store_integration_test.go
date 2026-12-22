@@ -279,7 +279,7 @@ func TestIntegrationOutfitTags_RLS(t *testing.T) {
 	assert.Empty(t, strangerCounts, "another user sees no tags")
 
 	outfitID := env.outfit.ID
-	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{UserID: env.ownerID, TokenHash: service.HashShareToken("one"), OutfitID: &outfitID})
+	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{UserID: env.ownerID, Token: "one", OutfitID: &outfitID})
 	require.NoError(t, err)
 
 	tests := []struct {

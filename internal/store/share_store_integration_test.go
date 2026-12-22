@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"crypto/sha256"
 	"testing"
 	"time"
 
@@ -25,14 +26,14 @@ func TestIntegrationShareStore_Lifecycle(t *testing.T) {
 	expires := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
 
 	forever, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
-		UserID: ownerID, TokenHash: service.HashShareToken("a"), OutfitID: &outfit.ID,
+		UserID: ownerID, Token: "a", OutfitID: &outfit.ID,
 	})
 	require.NoError(t, err)
 	assert.Empty(t, forever.Label)
 	assert.Nil(t, forever.ExpiresAt)
 
 	weekly, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
-		UserID: ownerID, TokenHash: service.HashShareToken("b"), Label: "For Sam", ExpiresAt: &expires, OutfitID: &outfit.ID,
+		UserID: ownerID, Token: "b", Label: "For Sam", ExpiresAt: &expires, OutfitID: &outfit.ID,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "For Sam", weekly.Label)
@@ -67,14 +68,14 @@ func TestIntegrationShareStore_ListCollage(t *testing.T) {
 	empty := createOutfitWith(t, ownerCtx, queries, ownerID, "Bare")
 
 	created, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
-		UserID: ownerID, TokenHash: service.HashShareToken("full"), OutfitID: &full.ID,
+		UserID: ownerID, Token: "full", OutfitID: &full.ID,
 	})
 	require.NoError(t, err)
 	require.Len(t, created.Collage, 2)
 	assert.Equal(t, jeans.ID, created.Collage[0].ID)
 
 	_, err = shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
-		UserID: ownerID, TokenHash: service.HashShareToken("empty"), OutfitID: &empty.ID,
+		UserID: ownerID, Token: "empty", OutfitID: &empty.ID,
 	})
 	require.NoError(t, err)
 
@@ -97,7 +98,7 @@ func TestIntegrationShareStore_OwnerIsolation(t *testing.T) {
 	ownerID := createUser(t, pool)
 	outfit := createOutfitWith(t, authContext(t.Context(), ownerID), db.New(pool), ownerID, "Weekend")
 	link, err := shares.CreateShareLink(authContext(t.Context(), ownerID), service.CreateShareLinkParams{
-		UserID: ownerID, TokenHash: service.HashShareToken("a"), OutfitID: &outfit.ID,
+		UserID: ownerID, Token: "a", OutfitID: &outfit.ID,
 	})
 	require.NoError(t, err)
 
@@ -118,7 +119,7 @@ func TestIntegrationShareStore_OwnerIsolation(t *testing.T) {
 		}},
 		{name: "create for another user is rejected", run: func(t *testing.T) {
 			_, err := shares.CreateShareLink(strangerCtx, service.CreateShareLinkParams{
-				UserID: ownerID, TokenHash: service.HashShareToken("b"), OutfitID: &outfit.ID,
+				UserID: ownerID, Token: "b", OutfitID: &outfit.ID,
 			})
 			require.Error(t, err)
 		}},
@@ -151,7 +152,7 @@ func TestIntegrationShareStore_ShowSizes(t *testing.T) {
 			outfit := createOutfitWith(t, ownerCtx, db.New(pool), ownerID, "Weekend")
 
 			link, err := shares.CreateShareLink(ownerCtx, service.CreateShareLinkParams{
-				UserID: ownerID, TokenHash: service.HashShareToken("sz"), OutfitID: &outfit.ID, ShowSizes: tt.showSizes,
+				UserID: ownerID, Token: "sz", OutfitID: &outfit.ID, ShowSizes: tt.showSizes,
 			})
 			require.NoError(t, err)
 			assert.Equal(t, tt.showSizes, link.ShowSizes)
@@ -172,7 +173,8 @@ func TestIntegrationMigration_ShareShowSizes(t *testing.T) {
 
 	owner := gothreadstest.OwnerPool(t, pool)
 	gothreadstest.MigrateDownTo(t, pool, 20261216000004)
-	_, err := owner.Exec(t.Context(), `INSERT INTO share_links (user_id, token_hash, outfit_id) VALUES ($1, $2, $3)`, ownerID, service.HashShareToken("old"), outfit.ID)
+	hash := sha256.Sum256([]byte("old"))
+	_, err := owner.Exec(t.Context(), `INSERT INTO share_links (user_id, token_hash, outfit_id) VALUES ($1, $2, $3)`, ownerID, hash[:], outfit.ID)
 	require.NoError(t, err)
 
 	gothreadstest.MigrateUpTo(t, pool, 20261216000005)

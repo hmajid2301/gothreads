@@ -34,6 +34,7 @@ const (
 
 type ShareLink struct {
 	ID          uuid.UUID
+	Token       string
 	Label       string
 	ExpiresAt   *time.Time
 	CreatedAt   time.Time
@@ -60,7 +61,7 @@ func (l ShareLink) Expired(now time.Time) bool {
 
 type CreateShareLinkParams struct {
 	UserID       uuid.UUID
-	TokenHash    []byte
+	Token        string
 	Label        string
 	ExpiresAt    *time.Time
 	OutfitID     *uuid.UUID
@@ -80,6 +81,7 @@ type CreateShareLinkInput struct {
 type ShareStore interface {
 	CreateShareLink(ctx context.Context, params CreateShareLinkParams) (ShareLink, error)
 	ListShareLinks(ctx context.Context) ([]ShareLink, error)
+	ListShareLinksForOutfit(ctx context.Context, outfitID uuid.UUID) ([]ShareLink, error)
 	DeleteShareLink(ctx context.Context, id uuid.UUID) error
 	GetShareOwner(ctx context.Context) (ShareOwner, error)
 }
@@ -118,32 +120,40 @@ func NewShareService(store ShareStore) *ShareService {
 	return &ShareService{store: store}
 }
 
-func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLinkInput) (ShareLink, string, error) {
+func (s *ShareService) ListShareLinksForOutfit(ctx context.Context, outfitID uuid.UUID) ([]ShareLink, error) {
+	links, err := s.store.ListShareLinksForOutfit(ctx, outfitID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list share links for outfit: %w", err)
+	}
+	return links, nil
+}
+
+func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLinkInput) (ShareLink, error) {
 	if input.OutfitID == uuid.Nil {
-		return ShareLink{}, "", ErrShareOutfitNotFound
+		return ShareLink{}, ErrShareOutfitNotFound
 	}
 	expiresAt, err := s.expiresAt(input.Expiry)
 	if err != nil {
-		return ShareLink{}, "", err
+		return ShareLink{}, err
 	}
 
 	var passwordHash []byte
 	if input.Password != "" {
 		passwordHash, err = bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 		if err != nil {
-			return ShareLink{}, "", fmt.Errorf("failed to hash share password: %w", err)
+			return ShareLink{}, fmt.Errorf("failed to hash share password: %w", err)
 		}
 	}
 
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
-		return ShareLink{}, "", fmt.Errorf("failed to generate share token: %w", err)
+		return ShareLink{}, fmt.Errorf("failed to generate share token: %w", err)
 	}
 	token := base64.RawURLEncoding.EncodeToString(raw)
 
 	link, err := s.store.CreateShareLink(ctx, CreateShareLinkParams{
 		UserID:       input.UserID,
-		TokenHash:    HashShareToken(token),
+		Token:        token,
 		Label:        input.Label,
 		ExpiresAt:    expiresAt,
 		OutfitID:     &input.OutfitID,
@@ -152,11 +162,11 @@ func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLin
 	})
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
-			return ShareLink{}, "", ErrShareOutfitNotFound
+			return ShareLink{}, ErrShareOutfitNotFound
 		}
-		return ShareLink{}, "", fmt.Errorf("failed to create share link: %w", err)
+		return ShareLink{}, fmt.Errorf("failed to create share link: %w", err)
 	}
-	return link, token, nil
+	return link, nil
 }
 
 func (s *ShareService) ListShareLinks(ctx context.Context) ([]ShareLink, error) {
@@ -202,9 +212,4 @@ func (s *ShareService) expiresAt(expiry ShareExpiry) (*time.Time, error) {
 	}
 	t := time.Now().AddDate(0, 0, days)
 	return &t, nil
-}
-
-func HashShareToken(token string) []byte {
-	sum := sha256.Sum256([]byte(token))
-	return sum[:]
 }

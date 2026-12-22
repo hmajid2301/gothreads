@@ -183,7 +183,7 @@ func (e shareRLSEnv) createLink(t *testing.T, token string, expiresAt *time.Time
 	t.Helper()
 
 	link, err := e.shares.CreateShareLink(e.ownerCtx, service.CreateShareLinkParams{
-		UserID: e.ownerID, TokenHash: service.HashShareToken(token), ExpiresAt: expiresAt, OutfitID: &e.outfit.ID,
+		UserID: e.ownerID, Token: token, ExpiresAt: expiresAt, OutfitID: &e.outfit.ID,
 	})
 	require.NoError(t, err)
 	return link

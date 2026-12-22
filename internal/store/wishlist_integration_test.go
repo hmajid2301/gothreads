@@ -295,7 +295,7 @@ func TestIntegrationWishlistStorePrivacy(t *testing.T) {
 			require.ErrorIs(t, wants.SetWantLinkPrice(other, service.SetWantLinkPriceInput{Key: key, URL: want.Links[0].URL, Price: service.Money{Minor: 1, Currency: "GBP"}}), service.ErrNotFound)
 		},
 		"share token": func(t *testing.T) {
-			_, err := env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{UserID: env.ownerID, TokenHash: service.HashShareToken("wishlist-token"), OutfitID: &env.outfit.ID})
+			_, err := env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{UserID: env.ownerID, Token: "wishlist-token", OutfitID: &env.outfit.ID})
 			require.NoError(t, err)
 			list, err := wants.ListWants(shareContext(t.Context(), "wishlist-token"))
 			require.NoError(t, err)

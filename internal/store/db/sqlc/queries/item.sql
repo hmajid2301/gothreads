@@ -69,6 +69,7 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (NOT sqlc.arg(favourite)::boolean OR i.favourite)
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(i.seasons))
   AND (NOT sqlc.arg(drafts_only)::boolean OR i.is_draft)
+  AND (NOT sqlc.arg(in_wash)::boolean OR i.in_wash)
   AND (
     sqlc.narg(fit)::text IS NULL
     OR (sqlc.narg(fit)::text = 'good' AND i.fit_level >= 4)
@@ -181,8 +182,17 @@ SET archived_at = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(archived_a
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: BulkMarkItemsWashed :execrows
-UPDATE items SET wears_since_wash = 0, updated_at = NOW()
+UPDATE items SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: BulkSetItemsInWash :execrows
+UPDATE items SET in_wash = true, updated_at = NOW()
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: SetItemInWash :one
+UPDATE items SET in_wash = sqlc.arg(in_wash)::boolean, updated_at = NOW()
+WHERE id = sqlc.arg(id)::uuid
+RETURNING *;
 
 -- name: BulkAddItemSeasons :execrows
 UPDATE items

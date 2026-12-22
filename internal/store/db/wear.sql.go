@@ -485,7 +485,7 @@ func (q *Queries) LockCalendarDay(ctx context.Context, wornOn pgtype.Date) error
 
 const markItemWashed = `-- name: MarkItemWashed :one
 UPDATE items i
-SET wears_since_wash = 0, updated_at = NOW()
+SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
 FROM users u
 WHERE i.id = $1::uuid AND u.id = i.user_id
 RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold

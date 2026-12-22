@@ -226,6 +226,7 @@ type Item struct {
 	FitSetBy         *string            `json:"fit_set_by"`
 	FitCheckID       uuid.NullUUID      `json:"fit_check_id"`
 	CareInstructions []byte             `json:"care_instructions"`
+	InWash           bool               `json:"in_wash"`
 }
 
 type ItemFitCheck struct {

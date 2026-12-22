@@ -33,6 +33,7 @@ type ItemQueries interface {
 	UpdateItem(ctx context.Context, input db.UpdateItemParams) (db.Item, error)
 	SetItemArchived(ctx context.Context, input db.SetItemArchivedParams) (db.Item, error)
 	SetItemFavourite(ctx context.Context, input db.SetItemFavouriteParams) (db.Item, error)
+	SetItemInWash(ctx context.Context, input db.SetItemInWashParams) (db.Item, error)
 	SetItemDraft(ctx context.Context, input db.SetItemDraftParams) (db.Item, error)
 	SetItemCareAI(ctx context.Context, input db.SetItemCareAIParams) (int64, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
@@ -154,6 +155,7 @@ type Item struct {
 	OutdoorLayer     *bool
 	CareAI           string
 	Favourite        bool
+	InWash           bool
 	IsDraft          bool
 	Seasons          []string
 	Archived         bool
@@ -174,11 +176,12 @@ type ItemFilter struct {
 	Favourite  bool
 	Season     string
 	DraftsOnly bool
+	InWash     bool
 	Fit        FitFilter
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.Fit != ""
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.Fit != ""
 }
 
 type ItemFilterValues struct {
@@ -400,6 +403,17 @@ func (s *ItemService) SetItemFavourite(ctx context.Context, itemID uuid.UUID, fa
 			return Item{}, ErrItemNotFound
 		}
 		return Item{}, fmt.Errorf("failed to set item favourite: %w", err)
+	}
+	return ItemFromRow(row), nil
+}
+
+func (s *ItemService) SetItemInWash(ctx context.Context, itemID uuid.UUID, inWash bool) (Item, error) {
+	row, err := s.queries.SetItemInWash(ctx, db.SetItemInWashParams{ID: itemID, InWash: inWash})
+	if err != nil {
+		if isRowNotFound(err) {
+			return Item{}, ErrItemNotFound
+		}
+		return Item{}, fmt.Errorf("failed to set item in wash: %w", err)
 	}
 	return ItemFromRow(row), nil
 }

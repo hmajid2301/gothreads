@@ -156,6 +156,7 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 		Favourite:  filter.Favourite,
 		Season:     optionalStringParam(filter.Season),
 		DraftsOnly: filter.DraftsOnly,
+		InWash:     filter.InWash,
 		Fit:        optionalStringParam(string(filter.Fit)),
 	}
 }
@@ -190,6 +191,7 @@ func ItemFromRow(row db.Item) Item {
 		OutdoorLayer:     row.OutdoorLayer,
 		CareAI:           rowString(row.CareAi),
 		Favourite:        row.Favourite,
+		InWash:           row.InWash,
 		IsDraft:          row.IsDraft,
 		Seasons:          NormalizeSeasons(row.Seasons),
 		Archived:         row.ArchivedAt.Valid,

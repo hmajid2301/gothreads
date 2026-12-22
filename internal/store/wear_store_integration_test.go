@@ -136,9 +136,21 @@ func TestIntegrationWearStore_CategoryLaundryThreshold(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 10, totals.Laundry.Threshold, "category override on delete")
 
+	_, err = env.items.SetItemInWash(ctx, shirt.ID, true)
+	require.NoError(t, err)
 	washed, err := env.wear.MarkItemWashed(ctx, shirt.ID)
 	require.NoError(t, err)
 	assert.Equal(t, 3, washed.Threshold)
+	item, err := env.items.GetItem(ctx, shirt.ID)
+	require.NoError(t, err)
+	assert.False(t, item.InWash, "marking washed empties the basket")
+
+	_, err = env.items.SetItemInWash(ctx, jeans.ID, true)
+	require.NoError(t, err)
+	basket, err := env.items.SearchItems(ctx, service.ItemFilter{InWash: true})
+	require.NoError(t, err)
+	require.Len(t, basket, 1)
+	assert.Equal(t, jeans.ID, basket[0].ID)
 }
 
 func TestIntegrationWearStore_ItemLaundryThreshold(t *testing.T) {

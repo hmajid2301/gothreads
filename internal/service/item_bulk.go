@@ -17,6 +17,7 @@ const (
 	BulkArchive       BulkAction = "archive"
 	BulkUnarchive     BulkAction = "unarchive"
 	BulkWashed        BulkAction = "washed"
+	BulkInWash        BulkAction = "in_wash"
 	BulkDelete        BulkAction = "delete"
 	BulkAddSeasons    BulkAction = "add_seasons"
 	BulkRemoveSeasons BulkAction = "remove_seasons"
@@ -41,7 +42,7 @@ type ItemBulkStore interface {
 func (a BulkAction) Done(n int) string {
 	verbs := map[BulkAction]string{
 		BulkFavourite: "Favourited", BulkUnfavourite: "Unfavourited", BulkArchive: "Archived", BulkUnarchive: "Restored",
-		BulkWashed: "Marked washed:", BulkDelete: "Deleted", BulkAddSeasons: "Added seasons to",
+		BulkWashed: "Marked washed:", BulkInWash: "Put in the wash:", BulkDelete: "Deleted", BulkAddSeasons: "Added seasons to",
 		BulkRemoveSeasons: "Removed seasons from", BulkSetCategory: "Moved",
 	}
 	noun := "items"
@@ -84,7 +85,7 @@ func normalizeBulk(in BulkItemsInput) (BulkItemsInput, error) {
 	in.IDs = ids
 
 	switch in.Action {
-	case BulkFavourite, BulkUnfavourite, BulkArchive, BulkUnarchive, BulkWashed, BulkDelete:
+	case BulkFavourite, BulkUnfavourite, BulkArchive, BulkUnarchive, BulkWashed, BulkInWash, BulkDelete:
 	case BulkAddSeasons, BulkRemoveSeasons:
 		in.Seasons = NormalizeSeasons(in.Seasons)
 		if len(in.Seasons) == 0 {

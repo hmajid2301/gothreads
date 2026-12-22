@@ -34,11 +34,19 @@ func DueForWash(items []Item, limit int) []Item {
 	var due []Item
 	for _, item := range items {
 		l := item.Laundry
-		if l.Threshold > NeverWashThreshold && l.WearsSinceWash >= l.Threshold {
+		if item.InWash || (l.Threshold > NeverWashThreshold && l.WearsSinceWash >= l.Threshold) {
 			due = append(due, item)
 		}
 	}
 	slices.SortStableFunc(due, func(a, b Item) int {
+		switch {
+		case a.InWash && b.InWash:
+			return 0
+		case a.InWash:
+			return -1
+		case b.InWash:
+			return 1
+		}
 		return cmp.Compare(b.Laundry.WearsSinceWash-b.Laundry.Threshold, a.Laundry.WearsSinceWash-a.Laundry.Threshold)
 	})
 	return due[:min(len(due), limit)]

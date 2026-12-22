@@ -29,6 +29,8 @@ func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItem
 		n, err = q.BulkSetItemArchived(ctx, db.BulkSetItemArchivedParams{Ids: ids, Archived: in.Action == service.BulkArchive})
 	case service.BulkWashed:
 		n, err = q.BulkMarkItemsWashed(ctx, ids)
+	case service.BulkInWash:
+		n, err = q.BulkSetItemsInWash(ctx, ids)
 	case service.BulkAddSeasons:
 		n, err = q.BulkAddItemSeasons(ctx, db.BulkAddItemSeasonsParams{Ids: ids, Seasons: in.Seasons})
 	case service.BulkRemoveSeasons:

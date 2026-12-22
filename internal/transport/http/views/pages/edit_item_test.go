@@ -15,7 +15,7 @@ import (
 
 func TestUnitCareFieldMarkerRequiresInitialization(t *testing.T) {
 	t.Parallel()
-	html := render(t, pages.CareField(nil))
+	html := render(t, pages.CareField(pages.CareFieldInput{}))
 	assert.Contains(t, html, `<template x-if="true"><input type="hidden" name="care_present" value="1"></template>`)
 }
 

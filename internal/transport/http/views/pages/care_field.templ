@@ -2,6 +2,26 @@ package pages
 
 import "gothreads/internal/service/carelabel"
 
+type CareSource string
+
+const (
+	CareSourceNotes CareSource = "notes"
+	CareSourcePhoto CareSource = "photo"
+)
+
+func (s CareSource) label() string {
+	if s == CareSourcePhoto {
+		return "Filled from the care label photo"
+	}
+	return "Filled from your care notes"
+}
+
+type CareFieldInput struct {
+	Rows     []carelabel.Instruction
+	Previous []carelabel.Instruction
+	Source   CareSource
+}
+
 var careKinds = []struct {
 	Kind  carelabel.Kind
 	Label string
@@ -12,13 +32,31 @@ var careKinds = []struct {
 	{carelabel.DryClean, "Dry clean"}, {carelabel.DryCleanOnly, "Dry clean only"}, {carelabel.DoNotDryClean, "Do not dry clean"}, {carelabel.LeatherSpecialist, "Leather specialist clean only"}, {carelabel.Other, "Other"},
 }
 
-templ CareField(rows []carelabel.Instruction) {
+templ CareField(in CareFieldInput) {
 	<fieldset
-		data-care={ templ.JSONString(rows) }
-		x-data="{ rows: (JSON.parse($el.dataset.care) || []).map(row => ({heat: '', max_temp_c: '', shade: false, ...row})) }"
+		id="care-field"
+		data-care={ templ.JSONString(in.Rows) }
+		if in.Source != "" && len(in.Previous) > 0 {
+			data-previous={ templ.JSONString(in.Previous) }
+		}
+		x-data="{ rows: (JSON.parse($el.dataset.care) || []).map(row => ({heat: '', max_temp_c: '', shade: false, ...row})), previous: $el.dataset.previous ? JSON.parse($el.dataset.previous) : null }"
 		class="flex flex-col gap-2"
 	>
 		<legend class="text-text mb-2 text-sm font-medium">Care instructions</legend>
+		if in.Source != "" {
+			<p role="status" class="border-border bg-highlight text-ink flex flex-wrap items-center gap-2 rounded-xl border-2 px-3 py-2 text-xs font-semibold">
+				{ in.Source.label() }. Check them, then save.
+				if len(in.Previous) > 0 {
+					<button
+						type="button"
+						x-show="previous"
+						x-cloak
+						@click="rows = previous.map(row => ({heat: '', max_temp_c: '', shade: false, ...row})); previous = null"
+						class="cursor-pointer underline"
+					>Undo</button>
+				}
+			</p>
+		}
 		<template x-for="(row, index) in rows">
 			<div class="border-border-soft flex flex-col gap-2 rounded-xl border-2 p-3">
 				<div class="flex flex-wrap gap-2">

@@ -94,6 +94,7 @@ type updateItemRequest struct {
 	Currency         string                   `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
 	SourceURL        string                   `json:"source_url" validate:"omitempty,http_url,max=2048"`
 	AccessoryType    string                   `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
+	OuterwearType    string                   `json:"outerwear_type" validate:"omitempty,oneof=Jumper Cardigan Hoodie Sweatshirt Fleece Gilet Jacket Coat Blazer Raincoat Other"`
 	Materials        []materialRequest        `json:"materials" validate:"max=10"`
 	WashingDetails   string                   `json:"washing_details" validate:"max=2000"`
 	CareInstructions *[]carelabel.Instruction `json:"care_instructions"`
@@ -459,6 +460,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			Currency:         r.FormValue("currency"),
 			SourceURL:        r.FormValue("source_url"),
 			AccessoryType:    r.FormValue("accessory_type"),
+			OuterwearType:    r.FormValue("outerwear_type"),
 			WashingDetails:   strings.TrimSpace(r.FormValue("washing_details")),
 			AcquiredOn:       r.FormValue("acquired_on"),
 			LaundryThreshold: strings.TrimSpace(r.FormValue("laundry_threshold")),
@@ -529,6 +531,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		Price:            price,
 		SourceURL:        reqBody.SourceURL,
 		AccessoryType:    reqBody.AccessoryType,
+		OuterwearType:    reqBody.OuterwearType,
 		Materials:        materials,
 		WashingDetails:   reqBody.WashingDetails,
 		CareInstructions: reqBody.CareInstructions,

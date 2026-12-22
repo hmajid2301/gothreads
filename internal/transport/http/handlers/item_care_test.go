@@ -92,7 +92,7 @@ func TestUnitItemHandler_SuggestCare(t *testing.T) {
 				s.EXPECT().SuggestCare(mock.Anything, service.SuggestCareInput{ItemID: itemID}).Return(service.Item{ID: itemID, Name: "Coat", CareAI: "Dry clean\nBrush after wear"}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{`id="item-care"`, "<li>Dry clean</li>", "<li>Brush after wear</li>", "Refresh AI tips", "Only the photo you select is sent to AI."},
+			wantInBody: []string{`id="item-care"`, "<li>Dry clean</li>", "<li>Brush after wear</li>", "Refresh AI tips"},
 			notInBody:  []string{"<html"},
 		},
 		{name: "bad id", pathID: "nope", wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},

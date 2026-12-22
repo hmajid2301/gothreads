@@ -25,12 +25,12 @@ func TestE2EItem_ReplacePhoto(t *testing.T) {
 	require.NoError(t, expect.Locator(photo).ToContainText("No photo"))
 	require.NoError(t, page.Locator("#name").Fill("Unsaved rename"))
 
-	upload := page.Locator("input[type='file'][name='image']:not([capture])")
+	upload := page.Locator("#item-photo ~ form input[type='file'][name='image']:not([capture])")
 	require.NoError(t, upload.SetInputFiles([]playwright.InputFile{
 		{Name: "new.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
 	}))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Photo replaced"))
-	img := photo.Locator("img")
+	img := photo.Locator("img").First()
 	require.NoError(t, expect.Locator(img).ToHaveAttribute("src", regexp.MustCompile(`^/images/items/.+`)))
 	first, err := img.GetAttribute("src")
 	require.NoError(t, err)

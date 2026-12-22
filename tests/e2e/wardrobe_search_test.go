@@ -285,6 +285,7 @@ func TestE2EWardrobe_MobileFilterSheet(t *testing.T) {
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Open filters"}).Click())
 	require.NoError(t, expect.Locator(brand).ToBeVisible())
 	require.NoError(t, brand.Click())
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Done"}).Click())
 
 	require.NoError(t, page.WaitForURL("**/wardrobe?*brand=H%26M*"))
 	require.NoError(t, expect.Locator(cards).ToHaveCount(1))

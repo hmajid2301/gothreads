@@ -90,6 +90,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 								hx-disabled-elt="this"
 								class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold disabled:opacity-50"
 							>Mark washed</button>
+							@InWashButton(item)
 						}
 						<a
 							href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) }
@@ -514,4 +515,30 @@ func itemTab(tab string) string {
 
 func itemTabURL(item service.Item, tab string) string {
 	return fmt.Sprintf("/items/%s?tab=%s", item.ID, tab)
+}
+
+templ InWashButton(item service.Item) {
+	if item.InWash {
+		<button
+			type="button"
+			id="item-in-wash"
+			hx-delete={ fmt.Sprintf("/items/%s/in-wash", item.ID) }
+			hx-target="#item-in-wash"
+			hx-swap="outerHTML"
+			hx-disabled-elt="this"
+			aria-pressed="true"
+			class="rounded-btn border-border bg-info text-ink shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold disabled:opacity-50"
+		>In the wash</button>
+	} else {
+		<button
+			type="button"
+			id="item-in-wash"
+			hx-put={ fmt.Sprintf("/items/%s/in-wash", item.ID) }
+			hx-target="#item-in-wash"
+			hx-swap="outerHTML"
+			hx-disabled-elt="this"
+			aria-pressed="false"
+			class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold disabled:opacity-50"
+		>Put in wash</button>
+	}
 }

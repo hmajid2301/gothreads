@@ -106,7 +106,7 @@ func outfitWearHeadline(outfit service.Outfit, today time.Time) string {
 }
 
 func itemDueForWash(item service.Item) bool {
-	return item.Laundry.Threshold > 0 && item.Laundry.WearsSinceWash >= item.Laundry.Threshold
+	return item.InWash || item.Laundry.Threshold > 0 && item.Laundry.WearsSinceWash >= item.Laundry.Threshold
 }
 
 func outfitScoreSticker(outfit service.Outfit) string {

@@ -391,9 +391,12 @@ templ builderItemCard(item service.Item, trip *BuilderTrip) {
 	>
 		<div class="bg-surface relative aspect-square w-full">
 			if item.ImageURL != "" {
-				<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-cover"/>
+				<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class={ "h-full w-full object-cover", templ.KV("opacity-50", item.InWash) }/>
 			} else {
-				<div class="flex h-full w-full items-center justify-center text-2xl" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
+				<div class={ "flex h-full w-full items-center justify-center text-2xl", templ.KV("opacity-50", item.InWash) } aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
+			}
+			if item.InWash {
+				<span class="bg-info text-ink border-border text-3xs absolute bottom-1 left-1 rounded-full border px-1.5 font-bold">In the wash</span>
 			}
 			<span
 				x-show={ fmt.Sprintf("isSelected('%s')", item.ID.String()) }
@@ -408,7 +411,7 @@ templ builderItemCard(item service.Item, trip *BuilderTrip) {
 				if item.IsDraft {
 					@components.DraftBadge()
 				}
-				if trip != nil && builderItemDueWash(item) {
+				if !item.InWash && trip != nil && builderItemDueWash(item) {
 					<span title="Due a wash" aria-label="Due a wash">🧺</span>
 				}
 			</div>

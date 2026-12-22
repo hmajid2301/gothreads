@@ -17,6 +17,7 @@ type ItemThumbData struct {
 	WearsSinceWash   int
 	LaundryThreshold int
 	IsDraft          bool
+	InWash           bool
 	Fit              service.FitLevel
 }
 
@@ -31,6 +32,7 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 		WearsSinceWash:   item.Laundry.WearsSinceWash,
 		LaundryThreshold: item.Laundry.Threshold,
 		IsDraft:          item.IsDraft,
+		InWash:           item.InWash,
 		Fit:              item.Fit.Level,
 	}
 }
@@ -58,7 +60,13 @@ templ ItemThumb(item ItemThumbData, index int) {
 						<span class="text-muted text-xs">No photo yet</span>
 					</div>
 				}
-				@WearSticker(item.ID, item.WearsSinceWash, item.LaundryThreshold, false)
+				if item.InWash {
+					<div class="absolute top-2.5 right-2.5 -rotate-6">
+						<span class="text-2xs border-border bg-info text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">in the wash</span>
+					</div>
+				} else {
+					@WearSticker(item.ID, item.WearsSinceWash, item.LaundryThreshold, false)
+				}
 				if item.IsDraft {
 					<div class="absolute top-2.5 left-2.5 -rotate-3">
 						@DraftBadge()

@@ -82,6 +82,7 @@ type ExportItem struct {
 	OuterwearType    string                  `json:"outerwear_type,omitempty"`
 	Brand            string                  `json:"brand,omitempty"`
 	Color            string                  `json:"color,omitempty"`
+	ColorSwatch      string                  `json:"color_swatch,omitempty"`
 	Size             *ExportSize             `json:"size,omitempty"`
 	Materials        []Material              `json:"materials,omitempty"`
 	WashingDetails   string                  `json:"washing_details,omitempty"`

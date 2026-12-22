@@ -95,6 +95,16 @@ func TestParseAnalyzeResult(t *testing.T) {
 			},
 		},
 		{
+			name:  "keeps a listed swatch",
+			input: `{"name": "Tee", "category": "Tops", "color": "Ecru", "color_swatch": "white"}`,
+			want:  AnalyzeResult{Name: "Tee", Category: "Tops", Color: "Ecru", ColorSwatch: "White", Tags: []string{}},
+		},
+		{
+			name:  "drops an unlisted swatch",
+			input: `{"name": "Tee", "category": "Tops", "color": "Navy", "color_swatch": "Midnight"}`,
+			want:  AnalyzeResult{Name: "Tee", Category: "Tops", Color: "Navy", Tags: []string{}},
+		},
+		{
 			name:  "code fence with no json prefix",
 			input: "```\n{\"name\": \"Coat\", \"category\": \"Outerwear\", \"color\": \"Grey\"}\n```",
 			want: AnalyzeResult{

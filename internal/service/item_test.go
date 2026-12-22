@@ -933,7 +933,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 	price := &service.Money{Minor: 4500, Currency: "GBP"}
 	src := db.Item{
-		ID: itemID, Name: "Tote", Description: itemPtr("Canvas"), Category: "Accessories", Brand: itemPtr("B"), Color: itemPtr("Red"), SizeSystem: itemPtr("letter"), SizeValue: itemPtr("M"), SizeExtra: []byte(`[{"system":"other","value":"Medium"}]`), SizeFit: itemPtr("true"), SizeFitNote: itemPtr("Roomy"),
+		ID: itemID, Name: "Tote", Description: itemPtr("Canvas"), Category: "Accessories", Brand: itemPtr("B"), Color: itemPtr("Red"), ColorSwatch: itemPtr("Pattern"), SizeSystem: itemPtr("letter"), SizeValue: itemPtr("M"), SizeExtra: []byte(`[{"system":"other","value":"Medium"}]`), SizeFit: itemPtr("true"), SizeFitNote: itemPtr("Roomy"),
 		ImageUrl: itemPtr(fmt.Sprintf("/images/%s", srcKey)), PriceMinor: &price.Minor, Currency: &price.Currency, SourceUrl: itemPtr("https://shop.test/tote"),
 		AccessoryType: itemPtr("Bag"), Materials: []byte(`[{"name":"Canvas"}]`), WashingDetails: itemPtr("Hand wash"),
 		AcquiredOn: pgtype.Date{Time: acquired, Valid: true}, WearCount: 7, ArchivedAt: pgtype.Timestamptz{Time: acquired, Valid: true},
@@ -948,7 +948,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 			Brand: src.Brand, Color: src.Color, SizeSystem: src.SizeSystem, SizeValue: src.SizeValue, SizeExtra: src.SizeExtra, SizeFit: src.SizeFit, SizeFitNote: src.SizeFitNote, PriceMinor: src.PriceMinor, Currency: src.Currency,
 			SourceUrl: src.SourceUrl, AccessoryType: src.AccessoryType, Materials: src.Materials,
 			WashingDetails: src.WashingDetails, LaundryThreshold: src.LaundryThreshold, OutdoorLayer: src.OutdoorLayer,
-			Seasons: []string{"summer", "autumn"},
+			Seasons: []string{"summer", "autumn"}, ColorSwatch: src.ColorSwatch,
 		}
 		return mock.MatchedBy(func(params db.CreateItemParams) bool {
 			if withPhoto {
@@ -1069,8 +1069,8 @@ func TestUnitItemService_SearchItems(t *testing.T) {
 func TestUnitItemService_ListItemFilterValues(t *testing.T) {
 	t.Parallel()
 
-	values := service.ItemFilterValues{Brands: []string{"Nike"}, Colors: []string{"Blue"}, Sizes: []service.Size{{System: service.SizeUK, Value: "9"}, {System: service.SizeLetter, Value: "M"}}}
-	rows := []db.ListItemFilterValuesRow{{Facet: "brand", Value: "Nike"}, {Facet: "color", Value: "Blue"}, {Facet: "size", Value: "letter:M"}, {Facet: "size", Value: "uk:9"}, {Facet: "size", Value: "garbage"}}
+	values := service.ItemFilterValues{Brands: []string{"Nike"}, Swatches: []string{"Navy", "White"}, Sizes: []service.Size{{System: service.SizeUK, Value: "9"}, {System: service.SizeLetter, Value: "M"}}}
+	rows := []db.ListItemFilterValuesRow{{Facet: "brand", Value: "Nike"}, {Facet: "color_swatch", Value: "White"}, {Facet: "color_swatch", Value: "Navy"}, {Facet: "size", Value: "letter:M"}, {Facet: "size", Value: "uk:9"}, {Facet: "size", Value: "garbage"}}
 
 	tests := []struct {
 		name     string

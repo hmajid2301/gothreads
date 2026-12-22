@@ -13,6 +13,7 @@ import (
 
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/carelabel"
+	"gothreads/internal/service/colours"
 	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store/db"
 )
@@ -82,6 +83,7 @@ type ItemService struct {
 	analyzer     ImageDescriber
 	matcher      StyleMatcher
 	care         CareAdvisor
+	swatches     SwatchSuggester
 	jobs         ItemJobDispatcher
 	outfits      OutfitItemAppender
 	bulk         ItemBulkStore
@@ -102,6 +104,7 @@ type ItemAI struct {
 	Analyzer ImageDescriber
 	Matcher  StyleMatcher
 	Care     CareAdvisor
+	Swatches SwatchSuggester
 }
 
 type NewItemServiceInput struct {
@@ -126,6 +129,7 @@ func NewItemService(input NewItemServiceInput) *ItemService {
 		analyzer:     input.AI.Analyzer,
 		matcher:      input.AI.Matcher,
 		care:         input.AI.Care,
+		swatches:     input.AI.Swatches,
 		jobs:         input.Jobs,
 		objects:      input.Objects,
 	}
@@ -139,6 +143,7 @@ type Item struct {
 	Category         string
 	Brand            string
 	Color            string
+	ColorSwatch      string
 	Size             ItemSize
 	Fit              ItemFit
 	ImageURL         string
@@ -169,6 +174,7 @@ type ItemFilter struct {
 	Category string
 	Brand    string
 	Color    string
+	Swatch   string
 	Size     *Size
 	Material string
 	Archived bool
@@ -182,12 +188,13 @@ type ItemFilter struct {
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.Fit != ""
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.Fit != ""
 }
 
 type ItemFilterValues struct {
 	Brands    []string
 	Colors    []string
+	Swatches  []string
 	Sizes     []Size
 	Materials []string
 }
@@ -219,6 +226,7 @@ type CreateItemInput struct {
 	Category         string
 	Brand            string
 	Color            string
+	ColorSwatch      string
 	Size             ItemSize
 	ImageURL         string
 	Price            *Money
@@ -312,6 +320,8 @@ func (s *ItemService) ListItemFilterValues(ctx context.Context) (ItemFilterValue
 			values.Brands = append(values.Brands, row.Value)
 		case "color":
 			values.Colors = append(values.Colors, row.Value)
+		case "color_swatch":
+			values.Swatches = append(values.Swatches, row.Value)
 		case "size":
 			if size, ok := ParseSizeKey(row.Value); ok {
 				values.Sizes = append(values.Sizes, size)
@@ -321,6 +331,7 @@ func (s *ItemService) ListItemFilterValues(ctx context.Context) (ItemFilterValue
 		}
 	}
 	SortSizes(values.Sizes)
+	values.Swatches = colours.Ordered(values.Swatches)
 	return values, nil
 }
 
@@ -386,6 +397,7 @@ type UpdateItemInput struct {
 	Category         string
 	Brand            string
 	Color            string
+	ColorSwatch      string
 	Size             ItemSize
 	ImageURL         string
 	Price            *Money
@@ -528,6 +540,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		Category:         src.Category,
 		Brand:            src.Brand,
 		Color:            src.Color,
+		ColorSwatch:      src.ColorSwatch,
 		Size:             src.Size,
 		ImageURL:         imageURL,
 		Price:            src.Price,

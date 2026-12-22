@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"gothreads/internal/service/carelabel"
+	"gothreads/internal/service/colours"
 )
 
 type analyzeResultJSON struct {
@@ -14,6 +15,7 @@ type analyzeResultJSON struct {
 	Description string          `json:"description"`
 	Category    string          `json:"category"`
 	Color       color           `json:"color"`
+	ColorSwatch string          `json:"color_swatch"`
 	Brand       string          `json:"brand"`
 	Tags        []string        `json:"tags"`
 	Materials   json.RawMessage `json:"materials"`
@@ -76,11 +78,22 @@ func parseAnalyzeResult(response string) (AnalyzeResult, bool) {
 		Description:      raw.Description,
 		Category:         raw.Category,
 		Color:            raw.Color.String(),
+		ColorSwatch:      pickSwatch(raw.ColorSwatch),
 		Brand:            raw.Brand,
 		Tags:             tags,
 		Materials:        materials,
 		CareInstructions: parseCareInstructions(raw.Care),
 	}, true
+}
+
+func pickSwatch(suggested string) string {
+	suggested = strings.TrimSpace(suggested)
+	for _, s := range colours.Swatches {
+		if strings.EqualFold(s, suggested) {
+			return s
+		}
+	}
+	return ""
 }
 
 func stripCodeFences(s string) string {

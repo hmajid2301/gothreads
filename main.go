@@ -172,6 +172,7 @@ func mainLogic() error {
 			Analyzer: aiClient,
 			Matcher:  aiClient,
 			Care:     aiClient,
+			Swatches: aiClient,
 		},
 		Jobs:    itemJobEnqueuer,
 		Objects: uploadObjectStore,

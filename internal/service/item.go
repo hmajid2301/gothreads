@@ -193,7 +193,6 @@ func (f ItemFilter) Active() bool {
 
 type ItemFilterValues struct {
 	Brands    []string
-	Colors    []string
 	Swatches  []string
 	Sizes     []Size
 	Materials []string
@@ -318,8 +317,6 @@ func (s *ItemService) ListItemFilterValues(ctx context.Context) (ItemFilterValue
 		switch row.Facet {
 		case "brand":
 			values.Brands = append(values.Brands, row.Value)
-		case "color":
-			values.Colors = append(values.Colors, row.Value)
 		case "color_swatch":
 			values.Swatches = append(values.Swatches, row.Value)
 		case "size":

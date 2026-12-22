@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -11,6 +12,7 @@ import (
 
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
+	"gothreads/internal/service/colours"
 )
 
 var errInvalidInput = errors.New("invalid input")
@@ -27,6 +29,7 @@ type item struct {
 	Category    string   `json:"category"`
 	Brand       string   `json:"brand,omitempty"`
 	Color       string   `json:"color,omitempty"`
+	ColorSwatch string   `json:"color_swatch,omitempty"`
 	Size        string   `json:"size,omitempty"`
 	Seasons     []string `json:"seasons,omitempty"`
 	Favourite   bool     `json:"favourite,omitempty"`
@@ -73,7 +76,8 @@ type searchItemsInput struct {
 	Query     string `json:"query,omitempty" jsonschema:"free text matched against name, brand, colour and notes"`
 	Category  string `json:"category,omitempty" jsonschema:"category e.g. tops, bottoms, shoes, outerwear, accessories"`
 	Brand     string `json:"brand,omitempty"`
-	Color     string `json:"color,omitempty"`
+	Color     string `json:"color,omitempty" jsonschema:"exact free-text colour as written on the item; prefer swatch"`
+	Swatch    string `json:"swatch,omitempty" jsonschema:"colour swatch: Beige, Black, Blue, Brown, Burgundy, Green, Grey, Light blue, Navy, Orange, Pattern, Pink, Purple, Red, Stripes, White or Yellow"`
 	Season    string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
 	Favourite bool   `json:"favourite,omitempty" jsonschema:"only favourites"`
 	Archived  bool   `json:"archived,omitempty" jsonschema:"search archived items instead of active ones"`
@@ -90,8 +94,12 @@ func (t *tools) searchItems(ctx context.Context, _ *mcp.CallToolRequest, in sear
 	if err != nil {
 		return nil, itemsOutput{}, err
 	}
+	swatch, err := optionalSwatch(in.Swatch)
+	if err != nil {
+		return nil, itemsOutput{}, err
+	}
 	found, err := t.items.SearchItems(ctx, service.ItemFilter{
-		Query: in.Query, Category: in.Category, Brand: in.Brand, Color: in.Color,
+		Query: in.Query, Category: in.Category, Brand: in.Brand, Color: in.Color, Swatch: swatch,
 		Season: season, Favourite: in.Favourite, Archived: in.Archived,
 	})
 	if err != nil {
@@ -490,6 +498,19 @@ func optionalSeason(raw string) (string, error) {
 	return s, nil
 }
 
+func optionalSwatch(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	for _, s := range colours.Swatches {
+		if strings.EqualFold(s, raw) {
+			return s, nil
+		}
+	}
+	return "", fmt.Errorf("%w: swatch must be one of: %s", errInvalidInput, strings.Join(colours.Swatches, ", "))
+}
+
 func clampLimit(n int) int {
 	if n <= 0 {
 		return defaultLimit
@@ -499,7 +520,7 @@ func clampLimit(n int) int {
 
 func toItem(it service.Item, detailed bool) item {
 	out := item{
-		ID: it.ID.String(), Name: it.Name, Category: it.Category, Brand: it.Brand, Color: it.Color,
+		ID: it.ID.String(), Name: it.Name, Category: it.Category, Brand: it.Brand, Color: it.Color, ColorSwatch: it.ColorSwatch,
 		Size: it.Size.Label(), Seasons: it.Seasons, Favourite: it.Favourite, Archived: it.Archived,
 		WearCount: it.WearCount, ImageURL: it.ImageURL,
 	}

@@ -349,7 +349,8 @@ func mainLogic() error {
 		Outfit: handlers.NewOutfitHandler(logger, outfitService).
 			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}).
 			WithWeather(weatherService).
-			WithPlanner(service.NewCalendarService(wearStore)),
+			WithPlanner(service.NewCalendarService(wearStore)).
+			WithShares(shareService),
 		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:    logger,

@@ -147,6 +147,7 @@ type Item struct {
 	Price            *Money
 	SourceURL        string
 	AccessoryType    string
+	OuterwearType    string
 	Materials        []Material
 	WashingDetails   string
 	CareInstructions []carelabel.Instruction
@@ -193,6 +194,8 @@ type ItemFilterValues struct {
 
 var AccessoryTypes = []string{"Bag", "Belt", "Hat", "Scarf", "Jewellery", "Watch", "Sunglasses", "Gloves", "Tie", "Socks", "Other"}
 
+var OuterwearTypes = []string{"Jumper", "Cardigan", "Hoodie", "Sweatshirt", "Fleece", "Gilet", "Jacket", "Coat", "Blazer", "Raincoat", "Other"}
+
 type Money struct {
 	Minor    int64
 	Currency string
@@ -221,6 +224,7 @@ type CreateItemInput struct {
 	Price            *Money
 	SourceURL        string
 	AccessoryType    string
+	OuterwearType    string
 	Materials        []Material
 	WashingDetails   string
 	CareInstructions []carelabel.Instruction
@@ -387,6 +391,7 @@ type UpdateItemInput struct {
 	Price            *Money
 	SourceURL        string
 	AccessoryType    string
+	OuterwearType    string
 	Materials        []Material
 	WashingDetails   string
 	CareInstructions *[]carelabel.Instruction
@@ -444,6 +449,9 @@ func (s *ItemService) PublishItem(ctx context.Context, itemID uuid.UUID) error {
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {
 	if input.Category != "Accessories" {
 		input.AccessoryType = ""
+	}
+	if input.Category != "Outerwear" {
+		input.OuterwearType = ""
 	}
 	materials, err := NormalizeMaterials(input.Materials)
 	if err != nil {
@@ -525,6 +533,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		Price:            src.Price,
 		SourceURL:        src.SourceURL,
 		AccessoryType:    src.AccessoryType,
+		OuterwearType:    src.OuterwearType,
 		Materials:        src.Materials,
 		WashingDetails:   src.WashingDetails,
 		CareInstructions: src.CareInstructions,

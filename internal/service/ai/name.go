@@ -25,6 +25,7 @@ type OutfitNameItem struct {
 	Materials     string
 	Seasons       []string
 	AccessoryType string
+	OuterwearType string
 	OutdoorLayer  bool
 }
 
@@ -121,6 +122,7 @@ func outfitNameItemLine(item OutfitNameItem) string {
 	}
 	add("category", item.Category)
 	add("type", item.AccessoryType)
+	add("type", item.OuterwearType)
 	add("colour", item.Color)
 	add("brand", item.Brand)
 	add("materials", item.Materials)

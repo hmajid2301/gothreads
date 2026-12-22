@@ -347,6 +347,40 @@ func TestUnitItemService_UpdateItemAccessoryType(t *testing.T) {
 	}
 }
 
+func TestUnitItemService_UpdateItemOuterwearType(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name     string
+		category string
+		wantType *string
+	}{
+		{name: "kept on outerwear", category: "Outerwear", wantType: itemPtr("Coat")},
+		{name: "dropped on other categories", category: "Tops"},
+		{name: "dropped on accessories", category: "Accessories"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _, _, _ := newTestItemService(t)
+			store.EXPECT().UpdateItem(mock.Anything, db.UpdateItemParams{
+				SizeExtra: []byte(`[]`),
+				ID:        itemID, Name: "Thing", Category: tt.category, OuterwearType: tt.wantType,
+				Materials: []byte(`[]`), Seasons: []string{},
+			}).Return(db.Item{ID: itemID}, nil)
+
+			_, err := svc.UpdateItem(t.Context(), itemID, service.UpdateItemInput{
+				Name: "Thing", Category: tt.category, OuterwearType: "Coat",
+			})
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestItemService_UpdateItem(t *testing.T) {
 	t.Parallel()
 

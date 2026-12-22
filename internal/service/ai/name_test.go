@@ -67,7 +67,7 @@ func TestUnitNameOutfit_PromptAndResult(t *testing.T) {
 
 	got, err := client.NameOutfit(t.Context(), NameOutfitInput{Current: "Winter City Stroll", Items: []OutfitNameItem{
 		{
-			Name: "Corrib Overcoat", Category: "Outerwear", Color: "Navy", Brand: "DAKS",
+			Name: "Corrib Overcoat", Category: "Outerwear", OuterwearType: "Coat", Color: "Navy", Brand: "DAKS",
 			Materials: "80% wool, 20% cashmere", Seasons: []string{"autumn", "winter"}, OutdoorLayer: true,
 			Description: "  Long   double-breasted coat. ",
 		},
@@ -75,7 +75,7 @@ func TestUnitNameOutfit_PromptAndResult(t *testing.T) {
 	}})
 	require.NoError(t, err)
 	assert.Equal(t, OutfitName{Name: "Rainy Commute", Description: "Warm layers for a wet walk."}, got)
-	assert.Contains(t, prompt, "- Corrib Overcoat | category: Outerwear | colour: Navy | brand: DAKS | materials: 80% wool, 20% cashmere | seasons: autumn, winter | outdoor layer | description: Long double-breasted coat.\n")
+	assert.Contains(t, prompt, "- Corrib Overcoat | category: Outerwear | type: Coat | colour: Navy | brand: DAKS | materials: 80% wool, 20% cashmere | seasons: autumn, winter | outdoor layer | description: Long double-breasted coat.\n")
 	assert.Contains(t, prompt, "- Moonphase Watch | category: Accessories | type: Watch | colour: Silver\n")
 	assert.Contains(t, prompt, "distinctive name")
 	assert.Contains(t, prompt, "avoid vague words")

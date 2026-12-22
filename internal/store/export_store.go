@@ -97,6 +97,7 @@ func exportItems(ctx context.Context, q *db.Queries) ([]service.ExportItem, erro
 			Description:      ptrToString(row.Description),
 			Category:         row.Category,
 			AccessoryType:    ptrToString(row.AccessoryType),
+			OuterwearType:    ptrToString(row.OuterwearType),
 			Brand:            ptrToString(row.Brand),
 			Color:            ptrToString(row.Color),
 			Materials:        unmarshalMaterials(row.Materials),

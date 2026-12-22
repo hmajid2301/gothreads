@@ -870,6 +870,7 @@ func outfitNameItem(item Item) ai.OutfitNameItem {
 		Materials:     FormatMaterials(item.Materials),
 		Seasons:       item.Seasons,
 		AccessoryType: item.AccessoryType,
+		OuterwearType: item.OuterwearType,
 		OutdoorLayer:  IsOutdoorLayer(item),
 	}
 }

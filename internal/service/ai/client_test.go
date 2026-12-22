@@ -602,13 +602,13 @@ func TestUnitAnalyzeWardrobe_PromptIncludesItemDetails(t *testing.T) {
 	})
 
 	_, err := aiClient.AnalyzeWardrobe(t.Context(), []WardrobeItem{{
-		Name: "Field Jacket", Category: "Outerwear", Color: "Olive", Size: "M", Wears: 2,
+		Name: "Field Jacket", Category: "Outerwear", Color: "Olive", Size: "M", Wears: 2, OuterwearType: "Jacket",
 		Materials: []string{"Cotton", "Nylon"}, Description: "Waxed cotton with a corduroy collar.",
 	}})
 	require.NoError(t, err)
 
 	for _, s := range []string{
-		"Field Jacket (category: Outerwear, colour: Olive, size: M, materials: Cotton, Nylon, worn 2 times)",
+		"Field Jacket (category: Outerwear, colour: Olive, size: M, materials: Cotton, Nylon, type: Jacket, worn 2 times)",
 		"Waxed cotton with a corduroy collar.",
 		"WARDROBE SUMMARY:",
 		"most worn: Field Jacket (2 wears)",

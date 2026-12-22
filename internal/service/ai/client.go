@@ -530,6 +530,7 @@ type WardrobeItem struct {
 	Materials     []string
 	Size          string
 	AccessoryType string
+	OuterwearType string
 }
 
 type WardrobeAnalysis struct {
@@ -620,6 +621,9 @@ func (c *AIClient) AnalyzeWardrobe(ctx context.Context, items []WardrobeItem) (W
 		}
 		if item.AccessoryType != "" {
 			parts = append(parts, fmt.Sprintf("type: %s", item.AccessoryType))
+		}
+		if item.OuterwearType != "" {
+			parts = append(parts, fmt.Sprintf("type: %s", item.OuterwearType))
 		}
 		fmt.Fprintf(&itemList, "- %s (%s, worn %d times)\n", item.Name, strings.Join(parts, ", "), item.Wears)
 		if item.Description != "" {

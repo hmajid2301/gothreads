@@ -54,7 +54,7 @@ func TestUnitOutfitDetailWearCalendar(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.OutfitDetail(tt.outfit, today))
+			html := render(t, pages.OutfitDetail(tt.outfit, today, nil))
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)

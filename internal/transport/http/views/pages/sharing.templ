@@ -9,18 +9,23 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ Sharing(links []service.ShareLink) {
+type ShareLinkView struct {
+	Link service.ShareLink
+	URL  string
+}
+
+templ Sharing(rows []ShareLinkView) {
 	@layouts.Base("Sharing", "sharing") {
 		<div>
 			@components.PageHeader("Sharing", "Links you've made to share outfits. Anyone with a link can see that outfit and its items, but can't change anything.") {
 			}
 			<p class="text-muted mb-6 text-sm">Share an outfit from its page.</p>
 			<ul id="share-links" class="flex flex-col gap-3">
-				for _, l := range links {
-					@ShareLinkRow(l, "")
+				for _, row := range rows {
+					@ShareLinkRow(row)
 				}
 			</ul>
-			if len(links) == 0 {
+			if len(rows) == 0 {
 				<p id="share-links-empty" class="text-muted text-sm">No share links yet.</p>
 			}
 		</div>
@@ -74,7 +79,7 @@ templ ShareLinkForm(outfit service.Outfit) {
 			</label>
 		</div>
 		<div>
-			@components.ButtonPrimary("Create and copy link", templ.Attributes{"type": "submit"})
+			@components.ButtonPrimary("Create link", templ.Attributes{"type": "submit"})
 		</div>
 	</form>
 }
@@ -102,25 +107,25 @@ templ shareExpiryChip(option shareExpiryOption) {
 	</button>
 }
 
-templ NewShareLink(link service.ShareLink, url string) {
-	@ShareLinkRow(link, url)
+templ NewShareLink(row ShareLinkView) {
+	@ShareLinkRow(row)
 	<p id="share-links-empty" hx-swap-oob="delete"></p>
 }
 
-templ ShareLinkRow(link service.ShareLink, url string) {
+templ ShareLinkRow(row ShareLinkView) {
 	<li class="rounded-card border-border bg-card flex flex-wrap items-center gap-4 border-3 p-4 shadow-sm">
-		@shareCollage(link.Collage)
+		@shareCollage(row.Link.Collage)
 		<div class="min-w-0 flex-1">
-			<p class="text-text truncate font-semibold">{ link.Title() }</p>
+			<p class="text-text truncate font-semibold">{ row.Link.Title() }</p>
 			<p class="text-muted mt-0.5 text-xs">
-				Created { link.CreatedAt.Format("2 Jan 2006") } · { shareExpiryText(link, time.Now()) }
+				Created { row.Link.CreatedAt.Format("2 Jan 2006") } · { shareExpiryText(row.Link, time.Now()) }
 			</p>
-			if link.HasPassword || link.ShowSizes {
+			if row.Link.HasPassword || row.Link.ShowSizes {
 				<div class="mt-1.5 flex flex-wrap gap-2">
-					if link.HasPassword {
+					if row.Link.HasPassword {
 						<span class="border-border bg-highlight text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">🔒 Password</span>
 					}
-					if link.ShowSizes {
+					if row.Link.ShowSizes {
 						<span class="border-border bg-highlight text-ink inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Sizes shown</span>
 					}
 				</div>
@@ -128,7 +133,7 @@ templ ShareLinkRow(link service.ShareLink, url string) {
 		</div>
 		<button
 			type="button"
-			hx-delete={ "/sharing/links/" + link.ID.String() }
+			hx-delete={ "/sharing/links/" + row.Link.ID.String() }
 			hx-confirm="Revoke this link? Anyone using it loses access."
 			hx-target="closest li"
 			hx-swap="outerHTML"
@@ -136,10 +141,34 @@ templ ShareLinkRow(link service.ShareLink, url string) {
 		>
 			Revoke
 		</button>
-		if url != "" {
-			@copiedShareLink(url)
-		}
+		<div class="w-full">
+			@CopyLink(row.URL)
+		</div>
 	</li>
+}
+
+templ CopyLink(url string) {
+	<div
+		x-data={ templ.JSONString(map[string]any{"url": url, "copied": false}) }
+		class="border-border bg-surface flex items-center gap-2 rounded-xl border-2 p-1.5 pl-3"
+	>
+		<input
+			type="text"
+			readonly
+			:value="url"
+			@focus="$el.select()"
+			aria-label="Share link"
+			class="text-text min-w-0 flex-1 bg-transparent font-mono text-xs focus:outline-none"
+		/>
+		<button
+			type="button"
+			@click="navigator.clipboard.writeText(url).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"
+			class="bg-primary text-ink border-border rounded-btn shrink-0 cursor-pointer border-2 px-3 py-1.5 text-xs font-semibold"
+			:class="{ 'bg-secondary': copied }"
+		>
+			<span x-text="copied ? 'Copied ✓' : 'Copy link'"></span>
+		</button>
+	</div>
 }
 
 templ shareCollage(items []service.Item) {
@@ -148,27 +177,6 @@ templ shareCollage(items []service.Item) {
 	} else {
 		<span class="border-border bg-surface flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border-2 text-2xl" aria-hidden="true">🧺</span>
 	}
-}
-
-templ copiedShareLink(url string) {
-	<div
-		x-data={ templ.JSONString(map[string]any{"url": url, "copied": nil}) }
-		x-init="navigator.clipboard.writeText(url).then(() => copied = true, () => copied = false)"
-		class="w-full"
-	>
-		<p x-show="copied === true" x-cloak role="status" class="text-muted text-xs">Link copied. For safety, it won't be shown again.</p>
-		<div x-show="copied === false" x-cloak class="flex flex-col gap-1">
-			<input
-				type="text"
-				readonly
-				:value="url"
-				@focus="$el.select()"
-				aria-label="Share link"
-				class="border-border bg-surface text-text w-full rounded-xl border-2 px-3 py-2 font-mono text-xs"
-			/>
-			<p class="text-muted text-xs">Couldn't copy automatically. Copy it now, it won't be shown again.</p>
-		</div>
-	</div>
 }
 
 func shareExpiryText(link service.ShareLink, now time.Time) string {

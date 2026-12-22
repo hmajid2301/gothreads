@@ -114,7 +114,7 @@ func TestUnitOutfitDetailHeader(t *testing.T) {
 		},
 	}
 
-	html := render(t, pages.OutfitDetail(outfit, time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)))
+	html := render(t, pages.OutfitDetail(outfit, time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC), nil))
 	_, body, ok := strings.Cut(html, "<main")
 	require.True(t, ok)
 	assert.Equal(t, 1, strings.Count(body, "Cold Morning Walk"))
@@ -168,7 +168,7 @@ func TestUnitOutfitDetailWear(t *testing.T) {
 
 			tt.outfit.ID = outfitID
 			tt.outfit.Name = "Walk"
-			html := render(t, pages.OutfitDetail(tt.outfit, today))
+			html := render(t, pages.OutfitDetail(tt.outfit, today, nil))
 			if len(tt.outfit.Occasions) == 0 {
 				assert.NotContains(t, html, "Worn for")
 			}

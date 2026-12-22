@@ -129,7 +129,7 @@ func TestUnitOutfitDetailHidesSizes(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	require.NoError(t, pages.OutfitDetail(outfit, time.Time{}).Render(t.Context(), &buf))
+	require.NoError(t, pages.OutfitDetail(outfit, time.Time{}, nil).Render(t.Context(), &buf))
 	assert.Contains(t, buf.String(), "Coat")
 	assert.NotContains(t, buf.String(), "UK 38R")
 }

@@ -9,7 +9,7 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-templ OutfitDetail(outfit service.Outfit, today time.Time) {
+templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLinkView) {
 	@layouts.Base(draftOutfitName(outfit), "outfits") {
 		<div x-data="{ shareOpen: false }">
 			<div class="mb-4 flex items-center gap-3">
@@ -24,8 +24,8 @@ templ OutfitDetail(outfit service.Outfit, today time.Time) {
 					if !outfit.IsDraft {
 						<button
 							type="button"
-							@click="shareOpen = !shareOpen"
-							:aria-expanded="shareOpen.toString()"
+							@click="shareOpen = true"
+							:aria-haspopup="dialog"
 							class="border-border rounded-btn bg-card text-text hover:bg-surface hover:shadow-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
 						>
 							Share
@@ -107,7 +107,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time) {
 				</div>
 			</div>
 			if !outfit.IsDraft {
-				@outfitSharePanel(outfit)
+				@outfitShareModal(outfit, shareRows)
 			}
 		</div>
 	}
@@ -125,13 +125,40 @@ templ outfitWearHistory(outfit service.Outfit, today time.Time) {
 	</section>
 }
 
-templ outfitSharePanel(outfit service.Outfit) {
-	<section id="share-outfit" aria-labelledby="share-outfit-heading" x-show="shareOpen" x-cloak class="mt-6">
-		<h2 id="share-outfit-heading" class="text-text mb-1 text-lg font-semibold">Share this outfit</h2>
-		<p class="text-muted mb-3 text-sm">The link only shows this outfit and its items, nothing else from your wardrobe.</p>
-		@ShareLinkForm(outfit)
-		<ul id="share-links" class="flex flex-col gap-3"></ul>
-	</section>
+templ outfitShareModal(outfit service.Outfit, shareRows []ShareLinkView) {
+	<div
+		x-show="shareOpen"
+		x-cloak
+		@click="shareOpen = false"
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+	>
+		<div
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="share-outfit-heading"
+			@click.stop
+			@keydown.escape.window="shareOpen = false"
+			class="border-border bg-card shadow-card rounded-card max-h-11/12 w-full max-w-lg overflow-y-auto border-3 p-5"
+		>
+			<div class="mb-1 flex items-start justify-between gap-3">
+				<h2 id="share-outfit-heading" class="text-text text-lg font-semibold">Share this outfit</h2>
+				<button type="button" @click="shareOpen = false" aria-label="Close" class="text-muted hover:text-text cursor-pointer">
+					✕
+				</button>
+			</div>
+			<p class="text-muted mb-4 text-sm">The link only shows this outfit and its items, nothing else from your wardrobe.</p>
+			<ul id="share-links" class="flex flex-col gap-3">
+				for _, row := range shareRows {
+					@ShareLinkRow(row)
+				}
+			</ul>
+			if len(shareRows) == 0 {
+				<p id="share-links-empty" class="text-muted text-sm">No links for this outfit yet.</p>
+			}
+			<div class="border-border my-4 border-t-3"></div>
+			@ShareLinkForm(outfit)
+		</div>
+	</div>
 }
 
 templ outfitFlatLay(outfit service.Outfit) {

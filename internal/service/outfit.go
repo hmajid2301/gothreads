@@ -818,6 +818,9 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 	if req.Weather != "" {
 		weather.Summary = req.Weather
 	}
+	if req.Season != "" {
+		weather.Season = req.Season
+	}
 	preferSuggestionSeason(summaries, weather.Season)
 	in := ai.SuggestOutfitInput{Tags: req.Tags, Items: summaries, Weather: weather.Summary, CurrentSeason: weather.Season, Keep: keep, Category: req.Category, Brief: req.Brief, Context: req.Context}
 	if req.Category == "" && only == nil {

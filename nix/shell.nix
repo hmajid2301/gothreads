@@ -11,16 +11,20 @@
   mkGoEnv ? pkgs.mkGoEnv,
   gomod2nix ? pkgs.gomod2nix,
   devShellPackages,
+  pre-commit-check,
   ...
 }:
 let
   goEnv = mkGoEnv { pwd = ../.; };
 in
 pkgs.mkShell {
-  packages = devShellPackages ++ [
-    goEnv
-    gomod2nix
-  ];
+  packages =
+    devShellPackages
+    ++ [
+      goEnv
+      gomod2nix
+    ]
+    ++ pre-commit-check.enabledPackages;
 
   shellHook = ''
     export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
@@ -44,21 +48,15 @@ pkgs.mkShell {
     chromium_executable="$(find "$PLAYWRIGHT_NIX_BROWSERS_PATH" -path '*/chrome-linux64/chrome' | head -n 1)"
     mkdir -p "$PWD/.playwright"
     if [ ! -f "$PWD/.playwright/cli.config.json" ] && [ -n "$chromium_executable" ]; then
-      cat > "$PWD/.playwright/cli.config.json" <<EOF
-{
-  "browser": {
-    "browserName": "chromium",
-    "launchOptions": {
-      "executablePath": "$chromium_executable"
-    }
-  }
-}
-EOF
+      printf '{"browser":{"browserName":"chromium","launchOptions":{"executablePath":"%s"}}}\n' \
+        "$chromium_executable" > "$PWD/.playwright/cli.config.json"
     fi
 
     export GOOSE_DRIVER=postgres
     export GOOSE_MIGRATION_DIR="internal/store/db/sqlc/migrations"
 
     export CGO_ENABLED=0
+
+    ${pre-commit-check.shellHook}
   '';
 }

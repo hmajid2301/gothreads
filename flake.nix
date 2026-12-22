@@ -7,6 +7,11 @@
 
     playwright.url = "github:pietdevries94/playwright-web-flake/1.64.1";
 
+    git-hooks = {
+      url = "github:cachix/git-hooks.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     gomod2nix = {
       url = "github:nix-community/gomod2nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -21,6 +26,7 @@
       flake-utils,
       gomod2nix,
       playwright,
+      git-hooks,
       ...
     }:
     (flake-utils.lib.eachDefaultSystem (
@@ -65,6 +71,12 @@
           gomod2nix.packages.${system}.default
         ];
 
+        pre-commit-check = git-hooks.lib.${system}.run {
+          src = ./.;
+          package = pkgs.prek;
+          hooks = import ./nix/hooks.nix { inherit pkgs; };
+        };
+
         buildDate =
           if self ? rev then builtins.substring 0 10 (self.lastModifiedDate or "1970-01-01") else "unknown";
       in
@@ -87,7 +99,7 @@
 
         devShells.default = pkgs.callPackage ./nix/shell.nix {
           inherit (gomod2nix.legacyPackages.${system}) mkGoEnv gomod2nix;
-          inherit devShellPackages;
+          inherit devShellPackages pre-commit-check;
         };
       }
     ))

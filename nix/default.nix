@@ -17,14 +17,15 @@
 }:
 buildGoApplication {
   pname = "gothreads";
-  version = version;
+  inherit version;
   pwd = ../.;
   src = ../.;
   modules = ../gomod2nix.toml;
   doCheck = false;
 
   ldflags = [
-    "-s" "-w"
+    "-s"
+    "-w"
     "-X main.version=${version}"
     "-X main.commit=${commit}"
     "-X main.date=${buildDate}"

@@ -1,11 +1,19 @@
-{ pkgs, src, root, buildDate ? "unknown", version ? "dev", commit ? "unknown", pname ? "gothreads" }:
+{
+  pkgs,
+  src,
+  root,
+  buildDate ? "unknown",
+  version ? "dev",
+  commit ? "unknown",
+  pname ? "gothreads",
+}:
 
 let
   common = {
-    pname = pname;
-    version = version;
+    inherit pname;
+    inherit version;
 
-    src = src;
+    inherit src;
     modules = src + "/gomod2nix.toml";
 
     ldflags = [
@@ -18,15 +26,21 @@ let
   };
 in
 
-pkgs.buildGoApplication (common // {
-  tags = [ "dev" ];
-  pname = "${pname}-dev";
-})
+pkgs.buildGoApplication (
+  common
+  // {
+    tags = [ "dev" ];
+    pname = "${pname}-dev";
+  }
+)
 
 // {
 
-  prod = pkgs.buildGoApplication (common // {
-    pname = pname;
-  });
+  prod = pkgs.buildGoApplication (
+    common
+    // {
+      inherit pname;
+    }
+  );
 
 }

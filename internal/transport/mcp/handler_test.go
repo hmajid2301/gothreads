@@ -184,6 +184,20 @@ func TestUnitMCPTools(t *testing.T) {
 			wantJSON: []string{`"total":2`, `"name":"Linen shirt"`},
 		},
 		{
+			name: "search items filters by swatch and returns it",
+			tool: "search_items", args: `{"swatch":"light blue"}`,
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Swatch: "Light blue"}).
+					Return([]service.Item{{ID: itemID, Name: "Oxford", Color: "Sky", ColorSwatch: "Light blue"}}, nil)
+			},
+			wantJSON: []string{`"color":"Sky"`, `"color_swatch":"Light blue"`},
+		},
+		{
+			name: "search items rejects an unknown swatch",
+			tool: "search_items", args: `{"swatch":"teal"}`,
+			wantError: "swatch must be one of: Beige, Black",
+		},
+		{
 			name: "search items rejects bad season",
 			tool: "search_items", args: `{"season":"monsoon"}`,
 			wantError: "season must be spring, summer, autumn or winter",

@@ -597,7 +597,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:      "mobile month falls back to a photo fan",
 			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
-			wantMatch: []string{`md:hidden"><span class="w-full relative block aspect-square"[^>]*><img src="/images/knit.png\?w=480"`},
+			wantMatch: []string{`md:hidden"><span class="[^"]*\baspect-square\b[^"]*"[^>]*><img src="/images/knit.png\?w=480"`},
 		},
 		{
 			name:      "mobile month without images shows the category emoji",

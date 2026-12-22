@@ -189,6 +189,7 @@ func analysisItems(items []Item) []ai.WardrobeItem {
 			Materials:     materials,
 			Size:          item.Size.Label(),
 			AccessoryType: item.AccessoryType,
+			OuterwearType: item.OuterwearType,
 		})
 	}
 	return out

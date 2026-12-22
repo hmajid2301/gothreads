@@ -13,6 +13,7 @@ type ItemThumbData struct {
 	Category         string
 	Brand            string
 	AccessoryType    string
+	OuterwearType    string
 	ImageURL         string
 	WearsSinceWash   int
 	LaundryThreshold int
@@ -28,6 +29,7 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 		Category:         item.Category,
 		Brand:            item.Brand,
 		AccessoryType:    item.AccessoryType,
+		OuterwearType:    item.OuterwearType,
 		ImageURL:         item.ImageURL,
 		WearsSinceWash:   item.Laundry.WearsSinceWash,
 		LaundryThreshold: item.Laundry.Threshold,
@@ -111,7 +113,10 @@ func (d ItemThumbData) subtitle() string {
 	if d.Brand != "" {
 		return d.Brand
 	}
-	return d.AccessoryType
+	if d.AccessoryType != "" {
+		return d.AccessoryType
+	}
+	return d.OuterwearType
 }
 
 func (d ItemThumbData) href() string {

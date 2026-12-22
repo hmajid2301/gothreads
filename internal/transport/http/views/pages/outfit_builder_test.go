@@ -166,6 +166,8 @@ func TestUnitOutfitBuilderRows(t *testing.T) {
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}
 	dress := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Slip Dress", Category: "Dresses"}
 	loose := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Imported Tee"}
+	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Overcoat", Category: "Outerwear", OuterwearType: "Coat"}
+	jumper := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Knit", Category: "Outerwear", OuterwearType: "Jumper"}
 
 	tests := []struct {
 		name     string
@@ -185,6 +187,12 @@ func TestUnitOutfitBuilderRows(t *testing.T) {
 			input:    pages.OutfitBuilderInput{Items: []service.Item{tee, parka, scarf, watch}},
 			wantRows: []string{"Tops", "Bottoms", "Shoes", "Accessories", "__outdoor", "__outdoor_accessories"},
 			want:     []string{">Outdoor layer</h2>", ">Outdoor accessories</h2>"},
+		},
+		{
+			name:     "typed coats go to the outdoor row, jumpers stay in outerwear",
+			input:    pages.OutfitBuilderInput{Items: []service.Item{tee, coat, jumper}},
+			wantRows: []string{"Outerwear", "Tops", "Bottoms", "Shoes", "__outdoor"},
+			want:     []string{`data-search="overcoat   outerwear  coat "`, `data-search="knit   outerwear  jumper "`},
 		},
 		{
 			name:     "no outdoor items means no outdoor row",

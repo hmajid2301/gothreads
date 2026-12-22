@@ -2,10 +2,20 @@ package service
 
 import "slices"
 
-var OutdoorAccessoryTypes = []string{"Scarf", "Gloves", "Hat"}
+var (
+	OutdoorAccessoryTypes = []string{"Scarf", "Gloves", "Hat"}
+	OutdoorOuterwearTypes = []string{"Jacket", "Coat", "Raincoat"}
+)
 
 func DefaultOutdoorLayer(item Item) bool {
-	return item.Category == "Accessories" && slices.Contains(OutdoorAccessoryTypes, item.AccessoryType)
+	switch item.Category {
+	case "Accessories":
+		return slices.Contains(OutdoorAccessoryTypes, item.AccessoryType)
+	case "Outerwear":
+		return slices.Contains(OutdoorOuterwearTypes, item.OuterwearType)
+	default:
+		return false
+	}
 }
 
 func IsOutdoorLayer(item Item) bool {

@@ -227,6 +227,7 @@ type Item struct {
 	FitCheckID       uuid.NullUUID      `json:"fit_check_id"`
 	CareInstructions []byte             `json:"care_instructions"`
 	InWash           bool               `json:"in_wash"`
+	OuterwearType    *string            `json:"outerwear_type"`
 }
 
 type ItemFitCheck struct {

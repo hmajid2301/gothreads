@@ -21,7 +21,7 @@ import (
 )
 
 type ShareService interface {
-	CreateShareLink(ctx context.Context, input service.CreateShareLinkInput) (service.ShareLink, string, error)
+	CreateShareLink(ctx context.Context, input service.CreateShareLinkInput) (service.ShareLink, error)
 	ListShareLinks(ctx context.Context) ([]service.ShareLink, error)
 	RevokeShareLink(ctx context.Context, id uuid.UUID) error
 }
@@ -51,7 +51,7 @@ func (h *SharingHandler) ShowSharing(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	templ.Handler(pages.Sharing(links)).ServeHTTP(w, r)
+	templ.Handler(pages.Sharing(shareLinkRows(links, r))).ServeHTTP(w, r)
 }
 
 func (h *SharingHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
@@ -73,7 +73,7 @@ func (h *SharingHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	link, token, err := h.shares.CreateShareLink(ctx, service.CreateShareLinkInput{
+	link, err := h.shares.CreateShareLink(ctx, service.CreateShareLinkInput{
 		UserID:    user.UserID,
 		Expiry:    service.ShareExpiry(req.Expiry),
 		OutfitID:  uuid.FromStringOrNil(req.OutfitID),
@@ -91,7 +91,7 @@ func (h *SharingHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(templ.Join(
-		pages.NewShareLink(link, shareURL(r, token)),
+		pages.NewShareLink(pages.ShareLinkView{Link: link, URL: shareURL(r, link.Token)}),
 		components.Toast("Share link created", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }
@@ -115,6 +115,14 @@ func (h *SharingHandler) RevokeLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.SuccessWithToast(w, r, "Link revoked")
+}
+
+func shareLinkRows(links []service.ShareLink, r *http.Request) []pages.ShareLinkView {
+	rows := make([]pages.ShareLinkView, len(links))
+	for i, link := range links {
+		rows[i] = pages.ShareLinkView{Link: link, URL: shareURL(r, link.Token)}
+	}
+	return rows
 }
 
 func shareURL(r *http.Request, token string) string {

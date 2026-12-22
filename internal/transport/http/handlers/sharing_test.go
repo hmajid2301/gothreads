@@ -33,16 +33,16 @@ func TestUnitSharingHandler_ShowSharing(t *testing.T) {
 		wantNotInBody []string
 	}{
 		{
-			name: "lists links without their tokens",
+			name: "lists links with their urls and copy buttons",
 			setupMock: func(s *mocks.MockShareService) {
 				s.EXPECT().ListShareLinks(mock.Anything).Return([]service.ShareLink{
-					{ID: linkID, Label: "For Sam", OutfitName: "Weekend", ExpiresAt: &expires, Collage: []service.Item{{Name: "Linen Shirt", ImageURL: "/images/shirt.png"}}},
-					{ID: uuid.Must(uuid.NewV7()), OutfitName: "Office"},
+					{ID: linkID, Token: "tok456", Label: "For Sam", OutfitName: "Weekend", ExpiresAt: &expires, Collage: []service.Item{{Name: "Linen Shirt", ImageURL: "/images/shirt.png"}}},
+					{ID: uuid.Must(uuid.NewV7()), Token: "tok789", OutfitName: "Office"},
 				}, nil)
 			},
-			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"For Sam", "Office", `alt="Linen Shirt"`, "Never expires", "/sharing/links/" + linkID.String(), "Share an outfit from its page."},
-			wantNotInBody: []string{"No share links yet", "/s/", "Untitled link", `hx-post="/sharing/links"`},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"For Sam", "Office", `alt="Linen Shirt"`, "Never expires", "/sharing/links/" + linkID.String(), "Share an outfit from its page.", "https://example.com/s/tok456", "https://example.com/s/tok789", "Copy link", "navigator.clipboard.writeText"},
+			wantNotInBody: []string{"No share links yet", "Untitled link", `hx-post="/sharing/links"`},
 		},
 		{
 			name: "empty state",
@@ -99,11 +99,11 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 		wantInBody []string
 	}{
 		{
-			name: "creates link and copies its url once",
+			name: "creates link and shows its url with a copy button",
 			body: withOutfit(`{"expiry":"30d"}`),
 			setupMock: func(s *mocks.MockShareService) {
 				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, Expiry: service.ShareExpiry30Days, OutfitID: outfitID}).
-					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), OutfitName: "Weekend"}, "tok123", nil)
+					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "tok123", OutfitName: "Weekend"}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Weekend", "http://localhost:9090/s/tok123", "navigator.clipboard.writeText", "Share link created", `id="share-links-empty" hx-swap-oob="delete"`},
@@ -113,7 +113,7 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 			body: fmt.Sprintf(`{"outfit_id":%q,"show_sizes":"on"}`, outfitID),
 			setupMock: func(s *mocks.MockShareService) {
 				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, OutfitID: outfitID, ShowSizes: true}).
-					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), ShowSizes: true}, "tok", nil)
+					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "tok", ShowSizes: true}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Sizes shown"},
@@ -123,7 +123,7 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 			body: fmt.Sprintf(`{"outfit_id":%q}`, outfitID),
 			setupMock: func(s *mocks.MockShareService) {
 				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, OutfitID: outfitID}).
-					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7())}, "tok", nil)
+					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "tok"}, nil)
 			},
 			wantStatus: http.StatusOK,
 		},
@@ -131,7 +131,7 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 			name: "service error",
 			body: withOutfit(`{"expiry":"7d"}`),
 			setupMock: func(s *mocks.MockShareService) {
-				s.EXPECT().CreateShareLink(mock.Anything, mock.Anything).Return(service.ShareLink{}, "", assert.AnError)
+				s.EXPECT().CreateShareLink(mock.Anything, mock.Anything).Return(service.ShareLink{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError,
 			wantInBody: []string{"Failed to create link"},
@@ -140,7 +140,7 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 			name: "draft or missing outfit",
 			body: fmt.Sprintf(`{"outfit_id":%q}`, outfitID),
 			setupMock: func(s *mocks.MockShareService) {
-				s.EXPECT().CreateShareLink(mock.Anything, mock.Anything).Return(service.ShareLink{}, "", service.ErrShareOutfitNotFound)
+				s.EXPECT().CreateShareLink(mock.Anything, mock.Anything).Return(service.ShareLink{}, service.ErrShareOutfitNotFound)
 			},
 			wantStatus: http.StatusNotFound,
 			wantInBody: []string{"Outfit not found"},

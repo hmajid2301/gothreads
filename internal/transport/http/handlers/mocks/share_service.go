@@ -49,7 +49,7 @@ func (_m *MockShareService) EXPECT() *MockShareService_Expecter {
 }
 
 // CreateShareLink provides a mock function for the type MockShareService
-func (_mock *MockShareService) CreateShareLink(ctx context.Context, input service.CreateShareLinkInput) (service.ShareLink, string, error) {
+func (_mock *MockShareService) CreateShareLink(ctx context.Context, input service.CreateShareLinkInput) (service.ShareLink, error) {
 	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
@@ -57,9 +57,8 @@ func (_mock *MockShareService) CreateShareLink(ctx context.Context, input servic
 	}
 
 	var r0 service.ShareLink
-	var r1 string
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateShareLinkInput) (service.ShareLink, string, error)); ok {
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateShareLinkInput) (service.ShareLink, error)); ok {
 		return returnFunc(ctx, input)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, service.CreateShareLinkInput) service.ShareLink); ok {
@@ -67,17 +66,12 @@ func (_mock *MockShareService) CreateShareLink(ctx context.Context, input servic
 	} else {
 		r0 = ret.Get(0).(service.ShareLink)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, service.CreateShareLinkInput) string); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.CreateShareLinkInput) error); ok {
 		r1 = returnFunc(ctx, input)
 	} else {
-		r1 = ret.Get(1).(string)
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, service.CreateShareLinkInput) error); ok {
-		r2 = returnFunc(ctx, input)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // MockShareService_CreateShareLink_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateShareLink'
@@ -110,12 +104,12 @@ func (_c *MockShareService_CreateShareLink_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *MockShareService_CreateShareLink_Call) Return(shareLink service.ShareLink, s string, err error) *MockShareService_CreateShareLink_Call {
-	_c.Call.Return(shareLink, s, err)
+func (_c *MockShareService_CreateShareLink_Call) Return(shareLink service.ShareLink, err error) *MockShareService_CreateShareLink_Call {
+	_c.Call.Return(shareLink, err)
 	return _c
 }
 
-func (_c *MockShareService_CreateShareLink_Call) RunAndReturn(run func(ctx context.Context, input service.CreateShareLinkInput) (service.ShareLink, string, error)) *MockShareService_CreateShareLink_Call {
+func (_c *MockShareService_CreateShareLink_Call) RunAndReturn(run func(ctx context.Context, input service.CreateShareLinkInput) (service.ShareLink, error)) *MockShareService_CreateShareLink_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -62,6 +62,11 @@ func (s *ItemService) AddItemPhoto(ctx context.Context, input AddItemPhotoInput)
 		}
 		return ItemPhoto{}, fmt.Errorf("failed to save item photo: %w", err)
 	}
+	if item.ImageURL == "" {
+		if err := s.SetItemPhotoAsCover(ctx, input.ItemID, photo.ID); err != nil {
+			return ItemPhoto{}, err
+		}
+	}
 	return photo, nil
 }
 

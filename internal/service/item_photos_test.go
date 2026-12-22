@@ -31,10 +31,12 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 		name    string
 		missing bool
 		full    bool
+		noCover bool
 		saveErr error
 		wantErr error
 	}{
 		{name: "uploads and saves without background removal"},
+		{name: "first photo on an item without a cover becomes the cover", noCover: true},
 		{name: "missing item", missing: true, wantErr: service.ErrItemNotFound},
 		{name: "limit reached uploads nothing", full: true, wantErr: service.ErrItemPhotoLimit},
 		{name: "concurrent insert hits the limit and leaves cleanup to the worker", saveErr: service.ErrNotFound, wantErr: service.ErrItemPhotoLimit},
@@ -52,7 +54,12 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 			case tt.full:
 				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID}, make([]db.ListItemPhotosRow, service.MaxItemPhotos))
 			default:
-				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID}, nil)
+				cover := itemPtr("/images/cover.png")
+				if tt.noCover {
+					cover = nil
+					store.EXPECT().SwapItemPhotoWithCover(mock.Anything, db.SwapItemPhotoWithCoverParams{ItemID: itemID, ID: photoID}).Return("", nil)
+				}
+				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, ImageUrl: cover}, nil)
 				store.transactions.EXPECT().RecordReplacementImage(mock.Anything, isPhotoKey).Return(nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isPhotoKey, "image/png").Return(nil)
 				store.transactions.EXPECT().CreateItemPhoto(mock.Anything, mock.MatchedBy(func(p service.CreateItemPhotoParams) bool {

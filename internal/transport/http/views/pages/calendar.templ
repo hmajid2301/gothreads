@@ -748,6 +748,9 @@ templ DayEditor(in DayEditorInput) {
 		if current != nil {
 			<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", current.OutfitID)) } class="text-text hover:text-primary -mt-3 mb-4 inline-block text-sm font-semibold">View { current.OutfitName } →</a>
 		}
+		if !in.Modern && current != nil && current.ID != uuid.Nil {
+			<button type="button" hx-get={ calendarEntryEditorURL(day, in.Week, uuid.Nil) } hx-target="#day-editor" hx-sync="#day-editor:replace" class="border-border bg-card text-text hover:bg-surface mb-4 ml-3 cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold">+ Add another outfit</button>
+		}
 		if in.Trip != nil {
 			@calendarTripLine(in.Trip)
 		}
@@ -879,7 +882,9 @@ templ DayEditor(in DayEditorInput) {
 				@DayOccasionPicker(DayOccasionPickerInput{Day: day, Week: in.Week, Occasions: in.Occasions, Selected: current.Occasions, EntryID: entryID})
 			}
 			if current != nil && len(current.Items) > 0 {
-				@daySwaps(day, current, in.Items, in.Week)
+				{{ swapEntry := *current }}
+				{{ swapEntry.ID = entryID }}
+				@daySwaps(day, &swapEntry, in.Items, in.Week)
 			}
 			if current != nil {
 				@calendarEntryPhoto(entryMutationURL(day, in.Week, entryID, "/photo"), current.Cover, in.Modern)

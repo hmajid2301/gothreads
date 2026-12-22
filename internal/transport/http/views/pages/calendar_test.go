@@ -353,6 +353,16 @@ func TestUnitDayEditorSwaps(t *testing.T) {
 			},
 		},
 		{
+			name: "a single stored outfit keeps date-only swap routes",
+			in: func() pages.DayEditorInput {
+				od := day1(true)
+				od.ID = uuid.Must(uuid.NewV7())
+				return pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: od, Entries: []service.OutfitDay{*od}, Items: all}
+			}(),
+			want:    []string{`hx-put="/calendar/days/2026-12-01/items"`, `hx-delete="/calendar/days/2026-12-01/items"`, `hx-post="/calendar/days/2026-12-01/save-outfit"`},
+			missing: []string{"/entries/"},
+		},
+		{
 			name:    "an empty day has nothing to swap",
 			in:      pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Items: all},
 			missing: []string{"Save swaps", "/items"},
@@ -506,7 +516,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:    "day with an outfit opens the editor",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
-			want:    []string{`hx-get="/calendar/days/2026-12-01/edit?entries=1"`},
+			want:    []string{`hx-get="/calendar/days/2026-12-01/edit"`},
 			missing: []string{`title="View outfit"`},
 		},
 		{

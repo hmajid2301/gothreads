@@ -20,7 +20,7 @@ import (
 )
 
 func calendarDayEditorURL(day time.Time, week bool) string {
-	return fmt.Sprintf("%s%s", dayURL(day, "/edit", week), calendarEditorQuery(week, "entries=1"))
+	return dayURL(day, "/edit", week)
 }
 
 func calendarEditorQuery(week bool, value string) string {
@@ -31,7 +31,7 @@ func calendarEditorQuery(week bool, value string) string {
 }
 
 func calendarEntryEditorURL(day time.Time, week bool, id uuid.UUID) string {
-	u := calendarDayEditorURL(day, week)
+	u := fmt.Sprintf("%s%s", calendarDayEditorURL(day, week), calendarEditorQuery(week, "entries=1"))
 	if id == uuid.Nil {
 		return fmt.Sprintf("%s&add=1", u)
 	}

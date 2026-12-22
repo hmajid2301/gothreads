@@ -46,6 +46,7 @@ type ItemService interface {
 	CloneItem(ctx context.Context, userID, itemID uuid.UUID) (service.Item, error)
 	SuggestCare(ctx context.Context, in service.SuggestCareInput) (service.Item, error)
 	SuggestSwatch(ctx context.Context, itemID uuid.UUID) (string, error)
+	SuggestCareIcons(ctx context.Context, in service.SuggestCareIconsInput) ([]carelabel.Instruction, error)
 	StyleMatches(ctx context.Context, itemID uuid.UUID) ([]service.StyleMatch, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 	AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemPhoto, error)
@@ -390,6 +391,68 @@ func (h *ItemHandler) SuggestSwatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.SwatchPicker(pages.SwatchPickerInput{ItemID: itemID, Selected: swatch, Suggested: true})).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) SuggestCareIcons(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid care request")
+		return
+	}
+	form := struct {
+		Photo string `json:"care_photo" validate:"omitempty,max=512,startswith=/images/"`
+		Notes string `json:"care_notes" validate:"max=2000"`
+	}{Photo: r.PostForm.Get("care_photo"), Notes: r.PostForm.Get("care_notes")}
+	if err := h.validate.Struct(form); err != nil {
+		var invalid validator.ValidationErrors
+		if errors.As(err, &invalid) {
+			templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+		} else {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid care request")
+		}
+		return
+	}
+	previous, err := careFromForm(r.PostForm)
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Check the care instructions")
+		return
+	}
+
+	rows, err := h.service.SuggestCareIcons(ctx, service.SuggestCareIconsInput{ItemID: itemID, Notes: form.Notes, Photo: form.Photo})
+	switch {
+	case errors.Is(err, service.ErrCareIconsNoSource):
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Add care notes or pick a care label photo first")
+		return
+	case errors.Is(err, service.ErrCareIconsNotFound):
+		response.ErrorWithToast(w, r, http.StatusUnprocessableEntity, "Couldn't find any care instructions to fill in")
+		return
+	case errors.Is(err, service.ErrItemNotFound):
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+		return
+	case errors.Is(err, service.ErrCareUnavailable):
+		h.logger.WarnContext(ctx, "failed to suggest care icons", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusBadGateway, "Couldn't read the care instructions right now. Try again later.")
+		return
+	case err != nil:
+		h.logger.ErrorContext(ctx, "failed to suggest care icons", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to fill the care icons")
+		return
+	}
+
+	in := pages.CareFieldInput{Rows: rows, Source: pages.CareSourceNotes}
+	if form.Photo != "" {
+		in.Source = pages.CareSourcePhoto
+	}
+	if previous != nil {
+		in.Previous = *previous
+	}
+	templ.Handler(pages.CareField(in)).ServeHTTP(w, r)
 }
 
 func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {

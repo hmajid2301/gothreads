@@ -11,6 +11,26 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "gothreads/internal/service/carelabel"
 
+type CareSource string
+
+const (
+	CareSourceNotes CareSource = "notes"
+	CareSourcePhoto CareSource = "photo"
+)
+
+func (s CareSource) label() string {
+	if s == CareSourcePhoto {
+		return "Filled from the care label photo"
+	}
+	return "Filled from your care notes"
+}
+
+type CareFieldInput struct {
+	Rows     []carelabel.Instruction
+	Previous []carelabel.Instruction
+	Source   CareSource
+}
+
 var careKinds = []struct {
 	Kind  carelabel.Kind
 	Label string
@@ -21,7 +41,7 @@ var careKinds = []struct {
 	{carelabel.DryClean, "Dry clean"}, {carelabel.DryCleanOnly, "Dry clean only"}, {carelabel.DoNotDryClean, "Do not dry clean"}, {carelabel.LeatherSpecialist, "Leather specialist clean only"}, {carelabel.Other, "Other"},
 }
 
-func CareField(rows []carelabel.Instruction) templ.Component {
+func CareField(in CareFieldInput) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -38,56 +58,112 @@ func CareField(rows []carelabel.Instruction) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<fieldset data-care=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<fieldset id=\"care-field\" data-care=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
-		templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.JSONString(rows)).Resolve(ctx)
+		templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.JSONString(in.Rows)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/care_field.templ`, Line: 17, Col: 36}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/care_field.templ`, Line: 38, Col: 39}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" x-data=\"{ rows: (JSON.parse($el.dataset.care) || []).map(row => ({heat: '', max_temp_c: '', shade: false, ...row})) }\" class=\"flex flex-col gap-2\"><legend class=\"text-text mb-2 text-sm font-medium\">Care instructions</legend><template x-for=\"(row, index) in rows\"><div class=\"border-border-soft flex flex-col gap-2 rounded-xl border-2 p-3\"><div class=\"flex flex-wrap gap-2\"><select aria-label=\"Care type\" name=\"care_kind\" x-model=\"row.kind\" @change=\"row.heat = ''; row.max_temp_c = ''; row.shade = false\" class=\"border-border bg-card text-text rounded-lg border-2 px-2 py-1 text-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for _, kind := range careKinds {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<option value=\"")
+		if in.Source != "" && len(in.Previous) > 0 {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, " data-previous=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(string(kind.Kind)).Resolve(ctx)
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.JSONString(in.Previous)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/care_field.templ`, Line: 27, Col: 40}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/care_field.templ`, Line: 40, Col: 48}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " x-data=\"{ rows: (JSON.parse($el.dataset.care) || []).map(row => ({heat: '', max_temp_c: '', shade: false, ...row})), previous: $el.dataset.previous ? JSON.parse($el.dataset.previous) : null }\" class=\"flex flex-col gap-2\"><legend class=\"text-text mb-2 text-sm font-medium\">Care instructions</legend> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if in.Source != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<p role=\"status\" class=\"border-border bg-highlight text-ink flex flex-wrap items-center gap-2 rounded-xl border-2 px-3 py-2 text-xs font-semibold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(kind.Label)
+			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(in.Source.label())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/care_field.templ`, Line: 27, Col: 55}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/care_field.templ`, Line: 48, Col: 23}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</option>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, ". Check them, then save. ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if len(in.Previous) > 0 {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<button type=\"button\" x-show=\"previous\" x-cloak @click=\"rows = previous.map(row => ({heat: '', max_temp_c: '', shade: false, ...row})); previous = null\" class=\"cursor-pointer underline\">Undo</button>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</select> <button type=\"button\" @click=\"rows.splice(index, 1)\" class=\"text-text cursor-pointer px-2 text-sm underline\">Remove</button></div><input type=\"text\" name=\"care_text\" aria-label=\"Care wording\" placeholder=\"e.g. Machine wash inside out at max 30°C\" maxlength=\"500\" required x-model=\"row.text\" @input=\"row.heat = ''; row.max_temp_c = ''; row.shade = false\" class=\"border-border bg-card text-text rounded-lg border-2 px-2 py-1 text-sm\"><div x-show=\"['machine_wash', 'hand_wash', 'gentle_wash', 'tumble_dry', 'iron', 'no_steam', 'dry_flat', 'line_dry'].includes(row.kind)\" x-cloak class=\"flex flex-wrap items-center gap-2\"><label x-show=\"['machine_wash', 'hand_wash', 'gentle_wash', 'tumble_dry', 'iron', 'no_steam'].includes(row.kind)\" x-cloak class=\"text-text flex items-center gap-2 text-sm\">Max °C <input type=\"number\" name=\"care_temp\" min=\"0\" max=\"250\" x-model=\"row.max_temp_c\" class=\"border-border bg-card text-text w-20 rounded-lg border-2 px-2 py-1 text-sm\"></label> <select name=\"care_heat\" aria-label=\"Heat\" x-model=\"row.heat\" x-show=\"['tumble_dry', 'iron', 'no_steam'].includes(row.kind)\" x-cloak class=\"border-border bg-card text-text rounded-lg border-2 px-2 py-1 text-sm\"><option value=\"\">Heat not specified</option> <option value=\"low\">Low heat</option> <option value=\"medium\">Medium heat</option> <option value=\"high\">High heat</option></select> <label x-show=\"['dry_flat', 'line_dry'].includes(row.kind)\" x-cloak class=\"text-text flex items-center gap-2 text-sm\"><input type=\"checkbox\" x-model=\"row.shade\"> In shade</label> <input type=\"hidden\" name=\"care_shade\" :value=\"row.shade ? 'true' : 'false'\"></div></div></template><template x-if=\"true\"><input type=\"hidden\" name=\"care_present\" value=\"1\"></template><button type=\"button\" @click=\"rows.push({kind: 'other', text: '', max_temp_c: '', heat: '', shade: false})\" :disabled=\"rows.length >= 24\" class=\"text-text cursor-pointer self-start text-sm font-semibold underline disabled:opacity-50\">Add care instruction</button></fieldset>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<template x-for=\"(row, index) in rows\"><div class=\"border-border-soft flex flex-col gap-2 rounded-xl border-2 p-3\"><div class=\"flex flex-wrap gap-2\"><select aria-label=\"Care type\" name=\"care_kind\" x-model=\"row.kind\" @change=\"row.heat = ''; row.max_temp_c = ''; row.shade = false\" class=\"border-border bg-card text-text rounded-lg border-2 px-2 py-1 text-sm\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, kind := range careKinds {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<option value=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var5 string
+			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(string(kind.Kind)).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/care_field.templ`, Line: 65, Col: 40}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var6 string
+			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(kind.Label)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/care_field.templ`, Line: 65, Col: 55}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</option>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</select> <button type=\"button\" @click=\"rows.splice(index, 1)\" class=\"text-text cursor-pointer px-2 text-sm underline\">Remove</button></div><input type=\"text\" name=\"care_text\" aria-label=\"Care wording\" placeholder=\"e.g. Machine wash inside out at max 30°C\" maxlength=\"500\" required x-model=\"row.text\" @input=\"row.heat = ''; row.max_temp_c = ''; row.shade = false\" class=\"border-border bg-card text-text rounded-lg border-2 px-2 py-1 text-sm\"><div x-show=\"['machine_wash', 'hand_wash', 'gentle_wash', 'tumble_dry', 'iron', 'no_steam', 'dry_flat', 'line_dry'].includes(row.kind)\" x-cloak class=\"flex flex-wrap items-center gap-2\"><label x-show=\"['machine_wash', 'hand_wash', 'gentle_wash', 'tumble_dry', 'iron', 'no_steam'].includes(row.kind)\" x-cloak class=\"text-text flex items-center gap-2 text-sm\">Max °C <input type=\"number\" name=\"care_temp\" min=\"0\" max=\"250\" x-model=\"row.max_temp_c\" class=\"border-border bg-card text-text w-20 rounded-lg border-2 px-2 py-1 text-sm\"></label> <select name=\"care_heat\" aria-label=\"Heat\" x-model=\"row.heat\" x-show=\"['tumble_dry', 'iron', 'no_steam'].includes(row.kind)\" x-cloak class=\"border-border bg-card text-text rounded-lg border-2 px-2 py-1 text-sm\"><option value=\"\">Heat not specified</option> <option value=\"low\">Low heat</option> <option value=\"medium\">Medium heat</option> <option value=\"high\">High heat</option></select> <label x-show=\"['dry_flat', 'line_dry'].includes(row.kind)\" x-cloak class=\"text-text flex items-center gap-2 text-sm\"><input type=\"checkbox\" x-model=\"row.shade\"> In shade</label> <input type=\"hidden\" name=\"care_shade\" :value=\"row.shade ? 'true' : 'false'\"></div></div></template><template x-if=\"true\"><input type=\"hidden\" name=\"care_present\" value=\"1\"></template><button type=\"button\" @click=\"rows.push({kind: 'other', text: '', max_temp_c: '', heat: '', shade: false})\" :disabled=\"rows.length >= 24\" class=\"text-text cursor-pointer self-start text-sm font-semibold underline disabled:opacity-50\">Add care instruction</button></fieldset>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

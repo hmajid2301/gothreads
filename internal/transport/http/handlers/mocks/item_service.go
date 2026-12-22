@@ -7,6 +7,7 @@ package mocks
 import (
 	"context"
 	"gothreads/internal/service"
+	"gothreads/internal/service/carelabel"
 
 	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
@@ -1640,6 +1641,74 @@ func (_c *MockItemService_SuggestCare_Call) Return(item service.Item, err error)
 }
 
 func (_c *MockItemService_SuggestCare_Call) RunAndReturn(run func(ctx context.Context, in service.SuggestCareInput) (service.Item, error)) *MockItemService_SuggestCare_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SuggestCareIcons provides a mock function for the type MockItemService
+func (_mock *MockItemService) SuggestCareIcons(ctx context.Context, in service.SuggestCareIconsInput) ([]carelabel.Instruction, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SuggestCareIcons")
+	}
+
+	var r0 []carelabel.Instruction
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SuggestCareIconsInput) ([]carelabel.Instruction, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SuggestCareIconsInput) []carelabel.Instruction); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]carelabel.Instruction)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.SuggestCareIconsInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_SuggestCareIcons_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SuggestCareIcons'
+type MockItemService_SuggestCareIcons_Call struct {
+	*mock.Call
+}
+
+// SuggestCareIcons is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.SuggestCareIconsInput
+func (_e *MockItemService_Expecter) SuggestCareIcons(ctx any, in any) *MockItemService_SuggestCareIcons_Call {
+	return &MockItemService_SuggestCareIcons_Call{Call: _e.mock.On("SuggestCareIcons", ctx, in)}
+}
+
+func (_c *MockItemService_SuggestCareIcons_Call) Run(run func(ctx context.Context, in service.SuggestCareIconsInput)) *MockItemService_SuggestCareIcons_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.SuggestCareIconsInput
+		if args[1] != nil {
+			arg1 = args[1].(service.SuggestCareIconsInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_SuggestCareIcons_Call) Return(instructions []carelabel.Instruction, err error) *MockItemService_SuggestCareIcons_Call {
+	_c.Call.Return(instructions, err)
+	return _c
+}
+
+func (_c *MockItemService_SuggestCareIcons_Call) RunAndReturn(run func(ctx context.Context, in service.SuggestCareIconsInput) ([]carelabel.Instruction, error)) *MockItemService_SuggestCareIcons_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -49,6 +49,17 @@ func TestUnitOutfitDraftHandlers(t *testing.T) {
 			wantInBody: []string{fmt.Sprintf(`hx-put="/outfits/%s/draft"`, outfitID), fmt.Sprintf(`hx-post="/outfits/%s/publish"`, outfitID), ">Saved<"},
 		},
 		{
+			name:   "create draft keeps the planned day in the url",
+			method: http.MethodPost,
+			form:   url.Values{"planned_on": {"2027-01-09"}},
+			call:   func(h *handlers.OutfitHandler) http.HandlerFunc { return h.CreateDraft },
+			setupMock: func(svc *mocks.MockOutfitService) {
+				svc.EXPECT().CreateDraft(mock.Anything, mock.Anything, mock.Anything).Return(service.Outfit{ID: outfitID, IsDraft: true}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantHeader: map[string]string{"HX-Push-Url": fmt.Sprintf("/outfits/%s/edit?date=2027-01-09", outfitID)},
+		},
+		{
 			name:       "create draft rejects bad item id",
 			method:     http.MethodPost,
 			form:       url.Values{"item_ids": {"nope"}},

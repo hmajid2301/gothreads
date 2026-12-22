@@ -819,12 +819,19 @@ func TestOutfitService_SuggestOutfitWeather(t *testing.T) {
 		name        string
 		report      service.WeatherReport
 		err         error
+		req         service.SuggestOutfitRequest
 		wantWeather string
+		wantSeason  string
 	}{
-		{name: "adds today's weather", report: service.WeatherReport{Location: london, Weather: rain}, wantWeather: "London: Rain, 7–10°C, 45% chance of rain"},
+		{name: "adds today's weather", report: service.WeatherReport{Location: london, Weather: rain}, wantWeather: "London: Rain, 7–10°C, 45% chance of rain", wantSeason: service.CurrentSeason(time.Now().UTC(), 0)},
 		{name: "no location", report: service.WeatherReport{}},
-		{name: "forecast unavailable", report: service.WeatherReport{Location: london}},
+		{name: "forecast unavailable", report: service.WeatherReport{Location: london}, wantSeason: service.CurrentSeason(time.Now().UTC(), 0)},
 		{name: "weather lookup error still suggests", err: assert.AnError},
+		{
+			name: "a planned day's forecast and season win", report: service.WeatherReport{Location: london, Weather: rain},
+			req:         service.SuggestOutfitRequest{Weather: "London on Sat 4 Jul: Clear, 20–28°C, 0% chance of rain", Season: service.SeasonSummer},
+			wantWeather: "London on Sat 4 Jul: Clear, 20–28°C, 0% chance of rain", wantSeason: service.SeasonSummer,
+		},
 	}
 
 	for _, tt := range tests {
@@ -838,10 +845,12 @@ func TestOutfitService_SuggestOutfitWeather(t *testing.T) {
 			itemLister.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 			weather.EXPECT().Today(mock.Anything).Return(tt.report, tt.err)
 			suggester.EXPECT().SuggestOutfit(mock.Anything, mock.MatchedBy(func(in ai.SuggestOutfitInput) bool {
-				return in.Weather == tt.wantWeather
+				return in.Weather == tt.wantWeather && in.CurrentSeason == tt.wantSeason
 			})).Return(ai.OutfitSuggestion{}, nil)
 
-			_, err := svc.SuggestOutfit(t.Context(), service.SuggestOutfitRequest{Tags: []string{"casual"}})
+			req := tt.req
+			req.Tags = []string{"casual"}
+			_, err := svc.SuggestOutfit(t.Context(), req)
 			require.NoError(t, err)
 		})
 	}

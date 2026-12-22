@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
@@ -30,6 +31,25 @@ type OutfitBuilderInput struct {
 	Draft       bool
 	Trip        *BuilderTrip
 	Preselected []service.Item
+	Plan        *BuilderPlan
+}
+
+type BuilderPlan struct {
+	Day      time.Time
+	Season   string
+	Location string
+	Weather  *service.Weather
+}
+
+func (p BuilderPlan) label() string {
+	return p.Day.Format("Mon 2 Jan")
+}
+
+func (in OutfitBuilderInput) seasons() []string {
+	if in.Outfit == nil && in.Plan != nil && in.Plan.Season != "" {
+		return []string{in.Plan.Season}
+	}
+	return builderSeasons(in.Outfit)
 }
 
 func (in OutfitBuilderInput) mode() builderMode {
@@ -84,6 +104,9 @@ func builderBackURL(in OutfitBuilderInput) string {
 	if in.Trip != nil {
 		return in.Trip.backURL()
 	}
+	if in.Plan != nil {
+		return fmt.Sprintf("/calendar?month=%s", in.Plan.Day.Format("2006-01"))
+	}
 	switch in.mode() {
 	case builderModeDraft:
 		return "/outfits?tab=drafts"
@@ -107,6 +130,9 @@ func builderBackLabel(in OutfitBuilderInput) string {
 	}
 	if in.mode() == builderModeEdit {
 		return "Back to outfit"
+	}
+	if in.Plan != nil {
+		return "Back to calendar"
 	}
 	return "Back to outfits"
 }
@@ -356,7 +382,7 @@ func builderSuggestVals(category string) string {
 }
 
 const (
-	builderSuggestInclude = "[name='tags'], #selected-items-list input[name='keep_item_ids'], #outfit-suggestion-brief"
+	builderSuggestInclude = "[name='tags'], #selected-items-list input[name='keep_item_ids'], #outfit-suggestion-brief, #outfit-planned-on"
 	builderSuggestRecover = "if (!$event.detail.successful) { stopAI('aiLoading', 'aiNote'); undo = null }"
 )
 

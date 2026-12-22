@@ -856,7 +856,7 @@ templ DayEditor(in DayEditorInput) {
 							}
 						</button>
 					</form>
-					@components.ButtonLink("Build new", "/outfits/new")
+					@components.ButtonLink("Build new", fmt.Sprintf("/outfits/new?date=%s", day.Format(time.DateOnly)))
 					if current != nil {
 						<button
 							type="button"

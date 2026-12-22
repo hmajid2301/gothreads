@@ -37,6 +37,7 @@ func (p *OutfitSuggest) Process(ctx context.Context, raw json.RawMessage) error 
 			Brief:       payload.Brief,
 			Context:     payload.Context,
 			Weather:     payload.Weather,
+			Season:      payload.Season,
 			OnlyItemIDs: payload.OnlyItemIDs,
 		},
 	}); err != nil {

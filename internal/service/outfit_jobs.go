@@ -55,6 +55,7 @@ type SuggestOutfitRequest struct {
 	Brief       string
 	Context     string
 	Weather     string
+	Season      string
 	OnlyItemIDs []uuid.UUID
 }
 
@@ -224,5 +225,5 @@ func (s *OutfitService) ProcessRateOutfitJob(ctx context.Context, input ProcessR
 }
 
 func (r SuggestOutfitRequest) trip() jobpayloads.OutfitSuggestTrip {
-	return jobpayloads.OutfitSuggestTrip{Context: r.Context, Weather: r.Weather, OnlyItemIDs: r.OnlyItemIDs}
+	return jobpayloads.OutfitSuggestTrip{Context: r.Context, Weather: r.Weather, Season: r.Season, OnlyItemIDs: r.OnlyItemIDs}
 }

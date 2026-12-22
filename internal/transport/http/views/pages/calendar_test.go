@@ -46,6 +46,24 @@ func TestUnitCalendarMultipleOutfits(t *testing.T) {
 	}
 }
 
+func TestUnitDayEditorMarksEditedEntry(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	entries := []service.OutfitDay{
+		{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitName: "Office"},
+		{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitName: "Sofa"},
+	}
+
+	html := render(t, pages.DayEditor(pages.DayEditorInput{Day: day, Modern: true, Entries: entries, Current: &entries[1]}))
+
+	assert.Equal(t, 1, strings.Count(html, `aria-current="true"`))
+	_, after, ok := strings.Cut(html, `aria-current="true"`)
+	require.True(t, ok)
+	assert.Contains(t, after[:min(600, len(after))], "Sofa")
+	assert.Contains(t, html, "Editing Sofa")
+}
+
 func TestUnitMonthGrid(t *testing.T) {
 	t.Parallel()
 
@@ -353,6 +371,16 @@ func TestUnitDayEditorSwaps(t *testing.T) {
 			},
 		},
 		{
+			name: "a single stored outfit keeps date-only swap routes",
+			in: func() pages.DayEditorInput {
+				od := day1(true)
+				od.ID = uuid.Must(uuid.NewV7())
+				return pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Current: od, Entries: []service.OutfitDay{*od}, Items: all}
+			}(),
+			want:    []string{`hx-put="/calendar/days/2026-12-01/items"`, `hx-delete="/calendar/days/2026-12-01/items"`, `hx-post="/calendar/days/2026-12-01/save-outfit"`},
+			missing: []string{"/entries/"},
+		},
+		{
 			name:    "an empty day has nothing to swap",
 			in:      pages.DayEditorInput{Day: day, WornCutoff: cutoff, Outfits: outfits, Items: all},
 			missing: []string{"Save swaps", "/items"},
@@ -506,7 +534,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:    "day with an outfit opens the editor",
 			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
-			want:    []string{`hx-get="/calendar/days/2026-12-01/edit?entries=1"`},
+			want:    []string{`hx-get="/calendar/days/2026-12-01/edit"`},
 			missing: []string{`title="View outfit"`},
 		},
 		{
@@ -569,7 +597,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name:      "mobile month falls back to a photo fan",
 			in:        pages.DayCellInput{Day: day, Today: today, InMonth: true, OutfitDay: &worn},
-			wantMatch: []string{`md:hidden"><span class="w-full relative block aspect-square"[^>]*><img src="/images/knit.png\?w=480"`},
+			wantMatch: []string{`md:hidden"><span class="[^"]*\baspect-square\b[^"]*"[^>]*><img src="/images/knit.png\?w=480"`},
 		},
 		{
 			name:      "mobile month without images shows the category emoji",

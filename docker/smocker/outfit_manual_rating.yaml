@@ -1,0 +1,27 @@
+- request:
+    method: POST
+    path: /v1/chat/completions
+    body:
+      matcher: ShouldMatch
+      value: '(?s)Rate this outfit.*ITEMS:\\n- Manual Rating Linen Shirt \('
+  response:
+    status: 200
+    headers:
+      Content-Type: application/json
+    body: >
+      {
+        "id": "chatcmpl-manual-rating-test",
+        "object": "chat.completion",
+        "model": "test-text",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"score\":7,\"feedback\":\"Linen keeps this relaxed.\",\"strengths\":[\"Easy palette\"],\"improvements\":[\"Try loafers\"]}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30}
+      }

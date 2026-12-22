@@ -154,22 +154,18 @@ func (h *CalendarHandler) EditDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	in := pages.DayEditorInput{Day: day, Week: isWeekView(r), Modern: r.URL.Query().Get("entries") == "1"}
-	var err error
-	if in.Modern {
-		in.Entries, err = h.calendar.GetEntries(ctx, day)
-		in.Adding = r.URL.Query().Get("add") == "1"
-		in.Current = currentCalendarEntry(in.Entries, uuid.FromStringOrNil(r.URL.Query().Get("entry")))
-		if in.Adding {
-			in.Current = nil
-		}
-	} else {
-		in.Current, err = h.calendar.GetDay(ctx, day)
-	}
+	entries, err := h.calendar.GetEntries(ctx, day)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to get calendar day", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load day")
 		return
+	}
+	query := r.URL.Query()
+	in := pages.DayEditorInput{Day: day, Week: isWeekView(r), Entries: entries, Adding: query.Get("add") == "1"}
+	in.Modern = len(entries) > 1 || (query.Get("entries") == "1" && len(entries) > 0)
+	in.Current = currentCalendarEntry(entries, uuid.FromStringOrNil(query.Get("entry")))
+	if in.Adding {
+		in.Current = nil
 	}
 	if in, ok := h.completeDayEditor(w, r, in); ok {
 		templ.Handler(pages.DayEditor(in)).ServeHTTP(w, r)

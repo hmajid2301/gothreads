@@ -17,6 +17,7 @@ func TestUnitNormalize(t *testing.T) {
 		{name: "explicit maximum", in: Instruction{Kind: "machine_wash", Text: " Wash inside out at max 30°C ", MaxTempC: &thirty}, want: Instruction{Kind: "machine_wash", Text: "Wash inside out at max 30°C", MaxTempC: &thirty}},
 		{name: "combined drying", in: Instruction{Kind: "dry_flat", Text: "Dry flat in shade", Shade: true}, want: Instruction{Kind: "dry_flat", Text: "Dry flat in shade", Shade: true}},
 		{name: "unknown directive text", in: Instruction{Kind: "other", Text: "Close zips"}, want: Instruction{Kind: "other", Text: "Close zips"}},
+		{name: "leather specialist", in: Instruction{Kind: "leather_specialist", Text: "Leather specialist clean only"}, want: Instruction{Kind: "leather_specialist", Text: "Leather specialist clean only"}},
 		{name: "unknown kind", in: Instruction{Kind: "guess", Text: "Do not wash"}, invalid: true},
 		{name: "blank", in: Instruction{Kind: "iron", Text: " "}, invalid: true},
 		{name: "implausible maximum", in: Instruction{Kind: "machine_wash", Text: "Hot wash", MaxTempC: &tooHot}, invalid: true},

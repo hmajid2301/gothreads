@@ -11,6 +11,7 @@ var careIcons = map[carelabel.Kind]string{
 	carelabel.DoNotBleach: "bleach-off", carelabel.OxygenBleachOnly: "bleach-no-chlorine",
 	carelabel.Iron: "ironing", carelabel.DoNotIron: "ironing-off", carelabel.NoSteam: "ironing-steam-off",
 	carelabel.DryClean: "wash-dryclean", carelabel.DryCleanOnly: "wash-dryclean", carelabel.DoNotDryClean: "wash-dryclean-off",
+	carelabel.LeatherSpecialist: "wash-leather",
 }
 
 func CareIcon(instruction carelabel.Instruction) templ.Component {

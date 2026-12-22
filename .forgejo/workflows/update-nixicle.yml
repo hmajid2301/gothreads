@@ -9,56 +9,9 @@ concurrency:
 jobs:
   update:
     if: forgejo.ref == 'refs/heads/main'
-    runs-on: nix
-    timeout-minutes: 15
-    steps:
-      - name: Update the lockfile and open a PR
-        shell: bash
-        env:
-          NIXICLE_UPDATE_TOKEN: ${{ secrets.NIXICLE_UPDATE_TOKEN }}
-        run: |
-          : "${NIXICLE_UPDATE_TOKEN:?Set the NIXICLE_UPDATE_TOKEN Actions secret}"
-          forge=https://forgejo.haseebmajid.dev
-          repo=hmajid2301/nixicle
-          base=main
-          branch=automation/update-gothreads
-          ref="refs/heads/$branch"
-          title='chore(nix): update gothreads flake input'
-          pulls="$forge/api/v1/repos/$repo/pulls"
-          auth=$(printf 'x-access-token:%s' "$NIXICLE_UPDATE_TOKEN" | base64 -w0)
-
-          git_auth() {
-            GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
-              GIT_CONFIG_KEY_0="http.$forge/$repo.git.extraheader" \
-              GIT_CONFIG_VALUE_0="Authorization: Basic $auth" git "$@"
-          }
-
-          forge_api() {
-            curl --fail-with-body --silent --show-error \
-              --header "Authorization: token $NIXICLE_UPDATE_TOKEN" "$@"
-          }
-
-          git_auth clone --depth 1 --branch "$base" "$forge/$repo.git" nixicle
-          cd nixicle
-          env -u NIXICLE_UPDATE_TOKEN nix --refresh flake update gothreads
-          if git diff --quiet -- flake.lock; then
-            echo 'Nixicle already has the latest Gothreads lock.'
-            exit 0
-          fi
-
-          git add -- flake.lock
-          git -c user.name='Gothreads CI' -c user.email='gothreads-ci@noreply.haseebmajid.dev' commit -m "$title"
-
-          previous=$(git_auth ls-remote --refs origin "$ref")
-          git_auth push --force-with-lease="$ref:${previous%%$'\t'*}" origin "HEAD:$ref"
-
-          existing=$(forge_api "$pulls?state=open&base=$base&head=$branch" |
-            jq -r --arg repo "$repo" 'first(.[] | select(.head.repo.full_name == $repo) | .html_url) // empty')
-          if [[ -n "$existing" ]]; then
-            printf 'Updated %s\n' "$existing"
-            exit 0
-          fi
-
-          payload=$(jq -cn --arg base "$base" --arg head "$branch" --arg title "$title" \
-            '{base: $base, head: $head, title: $title, body: "Updates the `gothreads` input in `flake.lock` via the manual Gothreads workflow."}')
-          forge_api --header 'Content-Type: application/json' --data "$payload" "$pulls" | jq -er '.html_url'
+    uses: hmajid2301/ci/.forgejo/workflows/nixicle-update.yml@main
+    with:
+      input: gothreads
+      deploy: vps
+    secrets:
+      token: ${{ secrets.NIXICLE_UPDATE_TOKEN }}

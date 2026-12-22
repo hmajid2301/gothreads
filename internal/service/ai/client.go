@@ -159,6 +159,7 @@ const (
 	systemOutfitRater          = "You are a helpful fashion consultant and wardrobe assistant. Provide honest, constructive outfit ratings."
 	systemFashionCatalogue     = "You are a helpful fashion catalogue assistant."
 	systemGarmentCare          = "You are a helpful garment care assistant."
+	systemCareLabelReader      = "You transcribe garment care labels into structured care instructions."
 	systemOutfitNamer          = "You are a helpful fashion stylist who names outfits."
 )
 

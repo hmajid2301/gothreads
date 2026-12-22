@@ -7,6 +7,7 @@ package mocks
 import (
 	"context"
 	"gothreads/internal/service/ai"
+	"gothreads/internal/service/carelabel"
 
 	mock "github.com/stretchr/testify/mock"
 )
@@ -45,6 +46,74 @@ type MockCareAdvisor_Expecter struct {
 
 func (_m *MockCareAdvisor) EXPECT() *MockCareAdvisor_Expecter {
 	return &MockCareAdvisor_Expecter{mock: &_m.Mock}
+}
+
+// ReadCareIcons provides a mock function for the type MockCareAdvisor
+func (_mock *MockCareAdvisor) ReadCareIcons(ctx context.Context, in ai.CareIconsInput) ([]carelabel.Instruction, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReadCareIcons")
+	}
+
+	var r0 []carelabel.Instruction
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.CareIconsInput) ([]carelabel.Instruction, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ai.CareIconsInput) []carelabel.Instruction); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]carelabel.Instruction)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ai.CareIconsInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCareAdvisor_ReadCareIcons_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReadCareIcons'
+type MockCareAdvisor_ReadCareIcons_Call struct {
+	*mock.Call
+}
+
+// ReadCareIcons is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in ai.CareIconsInput
+func (_e *MockCareAdvisor_Expecter) ReadCareIcons(ctx any, in any) *MockCareAdvisor_ReadCareIcons_Call {
+	return &MockCareAdvisor_ReadCareIcons_Call{Call: _e.mock.On("ReadCareIcons", ctx, in)}
+}
+
+func (_c *MockCareAdvisor_ReadCareIcons_Call) Run(run func(ctx context.Context, in ai.CareIconsInput)) *MockCareAdvisor_ReadCareIcons_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 ai.CareIconsInput
+		if args[1] != nil {
+			arg1 = args[1].(ai.CareIconsInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCareAdvisor_ReadCareIcons_Call) Return(instructions []carelabel.Instruction, err error) *MockCareAdvisor_ReadCareIcons_Call {
+	_c.Call.Return(instructions, err)
+	return _c
+}
+
+func (_c *MockCareAdvisor_ReadCareIcons_Call) RunAndReturn(run func(ctx context.Context, in ai.CareIconsInput) ([]carelabel.Instruction, error)) *MockCareAdvisor_ReadCareIcons_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // ReadCareLabel provides a mock function for the type MockCareAdvisor

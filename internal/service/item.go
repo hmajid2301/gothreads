@@ -67,6 +67,7 @@ type ImageDescriber interface {
 type CareAdvisor interface {
 	SuggestCare(ctx context.Context, item ai.CareItem) ([]string, error)
 	ReadCareLabel(ctx context.Context, in ai.CareLabelInput) (ai.CareLabelResult, error)
+	ReadCareIcons(ctx context.Context, in ai.CareIconsInput) ([]carelabel.Instruction, error)
 }
 
 type StyleMatcher interface {

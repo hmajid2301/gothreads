@@ -280,6 +280,7 @@ func TestUnitDayEditor(t *testing.T) {
 				`hx-put="/calendar/days/2026-12-01"`,
 				"All outfits",
 				"Build new",
+				`href="/outfits/new?date=2026-12-01"`,
 				"Log wear",
 				`aria-label="Search outfits"`,
 			},

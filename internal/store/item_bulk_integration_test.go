@@ -54,6 +54,16 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 			},
 		},
 		{
+			name:  "in wash",
+			input: func(ids []uuid.UUID) service.BulkItemsInput { return service.BulkItemsInput{Action: service.BulkInWash, IDs: ids} },
+			want:  2,
+			check: func(t *testing.T, got []service.Item) {
+				for _, it := range got {
+					assert.True(t, it.InWash)
+				}
+			},
+		},
+		{
 			name: "add seasons keeps canonical order",
 			input: func(ids []uuid.UUID) service.BulkItemsInput {
 				return service.BulkItemsInput{Action: service.BulkAddSeasons, IDs: ids, Seasons: []string{"spring", "winter"}}

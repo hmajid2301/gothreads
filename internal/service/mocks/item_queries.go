@@ -889,6 +889,72 @@ func (_c *MockItemQueries_SetItemFavourite_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// SetItemInWash provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) SetItemInWash(ctx context.Context, input db.SetItemInWashParams) (db.Item, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetItemInWash")
+	}
+
+	var r0 db.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.SetItemInWashParams) (db.Item, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, db.SetItemInWashParams) db.Item); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(db.Item)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, db.SetItemInWashParams) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemQueries_SetItemInWash_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetItemInWash'
+type MockItemQueries_SetItemInWash_Call struct {
+	*mock.Call
+}
+
+// SetItemInWash is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input db.SetItemInWashParams
+func (_e *MockItemQueries_Expecter) SetItemInWash(ctx any, input any) *MockItemQueries_SetItemInWash_Call {
+	return &MockItemQueries_SetItemInWash_Call{Call: _e.mock.On("SetItemInWash", ctx, input)}
+}
+
+func (_c *MockItemQueries_SetItemInWash_Call) Run(run func(ctx context.Context, input db.SetItemInWashParams)) *MockItemQueries_SetItemInWash_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 db.SetItemInWashParams
+		if args[1] != nil {
+			arg1 = args[1].(db.SetItemInWashParams)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemQueries_SetItemInWash_Call) Return(item db.Item, err error) *MockItemQueries_SetItemInWash_Call {
+	_c.Call.Return(item, err)
+	return _c
+}
+
+func (_c *MockItemQueries_SetItemInWash_Call) RunAndReturn(run func(ctx context.Context, input db.SetItemInWashParams) (db.Item, error)) *MockItemQueries_SetItemInWash_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SwapItemPhotoWithCover provides a mock function for the type MockItemQueries
 func (_mock *MockItemQueries) SwapItemPhotoWithCover(ctx context.Context, input db.SwapItemPhotoWithCoverParams) (string, error) {
 	ret := _mock.Called(ctx, input)

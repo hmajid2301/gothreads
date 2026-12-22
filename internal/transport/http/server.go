@@ -232,6 +232,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/{id}/publish", s.handlers.Item.PublishItem)
 	authed.HandleFunc("PUT /items/{id}/favourite", s.handlers.Item.SetFavourite)
 	authed.HandleFunc("DELETE /items/{id}/favourite", s.handlers.Item.SetFavourite)
+	authed.HandleFunc("PUT /items/{id}/in-wash", s.handlers.Item.SetInWash)
+	authed.HandleFunc("DELETE /items/{id}/in-wash", s.handlers.Item.SetInWash)
 	authed.HandleFunc("POST /items/{id}/archive", s.handlers.Item.ArchiveItem)
 	authed.HandleFunc("POST /items/{id}/unarchive", s.handlers.Item.UnarchiveItem)
 	authed.HandleFunc("POST /items/{id}/clone", s.handlers.Item.CloneItem)

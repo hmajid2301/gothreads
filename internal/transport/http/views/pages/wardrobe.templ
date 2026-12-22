@@ -33,6 +33,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 		{key: "due", label: "Due for a wash", value: "1", on: f.Due},
 		{key: "fav", label: "Favourites", value: "1", on: f.Favourite},
 		{key: "filter", label: "Drafts", value: "drafts", on: f.DraftsOnly},
+		{key: "wash", label: "In the wash", value: "1", on: f.InWash},
 		{key: "fit", label: fmt.Sprintf("Fit: %s", f.Fit.Label()), value: string(f.Fit), on: f.Fit != ""},
 		{key: "season", label: fmt.Sprintf("Season: %s", service.SeasonLabel(f.Season)), value: f.Season, on: f.Season != ""},
 		{key: "brand", label: fmt.Sprintf("Brand: %s", f.Brand), value: f.Brand, on: f.Brand != ""},
@@ -85,6 +86,9 @@ func (v WardrobeView) urlWithout(key string) string {
 	}
 	if f.DraftsOnly && key != "filter" {
 		vals.Set("filter", "drafts")
+	}
+	if f.InWash && key != "wash" {
+		vals.Set("wash", "1")
 	}
 	if f.Fit != "" && key != "fit" {
 		vals.Set("fit", string(f.Fit))
@@ -404,6 +408,9 @@ templ wardrobeFilters(view WardrobeView) {
 			if view.Filter.DraftsOnly {
 				<input name="filter" value="drafts" type="hidden"/>
 			}
+			if view.Filter.InWash {
+				<input name="wash" value="1" type="hidden"/>
+			}
 			if view.Filter.Fit != "" {
 				<input name="fit" value={ string(view.Filter.Fit) } type="hidden"/>
 			}
@@ -468,6 +475,7 @@ templ wardrobeFilters(view WardrobeView) {
 				<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-highlight peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">★ Favourites</span>
 			</label>
 			@draftsChip(view.Filter.DraftsOnly, view.urlWithout("filter"), view.urlWith("filter", "drafts"))
+			@inWashChip(view)
 			for _, fit := range service.FitFilters {
 				@fitChip(view, fit)
 			}
@@ -506,6 +514,7 @@ templ bulkBar(view WardrobeView) {
 					@bulkAction("favourite", "★ Favourite")
 					@bulkAction("unfavourite", "Unfavourite")
 					@bulkAction("washed", "Mark washed")
+					@bulkAction("in_wash", "Put in wash")
 					if view.ShowArchived {
 						@bulkAction("unarchive", "Unarchive")
 					} else {
@@ -699,4 +708,21 @@ templ fitChip(view WardrobeView, fit service.FitFilter) {
 
 func fitChipLabel(view WardrobeView, fit service.FitFilter) string {
 	return fmt.Sprintf("%s · %d", fit.Label(), view.FitCounts[fit])
+}
+
+templ inWashChip(view WardrobeView) {
+	if view.Filter.InWash {
+		<a
+			href={ templ.SafeURL(view.urlWithout("wash")) }
+			{ wardrobeFilterLink(false)... }
+			aria-current="page"
+			class="border-border bg-info text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
+		>In the wash</a>
+	} else {
+		<a
+			href={ templ.SafeURL(view.urlWith("wash", "1")) }
+			{ wardrobeFilterLink(false)... }
+			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+		>In the wash</a>
+	}
 }

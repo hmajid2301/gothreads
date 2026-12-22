@@ -80,6 +80,12 @@ func TestUnitDueForWash(t *testing.T) {
 			want:  []string{"A", "B"},
 		},
 		{name: "nothing due", items: []service.Item{laundryItem("Fresh", 0, 3)}, limit: 6},
+		{
+			name:  "items in the wash come first even below threshold",
+			items: []service.Item{laundryItem("Over", 9, 5), inWash(laundryItem("Basket", 0, 5)), inWash(laundryItem("Never", 0, service.NeverWashThreshold))},
+			limit: 6,
+			want:  []string{"Basket", "Never", "Over"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -336,4 +342,9 @@ func names(items []service.Item) []string {
 		out = append(out, i.Name)
 	}
 	return out
+}
+
+func inWash(item service.Item) service.Item {
+	item.InWash = true
+	return item
 }

@@ -46,6 +46,24 @@ func TestUnitCalendarMultipleOutfits(t *testing.T) {
 	}
 }
 
+func TestUnitDayEditorMarksEditedEntry(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	entries := []service.OutfitDay{
+		{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitName: "Office"},
+		{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitName: "Sofa"},
+	}
+
+	html := render(t, pages.DayEditor(pages.DayEditorInput{Day: day, Modern: true, Entries: entries, Current: &entries[1]}))
+
+	assert.Equal(t, 1, strings.Count(html, `aria-current="true"`))
+	_, after, ok := strings.Cut(html, `aria-current="true"`)
+	require.True(t, ok)
+	assert.Contains(t, after[:min(600, len(after))], "Sofa")
+	assert.Contains(t, html, "Editing Sofa")
+}
+
 func TestUnitMonthGrid(t *testing.T) {
 	t.Parallel()
 

@@ -743,6 +743,8 @@ templ DayEditor(in DayEditorInput) {
 			@calendarEntryList(in)
 			if in.Adding {
 				<h4 class="text-text mb-2 font-semibold">Add an outfit</h4>
+			} else if current != nil {
+				<h4 class="text-text mb-2 font-semibold">Editing { current.OutfitName }</h4>
 			}
 		}
 		if current != nil {

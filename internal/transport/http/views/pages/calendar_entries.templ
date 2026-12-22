@@ -88,12 +88,28 @@ templ calendarOutfitPreview(entry service.OutfitDay, class string) {
 }
 
 templ calendarEntryLine(entry service.OutfitDay) {
-	<span class="border-border bg-card text-text flex min-w-0 items-center gap-2 rounded-lg border px-2 py-1 text-sm">
+	@calendarEntryRow(entry, false)
+}
+
+func calendarEntryRowClass(editing bool) string {
+	if editing {
+		return "border-border bg-secondary text-ink flex min-w-0 items-center gap-2 rounded-lg border-2 px-2 py-1 text-sm"
+	}
+	return "border-border bg-card text-text flex min-w-0 items-center gap-2 rounded-lg border px-2 py-1 text-sm"
+}
+
+templ calendarEntryRow(entry service.OutfitDay, editing bool) {
+	<span
+		class={ calendarEntryRowClass(editing) }
+		if editing {
+			aria-current="true"
+		}
+	>
 		@calendarOutfitPreview(entry, "w-9 shrink-0")
 		<span class="min-w-0 flex-1">
 			<span class="block truncate font-semibold">{ entry.OutfitName }</span>
 			if entry.Label != "" {
-				<span class="text-muted block truncate text-xs">{ entry.Label }</span>
+				<span class={ "block truncate text-xs", templ.KV("text-ink", editing), templ.KV("text-muted", !editing) }>{ entry.Label }</span>
 			}
 		</span>
 		if entry.Status == service.OutfitDayPlanned {
@@ -108,7 +124,7 @@ templ calendarEntryList(in DayEditorInput) {
 	<section aria-label="Outfits for this day" class="mb-4 space-y-2">
 		for _, entry := range in.Entries {
 			<div class="flex items-center gap-2">
-				<div class="min-w-0 flex-1">@calendarEntryLine(entry)</div>
+				<div class="min-w-0 flex-1">@calendarEntryRow(entry, in.Current != nil && in.Current.ID == entry.ID)</div>
 				<button type="button" hx-get={ calendarEntryEditorURL(in.Day, in.Week, entry.ID) } hx-target="#day-editor" hx-sync="#day-editor:replace" aria-label={ fmt.Sprintf("Change %s", entry.OutfitName) } class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-2 py-1 text-xs font-semibold">Change</button>
 			</div>
 		}

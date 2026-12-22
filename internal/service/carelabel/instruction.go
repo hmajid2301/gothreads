@@ -12,25 +12,26 @@ type Kind string
 type Heat string
 
 const (
-	MachineWash      Kind = "machine_wash"
-	HandWash         Kind = "hand_wash"
-	GentleWash       Kind = "gentle_wash"
-	DoNotWash        Kind = "do_not_wash"
-	SimilarColours   Kind = "similar_colours"
-	TumbleDry        Kind = "tumble_dry"
-	DoNotTumbleDry   Kind = "do_not_tumble_dry"
-	DryFlat          Kind = "dry_flat"
-	LineDry          Kind = "line_dry"
-	DryInShade       Kind = "dry_in_shade"
-	DoNotBleach      Kind = "do_not_bleach"
-	OxygenBleachOnly Kind = "oxygen_bleach_only"
-	Iron             Kind = "iron"
-	DoNotIron        Kind = "do_not_iron"
-	NoSteam          Kind = "no_steam"
-	DryClean         Kind = "dry_clean"
-	DryCleanOnly     Kind = "dry_clean_only"
-	DoNotDryClean    Kind = "do_not_dry_clean"
-	Other            Kind = "other"
+	MachineWash       Kind = "machine_wash"
+	HandWash          Kind = "hand_wash"
+	GentleWash        Kind = "gentle_wash"
+	DoNotWash         Kind = "do_not_wash"
+	SimilarColours    Kind = "similar_colours"
+	TumbleDry         Kind = "tumble_dry"
+	DoNotTumbleDry    Kind = "do_not_tumble_dry"
+	DryFlat           Kind = "dry_flat"
+	LineDry           Kind = "line_dry"
+	DryInShade        Kind = "dry_in_shade"
+	DoNotBleach       Kind = "do_not_bleach"
+	OxygenBleachOnly  Kind = "oxygen_bleach_only"
+	Iron              Kind = "iron"
+	DoNotIron         Kind = "do_not_iron"
+	NoSteam           Kind = "no_steam"
+	DryClean          Kind = "dry_clean"
+	DryCleanOnly      Kind = "dry_clean_only"
+	DoNotDryClean     Kind = "do_not_dry_clean"
+	LeatherSpecialist Kind = "leather_specialist"
+	Other             Kind = "other"
 
 	Low    Heat = "low"
 	Medium Heat = "medium"
@@ -66,7 +67,7 @@ func Normalize(in []Instruction) ([]Instruction, error) {
 
 func (i Instruction) valid() bool {
 	switch i.Kind {
-	case MachineWash, HandWash, GentleWash, DoNotWash, SimilarColours, TumbleDry, DoNotTumbleDry, DryFlat, LineDry, DryInShade, DoNotBleach, OxygenBleachOnly, Iron, DoNotIron, NoSteam, DryClean, DryCleanOnly, DoNotDryClean, Other:
+	case MachineWash, HandWash, GentleWash, DoNotWash, SimilarColours, TumbleDry, DoNotTumbleDry, DryFlat, LineDry, DryInShade, DoNotBleach, OxygenBleachOnly, Iron, DoNotIron, NoSteam, DryClean, DryCleanOnly, DoNotDryClean, LeatherSpecialist, Other:
 	default:
 		return false
 	}

@@ -17,6 +17,7 @@ func TestUnitCareIcon(t *testing.T) {
 	}{
 		{name: "high iron", instruction: carelabel.Instruction{Kind: "iron", Heat: "high"}, icon: "ironing-3"},
 		{name: "low tumble", instruction: carelabel.Instruction{Kind: "tumble_dry", Heat: "low"}, icon: "wash-dry-1"},
+		{name: "leather specialist", instruction: carelabel.Instruction{Kind: "leather_specialist"}, icon: "wash-leather"},
 		{name: "unspecified tumble heat", instruction: carelabel.Instruction{Kind: "tumble_dry"}},
 		{name: "unrecognised instruction", instruction: carelabel.Instruction{Kind: "other"}},
 	} {

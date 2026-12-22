@@ -310,15 +310,8 @@ templ EditItem(input EditItemInput) {
 }
 
 templ ItemPhoto(item service.Item) {
-	<div id="item-photo" hx-swap-oob="true" class="border-border bg-card shadow-card rounded-card overflow-hidden border-3">
-		if item.ImageURL != "" {
-			<img src={ item.ImageURL } alt={ item.Name } class="aspect-3/4 w-full object-cover"/>
-		} else {
-			<div class="bg-surface flex aspect-3/4 w-full flex-col items-center justify-center">
-				<span class="text-muted text-6xl">{ components.CategoryEmoji(item.Category) }</span>
-				<p class="text-muted mt-2 text-sm">No photo</p>
-			</div>
-		}
+	<div id="item-photo" hx-swap-oob="true">
+		@ItemGallery(item, true)
 	</div>
 }
 

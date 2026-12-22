@@ -105,7 +105,7 @@ func (v WardrobeView) urlWith(key, value string) string {
 
 func (v WardrobeView) facetCount() int {
 	n := 0
-	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Material} {
+	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Material, v.Filter.Season} {
 		if val != "" {
 			n++
 		}
@@ -118,7 +118,7 @@ func (v WardrobeView) facetCount() int {
 
 func (v WardrobeView) hasFacets() bool {
 	fv := v.FilterValues
-	return len(fv.Brands)+len(fv.Colors)+len(fv.Sizes)+len(fv.Materials) > 0 || v.facetCount() > 0
+	return len(v.Items)+len(fv.Brands)+len(fv.Colors)+len(fv.Sizes)+len(fv.Materials) > 0 || v.facetCount() > 0
 }
 
 func (v WardrobeView) filtersLabel() string {
@@ -207,9 +207,6 @@ templ Wardrobe(view WardrobeView) {
 						</span>
 					</div>
 					<div class="flex flex-wrap items-center gap-3">
-						<a href="/insights" class="rounded-btn bg-card text-text border-border shadow-btn hover:shadow-btn-hover inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
-							Insights
-						</a>
 						<a href="/items/new" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden cursor-pointer items-center justify-center gap-2 border-3 px-6 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:inline-flex">
 							+ Add Item
 						</a>
@@ -422,26 +419,28 @@ templ wardrobeFilters(view WardrobeView) {
 				<button
 					type="button"
 					aria-label="Open filters"
-					@click="sheetOpen = true"
-					class="border-border bg-card text-text hover:bg-surface rounded-btn inline-flex shrink-0 cursor-pointer items-center gap-2 border-2 px-4 py-2.5 text-sm font-semibold md:hidden"
+					@click="sheetOpen = !sheetOpen"
+					:aria-expanded="sheetOpen"
+					class="border-border bg-card text-text hover:bg-surface rounded-btn inline-flex shrink-0 cursor-pointer items-center gap-2 border-2 px-4 py-2.5 text-sm font-semibold"
 				>
 					<span id="filters-count">{ view.filtersLabel() }</span>
 				</button>
 				<div x-show="sheetOpen" x-cloak @click="sheetOpen = false" class="fixed inset-0 z-50 bg-black/50 md:hidden"></div>
 				<div
-					x-show="sheetOpen || desktop"
+					x-show="sheetOpen"
 					x-cloak
 					role="dialog"
 					:role="desktop ? 'group' : 'dialog'"
 					aria-label="Filters"
 					@keydown.escape.window="sheetOpen = false"
-					class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 z-50 flex flex-col gap-3 rounded-t-card border-t-3 p-5 md:contents"
+					class="border-border bg-card shadow-raised md:rounded-card md:shadow-card fixed inset-x-0 bottom-0 z-50 flex max-h-96 w-full flex-col gap-4 overflow-y-auto rounded-t-card border-t-3 p-5 md:static md:max-h-none md:border-3"
 				>
 					<h2 class="text-text text-lg font-bold md:hidden">Filters</h2>
-					@facetSelect("brand", "Any brand", view.FilterValues.Brands, view.Filter.Brand)
-					@facetSelect("color", "Any colour", view.FilterValues.Colors, view.Filter.Color)
-					@sizeFacetSelect(view.FilterValues.Sizes, sizeKey(view.Filter.Size))
-					@facetSelect("material", "Any material", view.FilterValues.Materials, view.Filter.Material)
+					@facetChips(facetChipsInput{Name: "brand", Legend: "Brand", Values: view.FilterValues.Brands, Selected: view.Filter.Brand})
+					@facetChips(facetChipsInput{Name: "color", Legend: "Colour", Values: view.FilterValues.Colors, Selected: view.Filter.Color})
+					@facetChips(facetChipsInput{Name: "size", Legend: "Size", Values: sizeKeys(view.FilterValues.Sizes), Labels: sizeLabels(view.FilterValues.Sizes), Selected: sizeKey(view.Filter.Size)})
+					@facetChips(facetChipsInput{Name: "material", Legend: "Material", Values: view.FilterValues.Materials, Selected: view.Filter.Material})
+					@facetChips(facetChipsInput{Name: "season", Legend: "Season", Values: service.Seasons, Labels: seasonLabels(), Selected: view.Filter.Season})
 					<button type="button" @click="sheetOpen = false" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold md:hidden">Done</button>
 				</div>
 			}
@@ -472,7 +471,6 @@ templ wardrobeFilters(view WardrobeView) {
 			for _, fit := range service.FitFilters {
 				@fitChip(view, fit)
 			}
-			@seasonSelect(view.Filter.Season)
 			if view.ShowArchived || view.ArchivedCount > 0 {
 				@archivedChip(view)
 			}
@@ -550,47 +548,63 @@ templ bulkBar(view WardrobeView) {
 	</div>
 }
 
-templ facetSelect(name, anyLabel string, values []string, selected string) {
-	if len(values) > 0 {
-		<select
-			name={ name }
-			aria-label={ anyLabel }
-			class="border-border bg-card text-text focus:ring-primary w-full rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none md:w-auto"
-		>
-			<option value="">{ anyLabel }</option>
-			for _, v := range values {
-				<option value={ v } selected?={ v == selected }>{ v }</option>
+type facetChipsInput struct {
+	Name, Legend string
+	Values       []string
+	Labels       []string
+	Selected     string
+}
+
+func (in facetChipsInput) label(i int) string {
+	if i < len(in.Labels) {
+		return in.Labels[i]
+	}
+	return in.Values[i]
+}
+
+func sizeKeys(sizes []service.Size) []string {
+	out := make([]string, len(sizes))
+	for i, s := range sizes {
+		out[i] = s.Key()
+	}
+	return out
+}
+
+func sizeLabels(sizes []service.Size) []string {
+	out := make([]string, len(sizes))
+	for i, s := range sizes {
+		out[i] = s.String()
+	}
+	return out
+}
+
+func seasonLabels() []string {
+	out := make([]string, len(service.Seasons))
+	for i, s := range service.Seasons {
+		out[i] = service.SeasonLabel(s)
+	}
+	return out
+}
+
+templ facetChips(in facetChipsInput) {
+	if len(in.Values) > 0 {
+		<fieldset class="flex flex-wrap gap-2">
+			<legend class="text-muted mb-1.5 text-xs font-semibold tracking-wider uppercase">{ in.Legend }</legend>
+			@facetChip(in.Name, "", "Any", in.Selected)
+			for i, v := range in.Values {
+				@facetChip(in.Name, v, in.label(i), in.Selected)
 			}
-		</select>
+		</fieldset>
 	}
 }
 
-templ sizeFacetSelect(sizes []service.Size, selected string) {
-	if len(sizes) > 0 {
-		<select
-			name="size"
-			aria-label="Any size"
-			class="border-border bg-card text-text focus:ring-primary w-full rounded-xl border-2 px-3 py-2.5 text-sm focus:ring-3 focus:outline-none md:w-auto"
-		>
-			<option value="">Any size</option>
-			for _, s := range sizes {
-				<option value={ s.Key() } selected?={ s.Key() == selected }>{ s.String() }</option>
-			}
-		</select>
-	}
-}
-
-templ seasonSelect(selected string) {
-	<select
-		name="season"
-		aria-label="Season"
-		class="border-border bg-card text-text focus:ring-primary flex-shrink-0 rounded-full border-2 px-3 py-1.5 text-sm font-semibold focus:ring-3 focus:outline-none"
-	>
-		<option value="">Any season</option>
-		for _, season := range service.Seasons {
-			<option value={ season } selected?={ season == selected }>{ service.SeasonLabel(season) }</option>
-		}
-	</select>
+templ facetChip(name, value, label, selected string) {
+	<label class="relative flex-shrink-0 cursor-pointer">
+		<input type="radio" name={ name } value={ value } checked?={ value == selected } class="peer sr-only"/>
+		<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
+			{ label }
+		</span>
+	</label>
 }
 
 templ categoryChip(value, label, selected string) {

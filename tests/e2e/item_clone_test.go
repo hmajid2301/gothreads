@@ -22,10 +22,10 @@ func TestE2EItem_Clone(t *testing.T) {
 	require.NoError(t, err)
 	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
 	waitForAlpine(t, page)
-	require.NoError(t, page.Locator("input[type='file'][name='image']:not([capture])").SetInputFiles([]playwright.InputFile{
+	require.NoError(t, page.Locator("#item-photo ~ form input[type='file'][name='image']:not([capture])").SetInputFiles([]playwright.InputFile{
 		{Name: "shirt.png", MimeType: "image/png", Buffer: testUploadPNGBytes()},
 	}))
-	img := page.Locator("#item-photo img")
+	img := page.Locator("#item-photo img").First()
 	require.NoError(t, expect.Locator(img).ToHaveAttribute("src", regexp.MustCompile(`^/images/items/.+`)))
 	srcPhoto, err := img.GetAttribute("src")
 	require.NoError(t, err)

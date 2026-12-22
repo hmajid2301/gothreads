@@ -220,7 +220,7 @@ func TestIntegrationDrafts(t *testing.T) {
 			require.ErrorIs(t, err, service.ErrNotFound)
 		}},
 		{name: "share link requires outfit", check: func(t *testing.T) {
-			_, err := env.pool.Exec(ctx, `INSERT INTO share_links (user_id, token_hash) VALUES ($1, $2)`, userID, []byte("hash"))
+			_, err := env.pool.Exec(ctx, `INSERT INTO share_links (user_id, token) VALUES ($1, $2)`, userID, "hash")
 			assertCheckViolation(t, err, "share_links_outfit_required")
 		}},
 	}

@@ -19,7 +19,7 @@ func TestIntegrationShareRLS_OutfitScopedLink(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
-		UserID: env.ownerID, TokenHash: service.HashShareToken("one"), OutfitID: &env.outfit.ID,
+		UserID: env.ownerID, Token: "one", OutfitID: &env.outfit.ID,
 	})
 	require.NoError(t, err)
 
@@ -58,7 +58,7 @@ func TestIntegrationShareStore_ScopeAndPassword(t *testing.T) {
 	env := setupShareRLS(t)
 
 	link, err := env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
-		UserID: env.ownerID, TokenHash: service.HashShareToken("locked"), OutfitID: &env.outfit.ID, PasswordHash: []byte("bcrypt-hash"),
+		UserID: env.ownerID, Token: "locked", OutfitID: &env.outfit.ID, PasswordHash: []byte("bcrypt-hash"),
 	})
 	require.NoError(t, err)
 	assert.True(t, link.HasPassword)
@@ -77,25 +77,25 @@ func TestIntegrationShareStore_ScopeAndPassword(t *testing.T) {
 
 	strangerID := createUser(t, env.pool)
 	_, err = env.shares.CreateShareLink(authContext(t.Context(), strangerID), service.CreateShareLinkParams{
-		UserID: strangerID, TokenHash: service.HashShareToken("steal"), OutfitID: &env.outfit.ID,
+		UserID: strangerID, Token: "steal", OutfitID: &env.outfit.ID,
 	})
 	require.ErrorIs(t, err, service.ErrNotFound, "cannot share someone else's outfit")
 
 	missing := uuid.Must(uuid.NewV7())
 	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
-		UserID: env.ownerID, TokenHash: service.HashShareToken("missing"), OutfitID: &missing,
+		UserID: env.ownerID, Token: "missing", OutfitID: &missing,
 	})
 	require.ErrorIs(t, err, service.ErrNotFound)
 
 	draft, err := env.outfits.CreateDraft(env.ownerCtx, env.ownerID, service.CreateOutfitInput{})
 	require.NoError(t, err)
 	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
-		UserID: env.ownerID, TokenHash: service.HashShareToken("draft"), OutfitID: &draft.ID,
+		UserID: env.ownerID, Token: "draft", OutfitID: &draft.ID,
 	})
 	require.ErrorIs(t, err, service.ErrNotFound, "drafts cannot be shared")
 
 	_, err = env.shares.CreateShareLink(env.ownerCtx, service.CreateShareLinkParams{
-		UserID: env.ownerID, TokenHash: service.HashShareToken("wardrobe"),
+		UserID: env.ownerID, Token: "wardrobe",
 	})
 	require.ErrorIs(t, err, service.ErrNotFound, "wardrobe-wide links are gone")
 

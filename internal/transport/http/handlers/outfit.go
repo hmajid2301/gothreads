@@ -61,9 +61,14 @@ type OutfitPlanner interface {
 	SetEntry(ctx context.Context, in service.CalendarSetEntryInput) (service.OutfitDay, error)
 }
 
+type OutfitShareReader interface {
+	ListShareLinksForOutfit(ctx context.Context, outfitID uuid.UUID) ([]service.ShareLink, error)
+}
+
 type OutfitHandler struct {
 	logger   *slog.Logger
 	service  OutfitService
+	shares   OutfitShareReader
 	sources  BuilderItemSources
 	weather  BuilderWeather
 	planner  OutfitPlanner
@@ -85,6 +90,11 @@ func (h *OutfitHandler) WithWeather(weather BuilderWeather) *OutfitHandler {
 
 func (h *OutfitHandler) WithPlanner(planner OutfitPlanner) *OutfitHandler {
 	h.planner = planner
+	return h
+}
+
+func (h *OutfitHandler) WithShares(shares OutfitShareReader) *OutfitHandler {
+	h.shares = shares
 	return h
 }
 
@@ -352,8 +362,20 @@ func (h *OutfitHandler) GetOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var shareRows []pages.ShareLinkView
+	if !outfit.IsDraft && h.shares != nil {
+		links, err := h.shares.ListShareLinksForOutfit(ctx, outfit.ID)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list share links for outfit", slog.Any("error", err))
+		} else {
+			for _, link := range links {
+				shareRows = append(shareRows, pages.ShareLinkView{Link: link, URL: shareURL(r, link.Token)})
+			}
+		}
+	}
+
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.OutfitDetail(outfit, todayUTC())).ServeHTTP(w, r)
+	templ.Handler(pages.OutfitDetail(outfit, todayUTC(), shareRows)).ServeHTTP(w, r)
 }
 
 // SetFavourite stars (PUT) or unstars (DELETE) an outfit and returns the updated button.

@@ -49,7 +49,7 @@ func TestIntegrationTripOwnership(t *testing.T) {
 				access = authContext(access, tc.actor)
 			}
 			if tc.shared {
-				_, err := store.NewShareStore(db.New(pool)).CreateShareLink(ctx, service.CreateShareLinkParams{UserID: owner, TokenHash: service.HashShareToken("trip-share"), OutfitID: &sharedOutfit.ID})
+				_, err := store.NewShareStore(db.New(pool)).CreateShareLink(ctx, service.CreateShareLinkParams{UserID: owner, Token: "trip-share", OutfitID: &sharedOutfit.ID})
 				require.NoError(t, err)
 				access = shareContext(access, "trip-share")
 				var visible int

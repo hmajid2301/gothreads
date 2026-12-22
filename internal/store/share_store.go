@@ -26,7 +26,7 @@ func (s *ShareStore) CreateShareLink(ctx context.Context, params service.CreateS
 	}
 	row, err := s.queries.CreateShareLink(ctx, db.CreateShareLinkParams{
 		UserID:       params.UserID,
-		TokenHash:    params.TokenHash,
+		Token:        params.Token,
 		Label:        firstNonEmptyPtr(params.Label),
 		ExpiresAt:    expiresAt,
 		OutfitID:     nullUUID(params.OutfitID),
@@ -52,6 +52,28 @@ func (s *ShareStore) CreateShareLink(ctx context.Context, params service.CreateS
 		link.Collage = append(link.Collage, service.Item{ID: item.ID, Name: item.Name, Category: item.Category, ImageURL: ptrToString(item.ImageUrl)})
 	}
 	return link, nil
+}
+
+func (s *ShareStore) ListShareLinksForOutfit(ctx context.Context, outfitID uuid.UUID) ([]service.ShareLink, error) {
+	rows, err := s.queries.ListShareLinksForOutfit(ctx, uuid.NullUUID{UUID: outfitID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list share links for outfit: %w", err)
+	}
+	collageRows, err := s.queries.ListShareLinkCollageItems(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list share link collage items: %w", err)
+	}
+	collages := map[uuid.UUID][]service.Item{}
+	for _, r := range collageRows {
+		item := service.Item{ID: r.ID, Name: r.Name, Category: r.Category, ImageURL: ptrToString(r.ImageUrl)}
+		collages[r.ShareLinkID] = append(collages[r.ShareLinkID], item)
+	}
+	links := make([]service.ShareLink, len(rows))
+	for i, r := range rows {
+		links[i] = toShareLink(r.ShareLink, ptrToString(r.OutfitName))
+		links[i].Collage = collages[r.ShareLink.ID]
+	}
+	return links, nil
 }
 
 func (s *ShareStore) ListShareLinks(ctx context.Context) ([]service.ShareLink, error) {
@@ -98,6 +120,7 @@ func (s *ShareStore) GetShareOwner(ctx context.Context) (service.ShareOwner, err
 func toShareLink(row db.ShareLink, outfitName string) service.ShareLink {
 	link := service.ShareLink{
 		ID:          row.ID,
+		Token:       row.Token,
 		Label:       ptrToString(row.Label),
 		CreatedAt:   timeFromTimestamptz(row.CreatedAt),
 		OutfitID:    uuidPtr(row.OutfitID),

@@ -292,3 +292,71 @@ func (_c *MockShareStore_ListShareLinks_Call) RunAndReturn(run func(ctx context.
 	_c.Call.Return(run)
 	return _c
 }
+
+// ListShareLinksForOutfit provides a mock function for the type MockShareStore
+func (_mock *MockShareStore) ListShareLinksForOutfit(ctx context.Context, outfitID uuid.UUID) ([]service.ShareLink, error) {
+	ret := _mock.Called(ctx, outfitID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListShareLinksForOutfit")
+	}
+
+	var r0 []service.ShareLink
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]service.ShareLink, error)); ok {
+		return returnFunc(ctx, outfitID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []service.ShareLink); ok {
+		r0 = returnFunc(ctx, outfitID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.ShareLink)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, outfitID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockShareStore_ListShareLinksForOutfit_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListShareLinksForOutfit'
+type MockShareStore_ListShareLinksForOutfit_Call struct {
+	*mock.Call
+}
+
+// ListShareLinksForOutfit is a helper method to define mock.On call
+//   - ctx context.Context
+//   - outfitID uuid.UUID
+func (_e *MockShareStore_Expecter) ListShareLinksForOutfit(ctx any, outfitID any) *MockShareStore_ListShareLinksForOutfit_Call {
+	return &MockShareStore_ListShareLinksForOutfit_Call{Call: _e.mock.On("ListShareLinksForOutfit", ctx, outfitID)}
+}
+
+func (_c *MockShareStore_ListShareLinksForOutfit_Call) Run(run func(ctx context.Context, outfitID uuid.UUID)) *MockShareStore_ListShareLinksForOutfit_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockShareStore_ListShareLinksForOutfit_Call) Return(shareLinks []service.ShareLink, err error) *MockShareStore_ListShareLinksForOutfit_Call {
+	_c.Call.Return(shareLinks, err)
+	return _c
+}
+
+func (_c *MockShareStore_ListShareLinksForOutfit_Call) RunAndReturn(run func(ctx context.Context, outfitID uuid.UUID) ([]service.ShareLink, error)) *MockShareStore_ListShareLinksForOutfit_Call {
+	_c.Call.Return(run)
+	return _c
+}

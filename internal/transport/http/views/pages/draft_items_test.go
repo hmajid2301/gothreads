@@ -94,21 +94,21 @@ func TestUnitDraftItemPages(t *testing.T) {
 		{
 			name: "outfit detail draft",
 			page: func(i service.Item) templ.Component {
-				return pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{i}}, time.Time{})
+				return pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{i}}, time.Time{}, nil)
 			},
 			item: draft, want: []string{">Draft<"},
 		},
 		{
 			name: "outfit detail done",
 			page: func(i service.Item) templ.Component {
-				return pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{i}}, time.Time{})
+				return pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{i}}, time.Time{}, nil)
 			},
 			item: done, missing: []string{">Draft<"},
 		},
 		{
 			name: "outfit detail without category has no chip",
 			page: func(i service.Item) templ.Component {
-				return pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{i}}, time.Time{})
+				return pages.OutfitDetail(service.Outfit{Name: "Fit", Items: []service.Item{i}}, time.Time{}, nil)
 			},
 			item: noCategory, want: []string{"Imported Tee"}, missing: []string{"text-text\"></span>"},
 		},

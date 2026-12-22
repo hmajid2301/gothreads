@@ -44,11 +44,11 @@ func TestUnitShareService_CreateShareLink(t *testing.T) {
 				store.EXPECT().CreateShareLink(mock.Anything, mock.Anything).
 					RunAndReturn(func(_ context.Context, p service.CreateShareLinkParams) (service.ShareLink, error) {
 						got = p
-						return service.ShareLink{ID: uuid.Must(uuid.NewV7()), Label: p.Label, ExpiresAt: p.ExpiresAt}, nil
+						return service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: p.Token, Label: p.Label, ExpiresAt: p.ExpiresAt}, nil
 					})
 			}
 
-			link, token, err := service.NewShareService(store).CreateShareLink(t.Context(), service.CreateShareLinkInput{
+			link, err := service.NewShareService(store).CreateShareLink(t.Context(), service.CreateShareLinkInput{
 				UserID: userID, Label: "For Sam", Expiry: tt.expiry, OutfitID: uuid.Must(uuid.NewV7()),
 			})
 			if tt.wantErr {
@@ -57,8 +57,8 @@ func TestUnitShareService_CreateShareLink(t *testing.T) {
 			}
 			require.NoError(t, err)
 
-			assert.Len(t, token, 43, "32 random bytes, base64url without padding")
-			assert.Equal(t, service.HashShareToken(token), got.TokenHash)
+			assert.Len(t, link.Token, 43, "32 random bytes, base64url without padding")
+			assert.Equal(t, link.Token, got.Token)
 			assert.Equal(t, userID, got.UserID)
 			assert.Equal(t, "For Sam", link.Label)
 			if tt.wantDays == 0 {
@@ -86,7 +86,7 @@ func TestUnitShareService_CreateShareLinkShowSizes(t *testing.T) {
 					return service.ShareLink{}, nil
 				})
 
-			_, _, err := service.NewShareService(store).CreateShareLink(t.Context(), service.CreateShareLinkInput{OutfitID: uuid.Must(uuid.NewV7()), ShowSizes: showSizes})
+			_, err := service.NewShareService(store).CreateShareLink(t.Context(), service.CreateShareLinkInput{OutfitID: uuid.Must(uuid.NewV7()), ShowSizes: showSizes})
 			require.NoError(t, err)
 			assert.Equal(t, showSizes, got.ShowSizes)
 		})
@@ -152,7 +152,7 @@ func TestUnitShareService_CreateShareLinkScopeAndPassword(t *testing.T) {
 					return service.ShareLink{}, tt.storeErr
 				}).Maybe()
 
-			_, _, err := service.NewShareService(store).CreateShareLink(t.Context(), tt.input)
+			_, err := service.NewShareService(store).CreateShareLink(t.Context(), tt.input)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				return
@@ -195,15 +195,18 @@ func TestUnitShareService_CreateShareLinkUniqueTokens(t *testing.T) {
 	t.Parallel()
 
 	store := mocks.NewMockShareStore(t)
-	store.EXPECT().CreateShareLink(mock.Anything, mock.Anything).Return(service.ShareLink{}, nil).Times(2)
+	store.EXPECT().CreateShareLink(mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, p service.CreateShareLinkParams) (service.ShareLink, error) {
+			return service.ShareLink{Token: p.Token}, nil
+		}).Times(2)
 	svc := service.NewShareService(store)
 
 	outfit := service.CreateShareLinkInput{OutfitID: uuid.Must(uuid.NewV7())}
-	_, a, err := svc.CreateShareLink(t.Context(), outfit)
+	a, err := svc.CreateShareLink(t.Context(), outfit)
 	require.NoError(t, err)
-	_, b, err := svc.CreateShareLink(t.Context(), outfit)
+	b, err := svc.CreateShareLink(t.Context(), outfit)
 	require.NoError(t, err)
-	assert.NotEqual(t, a, b)
+	assert.NotEqual(t, a.Token, b.Token)
 }
 
 func TestUnitShareService_RevokeShareLink(t *testing.T) {

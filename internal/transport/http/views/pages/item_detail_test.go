@@ -78,6 +78,19 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 			want: []string{`name="outdoor_layer"`, "Outdoor layer — taken off indoors", `outdoorMode: &#39;default&#39;`, `outdoor: true`, `x-model="accessoryType"`, "Reset to default"},
 		},
 		{
+			name: "edit form offers outerwear types and follows their outdoor rule",
+			page: pages.EditItem(pages.EditItemInput{Item: service.Item{ID: itemID, Name: "Mac", Category: "Outerwear", OuterwearType: "Raincoat"}}),
+			want: []string{
+				`x-show="category === 'Outerwear'" x-cloak`, `name="outerwear_type"`, `x-model="outerwearType"`, `<option value="Raincoat" selected>`, `<option value="Jumper">`,
+				`outerwearType: &#34;Raincoat&#34;`, `outdoor: true`, `this.category === &#39;Outerwear&#39; &amp;&amp; [&#34;Jacket&#34;,&#34;Coat&#34;,&#34;Raincoat&#34;].includes(this.outerwearType)`,
+			},
+		},
+		{
+			name: "edit form keeps a jumper indoors",
+			page: pages.EditItem(pages.EditItemInput{Item: service.Item{ID: itemID, Name: "Jumper", Category: "Outerwear", OuterwearType: "Jumper"}}),
+			want: []string{`<option value="Jumper" selected>`, `outdoorMode: &#39;default&#39;`, `outdoor: false`},
+		},
+		{
 			name: "edit form shows an override",
 			page: pages.EditItem(pages.EditItemInput{Item: service.Item{ID: itemID, Name: "Parka", Category: "Outerwear", OutdoorLayer: &outdoor}}),
 			want: []string{`outdoorMode: &#39;override&#39;`, `outdoor: true`},

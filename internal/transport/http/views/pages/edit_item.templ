@@ -144,6 +144,20 @@ templ EditItem(input EditItemInput) {
 									}
 								</select>
 							</div>
+							<div x-show="category === 'Outerwear'" x-cloak>
+								<label for="outerwear_type" class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">Outerwear type</label>
+								<select
+									name="outerwear_type"
+									id="outerwear_type"
+									x-model="outerwearType"
+									class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+								>
+									<option value="" selected?={ item.OuterwearType == "" }>Not set</option>
+									for _, t := range service.OuterwearTypes {
+										<option value={ t } selected?={ t == item.OuterwearType }>{ t }</option>
+									}
+								</select>
+							</div>
 							<div class="grid grid-cols-2 gap-4">
 								<div class="min-w-0">
 									@components.InputFieldAI("brand", "Brand", item.Brand, aiSource && item.Brand != "")
@@ -403,9 +417,10 @@ func laundrySummary(item service.Item) string {
 }
 
 func editItemXData(item service.Item) string {
-	types, _ := json.Marshal(service.OutdoorAccessoryTypes)
-	return fmt.Sprintf("{ category: %s, accessoryType: %s, outdoorMode: '%s', outdoor: %t, ruleOutdoor() { return this.category === 'Accessories' && %s.includes(this.accessoryType) } }",
-		jsString(item.Category), jsString(item.AccessoryType), outdoorLayerMode(item), service.IsOutdoorLayer(item), types)
+	accessoryTypes, _ := json.Marshal(service.OutdoorAccessoryTypes)
+	outerwearTypes, _ := json.Marshal(service.OutdoorOuterwearTypes)
+	return fmt.Sprintf("{ category: %s, accessoryType: %s, outerwearType: %s, outdoorMode: '%s', outdoor: %t, ruleOutdoor() { return (this.category === 'Accessories' && %s.includes(this.accessoryType)) || (this.category === 'Outerwear' && %s.includes(this.outerwearType)) } }",
+		jsString(item.Category), jsString(item.AccessoryType), jsString(item.OuterwearType), outdoorLayerMode(item), service.IsOutdoorLayer(item), accessoryTypes, outerwearTypes)
 }
 
 func draftSourceNote(item service.Item) string {

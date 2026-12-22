@@ -118,6 +118,30 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
+			name: "subtitle is the outerwear type without a brand",
+			modify: func(d *components.ItemThumbData) {
+				d.Brand = ""
+				d.Category = "Outerwear"
+				d.OuterwearType = "Raincoat"
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, ">Raincoat</p>")
+			},
+		},
+		{
+			name: "subtitle ignores outerwear type when brand is set",
+			modify: func(d *components.ItemThumbData) {
+				d.Brand = "Levi's"
+				d.OuterwearType = "Raincoat"
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, ">Levi&#39;s</p>")
+				assert.NotContains(t, html, "Raincoat")
+			},
+		},
+		{
 			name: "no subtitle without brand or accessory type",
 			modify: func(d *components.ItemThumbData) {
 				d.Brand = ""

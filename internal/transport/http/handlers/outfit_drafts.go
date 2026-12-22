@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/go-playground/validator/v10"
@@ -70,7 +71,11 @@ func (h *OutfitHandler) CreateDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("HX-Push-Url", fmt.Sprintf("/outfits/%s/edit", outfit.ID.String()))
+	pushURL := fmt.Sprintf("/outfits/%s/edit", outfit.ID.String())
+	if day, ok := parsePlanDay(r.PostFormValue(plannedOnField)); ok {
+		pushURL = fmt.Sprintf("%s?date=%s", pushURL, day.Format(time.DateOnly))
+	}
+	w.Header().Set("HX-Push-Url", pushURL)
 	templ.Handler(pages.DraftCreated(outfit.ID.String())).ServeHTTP(w, r)
 }
 
@@ -110,8 +115,7 @@ func (h *OutfitHandler) PublishDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("HX-Redirect", fmt.Sprintf("/outfits/%s", outfit.ID.String()))
-	response.SuccessWithToast(w, r, fmt.Sprintf("%s outfit created!", outfit.Name))
+	h.finishCreate(w, r, outfit)
 }
 
 func (h *OutfitHandler) DeleteDraft(w http.ResponseWriter, r *http.Request) {

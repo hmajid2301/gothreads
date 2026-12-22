@@ -52,11 +52,21 @@ type OutfitService interface {
 	DeleteOutfitPhoto(ctx context.Context, outfitID, photoID uuid.UUID) error
 }
 
+type BuilderWeather interface {
+	Today(ctx context.Context) (service.WeatherReport, error)
+	Forecast(ctx context.Context) (map[string]service.Weather, error)
+}
+
+type OutfitPlanner interface {
+	SetEntry(ctx context.Context, in service.CalendarSetEntryInput) (service.OutfitDay, error)
+}
+
 type OutfitHandler struct {
 	logger   *slog.Logger
 	service  OutfitService
 	sources  BuilderItemSources
-	weather  service.TodayWeather
+	weather  BuilderWeather
+	planner  OutfitPlanner
 	validate *validator.Validate
 }
 
@@ -68,8 +78,13 @@ func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler
 	}
 }
 
-func (h *OutfitHandler) WithWeather(weather service.TodayWeather) *OutfitHandler {
+func (h *OutfitHandler) WithWeather(weather BuilderWeather) *OutfitHandler {
 	h.weather = weather
+	return h
+}
+
+func (h *OutfitHandler) WithPlanner(planner OutfitPlanner) *OutfitHandler {
+	h.planner = planner
 	return h
 }
 
@@ -160,6 +175,7 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 
 	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{
 		Items: items, Suggestions: h.tagSuggestions(ctx), Preselected: preselectedItems(items, r.URL.Query().Get("items")),
+		Plan: h.builderPlan(ctx, r.URL.Query().Get("date")),
 	})).ServeHTTP(w, r)
 }
 
@@ -206,7 +222,11 @@ func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{Items: items, Outfit: &outfit, Draft: outfit.IsDraft, Suggestions: h.tagSuggestions(ctx)})).ServeHTTP(w, r)
+	in := pages.OutfitBuilderInput{Items: items, Outfit: &outfit, Draft: outfit.IsDraft, Suggestions: h.tagSuggestions(ctx)}
+	if outfit.IsDraft {
+		in.Plan = h.builderPlan(ctx, r.URL.Query().Get("date"))
+	}
+	templ.Handler(pages.OutfitBuilder(in)).ServeHTTP(w, r)
 }
 
 type createOutfitRequest struct {
@@ -272,8 +292,7 @@ func (h *OutfitHandler) CreateOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("HX-Redirect", fmt.Sprintf("/outfits/%s", outfit.ID.String()))
-	response.SuccessWithToast(w, r, fmt.Sprintf("%s outfit created!", outfit.Name))
+	h.finishCreate(w, r, outfit)
 }
 
 func (h *OutfitHandler) UpdateOutfit(w http.ResponseWriter, r *http.Request) {
@@ -482,6 +501,7 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req := service.SuggestOutfitRequest{Tags: formTags(r.Form["tags"]), Category: category, Brief: form.Brief}
+	h.planSuggestion(ctx, r.Form.Get(plannedOnField), &req)
 	if keep := nonEmpty(r.Form["keep_item_ids"]); len(keep) > 0 {
 		if len(keep) > maxKeepItems {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Too many items picked")

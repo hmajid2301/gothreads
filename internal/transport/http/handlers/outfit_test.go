@@ -17,7 +17,6 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
-	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -27,11 +26,11 @@ type errorReader struct{}
 func (errorReader) Read(p []byte) (n int, err error) { return 0, io.ErrUnexpectedEOF }
 func (errorReader) Close() error                     { return nil }
 
-func setupOutfitMockTest(t *testing.T) (*handlers.OutfitHandler, *mocks.MockOutfitService, *servicemocks.MockTodayWeather) {
+func setupOutfitMockTest(t *testing.T) (*handlers.OutfitHandler, *mocks.MockOutfitService, *mocks.MockBuilderWeather) {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	svc := mocks.NewMockOutfitService(t)
-	weather := servicemocks.NewMockTodayWeather(t)
+	weather := mocks.NewMockBuilderWeather(t)
 	handler := handlers.NewOutfitHandler(logger, svc).WithWeather(weather)
 	return handler, svc, weather
 }

@@ -76,6 +76,8 @@ packages:
       ItemService:
       OutfitGetter:
       OutfitService:
+      BuilderWeather:
+      OutfitPlanner:
       ExportImages:
       BuilderImporter:
       BuilderUploader:

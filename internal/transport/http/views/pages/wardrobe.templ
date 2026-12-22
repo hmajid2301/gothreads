@@ -38,6 +38,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 		{key: "season", label: fmt.Sprintf("Season: %s", service.SeasonLabel(f.Season)), value: f.Season, on: f.Season != ""},
 		{key: "brand", label: fmt.Sprintf("Brand: %s", f.Brand), value: f.Brand, on: f.Brand != ""},
 		{key: "color", label: fmt.Sprintf("Colour: %s", f.Color), value: f.Color, on: f.Color != ""},
+		{key: "swatch", label: fmt.Sprintf("Colour: %s", f.Swatch), value: f.Swatch, on: f.Swatch != ""},
 		{key: "size", label: fmt.Sprintf("Size: %s", sizeLabel(f.Size)), value: sizeKey(f.Size), on: f.Size != nil},
 		{key: "material", label: fmt.Sprintf("Material: %s", f.Material), value: f.Material, on: f.Material != ""},
 	}
@@ -68,7 +69,7 @@ func (v WardrobeView) urlWithout(key string) string {
 	f := v.Filter
 	vals := url.Values{}
 	for k, val := range map[string]string{
-		"q": f.Query, "category": f.Category, "brand": f.Brand, "color": f.Color,
+		"q": f.Query, "category": f.Category, "brand": f.Brand, "color": f.Color, "swatch": f.Swatch,
 		"size": sizeKey(f.Size), "material": f.Material, "season": f.Season,
 	} {
 		if val != "" && k != key {
@@ -109,7 +110,7 @@ func (v WardrobeView) urlWith(key, value string) string {
 
 func (v WardrobeView) facetCount() int {
 	n := 0
-	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Material, v.Filter.Season} {
+	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Swatch, v.Filter.Material, v.Filter.Season} {
 		if val != "" {
 			n++
 		}
@@ -122,7 +123,7 @@ func (v WardrobeView) facetCount() int {
 
 func (v WardrobeView) hasFacets() bool {
 	fv := v.FilterValues
-	return len(v.Items)+len(fv.Brands)+len(fv.Colors)+len(fv.Sizes)+len(fv.Materials) > 0 || v.facetCount() > 0
+	return len(v.Items)+len(fv.Brands)+len(fv.Swatches)+len(fv.Sizes)+len(fv.Materials) > 0 || v.facetCount() > 0
 }
 
 func (v WardrobeView) filtersLabel() string {
@@ -411,6 +412,9 @@ templ wardrobeFilters(view WardrobeView) {
 			if view.Filter.InWash {
 				<input name="wash" value="1" type="hidden"/>
 			}
+			if view.Filter.Color != "" {
+				<input name="color" value={ view.Filter.Color } type="hidden"/>
+			}
 			if view.Filter.Fit != "" {
 				<input name="fit" value={ string(view.Filter.Fit) } type="hidden"/>
 			}
@@ -444,7 +448,7 @@ templ wardrobeFilters(view WardrobeView) {
 				>
 					<h2 class="text-text text-lg font-bold md:hidden">Filters</h2>
 					@facetChips(facetChipsInput{Name: "brand", Legend: "Brand", Values: view.FilterValues.Brands, Selected: view.Filter.Brand})
-					@facetChips(facetChipsInput{Name: "color", Legend: "Colour", Values: view.FilterValues.Colors, Selected: view.Filter.Color})
+					@swatchChips(view.FilterValues.Swatches, view.Filter.Swatch)
 					@facetChips(facetChipsInput{Name: "size", Legend: "Size", Values: sizeKeys(view.FilterValues.Sizes), Labels: sizeLabels(view.FilterValues.Sizes), Selected: sizeKey(view.Filter.Size)})
 					@facetChips(facetChipsInput{Name: "material", Legend: "Material", Values: view.FilterValues.Materials, Selected: view.Filter.Material})
 					@facetChips(facetChipsInput{Name: "season", Legend: "Season", Values: service.Seasons, Labels: seasonLabels(), Selected: view.Filter.Season})
@@ -602,6 +606,24 @@ templ facetChips(in facetChipsInput) {
 			@facetChip(in.Name, "", "Any", in.Selected)
 			for i, v := range in.Values {
 				@facetChip(in.Name, v, in.label(i), in.Selected)
+			}
+		</fieldset>
+	}
+}
+
+templ swatchChips(values []string, selected string) {
+	if len(values) > 0 {
+		<fieldset class="flex flex-wrap gap-2">
+			<legend class="text-muted mb-1.5 text-xs font-semibold tracking-wider uppercase">Colour</legend>
+			@facetChip("swatch", "", "Any", selected)
+			for _, v := range values {
+				<label class="relative flex-shrink-0 cursor-pointer" title={ v }>
+					<input type="radio" name="swatch" value={ v } checked?={ v == selected } aria-label={ v } class="peer sr-only"/>
+					<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex items-center gap-1.5 rounded-full border-2 py-1 pr-3 pl-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
+						@components.SwatchDot(v, "h-5 w-5")
+						{ v }
+					</span>
+				</label>
 			}
 		</fieldset>
 	}

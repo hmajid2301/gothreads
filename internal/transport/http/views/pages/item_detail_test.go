@@ -137,14 +137,14 @@ func TestUnitItemDetailFactLine(t *testing.T) {
 	}{
 		{
 			name: "joins non-empty facts",
-			item: service.Item{ID: itemID, Name: "Rust Bomber Jacket", Brand: "Arket", Color: "Rust", Category: "Outerwear", Seasons: []string{"spring", "autumn"}},
-			want: []string{"Rust Bomber Jacket", "Arket · Rust · Outerwear · Spring, Autumn", "Wardrobe / Outerwear"},
+			item: service.Item{ID: itemID, Name: "Rust Bomber Jacket", Brand: "Arket", Color: "Rust", ColorSwatch: "Orange", Category: "Outerwear", Seasons: []string{"spring", "autumn"}},
+			want: []string{"Rust Bomber Jacket", "Arket · Rust · Outerwear · Spring, Autumn", "Wardrobe / Outerwear", "bg-swatch-orange"},
 		},
 		{
 			name:    "skips empty facts",
 			item:    service.Item{ID: itemID, Name: "Tee", Category: "Tops"},
 			want:    []string{"Wardrobe / Tops", ">Tops<"},
-			missing: []string{" · Tops", "Tops ·"},
+			missing: []string{" · Tops", "Tops ·", "bg-swatch-"},
 		},
 	}
 

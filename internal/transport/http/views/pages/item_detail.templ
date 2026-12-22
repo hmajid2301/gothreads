@@ -50,7 +50,10 @@ templ ItemDetailPage(in ItemDetailInput) {
 							}
 						</div>
 						if line := itemFactLine(item); line != "" {
-							<p class="text-muted mt-1 text-sm">{ line }</p>
+							<p class="text-muted mt-1 flex items-center gap-1.5 text-sm">
+								@components.SwatchDot(item.ColorSwatch, "h-3.5 w-3.5")
+								<span>{ line }</span>
+							</p>
 						}
 						<a href={ templ.SafeURL(itemTabURL(item, "fit")) } class="mt-2 inline-flex items-center gap-2">
 							<span class="text-muted text-xs font-semibold">Fit on you</span>

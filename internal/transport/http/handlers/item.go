@@ -45,6 +45,7 @@ type ItemService interface {
 	PublishItem(ctx context.Context, itemID uuid.UUID) error
 	CloneItem(ctx context.Context, userID, itemID uuid.UUID) (service.Item, error)
 	SuggestCare(ctx context.Context, in service.SuggestCareInput) (service.Item, error)
+	SuggestSwatch(ctx context.Context, itemID uuid.UUID) (string, error)
 	StyleMatches(ctx context.Context, itemID uuid.UUID) ([]service.StyleMatch, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 	AddItemPhoto(ctx context.Context, input service.AddItemPhotoInput) (service.ItemPhoto, error)
@@ -88,6 +89,7 @@ type updateItemRequest struct {
 	Category         string                   `json:"category" validate:"required,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
 	Brand            string                   `json:"brand" validate:"max=100"`
 	Color            string                   `json:"color" validate:"max=50"`
+	ColorSwatch      string                   `json:"color_swatch" validate:"omitempty,oneof=Beige Black Blue Brown Burgundy Green Grey 'Light blue' Navy Orange Pattern Pink Purple Red Stripes White Yellow"`
 	Size             sizeRequest              `json:"size"`
 	ImageURL         string                   `json:"image_url" validate:"omitempty,url"`
 	Price            string                   `json:"price" validate:"omitempty,max=12"`
@@ -363,6 +365,33 @@ func (h *ItemHandler) StyleMatches(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.ItemStyleMatches(matches)).ServeHTTP(w, r)
 }
 
+func (h *ItemHandler) SuggestSwatch(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	swatch, err := h.service.SuggestSwatch(ctx, itemID)
+	switch {
+	case errors.Is(err, service.ErrItemNotFound):
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+		return
+	case errors.Is(err, service.ErrSwatchUnavailable):
+		h.logger.WarnContext(ctx, "failed to suggest swatch", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusBadGateway, "Couldn't suggest a colour right now. Pick one yourself.")
+		return
+	case err != nil:
+		h.logger.ErrorContext(ctx, "failed to suggest swatch", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to suggest a colour")
+		return
+	}
+
+	templ.Handler(pages.SwatchPicker(pages.SwatchPickerInput{ItemID: itemID, Selected: swatch, Suggested: true})).ServeHTTP(w, r)
+}
+
 func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -455,6 +484,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			Category:         r.FormValue("category"),
 			Brand:            r.FormValue("brand"),
 			Color:            r.FormValue("color"),
+			ColorSwatch:      r.FormValue("color_swatch"),
 			ImageURL:         r.FormValue("image_url"),
 			Price:            r.FormValue("price"),
 			Currency:         r.FormValue("currency"),
@@ -526,6 +556,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		Category:         reqBody.Category,
 		Brand:            reqBody.Brand,
 		Color:            reqBody.Color,
+		ColorSwatch:      reqBody.ColorSwatch,
 		Size:             size,
 		ImageURL:         reqBody.ImageURL,
 		Price:            price,

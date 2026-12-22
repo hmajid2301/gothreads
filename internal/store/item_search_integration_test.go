@@ -111,7 +111,6 @@ func TestIntegrationItemStore_ListItemFilterValues(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, service.ItemFilterValues{
 		Brands:    []string{"Adidas", "Nike"},
-		Colors:    []string{"black", "Blue", "Midnight"},
 		Swatches:  []string{"Black", "Blue", "Navy"},
 		Sizes:     []service.Size{{System: service.SizeLetter, Value: "M"}, {System: service.SizeLetter, Value: "L"}},
 		Materials: []string{"Nylon", "Wool"},

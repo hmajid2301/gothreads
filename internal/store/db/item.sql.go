@@ -447,8 +447,6 @@ SELECT v.facet::text AS facet, min(v.value COLLATE "C")::text AS value
 FROM (
     SELECT 'brand' AS facet, btrim(brand) AS value FROM items WHERE archived_at IS NULL
     UNION ALL
-    SELECT 'color', btrim(color) FROM items WHERE archived_at IS NULL
-    UNION ALL
     SELECT 'color_swatch', color_swatch FROM items WHERE archived_at IS NULL AND color_swatch IS NOT NULL
     UNION ALL
     SELECT 'material', btrim(m.name) FROM items, jsonb_to_recordset(items.materials) AS m(name text) WHERE archived_at IS NULL

@@ -418,8 +418,10 @@ templ builderItemCard(item service.Item, trip *BuilderTrip) {
 				if item.IsDraft {
 					@components.DraftBadge()
 				}
-				if !item.InWash && trip != nil && builderItemDueWash(item) {
-					<span title="Due a wash" aria-label="Due a wash">🧺</span>
+				if builderItemDueWash(item) {
+					<span class="text-2xs border-border bg-accent text-ink shrink-0 rounded-full border-2 px-1.5 py-0.5 font-bold">wash me!</span>
+				} else {
+					<span class="text-2xs border-border bg-secondary text-ink shrink-0 rounded-full border-2 px-1.5 py-0.5 font-bold">fresh</span>
 				}
 			</div>
 		</div>

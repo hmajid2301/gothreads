@@ -53,6 +53,7 @@ func (h *SearchHandler) Search(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Search failed")
 		return
 	}
+	items = service.GroupCopies(items)
 	outfits, err := h.outfits.SearchOutfits(ctx, query, searchResultLimit)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to search outfits", slog.Any("error", err))

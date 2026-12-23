@@ -144,6 +144,33 @@ func TestIntegrationItemStore_CreateItemKeepsAccessoryFields(t *testing.T) {
 	assert.False(t, got.Archived)
 }
 
+func TestIntegrationItemStore_CloneCopiesNameByCount(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+
+	anchor, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Tee", Category: "Tops"})
+	require.NoError(t, err)
+
+	first, err := env.items.CloneItem(ctx, userID, anchor.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Tee (copy)", first.Name)
+
+	second, err := env.items.CloneItem(ctx, userID, first.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Tee (copy 2)", second.Name)
+
+	third, err := env.items.CloneItem(ctx, userID, anchor.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Tee (copy 3)", third.Name)
+
+	copies, err := env.items.ListCopies(ctx, &anchor.ID)
+	require.NoError(t, err)
+	require.Len(t, copies, 4)
+}
+
 func TestIntegrationItemStore_StructuredCare(t *testing.T) {
 	env := setupWearStore(t)
 	userID := createUser(t, env.pool)

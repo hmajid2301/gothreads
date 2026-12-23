@@ -929,6 +929,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
 	itemID := uuid.Must(uuid.NewV7())
 	cloneID := uuid.Must(uuid.NewV7())
+	anchorID := uuid.Must(uuid.NewV7())
 	srcKey := fmt.Sprintf("items/%s/src.webp", userID)
 	acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 	price := &service.Money{Minor: 4500, Currency: "GBP"}
@@ -942,75 +943,89 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	isCopyKey := mock.MatchedBy(func(key string) bool {
 		return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".webp") && key != srcKey
 	})
-	setGroupParams := db.SetItemGroupParams{ID: itemID, GroupID: uuid.NullUUID{UUID: itemID, Valid: true}}
-	wantParams := func(withPhoto bool) any {
-		want := db.CreateItemParams{
-			UserID: userID, Name: "Tote (copy)", Description: src.Description, Category: src.Category,
-			Brand: src.Brand, Color: src.Color, SizeSystem: src.SizeSystem, SizeValue: src.SizeValue, SizeExtra: src.SizeExtra, SizeFit: src.SizeFit, SizeFitNote: src.SizeFitNote, PriceMinor: src.PriceMinor, Currency: src.Currency,
-			SourceUrl: src.SourceUrl, AccessoryType: src.AccessoryType, Materials: src.Materials,
-			WashingDetails: src.WashingDetails, LaundryThreshold: src.LaundryThreshold, OutdoorLayer: src.OutdoorLayer,
-			Seasons: []string{"summer", "autumn"}, ColorSwatch: src.ColorSwatch, GroupID: uuid.NullUUID{UUID: itemID, Valid: true},
-		}
-		return mock.MatchedBy(func(params db.CreateItemParams) bool {
-			if withPhoto {
-				if params.ImageUrl == nil || !strings.HasPrefix(*params.ImageUrl, "/images/items/") || *params.ImageUrl == *src.ImageUrl {
-					return false
-				}
-				params.ImageUrl = nil
+	wantCloneInput := func(name string, withPhoto bool, linkSource bool, groupID uuid.UUID) any {
+		return mock.MatchedBy(func(in service.CreateCloneInput) bool {
+			if in.UserID != userID || in.SourceID != itemID || in.GroupID != groupID || in.LinkSource != linkSource {
+				return false
 			}
-			return assert.ObjectsAreEqual(want, params)
+			item := in.Item
+			if item.Name != name || item.Description != "Canvas" || item.Category != "Accessories" ||
+				item.Brand != "B" || item.Color != "Red" || item.AccessoryType != "Bag" || item.WashingDetails != "Hand wash" {
+				return false
+			}
+			if item.GroupID == nil || *item.GroupID != groupID {
+				return false
+			}
+			if !assert.ObjectsAreEqual([]service.Material{{Name: "Canvas"}}, item.Materials) {
+				return false
+			}
+			if withPhoto {
+				return item.ImageURL != "" && strings.HasPrefix(item.ImageURL, "/images/items/") && item.ImageURL != *src.ImageUrl
+			}
+			return item.ImageURL == ""
 		})
 	}
 
 	tests := []struct {
 		name    string
-		setup   func(*mocks.MockItemQueries, *mocks.MockImageStorage)
+		setup   func(*mocks.MockItemQueries, *mocks.MockItemTransactions, *mocks.MockImageStorage)
 		wantErr error
 	}{
 		{
 			name: "copies fields and the photo to a new key",
-			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
+			setup: func(store *mocks.MockItemQueries, tx *mocks.MockItemTransactions, photos *mocks.MockImageStorage) {
 				expectItemWithPhotos(store, src, nil)
-				store.EXPECT().SetItemGroup(mock.Anything, setGroupParams).Return(db.Item{ID: itemID}, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, []byte("img"), isCopyKey, "image/webp").Return(nil)
-				store.EXPECT().CreateItem(mock.Anything, wantParams(true)).Return(db.Item{ID: cloneID}, nil)
+				tx.EXPECT().CreateClone(mock.Anything, wantCloneInput("Tote (copy)", true, true, itemID)).Return(service.Item{ID: cloneID}, nil)
 			},
 		},
 		{
 			name: "item without photo copies nothing",
-			setup: func(store *mocks.MockItemQueries, _ *mocks.MockImageStorage) {
+			setup: func(store *mocks.MockItemQueries, tx *mocks.MockItemTransactions, _ *mocks.MockImageStorage) {
 				noPhoto := src
 				noPhoto.ImageUrl = nil
 				expectItemWithPhotos(store, noPhoto, nil)
-				store.EXPECT().SetItemGroup(mock.Anything, setGroupParams).Return(db.Item{ID: itemID}, nil)
-				store.EXPECT().CreateItem(mock.Anything, wantParams(false)).Return(db.Item{ID: cloneID}, nil)
+				tx.EXPECT().CreateClone(mock.Anything, wantCloneInput("Tote (copy)", false, true, itemID)).Return(service.Item{ID: cloneID}, nil)
+			},
+		},
+		{
+			name: "names a repeat copy from the anchor and copy count",
+			setup: func(store *mocks.MockItemQueries, tx *mocks.MockItemTransactions, photos *mocks.MockImageStorage) {
+				grouped := src
+				grouped.GroupID = uuid.NullUUID{UUID: anchorID, Valid: true}
+				expectItemWithPhotos(store, grouped, nil)
+				store.EXPECT().ListCopies(mock.Anything, anchorID).Return([]db.ListCopiesRow{
+					{Item: db.Item{ID: anchorID, Name: "Tote", Category: "Accessories"}},
+					{Item: db.Item{ID: itemID, Name: "Tote (copy)", Category: "Accessories"}},
+				}, nil)
+				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
+				photos.EXPECT().UploadImage(mock.Anything, userID, []byte("img"), isCopyKey, "image/webp").Return(nil)
+				tx.EXPECT().CreateClone(mock.Anything, wantCloneInput("Tote (copy 2)", true, false, anchorID)).Return(service.Item{ID: cloneID}, nil)
 			},
 		},
 		{
 			name: "missing item",
-			setup: func(store *mocks.MockItemQueries, _ *mocks.MockImageStorage) {
+			setup: func(store *mocks.MockItemQueries, _ *mocks.MockItemTransactions, _ *mocks.MockImageStorage) {
 				store.EXPECT().GetItem(mock.Anything, itemID).Return(db.GetItemRow{}, pgx.ErrNoRows)
 			},
 			wantErr: service.ErrItemNotFound,
 		},
 		{
 			name: "photo read failure creates nothing",
-			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
+			setup: func(store *mocks.MockItemQueries, _ *mocks.MockItemTransactions, photos *mocks.MockImageStorage) {
 				expectItemWithPhotos(store, src, nil)
-				store.EXPECT().SetItemGroup(mock.Anything, setGroupParams).Return(db.Item{ID: itemID}, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return(nil, "", assert.AnError)
 			},
 			wantErr: assert.AnError,
 		},
 		{
 			name: "create failure removes the copied photo",
-			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
+			setup: func(store *mocks.MockItemQueries, tx *mocks.MockItemTransactions, photos *mocks.MockImageStorage) {
 				expectItemWithPhotos(store, src, nil)
-				store.EXPECT().SetItemGroup(mock.Anything, setGroupParams).Return(db.Item{ID: itemID}, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isCopyKey, "image/webp").Return(nil)
-				store.EXPECT().CreateItem(mock.Anything, wantParams(true)).Return(db.Item{}, assert.AnError)
+				tx.EXPECT().CreateClone(mock.Anything, wantCloneInput("Tote (copy)", true, true, itemID)).Return(service.Item{}, assert.AnError)
 				photos.EXPECT().DeleteImage(mock.Anything, isCopyKey).Return(nil)
 			},
 			wantErr: assert.AnError,
@@ -1022,7 +1037,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 			t.Parallel()
 
 			svc, store, _, photos, _, _, _ := newTestItemService(t)
-			tt.setup(store.MockItemQueries, photos)
+			tt.setup(store.MockItemQueries, store.transactions, photos)
 
 			got, err := svc.CloneItem(t.Context(), userID, itemID)
 

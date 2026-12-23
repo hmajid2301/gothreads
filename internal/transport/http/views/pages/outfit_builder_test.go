@@ -24,6 +24,21 @@ func TestUnitOutfitBuilderBrief(t *testing.T) {
 	assert.Contains(t, html, `#outfit-suggestion-brief`)
 }
 
+func TestUnitOutfitBuilderWashBadge(t *testing.T) {
+	t.Parallel()
+
+	due := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dirty Tee", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3}}
+	fresh := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Clean Tee", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 3}}
+	inWash := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Washing Tee", Category: "Tops", InWash: true, Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3}}
+
+	html := render(t, pages.OutfitBuilder(pages.OutfitBuilderInput{Items: []service.Item{due, fresh, inWash}}))
+
+	assert.Equal(t, 2, strings.Count(html, "wash me!"))
+	assert.Contains(t, html, "fresh")
+	assert.Contains(t, html, "In the wash")
+	assert.NotContains(t, html, "Due a wash")
+}
+
 func TestUnitOutfitBuilderNameButton(t *testing.T) {
 	t.Parallel()
 

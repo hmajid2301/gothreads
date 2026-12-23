@@ -25,7 +25,10 @@ func TestE2EItem_ArchiveAndUnarchive(t *testing.T) {
 	gotoAndWait(t, page, webappURL+href)
 	openItemMenu(t, page)
 	require.NoError(t, page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Archive", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.Locator(`textarea[name="note"]`).Fill("Sold on Vinted"))
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Archive", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("main")).ToContainText("Archived"))
+	require.NoError(t, expect.Locator(page.Locator("main")).ToContainText("Sold on Vinted"))
 	unarchive := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: "Unarchive"})
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))

@@ -384,6 +384,7 @@ func TestUnitItemDetailActions(t *testing.T) {
 				fmt.Sprintf(`role="menuitem" hx-delete="/items/%s"`, itemID),
 				`hx-confirm="Delete this item?"`,
 				fmt.Sprintf(`hx-post="/items/%s/archive"`, itemID),
+				`hx-ext="ignore:json-enc"`,
 				`name="note"`,
 				fmt.Sprintf(`href="/items/%s?tab=wear"`, itemID),
 			},

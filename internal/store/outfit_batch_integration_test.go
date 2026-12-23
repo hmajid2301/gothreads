@@ -145,7 +145,7 @@ func TestIntegrationOutfitBatchHydration(t *testing.T) {
 			name:      "search outfits",
 			call:      func(ctx context.Context) ([]service.Outfit, error) { return outfits.SearchOutfits(ctx, "picnic", 20) },
 			wantNames: append([]string{"SearchOutfits"}, hydrate...),
-			wantLen:   3,
+			wantLen:   1,
 		},
 	}
 

@@ -2,11 +2,15 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/a-h/templ"
+	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
@@ -37,9 +41,10 @@ func (h *CalendarHandler) entryForRef(ctx context.Context, ref service.EntryRef)
 }
 
 type entryChange struct {
-	day   time.Time
-	entry uuid.UUID
-	toast string
+	day    time.Time
+	cutoff time.Time
+	entry  uuid.UUID
+	toast  string
 }
 
 func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Request, change entryChange) {
@@ -51,7 +56,7 @@ func (h *CalendarHandler) renderEntryChange(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	week := isWeekView(r)
-	editor, ok := h.completeDayEditor(w, r, pages.DayEditorInput{Day: change.day, Week: week, Modern: true, Entries: entries, Current: currentCalendarEntry(entries, change.entry)})
+	editor, ok := h.completeDayEditor(w, r, pages.DayEditorInput{Day: change.day, WornCutoff: change.cutoff, Week: week, Modern: true, Entries: entries, Current: currentCalendarEntry(entries, change.entry)})
 	if !ok {
 		return
 	}
@@ -67,4 +72,99 @@ func currentCalendarEntry(entries []service.OutfitDay, id uuid.UUID) *service.Ou
 		}
 	}
 	return nil
+}
+
+type addEntriesRequest struct {
+	Date      string   `json:"date" validate:"required,datetime=2006-01-02"`
+	OutfitIDs []string `json:"outfit_ids" validate:"required,min=1,max=20,dive,uuid"`
+	Today     string   `json:"today"`
+}
+
+func (h *CalendarHandler) AddEntries(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var req addEntriesRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var invalid validator.ValidationErrors
+		if !errors.As(err, &invalid) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+			return
+		}
+		w.Header().Set("HX-Retarget", "#day-pane-errors")
+		w.Header().Set("HX-Reswap", "innerHTML")
+		templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+		return
+	}
+	day, _ := time.Parse(time.DateOnly, req.Date)
+	cutoff := h.cutoff(req.Today)
+
+	entries, err := h.calendar.GetEntries(ctx, day)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to load calendar day", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save day")
+		return
+	}
+	before := make(map[uuid.UUID]bool, len(entries))
+	for _, e := range entries {
+		before[e.OutfitID] = true
+	}
+	seen := make(map[uuid.UUID]bool, len(req.OutfitIDs))
+
+	var added []service.OutfitDay
+	skipped := 0
+	for _, raw := range req.OutfitIDs {
+		id := uuid.FromStringOrNil(raw)
+		if before[id] && !seen[id] {
+			skipped++
+		}
+		if before[id] || seen[id] {
+			seen[id] = true
+			continue
+		}
+		seen[id] = true
+		od, err := h.calendar.SetEntry(ctx, service.CalendarSetEntryInput{Ref: service.EntryRef{Day: day}, Today: cutoff, OutfitID: id, Append: true})
+		if errors.Is(err, service.ErrOutfitNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+			return
+		}
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to add calendar entry", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save day")
+			return
+		}
+		added = append(added, od)
+	}
+
+	if len(added) == 0 {
+		w.Header().Set("HX-Reswap", "none")
+		response.WarningWithToast(w, r, "Already on this day")
+		return
+	}
+	h.renderEntryChange(w, r, entryChange{day: day, cutoff: cutoff, toast: addEntriesToast(added, skipped)})
+}
+
+func addEntriesToast(added []service.OutfitDay, skipped int) string {
+	toast := setDayToast(added[0])
+	if len(added) > 1 {
+		toast = fmt.Sprintf("Logged %d outfits as worn", len(added))
+		if added[0].Status == service.OutfitDayPlanned {
+			toast = fmt.Sprintf("Planned %d outfits", len(added))
+		}
+	}
+	if skipped > 0 {
+		toast = fmt.Sprintf("%s · %d already on this day", toast, skipped)
+	}
+	return toast
+}
+
+func (h *CalendarHandler) cutoff(local string) time.Time {
+	today := h.today()
+	day, err := time.Parse(time.DateOnly, local)
+	if err != nil || day.Before(today.AddDate(0, 0, -1)) || day.After(today.AddDate(0, 0, 1)) {
+		return today
+	}
+	return day
 }

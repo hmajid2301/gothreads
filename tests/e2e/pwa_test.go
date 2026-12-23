@@ -3,6 +3,7 @@ package e2e
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"testing"
 
 	"github.com/mxschmitt/playwright-go"
@@ -70,6 +71,7 @@ func TestE2EPWA_ServiceWorkerAndOfflinePage(t *testing.T) {
 
 func TestE2EPWA_OfflineFallback(t *testing.T) {
 	t.Parallel()
+	skipFirefoxOffline(t)
 
 	page := setupTestWithLogin(t, "pwa-offline@example.com")
 	gotoAndWait(t, page, webappURL+"/")
@@ -99,6 +101,7 @@ func TestE2EPWA_OfflineFallback(t *testing.T) {
 
 func TestE2EPWA_OfflineReadOnly(t *testing.T) {
 	t.Parallel()
+	skipFirefoxOffline(t)
 
 	page := setupTestWithLogin(t, "pwa-readonly@example.com")
 	gotoAndWait(t, page, webappURL+"/")
@@ -113,6 +116,14 @@ func TestE2EPWA_OfflineReadOnly(t *testing.T) {
 	gotoAndWait(t, page, webappURL+"/wardrobe")
 	gotoAndWait(t, page, webappURL+"/calendar")
 	gotoAndWait(t, page, webappURL+"/wardrobe")
+
+	_, err = page.WaitForFunction(
+		`() => caches.open("gothreads-pages-v1").then((c) => c.keys()).then((keys) =>
+			keys.some((k) => k.url.includes("/wardrobe")) && keys.some((k) => k.url.includes("/calendar")))`,
+		nil,
+		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)},
+	)
+	require.NoError(t, err, "pages should be cached before going offline")
 
 	require.NoError(t, page.Context().SetOffline(true))
 
@@ -174,4 +185,11 @@ func TestE2EPWA_LogoutClearsCache(t *testing.T) {
 		playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)},
 	)
 	require.NoError(t, err, "pages cache should be cleared after logout")
+}
+
+func skipFirefoxOffline(t *testing.T) {
+	t.Helper()
+	if os.Getenv("BROWSER") == "firefox" {
+		t.Skip("Firefox offline emulation does not affect service worker fetches; offline behaviour is covered under Chromium")
+	}
 }

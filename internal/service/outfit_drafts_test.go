@@ -37,6 +37,7 @@ func TestUnitOutfitDrafts(t *testing.T) {
 					UserID: userID, IsDraft: true, Tags: []string{}, Seasons: []string{},
 				}).Return(db.CreateOutfitRow(draft), nil).Once()
 				deps.queries.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return(nil, nil).Once()
+				deps.queries.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil).Once()
 			},
 			run: func(ctx context.Context, svc *service.OutfitService) (service.Outfit, error) {
 				return svc.CreateDraft(ctx, userID, service.CreateOutfitInput{Name: "  "})
@@ -64,6 +65,7 @@ func TestUnitOutfitDrafts(t *testing.T) {
 					ID: outfitID, OnlyDraft: true, ItemIds: []uuid.UUID{tee.ID}, Positions: []int32{0}, Tags: []string{}, Seasons: []string{},
 				}).Return(db.UpdateOutfitRow(draft), nil).Once()
 				deps.queries.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{{ID: tee.ID, Name: tee.Name, Category: tee.Category}}, nil).Once()
+				deps.queries.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil).Once()
 			},
 			run: func(ctx context.Context, svc *service.OutfitService) (service.Outfit, error) {
 				return svc.SaveDraft(ctx, outfitID, service.CreateOutfitInput{ItemIDs: []uuid.UUID{tee.ID}})
@@ -104,6 +106,7 @@ func TestUnitOutfitDrafts(t *testing.T) {
 					ItemIds: []uuid.UUID{jeans.ID, tee.ID}, Positions: []int32{0, 1}, Tags: []string{}, Seasons: []string{},
 				}).Return(db.UpdateOutfitRow{ID: outfitID, Name: "Tee + Jeans"}, nil).Once()
 				deps.queries.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{{ID: jeans.ID, Name: jeans.Name, Category: jeans.Category}, {ID: tee.ID, Name: tee.Name, Category: tee.Category}}, nil).Once()
+				deps.queries.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil).Once()
 			},
 			run: func(ctx context.Context, svc *service.OutfitService) (service.Outfit, error) {
 				return svc.PublishDraft(ctx, outfitID, service.CreateOutfitInput{ItemIDs: []uuid.UUID{jeans.ID, tee.ID}})

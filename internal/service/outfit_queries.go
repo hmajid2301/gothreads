@@ -37,6 +37,7 @@ type OutfitQueries interface {
 	DeleteOutfitPhoto(context.Context, db.DeleteOutfitPhotoParams) (string, error)
 	LatestOutfitPhoto(context.Context, uuid.UUID) (string, error)
 	ListOutfitItemsByOutfit(context.Context, []uuid.UUID) ([]db.ListOutfitItemsByOutfitRow, error)
+	ListItemPhotosByOutfit(context.Context, uuid.UUID) ([]db.ListItemPhotosByOutfitRow, error)
 	LatestOutfitPhotos(context.Context, []uuid.UUID) ([]db.LatestOutfitPhotosRow, error)
 	SearchOutfits(context.Context, db.SearchOutfitsParams) ([]db.Outfit, error)
 }
@@ -99,6 +100,19 @@ func (s *OutfitService) getOutfitItems(ctx context.Context, outfitID uuid.UUID) 
 	items := make([]Item, len(rows))
 	for i, row := range rows {
 		items[i] = outfitItemFromRow(row)
+	}
+	photos, err := s.queries.ListItemPhotosByOutfit(ctx, outfitID)
+	if err != nil {
+		return nil, err
+	}
+	if len(photos) > 0 {
+		byItem := make(map[uuid.UUID][]ItemPhoto, len(items))
+		for _, photo := range photos {
+			byItem[photo.ItemID] = append(byItem[photo.ItemID], ItemPhoto{ID: photo.ID, ImageURL: photo.ImageUrl})
+		}
+		for i := range items {
+			items[i].Photos = byItem[items[i].ID]
+		}
 	}
 	return items, nil
 }

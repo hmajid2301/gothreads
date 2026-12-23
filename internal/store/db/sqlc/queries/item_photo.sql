@@ -15,6 +15,13 @@ FROM item_photos
 WHERE item_id = @item_id
 ORDER BY created_at, id;
 
+-- name: ListItemPhotosByOutfit :many
+SELECT ip.item_id, ip.id, ip.image_url
+FROM item_photos ip
+JOIN outfit_items oi ON oi.item_id = ip.item_id
+WHERE oi.outfit_id = @outfit_id
+ORDER BY ip.created_at, ip.id;
+
 -- name: CountItemPhotos :one
 SELECT count(*)::int FROM item_photos WHERE item_id = @item_id;
 

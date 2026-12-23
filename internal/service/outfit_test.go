@@ -55,6 +55,7 @@ func TestOutfitService_CreateOutfit(t *testing.T) {
 		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
 			{ID: itemID, Name: "Blue Shirt", Category: "Tops"},
 		}, nil)
+		store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 
 		result, err := svc.CreateOutfit(ctx, uuid.Must(uuid.NewV7()), service.CreateOutfitInput{
 			Name:    "Weekend Casual",
@@ -185,6 +186,7 @@ func TestUnitOutfitService_UpdateOutfit(t *testing.T) {
 					ID: outfitID, Name: "Office", Description: &valid.Description, ItemIds: []uuid.UUID{itemID}, Positions: []int32{0}, Tags: []string{}, Seasons: []string{},
 				}).Return(db.UpdateOutfitRow{ID: outfitID, Name: "Office"}, nil)
 				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{{ID: itemID}}, nil)
+				store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 			},
 			wantItems: 1,
 		},
@@ -258,6 +260,7 @@ func TestUnitOutfitService_Tags(t *testing.T) {
 				store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(p db.CreateOutfitParams) bool { return p.Tags != nil && slices.Equal(p.Tags, tt.want) })).
 					Return(db.CreateOutfitRow{ID: outfitID, Name: "Office"}, nil)
 				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return(nil, nil)
+				store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 			}
 
 			got, err := svc.CreateOutfit(t.Context(), uuid.Must(uuid.NewV7()), service.CreateOutfitInput{Name: "Office", Tags: tt.tags, ItemIDs: ids})
@@ -277,6 +280,7 @@ func TestUnitOutfitService_Tags(t *testing.T) {
 				store.EXPECT().UpdateOutfit(mock.Anything, mock.MatchedBy(func(p db.UpdateOutfitParams) bool { return p.Tags != nil && slices.Equal(p.Tags, tt.want) })).
 					Return(db.UpdateOutfitRow{ID: outfitID, Name: "Office"}, nil)
 				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return(nil, nil)
+				store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 			}
 
 			_, err := svc.UpdateOutfit(t.Context(), outfitID, service.CreateOutfitInput{Name: "Office", Tags: tt.tags, ItemIDs: ids})
@@ -344,6 +348,7 @@ func TestUnitOutfitService_DefaultNameOnSave(t *testing.T) {
 				store.EXPECT().CreateOutfit(mock.Anything, mock.MatchedBy(func(p db.CreateOutfitParams) bool { return p.Name == tt.wantName })).
 					Return(db.CreateOutfitRow{ID: outfitID, Name: tt.wantName}, nil)
 				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{{ID: tee.ID}, {ID: coat.ID}}, nil)
+				store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 			}
 
 			got, err := svc.CreateOutfit(t.Context(), uuid.Must(uuid.NewV7()), tt.input)
@@ -366,6 +371,7 @@ func TestUnitOutfitService_DefaultNameOnSave(t *testing.T) {
 				store.EXPECT().UpdateOutfit(mock.Anything, mock.MatchedBy(func(p db.UpdateOutfitParams) bool { return p.Name == tt.wantName })).
 					Return(db.UpdateOutfitRow{ID: outfitID, Name: tt.wantName}, nil)
 				store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{{ID: tee.ID}, {ID: coat.ID}}, nil)
+				store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 			}
 
 			got, err := svc.UpdateOutfit(t.Context(), outfitID, tt.input)
@@ -399,6 +405,7 @@ func TestOutfitService_GetOutfit(t *testing.T) {
 		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{
 			{ID: uuid.Must(uuid.NewV7()), Name: "Blazer", Category: "Outerwear"},
 		}, nil)
+		store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
 
 		store.EXPECT().LatestOutfitPhoto(mock.Anything, outfitID).Return("", nil)
 		store.EXPECT().ListOutfitPhotos(mock.Anything, outfitID).Return(nil, nil)

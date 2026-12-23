@@ -11,6 +11,69 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 )
 
+func TestUnitOutfitDetailHeadToToe(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+
+	items := []service.Item{
+		{ID: uuid.Must(uuid.NewV7()), Name: "Bomber", Category: "Outerwear"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Flannel", Category: "Tops"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Slip Dress", Category: "Dresses"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Sneakers", Category: "Shoes"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Beanie", Category: "Accessories"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Scarf", Category: "Accessories"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Watch", Category: "Accessories"},
+	}
+
+	tests := []struct {
+		name    string
+		outfit  service.Outfit
+		want    []string
+		missing []string
+	}{
+		{
+			name:   "every item renders in the layout with no +N tile",
+			outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Layers", Items: items},
+			want: []string{
+				`href="/items/` + items[0].ID.String() + `"`,
+				`href="/items/` + items[7].ID.String() + `"`,
+				">Bomber<", ">Flannel<", ">Slip Dress<", ">Jeans<", ">Sneakers<", ">Beanie<", ">Scarf<", ">Watch<",
+			},
+			missing: []string{"+5"},
+		},
+		{
+			name:   "cover photo and layout both render with plan a day",
+			outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Cover Fit", Cover: "/images/cover.jpg", Items: items[:3]},
+			want: []string{
+				`src="/images/cover.jpg?w=480"`,
+				`href="/items/` + items[0].ID.String() + `"`,
+				">Plan a day</button>",
+				`type="date"`,
+				`x-model="planDate"`,
+				`hx-post="/calendar/entries"`,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitDetail(tt.outfit, today, nil))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
 func TestUnitOutfitDetailWearCalendar(t *testing.T) {
 	t.Parallel()
 

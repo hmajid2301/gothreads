@@ -59,31 +59,58 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 							</p>
 						}
 					</div>
-					<div class="border-border bg-secondary text-ink flex items-center gap-3 rounded-2xl border-2 p-3">
-						<div
-							id="outfit-worn"
-							hx-get={ fmt.Sprintf("/outfits/%s", outfit.ID) }
-							hx-select="#outfit-worn"
-							hx-swap="outerHTML"
-							hx-trigger="calendar-day-changed from:body"
-							hx-disinherit="*"
-							class="flex-1 text-sm"
-						>
-							<b>{ outfitWearHeadline(outfit, today) }</b>
-							if outfit.WornCount > 0 {
-								{ fmt.Sprintf(" · %d×", outfit.WornCount) }
-							}
-							@components.OccasionTally(outfit.Occasions)
+					<div x-data={ planDayState() } class="border-border bg-secondary text-ink rounded-2xl border-2 p-3">
+						<div class="flex items-center gap-3">
+							<div
+								id="outfit-worn"
+								hx-get={ fmt.Sprintf("/outfits/%s", outfit.ID) }
+								hx-select="#outfit-worn"
+								hx-swap="outerHTML"
+								hx-trigger="calendar-day-changed from:body"
+								hx-disinherit="*"
+								class="flex-1 text-sm"
+							>
+								<b>{ outfitWearHeadline(outfit, today) }</b>
+								if outfit.WornCount > 0 {
+									{ fmt.Sprintf(" · %d×", outfit.WornCount) }
+								}
+								@components.OccasionTally(outfit.Occasions)
+							</div>
+							<button
+								type="button"
+								hx-put={ dayURL(today, "", false) }
+								hx-vals={ templ.JSONString(map[string]string{"outfit_id": outfit.ID.String()}) }
+								hx-swap="none"
+								class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
+							>
+								Wear today
+							</button>
+							<button
+								type="button"
+								@click="planOpen = !planOpen"
+								:aria-expanded="planOpen.toString()"
+								class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
+							>
+								Plan a day
+							</button>
 						</div>
-						<button
-							type="button"
-							hx-put={ dayURL(today, "", false) }
-							hx-vals={ templ.JSONString(map[string]string{"outfit_id": outfit.ID.String()}) }
-							hx-swap="none"
-							class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold shadow-sm"
-						>
-							Wear today
-						</button>
+						<div x-show="planOpen" x-cloak class="mt-3 flex items-center gap-2 border-t-2 border-dashed pt-3">
+							<input
+								type="date"
+								x-model="planDate"
+								aria-label="Plan for date"
+								class="border-border bg-card text-text shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+							/>
+							<button
+								type="button"
+								hx-post="/calendar/entries"
+								:hx-vals={ fmt.Sprintf("JSON.stringify({ date: planDate, outfit_ids: [%q], today })", outfit.ID.String()) }
+								hx-swap="none"
+								class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
+							>
+								Plan
+							</button>
+						</div>
 					</div>
 					<div class="flex gap-2">
 						<a
@@ -161,14 +188,23 @@ templ outfitShareModal(outfit service.Outfit, shareRows []ShareLinkView) {
 	</div>
 }
 
+func planDayState() string {
+	return `{ planOpen: false, today: new Date().toLocaleDateString('en-CA'), planDate: new Date(Date.now() + 86400000).toLocaleDateString('en-CA') }`
+}
+
 templ outfitFlatLay(outfit service.Outfit) {
-	<div class="border-border bg-card shadow-card rounded-card border-3 p-2">
+	<div class="flex flex-col gap-3">
 		if outfit.Cover != "" {
-			<img src={ components.Thumb(outfit.Cover) } alt="" class="w-full rounded-xl object-cover"/>
-		} else if len(outfit.Items) > 0 {
-			@components.ItemTiles(outfit.Items, "grid w-full grid-cols-2 gap-2")
+			<div class="border-border bg-card shadow-card rounded-card border-3 p-2">
+				<img src={ components.Thumb(outfit.Cover) } alt="" class="w-full rounded-xl object-cover"/>
+			</div>
+		}
+		if len(outfit.Items) > 0 {
+			@components.OutfitLayout(outfit.Items)
 		} else {
-			<div class="bg-surface flex h-64 items-center justify-center rounded-xl text-5xl" aria-hidden="true">🧺</div>
+			<div class="border-border bg-card shadow-card rounded-card border-3 p-2">
+				<div class="bg-surface flex h-64 items-center justify-center rounded-xl text-5xl" aria-hidden="true">🧺</div>
+			</div>
 		}
 	</div>
 }

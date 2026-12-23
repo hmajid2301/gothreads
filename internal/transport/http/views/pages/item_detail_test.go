@@ -40,7 +40,7 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 	itemID := uuid.Must(uuid.NewV7())
 	photoID := uuid.Must(uuid.NewV7())
 	active := service.Item{ID: itemID, Name: "Tee", Category: "Tops"}
-	archived := service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true}
+	archived := service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true, ArchivedNote: "sold on Vinted"}
 	acquired := time.Date(2024, 3, 15, 0, 0, 0, 0, time.UTC)
 	outdoor := true
 
@@ -59,7 +59,7 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 		{
 			name:    "archived item offers unarchive and shows chip",
 			page:    pages.ItemDetail(archived, nil),
-			want:    []string{fmt.Sprintf(`hx-post="/items/%s/unarchive"`, itemID), "Archived"},
+			want:    []string{fmt.Sprintf(`hx-post="/items/%s/unarchive"`, itemID), "Archived", "sold on Vinted"},
 			missing: []string{`/archive"`},
 		},
 		{
@@ -380,9 +380,11 @@ func TestUnitItemDetailActions(t *testing.T) {
 				`aria-label="Favourite"`, `id="item-favourite"`,
 				`aria-label="More actions"`, `aria-haspopup="menu"`, `role="menu"`, `@click.outside="open = false"`, `@keydown.escape="open = false"`,
 				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/clone"`, itemID),
-				fmt.Sprintf(`role="menuitem" hx-post="/items/%s/archive"`, itemID),
+				`@click="open = false; archive = true"`,
 				fmt.Sprintf(`role="menuitem" hx-delete="/items/%s"`, itemID),
-				`hx-confirm="Delete this item?"`, `hx-confirm="Archive this item?`,
+				`hx-confirm="Delete this item?"`,
+				fmt.Sprintf(`hx-post="/items/%s/archive"`, itemID),
+				`name="note"`,
 				fmt.Sprintf(`href="/items/%s?tab=wear"`, itemID),
 			},
 			missing: []string{"/unarchive", "Wear It Today", "Ask AI for care tips", "Remove", fmt.Sprintf(`hx-delete="/items/%s/wears/`, itemID)},

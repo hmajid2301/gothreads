@@ -890,6 +890,7 @@ func TestUnitSetItemArchived(t *testing.T) {
 	tests := []struct {
 		name        string
 		archive     bool
+		note        string
 		pathID      string
 		err         error
 		wantStatus  int
@@ -897,6 +898,8 @@ func TestUnitSetItemArchived(t *testing.T) {
 		wantBody    string
 	}{
 		{name: "archive", archive: true, pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantBody: "Item archived"},
+		{name: "archive with note", archive: true, note: "sold on Vinted", pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantBody: "Item archived"},
+		{name: "note too long", archive: true, note: strings.Repeat("x", 201), pathID: itemID.String(), wantStatus: http.StatusBadRequest, wantBody: "Archive note must be 200 characters or fewer"},
 		{name: "unarchive", pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantBody: "Item restored"},
 		{name: "invalid uuid", archive: true, pathID: "nope", wantStatus: http.StatusBadRequest, wantBody: "Invalid item ID"},
 		{name: "not found", archive: true, pathID: itemID.String(), err: service.ErrItemNotFound, wantStatus: http.StatusNotFound, wantBody: "Item not found"},
@@ -908,11 +911,18 @@ func TestUnitSetItemArchived(t *testing.T) {
 			t.Parallel()
 
 			handler, svc := setupMockTest(t)
-			if tt.pathID == itemID.String() {
-				svc.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: tt.archive}).Return(service.Item{ID: itemID}, tt.err)
+			if tt.pathID == itemID.String() && len(tt.note) <= 200 {
+				svc.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: tt.archive, Note: tt.note}).Return(service.Item{ID: itemID}, tt.err)
 			}
 
-			req := authedRequest(t, http.MethodPost, "/items/{id}/archive", nil, userID)
+			var body io.Reader
+			if tt.note != "" {
+				body = strings.NewReader("note=" + url.QueryEscape(tt.note))
+			}
+			req := authedRequest(t, http.MethodPost, "/items/{id}/archive", body, userID)
+			if tt.note != "" {
+				req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			}
 			req.SetPathValue("id", tt.pathID)
 			w := httptest.NewRecorder()
 

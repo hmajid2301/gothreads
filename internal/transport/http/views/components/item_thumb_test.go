@@ -242,6 +242,14 @@ func TestUnitItemThumb(t *testing.T) {
 				assert.NotContains(t, html, "5/5")
 			},
 		},
+		{
+			name: "archived note shows under the name",
+			modify: func(d *components.ItemThumbData) { d.ArchivedNote = "sold on Vinted" },
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, ">sold on Vinted</p>")
+			},
+		},
 	}
 
 	for _, tt := range tests {

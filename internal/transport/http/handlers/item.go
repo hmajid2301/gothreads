@@ -791,7 +791,13 @@ func (h *ItemHandler) setArchived(w http.ResponseWriter, r *http.Request, archiv
 		return
 	}
 
-	if _, err := h.service.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: itemID, Archived: archived}); err != nil {
+	note := strings.TrimSpace(r.FormValue("note"))
+	if len(note) > 200 {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Archive note must be 200 characters or fewer")
+		return
+	}
+
+	if _, err := h.service.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: itemID, Archived: archived, Note: note}); err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
 			return

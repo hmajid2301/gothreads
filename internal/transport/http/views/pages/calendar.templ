@@ -2,9 +2,8 @@ package pages
 
 import (
 	"fmt"
+	"strings"
 	"time"
-
-	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -14,10 +13,10 @@ import (
 type CalendarView struct {
 	Anchor   time.Time
 	Today    time.Time
+	Selected time.Time
 	Week     bool
 	Grid     []time.Time
 	Days     []service.OutfitDay
-	PanelURL string
 	Trips    []service.TripSpan
 }
 
@@ -64,51 +63,69 @@ func (v CalendarView) inRange(day time.Time) bool {
 	return v.Week || day.Month() == v.Anchor.Month()
 }
 
+const wideQuery = "(min-width: 80rem)"
+
+func (v CalendarView) state() string {
+	return fmt.Sprintf("{ today: new Date().toLocaleDateString('en-CA'), selected: %q, wide: window.matchMedia(%q).matches }", v.Selected.Format(time.DateOnly), wideQuery)
+}
+
 templ Calendar(view CalendarView) {
 	@layouts.Base("Calendar", "calendar") {
 		{{ byDay := outfitsByDay(view.Days) }}
-		<div id="calendar-page" hx-history="false">
+		<div
+			id="calendar-page"
+			hx-history="false"
+			x-data={ view.state() }
+			:hx-vals="JSON.stringify({ today })"
+			@resize.window.debounce={ fmt.Sprintf("wide = window.matchMedia(%q).matches", wideQuery) }
+		>
 			@components.PageHeader("Calendar", "Log what you wore and plan what's next") {
-			}
-			<div class="rounded-card border-border bg-card shadow-card border-3 p-4 md:p-6">
-				<nav id="calendar-view" tabindex="-1" class="mb-4 flex justify-center" aria-label="Calendar view">
-					<div class="border-border bg-card inline-flex gap-1 rounded-full border-2 p-1">
-						@viewToggle("Month", view.monthToggleLink(), !view.Week)
-						@viewToggle("Week", view.weekToggleLink(), view.Week)
-					</div>
+				<nav id="calendar-view" tabindex="-1" aria-label="Calendar view" class="border-border bg-card inline-flex gap-1 rounded-full border-2 p-1">
+					@viewToggle("Month", view.monthToggleLink(), !view.Week)
+					@viewToggle("Week", view.weekToggleLink(), view.Week)
 				</nav>
-				if view.Week {
-					<nav class="mb-4 flex items-center justify-between" aria-label="Week">
-						<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, -7))) } aria-label="Previous week" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
-						<h2 class="text-text text-center text-xl font-bold">{ WeekTitle(view.Grid) }</h2>
-						<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, 7))) } aria-label="Next week" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
-					</nav>
-				} else {
-					<nav class="mb-4 flex items-center justify-between" aria-label="Month">
-						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, -1, 0))) } aria-label="Previous month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
-						<h2 class="text-text text-xl font-bold">{ view.Anchor.Format("January 2006") }</h2>
-						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, 1, 0))) } aria-label="Next month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
-					</nav>
-				}
-				<div class="flex flex-col gap-6 lg:flex-row">
-					<div id="calendar-grid" class={ "grid flex-1 gap-1.5 md:gap-2", templ.KV("grid-cols-7", !view.Week), templ.KV("grid-cols-1", view.Week) }>
-						for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
-							<div class={ "text-muted text-center text-xs font-semibold tracking-wider uppercase", templ.KV("hidden", view.Week) }>{ wd }</div>
+				<button
+					type="button"
+					hx-post="/calendar/fill"
+					hx-swap="none"
+					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out"
+				>✨ Fill empty days</button>
+			}
+			<div class="flex flex-col gap-6 xl:flex-row xl:items-start">
+				<div class="rounded-card border-border bg-card shadow-card min-w-0 flex-1 border-3 p-3 md:p-5">
+					if view.Week {
+						<nav class="mb-4 flex items-center justify-between" aria-label="Week">
+							<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, -7))) } aria-label="Previous week" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+							<h2 class="text-text text-center text-xl font-bold">{ WeekTitle(view.Grid) }</h2>
+							<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, 7))) } aria-label="Next week" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
+						</nav>
+					} else {
+						<nav class="mb-4 flex items-center justify-between" aria-label="Month">
+							<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, -1, 0))) } aria-label="Previous month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+							<h2 class="text-text text-xl font-bold">{ view.Anchor.Format("January 2006") }</h2>
+							<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, 1, 0))) } aria-label="Next month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
+						</nav>
+					}
+					<div id="calendar-grid" class={ "grid gap-1.5 md:gap-2", templ.KV("grid-cols-7", !view.Week), templ.KV("grid-cols-1", view.Week) }>
+						if !view.Week {
+							for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
+								<div class="text-muted text-center text-xs font-semibold tracking-wider uppercase">{ wd }</div>
+							}
 						}
 						for _, d := range view.Grid {
 							@DayCell(DayCellInput{Day: d, Today: view.Today, InMonth: view.inRange(d), Week: view.Week, Trip: view.tripOn(d), Entries: byDay[d.Format(time.DateOnly)]})
 						}
 					</div>
-					if !view.Week {
-						<aside
-							id="calendar-panel"
-							class="w-full lg:w-80"
-							hx-get={ view.PanelURL }
-							hx-trigger="load, calendar-day-changed from:body"
-							hx-swap="innerHTML"
-						></aside>
-					}
 				</div>
+				<aside aria-label="Selected day" class="border-border bg-card shadow-card rounded-card hidden w-day-pane shrink-0 border-3 p-5 xl:sticky xl:top-24 xl:block">
+					<div
+						id="day-pane-content"
+						data-day-pane
+						hx-get={ calendarDayEditorURL(view.Selected, view.Week) }
+						hx-trigger={ fmt.Sprintf("load[window.matchMedia('%s').matches]", wideQuery) }
+						hx-swap="innerHTML"
+					></div>
+				</aside>
 			</div>
 			<div
 				hx-get={ view.forecastURL() }
@@ -184,7 +201,7 @@ templ dayEditorDrawer(fallbackID string) {
 		>
 			<div class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 max-h-11/12 overflow-y-auto rounded-t-card border-3 p-5 md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-full md:max-w-md md:rounded-none">
 				<button type="button" x-ref="closeButton" autofocus @click="close()" aria-label="Close" class="text-muted hover:text-text hover:bg-surface focus-visible:ring-primary absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg focus-visible:ring-2">✕</button>
-				<div id="day-editor" x-ref="content"></div>
+				<div id="day-editor" data-day-pane x-ref="content"></div>
 			</div>
 		</dialog>
 	</div>
@@ -204,116 +221,6 @@ templ viewToggle(label, href string, active bool) {
 	>{ label }</a>
 }
 
-type CalendarPanelInput struct {
-	Today    time.Time
-	Days     []service.OutfitDay
-	Forecast map[string]service.Weather
-	Fill     bool
-}
-
-func panelWeek(today time.Time) []time.Time {
-	days := make([]time.Time, 7)
-	for i := range days {
-		days[i] = today.AddDate(0, 0, i)
-	}
-	return days
-}
-
-templ CalendarPanel(in CalendarPanelInput) {
-	{{ byDay := outfitsByDay(in.Days) }}
-	{{ week := panelWeek(in.Today) }}
-	<div class="flex flex-col gap-4">
-		<section aria-labelledby="calendar-today-title" class="border-border bg-surface rounded-2xl border-2 p-4">
-			<div class="mb-2 flex items-center justify-between gap-2">
-				<h3 id="calendar-today-title" class="text-text text-sm font-bold">Today</h3>
-				{{ w, hasW := in.Forecast[in.Today.Format(time.DateOnly)] }}
-				if hasW {
-					<span title={ w.Summary() } aria-label={ "Forecast: " + w.Summary() } class="text-text text-xs font-semibold">{ w.Badge() }</span>
-				}
-			</div>
-			{{ entries := byDay[in.Today.Format(time.DateOnly)] }}
-			if len(entries) != 0 {
-				{{ od := entries[0] }}
-				<p class="text-text text-sm font-semibold">{ od.OutfitName }</p>
-				<p class="text-muted text-xs">
-					if od.Status == service.OutfitDayPlanned {
-						Planned for today
-					} else {
-						Worn today
-					}
-				</p>
-			} else {
-				<p class="text-muted text-sm">Nothing planned yet.</p>
-			}
-			<button
-				type="button"
-				id="calendar-today-edit"
-				data-day-editor-fallback={ dayEditorButtonID(in.Today) }
-				hx-get={ calendarDayEditorURL(in.Today, false) }
-				hx-target="#day-editor"
-				hx-sync="#day-editor:replace"
-				hx-swap="innerHTML"
-				class="border-border bg-card text-text hover:bg-surface mt-3 inline-flex cursor-pointer items-center rounded-full border-2 px-3 py-1.5 text-xs font-semibold shadow-sm transition-all duration-150 ease-out"
-			>Edit</button>
-		</section>
-		<section aria-labelledby="calendar-coming-title" class="border-border bg-card rounded-2xl border-2 p-4">
-			<h3 id="calendar-coming-title" class="text-text mb-3 text-sm font-bold">Coming up</h3>
-			<div class="grid grid-cols-7 gap-1 text-center">
-				for _, d := range week {
-					{{ dw, hasW := in.Forecast[d.Format(time.DateOnly)] }}
-					<div class="flex flex-col items-center gap-1">
-						<span class="text-muted text-2xs font-semibold uppercase">{ d.Format("Mon") }</span>
-						if hasW {
-							<span title={ dw.Summary() } class="text-text text-xs font-semibold">{ dw.Badge() }</span>
-						} else {
-							<span class="text-muted text-xs">–</span>
-						}
-					</div>
-				}
-			</div>
-			<ul class="mt-3 space-y-2">
-				for _, d := range week[1:] {
-					{{ dw, hasW := in.Forecast[d.Format(time.DateOnly)] }}
-					{{ entries := byDay[d.Format(time.DateOnly)] }}
-					<li class="flex items-center gap-2">
-						<span class="text-muted w-8 shrink-0 text-xs font-semibold uppercase">{ d.Format("Mon") }</span>
-						<span class="text-muted w-9 shrink-0 text-xs">{ d.Format("2 Jan") }</span>
-						if hasW {
-							<span title={ dw.Summary() } class="text-text shrink-0 text-xs font-semibold">{ dw.Badge() }</span>
-						} else {
-							<span class="text-muted shrink-0 text-xs">–</span>
-						}
-						if len(entries) != 0 {
-							<span class="text-text min-w-0 flex-1 truncate text-xs font-semibold">{ entries[0].OutfitName }</span>
-						} else if d.After(in.Today) {
-							<button
-								type="button"
-								id={ fmt.Sprintf("calendar-plan-%s", d.Format(time.DateOnly)) }
-								data-day-editor-fallback={ dayEditorButtonID(d) }
-								hx-get={ calendarDayEditorURL(d, false) }
-								hx-target="#day-editor"
-								hx-sync="#day-editor:replace"
-								hx-swap="innerHTML"
-								class="text-primary hover:text-primary-hover min-w-0 flex-1 cursor-pointer text-left text-xs font-semibold"
-							>+ Plan</button>
-						} else {
-							<span class="text-muted min-w-0 flex-1 text-xs">Nothing logged</span>
-						}
-					</li>
-				}
-			</ul>
-		</section>
-		if in.Fill {
-			<button
-				type="button"
-				hx-post="/calendar/fill"
-				hx-swap="none"
-				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
-			>✨ Fill empty days</button>
-		}
-	</div>
-}
-
 type DayCellInput struct {
 	Day       time.Time
 	Today     time.Time
@@ -323,6 +230,13 @@ type DayCellInput struct {
 	OOB       bool
 	Week      bool
 	Trip      *CalendarTrip
+}
+
+func (in DayCellInput) entries() []service.OutfitDay {
+	if len(in.Entries) == 0 && in.OutfitDay != nil {
+		return []service.OutfitDay{*in.OutfitDay}
+	}
+	return in.Entries
 }
 
 func dayURL(day time.Time, suffix string, week bool) string {
@@ -342,72 +256,155 @@ func peekAlign(day time.Time) string {
 	}
 }
 
-templ dayName(name, color string) {
-	<span class={ color, "mt-1 line-clamp-2 text-xs font-semibold md:text-sm" }>{ name }</span>
+func dayEditorButtonID(day time.Time) string {
+	return fmt.Sprintf("day-edit-%s", day.Format(time.DateOnly))
 }
 
-templ dayPreview(od *service.OutfitDay, week bool, color string) {
-	if cover := calendarCover(*od); cover != "" {
-		<span class="relative mt-1 block w-full">
-			<img src={ components.Thumb(cover) } alt="" class="border-border bg-card aspect-square w-full rounded-lg border-2 object-cover shadow-sm"/>
-			<span class="border-border bg-card text-text line-clamp-2 absolute right-1 bottom-1 left-1 rounded-md border-2 px-1 text-xs font-semibold">{ od.OutfitName }</span>
-		</span>
-	} else if week {
-		@dayName(od.OutfitName, color)
-		if len(od.Items) > 0 {
-			<span class="mt-2 flex w-full justify-center">
-				@components.FlatLayThumb(components.FlatLayInput{Items: od.Items, Max: 3, Size: components.FlatLayLarge})
+func dayCellStatusClass(entries []service.OutfitDay, day, today time.Time) string {
+	switch {
+	case len(entries) == 0 && day.After(today):
+		return "border-border-soft bg-card border-dashed"
+	case len(entries) == 0:
+		return "border-border-soft bg-card"
+	case allPlanned(entries):
+		return "border-border bg-surface border-dashed"
+	default:
+		return "border-border bg-secondary text-ink shadow-sm"
+	}
+}
+
+func allPlanned(entries []service.OutfitDay) bool {
+	for _, e := range entries {
+		if e.Status != service.OutfitDayPlanned {
+			return false
+		}
+	}
+	return true
+}
+
+func dayCellClassBinding(day time.Time, status string) string {
+	return fmt.Sprintf("selected === %q ? 'border-border bg-highlight text-ink shadow-sm' : %q", day.Format(time.DateOnly), status)
+}
+
+func occasionNames(occasions []service.Occasion) string {
+	names := make([]string, len(occasions))
+	for i, o := range occasions {
+		names[i] = o.Name
+	}
+	return strings.Join(names, " · ")
+}
+
+templ DayCell(in DayCellInput) {
+	{{ day, today, entries := in.Day, in.Today, in.entries() }}
+	{{ date := day.Format(time.DateOnly) }}
+	<div
+		id={ "day-" + date }
+		if in.OOB {
+			hx-swap-oob="true"
+		}
+		class={ "relative", templ.KV("min-h-20 md:min-h-32", !in.Week), templ.KV("min-h-20", in.Week), templ.KV("bg-info -mx-1 px-1 md:-mx-1.5 md:px-1.5", in.Trip != nil) }
+		if in.Trip != nil {
+			title={ fmt.Sprintf("%s trip", in.Trip.Destination) }
+		}
+	>
+		<div
+			class={
+				"relative flex h-full rounded-xl border-2 p-1.5 text-xs transition-all duration-150 md:p-2",
+				templ.KV("flex-col gap-1.5", !in.Week),
+				templ.KV("flex-row items-center gap-3", in.Week),
+				templ.KV("ring-primary ring-2", day.Equal(today)),
+			}
+			:class={ dayCellClassBinding(day, dayCellStatusClass(entries, day, today)) }
+		>
+			if in.InMonth {
+				<button
+					type="button"
+					id={ dayEditorButtonID(day) }
+					hx-get={ calendarDayEditorURL(day, in.Week) }
+					:hx-target="wide ? '#day-pane-content' : '#day-editor'"
+					hx-sync="this:replace"
+					hx-swap="innerHTML"
+					@click={ fmt.Sprintf("selected = %q", date) }
+					:aria-pressed={ fmt.Sprintf("(selected === %q).toString()", date) }
+					aria-label={ "Show " + day.Format("Monday 2 January") }
+					class="focus-visible:ring-primary absolute inset-0 cursor-pointer rounded-xl focus-visible:ring-3 focus-visible:outline-none"
+				></button>
+			}
+			<span class={ "pointer-events-none relative flex items-center gap-1", templ.KV("w-14 shrink-0 flex-col", in.Week) }>
+				if in.Week {
+					<span class="text-xs font-semibold uppercase">{ day.Format("Mon") }</span>
+				}
+				<span class={ "font-bold", templ.KV("text-lg", in.Week), templ.KV("text-muted", !in.InMonth) }>{ day.Format("2") }</span>
+				if !day.Before(today) {
+					<span class={ templ.KV("ml-auto", !in.Week) }>
+						@ForecastBadge(day, nil, false)
+					</span>
+				}
 			</span>
-			<ul class={ color, "mt-2 w-full space-y-0.5 text-xs" }>
-				for _, item := range od.Items {
-					<li class="truncate">{ item.Name }</li>
-				}
-			</ul>
+			if len(entries) > 0 {
+				<ul class={ "relative flex gap-1.5", templ.KV("flex-col", !in.Week), templ.KV("min-w-0 flex-1 flex-wrap", in.Week) }>
+					for _, entry := range entries {
+						<li>
+							@calendarChip(entry, in.Week)
+						</li>
+					}
+				</ul>
+			}
+		</div>
+		if in.Trip != nil && in.Trip.First {
+			<div class="pointer-events-none absolute top-1 right-1 max-w-3/4 md:top-1.5 md:right-1.5">
+				@calendarTripChip(in.Trip)
+			</div>
 		}
+	</div>
+}
+
+templ calendarChip(entry service.OutfitDay, week bool) {
+	<div
+		class="relative z-10"
+		x-data="{ peek: false }"
+		@mouseenter="peek = true"
+		@mouseleave="peek = false"
+		@focusin="peek = true"
+		@focusout="peek = false"
+		@keydown.escape="peek = false"
+	>
+		<a
+			href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) }
+			class={
+				"border-border bg-card text-text block overflow-hidden rounded-lg border-2 transition-all duration-150 ease-out hover:-translate-y-0.5",
+				templ.KV("flex w-56 items-center gap-2", week),
+			}
+		>
+			@calendarChipPicture(entry, week)
+			<span class={ "block min-w-0 px-1.5 py-1", templ.KV("hidden md:block", !week) }>
+				<span class="line-clamp-2 text-xs leading-tight font-semibold">{ entry.OutfitName }</span>
+				if len(entry.Occasions) > 0 {
+					<span class="text-muted text-2xs block truncate">{ occasionNames(entry.Occasions) }</span>
+				}
+				@swappedMark(&entry)
+			</span>
+		</a>
+		@dayPeek(&entry)
+	</div>
+}
+
+templ calendarChipPicture(entry service.OutfitDay, week bool) {
+	{{ src, fallback := coverImage(&entry) }}
+	{{ size := "aspect-square w-full md:aspect-auto md:h-16" }}
+	if week {
+		{{ size = "h-14 w-14 shrink-0" }}
+	}
+	if src != "" {
+		<img src={ components.Thumb(src) } alt="" class={ size, "bg-card object-cover dark:brightness-90" }/>
 	} else {
-		@dayName(od.OutfitName, color)
-		if len(od.Items) > 0 {
-			@calendarPhotoFan(*od, "mt-1 w-full")
-		}
-	}
-}
-
-templ dayContent(od *service.OutfitDay, color string) {
-	@dayCover(od)
-	<span class="hidden w-full md:block">
-		@dayPreview(od, false, color)
-	</span>
-	@swappedMark(od)
-	@occasionChips(od.Occasions)
-}
-
-const maxCellOccasions = 2
-
-templ occasionChips(occasions []service.Occasion) {
-	if len(occasions) > 0 {
-		<span class="mt-1 hidden flex-wrap gap-1 md:flex" aria-label="Occasions">
-			for i, o := range occasions {
-				if i < maxCellOccasions {
-					<span class="border-border bg-highlight text-ink text-2xs max-w-full truncate rounded-full border-2 px-1.5 font-semibold">{ o.Name }</span>
-				}
-			}
-			if len(occasions) > maxCellOccasions {
-				<span class="border-border bg-card text-text text-2xs rounded-full border-2 px-1.5 font-semibold">{ fmt.Sprintf("+%d", len(occasions)-maxCellOccasions) }</span>
-			}
-		</span>
-	}
-}
-
-templ swappedChip(od *service.OutfitDay) {
-	if od.Swapped {
-		<span class="border-border bg-accent text-ink text-2xs mt-1 inline-flex items-center rounded-full border-2 px-1.5 font-semibold">swapped</span>
+		<span class={ size, "bg-surface flex items-center justify-center text-base" } aria-hidden="true">{ components.CategoryEmoji(fallback.Category) }</span>
 	}
 }
 
 templ swappedMark(od *service.OutfitDay) {
 	if od.Swapped {
-		<span role="img" aria-label="Swapped" class="border-border bg-accent mt-1 inline-block size-2.5 shrink-0 rounded-full border-2 sm:hidden"></span>
-		<span class="border-border bg-accent text-ink text-2xs mt-1 hidden items-center rounded-full border-2 px-1.5 font-semibold sm:inline-flex">swapped</span>
+		<span class="border-border bg-accent text-ink text-2xs mt-0.5 inline-flex items-center rounded-full border-2 px-1.5 font-semibold">swapped</span>
 	}
 }
 
@@ -426,74 +423,27 @@ func coverImage(od *service.OutfitDay) (string, service.Item) {
 	return "", service.Item{}
 }
 
-templ dayCover(od *service.OutfitDay) {
-	{{ src, fallback := coverImage(od) }}
-	<span class="mt-1 block w-full md:hidden">
-		if calendarCover(*od) == "" && len(calendarFanPhotos(*od)) > 1 {
-			@calendarPhotoFan(*od, "w-full")
-		} else if src != "" {
-			<img src={ components.Thumb(src) } alt="" class="border-border bg-card aspect-square w-full rounded-lg border-2 object-cover dark:brightness-90"/>
-		} else if fallback.Category != "" {
-			<span class="border-border bg-card flex aspect-square w-full items-center justify-center rounded-lg border-2 text-base" aria-hidden="true">{ components.CategoryEmoji(fallback.Category) }</span>
-		}
-	</span>
-}
-
-templ weekDayRow(day, today time.Time, od *service.OutfitDay, inMonth bool) {
-	{{ planned := od != nil && od.Status == service.OutfitDayPlanned }}
-	{{ worn := od != nil && !planned }}
-	<span class="flex w-12 shrink-0 flex-col items-center">
-		<span class={ "text-xs font-semibold uppercase", templ.KV("text-ink", worn), templ.KV("text-muted", !worn) }>{ day.Format("Mon") }</span>
-		<span class={ "font-bold", templ.KV("text-ink", worn), templ.KV("text-text", planned || (od == nil && inMonth && !day.After(today))), templ.KV("text-muted", od == nil && (!inMonth || day.After(today))) }>{ day.Format("2") }</span>
-	</span>
-	if od == nil {
-		<span class="min-w-0 flex-1 text-sm">
-			if day.After(today) {
-				<span class="text-primary font-semibold">Plan</span>
-			} else {
-				<span class="text-muted">Nothing logged</span>
-			}
-		</span>
-		@ForecastBadge(day, nil, false)
-	} else {
-		{{ color := "text-text" }}
-		if worn {
-			{{ color = "text-ink" }}
-		}
-		<span class={ color, "line-clamp-2 min-w-0 flex-1 text-sm font-semibold" }>{ od.OutfitName }</span>
-		@calendarOutfitPreview(*od, "w-12 shrink-0")
-		@swappedChip(od)
-		@occasionChips(od.Occasions)
-		if planned {
-			<span class="text-muted shrink-0 text-xs italic">Planned</span>
-			@ForecastBadge(day, nil, false)
-		}
-	}
-}
-
 templ dayPeek(od *service.OutfitDay) {
 	<div
 		x-show="peek"
 		x-cloak
 		x-transition.opacity
 		role="tooltip"
-		class={ "absolute top-full z-30 hidden w-56 pt-1 md:block", peekAlign(od.Day) }
+		class={ "absolute top-full z-30 hidden w-60 pt-1 md:block", peekAlign(od.Day) }
 	>
 		<div class="border-border bg-card shadow-card rounded-2xl border-3 p-3">
-			<div class="flex items-start justify-between gap-2">
-				<p class="text-text text-sm font-bold">{ od.OutfitName }</p>
-				@forecastSlot(fmt.Sprintf("peek-forecast-%s", od.Day.Format(time.DateOnly)), nil, false)
-			</div>
+			<p class="text-text text-sm font-bold">{ od.OutfitName }</p>
 			<p class="text-muted text-xs">
+				{ fmt.Sprintf("%d pieces · ", len(od.Items)) }
 				if od.Status == service.OutfitDayPlanned {
-					Planned for { od.Day.Format("Monday 2 January") }
+					Planned
 				} else {
-					Worn { od.Day.Format("Monday 2 January") }
+					Worn
 				}
 			</p>
-			<ul class="mt-2 space-y-1">
+			<ul class="mt-2 grid grid-cols-2 gap-1.5">
 				for _, item := range od.Items {
-					<li class="flex items-center gap-2">
+					<li class="flex min-w-0 items-center gap-1.5">
 						@dayPeekThumb(item)
 						<p class="text-text min-w-0 flex-1 truncate text-xs font-medium">{ item.Name }</p>
 						if item.IsDraft {
@@ -502,149 +452,16 @@ templ dayPeek(od *service.OutfitDay) {
 					</li>
 				}
 			</ul>
-			<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", od.OutfitID)) } class="text-text hover:text-primary mt-2 block text-xs font-semibold">View outfit →</a>
 		</div>
 	</div>
 }
 
 templ dayPeekThumb(item service.Item) {
 	if item.ImageURL != "" {
-		<img src={ components.Thumb(item.ImageURL) } alt="" class="border-border bg-card h-8 w-8 rounded-md border-2 object-cover"/>
+		<img src={ components.Thumb(item.ImageURL) } alt="" class="border-border bg-card h-8 w-8 shrink-0 rounded-md border-2 object-cover"/>
 	} else {
-		<span class="border-border bg-card flex h-8 w-8 items-center justify-center rounded-md border-2 text-sm" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
+		<span class="border-border bg-card flex h-8 w-8 shrink-0 items-center justify-center rounded-md border-2 text-sm" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
 	}
-}
-
-templ DayPhoto(day time.Time, cover string) {
-	@calendarEntryPhoto(dayURL(day, "/photo", false), cover, false)
-}
-
-templ calendarEntryPhoto(url, cover string, modern bool) {
-	<div id="day-photo" class="border-border bg-surface mt-3 flex items-center gap-3 rounded-xl border-2 border-dashed p-3">
-		if cover != "" {
-			<img src={ components.Thumb(cover) } alt="" class="border-border h-20 w-20 rounded-lg border-2 object-cover"/>
-			<div class="min-w-0 flex-1">
-				<p class="text-text text-sm font-semibold">Photo logged</p>
-				<p class="text-muted text-xs">A snapshot of you in this outfit.</p>
-			</div>
-			<button
-				hx-delete={ url }
-				if modern {
-					hx-swap="none"
-				} else {
-					hx-target="#day-photo"
-					hx-swap="outerHTML"
-				}
-				class="text-muted hover:text-error cursor-pointer text-xs font-semibold"
-			>Remove</button>
-		} else {
-			<form
-				hx-post={ url }
-				hx-encoding="multipart/form-data"
-				hx-ext="ignore:json-enc"
-				if modern {
-					hx-swap="none"
-				} else {
-					hx-target="#day-photo"
-					hx-swap="outerHTML"
-				}
-				hx-trigger="change"
-				hx-disabled-elt="find input"
-				class="flex w-full items-center gap-3"
-			>
-				<div class="min-w-0 flex-1">
-					<p class="text-text text-sm font-semibold">Add a photo</p>
-					<p class="text-muted text-xs">Snapshot of you wearing this outfit.</p>
-				</div>
-				<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" aria-label="Add a photo" class="text-muted w-full max-w-40 text-xs" required/>
-				@components.UploadingIndicator("", "Uploading photo…")
-			</form>
-		}
-	</div>
-}
-
-func dayEditorButtonID(day time.Time) string {
-	return fmt.Sprintf("day-edit-%s", day.Format(time.DateOnly))
-}
-
-templ DayCell(in DayCellInput) {
-	{{ day, today, od := in.Day, in.Today, in.OutfitDay }}
-	if len(in.Entries) != 0 {
-		{{ od = &in.Entries[0] }}
-	}
-	<div
-		id={ "day-" + day.Format(time.DateOnly) }
-		if in.OOB {
-			hx-swap-oob="true"
-		}
-		if od != nil {
-			x-data="{ peek: false }"
-			@mouseenter="peek = true"
-			@mouseleave="peek = false"
-			@focusin="peek = true"
-			@focusout="peek = false"
-			@keydown.escape="peek = false"
-		}
-		class={ "relative", templ.KV("min-h-16 md:min-h-24", !in.Week), templ.KV("min-h-16", in.Week), templ.KV("bg-info -mx-1 px-1 md:-mx-1.5 md:px-1.5", in.Trip != nil) }
-		if in.Trip != nil {
-			title={ fmt.Sprintf("%s trip", in.Trip.Destination) }
-		}
-	>
-		<button
-			type="button"
-			id={ dayEditorButtonID(day) }
-			hx-get={ calendarDayEditorURL(day, in.Week) }
-			hx-target="#day-editor"
-			hx-sync="#day-editor:replace"
-			hx-swap="innerHTML"
-			aria-label={ "Edit " + day.Format("Monday 2 January") }
-			class={
-				"flex h-full w-full cursor-pointer rounded-xl border-2 text-left text-xs transition-all duration-150 md:p-2",
-				templ.KV("flex-col items-start justify-start p-1.5", !in.Week),
-				templ.KV("flex-row items-center gap-3 p-2.5", in.Week),
-				templ.KV("border-border bg-secondary shadow-sm", od != nil && od.Status != service.OutfitDayPlanned),
-				templ.KV("border-border bg-surface border-dashed", od != nil && od.Status == service.OutfitDayPlanned),
-				templ.KV("border-border-soft bg-card hover:border-border", od == nil),
-				templ.KV("border-dashed", od == nil && day.After(today)),
-				templ.KV("ring-primary ring-2", day.Equal(today)),
-			}
-		>
-			if in.Week && len(in.Entries) > 1 {
-				<span class="text-ink w-12 shrink-0 text-center text-sm font-bold">{ day.Format("Mon 2") }</span>
-				<span class="flex min-w-0 flex-1 flex-col gap-1">
-					for _, entry := range in.Entries {
-						@calendarEntryLine(entry)
-					}
-				</span>
-				@ForecastBadge(day, nil, false)
-			} else if in.Week {
-				@weekDayRow(day, today, od, in.InMonth)
-			} else if od == nil {
-				<span class={ "font-bold", templ.KV("text-text", in.InMonth && !day.After(today)), templ.KV("text-muted", !in.InMonth || day.After(today)) }>{ day.Format("2") }</span>
-			} else if od.Status == service.OutfitDayPlanned {
-				<span class="text-text font-bold">{ day.Format("2") }</span>
-				@dayContent(od, "text-text")
-				<span class="mt-auto hidden w-full flex-wrap items-center justify-between gap-1 pt-1 md:flex">
-					<span class="text-muted hidden text-xs italic md:inline">Planned</span>
-					@ForecastBadge(day, nil, false)
-				</span>
-			} else {
-				<span class="text-ink font-bold">{ day.Format("2") }</span>
-				@dayContent(od, "text-ink")
-			}
-			if !in.Week && len(in.Entries) > 1 {
-				<span class="border-border bg-highlight text-ink text-2xs mt-1 rounded-full border-2 px-1.5 font-bold" aria-label={ fmt.Sprintf("%d more outfits", len(in.Entries)-1) }>{ fmt.Sprintf("+%d", len(in.Entries)-1) }</span>
-			}
-		</button>
-		if in.Trip != nil && in.Trip.First {
-			<div class="absolute top-1 right-1 max-w-3/4 md:top-1.5 md:right-1.5">
-				@calendarTripChip(in.Trip)
-			</div>
-		}
-		if od != nil {
-			@dayPeek(od)
-		}
-	</div>
 }
 
 templ ForecastBadge(day time.Time, w *service.Weather, oob bool) {
@@ -659,42 +476,17 @@ templ forecastSlot(id string, w *service.Weather, oob bool) {
 		}
 	>
 		if w != nil {
-			<span title={ w.Summary() } aria-label={ "Forecast: " + w.Summary() } class="text-text text-xs font-semibold whitespace-nowrap">{ w.Badge() }</span>
+			<span title={ w.Summary() } aria-label={ "Forecast: " + w.Summary() } class="text-xs font-semibold whitespace-nowrap">{ w.Badge() }</span>
 		}
 	</span>
 }
 
-templ ForecastBadges(days []service.OutfitDay, forecast map[string]service.Weather) {
-	for _, od := range days {
-		if w, ok := forecast[od.Day.Format(time.DateOnly)]; ok && od.Status == service.OutfitDayPlanned {
-			@ForecastBadge(od.Day, &w, true)
-			@forecastSlot(fmt.Sprintf("peek-forecast-%s", od.Day.Format(time.DateOnly)), &w, true)
+templ ForecastBadges(from, to, today time.Time, forecast map[string]service.Weather) {
+	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
+		if w, ok := forecast[d.Format(time.DateOnly)]; ok && !d.Before(today) {
+			@ForecastBadge(d, &w, true)
 		}
 	}
-}
-
-type DayEditorInput struct {
-	Modern      bool
-	Adding      bool
-	Entries     []service.OutfitDay
-	Week        bool
-	Day         time.Time
-	WornCutoff  time.Time
-	Outfits     []service.Outfit
-	Current     *service.OutfitDay
-	Forecast    *service.Weather
-	Suggestions []service.OutfitSuggestion
-	Items       []service.Item
-	Occasions   []service.Occasion
-	Trip        *CalendarTrip
-}
-
-type DayOccasionPickerInput struct {
-	EntryID   uuid.UUID
-	Day       time.Time
-	Week      bool
-	Occasions []service.Occasion
-	Selected  []service.Occasion
 }
 
 func occasionSelected(o service.Occasion, selected []service.Occasion) bool {
@@ -704,20 +496,6 @@ func occasionSelected(o service.Occasion, selected []service.Occasion) bool {
 		}
 	}
 	return false
-}
-
-func swapOptions(current service.Item, day []service.Item, all []service.Item) []service.Item {
-	taken := map[uuid.UUID]bool{}
-	for _, item := range day {
-		taken[item.ID] = true
-	}
-	options := []service.Item{current}
-	for _, item := range all {
-		if item.Category == current.Category && !item.Archived && !taken[item.ID] {
-			options = append(options, item)
-		}
-	}
-	return options
 }
 
 func outfitVals(id fmt.Stringer) string {
@@ -730,273 +508,6 @@ func lastWornLabel(o service.Outfit, day time.Time) string {
 	}
 	days := int(day.Sub(o.LastWorn) / (24 * time.Hour))
 	return fmt.Sprintf("Last worn %dd ago", days)
-}
-
-templ DayEditor(in DayEditorInput) {
-	{{ day, outfits, current := in.Day, in.Outfits, in.Current }}
-	{{ planning := day.After(in.WornCutoff) }}
-	{{ entryID := uuid.Nil }}
-	if in.Modern && current != nil {
-		{{ entryID = current.ID }}
-	}
-	<div>
-		<h3 id="day-editor-title" class="text-text mb-4 pr-10 text-lg font-bold">{ day.Format("Monday 2 January") }</h3>
-		if in.Modern {
-			@calendarEntryList(in)
-			if in.Adding {
-				<h4 tabindex="-1" autofocus class="text-text mb-2 font-semibold focus:outline-none">Add an outfit</h4>
-			} else if current != nil {
-				<h4 tabindex="-1" autofocus class="text-text mb-2 font-semibold focus:outline-none">Editing { current.OutfitName }</h4>
-			}
-		}
-		if current != nil {
-			<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", current.OutfitID)) } class="text-text hover:text-primary -mt-3 mb-4 inline-block text-sm font-semibold">View { current.OutfitName } →</a>
-		}
-		if !in.Modern && current != nil && current.ID != uuid.Nil {
-			<button type="button" hx-get={ calendarEntryEditorURL(day, in.Week, uuid.Nil) } hx-target="#day-editor" hx-sync="#day-editor:replace" class="border-border bg-card text-text hover:bg-surface mb-4 ml-3 cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold">+ Add another outfit</button>
-		}
-		if in.Trip != nil {
-			@calendarTripLine(in.Trip)
-		}
-		if in.Forecast != nil {
-			{{ emoji, _ := in.Forecast.Condition() }}
-			<p class="text-muted mb-4 text-sm"><span aria-hidden="true">{ emoji }</span> Forecast: { in.Forecast.Summary() }</p>
-		}
-		if current != nil && current.Status == service.OutfitDayPlanned && !planning {
-			<div class="border-border bg-highlight mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-3">
-				<p class="text-ink text-sm font-medium">You planned { current.OutfitName }. Did you wear it?</p>
-				<button
-					type="button"
-					hx-post={ entryMutationURL(day, in.Week, entryID, "/worn") }
-					hx-swap="none"
-					if !in.Modern {
-						@htmx:after-request="if ($event.detail.successful) close()"
-					}
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out"
-				>
-					Wore it
-				</button>
-			</div>
-		}
-		if len(outfits) == 0 {
-			<p class="text-muted mb-4 text-sm">You have no outfits yet.</p>
-			@components.ButtonLink("Build an Outfit", "/outfits/new")
-		} else {
-			{{ selectedID := "" }}
-			if current != nil {
-				{{ selectedID = current.OutfitID.String() }}
-			}
-			<div x-data={ fmt.Sprintf("{ selected: %q, q: '' }", selectedID) }>
-				if len(in.Suggestions) > 0 {
-					<div role="group" aria-label="Suggested outfits" class="mb-4 flex flex-col gap-2">
-						<p class="text-muted text-xs font-semibold tracking-wider uppercase">Suggestions</p>
-						for _, s := range in.Suggestions {
-							<button
-								type="button"
-								@click={ fmt.Sprintf("selected = %q", s.Outfit.ID.String()) }
-								class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-xl border-2 p-3 text-left shadow-sm transition-all duration-150 ease-out"
-							>
-								<span class="block text-sm font-semibold">{ s.Outfit.Name }</span>
-								<span class="text-muted block text-xs">{ s.Reason }</span>
-							</button>
-						}
-					</div>
-				}
-				<label class="w-full">
-					<span class="text-text mb-1.5 block text-sm font-medium">All outfits</span>
-					<input
-						type="search"
-						x-model="q"
-						placeholder="Search outfits"
-						aria-label="Search outfits"
-						class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
-					/>
-				</label>
-				<ul class="mt-2 flex max-h-60 flex-col gap-1 overflow-y-auto">
-					for _, o := range outfits {
-						<li
-							x-show="q === '' || $el.dataset.name.toLowerCase().includes(q.toLowerCase())"
-							data-name={ o.Name }
-						>
-							<button
-								type="button"
-								@click={ fmt.Sprintf("selected = %q", o.ID.String()) }
-								class="border-border bg-card text-text hover:bg-surface flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left text-sm shadow-sm transition-all duration-150 ease-out"
-							>
-								<span class="text-text min-w-0 flex-1 truncate font-semibold">{ o.Name }</span>
-								<span class="text-muted shrink-0 text-xs">{ lastWornLabel(o, day) }</span>
-							</button>
-						</li>
-					}
-				</ul>
-				<div class="mt-4 flex flex-wrap items-center gap-3">
-					<form
-						if in.Modern && current == nil {
-							hx-post={ dayURL(day, "/entries", in.Week) }
-						} else {
-							hx-put={ entryMutationURL(day, in.Week, entryID, "") }
-						}
-						hx-swap="none"
-						if !in.Modern {
-							@htmx:after-request="if ($event.detail.successful) close()"
-						}
-					>
-						<input type="hidden" name="outfit_id" x-model="selected"/>
-						if in.Modern {
-							<label class="text-text mb-2 block text-sm font-medium">
-								Label (optional)
-								<input name="label" maxlength="40" value={ calendarEntryLabel(current) } placeholder="e.g. Sleep" aria-describedby="day-entry-errors" @input="$refs.dayEntryErrors.replaceChildren()" class="border-border bg-card text-text mt-1 block w-full rounded-lg border-2 px-2 py-1"/>
-							</label>
-							<div id="day-entry-errors" x-ref="dayEntryErrors" aria-live="polite" class="mb-2"></div>
-						}
-						<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">
-							if in.Modern && current != nil {
-								Save outfit
-							} else if planning {
-								Plan
-							} else {
-								Log wear
-							}
-						</button>
-					</form>
-					@components.ButtonLink("Build new", fmt.Sprintf("/outfits/new?date=%s", day.Format(time.DateOnly)))
-					if current != nil {
-						<button
-							type="button"
-							hx-delete={ entryMutationURL(day, in.Week, entryID, "") }
-							hx-swap="none"
-							if !in.Modern {
-								@htmx:after-request="if ($event.detail.successful) close()"
-							}
-							class="border-border rounded-btn bg-card text-text hover:text-error hover:border-error cursor-pointer border-3 px-5 py-2.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
-						>
-							Clear
-						</button>
-					}
-					<button type="button" @click="close()" class="text-muted hover:text-text cursor-pointer px-3 py-2.5 text-sm font-medium">
-						Cancel
-					</button>
-				</div>
-			</div>
-			if planning {
-				<p class="text-muted mt-3 text-xs">Planning logs no wears. You can change or clear it any time.</p>
-			} else {
-				<p class="text-muted mt-3 text-xs">Saving a worn outfit logs a wear for each item. Removing a worn entry removes those wears.</p>
-			}
-			if current != nil {
-				@DayOccasionPicker(DayOccasionPickerInput{Day: day, Week: in.Week, Occasions: in.Occasions, Selected: current.Occasions, EntryID: entryID})
-			}
-			if current != nil && len(current.Items) > 0 {
-				{{ swapEntry := *current }}
-				{{ swapEntry.ID = entryID }}
-				@daySwaps(day, &swapEntry, in.Items, in.Week)
-			}
-			if current != nil {
-				@calendarEntryPhoto(entryMutationURL(day, in.Week, entryID, "/photo"), current.Cover, in.Modern)
-			}
-		}
-	</div>
-}
-
-templ DayOccasionPicker(in DayOccasionPickerInput) {
-	<section id="day-occasions" aria-labelledby="day-occasions-title" class="border-border-soft mt-5 border-t-2 pt-4">
-		<h4 id="day-occasions-title" class="text-text mb-1 text-sm font-bold">Occasion</h4>
-		<p class="text-muted mb-3 text-xs">Where did you wear it? Pick any that fit, or add a new one.</p>
-		<form
-			hx-put={ entryMutationURL(in.Day, in.Week, in.EntryID, "/occasions") }
-			hx-ext="ignore:json-enc"
-			if in.EntryID == uuid.Nil {
-				hx-target="#day-occasions"
-				hx-swap="outerHTML"
-			} else {
-				hx-swap="none"
-			}
-			hx-trigger="change target:.occasion-toggle, submit"
-			@submit.prevent
-			class="flex flex-col gap-3"
-		>
-			if len(in.Occasions) > 0 {
-				<div role="group" aria-label="Occasions" class="flex flex-wrap gap-2">
-					for _, o := range in.Occasions {
-						<label class="border-border bg-card text-text hover:bg-surface has-checked:bg-secondary has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out has-focus-visible:ring-2">
-							<input type="checkbox" id={ fmt.Sprintf("day-occasion-%s", o.ID) } name="occasion_ids" value={ o.ID.String() } checked?={ occasionSelected(o, in.Selected) } class="occasion-toggle sr-only"/>
-							{ o.Name }
-						</label>
-					}
-				</div>
-			}
-			<div class="flex items-center gap-2">
-				<input
-					type="text"
-					name="new"
-					maxlength="32"
-					placeholder="New occasion, e.g. Friday prayer"
-					aria-label="New occasion"
-					@keydown.enter.prevent="htmx.process($el.form); $el.form.requestSubmit()"
-					class="border-border bg-card text-text shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
-				/>
-				<button type="button" @click="htmx.process($el.form); $el.form.requestSubmit()" class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out">Add</button>
-			</div>
-		</form>
-	</section>
-}
-
-templ daySwaps(day time.Time, current *service.OutfitDay, items []service.Item, week bool) {
-	<section aria-labelledby="day-swaps-title" class="border-border-soft mt-5 border-t-2 pt-4">
-		<div class="mb-2 flex items-center justify-between gap-2">
-			<h4 id="day-swaps-title" class="text-text text-sm font-bold">Items for this day</h4>
-			@swappedChip(current)
-		</div>
-		<p class="text-muted mb-3 text-xs">Swap an item for another of the same kind, or remove it. The outfit itself stays the same.</p>
-		<div hx-ext="ignore:json-enc" class="flex flex-col gap-2">
-			<ul class="flex flex-col gap-2">
-				for _, item := range current.Items {
-					<li class="flex items-center gap-2">
-						@dayPeekThumb(item)
-						<select
-							name="item_ids"
-							aria-label={ "Swap " + item.Name }
-							class="border-border bg-card text-text shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
-						>
-							for i, option := range swapOptions(item, current.Items, items) {
-								<option value={ option.ID.String() } selected?={ i == 0 }>{ option.Name }</option>
-							}
-							<option value="">Remove</option>
-						</select>
-					</li>
-				}
-			</ul>
-			<div class="flex flex-wrap items-center gap-2">
-				<button
-					type="button"
-					hx-put={ entryMutationURL(day, week, current.ID, "/items") }
-					hx-include="closest section"
-					hx-swap="none"
-					if current.ID == uuid.Nil {
-						@htmx:after-request="if ($event.detail.successful) close()"
-					}
-					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out"
-				>Save swaps</button>
-				if current.Swapped {
-					<button
-						type="button"
-						hx-delete={ entryMutationURL(day, week, current.ID, "/items") }
-						hx-swap="none"
-						if current.ID == uuid.Nil {
-							@htmx:after-request="if ($event.detail.successful) close()"
-						}
-						class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out"
-					>Reset to outfit</button>
-					<button
-						type="button"
-						hx-post={ entryMutationURL(day, week, current.ID, "/save-outfit") }
-						hx-swap="none"
-						class="text-text hover:text-primary cursor-pointer px-2 py-2 text-sm font-semibold underline"
-					>Save as new outfit</button>
-				}
-			</div>
-		</div>
-	</section>
 }
 
 func MonthGrid(month time.Time) []time.Time {

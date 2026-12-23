@@ -90,6 +90,9 @@
   --spacing-tile-lg: 7rem;
   --spacing-tile-md: 5.5rem;
   --spacing-tile-sm: 4rem;
+  --spacing-day-pane: 24rem;
+
+  --container-calendar: 96rem;
 
   --text-2xs: 0.65rem;
   --text-3xs: 0.6rem;

@@ -120,15 +120,6 @@ templ TodayCard(view HomeView) {
 							hx-get={ dayURL(view.Today, "/edit", false) }
 							hx-target="#day-editor"
 							hx-swap="innerHTML"
-							id="home-today-swap"
-							hx-sync="#day-editor:replace"
-							class="text-ink bg-secondary border-border rounded-btn shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out"
-						>Swap a piece</button>
-						<button
-							type="button"
-							hx-get={ dayURL(view.Today, "/edit", false) }
-							hx-target="#day-editor"
-							hx-swap="innerHTML"
 							class="border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
 							id="home-today-change"
 							hx-sync="#day-editor:replace"

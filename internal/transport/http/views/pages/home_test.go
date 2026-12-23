@@ -90,7 +90,7 @@ func TestUnitTodayCard(t *testing.T) {
 			view: pages.HomeView{Today: today, Day: worn, WornCount: 3, HasOutfits: true},
 			want: []string{
 				"Cold Morning Walk", `src="/images/knit.png?w=480"`, `src="/images/jeans.png?w=480"`,
-				"Worn today ✓", "Worn 3×", "Swap a piece", "Change outfit",
+				"Worn today ✓", "Worn 3×", "Change outfit",
 				`hx-get="/calendar/days/2026-12-11/edit"`, `hx-target="#day-editor"`,
 			},
 			missing: []string{`/worn"`, "Mark as worn", "Planned today"},
@@ -100,7 +100,7 @@ func TestUnitTodayCard(t *testing.T) {
 			view: pages.HomeView{Today: today, Day: planned, WornCount: 1, HasOutfits: true},
 			want: []string{
 				"Cold Morning Walk", "Planned today", `hx-post="/calendar/days/2026-12-11/worn"`, "Mark as worn",
-				"Worn 1×", "Swap a piece", "Change outfit",
+				"Worn 1×", "Change outfit",
 			},
 			missing: []string{"Worn today ✓"},
 		},
@@ -108,7 +108,7 @@ func TestUnitTodayCard(t *testing.T) {
 			name:    "no outfits at all points to the builder",
 			view:    pages.HomeView{Today: today},
 			want:    []string{`href="/outfits/new"`, "Build your first outfit"},
-			missing: []string{"Or change to", "Suggest an outfit for today", "Swap a piece"},
+			missing: []string{"Or change to", "Suggest an outfit for today"},
 		},
 	}
 

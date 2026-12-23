@@ -1,0 +1,259 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type DayPaneInput struct {
+	Day         time.Time
+	Cutoff      time.Time
+	Week        bool
+	Entries     []service.OutfitDay
+	Outfits     []service.Outfit
+	Suggestions []service.OutfitSuggestion
+	Forecast    *service.Weather
+	Trip        *CalendarTrip
+	Occasions   []service.Occasion
+}
+
+type dayPaneOption struct {
+	Outfit service.Outfit
+	Reason string
+}
+
+func (in DayPaneInput) planning() bool {
+	return in.Day.After(in.Cutoff)
+}
+
+func (in DayPaneInput) when() string {
+	switch {
+	case in.Day.Equal(in.Cutoff):
+		return "Today"
+	case in.planning():
+		return "Upcoming"
+	default:
+		return "Past"
+	}
+}
+
+func (in DayPaneInput) submitLabel() string {
+	if in.planning() {
+		return "Plan"
+	}
+	return "Wore it"
+}
+
+func (in DayPaneInput) options() []dayPaneOption {
+	taken := make(map[uuid.UUID]bool, len(in.Entries)+len(in.Suggestions))
+	for _, e := range in.Entries {
+		taken[e.OutfitID] = true
+	}
+	options := make([]dayPaneOption, 0, len(in.Outfits))
+	for _, s := range in.Suggestions {
+		if !taken[s.Outfit.ID] {
+			taken[s.Outfit.ID] = true
+			options = append(options, dayPaneOption{Outfit: s.Outfit, Reason: s.Reason})
+		}
+	}
+	for _, o := range in.Outfits {
+		if !taken[o.ID] {
+			taken[o.ID] = true
+			options = append(options, dayPaneOption{Outfit: o, Reason: lastWornLabel(o, in.Day)})
+		}
+	}
+	return options
+}
+
+func outfitPicture(o service.Outfit) (string, service.Item) {
+	if o.Cover != "" {
+		return o.Cover, service.Item{}
+	}
+	for _, item := range o.Items {
+		if item.ImageURL != "" {
+			return item.ImageURL, item
+		}
+	}
+	if len(o.Items) > 0 {
+		return "", o.Items[0]
+	}
+	return "", service.Item{}
+}
+
+const dayPaneTarget = "closest [data-day-pane]"
+
+templ DayPane(in DayPaneInput) {
+	<div x-data="{ today: new Date().toLocaleDateString('en-CA') }" :hx-vals="JSON.stringify({ today })" class="flex flex-col gap-5">
+		<header class="pr-10">
+			<p class="text-muted text-sm">
+				{ in.when() }
+				if in.Forecast != nil {
+					· <span title={ in.Forecast.Summary() } aria-label={ "Forecast: " + in.Forecast.Summary() }>{ in.Forecast.Badge() }</span>
+				}
+			</p>
+			<h3 id="day-editor-title" class="text-text text-2xl font-bold">{ in.Day.Format("Monday 2 January") }</h3>
+			if in.Trip != nil {
+				<div class="mt-2">
+					@calendarTripLine(in.Trip)
+				</div>
+			}
+		</header>
+		<section aria-label="Outfits on this day" class="flex flex-col gap-2">
+			for _, entry := range in.Entries {
+				@dayPaneEntry(in, entry)
+			}
+			if len(in.Entries) == 0 {
+				<p class="text-muted border-border-soft rounded-2xl border-2 border-dashed p-5 text-center text-sm">Nothing on this day yet</p>
+			}
+		</section>
+		@dayPaneAdd(in)
+	</div>
+}
+
+templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
+	<article x-data="{ open: false }" class="border-border bg-card rounded-2xl border-3 p-2 shadow-sm">
+		<div class="flex items-center gap-3">
+			@calendarOutfitPreview(entry, "w-16 shrink-0")
+			<div class="min-w-0 flex-1">
+				<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) } class="text-text hover:text-primary line-clamp-2 font-bold">{ entry.OutfitName } →</a>
+				<p class="text-muted text-xs">
+					if entry.Status == service.OutfitDayPlanned {
+						Planned
+					} else {
+						Worn
+					}
+				</p>
+				@swappedMark(&entry)
+			</div>
+			if entry.Status == service.OutfitDayPlanned && !in.planning() {
+				<button
+					type="button"
+					hx-post={ entryMutationURL(in.Day, in.Week, entry.ID, "/worn") }
+					hx-target={ dayPaneTarget }
+					hx-swap="innerHTML"
+					class="text-ink bg-primary border-border rounded-btn hover:bg-primary-hover cursor-pointer border-2 px-3 py-1.5 text-xs font-semibold shadow-sm"
+				>Mark worn</button>
+			}
+			<button
+				type="button"
+				hx-delete={ entryMutationURL(in.Day, in.Week, entry.ID, "") }
+				hx-target={ dayPaneTarget }
+				hx-swap="innerHTML"
+				aria-label={ fmt.Sprintf("Remove %s from this day", entry.OutfitName) }
+				class="text-muted hover:text-error hover:bg-surface grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full"
+			>✕</button>
+		</div>
+		@dayPaneOccasions(in, entry)
+	</article>
+}
+
+templ dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) {
+	<form
+		hx-put={ entryMutationURL(in.Day, in.Week, entry.ID, "/occasions") }
+		hx-ext="ignore:json-enc"
+		hx-target={ dayPaneTarget }
+		hx-swap="innerHTML"
+		hx-trigger="change target:.occasion-toggle, submit"
+		@submit.prevent
+		aria-label={ fmt.Sprintf("Occasions for %s", entry.OutfitName) }
+		class="mt-2 flex flex-wrap items-center gap-1.5"
+	>
+		for _, o := range in.Occasions {
+			{{ on := occasionSelected(o, entry.Occasions) }}
+			<label
+				x-data={ fmt.Sprintf("{ on: %t }", on) }
+				x-show="on || open"
+				x-cloak
+				class="border-border-soft bg-card text-text hover:border-border has-checked:border-border has-checked:bg-highlight has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-2 py-0.5 text-xs font-semibold has-focus-visible:ring-2"
+			>
+				<input type="checkbox" name="occasion_ids" value={ o.ID.String() } checked?={ on } @change="on = $el.checked" class="occasion-toggle sr-only"/>
+				{ o.Name }
+				<span x-show="on" x-cloak aria-hidden="true">✕</span>
+			</label>
+		}
+		<button type="button" x-show="!open" @click="open = true" class="text-muted hover:text-text border-border-soft cursor-pointer rounded-full border-2 border-dashed px-2 py-0.5 text-xs font-semibold">+ occasion (optional)</button>
+		<span x-show="open" x-cloak class="flex items-center gap-1.5">
+			<input
+				type="text"
+				name="new"
+				maxlength="32"
+				placeholder="New occasion"
+				aria-label="New occasion"
+				@keydown.enter.prevent="htmx.process($el.form); $el.form.requestSubmit()"
+				class="border-border-soft bg-card text-text focus:border-border w-32 rounded-full border-2 px-2 py-0.5 text-xs focus:outline-none"
+			/>
+			<button type="button" @click="open = false" class="text-muted hover:text-text cursor-pointer text-xs font-semibold underline">Done</button>
+		</span>
+	</form>
+}
+
+templ dayPaneAdd(in DayPaneInput) {
+	{{ options := in.options() }}
+	<section aria-labelledby="day-add-title" x-data="{ q: '', picked: [] }">
+		<h4 id="day-add-title" class="text-text mb-2 text-sm font-bold">Add outfits</h4>
+		if len(in.Outfits) == 0 && len(in.Suggestions) == 0 {
+			<p class="text-muted mb-3 text-sm">You have no outfits yet.</p>
+		} else {
+			<input
+				type="search"
+				x-model="q"
+				placeholder="Search outfits"
+				aria-label="Search outfits"
+				class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+			/>
+			<p class="text-muted text-2xs mt-2 mb-1 font-semibold tracking-wider uppercase">Tick one or more</p>
+			<ul role="list" class="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto p-0.5">
+				for _, opt := range options {
+					{{ id := opt.Outfit.ID.String() }}
+					<li x-show="q === '' || $el.dataset.name.toLowerCase().includes(q.toLowerCase())" data-name={ opt.Outfit.Name }>
+						<button
+							type="button"
+							title={ opt.Reason }
+							@click={ fmt.Sprintf("picked.includes(%q) ? picked.splice(picked.indexOf(%q), 1) : picked.push(%q)", id, id, id) }
+							:aria-pressed={ fmt.Sprintf("picked.includes(%q).toString()", id) }
+							:class={ fmt.Sprintf("picked.includes(%q) ? 'border-border bg-highlight text-ink' : 'border-border-soft bg-card hover:border-border'", id) }
+							class="relative flex w-full cursor-pointer flex-col items-center gap-1 rounded-xl border-2 p-1.5 text-center"
+						>
+							@outfitTilePicture(opt.Outfit)
+							<span class="text-2xs line-clamp-2 leading-tight font-semibold">{ opt.Outfit.Name }</span>
+							<span x-show={ fmt.Sprintf("picked.includes(%q)", id) } x-cloak class="bg-primary text-ink border-border text-2xs absolute top-1 right-1 grid size-5 place-items-center rounded-full border-2 font-bold" aria-hidden="true">✓</span>
+						</button>
+					</li>
+				}
+			</ul>
+		}
+		<div id="day-pane-errors" aria-live="polite" class="mt-2"></div>
+		<div class="mt-3 flex gap-2">
+			if len(options) > 0 {
+				<button
+					type="button"
+					hx-post="/calendar/entries"
+					:hx-vals={ fmt.Sprintf("JSON.stringify({ date: %q, outfit_ids: picked })", in.Day.Format(time.DateOnly)) }
+					hx-target={ dayPaneTarget }
+					hx-swap="innerHTML"
+					:disabled="picked.length === 0"
+					x-text={ fmt.Sprintf("%q + (picked.length ? ' (' + picked.length + ')' : '')", in.submitLabel()) }
+					class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover flex-1 cursor-pointer border-3 px-4 py-2.5 text-sm font-semibold transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50"
+				>{ in.submitLabel() }</button>
+			}
+			<a
+				href={ templ.SafeURL(fmt.Sprintf("/outfits/new?date=%s", in.Day.Format(time.DateOnly))) }
+				class="border-border bg-card text-text hover:bg-surface rounded-btn border-3 px-4 py-2.5 text-sm font-semibold shadow-sm"
+			>+ Build new</a>
+		</div>
+	</section>
+}
+
+templ outfitTilePicture(o service.Outfit) {
+	{{ src, fallback := outfitPicture(o) }}
+	if src != "" {
+		<img src={ components.Thumb(src) } alt="" class="h-16 w-full rounded-lg object-cover dark:brightness-90"/>
+	} else {
+		<span class="bg-surface flex h-16 w-full items-center justify-center rounded-lg text-xl" aria-hidden="true">{ components.CategoryEmoji(fallback.Category) }</span>
+	}
+}

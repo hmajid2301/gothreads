@@ -14,33 +14,11 @@ func calendarDayEditorURL(day time.Time, week bool) string {
 	return dayURL(day, "/edit", week)
 }
 
-func calendarEditorQuery(week bool, value string) string {
-	if week {
-		return fmt.Sprintf("&%s", value)
-	}
-	return fmt.Sprintf("?%s", value)
-}
-
-func calendarEntryEditorURL(day time.Time, week bool, id uuid.UUID) string {
-	u := fmt.Sprintf("%s%s", calendarDayEditorURL(day, week), calendarEditorQuery(week, "entries=1"))
-	if id == uuid.Nil {
-		return fmt.Sprintf("%s&add=1", u)
-	}
-	return fmt.Sprintf("%s&entry=%s", u, id)
-}
-
 func entryMutationURL(day time.Time, week bool, id uuid.UUID, suffix string) string {
 	if id == uuid.Nil {
 		return dayURL(day, suffix, week)
 	}
 	return dayURL(day, fmt.Sprintf("/entries/%s%s", id, suffix), week)
-}
-
-func calendarEntryLabel(entry *service.OutfitDay) string {
-	if entry == nil {
-		return ""
-	}
-	return entry.Label
 }
 
 func calendarCover(entry service.OutfitDay) string {
@@ -85,57 +63,4 @@ templ calendarOutfitPreview(entry service.OutfitDay, class string) {
 	} else {
 		@calendarPhotoFan(entry, class)
 	}
-}
-
-templ calendarEntryLine(entry service.OutfitDay) {
-	@calendarEntryRow(entry, false)
-}
-
-func calendarEntryRowClass(editing bool) string {
-	if editing {
-		return "border-border bg-secondary text-ink flex min-w-0 items-center gap-2 rounded-lg border-2 px-2 py-1 text-sm"
-	}
-	return "border-border bg-card text-text flex min-w-0 items-center gap-2 rounded-lg border px-2 py-1 text-sm"
-}
-
-templ calendarEntryRow(entry service.OutfitDay, editing bool) {
-	<span
-		class={ calendarEntryRowClass(editing) }
-		if editing {
-			aria-current="true"
-		}
-	>
-		@calendarOutfitPreview(entry, "w-9 shrink-0")
-		<span class="min-w-0 flex-1">
-			<span class="block truncate font-semibold">{ entry.OutfitName }</span>
-			if entry.Label != "" {
-				<span class={ "block truncate text-xs", templ.KV("text-ink", editing), templ.KV("text-muted", !editing) }>{ entry.Label }</span>
-			}
-		</span>
-		if entry.Status == service.OutfitDayPlanned {
-			<span class="bg-info text-ink shrink-0 rounded-full px-2 text-xs">Planned</span>
-		} else {
-			<span class="bg-secondary text-ink shrink-0 rounded-full px-2 text-xs">Worn</span>
-		}
-	</span>
-}
-
-templ calendarEntryList(in DayEditorInput) {
-	<section aria-label="Outfits for this day" class="mb-4 space-y-2">
-		for _, entry := range in.Entries {
-			<div class="flex items-center gap-2">
-				<div class="min-w-0 flex-1">@calendarEntryRow(entry, in.Current != nil && in.Current.ID == entry.ID)</div>
-				<button type="button" hx-get={ calendarEntryEditorURL(in.Day, in.Week, entry.ID) } hx-target="#day-editor" hx-sync="#day-editor:replace" aria-label={ fmt.Sprintf("Change %s", entry.OutfitName) } class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-2 py-1 text-xs font-semibold">Change</button>
-			</div>
-		}
-		if len(in.Entries) != 0 && !in.Adding {
-			<button type="button" hx-get={ calendarEntryEditorURL(in.Day, in.Week, uuid.Nil) } hx-target="#day-editor" hx-sync="#day-editor:replace" class="border-border bg-primary text-ink cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-semibold">+ Add outfit</button>
-		}
-	</section>
-}
-
-templ DayEditorRefresh(in DayEditorInput) {
-	<div id="day-editor" hx-swap-oob="innerHTML">
-		@DayEditor(in)
-	</div>
 }

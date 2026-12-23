@@ -131,7 +131,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want: []string{
-				"Worn today ✓", "Worn 3×", "City Commute", "Swap a piece", "Change outfit",
+				"Worn today ✓", "Worn 3×", "City Commute", "Change outfit",
 				fmt.Sprintf(`hx-get="/calendar/days/%s/edit"`, today.Format(time.DateOnly)),
 			},
 			missing: []string{"Mark as worn", "Planned today"},

@@ -794,8 +794,8 @@ func TestUnitCalendarHandler_SetEntryOccasions(t *testing.T) {
 			form:       url.Values{"occasion_ids": {work.ID.String()}},
 			ids:        []uuid.UUID{work.ID},
 			saved:      entry(work),
-			wantInBody: []string{"Occasions updated"},
-			notInBody:  []string{"Added"},
+			wantInBody: []string{"Occasions updated", `id="day-2026-12-01"`},
+			notInBody:  []string{"Added", `id="day-editor"`},
 		},
 		{
 			name:       "a new occasion names what was added",

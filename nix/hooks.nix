@@ -61,7 +61,7 @@
 
   golangci-lint = {
     enable = true;
-    entry = "golangci-lint run --fix ./...";
+    entry = "env CGO_ENABLED=0 golangci-lint run --fix ./...";
     files = "\\.go$";
     language = "system";
     pass_filenames = false;

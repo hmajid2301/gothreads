@@ -496,7 +496,7 @@ func mainLogic() error {
 		Commit:      commit,
 		Date:        date,
 		StaticFiles: staticFiles,
-	}, webBotDirectory)
+	}, webBotDirectory, webBotSigner)
 
 	go func() {
 		if err := workerClient.Start(ctx); err != nil {

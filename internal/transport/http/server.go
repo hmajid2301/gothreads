@@ -23,6 +23,7 @@ import (
 	"gothreads/internal/transport/http/views/pages"
 	transport_mcp "gothreads/internal/transport/mcp"
 	transport_sse "gothreads/internal/transport/sse"
+	"gothreads/internal/webbotauth"
 )
 
 type Handlers struct {
@@ -71,6 +72,7 @@ type Server struct {
 	s3Client        *s3.S3Client
 	build           BuildInfo
 	webBotDirectory []byte
+	webBotSigner    *webbotauth.Signer
 }
 
 func NewServer(
@@ -81,6 +83,7 @@ func NewServer(
 	s3Client *s3.S3Client,
 	build BuildInfo,
 	webBotDirectory []byte,
+	webBotSigner *webbotauth.Signer,
 ) *Server {
 	s := &Server{
 		logger:          logger,
@@ -90,6 +93,7 @@ func NewServer(
 		s3Client:        s3Client,
 		build:           build,
 		webBotDirectory: webBotDirectory,
+		webBotSigner:    webBotSigner,
 	}
 
 	mux := http.NewServeMux()
@@ -363,8 +367,11 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) serveWebBotDirectory(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) serveWebBotDirectory(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/http-message-signatures-directory+json")
+	input, signature := s.webBotSigner.SignDirectoryResponse(r.Host)
+	w.Header().Set("Signature-Input", input)
+	w.Header().Set("Signature", signature)
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(s.webBotDirectory)
 }

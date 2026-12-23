@@ -942,13 +942,14 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 	isCopyKey := mock.MatchedBy(func(key string) bool {
 		return strings.HasPrefix(key, fmt.Sprintf("items/%s/", userID)) && strings.HasSuffix(key, ".webp") && key != srcKey
 	})
+	setGroupParams := db.SetItemGroupParams{ID: itemID, GroupID: uuid.NullUUID{UUID: itemID, Valid: true}}
 	wantParams := func(withPhoto bool) any {
 		want := db.CreateItemParams{
 			UserID: userID, Name: "Tote (copy)", Description: src.Description, Category: src.Category,
 			Brand: src.Brand, Color: src.Color, SizeSystem: src.SizeSystem, SizeValue: src.SizeValue, SizeExtra: src.SizeExtra, SizeFit: src.SizeFit, SizeFitNote: src.SizeFitNote, PriceMinor: src.PriceMinor, Currency: src.Currency,
 			SourceUrl: src.SourceUrl, AccessoryType: src.AccessoryType, Materials: src.Materials,
 			WashingDetails: src.WashingDetails, LaundryThreshold: src.LaundryThreshold, OutdoorLayer: src.OutdoorLayer,
-			Seasons: []string{"summer", "autumn"}, ColorSwatch: src.ColorSwatch,
+			Seasons: []string{"summer", "autumn"}, ColorSwatch: src.ColorSwatch, GroupID: uuid.NullUUID{UUID: itemID, Valid: true},
 		}
 		return mock.MatchedBy(func(params db.CreateItemParams) bool {
 			if withPhoto {
@@ -970,6 +971,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 			name: "copies fields and the photo to a new key",
 			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
 				expectItemWithPhotos(store, src, nil)
+				store.EXPECT().SetItemGroup(mock.Anything, setGroupParams).Return(db.Item{ID: itemID}, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, []byte("img"), isCopyKey, "image/webp").Return(nil)
 				store.EXPECT().CreateItem(mock.Anything, wantParams(true)).Return(db.Item{ID: cloneID}, nil)
@@ -981,6 +983,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 				noPhoto := src
 				noPhoto.ImageUrl = nil
 				expectItemWithPhotos(store, noPhoto, nil)
+				store.EXPECT().SetItemGroup(mock.Anything, setGroupParams).Return(db.Item{ID: itemID}, nil)
 				store.EXPECT().CreateItem(mock.Anything, wantParams(false)).Return(db.Item{ID: cloneID}, nil)
 			},
 		},
@@ -995,6 +998,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 			name: "photo read failure creates nothing",
 			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
 				expectItemWithPhotos(store, src, nil)
+				store.EXPECT().SetItemGroup(mock.Anything, setGroupParams).Return(db.Item{ID: itemID}, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return(nil, "", assert.AnError)
 			},
 			wantErr: assert.AnError,
@@ -1003,6 +1007,7 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 			name: "create failure removes the copied photo",
 			setup: func(store *mocks.MockItemQueries, photos *mocks.MockImageStorage) {
 				expectItemWithPhotos(store, src, nil)
+				store.EXPECT().SetItemGroup(mock.Anything, setGroupParams).Return(db.Item{ID: itemID}, nil)
 				photos.EXPECT().GetImage(mock.Anything, srcKey).Return([]byte("img"), "image/webp", nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isCopyKey, "image/webp").Return(nil)
 				store.EXPECT().CreateItem(mock.Anything, wantParams(true)).Return(db.Item{}, assert.AnError)
@@ -1027,6 +1032,112 @@ func TestUnitItemService_CloneItem(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, cloneID, got.ID)
+		})
+	}
+}
+
+func TestUnitItemService_ListCopies(t *testing.T) {
+	t.Parallel()
+
+	groupID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	copyID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name  string
+		group *uuid.UUID
+		setup func(*mocks.MockItemQueries)
+		want  []string
+	}{
+		{
+			name: "no group returns nil",
+		},
+		{
+			name:  "grouped returns all copies",
+			group: &groupID,
+			setup: func(store *mocks.MockItemQueries) {
+				store.EXPECT().ListCopies(mock.Anything, groupID).Return([]db.ListCopiesRow{
+					{Item: db.Item{ID: itemID, Name: "Tee", Category: "Tops"}, LaundryThreshold: 6},
+					{Item: db.Item{ID: copyID, Name: "Tee (copy)", Category: "Tops"}, LaundryThreshold: 6},
+				}, nil)
+			},
+			want: []string{"Tee", "Tee (copy)"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _, _, _ := newTestItemService(t)
+			if tt.setup != nil {
+				tt.setup(store.MockItemQueries)
+			}
+
+			got, err := svc.ListCopies(t.Context(), tt.group)
+			require.NoError(t, err)
+			require.Len(t, got, len(tt.want))
+			for i, name := range tt.want {
+				assert.Equal(t, name, got[i].Name)
+			}
+		})
+	}
+}
+
+func TestUnitGroupCopies(t *testing.T) {
+	t.Parallel()
+
+	anchor := uuid.Must(uuid.NewV7())
+	copyID := uuid.Must(uuid.NewV7())
+	single := uuid.Must(uuid.NewV7())
+	group := anchor
+
+	tests := []struct {
+		name    string
+		items   []service.Item
+		wantIDs []uuid.UUID
+		want    []int
+	}{
+		{
+			name: "collapses a group to the anchor",
+			items: []service.Item{
+				{ID: copyID, Name: "Tee (copy)", GroupID: &group},
+				{ID: anchor, Name: "Tee", GroupID: &group},
+			},
+			wantIDs: []uuid.UUID{anchor},
+			want:    []int{2},
+		},
+		{
+			name: "singles pass through and groups collapse",
+			items: []service.Item{
+				{ID: single, Name: "Jeans"},
+				{ID: copyID, Name: "Tee (copy)", GroupID: &group},
+				{ID: anchor, Name: "Tee", GroupID: &group},
+			},
+			wantIDs: []uuid.UUID{single, anchor},
+			want:    []int{0, 2},
+		},
+		{
+			name: "missing anchor falls back to the first copy",
+			items: []service.Item{
+				{ID: copyID, Name: "Tee (copy)", GroupID: &group},
+				{ID: uuid.Must(uuid.NewV7()), Name: "Tee 2", GroupID: &group},
+			},
+			wantIDs: []uuid.UUID{copyID},
+			want:    []int{2},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := service.GroupCopies(tt.items)
+			require.Len(t, got, len(tt.want))
+			for i, item := range got {
+				assert.Equal(t, tt.want[i], item.CopyCount)
+				assert.Equal(t, tt.wantIDs[i], item.ID)
+			}
 		})
 	}
 }

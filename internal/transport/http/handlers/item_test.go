@@ -69,6 +69,7 @@ func setupMockTest(t *testing.T) (*handlers.ItemHandler, *mocks.MockItemService)
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	svc := mocks.NewMockItemService(t)
+	svc.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 	handler := handlers.NewItemHandler(logger, svc)
 	return handler, svc
 }

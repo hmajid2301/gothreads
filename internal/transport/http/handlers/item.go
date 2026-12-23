@@ -30,6 +30,7 @@ type ItemService interface {
 	ReuploadPhoto(ctx context.Context, input service.ReuploadPhotoInput) (service.ItemUpload, error)
 	CreateItem(ctx context.Context, userID uuid.UUID, input service.CreateItemInput) (service.Item, error)
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
+	ListCopies(ctx context.Context, groupID *uuid.UUID) ([]service.Item, error)
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
 	CountWardrobeItems(ctx context.Context) (service.WardrobeCounts, error)
@@ -286,7 +287,17 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Tab: r.URL.Query().Get("tab")}
+	copies, err := h.service.ListCopies(ctx, item.GroupID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list copies", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
+		return
+	}
+	if len(copies) == 0 {
+		copies = []service.Item{item}
+	}
+
+	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Copies: copies, Tab: r.URL.Query().Get("tab")}
 	if in.Tab == "fit" && h.fit != nil {
 		view, err := h.fit.ItemFitView(ctx, itemID)
 		if err != nil {

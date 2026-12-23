@@ -260,6 +260,7 @@ func TestUnitItemTabs(t *testing.T) {
 			t.Parallel()
 
 			items := mocks.NewMockItemService(t)
+			items.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 			items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
 			fit := mocks.NewMockFitService(t)
 			if tt.withFit {

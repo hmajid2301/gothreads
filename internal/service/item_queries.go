@@ -88,6 +88,7 @@ func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemPar
 		Seasons:          NormalizeSeasons(input.Seasons),
 		IsDraft:          input.IsDraft,
 		ColorSwatch:      optionalStringParam(swatchOrMatch(input.ColorSwatch, input.Color)),
+		GroupID:          nullableUUID(input.GroupID),
 	}, nil
 }
 
@@ -205,6 +206,10 @@ func ItemFromRow(row db.Item) Item {
 		Archived:         row.ArchivedAt.Valid,
 		CreatedAt:        rowTimestamp(row.CreatedAt),
 	}
+	if row.GroupID.Valid {
+		groupID := row.GroupID.UUID
+		item.GroupID = &groupID
+	}
 	if row.PriceMinor != nil && row.Currency != nil {
 		item.Price = &Money{Minor: *row.PriceMinor, Currency: *row.Currency}
 	}
@@ -271,6 +276,13 @@ func optionalStringParam(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func nullableUUID(id *uuid.UUID) uuid.NullUUID {
+	if id == nil {
+		return uuid.NullUUID{}
+	}
+	return uuid.NullUUID{UUID: *id, Valid: true}
 }
 
 func itemThresholdParam(threshold *int) *int32 {

@@ -113,9 +113,17 @@ func (h *WardrobeHandler) wardrobeItems(ctx context.Context, filter service.Item
 		}
 		return items, nil
 	case filter.Archived:
-		return h.service.ListArchivedItems(ctx)
+		items, err := h.service.ListArchivedItems(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return service.GroupCopies(items), nil
 	default:
-		return h.service.ListItems(ctx)
+		items, err := h.service.ListItems(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return service.GroupCopies(items), nil
 	}
 }
 

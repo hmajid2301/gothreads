@@ -96,9 +96,9 @@ templ sharedFlatLay(outfit service.Outfit) {
 								{{ item := outfit.Items[idx] }}
 								<button type="button" @click={ fmt.Sprintf("openItem(%d)", idx) } class="group flex w-28 cursor-pointer flex-col items-center text-center md:w-36">
 									if item.ImageURL != "" {
-										<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="border-border bg-card aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-primary group-focus-visible:ring-3 dark:brightness-90"/>
+										<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="border-border bg-card group-focus-visible:ring-primary aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90"/>
 									} else {
-										<div class="border-border bg-card flex aspect-square w-full items-center justify-center rounded-xl border-2 text-3xl transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-primary group-focus-visible:ring-3" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
+										<div class="border-border bg-card group-focus-visible:ring-primary flex aspect-square w-full items-center justify-center rounded-xl border-2 text-3xl transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
 									}
 									<span class="text-text mt-1.5 w-full truncate text-xs font-semibold">{ item.Name }</span>
 									if item.Brand != "" {
@@ -117,7 +117,7 @@ templ sharedFlatLay(outfit service.Outfit) {
 templ sharedItemDialog(items []sharedDialogItem) {
 	<div x-show="open !== -1" x-cloak class="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" :aria-label="current?.name">
 		<div class="bg-ink/50 absolute inset-0 cursor-pointer" @click="open = -1"></div>
-		<div class="border-border bg-card shadow-raised relative max-h-screen w-full overflow-y-auto rounded-t-card border-3 md:max-w-2xl md:rounded-card">
+		<div class="border-border bg-card shadow-raised md:rounded-card relative max-h-screen w-full overflow-y-auto rounded-t-card border-3 md:max-w-2xl">
 			<template x-if="open !== -1">
 				<div class="grid md:grid-cols-2">
 					<div class="bg-surface p-4">

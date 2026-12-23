@@ -1,5 +1,7 @@
 name: Update Gothreads in Nixicle
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch: {}
 
 concurrency:
@@ -8,7 +10,7 @@ concurrency:
 
 jobs:
   update:
-    if: forgejo.ref == 'refs/heads/main'
+    if: forgejo.ref == 'refs/heads/main' || startsWith(forgejo.ref, 'refs/tags/v')
     uses: hmajid2301/ci/.forgejo/workflows/nixicle-update.yml@main
     with:
       input: gothreads

@@ -95,7 +95,7 @@ func OutfitPhotos(outfit service.Outfit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change\" hx-target=\"#outfit-photos\" hx-swap=\"outerHTML\"><label class=\"border-border bg-surface hover:bg-card focus-within:ring-primary flex h-24 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-center text-xs transition-colors focus-within:ring-3\"><span class=\"text-xl\" aria-hidden=\"true\">📸</span> <span class=\"text-text font-semibold\">+ Photo</span> <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp\" class=\"sr-only\"></label></form></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change\" hx-target=\"#outfit-photos\" hx-swap=\"outerHTML\"><label class=\"border-border bg-surface hover:bg-card focus-within:ring-primary flex h-24 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-center text-xs transition-colors focus-within:ring-3\"><span class=\"text-xl\" aria-hidden=\"true\">📸</span> <span class=\"text-text font-semibold\">+ Photo</span> <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg\" class=\"sr-only\"></label></form></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

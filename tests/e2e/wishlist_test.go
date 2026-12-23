@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"sync"
 	"testing"
@@ -149,6 +150,26 @@ func TestE2EWishlistBoughtItPrefill(t *testing.T) {
 	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/items/new\?want=[0-9a-f-]+`)))
 	require.NoError(t, expect.Locator(page.GetByLabel("Name")).ToHaveValue("Wool scarf"))
 	require.NoError(t, expect.Locator(page.GetByLabel("Brand (optional)")).ToHaveValue("Johnstons of Elgin"))
+}
+
+func TestE2EWishlistAVIFNamedJPG(t *testing.T) {
+	t.Parallel()
+
+	data, err := os.ReadFile("testdata/avif-named.jpg")
+	require.NoError(t, err)
+	page := setupTestWithLogin(t, uniqueEmail("wishlist-avif@example.com"))
+	gotoAndWait(t, page, fmt.Sprintf("%s/wishlist", webappURL))
+
+	add := openWishlistAdd(t, page)
+	require.NoError(t, add.GetByLabel("Name", playwright.LocatorGetByLabelOptions{Exact: playwright.Bool(true)}).Fill("Olive chinos"))
+	require.NoError(t, add.GetByLabel("Reference photo (optional)").SetInputFiles(playwright.InputFile{Name: "chinos.jpg", MimeType: "image/jpeg", Buffer: data}))
+	saveWishlistForm(t, add)
+
+	photo := page.Locator("article").GetByAltText("reference photo 1")
+	require.NoError(t, expect.Locator(photo).ToBeVisible())
+	loaded, err := photo.Evaluate(`img => img.complete && img.naturalWidth > 0`, nil)
+	require.NoError(t, err)
+	require.Equal(t, true, loaded)
 }
 
 func TestE2EWishlistNoJavaScript(t *testing.T) {

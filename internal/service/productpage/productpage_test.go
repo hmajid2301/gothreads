@@ -3,6 +3,7 @@ package productpage_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -230,6 +231,38 @@ func TestUnitClient_FetchImage(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, png, data)
 	assert.Equal(t, "image/png", ct)
+}
+
+func TestUnitClient_FetchImageConvertsAVIF(t *testing.T) {
+	t.Parallel()
+
+	avifData, err := os.ReadFile("testdata/avif.jpg")
+	require.NoError(t, err)
+	tests := []struct {
+		name   string
+		header string
+	}{
+		{name: "labelled avif", header: "image/avif"},
+		{name: "avif mislabelled as jpeg", header: "image/jpeg"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", tt.header)
+				_, _ = w.Write(avifData)
+			}))
+			t.Cleanup(srv.Close)
+			client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+
+			data, ct, err := client.FetchImage(t.Context(), srv.URL+"/chino.jpg")
+
+			require.NoError(t, err)
+			assert.Equal(t, "image/jpeg", ct)
+			assert.Equal(t, "image/jpeg", http.DetectContentType(data))
+		})
+	}
 }
 
 func TestUnitClient_ScrapeOEmbedFallback(t *testing.T) {

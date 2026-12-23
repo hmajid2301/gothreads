@@ -221,8 +221,9 @@ func readImageFiles(w http.ResponseWriter, r *http.Request) ([]service.UploadFil
 			response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File larger than 15MB")
 			return nil, fmt.Errorf("failed to validate upload file %q: file is too large", fileHeader.Filename)
 		}
-		if err := validateImageType(imageBytes); err != nil {
-			response.ErrorWithToast(w, r, http.StatusBadRequest, "Only JPEG, PNG, WEBP allowed")
+		imageBytes, err = normalizeImage(imageBytes)
+		if err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, unsupportedImageMessage)
 			return nil, fmt.Errorf("failed to validate upload file %q type: %w", fileHeader.Filename, err)
 		}
 		if err := validateImageDimensions(imageBytes); err != nil {

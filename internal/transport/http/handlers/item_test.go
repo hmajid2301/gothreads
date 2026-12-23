@@ -45,6 +45,14 @@ var testWebPBytes = func() []byte {
 	return data
 }()
 
+var testAVIFBytes = func() []byte {
+	data, err := os.ReadFile("testdata/avif-named.jpg")
+	if err != nil {
+		panic(err)
+	}
+	return data
+}()
+
 var testLargePNGBytes = func() []byte {
 	var buf bytes.Buffer
 	img := image.NewRGBA(image.Rect(0, 0, 200, 200))
@@ -1064,7 +1072,7 @@ func TestUploadAndAnalyze(t *testing.T) {
 			},
 			setupMock:  func(svc *mocks.MockItemService) {},
 			wantStatus: http.StatusBadRequest,
-			wantInBody: "Only JPEG, PNG, WEBP allowed",
+			wantInBody: "Only JPG, PNG or WebP allowed",
 		},
 		{
 			name: "service error",

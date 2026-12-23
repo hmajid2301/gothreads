@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/imageprocessing"
 )
 
 const (
@@ -207,7 +208,7 @@ func (c *Client) FetchImage(ctx context.Context, rawURL string) ([]byte, string,
 		return nil, "", fmt.Errorf("failed to build image request: %w", err)
 	}
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "image/webp,image/jpeg,image/png")
+	req.Header.Set("Accept", "image/avif,image/webp,image/jpeg,image/png")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -229,6 +230,13 @@ func (c *Client) FetchImage(ctx context.Context, rawURL string) ([]byte, string,
 		contentType = contentType[:i]
 	}
 	contentType = strings.TrimSpace(strings.ToLower(contentType))
+	if imageprocessing.IsAVIF(data) {
+		data, err = imageprocessing.NormalizeUpload(data)
+		if err != nil {
+			return nil, "", fmt.Errorf("failed to fetch product image: %w: %w", service.ErrProductPageUnavailable, err)
+		}
+		contentType = http.DetectContentType(data)
+	}
 	if !supportedImageType(contentType) {
 		contentType = http.DetectContentType(data)
 	}

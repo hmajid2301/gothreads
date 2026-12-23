@@ -72,6 +72,20 @@ func TestUnitItemHandler_AddPhoto(t *testing.T) {
 			wantStatus: http.StatusInternalServerError,
 			wantInBody: []string{"Failed to upload photo"},
 		},
+		{
+			name:   "converts an avif saved as .jpg to jpeg",
+			pathID: itemID.String(),
+			file:   testAVIFBytes,
+			setupMock: func(svc *mocks.MockItemService) {
+				svc.EXPECT().AddItemPhoto(mock.Anything, mock.MatchedBy(func(in service.AddItemPhotoInput) bool {
+					return http.DetectContentType(in.ImageData) == "image/jpeg"
+				})).Return(service.ItemPhoto{ID: photoID}, nil)
+				svc.EXPECT().GetItem(mock.Anything, itemID).Return(reloaded, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Photo added"},
+		},
+		{name: "not an image", pathID: itemID.String(), file: []byte("hello"), wantStatus: http.StatusBadRequest, wantInBody: []string{"Only JPG, PNG or WebP allowed"}},
 		{name: "no photo", pathID: itemID.String(), wantStatus: http.StatusBadRequest},
 		{name: "invalid id", pathID: "nope", file: testLargePNGBytes, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},
 	}

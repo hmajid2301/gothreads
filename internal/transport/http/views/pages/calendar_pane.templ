@@ -88,7 +88,7 @@ func outfitPicture(o service.Outfit) (string, service.Item) {
 const dayPaneTarget = "closest [data-day-pane]"
 
 templ DayPane(in DayPaneInput) {
-	<div x-data="{ today: new Date().toLocaleDateString('en-CA') }" :hx-vals="JSON.stringify({ today })" class="flex flex-col gap-5">
+	<div x-data="{ today: new Date().toLocaleDateString('en-CA') }" class="flex flex-col gap-5">
 		<header class="pr-10">
 			<p class="text-muted text-sm">
 				{ in.when() }
@@ -134,6 +134,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 				<button
 					type="button"
 					hx-post={ entryMutationURL(in.Day, in.Week, entry.ID, "/worn") }
+					:hx-vals={ todayVals }
 					hx-target={ dayPaneTarget }
 					hx-swap="innerHTML"
 					class="text-ink bg-primary border-border rounded-btn hover:bg-primary-hover cursor-pointer border-2 px-3 py-1.5 text-xs font-semibold shadow-sm"
@@ -142,6 +143,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 			<button
 				type="button"
 				hx-delete={ entryMutationURL(in.Day, in.Week, entry.ID, "") }
+				:hx-vals={ todayVals }
 				hx-target={ dayPaneTarget }
 				hx-swap="innerHTML"
 				aria-label={ fmt.Sprintf("Remove %s from this day", entry.OutfitName) }
@@ -155,6 +157,7 @@ templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 templ dayPaneOccasions(in DayPaneInput, entry service.OutfitDay) {
 	<form
 		hx-put={ entryMutationURL(in.Day, in.Week, entry.ID, "/occasions") }
+		:hx-vals={ todayVals }
 		hx-ext="ignore:json-enc"
 		hx-target={ dayPaneTarget }
 		hx-swap="innerHTML"
@@ -233,7 +236,7 @@ templ dayPaneAdd(in DayPaneInput) {
 				<button
 					type="button"
 					hx-post="/calendar/entries"
-					:hx-vals={ fmt.Sprintf("JSON.stringify({ date: %q, outfit_ids: picked })", in.Day.Format(time.DateOnly)) }
+					:hx-vals={ fmt.Sprintf("JSON.stringify({ date: %q, outfit_ids: picked, today })", in.Day.Format(time.DateOnly)) }
 					hx-target={ dayPaneTarget }
 					hx-swap="innerHTML"
 					:disabled="picked.length === 0"

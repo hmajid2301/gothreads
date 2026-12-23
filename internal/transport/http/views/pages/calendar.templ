@@ -65,6 +65,8 @@ func (v CalendarView) inRange(day time.Time) bool {
 
 const wideQuery = "(min-width: 80rem)"
 
+const todayVals = "JSON.stringify({ today })"
+
 func (v CalendarView) state() string {
 	return fmt.Sprintf("{ today: new Date().toLocaleDateString('en-CA'), selected: %q, wide: window.matchMedia(%q).matches }", v.Selected.Format(time.DateOnly), wideQuery)
 }
@@ -76,7 +78,6 @@ templ Calendar(view CalendarView) {
 			id="calendar-page"
 			hx-history="false"
 			x-data={ view.state() }
-			:hx-vals="JSON.stringify({ today })"
 			@resize.window.debounce={ fmt.Sprintf("wide = window.matchMedia(%q).matches", wideQuery) }
 		>
 			@components.PageHeader("Calendar", "Log what you wore and plan what's next") {
@@ -121,6 +122,8 @@ templ Calendar(view CalendarView) {
 					<div
 						id="day-pane-content"
 						data-day-pane
+						:hx-vals={ todayVals }
+						hx-disinherit="*"
 						hx-get={ calendarDayEditorURL(view.Selected, view.Week) }
 						hx-trigger={ fmt.Sprintf("load[window.matchMedia('%s').matches]", wideQuery) }
 						hx-swap="innerHTML"
@@ -322,6 +325,7 @@ templ DayCell(in DayCellInput) {
 					id={ dayEditorButtonID(day) }
 					hx-get={ calendarDayEditorURL(day, in.Week) }
 					:hx-target="wide ? '#day-pane-content' : '#day-editor'"
+					:hx-vals={ todayVals }
 					hx-sync="this:replace"
 					hx-swap="innerHTML"
 					@click={ fmt.Sprintf("selected = %q", date) }

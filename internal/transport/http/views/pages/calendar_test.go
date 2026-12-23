@@ -35,7 +35,7 @@ func TestUnitCalendarPage(t *testing.T) {
 				`id="calendar-grid"`, "grid-cols-7", `id="day-pane-content" data-day-pane`,
 				`hx-get="/calendar/days/2026-12-10/edit"`, "w-day-pane", "xl:block",
 				`id="day-editor" data-day-pane`, `<dialog `, `hx-post="/calendar/fill"`,
-				`selected: &#34;2026-12-10&#34;`, `:hx-vals="JSON.stringify({ today })"`,
+				`selected: &#34;2026-12-10&#34;`, `hx-disinherit="*"`,
 			},
 			missing: []string{"calendar-panel", "Coming up"},
 		},
@@ -269,7 +269,7 @@ func TestUnitDayPane(t *testing.T) {
 			in:   pages.DayPaneInput{Day: future, Cutoff: today, Outfits: []service.Outfit{work, gym}},
 			want: []string{
 				"Upcoming", "Sunday 13 December", "Nothing on this day yet", `hx-post="/calendar/entries"`,
-				`date: &#34;2026-12-13&#34;, outfit_ids: picked`, `>Plan</button>`, `src="/images/work.png?w=480"`,
+				`date: &#34;2026-12-13&#34;, outfit_ids: picked, today`, `>Plan</button>`, `src="/images/work.png?w=480"`,
 				`href="/outfits/new?date=2026-12-13"`, `id="day-pane-errors"`,
 			},
 			missing: []string{"Wore it", "Mark worn"},

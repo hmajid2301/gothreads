@@ -607,8 +607,11 @@ func setupWearStore(t *testing.T) wearStoreEnv {
 	return wearStoreEnv{
 		pool:  pool,
 		owner: gothreadstest.OwnerPool(t, pool),
-		items: gothreadstest.NewItemService(pool),
-		wear:  store.NewWearStore(pool),
+		items: service.NewItemService(service.NewItemServiceInput{
+			Queries:      db.New(pool),
+			Transactions: store.NewItemTransactions(pool),
+		}),
+		wear: store.NewWearStore(pool),
 	}
 }
 

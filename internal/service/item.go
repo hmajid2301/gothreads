@@ -50,6 +50,7 @@ type ItemTransactions interface {
 	ItemJobCompleter
 	CreateItemPhoto(ctx context.Context, params CreateItemPhotoParams) (ItemPhoto, error)
 	DeleteItemPhoto(ctx context.Context, input DeleteItemPhotoInput) error
+	CreateClone(ctx context.Context, input CreateCloneInput) (Item, error)
 }
 
 type ImageStorage interface {
@@ -576,6 +577,21 @@ func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.
 	return s.GetItem(ctx, itemID)
 }
 
+type CreateCloneInput struct {
+	UserID     uuid.UUID
+	SourceID   uuid.UUID
+	GroupID    uuid.UUID
+	LinkSource bool
+	Item       CreateItemInput
+}
+
+func cloneName(anchor string, existing int) string {
+	if existing <= 1 {
+		return fmt.Sprintf("%s (copy)", anchor)
+	}
+	return fmt.Sprintf("%s (copy %d)", anchor, existing)
+}
+
 func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (Item, error) {
 	src, err := s.GetItem(ctx, itemID)
 	if err != nil {
@@ -583,11 +599,24 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 	}
 
 	groupID := src.ID
+	linkSource := src.GroupID == nil
 	if src.GroupID != nil {
 		groupID = *src.GroupID
-	} else if _, err := s.queries.SetItemGroup(ctx, db.SetItemGroupParams{ID: src.ID, GroupID: uuid.NullUUID{UUID: src.ID, Valid: true}}); err != nil {
-		return Item{}, fmt.Errorf("failed to link source item group: %w", err)
 	}
+
+	anchor := src.Name
+	existing := 1
+	if !linkSource {
+		copies, err := s.ListCopies(ctx, &groupID)
+		if err != nil {
+			return Item{}, err
+		}
+		if len(copies) > 0 {
+			anchor = copies[0].Name
+			existing = len(copies)
+		}
+	}
+	name := cloneName(anchor, existing)
 
 	imageURL := src.ImageURL
 	copiedKey := ""
@@ -599,27 +628,33 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		imageURL = imageProxyURL(copiedKey)
 	}
 
-	clone, err := s.insertItem(ctx, userID, CreateItemInput{
-		Name:             fmt.Sprintf("%s (copy)", src.Name),
-		Description:      src.Description,
-		Category:         src.Category,
-		Brand:            src.Brand,
-		Color:            src.Color,
-		ColorSwatch:      src.ColorSwatch,
-		Size:             src.Size,
-		ImageURL:         imageURL,
-		Price:            src.Price,
-		SourceURL:        src.SourceURL,
-		AccessoryType:    src.AccessoryType,
-		OuterwearType:    src.OuterwearType,
-		Materials:        src.Materials,
-		WashingDetails:   src.WashingDetails,
-		CareInstructions: src.CareInstructions,
-		LaundryThreshold: src.LaundryThreshold,
-		OutdoorLayer:     src.OutdoorLayer,
-		// Seasons describe the garment, so a copy keeps them; the star is a personal pick and isn't copied.
-		Seasons: src.Seasons,
-		GroupID: &groupID,
+	clone, err := s.transactions.CreateClone(ctx, CreateCloneInput{
+		UserID:     userID,
+		SourceID:   src.ID,
+		GroupID:    groupID,
+		LinkSource: linkSource,
+		Item: CreateItemInput{
+			Name:             name,
+			Description:      src.Description,
+			Category:         src.Category,
+			Brand:            src.Brand,
+			Color:            src.Color,
+			ColorSwatch:      src.ColorSwatch,
+			Size:             src.Size,
+			ImageURL:         imageURL,
+			Price:            src.Price,
+			SourceURL:        src.SourceURL,
+			AccessoryType:    src.AccessoryType,
+			OuterwearType:    src.OuterwearType,
+			Materials:        src.Materials,
+			WashingDetails:   src.WashingDetails,
+			CareInstructions: src.CareInstructions,
+			LaundryThreshold: src.LaundryThreshold,
+			OutdoorLayer:     src.OutdoorLayer,
+			// Seasons describe the garment, so a copy keeps them; the star is a personal pick and isn't copied.
+			Seasons: src.Seasons,
+			GroupID: &groupID,
+		},
 	})
 	if err != nil {
 		if copiedKey != "" {

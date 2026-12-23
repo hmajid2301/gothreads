@@ -34,6 +34,7 @@ import (
 	"gothreads/internal/transport/http/middleware"
 	transport_mcp "gothreads/internal/transport/mcp"
 	transport_sse "gothreads/internal/transport/sse"
+	"gothreads/internal/webbotauth"
 )
 
 //go:embed static
@@ -46,6 +47,23 @@ var (
 )
 
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "gen-key":
+			if err := genKeyCmd(os.Args[2:]); err != nil {
+				slog.Error("failed to generate key", "error", err)
+				os.Exit(1)
+			}
+			return
+		case "sign-challenge":
+			if err := signChallengeCmd(os.Args[2:]); err != nil {
+				slog.Error("failed to sign challenge", "error", err)
+				os.Exit(1)
+			}
+			return
+		}
+	}
+
 	var exitCode int
 
 	err := mainLogic()
@@ -54,6 +72,36 @@ func main() {
 		exitCode = 1
 	}
 	defer func() { os.Exit(exitCode) }()
+}
+
+func genKeyCmd(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: gothreads gen-key <path>")
+	}
+	keyPEM, err := webbotauth.GenerateKeyPEM()
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(args[0], keyPEM, 0o600); err != nil {
+		return fmt.Errorf("failed to write web bot auth key %s: %w", args[0], err)
+	}
+	return nil
+}
+
+func signChallengeCmd(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: gothreads sign-challenge <challenge>")
+	}
+	keyPath := os.Getenv("GOTHREADS_PRODUCT_PAGE_WEB_BOT_KEY_PATH")
+	if keyPath == "" {
+		return fmt.Errorf("GOTHREADS_PRODUCT_PAGE_WEB_BOT_KEY_PATH is not set")
+	}
+	signer, err := webbotauth.Load(keyPath, "")
+	if err != nil {
+		return fmt.Errorf("failed to load web bot auth key: %w", err)
+	}
+	fmt.Println(signer.SignChallenge(args[0]))
+	return nil
 }
 
 func mainLogic() error {
@@ -177,10 +225,43 @@ func mainLogic() error {
 		Jobs:    itemJobEnqueuer,
 		Objects: uploadObjectStore,
 	}).WithOutfits(store.NewOutfitItemAppender(queries)).WithBulk(store.NewItemBulkStore(queries))
+
+	var webBotSigner *webbotauth.Signer
+	var webBotDirectory []byte
+	if conf.ProductPage.WebBotKeyPath != "" || conf.ProductPage.WebBotDirectoryURL != "" {
+		if conf.ProductPage.WebBotKeyPath == "" || conf.ProductPage.WebBotDirectoryURL == "" {
+			return fmt.Errorf("expected both GOTHREADS_PRODUCT_PAGE_WEB_BOT_KEY_PATH and GOTHREADS_PRODUCT_PAGE_WEB_BOT_DIRECTORY_URL to be set")
+		}
+		if _, err := os.Stat(conf.ProductPage.WebBotKeyPath); errors.Is(err, os.ErrNotExist) {
+			keyPEM, genErr := webbotauth.GenerateKeyPEM()
+			if genErr != nil {
+				return fmt.Errorf("failed to generate web bot auth key: %w", genErr)
+			}
+			if writeErr := os.WriteFile(conf.ProductPage.WebBotKeyPath, keyPEM, 0o600); writeErr != nil {
+				return fmt.Errorf("failed to write web bot auth key %s: %w", conf.ProductPage.WebBotKeyPath, writeErr)
+			}
+			logger.WarnContext(ctx, "generated new web bot auth key", "path", conf.ProductPage.WebBotKeyPath)
+		} else if err != nil {
+			return fmt.Errorf("failed to read web bot auth key %s: %w", conf.ProductPage.WebBotKeyPath, err)
+		}
+		signer, err := webbotauth.Load(conf.ProductPage.WebBotKeyPath, conf.ProductPage.WebBotDirectoryURL)
+		if err != nil {
+			return fmt.Errorf("failed to load web bot auth signer: %w", err)
+		}
+		directory, err := signer.Directory()
+		if err != nil {
+			return fmt.Errorf("failed to build web bot auth directory: %w", err)
+		}
+		webBotSigner = signer
+		webBotDirectory = directory
+		logger.InfoContext(ctx, "web bot auth enabled", "key_id", signer.KeyID())
+	}
+
 	productPageClient := productpage.NewClient(productpage.NewClientInput{
 		Timeout:      conf.ProductPage.Timeout,
 		AllowPrivate: conf.ProductPage.AllowPrivate,
 		CareBrowser:  productpage.CareBrowserConfig{Chromium: conf.ProductPage.CareChromium, Bwrap: conf.ProductPage.CareBwrap},
+		Signer:       webBotSigner,
 	})
 	sizesStore := store.NewSizesStore(pool)
 	productImportService := service.NewProductImportService(service.NewProductImportServiceInput{
@@ -415,7 +496,7 @@ func mainLogic() error {
 		Commit:      commit,
 		Date:        date,
 		StaticFiles: staticFiles,
-	})
+	}, webBotDirectory)
 
 	go func() {
 		if err := workerClient.Start(ctx); err != nil {

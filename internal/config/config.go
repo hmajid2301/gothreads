@@ -91,10 +91,12 @@ type Weather struct {
 }
 
 type ProductPage struct {
-	Timeout      time.Duration `env:"TIMEOUT, default=10s"`
-	AllowPrivate bool          `env:"ALLOW_PRIVATE, default=false"`
-	CareChromium string        `env:"CARE_CHROMIUM"`
-	CareBwrap    string        `env:"CARE_BWRAP"`
+	Timeout            time.Duration `env:"TIMEOUT, default=10s"`
+	AllowPrivate       bool          `env:"ALLOW_PRIVATE, default=false"`
+	CareChromium       string        `env:"CARE_CHROMIUM"`
+	CareBwrap          string        `env:"CARE_BWRAP"`
+	WebBotKeyPath      string        `env:"WEB_BOT_KEY_PATH"`
+	WebBotDirectoryURL string        `env:"WEB_BOT_DIRECTORY_URL"`
 }
 
 type Otel struct {

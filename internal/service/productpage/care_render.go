@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/mxschmitt/playwright-go"
+
+	"gothreads/internal/webbotauth"
 )
 
 const careRenderTimeout = 12 * time.Second
@@ -26,9 +28,9 @@ type CareBrowserConfig struct {
 	Bwrap    string
 }
 
-func newCareRenderer(config CareBrowserConfig) careRenderer {
+func newCareRenderer(config CareBrowserConfig, signer *webbotauth.Signer) careRenderer {
 	// All browser HTTP is brokered through the same public-address checks as the direct scraper.
-	broker := NewClient(NewClientInput{Timeout: 4 * time.Second}).httpClient
+	broker := NewClient(NewClientInput{Timeout: 4 * time.Second, Signer: signer}).httpClient
 	slot := make(chan struct{}, 1)
 	return func(ctx context.Context, u *url.URL, evidence careEvidence) (careEvidence, error) {
 		select {

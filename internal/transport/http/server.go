@@ -63,13 +63,14 @@ type BuildInfo struct {
 }
 
 type Server struct {
-	logger         *slog.Logger
-	server         *http.Server
-	handlers       Handlers
-	config         config.Server
-	authMiddleware *middleware.AuthMiddleware
-	s3Client       *s3.S3Client
-	build          BuildInfo
+	logger          *slog.Logger
+	server          *http.Server
+	handlers        Handlers
+	config          config.Server
+	authMiddleware  *middleware.AuthMiddleware
+	s3Client        *s3.S3Client
+	build           BuildInfo
+	webBotDirectory []byte
 }
 
 func NewServer(
@@ -79,14 +80,16 @@ func NewServer(
 	authMiddleware *middleware.AuthMiddleware,
 	s3Client *s3.S3Client,
 	build BuildInfo,
+	webBotDirectory []byte,
 ) *Server {
 	s := &Server{
-		logger:         logger,
-		handlers:       hdlrs,
-		config:         conf,
-		authMiddleware: authMiddleware,
-		s3Client:       s3Client,
-		build:          build,
+		logger:          logger,
+		handlers:        hdlrs,
+		config:          conf,
+		authMiddleware:  authMiddleware,
+		s3Client:        s3Client,
+		build:           build,
+		webBotDirectory: webBotDirectory,
 	}
 
 	mux := http.NewServeMux()
@@ -135,6 +138,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	}
 	s.serveStaticFiles(router)
 	router.HandleFunc("GET /service-worker.js", s.serveServiceWorker)
+	if len(s.webBotDirectory) > 0 {
+		router.HandleFunc("GET /.well-known/http-message-signatures-directory", s.serveWebBotDirectory)
+	}
 	s.registerDebugRoutes(mux)
 
 	if s.handlers.Health != nil {
@@ -355,6 +361,12 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	}); err != nil {
 		s.logger.Error("failed to encode health response", "error", err)
 	}
+}
+
+func (s *Server) serveWebBotDirectory(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/http-message-signatures-directory+json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(s.webBotDirectory)
 }
 
 func (s *Server) Serve(ctx context.Context, _ http.Handler) error {

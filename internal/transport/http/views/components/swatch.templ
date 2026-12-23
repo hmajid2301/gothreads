@@ -25,3 +25,7 @@ templ SwatchDot(name string, size string) {
 		<span aria-hidden="true" class={ "border-border inline-block shrink-0 rounded-full border-2", size, class }></span>
 	}
 }
+
+func SwatchClass(name string) string {
+	return swatchClasses[name]
+}

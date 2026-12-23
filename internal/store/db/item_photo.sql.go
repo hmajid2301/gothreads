@@ -102,6 +102,40 @@ func (q *Queries) ListItemPhotos(ctx context.Context, itemID uuid.UUID) ([]ListI
 	return items, nil
 }
 
+const listItemPhotosByOutfit = `-- name: ListItemPhotosByOutfit :many
+SELECT ip.item_id, ip.id, ip.image_url
+FROM item_photos ip
+JOIN outfit_items oi ON oi.item_id = ip.item_id
+WHERE oi.outfit_id = $1
+ORDER BY ip.created_at, ip.id
+`
+
+type ListItemPhotosByOutfitRow struct {
+	ItemID   uuid.UUID `json:"item_id"`
+	ID       uuid.UUID `json:"id"`
+	ImageUrl string    `json:"image_url"`
+}
+
+func (q *Queries) ListItemPhotosByOutfit(ctx context.Context, outfitID uuid.UUID) ([]ListItemPhotosByOutfitRow, error) {
+	rows, err := q.db.Query(ctx, listItemPhotosByOutfit, outfitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemPhotosByOutfitRow
+	for rows.Next() {
+		var i ListItemPhotosByOutfitRow
+		if err := rows.Scan(&i.ItemID, &i.ID, &i.ImageUrl); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockItemForPhoto = `-- name: LockItemForPhoto :one
 SELECT id FROM items WHERE id = $1 FOR NO KEY UPDATE
 `

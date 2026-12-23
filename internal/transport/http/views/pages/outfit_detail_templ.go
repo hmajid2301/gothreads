@@ -66,7 +66,7 @@ func OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLinkV
 				return templ_7745c5c3_Err
 			}
 			if !outfit.IsDraft {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<button type=\"button\" @click=\"shareOpen = true\" :aria-haspopup=\"dialog\" class=\"border-border rounded-btn bg-card text-text hover:bg-surface hover:shadow-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5\">Share</button>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<button type=\"button\" @click=\"shareOpen = true\" aria-haspopup=\"dialog\" class=\"border-border rounded-btn bg-card text-text hover:bg-surface hover:shadow-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5\">Share</button>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

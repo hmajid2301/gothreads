@@ -73,6 +73,32 @@ func TestIntegrationShareRLS_TokenReadsOwnersRows(t *testing.T) {
 	}
 }
 
+func TestIntegrationShareRLS_ShareViewerReadsOutfitAndItemPhotos(t *testing.T) {
+	t.Parallel()
+
+	env := setupShareRLS(t)
+	env.createLink(t, "live", nil)
+
+	_, err := env.pool.Exec(env.ownerCtx,
+		`INSERT INTO item_photos (user_id, item_id, image_url) VALUES ($1, $2, '/images/items/coat-back.png')`,
+		env.ownerID, env.item.ID)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(env.ownerCtx,
+		`INSERT INTO outfit_photos (user_id, outfit_id, image_url) VALUES ($1, $2, '/images/outfits/mirror.png')`,
+		env.ownerID, env.outfit.ID)
+	require.NoError(t, err)
+
+	ctx := shareContext(t.Context(), "live")
+	outfit, err := env.outfits.GetOutfit(ctx, env.outfit.ID)
+	require.NoError(t, err)
+	require.Len(t, outfit.Photos, 1)
+	assert.Equal(t, "/images/outfits/mirror.png", outfit.Photos[0].ImageURL)
+	assert.Equal(t, "/images/outfits/mirror.png", outfit.Cover)
+	require.Len(t, outfit.Items, 1)
+	require.Len(t, outfit.Items[0].Photos, 1)
+	assert.Equal(t, "/images/items/coat-back.png", outfit.Items[0].Photos[0].ImageURL)
+}
+
 func TestIntegrationShareRLS_TokenCannotWrite(t *testing.T) {
 	t.Parallel()
 

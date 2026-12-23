@@ -909,6 +909,7 @@ templ DayOccasionPicker(in DayOccasionPickerInput) {
 				hx-swap="none"
 			}
 			hx-trigger="change target:.occasion-toggle, submit"
+			@submit.prevent
 			class="flex flex-col gap-3"
 		>
 			if len(in.Occasions) > 0 {
@@ -928,10 +929,10 @@ templ DayOccasionPicker(in DayOccasionPickerInput) {
 					maxlength="32"
 					placeholder="New occasion, e.g. Friday prayer"
 					aria-label="New occasion"
-					@keydown.enter.prevent="$el.form.requestSubmit()"
+					@keydown.enter.prevent="htmx.process($el.form); $el.form.requestSubmit()"
 					class="border-border bg-card text-text shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
 				/>
-				<button type="button" @click="$el.form.requestSubmit()" class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out">Add</button>
+				<button type="button" @click="htmx.process($el.form); $el.form.requestSubmit()" class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out">Add</button>
 			</div>
 		</form>
 	</section>

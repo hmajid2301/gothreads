@@ -106,7 +106,7 @@ templ Base(title string, activePage string) {
 						@accountMenu(activePage)
 					</div>
 				</header>
-				<main id="main" tabindex="-1" class={ "mx-auto px-4 pt-20 pb-8 md:pt-24", templ.KV("max-w-7xl", activePage == "wishlist"), templ.KV("max-w-6xl", activePage != "wishlist") }>
+				<main id="main" tabindex="-1" class={ "mx-auto px-4 pt-20 pb-8 md:pt-24", templ.KV("max-w-7xl", activePage == "wishlist"), templ.KV("max-w-calendar", activePage == "calendar"), templ.KV("max-w-6xl", activePage != "wishlist" && activePage != "calendar") }>
 					{ children... }
 				</main>
 				if activePage != "add" {

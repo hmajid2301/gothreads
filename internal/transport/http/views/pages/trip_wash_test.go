@@ -95,12 +95,12 @@ func TestUnitCalendarTripBand(t *testing.T) {
 	}
 }
 
-func TestUnitDayEditorTripLine(t *testing.T) {
+func TestUnitDayPaneTripLine(t *testing.T) {
 	day := time.Date(2027, 6, 10, 0, 0, 0, 0, time.UTC)
 	trip := uuid.Must(uuid.NewV7())
 	var html strings.Builder
-	in := pages.DayEditorInput{Day: day, WornCutoff: day.AddDate(0, 0, -3), Trip: &pages.CalendarTrip{ID: trip, Destination: "Lisbon"}}
-	require.NoError(t, pages.DayEditor(in).Render(t.Context(), &html))
+	in := pages.DayPaneInput{Day: day, Cutoff: day.AddDate(0, 0, -3), Trip: &pages.CalendarTrip{ID: trip, Destination: "Lisbon"}}
+	require.NoError(t, pages.DayPane(in).Render(t.Context(), &html))
 	require.Contains(t, html.String(), "Part of your Lisbon trip")
 	require.Contains(t, html.String(), `href="/trips/`+trip.String()+`"`)
 }

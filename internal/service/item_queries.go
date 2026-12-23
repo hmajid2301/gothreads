@@ -204,6 +204,7 @@ func ItemFromRow(row db.Item) Item {
 		IsDraft:          row.IsDraft,
 		Seasons:          NormalizeSeasons(row.Seasons),
 		Archived:         row.ArchivedAt.Valid,
+		ArchivedNote:     rowString(row.ArchivedNote),
 		CreatedAt:        rowTimestamp(row.CreatedAt),
 	}
 	if row.GroupID.Valid {

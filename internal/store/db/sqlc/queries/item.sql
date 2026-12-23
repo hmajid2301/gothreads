@@ -167,6 +167,7 @@ RETURNING *;
 -- name: SetItemArchived :one
 UPDATE items
 SET archived_at = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(archived_at, NOW()) END,
+    archived_note = CASE WHEN sqlc.arg(archived)::boolean THEN sqlc.narg(note) ELSE NULL END,
     updated_at = NOW()
 WHERE id = sqlc.arg(id)::uuid
 RETURNING *;

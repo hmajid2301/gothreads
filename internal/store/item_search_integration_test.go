@@ -29,7 +29,7 @@ func TestIntegrationItemStore_SearchItems(t *testing.T) {
 	overshirt := create(service.CreateItemInput{Name: "The Wool Overshirt", Category: "Outerwear", Brand: "Deeps", Color: "Navy", Materials: []service.Material{{Name: "Wool"}}})
 	belt := create(service.CreateItemInput{Name: "Leather belt", Category: "Accessories", AccessoryType: "Belt", Color: "Brown"})
 	archived := create(service.CreateItemInput{Name: "Old Nike jacket", Category: "Outerwear", Brand: "Nike"})
-	_, err := env.items.SetItemArchived(ctx, archived.ID, true)
+	_, err := env.items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: archived.ID, Archived: true})
 	require.NoError(t, err)
 
 	strangerID := createUser(t, env.pool)
@@ -100,7 +100,7 @@ func TestIntegrationItemStore_ListItemFilterValues(t *testing.T) {
 	}
 	archived, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "e", Category: "Tops", Brand: "Zara", Size: service.ItemSize{Main: &service.Size{System: service.SizeLetter, Value: "XS"}}, Materials: []service.Material{{Name: "Silk"}}})
 	require.NoError(t, err)
-	_, err = env.items.SetItemArchived(ctx, archived.ID, true)
+	_, err = env.items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: archived.ID, Archived: true})
 	require.NoError(t, err)
 
 	strangerID := createUser(t, env.pool)

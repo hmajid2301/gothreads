@@ -230,6 +230,7 @@ type Item struct {
 	OuterwearType    *string            `json:"outerwear_type"`
 	ColorSwatch      *string            `json:"color_swatch"`
 	GroupID          uuid.NullUUID      `json:"group_id"`
+	ArchivedNote     *string            `json:"archived_note"`
 }
 
 type ItemFitCheck struct {

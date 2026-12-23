@@ -56,6 +56,9 @@ templ ItemDetailPage(in ItemDetailInput) {
 								<span>{ line }</span>
 							</p>
 						}
+						if item.Archived && item.ArchivedNote != "" {
+							<p class="text-muted mt-1 text-sm">{ item.ArchivedNote }</p>
+						}
 						<a href={ templ.SafeURL(itemTabURL(item, "fit")) } class="mt-2 inline-flex items-center gap-2">
 							<span class="text-muted text-xs font-semibold">Fit on you</span>
 							@components.FitBar(item.Fit.Level)
@@ -249,7 +252,7 @@ templ itemDetails(item service.Item) {
 }
 
 templ itemMoreMenu(item service.Item) {
-	<div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+	<div class="relative" x-data="{ open: false, archive: false }" @click.outside="open = false" @keydown.escape="open = false">
 		<button
 			type="button"
 			@click="open = !open"
@@ -270,10 +273,29 @@ templ itemMoreMenu(item service.Item) {
 			if item.Archived {
 				<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/unarchive", item.ID) } hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Unarchive</button>
 			} else {
-				<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/archive", item.ID) } hx-confirm="Archive this item? It will be hidden from your wardrobe, outfit builder, suggestions and share links." hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Archive</button>
+				<button type="button" role="menuitem" @click="open = false; archive = true" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Archive</button>
 			}
 			<button type="button" role="menuitem" hx-delete={ fmt.Sprintf("/items/%s", item.ID) } hx-confirm="Delete this item?" @click="open = false" class="text-error hover:bg-surface border-border-soft cursor-pointer border-t-2 px-4 py-2.5 text-left text-sm font-semibold">Delete</button>
 		</div>
+		if !item.Archived {
+			<div x-show="archive" x-cloak class="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label="Archive item" @keydown.escape.window="archive = false">
+				<div class="bg-ink/50 absolute inset-0 cursor-pointer" @click="archive = false"></div>
+				<div class="border-border bg-card shadow-raised md:rounded-card relative max-h-screen w-full overflow-y-auto rounded-t-card border-3 md:max-w-md">
+					<form hx-post={ fmt.Sprintf("/items/%s/archive", item.ID) } hx-swap="none" @submit="archive = false" class="flex flex-col gap-3 p-5">
+						<h2 class="text-text text-lg font-bold">Archive item</h2>
+						<p class="text-muted text-sm">It will be hidden from your wardrobe, outfit builder, suggestions and share links.</p>
+						<label class="flex flex-col gap-1.5">
+							<span class="text-text text-sm font-semibold">Why are you archiving this? (optional)</span>
+							<textarea name="note" maxlength="200" rows="3" placeholder="Sold, no longer fits, worn out…" class="border-border bg-surface text-text placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 p-3 text-sm focus:ring-3 focus:outline-none"></textarea>
+						</label>
+						<div class="flex justify-end gap-2">
+							<button type="button" @click="archive = false" class="border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm">Cancel</button>
+							<button type="submit" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out">Archive</button>
+						</div>
+					</form>
+				</div>
+			</div>
+		}
 	</div>
 }
 

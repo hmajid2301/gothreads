@@ -30,14 +30,14 @@ func TestIntegrationCountWardrobeItems(t *testing.T) {
 	archivedFit := createItem(t, ownerCtx, env.items, ownerID)
 	setFit(t, ownerCtx, queries, archivedFit.ID, 5)
 	for _, id := range []uuid.UUID{archivedFit.ID, createItem(t, ownerCtx, env.items, ownerID).ID} {
-		_, err := env.items.SetItemArchived(ownerCtx, id, true)
+		_, err := env.items.SetItemArchived(ownerCtx, service.SetItemArchivedInput{ItemID: id, Archived: true})
 		require.NoError(t, err)
 	}
 
 	strangerID := createUser(t, env.pool)
 	strangerCtx := authContext(t.Context(), strangerID)
 	setFit(t, strangerCtx, queries, createItem(t, strangerCtx, env.items, strangerID).ID, 5)
-	_, err = env.items.SetItemArchived(strangerCtx, createItem(t, strangerCtx, env.items, strangerID).ID, true)
+	_, err = env.items.SetItemArchived(strangerCtx, service.SetItemArchivedInput{ItemID: createItem(t, strangerCtx, env.items, strangerID).ID, Archived: true})
 	require.NoError(t, err)
 
 	tests := []struct {

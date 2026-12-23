@@ -213,7 +213,7 @@ func TestIntegrationTripDraftWardrobeChanges(t *testing.T) {
 			require.NoError(t, err)
 			if scenario == "already archived" {
 				for _, id := range []uuid.UUID{manual, extra, proposed} {
-					_, err := items.SetItemArchived(ctx, id, true)
+					_, err := items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: id, Archived: true})
 					require.NoError(t, err)
 				}
 			}
@@ -239,7 +239,7 @@ func TestIntegrationTripDraftWardrobeChanges(t *testing.T) {
 				return
 			case "archived after preview":
 				// Validate even a proposed item on a date fill-empty would skip.
-				_, err := items.SetItemArchived(ctx, proposed, true)
+				_, err := items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: proposed, Archived: true})
 				require.NoError(t, err)
 			case "deleted extra":
 				require.NoError(t, items.DeleteItem(ctx, extra))

@@ -26,7 +26,7 @@ func TestIntegrationWardrobeQueries(t *testing.T) {
 	}
 	coat, err := items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Retired Coat", Category: "Outerwear"})
 	require.NoError(t, err)
-	_, err = items.SetItemArchived(ctx, coat.ID, true)
+	_, err = items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: coat.ID, Archived: true})
 	require.NoError(t, err)
 
 	tests := []struct {

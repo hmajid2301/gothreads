@@ -20,6 +20,7 @@ type ItemThumbData struct {
 	IsDraft          bool
 	InWash           bool
 	CopyCount        int
+	ArchivedNote     string
 	Fit              service.FitLevel
 }
 
@@ -37,6 +38,7 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 		IsDraft:          item.IsDraft,
 		InWash:           item.InWash,
 		CopyCount:        item.CopyCount,
+		ArchivedNote:     item.ArchivedNote,
 		Fit:              item.Fit.Level,
 	}
 }
@@ -87,6 +89,9 @@ templ ItemThumb(item ItemThumbData, index int) {
 					<p class="text-text truncate text-sm font-semibold">{ item.Name }</p>
 					if sub := item.subtitle(); sub != "" {
 						<p class="text-muted mt-0.5 truncate text-xs">{ sub }</p>
+					}
+					if item.ArchivedNote != "" {
+						<p class="text-muted mt-0.5 truncate text-xs">{ item.ArchivedNote }</p>
 					}
 				</div>
 			</div>

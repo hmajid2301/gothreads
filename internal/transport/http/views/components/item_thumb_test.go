@@ -168,6 +168,29 @@ func TestUnitItemThumb(t *testing.T) {
 			},
 		},
 		{
+			name: "multiple copies show the count badge",
+			modify: func(d *components.ItemThumbData) { d.CopyCount = 3 },
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, "×3")
+				assert.NotContains(t, html, ">Draft<")
+			},
+		},
+		{
+			name: "copy count and draft badges stack without overlapping",
+			modify: func(d *components.ItemThumbData) {
+				d.CopyCount = 2
+				d.IsDraft = true
+			},
+			check: func(t *testing.T, html string) {
+				t.Helper()
+				assert.Contains(t, html, "×2")
+				assert.Contains(t, html, ">Draft<")
+				assert.Contains(t, html, "flex flex-col items-start gap-1")
+				assert.NotContains(t, html, "absolute top-2.5 left-2.5 -rotate-3")
+			},
+		},
+		{
 			name: "empty category has no chip and falls back to neutral emoji",
 			modify: func(d *components.ItemThumbData) {
 				d.ImageURL = ""

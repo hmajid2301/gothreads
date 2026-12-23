@@ -420,11 +420,25 @@ func (h *CalendarHandler) SetDayOccasions(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	toast := "Occasions updated"
-	if added != "" {
-		toast = fmt.Sprintf("Added %s", added)
+	if added == "" {
+		w.Header().Set("HX-Reswap", "none")
+		h.renderDayCellUpdate(w, r, ref.Day)
+		return
 	}
-	h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.PostForm.Get("today")), toast: toast})
+	h.renderEntryChange(w, r, entryChange{day: ref.Day, cutoff: h.cutoff(r.PostForm.Get("today")), toast: fmt.Sprintf("Added %s", added)})
+}
+
+func (h *CalendarHandler) renderDayCellUpdate(w http.ResponseWriter, r *http.Request, day time.Time) {
+	ctx := r.Context()
+	entries, err := h.calendar.GetEntries(ctx, day)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to reload calendar entries", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to reload day")
+		return
+	}
+	cell := pages.DayCell(pages.DayCellInput{Day: day, Today: h.today(), InMonth: true, OOB: true, Week: isWeekView(r), Trip: h.tripOn(ctx, day), Entries: entries})
+	w.Header().Set("HX-Trigger", calendarDayChanged)
+	templ.Handler(templ.Join(cell, components.Toast("Occasions updated", components.ToastSuccess))).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) pickerOccasions(ctx context.Context, selected []service.Occasion) []service.Occasion {

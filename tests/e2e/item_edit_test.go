@@ -127,7 +127,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 	t.Run("DeleteItemFromDetailPage", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "delete-detail@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("delete-detail@example.com"))
 
 		itemName := "Delete Detail Shirt"
 		createItemViaAPI(t, page, itemName, "Tops")

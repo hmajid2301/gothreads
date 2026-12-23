@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -99,6 +100,7 @@ type NewCalendarHandlerInput struct {
 	Weather   CalendarForecaster
 	Occasions CalendarOccasions
 	Trips     CalendarTrips
+	Validate  *validator.Validate
 }
 
 func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
@@ -109,7 +111,7 @@ func NewCalendarHandler(input NewCalendarHandlerInput) *CalendarHandler {
 		weather:   input.Weather,
 		occasions: input.Occasions,
 		trips:     input.Trips,
-		validate:  validator.New(),
+		validate:  input.Validate,
 	}
 }
 
@@ -349,6 +351,13 @@ func (h *CalendarHandler) SetDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.validate.Struct(req); err != nil {
+		var invalid validator.ValidationErrors
+		if errors.As(err, &invalid) && slices.ContainsFunc(invalid, func(e validator.FieldError) bool { return e.Field() == "label" }) {
+			w.Header().Set("HX-Retarget", "#day-entry-errors")
+			w.Header().Set("HX-Reswap", "innerHTML")
+			templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+			return
+		}
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Pick an outfit")
 		return
 	}
@@ -554,7 +563,11 @@ func (h *CalendarHandler) SetDayOccasions(w http.ResponseWriter, r *http.Request
 	}
 
 	if ref.ID != uuid.Nil {
-		h.renderEntryChange(w, r, entryChange{day: ref.Day, toast: "Occasions updated", entry: ref.ID})
+		toast := "Occasions updated"
+		if added != "" {
+			toast = fmt.Sprintf("Added %s", added)
+		}
+		h.renderEntryChange(w, r, entryChange{day: ref.Day, toast: toast, entry: ref.ID})
 		return
 	}
 	parts := []templ.Component{

@@ -843,8 +843,9 @@ templ DayEditor(in DayEditorInput) {
 						if in.Modern {
 							<label class="text-text mb-2 block text-sm font-medium">
 								Label (optional)
-								<input name="label" maxlength="40" value={ calendarEntryLabel(current) } placeholder="e.g. Sleep" class="border-border bg-card text-text mt-1 block w-full rounded-lg border-2 px-2 py-1"/>
+								<input name="label" maxlength="40" value={ calendarEntryLabel(current) } placeholder="e.g. Sleep" aria-describedby="day-entry-errors" @input="$refs.dayEntryErrors.replaceChildren()" class="border-border bg-card text-text mt-1 block w-full rounded-lg border-2 px-2 py-1"/>
 							</label>
+							<div id="day-entry-errors" x-ref="dayEntryErrors" aria-live="polite" class="mb-2"></div>
 						}
 						<button type="submit" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out">
 							if in.Modern && current != nil {

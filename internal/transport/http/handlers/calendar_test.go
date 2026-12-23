@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"gothreads/internal/service"
+	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -266,6 +267,7 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 		setupMock  func(*mocks.MockCalendarService)
 		wantStatus int
 		wantInBody []string
+		notInBody  []string
 	}{
 		{
 			name: "logs outfit for day",
@@ -313,6 +315,14 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 		{name: "invalid date", date: "01-12-2026", body: `{"outfit_id":"` + outfitID.String() + `"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid date"}},
 		{name: "invalid json", date: "2026-12-01", body: `{`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},
 		{name: "missing outfit", date: "2026-12-01", body: `{}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Pick an outfit"}},
+		{
+			name:       "label too long shows form errors",
+			date:       "2026-12-01",
+			body:       fmt.Sprintf(`{"outfit_id":%q,"label":%q}`, outfitID, strings.Repeat("a", 41)),
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{`role="alert"`, "Use at most 40 characters."},
+			notInBody:  []string{"Pick an outfit"},
+		},
 		{name: "outfit id not a uuid", date: "2026-12-01", body: `{"outfit_id":"nope"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Pick an outfit"}},
 	}
 
@@ -338,6 +348,9 @@ func TestUnitCalendarHandler_SetDay(t *testing.T) {
 			}
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.notInBody {
+				assert.NotContains(t, w.Body.String(), s)
 			}
 		})
 	}
@@ -1038,6 +1051,83 @@ func TestUnitCalendarHandler_SetDayOccasions(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarHandler_SetEntryOccasions(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	entryID := uuid.Must(uuid.NewV7())
+	work := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Work"}
+	prayer := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Friday prayer"}
+	entry := func(occasions ...service.Occasion) service.OutfitDay {
+		return service.OutfitDay{ID: entryID, Day: day, OutfitName: "Work fit", Status: service.OutfitDayWorn, Occasions: occasions}
+	}
+	ref := service.EntryRef{Day: day, ID: entryID}
+
+	tests := []struct {
+		name       string
+		form       url.Values
+		ids        []uuid.UUID
+		saved      service.OutfitDay
+		ensure     bool
+		wantInBody []string
+		notInBody  []string
+	}{
+		{
+			name:       "ticking an occasion says the occasions changed",
+			form:       url.Values{"occasion_ids": {work.ID.String()}},
+			ids:        []uuid.UUID{work.ID},
+			saved:      entry(work),
+			wantInBody: []string{"Occasions updated"},
+			notInBody:  []string{"Added"},
+		},
+		{
+			name:       "a new occasion names what was added",
+			form:       url.Values{"occasion_ids": {work.ID.String()}, "new": {"Friday prayer"}},
+			ids:        []uuid.UUID{work.ID, prayer.ID},
+			saved:      entry(prayer, work),
+			ensure:     true,
+			wantInBody: []string{"Added Friday prayer"},
+			notInBody:  []string{"Occasions updated"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, weather, occ := setupCalendarOccasionsTest(t)
+			if tt.ensure {
+				occ.EXPECT().Ensure(mock.Anything, "Friday prayer").Return(prayer, nil)
+			}
+			cal.EXPECT().SetEntryOccasions(mock.Anything, service.SetCalendarEntryOccasionsInput{Ref: ref, OccasionIDs: tt.ids}).Return(tt.saved, nil)
+			cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{tt.saved}, nil)
+			occ.EXPECT().Active(mock.Anything).Return([]service.Occasion{prayer, work}, nil).Maybe()
+			outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil).Maybe()
+			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
+			outfits.EXPECT().SuggestForDay(mock.Anything, day, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+			outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+			weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil).Maybe()
+			weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
+
+			req := authedRequest(t, http.MethodPut, fmt.Sprintf("/calendar/days/2026-12-01/entries/%s/occasions", entryID), strings.NewReader(tt.form.Encode()), uuid.Must(uuid.NewV7()))
+			req.SetPathValue("date", "2026-12-01")
+			req.SetPathValue("entry", entryID.String())
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			w := httptest.NewRecorder()
+
+			handler.SetDayOccasions(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.notInBody {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func TestUnitCalendarHandler_SaveDayAsOutfit(t *testing.T) {
 	t.Parallel()
 
@@ -1265,6 +1355,7 @@ func setupCalendarOccasionsTest(t *testing.T) (*handlers.CalendarHandler, *mocks
 		Outfits:   outfits,
 		Weather:   weather,
 		Occasions: occasions,
+		Validate:  httptransport.NewRequestValidator(),
 	})
 	return handler, cal, outfits, weather, occasions
 }

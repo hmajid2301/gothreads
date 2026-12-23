@@ -114,7 +114,7 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 		Sort:   parseOutfitSort(r.URL.Query().Get("sort")),
 		Today:  todayUTC(),
 	}
-	filter := service.OutfitFilter{Tag: view.Tag, Sort: view.Sort}
+	filter := service.OutfitFilter{Tag: view.Tag, Sort: view.Sort, Ratings: true}
 	switch {
 	case r.URL.Query().Get("tab") == "all":
 		view.Tab = "all"

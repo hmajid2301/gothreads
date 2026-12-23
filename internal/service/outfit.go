@@ -62,6 +62,7 @@ type OutfitFilter struct {
 	Season    string
 	SeasonNow string
 	Sort      OutfitSort
+	Ratings   bool
 }
 
 func (f OutfitFilter) Active() bool {
@@ -429,8 +430,10 @@ func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) 
 		})
 	}
 
-	if err := s.attachOutfitRatings(ctx, result); err != nil {
-		return nil, err
+	if filter.Ratings {
+		if err := s.attachOutfitRatings(ctx, result); err != nil {
+			return nil, err
+		}
 	}
 
 	stats, err := s.queries.ListOutfitWearStats(ctx)

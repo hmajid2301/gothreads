@@ -92,7 +92,7 @@ func TestIntegrationOutfitAIRatingSummaries(t *testing.T) {
 	require.NoError(t, err)
 	svc := service.NewOutfitService(nil, queries, nil, nil, nil, jobs, nil)
 
-	got, err := svc.FilterOutfits(ctx, service.OutfitFilter{})
+	got, err := svc.FilterOutfits(ctx, service.OutfitFilter{Ratings: true})
 
 	require.NoError(t, err)
 	scores := map[uuid.UUID]*int{}

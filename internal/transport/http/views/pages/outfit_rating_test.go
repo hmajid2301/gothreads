@@ -2,6 +2,7 @@ package pages
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
@@ -69,14 +70,15 @@ func TestUnitManualOutfitRating(t *testing.T) {
 
 	id := uuid.Must(uuid.NewV7())
 	tests := []struct {
-		name    string
-		score   *int
-		want    []string
-		notWant []string
+		name         string
+		score        *int
+		want         []string
+		notWant      []string
+		wantDisables int
 	}{
-		{name: "unrated", want: []string{"Not rated", "Rate it yourself"}, notWant: []string{"hx-delete"}},
-		{name: "zero", score: new(0), want: []string{">0/10<", "hx-delete", `aria-pressed="true"`}},
-		{name: "eight", score: new(8), want: []string{">8/10<", `hx-vals="{&#34;score&#34;:8}"`, "Clear"}},
+		{name: "unrated", want: []string{"Not rated", "Rate it yourself"}, notWant: []string{"hx-delete"}, wantDisables: 11},
+		{name: "zero", score: new(0), want: []string{">0/10<", "hx-delete", `aria-pressed="true"`}, wantDisables: 12},
+		{name: "eight", score: new(8), want: []string{">8/10<", `hx-vals="{&#34;score&#34;:8}"`, "Clear"}, wantDisables: 12},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -94,6 +96,8 @@ func TestUnitManualOutfitRating(t *testing.T) {
 			for _, s := range tt.notWant {
 				assert.NotContains(t, html, s)
 			}
+			assert.NotContains(t, html, `hx-disabled-elt="find button"`, "a button has no descendant button to disable")
+			assert.Equal(t, tt.wantDisables, strings.Count(html, `hx-disabled-elt="#manual-outfit-rating button"`))
 		})
 	}
 }

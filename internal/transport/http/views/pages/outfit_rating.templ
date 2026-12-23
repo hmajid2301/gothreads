@@ -172,7 +172,7 @@ templ ManualOutfitRating(outfitID uuid.UUID, score *int) {
 						hx-vals={ manualRatingVals(n) }
 						hx-target="#manual-outfit-rating"
 						hx-swap="outerHTML"
-						hx-disabled-elt="find button"
+						hx-disabled-elt="#manual-outfit-rating button"
 						aria-pressed={ fmt.Sprint(score != nil && *score == n) }
 						aria-label={ fmt.Sprintf("%d out of 10", n) }
 						class={ manualScoreButtonClass(score != nil && *score == n) }
@@ -187,6 +187,7 @@ templ ManualOutfitRating(outfitID uuid.UUID, score *int) {
 					hx-delete={ manualRatingURL(outfitID) }
 					hx-target="#manual-outfit-rating"
 					hx-swap="outerHTML"
+					hx-disabled-elt="#manual-outfit-rating button"
 					class="text-muted hover:text-text cursor-pointer self-start text-xs font-semibold underline"
 				>
 					Clear

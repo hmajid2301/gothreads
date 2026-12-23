@@ -75,7 +75,7 @@ templ fitPoseSlot(item service.Item, pose service.FitPose, photo *service.FitPho
 				} else {
 					<span class="text-muted text-xs font-semibold">Add photo</span>
 				}
-				<input type="file" name="image" accept="image/jpeg,image/png,image/webp" capture="environment" class="sr-only" aria-label={ fmt.Sprintf("%s photo", pose.Label()) }/>
+				<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" capture="environment" class="sr-only" aria-label={ fmt.Sprintf("%s photo", pose.Label()) }/>
 			</label>
 		</form>
 		<div class="flex items-center justify-between gap-1">
@@ -149,7 +149,7 @@ templ FitRulesPanel(in FitRulesPageInput) {
 				@fitOnlyForItem(in)
 				<label class="rounded-btn border-border bg-card text-text cursor-pointer border-3 px-3 py-2 text-sm font-semibold">
 					Add reference photo
-					<input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="sr-only"/>
+					<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only"/>
 				</label>
 			</form>
 		</section>

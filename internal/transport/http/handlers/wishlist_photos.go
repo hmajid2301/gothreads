@@ -125,12 +125,13 @@ func readWishlistPhoto(w http.ResponseWriter, r *http.Request) (*service.WantLin
 		wishlistFormError(w, r, http.StatusRequestEntityTooLarge, "Photo is too large (maximum 15 MiB).")
 		return nil, false
 	}
-	if validateImageType(data) != nil || validateImageDimensions(data) != nil {
-		wishlistFormError(w, r, http.StatusBadRequest, "Choose a valid JPEG, PNG or WebP under 20 megapixels.")
+	data, err = normalizeImage(data)
+	if err != nil || validateImageDimensions(data) != nil {
+		wishlistFormError(w, r, http.StatusBadRequest, "Choose a valid JPG, PNG or WebP under 20 megapixels.")
 		return nil, false
 	}
 	if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
-		wishlistFormError(w, r, http.StatusBadRequest, "Couldn’t decode the photo. Choose another JPEG, PNG or WebP.")
+		wishlistFormError(w, r, http.StatusBadRequest, "Couldn’t decode the photo. Choose another JPG, PNG or WebP.")
 		return nil, false
 	}
 	return &service.WantLinkImage{Data: data, ContentType: http.DetectContentType(data)}, true

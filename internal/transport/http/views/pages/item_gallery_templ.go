@@ -259,7 +259,7 @@ func ItemGallery(item service.Item, editable bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change\" hx-target=\"#item-gallery\" hx-swap=\"outerHTML\"><label class=\"border-border bg-surface hover:bg-card focus-within:ring-primary text-muted flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3\" title=\"Add a photo, e.g. the back or a detail\"><span class=\"text-lg\" aria-hidden=\"true\">＋</span> Add <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp\" class=\"sr-only\" aria-label=\"Add photo\"></label></form></li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-trigger=\"change\" hx-target=\"#item-gallery\" hx-swap=\"outerHTML\"><label class=\"border-border bg-surface hover:bg-card focus-within:ring-primary text-muted flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3\" title=\"Add a photo, e.g. the back or a detail\"><span class=\"text-lg\" aria-hidden=\"true\">＋</span> Add <input type=\"file\" name=\"image\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg\" class=\"sr-only\" aria-label=\"Add photo\"></label></form></li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -81,11 +81,11 @@ templ EditItem(input EditItemInput) {
 						<fieldset class="flex flex-wrap items-center gap-3">
 							<label class="border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 								🖼️ Replace photo
-								<input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="hidden"/>
+								<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="hidden"/>
 							</label>
 							<label class="border-border rounded-btn bg-card text-text hover:shadow-btn inline-flex cursor-pointer items-center gap-2 border-3 px-4 py-2 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5">
 								📷 Take photo
-								<input type="file" name="image" accept="image/jpeg,image/png,image/webp" capture="environment" class="hidden"/>
+								<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" capture="environment" class="hidden"/>
 							</label>
 							<span id="photo-spinner" class="htmx-indicator text-muted text-sm">Uploading…</span>
 						</fieldset>

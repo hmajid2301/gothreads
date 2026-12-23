@@ -223,7 +223,7 @@ templ BuilderAddItemForms(outfitID string, oob bool) {
 					id="builder-add-photo"
 					name="image"
 					x-ref="addPhoto"
-					accept="image/jpeg,image/png,image/webp"
+					accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg"
 					@change="addFile = $el.files[0]?.name ?? ''"
 					class="sr-only"
 				/>

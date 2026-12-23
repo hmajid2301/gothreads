@@ -7,10 +7,12 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
@@ -23,13 +25,17 @@ func TestUnitWishlistPhotoUpload(t *testing.T) {
 	var photo bytes.Buffer
 	require.NoError(t, png.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 2, 2))))
 	truncated := photo.Bytes()[:41]
+	avifPhoto, err := os.ReadFile("testdata/avif-named.jpg")
+	require.NoError(t, err)
 
 	for _, tt := range []struct {
 		name                   string
 		data                   []byte
+		wantType               string
 		create, listing, saved bool
 		status                 int
 	}{
+		{name: "avif saved as .jpg on upload", data: avifPhoto, wantType: "image/jpeg", saved: true, status: http.StatusSeeOther},
 		{name: "first reference photo", data: photo.Bytes(), create: true, saved: true, status: http.StatusSeeOther},
 		{name: "listing photo", data: photo.Bytes(), listing: true, saved: true, status: http.StatusSeeOther},
 		{name: "no photo on create", create: true, saved: true, status: http.StatusSeeOther},
@@ -55,9 +61,14 @@ func TestUnitWishlistPhotoUpload(t *testing.T) {
 				if tt.data != nil {
 					image = &service.WantLinkImage{Data: tt.data, ContentType: "image/png"}
 				}
-				if tt.create {
+				switch {
+				case tt.wantType != "":
+					store.EXPECT().AddWantPhoto(t.Context(), mock.MatchedBy(func(in service.AddWantPhotoInput) bool {
+						return in.WantID == id && in.Image.ContentType == tt.wantType && http.DetectContentType(in.Image.Data) == tt.wantType
+					})).Return(uuid.Nil, nil).Once()
+				case tt.create:
 					store.EXPECT().CreateWant(t.Context(), service.CreateWantInput{Kind: service.WantStyle, Name: "Boots", Photo: image}).Return(service.Want{ID: id}, nil).Once()
-				} else {
+				default:
 					store.EXPECT().AddWantPhoto(t.Context(), service.AddWantPhotoInput{WantID: id, LinkID: linkID, Image: *image}).Return(uuid.Nil, nil).Once()
 				}
 			}

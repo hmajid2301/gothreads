@@ -10,8 +10,12 @@ import (
 
 	_ "golang.org/x/image/webp"
 
+	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/transport/http/response"
 )
+
+const unsupportedImageMessage = "Only JPG, PNG or WebP allowed"
+
 
 const (
 	maxImageSize = 15 << 20
@@ -22,6 +26,20 @@ var allowedContentTypes = map[string]bool{
 	"image/jpeg": true,
 	"image/png":  true,
 	"image/webp": true,
+}
+
+func normalizeImage(data []byte) ([]byte, error) {
+	if !imageprocessing.IsAVIF(data) {
+		return data, validateImageType(data)
+	}
+	if err := validateImageDimensions(data); err != nil {
+		return nil, err
+	}
+	converted, err := imageprocessing.NormalizeUpload(data)
+	if err != nil {
+		return nil, fmt.Errorf("failed to convert avif upload: %w", err)
+	}
+	return converted, nil
 }
 
 func validateImageType(data []byte) error {
@@ -72,8 +90,9 @@ func readImageUpload(logger *slog.Logger, w http.ResponseWriter, r *http.Request
 		response.ErrorWithToast(w, r, http.StatusRequestEntityTooLarge, "File too large")
 		return nil, false
 	}
-	if err := validateImageType(imageData); err != nil {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "Unsupported image type")
+	imageData, err = normalizeImage(imageData)
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, unsupportedImageMessage)
 		return nil, false
 	}
 	if err := validateImageDimensions(imageData); err != nil {

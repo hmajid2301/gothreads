@@ -81,7 +81,7 @@ templ NewItem(input NewItemInput) {
 								type="file"
 								name="image"
 								x-ref="fileInput"
-								accept="image/jpeg,image/png,image/webp"
+								accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg"
 								multiple
 								required
 								class="sr-only"
@@ -114,7 +114,7 @@ templ NewItem(input NewItemInput) {
 								📷 Take photo
 								<input
 									type="file"
-									accept="image/jpeg,image/png,image/webp"
+									accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg"
 									capture="environment"
 									class="hidden"
 									@change="$refs.fileInput.files = $event.target.files; $refs.fileInput.dispatchEvent(new Event('change'))"

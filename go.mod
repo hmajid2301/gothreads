@@ -11,6 +11,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.2
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/disintegration/imaging v1.6.2
+	github.com/gen2brain/gav1d v0.4.1
 	github.com/go-jose/go-jose/v3 v3.0.5
 	github.com/go-pkgz/routegroup v1.6.3
 	github.com/go-playground/validator/v10 v10.30.6

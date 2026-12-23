@@ -131,7 +131,7 @@ templ WishlistNew() {
 				</label>
 				<label class="grid gap-1 text-sm font-semibold">
 					Reference photo (optional)
-					<input type="file" name="image" accept="image/jpeg,image/png,image/webp" class={ wishlistField }/>
+					<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class={ wishlistField }/>
 				</label>
 				<details>
 					<summary class="text-muted hover:text-text cursor-pointer text-sm font-semibold">Add notes, category or size</summary>
@@ -375,7 +375,7 @@ templ wishlistPhotos(in WishlistPhotosInput) {
 	<form method="post" action={ in.Base } enctype="multipart/form-data" hx-post={ in.Base } hx-encoding="multipart/form-data" hx-ext="ignore:json-enc" class="flex flex-wrap items-end gap-2">
 		<label class="min-w-0 text-xs font-semibold">
 			{ fmt.Sprintf("Add %s", in.Label) }
-			<input type="file" name="image" required accept="image/jpeg,image/png,image/webp" class={ wishlistField }/>
+			<input type="file" name="image" required accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class={ wishlistField }/>
 		</label>
 		<button type="submit" class={ wishlistAction }>Upload photo</button>
 	</form>

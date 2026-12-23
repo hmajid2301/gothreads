@@ -61,7 +61,7 @@ func TestShowOutfits(t *testing.T) {
 		{
 			name:        "defaults to this season sorted by longest since worn",
 			withWeather: true,
-			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn},
+			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn, Ratings: true},
 			outfits:     []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit", Tags: []string{"work"}}},
 			counts:      counts,
 			wantStatus:  http.StatusOK,
@@ -70,7 +70,7 @@ func TestShowOutfits(t *testing.T) {
 		{
 			name:       "all tab shows everything",
 			query:      "?tab=all",
-			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn},
+			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit"}},
 			counts:     counts,
 			wantStatus: http.StatusOK,
@@ -79,7 +79,7 @@ func TestShowOutfits(t *testing.T) {
 		{
 			name:       "favourites sets the filter",
 			query:      "?fav=1",
-			wantFilter: service.OutfitFilter{Favourite: true, Sort: service.SortLongestWorn},
+			wantFilter: service.OutfitFilter{Favourite: true, Sort: service.SortLongestWorn, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Favourite: true}},
 			counts:     counts,
 			wantStatus: http.StatusOK,
@@ -88,7 +88,7 @@ func TestShowOutfits(t *testing.T) {
 		{
 			name:       "sort is parsed",
 			query:      "?tab=all&sort=worn",
-			wantFilter: service.OutfitFilter{Sort: service.SortMostWorn},
+			wantFilter: service.OutfitFilter{Sort: service.SortMostWorn, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office"}},
 			counts:     counts,
 			wantStatus: http.StatusOK,
@@ -97,7 +97,7 @@ func TestShowOutfits(t *testing.T) {
 		{
 			name:       "tag is lowercased",
 			query:      "?tab=all&tag=Work",
-			wantFilter: service.OutfitFilter{Tag: "work", Sort: service.SortLongestWorn},
+			wantFilter: service.OutfitFilter{Tag: "work", Sort: service.SortLongestWorn, Ratings: true},
 			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office", Tags: []string{"work"}}},
 			counts:     counts,
 			wantStatus: http.StatusOK,
@@ -106,7 +106,7 @@ func TestShowOutfits(t *testing.T) {
 		{
 			name:        "tag counts failing still renders the list",
 			withWeather: true,
-			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn},
+			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn, Ratings: true},
 			outfits:     []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Office Fit"}},
 			countsErr:   assert.AnError,
 			wantStatus:  http.StatusOK,
@@ -114,7 +114,7 @@ func TestShowOutfits(t *testing.T) {
 		},
 		{
 			name:       "empty wardrobe links to item creation instead of the builder",
-			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn},
+			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn, Ratings: true},
 			checkItems: true,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Add an item", `href="/items/new"`},
@@ -123,7 +123,7 @@ func TestShowOutfits(t *testing.T) {
 		{
 			name:       "items are available to build with",
 			query:      "?tab=all",
-			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn},
+			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn, Ratings: true},
 			checkItems: true,
 			items:      []service.Item{{Name: "Shirt", Category: "Tops"}},
 			wantStatus: http.StatusOK,
@@ -132,7 +132,7 @@ func TestShowOutfits(t *testing.T) {
 		},
 		{
 			name:       "wardrobe lookup errors do not claim the wardrobe is empty",
-			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn},
+			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn, Ratings: true},
 			checkItems: true,
 			itemsErr:   assert.AnError,
 			wantStatus: http.StatusOK,
@@ -142,7 +142,7 @@ func TestShowOutfits(t *testing.T) {
 		{
 			name:       "empty favourites explains itself",
 			query:      "?fav=1",
-			wantFilter: service.OutfitFilter{Favourite: true, Sort: service.SortLongestWorn},
+			wantFilter: service.OutfitFilter{Favourite: true, Sort: service.SortLongestWorn, Ratings: true},
 			counts:     counts,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"No matching outfits", "Show all outfits"},
@@ -151,7 +151,7 @@ func TestShowOutfits(t *testing.T) {
 		{
 			name:        "service error",
 			withWeather: true,
-			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn},
+			wantFilter:  service.OutfitFilter{SeasonNow: season, Sort: service.SortLongestWorn, Ratings: true},
 			err:         assert.AnError,
 			wantStatus:  http.StatusInternalServerError,
 		},

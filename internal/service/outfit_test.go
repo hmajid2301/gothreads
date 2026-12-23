@@ -1010,6 +1010,40 @@ func TestUnitOutfitService_FilterOutfits(t *testing.T) {
 		assert.True(t, byName["B"].LastWorn.IsZero())
 	})
 
+	t.Run("AI ratings are loaded only when asked for", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name      string
+			ratings   bool
+			wantScore *int
+		}{
+			{name: "skipped by default", ratings: false},
+			{name: "attached when requested", ratings: true, wantScore: new(7)},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				store := mocks.NewMockOutfitQueries(t)
+				jobs := mocks.NewMockOutfitJobStore(t)
+				svc := service.NewOutfitService(slog.New(slog.DiscardHandler), store, nil, nil, nil, jobs, nil)
+				a := row("A", nil, time.January, 1)
+				setupRows(store, []db.Outfit{a}, nil)
+				if tt.ratings {
+					jobs.EXPECT().ListCompletedRatingsForOutfits(mock.Anything, mock.Anything, []uuid.UUID{a.ID}).
+						Return([]service.JobSnapshot{{ResourceID: a.ID, Result: []byte(`{"score":7,"feedback":"Sharp"}`)}}, nil)
+				}
+
+				got, err := svc.FilterOutfits(t.Context(), service.OutfitFilter{Ratings: tt.ratings})
+
+				require.NoError(t, err)
+				require.Len(t, got, 1)
+				assert.Equal(t, tt.wantScore, got[0].AIRatingScore)
+			})
+		}
+	})
+
 	t.Run("season-now keeps untagged and in-season outfits", func(t *testing.T) {
 		t.Parallel()
 

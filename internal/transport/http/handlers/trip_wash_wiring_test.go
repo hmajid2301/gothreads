@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -65,7 +66,7 @@ func TestUnitCalendarTripBandWiring(t *testing.T) {
 	}}, nil)
 	handler := handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Calendar: cal, Outfits: mocks.NewMockOutfitService(t),
-		Weather: mocks.NewMockCalendarForecaster(t), Occasions: mocks.NewMockCalendarOccasions(t), Trips: trips,
+		Weather: mocks.NewMockCalendarForecaster(t), Occasions: mocks.NewMockCalendarOccasions(t), Trips: trips, Validate: httptransport.NewRequestValidator(),
 	})
 
 	w := httptest.NewRecorder()

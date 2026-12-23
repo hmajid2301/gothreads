@@ -359,6 +359,7 @@ func mainLogic() error {
 			Outfits:   outfitService,
 			Weather:   weatherService,
 			Occasions: occasionService,
+			Validate:  httptransport.NewRequestValidator(),
 		}),
 		Sharing:  handlers.NewSharingHandler(logger, shareService),
 		Occasion: handlers.NewOccasionHandler(logger, occasionService, httptransport.NewRequestValidator()),

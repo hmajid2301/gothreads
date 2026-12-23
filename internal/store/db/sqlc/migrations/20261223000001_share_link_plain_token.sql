@@ -4,7 +4,10 @@
 -- Tokens are now stored in plain text so links can be shown again after
 -- creation. Existing links only ever stored a hash, so their URLs are lost:
 -- revoke them all and let owners recreate links as needed.
+-- RLS is FORCED on share_links, so even the owner's DELETE sees no rows; lift it briefly to actually delete.
+ALTER TABLE share_links NO FORCE ROW LEVEL SECURITY;
 DELETE FROM share_links;
+ALTER TABLE share_links FORCE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS share_links_by_token ON share_links;
 
@@ -34,7 +37,9 @@ CREATE POLICY share_links_by_token ON share_links FOR SELECT
 
 -- +goose Down
 -- +goose StatementBegin
+ALTER TABLE share_links NO FORCE ROW LEVEL SECURITY;
 DELETE FROM share_links;
+ALTER TABLE share_links FORCE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS share_links_by_token ON share_links;
 

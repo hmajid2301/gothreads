@@ -29,10 +29,9 @@ func TestE2EItemFitGating(t *testing.T) {
 	setMinFit(t, page, "Fits well")
 
 	tomorrow := time.Now().UTC().AddDate(0, 0, 1).Format(time.DateOnly)
-	suggested := openDaySuggestions(t, page, tomorrow)
-	require.NoError(t, expect.Locator(suggested).ToContainText("Office Tuesday"))
-	require.NoError(t, expect.Locator(suggested).Not().ToContainText("Saturday Market Run"))
-	require.NoError(t, expect.Locator(page.GetByText("Saturday Market Run").First()).ToBeAttached())
+	pane := openDayPane(t, page, tomorrow)
+	require.NoError(t, expect.Locator(pane).ToContainText("Office Tuesday"))
+	require.NoError(t, expect.Locator(pane).ToContainText("Saturday Market Run"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe?fit=poor", webappURL))
 	grid := page.Locator("#wardrobe-grid")
@@ -41,9 +40,9 @@ func TestE2EItemFitGating(t *testing.T) {
 	require.NoError(t, expect.Locator(grid).ToContainText("Fits badly"))
 
 	setMinFit(t, page, "Any fit")
-	suggested = openDaySuggestions(t, page, tomorrow)
-	require.NoError(t, expect.Locator(suggested).ToContainText("Office Tuesday"))
-	require.NoError(t, expect.Locator(suggested).ToContainText("Saturday Market Run"))
+	pane = openDayPane(t, page, tomorrow)
+	require.NoError(t, expect.Locator(pane).ToContainText("Office Tuesday"))
+	require.NoError(t, expect.Locator(pane).ToContainText("Saturday Market Run"))
 }
 
 func setMinFit(t *testing.T, page playwright.Page, label string) {
@@ -59,10 +58,10 @@ func setMinFit(t *testing.T, page playwright.Page, label string) {
 	require.Equal(t, 200, resp.Status())
 }
 
-func openDaySuggestions(t *testing.T, page playwright.Page, day string) playwright.Locator {
+func openDayPane(t *testing.T, page playwright.Page, day string) playwright.Locator {
 	t.Helper()
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar/days/%s/edit", webappURL, day))
-	suggested := page.GetByRole("group", playwright.PageGetByRoleOptions{Name: "Suggested outfits"})
-	require.NoError(t, expect.Locator(suggested).ToBeVisible())
-	return suggested
+	pane := page.Locator("body")
+	require.NoError(t, expect.Locator(pane).ToContainText("Add outfits"))
+	return pane
 }

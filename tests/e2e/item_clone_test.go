@@ -39,5 +39,7 @@ func TestE2EItem_Clone(t *testing.T) {
 	require.NoError(t, expect.Locator(img).Not().ToHaveAttribute("src", srcPhoto))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
-	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", name))).ToHaveCount(2))
+	tile := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", name))
+	require.NoError(t, expect.Locator(tile).ToHaveCount(1))
+	require.NoError(t, expect.Locator(tile.Locator("span:has-text('×2')")).ToBeVisible())
 }

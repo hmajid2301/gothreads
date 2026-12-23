@@ -38,6 +38,7 @@ func TestE2ECalendar_MultipleEntriesPerDay(t *testing.T) {
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "+ Add another outfit"}).Click())
 	addEntry(t, dialog, "Sofa Joggers", "Lounging")
 	require.NoError(t, expect.Locator(entries).ToContainText("Sofa Joggers"))
+	requireFocusInDialog(t, page)
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "+ Add outfit"}).Click())
 	addEntry(t, dialog, "Night In", "Sleep")
 	require.NoError(t, expect.Locator(entries).ToContainText("Night In"))
@@ -48,14 +49,24 @@ func TestE2ECalendar_MultipleEntriesPerDay(t *testing.T) {
 	require.NoError(t, entries.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Change Sofa Joggers"}).Click())
 	label := dialog.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "Label (optional)"})
 	require.NoError(t, expect.Locator(label).ToHaveValue("Lounging"))
+	require.NoError(t, expect.Locator(dialog.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "Editing Sofa Joggers"})).ToBeFocused())
 	require.NoError(t, label.Fill("Gaming"))
-	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save outfit"}).Click())
+	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save outfit"}).Press("Enter"))
 	require.NoError(t, expect.Locator(entries).ToContainText("Gaming"))
+	requireFocusInDialog(t, page)
+	occasion := dialog.GetByRole("checkbox", playwright.LocatorGetByRoleOptions{Name: "Gaming night"})
+	require.NoError(t, dialog.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "New occasion"}).Fill("Gaming night"))
+	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Add", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(occasion).ToBeChecked())
+	require.NoError(t, occasion.Press("Space"))
+	require.NoError(t, expect.Locator(occasion).Not().ToBeChecked())
+	require.NoError(t, expect.Locator(occasion).ToBeFocused())
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Clear"}).Click())
 	require.NoError(t, expect.Locator(entries.Locator("> div")).ToHaveCount(2))
 	require.NoError(t, expect.Locator(entries).ToContainText("Office Oxford"))
 	require.NoError(t, expect.Locator(entries).ToContainText("Sleep"))
 	require.NoError(t, expect.Locator(cell).ToContainText("+1"))
+	requireFocusInDialog(t, page)
 	require.NoError(t, expect.Locator(dialog).ToBeVisible())
 }
 
@@ -71,4 +82,13 @@ func pickOutfit(t *testing.T, dialog playwright.Locator, name string) {
 	t.Helper()
 
 	require.NoError(t, dialog.GetByRole("listitem").Filter(playwright.LocatorFilterOptions{HasText: name}).GetByRole("button").Click())
+}
+
+func requireFocusInDialog(t *testing.T, page playwright.Page) {
+	t.Helper()
+
+	require.Eventually(t, func() bool {
+		inside, err := page.Evaluate(`() => !!document.activeElement?.closest("dialog[open]")`)
+		return err == nil && inside == true
+	}, 5*time.Second, 50*time.Millisecond, "focus left the open calendar drawer")
 }

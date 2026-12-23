@@ -742,9 +742,9 @@ templ DayEditor(in DayEditorInput) {
 		if in.Modern {
 			@calendarEntryList(in)
 			if in.Adding {
-				<h4 class="text-text mb-2 font-semibold">Add an outfit</h4>
+				<h4 tabindex="-1" autofocus class="text-text mb-2 font-semibold focus:outline-none">Add an outfit</h4>
 			} else if current != nil {
-				<h4 class="text-text mb-2 font-semibold">Editing { current.OutfitName }</h4>
+				<h4 tabindex="-1" autofocus class="text-text mb-2 font-semibold focus:outline-none">Editing { current.OutfitName }</h4>
 			}
 		}
 		if current != nil {
@@ -915,7 +915,7 @@ templ DayOccasionPicker(in DayOccasionPickerInput) {
 				<div role="group" aria-label="Occasions" class="flex flex-wrap gap-2">
 					for _, o := range in.Occasions {
 						<label class="border-border bg-card text-text hover:bg-surface has-checked:bg-secondary has-checked:text-ink has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out has-focus-visible:ring-2">
-							<input type="checkbox" name="occasion_ids" value={ o.ID.String() } checked?={ occasionSelected(o, in.Selected) } class="occasion-toggle sr-only"/>
+							<input type="checkbox" id={ fmt.Sprintf("day-occasion-%s", o.ID) } name="occasion_ids" value={ o.ID.String() } checked?={ occasionSelected(o, in.Selected) } class="occasion-toggle sr-only"/>
 							{ o.Name }
 						</label>
 					}

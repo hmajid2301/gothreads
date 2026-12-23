@@ -33,7 +33,7 @@ func TestE2ESharing_CreateAndRevokeLink(t *testing.T) {
 	row := page.Locator(fmt.Sprintf("#share-links li:has-text('%s')", outfitName))
 	require.NoError(t, expect.Locator(row).ToBeVisible())
 	require.NoError(t, expect.Locator(row).ToContainText("Expires"))
-	require.NoError(t, expect.Locator(row.Locator("input[aria-label='Share link']")).ToHaveCount(0))
+	require.NoError(t, expect.Locator(row.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "Share link"})).ToHaveValue(shareURL))
 
 	require.NoError(t, row.Locator("button:has-text('Revoke')").Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Link revoked"))
@@ -129,10 +129,12 @@ func createOutfitShareLink(t *testing.T, page playwright.Page, outfitName string
 	openOutfit(t, page, outfitName)
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Share", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "30 days"}).Click())
-	require.NoError(t, page.Locator("#share-outfit button:has-text('Create and copy link')").Click())
-	copied := page.Locator("#share-links li [x-data]")
-	require.NoError(t, expect.Locator(copied).ToHaveCount(1))
-	url, err := copied.Evaluate(`el => Alpine.$data(el).url`, nil)
+	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Share this outfit"})
+	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Create link", Exact: playwright.Bool(true)}).Click())
+	link := dialog.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "Share link"})
+	require.NoError(t, expect.Locator(link).ToHaveCount(1))
+	require.NoError(t, expect.Locator(link).ToHaveValue(regexp.MustCompile(`/s/`)))
+	url, err := link.InputValue()
 	require.NoError(t, err)
-	return url.(string)
+	return url
 }

@@ -87,9 +87,9 @@ templ EditItem(input EditItemInput) {
 								📷 Take photo
 								<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" capture="environment" class="hidden"/>
 							</label>
-							<span id="photo-spinner" class="htmx-indicator text-muted text-sm">Uploading…</span>
+							@components.UploadingIndicator("photo-spinner", "Uploading photo…")
 						</fieldset>
-						<p class="text-muted mt-1.5 text-xs">Saves straight away. The background is removed like other uploads; your details stay as they are.</p>
+						<p class="text-muted mt-1.5 text-xs">Saves straight away. The background is removed automatically; your details stay as they are.</p>
 					</form>
 				</div>
 				<div class="flex flex-col gap-4">

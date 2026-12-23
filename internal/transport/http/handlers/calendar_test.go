@@ -115,6 +115,144 @@ func TestUnitCalendarHandler_InvalidEntryID(t *testing.T) {
 	}
 }
 
+func TestUnitCalendarHandler_EntryWrites(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	future := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	outfitID := uuid.Must(uuid.NewV7())
+	entryA, entryB := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	body := fmt.Sprintf(`{"outfit_id":%q,"label":"  Gym  "}`, outfitID)
+	two := []service.OutfitDay{
+		{ID: entryA, Day: day, OutfitID: outfitID, OutfitName: "Work", Status: service.OutfitDayWorn},
+		{ID: entryB, Day: day, OutfitID: outfitID, OutfitName: "Gym", Status: service.OutfitDayWorn},
+	}
+
+	tests := []struct {
+		name       string
+		method     string
+		date       string
+		entry      string
+		body       string
+		call       func(*handlers.CalendarHandler, http.ResponseWriter, *http.Request)
+		setupMock  func(*mocks.MockCalendarService)
+		wantStatus int
+		wantInBody []string
+		notInBody  []string
+	}{
+		{
+			name:   "append to a day that already has an outfit",
+			method: http.MethodPost, date: "2026-12-01", body: body,
+			call: (*handlers.CalendarHandler).SetDay,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().SetEntry(mock.Anything, mock.MatchedBy(func(in service.CalendarSetEntryInput) bool {
+					return in.Append && in.Ref == service.EntryRef{Day: day} && in.OutfitID == outfitID && in.Label != nil && *in.Label == "Gym"
+				})).Return(two[1], nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return(two, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="day-2026-12-01"`, `id="day-editor" hx-swap-oob="innerHTML"`, "Outfits for this day", "Editing Gym"},
+		},
+		{
+			name:   "swap a specific entry",
+			method: http.MethodPut, date: "2026-12-01", entry: entryA.String(), body: body,
+			call: (*handlers.CalendarHandler).SetDay,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().SetEntry(mock.Anything, mock.MatchedBy(func(in service.CalendarSetEntryInput) bool {
+					return !in.Append && in.Ref == service.EntryRef{Day: day, ID: entryA} && in.OutfitID == outfitID
+				})).Return(two[0], nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return(two, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Editing Work", fmt.Sprintf(`hx-put="/calendar/days/2026-12-01/entries/%s"`, entryA)},
+		},
+		{
+			name:   "entry from another day or user is not found",
+			method: http.MethodPut, date: "2026-12-01", entry: entryB.String(), body: body,
+			call: (*handlers.CalendarHandler).SetDay,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().SetEntry(mock.Anything, mock.Anything).Return(service.OutfitDay{}, service.ErrOutfitDayNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"Outfit not found"},
+			notInBody:  []string{"day-editor"},
+		},
+		{
+			name:   "confirm a past planned entry",
+			method: http.MethodPost, date: "2026-12-01", entry: entryA.String(),
+			call: (*handlers.CalendarHandler).ConfirmDay,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ConfirmEntry(mock.Anything, mock.MatchedBy(func(in service.ConfirmEntryInput) bool {
+					return in.Ref == service.EntryRef{Day: day, ID: entryA}
+				})).Return(two[0], nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return(two, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Logged Work as worn", "Editing Work"},
+		},
+		{
+			name:   "confirming a future entry is rejected",
+			method: http.MethodPost, date: "2030-01-01", entry: entryA.String(),
+			call: (*handlers.CalendarHandler).ConfirmDay,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ConfirmEntry(mock.Anything, mock.MatchedBy(func(in service.ConfirmEntryInput) bool {
+					return in.Ref == service.EntryRef{Day: future, ID: entryA}
+				})).Return(service.OutfitDay{}, service.ErrFutureDay)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"future day"},
+		},
+		{
+			name:   "clear one entry keeps the drawer open",
+			method: http.MethodDelete, date: "2026-12-01", entry: entryB.String(),
+			call: (*handlers.CalendarHandler).ClearDay,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ClearEntry(mock.Anything, service.EntryRef{Day: day, ID: entryB}).Return(nil)
+				cal.EXPECT().GetEntries(mock.Anything, day).Return(two[:1], nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Outfit removed", `id="day-editor" hx-swap-oob="innerHTML"`},
+		},
+		{
+			name:   "clearing a missing entry is not found",
+			method: http.MethodDelete, date: "2026-12-01", entry: entryB.String(),
+			call: (*handlers.CalendarHandler).ClearDay,
+			setupMock: func(cal *mocks.MockCalendarService) {
+				cal.EXPECT().ClearEntry(mock.Anything, service.EntryRef{Day: day, ID: entryB}).Return(service.ErrOutfitDayNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"No outfit on this day"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, cal, outfits, _ := setupCalendarTest(t)
+			tt.setupMock(cal)
+			outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{{ID: outfitID, Name: "Work"}}, nil).Maybe()
+			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
+			outfits.EXPECT().SuggestForDay(mock.Anything, mock.Anything, mock.Anything, 3).Return(nil, nil).Maybe()
+
+			req := authedRequest(t, tt.method, fmt.Sprintf("/calendar/days/%s/entries/%s", tt.date, tt.entry), strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
+			req.SetPathValue("date", tt.date)
+			req.SetPathValue("entry", tt.entry)
+			w := httptest.NewRecorder()
+
+			tt.call(handler, w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.notInBody {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func TestUnitCalendarHandler_SetDay(t *testing.T) {
 	t.Parallel()
 

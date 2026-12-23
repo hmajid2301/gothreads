@@ -155,6 +155,13 @@ func setupTestWithLogin(t *testing.T, email string) playwright.Page {
 	return page
 }
 
+func setupTestWithLoginServiceWorker(t *testing.T, email string) playwright.Page {
+	t.Helper()
+	page := setupBrowserPageWithServiceWorker(t, t.Name())
+	interactiveLogin(t, page, email)
+	return page
+}
+
 func mockOAuthClaimsJSON(t *testing.T, email string) string {
 	t.Helper()
 
@@ -178,10 +185,21 @@ func setupSecondUser(t *testing.T, email string) playwright.Page {
 
 func setupBrowserPage(t *testing.T, name string) playwright.Page {
 	t.Helper()
+	return newBrowserPage(t, name, playwright.ServiceWorkerPolicyBlock)
+}
+
+func setupBrowserPageWithServiceWorker(t *testing.T, name string) playwright.Page {
+	t.Helper()
+	return newBrowserPage(t, name, playwright.ServiceWorkerPolicyAllow)
+}
+
+func newBrowserPage(t *testing.T, name string, serviceWorkers *playwright.ServiceWorkerPolicy) playwright.Page {
+	t.Helper()
 
 	opts := playwright.BrowserNewContextOptions{
 		IgnoreHttpsErrors: playwright.Bool(true),
 		ColorScheme:       playwright.ColorSchemeLight,
+		ServiceWorkers:    serviceWorkers,
 	}
 	if os.Getenv("GOTHREADS_E2E_VIDEO") != "false" {
 		opts.RecordVideo = &playwright.RecordVideo{Dir: playwright.String(t.TempDir())}

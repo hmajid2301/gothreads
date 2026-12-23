@@ -73,7 +73,7 @@ func TestE2EPWA_OfflineFallback(t *testing.T) {
 	t.Parallel()
 	skipFirefoxOffline(t)
 
-	page := setupTestWithLogin(t, "pwa-offline@example.com")
+	page := setupTestWithLoginServiceWorker(t, "pwa-offline@example.com")
 	gotoAndWait(t, page, webappURL+"/")
 
 	_, err := page.WaitForFunction(
@@ -103,7 +103,7 @@ func TestE2EPWA_OfflineReadOnly(t *testing.T) {
 	t.Parallel()
 	skipFirefoxOffline(t)
 
-	page := setupTestWithLogin(t, "pwa-readonly@example.com")
+	page := setupTestWithLoginServiceWorker(t, "pwa-readonly@example.com")
 	gotoAndWait(t, page, webappURL+"/")
 
 	_, err := page.WaitForFunction(
@@ -157,7 +157,7 @@ func TestE2EPWA_OfflineReadOnly(t *testing.T) {
 func TestE2EPWA_LogoutClearsCache(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "pwa-logout@example.com")
+	page := setupTestWithLoginServiceWorker(t, "pwa-logout@example.com")
 	gotoAndWait(t, page, webappURL+"/")
 
 	_, err := page.WaitForFunction(

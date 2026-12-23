@@ -730,15 +730,20 @@ func mergeTripDays(confirmed []db.ListCalendarDaysInRangeRow, proposed []service
 		return proposed
 	}
 	merged := make([]service.TripDay, 0, len(confirmed)+len(proposed))
-	taken := make(map[time.Time]struct{}, len(confirmed))
+	taken := make(map[time.Time]int, len(confirmed))
 	for _, row := range confirmed {
 		date := row.WornOn.Time.UTC()
-		if _, present := taken[date]; present {
+		if i, present := taken[date]; present {
+			for _, id := range row.ItemIds {
+				if !slices.Contains(merged[i].ItemIDs, id) {
+					merged[i].ItemIDs = append(merged[i].ItemIDs, id)
+				}
+			}
 			continue
 		}
-		taken[date] = struct{}{}
+		taken[date] = len(merged)
 		merged = append(merged, service.TripDay{
-			Date: date, Title: row.OutfitName, ItemIDs: row.ItemIds,
+			Date: date, Title: row.OutfitName, ItemIDs: slices.Clone(row.ItemIds),
 			OutfitID: row.OutfitID, Status: service.OutfitDayStatus(row.Status),
 		})
 	}

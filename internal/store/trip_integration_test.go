@@ -1519,6 +1519,41 @@ func TestIntegrationTripReadsProjectCalendarPieces(t *testing.T) {
 	require.True(t, packed.Pieces[0].Packed)
 }
 
+func TestIntegrationTripPiecesCoverEveryCalendarEntry(t *testing.T) {
+	pool := gothreadstest.NewDB(t)
+	owner := createUser(t, pool)
+	ctx := authContext(t.Context(), owner)
+	items := gothreadstest.NewItemService(pool)
+	queries := db.New(pool)
+	trips := service.NewTripService(store.NewTripStore(pool))
+	wear := store.NewWearStore(pool)
+	tee := createItem(t, ctx, items, owner)
+	boots := createItem(t, ctx, items, owner)
+	day := time.Date(2027, time.June, 12, 0, 0, 0, 0, time.UTC)
+	morning := createOutfitWith(t, ctx, queries, owner, "Morning", tee.ID)
+	evening := createOutfitWith(t, ctx, queries, owner, "Evening", boots.ID)
+	_, err := wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: morning.ID, Status: service.OutfitDayPlanned})
+	require.NoError(t, err)
+	_, err = wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: day, OutfitID: evening.ID, Status: service.OutfitDayPlanned, Append: true})
+	require.NoError(t, err)
+	trip, err := trips.Create(ctx, owner, service.TripSettings{Destination: "Lisbon", Depart: day, Return: day, Bag: service.TripBagCarryOn})
+	require.NoError(t, err)
+
+	listed, err := trips.List(ctx, owner)
+	require.NoError(t, err)
+	got, err := trips.Get(ctx, owner, trip.ID)
+	require.NoError(t, err)
+
+	require.Len(t, listed, 1)
+	for _, read := range []service.Trip{listed[0], got} {
+		var ids []uuid.UUID
+		for _, piece := range read.Pieces {
+			ids = append(ids, piece.Item.ID)
+		}
+		assert.ElementsMatch(t, []uuid.UUID{tee.ID, boots.ID}, ids)
+	}
+}
+
 func TestIntegrationTripLaundry(t *testing.T) {
 	pool := gothreadstest.NewDB(t)
 	owner := createUser(t, pool)

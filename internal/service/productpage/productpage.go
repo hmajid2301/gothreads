@@ -14,6 +14,7 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/imageprocessing"
+	"gothreads/internal/webbotauth"
 )
 
 const (
@@ -34,6 +35,7 @@ type NewClientInput struct {
 	Timeout      time.Duration
 	AllowPrivate bool
 	CareBrowser  CareBrowserConfig
+	Signer       *webbotauth.Signer
 }
 
 func NewClient(input NewClientInput) *Client {
@@ -58,9 +60,13 @@ func NewClient(input NewClientInput) *Client {
 		TLSHandshakeTimeout:   input.Timeout,
 		ResponseHeaderTimeout: input.Timeout,
 	}
+	var rt http.RoundTripper = transport
+	if input.Signer != nil {
+		rt = input.Signer.Wrap(rt)
+	}
 	client := &Client{httpClient: &http.Client{
 		Timeout:   input.Timeout,
-		Transport: transport,
+		Transport: rt,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= maxRedirects {
 				return fmt.Errorf("failed to follow redirects: more than %d", maxRedirects)
@@ -72,7 +78,7 @@ func NewClient(input NewClientInput) *Client {
 		},
 	}}
 	if input.CareBrowser.Chromium != "" && input.CareBrowser.Bwrap != "" {
-		client.renderCare = newCareRenderer(input.CareBrowser)
+		client.renderCare = newCareRenderer(input.CareBrowser, input.Signer)
 	}
 	return client
 }

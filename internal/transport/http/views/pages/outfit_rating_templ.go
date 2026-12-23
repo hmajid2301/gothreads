@@ -411,7 +411,7 @@ func ManualOutfitRating(outfitID uuid.UUID, score *int) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "\" hx-target=\"#manual-outfit-rating\" hx-swap=\"outerHTML\" hx-disabled-elt=\"find button\" aria-pressed=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "\" hx-target=\"#manual-outfit-rating\" hx-swap=\"outerHTML\" hx-disabled-elt=\"#manual-outfit-rating button\" aria-pressed=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -505,7 +505,7 @@ func ManualOutfitRating(outfitID uuid.UUID, score *int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "\" hx-target=\"#manual-outfit-rating\" hx-swap=\"outerHTML\" class=\"text-muted hover:text-text cursor-pointer self-start text-xs font-semibold underline\">Clear</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "\" hx-target=\"#manual-outfit-rating\" hx-swap=\"outerHTML\" hx-disabled-elt=\"#manual-outfit-rating button\" class=\"text-muted hover:text-text cursor-pointer self-start text-xs font-semibold underline\">Clear</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

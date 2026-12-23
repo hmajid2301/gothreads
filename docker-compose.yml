@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -31,7 +31,7 @@ services:
     restart: "no"
 
   garage:
-    image: dxflrs/garage:v1.3.1
+    image: dxflrs/garage:v2.6.0
     ports:
       - "9020:3900"
       - "9021:3901"
@@ -90,7 +90,7 @@ services:
       - "5001:5001"
 
   mock-oauth2:
-    image: ghcr.io/navikt/mock-oauth2-server:2.3.0
+    image: ghcr.io/navikt/mock-oauth2-server:8.1.0
     ports:
       - "8090:8090"
     environment:

@@ -24,6 +24,8 @@ func (v OutfitsView) subtitle() string {
 	switch {
 	case v.Tab == "fav":
 		return fmt.Sprintf("%d favourite outfits", len(v.Outfits))
+	case v.Tab == "archived":
+		return fmt.Sprintf("%d archived outfits", len(v.Outfits))
 	case v.Tab == "season" && v.Season != "":
 		return fmt.Sprintf("%d %s outfits", len(v.Outfits), service.SeasonLabel(v.Season))
 	case v.Tag != "":
@@ -47,6 +49,8 @@ func outfitsURL(tab, tag string, sort service.OutfitSort) string {
 		vals.Set("fav", "1")
 	case "all":
 		vals.Set("tab", "all")
+	case "archived":
+		vals.Set("archived", "1")
 	}
 	if tag != "" {
 		vals.Set("tag", tag)

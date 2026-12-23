@@ -224,18 +224,31 @@ func TestUnitOutfitsTagFilter(t *testing.T) {
 			notWant: []string{"No outfits yet"},
 		},
 		{
-			name: "segmented control shows the four views",
+			name: "segmented control shows the five views",
 			view: pages.OutfitsView{Outfits: []service.Outfit{walk}, Tab: "season", Season: "winter", Today: today},
 			want: []string{
 				`aria-label="Filter outfits"`,
 				"Winter",
 				"All",
 				"★",
+				"Archived",
 				"Drafts",
 				`href="/outfits?tab=all"`,
 				`href="/outfits?fav=1"`,
+				`href="/outfits?archived=1"`,
 				`href="/outfits?tab=drafts"`,
 			},
+		},
+		{
+			name: "archived tab carries the filter and subtitle",
+			view: pages.OutfitsView{Outfits: []service.Outfit{walk}, Tab: "archived", Today: today},
+			want: []string{"1 archived outfits", `name="archived" value="1"`},
+		},
+		{
+			name:    "empty archived view explains itself",
+			view:    pages.OutfitsView{Tab: "archived", Today: today},
+			want:    []string{"No archived outfits", "Show all outfits"},
+			notWant: []string{"No outfits yet"},
 		},
 		{
 			name: "sort select carries the current view",

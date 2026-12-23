@@ -66,7 +66,7 @@ func tripPickerOptions(p pages.TripPicker, outfits []service.Outfit, season stri
 	}
 	var options []pages.TripPickerOption
 	for _, outfit := range outfits {
-		if outfit.IsDraft || len(outfit.Items) == 0 || p.Favourite && !outfit.Favourite || season != "" && !service.MatchesSeason(outfit.Seasons, season) {
+		if outfit.IsDraft || outfit.Archived || len(outfit.Items) == 0 || p.Favourite && !outfit.Favourite || season != "" && !service.MatchesSeason(outfit.Seasons, season) {
 			continue
 		}
 		if p.New && slices.ContainsFunc(p.Trip.Days, func(day service.TripDay) bool { return day.OutfitID == outfit.ID }) {

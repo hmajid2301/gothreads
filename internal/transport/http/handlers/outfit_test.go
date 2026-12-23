@@ -35,6 +35,8 @@ func setupOutfitMockTest(t *testing.T) (*handlers.OutfitHandler, *mocks.MockOutf
 	return handler, svc, weather
 }
 
+func boolPtr(b bool) *bool { return &b }
+
 func TestShowOutfits(t *testing.T) {
 	t.Parallel()
 
@@ -84,6 +86,15 @@ func TestShowOutfits(t *testing.T) {
 			counts:     counts,
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"Office", "1 favourite outfits"},
+		},
+		{
+			name:       "archived tab shows only archived outfits",
+			query:      "?archived=1",
+			wantFilter: service.OutfitFilter{Sort: service.SortLongestWorn, Ratings: true, Archived: boolPtr(true)},
+			outfits:    []service.Outfit{{ID: uuid.Must(uuid.NewV7()), Name: "Sold Fit", Archived: true}},
+			counts:     counts,
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Sold Fit", "1 archived outfits", "Archived"},
 		},
 		{
 			name:       "sort is parsed",
@@ -162,6 +173,9 @@ func TestShowOutfits(t *testing.T) {
 			t.Parallel()
 
 			handler, svc, weather := setupOutfitMockTest(t)
+			if tt.wantFilter.Archived == nil {
+				tt.wantFilter.Archived = boolPtr(false)
+			}
 			svc.EXPECT().FilterOutfits(mock.Anything, tt.wantFilter).Return(tt.outfits, tt.err)
 			svc.EXPECT().ListTagCounts(mock.Anything).Return(tt.counts, tt.countsErr).Maybe()
 			if tt.checkItems {

@@ -115,7 +115,11 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 		Today:  todayUTC(),
 	}
 	filter := service.OutfitFilter{Tag: view.Tag, Sort: view.Sort, Ratings: true}
+	archived := false
 	switch {
+	case r.URL.Query().Get("archived") == "1":
+		view.Tab = "archived"
+		archived = true
 	case r.URL.Query().Get("tab") == "all":
 		view.Tab = "all"
 	case r.URL.Query().Get("fav") == "1":
@@ -124,6 +128,7 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	default:
 		filter.SeasonNow = season
 	}
+	filter.Archived = &archived
 
 	outfits, err := h.service.FilterOutfits(ctx, filter)
 	if err != nil {

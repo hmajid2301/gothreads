@@ -84,6 +84,15 @@ func NewClient(input NewClientInput) *Client {
 }
 
 func (c *Client) Scrape(ctx context.Context, rawURL string) (service.ProductDetails, error) {
+	u, err := parseURL(rawURL)
+	if err != nil {
+		return service.ProductDetails{}, err
+	}
+	if handle, ok := productHandle(u); ok {
+		if details, gerr := c.fetchProductGraphQL(ctx, u, handle); gerr == nil {
+			return details, nil
+		}
+	}
 	page, err := c.scrapePage(ctx, rawURL, false)
 	if err != nil {
 		return service.ProductDetails{}, err

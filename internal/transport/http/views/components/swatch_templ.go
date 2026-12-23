@@ -92,4 +92,8 @@ func SwatchDot(name string, size string) templ.Component {
 	})
 }
 
+func SwatchClass(name string) string {
+	return swatchClasses[name]
+}
+
 var _ = templruntime.GeneratedTemplate

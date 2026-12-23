@@ -187,7 +187,7 @@ func ChipCategory(category string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var10 = []any{"inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", categoryChipClasses(category)}
+				var templ_7745c5c3_Var10 = []any{"inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", CategoryChipClasses(category)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var10...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -237,7 +237,7 @@ func ChipCategory(category string) templ.Component {
 	})
 }
 
-func categoryChipClasses(category string) string {
+func CategoryChipClasses(category string) string {
 	switch category {
 	case "Tops":
 		return "bg-cat-tops text-cat-tops-text"

@@ -27,14 +27,14 @@ templ ChipAccent(label string) {
 templ ChipCategory(category string) {
 	if category != "" {
 		<span
-			class={ "inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", categoryChipClasses(category) }
+			class={ "inline-flex items-center gap-1.5 rounded-full border-2 border-border px-3 py-1 text-xs font-semibold", CategoryChipClasses(category) }
 		>
 			{ category }
 		</span>
 	}
 }
 
-func categoryChipClasses(category string) string {
+func CategoryChipClasses(category string) string {
 	switch category {
 	case "Tops":
 		return "bg-cat-tops text-cat-tops-text"

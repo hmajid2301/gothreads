@@ -2,6 +2,8 @@ package pages_test
 
 import (
 	"bytes"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,9 +114,10 @@ func TestUnitSharedOutfitDetailReadOnly(t *testing.T) {
 	for _, s := range []string{"Weekend", "Saturday market run", "Linen Shirt", "Uniqlo", `alt="Linen Shirt"`} {
 		assert.Contains(t, body, s)
 	}
-	for _, s := range []string{"casual", "May 1, 2026", "Created", "<a "} {
+	for _, s := range []string{"casual", "May 1, 2026", "Created"} {
 		assert.NotContains(t, body, s)
 	}
+	assert.NotContains(t, body, `href="/items/`)
 }
 
 func TestUnitOutfitDetailHidesSizes(t *testing.T) {
@@ -133,3 +136,136 @@ func TestUnitOutfitDetailHidesSizes(t *testing.T) {
 	assert.Contains(t, buf.String(), "Coat")
 	assert.NotContains(t, buf.String(), "UK 38R")
 }
+
+func TestUnitSharedOutfitDetailFlatLay(t *testing.T) {
+	t.Parallel()
+
+	outfit := service.Outfit{Name: "Layers", Items: []service.Item{
+		{ID: uuid.Must(uuid.NewV7()), Name: "Grey tee", Category: "Tops"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Navy cap", Category: "Accessories", AccessoryType: "Hat"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Tee shirt", Category: "Tops"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Red bag", Category: "Accessories", AccessoryType: "Bag"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Sneakers", Category: "Shoes"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Chinos", Category: "Bottoms"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Summer dress", Category: "Dresses"},
+		{ID: uuid.Must(uuid.NewV7()), Name: "Bomber", Category: "Outerwear"},
+	}}
+
+	var buf bytes.Buffer
+	require.NoError(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok"}, outfit).Render(t.Context(), &buf))
+	body := buf.String()
+
+	for _, name := range []string{"Bomber", "Summer dress", "Grey tee", "Chinos", "Sneakers", "Navy cap", "Red bag"} {
+		assert.Contains(t, body, fmt.Sprintf(">%s</span>", name))
+	}
+	for _, section := range []string{"Upper", "Lower", "Accessories"} {
+		assert.Contains(t, body, fmt.Sprintf("uppercase\">%s</h2>", section))
+	}
+	tile := func(name string) int { return strings.Index(body, fmt.Sprintf(">%s</span>", name)) }
+	assert.Less(t, tile("Bomber"), tile("Summer dress"))
+	assert.Less(t, tile("Summer dress"), tile("Grey tee"))
+	assert.Less(t, tile("Grey tee"), tile("Chinos"))
+	assert.Less(t, tile("Chinos"), tile("Sneakers"))
+	assert.Less(t, tile("Sneakers"), tile("Navy cap"))
+	assert.Less(t, tile("Navy cap"), tile("Red bag"))
+	assert.Equal(t, 8, strings.Count(body, "@click=\"openItem("))
+}
+
+func TestUnitSharedOutfitDetailFlatLayHidesEmptyRows(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		items       []service.Item
+		wantShown   []string
+		wantHidden  []string
+	}{
+		{name: "tops only", items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}}, wantShown: []string{"Upper"}, wantHidden: []string{"Lower", "Accessories"}},
+		{name: "bottoms and shoes only", items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms"}, {ID: uuid.Must(uuid.NewV7()), Name: "Boots", Category: "Shoes"}}, wantShown: []string{"Lower"}, wantHidden: []string{"Upper", "Accessories"}},
+		{name: "accessories only", items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Belt", Category: "Accessories", AccessoryType: "Belt"}}, wantShown: []string{"Accessories"}, wantHidden: []string{"Upper", "Lower"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok"}, service.Outfit{Name: "Fit check", Items: tt.items}).Render(t.Context(), &buf))
+			body := buf.String()
+			for _, section := range tt.wantShown {
+				assert.Contains(t, body, fmt.Sprintf("uppercase\">%s</h2>", section))
+			}
+			for _, section := range tt.wantHidden {
+				assert.NotContains(t, body, fmt.Sprintf("uppercase\">%s</h2>", section))
+			}
+		})
+	}
+}
+
+func TestUnitSharedOutfitDetailPhotos(t *testing.T) {
+	t.Parallel()
+
+	outfit := service.Outfit{
+		Name: "Weekend",
+		Photos: []service.OutfitPhoto{
+			{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/outfits/cover.png"},
+			{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/outfits/wide.png"},
+		},
+		Cover: "/images/outfits/cover.png",
+		Items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}},
+	}
+
+	var buf bytes.Buffer
+	require.NoError(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok"}, outfit).Render(t.Context(), &buf))
+	body := buf.String()
+
+	assert.Contains(t, body, "md:col-span-2")
+	assert.Contains(t, body, "md:col-span-3")
+	assert.Contains(t, body, "photos[photoIdx].src")
+	assert.Contains(t, body, "/images/outfits/cover.png?w=")
+	assert.Contains(t, body, "/images/outfits/wide.png?w=")
+	assert.Contains(t, body, `aria-label="Show Cover"`)
+	assert.Contains(t, body, `aria-label="Show Photo"`)
+}
+
+func TestUnitSharedOutfitDetailPhotosHiddenWhenEmpty(t *testing.T) {
+	t.Parallel()
+
+	outfit := service.Outfit{Name: "Weekend", Items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops"}}}
+
+	var buf bytes.Buffer
+	require.NoError(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok"}, outfit).Render(t.Context(), &buf))
+	body := buf.String()
+
+	assert.Contains(t, body, "md:col-span-5")
+	assert.NotContains(t, body, "md:col-span-2")
+	assert.Contains(t, body, "1 item</p>")
+	assert.NotContains(t, body, "item ·")
+}
+
+func TestUnitSharedOutfitDetailDialogData(t *testing.T) {
+	t.Parallel()
+
+	outfit := service.Outfit{Name: "Weekend", Items: []service.Item{{
+		ID: uuid.Must(uuid.NewV7()), Name: "Jumper", Category: "Outerwear", Brand: "Uniqlo",
+		Color: "Cream", ColorSwatch: "Beige", SourceURL: "https://uniqlo.com/product/123",
+		Description: "Chunky rib knit", Materials: []service.Material{{Name: "cotton", Percent: ptr(70)}, {Name: "wool", Percent: ptr(30)}},
+		Price: &service.Money{Minor: 5900, Currency: "GBP"},
+		Photos: []service.ItemPhoto{{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/items/jumper-back.png"}},
+	}}}
+
+	var buf bytes.Buffer
+	require.NoError(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok", ShowSizes: true}, outfit).Render(t.Context(), &buf))
+	body := buf.String()
+
+	assert.Contains(t, body, "current.gallery[galleryIdx]")
+	assert.Contains(t, body, "current.shop")
+	assert.Contains(t, body, "uniqlo.com/product/123")
+	assert.Contains(t, body, "current.materials")
+	assert.Contains(t, body, "70% cotton, 30% wool")
+	assert.Contains(t, body, "bg-cat-outerwear")
+	assert.NotContains(t, body, "59.00")
+	assert.NotContains(t, body, "GBP")
+}
+
+func ptr[T any](v T) *T { return &v }

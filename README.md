@@ -101,12 +101,37 @@ Everything is configured through `GOTHREADS_*` environment variables. `.env.exam
 | `GOTHREADS_OTEL_LOGS_ENDPOINT` | OTLP/HTTP logs endpoint, e.g. `http://localhost:4318/v1/logs`. When unset, logs go only to stdout |
 | `GOTHREADS_OTEL_INTERVAL` | How often metrics are pushed (default `30s`) |
 | `GOTHREADS_MCP_*` | MCP server for LLM clients (off by default, see below) |
+| `GOTHREADS_PRODUCT_PAGE_WEB_BOT_KEY_PATH` | Path to an Ed25519 private key for Web Bot Auth (auto-generated on first boot when missing). Off when unset |
+| `GOTHREADS_PRODUCT_PAGE_WEB_BOT_DIRECTORY_URL` | Public HTTPS URL of the Web Bot Auth signature directory. Off when unset |
 
 ### Optional browser fallback for product imports
 
 Product imports read material and care details from page HTML and embedded product data first. On Linux, set `GOTHREADS_PRODUCT_PAGE_CARE_CHROMIUM` and `GOTHREADS_PRODUCT_PAGE_CARE_BWRAP` to absolute paths to Chromium and Bubblewrap to open otherwise empty Materials and Care panels. Install the Playwright driver matching the Go dependency in advance; use `PLAYWRIGHT_CLI_PATH` and `PLAYWRIGHT_NODEJS_PATH` if it is managed by the host rather than installed in the default Playwright cache.
 
 The fallback requires working Linux user namespaces and Chromium sandboxing. Chromium runs in a fresh Bubblewrap network namespace with no direct network access or app credentials. Gothreads fetches allowed browser requests through its public-only product HTTP client, regardless of `GOTHREADS_PRODUCT_PAGE_ALLOW_PRIVATE`. Leave the two paths unset on hosts without this sandbox. Unavailable or unsuccessful rendering leaves the original import intact.
+
+### Shopify Web Bot Auth (optional)
+
+Shopify storefronts throttle anonymous bot traffic and may 429 a server on a datacenter IP. Signing requests with [Web Bot Auth](https://shopify.dev/docs/api/usage/web-bot-auth) identifies gothreads as a registered bot and lifts those limits.
+
+Set both variables to enable it. Gothreads then generates an Ed25519 key on first boot, signs every outgoing product-page request, and serves the public key at `/.well-known/http-message-signatures-directory`.
+
+The one manual step is registering the bot with Shopify:
+
+1. Deploy with both variables set and confirm the directory is reachable:
+   ```bash
+   curl https://<your-domain>/.well-known/http-message-signatures-directory
+   ```
+   It returns `200` with a `keys` array and content type `application/http-message-signatures-directory+json`.
+2. In your Shopify admin, open **Settings → Users → Security → Web Bot Auth → Add web bot**. Enter a bot name, pick a category, and paste the directory URL. Shopify checks the directory and lists the usable keys.
+3. Sign the verification challenge with the same key:
+   ```bash
+   GOTHREADS_PRODUCT_PAGE_WEB_BOT_KEY_PATH=<key-path> gothreads sign-challenge 'shopify-web-bot-verify-v1|…'
+   ```
+   Copy the challenge from the form exactly (no trailing newline) and run this as the user that owns the key file. Paste the printed Base64 signature into the Signature field and verify.
+4. The registration becomes Active, and signed requests are recognised across all Shopify storefronts.
+
+Registration lives in your own Shopify account, not the store being scraped. If you don't see "Web Bot Auth" under Security, the account needs the "Register and manage web bots" permission. An unsigned directory response is a harmless warning; signing it is optional.
 
 ### Metrics
 

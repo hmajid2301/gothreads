@@ -179,6 +179,10 @@ LATERAL (
 WHERE NOT o.is_draft
   AND cardinality(sqlc.arg(terms)::text[]) > 0
   AND NOT EXISTS (
+    SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+    WHERE oi.outfit_id = o.id AND i.archived_at IS NOT NULL
+  )
+  AND NOT EXISTS (
     SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) AS q(term)
     WHERE strpos(s.haystack, q.term) = 0
       AND NOT (char_length(q.term) >= 4 AND word_similarity(q.term, s.haystack) >= 0.45)

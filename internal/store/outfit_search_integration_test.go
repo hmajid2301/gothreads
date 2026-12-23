@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/service"
 	"gothreads/internal/store/db"
 )
 
@@ -64,6 +65,29 @@ func TestIntegrationOutfitService_SearchOutfits(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, got)
 	})
+}
+
+func TestIntegrationSearchOutfitsExcludesArchived(t *testing.T) {
+	t.Parallel()
+
+	env := setupWearStore(t)
+	queries := db.New(env.pool)
+	outfits := newOutfitService(env.pool)
+	userID := createUser(t, env.pool)
+	ctx := authContext(t.Context(), userID)
+
+	activeItem := createItem(t, ctx, env.items, userID)
+	archivedItem := createItem(t, ctx, env.items, userID)
+
+	active := createSearchOutfit(t, ctx, queries, db.CreateOutfitParams{UserID: userID, Name: "Weekend Fit", Tags: []string{}, ItemIds: []uuid.UUID{activeItem.ID}})
+	createSearchOutfit(t, ctx, queries, db.CreateOutfitParams{UserID: userID, Name: "Weekend Fit", Tags: []string{}, ItemIds: []uuid.UUID{archivedItem.ID}})
+
+	_, err := env.items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: archivedItem.ID, Archived: true})
+	require.NoError(t, err)
+
+	got, err := outfits.SearchOutfits(ctx, "weekend", 8)
+	require.NoError(t, err)
+	assert.Equal(t, []uuid.UUID{active.ID}, outfitIDs(got))
 }
 
 func createSearchOutfit(t *testing.T, ctx context.Context, queries *db.Queries, params db.CreateOutfitParams) db.CreateOutfitRow {

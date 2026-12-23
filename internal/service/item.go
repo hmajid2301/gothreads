@@ -168,6 +168,7 @@ type Item struct {
 	IsDraft          bool
 	Seasons          []string
 	Archived         bool
+	ArchivedNote     string
 	CreatedAt        time.Time
 	Photos           []ItemPhoto
 	GroupID          *uuid.UUID
@@ -367,8 +368,14 @@ func (s *ItemService) ListArchivedItems(ctx context.Context) ([]Item, error) {
 	return items, nil
 }
 
-func (s *ItemService) SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (Item, error) {
-	row, err := s.queries.SetItemArchived(ctx, db.SetItemArchivedParams{ID: itemID, Archived: archived})
+type SetItemArchivedInput struct {
+	ItemID   uuid.UUID
+	Archived bool
+	Note     string
+}
+
+func (s *ItemService) SetItemArchived(ctx context.Context, input SetItemArchivedInput) (Item, error) {
+	row, err := s.queries.SetItemArchived(ctx, db.SetItemArchivedParams{ID: input.ItemID, Archived: input.Archived, Note: optionalStringParam(input.Note)})
 	if err != nil {
 		if isRowNotFound(err) {
 			return Item{}, ErrItemNotFound

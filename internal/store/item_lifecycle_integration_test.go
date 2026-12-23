@@ -65,7 +65,7 @@ func TestIntegrationItemStore_SetItemArchived(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := env.items.SetItemArchived(ctx, item.ID, tt.archived)
+			got, err := env.items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: item.ID, Archived: tt.archived})
 			require.NoError(t, err)
 			assert.Equal(t, tt.archived, got.Archived)
 
@@ -93,7 +93,7 @@ func TestIntegrationItemStore_SetItemArchivedOtherUser(t *testing.T) {
 	item := createItem(t, authContext(t.Context(), ownerID), env.items, ownerID)
 
 	strangerCtx := authContext(t.Context(), createUser(t, env.pool))
-	_, err := env.items.SetItemArchived(strangerCtx, item.ID, true)
+	_, err := env.items.SetItemArchived(strangerCtx, service.SetItemArchivedInput{ItemID: item.ID, Archived: true})
 	require.ErrorIs(t, err, service.ErrItemNotFound)
 }
 
@@ -102,7 +102,7 @@ func TestIntegrationShareRLS_HidesArchivedItems(t *testing.T) {
 
 	env := setupShareRLS(t)
 	env.createLink(t, "live", nil)
-	_, err := env.items.SetItemArchived(env.ownerCtx, env.item.ID, true)
+	_, err := env.items.SetItemArchived(env.ownerCtx, service.SetItemArchivedInput{ItemID: env.item.ID, Archived: true})
 	require.NoError(t, err)
 
 	ctx := shareContext(t.Context(), "live")

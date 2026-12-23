@@ -111,7 +111,7 @@ func TestIntegrationOutfitSuggest_BriefCanReuseEligibleSavedLook(t *testing.T) {
 	original := create(ctx, owner, service.CreateOutfitInput{Name: "Dinner favourite", Tags: []string{"evening"}, ItemIDs: []uuid.UUID{shirt.ID, shoes.ID}})
 	create(otherCtx, other, service.CreateOutfitInput{Name: "Other user's outfit", Tags: []string{"evening"}, ItemIDs: []uuid.UUID{foreign.ID}})
 	create(ctx, owner, service.CreateOutfitInput{Name: "Archived combination", Tags: []string{"evening"}, ItemIDs: []uuid.UUID{archived.ID, shoes.ID}})
-	_, err = items.SetItemArchived(ctx, archived.ID, true)
+	_, err = items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: archived.ID, Archived: true})
 	require.NoError(t, err)
 	_, err = svc.CreateDraft(ctx, owner, service.CreateOutfitInput{Name: "Unpublished outfit", Tags: []string{"evening"}, ItemIDs: []uuid.UUID{shirt.ID, shoes.ID}})
 	require.NoError(t, err)

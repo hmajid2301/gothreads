@@ -39,7 +39,7 @@ type ItemService interface {
 	ListMaterialSuggestions(ctx context.Context) ([]string, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
 	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
-	SetItemArchived(ctx context.Context, itemID uuid.UUID, archived bool) (service.Item, error)
+	SetItemArchived(ctx context.Context, input service.SetItemArchivedInput) (service.Item, error)
 	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (service.Item, error)
 	SetItemInWash(ctx context.Context, itemID uuid.UUID, inWash bool) (service.Item, error)
 	SetItemDraft(ctx context.Context, itemID uuid.UUID, draft bool) (service.Item, error)
@@ -791,7 +791,7 @@ func (h *ItemHandler) setArchived(w http.ResponseWriter, r *http.Request, archiv
 		return
 	}
 
-	if _, err := h.service.SetItemArchived(ctx, itemID, archived); err != nil {
+	if _, err := h.service.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: itemID, Archived: archived}); err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
 			return

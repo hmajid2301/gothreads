@@ -909,7 +909,7 @@ func TestUnitSetItemArchived(t *testing.T) {
 
 			handler, svc := setupMockTest(t)
 			if tt.pathID == itemID.String() {
-				svc.EXPECT().SetItemArchived(mock.Anything, itemID, tt.archive).Return(service.Item{ID: itemID}, tt.err)
+				svc.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: tt.archive}).Return(service.Item{ID: itemID}, tt.err)
 			}
 
 			req := authedRequest(t, http.MethodPost, "/items/{id}/archive", nil, userID)

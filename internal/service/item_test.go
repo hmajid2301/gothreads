@@ -1258,6 +1258,86 @@ func TestUnitItemService_KeepBackground(t *testing.T) {
 	})
 }
 
+func TestUnitItemService_SetItemArchived(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name             string
+		input            service.SetItemArchivedInput
+		wantParams       db.SetItemArchivedParams
+		wantArchivedNote string
+		queryErr         error
+		wantErr          error
+	}{
+		{
+			name:             "archive with note",
+			input:            service.SetItemArchivedInput{ItemID: itemID, Archived: true, Note: "sold on Vinted"},
+			wantParams:       db.SetItemArchivedParams{ID: itemID, Archived: true, Note: itemPtr("sold on Vinted")},
+			wantArchivedNote: "sold on Vinted",
+		},
+		{
+			name:       "archive with empty note",
+			input:      service.SetItemArchivedInput{ItemID: itemID, Archived: true, Note: ""},
+			wantParams: db.SetItemArchivedParams{ID: itemID, Archived: true, Note: nil},
+		},
+		{
+			name:       "unarchive clears note",
+			input:      service.SetItemArchivedInput{ItemID: itemID, Archived: false},
+			wantParams: db.SetItemArchivedParams{ID: itemID, Archived: false, Note: nil},
+		},
+		{
+			name:       "not found",
+			input:      service.SetItemArchivedInput{ItemID: itemID, Archived: true},
+			wantParams: db.SetItemArchivedParams{ID: itemID, Archived: true, Note: nil},
+			queryErr:   pgx.ErrNoRows,
+			wantErr:    service.ErrItemNotFound,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+			svc, store, _, _, _, _, _ := newTestItemService(t)
+
+			if tt.wantErr != nil {
+				store.EXPECT().SetItemArchived(ctx, tt.wantParams).Return(db.Item{}, tt.queryErr)
+			} else {
+				store.EXPECT().SetItemArchived(ctx, tt.wantParams).Return(db.Item{ID: itemID, ArchivedNote: tt.wantParams.Note}, nil)
+			}
+
+			got, err := svc.SetItemArchived(ctx, tt.input)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, itemID, got.ID)
+			assert.Equal(t, tt.wantArchivedNote, got.ArchivedNote)
+		})
+	}
+}
+
+func TestUnitItemService_ItemFromRowArchivedNote(t *testing.T) {
+	t.Parallel()
+
+	t.Run("maps note", func(t *testing.T) {
+		t.Parallel()
+		item := service.ItemFromRow(db.Item{ArchivedNote: itemPtr("sold on Vinted")})
+		assert.Equal(t, "sold on Vinted", item.ArchivedNote)
+	})
+
+	t.Run("nil note is empty", func(t *testing.T) {
+		t.Parallel()
+		item := service.ItemFromRow(db.Item{})
+		assert.Equal(t, "", item.ArchivedNote)
+	})
+}
+
 type itemTestPersistence struct {
 	*mocks.MockItemQueries
 	transactions *mocks.MockItemTransactions

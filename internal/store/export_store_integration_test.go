@@ -30,7 +30,7 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	})
 	require.NoError(t, err)
 	coat := createItem(t, ctx, env.items, userID)
-	_, err = env.items.SetItemArchived(ctx, coat.ID, true)
+	_, err = env.items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: coat.ID, Archived: true})
 	require.NoError(t, err)
 	_, err = env.items.SetItemFavourite(ctx, shirt.ID, true)
 	require.NoError(t, err)

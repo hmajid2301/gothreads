@@ -31,6 +31,8 @@ templ Outfits(v OutfitsView) {
 						<input type="hidden" name="fav" value="1"/>
 					} else if v.Tab == "all" {
 						<input type="hidden" name="tab" value="all"/>
+					} else if v.Tab == "archived" {
+						<input type="hidden" name="archived" value="1"/>
 					}
 					if v.Tag != "" {
 						<input type="hidden" name="tag" value={ v.Tag }/>
@@ -56,6 +58,14 @@ templ Outfits(v OutfitsView) {
 							components.GopherEmptyOutfits,
 							"No matching outfits",
 							"Star an outfit or set its seasons when you build or edit it. Untagged outfits work any season.",
+						) {
+							@components.ButtonLink("Show all outfits", "/outfits?tab=all")
+						}
+					} else if v.Tab == "archived" {
+						@components.EmptyState(
+							components.GopherEmptyOutfits,
+							"No archived outfits",
+							"Outfits are archived when one of their items is archived.",
 						) {
 							@components.ButtonLink("Show all outfits", "/outfits?tab=all")
 						}
@@ -94,6 +104,7 @@ templ outfitSegments(v OutfitsView, drafts bool) {
 			@outfitSegment(outfitsURL("season", v.Tag, v.Sort), v.seasonSegmentLabel(), !drafts && v.Tab == "season", !drafts)
 			@outfitSegment(outfitsURL("all", v.Tag, v.Sort), "All", !drafts && v.Tab == "all", !drafts)
 			@outfitSegment(outfitsURL("fav", v.Tag, v.Sort), "★", !drafts && v.Tab == "fav", !drafts)
+			@outfitSegment(outfitsURL("archived", v.Tag, v.Sort), "Archived", !drafts && v.Tab == "archived", !drafts)
 			@outfitSegment("/outfits?tab=drafts", "Drafts", drafts, false)
 		</div>
 	</nav>

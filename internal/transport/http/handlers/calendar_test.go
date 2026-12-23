@@ -774,6 +774,20 @@ func TestUnitCalendarHandler_EditDay(t *testing.T) {
 			notInBody:  []string{"Wore it"},
 		},
 		{
+			name: "archived outfits are excluded from the picker",
+			date: "2026-12-01",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {
+				cal.EXPECT().GetEntries(mock.Anything, day).Return([]service.OutfitDay{service.OutfitDay{Day: day, OutfitID: workID, OutfitName: "Work", Status: service.OutfitDayWorn}}, nil)
+				outfits.EXPECT().ListOutfits(mock.Anything).Return([]service.Outfit{
+					{ID: workID, Name: "Work"},
+					{ID: uuid.Must(uuid.NewV7()), Name: "Sold Fit", Archived: true},
+				}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"Work", "Log wear"},
+			notInBody:  []string{"Sold Fit"},
+		},
+		{
 			name: "empty day has no clear button",
 			date: "2026-12-01",
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService) {

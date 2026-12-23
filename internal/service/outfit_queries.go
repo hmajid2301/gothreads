@@ -155,6 +155,7 @@ func (s *OutfitService) hydrateOutfits(ctx context.Context, rows []db.Outfit) ([
 		o := outfitFromRow(row)
 		o.Tags = tags[row.ID]
 		o.Items = itemsFor(items, row.ID)
+		o.Archived = outfitArchived(itemsFor(items, row.ID))
 		o.Cover = covers[row.ID]
 		outfits[i] = o
 	}
@@ -178,6 +179,15 @@ func itemsFor(items map[uuid.UUID][]Item, outfitID uuid.UUID) []Item {
 		return got
 	}
 	return []Item{}
+}
+
+func outfitArchived(items []Item) bool {
+	for _, item := range items {
+		if item.Archived {
+			return true
+		}
+	}
+	return false
 }
 
 func outfitItemFromRow(row db.Item) Item {

@@ -183,6 +183,7 @@ func (h *CalendarHandler) completeDayEditor(w http.ResponseWriter, r *http.Reque
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load outfits")
 		return in, false
 	}
+	outfits = slices.DeleteFunc(outfits, func(o service.Outfit) bool { return o.Archived })
 
 	var items []service.Item
 	if current != nil {

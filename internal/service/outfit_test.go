@@ -164,6 +164,83 @@ func TestOutfitService_ListOutfits(t *testing.T) {
 	})
 }
 
+func TestUnitOutfitService_HydrateArchived(t *testing.T) {
+	t.Parallel()
+
+	archivedAt := time.Now()
+	archived := func(id uuid.UUID) db.Item {
+		return db.Item{ID: id, Name: "Jeans", ArchivedAt: pgtype.Timestamptz{Time: archivedAt, Valid: true}}
+	}
+
+	t.Run("list outfits marks an outfit archived when any item is archived", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, store, _, _, _ := newTestOutfitService(t)
+		outfitID := uuid.Must(uuid.NewV7())
+
+		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{{ID: outfitID, Name: "Fit"}}, nil)
+		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{outfitID}).Return(nil, nil)
+		store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{outfitID}).Return([]db.ListOutfitItemsByOutfitRow{
+			{OutfitID: outfitID, Item: db.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee"}},
+			{OutfitID: outfitID, Item: archived(uuid.Must(uuid.NewV7()))},
+		}, nil)
+		store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{outfitID}).Return(nil, nil)
+		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
+
+		result, err := svc.ListOutfits(ctx)
+
+		require.NoError(t, err)
+		require.Len(t, result, 1)
+		assert.True(t, result[0].Archived)
+	})
+
+	t.Run("list outfits leaves an all-active outfit unarchived", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, store, _, _, _ := newTestOutfitService(t)
+		outfitID := uuid.Must(uuid.NewV7())
+
+		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{{ID: outfitID, Name: "Fit"}}, nil)
+		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{outfitID}).Return(nil, nil)
+		store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{outfitID}).Return([]db.ListOutfitItemsByOutfitRow{
+			{OutfitID: outfitID, Item: db.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee"}},
+		}, nil)
+		store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{outfitID}).Return(nil, nil)
+		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
+
+		result, err := svc.ListOutfits(ctx)
+
+		require.NoError(t, err)
+		require.Len(t, result, 1)
+		assert.False(t, result[0].Archived)
+	})
+
+	t.Run("get outfit marks archived from items", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		svc, store, _, _, _ := newTestOutfitService(t)
+		outfitID := uuid.Must(uuid.NewV7())
+
+		store.EXPECT().GetOutfit(mock.Anything, outfitID).Return(db.Outfit{ID: outfitID, Name: "Date Night"}, nil)
+		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{outfitID}).Return(nil, nil)
+		store.EXPECT().GetOutfitItems(mock.Anything, outfitID).Return([]db.Item{archived(uuid.Must(uuid.NewV7()))}, nil)
+		store.EXPECT().ListItemPhotosByOutfit(mock.Anything, outfitID).Return(nil, nil)
+		store.EXPECT().LatestOutfitPhoto(mock.Anything, outfitID).Return("", nil)
+		store.EXPECT().ListOutfitPhotos(mock.Anything, outfitID).Return(nil, nil)
+		store.EXPECT().GetOutfitWearStats(mock.Anything, outfitID).Return(db.GetOutfitWearStatsRow{}, nil)
+		store.EXPECT().ListOutfitOccasionCounts(mock.Anything, outfitID).Return(nil, nil)
+		store.EXPECT().ListOutfitWornDates(mock.Anything, outfitID).Return(nil, nil)
+
+		result, err := svc.GetOutfit(ctx, outfitID)
+
+		require.NoError(t, err)
+		assert.True(t, result.Archived)
+	})
+}
+
 func TestUnitOutfitService_UpdateOutfit(t *testing.T) {
 	t.Parallel()
 

@@ -158,6 +158,7 @@ type Outfit struct {
 	Tags          []string
 	Favourite     bool
 	IsDraft       bool
+	Archived      bool
 	Seasons       []string
 	Cover         string
 	Items         []Item
@@ -659,6 +660,7 @@ func (s *OutfitService) GetOutfit(ctx context.Context, outfitID uuid.UUID) (Outf
 		return Outfit{}, fmt.Errorf("failed to get outfit wear stats: %w", err)
 	}
 	outfit.Items = items
+	outfit.Archived = outfitArchived(items)
 	outfit.Cover = cover
 	outfit.Photos = photos
 	occasionRows, err := s.queries.ListOutfitOccasionCounts(ctx, outfit.ID)

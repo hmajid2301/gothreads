@@ -73,14 +73,18 @@ templ ItemThumb(item ItemThumbData, index int) {
 				} else {
 					@WearSticker(item.ID, item.WearsSinceWash, item.LaundryThreshold, false)
 				}
-				if item.CopyCount > 1 {
-					<div class="absolute top-2.5 left-2.5 -rotate-3">
-						<span class="text-2xs border-border bg-highlight text-ink inline-flex rounded-full border-2 px-1.5 py-0.5 font-bold shadow-sm">{ fmt.Sprintf("×%d", item.CopyCount) }</span>
-					</div>
-				}
-				if item.IsDraft {
-					<div class="absolute top-2.5 left-2.5 -rotate-3">
-						@DraftBadge()
+				if item.CopyCount > 1 || item.IsDraft {
+					<div class="absolute top-2.5 left-2.5 flex flex-col items-start gap-1">
+						if item.CopyCount > 1 {
+							<div class="-rotate-3">
+								<span class="text-2xs border-border bg-highlight text-ink inline-flex rounded-full border-2 px-1.5 py-0.5 font-bold shadow-sm">{ fmt.Sprintf("×%d", item.CopyCount) }</span>
+							</div>
+						}
+						if item.IsDraft {
+							<div class="-rotate-3">
+								@DraftBadge()
+							</div>
+						}
 					</div>
 				}
 			</div>

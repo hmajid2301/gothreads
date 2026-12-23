@@ -28,19 +28,14 @@ func TestE2ECalendarForecast(t *testing.T) {
 
 	day := today.AddDate(0, 0, 3)
 	date := day.Format(time.DateOnly)
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
-	waitForAlpine(t, page)
-
-	require.NoError(t, page.Locator(fmt.Sprintf("#day-%s button", date)).Click())
-	editor := page.Locator("#day-editor")
-	require.NoError(t, expect.Locator(editor).ToContainText("Forecast: Rain, 7–10°C, 45% chance of rain"))
-	require.NoError(t, editor.Locator("ul li button:has-text('Rainy Plan')").First().Click())
-	require.NoError(t, editor.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)}).Click())
-	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned Rainy Plan"))
-
 	badge := page.Locator("#forecast-" + date)
+	openCalendarDay(t, page, day)
 	require.NoError(t, expect.Locator(badge).ToHaveText("🌧️ 10°"))
-	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
+	pane := page.Locator("#day-pane-content")
+	require.NoError(t, expect.Locator(pane.Locator(`[aria-label="Forecast: Rain, 7–10°C, 45% chance of rain"]`)).ToBeVisible())
+	tickOutfit(t, pane, "Rainy Plan")
+	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned Rainy Plan"))
 	require.NoError(t, expect.Locator(badge).ToHaveText("🌧️ 10°"))
 }
 

@@ -18,14 +18,11 @@ func TestE2EOutfitBuilder_BuildForFutureDay(t *testing.T) {
 	createItemViaAPI(t, page, itemName, "Tops")
 	now := time.Now().UTC()
 	day := time.Date(now.Year(), now.Month()+2, 12, 0, 0, 0, 0, time.UTC)
-	month := fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01"))
 	createOutfitViaUI(t, page, "Existing Look", itemName)
 
-	gotoAndWait(t, page, month)
-	waitForAlpine(t, page)
-	require.NoError(t, page.Locator(fmt.Sprintf("#day-%s button", day.Format(time.DateOnly))).Click())
-	editor := page.Locator("#day-editor")
-	require.NoError(t, editor.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Build new"}).Click())
+	openCalendarDay(t, page, day)
+	editor := page.Locator("#day-pane-content")
+	require.NoError(t, editor.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "+ Build new"}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/outfits/new\?date=%s$`, day.Format(time.DateOnly)))))
 	waitForAlpine(t, page)
 

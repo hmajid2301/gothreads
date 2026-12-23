@@ -530,6 +530,9 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 		{ID: uuid.Must(uuid.NewV7()), Name: "Jeans", Category: "Bottoms"},
 	}
 	match := []service.Item{active[0]}
+	topsGroup := uuid.Must(uuid.NewV7())
+	topsCopy := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee (copy)", Category: "Tops", GroupID: &topsGroup}
+	topsAnchor := service.Item{ID: topsGroup, Name: "Tee", Category: "Tops", GroupID: &topsGroup}
 
 	tests := []struct {
 		name           string
@@ -576,6 +579,14 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			results:     active,
 			want:        []string{"Due for a wash", "Nike Tee", "1 item", `name="due" value="1"`},
 			gridMissing: []string{"Jeans"},
+		},
+		{
+			name:        "copies group into a single tile with a count",
+			url:         "/wardrobe?category=Tops",
+			wantFilter:  service.ItemFilter{Category: "Tops"},
+			results:     []service.Item{topsCopy, topsAnchor},
+			want:        []string{"Tee", "×2"},
+			gridMissing: []string{"Tee (copy)"},
 		},
 		{
 			name:           "archived view searches archived items",

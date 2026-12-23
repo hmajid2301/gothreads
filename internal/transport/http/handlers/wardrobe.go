@@ -111,7 +111,7 @@ func (h *WardrobeHandler) wardrobeItems(ctx context.Context, filter service.Item
 		if filter.Due {
 			items = service.DueForWash(items, len(items))
 		}
-		return items, nil
+		return service.GroupCopies(items), nil
 	case filter.Archived:
 		items, err := h.service.ListArchivedItems(ctx)
 		if err != nil {

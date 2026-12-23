@@ -26,6 +26,9 @@ func TestUnitSearchHandler_Search(t *testing.T) {
 	leather := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Black Leather Jacket", Category: "Outerwear"}
 	gig := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Gig Night", Items: []service.Item{leather}}
 	twin := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber Jacket"}
+	teeGroup := uuid.Must(uuid.NewV7())
+	teeCopy := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee (copy)", Category: "Tops", GroupID: &teeGroup}
+	teeAnchor := service.Item{ID: teeGroup, Name: "Tee", Category: "Tops", GroupID: &teeGroup}
 
 	tests := []struct {
 		name       string
@@ -61,6 +64,14 @@ func TestUnitSearchHandler_Search(t *testing.T) {
 			wantOrder:  []string{itemHref(bomber), itemHref(leather)},
 			wantExact:  []string{itemHref(bomber)},
 			wantInBody: []string{"Best match"},
+		},
+		{
+			name:       "copies group into a single result",
+			query:      "tee",
+			items:      []service.Item{teeCopy, teeAnchor},
+			wantStatus: http.StatusOK,
+			wantOrder:  []string{itemHref(teeAnchor)},
+			wantExact:  []string{itemHref(teeAnchor)},
 		},
 		{
 			name:       "item exact match comes before outfit with the same name",

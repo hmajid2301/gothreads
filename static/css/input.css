@@ -2,6 +2,7 @@
 
 @source "../../internal/transport/http/views/**/*_templ.go";
 @source "../../internal/transport/http/views/components/icon.go";
+@source "../offline.html";
 
 [x-cloak] {
   display: none !important;

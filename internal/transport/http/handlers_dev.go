@@ -29,3 +29,9 @@ func (s *Server) wrapWithReload(handler http.Handler) http.Handler {
 func (s *Server) serveStaticFiles(router *routegroup.Bundle) {
 	router.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("./static"))))
 }
+
+func (s *Server) serveServiceWorker(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeFile(w, r, "./static/service-worker.js")
+}

@@ -35,6 +35,7 @@ templ FitPhotosPanel(in FitPhotosPageInput) {
 				<span class="text-text text-sm font-semibold">{ fmt.Sprintf("%d of %d poses", len(in.Photos), len(service.FitPoses)) }</span>
 			</div>
 			<p class="text-muted text-sm">Mirror photos only for judging fit. They never show up as item or outfit photos, or on share links.</p>
+			@components.UploadingIndicator("fit-upload-indicator", "Uploading fit photo…")
 			<div class="border-border bg-border-soft h-2 overflow-hidden rounded-full border-2" aria-hidden="true">
 				<div class={ "bg-primary h-full", poseProgressWidth(len(in.Photos)) }></div>
 			</div>
@@ -67,6 +68,8 @@ templ fitPoseSlot(item service.Item, pose service.FitPose, photo *service.FitPho
 			hx-trigger="change"
 			hx-target="#fit-photos"
 			hx-swap="outerHTML"
+			hx-indicator="#fit-upload-indicator"
+			hx-disabled-elt="find input"
 		>
 			<label class="border-border bg-surface focus-within:ring-primary relative grid aspect-3/4 cursor-pointer place-items-center overflow-hidden rounded-xl border-3 border-dashed text-center focus-within:ring-3">
 				if photo != nil {
@@ -143,7 +146,7 @@ templ FitRulesPanel(in FitRulesPageInput) {
 				@fitOnlyForItem(in)
 				<button type="submit" class="rounded-btn border-border bg-card text-text cursor-pointer border-3 px-3 py-2 text-sm font-semibold">Add link</button>
 			</form>
-			<form hx-post="/fit/guides/photo" hx-encoding="multipart/form-data" hx-ext="ignore:json-enc" hx-trigger="change from:find input[type=file]" hx-target="#fit-rules" hx-swap="outerHTML" class="flex flex-col gap-2 md:flex-row md:items-center">
+			<form hx-post="/fit/guides/photo" hx-encoding="multipart/form-data" hx-ext="ignore:json-enc" hx-trigger="change from:find input[type=file]" hx-target="#fit-rules" hx-swap="outerHTML" hx-disabled-elt="find input" class="flex flex-col gap-2 md:flex-row md:items-center">
 				<input type="hidden" name="category" value={ in.Category }/>
 				<input name="title" maxlength="200" placeholder="Reference photo title" aria-label="Photo title" class="border-border bg-card text-text flex-1 rounded-xl border-2 px-3 py-2 text-sm"/>
 				@fitOnlyForItem(in)
@@ -151,6 +154,7 @@ templ FitRulesPanel(in FitRulesPageInput) {
 					Add reference photo
 					<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only"/>
 				</label>
+				@components.UploadingIndicator("", "Uploading reference photo…")
 			</form>
 		</section>
 		if in.Item != nil {

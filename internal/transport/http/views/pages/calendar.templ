@@ -549,6 +549,7 @@ templ calendarEntryPhoto(url, cover string, modern bool) {
 					hx-swap="outerHTML"
 				}
 				hx-trigger="change"
+				hx-disabled-elt="find input"
 				class="flex w-full items-center gap-3"
 			>
 				<div class="min-w-0 flex-1">
@@ -556,6 +557,7 @@ templ calendarEntryPhoto(url, cover string, modern bool) {
 					<p class="text-muted text-xs">Snapshot of you wearing this outfit.</p>
 				</div>
 				<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" aria-label="Add a photo" class="text-muted w-full max-w-40 text-xs" required/>
+				@components.UploadingIndicator("", "Uploading photo…")
 			</form>
 		}
 	</div>

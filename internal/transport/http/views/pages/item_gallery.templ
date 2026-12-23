@@ -99,6 +99,8 @@ templ ItemGallery(item service.Item, editable bool) {
 							hx-trigger="change"
 							hx-target="#item-gallery"
 							hx-swap="outerHTML"
+							hx-indicator="#gallery-upload-indicator"
+							hx-disabled-elt="find input"
 						>
 							<label class="border-border bg-surface hover:bg-card focus-within:ring-primary text-muted flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3" title="Add a photo, e.g. the back or a detail">
 								<span class="text-lg" aria-hidden="true">＋</span>
@@ -110,6 +112,7 @@ templ ItemGallery(item service.Item, editable bool) {
 				}
 			</ul>
 		}
+		@components.UploadingIndicator("gallery-upload-indicator", "Uploading photo…")
 		if len(images) > 0 {
 			<div
 				x-show="zoom"

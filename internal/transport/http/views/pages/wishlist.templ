@@ -140,6 +140,7 @@ templ WishlistNew() {
 				<div class="flex flex-wrap items-center gap-3">
 					<button type="submit" class={ wishlistPrimary }>Save to Wishlist</button>
 					<a href="/wishlist" class={ wishlistAction }>Cancel</a>
+					@components.UploadingIndicator("", "Saving…")
 				</div>
 			</form>
 		</div>
@@ -372,12 +373,13 @@ templ wishlistPhotos(in WishlistPhotosInput) {
 			}
 		</ul>
 	}
-	<form method="post" action={ in.Base } enctype="multipart/form-data" hx-post={ in.Base } hx-encoding="multipart/form-data" hx-ext="ignore:json-enc" class="flex flex-wrap items-end gap-2">
+	<form method="post" action={ in.Base } enctype="multipart/form-data" hx-post={ in.Base } hx-encoding="multipart/form-data" hx-ext="ignore:json-enc" hx-disabled-elt="find button" class="flex flex-wrap items-end gap-2">
 		<label class="min-w-0 text-xs font-semibold">
 			{ fmt.Sprintf("Add %s", in.Label) }
 			<input type="file" name="image" required accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class={ wishlistField }/>
 		</label>
 		<button type="submit" class={ wishlistAction }>Upload photo</button>
+		@components.UploadingIndicator("", "Uploading photo…")
 	</form>
 }
 

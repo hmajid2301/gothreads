@@ -84,6 +84,25 @@ func (s *Signer) Directory() ([]byte, error) {
 	return json.Marshal(doc)
 }
 
+// SignDirectoryResponse returns the Signature-Input and Signature header values for the directory response.
+func (s *Signer) SignDirectoryResponse(host string) (input, signature string) {
+	return s.signDirectoryResponse(canonicalAuthority("https", host), s.now())
+}
+
+func (s *Signer) signDirectoryResponse(authority string, created time.Time) (input, signature string) {
+	expires := created.Add(time.Hour)
+	params := fmt.Sprintf(
+		`("@authority";req);created=%d;expires=%d;keyid=%q;alg="ed25519";tag="http-message-signatures-directory"`,
+		created.Unix(), expires.Unix(), s.keyID,
+	)
+	base := fmt.Sprintf("%s\n%s",
+		`"@authority";req: `+authority,
+		`"@signature-params": `+params,
+	)
+	sig := ed25519.Sign(s.priv, []byte(base))
+	return "sig1=" + params, "sig1=:" + base64.StdEncoding.EncodeToString(sig) + ":"
+}
+
 func (s *Signer) sign(authority string, created time.Time) (agent, input, signature string) {
 	expires := created.Add(time.Hour)
 	params := fmt.Sprintf(

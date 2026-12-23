@@ -79,6 +79,26 @@ func TestUnitSignerDirectory(t *testing.T) {
 	require.Equal(t, base64.RawURLEncoding.EncodeToString(pub), doc.Keys[0]["x"])
 }
 
+func TestUnitSignerSignDirectoryResponse(t *testing.T) {
+	seed := bytes.Repeat([]byte{0x42}, ed25519.SeedSize)
+	priv := ed25519.NewKeyFromSeed(seed)
+	pub := priv.Public().(ed25519.PublicKey)
+
+	s := NewSigner(priv, testDirectory)
+	s.now = func() time.Time { return time.Unix(1793715600, 0) }
+
+	input, signature := s.SignDirectoryResponse("Gothreads.HaseebMajid.dev:443")
+
+	require.Equal(t,
+		`sig1=("@authority";req);created=1793715600;expires=1793719200;keyid="`+s.KeyID()+`";alg="ed25519";tag="http-message-signatures-directory"`,
+		input,
+	)
+
+	base := `"@authority";req: gothreads.haseebmajid.dev` + "\n" +
+		`"@signature-params": ` + strings.TrimPrefix(input, "sig1=")
+	require.True(t, ed25519.Verify(pub, []byte(base), decodeSignature(t, signature)), "signature must verify over the expected base")
+}
+
 func TestUnitSignerSignRequest(t *testing.T) {
 	seed := bytes.Repeat([]byte{0x03}, ed25519.SeedSize)
 	s := NewSigner(ed25519.NewKeyFromSeed(seed), testDirectory)

@@ -63,6 +63,7 @@ type OutfitFilter struct {
 	SeasonNow string
 	Sort      OutfitSort
 	Ratings   bool
+	Archived  *bool
 }
 
 func (f OutfitFilter) Active() bool {
@@ -425,6 +426,10 @@ func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) 
 		return nil, fmt.Errorf("failed to list outfits: %w", err)
 	}
 
+	if filter.Archived != nil {
+		result = slices.DeleteFunc(result, func(o Outfit) bool { return o.Archived != *filter.Archived })
+	}
+
 	if filter.SeasonNow != "" {
 		result = slices.DeleteFunc(result, func(o Outfit) bool {
 			return len(o.Seasons) > 0 && !MatchesSeason(o.Seasons, filter.SeasonNow)
@@ -514,7 +519,7 @@ func (s *OutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time,
 	minimum := s.minimumFit(ctx)
 	kept := make([]Outfit, 0, len(outfits))
 	for _, outfit := range outfits {
-		if outfit.IsDraft || OutfitBelowMinFit(outfit.Items, minimum) {
+		if outfit.IsDraft || outfit.Archived || OutfitBelowMinFit(outfit.Items, minimum) {
 			continue
 		}
 		if len(outfit.Seasons) > 0 && !MatchesSeason(outfit.Seasons, season) {
@@ -589,7 +594,7 @@ func (s *OutfitService) SuggestForDay(ctx context.Context, day time.Time, precip
 		return nil, fmt.Errorf("failed to suggest outfits: %w", err)
 	}
 	minimum := s.minimumFit(ctx)
-	outfits = slices.DeleteFunc(outfits, func(o Outfit) bool { return OutfitBelowMinFit(o.Items, minimum) })
+	outfits = slices.DeleteFunc(outfits, func(o Outfit) bool { return o.Archived || OutfitBelowMinFit(o.Items, minimum) })
 	return SuggestOutfits(outfits, day, precipChance, limit), nil
 }
 

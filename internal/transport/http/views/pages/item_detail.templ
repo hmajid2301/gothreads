@@ -18,6 +18,7 @@ templ ItemDetail(item service.Item, outfits []service.Outfit) {
 type ItemDetailInput struct {
 	Item    service.Item
 	Outfits []service.Outfit
+	Copies  []service.Item
 	Tab     string
 	Fit     *service.ItemFitView
 }
@@ -102,6 +103,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 							Edit
 						</a>
 					</div>
+					@ItemCopies(item, in.Copies)
 					if !item.Archived && !item.IsDraft {
 						<section class="space-y-2" aria-label="Style matches">
 							<button type="button" hx-post={ fmt.Sprintf("/items/%s/style-matches", item.ID) } hx-target="#item-style-matches" hx-disabled-elt="this" class="border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1 text-sm font-semibold shadow-sm disabled:opacity-50">Find style matches</button>
@@ -272,6 +274,61 @@ templ itemMoreMenu(item service.Item) {
 			}
 			<button type="button" role="menuitem" hx-delete={ fmt.Sprintf("/items/%s", item.ID) } hx-confirm="Delete this item?" @click="open = false" class="text-error hover:bg-surface border-border-soft cursor-pointer border-t-2 px-4 py-2.5 text-left text-sm font-semibold">Delete</button>
 		</div>
+	</div>
+}
+
+templ ItemCopies(item service.Item, copies []service.Item) {
+	if len(copies) > 1 {
+		<section aria-label="Copies" class="border-border bg-card rounded-card border-3 p-4">
+			<h2 class="text-muted text-xs font-semibold tracking-wider uppercase">{ fmt.Sprintf("Copies · %d", len(copies)) }</h2>
+			<div class="mt-2 flex flex-col gap-2">
+				for i, copy := range copies {
+					@itemCopyRow(copy, i+1, copy.ID == item.ID)
+				}
+			</div>
+			<button
+				type="button"
+				hx-post={ fmt.Sprintf("/items/%s/clone", item.ID) }
+				hx-swap="none"
+				class="border-border bg-highlight text-ink mt-3 cursor-pointer rounded-full border-2 px-4 py-1.5 text-xs font-semibold shadow-sm"
+			>＋ Add another copy</button>
+		</section>
+	}
+}
+
+templ itemCopyRow(copy service.Item, number int, current bool) {
+	<div class="border-border bg-card flex flex-wrap items-center gap-3 rounded-xl border-2 p-3 shadow-sm">
+		if copy.Laundry.Threshold > 0 && copy.Laundry.WearsSinceWash >= copy.Laundry.Threshold {
+			<span class="text-2xs border-border bg-accent text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">wash me!</span>
+		} else {
+			<span class="text-2xs border-border bg-secondary text-ink -rotate-6 rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">fresh</span>
+		}
+		<span class="min-w-0 flex-1">
+			<p class="text-text text-sm font-semibold">
+				{ fmt.Sprintf("Copy %d", number) }
+				if current {
+					<span class="text-muted text-xs font-semibold">· this one</span>
+				}
+			</p>
+			<p class="text-muted text-xs">{ fmt.Sprintf("%d wears", copy.WearCount) }</p>
+		</span>
+		if !copy.Archived {
+			<button
+				type="button"
+				x-data
+				:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
+				hx-post={ fmt.Sprintf("/items/%s/wear", copy.ID) }
+				hx-swap="none"
+				class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2 text-xs font-semibold"
+			>Wear today</button>
+			<button
+				type="button"
+				hx-post={ fmt.Sprintf("/items/%s/wash", copy.ID) }
+				hx-swap="none"
+				hx-disabled-elt="this"
+				class="rounded-btn border-border bg-card text-text shadow-btn cursor-pointer border-3 px-4 py-2 text-xs font-semibold disabled:opacity-50"
+			>Mark washed</button>
+		}
 	</div>
 }
 

@@ -1,14 +1,26 @@
 -- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size_system, size_value, size_extra, size_fit, size_fit_note, image_url, price_minor, currency, source_url,
-    accessory_type, outerwear_type, materials, washing_details, care_instructions, laundry_threshold, outdoor_layer, seasons, is_draft, color_swatch
+    accessory_type, outerwear_type, materials, washing_details, care_instructions, laundry_threshold, outdoor_layer, seasons, is_draft, color_swatch, group_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     sqlc.narg(size_system), sqlc.narg(size_value), sqlc.arg(size_extra), sqlc.narg(size_fit), sqlc.narg(size_fit_note),
     $7, $8, $9, $10,
     sqlc.narg(accessory_type), sqlc.narg(outerwear_type), sqlc.arg(materials), sqlc.narg(washing_details), COALESCE(sqlc.narg(care_instructions)::jsonb, '[]'::jsonb), sqlc.narg(laundry_threshold), sqlc.narg(outdoor_layer),
-    sqlc.arg(seasons)::text[], sqlc.arg(is_draft), sqlc.narg(color_swatch)
+    sqlc.arg(seasons)::text[], sqlc.arg(is_draft), sqlc.narg(color_swatch), sqlc.narg(group_id)
 )
+RETURNING *;
+
+-- name: ListCopies :many
+SELECT sqlc.embed(i), COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold
+FROM items i
+JOIN users u ON u.id = i.user_id
+WHERE i.group_id IS NOT NULL AND i.group_id = sqlc.arg(group_id)::uuid
+ORDER BY i.created_at ASC, i.id;
+
+-- name: SetItemGroup :one
+UPDATE items SET group_id = sqlc.narg(group_id), updated_at = NOW()
+WHERE id = sqlc.arg(id)::uuid
 RETURNING *;
 
 -- name: GetItem :one

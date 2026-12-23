@@ -27,6 +27,8 @@ type ItemQueries interface {
 	CreateItem(ctx context.Context, input db.CreateItemParams) (db.Item, error)
 	GetItem(ctx context.Context, itemID uuid.UUID) (db.GetItemRow, error)
 	ListItems(ctx context.Context, archived bool) ([]db.ListItemsRow, error)
+	ListCopies(ctx context.Context, groupID uuid.UUID) ([]db.ListCopiesRow, error)
+	SetItemGroup(ctx context.Context, input db.SetItemGroupParams) (db.Item, error)
 	CountWardrobeItems(ctx context.Context) (db.CountWardrobeItemsRow, error)
 	SearchItems(ctx context.Context, filter db.SearchItemsParams) ([]db.SearchItemsRow, error)
 	ListItemFilterValues(ctx context.Context) ([]db.ListItemFilterValuesRow, error)
@@ -168,6 +170,8 @@ type Item struct {
 	Archived         bool
 	CreatedAt        time.Time
 	Photos           []ItemPhoto
+	GroupID          *uuid.UUID
+	CopyCount        int
 }
 
 type ItemFilter struct {
@@ -240,6 +244,7 @@ type CreateItemInput struct {
 	OutdoorLayer     *bool
 	Seasons          []string
 	IsDraft          bool
+	GroupID          *uuid.UUID
 }
 
 func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input CreateItemInput) (Item, error) {
@@ -389,6 +394,54 @@ func (s *ItemService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([
 	return items, nil
 }
 
+func (s *ItemService) ListCopies(ctx context.Context, groupID *uuid.UUID) ([]Item, error) {
+	if groupID == nil {
+		return nil, nil
+	}
+	rows, err := s.queries.ListCopies(ctx, *groupID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list copies: %w", err)
+	}
+	items := make([]Item, len(rows))
+	for i, row := range rows {
+		items[i] = ItemFromRow(row.Item)
+		items[i].Laundry.Threshold = int(row.LaundryThreshold)
+	}
+	return items, nil
+}
+
+func GroupCopies(items []Item) []Item {
+	reps := make(map[uuid.UUID]Item)
+	counts := make(map[uuid.UUID]int)
+	for _, item := range items {
+		if item.GroupID == nil {
+			continue
+		}
+		gid := *item.GroupID
+		counts[gid]++
+		if _, seen := reps[gid]; !seen || item.ID == gid {
+			reps[gid] = item
+		}
+	}
+	result := make([]Item, 0, len(items))
+	emitted := make(map[uuid.UUID]bool)
+	for _, item := range items {
+		if item.GroupID == nil {
+			result = append(result, item)
+			continue
+		}
+		gid := *item.GroupID
+		if emitted[gid] {
+			continue
+		}
+		emitted[gid] = true
+		rep := reps[gid]
+		rep.CopyCount = counts[gid]
+		result = append(result, rep)
+	}
+	return result
+}
+
 type UpdateItemInput struct {
 	Name             string
 	Description      string
@@ -522,6 +575,13 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		return Item{}, err
 	}
 
+	groupID := src.ID
+	if src.GroupID != nil {
+		groupID = *src.GroupID
+	} else if _, err := s.queries.SetItemGroup(ctx, db.SetItemGroupParams{ID: src.ID, GroupID: uuid.NullUUID{UUID: src.ID, Valid: true}}); err != nil {
+		return Item{}, fmt.Errorf("failed to link source item group: %w", err)
+	}
+
 	imageURL := src.ImageURL
 	copiedKey := ""
 	if srcKey, ok := strings.CutPrefix(src.ImageURL, imageProxyURL("")); ok && srcKey != "" {
@@ -552,6 +612,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 		OutdoorLayer:     src.OutdoorLayer,
 		// Seasons describe the garment, so a copy keeps them; the star is a personal pick and isn't copied.
 		Seasons: src.Seasons,
+		GroupID: &groupID,
 	})
 	if err != nil {
 		if copiedKey != "" {

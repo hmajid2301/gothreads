@@ -567,6 +567,74 @@ func (_c *MockItemService_ListArchivedItems_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// ListCopies provides a mock function for the type MockItemService
+func (_mock *MockItemService) ListCopies(ctx context.Context, groupID *uuid.UUID) ([]service.Item, error) {
+	ret := _mock.Called(ctx, groupID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListCopies")
+	}
+
+	var r0 []service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID) ([]service.Item, error)); ok {
+		return returnFunc(ctx, groupID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID) []service.Item); ok {
+		r0 = returnFunc(ctx, groupID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.Item)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, groupID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_ListCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListCopies'
+type MockItemService_ListCopies_Call struct {
+	*mock.Call
+}
+
+// ListCopies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - groupID *uuid.UUID
+func (_e *MockItemService_Expecter) ListCopies(ctx any, groupID any) *MockItemService_ListCopies_Call {
+	return &MockItemService_ListCopies_Call{Call: _e.mock.On("ListCopies", ctx, groupID)}
+}
+
+func (_c *MockItemService_ListCopies_Call) Run(run func(ctx context.Context, groupID *uuid.UUID)) *MockItemService_ListCopies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(*uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_ListCopies_Call) Return(items []service.Item, err error) *MockItemService_ListCopies_Call {
+	_c.Call.Return(items, err)
+	return _c
+}
+
+func (_c *MockItemService_ListCopies_Call) RunAndReturn(run func(ctx context.Context, groupID *uuid.UUID) ([]service.Item, error)) *MockItemService_ListCopies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListItemFilterValues provides a mock function for the type MockItemService
 func (_mock *MockItemService) ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error) {
 	ret := _mock.Called(ctx)

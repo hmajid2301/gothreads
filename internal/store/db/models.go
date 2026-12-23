@@ -229,6 +229,7 @@ type Item struct {
 	InWash           bool               `json:"in_wash"`
 	OuterwearType    *string            `json:"outerwear_type"`
 	ColorSwatch      *string            `json:"color_swatch"`
+	GroupID          uuid.NullUUID      `json:"group_id"`
 }
 
 type ItemFitCheck struct {

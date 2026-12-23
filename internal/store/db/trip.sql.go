@@ -628,7 +628,7 @@ func (q *Queries) ListCalendarDaysInRange(ctx context.Context, arg ListCalendarD
 }
 
 const listMissingTripPieceItems = `-- name: ListMissingTripPieceItems :many
-SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
+SELECT i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id, COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
 FROM items i JOIN users u ON u.id = i.user_id
 LEFT JOIN category_laundry_thresholds c ON c.user_id = i.user_id AND c.category = i.category
 WHERE i.user_id = app_current_user_id() AND i.id = ANY($1::uuid[]) AND i.archived_at IS NULL
@@ -689,6 +689,7 @@ func (q *Queries) ListMissingTripPieceItems(ctx context.Context, itemIds []uuid.
 			&i.Item.InWash,
 			&i.Item.OuterwearType,
 			&i.Item.ColorSwatch,
+			&i.Item.GroupID,
 			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err
@@ -897,7 +898,7 @@ WITH plan AS MATERIALIZED (
     JOIN items pi ON pi.id = effective.item_id AND pi.archived_at IS NULL
     WHERE t.id = ANY($2::uuid[])
 )
-SELECT ti.trip_id, ti.item_id, ti.extra, ti.worn, ti.packed, ti.laundry_ignored, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch,
+SELECT ti.trip_id, ti.item_id, ti.extra, ti.worn, ti.packed, ti.laundry_ignored, i.id, i.user_id, i.name, i.description, i.category, i.brand, i.color, i.image_url, i.created_at, i.updated_at, i.wear_count, i.wears_since_wash, i.price_minor, i.currency, i.source_url, i.accessory_type, i.archived_at, i.washing_details, i.acquired_on, i.laundry_threshold, i.materials, i.care_ai, i.outdoor_layer, i.favourite, i.seasons, i.is_draft, i.size_system, i.size_value, i.size_extra, i.size_fit, i.size_fit_note, i.fit_level, i.fit_set_at, i.fit_set_by, i.fit_check_id, i.care_instructions, i.in_wash, i.outerwear_type, i.color_swatch, i.group_id,
     COALESCE(i.laundry_threshold, c.threshold, u.laundry_threshold)::int AS laundry_threshold
 FROM trip_items ti
 JOIN items i ON i.id = ti.item_id AND i.user_id = $1
@@ -974,6 +975,7 @@ func (q *Queries) ListTripPieces(ctx context.Context, arg ListTripPiecesParams) 
 			&i.Item.InWash,
 			&i.Item.OuterwearType,
 			&i.Item.ColorSwatch,
+			&i.Item.GroupID,
 			&i.LaundryThreshold,
 		); err != nil {
 			return nil, err

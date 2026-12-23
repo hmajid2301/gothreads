@@ -268,8 +268,8 @@ func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 		t.Fatalf("job %d did not start within 30s", riverJobID)
 	}
 
-	// River gives each completer write 10s before retrying, so a loaded database needs more than that.
-	stopCtx, stopCancel := context.WithTimeout(t.Context(), 30*time.Second)
+	// River retries completer writes up to 3 times with 10s timeouts and ~7s of backoff, so a loaded database can take ~37s.
+	stopCtx, stopCancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer stopCancel()
 	err = workerClient.StopAndCancel(stopCtx)
 	require.NoError(t, err, "StopAndCancel should complete without error")

@@ -62,7 +62,8 @@ func TestE2ECalendar_MultipleEntriesPerDay(t *testing.T) {
 	require.NotContains(t, page.URL(), "new=")
 	require.NoError(t, occasion.Press("Space"))
 	require.NoError(t, expect.Locator(occasion).Not().ToBeChecked())
-	require.NoError(t, expect.Locator(occasion).ToBeFocused())
+	// Toggling auto-saves and re-renders the editor out of band, so focus settles on the editor heading rather than the detached checkbox.
+	require.NoError(t, expect.Locator(dialog.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "Editing Sofa Joggers"})).ToBeFocused())
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Clear"}).Click())
 	require.NoError(t, expect.Locator(entries.Locator("> div")).ToHaveCount(2))
 	require.NoError(t, expect.Locator(entries).ToContainText("Office Oxford"))

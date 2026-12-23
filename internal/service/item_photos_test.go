@@ -28,15 +28,17 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 	dbErr := errors.New("db down")
 
 	tests := []struct {
-		name    string
-		missing bool
-		full    bool
-		noCover bool
-		saveErr error
-		wantErr error
+		name       string
+		missing    bool
+		full       bool
+		noCover    bool
+		rembgFails bool
+		saveErr    error
+		wantErr    error
 	}{
-		{name: "uploads and saves without background removal"},
+		{name: "uploads and saves with the background removed"},
 		{name: "first photo on an item without a cover becomes the cover", noCover: true},
+		{name: "keeps the original when background removal fails", rembgFails: true},
 		{name: "missing item", missing: true, wantErr: service.ErrItemNotFound},
 		{name: "limit reached uploads nothing", full: true, wantErr: service.ErrItemPhotoLimit},
 		{name: "concurrent insert hits the limit and leaves cleanup to the worker", saveErr: service.ErrNotFound, wantErr: service.ErrItemPhotoLimit},
@@ -47,7 +49,7 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc, store, _, photos, _, _, _ := newTestItemService(t)
+			svc, store, _, photos, rembg, _, _ := newTestItemService(t)
 			switch {
 			case tt.missing:
 				store.EXPECT().GetItem(mock.Anything, itemID).Return(db.GetItemRow{}, pgx.ErrNoRows)
@@ -60,6 +62,11 @@ func TestUnitItemService_AddItemPhoto(t *testing.T) {
 					store.EXPECT().SwapItemPhotoWithCover(mock.Anything, db.SwapItemPhotoWithCoverParams{ItemID: itemID, ID: photoID}).Return("", nil)
 				}
 				expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, ImageUrl: cover}, nil)
+				if tt.rembgFails {
+					rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return(nil, errors.New("rembg down"))
+				} else {
+					rembg.EXPECT().RemoveBackground(mock.Anything, mock.Anything).Return([]byte("clean"), nil)
+				}
 				store.transactions.EXPECT().RecordReplacementImage(mock.Anything, isPhotoKey).Return(nil)
 				photos.EXPECT().UploadImage(mock.Anything, userID, mock.Anything, isPhotoKey, "image/png").Return(nil)
 				store.transactions.EXPECT().CreateItemPhoto(mock.Anything, mock.MatchedBy(func(p service.CreateItemPhotoParams) bool {

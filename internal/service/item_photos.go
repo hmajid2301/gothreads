@@ -49,9 +49,17 @@ func (s *ItemService) AddItemPhoto(ctx context.Context, input AddItemPhotoInput)
 		return ItemPhoto{}, fmt.Errorf("failed to process item photo: %w", err)
 	}
 
-	media := imageprocessing.DetectMedia(processed)
-	key := fmt.Sprintf("items/%s/photos/%s/%s%s", input.UserID.String(), input.ItemID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
-	if err := s.putUploadCandidate(ctx, candidateImage{userID: input.UserID, key: key, data: processed, contentType: media.ContentType, itemEdit: true}); err != nil {
+	key, imageData, contentType := "", processed, ""
+	if clean, err := s.rembg.RemoveBackground(ctx, processed); err == nil {
+		key = fmt.Sprintf("items/%s/photos/%s/%s.png", input.UserID.String(), input.ItemID.String(), uuid.Must(uuid.NewV7()).String())
+		imageData, contentType = clean, "image/png"
+	} else {
+		media := imageprocessing.DetectMedia(processed)
+		key = fmt.Sprintf("items/%s/photos/%s/%s%s", input.UserID.String(), input.ItemID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+		contentType = media.ContentType
+	}
+
+	if err := s.putUploadCandidate(ctx, candidateImage{userID: input.UserID, key: key, data: imageData, contentType: contentType, itemEdit: true}); err != nil {
 		return ItemPhoto{}, fmt.Errorf("failed to upload item photo: %w", err)
 	}
 

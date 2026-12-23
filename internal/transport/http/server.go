@@ -134,6 +134,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 		s.logger.Error("failed to register webmanifest mime type", slog.Any("error", err))
 	}
 	s.serveStaticFiles(router)
+	router.HandleFunc("GET /service-worker.js", s.serveServiceWorker)
 	s.registerDebugRoutes(mux)
 
 	if s.handlers.Health != nil {

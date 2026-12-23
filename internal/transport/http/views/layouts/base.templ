@@ -271,4 +271,11 @@ templ scripts() {
 	});
 </script>
 	<script defer src="/static/vendor/alpinejs@3.17.6/dist/cdn.min.js"></script>
+	<script>
+		if ('serviceWorker' in navigator) {
+			window.addEventListener('load', function () {
+				navigator.serviceWorker.register('/service-worker.js').catch(function () {});
+			});
+		}
+	</script>
 }

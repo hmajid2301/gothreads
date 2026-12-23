@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Offline · Go Threads</title>
+    <meta name="theme-color" content="#FF9A4D"/>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg"/>
+    <link rel="stylesheet" href="/static/css/output.css"/>
+    <script>
+      (function () {
+        var t = localStorage.getItem("theme") || "auto";
+        if (t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.dataset.theme = "dark";
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-canvas text-text font-sans antialiased min-h-screen flex items-center justify-center p-6">
+    <main class="bg-card border-border shadow-card w-full max-w-md rounded-card border-2 p-8 text-center">
+      <img src="/static/favicon.svg" alt="" class="mx-auto mb-4 h-16 w-16"/>
+      <h1 class="text-ink mb-2 text-2xl font-bold">You're offline</h1>
+      <p class="text-muted mb-6">Go Threads needs a connection to load your wardrobe, outfits and calendar. Reconnect and try again.</p>
+      <a href="/" class="bg-primary text-ink border-border hover:bg-primary-hover inline-block cursor-pointer rounded-full border-2 px-5 py-2.5 font-semibold">Try again</a>
+    </main>
+  </body>
+</html>

@@ -30,7 +30,8 @@
         "enabled": true,
         "schedule": [
             "before 5am on Monday"
-        ]
+        ],
+        "automerge": true
     },
     "hostRules": [
         {
@@ -39,7 +40,8 @@
         }
     ],
     "postUpdateOptions": [
-        "gomodTidy"
+        "gomodTidy",
+        "gomodUpdateImportPaths"
     ],
     "postUpgradeTasks": {
         "commands": [
@@ -131,6 +133,31 @@
             ],
             "dependencyDashboardApproval": true,
             "automerge": false
+        },
+        {
+            "description": "Forgejo Actions and Docker Compose majors are covered by CI, so automerge them",
+            "matchManagers": [
+                "github-actions",
+                "docker-compose"
+            ],
+            "matchUpdateTypes": [
+                "major"
+            ],
+            "dependencyDashboardApproval": false,
+            "automerge": true
+        },
+        {
+            "description": "Postgres stays on the major version prod runs",
+            "matchManagers": [
+                "docker-compose"
+            ],
+            "matchPackageNames": [
+                "postgres"
+            ],
+            "matchUpdateTypes": [
+                "major"
+            ],
+            "enabled": false
         },
         {
             "description": "templ's CLI comes from nixpkgs: bump nixpkgs with the module so generate runs a matching CLI",

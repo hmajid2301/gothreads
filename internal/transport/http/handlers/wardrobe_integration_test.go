@@ -79,7 +79,7 @@ func TestIntegrationWardrobeQueries(t *testing.T) {
 			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
 
 			require.Equal(t, http.StatusOK, w.Code)
-			assert.Equal(t, tt.wantNames, log.Names())
+			assert.ElementsMatch(t, tt.wantNames, log.Names())
 			body := w.Body.String()
 			for _, s := range tt.want {
 				assert.Contains(t, body, s)

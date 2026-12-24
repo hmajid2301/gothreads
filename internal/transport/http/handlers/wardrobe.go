@@ -10,6 +10,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/gofrs/uuid/v5"
+	"golang.org/x/sync/errgroup"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
@@ -90,34 +91,52 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	filter := wardrobeFilter(r)
-	items, err := h.wardrobeItems(ctx, filter)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to load wardrobe items", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-	counts, err := h.service.CountWardrobeItems(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to count wardrobe items", slog.Any("error", err))
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
 
-	filterValues, err := h.service.ListItemFilterValues(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list item filter values", slog.Any("error", err))
+	var (
+		items        []service.Item
+		counts       service.WardrobeCounts
+		filterValues service.ItemFilterValues
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		got, err := h.wardrobeItems(gctx, filter)
+		items = got
+		if err != nil {
+			return fmt.Errorf("failed to load wardrobe items: %w", err)
+		}
+		return nil
+	})
+	g.Go(func() error {
+		got, err := h.service.CountWardrobeItems(gctx)
+		counts = got
+		if err != nil {
+			return fmt.Errorf("failed to count wardrobe items: %w", err)
+		}
+		return nil
+	})
+	g.Go(func() error {
+		got, err := h.service.ListItemFilterValues(gctx)
+		filterValues = got
+		if err != nil {
+			return fmt.Errorf("failed to list item filter values: %w", err)
+		}
+		return nil
+	})
+	if err := g.Wait(); err != nil {
+		h.logger.ErrorContext(ctx, "failed to load wardrobe", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
 	var destCounts map[string]int
 	if filter.Archived {
-		destCounts, err = h.service.CountArchivedByDestination(ctx)
+		got, err := h.service.CountArchivedByDestination(ctx)
 		if err != nil {
 			h.logger.ErrorContext(ctx, "failed to count archived items by destination", slog.Any("error", err))
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
+		destCounts = got
 	}
 
 	missingFormality := 0

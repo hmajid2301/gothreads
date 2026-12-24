@@ -423,6 +423,8 @@ func TestShowWardrobe(t *testing.T) {
 		handler, itemSvc, _ := setupWardrobeTest(t)
 
 		itemSvc.EXPECT().ListItems(mock.Anything).Return(nil, assert.AnError)
+		itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil).Maybe()
+		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil).Maybe()
 
 		req := authedRequest(t, http.MethodGet, "/wardrobe", nil, userID)
 		w := httptest.NewRecorder()
@@ -438,6 +440,7 @@ func TestShowWardrobe(t *testing.T) {
 		handler, itemSvc, _ := setupWardrobeTest(t)
 		itemSvc.EXPECT().ListItems(mock.Anything).Return(nil, nil)
 		itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, assert.AnError)
+		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil).Maybe()
 
 		w := httptest.NewRecorder()
 		handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe", nil, userID))
@@ -708,6 +711,8 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 
 		handler, itemSvc, _ := setupWardrobeTest(t)
 		itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Query: "x"}).Return(nil, assert.AnError)
+		itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil).Maybe()
+		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil).Maybe()
 
 		w := httptest.NewRecorder()
 		handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe?q=x", nil, userID))

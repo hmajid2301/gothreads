@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/mock"
@@ -309,6 +310,71 @@ func TestVerifyTokenClaims(t *testing.T) {
 
 	_, err = httpauth.VerifyTokenClaims(t.Context(), provider.Verifier(t), "bad-jwt")
 	require.Error(t, err)
+}
+
+func TestUnitAuthMiddleware_CachesUserLookup(t *testing.T) {
+	t.Parallel()
+
+	store := servicemocks.NewMockUserStore(t)
+	user := service.User{ID: uuid.Must(uuid.NewV7())}
+	store.EXPECT().GetUserByOAuthSub(mock.Anything, "oauth-sub").Return(user, nil).Once()
+
+	provider := gothreadstest.NewTestOIDCProvider(t, "default")
+	mw := NewAuthMiddleware(AuthMiddlewareConfig{
+		Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
+		UserLookup:   service.NewAuthService(store),
+		UserUpsert:   service.NewAuthService(store),
+		OIDCVerifier: provider.Verifier(t),
+	})
+	token := provider.IssueToken(t, map[string]any{"sub": "oauth-sub", "email": "user@example.com", "name": "User"})
+
+	for i := 0; i < 2; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/wardrobe", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+
+		mw.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got := httpauth.MustGetFromContext(r.Context())
+			require.Equal(t, user.ID, got.UserID)
+			w.WriteHeader(http.StatusNoContent)
+		})).ServeHTTP(w, req)
+
+		require.Equal(t, http.StatusNoContent, w.Code)
+	}
+}
+
+func TestUnitAuthMiddleware_UserCacheExpires(t *testing.T) {
+	t.Parallel()
+
+	store := servicemocks.NewMockUserStore(t)
+	user := service.User{ID: uuid.Must(uuid.NewV7())}
+	store.EXPECT().GetUserByOAuthSub(mock.Anything, "oauth-sub").Return(user, nil).Twice()
+
+	now := time.Now()
+	provider := gothreadstest.NewTestOIDCProvider(t, "default")
+	mw := NewAuthMiddleware(AuthMiddlewareConfig{
+		Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
+		UserLookup:   service.NewAuthService(store),
+		UserUpsert:   service.NewAuthService(store),
+		OIDCVerifier: provider.Verifier(t),
+		UserCacheTTL: time.Minute,
+		Now:          func() time.Time { return now },
+	})
+	token := provider.IssueToken(t, map[string]any{"sub": "oauth-sub", "email": "user@example.com", "name": "User"})
+
+	serve := func() {
+		req := httptest.NewRequest(http.MethodGet, "/wardrobe", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		mw.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})).ServeHTTP(w, req)
+		require.Equal(t, http.StatusNoContent, w.Code)
+	}
+
+	serve()
+	now = now.Add(2 * time.Minute)
+	serve()
 }
 
 type staticTokenRefresher struct {

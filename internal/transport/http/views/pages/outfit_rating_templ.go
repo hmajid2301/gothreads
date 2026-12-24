@@ -535,7 +535,7 @@ func outfitRatings(outfit service.Outfit) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<section aria-labelledby=\"ratings-heading\" class=\"flex flex-col gap-2\"><div><h2 id=\"ratings-heading\" class=\"text-text font-bold\">Ratings</h2><p class=\"text-muted text-xs\">Rate it yourself or get an AI second opinion.</p></div><div class=\"grid gap-3 lg:grid-cols-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<section aria-labelledby=\"ratings-heading\" class=\"flex flex-col gap-2\"><div><h2 id=\"ratings-heading\" class=\"text-text font-bold\">Ratings</h2><p class=\"text-muted text-xs\">Rate it yourself or get an AI second opinion.</p></div><div class=\"flex flex-col gap-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -543,7 +543,7 @@ func outfitRatings(outfit service.Outfit) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<section aria-labelledby=\"ai-rating-heading\" class=\"border-border bg-surface flex min-w-0 flex-col gap-2 rounded-2xl border-2 p-3\"><h3 id=\"ai-rating-heading\" class=\"text-text font-bold\">AI rating</h3>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<section aria-labelledby=\"ai-rating-heading\" class=\"flex min-w-0 flex-col gap-2\"><h3 id=\"ai-rating-heading\" class=\"text-text font-bold\">AI rating</h3>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

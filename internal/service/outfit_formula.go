@@ -75,7 +75,7 @@ func NewOutfitFormulaService(settings SettingsStore, overrides ColourOverrideSto
 }
 
 func (s *OutfitFormulaService) Count(ctx context.Context, items []Item) (outfitformula.Result, error) {
-	in, err := s.input(ctx, items)
+	in, err := s.Prepare(ctx, items)
 	if err != nil {
 		return outfitformula.Result{}, err
 	}
@@ -83,14 +83,14 @@ func (s *OutfitFormulaService) Count(ctx context.Context, items []Item) (outfitf
 }
 
 func (s *OutfitFormulaService) NewCores(ctx context.Context, items []Item, candidate outfitformula.Piece) (int, error) {
-	in, err := s.input(ctx, items)
+	in, err := s.Prepare(ctx, items)
 	if err != nil {
 		return 0, err
 	}
 	return outfitformula.NewCores(in, candidate), nil
 }
 
-func (s *OutfitFormulaService) input(ctx context.Context, items []Item) (outfitformula.Input, error) {
+func (s *OutfitFormulaService) Prepare(ctx context.Context, items []Item) (outfitformula.Input, error) {
 	settings, err := s.settings.GetSettings(ctx)
 	if err != nil {
 		return outfitformula.Input{}, fmt.Errorf("failed to get settings: %w", err)

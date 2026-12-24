@@ -23,6 +23,7 @@ func TestUnitSchemaStringsMatchDataModels(t *testing.T) {
 		{"product extract", ProductExtract{}},
 		{"care tips", careTips{}},
 		{"outfit name", OutfitName{}},
+		{"gap ranking", gapRanking{}},
 	}
 
 	for _, tt := range tests {

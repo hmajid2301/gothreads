@@ -82,6 +82,12 @@ packages:
       MinFitReader:
       UploadObjectRecorder:
       UploadObjectCleanerStore:
+      GapFormula:
+      GapWishlist:
+      GapRanker:
+      GapJobStore:
+      GapRankingDispatcher:
+      WantOutfitCounter:
   gothreads/internal/transport/http/handlers:
     interfaces:
       DBPinger:

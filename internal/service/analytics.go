@@ -39,6 +39,11 @@ type CategoryCount struct {
 	Wears     int
 }
 
+type SwatchCount struct {
+	Swatch string
+	Items  int
+}
+
 type RepairCost struct {
 	Total   Money
 	Repairs int

@@ -135,7 +135,7 @@ var (
 		"ellipsis": true, "clip": true, "wrap": true, "nowrap": true, "balance": true, "pretty": true,
 		"cover": true, "contain": true, "offset": true,
 	}
-	svgStrokeAttributes = map[string]bool{"width": true, "linecap": true, "linejoin": true}
+	svgStrokeAttributes = map[string]bool{"width": true, "linecap": true, "linejoin": true, "dasharray": true, "dashoffset": true}
 	builtinPatterns     = regexp.MustCompile(
 		`^(?:\d+|\d*xs|sm|md|lg|\d*xl|base|gradient-to-[a-z]+|opacity-\d+|offset-\d+|inset)$`,
 	)

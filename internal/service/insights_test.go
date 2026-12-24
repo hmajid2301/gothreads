@@ -571,6 +571,28 @@ func day(offset int) time.Time {
 	return time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC).AddDate(0, 0, offset)
 }
 
+func TestUnitBuildInsightsSwatches(t *testing.T) {
+	t.Parallel()
+
+	items := []service.Item{
+		{ID: uuid.Must(uuid.NewV4()), Name: "A", Color: "navy"},
+		{ID: uuid.Must(uuid.NewV4()), Name: "B", Color: "pink"},
+		{ID: uuid.Must(uuid.NewV4()), Name: "C", Color: "pink"},
+		{ID: uuid.Must(uuid.NewV4()), Name: "D", Color: "grey"},
+		{ID: uuid.Must(uuid.NewV4()), Name: "E", ColorSwatch: "Black"},
+		{ID: uuid.Must(uuid.NewV4()), Name: "F"},
+	}
+
+	got := service.BuildInsights(service.BuildInsightsInput{Today: day(0), Range: service.InsightsRangeAll, Items: items})
+
+	assert.Equal(t, []service.SwatchCount{
+		{Swatch: "Pink", Items: 2},
+		{Swatch: "Black", Items: 1},
+		{Swatch: "Grey", Items: 1},
+		{Swatch: "Navy", Items: 1},
+	}, got.Swatches)
+}
+
 func insightItem(name, category, colour string, wears int, price *service.Money) service.Item {
 	return service.Item{ID: uuid.Must(uuid.NewV4()), Name: name, Category: category, Color: colour, WearCount: wears, Price: price}
 }

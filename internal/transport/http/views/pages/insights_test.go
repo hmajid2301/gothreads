@@ -51,6 +51,7 @@ func TestUnitInsightsPage(t *testing.T) {
 			PairA: &chinos, PairB: &tee, PairCount: 22,
 		},
 		Categories: []service.CategoryCount{{Category: "Dresses", Items: 1}, {Category: "Tops", Items: 1, ItemsWorn: 1, Wears: 25}},
+		Swatches:   []service.SwatchCount{{Swatch: "Navy", Items: 2}, {Swatch: "Pink", Items: 1}},
 		SeasonFavourites: []service.SeasonFavourites{
 			{Season: service.SeasonWinter, Current: true, Days: 20, Items: []service.ItemCount{{Item: coat, Wears: 12}}, Outfit: &service.OutfitCount{Outfit: office, Wears: 4}},
 			{Season: service.SeasonSpring, Days: 15, Items: []service.ItemCount{{Item: chinos, Wears: 9}}},
@@ -112,6 +113,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				`id="cost-per-wear"`, "All-time wears, after repairs and sales. Paid off = under 1.00 GBP per wear.", ">Net cost<", "£220", "£55.00", "216 to go", "Paid off", "best value",
 				"data-cost-per-wear-card",
 				`id="by-category"`, "0/1", "1/1</b>", "· 25 wears",
+				`id="by-colour"`, "Colours", "Navy · 2", "Pink · 1", `stroke-dasharray`,
 				`id="by-occasion"`, "Work · 32",
 				"Fun facts", "38%", "Navy", "You get dressed most on", "Fridays",
 				`id="closet-ghosts"`, "Never worn · 1", "Dormant · 1", "Lilac Dress",

@@ -49,6 +49,22 @@ func formulaSlot(item Item) (outfitformula.Slot, bool) {
 	return 0, false
 }
 
+var previewRanks = map[outfitformula.Slot]int{
+	outfitformula.SlotLayer:  0,
+	outfitformula.SlotTop:    1,
+	outfitformula.SlotDress:  2,
+	outfitformula.SlotBottom: 3,
+	outfitformula.SlotShoes:  4,
+}
+
+func PreviewSlot(item Item) (rank int, core bool) {
+	slot, ok := formulaSlot(item)
+	if !ok {
+		return 0, false
+	}
+	return previewRanks[slot], true
+}
+
 type OutfitFormulaService struct {
 	settings  SettingsStore
 	overrides ColourOverrideStore

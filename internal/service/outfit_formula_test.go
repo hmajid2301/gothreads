@@ -58,6 +58,35 @@ func TestUnitFormulaPieces(t *testing.T) {
 	}
 }
 
+func TestUnitPreviewSlot(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		item     service.Item
+		wantRank int
+		wantCore bool
+	}{
+		{name: "layer first", item: service.Item{Category: "Outerwear", OuterwearType: "Coat"}, wantRank: 0, wantCore: true},
+		{name: "top", item: service.Item{Category: "Tops"}, wantRank: 1, wantCore: true},
+		{name: "dress", item: service.Item{Category: "Dresses"}, wantRank: 2, wantCore: true},
+		{name: "bottom", item: service.Item{Category: "Bottoms"}, wantRank: 3, wantCore: true},
+		{name: "suit is a bottom", item: service.Item{Category: "Outerwear", OuterwearType: "Suit"}, wantRank: 3, wantCore: true},
+		{name: "shoes last", item: service.Item{Category: "Shoes"}, wantRank: 4, wantCore: true},
+		{name: "accessory is not core", item: service.Item{Category: "Accessories"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			rank, core := service.PreviewSlot(tt.item)
+
+			assert.Equal(t, tt.wantRank, rank)
+			assert.Equal(t, tt.wantCore, core)
+		})
+	}
+}
+
 func TestUnitOutfitFormulaService(t *testing.T) {
 	t.Parallel()
 

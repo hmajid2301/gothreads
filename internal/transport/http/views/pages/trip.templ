@@ -87,6 +87,38 @@ func (v TripView) dayItems(day service.TripDay) []service.Item {
 	return items
 }
 
+func (v TripView) awayOn(day service.TripDay) []service.Item {
+	if day.Status == service.OutfitDayWorn {
+		return nil
+	}
+	return service.AwayItems(v.dayItems(day), day.Date, v.Today)
+}
+
+type tripAwayPiece struct {
+	Item  service.Item
+	Until *time.Time
+}
+
+func (v TripView) awayPieces() []tripAwayPiece {
+	var out []tripAwayPiece
+	for _, piece := range v.Trip.Pieces {
+		for date := v.Trip.Settings.Depart; !date.After(v.Trip.Settings.Return); date = date.AddDate(0, 0, 1) {
+			if !date.Before(v.Today) && service.AwayForRepair(piece.Item, date, v.Today) {
+				out = append(out, tripAwayPiece{Item: piece.Item, Until: piece.Item.RepairDueOn})
+				break
+			}
+		}
+	}
+	return out
+}
+
+func tripAwayLabel(p tripAwayPiece) string {
+	if p.Until == nil {
+		return fmt.Sprintf("⚠ %s is at repair with no due date", p.Item.Name)
+	}
+	return fmt.Sprintf("⚠ %s is at repair until %s", p.Item.Name, p.Until.Format("2 Jan"))
+}
+
 func (v TripView) extraItems() []service.Item {
 	listed := make(map[uuid.UUID]bool, len(v.Packing.Rows))
 	for _, row := range v.Packing.Rows {
@@ -339,6 +371,9 @@ templ TripWorkspace(v TripView) {
 		if v.Status != "" {
 			<p role="status" class="bg-secondary text-ink rounded-lg px-3 py-2 text-sm font-semibold break-words">{ v.Status }</p>
 		}
+		for _, p := range v.awayPieces() {
+			<p data-trip-repair class="bg-accent text-ink border-border rounded-lg border-2 px-3 py-2 text-sm font-semibold break-words">{ tripAwayLabel(p) }</p>
+		}
 		<details class={ tripPanel } open?={ v.Action == "settings" || v.ConfirmDelete }>
 			<summary class={ tripLink, "cursor-pointer" }>Edit trip</summary>
 			if v.ConfirmDrop {
@@ -455,6 +490,7 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 			if v.isTravelDay(day.Date) {
 				<span class="bg-info text-ink rounded-full px-2 py-0.5 text-xs font-semibold">Travel day</span>
 			}
+			@components.RepairWarnings(v.awayOn(day))
 			if w, ok := v.Forecast[date]; ok {
 				<span class="text-text text-sm font-semibold" title={ w.Summary() }>{ w.Badge() }</span>
 			}

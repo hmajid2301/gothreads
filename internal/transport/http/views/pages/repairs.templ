@@ -1,0 +1,264 @@
+package pages
+
+import (
+	"fmt"
+	"slices"
+	"time"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+type RepairsPanelInput struct {
+	Item    service.Item
+	Repairs []service.Repair
+	Today   time.Time
+	OOB     bool
+}
+
+func sortedRepairs(repairs []service.Repair) []service.Repair {
+	out := slices.Clone(repairs)
+	slices.SortStableFunc(out, func(a, b service.Repair) int {
+		if a.Open() != b.Open() {
+			if a.Open() {
+				return -1
+			}
+			return 1
+		}
+		return b.CreatedAt.Compare(a.CreatedAt)
+	})
+	return out
+}
+
+func repairCardClass(r service.Repair, today time.Time) string {
+	if r.Overdue(today) {
+		return "border-border bg-highlight text-ink"
+	}
+	return "border-border bg-card text-text"
+}
+
+templ RepairsPanel(in RepairsPanelInput) {
+	<section
+		id={ components.RepairsPanelID }
+		if in.OOB {
+			hx-swap-oob="true"
+		}
+		aria-label="Repairs and care"
+		class="flex flex-col gap-3"
+	>
+		if !in.Item.Archived {
+			<div class="flex flex-wrap gap-2">
+				<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/items/%s/repairs/new?mode=away", in.Item.ID))... } class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold">It's away now</button>
+				<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/items/%s/repairs/new?mode=done", in.Item.ID))... } class="rounded-btn border-border bg-card text-text shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Already done</button>
+			</div>
+		}
+		if len(in.Repairs) == 0 {
+			<p class="text-muted text-sm">No repairs, alterations or care logged yet.</p>
+		}
+		for _, r := range sortedRepairs(in.Repairs) {
+			@repairCard(in.Item, r, in.Today)
+		}
+	</section>
+}
+
+templ repairCard(item service.Item, r service.Repair, today time.Time) {
+	<article data-repair={ r.ID.String() } class={ "flex flex-col gap-2 rounded-2xl border-2 p-3", repairCardClass(r, today) }>
+		<div class="flex flex-wrap items-center gap-2">
+			@components.RepairKindChip(r.Kind)
+			if r.Overdue(today) {
+				<span class="text-xs font-bold">Overdue</span>
+			}
+		</div>
+		<p class="font-semibold break-words">{ r.Description }</p>
+		<p class="text-sm">{ components.RepairDates(r) }</p>
+		if line := components.RepairCostWho(r); line != "" {
+			<p class="text-sm">{ line }</p>
+		}
+		@repairPhotos(r)
+		<div class="flex flex-wrap gap-2 text-sm font-semibold">
+			if r.Open() {
+				<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/repairs/%s/collect?from=%s", r.ID, components.RepairFromItem))... } class="rounded-btn border-border bg-primary text-ink cursor-pointer border-2 px-3 py-1 shadow-sm">Mark collected</button>
+			} else {
+				<button type="button" hx-post={ fmt.Sprintf("/repairs/%s/reopen", r.ID) } hx-target={ fmt.Sprintf("#%s", components.RepairsPanelID) } hx-swap="outerHTML" hx-confirm="Reopen this repair? The item will show as at repair again." class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1">Reopen</button>
+			}
+			<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/repairs/%s/edit", r.ID))... } class="border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1">Edit</button>
+			<button type="button" hx-delete={ fmt.Sprintf("/repairs/%s", r.ID) } hx-target={ fmt.Sprintf("#%s", components.RepairsPanelID) } hx-swap="outerHTML" hx-confirm="Delete this repair and its photos?" class="text-error border-border bg-card hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1">Delete</button>
+		</div>
+	</article>
+}
+
+templ repairPhotos(r service.Repair) {
+	<ul class="flex flex-wrap items-end gap-2" aria-label="Repair photos">
+		for _, p := range r.Photos {
+			<li class="flex flex-col items-center gap-1">
+				<img src={ p.ImageURL } alt={ fmt.Sprintf("%s photo", repairStageLabel(p.Stage)) } class="border-border h-16 w-16 rounded-xl border-2 object-cover" loading="lazy"/>
+				<span class="flex items-center gap-1 text-xs font-semibold">
+					{ repairStageLabel(p.Stage) }
+					<button type="button" hx-delete={ fmt.Sprintf("/repairs/%s/photos/%s", r.ID, p.ID) } hx-target={ fmt.Sprintf("#%s", components.RepairsPanelID) } hx-swap="outerHTML" hx-confirm="Delete this photo?" aria-label={ fmt.Sprintf("Delete %s photo", repairStageLabel(p.Stage)) } class="cursor-pointer px-1">✕</button>
+				</span>
+			</li>
+		}
+		if len(r.Photos) < service.MaxRepairPhotos {
+			<li>
+				<form
+					hx-post={ fmt.Sprintf("/repairs/%s/photos", r.ID) }
+					hx-encoding="multipart/form-data"
+					hx-ext="ignore:json-enc"
+					hx-trigger="change from:find input[type='file']"
+					hx-target={ fmt.Sprintf("#%s", components.RepairsPanelID) }
+					hx-swap="outerHTML"
+					hx-disabled-elt="find input"
+					class="flex items-end gap-2"
+					data-repair-photo-upload
+				>
+					<fieldset class="flex flex-col gap-1 text-xs font-semibold">
+						<legend class="sr-only">Photo stage</legend>
+						for i, s := range service.RepairPhotoStages {
+							<label class="flex items-center gap-1">
+								<input type="radio" name="stage" value={ s.Value } checked?={ i == defaultStageIndex(r) }/>
+								{ s.Label }
+							</label>
+						}
+					</fieldset>
+					<label class="border-border bg-surface hover:bg-card focus-within:ring-primary text-muted flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3">
+						<span class="text-lg" aria-hidden="true">＋</span>
+						Photo
+						<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only" aria-label="Add repair photo"/>
+					</label>
+				</form>
+			</li>
+		}
+	</ul>
+}
+
+func defaultStageIndex(r service.Repair) int {
+	if r.Open() {
+		return 0
+	}
+	return 1
+}
+
+func repairStageLabel(stage string) string {
+	for _, s := range service.RepairPhotoStages {
+		if s.Value == stage {
+			return s.Label
+		}
+	}
+	return stage
+}
+
+type RepairsPageInput struct {
+	Status  string
+	Repairs []service.Repair
+	Today   time.Time
+}
+
+var repairStatusTabs = [][2]string{{"open", "Open"}, {"done", "Done"}, {"all", "All"}}
+
+func repairsForPage(in RepairsPageInput) []service.Repair {
+	out := slices.Clone(in.Repairs)
+	if in.Status == "done" {
+		slices.SortStableFunc(out, func(a, b service.Repair) int { return b.DoneOn.Compare(*a.DoneOn) })
+	}
+	return out
+}
+
+templ RepairsPage(in RepairsPageInput) {
+	@layouts.Base("Repairs", "repairs") {
+		<div class="mx-auto flex max-w-3xl flex-col gap-5">
+			<h1 class="text-text text-3xl font-bold">Repairs</h1>
+			<nav aria-label="Repair status" class="border-border bg-card flex gap-1 self-start rounded-full border-2 p-1 text-sm font-semibold">
+				for _, tab := range repairStatusTabs {
+					<a
+						href={ templ.SafeURL(fmt.Sprintf("/repairs?status=%s", tab[0])) }
+						if tab[0] == in.Status {
+							aria-current="page"
+						}
+						class={ "rounded-full px-4 py-1", templ.KV("bg-primary text-ink", tab[0] == in.Status), templ.KV("text-muted hover:text-text", tab[0] != in.Status) }
+					>{ tab[1] }</a>
+				}
+			</nav>
+			if len(in.Repairs) == 0 {
+				@components.EmptyState(components.GopherTailor, "Nothing at repair", "Log a repair, alteration or care job from an item's Repairs & care tab.")
+			} else {
+				<ul class="flex flex-col gap-3">
+					for _, r := range repairsForPage(in) {
+						@repairRow(r, in.Today)
+					}
+				</ul>
+			}
+			@components.RepairModal()
+		</div>
+	}
+}
+
+templ repairRow(r service.Repair, today time.Time) {
+	<li data-repair-row={ r.ID.String() } class={ "flex items-center gap-3 rounded-2xl border-2 p-3", repairCardClass(r, today), templ.KV("opacity-60", r.ItemArchived) }>
+		<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=repairs", r.ItemID)) } class="border-border bg-surface h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2">
+			if r.ItemImageURL != "" {
+				<img src={ r.ItemImageURL } alt="" class="h-full w-full object-cover" loading="lazy"/>
+			}
+		</a>
+		<div class="min-w-0 flex-1">
+			<div class="flex flex-wrap items-center gap-2">
+				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=repairs", r.ItemID)) } class="font-bold underline-offset-4 hover:underline">{ r.ItemName }</a>
+				@components.RepairKindChip(r.Kind)
+				if r.Overdue(today) {
+					<span class="text-xs font-bold">Overdue</span>
+				}
+				if r.ItemArchived {
+					<span class="text-xs font-semibold">Archived</span>
+				}
+			</div>
+			<p class="truncate text-sm">{ r.Description }</p>
+			<p class="text-xs">
+				{ components.RepairDates(r) }
+				if line := components.RepairCostWho(r); line != "" {
+					· { line }
+				}
+			</p>
+		</div>
+		if r.Open() {
+			<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/repairs/%s/collect?from=%s", r.ID, components.RepairFromRepairs))... } class="rounded-btn border-border bg-primary text-ink shrink-0 cursor-pointer border-2 px-3 py-1 text-sm font-semibold shadow-sm">Mark collected</button>
+		}
+	</li>
+}
+
+type HomeRepairs struct {
+	Overdue []service.Repair
+	Away    []service.Repair
+}
+
+const homeRepairLines = 3
+
+func homeRepairLine(r service.Repair) string {
+	line := fmt.Sprintf("Collect your %s", r.ItemName)
+	if r.DoneBy != "" {
+		line = fmt.Sprintf("%s from %s", line, r.DoneBy)
+	}
+	if r.DueOn != nil {
+		line = fmt.Sprintf("%s, due %s", line, r.DueOn.Format("2 Jan"))
+	}
+	return line
+}
+
+templ HomeRepairCard(repairs *HomeRepairs) {
+	if repairs != nil && len(repairs.Overdue) > 0 {
+		<section id="home-repairs" aria-label="Overdue repairs" class="border-border bg-highlight text-ink mb-6 flex flex-col gap-2 rounded-2xl border-2 p-4 shadow-sm">
+			for _, r := range repairs.Overdue[:min(len(repairs.Overdue), homeRepairLines)] {
+				<div class="flex flex-wrap items-center gap-3">
+					<p class="min-w-0 flex-1 font-semibold break-words"><span aria-hidden="true">🧵</span> { homeRepairLine(r) }</p>
+					<button type="button" { components.RepairModalAttrs(fmt.Sprintf("/repairs/%s/collect?from=%s", r.ID, components.RepairFromHome))... } class={ tripPrimary }>Collect</button>
+				</div>
+			}
+			<p class="text-sm font-semibold">
+				if extra := len(repairs.Overdue) - homeRepairLines; extra > 0 {
+					{ fmt.Sprintf("+%d more · ", extra) }
+				}
+				<a href="/repairs" class="underline underline-offset-4">See all</a>
+			</p>
+		</section>
+		@components.RepairModal()
+	}
+}

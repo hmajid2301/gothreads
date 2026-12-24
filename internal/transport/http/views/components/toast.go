@@ -45,6 +45,8 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 		return flashToast{message: "Item restored to your wardrobe", kind: ToastSuccess}, true
 	case flash.ItemArchiveSaved:
 		return flashToast{message: "Archive details saved", kind: ToastSuccess}, true
+	case flash.RepairCollected:
+		return flashToast{message: "Collected", kind: ToastSuccess}, true
 	}
 	return flashToast{}, false
 }

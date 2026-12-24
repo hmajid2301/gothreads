@@ -44,12 +44,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 					<div>
 						<div class="flex flex-wrap items-center gap-3">
 							<h1 class="text-text text-2xl font-bold break-words md:text-3xl">{ item.Name }</h1>
-							if item.IsDraft {
-								@components.DraftBadge()
-							}
-							if item.Archived {
-								@components.Chip("Archived")
-							}
+							@ItemStatus(item, in.today(), false)
 						</div>
 						if line := itemFactLine(item); line != "" {
 							<p class="text-muted mt-1 flex items-center gap-1.5 text-sm">
@@ -132,8 +127,40 @@ templ ItemDetailPage(in ItemDetailInput) {
 					</div>
 				</div>
 			</div>
+			@components.RepairModal()
 		</div>
 	}
+}
+
+func (in ItemDetailInput) today() time.Time {
+	if day, err := time.Parse(time.DateOnly, in.Today); err == nil {
+		return day
+	}
+	y, m, d := time.Now().UTC().Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+templ ItemStatus(item service.Item, today time.Time, oob bool) {
+	<span
+		id="item-status"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="flex flex-wrap items-center gap-2"
+	>
+		if item.IsDraft {
+			@components.DraftBadge()
+		}
+		if item.Archived {
+			@components.Chip("Archived")
+		}
+		if item.AtRepair {
+			@components.AtRepairBadge()
+			if item.RepairNextDueOn != nil && item.RepairNextDueOn.Before(today) {
+				@components.OverdueBadge()
+			}
+		}
+	</span>
 }
 
 templ itemTabs(item service.Item, active string) {
@@ -168,6 +195,13 @@ templ ItemTabPanel(in ItemDetailInput) {
 			<div
 				hx-get={ fmt.Sprintf("/items/%s/wears", in.Item.ID) }
 				hx-trigger="load, wear-changed from:body"
+			></div>
+		case "repairs":
+			<div
+				id={ components.RepairsPanelID }
+				hx-get={ fmt.Sprintf("/items/%s/repairs", in.Item.ID) }
+				hx-trigger="load"
+				hx-swap="outerHTML"
 			></div>
 		default:
 			@itemOutfits(in.Outfits)
@@ -604,11 +638,11 @@ templ LaundryStatus(laundry service.Laundry, oob bool) {
 	>{ untilWashValue(laundry) }</p>
 }
 
-var itemTabNames = [][2]string{{"overview", "Overview"}, {"fit", "Fit"}, {"wear", "Wear"}}
+var itemTabNames = [][2]string{{"overview", "Overview"}, {"fit", "Fit"}, {"wear", "Wear"}, {"repairs", "Repairs & care"}}
 
 func itemTab(tab string) string {
 	switch tab {
-	case "fit", "wear":
+	case "fit", "wear", "repairs":
 		return tab
 	}
 	return "overview"

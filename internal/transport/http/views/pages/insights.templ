@@ -53,6 +53,7 @@ templ Insights(view InsightsView) {
 			</div>
 			@closetGhosts(in)
 			@leavingCard(in.Leaving, in.Range)
+			@repairsCard(in.Repairs, in.Range)
 			@WardrobeAnalysis(view.Analysis)
 		</div>
 	}
@@ -715,6 +716,34 @@ templ leavingCard(l *service.LeavingSummary, r service.InsightsRange) {
 					<span>· { fmt.Sprintf("%d left unworn", l.LeftUnworn) }</span>
 				}
 			</p>
+		</section>
+	}
+}
+
+templ repairsCard(rs *service.RepairsSummary, r service.InsightsRange) {
+	if rs != nil {
+		<section id="repairs-insight" aria-label="Repairs" class="rounded-card border-border bg-card shadow-card mb-6 border-3 p-5">
+			<div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+				<h2 class="text-text font-bold">Repairs</h2>
+				<span class="text-muted text-xs">{ r.Short() }</span>
+			</div>
+			<p data-repairs-headline class="text-text mb-4 text-lg font-bold">
+				{ plural(rs.Count, "repair") }
+				if len(rs.Spend) > 0 {
+					<span class="text-muted font-semibold">· { fmt.Sprintf("Spent %s", recoveredLabel(rs.Spend)) }</span>
+				}
+			</p>
+			if len(rs.Top) > 0 {
+				<h3 class="text-text mb-2 text-sm font-bold">Most repaired</h3>
+				<ul class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+					for _, top := range rs.Top {
+						<li data-repairs-top class="border-border bg-canvas rounded-xl border-2 px-3 py-2">
+							<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=repairs", top.ItemID)) } class="text-text font-semibold hover:underline">{ top.ItemName }</a>
+							<p class="text-muted text-xs">{ plural(top.Count, "repair") }</p>
+						</li>
+					}
+				</ul>
+			}
 		</section>
 	}
 }

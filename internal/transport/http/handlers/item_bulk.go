@@ -54,10 +54,12 @@ func (l *stringList) UnmarshalJSON(data []byte) error {
 }
 
 type bulkItemsRequest struct {
-	Action   string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed in_wash delete add_seasons remove_seasons set_category"`
-	IDs      stringList `json:"ids" validate:"required,min=1,max=500"`
-	Seasons  stringList `json:"seasons" validate:"required_if=Action add_seasons,required_if=Action remove_seasons"`
-	Category string     `json:"category" validate:"required_if=Action set_category"`
+	Action      string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed in_wash delete add_seasons remove_seasons set_category"`
+	IDs         stringList `json:"ids" validate:"required,min=1,max=500"`
+	Seasons     stringList `json:"seasons" validate:"required_if=Action add_seasons,required_if=Action remove_seasons"`
+	Category    string     `json:"category" validate:"required_if=Action set_category"`
+	Destination string     `json:"destination" validate:"omitempty,oneof=sold donated gave_away recycled binned lost returned other"`
+	Why         string     `json:"why" validate:"omitempty,oneof=worn_out doesnt_fit not_my_style upgraded damaged other"`
 }
 
 func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +91,9 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	action := service.BulkAction(req.Action)
-	res, err := h.service.BulkUpdate(ctx, service.BulkItemsInput{Action: action, IDs: ids, Seasons: req.Seasons, Category: req.Category})
+	res, err := h.service.BulkUpdate(ctx, service.BulkItemsInput{
+		Action: action, IDs: ids, Seasons: req.Seasons, Category: req.Category, Destination: req.Destination, Why: req.Why,
+	})
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidBulkEdit) {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose items to update")

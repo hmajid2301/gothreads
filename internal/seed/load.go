@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"gothreads/internal/identity"
@@ -59,12 +60,63 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	if err != nil {
 		return err
 	}
+	today := dateOnly(time.Now())
+	if err := insertArchived(ctx, insertArchivedInput{Pool: pool, Photos: photos, UserID: userID, Today: today}); err != nil {
+		return err
+	}
 	return logCalendar(ctx, logCalendarInput{
 		WearStore:   store.NewWearStore(pool),
 		OutfitIDs:   outfitIDs,
 		OccasionIDs: occasionIDs,
-		Today:       dateOnly(time.Now()),
+		Today:       today,
 	})
+}
+
+type insertArchivedInput struct {
+	Pool   *pgxpool.Pool
+	Photos PhotoStore
+	UserID uuid.UUID
+	Today  time.Time
+}
+
+func insertArchived(ctx context.Context, input insertArchivedInput) error {
+	seeds := make([]ItemSeed, len(Archived))
+	for i, archived := range Archived {
+		seeds[i] = archived.Item
+	}
+	images, err := loadImages(seeds)
+	if err != nil {
+		return fmt.Errorf("failed to load archived seed images: %w", err)
+	}
+	queries := db.New(input.Pool)
+	ids, err := insertItems(ctx, insertItemsInput{Queries: queries, Photos: input.Photos, UserID: input.UserID, Images: images, Seeds: seeds})
+	if err != nil {
+		return err
+	}
+	for _, archived := range Archived {
+		id := ids[archived.Item.Key]
+		leftOn := input.Today.AddDate(0, 0, -archived.LeftDaysAgo)
+		acquiredOn := leftOn.AddDate(0, 0, -archived.KeptDays)
+		if _, err := input.Pool.Exec(ctx, `UPDATE items SET acquired_on = $2, wear_count = $3 WHERE id = $1`, id, acquiredOn, archived.Wears); err != nil {
+			return fmt.Errorf("failed to backdate archived item %q: %w", archived.Item.Key, err)
+		}
+		params := db.SetItemArchivedParams{
+			ID: id, Archived: true, Note: stringPtr(archived.Note), Destination: stringPtr(archived.Destination), Why: stringPtr(archived.Why),
+			LeftOn: pgtype.Date{Time: leftOn, Valid: true},
+		}
+		if archived.Amount != "" {
+			minor, err := parsePriceMinor(archived.Amount)
+			if err != nil {
+				return fmt.Errorf("failed to parse amount for archived item %q: %w", archived.Item.Key, err)
+			}
+			currency := "GBP"
+			params.AmountMinor, params.Currency = &minor, &currency
+		}
+		if _, err := queries.SetItemArchived(ctx, params); err != nil {
+			return fmt.Errorf("failed to archive item %q: %w", archived.Item.Key, err)
+		}
+	}
+	return nil
 }
 
 func insertOccasions(ctx context.Context, occasions *store.OccasionStore) (map[string]uuid.UUID, error) {

@@ -55,6 +55,36 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			wantStatus: http.StatusOK, wantToast: "Archived 1 item", wantTrigger: true, wantUndo: []string{b.String()},
 		},
 		{
+			name: "archive passes destination and why",
+			body: `{"action":"archive","ids":"` + a.String() + `","destination":"donated","why":"doesnt_fit"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}, Destination: "donated", Why: "doesnt_fit"}).
+					Return(service.BulkResult{Count: 1, ArchivedIDs: []uuid.UUID{a}}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Archived 1 item", wantTrigger: true, wantUndo: []string{a.String()},
+		},
+		{
+			name: "destination on another action is rejected",
+			body: `{"action":"favourite","ids":"` + a.String() + `","destination":"sold"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkFavourite, IDs: []uuid.UUID{a}, Destination: "sold"}).
+					Return(service.BulkResult{}, service.ErrInvalidBulkEdit)
+			},
+			wantStatus: http.StatusBadRequest, wantToast: "Choose items to update",
+		},
+		{
+			name:       "unknown destination",
+			body:       `{"action":"archive","ids":"` + a.String() + `","destination":"eaten"}`,
+			setup:      func(*mocks.MockItemBulkService) {},
+			wantStatus: http.StatusBadRequest, wantToast: "must be one of",
+		},
+		{
+			name:       "unknown why",
+			body:       `{"action":"archive","ids":"` + a.String() + `","why":"bored"}`,
+			setup:      func(*mocks.MockItemBulkService) {},
+			wantStatus: http.StatusBadRequest, wantToast: "must be one of",
+		},
+		{
 			name: "archive of already archived items has no undo",
 			body: `{"action":"archive","ids":"` + a.String() + `"}`,
 			setup: func(m *mocks.MockItemBulkService) {

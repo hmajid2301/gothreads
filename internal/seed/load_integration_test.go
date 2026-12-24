@@ -95,7 +95,13 @@ func (e *seedTestEnv) authCtx(t *testing.T, userID uuid.UUID) context.Context {
 func (e *seedTestEnv) assertSeeded(t *testing.T) {
 	t.Helper()
 
-	assert.Equal(t, len(Items), e.countForUser(t, "items", e.userID))
+	assert.Equal(t, len(Items)+len(Archived), e.countForUser(t, "items", e.userID))
+
+	var archived int
+	require.NoError(t, e.adminPool.QueryRow(t.Context(),
+		"SELECT COUNT(*) FROM items WHERE user_id = $1 AND archived_at IS NOT NULL AND left_on IS NOT NULL", e.userID,
+	).Scan(&archived))
+	assert.Equal(t, len(Archived), archived)
 	assert.Equal(t, len(Outfits), e.countForUser(t, "outfits", e.userID))
 	assert.Equal(t, len(Calendar), e.countForUser(t, "outfit_days", e.userID))
 	assert.Equal(t, expectedWearTotal(), e.countForUser(t, "wear_history", e.userID))
@@ -113,9 +119,13 @@ func (e *seedTestEnv) assertSeeded(t *testing.T) {
 func (e *seedTestEnv) assertImageURLs(t *testing.T) {
 	t.Helper()
 
-	require.Len(t, e.photos.uploads, len(Items))
-	expected := make(map[string]string, len(Items))
-	for i, item := range Items {
+	seeds := slices.Clone(Items)
+	for _, archived := range Archived {
+		seeds = append(seeds, archived.Item)
+	}
+	require.Len(t, e.photos.uploads, len(seeds))
+	expected := make(map[string]string, len(seeds))
+	for i, item := range seeds {
 		upload := e.photos.uploads[i]
 		assert.Equal(t, e.userID, upload.userID)
 		assert.Equal(t, "image/jpeg", upload.contentType)
@@ -238,7 +248,7 @@ func (e *seedTestEnv) assertLaundryState(t *testing.T) {
 func (e *seedTestEnv) assertRLS(t *testing.T) {
 	t.Helper()
 
-	assert.Equal(t, len(Items), e.countForUser(t, "items", e.userID))
+	assert.Equal(t, len(Items)+len(Archived), e.countForUser(t, "items", e.userID))
 	assert.Equal(t, len(Outfits), e.countForUser(t, "outfits", e.userID))
 	assert.Equal(t, len(Calendar), e.countForUser(t, "outfit_days", e.userID))
 	assert.Equal(t, expectedWearTotal(), e.countForUser(t, "wear_history", e.userID))
@@ -265,7 +275,7 @@ func (e *seedTestEnv) assertAppRoleRLS(t *testing.T) {
 
 	var withIdentity int
 	require.NoError(t, e.pool.QueryRow(e.authCtx(t, e.userID), "SELECT COUNT(*) FROM items").Scan(&withIdentity))
-	assert.Equal(t, len(Items), withIdentity, "RLS must scope rows to the target identity")
+	assert.Equal(t, len(Items)+len(Archived), withIdentity, "RLS must scope rows to the target identity")
 }
 
 func (e *seedTestEnv) countForUser(t *testing.T, table string, userID uuid.UUID) int {

@@ -163,6 +163,8 @@ Set `GOTHREADS_OTEL_LOGS_ENDPOINT` to export structured logs with `service.name=
 
 Gothreads can expose an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp` so Claude Code, Cursor, pi and other MCP clients can search the wardrobe, plan outfits and log wears for the signed-in user.
 
+`archive_item` archives an item and records where it went (`sold`, `donated`, `gave_away`, `recycled`, `binned`, `lost`, `returned`, `other`), why (`worn_out`, `doesnt_fit`, `not_my_style`, `upgraded`, `damaged`, `other`), the sale price or refund (sold or returned only) and the date it left. On an archived item it changes only the fields you send, and an empty string clears one. `unarchive_item` restores the item and clears all of it. `get_item` and `search_items` return these details as `archive` on archived items, and `search_items` takes `destination` (or `none`) with `archived: true`.
+
 | Variable | Purpose |
 |---|---|
 | `GOTHREADS_MCP_ENABLED` | `true` to mount `/mcp` (default `false`) |

@@ -319,3 +319,69 @@ func (_c *MockItemService_SetItemFavourite_Call) RunAndReturn(run func(ctx conte
 	_c.Call.Return(run)
 	return _c
 }
+
+// UpdateArchiveDetails provides a mock function for the type MockItemService
+func (_mock *MockItemService) UpdateArchiveDetails(ctx context.Context, in service.UpdateArchiveDetailsInput) (service.Item, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateArchiveDetails")
+	}
+
+	var r0 service.Item
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.UpdateArchiveDetailsInput) (service.Item, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.UpdateArchiveDetailsInput) service.Item); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(service.Item)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.UpdateArchiveDetailsInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemService_UpdateArchiveDetails_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateArchiveDetails'
+type MockItemService_UpdateArchiveDetails_Call struct {
+	*mock.Call
+}
+
+// UpdateArchiveDetails is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.UpdateArchiveDetailsInput
+func (_e *MockItemService_Expecter) UpdateArchiveDetails(ctx any, in any) *MockItemService_UpdateArchiveDetails_Call {
+	return &MockItemService_UpdateArchiveDetails_Call{Call: _e.mock.On("UpdateArchiveDetails", ctx, in)}
+}
+
+func (_c *MockItemService_UpdateArchiveDetails_Call) Run(run func(ctx context.Context, in service.UpdateArchiveDetailsInput)) *MockItemService_UpdateArchiveDetails_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.UpdateArchiveDetailsInput
+		if args[1] != nil {
+			arg1 = args[1].(service.UpdateArchiveDetailsInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemService_UpdateArchiveDetails_Call) Return(item service.Item, err error) *MockItemService_UpdateArchiveDetails_Call {
+	_c.Call.Return(item, err)
+	return _c
+}
+
+func (_c *MockItemService_UpdateArchiveDetails_Call) RunAndReturn(run func(ctx context.Context, in service.UpdateArchiveDetailsInput) (service.Item, error)) *MockItemService_UpdateArchiveDetails_Call {
+	_c.Call.Return(run)
+	return _c
+}

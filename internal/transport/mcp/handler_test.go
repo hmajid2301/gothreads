@@ -173,6 +173,7 @@ func TestUnitMCPTools(t *testing.T) {
 		setup     func(env *testEnv)
 		wantError string
 		wantJSON  []string
+		wantNot   []string
 	}{
 		{
 			name: "search items maps filter and trims output",
@@ -300,14 +301,66 @@ func TestUnitMCPTools(t *testing.T) {
 			wantJSON: []string{`"ok":true`},
 		},
 		{
-			name:   "archive item with note",
+			name:   "archive item patches only the given fields",
 			scopes: writeScope,
-			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q,"note":"  sold on Vinted "}`, itemID),
+			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q,"why":"","note":"  sold on Vinted "}`, itemID),
 			setup: func(env *testEnv) {
-				env.items.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: true, Note: "sold on Vinted"}).
+				env.items.EXPECT().UpdateArchiveDetails(mock.Anything, service.UpdateArchiveDetailsInput{ItemID: itemID, Why: new(""), Note: new("  sold on Vinted ")}).
 					Return(service.Item{ID: itemID, Archived: true}, nil)
 			},
 			wantJSON: []string{`"ok":true`},
+		},
+		{
+			name:   "archive item with every field",
+			scopes: writeScope,
+			tool: "archive_item", args: fmt.Sprintf(
+				`{"id":%q,"note":"Vinted","destination":"sold","why":"doesnt_fit","amount":"35.00","currency":"gbp","left_on":"2026-12-03"}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().UpdateArchiveDetails(mock.Anything, service.UpdateArchiveDetailsInput{
+					ItemID: itemID, Note: new("Vinted"), Destination: new("sold"), Why: new("doesnt_fit"), Amount: new("35.00"), Currency: new("GBP"), LeftOn: new("2026-12-03"),
+				}).Return(service.Item{ID: itemID, Archived: true}, nil)
+			},
+			wantJSON: []string{`"ok":true`},
+		},
+		{
+			name:   "archive item invalid destination",
+			scopes: writeScope,
+			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q,"destination":"eaten"}`, itemID),
+			wantError: "invalid input: destination must be one of: sold, donated",
+		},
+		{
+			name:   "archive item invalid why",
+			scopes: writeScope,
+			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q,"why":"bored"}`, itemID),
+			wantError: "invalid input: why must be one of",
+		},
+		{
+			name:   "archive item amount on lost",
+			scopes: writeScope,
+			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q,"destination":"lost","amount":"10"}`, itemID),
+			wantError: "invalid input: only sold or returned items have an amount",
+		},
+		{
+			name:   "archive item bad amount",
+			scopes: writeScope,
+			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q,"amount":"ten"}`, itemID),
+			wantError: "invalid input: amount must be a positive amount",
+		},
+		{
+			name:   "archive item bad date",
+			scopes: writeScope,
+			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q,"left_on":"03/12/2026"}`, itemID),
+			wantError: "is not a YYYY-MM-DD date",
+		},
+		{
+			name:   "archive item service rule becomes invalid input",
+			scopes: writeScope,
+			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q,"amount":"10"}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().UpdateArchiveDetails(mock.Anything, service.UpdateArchiveDetailsInput{ItemID: itemID, Amount: new("10")}).
+					Return(service.Item{}, fmt.Errorf("%w: currency required", service.ErrInvalidArchiveDetails))
+			},
+			wantError: "currency required",
 		},
 		{
 			name: "archive item without write scope",
@@ -331,9 +384,43 @@ func TestUnitMCPTools(t *testing.T) {
 			scopes: writeScope,
 			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
 			setup: func(env *testEnv) {
-				env.items.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: true}).Return(service.Item{}, service.ErrItemNotFound)
+				env.items.EXPECT().UpdateArchiveDetails(mock.Anything, service.UpdateArchiveDetailsInput{ItemID: itemID}).Return(service.Item{}, service.ErrItemNotFound)
 			},
 			wantError: "item not found",
+		},
+		{
+			name: "get item includes archive details when archived",
+			tool: "get_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			setup: func(env *testEnv) {
+				left := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+				env.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Coat", Archived: true, ArchivedNote: "Vinted", Archive: service.ArchiveDetails{
+					Destination: "sold", Why: "upgraded", Amount: &service.Money{Minor: 3500, Currency: "GBP"}, LeftOn: &left,
+				}}, nil)
+			},
+			wantJSON: []string{`"archive":{"amount":"35.00","currency":"GBP","destination":"sold","left_on":"2026-12-03","note":"Vinted","why":"upgraded"}`},
+		},
+		{
+			name: "get item has no archive when active",
+			tool: "get_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Coat"}, nil)
+			},
+			wantJSON: []string{`"name":"Coat"`},
+			wantNot:  []string{`"archive"`},
+		},
+		{
+			name: "search items by destination",
+			tool: "search_items", args: `{"archived":true,"destination":"none"}`,
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Archived: true, Destination: "none"}).
+					Return([]service.Item{{ID: itemID, Name: "Old tee", Archived: true}}, nil)
+			},
+			wantJSON: []string{`"total":1`, `"archive":{}`},
+		},
+		{
+			name: "search items rejects an unknown destination",
+			tool: "search_items", args: `{"archived":true,"destination":"eaten"}`,
+			wantError: "destination must be one of",
 		},
 		{
 			name:   "unarchive item",
@@ -389,6 +476,9 @@ func TestUnitMCPTools(t *testing.T) {
 			require.NoError(t, err)
 			for _, want := range tt.wantJSON {
 				assert.Contains(t, string(raw), want)
+			}
+			for _, not := range tt.wantNot {
+				assert.NotContains(t, string(raw), not)
 			}
 		})
 	}

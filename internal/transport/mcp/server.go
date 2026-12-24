@@ -20,6 +20,7 @@ type ItemService interface {
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (service.Item, error)
 	SetItemArchived(ctx context.Context, input service.SetItemArchivedInput) (service.Item, error)
+	UpdateArchiveDetails(ctx context.Context, in service.UpdateArchiveDetailsInput) (service.Item, error)
 }
 
 type OutfitService interface {
@@ -144,7 +145,7 @@ func (t *tools) register(srv *mcp.Server) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "search_items", Annotations: readOnly,
-		Description: "Search wardrobe items by free text and filters. Returns up to `limit` items (default 50).",
+		Description: "Search wardrobe items by free text and filters, or archived items by where they went. Returns up to `limit` items (default 50).",
 	}, t.searchItems)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_item", Annotations: readOnly,
@@ -197,12 +198,13 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.setFavourite)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "archive_item", Annotations: write("Archive item", true),
-		Description: "Archive an item so it is hidden from the wardrobe, outfit builder, suggestions and share links, with an optional note. " +
-			"Archiving an archived item keeps its archive date and replaces the note. Requires write access.",
+		Description: "Archive an item so it is hidden from the wardrobe, outfit builder, suggestions and share links, optionally saying where it went, why, " +
+			"what you got back (sold or returned only) and the date it left. On an archived item only the fields you send change; an empty string clears one. " +
+			"Requires write access.",
 	}, t.archiveItem)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "unarchive_item", Annotations: write("Restore archived item", true),
-		Description: "Restore an archived item to the wardrobe and clear its archive note. Restoring an active item does nothing. Requires write access.",
+		Description: "Restore an archived item to the wardrobe and clear its archive note and details. Restoring an active item does nothing. Requires write access.",
 	}, t.unarchiveItem)
 }
 
@@ -217,6 +219,11 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrInvalidWant),
 		errors.Is(err, service.ErrWantSizeNeedsCategory):
 		return err
+	case errors.Is(err, service.ErrInvalidArchiveDetails),
+		errors.Is(err, service.ErrLeftOnInFuture),
+		errors.Is(err, service.ErrLeftOnBeforeAcquired),
+		errors.Is(err, service.ErrArchiveAmountNotAllowed):
+		return fmt.Errorf("%w: %w", errInvalidInput, err)
 	default:
 		t.logger.ErrorContext(ctx, "mcp tool failed", slog.String("tool", tool), slog.Any("error", err))
 		return fmt.Errorf("failed to run %s", tool)

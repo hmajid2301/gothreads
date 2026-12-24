@@ -22,6 +22,7 @@ import (
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
+	"gothreads/internal/service/outfitformula"
 	transportmcp "gothreads/internal/transport/mcp"
 	"gothreads/internal/transport/mcp/mocks"
 )
@@ -638,6 +639,70 @@ func TestUnitMCPTools(t *testing.T) {
 			wantError: "lacks the write scope",
 		},
 		{
+			name: "list colour overrides",
+			tool: "list_colour_overrides", args: `{}`,
+			setup: func(env *testEnv) {
+				env.colours.EXPECT().List(mock.Anything).Return([]service.ColourOverride{{A: "Black", B: "Navy", Verdict: "fine", Default: outfitformula.LevelOK}}, nil)
+			},
+			wantJSON: []string{`"overrides":[{"a":"Black","b":"Navy","default":"ok","verdict":"fine"}]`},
+		},
+		{
+			name:   "set colour override normalises input",
+			scopes: writeScope,
+			tool:   "set_colour_override", args: `{"a":"red","b":"Green","verdict":"Fine"}`,
+			setup: func(env *testEnv) {
+				env.colours.EXPECT().Set(mock.Anything, service.SetColourOverrideInput{UserID: userID, A: "Red", B: "Green", Verdict: "fine"}).
+					Return(service.ColourOverride{A: "Green", B: "Red", Verdict: "fine", Default: outfitformula.LevelClash}, nil)
+			},
+			wantJSON: []string{`"override":{"a":"Green","b":"Red","default":"clash","verdict":"fine"}`},
+		},
+		{
+			name:   "set colour override names the bad swatch",
+			scopes: writeScope,
+			tool:   "set_colour_override", args: `{"a":"Teal","b":"Navy","verdict":"fine"}`,
+			wantError: `unknown swatch "Teal"`,
+		},
+		{
+			name:   "set colour override rejects two patterns",
+			scopes: writeScope,
+			tool:   "set_colour_override", args: `{"a":"Pattern","b":"stripes","verdict":"clash"}`,
+			wantError: "two patterns (Pattern + Stripes) can't be overridden",
+		},
+		{
+			name:   "set colour override rejects a bad verdict",
+			scopes: writeScope,
+			tool:   "set_colour_override", args: `{"a":"Navy","b":"Black","verdict":"ok"}`,
+			wantError: "verdict must be clash or fine",
+		},
+		{
+			name: "set colour override without write scope",
+			tool: "set_colour_override", args: `{"a":"Navy","b":"Black","verdict":"fine"}`,
+			wantError: "write scope",
+		},
+		{
+			name:   "remove colour override",
+			scopes: writeScope,
+			tool:   "remove_colour_override", args: `{"a":"Navy","b":"Black"}`,
+			setup: func(env *testEnv) {
+				env.colours.EXPECT().Remove(mock.Anything, "Navy", "Black").Return(nil)
+			},
+			wantJSON: []string{`"removed":true`},
+		},
+		{
+			name:   "remove colour override store error is hidden",
+			scopes: writeScope,
+			tool:   "remove_colour_override", args: `{"a":"Navy","b":"Black"}`,
+			setup: func(env *testEnv) {
+				env.colours.EXPECT().Remove(mock.Anything, "Navy", "Black").Return(assert.AnError)
+			},
+			wantError: "failed to run remove_colour_override",
+		},
+		{
+			name: "remove colour override without write scope",
+			tool: "remove_colour_override", args: `{"a":"Navy","b":"Black"}`,
+			wantError: "write scope",
+		},
+		{
 			name: "list open repairs flags overdue",
 			tool: "list_open_repairs", args: `{}`,
 			setup: func(env *testEnv) {
@@ -724,6 +789,7 @@ type testEnv struct {
 	wantsW   *mocks.MockWishlistWriter
 	weather  *mocks.MockWeatherService
 	repairs  *mocks.MockRepairService
+	colours  *mocks.MockColourOverrideService
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -742,6 +808,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		wantsW:   mocks.NewMockWishlistWriter(t),
 		weather:  mocks.NewMockWeatherService(t),
 		repairs:  mocks.NewMockRepairService(t),
+		colours:  mocks.NewMockColourOverrideService(t),
 	}
 
 	scopes := transportmcp.Scopes{Read: readScope, Write: writeScope}
@@ -749,7 +816,8 @@ func newTestEnv(t *testing.T) *testEnv {
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
-		Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
+		Colours: env.colours,
+		Now:     func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	})
 	verifier := transportmcp.NewVerifier(transportmcp.NewVerifierInput{
 		Logger:    logger,

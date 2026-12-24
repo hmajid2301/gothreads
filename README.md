@@ -167,6 +167,8 @@ Gothreads can expose an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp
 
 `log_repair` logs a repair, alteration or care job on an item. With `mode: "away"` the item is at repair, so suggestions and fills skip it until it's due back, and the response lists the planned days that include it as `affected_days`. With `mode: "done"` it records finished work. `complete_repair` marks an open repair as collected, with an optional final cost and who did it. `list_open_repairs` lists what's still away, with the item and whether it's overdue. `get_item` returns the item's `repairs` and every item carries `at_repair`. When the item has a price, `get_item` also returns `net_cost`: the price plus repair costs minus the sale or refund, with `per_wear`, `profit`, and `excluded` notes for amounts in another currency (there's no FX).
 
+`list_colour_overrides` lists the user's colour pair overrides with the built-in level each one replaces. `set_colour_override` marks a swatch pair (`a`, `b`) as `fine` or `clash`, and `remove_colour_override` goes back to the built-in rule. Overrides affect outfit counts and gaps; only the top–bottom pair is checked, and two patterns (Pattern or Stripes) can't be overridden.
+
 | Variable | Purpose |
 |---|---|
 | `GOTHREADS_MCP_ENABLED` | `true` to mount `/mcp` (default `false`) |

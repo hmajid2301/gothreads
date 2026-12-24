@@ -171,6 +171,8 @@ Gothreads can expose an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp
 
 `list_colour_overrides` lists the user's colour pair overrides with the built-in level each one replaces. `set_colour_override` marks a swatch pair (`a`, `b`) as `fine` or `clash`, and `remove_colour_override` goes back to the built-in rule. Overrides affect outfit counts and gaps; only the top–bottom pair is checked, and two patterns (Pattern or Stripes) can't be overridden.
 
+`get_outfit_gaps` lists the single pieces you don't own that would unlock the most new outfits (`limit` 1–20, default 5). Each row has a `key`, `name`, `slot`, `swatch`, `formality`, `new_outfits`, `also_works_in` (other swatches with the same count), `wanted` and the AI `reason`, plus `ranking: {stale, ranked_at}` when a saved AI ranking exists. It never starts an AI ranking. `add_to_wishlist` takes an optional `swatch` and `formality`, and `list_wishlist` returns them with `new_outfits` (and `new_outfits_upper_bound` when the want has no formality) for tops, bottoms, shoes and dresses.
+
 | Variable | Purpose |
 |---|---|
 | `GOTHREADS_MCP_ENABLED` | `true` to mount `/mcp` (default `false`) |

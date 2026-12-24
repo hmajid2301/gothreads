@@ -89,13 +89,17 @@ type calendarDay struct {
 }
 
 type want struct {
-	ID       string   `json:"id"`
-	Kind     string   `json:"kind"`
-	Name     string   `json:"name"`
-	Notes    string   `json:"notes,omitempty"`
-	Brand    string   `json:"brand,omitempty"`
-	Category string   `json:"category,omitempty"`
-	Links    []string `json:"links,omitempty"`
+	ID                   string   `json:"id"`
+	Kind                 string   `json:"kind"`
+	Name                 string   `json:"name"`
+	Notes                string   `json:"notes,omitempty"`
+	Brand                string   `json:"brand,omitempty"`
+	Category             string   `json:"category,omitempty"`
+	Swatch               string   `json:"swatch,omitempty"`
+	Formality            string   `json:"formality,omitempty"`
+	Links                []string `json:"links,omitempty"`
+	NewOutfits           *int     `json:"new_outfits,omitempty"`
+	NewOutfitsUpperBound bool     `json:"new_outfits_upper_bound,omitempty"`
 }
 
 type searchItemsInput struct {
@@ -336,6 +340,9 @@ func (t *tools) listWishlist(ctx context.Context, _ *mcp.CallToolRequest, _ empt
 	out := wishlistOutput{Wants: make([]want, len(wants))}
 	for i, w := range wants {
 		out.Wants[i] = toWant(w)
+		if err := t.wantOutfits(ctx, &out.Wants[i], w); err != nil {
+			return nil, wishlistOutput{}, t.toolError(ctx, "list_wishlist", err)
+		}
 	}
 	return nil, out, nil
 }
@@ -477,8 +484,10 @@ type addToWishlistInput struct {
 	Name     string `json:"name,omitempty"`
 	Notes    string `json:"notes,omitempty"`
 	URL      string `json:"url,omitempty" jsonschema:"shop link, required for kind=product"`
-	Brand    string `json:"brand,omitempty"`
-	Category string `json:"category,omitempty"`
+	Brand     string `json:"brand,omitempty"`
+	Category  string `json:"category,omitempty"`
+	Swatch    string `json:"swatch,omitempty" jsonschema:"colour swatch: Beige, Black, Blue, Brown, Burgundy, Green, Grey, Light blue, Navy, Orange, Pattern, Pink, Purple, Red, Stripes, White or Yellow"`
+	Formality string `json:"formality,omitempty" jsonschema:"casual, smart_casual, smart or formal"`
 }
 
 func (t *tools) addToWishlist(ctx context.Context, _ *mcp.CallToolRequest, in addToWishlistInput) (*mcp.CallToolResult, want, error) {
@@ -496,8 +505,17 @@ func (t *tools) addToWishlist(ctx context.Context, _ *mcp.CallToolRequest, in ad
 	case len(in.Name) > 200 || len(in.Notes) > 2000 || len(in.URL) > 2000:
 		return nil, want{}, fmt.Errorf("%w: field too long", errInvalidInput)
 	}
+	swatch, err := optionalSwatch(in.Swatch)
+	if err != nil {
+		return nil, want{}, err
+	}
+	level, err := optionalFormality(in.Formality, false)
+	if err != nil {
+		return nil, want{}, err
+	}
 	created, err := t.wantsW.CreateWant(ctx, service.CreateWantInput{
 		Kind: kind, Name: in.Name, Notes: in.Notes, URL: in.URL, Brand: in.Brand, Category: in.Category,
+		Swatch: swatch, Formality: level,
 	})
 	if err != nil {
 		return nil, want{}, t.toolError(ctx, "add_to_wishlist", err)
@@ -773,7 +791,7 @@ func toCalendarDay(d service.OutfitDay) calendarDay {
 }
 
 func toWant(w service.Want) want {
-	out := want{ID: w.ID.String(), Kind: string(w.Kind), Name: w.Name, Notes: w.Notes, Brand: w.Brand, Category: w.Category}
+	out := want{ID: w.ID.String(), Kind: string(w.Kind), Name: w.Name, Notes: w.Notes, Brand: w.Brand, Category: w.Category, Swatch: w.Swatch, Formality: w.Formality}
 	for _, l := range w.Links {
 		out.Links = append(out.Links, l.URL)
 	}

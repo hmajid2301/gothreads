@@ -65,6 +65,11 @@ type ColourOverrideService interface {
 	Remove(ctx context.Context, a, b string) error
 }
 
+type GapsService interface {
+	Gaps(ctx context.Context, scope service.GapScope) (service.GapsResult, error)
+	WantNewOutfits(ctx context.Context, want service.Want) (service.WantOutfits, bool, error)
+}
+
 type WeatherService interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 }
@@ -83,6 +88,7 @@ type NewServerInput struct {
 	Repairs        RepairService
 	Colours        ColourOverrideService
 	Collections    CollectionService
+	Gaps           GapsService
 	Now            func() time.Time
 }
 
@@ -99,6 +105,7 @@ type tools struct {
 	repairs     RepairService
 	colours     ColourOverrideService
 	collections CollectionService
+	gaps     GapsService
 	now         func() time.Time
 }
 
@@ -118,7 +125,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -192,7 +199,7 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.suggestOutfits)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "list_wishlist", Annotations: readOnly,
-		Description: "List wishlist entries.",
+		Description: "List wishlist entries. Tops, bottoms, shoes and dresses include new_outfits: how many new outfits the piece would add to the wardrobe (an upper bound when new_outfits_upper_bound is true because the entry has no formality).",
 	}, t.listWishlist)
 
 	mcp.AddTool(srv, &mcp.Tool{
@@ -213,7 +220,7 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.clearCalendarDay)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "add_to_wishlist", Annotations: write("Add to wishlist", false),
-		Description: "Add a wishlist entry: kind 'style' for an idea, or 'product' with a shop url. Requires write access.",
+		Description: "Add a wishlist entry: kind 'style' for an idea, or 'product' with a shop url. An optional colour swatch and formality make its new outfit count exact. Requires write access.",
 	}, t.addToWishlist)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "set_favourite", Annotations: write("Set favourite", true),
@@ -236,6 +243,7 @@ func (t *tools) register(srv *mcp.Server) {
 	t.registerRepairs(srv, readOnly, write)
 	t.registerColourOverrides(srv, readOnly, write)
 	t.registerCollections(srv, readOnly, write)
+	t.registerGaps(srv, readOnly)
 }
 
 func (t *tools) toolError(ctx context.Context, tool string, err error) error {
@@ -260,6 +268,7 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrRepairDateOrder),
 		errors.Is(err, service.ErrRepairAlreadyDone),
 		errors.Is(err, service.ErrInvalidSwatchPair),
+		errors.Is(err, service.ErrInvalidWantStyle),
 		errors.Is(err, service.ErrInvalidVerdict),
 		errors.Is(err, service.ErrInvalidCollection),
 		errors.Is(err, service.ErrCollectionNameTaken):

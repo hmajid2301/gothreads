@@ -288,6 +288,68 @@ func TestUnitMCPTools(t *testing.T) {
 			wantJSON: []string{`"status":"planned"`},
 		},
 		{
+			name: "outfit gaps default to five rows with the saved ranking",
+			tool: "get_outfit_gaps", args: `{}`,
+			setup: func(env *testEnv) {
+				rankedAt := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+				gaps := make([]service.Gap, 7)
+				for i := range gaps {
+					gaps[i] = service.Gap{Key: fmt.Sprintf("shoes::k%d", i), Slot: outfitformula.SlotShoes, Formality: "smart", NewOutfits: 10 - i, Name: "Smart shoes"}
+				}
+				gaps[0] = service.Gap{
+					Key: "bottom:Navy:smart_casual", Slot: outfitformula.SlotBottom, Swatch: "Navy", Formality: "smart_casual",
+					NewOutfits: 14, AlsoIn: []string{"Grey"}, Wanted: true, Name: "Navy chinos", Reason: "Goes with every top.",
+				}
+				env.gaps.EXPECT().Gaps(mock.Anything, service.GapScope{UserID: userID}).
+					Return(service.GapsResult{Gaps: gaps, Ranking: service.GapRankingState{Stale: true, RankedAt: &rankedAt}}, nil)
+			},
+			wantJSON: []string{
+				`"key":"bottom:Navy:smart_casual"`, `"name":"Navy chinos"`, `"slot":"bottoms"`, `"swatch":"Navy"`, `"formality":"smart_casual"`,
+				`"new_outfits":14`, `"also_works_in":["Grey"]`, `"wanted":true`, `"reason":"Goes with every top."`,
+				`"ranking":{"ranked_at":"2026-12-17T09:00:00Z","stale":true}`, `"key":"shoes::k4"`,
+			},
+			wantNot: []string{`"key":"shoes::k5"`},
+		},
+		{
+			name: "outfit gaps limit out of range",
+			tool: "get_outfit_gaps", args: `{"limit":21}`,
+			wantError: "limit must be between 1 and 20",
+		},
+		{
+			name: "list wishlist adds swatch, formality and new outfits for core wants",
+			tool: "list_wishlist", args: `{}`,
+			setup: func(env *testEnv) {
+				chinos := service.Want{ID: itemID, Kind: service.WantStyle, Name: "Chinos", Category: "Bottoms", Swatch: "Navy"}
+				scarf := service.Want{ID: outfitID, Kind: service.WantStyle, Name: "Scarf", Category: "Accessories"}
+				env.wantsR.EXPECT().ListWants(mock.Anything).Return([]service.Want{chinos, scarf}, nil)
+				env.gaps.EXPECT().WantNewOutfits(mock.Anything, chinos).Return(service.WantOutfits{NewOutfits: 6, UpperBound: true}, true, nil)
+				env.gaps.EXPECT().WantNewOutfits(mock.Anything, scarf).Return(service.WantOutfits{}, false, nil)
+			},
+			wantJSON: []string{`"swatch":"Navy"`, `"new_outfits":6`, `"new_outfits_upper_bound":true`, `"name":"Scarf"}`},
+		},
+		{
+			name:   "add to wishlist with swatch and formality",
+			scopes: writeScope,
+			tool:   "add_to_wishlist", args: `{"kind":"style","name":"Chinos","category":"Bottoms","swatch":"navy","formality":"Smart casual"}`,
+			setup: func(env *testEnv) {
+				env.wantsW.EXPECT().CreateWant(mock.Anything, service.CreateWantInput{Kind: service.WantStyle, Name: "Chinos", Category: "Bottoms", Swatch: "Navy", Formality: "smart_casual"}).
+					Return(service.Want{ID: itemID, Kind: service.WantStyle, Name: "Chinos", Swatch: "Navy", Formality: "smart_casual"}, nil)
+			},
+			wantJSON: []string{`"swatch":"Navy"`, `"formality":"smart_casual"`},
+		},
+		{
+			name:   "add to wishlist rejects an unknown swatch",
+			scopes: writeScope,
+			tool:   "add_to_wishlist", args: `{"kind":"style","name":"Chinos","swatch":"teal"}`,
+			wantError: "swatch must be one of",
+		},
+		{
+			name:   "add to wishlist rejects an unknown formality",
+			scopes: writeScope,
+			tool:   "add_to_wishlist", args: `{"kind":"style","name":"Chinos","formality":"black tie"}`,
+			wantError: "formality must be one of",
+		},
+		{
 			name:   "add product to wishlist needs url",
 			scopes: writeScope,
 			tool:   "add_to_wishlist", args: `{"kind":"product","name":"Boots"}`,
@@ -791,6 +853,7 @@ type testEnv struct {
 	repairs  *mocks.MockRepairService
 	colours     *mocks.MockColourOverrideService
 	collections *mocks.MockCollectionService
+	gaps     *mocks.MockGapsService
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -811,6 +874,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		repairs:  mocks.NewMockRepairService(t),
 		colours:     mocks.NewMockColourOverrideService(t),
 		collections: mocks.NewMockCollectionService(t),
+		gaps:     mocks.NewMockGapsService(t),
 	}
 
 	scopes := transportmcp.Scopes{Read: readScope, Write: writeScope}
@@ -818,7 +882,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
-		Colours: env.colours, Collections: env.collections,
+		Colours: env.colours, Collections: env.collections, Gaps: env.gaps,
 		Now:     func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	})
 	verifier := transportmcp.NewVerifier(transportmcp.NewVerifierInput{

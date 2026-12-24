@@ -162,3 +162,4 @@ packages:
       WeatherService:
       RepairService:
       ColourOverrideService:
+      GapsService:

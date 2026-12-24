@@ -51,7 +51,26 @@ templ AskOutfitCard(items []service.Item) {
 				</div>
 			}
 		</div>
+		<form hx-post="/ask/wear" hx-ext="ignore:json-enc" hx-target="closest form" hx-swap="outerHTML" class="mt-3 flex flex-wrap items-center gap-2">
+			for _, item := range items {
+				<input type="hidden" name="item_ids" value={ item.ID.String() }/>
+			}
+			<input
+				type="date"
+				name="date"
+				aria-label="Wear on (defaults to today)"
+				class="border-border bg-card text-text rounded-lg border-2 px-2 py-1 text-xs"
+			/>
+			<button
+				type="submit"
+				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-3 py-1 text-xs font-semibold transition-all duration-150 ease-out"
+			>Wear this</button>
+		</form>
 	</div>
+}
+
+templ AskWearDone(label string) {
+	<p class="text-muted text-xs font-semibold">✓ { label }</p>
 }
 
 templ askItemThumb(item service.Item) {

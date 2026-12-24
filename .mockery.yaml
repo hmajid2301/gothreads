@@ -151,6 +151,8 @@ packages:
       AIAvailability:
       WantOutfitCounter:
       StylistService:
+      StylistOutfits:
+      StylistCalendar:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:

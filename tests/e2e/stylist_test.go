@@ -42,6 +42,9 @@ func TestE2EStylistAsk(t *testing.T) {
 	require.NoError(t, expect.Locator(page.GetByText("Try this", playwright.PageGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(30000)}))
 	require.NoError(t, expect.Locator(page.GetByText("Suggested outfit", playwright.PageGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
 	require.NoError(t, expect.Locator(page.GetByText("White Crew Tee", playwright.PageGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Wear this", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Worn today"))
 }
 
 func stylistStreamMock(message string, chunks []string) string {

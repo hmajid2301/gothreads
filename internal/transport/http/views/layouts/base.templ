@@ -1,6 +1,10 @@
 package layouts
 
-import "gothreads/internal/transport/http/views/components"
+import (
+	"strings"
+
+	"gothreads/internal/transport/http/views/components"
+)
 
 type moreDestination struct {
 	href  string
@@ -19,6 +23,22 @@ var moreDestinations = []moreDestination{
 	{href: "/sizes", page: "sizes", icon: "sizes", label: "Sizes"},
 }
 
+func morePagesState() string {
+	pages := make([]string, 0, len(moreDestinations))
+	for _, d := range moreDestinations {
+		pages = append(pages, "'"+d.page+"'")
+	}
+	return strings.Join(pages, ", ")
+}
+
+func navState(activePage string) string {
+	return "{ page: '" + activePage + "', morePages: [" + morePagesState() + "] }"
+}
+
+func mobileNavState(activePage string) string {
+	return "{ navOpen: false, page: '" + activePage + "', morePages: [" + morePagesState() + "] }"
+}
+
 templ Base(title string, activePage string) {
 	<!DOCTYPE html>
 	<html
@@ -31,21 +51,21 @@ templ Base(title string, activePage string) {
 		@head(title)
 		<body hx-boost="true" hx-ext="json-enc" class="bg-canvas text-text min-h-screen overflow-x-clip font-sans antialiased">
 			<div
-				x-data="{ navLoading: false }"
-				@htmx:before-request.window="navLoading = $event.detail.requestConfig.headers['HX-Boosted'] === 'true'"
-				@htmx:after-swap.window="navLoading = false"
-				@htmx:response-error.window="navLoading = false"
-				class="pointer-events-none fixed inset-x-0 top-0 z-50"
-			>
-				<div x-show="navLoading" x-cloak class="bg-primary h-1 w-full animate-pulse" role="progressbar" aria-label="Page loading"></div>
-			</div>
-			<div
 				x-data={ shortcutsState }
 				data-routes={ templ.JSONString(shortcutRoutes()) }
 				@keydown.window="onKey($event)"
+				@htmx:before-request.window="navLoading = $event.detail.requestConfig.headers['HX-Boosted'] === 'true'"
+				@htmx:after-swap.window="navLoading = false"
+				@htmx:response-error.window="navLoading = false"
 			>
+				<div class="pointer-events-none fixed inset-x-0 top-0 z-50">
+					<div x-show="navLoading" x-cloak class="bg-primary h-1 w-full animate-pulse" role="progressbar" aria-label="Page loading"></div>
+				</div>
+				<div x-show="navLoading" x-cloak class="pointer-events-none fixed top-2 left-1/2 z-50 -translate-x-1/2">
+					@components.Gopher(components.GopherHappy, "h-6 w-auto")
+				</div>
 				@skipLink()
-				<div id="mobile-nav" x-data="{ navOpen: false }" @keydown.escape.window="navOpen = false" @htmx:before-request.window="navOpen = false" class="md:hidden">
+				<div id="mobile-nav" x-data={ mobileNavState(activePage) } @keydown.escape.window="navOpen = false" @htmx:before-request.window="navOpen = false" class="md:hidden">
 					<div class="border-border bg-card fixed top-0 right-0 left-0 z-40 flex h-14 items-center gap-3 border-b-3 px-4 md:hidden">
 						<button type="button" @click="navOpen = true" aria-label="Open menu" aria-controls="mobile-nav" :aria-expanded="navOpen.toString()" aria-expanded="false" class="border-border bg-card hover:bg-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 text-lg">
 							@components.Icon("menu", "h-5 w-5")
@@ -77,46 +97,46 @@ templ Base(title string, activePage string) {
 								@components.Icon("close", "h-5 w-5")
 							</button>
 						</div>
-						@drawerLink("/", "home", activePage, "home", "Home", false)
-						@drawerLink("/wardrobe", "wardrobe", activePage, "wardrobe", "Wardrobe", false)
-						@drawerLink("/outfits", "outfits", activePage, "outfits", "Outfits", false)
-						@drawerLink("/calendar", "calendar", activePage, "calendar", "Calendar", false)
+						@drawerLink("/", "home", "home", "Home", false)
+						@drawerLink("/wardrobe", "wardrobe", "wardrobe", "Wardrobe", false)
+						@drawerLink("/outfits", "outfits", "outfits", "Outfits", false)
+						@drawerLink("/calendar", "calendar", "calendar", "Calendar", false)
 						<hr class="border-border-soft my-2 border-t-2"/>
 						<div role="group" aria-label="More">
 							<p class="text-muted px-3 text-xs font-semibold">More</p>
 							for _, destination := range moreDestinations {
-								@drawerLink(destination.href, destination.page, activePage, destination.icon, destination.label, false)
+								@drawerLink(destination.href, destination.page, destination.icon, destination.label, false)
 							}
 						</div>
 						<hr class="border-border-soft my-2 border-t-2"/>
 						<div role="group" aria-label="Account">
 							<p class="text-muted px-3 text-xs font-semibold">Account</p>
-							@drawerLink("/settings", "settings", activePage, "settings", "Settings", false)
-							@drawerLink("/logout", "logout", activePage, "logout", "Logout", false)
+							@drawerLink("/settings", "settings", "settings", "Settings", false)
+							@drawerLink("/logout", "logout", "logout", "Logout", false)
 						</div>
 					</nav>
 				</div>
-				<header class="border-border bg-card fixed top-0 right-0 left-0 z-40 hidden h-16 items-center border-b-3 px-6 md:flex">
+				<header x-data={ navState(activePage) } class="border-border bg-card fixed top-0 right-0 left-0 z-40 hidden h-16 items-center border-b-3 px-6 md:flex">
 					<a href="/" aria-label="go threads home" class="border-border bg-primary text-ink mr-4 inline-flex shrink-0 items-center gap-2 rounded-full border-3 py-1 pr-3 pl-1 text-lg font-bold shadow-sm">
 						<img src="/static/favicon.svg" alt="" class="h-7 w-7"/>
 						<span class="hidden lg:inline">go threads</span>
 					</a>
 					<nav class="flex items-center gap-2">
-						@navLink("/", "home", activePage, "Home")
-						@navLink("/wardrobe", "wardrobe", activePage, "Wardrobe")
-						@navLink("/outfits", "outfits", activePage, "Outfits")
-						@navLink("/calendar", "calendar", activePage, "Calendar")
-						@moreMenu(activePage)
+						@navLink("/", "home", "Home")
+						@navLink("/wardrobe", "wardrobe", "Wardrobe")
+						@navLink("/outfits", "outfits", "Outfits")
+						@navLink("/calendar", "calendar", "Calendar")
+						@moreMenu()
 					</nav>
 					<a href="/items/new" title="Add item (n i)" aria-keyshortcuts="n i" class="bg-primary text-ink border-border hover:bg-primary-hover ml-2 inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition-colors">@components.Icon("add", "h-4 w-4") Add</a>
 					<div class="flex-1"></div>
 					<div class="flex items-center gap-2">
 						@searchButton()
 						@themeToggle()
-						@accountMenu(activePage)
+						@accountMenu()
 					</div>
 				</header>
-				<main id="main" tabindex="-1" class={ "mx-auto px-4 pt-20 pb-8 md:pt-24", templ.KV("max-w-7xl", activePage == "wishlist"), templ.KV("max-w-calendar", activePage == "calendar"), templ.KV("max-w-6xl", activePage != "wishlist" && activePage != "calendar") }>
+				<main id="main" tabindex="-1" class={ "mx-auto px-4 pt-20 pb-8 md:pt-24 transition-opacity duration-150", templ.KV("max-w-7xl", activePage == "wishlist"), templ.KV("max-w-calendar", activePage == "calendar"), templ.KV("max-w-6xl", activePage != "wishlist" && activePage != "calendar") } :class="{ 'opacity-60': navLoading }">
 					{ children... }
 				</main>
 				if activePage != "add" {
@@ -132,33 +152,22 @@ templ Base(title string, activePage string) {
 	</html>
 }
 
-templ navLink(href, page, activePage, label string) {
+templ navLink(href, page, label string) {
 	<a
 		href={ templ.SafeURL(href) }
 		if keys := shortcutFor(href); keys != "" {
 			title={ label + " (" + keys + ")" }
 			aria-keyshortcuts={ keys }
 		}
-		class={
-			"rounded-full border-2 px-2 py-1.5 text-sm font-semibold transition-all duration-150 lg:px-4",
-			templ.KV("border-border bg-secondary text-ink", page == activePage),
-			templ.KV("border-transparent text-muted hover:text-text hover:bg-surface", page != activePage),
-		}
+		@click={ "page = '" + page + "'" }
+		:class={ "page === '" + page + "' ? 'border-border bg-secondary text-ink' : 'border-transparent text-muted hover:text-text hover:bg-surface'" }
+		class="rounded-full border-2 px-2 py-1.5 text-sm font-semibold transition-all duration-150 lg:px-4"
 	>
 		{ label }
 	</a>
 }
 
-templ moreMenu(activePage string) {
-	{{
-		active := false
-		for _, destination := range moreDestinations {
-			if destination.page == activePage {
-				active = true
-				break
-			}
-		}
-	}}
+templ moreMenu() {
 	<div data-menu="more" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="if (open) { open = false; $refs.toggle.focus() }" class="relative">
 		<button
 			type="button"
@@ -167,24 +176,20 @@ templ moreMenu(activePage string) {
 			aria-controls="more-links"
 			:aria-expanded="open.toString()"
 			aria-expanded="false"
-			class={
-				"cursor-pointer rounded-full border-2 px-2 py-1.5 text-sm font-semibold transition-colors lg:px-4",
-				templ.KV("border-border bg-secondary text-ink", active),
-				templ.KV("border-transparent text-muted hover:text-text hover:bg-surface", !active),
-			}
+			:class="morePages.includes(page) ? 'border-border bg-secondary text-ink' : 'border-transparent text-muted hover:text-text hover:bg-surface'"
+			class="cursor-pointer rounded-full border-2 px-2 py-1.5 text-sm font-semibold transition-colors lg:px-4"
 		>More <span aria-hidden="true">▾</span></button>
 		<div x-show="open" x-cloak @click="open = false" class="absolute top-full left-0 z-50 mt-2 w-48">
 			<div id="more-links" class="border-border bg-card shadow-card flex flex-col gap-1 rounded-xl border-2 p-2">
 				for _, destination := range moreDestinations {
-					@drawerLink(destination.href, destination.page, activePage, destination.icon, destination.label, true)
+					@drawerLink(destination.href, destination.page, destination.icon, destination.label, true)
 				}
 			</div>
 		</div>
 	</div>
 }
 
-templ accountMenu(activePage string) {
-	{{ active := activePage == "settings" }}
+templ accountMenu() {
 	<div data-menu="account" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false" class="relative">
 		<button
 			type="button"
@@ -193,11 +198,8 @@ templ accountMenu(activePage string) {
 			aria-label="Account menu"
 			:aria-expanded="open.toString()"
 			aria-expanded="false"
-			class={
-				"border-border flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 transition-colors",
-				templ.KV("bg-secondary text-ink", active),
-				templ.KV("bg-card hover:bg-surface", !active),
-			}
+			:class="page === 'settings' ? 'bg-secondary text-ink' : 'bg-card hover:bg-surface'"
+			class="border-border flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 transition-colors"
 		>
 			@components.Icon("account", "h-5 w-5")
 		</button>
@@ -212,20 +214,16 @@ templ menuLink(href, label string) {
 	<a href={ templ.SafeURL(href) } role="menuitem" class="text-text hover:bg-surface rounded-lg px-3 py-2 text-sm font-semibold">{ label }</a>
 }
 
-templ drawerLink(href, page, activePage, icon, label string, showKeys bool) {
+templ drawerLink(href, page, icon, label string, showKeys bool) {
 	<a
 		href={ templ.SafeURL(href) }
-		if page == activePage {
-			aria-current="page"
-		}
+		:aria-current={ "page === '" + page + "' ? 'page' : false" }
 		if keys := shortcutFor(href); keys != "" {
 			aria-keyshortcuts={ keys }
 		}
-		class={
-			"flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-sm font-semibold transition-colors",
-			templ.KV("border-border bg-secondary text-ink", page == activePage),
-			templ.KV("border-transparent text-muted hover:text-text hover:bg-surface", page != activePage),
-		}
+		@click={ "page = '" + page + "'" }
+		:class={ "page === '" + page + "' ? 'border-border bg-secondary text-ink' : 'border-transparent text-muted hover:text-text hover:bg-surface'" }
+		class="flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-sm font-semibold transition-colors"
 	>
 		@components.Icon(icon, "h-5 w-5")
 		<span class="flex-1">{ label }</span>

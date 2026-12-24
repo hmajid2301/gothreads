@@ -7,6 +7,8 @@ import (
 	"gothreads/internal/service"
 )
 
+const eagerThumbCount = 8
+
 type ItemThumbData struct {
 	ID               string
 	Href             string
@@ -82,7 +84,11 @@ templ ItemThumb(item ItemThumbData, index int) {
 					<img
 						src={ Thumb(item.ImageURL) }
 						alt={ item.Name }
-						loading="lazy"
+						if index < eagerThumbCount {
+							fetchpriority="high"
+						} else {
+							loading="lazy"
+						}
 						class="dark:bg-photo h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 dark:brightness-90"
 					/>
 				} else {

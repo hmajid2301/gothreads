@@ -81,6 +81,7 @@ const shortcutsState = `{
 	active: 0,
 	pendingEnter: null,
 	returnTo: null,
+	navLoading: false,
 	routes: {},
 	init() {
 		this.routes = JSON.parse(this.$root.dataset.routes);

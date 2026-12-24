@@ -104,13 +104,13 @@ services:
               "issuerId": "default",
               "requestMappings": [
                 {
-                  "requestParam": "username",
+                  "requestParam": "subject",
                   "match": "*",
                   "claims": {
-                    "sub": "${username}",
+                    "sub": "$${subject}",
                     "aud": ["default"],
-                    "email": "${username}@example.com",
-                    "name": "${username}"
+                    "email": "$${subject}@example.com",
+                    "name": "$${subject}"
                   }
                 }
               ]

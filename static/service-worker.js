@@ -71,7 +71,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (url.pathname.startsWith("/images/")) {
-    event.respondWith(networkFirst(request, PAGES_CACHE));
+    event.respondWith(cacheFirst(request, PAGES_CACHE));
     return;
   }
 
@@ -79,6 +79,22 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(request, PAGES_CACHE));
   }
 });
+
+function cacheFirst(request, cacheName) {
+  return caches.open(cacheName).then((cache) =>
+    cache.match(request.url).then((cached) => {
+      const refresh = fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            cache.put(request.url, response.clone());
+          }
+          return response;
+        })
+        .catch(() => cached || offlineResponse());
+      return cached || refresh;
+    }),
+  );
+}
 
 function networkFirst(request, cacheName) {
   return caches.open(cacheName).then((cache) =>

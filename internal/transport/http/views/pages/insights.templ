@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"strings"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -51,6 +52,7 @@ templ Insights(view InsightsView) {
 				</div>
 			</div>
 			@closetGhosts(in)
+			@leavingCard(in.Leaving, in.Range)
 			@WardrobeAnalysis(view.Analysis)
 		</div>
 	}
@@ -677,4 +679,94 @@ templ ghostGroup(group string, ghosts []service.Ghost) {
 			}
 		</ul>
 	}
+}
+
+templ leavingCard(l *service.LeavingSummary, r service.InsightsRange) {
+	if l != nil {
+		<section id="leaving" aria-label="Leaving the wardrobe" class="rounded-card border-border bg-card shadow-card mb-6 border-3 p-5">
+			<div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+				<h2 class="text-text font-bold">Leaving the wardrobe</h2>
+				<span class="text-muted text-xs">{ r.Short() }</span>
+			</div>
+			<p data-leaving-headline class="text-text mb-4 text-lg font-bold">
+				{ fmt.Sprintf("%s left", plural(l.Count, "item")) }
+				if len(l.Recovered) > 0 {
+					<span class="text-muted font-semibold">· { fmt.Sprintf("Recovered %s", recoveredLabel(l.Recovered)) }</span>
+				}
+			</p>
+			<div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+				@leavingBreakdown("Where it went", "data-leaving-dest", l.ByDest, l.Count, "bg-highlight")
+				@leavingBreakdown("Why", "data-leaving-why", l.ByWhy, l.Count, "bg-info")
+			</div>
+			if len(l.KeptDays) > 0 {
+				<h3 class="text-text mt-5 mb-2 text-sm font-bold">Kept on average</h3>
+				<ul class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+					for _, k := range l.KeptDays {
+						<li data-leaving-kept class="border-border bg-canvas rounded-xl border-2 px-3 py-2">
+							<p class="text-text font-semibold">{ k.Category }</p>
+							<p class="text-muted text-xs">{ fmt.Sprintf("%s · %s", keptLabel(k.AvgDays), plural(k.Count, "item")) }</p>
+						</li>
+					}
+				</ul>
+			}
+			<p data-leaving-wears class="text-muted mt-5 text-sm">
+				{ fmt.Sprintf("Worn %s times on average before leaving", leavingAvg(l.AvgWears)) }
+				if l.LeftUnworn > 0 {
+					<span>· { fmt.Sprintf("%d left unworn", l.LeftUnworn) }</span>
+				}
+			</p>
+		</section>
+	}
+}
+
+templ leavingBreakdown(title, attr string, rows []service.ReasonCount, total int, fill string) {
+	<div>
+		<h3 class="text-text mb-2 text-sm font-bold">{ title }</h3>
+		<div class="space-y-2 text-sm">
+			for _, row := range rows {
+				<div { templ.Attributes{attr: row.Value}... } class="grid grid-cols-12 items-center gap-x-3">
+					<span class="text-text col-span-4 truncate font-semibold">{ row.Label }</span>
+					<div class="bg-surface border-border col-span-6 flex h-4 overflow-hidden rounded-full border-2" aria-hidden="true">
+						<div class={ "border-border h-full", fill, templ.KV("border-r-2", row.Count < total) } style={ fmt.Sprintf("width: %d%%", categoryBarPercent(row.Count, total)) }></div>
+					</div>
+					<span class="text-text col-span-2 text-right text-xs font-bold">{ fmt.Sprint(row.Count) }</span>
+				</div>
+			}
+		</div>
+	</div>
+}
+
+func recoveredLabel(amounts []service.Money) string {
+	labels := make([]string, len(amounts))
+	for i, m := range amounts {
+		labels[i] = components.MoneyLabel(m)
+	}
+	return strings.Join(labels, " + ")
+}
+
+func keptLabel(days int) string {
+	const daysPerWeek, twoMonths, daysPerYear, monthsPerYear = 7, 60, 365, 12
+	switch {
+	case days < daysPerWeek:
+		return plural(days, "day")
+	case days < twoMonths:
+		return fmt.Sprintf("%d wk", days/daysPerWeek)
+	}
+	months := days * monthsPerYear / daysPerYear
+	years, rest := months/monthsPerYear, months%monthsPerYear
+	switch {
+	case years == 0:
+		return fmt.Sprintf("%d mo", rest)
+	case rest == 0:
+		return fmt.Sprintf("%d yr", years)
+	default:
+		return fmt.Sprintf("%d yr %d mo", years, rest)
+	}
+}
+
+func leavingAvg(avg float64) string {
+	if avg == float64(int(avg)) {
+		return fmt.Sprint(int(avg))
+	}
+	return fmt.Sprintf("%.1f", avg)
 }

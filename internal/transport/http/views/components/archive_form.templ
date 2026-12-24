@@ -1,0 +1,194 @@
+package components
+
+import (
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"gothreads/internal/service"
+)
+
+type ArchiveFormInput struct {
+	Item  service.Item
+	Mode  string
+	Today string
+}
+
+func (in ArchiveFormInput) edit() bool {
+	return in.Mode == "edit"
+}
+
+func (in ArchiveFormInput) details() service.ArchiveDetails {
+	if in.edit() {
+		return in.Item.Archive
+	}
+	return service.ArchiveDetails{}
+}
+
+func (in ArchiveFormInput) id(name string) string {
+	return fmt.Sprintf("archive-%s-%s", in.Mode, name)
+}
+
+func (in ArchiveFormInput) xData() string {
+	d := in.details()
+	amount, price := "", ""
+	if d.Amount != nil {
+		amount = d.Amount.Decimal()
+	}
+	if in.Item.Price != nil {
+		price = in.Item.Price.Decimal()
+	}
+	state, _ := json.Marshal(map[string]string{"dest": d.Destination, "why": d.Why, "amount": amount, "price": price})
+	return string(state)
+}
+
+func (in ArchiveFormInput) currency() string {
+	if d := in.details(); d.Amount != nil {
+		return d.Amount.Currency
+	}
+	if in.Item.Price != nil {
+		return in.Item.Price.Currency
+	}
+	return Currencies[0]
+}
+
+func (in ArchiveFormInput) leftOn() string {
+	if d := in.details(); d.LeftOn != nil {
+		return d.LeftOn.Format(time.DateOnly)
+	}
+	return in.Today
+}
+
+func (in ArchiveFormInput) minLeftOn() string {
+	if in.Item.AcquiredOn != nil {
+		return in.Item.AcquiredOn.Format(time.DateOnly)
+	}
+	if in.Item.CreatedAt.IsZero() {
+		return ""
+	}
+	return in.Item.CreatedAt.UTC().Format(time.DateOnly)
+}
+
+func (in ArchiveFormInput) note() string {
+	if in.edit() {
+		return in.Item.ArchivedNote
+	}
+	return ""
+}
+
+func (in ArchiveFormInput) then() string {
+	if in.edit() {
+		return "item"
+	}
+	return "wardrobe"
+}
+
+const archiveAmountShown = "dest === 'sold' || dest === 'returned'"
+
+templ ArchiveForm(in ArchiveFormInput) {
+	<form
+		hx-post={ fmt.Sprintf("/items/%s/archive", in.Item.ID) }
+		hx-ext="ignore:json-enc"
+		hx-target={ fmt.Sprintf("#%s", in.id("errors")) }
+		hx-swap="innerHTML"
+		x-data={ in.xData() }
+		x-init="$watch('dest', d => { if (d === 'returned' && amount === '' && price !== '') amount = price; if (d !== 'sold' && d !== 'returned') amount = '' })"
+		@htmx:after-request="if ($event.detail.successful) $dispatch('close-archive-form')"
+		class="flex flex-col gap-4 p-5"
+	>
+		<input type="hidden" name="then" value={ in.then() }/>
+		if in.edit() {
+			<h2 class="text-text text-lg font-bold">Edit archive details</h2>
+		} else {
+			<h2 class="text-text text-lg font-bold">Archive item</h2>
+			<p class="text-muted text-sm">It will be hidden from your wardrobe, outfit builder, suggestions and share links.</p>
+		}
+		@archiveChips(archiveChipsInput{Name: "destination", Model: "dest", Legend: "Where did it go?", Options: service.ArchiveDestinations, Selected: in.details().Destination})
+		<div x-show={ archiveAmountShown } x-cloak class="flex flex-col gap-1.5">
+			<label for={ in.id("amount") } class="text-text text-sm font-semibold" x-text="dest === 'returned' ? 'Refund' : 'Sale price'">Sale price</label>
+			<div class="flex gap-2">
+				<input
+					type="text"
+					inputmode="decimal"
+					pattern="[0-9]+(\.[0-9]{1,2})?"
+					name="amount"
+					id={ in.id("amount") }
+					placeholder="35.00"
+					x-model="amount"
+					disabled?={ !service.ArchiveTakesAmount(in.details().Destination) }
+					:disabled={ fmt.Sprintf("!(%s)", archiveAmountShown) }
+					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+				/>
+				@CurrencySelect(CurrencySelectInput{ID: in.id("currency"), Selected: in.currency(), Attrs: archiveCurrencyAttrs(in.details().Destination)})
+			</div>
+		</div>
+		@archiveChips(archiveChipsInput{Name: "why", Model: "why", Legend: "Why?", Options: service.ArchiveWhys, Selected: in.details().Why})
+		<label class="flex flex-col gap-1.5">
+			<span class="text-text text-sm font-semibold">Left on</span>
+			<input
+				type="date"
+				name="left_on"
+				value={ in.leftOn() }
+				if in.Today != "" {
+					max={ in.Today }
+				}
+				if min := in.minLeftOn(); min != "" {
+					min={ min }
+				}
+				class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+			/>
+		</label>
+		<label class="flex flex-col gap-1.5">
+			<span class="text-text text-sm font-semibold">Anything else? (optional)</span>
+			<textarea name="note" maxlength="200" rows="3" placeholder="Where you sold it, who has it now…" class="border-border bg-surface text-text placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 p-3 text-sm focus:ring-3 focus:outline-none">{ in.note() }</textarea>
+		</label>
+		<div id={ in.id("errors") } aria-live="polite"></div>
+		<div class="flex justify-end gap-2">
+			<button type="button" @click="$dispatch('close-archive-form')" class="border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm">Cancel</button>
+			<button type="submit" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out">
+				if in.edit() {
+					Save
+				} else {
+					Archive
+				}
+			</button>
+		</div>
+	</form>
+}
+
+func archiveCurrencyAttrs(destination string) templ.Attributes {
+	attrs := templ.Attributes{":disabled": fmt.Sprintf("!(%s)", archiveAmountShown)}
+	if !service.ArchiveTakesAmount(destination) {
+		attrs["disabled"] = true
+	}
+	return attrs
+}
+
+type archiveChipsInput struct {
+	Name     string
+	Model    string
+	Legend   string
+	Options  []service.ArchiveOption
+	Selected string
+}
+
+templ archiveChips(in archiveChipsInput) {
+	<fieldset class="flex flex-wrap gap-2">
+		<legend class="text-text mb-1.5 text-sm font-semibold">{ in.Legend }</legend>
+		<input type="hidden" name={ in.Name } value="" :disabled={ fmt.Sprintf("%s !== ''", in.Model) } disabled?={ in.Selected != "" }/>
+		for _, o := range in.Options {
+			<label class="relative flex-shrink-0 cursor-pointer">
+				<input
+					type="radio"
+					name={ in.Name }
+					value={ o.Value }
+					checked?={ o.Value == in.Selected }
+					x-model={ in.Model }
+					@click={ fmt.Sprintf("if (%s === $el.value) %s = ''", in.Model, in.Model) }
+					class="peer sr-only"
+				/>
+				<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
+			</label>
+		}
+	</fieldset>
+}

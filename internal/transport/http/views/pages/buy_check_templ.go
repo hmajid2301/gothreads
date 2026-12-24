@@ -666,7 +666,7 @@ func costPerWearText(r service.BuyCheckResult, want service.Want) string {
 }
 
 func moneyText(m service.Money) string {
-	if symbol := currencySymbol(m.Currency); symbol != "" {
+	if symbol := components.CurrencySymbol(m.Currency); symbol != "" {
 		return fmt.Sprintf("%s%s", symbol, m.Decimal())
 	}
 	return fmt.Sprintf("%s %s", m.Decimal(), m.Currency)

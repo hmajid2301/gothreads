@@ -529,18 +529,22 @@ func TestUnitInsightsServicePage(t *testing.T) {
 	today := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
 	now := func() time.Time { return today.Add(15 * time.Hour) }
 	tee := insightItem("Tee", "Tops", "pink", 3, nil)
+	gone := insightItem("Old coat", "Outerwear", "grey", 0, nil)
+	leftOn := today.AddDate(0, 0, -3)
+	gone.Archived, gone.Archive.LeftOn = true, &leftOn
 	dbErr := errors.New("db down")
 
 	tests := []struct {
 		name    string
-		setup   func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, outfits *mocks.MockInsightsOutfits)
+		setup   func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, archived *mocks.MockInsightsArchived, outfits *mocks.MockInsightsOutfits)
 		wantErr string
 		check   func(t *testing.T, got service.Insights)
 	}{
 		{
 			name: "loads all-time wears and filters to the range",
-			setup: func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, outfits *mocks.MockInsightsOutfits) {
+			setup: func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, archived *mocks.MockInsightsArchived, outfits *mocks.MockInsightsOutfits) {
 				items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
+				archived.EXPECT().ListArchivedItems(mock.Anything).Return([]service.Item{gone}, nil)
 				outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
 				s.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return([]service.ItemWear{{ItemID: tee.ID, WornOn: today}, {ItemID: tee.ID, WornOn: today.AddDate(0, 0, -40)}}, nil)
 				s.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
@@ -553,12 +557,15 @@ func TestUnitInsightsServicePage(t *testing.T) {
 				assert.Equal(t, 1, got.Streak)
 				require.NotNil(t, got.Previous)
 				assert.Equal(t, 1, got.Previous.DaysDressed)
+				require.NotNil(t, got.Leaving)
+				assert.Equal(t, 1, got.Leaving.Count)
 			},
 		},
 		{
 			name: "item wear error is wrapped",
-			setup: func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, outfits *mocks.MockInsightsOutfits) {
+			setup: func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, archived *mocks.MockInsightsArchived, outfits *mocks.MockInsightsOutfits) {
 				items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
 				outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
 				s.EXPECT().ListItemWearsSince(mock.Anything, mock.Anything).Return(nil, dbErr)
 			},
@@ -572,9 +579,10 @@ func TestUnitInsightsServicePage(t *testing.T) {
 
 			store := mocks.NewMockInsightsStore(t)
 			items := mocks.NewMockItemLister(t)
+			archived := mocks.NewMockInsightsArchived(t)
 			outfits := mocks.NewMockInsightsOutfits(t)
-			tt.setup(store, items, outfits)
-			svc := service.NewInsightsService(service.NewInsightsServiceInput{Store: store, Items: items, Outfits: outfits, Now: now})
+			tt.setup(store, items, archived, outfits)
+			svc := service.NewInsightsService(service.NewInsightsServiceInput{Store: store, Items: items, Archived: archived, Outfits: outfits, Now: now})
 
 			got, err := svc.Page(t.Context(), service.InsightsRange30d)
 

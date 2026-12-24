@@ -469,7 +469,7 @@ func mainLogic() error {
 		Insights: handlers.NewInsightsHandler(handlers.NewInsightsHandlerInput{
 			Logger: logger,
 			Insights: service.NewInsightsService(service.NewInsightsServiceInput{
-				Store: wearStore, Items: itemService, Outfits: outfitService,
+				Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService,
 			}),
 			Analysis:  analysisService,
 			Occasions: occasionService,

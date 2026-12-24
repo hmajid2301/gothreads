@@ -23,7 +23,7 @@ func TestUnitFlash(t *testing.T) {
 	t.Run("round trip", func(t *testing.T) {
 		t.Parallel()
 
-		for _, kind := range []flash.Kind{flash.ItemArchived, flash.ItemRestored, flash.ItemUnarchived} {
+		for _, kind := range []flash.Kind{flash.ItemArchived, flash.ItemRestored, flash.ItemUnarchived, flash.ItemArchiveSaved} {
 			want := flash.Message{Kind: kind, IDs: []uuid.UUID{id}}
 
 			value, err := flash.Encode(want)
@@ -49,6 +49,8 @@ func TestUnitFlash(t *testing.T) {
 			{name: "nil uuid", value: rawValue(`{"kind":"item_archived","ids":["` + uuid.Nil.String() + `"]}`)},
 			{name: "no ids", value: rawValue(`{"kind":"item_archived","ids":[]}`)},
 			{name: "too many ids", value: rawValue(`{"kind":"item_restored","ids":["` + id.String() + `","` + id.String() + `"]}`)},
+			{name: "archive saved without ids", value: rawValue(`{"kind":"item_archive_saved","ids":[]}`)},
+			{name: "archive saved with two ids", value: rawValue(`{"kind":"item_archive_saved","ids":["` + id.String() + `","` + id.String() + `"]}`)},
 		}
 
 		for _, tt := range tests {

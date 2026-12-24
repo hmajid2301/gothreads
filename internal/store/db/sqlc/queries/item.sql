@@ -83,6 +83,7 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(i.seasons))
   AND (NOT sqlc.arg(drafts_only)::boolean OR i.is_draft)
   AND (NOT sqlc.arg(in_wash)::boolean OR i.in_wash)
+  AND (sqlc.narg(destination)::text IS NULL OR (sqlc.narg(destination) = 'none' AND i.archive_destination IS NULL) OR i.archive_destination = sqlc.narg(destination))
   AND (
     sqlc.narg(fit)::text IS NULL
     OR (sqlc.narg(fit)::text = 'good' AND i.fit_level >= 4)
@@ -90,6 +91,12 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
     OR (sqlc.narg(fit)::text = 'unset' AND i.fit_level IS NULL)
   )
 ORDER BY hit.score DESC, i.created_at DESC;
+
+-- name: CountArchivedByDestination :many
+SELECT COALESCE(archive_destination, 'none')::text AS destination, count(*)::int AS count
+FROM items
+WHERE archived_at IS NOT NULL
+GROUP BY archive_destination;
 
 -- name: ListItemFilterValues :many
 SELECT v.facet::text AS facet, min(v.value COLLATE "C")::text AS value
@@ -168,6 +175,11 @@ RETURNING *;
 UPDATE items
 SET archived_at = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(archived_at, NOW()) END,
     archived_note = CASE WHEN sqlc.arg(archived)::boolean THEN sqlc.narg(note) ELSE NULL END,
+    archive_destination = CASE WHEN sqlc.arg(archived)::boolean THEN sqlc.narg(destination) ELSE NULL END,
+    archive_why = CASE WHEN sqlc.arg(archived)::boolean THEN sqlc.narg(why) ELSE NULL END,
+    archive_amount_minor = CASE WHEN sqlc.arg(archived)::boolean THEN sqlc.narg(amount_minor)::bigint ELSE NULL END,
+    archive_currency = CASE WHEN sqlc.arg(archived)::boolean THEN sqlc.narg(currency) ELSE NULL END,
+    left_on = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(sqlc.narg(left_on)::date, left_on, CURRENT_DATE) ELSE NULL END,
     updated_at = NOW()
 WHERE id = sqlc.arg(id)::uuid
 RETURNING *;
@@ -192,12 +204,19 @@ UPDATE items SET favourite = sqlc.arg(favourite)::boolean, updated_at = NOW()
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: BulkArchiveItems :many
-UPDATE items SET archived_at = NOW(), updated_at = NOW()
+UPDATE items
+SET archived_at = NOW(),
+    archive_destination = sqlc.narg(destination),
+    archive_why = sqlc.narg(why),
+    left_on = CURRENT_DATE,
+    updated_at = NOW()
 WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND archived_at IS NULL
 RETURNING id;
 
 -- name: BulkUnarchiveItems :execrows
-UPDATE items SET archived_at = NULL, archived_note = NULL, updated_at = NOW()
+UPDATE items
+SET archived_at = NULL, archived_note = NULL, archive_destination = NULL, archive_why = NULL,
+    archive_amount_minor = NULL, archive_currency = NULL, left_on = NULL, updated_at = NOW()
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: BulkMarkItemsWashed :execrows

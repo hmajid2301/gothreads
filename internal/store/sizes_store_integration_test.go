@@ -121,7 +121,7 @@ func TestIntegrationSizesStore_ListOwnedSizes(t *testing.T) {
 	archived := create("Nike", "", false)
 	_, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Tee", Category: "Tops", Brand: "Nike"})
 	require.NoError(t, err)
-	_, err = env.owner.Exec(t.Context(), "UPDATE items SET archived_at = now() WHERE id = $1", archived.ID)
+	_, err = env.owner.Exec(t.Context(), "UPDATE items SET archived_at = now(), left_on = CURRENT_DATE WHERE id = $1", archived.ID)
 	require.NoError(t, err)
 
 	got, err := sizes.ListOwnedSizes(ctx)

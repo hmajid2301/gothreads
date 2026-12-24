@@ -115,6 +115,48 @@ var Archived = []ArchivedSeed{
 	},
 }
 
+type RepairPhotoSeed struct {
+	Stage string
+	Image string
+}
+
+type RepairSeed struct {
+	ItemKey     string
+	Kind        string
+	Description string
+	Cost        string
+	DoneBy      string
+	DroppedAgo  int
+	DueIn       *int
+	DoneAgo     *int
+	Photos      []RepairPhotoSeed
+}
+
+var Repairs = []RepairSeed{
+	{
+		ItemKey: "suit", Kind: "alteration", Description: "Take in the waist and shorten the sleeves", Cost: "£45", DoneBy: "Tailor Joe",
+		DroppedAgo: 9, DueIn: days(-2),
+	},
+	{
+		ItemKey: "boots", Kind: "shoe_repair", Description: "Resole with Vibram commando soles", Cost: "£85", DoneBy: "The Camden Cobbler",
+		DroppedAgo: 3, DueIn: days(6),
+	},
+	{
+		ItemKey: "leather", Kind: "cleaning", Description: "Specialist leather clean and condition", Cost: "£35", DoneBy: "Jeeves of Belgravia",
+		DroppedAgo: 40, DoneAgo: days(33),
+		Photos: []RepairPhotoSeed{{Stage: "before", Image: "images/leather.jpg"}, {Stage: "after", Image: "images/leather.jpg"}},
+	},
+	{
+		ItemKey: "dark-jeans", Kind: "repair", Description: "Patch the inner-thigh blowout", Cost: "£18", DoneBy: "Denim Doctor",
+		DroppedAgo: 20, DoneAgo: days(14),
+		Photos: []RepairPhotoSeed{{Stage: "before", Image: "images/dark-jeans.jpg"}, {Stage: "after", Image: "images/dark-jeans.jpg"}},
+	},
+}
+
+func days(n int) *int {
+	return &n
+}
+
 var Occasions = []string{"Work", "Date", "Night out", "Friday prayer", "Casual"}
 
 var Outfits = []OutfitSeed{
@@ -202,6 +244,12 @@ func Validate() error {
 		}
 	}
 
+	for _, repair := range Repairs {
+		if err := validateRepair(repair, itemKeys); err != nil {
+			return err
+		}
+	}
+
 	outfitKeys := make(map[string]bool, len(Outfits))
 	for _, outfit := range Outfits {
 		if outfit.Key == "" {
@@ -265,6 +313,35 @@ func Validate() error {
 			return fmt.Errorf("duplicate calendar day %d days ago", day.DaysAgo)
 		}
 		calendarDays[day.DaysAgo] = true
+	}
+	return nil
+}
+
+func validateRepair(repair RepairSeed, itemKeys map[string]bool) error {
+	if !itemKeys[repair.ItemKey] {
+		return fmt.Errorf("repair references unknown item %q", repair.ItemKey)
+	}
+	if service.RepairKindLabel(repair.Kind) == "" {
+		return fmt.Errorf("repair on %q has invalid kind %q", repair.ItemKey, repair.Kind)
+	}
+	if repair.Cost != "" {
+		if _, err := parsePriceMinor(repair.Cost); err != nil {
+			return fmt.Errorf("repair on %q has invalid cost: %w", repair.ItemKey, err)
+		}
+	}
+	if repair.DoneAgo != nil && *repair.DoneAgo > repair.DroppedAgo {
+		return fmt.Errorf("repair on %q is done before it was dropped off", repair.ItemKey)
+	}
+	if len(repair.Photos) > service.MaxRepairPhotos {
+		return fmt.Errorf("repair on %q has more than %d photos", repair.ItemKey, service.MaxRepairPhotos)
+	}
+	for _, photo := range repair.Photos {
+		if photo.Stage != "before" && photo.Stage != "after" {
+			return fmt.Errorf("repair on %q has invalid photo stage %q", repair.ItemKey, photo.Stage)
+		}
+		if _, err := fs.Stat(imagesFS, photo.Image); err != nil {
+			return fmt.Errorf("failed to find repair photo for %q: %w", repair.ItemKey, err)
+		}
 	}
 	return nil
 }

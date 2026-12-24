@@ -109,6 +109,14 @@ func (e *seedTestEnv) assertSeeded(t *testing.T) {
 	assert.Equal(t, len(Occasions), e.countForUser(t, "occasions", e.userID))
 	assert.Equal(t, expectedDayOccasionTotal(), e.countForUser(t, "outfit_day_occasions", e.userID))
 
+	assert.Equal(t, len(Repairs), e.countForUser(t, "item_repairs", e.userID))
+	assert.Equal(t, expectedRepairPhotoTotal(), e.countForUser(t, "item_repair_photos", e.userID))
+	var atRepair int
+	require.NoError(t, e.adminPool.QueryRow(t.Context(),
+		"SELECT COUNT(*) FROM items WHERE user_id = $1 AND at_repair", e.userID,
+	).Scan(&atRepair))
+	assert.Equal(t, expectedOpenRepairTotal(), atRepair)
+
 	var planned int
 	require.NoError(t, e.adminPool.QueryRow(t.Context(),
 		"SELECT COUNT(*) FROM outfit_days WHERE user_id = $1 AND status <> 'worn'", e.userID,
@@ -123,7 +131,7 @@ func (e *seedTestEnv) assertImageURLs(t *testing.T) {
 	for _, archived := range Archived {
 		seeds = append(seeds, archived.Item)
 	}
-	require.Len(t, e.photos.uploads, len(seeds))
+	require.Len(t, e.photos.uploads, len(seeds)+expectedRepairPhotoTotal())
 	expected := make(map[string]string, len(seeds))
 	for i, item := range seeds {
 		upload := e.photos.uploads[i]
@@ -360,6 +368,24 @@ func expectedCalendarWears() map[string]int {
 		}
 	}
 	return wears
+}
+
+func expectedRepairPhotoTotal() int {
+	total := 0
+	for _, repair := range Repairs {
+		total += len(repair.Photos)
+	}
+	return total
+}
+
+func expectedOpenRepairTotal() int {
+	total := 0
+	for _, repair := range Repairs {
+		if repair.DoneAgo == nil {
+			total++
+		}
+	}
+	return total
 }
 
 func expectedWearTotal() int {

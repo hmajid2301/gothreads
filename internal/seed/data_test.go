@@ -122,6 +122,38 @@ func TestUnitSeedData(t *testing.T) {
 			wantErr: "duplicate key",
 		},
 		{
+			name: "repair on an unknown item",
+			mutate: func() {
+				Repairs = slices.Clone(Repairs)
+				Repairs[0].ItemKey = "missing"
+			},
+			wantErr: "repair references unknown item",
+		},
+		{
+			name: "repair with an invalid kind",
+			mutate: func() {
+				Repairs = slices.Clone(Repairs)
+				Repairs[0].Kind = "magic"
+			},
+			wantErr: "invalid kind",
+		},
+		{
+			name: "repair done before drop-off",
+			mutate: func() {
+				Repairs = slices.Clone(Repairs)
+				Repairs[2].DoneAgo = days(Repairs[2].DroppedAgo + 1)
+			},
+			wantErr: "done before it was dropped off",
+		},
+		{
+			name: "repair photo with an invalid stage",
+			mutate: func() {
+				Repairs = slices.Clone(Repairs)
+				Repairs[2].Photos = []RepairPhotoSeed{{Stage: "during", Image: "images/leather.jpg"}}
+			},
+			wantErr: "invalid photo stage",
+		},
+		{
 			name: "invalid outfit season",
 			mutate: func() {
 				Outfits = slices.Clone(Outfits)
@@ -208,8 +240,9 @@ func snapshotDataset() func() {
 	calendar := slices.Clone(Calendar)
 	occasions := slices.Clone(Occasions)
 	archived := slices.Clone(Archived)
+	repairs := slices.Clone(Repairs)
 	return func() {
-		Items, Outfits, Calendar, Occasions, Archived = items, outfits, calendar, occasions, archived
+		Items, Outfits, Calendar, Occasions, Archived, Repairs = items, outfits, calendar, occasions, archived, repairs
 	}
 }
 

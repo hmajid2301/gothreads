@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"net/url"
 	"sort"
+	"strings"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/colours"
 	"gothreads/internal/transport/http/views/components"
 )
 
@@ -16,6 +18,7 @@ type sharedLayRow struct {
 
 type sharedOutfitPhoto struct {
 	Src   string `json:"src"`
+	Thumb string `json:"thumb"`
 	Label string `json:"label"`
 }
 
@@ -111,7 +114,7 @@ func sharedOutfitPhotos(outfit service.Outfit) []sharedOutfitPhoto {
 		if i == 0 {
 			label = "Cover"
 		}
-		photos = append(photos, sharedOutfitPhoto{Src: photo.ImageURL, Label: label})
+		photos = append(photos, sharedOutfitPhoto{Src: photo.ImageURL, Thumb: components.Thumb(photo.ImageURL), Label: label})
 	}
 	return photos
 }
@@ -119,13 +122,14 @@ func sharedOutfitPhotos(outfit service.Outfit) []sharedOutfitPhoto {
 func sharedDialogItems(items []service.Item, showSizes bool) []sharedDialogItem {
 	out := make([]sharedDialogItem, 0, len(items))
 	for _, item := range items {
+		swatch, colour := sharedItemColour(item)
 		dialog := sharedDialogItem{
 			Name:      item.Name,
 			Brand:     item.Brand,
 			Category:  item.Category,
 			CatClass:  components.CategoryChipClasses(item.Category),
-			Swatch:    components.SwatchClass(item.ColorSwatch),
-			Colour:    item.Color,
+			Swatch:    components.SwatchClass(swatch),
+			Colour:    colour,
 			Desc:      item.Description,
 			Materials: service.FormatMaterials(item.Materials),
 			Emoji:     components.CategoryEmoji(item.Category),
@@ -136,6 +140,18 @@ func sharedDialogItems(items []service.Item, showSizes bool) []sharedDialogItem 
 		out = append(out, dialog)
 	}
 	return out
+}
+
+func sharedItemColour(item service.Item) (swatch, text string) {
+	swatch = item.ColorSwatch
+	if components.SwatchClass(swatch) == "" {
+		swatch = colours.Match(item.Color)
+	}
+	text = strings.TrimSpace(item.Color)
+	if text == "" {
+		text = swatch
+	}
+	return swatch, text
 }
 
 func sharedItemGallery(item service.Item) []string {

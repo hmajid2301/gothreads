@@ -9,6 +9,7 @@
 }
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant has-share-links (&:where(body:has(#share-links > li) *));
 
 @theme {
   --color-canvas: #FFF4EC;

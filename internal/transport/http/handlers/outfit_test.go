@@ -674,6 +674,67 @@ func TestGetOutfit(t *testing.T) {
 	}
 }
 
+func TestUnitGetOutfitShareLinks(t *testing.T) {
+	t.Parallel()
+
+	outfitID := uuid.Must(uuid.NewV7())
+	link := service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "tok123", OutfitName: "Date Night", CreatedAt: time.Now()}
+
+	tests := []struct {
+		name          string
+		draft         bool
+		setupShares   func(*mocks.MockOutfitShareReader)
+		wantInBody    []string
+		wantNotInBody []string
+	}{
+		{
+			name: "lists the outfit's links on the page",
+			setupShares: func(s *mocks.MockOutfitShareReader) {
+				s.EXPECT().ListShareLinksForOutfit(mock.Anything, outfitID).Return([]service.ShareLink{link}, nil)
+			},
+			wantInBody: []string{"Shared links", "/s/tok123", "Revoke"},
+		},
+		{
+			name: "listing failure still renders the page",
+			setupShares: func(s *mocks.MockOutfitShareReader) {
+				s.EXPECT().ListShareLinksForOutfit(mock.Anything, outfitID).Return(nil, assert.AnError)
+			},
+			wantInBody:    []string{"Date Night", "Shared links"},
+			wantNotInBody: []string{"/s/tok123"},
+		},
+		{
+			name:          "drafts skip share links",
+			draft:         true,
+			setupShares:   func(*mocks.MockOutfitShareReader) {},
+			wantNotInBody: []string{"Shared links"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, svc, _ := setupOutfitMockTest(t)
+			shares := mocks.NewMockOutfitShareReader(t)
+			handler.WithShares(shares)
+			svc.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "Date Night", IsDraft: tt.draft}, nil)
+			tt.setupShares(shares)
+
+			req := authedRequest(t, http.MethodGet, "http://localhost:9090/outfits/"+outfitID.String(), nil, uuid.Must(uuid.NewV7()))
+			req.SetPathValue("id", outfitID.String())
+			w := httptest.NewRecorder()
+			handler.GetOutfit(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNotInBody {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
 func TestDeleteOutfit(t *testing.T) {
 	t.Parallel()
 

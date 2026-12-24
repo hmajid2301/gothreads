@@ -221,8 +221,13 @@ func TestUnitSharedOutfitDetailPhotos(t *testing.T) {
 
 	assert.Contains(t, body, "md:col-span-2")
 	assert.Contains(t, body, "md:col-span-3")
-	assert.Contains(t, body, "photos[photoIdx].src")
-	assert.Contains(t, body, "/images/outfits/cover.png?w=")
+	assert.Contains(t, body, `src="/images/outfits/cover.png?w=`)
+	assert.Contains(t, body, `:src="photos[photoIdx].thumb"`)
+	assert.NotContains(t, body, `src="/images/outfits/cover.png"`, "full size never loads up front")
+	assert.Contains(t, body, `<div x-show="lightbox" x-cloak`)
+	assert.Contains(t, body, `:src="lightbox ? photos[photoIdx].src : null"`)
+	assert.Contains(t, body, `lightbox = false`)
+	assert.Contains(t, body, `loading="lazy"`)
 	assert.Contains(t, body, "/images/outfits/wide.png?w=")
 	assert.Contains(t, body, `aria-label="Show Cover"`)
 	assert.Contains(t, body, `aria-label="Show Photo"`)
@@ -239,6 +244,7 @@ func TestUnitSharedOutfitDetailPhotosHiddenWhenEmpty(t *testing.T) {
 
 	assert.Contains(t, body, "md:col-span-5")
 	assert.NotContains(t, body, "md:col-span-2")
+	assert.NotContains(t, body, `x-show="lightbox"`)
 	assert.Contains(t, body, "1 item</p>")
 	assert.NotContains(t, body, "item ·")
 }
@@ -266,6 +272,57 @@ func TestUnitSharedOutfitDetailDialogData(t *testing.T) {
 	assert.Contains(t, body, "bg-cat-outerwear")
 	assert.NotContains(t, body, "59.00")
 	assert.NotContains(t, body, "GBP")
+}
+
+func TestUnitSharedOutfitDetailItemColour(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		item       service.Item
+		wantDot    string
+		wantColour string
+	}{
+		{name: "stored swatch", item: service.Item{Color: "Burgundy cable knit", ColorSwatch: "Burgundy"}, wantDot: "bg-swatch-burgundy", wantColour: "Burgundy cable knit"},
+		{name: "pattern swatch", item: service.Item{Color: "Breton top", ColorSwatch: "Stripes"}, wantDot: "swatch-stripes", wantColour: "Breton top"},
+		{name: "matched from colour text", item: service.Item{Color: "Navy wax"}, wantDot: "bg-swatch-navy", wantColour: "Navy wax"},
+		{name: "swatch without colour text", item: service.Item{ColorSwatch: "Green"}, wantDot: "bg-swatch-green", wantColour: "Green"},
+		{name: "colour text without swatch", item: service.Item{Color: "Heather"}, wantColour: "Heather"},
+		{name: "no colour", item: service.Item{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			item := tt.item
+			item.ID, item.Name, item.Category = uuid.Must(uuid.NewV7()), "Jumper", "Tops"
+			outfit := service.Outfit{Name: "Weekend", Items: []service.Item{item}}
+
+			var buf bytes.Buffer
+			require.NoError(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok"}, outfit).Render(t.Context(), &buf))
+			lay := sharedFlatLayHTML(t, buf.String())
+
+			if tt.wantDot != "" {
+				assert.Contains(t, lay, tt.wantDot)
+			} else {
+				assert.NotContains(t, lay, "swatch-")
+			}
+			if tt.wantColour != "" {
+				assert.Contains(t, lay, fmt.Sprintf(`<span class="truncate">%s</span>`, tt.wantColour))
+			} else {
+				assert.NotContains(t, lay, `<span class="truncate">`)
+			}
+		})
+	}
+}
+
+func sharedFlatLayHTML(t *testing.T, body string) string {
+	t.Helper()
+
+	start := strings.Index(body, `aria-label="Outfit flat lay"`)
+	end := strings.Index(body, `role="dialog"`)
+	require.True(t, start >= 0 && end > start, "flat lay and dialog markers present")
+	return body[start:end]
 }
 
 func ptr[T any](v T) *T { return &v }

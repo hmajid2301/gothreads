@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -70,6 +71,45 @@ func TestUnitOutfitDetailHeadToToe(t *testing.T) {
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
 			}
+		})
+	}
+}
+
+func TestUnitOutfitDetailShareLinks(t *testing.T) {
+	t.Parallel()
+
+	link := service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "tok123", OutfitName: "Weekend", CreatedAt: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)}
+	rows := []pages.ShareLinkView{{Link: link, URL: "https://threads.example/s/tok123"}}
+
+	tests := []struct {
+		name        string
+		draft       bool
+		rows        []pages.ShareLinkView
+		wantSection bool
+		wantRows    int
+	}{
+		{name: "lists links at the bottom", rows: rows, wantSection: true, wantRows: 1},
+		{name: "keeps an empty section ready for the first link", wantSection: true},
+		{name: "draft has no section", draft: true, rows: rows},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			outfit := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", IsDraft: tt.draft}
+			html := render(t, pages.OutfitDetail(outfit, time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC), tt.rows))
+
+			assert.Equal(t, tt.wantSection, strings.Contains(html, `<h2 id="outfit-share-links-heading"`))
+			assert.Equal(t, tt.wantRows, strings.Count(html, "https://threads.example/s/tok123"))
+			if !tt.wantSection {
+				return
+			}
+			assert.Equal(t, 1, strings.Count(html, `id="share-links"`), "only the page lists links")
+			assert.Less(t, strings.Index(html, "You in this"), strings.Index(html, "Shared links"), "section sits below You in this")
+			assert.Contains(t, html, `class="hidden has-share-links:block"`)
+			assert.Contains(t, html, "Your links are listed at the bottom of this page.")
+			assert.Contains(t, html, `@share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url)`)
+			assert.Contains(t, html, `hx-post="/sharing/links" hx-swap="none"`)
 		})
 	}
 }

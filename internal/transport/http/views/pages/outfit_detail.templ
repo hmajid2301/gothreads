@@ -11,7 +11,7 @@ import (
 
 templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLinkView) {
 	@layouts.Base(draftOutfitName(outfit), "outfits") {
-		<div x-data="{ shareOpen: false }">
+		<div x-data="{ shareOpen: false }" @share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url).catch(() => {})">
 			<div class="mb-4 flex items-center gap-3">
 				<a href="/outfits" class="border-border bg-card text-text hover:bg-surface grid h-9 w-9 place-items-center rounded-full border-2 shadow-sm">
 					←
@@ -127,10 +127,13 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 						<h2 class="text-text mb-2 font-bold">You in this</h2>
 						@OutfitPhotos(outfit)
 					</section>
+					if !outfit.IsDraft {
+						@outfitShareLinks(shareRows)
+					}
 				</div>
 			</div>
 			if !outfit.IsDraft {
-				@outfitShareModal(outfit, shareRows)
+				@outfitShareModal(outfit)
 			}
 		</div>
 	}
@@ -148,7 +151,18 @@ templ outfitWearHistory(outfit service.Outfit, today time.Time) {
 	</section>
 }
 
-templ outfitShareModal(outfit service.Outfit, shareRows []ShareLinkView) {
+templ outfitShareLinks(rows []ShareLinkView) {
+	<section aria-labelledby="outfit-share-links-heading" class="hidden has-share-links:block">
+		<h2 id="outfit-share-links-heading" class="text-text mb-2 font-bold">Shared links</h2>
+		<ul id="share-links" class="flex flex-col gap-3">
+			for _, row := range rows {
+				@ShareLinkRow(row)
+			}
+		</ul>
+	</section>
+}
+
+templ outfitShareModal(outfit service.Outfit) {
 	<div
 		x-show="shareOpen"
 		x-cloak
@@ -170,16 +184,8 @@ templ outfitShareModal(outfit service.Outfit, shareRows []ShareLinkView) {
 				</button>
 			</div>
 			<p class="text-muted mb-4 text-sm">The link only shows this outfit and its items, nothing else from your wardrobe.</p>
-			<ul id="share-links" class="flex flex-col gap-3">
-				for _, row := range shareRows {
-					@ShareLinkRow(row)
-				}
-			</ul>
-			if len(shareRows) == 0 {
-				<p id="share-links-empty" class="text-muted text-sm">No links for this outfit yet.</p>
-			}
-			<div class="border-border my-4 border-t-3"></div>
 			@ShareLinkForm(outfit)
+			<p class="text-muted hidden text-sm has-share-links:block">Your links are listed at the bottom of this page.</p>
 		</div>
 	</div>
 }

@@ -3,7 +3,9 @@ package e2e
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -79,6 +81,118 @@ func TestE2ESharing_OutfitLinkIsReadOnly(t *testing.T) {
 	require.NoError(t, expect.Locator(viewer.Locator("h1")).ToHaveText("This link isn't available"))
 }
 
+func TestE2ESharing_OutfitPageListsLinks(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, fmt.Sprintf("sharing-page-%d@example.com", time.Now().UnixNano()))
+	require.NoError(t, page.Context().GrantPermissions([]string{"clipboard-read", "clipboard-write"}))
+	page.On("dialog", func(d playwright.Dialog) { _ = d.Accept() })
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	itemName, outfitName := "Page Link Shirt "+suffix, "Page Link Outfit "+suffix
+	createItemViaAPI(t, page, itemName, "Tops")
+	createOutfitViaUI(t, page, outfitName, itemName)
+
+	openOutfit(t, page, outfitName)
+	section := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Shared links"})
+	require.NoError(t, expect.Locator(section).ToBeHidden())
+	_, err := page.Evaluate(`() => { window.noReload = true }`)
+	require.NoError(t, err)
+
+	shareURL := createShareLinkOnOutfitPage(t, page)
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Share link created"))
+	require.NoError(t, expect.Locator(section).ToBeVisible())
+	rows := section.Locator("li")
+	require.NoError(t, expect.Locator(rows).ToHaveCount(1))
+	require.NoError(t, expect.Locator(rows.First()).ToContainText("Expires"))
+	clipboard, err := page.Evaluate(`() => navigator.clipboard.readText()`)
+	require.NoError(t, err)
+	require.Equal(t, shareURL, clipboard)
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Share", Exact: playwright.Bool(true)}).Click())
+	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Share this outfit"})
+	require.NoError(t, expect.Locator(dialog.GetByText("Your links are listed at the bottom of this page.")).ToBeVisible())
+	require.NoError(t, expect.Locator(dialog.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "Share link"})).ToHaveCount(0))
+	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Close"}).Click())
+
+	require.NoError(t, rows.First().GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Revoke"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Link revoked"))
+	require.NoError(t, expect.Locator(rows).ToHaveCount(0))
+	require.NoError(t, expect.Locator(section).ToBeHidden())
+	noReload, err := page.Evaluate(`() => window.noReload === true`)
+	require.NoError(t, err)
+	require.Equal(t, true, noReload)
+}
+
+func TestE2ESharing_SharedOutfitShowsItemColour(t *testing.T) {
+	t.Parallel()
+
+	owner := setupTestWithLogin(t, fmt.Sprintf("sharing-colour-%d@example.com", time.Now().UnixNano()))
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	itemName, outfitName := "Colour Jumper "+suffix, "Colour Outfit "+suffix
+	createItemWithBrandViaAPI(t, owner, itemSeed{Name: itemName, Category: "Tops", Color: "Burgundy cable knit"})
+	createOutfitViaUI(t, owner, outfitName, itemName)
+	shareURL := createOutfitShareLink(t, owner, outfitName)
+
+	viewer := newAnonymousPage(t)
+	gotoAndWait(t, viewer, shareURL)
+	lay := viewer.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Outfit flat lay"})
+	item := lay.Locator(fmt.Sprintf("button:has-text('%s')", itemName))
+	require.NoError(t, expect.Locator(item).ToContainText("Burgundy cable knit"))
+	require.NoError(t, expect.Locator(item.Locator(".bg-swatch-burgundy")).ToBeVisible())
+
+	require.NoError(t, item.Click())
+	detail := viewer.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: itemName})
+	require.NoError(t, expect.Locator(detail).ToContainText("Burgundy cable knit"))
+	require.NoError(t, expect.Locator(detail.Locator(".bg-swatch-burgundy")).ToBeVisible())
+}
+
+func TestE2ESharing_SharedOutfitPhotoFullSizeOnClick(t *testing.T) {
+	t.Parallel()
+
+	owner := setupTestWithLogin(t, fmt.Sprintf("sharing-photo-%d@example.com", time.Now().UnixNano()))
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	itemName, outfitName := "Photo Shirt "+suffix, "Photo Outfit "+suffix
+	createItemViaAPI(t, owner, itemName, "Tops")
+	createOutfitViaUI(t, owner, outfitName, itemName)
+	openOutfit(t, owner, outfitName)
+	require.NoError(t, owner.Locator("#outfit-photos input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
+		{Name: "me.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
+	}))
+	ownerPhoto := owner.Locator(fmt.Sprintf("#outfit-photos img[alt='%s']", outfitName))
+	require.NoError(t, expect.Locator(ownerPhoto).ToHaveAttribute("src", regexp.MustCompile(`\?w=480$`)))
+	thumb, err := ownerPhoto.GetAttribute("src")
+	require.NoError(t, err)
+	original := strings.TrimSuffix(thumb, "?w=480")
+	shareURL := createShareLinkOnOutfitPage(t, owner)
+
+	viewer := newAnonymousPage(t)
+	var mu sync.Mutex
+	var requested []string
+	viewer.On("request", func(r playwright.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		requested = append(requested, r.URL())
+	})
+	fullSizeRequested := func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.ContainsFunc(requested, func(u string) bool { return strings.HasSuffix(u, original) })
+	}
+	gotoAndWait(t, viewer, shareURL)
+	photo := viewer.GetByRole("button", playwright.PageGetByRoleOptions{Name: "View full size photo"})
+	require.NoError(t, expect.Locator(photo.Locator("img")).ToHaveAttribute("src", thumb))
+	require.NoError(t, viewer.WaitForLoadState(playwright.PageWaitForLoadStateOptions{State: playwright.LoadStateNetworkidle}))
+	require.False(t, fullSizeRequested(), "full-size photo must not load before the click")
+
+	require.NoError(t, photo.Click())
+	lightbox := viewer.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Outfit photo"})
+	require.NoError(t, expect.Locator(lightbox.Locator("img")).ToHaveAttribute("src", original))
+	require.Eventually(t, fullSizeRequested, 5*time.Second, 50*time.Millisecond)
+
+	require.NoError(t, viewer.Keyboard().Press("Escape"))
+	require.NoError(t, expect.Locator(lightbox).ToBeHidden())
+}
+
 func newAnonymousPage(t *testing.T) playwright.Page {
 	t.Helper()
 
@@ -127,12 +241,18 @@ func createOutfitShareLink(t *testing.T, page playwright.Page, outfitName string
 	t.Helper()
 
 	openOutfit(t, page, outfitName)
+	return createShareLinkOnOutfitPage(t, page)
+}
+
+func createShareLinkOnOutfitPage(t *testing.T, page playwright.Page) string {
+	t.Helper()
+
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Share", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "30 days"}).Click())
 	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Share this outfit"})
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Create link", Exact: playwright.Bool(true)}).Click())
-	link := dialog.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "Share link"})
-	require.NoError(t, expect.Locator(link).ToHaveCount(1))
+	require.NoError(t, expect.Locator(dialog).ToBeHidden())
+	link := page.Locator("#share-links li").First().GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "Share link"})
 	require.NoError(t, expect.Locator(link).ToHaveValue(regexp.MustCompile(`/s/`)))
 	url, err := link.InputValue()
 	require.NoError(t, err)

@@ -105,8 +105,10 @@ These rules ensure maintainability, safety, and developer velocity.
 ---
 
 ### 9 — Toast Notifications
-- Use `HX-Trigger` response header pattern: server sets `HX-Trigger: {"add-toast": {"message": "...", "type": "success"}}`.
-- Alpine toast component in base layout listens via `@add-toast.window`.
+- Toasts are out-of-band fragments: render `components.Toast(msg, components.ToastSuccess)` (or `ToastWithAction`) in the HTMX response, alone or `templ.Join`ed with the swapped fragment. It replaces `#toast-container` in the base layout via `hx-swap-oob`.
+- Use the `response` helpers (`ErrorWithToast`, `SuccessWithToast`, `SuccessWithToastAction`, `WarningWithToast`) for toast-only responses. `ErrorWithToast` sets `HX-Reswap: none` so the target is left alone.
+- For a toast after a redirect (`HX-Redirect`), call `flash.Set(w, r, flash.Message{...})` (`internal/transport/http/flash`). The flash middleware reads the cookie on the next full-page GET and the base layout renders it through `components.FlashToast`.
+- New flash kinds: add the `Kind` and its ID count in `flash.go`, and its message in `components/toast.go` (`flashToastFor`). Never put message text in the cookie.
 - Never write custom JS `showToast()` functions.
 
 ---

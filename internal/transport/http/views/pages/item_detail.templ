@@ -481,7 +481,7 @@ templ ItemStyleMatches(matches []service.StyleMatch) {
 			for _, match := range matches {
 				<li class="border-border bg-card flex items-center gap-2 rounded-xl border-2 p-2">
 					if match.Item.ImageURL != "" {
-						<img src={ match.Item.ImageURL } class="h-12 w-12 rounded-lg object-cover" alt="" loading="lazy"/>
+						<img src={ match.Item.ImageURL } class="dark:bg-photo h-12 w-12 rounded-lg object-cover" alt="" loading="lazy"/>
 					}
 					<div class="min-w-0">
 						<a class="text-text text-sm font-semibold break-words underline" href={ templ.SafeURL(fmt.Sprintf("/items/%s", match.Item.ID)) }>{ match.Item.Name }</a>
@@ -504,7 +504,7 @@ templ CarePhotoOptions(item service.Item) {
 				for i, photo := range images {
 					<label class="flex cursor-pointer items-center gap-1">
 						<input type="radio" name="photo" value={ photo.URL } aria-label={ fmt.Sprintf("Gallery photo %d", i+1) }/>
-						<img src={ photo.URL } class="border-border h-12 w-12 rounded-lg border object-cover" alt="" loading="lazy"/>
+						<img src={ photo.URL } class="border-border dark:bg-photo h-12 w-12 rounded-lg border object-cover" alt="" loading="lazy"/>
 					</label>
 				}
 			</fieldset>

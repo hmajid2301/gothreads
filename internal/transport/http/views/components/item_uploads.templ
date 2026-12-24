@@ -158,7 +158,7 @@ templ ItemUploadRow(upload service.ItemUpload) {
 	<li id={ fmt.Sprintf("item-upload-%s", upload.ID.String()) } x-data="{ paste: false }" class="flex flex-col gap-2 px-4 py-2.5">
 		<div class="flex items-center gap-3">
 			if upload.CreatedItem != nil && upload.CreatedItem.ImageURL != "" {
-				<img src={ Thumb(upload.CreatedItem.ImageURL) } alt="" class="border-border h-10 w-10 shrink-0 rounded-lg border-2 object-cover"/>
+				<img src={ Thumb(upload.CreatedItem.ImageURL) } alt="" class="border-border dark:bg-photo h-10 w-10 shrink-0 rounded-lg border-2 object-cover"/>
 			} else if upload.NeedsOperator {
 				<span class="border-border bg-highlight text-ink flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 text-base" aria-hidden="true">⏳</span>
 			} else {

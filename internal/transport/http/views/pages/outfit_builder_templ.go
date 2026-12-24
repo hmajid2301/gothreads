@@ -716,7 +716,7 @@ func builderPreviewSlot(category string) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "><template x-if=\"item.imageUrl\"><img :src=\"item.imageUrl\" :alt=\"item.name\" class=\"h-full w-full object-cover dark:brightness-90\"></template><template x-if=\"!item.imageUrl\"><span role=\"img\" :aria-label=\"item.name\" class=\"flex h-full w-full items-center justify-center text-3xl\">🛍️</span></template></button></template>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "><template x-if=\"item.imageUrl\"><img :src=\"item.imageUrl\" :alt=\"item.name\" class=\"dark:bg-photo h-full w-full object-cover dark:brightness-90\"></template><template x-if=\"!item.imageUrl\"><span role=\"img\" :aria-label=\"item.name\" class=\"flex h-full w-full items-center justify-center text-3xl\">🛍️</span></template></button></template>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -947,7 +947,7 @@ func builderRowCard(row builderRow, edit bool, trip *BuilderTrip) templ.Componen
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 78, "\" :key=\"'row-' + item.id\"><li class=\"flex items-center gap-3 rounded-xl p-1\" :class=\"justAdded.includes(item.id) ? 'bg-secondary/40 ring-secondary ring-2' : ''\"><template x-if=\"item.imageUrl\"><img :src=\"item.imageUrl\" alt=\"\" class=\"border-border bg-surface h-12 w-12 shrink-0 rounded-xl border-2 object-cover dark:brightness-90\"></template><template x-if=\"!item.imageUrl\"><span aria-hidden=\"true\" class=\"border-border bg-surface flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 text-2xl\">🛍️</span></template><span class=\"min-w-0 flex-1\"><span class=\"text-text block truncate text-sm font-semibold\" x-text=\"item.name\"></span> <span x-show=\"item.ai\" x-cloak class=\"text-muted block text-xs\"><span class=\"border-border bg-accent text-ink rounded-full border px-1.5 font-semibold\">✨ AI pick</span> <span x-text=\"item.reason\"></span></span> <span x-show=\"item.reason && !item.ai\" x-cloak class=\"text-muted block text-xs\" x-text=\"item.reason\"></span> <span x-show=\"justAdded.includes(item.id)\" x-cloak class=\"text-muted block text-xs\"><span class=\"border-border bg-secondary text-ink rounded-full border px-1.5 font-semibold\">Just added</span> Saved to your wardrobe · <a :href=\"reviewUrls[item.id]\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 78, "\" :key=\"'row-' + item.id\"><li class=\"flex items-center gap-3 rounded-xl p-1\" :class=\"justAdded.includes(item.id) ? 'bg-secondary/40 ring-secondary ring-2' : ''\"><template x-if=\"item.imageUrl\"><img :src=\"item.imageUrl\" alt=\"\" class=\"border-border bg-surface dark:bg-photo h-12 w-12 shrink-0 rounded-xl border-2 object-cover dark:brightness-90\"></template><template x-if=\"!item.imageUrl\"><span aria-hidden=\"true\" class=\"border-border bg-surface flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 text-2xl\">🛍️</span></template><span class=\"min-w-0 flex-1\"><span class=\"text-text block truncate text-sm font-semibold\" x-text=\"item.name\"></span> <span x-show=\"item.ai\" x-cloak class=\"text-muted block text-xs\"><span class=\"border-border bg-accent text-ink rounded-full border px-1.5 font-semibold\">✨ AI pick</span> <span x-text=\"item.reason\"></span></span> <span x-show=\"item.reason && !item.ai\" x-cloak class=\"text-muted block text-xs\" x-text=\"item.reason\"></span> <span x-show=\"justAdded.includes(item.id)\" x-cloak class=\"text-muted block text-xs\"><span class=\"border-border bg-secondary text-ink rounded-full border px-1.5 font-semibold\">Just added</span> Saved to your wardrobe · <a :href=\"reviewUrls[item.id]\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1398,7 +1398,7 @@ func builderItemCard(item service.Item, trip *BuilderTrip) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var70 = []any{"h-full w-full object-cover", templ.KV("opacity-50", item.InWash || item.AtRepair)}
+				var templ_7745c5c3_Var70 = []any{"dark:bg-photo h-full w-full object-cover", templ.KV("opacity-50", item.InWash || item.AtRepair)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var70...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

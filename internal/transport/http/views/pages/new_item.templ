@@ -97,11 +97,11 @@ templ NewItem(input NewItemInput) {
 							</template>
 							<template x-if="selectedFiles.length > 0">
 								<div class="flex w-full flex-col gap-2">
-									<img :src="selectedFiles[activeIndex].url" alt="Chosen photo" class="border-border bg-card mx-auto max-h-64 rounded-xl border-2 object-contain"/>
+									<img :src="selectedFiles[activeIndex].url" alt="Chosen photo" class="border-border bg-photo mx-auto max-h-64 rounded-xl border-2 object-contain"/>
 									<div class="border-border/50 flex gap-1.5 overflow-x-auto border-t pt-2" x-show="selectedFiles.length > 1" x-cloak>
 										<template x-for="(f, i) in selectedFiles" :key="f.name">
 											<div class="relative shrink-0 cursor-pointer" @click.stop.prevent="activeIndex = i">
-												<img :src="f.url" :alt="f.name" class="border-border h-14 w-14 rounded-lg border-2 object-cover" :class="{ 'border-primary ring-1 ring-primary': i === activeIndex }"/>
+												<img :src="f.url" :alt="f.name" class="border-border dark:bg-photo h-14 w-14 rounded-lg border-2 object-cover" :class="{ 'border-primary ring-1 ring-primary': i === activeIndex }"/>
 											</div>
 										</template>
 									</div>

@@ -48,7 +48,7 @@ templ flatLayStack(in FlatLayInput) {
 
 templ flatLayTile(item service.Item, size FlatLaySize) {
 	if item.ImageURL != "" {
-		<img src={ Thumb(item.ImageURL) } alt={ item.Name } class={ "border-border bg-card rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(size) }/>
+		<img src={ Thumb(item.ImageURL) } alt={ item.Name } class={ "border-border bg-photo rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(size) }/>
 	} else {
 		<div class={ "border-border bg-card flex items-center justify-center rounded-lg border-2 shadow-sm", flatLayTileSize(size), flatLayEmojiSize(size) }>
 			{ CategoryEmoji(item.Category) }

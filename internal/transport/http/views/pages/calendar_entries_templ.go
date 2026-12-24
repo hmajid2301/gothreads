@@ -93,7 +93,7 @@ func calendarPhotoFan(entry service.OutfitDay, class string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var3 = []any{class, "border-border bg-card aspect-square rounded-md border object-cover"}
+				var templ_7745c5c3_Var3 = []any{class, "border-border bg-photo aspect-square rounded-md border object-cover"}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var3...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -188,7 +188,7 @@ func calendarPhotoFan(entry service.OutfitDay, class string) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var8 = []any{"border-border bg-card absolute top-1/8 h-3/4 w-3/5 rounded-md border object-cover shadow-sm", templ.KV("left-1/5 z-10", i == 0), templ.KV("left-0 -rotate-12", i == 1), templ.KV("right-0 rotate-12", i == 2)}
+					var templ_7745c5c3_Var8 = []any{"border-border bg-photo absolute top-1/8 h-3/4 w-3/5 rounded-md border object-cover shadow-sm", templ.KV("left-1/5 z-10", i == 0), templ.KV("left-0 -rotate-12", i == 1), templ.KV("right-0 rotate-12", i == 2)}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var8...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err

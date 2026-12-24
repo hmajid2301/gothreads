@@ -406,7 +406,7 @@ templ calendarChipPicture(entry service.OutfitDay, week bool) {
 		{{ size = "h-14 w-14 shrink-0" }}
 	}
 	if src != "" {
-		<img src={ components.Thumb(src) } alt="" class={ size, "bg-card object-cover dark:brightness-90" }/>
+		<img src={ components.Thumb(src) } alt="" class={ size, "bg-photo object-cover dark:brightness-90" }/>
 	} else {
 		<span class={ size, "bg-surface flex items-center justify-center text-base" } aria-hidden="true">{ components.CategoryEmoji(fallback.Category) }</span>
 	}
@@ -468,7 +468,7 @@ templ dayPeek(od *service.OutfitDay) {
 
 templ dayPeekThumb(item service.Item) {
 	if item.ImageURL != "" {
-		<img src={ components.Thumb(item.ImageURL) } alt="" class="border-border bg-card h-8 w-8 shrink-0 rounded-md border-2 object-cover"/>
+		<img src={ components.Thumb(item.ImageURL) } alt="" class="border-border bg-photo h-8 w-8 shrink-0 rounded-md border-2 object-cover"/>
 	} else {
 		<span class="border-border bg-card flex h-8 w-8 shrink-0 items-center justify-center rounded-md border-2 text-sm" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
 	}

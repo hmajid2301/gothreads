@@ -100,7 +100,7 @@ templ sharedFlatLay(outfit service.Outfit) {
 								{{ item := outfit.Items[idx] }}
 								<button type="button" @click={ fmt.Sprintf("openItem(%d)", idx) } class="group flex w-28 cursor-pointer flex-col items-center text-center md:w-36">
 									if item.ImageURL != "" {
-										<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="border-border bg-card group-focus-visible:ring-primary aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90"/>
+										<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="border-border bg-photo group-focus-visible:ring-primary aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90"/>
 									} else {
 										<div class="border-border bg-card group-focus-visible:ring-primary flex aspect-square w-full items-center justify-center rounded-xl border-2 text-3xl transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
 									}
@@ -147,7 +147,7 @@ templ sharedItemDialog(items []sharedDialogItem) {
 							<img
 								:src="current.gallery[galleryIdx]?.thumb"
 								:alt="current.name"
-								class="border-border aspect-square w-full rounded-xl border-3 object-cover dark:brightness-90"
+								class="border-border dark:bg-photo aspect-square w-full rounded-xl border-3 object-cover dark:brightness-90"
 							/>
 						</button>
 						<div
@@ -160,7 +160,7 @@ templ sharedItemDialog(items []sharedDialogItem) {
 						<div class="mt-3 flex gap-2" x-show="current.gallery.length > 1" x-cloak>
 							<template x-for="(g, i) in current.gallery" :key="i">
 								<button type="button" @click="galleryIdx = i" :class="galleryIdx === i ? 'ring-primary ring-3' : ''" class="border-border h-14 w-14 cursor-pointer overflow-hidden rounded-xl border-2">
-									<img :src="g.thumb" alt="" loading="lazy" class="h-full w-full object-cover dark:brightness-90"/>
+									<img :src="g.thumb" alt="" loading="lazy" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>
 								</button>
 							</template>
 						</div>

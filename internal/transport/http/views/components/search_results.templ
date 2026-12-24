@@ -60,7 +60,7 @@ templ searchGroup(label string, rows []searchRow, offset int) {
 		>
 			<span class="border-border bg-surface flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2">
 				if row.image != "" {
-					<img src={ Thumb(row.image) } alt="" class="h-full w-full object-cover"/>
+					<img src={ Thumb(row.image) } alt="" class="dark:bg-photo h-full w-full object-cover"/>
 				} else {
 					@Icon(row.icon, "text-muted h-5 w-5")
 				}

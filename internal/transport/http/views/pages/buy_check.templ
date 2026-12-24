@@ -98,7 +98,7 @@ templ buyCheckItems(label string, ids []uuid.UUID, items map[uuid.UUID]service.I
 				for _, item := range found {
 					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } title={ item.Name } class="block h-12 w-12">
 						if item.ImageURL != "" {
-							<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="border-border bg-card h-12 w-12 rounded-lg border-2 object-cover dark:brightness-90"/>
+							<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="border-border bg-photo h-12 w-12 rounded-lg border-2 object-cover dark:brightness-90"/>
 						} else {
 							<span class="border-border bg-card flex h-12 w-12 items-center justify-center rounded-lg border-2 text-base" aria-label={ item.Name }>{ components.CategoryEmoji(item.Category) }</span>
 						}

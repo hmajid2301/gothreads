@@ -158,7 +158,7 @@ templ formalityReviewRow(row service.FormalityReviewRow) {
 		<div class="flex min-w-0 flex-1 items-center gap-3">
 			<div class="border-border bg-surface h-16 w-12 shrink-0 overflow-hidden rounded-xl border-2">
 				if row.Item.ImageURL != "" {
-					<img src={ components.Thumb(row.Item.ImageURL) } alt={ row.Item.Name } loading="lazy" class="h-full w-full object-cover"/>
+					<img src={ components.Thumb(row.Item.ImageURL) } alt={ row.Item.Name } loading="lazy" class="dark:bg-photo h-full w-full object-cover"/>
 				}
 			</div>
 			<div class="min-w-0">

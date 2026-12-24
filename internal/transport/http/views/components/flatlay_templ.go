@@ -265,7 +265,7 @@ func flatLayTile(item service.Item, size FlatLaySize) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var12 = []any{"border-border bg-card rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(size)}
+				var templ_7745c5c3_Var12 = []any{"border-border bg-photo rounded-lg border-2 object-cover dark:brightness-90 shadow-sm", flatLayTileSize(size)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var12...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

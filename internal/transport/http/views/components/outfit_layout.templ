@@ -114,7 +114,7 @@ templ outfitLayoutTile(item service.Item) {
 	>
 		<span class={ "border-border bg-card group-hover:shadow-card relative block overflow-hidden rounded-2xl border-3 shadow-sm transition-shadow", size }>
 			if item.ImageURL != "" {
-				<img src={ Thumb(item.ImageURL) } alt="" class="h-full w-full object-cover dark:brightness-90"/>
+				<img src={ Thumb(item.ImageURL) } alt="" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>
 			} else {
 				<span class="flex h-full w-full items-center justify-center text-3xl" aria-hidden="true">{ CategoryEmoji(item.Category) }</span>
 			}

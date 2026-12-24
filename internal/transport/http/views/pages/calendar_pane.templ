@@ -260,7 +260,7 @@ templ dayPaneAdd(in DayPaneInput) {
 templ outfitTilePicture(o service.Outfit) {
 	{{ src, fallback := outfitPicture(o) }}
 	if src != "" {
-		<img src={ components.Thumb(src) } alt="" class="h-16 w-full rounded-lg object-cover dark:brightness-90"/>
+		<img src={ components.Thumb(src) } alt="" class="dark:bg-photo h-16 w-full rounded-lg object-cover dark:brightness-90"/>
 	} else {
 		<span class="bg-surface flex h-16 w-full items-center justify-center rounded-lg text-xl" aria-hidden="true">{ components.CategoryEmoji(fallback.Category) }</span>
 	}

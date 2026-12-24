@@ -493,15 +493,20 @@ func orDash(s string) string {
 }
 
 func itemFactLine(item service.Item) string {
-	parts := make([]string, 0, 4)
+	parts := make([]string, 0, 5)
 	if item.Brand != "" {
 		parts = append(parts, item.Brand)
 	}
 	if item.Color != "" {
 		parts = append(parts, item.Color)
 	}
-	if item.Category != "" {
+	if item.Category == "Outerwear" && item.OuterwearType != "" {
+		parts = append(parts, item.OuterwearType)
+	} else if item.Category != "" {
 		parts = append(parts, item.Category)
+	}
+	if label := service.FormalityLabel(item.Formality); label != "" {
+		parts = append(parts, label)
 	}
 	if len(item.Seasons) > 0 {
 		seasons := make([]string, 0, len(item.Seasons))

@@ -89,6 +89,21 @@ func TestUnitToast(t *testing.T) {
 			want:    []string{"Archive details saved", "ms: 5000"},
 			notWant: []string{"hx-post", "<a ", "Undo"},
 		},
+		{
+			name: "flash formality saved",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.FormalitySaved, N: 3})
+			},
+			want:    []string{"Saved formality for 3 items", "ms: 5000"},
+			notWant: []string{"hx-post", "<a "},
+		},
+		{
+			name: "flash formality review with nothing set",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.FormalitySaved})
+			},
+			want: []string{"Formality review saved"},
+		},
 	}
 
 	for _, tt := range tests {

@@ -35,6 +35,21 @@ func TestUnitFlash(t *testing.T) {
 		}
 	})
 
+	t.Run("formality saved round trip", func(t *testing.T) {
+		t.Parallel()
+
+		for _, n := range []int{0, 12, 400} {
+			want := flash.Message{Kind: flash.FormalitySaved, N: n}
+
+			value, err := flash.Encode(want)
+			require.NoError(t, err)
+			got, err := flash.Decode(value)
+			require.NoError(t, err)
+
+			assert.Equal(t, want, got)
+		}
+	})
+
 	t.Run("rejects", func(t *testing.T) {
 		t.Parallel()
 
@@ -48,6 +63,9 @@ func TestUnitFlash(t *testing.T) {
 			{name: "bad uuid", value: rawValue(`{"kind":"item_archived","ids":["nope"]}`)},
 			{name: "nil uuid", value: rawValue(`{"kind":"item_archived","ids":["` + uuid.Nil.String() + `"]}`)},
 			{name: "no ids", value: rawValue(`{"kind":"item_archived","ids":[]}`)},
+			{name: "formality saved with ids", value: rawValue(`{"kind":"formality_saved","ids":["` + id.String() + `"],"n":1}`)},
+			{name: "formality saved n too large", value: rawValue(`{"kind":"formality_saved","ids":[],"n":401}`)},
+			{name: "formality saved n negative", value: rawValue(`{"kind":"formality_saved","ids":[],"n":-1}`)},
 			{name: "too many ids", value: rawValue(`{"kind":"item_restored","ids":["` + id.String() + `","` + id.String() + `"]}`)},
 			{name: "archive saved without ids", value: rawValue(`{"kind":"item_archive_saved","ids":[]}`)},
 			{name: "archive saved with two ids", value: rawValue(`{"kind":"item_archive_saved","ids":["` + id.String() + `","` + id.String() + `"]}`)},

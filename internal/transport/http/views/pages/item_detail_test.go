@@ -141,6 +141,11 @@ func TestUnitItemDetailFactLine(t *testing.T) {
 			want: []string{"Rust Bomber Jacket", "Arket · Rust · Outerwear · Spring, Autumn", "Wardrobe / Outerwear", "bg-swatch-orange"},
 		},
 		{
+			name: "shows the outerwear type and formality",
+			item: service.Item{ID: itemID, Name: "Navy Check Suit", Brand: "Suitsupply", Color: "Navy", Category: "Outerwear", OuterwearType: "Suit", Formality: "smart", Seasons: []string{"autumn", "winter"}},
+			want: []string{"Suitsupply · Navy · Suit · Smart · Autumn, Winter"},
+		},
+		{
 			name:    "skips empty facts",
 			item:    service.Item{ID: itemID, Name: "Tee", Category: "Tops"},
 			want:    []string{"Wardrobe / Tops", ">Tops<"},

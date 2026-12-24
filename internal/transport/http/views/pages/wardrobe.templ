@@ -18,6 +18,35 @@ type WardrobeView struct {
 	FilterValues      service.ItemFilterValues
 	FitCounts         map[service.FitFilter]int
 	DestinationCounts map[string]int
+	// MissingFormality is only loaded on the unfiltered closet view.
+	MissingFormality int
+}
+
+func formalityFilterLabel(value string) string {
+	if value == "none" {
+		return "Not set"
+	}
+	return service.FormalityLabel(value)
+}
+
+func formalityFilterValues() []string {
+	out := make([]string, 0, len(service.Formalities)+1)
+	for _, f := range service.Formalities {
+		out = append(out, f.Value)
+	}
+	return append(out, "none")
+}
+
+func formalityFilterLabels() []string {
+	out := make([]string, 0, len(service.Formalities)+1)
+	for _, f := range service.Formalities {
+		out = append(out, f.Label)
+	}
+	return append(out, "Not set")
+}
+
+func (v WardrobeView) showFormalityNudge() bool {
+	return !v.ShowArchived && !v.Filter.Active() && v.MissingFormality >= 3
 }
 
 type activeFilter struct {
@@ -38,6 +67,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 		{key: "wash", label: "In the wash", value: "1", on: f.InWash},
 		{key: "fit", label: fmt.Sprintf("Fit: %s", f.Fit.Label()), value: string(f.Fit), on: f.Fit != ""},
 		{key: "season", label: fmt.Sprintf("Season: %s", service.SeasonLabel(f.Season)), value: f.Season, on: f.Season != ""},
+		{key: "formality", label: fmt.Sprintf("Formality: %s", formalityFilterLabel(f.Formality)), value: f.Formality, on: f.Formality != ""},
 		{key: "brand", label: fmt.Sprintf("Brand: %s", f.Brand), value: f.Brand, on: f.Brand != ""},
 		{key: "color", label: fmt.Sprintf("Colour: %s", f.Color), value: f.Color, on: f.Color != ""},
 		{key: "swatch", label: fmt.Sprintf("Colour: %s", f.Swatch), value: f.Swatch, on: f.Swatch != ""},
@@ -73,7 +103,7 @@ func (v WardrobeView) urlWithout(key string) string {
 	vals := url.Values{}
 	for k, val := range map[string]string{
 		"q": f.Query, "category": f.Category, "brand": f.Brand, "color": f.Color, "swatch": f.Swatch,
-		"size": sizeKey(f.Size), "material": f.Material, "season": f.Season, "dest": f.Destination,
+		"size": sizeKey(f.Size), "material": f.Material, "season": f.Season, "dest": f.Destination, "formality": f.Formality,
 	} {
 		if val != "" && k != key {
 			vals.Set(k, val)
@@ -134,7 +164,7 @@ func (v WardrobeView) destinationChips() facetChipsInput {
 
 func (v WardrobeView) facetCount() int {
 	n := 0
-	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Swatch, v.Filter.Material, v.Filter.Season} {
+	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Swatch, v.Filter.Material, v.Filter.Season, v.Filter.Formality} {
 		if val != "" {
 			n++
 		}
@@ -259,6 +289,9 @@ templ Wardrobe(view WardrobeView) {
 						<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
 					</span>
 				</div>
+				if view.showFormalityNudge() {
+					@formalityNudge(view.MissingFormality)
+				}
 				@wardrobeFilters(view)
 				<div id="wardrobe-empty-state" class="mb-6 empty:hidden">
 					if len(items) == 0 && view.Filter.Due && view.Filter.Query == "" && view.Filter.Category == "" && len(view.activeFilters()) == 1 {
@@ -479,6 +512,7 @@ templ wardrobeFilters(view WardrobeView) {
 					@facetChips(facetChipsInput{Name: "size", Legend: "Size", Values: sizeKeys(view.FilterValues.Sizes), Labels: sizeLabels(view.FilterValues.Sizes), Selected: sizeKey(view.Filter.Size)})
 					@facetChips(facetChipsInput{Name: "material", Legend: "Material", Values: view.FilterValues.Materials, Selected: view.Filter.Material})
 					@facetChips(facetChipsInput{Name: "season", Legend: "Season", Values: service.Seasons, Labels: seasonLabels(), Selected: view.Filter.Season})
+					@facetChips(facetChipsInput{Name: "formality", Legend: "Formality", Values: formalityFilterValues(), Labels: formalityFilterLabels(), Selected: view.Filter.Formality})
 					<button type="button" @click="sheetOpen = false" class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold md:hidden">Done</button>
 				</div>
 			}
@@ -542,6 +576,9 @@ templ bulkBar(view WardrobeView) {
 				<div class="flex flex-wrap items-center gap-2">
 					<button type="button" @click="panel = panel === 'seasons' ? null : 'seasons'" :aria-expanded="panel === 'seasons'" class={ bulkButton }>Seasons…</button>
 					<button type="button" @click="panel = panel === 'category' ? null : 'category'" :aria-expanded="panel === 'category'" class={ bulkButton }>Category…</button>
+					if !view.ShowArchived {
+						<button type="button" @click="panel = panel === 'formality' ? null : 'formality'" :aria-expanded="panel === 'formality'" class={ bulkButton }>Formality…</button>
+					}
 					@bulkAction("favourite", "★ Favourite")
 					@bulkAction("unfavourite", "Unfavourite")
 					@bulkAction("washed", "Mark washed")
@@ -586,6 +623,15 @@ templ bulkBar(view WardrobeView) {
 					</label>
 					@bulkAction("set_category", "Move")
 				</div>
+				if !view.ShowArchived {
+					<fieldset x-show="panel === 'formality'" x-cloak class="flex flex-wrap items-center gap-2">
+						<legend class="sr-only">Formality</legend>
+						for _, opt := range formalityChoices() {
+							@formalityChip("formality", opt, opt.Value == "")
+						}
+						@bulkAction("set_formality", "Set formality")
+					</fieldset>
+				}
 			</div>
 		</form>
 	</div>
@@ -813,4 +859,20 @@ templ inWashChip(view WardrobeView) {
 			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 		>In the wash</a>
 	}
+}
+
+templ formalityNudge(missing int) {
+	<div
+		x-data="{ shown: true }"
+		x-show="shown"
+		x-cloak
+		id="formality-nudge"
+		class="border-border bg-highlight text-ink rounded-card mb-6 flex items-center gap-3 border-3 px-4 py-3 text-sm shadow-sm"
+	>
+		<p class="min-w-0 flex-1">
+			{ fmt.Sprintf("%s have no formality yet.", plural(missing, "item")) }
+			<a href="/items/formality" class="font-bold underline">Suggest with AI</a>
+		</p>
+		<button type="button" @click="shown = false" aria-label="Hide formality suggestion" class="shrink-0 cursor-pointer font-bold">✕</button>
+	</div>
 }

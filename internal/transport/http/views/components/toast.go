@@ -15,7 +15,20 @@ type flashToast struct {
 
 func flashToastFor(ctx context.Context) (flashToast, bool) {
 	m, ok := flash.FromContext(ctx)
-	if !ok || len(m.IDs) == 0 {
+	if !ok {
+		return flashToast{}, false
+	}
+	if m.Kind == flash.FormalitySaved {
+		if m.N == 0 {
+			return flashToast{message: "Formality review saved", kind: ToastSuccess}, true
+		}
+		noun := "items"
+		if m.N == 1 {
+			noun = "item"
+		}
+		return flashToast{message: fmt.Sprintf("Saved formality for %d %s", m.N, noun), kind: ToastSuccess}, true
+	}
+	if len(m.IDs) == 0 {
 		return flashToast{}, false
 	}
 	id := m.IDs[0]

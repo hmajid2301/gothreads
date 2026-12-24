@@ -324,3 +324,52 @@ func TestUnitEditItemSizeField(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitEditItemFormality(t *testing.T) {
+	t.Parallel()
+
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Check Suit", Category: "Outerwear", OuterwearType: "Suit", Formality: "smart"}
+
+	tests := []struct {
+		name      string
+		input     pages.EditItemInput
+		want      []string
+		notWant   []string
+		wantBadge bool
+	}{
+		{
+			name:  "picker sits under the swatch picker with the saved value",
+			input: pages.EditItemInput{Item: item},
+			want: []string{
+				`id="formality-picker"`, `name="formality" value="smart" checked`, `name="formality" value=""`,
+				fmt.Sprintf(`hx-post="/items/%s/formality/suggest"`, item.ID), "Used by outfit counts and filters.",
+				`<option value="Suit" selected>Suit</option>`, `x-show="outerwearType === 'Suit'"`, "Counts as your bottoms in outfits",
+			},
+			notWant: []string{"Suggested by AI"},
+		},
+		{
+			name:      "ai source shows the badge",
+			input:     pages.EditItemInput{Item: item, AISource: true},
+			wantBadge: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.EditItem(tt.input))
+			swatch := strings.Index(html, `id="swatch-picker"`)
+			picker := strings.Index(html, `id="formality-picker"`)
+			assert.Greater(t, picker, swatch)
+			legend, _, _ := strings.Cut(html[picker:], "</legend>")
+			assert.Equal(t, tt.wantBadge, strings.Contains(legend, "✨"))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}

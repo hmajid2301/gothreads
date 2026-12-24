@@ -1,0 +1,184 @@
+package pages
+
+import (
+	"fmt"
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+func formalityReviewSplit(rows []service.FormalityReviewRow) ([]service.FormalityReviewRow, []service.FormalityReviewRow) {
+	var sure, unsure []service.FormalityReviewRow
+	for _, row := range rows {
+		if row.Suggested == "" {
+			unsure = append(unsure, row)
+		} else {
+			sure = append(sure, row)
+		}
+	}
+	return sure, unsure
+}
+
+func formalityRowType(item service.Item) string {
+	if t := firstNonEmptyString(item.OuterwearType, item.AccessoryType); t != "" {
+		return fmt.Sprintf("%s · %s", item.Category, t)
+	}
+	return item.Category
+}
+
+func firstNonEmptyString(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+templ FormalityReview(in service.FormalityReview) {
+	@layouts.Base("Formality suggestions", "wardrobe") {
+		<div class="mx-auto flex max-w-3xl flex-col gap-6">
+			<div class="flex items-center gap-4">
+				<a href="/wardrobe" aria-label="Back to wardrobe" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+					←
+				</a>
+				<h1 class="text-text text-2xl font-bold">Formality suggestions</h1>
+			</div>
+			@FormalityReviewState(in)
+		</div>
+	}
+}
+
+templ formalitySuggestButton(label string) {
+	<button
+		type="button"
+		hx-post="/items/formality/backfill"
+		hx-target="#formality-review"
+		hx-swap="outerHTML"
+		hx-ext="ignore:json-enc"
+		hx-disabled-elt="this"
+		class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
+	>
+		✨ { label }
+	</button>
+}
+
+templ FormalityReviewState(in service.FormalityReview) {
+	switch  {
+		case in.State.Status == service.FormalityBackfillRunning:
+			<div
+				id="formality-review"
+				hx-ext="sse"
+				sse-connect="/items/formality/events"
+				sse-swap="message"
+				hx-swap="outerHTML"
+				class="rounded-card border-border bg-card shadow-card border-3 p-5"
+			>
+				<p class="text-text flex items-center gap-2 text-sm font-semibold" role="status">
+					<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+						<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+						<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+					</svg>
+					{ fmt.Sprintf("Suggesting formality for %s…", plural(min(in.Missing, service.MaxFormalityBackfillItems), "item")) }
+				</p>
+				<p class="text-muted mt-1 text-xs">This usually takes under a minute, and you can leave this page.</p>
+			</div>
+		case in.State.Status == service.FormalityBackfillDone && len(in.Rows) > 0:
+			@formalityReviewForm(in.Rows)
+		default:
+			<div id="formality-review" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+				if in.State.Status == service.FormalityBackfillFailed && in.State.Message != "" {
+					<p role="alert" class="text-error mb-3 text-sm font-semibold">{ in.State.Message }</p>
+				}
+				if in.Missing == 0 {
+					<p class="text-text text-sm">Every item has a formality, or you've reviewed it.</p>
+				} else {
+					<p class="text-text mb-1 text-sm font-semibold">{ fmt.Sprintf("%s have no formality yet.", plural(in.Missing, "item")) }</p>
+					<p class="text-muted mb-4 text-sm">AI suggests a level for each one. Nothing changes until you review and save.</p>
+					@formalitySuggestButton("Suggest with AI")
+				}
+			</div>
+	}
+}
+
+templ formalityReviewForm(rows []service.FormalityReviewRow) {
+	{{ sure, unsure := formalityReviewSplit(rows) }}
+	<form
+		id="formality-review"
+		hx-post="/items/formality/accept"
+		hx-target="#formality-review-errors"
+		hx-disabled-elt="find button[type=submit]"
+		class="flex flex-col gap-4"
+	>
+		<h2 class="text-text text-lg font-bold">{ fmt.Sprintf("Review %s", plural(len(rows), "suggestion")) }</h2>
+		<p class="text-muted text-sm">Only items that still have no formality are updated. Items you leave on None won't be suggested again.</p>
+		if len(sure) > 0 {
+			<ul class="flex flex-col gap-3">
+				for _, row := range sure {
+					@formalityReviewRow(row)
+				}
+			</ul>
+		}
+		if len(unsure) > 0 {
+			<h3 class="text-text mt-2 text-sm font-semibold">AI wasn't sure about these</h3>
+			<ul class="flex flex-col gap-3">
+				for _, row := range unsure {
+					@formalityReviewRow(row)
+				}
+			</ul>
+		}
+		<div id="formality-review-errors"></div>
+		<div class="flex flex-wrap items-center gap-3">
+			<button
+				type="submit"
+				class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-60"
+			>Save</button>
+			<button
+				type="button"
+				hx-post="/items/formality/backfill"
+				hx-target="#formality-review"
+				hx-swap="outerHTML"
+				hx-ext="ignore:json-enc"
+				hx-disabled-elt="this"
+				class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-4 py-2 text-sm font-semibold"
+			>Run again</button>
+			<a href="/wardrobe" class="text-muted hover:text-text text-sm font-semibold underline">Cancel</a>
+		</div>
+	</form>
+}
+
+templ formalityReviewRow(row service.FormalityReviewRow) {
+	{{ name := fmt.Sprintf("row-%s", row.Item.ID) }}
+	<li
+		x-data={ fmt.Sprintf("{ pick: '%s' }", row.Suggested) }
+		class="rounded-card border-border bg-card shadow-card flex flex-col gap-3 border-3 p-3 sm:flex-row sm:items-center"
+	>
+		<input type="hidden" name="item_ids" value={ row.Item.ID.String() }/>
+		<input type="hidden" name="formalities" :value="pick" value={ row.Suggested }/>
+		<div class="flex min-w-0 flex-1 items-center gap-3">
+			<div class="border-border bg-surface h-16 w-12 shrink-0 overflow-hidden rounded-xl border-2">
+				if row.Item.ImageURL != "" {
+					<img src={ components.Thumb(row.Item.ImageURL) } alt={ row.Item.Name } loading="lazy" class="h-full w-full object-cover"/>
+				}
+			</div>
+			<div class="min-w-0">
+				<p class="text-text flex items-center gap-2 truncate text-sm font-semibold">
+					<span class="truncate">{ row.Item.Name }</span>
+					if row.Suggested != "" {
+						@components.AIBadge()
+					}
+				</p>
+				<p class="text-muted text-xs">{ formalityRowType(row.Item) }</p>
+			</div>
+		</div>
+		<fieldset class="flex flex-wrap gap-1.5">
+			<legend class="sr-only">{ fmt.Sprintf("Formality for %s", row.Item.Name) }</legend>
+			for _, opt := range formalityChoices() {
+				<label class="relative cursor-pointer">
+					<input type="radio" name={ name } value={ opt.Value } x-model="pick" checked?={ opt.Value == row.Suggested } class="peer sr-only"/>
+					<span class="border-border bg-card text-muted hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-8 items-center rounded-full border-2 px-2.5 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3">{ opt.Label }</span>
+				</label>
+			}
+		</fieldset>
+	</li>
+}

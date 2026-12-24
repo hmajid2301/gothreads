@@ -16,11 +16,14 @@ import (
 type Kind string
 
 const (
-	ItemArchived   Kind = "item_archived"
-	ItemRestored   Kind = "item_restored"
+	ItemArchived     Kind = "item_archived"
+	ItemRestored     Kind = "item_restored"
 	ItemUnarchived   Kind = "item_unarchived"
 	ItemArchiveSaved Kind = "item_archive_saved"
+	FormalitySaved   Kind = "formality_saved"
 )
+
+const maxN = 400
 
 const (
 	CookieName = "gothreads_flash"
@@ -31,10 +34,11 @@ const (
 var ErrInvalid = errors.New("invalid flash")
 
 var idCounts = map[Kind]int{
-	ItemArchived:   1,
-	ItemRestored:   1,
+	ItemArchived:     1,
+	ItemRestored:     1,
 	ItemUnarchived:   1,
 	ItemArchiveSaved: 1,
+	FormalitySaved:   0,
 }
 
 type Message struct {
@@ -50,6 +54,9 @@ func (m Message) validate() error {
 	}
 	if len(m.IDs) != want {
 		return fmt.Errorf("%w: kind %q wants %d ids, got %d", ErrInvalid, m.Kind, want, len(m.IDs))
+	}
+	if m.N < 0 || m.N > maxN {
+		return fmt.Errorf("%w: n %d out of range", ErrInvalid, m.N)
 	}
 	for _, id := range m.IDs {
 		if id == uuid.Nil {

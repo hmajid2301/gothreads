@@ -18,6 +18,7 @@ import (
 	"gothreads/internal/jobpayloads"
 	jobprocessors "gothreads/internal/jobs/processors"
 	"gothreads/internal/service"
+	"gothreads/internal/service/ai"
 	appstore "gothreads/internal/store"
 	"gothreads/internal/store/db"
 	storequeue "gothreads/internal/store/queue"
@@ -159,6 +160,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 				Objects:      appstore.NewUploadObjectStore(pool),
 				Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 				Scraper:      fakeScraper{page: tt.page, err: tt.pageErr},
+				Extractor:    fakeExtractor{extract: ai.ProductExtract{Formality: "smart_casual"}},
 				Photos:       newIntegrationMemoryPhotoStorage(),
 				Materials:    queries,
 				Transactions: appstore.NewItemTransactions(pool),
@@ -281,6 +283,9 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			}
 			if tt.legacyItem {
 				require.Equal(t, legacyID, drafts[0].ID)
+			} else {
+				require.NotNil(t, drafts[0].Formality)
+				require.Equal(t, "smart_casual", *drafts[0].Formality)
 			}
 			require.Equal(t, string(service.ImportStageDone), state.Stage)
 			require.Equal(t, drafts[0].ID.String(), state.CreatedItemID)
@@ -378,6 +383,14 @@ func TestIntegrationImportDispatchRetryAtomic(t *testing.T) {
 	all, err := jobs.ListRecentJobsByKind(ctx, input.UserID, service.ItemImportLinkJobKind, 10)
 	require.NoError(t, err)
 	require.Len(t, all, 4)
+}
+
+type fakeExtractor struct {
+	extract ai.ProductExtract
+}
+
+func (f fakeExtractor) ExtractProduct(context.Context, string) (ai.ProductExtract, error) {
+	return f.extract, nil
 }
 
 type fakeScraper struct {

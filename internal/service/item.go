@@ -40,6 +40,7 @@ type ItemQueries interface {
 	SetItemInWash(ctx context.Context, input db.SetItemInWashParams) (db.Item, error)
 	SetItemDraft(ctx context.Context, input db.SetItemDraftParams) (db.Item, error)
 	SetItemCareAI(ctx context.Context, input db.SetItemCareAIParams) (int64, error)
+	SetItemFormality(ctx context.Context, input db.SetItemFormalityParams) (db.Item, error)
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 	ListItemPhotos(ctx context.Context, itemID uuid.UUID) ([]db.ListItemPhotosRow, error)
 	SwapItemPhotoWithCover(ctx context.Context, input db.SwapItemPhotoWithCoverParams) (string, error)
@@ -89,6 +90,7 @@ type ItemService struct {
 	matcher      StyleMatcher
 	care         CareAdvisor
 	swatches     SwatchSuggester
+	formality    FormalitySuggester
 	jobs         ItemJobDispatcher
 	outfits      OutfitItemAppender
 	bulk         ItemBulkStore
@@ -107,10 +109,11 @@ type ItemImagePipeline struct {
 }
 
 type ItemAI struct {
-	Analyzer ImageDescriber
-	Matcher  StyleMatcher
-	Care     CareAdvisor
-	Swatches SwatchSuggester
+	Analyzer  ImageDescriber
+	Matcher   StyleMatcher
+	Care      CareAdvisor
+	Swatches  SwatchSuggester
+	Formality FormalitySuggester
 }
 
 type NewItemServiceInput struct {
@@ -141,6 +144,7 @@ func NewItemService(input NewItemServiceInput) *ItemService {
 		matcher:      input.AI.Matcher,
 		care:         input.AI.Care,
 		swatches:     input.AI.Swatches,
+		formality:    input.AI.Formality,
 		jobs:         input.Jobs,
 		objects:      input.Objects,
 		now:          now,
@@ -165,6 +169,7 @@ type Item struct {
 	SourceURL        string
 	AccessoryType    string
 	OuterwearType    string
+	Formality        string
 	Materials        []Material
 	WashingDetails   string
 	CareInstructions []carelabel.Instruction
@@ -202,10 +207,11 @@ type ItemFilter struct {
 	InWash     bool
 	Fit        FitFilter
 	Destination string
+	Formality   string
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.Fit != "" || f.Destination != ""
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.Fit != "" || f.Destination != "" || f.Formality != ""
 }
 
 type ItemFilterValues struct {
@@ -217,7 +223,7 @@ type ItemFilterValues struct {
 
 var AccessoryTypes = []string{"Bag", "Belt", "Hat", "Scarf", "Jewellery", "Watch", "Sunglasses", "Gloves", "Tie", "Socks", "Other"}
 
-var OuterwearTypes = []string{"Jumper", "Cardigan", "Hoodie", "Sweatshirt", "Fleece", "Gilet", "Jacket", "Coat", "Blazer", "Raincoat", "Other"}
+var OuterwearTypes = []string{"Jumper", "Cardigan", "Hoodie", "Sweatshirt", "Fleece", "Gilet", "Jacket", "Coat", "Blazer", "Suit", "Raincoat", "Other"}
 
 type Money struct {
 	Minor    int64
@@ -249,6 +255,7 @@ type CreateItemInput struct {
 	SourceURL        string
 	AccessoryType    string
 	OuterwearType    string
+	Formality        string
 	Materials        []Material
 	WashingDetails   string
 	CareInstructions []carelabel.Instruction
@@ -263,6 +270,11 @@ func (s *ItemService) CreateItem(ctx context.Context, userID uuid.UUID, input Cr
 	if input.Name == "" || (input.Category == "" && !input.IsDraft) {
 		return Item{}, ErrInvalidItem
 	}
+	formality, err := normalizeFormality(input.Formality)
+	if err != nil {
+		return Item{}, err
+	}
+	input.Formality = formality
 	materials, err := NormalizeMaterials(input.Materials)
 	if err != nil {
 		return Item{}, err
@@ -490,6 +502,7 @@ type UpdateItemInput struct {
 	SourceURL        string
 	AccessoryType    string
 	OuterwearType    string
+	Formality        string
 	Materials        []Material
 	WashingDetails   string
 	CareInstructions *[]carelabel.Instruction
@@ -551,6 +564,11 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 	if input.Category != "Outerwear" {
 		input.OuterwearType = ""
 	}
+	formality, err := normalizeFormality(input.Formality)
+	if err != nil {
+		return Item{}, err
+	}
+	input.Formality = formality
 	materials, err := NormalizeMaterials(input.Materials)
 	if err != nil {
 		return Item{}, err
@@ -689,6 +707,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 			SourceURL:        src.SourceURL,
 			AccessoryType:    src.AccessoryType,
 			OuterwearType:    src.OuterwearType,
+			Formality:        src.Formality,
 			Materials:        src.Materials,
 			WashingDetails:   src.WashingDetails,
 			CareInstructions: src.CareInstructions,

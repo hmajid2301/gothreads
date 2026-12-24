@@ -80,6 +80,7 @@ func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemPar
 		SourceUrl:        optionalStringParam(input.SourceURL),
 		AccessoryType:    optionalStringParam(input.AccessoryType),
 		OuterwearType:    optionalStringParam(input.OuterwearType),
+		Formality:        optionalStringParam(input.Formality),
 		Materials:        materials,
 		WashingDetails:   optionalStringParam(input.WashingDetails),
 		CareInstructions: care,
@@ -132,6 +133,7 @@ func itemUpdateParams(itemID uuid.UUID, input UpdateItemInput) (db.UpdateItemPar
 		SourceUrl:        optionalStringParam(input.SourceURL),
 		AccessoryType:    optionalStringParam(input.AccessoryType),
 		OuterwearType:    optionalStringParam(input.OuterwearType),
+		Formality:        optionalStringParam(input.Formality),
 		Materials:        materials,
 		WashingDetails:   optionalStringParam(input.WashingDetails),
 		CareInstructions: care,
@@ -166,6 +168,7 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 		InWash:      filter.InWash,
 		Fit:         optionalStringParam(string(filter.Fit)),
 		Destination: archiveDestinationFilter(filter),
+		Formality:   optionalStringParam(formalityFilterParam(filter.Formality)),
 	}
 }
 
@@ -206,6 +209,7 @@ func ItemFromRow(row db.Item) Item {
 		SourceURL:        rowString(row.SourceUrl),
 		AccessoryType:    rowString(row.AccessoryType),
 		OuterwearType:    rowString(row.OuterwearType),
+		Formality:        rowString(row.Formality),
 		WashingDetails:   rowString(row.WashingDetails),
 		CareInstructions: ItemCareFromJSON(row.CareInstructions),
 		OutdoorLayer:     row.OutdoorLayer,
@@ -377,4 +381,12 @@ func swatchOrMatch(name, color string) string {
 		return name
 	}
 	return colours.Match(color)
+}
+
+func formalityFilterParam(raw string) string {
+	if raw == "none" {
+		return raw
+	}
+	v, _ := ParseFormality(raw)
+	return v
 }

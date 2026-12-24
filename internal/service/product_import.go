@@ -126,7 +126,7 @@ func (s *ProductImportService) ListMaterialSuggestions(ctx context.Context) ([]s
 }
 
 func detailsComplete(d ProductDetails) bool {
-	return d.Title != "" && d.Brand != "" && d.Category != "" && d.Color != "" && d.Description != "" && len(d.CareInstructions) > 0 && materialsComplete(d.Materials)
+	return d.Title != "" && d.Brand != "" && d.Category != "" && d.Color != "" && d.Description != "" && len(d.CareInstructions) > 0 && materialsComplete(d.Materials) && d.Formality != ""
 }
 
 func materialsComplete(materials []Material) bool {
@@ -169,6 +169,9 @@ func mergeProductExtract(d *ProductDetails, e ai.ProductExtract) {
 	}
 	if d.WashingDetails == "" && len(d.CareInstructions) == 0 {
 		d.WashingDetails = e.WashingDetails
+	}
+	if d.Formality == "" {
+		d.Formality, _ = ParseFormality(e.Formality)
 	}
 	d.Materials = enrichProductMaterials(d.Materials, materialsFromAI(e.Materials))
 }

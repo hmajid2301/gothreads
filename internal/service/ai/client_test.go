@@ -446,7 +446,7 @@ func TestUnitSuggestOutfit_PromptKeep(t *testing.T) {
 			want: []string{
 				"ALREADY IN THE OUTFIT (keep these, do not repeat them):\\n- ID k1: Oxford Shirt (Tops",
 				"Only add what is missing",
-				"The finished outfit (kept items plus yours) must include at least one Top, one Bottom, one pair of Shoes",
+				"The finished outfit (kept items plus yours) must include at least one Top, one Bottom (an item marked [suit] counts as the Bottom), one pair of Shoes",
 				"Add at most 3 items",
 			},
 			notWant: []string{"Pick 3-5 items total"},
@@ -472,7 +472,7 @@ func TestUnitSuggestOutfit_PromptKeep(t *testing.T) {
 		{
 			name:    "no keep and no category leaves the prompt unchanged",
 			input:   SuggestOutfitInput{},
-			want:    []string{"Pick 3-5 items total", "MUST include at least one Top, one Bottom, one pair of Shoes", "The 3-5 item count excludes outdoor layers"},
+			want:    []string{"Pick 3-5 items total", "MUST include at least one Top, one Bottom (an item marked [suit] counts as the Bottom), one pair of Shoes", "The 3-5 item count excludes outdoor layers"},
 			notWant: []string{"ALREADY IN THE OUTFIT", "Only add what is missing", "Return exactly one item", "Add at most 3 items"},
 		},
 	}

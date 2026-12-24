@@ -22,6 +22,7 @@ const (
 	BulkAddSeasons    BulkAction = "add_seasons"
 	BulkRemoveSeasons BulkAction = "remove_seasons"
 	BulkSetCategory   BulkAction = "set_category"
+	BulkSetFormality  BulkAction = "set_formality"
 )
 
 const MaxBulkItems = 500
@@ -35,6 +36,7 @@ type BulkItemsInput struct {
 	Category    string
 	Destination string
 	Why         string
+	Formality   string
 }
 
 type BulkResult struct {
@@ -50,7 +52,7 @@ func (a BulkAction) Done(n int) string {
 	verbs := map[BulkAction]string{
 		BulkFavourite: "Favourited", BulkUnfavourite: "Unfavourited", BulkArchive: "Archived", BulkUnarchive: "Restored",
 		BulkWashed: "Marked washed:", BulkInWash: "Put in the wash:", BulkDelete: "Deleted", BulkAddSeasons: "Added seasons to",
-		BulkRemoveSeasons: "Removed seasons from", BulkSetCategory: "Moved",
+		BulkRemoveSeasons: "Removed seasons from", BulkSetCategory: "Moved", BulkSetFormality: "Set formality on",
 	}
 	noun := "items"
 	if n == 1 {
@@ -97,6 +99,9 @@ func normalizeBulk(in BulkItemsInput) (BulkItemsInput, error) {
 	if !validArchiveOption(ArchiveDestinations, in.Destination) || !validArchiveOption(ArchiveWhys, in.Why) {
 		return BulkItemsInput{}, fmt.Errorf("%w: unknown destination or why", ErrInvalidBulkEdit)
 	}
+	if in.Formality != "" && in.Action != BulkSetFormality {
+		return BulkItemsInput{}, fmt.Errorf("%w: formality only applies to %s", ErrInvalidBulkEdit, BulkSetFormality)
+	}
 
 	switch in.Action {
 	case BulkFavourite, BulkUnfavourite, BulkArchive, BulkUnarchive, BulkWashed, BulkInWash, BulkDelete:
@@ -108,6 +113,14 @@ func normalizeBulk(in BulkItemsInput) (BulkItemsInput, error) {
 	case BulkSetCategory:
 		if !slices.Contains(ItemCategories, in.Category) {
 			return BulkItemsInput{}, fmt.Errorf("%w: unknown category %q", ErrInvalidBulkEdit, in.Category)
+		}
+	case BulkSetFormality:
+		if in.Formality != "" {
+			v, ok := ParseFormality(in.Formality)
+			if !ok {
+				return BulkItemsInput{}, fmt.Errorf("%w: unknown formality %q", ErrInvalidBulkEdit, in.Formality)
+			}
+			in.Formality = v
 		}
 	default:
 		return BulkItemsInput{}, fmt.Errorf("%w: unknown action %q", ErrInvalidBulkEdit, in.Action)

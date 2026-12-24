@@ -319,6 +319,7 @@ func (s *ProductImportService) ProcessImport(ctx context.Context, input ProcessI
 		Materials:        SanitizeMaterials(details.Materials),
 		WashingDetails:   details.WashingDetails,
 		CareInstructions: details.CareInstructions,
+		Formality:        details.Formality,
 		IsDraft:          true,
 	}
 	if size, ok := s.usualSize(ctx, completion.Item.Category, details.Brand); ok {

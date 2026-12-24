@@ -47,6 +47,7 @@ func TestUnitProcessImport(t *testing.T) {
 		extract       *ai.ProductExtract
 		wantCategory  string
 		wantMaterials []service.Material
+		wantFormality string
 		wantFailure   string
 		markFailedErr error
 		attempt       *service.JobAttempt
@@ -56,10 +57,12 @@ func TestUnitProcessImport(t *testing.T) {
 		wantStages    []string
 	}{
 		{
-			name:         "success saves draft item",
-			page:         fullPage,
-			wantCategory: "Bottoms",
-			wantStages:   []string{"fetching", "reading", "saving_photo"},
+			name:          "success saves draft item",
+			page:          fullPage,
+			extract:       &ai.ProductExtract{Formality: "casual"},
+			wantCategory:  "Bottoms",
+			wantFormality: "casual",
+			wantStages:    []string{"fetching", "reading", "saving_photo"},
 		},
 		{
 			name:         "ai fills category and care instructions",
@@ -103,6 +106,7 @@ func TestUnitProcessImport(t *testing.T) {
 		{
 			name:         "page category beats the chosen row",
 			page:         fullPage,
+			extract:      &ai.ProductExtract{},
 			categoryHint: "Shoes",
 			wantCategory: "Bottoms",
 			wantStages:   []string{"fetching", "reading", "saving_photo"},
@@ -176,11 +180,13 @@ func TestUnitProcessImport(t *testing.T) {
 			wantStages:    []string{"fetching"},
 		},
 		{
-			name:         "pasted html success",
-			pageHTML:     "<html>",
-			page:         fullPage,
-			wantCategory: "Bottoms",
-			wantStages:   []string{"fetching", "reading", "saving_photo"},
+			name:          "pasted html success",
+			pageHTML:      "<html>",
+			page:          fullPage,
+			extract:       &ai.ProductExtract{Formality: "smart_casual"},
+			wantCategory:  "Bottoms",
+			wantFormality: "smart_casual",
+			wantStages:    []string{"fetching", "reading", "saving_photo"},
 		},
 		{
 			name:          "no details",
@@ -206,11 +212,13 @@ func TestUnitProcessImport(t *testing.T) {
 			wantStages:    []string{"fetching", "reading"},
 		},
 		{
-			name:         "outfit gets new item",
-			page:         fullPage,
-			withOutfit:   true,
-			wantCategory: "Bottoms",
-			wantStages:   []string{"fetching", "reading", "saving_photo"},
+			name:          "outfit gets new item",
+			page:          fullPage,
+			extract:       &ai.ProductExtract{Formality: "Smart"},
+			withOutfit:    true,
+			wantCategory:  "Bottoms",
+			wantFormality: "smart",
+			wantStages:    []string{"fetching", "reading", "saving_photo"},
 		},
 	}
 
@@ -294,6 +302,7 @@ func TestUnitProcessImport(t *testing.T) {
 					if tt.wantMaterials != nil {
 						assert.Equal(t, tt.wantMaterials, in.Item.Materials)
 					}
+					assert.Equal(t, tt.wantFormality, in.Item.Formality)
 					created.ImageURL = in.Item.ImageURL
 					return service.CompleteItemJobResult{Item: created}, nil
 				})

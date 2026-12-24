@@ -53,6 +53,18 @@ func TestUnitItemServiceBulkUpdate(t *testing.T) {
 		{name: "why on another action", in: service.BulkItemsInput{Action: service.BulkUnarchive, IDs: []uuid.UUID{a}, Why: "damaged"}, wantErr: service.ErrInvalidBulkEdit},
 		{name: "unknown destination", in: service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}, Destination: "eaten"}, wantErr: service.ErrInvalidBulkEdit},
 		{name: "unknown why", in: service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}, Why: "bored"}, wantErr: service.ErrInvalidBulkEdit},
+		{
+			name:      "formality label normalises",
+			in:        service.BulkItemsInput{Action: service.BulkSetFormality, IDs: []uuid.UUID{a}, Formality: "Smart casual"},
+			wantStore: &service.BulkItemsInput{Action: service.BulkSetFormality, IDs: []uuid.UUID{a}, Formality: "smart_casual"},
+		},
+		{
+			name:      "blank formality clears",
+			in:        service.BulkItemsInput{Action: service.BulkSetFormality, IDs: []uuid.UUID{a}},
+			wantStore: &service.BulkItemsInput{Action: service.BulkSetFormality, IDs: []uuid.UUID{a}},
+		},
+		{name: "unknown formality", in: service.BulkItemsInput{Action: service.BulkSetFormality, IDs: []uuid.UUID{a}, Formality: "gym"}, wantErr: service.ErrInvalidBulkEdit},
+		{name: "formality on another action", in: service.BulkItemsInput{Action: service.BulkFavourite, IDs: []uuid.UUID{a}, Formality: "smart"}, wantErr: service.ErrInvalidBulkEdit},
 		{name: "no ids", in: service.BulkItemsInput{Action: service.BulkDelete}, wantErr: service.ErrInvalidBulkEdit},
 		{name: "only nil ids", in: service.BulkItemsInput{Action: service.BulkDelete, IDs: []uuid.UUID{uuid.Nil}}, wantErr: service.ErrInvalidBulkEdit},
 		{name: "too many ids", in: service.BulkItemsInput{Action: service.BulkDelete, IDs: tooMany}, wantErr: service.ErrInvalidBulkEdit},
@@ -104,6 +116,7 @@ func TestUnitBulkActionDone(t *testing.T) {
 		{service.BulkDelete, 1, "Deleted 1 item"},
 		{service.BulkUnarchive, 2, "Restored 2 items"},
 		{service.BulkSetCategory, 3, "Moved 3 items"},
+		{service.BulkSetFormality, 2, "Set formality on 2 items"},
 	} {
 		assert.Equal(t, tt.want, tt.action.Done(tt.n))
 	}

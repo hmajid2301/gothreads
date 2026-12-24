@@ -26,7 +26,7 @@ func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItem
 	case service.BulkFavourite, service.BulkUnfavourite:
 		n, err = q.BulkSetItemFavourite(ctx, db.BulkSetItemFavouriteParams{Ids: ids, Favourite: in.Action == service.BulkFavourite})
 	case service.BulkArchive:
-		archived, err := q.BulkArchiveItems(ctx, ids)
+		archived, err := q.BulkArchiveItems(ctx, db.BulkArchiveItemsParams{Ids: ids})
 		if err != nil {
 			return service.BulkResult{}, fmt.Errorf("failed to bulk archive items: %w", err)
 		}

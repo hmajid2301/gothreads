@@ -845,10 +845,10 @@ func TestIntegrationTripBatchActions(t *testing.T) {
 	t.Run("copy keeps the confirmed day but omits archived items", func(t *testing.T) {
 		edit := newTrip(t)
 		outfit := createOutfitWith(t, ctx, outfits, owner, "Boots only", boots.ID)
-		_, err := pool.Exec(ctx, `UPDATE items SET archived_at = now() WHERE id = $1`, boots.ID)
+		_, err := pool.Exec(ctx, `UPDATE items SET archived_at = now(), left_on = CURRENT_DATE WHERE id = $1`, boots.ID)
 		require.NoError(t, err)
 		t.Cleanup(func() {
-			_, err := pool.Exec(ctx, `UPDATE items SET archived_at = NULL WHERE id = $1`, boots.ID)
+			_, err := pool.Exec(ctx, `UPDATE items SET archived_at = NULL, left_on = NULL WHERE id = $1`, boots.ID)
 			require.NoError(t, err)
 		})
 		trip, result, err := trips.CopyOutfitToDays(ctx, service.CopyOutfitToDaysInput{TripPlanEdit: edit, OutfitID: outfit.ID, Days: []time.Time{depart}, Today: depart.AddDate(0, 0, -1)})
@@ -1692,10 +1692,10 @@ func seedCalendarDay(t *testing.T, pool *pgxpool.Pool, owner, outfitID uuid.UUID
 func archiveItem(t *testing.T, pool *pgxpool.Pool, ctx context.Context, id uuid.UUID) {
 	t.Helper()
 
-	_, err := pool.Exec(ctx, `UPDATE items SET archived_at = now() WHERE id = $1`, id)
+	_, err := pool.Exec(ctx, `UPDATE items SET archived_at = now(), left_on = CURRENT_DATE WHERE id = $1`, id)
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		_, err := pool.Exec(context.WithoutCancel(ctx), `UPDATE items SET archived_at = NULL WHERE id = $1`, id)
+		_, err := pool.Exec(context.WithoutCancel(ctx), `UPDATE items SET archived_at = NULL, left_on = NULL WHERE id = $1`, id)
 		require.NoError(t, err)
 	})
 }

@@ -183,6 +183,7 @@ func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 	page := service.ProductDetails{Brand: "Nike", Category: "Shoes", Price: &price}
 	noPrice := service.ProductDetails{Brand: "Nike", Category: "Shoes"}
 	titled := service.ProductDetails{Title: " Nike Pegasus 41 ", Brand: "Nike", Category: "Shoes", Price: &price}
+	navy := service.ProductDetails{Brand: "Nike", Category: "Shoes", Color: "Midnight navy", Price: &price}
 	checkedAt := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	for _, tt := range []struct {
 		name       string
@@ -234,6 +235,15 @@ func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 			fill: &service.FillWantDetailsInput{Brand: "Nike", Category: "Shoes", Size: &uk9},
 		},
 		{
+			name: "empty swatch filled from the product colour", details: navy,
+			want: service.Want{Kind: service.WantProduct, Brand: "Nike", Category: "Shoes", Size: &uk10},
+			fill: &service.FillWantDetailsInput{Category: "Shoes", Swatch: "Navy"},
+		},
+		{
+			name: "chosen swatch is kept", details: navy,
+			want: service.Want{Kind: service.WantProduct, Brand: "Nike", Category: "Shoes", Size: &uk10, Swatch: "Black"},
+		},
+		{
 			name: "rechecked link does not re-fill cleared details", details: page, checkedAt: &checkedAt, skipsWant: true,
 			want: service.Want{Kind: service.WantProduct},
 		},
@@ -269,6 +279,37 @@ func TestUnitWishlistCheckPricePrefill(t *testing.T) {
 			}
 			svc := service.NewWishlistService(service.NewWishlistServiceInput{Store: store, Reader: reader, MySizes: lister, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 			require.ErrorIs(t, svc.CheckPrice(ctx, key), tt.wantErr)
+		})
+	}
+}
+
+func TestUnitWishlistValidatesSwatchAndFormality(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		in      service.CreateWantInput
+		wantErr error
+	}{
+		{name: "empty is fine", in: service.CreateWantInput{Kind: service.WantStyle, Name: "Chinos"}},
+		{name: "known values", in: service.CreateWantInput{Kind: service.WantStyle, Name: "Chinos", Swatch: "Navy", Formality: "smart_casual"}},
+		{name: "unknown swatch", in: service.CreateWantInput{Kind: service.WantStyle, Name: "Chinos", Swatch: "Teal"}, wantErr: service.ErrInvalidWantStyle},
+		{name: "unknown formality", in: service.CreateWantInput{Kind: service.WantStyle, Name: "Chinos", Formality: "black_tie"}, wantErr: service.ErrInvalidWantStyle},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			store := mocks.NewMockWishlistStore(t)
+			if tt.wantErr == nil {
+				store.EXPECT().CreateWant(ctx, tt.in).Return(service.Want{Name: tt.in.Name}, nil).Once()
+			}
+			svc := service.NewWishlistService(service.NewWishlistServiceInput{Store: store})
+
+			_, err := svc.CreateWant(ctx, tt.in)
+			require.ErrorIs(t, err, tt.wantErr)
+
+			if tt.wantErr == nil {
+				return
+			}
+			err = svc.UpdateWant(ctx, service.UpdateWantInput{Name: tt.in.Name, Swatch: tt.in.Swatch, Formality: tt.in.Formality})
+			require.ErrorIs(t, err, tt.wantErr)
 		})
 	}
 }

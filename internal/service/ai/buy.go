@@ -51,6 +51,10 @@ type PurchaseInput struct {
 	Pairable      []PurchaseItem
 	Money         PurchaseMoney
 	TopCategories []string
+
+	NewOutfits           int
+	NewOutfitsUpperBound bool
+	NewOutfitsKnown      bool
 }
 
 type PurchaseSize struct {
@@ -114,6 +118,13 @@ func buildPurchasePrompt(in PurchaseInput) string {
 	}
 	if p.Description != "" {
 		fmt.Fprintf(&product, "Description: %s\n", truncateRunes(p.Description, 600))
+	}
+	if in.NewOutfitsKnown {
+		fmt.Fprintf(&product, "Adding this would make %d new outfit combinations", in.NewOutfits)
+		if in.NewOutfitsUpperBound {
+			product.WriteString(" (an upper bound when formality is unknown)")
+		}
+		product.WriteString("\n")
 	}
 
 	chart := p.SizeChart

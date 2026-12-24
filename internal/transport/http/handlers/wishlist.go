@@ -27,12 +27,17 @@ type BuyChecker interface {
 	States(ctx context.Context, wants []service.Want) (map[uuid.UUID]service.BuyCheckState, error)
 }
 
+type WantOutfitCounter interface {
+	WantNewOutfits(ctx context.Context, want service.Want) (service.WantOutfits, bool, error)
+}
+
 type WishlistHandler struct {
 	logger   *slog.Logger
 	store    service.WishlistStore
 	wishlist *service.WishlistService
 	buyCheck BuyChecker
 	items    service.ItemLister
+	outfits  WantOutfitCounter
 	validate *validator.Validate
 }
 
@@ -42,13 +47,14 @@ type NewWishlistHandlerInput struct {
 	Wishlist *service.WishlistService
 	BuyCheck BuyChecker
 	Items    service.ItemLister
+	Outfits  WantOutfitCounter
 	Validate *validator.Validate
 }
 
 func NewWishlistHandler(input NewWishlistHandlerInput) *WishlistHandler {
 	return &WishlistHandler{
 		logger: input.Logger, store: input.Store, wishlist: input.Wishlist,
-		buyCheck: input.BuyCheck, items: input.Items, validate: input.Validate,
+		buyCheck: input.BuyCheck, items: input.Items, outfits: input.Outfits, validate: input.Validate,
 	}
 }
 
@@ -63,6 +69,8 @@ type wantDraft struct {
 	Category   string `json:"category" validate:"omitempty,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
 	SizeSystem string `json:"size_system" validate:"omitempty,max=20"`
 	SizeValue  string `json:"size_value" validate:"max=20"`
+	Swatch     string `json:"swatch" validate:"omitempty,swatch"`
+	Formality  string `json:"formality" validate:"omitempty,oneof=casual smart_casual smart formal"`
 }
 
 var errWantSizeIncomplete = errors.New("size value without system")
@@ -146,6 +154,7 @@ func (h *WishlistHandler) Create(w http.ResponseWriter, r *http.Request) {
 	want, err := h.wishlist.CreateWant(r.Context(), service.CreateWantInput{
 		Kind: kind, Name: draft.Name, Notes: draft.Notes, URL: draft.URL, CandidateURLs: urls,
 		Brand: draft.Brand, Category: draft.Category, Size: size, Photo: photo,
+		Swatch: draft.Swatch, Formality: draft.Formality,
 	})
 	if err != nil {
 		h.finish(w, r, err)
@@ -172,6 +181,7 @@ func (h *WishlistHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	err = h.wishlist.UpdateWant(r.Context(), service.UpdateWantInput{
 		ID: id, Name: draft.Name, Notes: draft.Notes, URL: draft.URL,
 		Brand: draft.Brand, Category: draft.Category, Size: size,
+		Swatch: draft.Swatch, Formality: draft.Formality,
 	})
 	h.updated(w, r, id, err)
 }
@@ -372,6 +382,7 @@ func decodeWishlistForm(w http.ResponseWriter, r *http.Request, dst any) bool {
 				URL: r.PostForm.Get("url"), URLs: r.PostForm.Get("urls"),
 				Brand: r.PostForm.Get("brand"), Category: r.PostForm.Get("category"),
 				SizeSystem: r.PostForm.Get("size_system"), SizeValue: r.PostForm.Get("size_value"),
+				Swatch: r.PostForm.Get("swatch"), Formality: r.PostForm.Get("formality"),
 			}
 		case *wantLinkDraft:
 			*draft = wantLinkDraft{URL: r.PostForm.Get("url"), URLs: r.PostForm.Get("urls")}
@@ -402,6 +413,8 @@ func (h *WishlistHandler) finish(w http.ResponseWriter, r *http.Request, err err
 	case isWantSizeError(err):
 		message, _ := sizeErrorMessage(err)
 		wishlistFormError(w, r, http.StatusBadRequest, message)
+	case errors.Is(err, service.ErrInvalidWantStyle):
+		wishlistFormError(w, r, http.StatusBadRequest, "Pick a listed colour and formality.")
 	case errors.Is(err, service.ErrInvalidWant):
 		wishlistFormError(w, r, http.StatusBadRequest, "Add a shop link for the saved product.")
 	case err != nil:
@@ -436,7 +449,22 @@ func (h *WishlistHandler) renderCard(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	checks, items := h.checks(r.Context(), []service.Want{want})
-	h.renderCardWith(w, r, pages.WishlistCardInput{Want: want, Notice: notice, Check: checks[want.ID], Items: items})
+	h.renderCardWith(w, r, pages.WishlistCardInput{Want: want, Notice: notice, Check: checks[want.ID], Items: items, Outfits: h.wantOutfits(r.Context(), want)})
+}
+
+func (h *WishlistHandler) wantOutfits(ctx context.Context, want service.Want) *service.WantOutfits {
+	if h.outfits == nil {
+		return nil
+	}
+	outfits, ok, err := h.outfits.WantNewOutfits(ctx, want)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to count new outfits for want", slog.Any("error", err))
+		return nil
+	}
+	if !ok {
+		return nil
+	}
+	return &outfits
 }
 
 func (h *WishlistHandler) renderCardWith(w http.ResponseWriter, r *http.Request, in pages.WishlistCardInput) {
@@ -516,7 +544,7 @@ func (h *WishlistHandler) BuyCheckStatus(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		h.logger.WarnContext(r.Context(), "failed to load usual sizes", slog.Any("error", err))
 	}
-	templ.Handler(pages.BuyCheckDone(pages.WishlistCardInput{Want: want, Check: state, Items: items, Mine: mine})).ServeHTTP(w, r)
+	templ.Handler(pages.BuyCheckDone(pages.WishlistCardInput{Want: want, Check: state, Items: items, Mine: mine, Outfits: h.wantOutfits(r.Context(), want)})).ServeHTTP(w, r)
 }
 
 func (h *WishlistHandler) CheckLink(w http.ResponseWriter, r *http.Request) {

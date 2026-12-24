@@ -166,6 +166,34 @@ func TestUnitBuildPurchaseInputCapsPairable(t *testing.T) {
 	assert.Equal(t, "Item 49", in.Pairable[0].Name, "most worn first")
 }
 
+func TestUnitBuildPurchaseInputNewOutfits(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		outfits   *WantOutfits
+		wantKnown bool
+		wantN     *int
+		wantUpper bool
+	}{
+		{name: "not a core want"},
+		{name: "exact count", outfits: &WantOutfits{NewOutfits: 7}, wantKnown: true, wantN: new(7)},
+		{name: "upper bound", outfits: &WantOutfits{NewOutfits: 3, UpperBound: true}, wantKnown: true, wantN: new(3), wantUpper: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			in, base := buildPurchaseInput(buyFacts{Want: Want{Category: "Bottoms"}, Outfits: tt.outfits})
+
+			assert.Equal(t, tt.wantKnown, in.NewOutfitsKnown)
+			assert.Equal(t, tt.wantUpper, in.NewOutfitsUpperBound)
+			assert.Equal(t, tt.wantN, base.NewOutfits)
+			assert.Equal(t, tt.wantUpper, base.UpperBound)
+		})
+	}
+}
+
 func TestUnitBuildPurchaseInputSizes(t *testing.T) {
 	t.Parallel()
 

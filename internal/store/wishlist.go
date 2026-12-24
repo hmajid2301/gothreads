@@ -68,6 +68,7 @@ func (s *WishlistStore) CreateWant(ctx context.Context, input service.CreateWant
 			Kind: string(input.Kind), Name: input.Name, Notes: input.Notes,
 			Brand: nullableText(input.Brand), Category: nullableText(input.Category),
 			SizeSystem: sizeSystemText(input.Size), SizeValue: sizeValueText(input.Size),
+			Swatch: input.Swatch, Formality: input.Formality,
 		})
 		if err != nil {
 			return err
@@ -111,6 +112,7 @@ func (s *WishlistStore) UpdateWant(ctx context.Context, input service.UpdateWant
 			ID: input.ID, Name: input.Name, Notes: input.Notes,
 			Brand: nullableText(input.Brand), Category: nullableText(input.Category),
 			SizeSystem: sizeSystemText(input.Size), SizeValue: sizeValueText(input.Size),
+			Swatch: input.Swatch, Formality: input.Formality,
 		})
 		if err != nil {
 			return mapNotFound(err)
@@ -287,7 +289,7 @@ func (s *WishlistStore) GetWant(ctx context.Context, id uuid.UUID) (service.Want
 func (s *WishlistStore) FillWantDetails(ctx context.Context, input service.FillWantDetailsInput) error {
 	count, err := s.queries.FillWantDetails(ctx, db.FillWantDetailsParams{
 		ID: input.ID, Name: nullableText(input.Name), Placeholder: nullableText(input.Placeholder), Brand: nullableText(input.Brand), Category: nullableText(input.Category),
-		SizeSystem: sizeSystemText(input.Size), SizeValue: sizeValueText(input.Size),
+		SizeSystem: sizeSystemText(input.Size), SizeValue: sizeValueText(input.Size), Swatch: nullableText(input.Swatch),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to fill want details: %w", err)
@@ -310,7 +312,7 @@ func (s *WishlistStore) SetWantFitLine(ctx context.Context, wantID uuid.UUID, li
 }
 
 func toWant(row db.Want) service.Want {
-	want := service.Want{ID: row.ID, Kind: service.WantKind(row.Kind), Name: row.Name, Notes: row.Notes}
+	want := service.Want{ID: row.ID, Kind: service.WantKind(row.Kind), Name: row.Name, Notes: row.Notes, Swatch: row.Swatch, Formality: row.Formality}
 	if row.Brand != nil {
 		want.Brand = *row.Brand
 	}

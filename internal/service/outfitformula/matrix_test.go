@@ -58,3 +58,32 @@ func TestUnitHarmony(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitEffectiveHarmonies(t *testing.T) {
+	t.Parallel()
+
+	overrides := []outfitformula.Override{
+		{A: "Red", B: "Pink", Verdict: outfitformula.VerdictFine},
+		{A: "Navy", B: "White", Verdict: outfitformula.VerdictClash},
+	}
+	tests := []struct {
+		name      string
+		overrides []outfitformula.Override
+		a, b      string
+		want      outfitformula.Level
+	}{
+		{name: "no overrides keeps the matrix", a: "Red", b: "Pink", want: outfitformula.LevelClash},
+		{name: "fine override", overrides: overrides, a: "Pink", b: "Red", want: outfitformula.LevelGood},
+		{name: "clash override", overrides: overrides, a: "White", b: "Navy", want: outfitformula.LevelClash},
+		{name: "untouched pair", overrides: overrides, a: "Black", b: "Navy", want: outfitformula.LevelOK},
+		{name: "no swatch is good", overrides: overrides, a: "", b: "Red", want: outfitformula.LevelGood},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, outfitformula.EffectiveHarmonies(tt.overrides).Level(tt.a, tt.b))
+		})
+	}
+	assert.Equal(t, outfitformula.LevelClash, outfitformula.Harmony("Red", "Pink"), "overrides never change the shared matrix")
+}

@@ -59,6 +59,24 @@ func TestUnitBuildPurchasePrompt(t *testing.T) {
 				in.MySizes = nil
 			},
 			want:      []string{"NO SIZE CHART FOUND", "Price: unknown", "Expected cost per wear: unknown", "Measurements: none recorded", "Usual sizes: none recorded"},
+			notWant:   []string{"new outfit combinations"},
+			pairCount: maxPurchasePairable,
+		},
+		{
+			name: "exact new outfit count",
+			mutate: func(in *PurchaseInput) {
+				in.NewOutfits, in.NewOutfitsKnown = 12, true
+			},
+			want:      []string{"Adding this would make 12 new outfit combinations\n"},
+			notWant:   []string{"upper bound"},
+			pairCount: maxPurchasePairable,
+		},
+		{
+			name: "upper bound when formality is unknown",
+			mutate: func(in *PurchaseInput) {
+				in.NewOutfits, in.NewOutfitsUpperBound, in.NewOutfitsKnown = 0, true, true
+			},
+			want:      []string{"Adding this would make 0 new outfit combinations (an upper bound when formality is unknown)"},
 			pairCount: maxPurchasePairable,
 		},
 	}

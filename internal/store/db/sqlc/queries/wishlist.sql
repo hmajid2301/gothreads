@@ -10,11 +10,11 @@ SELECT l.* FROM want_links l JOIN wants w ON w.id = l.want_id
 WHERE l.want_id = $1 AND w.user_id = app_current_user_id() ORDER BY l.position NULLS FIRST, l.created_at, l.id;
 
 -- name: CreateWant :one
-INSERT INTO wants (user_id, kind, name, notes, brand, category, size_system, size_value)
-VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7) RETURNING *;
+INSERT INTO wants (user_id, kind, name, notes, brand, category, size_system, size_value, swatch, formality)
+VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *;
 
 -- name: UpdateWant :one
-UPDATE wants SET name = $2, notes = $3, brand = $4, category = $5, size_system = $6, size_value = $7 WHERE id = $1 AND user_id = app_current_user_id() RETURNING kind;
+UPDATE wants SET name = $2, notes = $3, brand = $4, category = $5, size_system = $6, size_value = $7, swatch = $8, formality = $9 WHERE id = $1 AND user_id = app_current_user_id() RETURNING kind;
 
 -- name: DeleteWant :execrows
 DELETE FROM wants WHERE id = $1 AND user_id = app_current_user_id();
@@ -109,6 +109,7 @@ UPDATE wants SET
   name = CASE WHEN name = sqlc.narg(placeholder)::text AND COALESCE(sqlc.narg(name)::text, '') <> '' THEN sqlc.narg(name)::text ELSE name END,
   brand = COALESCE(NULLIF(brand, ''), sqlc.narg(brand)::text),
   category = COALESCE(category, sqlc.narg(category)::text),
+  swatch = CASE WHEN swatch = '' THEN COALESCE(sqlc.narg(swatch)::text, '') ELSE swatch END,
   size_system = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, sqlc.narg(category)::text) = sqlc.narg(category)::text THEN sqlc.narg(size_system)::text ELSE size_system END,
   size_value = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, sqlc.narg(category)::text) = sqlc.narg(category)::text THEN sqlc.narg(size_value)::text ELSE size_value END
 WHERE id = sqlc.arg(id) AND user_id = app_current_user_id();

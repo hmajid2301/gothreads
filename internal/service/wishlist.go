@@ -11,12 +11,16 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service/colours"
+	"gothreads/internal/service/formality"
 )
 
 var (
 	ErrInvalidWant           = errors.New("invalid wishlist entry")
 	ErrWantPriceUnavailable  = errors.New("wishlist price unavailable")
 	ErrWantSizeNeedsCategory = errors.New("wishlist size needs a category")
+	ErrInvalidWantStyle      = errors.New("invalid wishlist colour or formality")
 )
 
 type WantKind string
@@ -32,6 +36,8 @@ type Want struct {
 	Name, Notes string
 	Brand       string
 	Category    string
+	Swatch      string
+	Formality   string
 	Size        *Size
 	FitLine     string
 	Links       []WantLink
@@ -49,18 +55,20 @@ type WantLink struct {
 }
 
 type CreateWantInput struct {
-	Kind             WantKind
-	Name, Notes, URL string
-	Brand, Category  string
+	Kind              WantKind
+	Name, Notes, URL  string
+	Brand, Category   string
+	Swatch, Formality string
 	Size             *Size
 	CandidateURLs    []string
 	Photo            *WantLinkImage
 }
 
 type UpdateWantInput struct {
-	ID               uuid.UUID
-	Name, Notes, URL string
-	Brand, Category  string
+	ID                uuid.UUID
+	Name, Notes, URL  string
+	Brand, Category   string
+	Swatch, Formality string
 	Size             *Size
 }
 
@@ -119,6 +127,7 @@ type FillWantDetailsInput struct {
 	ID                uuid.UUID
 	Name, Placeholder string
 	Brand, Category   string
+	Swatch            string
 	Size              *Size
 }
 
@@ -183,6 +192,9 @@ func (s *WishlistService) MySizes(ctx context.Context) ([]MySize, error) {
 }
 
 func (s *WishlistService) CreateWant(ctx context.Context, in CreateWantInput) (Want, error) {
+	if err := validateWantStyle(in.Swatch, in.Formality); err != nil {
+		return Want{}, err
+	}
 	brand, size, err := normalizeWantDetails(normalizeWantDetailsInput{Brand: in.Brand, Category: in.Category, Size: in.Size})
 	if err != nil {
 		return Want{}, err
@@ -199,12 +211,25 @@ func (s *WishlistService) CreateWant(ctx context.Context, in CreateWantInput) (W
 }
 
 func (s *WishlistService) UpdateWant(ctx context.Context, in UpdateWantInput) error {
+	if err := validateWantStyle(in.Swatch, in.Formality); err != nil {
+		return err
+	}
 	brand, size, err := normalizeWantDetails(normalizeWantDetailsInput{Brand: in.Brand, Category: in.Category, Size: in.Size})
 	if err != nil {
 		return err
 	}
 	in.Brand, in.Size = brand, size
 	return s.store.UpdateWant(ctx, in)
+}
+
+func validateWantStyle(swatch, level string) error {
+	if swatch != "" && !colours.Valid(swatch) {
+		return fmt.Errorf("%w: unknown swatch %q", ErrInvalidWantStyle, swatch)
+	}
+	if _, ok := formality.Rank(level); level != "" && !ok {
+		return fmt.Errorf("%w: unknown formality %q", ErrInvalidWantStyle, level)
+	}
+	return nil
 }
 
 type normalizeWantDetailsInput struct {
@@ -277,6 +302,9 @@ func (s *WishlistService) FillFromProduct(ctx context.Context, want Want, detail
 	if want.Brand == "" {
 		fill.Brand = strings.TrimSpace(details.Brand)
 	}
+	if want.Swatch == "" {
+		fill.Swatch = colours.Match(details.Color)
+	}
 	fill.Category = want.Category
 	if fill.Category == "" && want.Size == nil && slices.Contains(ItemCategories, details.Category) {
 		fill.Category = details.Category
@@ -288,7 +316,7 @@ func (s *WishlistService) FillFromProduct(ctx context.Context, want Want, detail
 			fill.Size = &size
 		}
 	}
-	if fill.Name == "" && fill.Brand == "" && fill.Size == nil && (want.Category != "" || fill.Category == "") {
+	if fill.Name == "" && fill.Brand == "" && fill.Swatch == "" && fill.Size == nil && (want.Category != "" || fill.Category == "") {
 		return
 	}
 	if err := s.store.FillWantDetails(ctx, fill); err != nil {

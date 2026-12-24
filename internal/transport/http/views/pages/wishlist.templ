@@ -60,6 +60,11 @@ templ wishlistContent(view WishlistView) {
 			<p role="status" class="border-border text-ink bg-highlight mb-4 rounded-xl border-2 px-4 py-2 text-sm">{ view.Notice }</p>
 		}
 		<div class="grid gap-5">
+			<section id="wishlist-gaps" aria-label="What to look for" class="border-border bg-card shadow-card rounded-card border-3 p-4">
+				<h2 class="text-text mb-1 font-bold">What to look for</h2>
+				<p class="text-muted mb-3 text-xs">The single pieces that would add the most outfits to your wardrobe.</p>
+				@GapsLoader()
+			</section>
 			@wishlistRows(WishlistRowsInput{Wants: view.Wants, Kind: service.WantStyle, ID: "wishlist-styles", Title: "Looking for"})
 			@wishlistRows(WishlistRowsInput{Wants: view.Wants, Kind: service.WantProduct, ID: "wishlist-cards", Title: "Saved products"})
 			if len(view.Wants) == 0 {
@@ -158,11 +163,12 @@ templ WishlistDetail(in WishlistCardInput) {
 }
 
 type WishlistCardInput struct {
-	Want   service.Want
-	Notice string
-	Mine   []service.MySize
-	Check  service.BuyCheckState
-	Items  map[uuid.UUID]service.Item
+	Want    service.Want
+	Notice  string
+	Mine    []service.MySize
+	Check   service.BuyCheckState
+	Items   map[uuid.UUID]service.Item
+	Outfits *service.WantOutfits
 }
 
 templ BuyCheckDone(in WishlistCardInput) {
@@ -193,6 +199,20 @@ templ wishlistSummary(in WishlistCardInput, oob bool) {
 		}
 		if want.Size != nil {
 			<p class="text-text mt-1 text-sm font-semibold">{ fmt.Sprintf("Planned: %s", want.Size.String()) }</p>
+		}
+		if want.Swatch != "" || want.Formality != "" {
+			<p class="text-text mt-1 flex items-center gap-2 text-sm">
+				if want.Swatch != "" {
+					@components.SwatchDot(want.Swatch, "h-4 w-4")
+					<span>{ want.Swatch }</span>
+				}
+				if want.Formality != "" {
+					<span class="text-muted">{ service.FormalityLabel(want.Formality) }</span>
+				}
+			</p>
+		}
+		if o := in.Outfits; o != nil && (o.NewOutfits > 0 || o.UpperBound) {
+			<p data-want-outfits class="text-ink bg-secondary mt-2 w-fit rounded-xl px-2 py-1 text-sm font-semibold">{ WantOutfitsText(*o) }</p>
 		}
 		if usual := service.UsualSizesText(in.Mine, service.UsualSizeQuery{Category: want.Category, Brand: want.Brand}); usual != "" {
 			<p class="text-ink bg-highlight mt-2 rounded-xl px-2 py-1 text-sm">{ usual }</p>
@@ -291,6 +311,8 @@ templ wantOptionalFields(want service.Want, idPrefix string) {
 		</select>
 	</label>
 	@components.SizeField(components.SizeFieldInput{IDPrefix: idPrefix, Category: want.Category, Size: wantItemSize(want), HideExtras: true, HideFit: true})
+	@SwatchPicker(SwatchPickerInput{Selected: want.Swatch, Field: "swatch", ID: fmt.Sprintf("%sswatch", idPrefix), Legend: "Colour (optional)", Help: "Used to count how many new outfits it would make."})
+	@FormalityPicker(FormalityPickerInput{Selected: want.Formality, ID: fmt.Sprintf("%sformality", idPrefix), Legend: "Formality (optional)", Help: "Leave empty to count every formality."})
 }
 
 templ wantLink(want service.Want, link service.WantLink) {

@@ -39,8 +39,8 @@ func (q *Queries) AddWantPhoto(ctx context.Context, arg AddWantPhotoParams) (uui
 }
 
 const createWant = `-- name: CreateWant :one
-INSERT INTO wants (user_id, kind, name, notes, brand, category, size_system, size_value)
-VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7) RETURNING id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line
+INSERT INTO wants (user_id, kind, name, notes, brand, category, size_system, size_value, swatch, formality)
+VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line, swatch, formality
 `
 
 type CreateWantParams struct {
@@ -51,6 +51,8 @@ type CreateWantParams struct {
 	Category   *string `json:"category"`
 	SizeSystem *string `json:"size_system"`
 	SizeValue  *string `json:"size_value"`
+	Swatch     string  `json:"swatch"`
+	Formality  string  `json:"formality"`
 }
 
 func (q *Queries) CreateWant(ctx context.Context, arg CreateWantParams) (Want, error) {
@@ -62,6 +64,8 @@ func (q *Queries) CreateWant(ctx context.Context, arg CreateWantParams) (Want, e
 		arg.Category,
 		arg.SizeSystem,
 		arg.SizeValue,
+		arg.Swatch,
+		arg.Formality,
 	)
 	var i Want
 	err := row.Scan(
@@ -76,6 +80,8 @@ func (q *Queries) CreateWant(ctx context.Context, arg CreateWantParams) (Want, e
 		&i.SizeSystem,
 		&i.SizeValue,
 		&i.FitLine,
+		&i.Swatch,
+		&i.Formality,
 	)
 	return i, err
 }
@@ -155,9 +161,10 @@ UPDATE wants SET
   name = CASE WHEN name = $1::text AND COALESCE($2::text, '') <> '' THEN $2::text ELSE name END,
   brand = COALESCE(NULLIF(brand, ''), $3::text),
   category = COALESCE(category, $4::text),
-  size_system = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $4::text) = $4::text THEN $5::text ELSE size_system END,
-  size_value = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $4::text) = $4::text THEN $6::text ELSE size_value END
-WHERE id = $7 AND user_id = app_current_user_id()
+  swatch = CASE WHEN swatch = '' THEN COALESCE($5::text, '') ELSE swatch END,
+  size_system = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $4::text) = $4::text THEN $6::text ELSE size_system END,
+  size_value = CASE WHEN size_system IS NULL AND size_value IS NULL AND COALESCE(category, $4::text) = $4::text THEN $7::text ELSE size_value END
+WHERE id = $8 AND user_id = app_current_user_id()
 `
 
 type FillWantDetailsParams struct {
@@ -165,6 +172,7 @@ type FillWantDetailsParams struct {
 	Name        *string   `json:"name"`
 	Brand       *string   `json:"brand"`
 	Category    *string   `json:"category"`
+	Swatch      *string   `json:"swatch"`
 	SizeSystem  *string   `json:"size_system"`
 	SizeValue   *string   `json:"size_value"`
 	ID          uuid.UUID `json:"id"`
@@ -176,6 +184,7 @@ func (q *Queries) FillWantDetails(ctx context.Context, arg FillWantDetailsParams
 		arg.Name,
 		arg.Brand,
 		arg.Category,
+		arg.Swatch,
 		arg.SizeSystem,
 		arg.SizeValue,
 		arg.ID,
@@ -187,7 +196,7 @@ func (q *Queries) FillWantDetails(ctx context.Context, arg FillWantDetailsParams
 }
 
 const getWant = `-- name: GetWant :one
-SELECT id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line FROM wants WHERE id = $1 AND user_id = app_current_user_id()
+SELECT id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line, swatch, formality FROM wants WHERE id = $1 AND user_id = app_current_user_id()
 `
 
 func (q *Queries) GetWant(ctx context.Context, id uuid.UUID) (Want, error) {
@@ -205,6 +214,8 @@ func (q *Queries) GetWant(ctx context.Context, id uuid.UUID) (Want, error) {
 		&i.SizeSystem,
 		&i.SizeValue,
 		&i.FitLine,
+		&i.Swatch,
+		&i.Formality,
 	)
 	return i, err
 }
@@ -390,7 +401,7 @@ func (q *Queries) ListWantPhotos(ctx context.Context, wantID uuid.NullUUID) ([]L
 }
 
 const listWants = `-- name: ListWants :many
-SELECT id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line FROM wants WHERE user_id = app_current_user_id() ORDER BY created_at DESC, id
+SELECT id, user_id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line, swatch, formality FROM wants WHERE user_id = app_current_user_id() ORDER BY created_at DESC, id
 `
 
 func (q *Queries) ListWants(ctx context.Context) ([]Want, error) {
@@ -414,6 +425,8 @@ func (q *Queries) ListWants(ctx context.Context) ([]Want, error) {
 			&i.SizeSystem,
 			&i.SizeValue,
 			&i.FitLine,
+			&i.Swatch,
+			&i.Formality,
 		); err != nil {
 			return nil, err
 		}
@@ -599,7 +612,7 @@ func (q *Queries) SetWantLinkPrice(ctx context.Context, arg SetWantLinkPricePara
 }
 
 const updateWant = `-- name: UpdateWant :one
-UPDATE wants SET name = $2, notes = $3, brand = $4, category = $5, size_system = $6, size_value = $7 WHERE id = $1 AND user_id = app_current_user_id() RETURNING kind
+UPDATE wants SET name = $2, notes = $3, brand = $4, category = $5, size_system = $6, size_value = $7, swatch = $8, formality = $9 WHERE id = $1 AND user_id = app_current_user_id() RETURNING kind
 `
 
 type UpdateWantParams struct {
@@ -610,6 +623,8 @@ type UpdateWantParams struct {
 	Category   *string   `json:"category"`
 	SizeSystem *string   `json:"size_system"`
 	SizeValue  *string   `json:"size_value"`
+	Swatch     string    `json:"swatch"`
+	Formality  string    `json:"formality"`
 }
 
 func (q *Queries) UpdateWant(ctx context.Context, arg UpdateWantParams) (string, error) {
@@ -621,6 +636,8 @@ func (q *Queries) UpdateWant(ctx context.Context, arg UpdateWantParams) (string,
 		arg.Category,
 		arg.SizeSystem,
 		arg.SizeValue,
+		arg.Swatch,
+		arg.Formality,
 	)
 	var kind string
 	err := row.Scan(&kind)

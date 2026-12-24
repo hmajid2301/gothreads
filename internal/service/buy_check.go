@@ -63,6 +63,8 @@ type BuyCheckResult struct {
 	Notes          []string        `json:"notes"`
 	ChartFound     bool            `json:"chart_found"`
 	Checked        BuyCheckSubject `json:"checked"`
+	NewOutfits     *int            `json:"new_outfits,omitempty"`
+	UpperBound     bool            `json:"new_outfits_upper_bound,omitempty"`
 }
 
 type buyFacts struct {
@@ -74,6 +76,7 @@ type buyFacts struct {
 	Mine         []MySize
 	Measurements []Measurement
 	Hints        []SizeHint
+	Outfits      *WantOutfits
 }
 
 type sanitizeInput struct {
@@ -156,6 +159,11 @@ func buildPurchaseInput(f buyFacts) (ai.PurchaseInput, BuyCheckResult) {
 		SameCategory:  purchaseItems(sortByWears(same), maxBuySameItems),
 		Pairable:      purchaseItems(sortByWears(otherCategories(owned, f.Want.Category)), maxBuyPairable),
 		TopCategories: topCategories(owned),
+	}
+	if f.Outfits != nil {
+		n := f.Outfits.NewOutfits
+		base.NewOutfits, base.UpperBound = &n, f.Outfits.UpperBound
+		in.NewOutfits, in.NewOutfitsUpperBound, in.NewOutfitsKnown = n, f.Outfits.UpperBound, true
 	}
 	for _, m := range f.Measurements {
 		in.Measurements = append(in.Measurements, fmt.Sprintf("%s: %s", m.Kind.Label(), FormatMeasurement(m.Kind, m.Value, UnitsMetric)))
@@ -305,6 +313,10 @@ type PurchaseChecker interface {
 	ComparePurchasePhotos(ctx context.Context, in ai.PurchasePhotoInput) ([]string, error)
 }
 
+type WantOutfitCounter interface {
+	WantNewOutfits(ctx context.Context, want Want) (WantOutfits, bool, error)
+}
+
 type BuySizes interface {
 	Page(ctx context.Context) (SizesPage, error)
 }
@@ -347,6 +359,7 @@ type BuyCheckServiceInput struct {
 	AI         PurchaseChecker
 	Jobs       BuyCheckJobStore
 	Dispatcher BuyCheckDispatcher
+	Outfits    WantOutfitCounter
 }
 
 type BuyCheckService struct {
@@ -363,13 +376,14 @@ type BuyCheckService struct {
 	ai         PurchaseChecker
 	jobs       BuyCheckJobStore
 	dispatcher BuyCheckDispatcher
+	outfits    WantOutfitCounter
 }
 
 func NewBuyCheckService(in BuyCheckServiceInput) *BuyCheckService {
 	return &BuyCheckService{
 		photos: in.Photos, productImages: in.ProductImages, linkPreviews: in.LinkPreviews,
 		wishlist: in.Wishlist, chart: in.Chart, items: in.Items, costs: in.Costs, sizes: in.Sizes,
-		ai: in.AI, jobs: in.Jobs, dispatcher: in.Dispatcher,
+		ai: in.AI, jobs: in.Jobs, dispatcher: in.Dispatcher, outfits: in.Outfits,
 	}
 }
 
@@ -527,6 +541,7 @@ func (s *BuyCheckService) check(ctx context.Context, wantID uuid.UUID) (BuyCheck
 	facts := buyFacts{
 		Want: want, Link: link, Product: page.Details, Chart: chart, Items: items,
 		Mine: sizes.MySizes, Measurements: sizes.Measurements, Hints: sizes.Hints,
+		Outfits: s.wantOutfits(ctx, want),
 	}
 	input, base := buildPurchaseInput(facts)
 	raw, err := s.ai.CheckPurchase(ctx, input)
@@ -544,6 +559,17 @@ func (s *BuyCheckService) check(ctx context.Context, wantID uuid.UUID) (BuyCheck
 		result.SimilarTo = similar
 	}
 	return result, nil
+}
+
+func (s *BuyCheckService) wantOutfits(ctx context.Context, want Want) *WantOutfits {
+	if s.outfits == nil {
+		return nil
+	}
+	outfits, ok, err := s.outfits.WantNewOutfits(ctx, want)
+	if err != nil || !ok {
+		return nil
+	}
+	return &outfits
 }
 
 func hasSizeData(f buyFacts) bool {

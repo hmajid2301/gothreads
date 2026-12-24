@@ -93,3 +93,18 @@ func SwatchIndex(name string) (int, bool) {
 func IsPattern(swatch string) bool {
 	return swatch == "Pattern" || swatch == "Stripes"
 }
+
+type Harmonies [][]Level
+
+func EffectiveHarmonies(overrides []Override) Harmonies {
+	return applyOverrides(overrides)
+}
+
+func (h Harmonies) Level(a, b string) Level {
+	i, okA := swatchIndex[a]
+	j, okB := swatchIndex[b]
+	if !okA || !okB {
+		return LevelGood
+	}
+	return h[i][j]
+}

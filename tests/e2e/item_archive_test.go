@@ -115,7 +115,7 @@ func TestE2EItem_ArchiveFromInsightsGhosts(t *testing.T) {
 	toast := page.Locator("#toast-container")
 
 	gotoAndWait(t, page, webappURL+"/insights")
-	ghost := page.Locator("li").Filter(playwright.LocatorFilterOptions{HasText: name})
+	ghost := page.Locator("#closet-ghosts li").Filter(playwright.LocatorFilterOptions{HasText: name})
 	require.NoError(t, ghost.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Archive"}).Click())
 
 	require.NoError(t, expect.Locator(toast).ToContainText("Item archived"))

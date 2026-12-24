@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,11 @@ func TestUnitRepairHandler(t *testing.T) {
 	repairID := uuid.Must(uuid.NewV7())
 	today := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
 	due := today.AddDate(0, 0, 5)
-	item := service.Item{ID: itemID, Name: "Blazer", Price: &service.Money{Minor: 9000, Currency: "GBP"}}
+	item := service.Item{
+		ID: itemID, Name: "Blazer", WearCount: 10, Price: &service.Money{Minor: 9000, Currency: "GBP"},
+		RepairCosts: []service.RepairCost{{Total: service.Money{Minor: 2500, Currency: "GBP"}, Repairs: 1}},
+	}
+	costOOB := []string{`<div id="wear-per-wear" hx-swap-oob="true">`, ">£11.50<", `<div id="item-net-cost" hx-swap-oob="true"`, "Price £90 + repairs £25 = ", "net £115</b> · £11.50/wear"}
 	atRepair := item
 	atRepair.AtRepair, atRepair.RepairDueOn, atRepair.RepairNextDueOn = true, &due, &due
 	open := service.Repair{ID: repairID, ItemID: itemID, Kind: "alteration", Description: "Hem", DroppedOn: &today, DueOn: &due}
@@ -90,7 +95,7 @@ func TestUnitRepairHandler(t *testing.T) {
 				}).Return(open, nil)
 				panel(m, atRepair, open)
 			},
-			wantIn: []string{`id="item-repairs"`, `id="item-status" hx-swap-oob="true"`, "At repair", "Repair logged"},
+			wantIn: append(slices.Clone(costOOB), `id="item-repairs"`, `id="item-status" hx-swap-oob="true"`, "At repair", "Repair logged"),
 		},
 		{
 			name: "create done", method: http.MethodPost, path: "/items/x/repairs",
@@ -101,7 +106,7 @@ func TestUnitRepairHandler(t *testing.T) {
 				m.repairs.EXPECT().LogRepair(mock.Anything, service.LogRepairInput{ItemID: itemID, Mode: "done", Kind: "care", Description: "Polish", DoneBy: "Me"}).Return(done, nil)
 				panel(m, item, done)
 			},
-			wantIn:  []string{"Repair logged", "Done 12 Dec"},
+			wantIn:  append(slices.Clone(costOOB), "Repair logged", "Done 12 Dec"),
 			wantNot: []string{"data-at-repair"},
 		},
 		{
@@ -173,7 +178,7 @@ func TestUnitRepairHandler(t *testing.T) {
 				m.repairs.EXPECT().UpdateRepair(mock.Anything, service.UpdateRepairInput{ID: repairID, Kind: "alteration", Description: "Hem 3cm", DroppedOn: &today, DueOn: &due}).Return(open, nil)
 				panel(m, atRepair, open)
 			},
-			wantIn: []string{"Repair updated"},
+			wantIn: append(slices.Clone(costOOB), "Repair updated"),
 		},
 		{
 			name: "collect form prefills cost and who", method: http.MethodGet, path: "/repairs/x/collect?from=home",
@@ -196,7 +201,7 @@ func TestUnitRepairHandler(t *testing.T) {
 				m.repairs.EXPECT().CompleteRepair(mock.Anything, service.CompleteRepairInput{ID: repairID, DoneOn: &today, Cost: &service.Money{Minor: 2500, Currency: "GBP"}, DoneBy: &by}).Return(done, nil)
 				panel(m, item, done)
 			},
-			wantIn:  []string{"Collected", `id="item-status" hx-swap-oob="true"`},
+			wantIn:  append(slices.Clone(costOOB), "Collected", `id="item-status" hx-swap-oob="true"`),
 			wantNot: []string{"data-at-repair"},
 		},
 		{
@@ -228,7 +233,7 @@ func TestUnitRepairHandler(t *testing.T) {
 				m.repairs.EXPECT().ReopenRepair(mock.Anything, repairID).Return(open, nil)
 				panel(m, atRepair, open)
 			},
-			wantIn: []string{"Repair reopened", "At repair"},
+			wantIn: append(slices.Clone(costOOB), "Repair reopened", "At repair"),
 		},
 		{
 			name: "delete", method: http.MethodDelete, path: "/repairs/x",
@@ -239,7 +244,7 @@ func TestUnitRepairHandler(t *testing.T) {
 				m.repairs.EXPECT().DeleteRepair(mock.Anything, repairID).Return(nil)
 				panel(m, item)
 			},
-			wantIn: []string{"Repair deleted", "No repairs, alterations or care logged yet."},
+			wantIn: append(slices.Clone(costOOB), "Repair deleted", "No repairs, alterations or care logged yet."),
 		},
 		{
 			name: "delete a missing repair", method: http.MethodDelete, path: "/repairs/x",

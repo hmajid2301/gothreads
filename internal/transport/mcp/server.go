@@ -161,7 +161,7 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.searchItems)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_item", Annotations: readOnly,
-		Description: "Get one wardrobe item with full details.",
+		Description: "Get one wardrobe item with full details, including net_cost (price + repairs − sale or refund, per wear) when it has a price.",
 	}, t.getItem)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "list_outfits", Annotations: readOnly,

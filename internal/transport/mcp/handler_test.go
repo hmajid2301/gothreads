@@ -410,6 +410,44 @@ func TestUnitMCPTools(t *testing.T) {
 			wantNot:  []string{`"archive"`},
 		},
 		{
+			name: "get item includes net cost with exclusions",
+			tool: "get_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{
+					ID: itemID, Name: "Boots", WearCount: 10, Archived: true, Price: &service.Money{Minor: 8000, Currency: "GBP"},
+					RepairCosts: []service.RepairCost{
+						{Total: service.Money{Minor: 2500, Currency: "GBP"}, Repairs: 1},
+						{Total: service.Money{Minor: 1200, Currency: "EUR"}, Repairs: 1},
+					},
+					Archive: service.ArchiveDetails{Destination: "sold", Amount: &service.Money{Minor: 3000, Currency: "GBP"}},
+				}, nil)
+			},
+			wantJSON: []string{`"net_cost":{"currency":"GBP","excluded":["1 repair in EUR not included"],"net":"75.00","per_wear":"7.50","price":"80.00","profit":false,"recovered":"30.00","repairs":"25.00"}`},
+		},
+		{
+			name: "get item shows a profit",
+			tool: "get_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{
+					ID: itemID, Name: "Coat", Archived: true, Price: &service.Money{Minor: 3000, Currency: "GBP"},
+					Archive: service.ArchiveDetails{Destination: "sold", Amount: &service.Money{Minor: 4500, Currency: "GBP"}},
+				}, nil)
+			},
+			wantJSON: []string{`"net":"-15.00"`, `"profit":true`},
+			wantNot:  []string{`"per_wear"`},
+		},
+		{
+			name: "get item leaves out net cost without a price",
+			tool: "get_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{
+					ID: itemID, Name: "Gift", RepairCosts: []service.RepairCost{{Total: service.Money{Minor: 2500, Currency: "GBP"}, Repairs: 1}},
+				}, nil)
+			},
+			wantJSON: []string{`"name":"Gift"`},
+			wantNot:  []string{`"net_cost"`},
+		},
+		{
 			name: "search items by destination",
 			tool: "search_items", args: `{"archived":true,"destination":"none"}`,
 			setup: func(env *testEnv) {

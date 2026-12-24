@@ -329,6 +329,7 @@ func mainLogic() error {
 		Wishlist:      wishlistService,
 		Chart:         productPageClient,
 		Items:         itemService,
+		Costs:         itemService,
 		Sizes:         sizesService,
 		AI:            aiClient,
 		Jobs:          itemUploadStore,
@@ -445,7 +446,7 @@ func mainLogic() error {
 			WithWeather(weatherService).
 			WithPlanner(service.NewCalendarService(wearStore)).
 			WithShares(shareService),
-		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore)),
+		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore).WithItems(itemService)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:    logger,
 			Trips:     tripService,
@@ -482,7 +483,7 @@ func mainLogic() error {
 		Insights: handlers.NewInsightsHandler(handlers.NewInsightsHandlerInput{
 			Logger: logger,
 			Insights: service.NewInsightsService(service.NewInsightsServiceInput{
-				Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService, Repairs: repairService,
+				Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService, Repairs: repairService, Costs: itemService,
 			}),
 			Analysis:  analysisService,
 			Occasions: occasionService,
@@ -501,7 +502,7 @@ func mainLogic() error {
 		mcpHandler, err := newMCPHandler(newMCPHandlerInput{
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
 			Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore),
-			Wear: service.NewWearService(wearStore), WishlistReader: wishlistStore, WishlistWriter: wishlistService,
+			Wear: service.NewWearService(wearStore).WithItems(itemService), WishlistReader: wishlistStore, WishlistWriter: wishlistService,
 			Weather: weatherService, Repairs: repairService,
 		})
 		if err != nil {

@@ -106,8 +106,12 @@ var Archived = []ArchivedSeed{
 		Destination: "returned", Why: "doesnt_fit", Amount: "£69", KeptDays: 9, LeftDaysAgo: 45, Wears: 0,
 	},
 	{
-		Item:        ItemSeed{Key: "canvas-cap", Name: "Canvas Cap", Category: "Accessories", Brand: "Patagonia", Price: "£30", Image: "images/cap.jpg", Threshold: defaultThreshold},
-		Why: "damaged", KeptDays: 300, LeftDaysAgo: 60, Wears: 22,
+		Item: ItemSeed{Key: "canvas-cap", Name: "Canvas Cap", Category: "Accessories", Brand: "Patagonia", Price: "£30", Image: "images/cap.jpg", Threshold: defaultThreshold},
+		Why:  "damaged", KeptDays: 300, LeftDaysAgo: 60, Wears: 22,
+	},
+	{
+		Item:        ItemSeed{Key: "waxed-jacket", Name: "Vintage Waxed Jacket", Category: "Outerwear", Brand: "Barbour", Price: "£60", Image: "images/leather.jpg", Threshold: defaultThreshold},
+		Destination: "sold", Why: "upgraded", Amount: "£95", Note: "Sold at the vintage fair", KeptDays: 540, LeftDaysAgo: 8, Wears: 34,
 	},
 	{
 		Item:     ItemSeed{Key: "white-sneakers", Name: "Old White Sneakers", Category: "Shoes", Brand: "Adidas", Price: "£70", Image: "images/court.jpg", Threshold: defaultThreshold},
@@ -150,6 +154,14 @@ var Repairs = []RepairSeed{
 		ItemKey: "dark-jeans", Kind: "repair", Description: "Patch the inner-thigh blowout", Cost: "£18", DoneBy: "Denim Doctor",
 		DroppedAgo: 20, DoneAgo: days(14),
 		Photos: []RepairPhotoSeed{{Stage: "before", Image: "images/dark-jeans.jpg"}, {Stage: "after", Image: "images/dark-jeans.jpg"}},
+	},
+	{
+		ItemKey: "tan-sneakers", Kind: "cleaning", Description: "Deep clean and recolour on holiday", Cost: "€24", DoneBy: "Sapataria Lisboa",
+		DroppedAgo: 50, DoneAgo: days(48),
+	},
+	{
+		ItemKey: "denim-jacket", Kind: "repair", Description: "Replace the broken top button", Cost: "£12", DoneBy: "Denim Doctor",
+		DroppedAgo: 200, DoneAgo: days(196),
 	},
 }
 
@@ -325,7 +337,7 @@ func validateRepair(repair RepairSeed, itemKeys map[string]bool) error {
 		return fmt.Errorf("repair on %q has invalid kind %q", repair.ItemKey, repair.Kind)
 	}
 	if repair.Cost != "" {
-		if _, err := parsePriceMinor(repair.Cost); err != nil {
+		if _, _, err := parseSeedMoney(repair.Cost); err != nil {
 			return fmt.Errorf("repair on %q has invalid cost: %w", repair.ItemKey, err)
 		}
 	}

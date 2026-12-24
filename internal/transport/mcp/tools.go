@@ -44,6 +44,18 @@ type item struct {
 	Washing     string   `json:"washing,omitempty"`
 	Archive     *archive `json:"archive,omitempty"`
 	Repairs     []repair `json:"repairs,omitempty"`
+	NetCost     *netCost `json:"net_cost,omitempty"`
+}
+
+type netCost struct {
+	Price     string   `json:"price"`
+	Repairs   string   `json:"repairs"`
+	Recovered string   `json:"recovered"`
+	Net       string   `json:"net"`
+	Currency  string   `json:"currency"`
+	PerWear   string   `json:"per_wear,omitempty"`
+	Profit    bool     `json:"profit"`
+	Excluded  []string `json:"excluded,omitempty"`
 }
 
 type archive struct {
@@ -153,7 +165,26 @@ func (t *tools) getItem(ctx context.Context, _ *mcp.CallToolRequest, in idInput)
 	if out.Repairs, err = t.itemRepairs(ctx, it); err != nil {
 		return nil, item{}, err
 	}
+	out.NetCost = toNetCost(it)
 	return nil, out, nil
+}
+
+func toNetCost(it service.Item) *netCost {
+	net, ok := service.ItemNetCost(it)
+	if !ok {
+		return nil
+	}
+	out := &netCost{
+		Price: net.Price.Decimal(), Repairs: net.Repairs.Decimal(), Recovered: net.Recovered.Decimal(),
+		Net: net.Net.Decimal(), Currency: net.Net.Currency, Profit: net.Profit(),
+	}
+	if perWear, ok := net.PerWear(it.WearCount); ok {
+		out.PerWear = perWear.Decimal()
+	}
+	for _, e := range net.Excluded {
+		out.Excluded = append(out.Excluded, e.String())
+	}
+	return out
 }
 
 type listOutfitsInput struct {

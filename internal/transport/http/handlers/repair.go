@@ -350,7 +350,7 @@ func (h *RepairHandler) renderPanel(w http.ResponseWriter, r *http.Request, item
 	today := h.repairs.Today()
 	parts := []templ.Component{pages.RepairsPanel(pages.RepairsPanelInput{Item: item, Repairs: repairs, Today: today})}
 	if toast != "" {
-		parts = append(parts, pages.ItemStatus(item, today, true), components.Toast(toast, components.ToastSuccess))
+		parts = append(parts, pages.ItemStatus(item, today, true), pages.ItemCostOOB(item, item.WearCount), components.Toast(toast, components.ToastSuccess))
 	}
 	templ.Handler(templ.Join(parts...)).ServeHTTP(w, r)
 }

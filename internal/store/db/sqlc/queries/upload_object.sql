@@ -19,13 +19,15 @@ WHERE job_id = sqlc.arg(job_id) AND role = 'original' AND state = 'owned';
 UPDATE upload_objects o SET state = 'claimed_for_delete', updated_at = now()
 WHERE o.key = sqlc.arg(key) AND o.state = 'owned' AND o.role = 'candidate'
   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.image_url = '/images/' || o.key)
-  AND NOT EXISTS (SELECT 1 FROM item_photos p WHERE p.image_url = '/images/' || o.key);
+  AND NOT EXISTS (SELECT 1 FROM item_photos p WHERE p.image_url = '/images/' || o.key)
+  AND NOT EXISTS (SELECT 1 FROM item_repair_photos rp WHERE rp.image_url = '/images/' || o.key);
 
 -- name: SettleOrphanUploadCandidate :one
 UPDATE upload_objects o SET
     state = CASE
         WHEN EXISTS (SELECT 1 FROM items i WHERE i.image_url = '/images/' || o.key)
           OR EXISTS (SELECT 1 FROM item_photos p WHERE p.image_url = '/images/' || o.key)
+          OR EXISTS (SELECT 1 FROM item_repair_photos rp WHERE rp.image_url = '/images/' || o.key)
         THEN 'adopted' ELSE 'claimed_for_delete' END,
     updated_at = now()
 FROM upload_objects src
@@ -43,7 +45,8 @@ WHERE key = sqlc.arg(key) AND role = 'replacement' AND state = 'owned';
 UPDATE upload_objects o SET state = 'claimed_for_delete', updated_at = now()
 WHERE o.key = sqlc.arg(key) AND o.role IN ('candidate', 'replacement') AND o.state = 'adopted'
   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.image_url = '/images/' || o.key)
-  AND NOT EXISTS (SELECT 1 FROM item_photos p WHERE p.image_url = '/images/' || o.key);
+  AND NOT EXISTS (SELECT 1 FROM item_photos p WHERE p.image_url = '/images/' || o.key)
+  AND NOT EXISTS (SELECT 1 FROM item_repair_photos rp WHERE rp.image_url = '/images/' || o.key);
 
 -- name: MarkUploadObjectDeleted :execrows
 UPDATE upload_objects SET state = 'deleted', last_error = NULL, updated_at = now()

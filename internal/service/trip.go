@@ -204,6 +204,7 @@ type TripService struct {
 	geocoder        Geocoder
 	minFit          MinFitReader
 	wash            TripWashStore
+	now             func() time.Time
 }
 
 func NewTripService(store TripStore) *TripService {

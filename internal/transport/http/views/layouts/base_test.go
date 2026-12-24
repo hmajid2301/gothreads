@@ -188,7 +188,7 @@ func TestUnitNavGroups(t *testing.T) {
 	t.Run("desktop primary links", func(t *testing.T) {
 		t.Parallel()
 		nav := section(t, render(t, "home"), `<nav class="flex items-center gap-2">`, `</nav>`)
-		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar", "/insights", "/wardrobe?due=1", "/wishlist", "/trips", "/sharing", "/sizes"}, list(nav))
+		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar", "/insights", "/wardrobe?due=1", "/repairs", "/wishlist", "/trips", "/sharing", "/sizes"}, list(nav))
 		assert.Contains(t, nav, `aria-controls="more-links"`)
 	})
 
@@ -240,7 +240,7 @@ func TestUnitNavGroups(t *testing.T) {
 		require.GreaterOrEqual(t, hr, 0)
 		assert.Equal(t, []string{"/", "/wardrobe", "/outfits", "/calendar"}, list(drawer[:hr]))
 		more := section(t, drawer[hr:], `aria-label="More"`, `</div>`)
-		assert.Equal(t, []string{"/insights", "/wardrobe?due=1", "/wishlist", "/trips", "/sharing", "/sizes"}, list(more))
+		assert.Equal(t, []string{"/insights", "/wardrobe?due=1", "/repairs", "/wishlist", "/trips", "/sharing", "/sizes"}, list(more))
 		assert.Equal(t, []string{"/settings", "/logout"}, list(drawer[strings.Index(drawer, `aria-label="Account"`):]))
 	})
 }

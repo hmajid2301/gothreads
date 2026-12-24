@@ -151,7 +151,7 @@ func (h *TripHandler) Suggest(w http.ResponseWriter, r *http.Request) {
 		weather = fmt.Sprintf("%s on %s: %s", trip.Settings.Destination, day.Format("Mon 2 Jan"), forecast.Summary())
 	}
 	req := service.SuggestOutfitRequest{
-		Tags: form.Tags, Category: form.Category, Brief: form.Brief, Weather: weather,
+		Tags: form.Tags, Category: form.Category, Brief: form.Brief, Weather: weather, Day: day,
 		Context: fmt.Sprintf("Trip to %s on %s. Prefer items already packed for the trip.", trip.Settings.Destination, day.Format("Mon 2 Jan")),
 	}
 	for _, id := range form.Keep {

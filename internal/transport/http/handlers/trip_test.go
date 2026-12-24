@@ -433,6 +433,11 @@ func TestUnitLeftOutForFit(t *testing.T) {
 		{name: "one", in: left("Coat"), want: " · Left out for fit: Coat (Fits badly)"},
 		{name: "three", in: left("A", "B", "C"), want: " · Left out for fit: A (Fits badly), B (Fits badly), C (Fits badly)"},
 		{name: "more than three", in: left("A", "B", "C", "D", "E"), want: " · Left out for fit: A (Fits badly), B (Fits badly), C (Fits badly) and 2 more"},
+		{name: "away items", in: []service.TripLeftOut{
+			{Name: "Coat", Level: service.FitBadly, Reason: service.TripLeftOutFit},
+			{Name: "Blazer", Reason: service.TripLeftOutAway, AtRepair: true},
+			{Name: "Tee", Reason: service.TripLeftOutAway},
+		}, want: " · Left out for fit: Coat (Fits badly) · Left out: Blazer (at repair), Tee (in the wash)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -32,6 +32,7 @@ type OutfitSuggestTrip struct {
 	Weather     string      `json:"trip_weather,omitempty"`
 	Season      string      `json:"season,omitempty"`
 	OnlyItemIDs []uuid.UUID `json:"only_item_ids,omitempty"`
+	Day         string      `json:"trip_day,omitempty"`
 }
 
 func (j OutfitSuggestJob) AllTags() []string {

@@ -20,6 +20,7 @@ type WardrobeView struct {
 	DestinationCounts map[string]int
 	// MissingFormality is only loaded on the unfiltered closet view.
 	MissingFormality int
+	AnyAtRepair      bool
 }
 
 func formalityFilterLabel(value string) string {
@@ -65,6 +66,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 		{key: "fav", label: "Favourites", value: "1", on: f.Favourite},
 		{key: "filter", label: "Drafts", value: "drafts", on: f.DraftsOnly},
 		{key: "wash", label: "In the wash", value: "1", on: f.InWash},
+		{key: "repair", label: "At repair", value: "1", on: f.AtRepair},
 		{key: "fit", label: fmt.Sprintf("Fit: %s", f.Fit.Label()), value: string(f.Fit), on: f.Fit != ""},
 		{key: "season", label: fmt.Sprintf("Season: %s", service.SeasonLabel(f.Season)), value: f.Season, on: f.Season != ""},
 		{key: "formality", label: fmt.Sprintf("Formality: %s", formalityFilterLabel(f.Formality)), value: f.Formality, on: f.Formality != ""},
@@ -123,6 +125,9 @@ func (v WardrobeView) urlWithout(key string) string {
 	}
 	if f.InWash && key != "wash" {
 		vals.Set("wash", "1")
+	}
+	if f.AtRepair && key != "repair" {
+		vals.Set("repair", "1")
 	}
 	if f.Fit != "" && key != "fit" {
 		vals.Set("fit", string(f.Fit))
@@ -541,6 +546,9 @@ templ wardrobeFilters(view WardrobeView) {
 			</label>
 			@draftsChip(view.Filter.DraftsOnly, view.urlWithout("filter"), view.urlWith("filter", "drafts"))
 			@inWashChip(view)
+			if view.Filter.AtRepair || view.AnyAtRepair {
+				@atRepairChip(view)
+			}
 			for _, fit := range service.FitFilters {
 				@fitChip(view, fit)
 			}
@@ -842,6 +850,23 @@ templ fitChip(view WardrobeView, fit service.FitFilter) {
 
 func fitChipLabel(view WardrobeView, fit service.FitFilter) string {
 	return fmt.Sprintf("%s · %d", fit.Label(), view.FitCounts[fit])
+}
+
+templ atRepairChip(view WardrobeView) {
+	if view.Filter.AtRepair {
+		<a
+			href={ templ.SafeURL(view.urlWithout("repair")) }
+			{ wardrobeFilterLink(false)... }
+			aria-current="page"
+			class="border-border bg-accent text-ink flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
+		>At repair</a>
+	} else {
+		<a
+			href={ templ.SafeURL(view.urlWith("repair", "1")) }
+			{ wardrobeFilterLink(false)... }
+			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+		>At repair</a>
+	}
 }
 
 templ inWashChip(view WardrobeView) {

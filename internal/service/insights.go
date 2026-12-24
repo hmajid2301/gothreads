@@ -109,6 +109,7 @@ type BuildInsightsInput struct {
 	OutfitWears   []OutfitWear
 	LastWorn      map[uuid.UUID]time.Time
 	ArchivedItems []Item
+	Repairs       []Repair
 }
 
 type Insights struct {
@@ -142,6 +143,7 @@ type Insights struct {
 	Facts            Facts
 	Categories       []CategoryCount
 	Leaving          *LeavingSummary
+	Repairs          *RepairsSummary
 }
 
 type PeriodSummary struct {
@@ -245,6 +247,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 	out.Facts = facts(items, wears, byID)
 	out.Categories = rangeCategories(items, wears, byID)
 	out.Leaving = Leaving(in.ArchivedItems, since)
+	out.Repairs = RepairsInsight(in.Repairs, since)
 	return out
 }
 
@@ -653,11 +656,16 @@ type InsightsArchived interface {
 	ListArchivedItems(ctx context.Context) ([]Item, error)
 }
 
+type InsightsRepairs interface {
+	ListRepairs(ctx context.Context, filter RepairFilter) ([]Repair, error)
+}
+
 type NewInsightsServiceInput struct {
 	Store    InsightsStore
 	Items    ItemLister
 	Archived InsightsArchived
 	Outfits  InsightsOutfits
+	Repairs  InsightsRepairs
 	Now      func() time.Time
 }
 
@@ -666,6 +674,7 @@ type InsightsService struct {
 	items    ItemLister
 	archived InsightsArchived
 	outfits  InsightsOutfits
+	repairs  InsightsRepairs
 	now      func() time.Time
 }
 
@@ -674,7 +683,7 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 	if now == nil {
 		now = time.Now
 	}
-	return &InsightsService{store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, now: now}
+	return &InsightsService{store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, repairs: in.Repairs, now: now}
 }
 
 func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, error) {
@@ -704,9 +713,16 @@ func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, 
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list last worn dates: %w", err)
 	}
+	var repairs []Repair
+	if s.repairs != nil {
+		repairs, err = s.repairs.ListRepairs(ctx, RepairFilter{IncludeArchived: true})
+		if err != nil {
+			return Insights{}, fmt.Errorf("failed to list repairs: %w", err)
+		}
+	}
 
 	return BuildInsights(BuildInsightsInput{
 		Today: today, Range: r, Items: items, Outfits: outfits,
-		ItemWears: itemWears, OutfitWears: outfitWears, LastWorn: lastWorn, ArchivedItems: archived,
+		ItemWears: itemWears, OutfitWears: outfitWears, LastWorn: lastWorn, ArchivedItems: archived, Repairs: repairs,
 	}), nil
 }

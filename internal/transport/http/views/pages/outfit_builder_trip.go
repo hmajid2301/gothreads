@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -141,6 +142,28 @@ func (t BuilderTrip) railItems(items []service.Item, day service.TripDay) []serv
 		}
 	}
 	return out
+}
+
+func (t BuilderTrip) awayOn(items []service.Item, day service.TripDay) []service.Item {
+	if day.Status == service.OutfitDayWorn {
+		return nil
+	}
+	var inDay []service.Item
+	for _, item := range items {
+		if slices.Contains(day.ItemIDs, item.ID) {
+			inDay = append(inDay, item)
+		}
+	}
+	y, m, d := time.Now().UTC().Date()
+	return service.AwayItems(inDay, day.Date, time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
+}
+
+func repairWarningTitle(items []service.Item) string {
+	names := make([]string, len(items))
+	for i, item := range items {
+		names[i] = item.Name
+	}
+	return fmt.Sprintf("%s at repair", strings.Join(names, ", "))
 }
 
 func builderSuggestURL(trip *BuilderTrip) string {

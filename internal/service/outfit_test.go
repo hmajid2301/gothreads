@@ -327,7 +327,7 @@ func TestUnitOutfitService_WearFlowsSkipArchived(t *testing.T) {
 		setup(store)
 		cutoff := time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
 
-		got, err := svc.ListNotWornLately(t.Context(), cutoff, "", 10)
+		got, err := svc.ListNotWornLately(t.Context(), service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 10})
 
 		require.NoError(t, err)
 		require.Len(t, got, 1)
@@ -1407,7 +1407,7 @@ func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 			store.EXPECT().LatestOutfitPhotos(mock.Anything, ids).Return(nil, nil).Maybe()
 			store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil).Once()
 
-			got, err := svc.ListNotWornLately(t.Context(), cutoff, tt.season, tt.limit)
+			got, err := svc.ListNotWornLately(t.Context(), service.NotWornLatelyInput{Cutoff: cutoff, Season: tt.season, Limit: tt.limit})
 			require.NoError(t, err)
 			names := make([]string, len(got))
 			for i, outfit := range got {
@@ -1429,7 +1429,7 @@ func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 		store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{winterOld.ID, untagged.ID}).Return(nil, nil)
 		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(stats, nil).Once()
 
-		got, err := svc.ListNotWornLately(t.Context(), cutoff, "", 10)
+		got, err := svc.ListNotWornLately(t.Context(), service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 10})
 		require.NoError(t, err)
 		require.Len(t, got, 2)
 		assert.True(t, got[0].LastWorn.IsZero())
@@ -1446,7 +1446,7 @@ func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return([]db.Outfit{}, nil)
 		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, assert.AnError).Once()
 
-		_, err := svc.ListNotWornLately(t.Context(), cutoff, "winter", 3)
+		_, err := svc.ListNotWornLately(t.Context(), service.NotWornLatelyInput{Cutoff: cutoff, Season: "winter", Limit: 3})
 		require.ErrorIs(t, err, assert.AnError)
 		assert.Contains(t, err.Error(), "failed to list outfits not worn lately")
 	})
@@ -1457,7 +1457,7 @@ func TestUnitOutfitService_ListNotWornLately(t *testing.T) {
 		svc, store, _, _, _ := newTestOutfitService(t)
 		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{}).Return(nil, assert.AnError)
 
-		_, err := svc.ListNotWornLately(t.Context(), cutoff, "winter", 3)
+		_, err := svc.ListNotWornLately(t.Context(), service.NotWornLatelyInput{Cutoff: cutoff, Season: "winter", Limit: 3})
 		require.ErrorIs(t, err, assert.AnError)
 		assert.Contains(t, err.Error(), "failed to list outfits not worn lately")
 	})

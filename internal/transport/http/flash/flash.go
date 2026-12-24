@@ -21,6 +21,7 @@ const (
 	ItemUnarchived   Kind = "item_unarchived"
 	ItemArchiveSaved Kind = "item_archive_saved"
 	FormalitySaved   Kind = "formality_saved"
+	RepairCollected  Kind = "repair_collected"
 )
 
 const maxN = 400
@@ -39,6 +40,7 @@ var idCounts = map[Kind]int{
 	ItemUnarchived:   1,
 	ItemArchiveSaved: 1,
 	FormalitySaved:   0,
+	RepairCollected:  1,
 }
 
 type Message struct {

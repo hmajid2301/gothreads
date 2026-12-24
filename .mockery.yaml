@@ -47,6 +47,8 @@ packages:
       InsightsStore:
       InsightsOutfits:
       InsightsArchived:
+      InsightsRepairs:
+      RepairStore:
       PurchaseChecker:
       BuySizes:
       BuyCheckJobStore:

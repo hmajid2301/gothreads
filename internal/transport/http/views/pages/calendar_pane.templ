@@ -102,6 +102,11 @@ templ DayPane(in DayPaneInput) {
 					@calendarTripLine(in.Trip)
 				</div>
 			}
+			if away := service.AwayOnDay(in.Entries, in.Day, in.Cutoff); len(away) > 0 {
+				<div class="mt-2 flex flex-wrap gap-1">
+					@components.RepairWarnings(away)
+				</div>
+			}
 		</header>
 		<section aria-label="Outfits on this day" class="flex flex-col gap-2">
 			for _, entry := range in.Entries {

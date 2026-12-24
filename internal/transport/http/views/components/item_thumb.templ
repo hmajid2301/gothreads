@@ -2,6 +2,7 @@ package components
 
 import (
 	"fmt"
+	"time"
 
 	"gothreads/internal/service"
 )
@@ -19,6 +20,8 @@ type ItemThumbData struct {
 	LaundryThreshold int
 	IsDraft          bool
 	InWash           bool
+	AtRepair         bool
+	Overdue          bool
 	CopyCount        int
 	ArchivedNote     string
 	Archived         bool
@@ -39,11 +42,31 @@ func ThumbFromItem(item service.Item) ItemThumbData {
 		LaundryThreshold: item.Laundry.Threshold,
 		IsDraft:          item.IsDraft,
 		InWash:           item.InWash,
+		AtRepair:         item.AtRepair,
+		Overdue:          item.AtRepair && item.RepairNextDueOn != nil && item.RepairNextDueOn.Before(todayUTC()),
 		CopyCount:        item.CopyCount,
 		ArchivedNote:     item.ArchivedNote,
 		Archived:         item.Archived,
 		Archive:          item.Archive,
 		Fit:              item.Fit.Level,
+	}
+}
+
+func todayUTC() time.Time {
+	y, m, d := time.Now().UTC().Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+func (d ItemThumbData) statusBadge() string {
+	switch {
+	case d.Overdue:
+		return "overdue"
+	case d.AtRepair:
+		return "at repair"
+	case d.InWash:
+		return "in the wash"
+	default:
+		return ""
 	}
 }
 
@@ -70,9 +93,12 @@ templ ItemThumb(item ItemThumbData, index int) {
 						<span class="text-muted text-xs">No photo yet</span>
 					</div>
 				}
-				if item.InWash {
+				if badge := item.statusBadge(); badge != "" {
 					<div class="absolute top-2.5 right-2.5 -rotate-6">
-						<span class="text-2xs border-border bg-info text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm">in the wash</span>
+						<span
+							data-status-badge={ badge }
+							class={ "text-2xs border-border text-ink inline-flex items-center rounded-full border-2 px-2 py-0.5 font-bold shadow-sm", templ.KV("bg-info", badge == "in the wash"), templ.KV("bg-accent", badge != "in the wash") }
+						>{ badge }</span>
 					</div>
 				} else {
 					@WearSticker(item.ID, item.WearsSinceWash, item.LaundryThreshold, false)

@@ -354,6 +354,11 @@ templ DayCell(in DayCellInput) {
 					}
 				</ul>
 			}
+			if away := service.AwayOnDay(entries, day, today); len(away) > 0 {
+				<div class="pointer-events-none relative flex flex-wrap gap-1">
+					@components.RepairWarnings(away)
+				</div>
+			}
 		</div>
 		if in.Trip != nil && in.Trip.First {
 			<div class="pointer-events-none absolute top-1 right-1 max-w-3/4 md:top-1.5 md:right-1.5">

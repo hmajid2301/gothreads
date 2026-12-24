@@ -173,6 +173,7 @@ UPDATE upload_objects o SET state = 'claimed_for_delete', updated_at = now()
 WHERE o.key = $1 AND o.state = 'owned' AND o.role = 'candidate'
   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.image_url = '/images/' || o.key)
   AND NOT EXISTS (SELECT 1 FROM item_photos p WHERE p.image_url = '/images/' || o.key)
+  AND NOT EXISTS (SELECT 1 FROM item_repair_photos rp WHERE rp.image_url = '/images/' || o.key)
 `
 
 func (q *Queries) ReleaseUploadCandidate(ctx context.Context, key string) (int64, error) {
@@ -188,6 +189,7 @@ UPDATE upload_objects o SET state = 'claimed_for_delete', updated_at = now()
 WHERE o.key = $1 AND o.role IN ('candidate', 'replacement') AND o.state = 'adopted'
   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.image_url = '/images/' || o.key)
   AND NOT EXISTS (SELECT 1 FROM item_photos p WHERE p.image_url = '/images/' || o.key)
+  AND NOT EXISTS (SELECT 1 FROM item_repair_photos rp WHERE rp.image_url = '/images/' || o.key)
 `
 
 func (q *Queries) RetireItemImage(ctx context.Context, key string) error {
@@ -200,6 +202,7 @@ UPDATE upload_objects o SET
     state = CASE
         WHEN EXISTS (SELECT 1 FROM items i WHERE i.image_url = '/images/' || o.key)
           OR EXISTS (SELECT 1 FROM item_photos p WHERE p.image_url = '/images/' || o.key)
+          OR EXISTS (SELECT 1 FROM item_repair_photos rp WHERE rp.image_url = '/images/' || o.key)
         THEN 'adopted' ELSE 'claimed_for_delete' END,
     updated_at = now()
 FROM upload_objects src

@@ -179,6 +179,9 @@ type Item struct {
 	CareAI           string
 	Favourite        bool
 	InWash           bool
+	AtRepair         bool
+	RepairDueOn      *time.Time
+	RepairNextDueOn  *time.Time
 	IsDraft          bool
 	Seasons          []string
 	Archived         bool
@@ -205,13 +208,14 @@ type ItemFilter struct {
 	Season     string
 	DraftsOnly bool
 	InWash     bool
+	AtRepair   bool
 	Fit        FitFilter
 	Destination string
 	Formality   string
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.Fit != "" || f.Destination != "" || f.Formality != ""
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.AtRepair || f.Fit != "" || f.Destination != "" || f.Formality != ""
 }
 
 type ItemFilterValues struct {
@@ -364,6 +368,7 @@ func (s *ItemService) ListItemFilterValues(ctx context.Context) (ItemFilterValue
 
 type WardrobeCounts struct {
 	Archived int
+	AtRepair int
 	Fit      map[FitFilter]int
 }
 
@@ -374,6 +379,7 @@ func (s *ItemService) CountWardrobeItems(ctx context.Context) (WardrobeCounts, e
 	}
 	return WardrobeCounts{
 		Archived: int(row.Archived),
+		AtRepair: int(row.AtRepair),
 		Fit: map[FitFilter]int{
 			FitFilterGood:  int(row.FitGood),
 			FitFilterPoor:  int(row.FitPoor),

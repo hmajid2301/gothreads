@@ -41,6 +41,7 @@ func TestUnitBaseShortcuts(t *testing.T) {
 			"go": "/outfits",
 			"gc": "/calendar",
 			"gl": "/wardrobe?due=1",
+			"gr": "/repairs",
 			"gt": "/trips",
 			"gs": "/settings",
 			"ni": "/items/new",
@@ -55,7 +56,7 @@ func TestUnitBaseShortcuts(t *testing.T) {
 		help := page[start:]
 		for _, label := range []string{
 			"Search items and outfits", "Go to home", "Go to wardrobe", "Go to outfits", "Go to calendar",
-			"Go to laundry", "Go to trips", "Go to settings", "New item", "New outfit",
+			"Go to laundry", "Go to repairs", "Go to trips", "Go to settings", "New item", "New outfit",
 			"Next card", "Previous card", "Show shortcuts",
 		} {
 			assert.Contains(t, help, label)

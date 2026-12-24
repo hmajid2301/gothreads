@@ -145,7 +145,10 @@ func (s *WearStore) ListOutfitDays(ctx context.Context, from, to time.Time) ([]s
 
 	itemsByEntry := make(map[uuid.UUID][]service.Item)
 	for _, r := range itemRows {
-		item := service.Item{ID: r.ID, Name: r.Name, Category: r.Category, ImageURL: ptrToString(r.ImageUrl)}
+		item := service.Item{
+			ID: r.ID, Name: r.Name, Category: r.Category, ImageURL: ptrToString(r.ImageUrl),
+			InWash: r.InWash, AtRepair: r.AtRepair, RepairDueOn: datePtrFromPg(r.RepairDueOn),
+		}
 		itemsByEntry[r.EntryID] = append(itemsByEntry[r.EntryID], item)
 	}
 

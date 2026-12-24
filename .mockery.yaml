@@ -113,6 +113,11 @@ packages:
       LastWornLister:
       ShareService:
       ShareResolver:
+      SharedCollectionReader:
+      CollectionService:
+      CollectionItemSearcher:
+      CollectionLister:
+      OutfitCollections:
       SettingsService:
       AccountExporter:
       AccountDeleter:
@@ -137,6 +142,7 @@ packages:
       FormalityBackfillService:
   gothreads/internal/transport/mcp:
     interfaces:
+      CollectionService:
       UserLookup:
       ItemService:
       OutfitService:

@@ -27,10 +27,11 @@ type ShareService interface {
 }
 
 type createShareLinkRequest struct {
-	Expiry    string `json:"expiry" validate:"omitempty,oneof=7d 30d never"`
-	OutfitID  string `json:"outfit_id" validate:"required,uuid"`
-	Password  string `json:"password" validate:"omitempty,min=4,max=72"`
-	ShowSizes string `json:"show_sizes" validate:"omitempty,oneof=on true"`
+	Expiry       string `json:"expiry" validate:"omitempty,oneof=7d 30d never"`
+	OutfitID     string `json:"outfit_id" validate:"required_without=CollectionID,excluded_with=CollectionID,omitempty,uuid"`
+	CollectionID string `json:"collection_id" validate:"required_without=OutfitID,excluded_with=OutfitID,omitempty,uuid"`
+	Password     string `json:"password" validate:"omitempty,min=4,max=72"`
+	ShowSizes    string `json:"show_sizes" validate:"omitempty,oneof=on true"`
 }
 
 const shareLinkCreated = "share-link-created"
@@ -41,8 +42,8 @@ type SharingHandler struct {
 	validate *validator.Validate
 }
 
-func NewSharingHandler(logger *slog.Logger, shares ShareService) *SharingHandler {
-	return &SharingHandler{logger: logger, shares: shares, validate: validator.New()}
+func NewSharingHandler(logger *slog.Logger, shares ShareService, validate *validator.Validate) *SharingHandler {
+	return &SharingHandler{logger: logger, shares: shares, validate: validate}
 }
 
 func (h *SharingHandler) ShowSharing(w http.ResponseWriter, r *http.Request) {
@@ -76,14 +77,19 @@ func (h *SharingHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	link, err := h.shares.CreateShareLink(ctx, service.CreateShareLinkInput{
-		UserID:    user.UserID,
-		Expiry:    service.ShareExpiry(req.Expiry),
-		OutfitID:  uuid.FromStringOrNil(req.OutfitID),
-		Password:  req.Password,
-		ShowSizes: req.ShowSizes != "",
+		UserID:       user.UserID,
+		Expiry:       service.ShareExpiry(req.Expiry),
+		OutfitID:     uuid.FromStringOrNil(req.OutfitID),
+		CollectionID: uuid.FromStringOrNil(req.CollectionID),
+		Password:     req.Password,
+		ShowSizes:    req.ShowSizes != "",
 	})
 	if errors.Is(err, service.ErrShareOutfitNotFound) {
 		response.ErrorWithToast(w, r, http.StatusNotFound, "Outfit not found")
+		return
+	}
+	if errors.Is(err, service.ErrCollectionNotFound) {
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Collection not found")
 		return
 	}
 	if err != nil {

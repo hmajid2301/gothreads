@@ -297,6 +297,10 @@ func mainLogic() error {
 		WithNamer(aiClient).
 		WithMinFit(settingsService)
 
+	collectionService := service.NewCollectionService(service.NewCollectionServiceInput{
+		Store: store.NewCollectionStore(pool), Items: itemService, Outfits: outfitService,
+		Formula: service.NewOutfitFormulaService(settingsStore, store.NewColourOverrideStore(pool)),
+	})
 	repairService := service.NewRepairService(service.NewRepairServiceInput{Logger: logger, Store: store.NewRepairStore(pool), Images: s3Client})
 
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
@@ -410,15 +414,16 @@ func mainLogic() error {
 			Logger: logger, Service: itemService, Validate: httptransport.NewRequestValidator(),
 		}),
 		Wardrobe: handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
-			Logger:    logger,
-			Service:   itemService,
-			Outfits:   outfitService,
-			Calendar:  service.NewCalendarService(wearStore),
-			LastWorn:  wearStore,
-			Weather:   weatherService,
-			Trips:     tripService,
-			Formality: formalityService,
-			Repairs:   repairService,
+			Logger:      logger,
+			Service:     itemService,
+			Outfits:     outfitService,
+			Calendar:    service.NewCalendarService(wearStore),
+			LastWorn:    wearStore,
+			Weather:     weatherService,
+			Trips:       tripService,
+			Formality:   formalityService,
+			Repairs:     repairService,
+			Collections: collectionService,
 		}),
 		Search: handlers.NewSearchHandler(handlers.NewSearchHandlerInput{
 			Logger: logger, Items: itemService, Outfits: outfitService,
@@ -446,7 +451,8 @@ func mainLogic() error {
 			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}).
 			WithWeather(weatherService).
 			WithPlanner(service.NewCalendarService(wearStore)).
-			WithShares(shareService),
+			WithShares(shareService).
+			WithCollections(collectionService),
 		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore).WithItems(itemService)),
 		Calendar: handlers.NewCalendarHandler(handlers.NewCalendarHandlerInput{
 			Logger:    logger,
@@ -457,7 +463,7 @@ func mainLogic() error {
 			Occasions: occasionService,
 			Validate:  httptransport.NewRequestValidator(),
 		}),
-		Sharing:        handlers.NewSharingHandler(logger, shareService),
+		Sharing:        handlers.NewSharingHandler(logger, shareService, httptransport.NewRequestValidator()),
 		Occasion:       handlers.NewOccasionHandler(logger, occasionService, httptransport.NewRequestValidator()),
 		ColourOverride: handlers.NewColourOverrideHandler(logger, colourOverrideService, httptransport.NewRequestValidator()),
 		Settings: handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
@@ -475,7 +481,7 @@ func mainLogic() error {
 		ProductPage:   handlers.NewProductPageHandler(handlers.NewProductPageHandlerInput{Logger: logger, Scraper: productPageClient, MySizes: sizesStore}),
 		ProductImport: handlers.NewProductImportHandler(logger, productImportService),
 		Shared: handlers.NewSharedHandler(handlers.NewSharedHandlerInput{
-			Logger: logger, Resolver: shareService, Outfits: outfitService,
+			Logger: logger, Resolver: shareService, Outfits: outfitService, Collections: collectionService, Items: itemService,
 		}),
 		SSEItem:   transport_sse.NewItemHandler(logger, itemService),
 		SSEOutfit: transport_sse.NewOutfitHandler(logger, outfitService),
@@ -499,6 +505,9 @@ func mainLogic() error {
 		Repair: handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
 			Logger: logger, Repairs: repairService, Items: itemService, Validate: httptransport.NewRequestValidator(),
 		}),
+		Collection: handlers.NewCollectionHandler(handlers.NewCollectionHandlerInput{
+			Logger: logger, Collections: collectionService, Items: itemService, Validate: httptransport.NewRequestValidator(),
+		}),
 	}
 
 	if conf.MCP.Enabled {
@@ -506,7 +515,7 @@ func mainLogic() error {
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
 			Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore),
 			Wear: service.NewWearService(wearStore).WithItems(itemService), WishlistReader: wishlistStore, WishlistWriter: wishlistService,
-			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService,
+			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService,
 		})
 		if err != nil {
 			return err
@@ -589,6 +598,7 @@ type newMCPHandlerInput struct {
 	Weather        transport_mcp.WeatherService
 	Repairs        transport_mcp.RepairService
 	Colours        transport_mcp.ColourOverrideService
+	Collections    transport_mcp.CollectionService
 }
 
 func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
@@ -597,7 +607,7 @@ func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 		Logger: in.Logger, Version: version, Scopes: scopes,
 		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
 		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
-		Repairs: in.Repairs, Colours: in.Colours,
+		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections,
 	})
 	verifier := transport_mcp.NewVerifier(transport_mcp.NewVerifierInput{
 		Logger:    in.Logger,

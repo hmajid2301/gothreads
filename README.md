@@ -167,6 +167,8 @@ Gothreads can expose an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp
 
 `log_repair` logs a repair, alteration or care job on an item. With `mode: "away"` the item is at repair, so suggestions and fills skip it until it's due back, and the response lists the planned days that include it as `affected_days`. With `mode: "done"` it records finished work. `complete_repair` marks an open repair as collected, with an optional final cost and who did it. `list_open_repairs` lists what's still away, with the item and whether it's overdue. `get_item` returns the item's `repairs` and every item carries `at_repair`. When the item has a price, `get_item` also returns `net_cost`: the price plus repair costs minus the sale or refund, with `per_wear`, `profit`, and `excluded` notes for amounts in another currency (there's no FX).
 
+`list_collections` lists the user's collections (capsules and item sets) with their active item count. `get_collection` returns one collection's items (with `slot`, `archived` and `draft`) and how many valid outfits its active items make, with rejections by rule. `create_collection`, `add_to_collection` (skips items already in it and returns how many were added) and `remove_from_collection` edit collections. `delete_collection` deletes only the collection and its share links, never its items or outfits. `suggest_outfits_for_day` takes an optional `collection_id` to rank only saved outfits made from that collection's items; it never starts an AI job.
+
 `list_colour_overrides` lists the user's colour pair overrides with the built-in level each one replaces. `set_colour_override` marks a swatch pair (`a`, `b`) as `fine` or `clash`, and `remove_colour_override` goes back to the built-in rule. Overrides affect outfit counts and gaps; only the top–bottom pair is checked, and two patterns (Pattern or Stripes) can't be overridden.
 
 | Variable | Purpose |
@@ -183,7 +185,7 @@ Security model:
 - Tokens must be signed by `GOTHREADS_OAUTH_ISSUER_URL`, be unexpired, and carry an allowed `aud`. Tokens issued to the web login client are rejected unless you add its client ID to `GOTHREADS_MCP_AUDIENCES`.
 - The token `sub` must belong to an existing Gothreads account. MCP never creates accounts, so sign in to the web app once first.
 - Every tool runs as that user through the same Postgres row-level security as the web app, so it can only see or change what the user can in the UI.
-- Without the write scope, write tools (`log_wear`, `create_outfit`, `set_calendar_day`, `clear_calendar_day`, `add_to_wishlist`, `set_favourite`, `archive_item`, `unarchive_item`, `set_item_formality`, `log_repair`, `complete_repair`) return an error. Nothing can delete items, outfits or repairs.
+- Without the write scope, write tools (`log_wear`, `create_outfit`, `set_calendar_day`, `clear_calendar_day`, `add_to_wishlist`, `set_favourite`, `archive_item`, `unarchive_item`, `set_item_formality`, `log_repair`, `complete_repair`, `create_collection`, `add_to_collection`, `remove_from_collection`, `delete_collection`) return an error. Nothing can delete items, outfits or repairs.
 - Clients discover the authorization server from `/.well-known/oauth-protected-resource/mcp` (RFC 9728).
 
 Requires an OIDC provider that issues JWT access tokens with an `aud` and a `scope` (or `scp`) claim.

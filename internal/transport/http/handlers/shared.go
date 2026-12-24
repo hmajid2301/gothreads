@@ -26,25 +26,35 @@ type SharedOutfitReader interface {
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 }
 
+type SharedCollectionReader interface {
+	Summary(ctx context.Context, id uuid.UUID) (service.Collection, error)
+}
+
 type SharedHandler struct {
-	logger   *slog.Logger
-	resolver ShareResolver
-	outfits  SharedOutfitReader
-	limiter  *attemptLimiter
+	logger      *slog.Logger
+	resolver    ShareResolver
+	outfits     SharedOutfitReader
+	collections SharedCollectionReader
+	items       CollectionItemSearcher
+	limiter     *attemptLimiter
 }
 
 type NewSharedHandlerInput struct {
-	Logger   *slog.Logger
-	Resolver ShareResolver
-	Outfits  SharedOutfitReader
+	Logger      *slog.Logger
+	Resolver    ShareResolver
+	Outfits     SharedOutfitReader
+	Collections SharedCollectionReader
+	Items       CollectionItemSearcher
 }
 
 func NewSharedHandler(input NewSharedHandlerInput) *SharedHandler {
 	return &SharedHandler{
-		logger:   input.Logger,
-		resolver: input.Resolver,
-		outfits:  input.Outfits,
-		limiter:  newAttemptLimiter(shareUnlockAttempts, time.Minute),
+		logger:      input.Logger,
+		resolver:    input.Resolver,
+		outfits:     input.Outfits,
+		collections: input.Collections,
+		items:       input.Items,
+		limiter:     newAttemptLimiter(shareUnlockAttempts, time.Minute),
 	}
 }
 
@@ -76,20 +86,23 @@ func (h *SharedHandler) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		if owner.OutfitID == nil {
+		home := shareHome(token, owner)
+		if home == "" {
 			h.notFound(w, r)
 			return
 		}
-		if !outfitScopedPathAllowed(r, *owner.OutfitID) {
+		if !scopedPathAllowed(r, owner) {
 			if r.Method == http.MethodGet && r.URL.Path == fmt.Sprintf("/s/%s", token) {
-				http.Redirect(w, r, fmt.Sprintf("/s/%s/outfits/%s", token, owner.OutfitID), http.StatusFound)
+				http.Redirect(w, r, home, http.StatusFound)
 				return
 			}
 			h.notFound(w, r)
 			return
 		}
 
-		ctx = identity.SetShareInContext(ctx, identity.Share{Token: token, OwnerName: owner.Name, OutfitID: owner.OutfitID, ShowSizes: owner.ShowSizes})
+		ctx = identity.SetShareInContext(ctx, identity.Share{
+			Token: token, OwnerName: owner.Name, OutfitID: owner.OutfitID, CollectionID: owner.CollectionID, ShowSizes: owner.ShowSizes,
+		})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -145,12 +158,26 @@ func hasUnlockCookie(r *http.Request, owner service.ShareOwner, token string) bo
 	return err == nil && owner.ValidUnlockProof(token, c.Value)
 }
 
-func outfitScopedPathAllowed(r *http.Request, outfitID uuid.UUID) bool {
-	if r.Method != http.MethodGet {
+func shareHome(token string, owner service.ShareOwner) string {
+	switch {
+	case owner.OutfitID != nil:
+		return fmt.Sprintf("/s/%s/outfits/%s", token, owner.OutfitID)
+	case owner.CollectionID != nil:
+		return fmt.Sprintf("/s/%s/collections/%s", token, owner.CollectionID)
+	}
+	return ""
+}
+
+func scopedPathAllowed(r *http.Request, owner service.ShareOwner) bool {
+	id := r.PathValue("id")
+	if r.Method != http.MethodGet || id == "" {
 		return false
 	}
-	if id := r.PathValue("id"); id != "" && strings.Contains(r.URL.Path, "/outfits/") {
-		return id == outfitID.String()
+	switch {
+	case owner.OutfitID != nil && strings.Contains(r.URL.Path, "/outfits/"):
+		return id == owner.OutfitID.String()
+	case owner.CollectionID != nil && strings.Contains(r.URL.Path, "/collections/"):
+		return id == owner.CollectionID.String()
 	}
 	return false
 }
@@ -176,6 +203,32 @@ func (h *SharedHandler) ShowOutfit(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.SharedOutfitDetail(shareView(ctx), outfit)).ServeHTTP(w, r)
 }
 
+func (h *SharedHandler) ShowCollection(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		h.notFound(w, r)
+		return
+	}
+	collection, err := h.collections.Summary(ctx, id)
+	if errors.Is(err, service.ErrCollectionNotFound) {
+		h.notFound(w, r)
+		return
+	}
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get shared collection", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	items, err := h.items.SearchItems(ctx, service.ItemFilter{Collection: &id})
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list shared collection items", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	templ.Handler(pages.SharedCollectionDetail(shareView(ctx), collection, service.GroupBySlot(items))).ServeHTTP(w, r)
+}
+
 func (h *SharedHandler) NotFound(w http.ResponseWriter, r *http.Request) {
 	h.notFound(w, r)
 }
@@ -187,5 +240,5 @@ func (h *SharedHandler) notFound(w http.ResponseWriter, r *http.Request) {
 
 func shareView(ctx context.Context) layouts.ShareView {
 	share, _ := identity.GetShareFromContext(ctx)
-	return layouts.ShareView{Token: share.Token, OwnerName: share.OwnerName, OutfitID: share.OutfitID, ShowSizes: share.ShowSizes}
+	return layouts.ShareView{Token: share.Token, OwnerName: share.OwnerName, OutfitID: share.OutfitID, CollectionID: share.CollectionID, ShowSizes: share.ShowSizes}
 }

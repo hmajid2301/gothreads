@@ -73,6 +73,9 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	if err := insertRepairs(ctx, insertRepairsInput{Queries: queries, Photos: photos, UserID: userID, ItemIDs: itemIDs, Today: today}); err != nil {
 		return err
 	}
+	if err := insertCollections(ctx, store.NewCollectionStore(pool), userID, itemIDs); err != nil {
+		return err
+	}
 	return logCalendar(ctx, logCalendarInput{
 		WearStore:   store.NewWearStore(pool),
 		OutfitIDs:   outfitIDs,
@@ -208,7 +211,30 @@ func insertColourOverrides(ctx context.Context, overrides *store.ColourOverrideS
 	return nil
 }
 
+func insertCollections(ctx context.Context, collections *store.CollectionStore, userID uuid.UUID, itemIDs map[string]uuid.UUID) error {
+	for _, c := range Collections {
+		ids := make([]uuid.UUID, 0, len(c.ItemKeys))
+		for _, key := range c.ItemKeys {
+			ids = append(ids, itemIDs[key])
+		}
+		if _, err := collections.CreateCollection(ctx, service.CollectionWrite{UserID: userID, Name: c.Name, Season: c.Season, Target: c.Target, ItemIDs: ids}); err != nil {
+			return fmt.Errorf("failed to insert collection %q: %w", c.Name, err)
+		}
+	}
+	return nil
+}
+
 func clearUserData(ctx context.Context, queries *db.Queries) error {
+	collections, err := queries.ListCollections(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to list collections: %w", err)
+	}
+	for _, c := range collections {
+		if _, err := queries.DeleteCollection(ctx, c.Collection.ID); err != nil {
+			return fmt.Errorf("failed to delete collection %s: %w", c.Collection.ID, err)
+		}
+	}
+
 	outfits, err := queries.ListOutfits(ctx, db.ListOutfitsParams{})
 	if err != nil {
 		return fmt.Errorf("failed to list outfits: %w", err)

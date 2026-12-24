@@ -109,6 +109,28 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			wantStatus: http.StatusOK, wantToast: "Set formality on 2 items", wantTrigger: true,
 		},
 		{
+			name: "add to collection",
+			body: `{"action":"add_to_collection","ids":["` + a.String() + `","` + b.String() + `"],"collection_id":"` + b.String() + `"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkAddToCollection, IDs: []uuid.UUID{a, b}, CollectionID: b}).Return(service.BulkResult{Count: 1}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Added 1 item to collection", wantTrigger: true,
+		},
+		{
+			name:       "add to collection needs a collection",
+			body:       `{"action":"add_to_collection","ids":"` + a.String() + `"}`,
+			setup:      func(*mocks.MockItemBulkService) {},
+			wantStatus: http.StatusBadRequest, wantToast: "collection_id is required",
+		},
+		{
+			name: "collection is ignored on other actions",
+			body: `{"action":"favourite","ids":"` + a.String() + `","collection_id":"` + b.String() + `"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkFavourite, IDs: []uuid.UUID{a}}).Return(service.BulkResult{Count: 1}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Favourited 1 item", wantTrigger: true,
+		},
+		{
 			name: "clear formality",
 			body: `{"action":"set_formality","ids":"` + a.String() + `","formality":""}`,
 			setup: func(m *mocks.MockItemBulkService) {

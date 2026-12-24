@@ -1,0 +1,60 @@
+package pages
+
+import (
+	"fmt"
+	"github.com/gofrs/uuid/v5"
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+type FormalityPickerInput struct {
+	ItemID    uuid.UUID
+	Selected  string
+	Suggested bool
+	AI        bool
+	CanAsk    bool
+}
+
+func formalityChoices() []service.Option {
+	return append([]service.Option{{Value: "", Label: "None"}}, service.Formalities...)
+}
+
+templ formalityChip(name string, opt service.Option, checked bool) {
+	<label class="relative cursor-pointer">
+		<input type="radio" name={ name } value={ opt.Value } checked?={ checked } class="peer sr-only"/>
+		<span class="border-border bg-card text-muted hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-9 items-center rounded-full border-2 px-3 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3">{ opt.Label }</span>
+	</label>
+}
+
+templ FormalityPicker(in FormalityPickerInput) {
+	<fieldset id="formality-picker" class="flex flex-col gap-2">
+		<legend class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">
+			Formality
+			if in.Suggested {
+				<span class="border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Suggested by AI</span>
+			} else if in.AI && in.Selected != "" {
+				@components.AIBadge()
+			}
+		</legend>
+		<div class="flex flex-wrap gap-2">
+			for _, opt := range formalityChoices() {
+				@formalityChip("formality", opt, opt.Value == in.Selected)
+			}
+		</div>
+		if in.CanAsk {
+			<button
+				type="button"
+				hx-post={ fmt.Sprintf("/items/%s/formality/suggest", in.ItemID) }
+				hx-target="#formality-picker"
+				hx-swap="outerHTML"
+				hx-ext="ignore:json-enc"
+				hx-indicator="this"
+				hx-disabled-elt="this"
+				class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer self-start border-3 px-3 py-1.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60"
+			>
+				Suggest
+			</button>
+		}
+		<p class="text-muted text-xs">Used by outfit counts and filters. Nothing changes until you save.</p>
+	</fieldset>
+}

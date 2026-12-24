@@ -54,6 +54,8 @@ type Handlers struct {
 	WardrobeAnalysis    *handlers.WardrobeAnalysisHandler
 	Insights            *handlers.InsightsHandler
 	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
+	Formality           *handlers.FormalityHandler
+	SSEFormality        *transport_sse.FormalityBackfillHandler
 	MCP                 *transport_mcp.Handler
 }
 
@@ -230,6 +232,12 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/uploads/{jobID}/photo", s.handlers.Item.ReuploadPhoto)
 	authed.HandleFunc("POST /items/by-hand", s.handlers.Item.CreateByHand)
 	authed.HandleFunc("POST /items/bulk", s.handlers.ItemBulk.Update)
+	authed.HandleFunc("GET /items/formality", s.handlers.Formality.Review)
+	authed.HandleFunc("POST /items/formality/backfill", s.handlers.Formality.Start)
+	authed.HandleFunc("POST /items/formality/accept", s.handlers.Formality.Accept)
+	authed.HandleFunc("GET /items/formality/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {
+		s.handlers.SSEFormality.StreamEvents(w, r, user.UserID)
+	}))
 	authed.HandleFunc("POST /items/product-page", s.handlers.ProductPage.FillFromLink)
 	authed.HandleFunc("GET /items/from-link", s.handlers.ProductImport.ShowFromLink)
 	authed.HandleFunc("POST /items/from-link/batch", s.handlers.ProductImport.Batch)
@@ -252,6 +260,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/{id}/clone", s.handlers.Item.CloneItem)
 	authed.HandleFunc("POST /items/{id}/care", s.handlers.Item.SuggestCare)
 	authed.HandleFunc("POST /items/{id}/swatch", s.handlers.Item.SuggestSwatch)
+	authed.HandleFunc("POST /items/{id}/formality/suggest", s.handlers.Item.SuggestFormality)
 	authed.HandleFunc("POST /items/{id}/care-icons", s.handlers.Item.SuggestCareIcons)
 	authed.HandleFunc("POST /items/{id}/style-matches", s.handlers.Item.StyleMatches)
 	authed.HandleFunc("POST /items/{id}/wear", s.handlers.Wear.LogWear)

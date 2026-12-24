@@ -273,6 +273,7 @@ func TestUnitWardrobeBulkSelect(t *testing.T) {
 				fmt.Sprintf(`name="ids" value="%s"`, tee.ID), `form="bulk-items"`, `x-model="selected"`,
 				`value="archive"`, `value="favourite"`, `value="unfavourite"`, `value="washed"`, `value="delete"`,
 				`value="add_seasons"`, `value="remove_seasons"`, `value="set_category"`,
+				`panel = panel === 'formality'`, "Formality…", `value="set_formality"`,
 				`hx-confirm="Delete the selected items? Their wear history goes too, and they're removed from outfits."`,
 				"Select all shown", "bulk-items-done from:body",
 			},
@@ -282,7 +283,7 @@ func TestUnitWardrobeBulkSelect(t *testing.T) {
 			name:    "archived view restores instead",
 			view:    pages.WardrobeView{Items: []service.Item{tee}, ShowArchived: true},
 			want:    []string{`value="unarchive"`},
-			notWant: []string{`value="archive"`},
+			notWant: []string{`value="archive"`, `value="set_formality"`, "Formality…"},
 		},
 		{
 			name:    "empty wardrobe has nothing to select",

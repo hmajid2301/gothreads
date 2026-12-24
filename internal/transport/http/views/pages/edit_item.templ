@@ -158,6 +158,7 @@ templ EditItem(input EditItemInput) {
 										<option value={ t } selected?={ t == item.OuterwearType }>{ t }</option>
 									}
 								</select>
+								<p x-show="outerwearType === 'Suit'" x-cloak class="text-muted mt-1.5 text-xs">Counts as your bottoms in outfits</p>
 							</div>
 							<div class="grid grid-cols-2 gap-4">
 								<div class="min-w-0">
@@ -168,6 +169,7 @@ templ EditItem(input EditItemInput) {
 								</div>
 							</div>
 							@SwatchPicker(swatchPickerFor(item.ID, item.ColorSwatch, item.Color, item.ImageURL))
+							@FormalityPicker(FormalityPickerInput{ItemID: item.ID, Selected: item.Formality, AI: aiSource, CanAsk: item.Name != ""})
 							@components.SeasonFields(item.Seasons)
 						</section>
 						<details class="rounded-card border-border bg-card shadow-card border-3 p-4">

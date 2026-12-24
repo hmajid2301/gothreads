@@ -411,8 +411,9 @@ func mainLogic() error {
 			Outfits:  outfitService,
 			Calendar: service.NewCalendarService(wearStore),
 			LastWorn: wearStore,
-			Weather:  weatherService,
-			Trips:    tripService,
+			Weather:   weatherService,
+			Trips:     tripService,
+			Formality: formalityService,
 		}),
 		Search: handlers.NewSearchHandler(handlers.NewSearchHandlerInput{
 			Logger: logger, Items: itemService, Outfits: outfitService,
@@ -484,6 +485,10 @@ func mainLogic() error {
 			Occasions: occasionService,
 		}),
 		SSEWardrobeAnalysis: transport_sse.NewWardrobeAnalysisHandler(logger, analysisService),
+		Formality: handlers.NewFormalityHandler(handlers.NewFormalityHandlerInput{
+			Logger: logger, Service: formalityService, Validate: httptransport.NewRequestValidator(),
+		}),
+		SSEFormality: transport_sse.NewFormalityBackfillHandler(logger, formalityService),
 	}
 
 	if conf.MCP.Enabled {

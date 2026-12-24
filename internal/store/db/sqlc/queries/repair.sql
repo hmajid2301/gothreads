@@ -62,7 +62,7 @@ WHERE id = @id AND repair_id = @repair_id
 RETURNING image_url;
 
 -- name: SumRepairCostsByItem :many
-SELECT item_id, currency::text AS currency, sum(cost_minor)::bigint AS total_minor
+SELECT item_id, currency::text AS currency, sum(cost_minor)::bigint AS total_minor, count(*)::int AS repairs
 FROM item_repairs
 WHERE item_id = ANY(sqlc.arg(item_ids)::uuid[]) AND cost_minor IS NOT NULL
 GROUP BY item_id, currency

@@ -472,7 +472,7 @@ func (q *Queries) LockRepair(ctx context.Context, id uuid.UUID) (ItemRepair, err
 }
 
 const sumRepairCostsByItem = `-- name: SumRepairCostsByItem :many
-SELECT item_id, currency::text AS currency, sum(cost_minor)::bigint AS total_minor
+SELECT item_id, currency::text AS currency, sum(cost_minor)::bigint AS total_minor, count(*)::int AS repairs
 FROM item_repairs
 WHERE item_id = ANY($1::uuid[]) AND cost_minor IS NOT NULL
 GROUP BY item_id, currency
@@ -483,6 +483,7 @@ type SumRepairCostsByItemRow struct {
 	ItemID     uuid.UUID `json:"item_id"`
 	Currency   string    `json:"currency"`
 	TotalMinor int64     `json:"total_minor"`
+	Repairs    int32     `json:"repairs"`
 }
 
 func (q *Queries) SumRepairCostsByItem(ctx context.Context, itemIds []uuid.UUID) ([]SumRepairCostsByItemRow, error) {
@@ -494,7 +495,12 @@ func (q *Queries) SumRepairCostsByItem(ctx context.Context, itemIds []uuid.UUID)
 	var items []SumRepairCostsByItemRow
 	for rows.Next() {
 		var i SumRepairCostsByItemRow
-		if err := rows.Scan(&i.ItemID, &i.Currency, &i.TotalMinor); err != nil {
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Currency,
+			&i.TotalMinor,
+			&i.Repairs,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

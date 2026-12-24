@@ -68,6 +68,8 @@
   --color-swatch-red: #D33A3A;
   --color-swatch-white: #FFFFFF;
   --color-swatch-yellow: #F5D33F;
+  --color-swatch-pattern: #B0A39A;
+  --color-swatch-stripes: #5B8FA8;
 
   --color-shadow: #3A1F3D;
   --shadow-sm: 2px 2px 0 var(--color-shadow);

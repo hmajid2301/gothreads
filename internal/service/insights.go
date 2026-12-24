@@ -10,6 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service/colours"
 )
 
 type ItemWear struct {
@@ -143,6 +145,7 @@ type Insights struct {
 	Ghosts           []Ghost
 	Facts            Facts
 	Categories       []CategoryCount
+	Swatches         []SwatchCount
 	Leaving          *LeavingSummary
 	Repairs          *RepairsSummary
 }
@@ -247,6 +250,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 	out.SeasonFavourites, out.YearRoundCore = seasonFavourites(in.Today, activeWears, in.OutfitWears, byID, in.Outfits)
 	out.Facts = facts(items, wears, byID)
 	out.Categories = rangeCategories(items, wears, byID)
+	out.Swatches = rangeSwatches(items)
 	out.Leaving = Leaving(in.ArchivedItems, since)
 	out.Repairs = RepairsInsight(in.Repairs, since)
 	return out
@@ -652,6 +656,28 @@ func rangeCategories(items []Item, wears []ItemWear, byID map[uuid.UUID]Item) []
 	}
 	slices.SortFunc(out, func(a, b CategoryCount) int {
 		return cmp.Or(cmp.Compare(a.ItemsWorn*b.Items, b.ItemsWorn*a.Items), cmp.Compare(a.Category, b.Category))
+	})
+	return out
+}
+
+func rangeSwatches(items []Item) []SwatchCount {
+	counts := map[string]int{}
+	for _, item := range items {
+		swatch := item.ColorSwatch
+		if swatch == "" {
+			swatch = colours.Match(item.Color)
+		}
+		if swatch == "" {
+			continue
+		}
+		counts[swatch]++
+	}
+	out := make([]SwatchCount, 0, len(counts))
+	for swatch, n := range counts {
+		out = append(out, SwatchCount{Swatch: swatch, Items: n})
+	}
+	slices.SortFunc(out, func(a, b SwatchCount) int {
+		return cmp.Or(cmp.Compare(b.Items, a.Items), cmp.Compare(a.Swatch, b.Swatch))
 	})
 	return out
 }

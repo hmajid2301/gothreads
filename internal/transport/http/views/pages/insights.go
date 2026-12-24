@@ -207,6 +207,53 @@ func occasionSharePercent(count int, counts []service.OccasionCount) int {
 	return categoryBarPercent(count, total)
 }
 
+type swatchSegment struct {
+	Stroke string
+	Dash   string
+	Offset string
+}
+
+func swatchStroke(name string) string {
+	if class := components.SwatchClass(name); class != "" && strings.HasPrefix(class, "bg-") {
+		return "stroke-" + strings.TrimPrefix(class, "bg-")
+	}
+	switch name {
+	case "Pattern":
+		return "stroke-swatch-pattern"
+	case "Stripes":
+		return "stroke-swatch-stripes"
+	default:
+		return "stroke-swatch-grey"
+	}
+}
+
+func swatchSegments(swatches []service.SwatchCount) []swatchSegment {
+	total := 0
+	for _, s := range swatches {
+		total += s.Items
+	}
+	segs := make([]swatchSegment, 0, len(swatches))
+	cum := 0.0
+	for _, s := range swatches {
+		pct := float64(s.Items) / float64(total) * 100
+		segs = append(segs, swatchSegment{
+			Stroke: swatchStroke(s.Swatch),
+			Dash:   fmt.Sprintf("%.2f %.2f", pct, 100-pct),
+			Offset: fmt.Sprintf("%.2f", 25-cum),
+		})
+		cum += pct
+	}
+	return segs
+}
+
+func swatchTotal(swatches []service.SwatchCount) int {
+	total := 0
+	for _, s := range swatches {
+		total += s.Items
+	}
+	return total
+}
+
 func podiumOrder(rank int) string {
 	switch rank {
 	case 1:

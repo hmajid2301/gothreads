@@ -48,6 +48,7 @@ templ Insights(view InsightsView) {
 				@categoryBreakdown(in.Categories)
 				<div class="space-y-5">
 					@occasionWears(view.Occasions)
+					@colourBreakdown(in.Swatches)
 					@funFacts(in.Facts)
 				</div>
 			</div>
@@ -575,6 +576,40 @@ templ categoryBreakdown(categories []service.CategoryCount) {
 						</div>
 					</div>
 				}
+			</div>
+		}
+	</section>
+}
+
+templ colourBreakdown(swatches []service.SwatchCount) {
+	<section id="by-colour" aria-label="Wardrobe colours" class="rounded-card border-border bg-card shadow-card border-3 p-5">
+		<div class="mb-3 flex items-baseline justify-between gap-2">
+			<h3 class="text-text font-bold">Colours</h3>
+			<span class="text-muted text-xs">pieces per colour</span>
+		</div>
+		if len(swatches) == 0 {
+			<p class="text-muted text-sm">Add items to see your colour breakdown.</p>
+		} else {
+			<div class="flex items-center gap-5">
+				<div class="relative h-28 w-28 shrink-0">
+					<svg viewBox="0 0 42 42" class="h-full w-full" role="img" aria-label="Colour distribution">
+						for _, s := range swatchSegments(swatches) {
+							<circle cx="21" cy="21" r="15.9155" fill="none" stroke-width="5" class={ s.Stroke } stroke-dasharray={ s.Dash } stroke-dashoffset={ s.Offset }></circle>
+						}
+					</svg>
+					<div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+						<span class="text-text text-lg font-bold">{ swatchTotal(swatches) }</span>
+						<span class="text-muted text-xs">pieces</span>
+					</div>
+				</div>
+				<ul class="text-muted grid flex-1 grid-cols-1 gap-x-3 gap-y-1 text-xs">
+					for _, s := range swatches {
+						<li class="flex items-center gap-1.5">
+							@components.SwatchDot(s.Swatch, "h-2.5 w-2.5")
+							<span class="truncate">{ fmt.Sprintf("%s · %d", s.Swatch, s.Items) }</span>
+						</li>
+					}
+				</ul>
 			</div>
 		}
 	</section>

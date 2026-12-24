@@ -39,7 +39,7 @@ type CalendarService interface {
 type CalendarOutfits interface {
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
 	SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error)
-	ListNotWornLately(ctx context.Context, cutoff time.Time, season string, limit int) ([]service.Outfit, error)
+	ListNotWornLately(ctx context.Context, in service.NotWornLatelyInput) ([]service.Outfit, error)
 }
 
 type CalendarOccasions interface {
@@ -232,28 +232,34 @@ func (h *CalendarHandler) FillEmptyDays(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	notWorn, err := h.outfits.ListNotWornLately(ctx, today.AddDate(0, 0, -service.NotWornDays), h.currentSeason(ctx), empty)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list outfits to fill days", slog.Any("error", err))
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to fill empty days")
-		return
-	}
-	if len(notWorn) == 0 {
-		response.WarningWithToast(w, r, "No outfits to fill with")
-		return
-	}
-
+	season := h.currentSeason(ctx)
+	used := map[uuid.UUID]bool{}
 	filled := 0
-	for i := 1; i <= fillDaysAhead && filled < len(notWorn); i++ {
+	for i := 1; i <= fillDaysAhead; i++ {
 		d := today.AddDate(0, 0, i)
 		if h.isPlanned(days, d) {
 			continue
 		}
-		if _, err := h.calendar.SetOutfitDay(ctx, d, today, notWorn[filled].ID); err != nil {
+		notWorn, err := h.outfits.ListNotWornLately(ctx, service.NotWornLatelyInput{Cutoff: today.AddDate(0, 0, -service.NotWornDays), Season: season, Day: d})
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list outfits to fill days", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to fill empty days")
+			return
+		}
+		pick := slices.IndexFunc(notWorn, func(o service.Outfit) bool { return !used[o.ID] })
+		if pick < 0 {
+			continue
+		}
+		used[notWorn[pick].ID] = true
+		if _, err := h.calendar.SetOutfitDay(ctx, d, today, notWorn[pick].ID); err != nil {
 			h.logger.ErrorContext(ctx, "failed to fill calendar day", slog.Any("error", err))
 			continue
 		}
 		filled++
+	}
+	if len(used) == 0 {
+		response.WarningWithToast(w, r, "No outfits to fill with")
+		return
 	}
 
 	w.Header().Set("HX-Trigger", calendarDayChanged)

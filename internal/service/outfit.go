@@ -104,6 +104,23 @@ type OutfitService struct {
 	photos     ImageStorage
 	namer      OutfitNamer
 	minFit     MinFitReader
+	now        func() time.Time
+}
+
+func (s *OutfitService) WithClock(now func() time.Time) *OutfitService {
+	s.now = now
+	return s
+}
+
+func (s *OutfitService) today() time.Time {
+	if s.now == nil {
+		return dateOnly(time.Now())
+	}
+	return dateOnly(s.now())
+}
+
+func OutfitUnavailable(items []Item, day, today time.Time) bool {
+	return slices.ContainsFunc(items, func(item Item) bool { return Unavailable(item, day, today) })
 }
 
 func NewOutfitService(logger *slog.Logger, queries OutfitQueries, itemLister ItemLister, suggester OutfitSuggester, rater OutfitRater, jobs OutfitJobStore, dispatcher OutfitJobDispatcher) *OutfitService {
@@ -510,22 +527,34 @@ func (s *OutfitService) SearchOutfits(ctx context.Context, query string, limit i
 	return outfits, nil
 }
 
-func (s *OutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time, season string, limit int) ([]Outfit, error) {
+type NotWornLatelyInput struct {
+	Cutoff time.Time
+	Season string
+	Limit  int
+	Day    time.Time
+}
+
+func (s *OutfitService) ListNotWornLately(ctx context.Context, in NotWornLatelyInput) ([]Outfit, error) {
 	outfits, err := s.ListOutfits(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list outfits not worn lately: %w", err)
 	}
 
+	today := s.today()
+	day := in.Day
+	if day.IsZero() {
+		day = today
+	}
 	minimum := s.minimumFit(ctx)
 	kept := make([]Outfit, 0, len(outfits))
 	for _, outfit := range outfits {
-		if outfit.IsDraft || outfit.Archived || OutfitBelowMinFit(outfit.Items, minimum) {
+		if outfit.IsDraft || outfit.Archived || OutfitBelowMinFit(outfit.Items, minimum) || OutfitUnavailable(outfit.Items, day, today) {
 			continue
 		}
-		if len(outfit.Seasons) > 0 && !MatchesSeason(outfit.Seasons, season) {
+		if len(outfit.Seasons) > 0 && !MatchesSeason(outfit.Seasons, in.Season) {
 			continue
 		}
-		if !outfit.LastWorn.IsZero() && !outfit.LastWorn.Before(cutoff) {
+		if !outfit.LastWorn.IsZero() && !outfit.LastWorn.Before(in.Cutoff) {
 			continue
 		}
 		kept = append(kept, outfit)
@@ -533,8 +562,8 @@ func (s *OutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time,
 
 	sortOutfits(kept, SortLongestWorn)
 
-	if limit > 0 && len(kept) > limit {
-		kept = kept[:limit]
+	if in.Limit > 0 && len(kept) > in.Limit {
+		kept = kept[:in.Limit]
 	}
 	return kept, nil
 }
@@ -593,8 +622,10 @@ func (s *OutfitService) SuggestForDay(ctx context.Context, day time.Time, precip
 	if err != nil {
 		return nil, fmt.Errorf("failed to suggest outfits: %w", err)
 	}
-	minimum := s.minimumFit(ctx)
-	outfits = slices.DeleteFunc(outfits, func(o Outfit) bool { return o.Archived || OutfitBelowMinFit(o.Items, minimum) })
+	minimum, today := s.minimumFit(ctx), s.today()
+	outfits = slices.DeleteFunc(outfits, func(o Outfit) bool {
+		return o.Archived || OutfitBelowMinFit(o.Items, minimum) || OutfitUnavailable(o.Items, day, today)
+	})
 	return SuggestOutfits(outfits, day, precipChance, limit), nil
 }
 
@@ -787,12 +818,18 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 	}
 	owner := identity.GetFromContext(ctx).UserID
 	kept = slices.DeleteFunc(slices.Clone(kept), func(item Item) bool { return item.Archived || (owner != uuid.Nil && item.UserID != owner) })
+	today := s.today()
+	day := req.Day
+	if day.IsZero() {
+		day = today
+	}
 	keptIDs := make(map[string]bool, len(kept))
 	keep := make([]ai.ItemSummary, len(kept))
 	allowed := make([]uuid.UUID, 0, len(kept)+len(items))
 	for i, item := range kept {
 		keptIDs[item.ID.String()] = true
 		keep[i] = suggestionSummary(item)
+		keep[i].Away = Unavailable(item, day, today)
 		if !item.IsDraft {
 			allowed = append(allowed, item.ID)
 		}
@@ -810,7 +847,7 @@ func (s *OutfitService) SuggestOutfit(ctx context.Context, req SuggestOutfitRequ
 	candidates := make(map[string]Item)
 	for _, item := range items {
 		id := item.ID.String()
-		if keptIDs[id] || item.Archived || item.IsDraft || (owner != uuid.Nil && item.UserID != owner) || ItemBelowMinFit(item, minimum) || only != nil && !only[item.ID] {
+		if keptIDs[id] || item.Archived || item.IsDraft || (owner != uuid.Nil && item.UserID != owner) || ItemBelowMinFit(item, minimum) || only != nil && !only[item.ID] || Unavailable(item, day, today) {
 			continue
 		}
 		if req.Category != "" && OutfitItemRow(item) != req.Category {

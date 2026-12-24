@@ -57,6 +57,7 @@ type SuggestOutfitRequest struct {
 	Weather     string
 	Season      string
 	OnlyItemIDs []uuid.UUID
+	Day         time.Time
 }
 
 func (s *OutfitService) EnqueueSuggestOutfit(ctx context.Context, userID uuid.UUID, req SuggestOutfitRequest) (uuid.UUID, error) {
@@ -225,5 +226,9 @@ func (s *OutfitService) ProcessRateOutfitJob(ctx context.Context, input ProcessR
 }
 
 func (r SuggestOutfitRequest) trip() jobpayloads.OutfitSuggestTrip {
-	return jobpayloads.OutfitSuggestTrip{Context: r.Context, Weather: r.Weather, Season: r.Season, OnlyItemIDs: r.OnlyItemIDs}
+	trip := jobpayloads.OutfitSuggestTrip{Context: r.Context, Weather: r.Weather, Season: r.Season, OnlyItemIDs: r.OnlyItemIDs}
+	if !r.Day.IsZero() {
+		trip.Day = r.Day.Format(time.DateOnly)
+	}
+	return trip
 }

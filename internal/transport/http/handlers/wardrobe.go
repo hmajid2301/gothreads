@@ -28,7 +28,7 @@ type WardrobeService interface {
 type OutfitLister interface {
 	HasOutfits(ctx context.Context) (bool, error)
 	ListDraftOutfits(ctx context.Context, limit int32) ([]service.Outfit, error)
-	ListNotWornLately(ctx context.Context, cutoff time.Time, season string, limit int) ([]service.Outfit, error)
+	ListNotWornLately(ctx context.Context, in service.NotWornLatelyInput) ([]service.Outfit, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 }
 
@@ -238,7 +238,7 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		season = service.CurrentSeason(today, report.Location.Latitude)
 	}
 
-	notWorn, err := h.outfitLister.ListNotWornLately(ctx, today.AddDate(0, 0, -service.NotWornDays), season, homeAlternativeCandidates)
+	notWorn, err := h.outfitLister.ListNotWornLately(ctx, service.NotWornLatelyInput{Cutoff: today.AddDate(0, 0, -service.NotWornDays), Season: season, Limit: homeAlternativeCandidates, Day: today})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to list outfits not worn lately", slog.Any("error", err))
 		notWorn = nil

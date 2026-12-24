@@ -109,6 +109,7 @@ type ItemSummary struct {
 	Seasons      []string `json:"seasons,omitempty"`
 	Suit         bool     `json:"suit,omitempty"`
 	Formality    string   `json:"formality,omitempty"`
+	Away         bool     `json:"away,omitempty"`
 }
 
 type StyleMatchResult struct {

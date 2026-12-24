@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/riverqueue/river"
@@ -28,6 +29,7 @@ func (p *OutfitSuggest) Process(ctx context.Context, raw json.RawMessage) error 
 		return fmt.Errorf("failed to unmarshal outfit suggest payload: %w", err)
 	}
 
+	day, _ := time.Parse(time.DateOnly, payload.Day)
 	if err := p.Svc.ProcessSuggestOutfitJob(ctx, service.ProcessSuggestOutfitJobInput{
 		JobID: payload.JobID,
 		Request: service.SuggestOutfitRequest{
@@ -39,6 +41,7 @@ func (p *OutfitSuggest) Process(ctx context.Context, raw json.RawMessage) error 
 			Weather:     payload.Weather,
 			Season:      payload.Season,
 			OnlyItemIDs: payload.OnlyItemIDs,
+			Day:         day,
 		},
 	}); err != nil {
 		if errors.Is(err, service.ErrEmptySuggestion) {

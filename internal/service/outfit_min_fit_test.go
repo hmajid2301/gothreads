@@ -60,7 +60,7 @@ func TestUnitOutfitServiceMinFit(t *testing.T) {
 						names[i] = s.Outfit.Name
 					}
 				} else {
-					got, err := svc.ListNotWornLately(t.Context(), day, "", 10)
+					got, err := svc.ListNotWornLately(t.Context(), service.NotWornLatelyInput{Cutoff: day, Season: "", Limit: 10})
 					require.NoError(t, err)
 					names = make([]string, len(got))
 					for i, o := range got {

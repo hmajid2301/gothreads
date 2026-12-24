@@ -916,8 +916,8 @@ func (_c *MockOutfitService_ListItemsForBuilder_Call) RunAndReturn(run func(ctx 
 }
 
 // ListNotWornLately provides a mock function for the type MockOutfitService
-func (_mock *MockOutfitService) ListNotWornLately(ctx context.Context, cutoff time.Time, season string, limit int) ([]service.Outfit, error) {
-	ret := _mock.Called(ctx, cutoff, season, limit)
+func (_mock *MockOutfitService) ListNotWornLately(ctx context.Context, in service.NotWornLatelyInput) ([]service.Outfit, error) {
+	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListNotWornLately")
@@ -925,18 +925,18 @@ func (_mock *MockOutfitService) ListNotWornLately(ctx context.Context, cutoff ti
 
 	var r0 []service.Outfit
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, string, int) ([]service.Outfit, error)); ok {
-		return returnFunc(ctx, cutoff, season, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.NotWornLatelyInput) ([]service.Outfit, error)); ok {
+		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, string, int) []service.Outfit); ok {
-		r0 = returnFunc(ctx, cutoff, season, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.NotWornLatelyInput) []service.Outfit); ok {
+		r0 = returnFunc(ctx, in)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]service.Outfit)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, string, int) error); ok {
-		r1 = returnFunc(ctx, cutoff, season, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.NotWornLatelyInput) error); ok {
+		r1 = returnFunc(ctx, in)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -950,36 +950,24 @@ type MockOutfitService_ListNotWornLately_Call struct {
 
 // ListNotWornLately is a helper method to define mock.On call
 //   - ctx context.Context
-//   - cutoff time.Time
-//   - season string
-//   - limit int
-func (_e *MockOutfitService_Expecter) ListNotWornLately(ctx any, cutoff any, season any, limit any) *MockOutfitService_ListNotWornLately_Call {
-	return &MockOutfitService_ListNotWornLately_Call{Call: _e.mock.On("ListNotWornLately", ctx, cutoff, season, limit)}
+//   - in service.NotWornLatelyInput
+func (_e *MockOutfitService_Expecter) ListNotWornLately(ctx any, in any) *MockOutfitService_ListNotWornLately_Call {
+	return &MockOutfitService_ListNotWornLately_Call{Call: _e.mock.On("ListNotWornLately", ctx, in)}
 }
 
-func (_c *MockOutfitService_ListNotWornLately_Call) Run(run func(ctx context.Context, cutoff time.Time, season string, limit int)) *MockOutfitService_ListNotWornLately_Call {
+func (_c *MockOutfitService_ListNotWornLately_Call) Run(run func(ctx context.Context, in service.NotWornLatelyInput)) *MockOutfitService_ListNotWornLately_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 time.Time
+		var arg1 service.NotWornLatelyInput
 		if args[1] != nil {
-			arg1 = args[1].(time.Time)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		var arg3 int
-		if args[3] != nil {
-			arg3 = args[3].(int)
+			arg1 = args[1].(service.NotWornLatelyInput)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
-			arg3,
 		)
 	})
 	return _c
@@ -990,7 +978,7 @@ func (_c *MockOutfitService_ListNotWornLately_Call) Return(outfits []service.Out
 	return _c
 }
 
-func (_c *MockOutfitService_ListNotWornLately_Call) RunAndReturn(run func(ctx context.Context, cutoff time.Time, season string, limit int) ([]service.Outfit, error)) *MockOutfitService_ListNotWornLately_Call {
+func (_c *MockOutfitService_ListNotWornLately_Call) RunAndReturn(run func(ctx context.Context, in service.NotWornLatelyInput) ([]service.Outfit, error)) *MockOutfitService_ListNotWornLately_Call {
 	_c.Call.Return(run)
 	return _c
 }

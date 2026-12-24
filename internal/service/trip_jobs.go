@@ -74,10 +74,17 @@ type TripDraftPreview struct {
 	LeftOut       []TripLeftOut
 }
 
+const (
+	TripLeftOutFit  = "fit"
+	TripLeftOutAway = "away"
+)
+
 type TripLeftOut struct {
-	ItemID uuid.UUID `json:"item_id"`
-	Name   string    `json:"name"`
-	Level  FitLevel  `json:"level"`
+	ItemID   uuid.UUID `json:"item_id"`
+	Name     string    `json:"name"`
+	Level    FitLevel  `json:"level"`
+	Reason   string    `json:"reason,omitempty"`
+	AtRepair bool      `json:"at_repair,omitempty"`
 }
 
 func (s *TripService) WithDrafts(jobs jobLifecycleStore, dispatcher TripDraftDispatcher, suggester TripSuggester) *TripService {
@@ -109,15 +116,39 @@ func (s *TripService) log() *slog.Logger {
 	return s.logger
 }
 
-func splitByMinFit(items []Item, minimum FitLevel) ([]Item, []TripLeftOut) {
+func (s *TripService) WithClock(now func() time.Time) *TripService {
+	s.now = now
+	return s
+}
+
+func (s *TripService) today() time.Time {
+	if s.now == nil {
+		return dateOnly(time.Now())
+	}
+	return dateOnly(s.now())
+}
+
+type tripWardrobeRule struct {
+	minimum       FitLevel
+	depart, today time.Time
+}
+
+func (s *TripService) wardrobeRule(ctx context.Context, trip Trip) tripWardrobeRule {
+	return tripWardrobeRule{minimum: s.minimumFit(ctx), depart: trip.Settings.Depart, today: s.today()}
+}
+
+func splitTripWardrobe(items []Item, rule tripWardrobeRule) ([]Item, []TripLeftOut) {
 	kept := make([]Item, 0, len(items))
 	var left []TripLeftOut
 	for _, item := range items {
-		if ItemBelowMinFit(item, minimum) {
-			left = append(left, TripLeftOut{ItemID: item.ID, Name: item.Name, Level: item.Fit.Level})
-			continue
+		switch {
+		case ItemBelowMinFit(item, rule.minimum):
+			left = append(left, TripLeftOut{ItemID: item.ID, Name: item.Name, Level: item.Fit.Level, Reason: TripLeftOutFit})
+		case Unavailable(item, rule.depart, rule.today):
+			left = append(left, TripLeftOut{ItemID: item.ID, Name: item.Name, Reason: TripLeftOutAway, AtRepair: AwayForRepair(item, rule.depart, rule.today)})
+		default:
+			kept = append(kept, item)
 		}
-		kept = append(kept, item)
 	}
 	return kept, left
 }
@@ -175,7 +206,8 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 	if err != nil {
 		return err
 	}
-	wardrobe, leftOut := splitByMinFit(wardrobe, s.minimumFit(ctx))
+	rule := s.wardrobeRule(ctx, trip)
+	wardrobe, leftOut := splitTripWardrobe(wardrobe, rule)
 	if len(wardrobe) == 0 {
 		return ErrTripDraftFailed
 	}
@@ -196,7 +228,7 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 		return err
 	}
 	allowed := tripDraftItems(wardrobe)
-	current, _ = splitByMinFit(current, s.minimumFit(ctx))
+	current, _ = splitTripWardrobe(current, rule)
 	current = slices.DeleteFunc(current, func(item Item) bool { _, sent := allowed[item.ID]; return !sent })
 	days := validateTripDraft(trip, suggestion.Days, tripDraftItems(current))
 	if dropped := len(suggestion.Days) - len(days); dropped > 0 {
@@ -219,7 +251,7 @@ func (s *TripService) ProcessSuggestTripJob(ctx context.Context, jobID uuid.UUID
 		if err != nil {
 			return err
 		}
-		current, _ = splitByMinFit(current, s.minimumFit(ctx))
+		current, _ = splitTripWardrobe(current, rule)
 		current = slices.DeleteFunc(current, func(item Item) bool { _, sent := allowed[item.ID]; return !sent })
 		eligible := tripDraftItems(current)
 		for _, day := range days {

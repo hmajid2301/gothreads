@@ -822,7 +822,7 @@ func TestUnitCalendarHandler_SetEntryOccasions(t *testing.T) {
 			outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().ListItemsForBuilder(mock.Anything).Return(nil, nil).Maybe()
 			outfits.EXPECT().SuggestForDay(mock.Anything, day, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
-			outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+			outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 			weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil).Maybe()
 			weather.EXPECT().Forecast(mock.Anything).Return(nil, nil).Maybe()
 
@@ -869,12 +869,31 @@ func TestUnitCalendarHandler_FillEmptyDays(t *testing.T) {
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
 				cal.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, 1), today.AddDate(0, 0, 6)).Return(nil, nil)
 				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
-				outfits.EXPECT().ListNotWornLately(mock.Anything, today.AddDate(0, 0, -service.NotWornDays), "", 6).Return([]service.Outfit{{ID: outfitID, Name: "Never Worn"}}, nil)
+				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.MatchedBy(func(in service.NotWornLatelyInput) bool {
+					return in.Cutoff.Equal(today.AddDate(0, 0, -service.NotWornDays)) && in.Limit == 0 && in.Day.After(today)
+				})).Return([]service.Outfit{{ID: outfitID, Name: "Never Worn"}}, nil).Times(6)
 				cal.EXPECT().SetOutfitDay(mock.Anything, today.AddDate(0, 0, 1), today, outfitID).Return(service.OutfitDay{}, nil)
 			},
 			wantStatus: http.StatusOK,
 			wantHeader: "calendar-day-changed",
 			wantInBody: []string{"Planned 1 empty days"},
+		},
+		{
+			name: "asks for each day so an away outfit waits for a later day",
+			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
+				cal.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, 1), today.AddDate(0, 0, 6)).Return(allPlanned[2:], nil)
+				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				away, other := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.MatchedBy(func(in service.NotWornLatelyInput) bool { return in.Day.Equal(today.AddDate(0, 0, 1)) })).
+					Return([]service.Outfit{{ID: other}}, nil)
+				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.MatchedBy(func(in service.NotWornLatelyInput) bool { return in.Day.Equal(today.AddDate(0, 0, 2)) })).
+					Return([]service.Outfit{{ID: other}, {ID: away}}, nil)
+				cal.EXPECT().SetOutfitDay(mock.Anything, today.AddDate(0, 0, 1), today, other).Return(service.OutfitDay{}, nil)
+				cal.EXPECT().SetOutfitDay(mock.Anything, today.AddDate(0, 0, 2), today, away).Return(service.OutfitDay{}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantHeader: "calendar-day-changed",
+			wantInBody: []string{"Planned 2 empty days"},
 		},
 		{
 			name: "no empty days to fill",
@@ -889,7 +908,7 @@ func TestUnitCalendarHandler_FillEmptyDays(t *testing.T) {
 			setupMock: func(cal *mocks.MockCalendarService, outfits *mocks.MockOutfitService, weather *mocks.MockCalendarForecaster) {
 				cal.EXPECT().ListRange(mock.Anything, today.AddDate(0, 0, 1), today.AddDate(0, 0, 6)).Return(nil, nil)
 				weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
-				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything, "", 6).Return(nil, nil)
+				outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything).Return(nil, nil).Times(6)
 			},
 			wantStatus: http.StatusOK,
 			wantInBody: []string{"No outfits to fill with"},

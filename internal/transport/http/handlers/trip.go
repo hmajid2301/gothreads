@@ -176,15 +176,26 @@ func (h *TripHandler) FillStatus(w http.ResponseWriter, r *http.Request) {
 const maxLeftOutNames = 3
 
 func leftOutForFit(left []service.TripLeftOut) string {
-	if len(left) == 0 {
+	var fit, away []string
+	for _, l := range left {
+		switch {
+		case l.Reason == service.TripLeftOutAway && l.AtRepair:
+			away = append(away, fmt.Sprintf("%s (at repair)", l.Name))
+		case l.Reason == service.TripLeftOutAway:
+			away = append(away, fmt.Sprintf("%s (in the wash)", l.Name))
+		default:
+			fit = append(fit, fmt.Sprintf("%s (%s)", l.Name, l.Level.Label()))
+		}
+	}
+	return leftOutNames(" · Left out for fit: ", fit) + leftOutNames(" · Left out: ", away)
+}
+
+func leftOutNames(prefix string, names []string) string {
+	if len(names) == 0 {
 		return ""
 	}
-	names := make([]string, 0, maxLeftOutNames)
-	for _, l := range left[:min(len(left), maxLeftOutNames)] {
-		names = append(names, fmt.Sprintf("%s (%s)", l.Name, l.Level.Label()))
-	}
-	msg := fmt.Sprintf(" · Left out for fit: %s", strings.Join(names, ", "))
-	if extra := len(left) - maxLeftOutNames; extra > 0 {
+	msg := fmt.Sprintf("%s%s", prefix, strings.Join(names[:min(len(names), maxLeftOutNames)], ", "))
+	if extra := len(names) - maxLeftOutNames; extra > 0 {
 		msg = fmt.Sprintf("%s and %d more", msg, extra)
 	}
 	return msg

@@ -265,10 +265,12 @@ func TestIntegrationTripDraftMinFit(t *testing.T) {
 		name     string
 		minimum  service.FitLevel
 		wantSent []string
+		bagAway  bool
 		wantLeft []service.TripLeftOut
 	}{
-		{name: "leaves out main pieces below the owner's minimum", minimum: service.FitWell, wantSent: []string{"Unrated Tee", "Bag"}, wantLeft: []service.TripLeftOut{{Name: "Tight Jeans", Level: service.FitWearable}}},
+		{name: "leaves out main pieces below the owner's minimum", minimum: service.FitWell, wantSent: []string{"Unrated Tee", "Bag"}, wantLeft: []service.TripLeftOut{{Name: "Tight Jeans", Level: service.FitWearable, Reason: service.TripLeftOutFit}}},
 		{name: "any fit sends everything", minimum: service.FitNone, wantSent: []string{"Unrated Tee", "Bag", "Tight Jeans"}},
+		{name: "leaves out items at repair on departure", minimum: service.FitNone, bagAway: true, wantSent: []string{"Unrated Tee", "Tight Jeans"}, wantLeft: []service.TripLeftOut{{Name: "Bag", Reason: service.TripLeftOutAway, AtRepair: true}}},
 	}
 
 	for _, tt := range tests {
@@ -291,7 +293,13 @@ func TestIntegrationTripDraftMinFit(t *testing.T) {
 			}
 			tee := makeItem("Unrated Tee", "Tops", service.FitNone)
 			jeans := makeItem("Tight Jeans", "Bottoms", service.FitWearable)
-			makeItem("Bag", "Accessories", service.FitDoesntFit)
+			bag := makeItem("Bag", "Accessories", service.FitDoesntFit)
+			if tt.bagAway {
+				dropped := time.Now().UTC()
+				_, err := store.NewRepairStore(pool).CreateRepair(ctx, service.RepairWrite{ItemID: bag, Kind: "repair", Description: "Strap", DroppedOn: &dropped})
+				require.NoError(t, err)
+			}
+			ids := map[string]uuid.UUID{"Tight Jeans": jeans, "Bag": bag}
 			require.NoError(t, settings.SetMinFit(ctx, owner, tt.minimum))
 			require.NoError(t, settings.SetMinFit(otherCtx, other, service.FitNone))
 
@@ -319,7 +327,7 @@ func TestIntegrationTripDraftMinFit(t *testing.T) {
 			preview, err := svc.GetDraft(ctx, owner, trip.ID, job, false)
 			require.NoError(t, err)
 			for i := range tt.wantLeft {
-				tt.wantLeft[i].ItemID = jeans
+				tt.wantLeft[i].ItemID = ids[tt.wantLeft[i].Name]
 			}
 			require.Equal(t, tt.wantLeft, preview.LeftOut)
 		})

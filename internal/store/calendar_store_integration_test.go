@@ -588,6 +588,54 @@ func TestIntegrationWearStore_SetOutfitDayItemsErrors(t *testing.T) {
 	assertWears(t, env, ctx, map[uuid.UUID]int{tee.ID: 1})
 }
 
+func TestIntegrationWearStore_ListOutfitDaysItemColours(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		swapped bool
+	}{
+		{name: "outfit items"},
+		{name: "swapped day items", swapped: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := setupWearStore(t)
+			userID := createUser(t, env.pool)
+			ctx := authContext(t.Context(), userID)
+			suit, err := env.items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Navy Suit", Category: "Outerwear", OuterwearType: "Suit", Color: "Midnight", ColorSwatch: "Navy"})
+			require.NoError(t, err)
+			tee := createItem(t, ctx, env.items, userID)
+			outfit := createOutfitWith(t, ctx, db.New(env.pool), userID, "Wedding", tee.ID, suit.ID)
+			day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+			_, err = env.wear.SetOutfitDay(ctx, worn(day, outfit.ID))
+			require.NoError(t, err)
+			if tt.swapped {
+				_, err = env.wear.SetOutfitDayItems(ctx, day, []uuid.UUID{suit.ID})
+				require.NoError(t, err)
+			}
+
+			entries, err := env.wear.ListOutfitDays(ctx, day, day)
+			require.NoError(t, err)
+
+			require.Len(t, entries, 1)
+			var got service.Item
+			for _, item := range entries[0].Items {
+				if item.ID == suit.ID {
+					got = item
+				}
+			}
+			assert.Equal(t, "Midnight", got.Color)
+			assert.Equal(t, "Navy", got.ColorSwatch)
+			assert.Equal(t, "Suit", got.OuterwearType)
+			assert.True(t, service.IsSuit(got))
+		})
+	}
+}
+
 func TestIntegrationMigration_OutfitDayItems(t *testing.T) {
 	t.Parallel()
 

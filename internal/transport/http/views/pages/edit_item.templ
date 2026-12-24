@@ -333,7 +333,7 @@ templ ItemPhoto(item service.Item) {
 	</div>
 }
 
-var currencies = []string{"GBP", "EUR", "USD"}
+var currencies = components.Currencies
 
 func priceValue(m *service.Money) string {
 	if m == nil {
@@ -382,26 +382,7 @@ func priceSummary(price *service.Money) string {
 	if price == nil {
 		return "no price"
 	}
-	if symbol := currencySymbol(price.Currency); symbol != "" {
-		if price.Minor%100 == 0 {
-			return fmt.Sprintf("%s%d", symbol, price.Minor/100)
-		}
-		return fmt.Sprintf("%s%s", symbol, price.Decimal())
-	}
-	return fmt.Sprintf("%s %s", price.Decimal(), price.Currency)
-}
-
-func currencySymbol(currency string) string {
-	switch currency {
-	case "GBP":
-		return "£"
-	case "EUR":
-		return "€"
-	case "USD":
-		return "$"
-	default:
-		return ""
-	}
+	return components.MoneyLabel(*price)
 }
 
 func materialsSummary(item service.Item) string {

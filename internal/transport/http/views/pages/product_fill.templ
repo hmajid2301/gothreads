@@ -81,17 +81,5 @@ templ filledInput(name, value string) {
 }
 
 templ currencySelect(selected string, oob bool) {
-	<select
-		name="currency"
-		id="currency"
-		aria-label="Currency"
-		if oob {
-			hx-swap-oob="true"
-		}
-		class="border-border bg-card text-text shadow-inset focus:ring-primary rounded-xl border-2 px-2 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
-	>
-		for _, c := range currencies {
-			<option value={ c } selected?={ c == selected }>{ c }</option>
-		}
-	</select>
+	@components.CurrencySelect(components.CurrencySelectInput{ID: "currency", Selected: selected, OOB: oob})
 }

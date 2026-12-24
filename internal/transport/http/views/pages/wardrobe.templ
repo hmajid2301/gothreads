@@ -3,6 +3,7 @@ package pages
 import (
 	"fmt"
 	"net/url"
+	"slices"
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
@@ -10,12 +11,13 @@ import (
 )
 
 type WardrobeView struct {
-	Items         []service.Item
-	ShowArchived  bool
-	ArchivedCount int
-	Filter        service.ItemFilter
-	FilterValues  service.ItemFilterValues
-	FitCounts     map[service.FitFilter]int
+	Items             []service.Item
+	ShowArchived      bool
+	ArchivedCount     int
+	Filter            service.ItemFilter
+	FilterValues      service.ItemFilterValues
+	FitCounts         map[service.FitFilter]int
+	DestinationCounts map[string]int
 }
 
 type activeFilter struct {
@@ -41,6 +43,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 		{key: "swatch", label: fmt.Sprintf("Colour: %s", f.Swatch), value: f.Swatch, on: f.Swatch != ""},
 		{key: "size", label: fmt.Sprintf("Size: %s", sizeLabel(f.Size)), value: sizeKey(f.Size), on: f.Size != nil},
 		{key: "material", label: fmt.Sprintf("Material: %s", f.Material), value: f.Material, on: f.Material != ""},
+		{key: "dest", label: fmt.Sprintf("Went: %s", destinationLabel(f.Destination)), value: f.Destination, on: f.Destination != ""},
 	}
 	var out []activeFilter
 	for _, facet := range facets {
@@ -70,7 +73,7 @@ func (v WardrobeView) urlWithout(key string) string {
 	vals := url.Values{}
 	for k, val := range map[string]string{
 		"q": f.Query, "category": f.Category, "brand": f.Brand, "color": f.Color, "swatch": f.Swatch,
-		"size": sizeKey(f.Size), "material": f.Material, "season": f.Season,
+		"size": sizeKey(f.Size), "material": f.Material, "season": f.Season, "dest": f.Destination,
 	} {
 		if val != "" && k != key {
 			vals.Set(k, val)
@@ -106,6 +109,27 @@ func (v WardrobeView) urlWith(key, value string) string {
 		return fmt.Sprintf("/wardrobe?%s=%s", key, value)
 	}
 	return fmt.Sprintf("%s&%s=%s", base, key, value)
+}
+
+func destinationLabel(value string) string {
+	if value == service.ArchiveNone {
+		return "No destination"
+	}
+	return service.ArchiveDestinationLabel(value)
+}
+
+func (v WardrobeView) destinationChips() facetChipsInput {
+	in := facetChipsInput{Name: "dest", Legend: "Where it went", Selected: v.Filter.Destination}
+	options := append(slices.Clone(service.ArchiveDestinations), service.ArchiveOption{Value: service.ArchiveNone, Label: "No destination"})
+	for _, o := range options {
+		n := v.DestinationCounts[o.Value]
+		if n == 0 && o.Value != v.Filter.Destination {
+			continue
+		}
+		in.Values = append(in.Values, o.Value)
+		in.Labels = append(in.Labels, fmt.Sprintf("%s · %d", o.Label, n))
+	}
+	return in
 }
 
 func (v WardrobeView) facetCount() int {
@@ -419,6 +443,9 @@ templ wardrobeFilters(view WardrobeView) {
 				<input name="fit" value={ string(view.Filter.Fit) } type="hidden"/>
 			}
 		</div>
+		if view.ShowArchived {
+			@facetChips(view.destinationChips())
+		}
 		<fieldset aria-label="Clothing category" class="flex flex-wrap gap-2">
 			@categoryChip("", "All", view.Filter.Category)
 			for _, cat := range categories {
@@ -522,7 +549,7 @@ templ bulkBar(view WardrobeView) {
 					if view.ShowArchived {
 						@bulkAction("unarchive", "Unarchive")
 					} else {
-						@bulkAction("archive", "Archive")
+						<button type="button" @click="panel = panel === 'archive' ? null : 'archive'" :aria-expanded="panel === 'archive'" class={ bulkButton }>Archive…</button>
 					}
 					<button
 						type="button"
@@ -545,6 +572,9 @@ templ bulkBar(view WardrobeView) {
 					@bulkAction("add_seasons", "Add seasons")
 					@bulkAction("remove_seasons", "Remove seasons")
 				</fieldset>
+				if !view.ShowArchived {
+					@bulkArchivePanel()
+				}
 				<div x-show="panel === 'category'" x-cloak class="flex flex-wrap items-center gap-3">
 					<label class="text-text text-sm font-semibold">
 						Move to
@@ -559,6 +589,42 @@ templ bulkBar(view WardrobeView) {
 			</div>
 		</form>
 	</div>
+}
+
+templ bulkArchivePanel() {
+	<div x-show="panel === 'archive'" x-cloak x-data="{ dest: '', why: '' }" class="flex flex-col gap-3">
+		@bulkArchiveChips(bulkArchiveChipsInput{Name: "destination", Model: "dest", Legend: "Where did they go?", Options: service.ArchiveDestinations})
+		@bulkArchiveChips(bulkArchiveChipsInput{Name: "why", Model: "why", Legend: "Why?", Options: service.ArchiveWhys})
+		<div>
+			@bulkAction("archive", "Archive")
+		</div>
+	</div>
+}
+
+type bulkArchiveChipsInput struct {
+	Name    string
+	Model   string
+	Legend  string
+	Options []service.ArchiveOption
+}
+
+templ bulkArchiveChips(in bulkArchiveChipsInput) {
+	<fieldset class="flex flex-wrap items-center gap-2" :disabled="panel !== 'archive'">
+		<legend class="text-text mb-1.5 text-sm font-semibold">{ in.Legend }</legend>
+		for _, o := range in.Options {
+			<label class="relative flex-shrink-0 cursor-pointer">
+				<input
+					type="radio"
+					name={ in.Name }
+					value={ o.Value }
+					x-model={ in.Model }
+					@click={ fmt.Sprintf("if (%s === $el.value) %s = ''", in.Model, in.Model) }
+					class="peer sr-only"
+				/>
+				<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
+			</label>
+		}
+	</fieldset>
 }
 
 type facetChipsInput struct {

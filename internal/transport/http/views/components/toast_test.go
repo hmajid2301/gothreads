@@ -81,6 +81,14 @@ func TestUnitToast(t *testing.T) {
 			want:    []string{"Item restored to your wardrobe", "ms: 5000"},
 			notWant: []string{"hx-post", "<a "},
 		},
+		{
+			name: "flash archive details saved",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.ItemArchiveSaved, IDs: []uuid.UUID{id}})
+			},
+			want:    []string{"Archive details saved", "ms: 5000"},
+			notWant: []string{"hx-post", "<a ", "Undo"},
+		},
 	}
 
 	for _, tt := range tests {

@@ -1,0 +1,28 @@
+package components
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
+
+func ArchiveBadgeText(d service.ArchiveDetails) string {
+	if label := service.ArchiveDestinationLabel(d.Destination); label != "" {
+		if d.Amount != nil {
+			return fmt.Sprintf("%s · %s", label, MoneyLabel(*d.Amount))
+		}
+		return label
+	}
+	if label := service.ArchiveWhyLabel(d.Why); label != "" {
+		return label
+	}
+	return "No reason"
+}
+
+templ ArchiveBadge(d service.ArchiveDetails) {
+	if d.Destination == "" && d.Why == "" {
+		<span data-archive-badge class="border-border bg-surface text-muted inline-flex max-w-full items-center truncate rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">{ ArchiveBadgeText(d) }</span>
+	} else {
+		<span data-archive-badge class="border-border bg-highlight text-ink inline-flex max-w-full items-center truncate rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">{ ArchiveBadgeText(d) }</span>
+	}
+}

@@ -59,8 +59,8 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 		{
 			name:    "archived item offers unarchive and shows chip",
 			page:    pages.ItemDetail(archived, nil),
-			want:    []string{fmt.Sprintf(`hx-post="/items/%s/unarchive"`, itemID), "Archived", "sold on Vinted"},
-			missing: []string{`/archive"`},
+			want:    []string{fmt.Sprintf(`hx-post="/items/%s/unarchive"`, itemID), "Archived", "sold on Vinted", ">No reason</span>"},
+			missing: []string{`>Archive</button>`},
 		},
 		{
 			name: "gallery shows extra photos with owner controls",
@@ -196,7 +196,7 @@ func TestUnitItemDetailStats(t *testing.T) {
 			name:    "no price shows a dash per wear",
 			item:    service.Item{ID: itemID, Name: "Tee", WearCount: 4, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}},
 			want:    []string{"4×", ">—<", ">4 left<"},
-			missing: []string{"GBP", ".00 "},
+			missing: []string{" GBP", ".00 "},
 		},
 		{
 			name:    "unworn item shows a dash per wear",
@@ -268,7 +268,7 @@ func TestUnitItemDetailOutfits(t *testing.T) {
 				{Category: "Accessories", Fit: service.ItemFit{Level: service.FitDoesntFit}},
 			}}},
 			want:    []string{"Gig", "Fits well"},
-			missing: []string{"Doesn&#39;t fit"},
+			missing: []string{"bg-accent text-ink ring-ink"},
 		},
 		{
 			name:    "no outfits only offers the link",
@@ -393,8 +393,8 @@ func TestUnitItemDetailActions(t *testing.T) {
 		{
 			name:    "archived item offers unarchive in the menu",
 			item:    service.Item{ID: itemID, Name: "Tee", Category: "Tops", Archived: true, Laundry: laundry},
-			want:    []string{fmt.Sprintf(`role="menuitem" hx-post="/items/%s/unarchive"`, itemID)},
-			missing: []string{`/archive"`},
+			want:    []string{fmt.Sprintf(`role="menuitem" hx-post="/items/%s/unarchive"`, itemID), "Edit archive details"},
+			missing: []string{`>Archive</button>`},
 		},
 	}
 

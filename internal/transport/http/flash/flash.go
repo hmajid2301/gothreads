@@ -18,7 +18,8 @@ type Kind string
 const (
 	ItemArchived   Kind = "item_archived"
 	ItemRestored   Kind = "item_restored"
-	ItemUnarchived Kind = "item_unarchived"
+	ItemUnarchived   Kind = "item_unarchived"
+	ItemArchiveSaved Kind = "item_archive_saved"
 )
 
 const (
@@ -32,7 +33,8 @@ var ErrInvalid = errors.New("invalid flash")
 var idCounts = map[Kind]int{
 	ItemArchived:   1,
 	ItemRestored:   1,
-	ItemUnarchived: 1,
+	ItemUnarchived:   1,
+	ItemArchiveSaved: 1,
 }
 
 type Message struct {

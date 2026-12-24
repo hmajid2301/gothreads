@@ -1,0 +1,56 @@
+package components
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+)
+
+var Currencies = []string{"GBP", "EUR", "USD"}
+
+func MoneyLabel(m service.Money) string {
+	if symbol := CurrencySymbol(m.Currency); symbol != "" {
+		if m.Minor%100 == 0 {
+			return fmt.Sprintf("%s%d", symbol, m.Minor/100)
+		}
+		return fmt.Sprintf("%s%s", symbol, m.Decimal())
+	}
+	return fmt.Sprintf("%s %s", m.Decimal(), m.Currency)
+}
+
+func CurrencySymbol(currency string) string {
+	switch currency {
+	case "GBP":
+		return "£"
+	case "EUR":
+		return "€"
+	case "USD":
+		return "$"
+	default:
+		return ""
+	}
+}
+
+type CurrencySelectInput struct {
+	ID       string
+	Selected string
+	OOB      bool
+	Attrs    templ.Attributes
+}
+
+templ CurrencySelect(in CurrencySelectInput) {
+	<select
+		name="currency"
+		id={ in.ID }
+		aria-label="Currency"
+		if in.OOB {
+			hx-swap-oob="true"
+		}
+		{ in.Attrs... }
+		class="border-border bg-card text-text shadow-inset focus:ring-primary rounded-xl border-2 px-2 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+	>
+		for _, c := range Currencies {
+			<option value={ c } selected?={ c == in.Selected }>{ c }</option>
+		}
+	</select>
+}

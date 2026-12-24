@@ -12,7 +12,7 @@ import (
 )
 
 templ ItemDetail(item service.Item, outfits []service.Outfit) {
-	@ItemDetailPage(ItemDetailInput{Item: item, Outfits: outfits})
+	@ItemDetailPage(ItemDetailInput{Item: item, Outfits: outfits, Today: time.Now().UTC().Format(time.DateOnly)})
 }
 
 type ItemDetailInput struct {
@@ -21,6 +21,7 @@ type ItemDetailInput struct {
 	Copies  []service.Item
 	Tab     string
 	Fit     *service.ItemFitView
+	Today   string
 }
 
 templ ItemDetailPage(in ItemDetailInput) {
@@ -34,7 +35,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 				<span class="text-muted text-sm">{ fmt.Sprintf("Wardrobe / %s", orDash(item.Category)) }</span>
 				<span class="ml-auto flex shrink-0 gap-2">
 					@components.FavouriteButton("item-favourite", fmt.Sprintf("/items/%s/favourite", item.ID), item.Favourite)
-					@itemMoreMenu(item)
+					@itemMoreMenu(item, in.Today)
 				</span>
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
@@ -56,8 +57,19 @@ templ ItemDetailPage(in ItemDetailInput) {
 								<span>{ line }</span>
 							</p>
 						}
-						if item.Archived && item.ArchivedNote != "" {
-							<p class="text-muted mt-1 text-sm">{ item.ArchivedNote }</p>
+						if item.Archived {
+							<p data-archive-details class="text-muted mt-2 flex flex-wrap items-center gap-1.5 text-sm">
+								@components.ArchiveBadge(item.Archive)
+								if item.Archive.LeftOn != nil {
+									<span>· { fmt.Sprintf("Left %s", item.Archive.LeftOn.Format("2 Jan 2006")) }</span>
+								}
+								if item.Archive.Destination != "" && item.Archive.Why != "" {
+									<span>· { service.ArchiveWhyLabel(item.Archive.Why) }</span>
+								}
+							</p>
+							if item.ArchivedNote != "" {
+								<p class="text-muted mt-1 text-sm">{ item.ArchivedNote }</p>
+							}
 						}
 						<a href={ templ.SafeURL(itemTabURL(item, "fit")) } class="mt-2 inline-flex items-center gap-2">
 							<span class="text-muted text-xs font-semibold">Fit on you</span>
@@ -251,7 +263,7 @@ templ itemDetails(item service.Item) {
 	</details>
 }
 
-templ itemMoreMenu(item service.Item) {
+templ itemMoreMenu(item service.Item, today string) {
 	<div class="relative" x-data="{ open: false, archive: false }" @click.outside="open = false" @keydown.escape="open = false">
 		<button
 			type="button"
@@ -267,37 +279,38 @@ templ itemMoreMenu(item service.Item) {
 			x-transition.opacity
 			role="menu"
 			aria-label="More actions"
-			class="border-border bg-card shadow-card absolute right-0 bottom-full z-30 mb-2 flex w-44 flex-col overflow-hidden rounded-2xl border-3 py-1 md:top-full md:bottom-auto md:mt-2 md:mb-0"
+			class="border-border bg-card shadow-card absolute right-0 bottom-full z-30 mb-2 flex w-48 flex-col overflow-hidden rounded-2xl border-3 py-1 md:top-full md:bottom-auto md:mt-2 md:mb-0"
 		>
 			<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/clone", item.ID) } hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Clone</button>
 			if item.Archived {
+				<button type="button" role="menuitem" @click="open = false; archive = true" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Edit archive details</button>
 				<button type="button" role="menuitem" hx-post={ fmt.Sprintf("/items/%s/unarchive", item.ID) } hx-swap="none" @click="open = false" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Unarchive</button>
 			} else {
 				<button type="button" role="menuitem" @click="open = false; archive = true" class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold">Archive</button>
 			}
 			<button type="button" role="menuitem" hx-delete={ fmt.Sprintf("/items/%s", item.ID) } hx-confirm="Delete this item?" @click="open = false" class="text-error hover:bg-surface border-border-soft cursor-pointer border-t-2 px-4 py-2.5 text-left text-sm font-semibold">Delete</button>
 		</div>
-		if !item.Archived {
-			<div x-show="archive" x-cloak class="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label="Archive item" @keydown.escape.window="archive = false">
-				<div class="bg-ink/50 absolute inset-0 cursor-pointer" @click="archive = false"></div>
-				<div class="border-border bg-card shadow-raised md:rounded-card relative max-h-screen w-full overflow-y-auto rounded-t-card border-3 md:max-w-md">
-					<form hx-post={ fmt.Sprintf("/items/%s/archive", item.ID) } hx-ext="ignore:json-enc" hx-swap="none" @submit="archive = false" class="flex flex-col gap-3 p-5">
-						<input type="hidden" name="then" value="wardrobe"/>
-						<h2 class="text-text text-lg font-bold">Archive item</h2>
-						<p class="text-muted text-sm">It will be hidden from your wardrobe, outfit builder, suggestions and share links.</p>
-						<label class="flex flex-col gap-1.5">
-							<span class="text-text text-sm font-semibold">Why are you archiving this? (optional)</span>
-							<textarea name="note" maxlength="200" rows="3" placeholder="Sold, no longer fits, worn out…" class="border-border bg-surface text-text placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 p-3 text-sm focus:ring-3 focus:outline-none"></textarea>
-						</label>
-						<div class="flex justify-end gap-2">
-							<button type="button" @click="archive = false" class="border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm">Cancel</button>
-							<button type="submit" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out">Archive</button>
-						</div>
-					</form>
-				</div>
+		<div x-show="archive" x-cloak class="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={ archiveDialogLabel(item) } @keydown.escape.window="archive = false" @close-archive-form="archive = false">
+			<div class="bg-ink/50 absolute inset-0 cursor-pointer" @click="archive = false"></div>
+			<div class="border-border bg-card shadow-raised md:rounded-card relative max-h-screen w-full overflow-y-auto rounded-t-card border-3 md:max-w-md">
+				@components.ArchiveForm(components.ArchiveFormInput{Item: item, Mode: archiveFormMode(item), Today: today})
 			</div>
-		}
+		</div>
 	</div>
+}
+
+func archiveFormMode(item service.Item) string {
+	if item.Archived {
+		return "edit"
+	}
+	return "archive"
+}
+
+func archiveDialogLabel(item service.Item) string {
+	if item.Archived {
+		return "Edit archive details"
+	}
+	return "Archive item"
 }
 
 templ ItemCopies(item service.Item, copies []service.Item) {

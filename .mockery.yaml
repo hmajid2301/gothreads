@@ -150,10 +150,13 @@ packages:
       OutfitGapsService:
       AIAvailability:
       WantOutfitCounter:
+      StylistService:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:
       FormalityBackfillService:
+      StylistService:
+      StylistItems:
   gothreads/internal/transport/mcp:
     interfaces:
       CollectionService:

@@ -159,21 +159,37 @@ func (c *AIClient) StreamChat(ctx context.Context, in ChatInput) (*ChatStream, e
 		for stream.Next() {
 			for _, choice := range stream.Current().Choices {
 				for _, ev := range p.Write(choice.Delta.Content) {
-					events <- ev
+					if !send(ctx, events, ev) {
+						return
+					}
 				}
 			}
 		}
 		if err := stream.Err(); err != nil {
-			events <- ChatEvent{Kind: ChatEventError, Err: fmt.Errorf("failed to stream stylist reply: %w", err)}
+			if ctx.Err() != nil {
+				return
+			}
+			send(ctx, events, ChatEvent{Kind: ChatEventError, Err: fmt.Errorf("failed to stream stylist reply: %w", err)})
 			return
 		}
 		for _, ev := range p.Flush() {
-			events <- ev
+			if !send(ctx, events, ev) {
+				return
+			}
 		}
-		events <- ChatEvent{Kind: ChatEventDone}
+		send(ctx, events, ChatEvent{Kind: ChatEventDone})
 	}()
 
 	return ch, nil
+}
+
+func send(ctx context.Context, ch chan<- ChatEvent, ev ChatEvent) bool {
+	select {
+	case ch <- ev:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 func chatUserMessage(in ChatInput) string {

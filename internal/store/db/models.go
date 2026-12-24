@@ -165,6 +165,24 @@ type CategoryLaundryThreshold struct {
 	Threshold int32     `json:"threshold"`
 }
 
+type Collection struct {
+	ID          uuid.UUID          `json:"id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	Name        string             `json:"name"`
+	Description string             `json:"description"`
+	Season      *string            `json:"season"`
+	TargetCount *int32             `json:"target_count"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type CollectionItem struct {
+	CollectionID uuid.UUID          `json:"collection_id"`
+	ItemID       uuid.UUID          `json:"item_id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	AddedAt      pgtype.Timestamptz `json:"added_at"`
+}
+
 type ColourOverride struct {
 	UserID    uuid.UUID          `json:"user_id"`
 	SwatchA   string             `json:"swatch_a"`
@@ -488,6 +506,7 @@ type ShareLink struct {
 	PasswordHash []byte             `json:"password_hash"`
 	ShowSizes    bool               `json:"show_sizes"`
 	Token        string             `json:"token"`
+	CollectionID uuid.NullUUID      `json:"collection_id"`
 }
 
 type Trip struct {

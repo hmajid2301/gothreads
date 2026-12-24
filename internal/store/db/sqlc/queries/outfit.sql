@@ -26,6 +26,15 @@ WHERE NOT is_draft
     OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = sqlc.narg(tag)::text))
   AND (NOT sqlc.arg(favourite)::boolean OR favourite)
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(seasons))
+  AND (sqlc.narg(collection_id)::uuid IS NULL OR (
+    EXISTS (SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+            WHERE oi.outfit_id = outfits.id AND i.category <> 'Accessories')
+    AND NOT EXISTS (
+        SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+        WHERE oi.outfit_id = outfits.id AND i.category <> 'Accessories'
+          AND NOT EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = sqlc.narg(collection_id)::uuid AND ci.item_id = i.id)
+    )
+  ))
 ORDER BY created_at DESC;
 
 -- name: ListSuggestionLooks :many

@@ -1015,34 +1015,36 @@ WHERE (i.archived_at IS NOT NULL) = $2::boolean
   AND (NOT $13::boolean OR i.is_draft)
   AND (NOT $14::boolean OR i.in_wash)
   AND (NOT $15::boolean OR i.at_repair)
-  AND ($16::text IS NULL OR ($16 = 'none' AND i.archive_destination IS NULL) OR i.archive_destination = $16)
+  AND ($16::uuid IS NULL OR EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = $16::uuid AND ci.item_id = i.id))
+  AND ($17::text IS NULL OR ($17 = 'none' AND i.archive_destination IS NULL) OR i.archive_destination = $17)
   AND (
-    $17::text IS NULL
-    OR ($17::text = 'good' AND i.fit_level >= 4)
-    OR ($17::text = 'poor' AND i.fit_level <= 2)
-    OR ($17::text = 'unset' AND i.fit_level IS NULL)
+    $18::text IS NULL
+    OR ($18::text = 'good' AND i.fit_level >= 4)
+    OR ($18::text = 'poor' AND i.fit_level <= 2)
+    OR ($18::text = 'unset' AND i.fit_level IS NULL)
   )
 ORDER BY hit.score DESC, i.created_at DESC
 `
 
 type SearchItemsParams struct {
-	Terms       []string `json:"terms"`
-	Archived    bool     `json:"archived"`
-	Category    *string  `json:"category"`
-	Brand       *string  `json:"brand"`
-	Color       *string  `json:"color"`
-	ColorSwatch *string  `json:"color_swatch"`
-	Formality   *string  `json:"formality"`
-	Material    *string  `json:"material"`
-	SizeSystem  *string  `json:"size_system"`
-	SizeValue   *string  `json:"size_value"`
-	Favourite   bool     `json:"favourite"`
-	Season      *string  `json:"season"`
-	DraftsOnly  bool     `json:"drafts_only"`
-	InWash      bool     `json:"in_wash"`
-	AtRepair    bool     `json:"at_repair"`
-	Destination *string  `json:"destination"`
-	Fit         *string  `json:"fit"`
+	Terms        []string      `json:"terms"`
+	Archived     bool          `json:"archived"`
+	Category     *string       `json:"category"`
+	Brand        *string       `json:"brand"`
+	Color        *string       `json:"color"`
+	ColorSwatch  *string       `json:"color_swatch"`
+	Formality    *string       `json:"formality"`
+	Material     *string       `json:"material"`
+	SizeSystem   *string       `json:"size_system"`
+	SizeValue    *string       `json:"size_value"`
+	Favourite    bool          `json:"favourite"`
+	Season       *string       `json:"season"`
+	DraftsOnly   bool          `json:"drafts_only"`
+	InWash       bool          `json:"in_wash"`
+	AtRepair     bool          `json:"at_repair"`
+	CollectionID uuid.NullUUID `json:"collection_id"`
+	Destination  *string       `json:"destination"`
+	Fit          *string       `json:"fit"`
 }
 
 type SearchItemsRow struct {
@@ -1067,6 +1069,7 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 		arg.DraftsOnly,
 		arg.InWash,
 		arg.AtRepair,
+		arg.CollectionID,
 		arg.Destination,
 		arg.Fit,
 	)

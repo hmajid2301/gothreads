@@ -219,9 +219,9 @@ func TestIntegrationDrafts(t *testing.T) {
 			_, err = env.wear.SetOutfitDay(ctx, service.SetOutfitDayParams{Day: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), OutfitID: draft.ID, Status: service.OutfitDayPlanned})
 			require.ErrorIs(t, err, service.ErrNotFound)
 		}},
-		{name: "share link requires outfit", check: func(t *testing.T) {
+		{name: "share link requires an outfit or a collection", check: func(t *testing.T) {
 			_, err := env.pool.Exec(ctx, `INSERT INTO share_links (user_id, token) VALUES ($1, $2)`, userID, "hash")
-			assertCheckViolation(t, err, "share_links_outfit_required")
+			assertCheckViolation(t, err, "share_links_one_target")
 		}},
 	}
 	for _, tt := range tests {

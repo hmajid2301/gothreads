@@ -13,10 +13,11 @@ import (
 )
 
 const createShareLink = `-- name: CreateShareLink :one
-INSERT INTO share_links (user_id, token, label, expires_at, outfit_id, password_hash, show_sizes)
-SELECT $1, $2, $3, $4, $5, $6, $7
+INSERT INTO share_links (user_id, token, label, expires_at, outfit_id, collection_id, password_hash, show_sizes)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8
 WHERE EXISTS (SELECT 1 FROM outfits o WHERE o.id = $5::uuid AND NOT o.is_draft)
-RETURNING id, user_id, label, expires_at, created_at, outfit_id, password_hash, show_sizes, token
+   OR EXISTS (SELECT 1 FROM collections c WHERE c.id = $6::uuid)
+RETURNING id, user_id, label, expires_at, created_at, outfit_id, password_hash, show_sizes, token, collection_id
 `
 
 type CreateShareLinkParams struct {
@@ -25,6 +26,7 @@ type CreateShareLinkParams struct {
 	Label        *string            `json:"label"`
 	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
 	OutfitID     uuid.NullUUID      `json:"outfit_id"`
+	CollectionID uuid.NullUUID      `json:"collection_id"`
 	PasswordHash []byte             `json:"password_hash"`
 	ShowSizes    bool               `json:"show_sizes"`
 }
@@ -36,6 +38,7 @@ func (q *Queries) CreateShareLink(ctx context.Context, arg CreateShareLinkParams
 		arg.Label,
 		arg.ExpiresAt,
 		arg.OutfitID,
+		arg.CollectionID,
 		arg.PasswordHash,
 		arg.ShowSizes,
 	)
@@ -50,6 +53,7 @@ func (q *Queries) CreateShareLink(ctx context.Context, arg CreateShareLinkParams
 		&i.PasswordHash,
 		&i.ShowSizes,
 		&i.Token,
+		&i.CollectionID,
 	)
 	return i, err
 }
@@ -66,6 +70,17 @@ func (q *Queries) DeleteShareLink(ctx context.Context, id uuid.UUID) (int64, err
 	return result.RowsAffected(), nil
 }
 
+const getCollectionName = `-- name: GetCollectionName :one
+SELECT name FROM collections WHERE id = $1
+`
+
+func (q *Queries) GetCollectionName(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getCollectionName, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const getOutfitName = `-- name: GetOutfitName :one
 SELECT name FROM outfits WHERE id = $1
 `
@@ -78,7 +93,7 @@ func (q *Queries) GetOutfitName(ctx context.Context, id uuid.UUID) (string, erro
 }
 
 const getShareOwner = `-- name: GetShareOwner :one
-SELECT u.id, u.name, s.outfit_id, s.password_hash, s.show_sizes
+SELECT u.id, u.name, s.outfit_id, s.collection_id, s.password_hash, s.show_sizes
 FROM share_links s
 JOIN users u ON u.id = s.user_id
 WHERE s.token = NULLIF(current_setting('app.share_token', true), '')
@@ -89,6 +104,7 @@ type GetShareOwnerRow struct {
 	ID           uuid.UUID     `json:"id"`
 	Name         string        `json:"name"`
 	OutfitID     uuid.NullUUID `json:"outfit_id"`
+	CollectionID uuid.NullUUID `json:"collection_id"`
 	PasswordHash []byte        `json:"password_hash"`
 	ShowSizes    bool          `json:"show_sizes"`
 }
@@ -100,6 +116,7 @@ func (q *Queries) GetShareOwner(ctx context.Context) (GetShareOwnerRow, error) {
 		&i.ID,
 		&i.Name,
 		&i.OutfitID,
+		&i.CollectionID,
 		&i.PasswordHash,
 		&i.ShowSizes,
 	)
@@ -107,12 +124,21 @@ func (q *Queries) GetShareOwner(ctx context.Context) (GetShareOwnerRow, error) {
 }
 
 const listShareLinkCollageItems = `-- name: ListShareLinkCollageItems :many
-SELECT s.id AS share_link_id, i.id, i.name, i.category, i.image_url
-FROM share_links s
-JOIN outfit_items oi ON oi.outfit_id = s.outfit_id
-JOIN items i ON i.id = oi.item_id
-WHERE s.user_id = app_current_user_id()
-ORDER BY s.id, oi.position ASC, i.id ASC
+SELECT c.share_link_id, c.id, c.name, c.category, c.image_url
+FROM (
+    SELECT s.id AS share_link_id, i.id, i.name, i.category, i.image_url, oi.position::bigint AS pos
+    FROM share_links s
+    JOIN outfit_items oi ON oi.outfit_id = s.outfit_id
+    JOIN items i ON i.id = oi.item_id
+    WHERE s.user_id = app_current_user_id()
+    UNION ALL
+    SELECT s.id, i.id, i.name, i.category, i.image_url, row_number() OVER (PARTITION BY s.id ORDER BY i.created_at DESC, i.id) AS pos
+    FROM share_links s
+    JOIN collection_items ci ON ci.collection_id = s.collection_id
+    JOIN items i ON i.id = ci.item_id
+    WHERE s.user_id = app_current_user_id() AND i.archived_at IS NULL AND NOT i.is_draft
+) c
+ORDER BY c.share_link_id, c.pos ASC, c.id ASC
 `
 
 type ListShareLinkCollageItemsRow struct {
@@ -150,16 +176,18 @@ func (q *Queries) ListShareLinkCollageItems(ctx context.Context) ([]ListShareLin
 }
 
 const listShareLinks = `-- name: ListShareLinks :many
-SELECT s.id, s.user_id, s.label, s.expires_at, s.created_at, s.outfit_id, s.password_hash, s.show_sizes, s.token, o.name AS outfit_name
+SELECT s.id, s.user_id, s.label, s.expires_at, s.created_at, s.outfit_id, s.password_hash, s.show_sizes, s.token, s.collection_id, o.name AS outfit_name, c.name AS collection_name
 FROM share_links s
 LEFT JOIN outfits o ON o.id = s.outfit_id
+LEFT JOIN collections c ON c.id = s.collection_id
 WHERE s.user_id = app_current_user_id()
 ORDER BY s.created_at DESC
 `
 
 type ListShareLinksRow struct {
-	ShareLink  ShareLink `json:"share_link"`
-	OutfitName *string   `json:"outfit_name"`
+	ShareLink      ShareLink `json:"share_link"`
+	OutfitName     *string   `json:"outfit_name"`
+	CollectionName *string   `json:"collection_name"`
 }
 
 func (q *Queries) ListShareLinks(ctx context.Context) ([]ListShareLinksRow, error) {
@@ -181,7 +209,9 @@ func (q *Queries) ListShareLinks(ctx context.Context) ([]ListShareLinksRow, erro
 			&i.ShareLink.PasswordHash,
 			&i.ShareLink.ShowSizes,
 			&i.ShareLink.Token,
+			&i.ShareLink.CollectionID,
 			&i.OutfitName,
+			&i.CollectionName,
 		); err != nil {
 			return nil, err
 		}
@@ -194,7 +224,7 @@ func (q *Queries) ListShareLinks(ctx context.Context) ([]ListShareLinksRow, erro
 }
 
 const listShareLinksForOutfit = `-- name: ListShareLinksForOutfit :many
-SELECT s.id, s.user_id, s.label, s.expires_at, s.created_at, s.outfit_id, s.password_hash, s.show_sizes, s.token, o.name AS outfit_name
+SELECT s.id, s.user_id, s.label, s.expires_at, s.created_at, s.outfit_id, s.password_hash, s.show_sizes, s.token, s.collection_id, o.name AS outfit_name
 FROM share_links s
 LEFT JOIN outfits o ON o.id = s.outfit_id
 WHERE s.user_id = app_current_user_id() AND s.outfit_id = $1
@@ -225,6 +255,7 @@ func (q *Queries) ListShareLinksForOutfit(ctx context.Context, outfitID uuid.Nul
 			&i.ShareLink.PasswordHash,
 			&i.ShareLink.ShowSizes,
 			&i.ShareLink.Token,
+			&i.ShareLink.CollectionID,
 			&i.OutfitName,
 		); err != nil {
 			return nil, err

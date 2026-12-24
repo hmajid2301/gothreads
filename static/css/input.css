@@ -91,13 +91,30 @@
   --spacing-tile-lg: 7rem;
   --spacing-tile-md: 5.5rem;
   --spacing-tile-sm: 4rem;
-  --spacing-day-pane: 24rem;
 
   --container-calendar: 96rem;
 
   --text-2xs: 0.65rem;
   --text-3xs: 0.6rem;
   --font-sans: "Fredoka", ui-rounded, system-ui, sans-serif;
+}
+
+@theme inline {
+  --color-swatch-soft-beige: color-mix(in srgb, var(--color-swatch-beige) 45%, var(--color-photo));
+  --color-swatch-soft-black: color-mix(in srgb, var(--color-swatch-black) 45%, var(--color-photo));
+  --color-swatch-soft-blue: color-mix(in srgb, var(--color-swatch-blue) 45%, var(--color-photo));
+  --color-swatch-soft-brown: color-mix(in srgb, var(--color-swatch-brown) 45%, var(--color-photo));
+  --color-swatch-soft-burgundy: color-mix(in srgb, var(--color-swatch-burgundy) 45%, var(--color-photo));
+  --color-swatch-soft-green: color-mix(in srgb, var(--color-swatch-green) 45%, var(--color-photo));
+  --color-swatch-soft-grey: color-mix(in srgb, var(--color-swatch-grey) 45%, var(--color-photo));
+  --color-swatch-soft-light-blue: color-mix(in srgb, var(--color-swatch-light-blue) 45%, var(--color-photo));
+  --color-swatch-soft-navy: color-mix(in srgb, var(--color-swatch-navy) 45%, var(--color-photo));
+  --color-swatch-soft-orange: color-mix(in srgb, var(--color-swatch-orange) 45%, var(--color-photo));
+  --color-swatch-soft-pink: color-mix(in srgb, var(--color-swatch-pink) 45%, var(--color-photo));
+  --color-swatch-soft-purple: color-mix(in srgb, var(--color-swatch-purple) 45%, var(--color-photo));
+  --color-swatch-soft-red: color-mix(in srgb, var(--color-swatch-red) 45%, var(--color-photo));
+  --color-swatch-soft-white: color-mix(in srgb, var(--color-swatch-white) 45%, var(--color-photo));
+  --color-swatch-soft-yellow: color-mix(in srgb, var(--color-swatch-yellow) 45%, var(--color-photo));
 }
 
 [data-theme="light"] {
@@ -134,6 +151,14 @@
 
 @utility swatch-pattern {
   background-image: conic-gradient(var(--color-swatch-red) 0 25%, var(--color-swatch-yellow) 0 50%, var(--color-swatch-green) 0 75%, var(--color-swatch-blue) 0);
+}
+
+@utility swatch-stripes-soft {
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--color-swatch-navy) 45%, var(--color-photo)) 0 4px, color-mix(in srgb, var(--color-swatch-white) 45%, var(--color-photo)) 4px 8px);
+}
+
+@utility swatch-pattern-soft {
+  background-image: conic-gradient(color-mix(in srgb, var(--color-swatch-red) 45%, var(--color-photo)) 0 25%, color-mix(in srgb, var(--color-swatch-yellow) 45%, var(--color-photo)) 0 50%, color-mix(in srgb, var(--color-swatch-green) 45%, var(--color-photo)) 0 75%, color-mix(in srgb, var(--color-swatch-blue) 45%, var(--color-photo)) 0);
 }
 
 .card-tilt > * {

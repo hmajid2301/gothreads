@@ -35,8 +35,7 @@ templ Sharing(rows []ShareLinkView) {
 templ ShareLinkForm(outfit service.Outfit) {
 	<form
 		hx-post="/sharing/links"
-		hx-target="#share-links"
-		hx-swap="afterbegin"
+		hx-swap="none"
 		x-data="{ protect: false, expiry: '7d' }"
 		@htmx:after-request="if ($event.detail.successful) { $el.reset(); protect = false; expiry = '7d' }"
 		class="rounded-card border-border bg-card shadow-card mb-6 flex flex-col gap-4 border-3 p-5"
@@ -108,8 +107,9 @@ templ shareExpiryChip(option shareExpiryOption) {
 }
 
 templ NewShareLink(row ShareLinkView) {
-	@ShareLinkRow(row)
-	<p id="share-links-empty" hx-swap-oob="delete"></p>
+	<ul id="share-links" hx-swap-oob="afterbegin">
+		@ShareLinkRow(row)
+	</ul>
 }
 
 templ ShareLinkRow(row ShareLinkView) {

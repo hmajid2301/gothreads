@@ -33,6 +33,8 @@ type createShareLinkRequest struct {
 	ShowSizes string `json:"show_sizes" validate:"omitempty,oneof=on true"`
 }
 
+const shareLinkCreated = "share-link-created"
+
 type SharingHandler struct {
 	logger   *slog.Logger
 	shares   ShareService
@@ -90,8 +92,16 @@ func (h *SharingHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	url := shareURL(r, link.Token)
+	trigger, err := json.Marshal(map[string]any{shareLinkCreated: map[string]string{"url": url}})
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to encode share link trigger", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to create link")
+		return
+	}
+	w.Header().Set("HX-Trigger", string(trigger))
 	templ.Handler(templ.Join(
-		pages.NewShareLink(pages.ShareLinkView{Link: link, URL: shareURL(r, link.Token)}),
+		pages.NewShareLink(pages.ShareLinkView{Link: link, URL: url}),
 		components.Toast("Share link created", components.ToastSuccess),
 	)).ServeHTTP(w, r)
 }

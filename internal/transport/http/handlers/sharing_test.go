@@ -95,8 +95,9 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 		name       string
 		body       string
 		setupMock  func(*mocks.MockShareService)
-		wantStatus int
-		wantInBody []string
+		wantStatus  int
+		wantInBody  []string
+		wantTrigger string
 	}{
 		{
 			name: "creates link and shows its url with a copy button",
@@ -106,7 +107,8 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "tok123", OutfitName: "Weekend"}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Weekend", "http://localhost:9090/s/tok123", "navigator.clipboard.writeText", "Share link created", `id="share-links-empty" hx-swap-oob="delete"`},
+			wantInBody:  []string{"Weekend", "http://localhost:9090/s/tok123", "navigator.clipboard.writeText", "Share link created", `<ul id="share-links" hx-swap-oob="afterbegin"><li`},
+			wantTrigger: `{"share-link-created":{"url":"http://localhost:9090/s/tok123"}}`,
 		},
 		{
 			name: "show sizes checkbox",
@@ -116,7 +118,8 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "tok", ShowSizes: true}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Sizes shown"},
+			wantInBody:  []string{"Sizes shown"},
+			wantTrigger: `{"share-link-created":{"url":"http://localhost:9090/s/tok"}}`,
 		},
 		{
 			name: "no expiry picked passes empty so service defaults to 7 days",
@@ -125,7 +128,8 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, OutfitID: outfitID}).
 					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "tok"}, nil)
 			},
-			wantStatus: http.StatusOK,
+			wantStatus:  http.StatusOK,
+			wantTrigger: `{"share-link-created":{"url":"http://localhost:9090/s/tok"}}`,
 		},
 		{
 			name: "service error",
@@ -166,6 +170,7 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 			handler.CreateLink(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger"))
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}

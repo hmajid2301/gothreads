@@ -1,6 +1,9 @@
 package pages
 
-import "gothreads/internal/service"
+import (
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
 
 templ WardrobeAnalysis(state service.WardrobeAnalysisState) {
 	switch state.Status {
@@ -15,10 +18,7 @@ templ WardrobeAnalysis(state service.WardrobeAnalysisState) {
 			>
 				@analysisHeading()
 				<p class="text-muted flex items-center gap-2 text-sm" role="status">
-					<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-						<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-						<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-					</svg>
+					@components.Gopher(components.GopherHappy, "h-5 w-auto animate-pulse")
 					Analysing your wardrobe…
 				</p>
 				<p class="text-muted mt-1 text-xs">AI is looking for gaps, strengths and tips. This usually takes under a minute, and you can leave this page.</p>

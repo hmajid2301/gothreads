@@ -135,6 +135,7 @@ func TestE2EOutfitBuilder_SuggestOneFillsTheRow(t *testing.T) {
       value: Pick practical boots for rain
   response:
     status: 200
+    delay: 2s
     headers:
       Content-Type: application/json
     body: >

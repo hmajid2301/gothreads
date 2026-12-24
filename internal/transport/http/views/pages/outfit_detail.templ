@@ -120,11 +120,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 							Edit outfit
 						</a>
 					</div>
-					if outfit.IsDraft {
-						@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: outfit.ID}, false)
-					} else {
-						@outfitRatings(outfit)
-					}
+					@outfitRatings(outfit)
 					@outfitDetailItems(outfit)
 					@outfitWearHistory(outfit, today)
 					<section>

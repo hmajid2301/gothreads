@@ -42,50 +42,69 @@ templ OutfitAISuggestErrorEvent(message string) {
 }
 
 templ OutfitAIRateAppliedEvent(rating service.OutfitRatingResult) {
-	<div id="rating-result" hx-swap-oob="outerHTML" x-init="ratingArrived($el)" class="mt-4 scroll-mt-24">
-		@OutfitRatingCard(rating)
+	<div id="rating-result" hx-swap-oob="outerHTML" x-init="ratingArrived($el)" class="scroll-mt-24">
+		@OutfitRatingCard(rating, true)
 	</div>
 	@components.Toast("AI rating ready", components.ToastSuccess)
 }
 
-templ OutfitRatingCard(rating service.OutfitRatingResult) {
-	<div class="border-border bg-card shadow-card rounded-card @container border-3 p-4">
+templ OutfitRatingCard(rating service.OutfitRatingResult, reviewOpen bool) {
+	<div x-data={ ratingAccordionState(reviewOpen) } class="flex min-w-0 flex-col gap-2">
 		<div class="flex items-center gap-3">
-			<div class="text-ink bg-primary flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl leading-none">
-				<span class="text-xl font-bold">{ fmt.Sprintf("%d", rating.Score) }</span>
-				<span class="text-xs">/10</span>
-			</div>
-			<h3 class="text-text text-sm font-semibold">AI Outfit Rating</h3>
+			@ratingRowLabel("AI")
+			@scoreChip(scoreChipInput{Label: "AI rating", Score: &rating.Score, AI: true})
+			<p class="text-text line-clamp-2 min-w-0 flex-1 text-sm">{ firstSentence(rating.Feedback) }</p>
 		</div>
-		<p class="text-muted mt-3 text-sm">{ rating.Feedback }</p>
 		if len(rating.ItemIDs) > 0 && rating.PhotoCount == 0 {
-			<p class="text-muted mt-1 text-xs">Based on item details only.</p>
+			<p class="text-muted text-xs">Based on item details only.</p>
 		}
-		<div class="mt-4 grid gap-4 @2xl:grid-cols-2">
-			<div>
-				<h4 class="text-text mb-2 text-xs font-semibold tracking-wide uppercase">Strengths</h4>
+		<div class="border-border-soft flex flex-col border-b-2">
+			@ratingSection(ratingSectionInput{ID: "rating-review", Title: "Full review", Flag: "showReview", Open: reviewOpen}) {
+				<p class="text-text text-sm leading-relaxed">{ rating.Feedback }</p>
+			}
+			@ratingSection(ratingSectionInput{ID: "rating-strengths", Title: fmt.Sprintf("Strengths (%d)", len(rating.Strengths)), Flag: "showStrengths"}) {
 				if len(rating.Strengths) == 0 {
 					<p class="text-muted text-xs">No strengths provided.</p>
 				} else {
-					<ul class="text-text space-y-1 text-sm">
+					<ul class="text-text space-y-1.5 text-sm">
 						for _, strength := range rating.Strengths {
-							<li class="flex gap-2"><span class="text-secondary">✓</span><span>{ strength }</span></li>
+							<li class="flex gap-2"><span aria-hidden="true" class="text-secondary">✓</span><span>{ strength }</span></li>
 						}
 					</ul>
 				}
-			</div>
-			<div>
-				<h4 class="text-text mb-2 text-xs font-semibold tracking-wide uppercase">Improvements</h4>
+			}
+			@ratingSection(ratingSectionInput{ID: "rating-improvements", Title: fmt.Sprintf("Improvements (%d)", len(rating.Improvements)), Flag: "showImprovements"}) {
 				if len(rating.Improvements) == 0 {
 					<p class="text-muted text-xs">No improvements provided.</p>
 				} else {
-					<ul class="text-text space-y-1 text-sm">
+					<ul class="text-text space-y-1.5 text-sm">
 						for _, improvement := range rating.Improvements {
-							<li class="flex gap-2"><span class="text-primary">→</span><span>{ improvement }</span></li>
+							<li class="flex gap-2"><span aria-hidden="true" class="text-primary">→</span><span>{ improvement }</span></li>
 						}
 					</ul>
 				}
-			</div>
+			}
+		</div>
+	</div>
+}
+
+templ ratingSection(in ratingSectionInput) {
+	<div class="border-border-soft border-t-2">
+		<h4>
+			<button
+				type="button"
+				aria-controls={ in.ID }
+				aria-expanded={ fmt.Sprint(in.Open) }
+				:aria-expanded={ in.ariaExpanded() }
+				@click={ in.toggle() }
+				class="text-text hover:bg-surface flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-1 py-2 text-left text-sm font-semibold"
+			>
+				{ in.Title }
+				<span aria-hidden="true" class="text-muted transition-transform duration-150 ease-out motion-reduce:transition-none" :class={ in.chevron() }>›</span>
+			</button>
+		</h4>
+		<div id={ in.ID } x-show={ in.Flag } x-cloak class="px-1 pb-3">
+			{ children... }
 		</div>
 	</div>
 }

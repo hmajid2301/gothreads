@@ -13,8 +13,13 @@ import (
 type OutfitRatingPanelInput struct {
 	OutfitID uuid.UUID
 	Builder  bool
+	Fresh    bool
 	ItemIDs  []uuid.UUID
 	State    service.OutfitRatingState
+}
+
+func (in OutfitRatingPanelInput) fresh() bool {
+	return in.Fresh && in.status() == service.JobStatusCompleted
 }
 
 func (in OutfitRatingPanelInput) status() string {
@@ -38,6 +43,14 @@ func (in OutfitRatingPanelInput) url(action string) string {
 		return fmt.Sprintf("/outfits/%s/%s?builder=1", in.OutfitID, action)
 	}
 	return fmt.Sprintf("/outfits/%s/%s", in.OutfitID, action)
+}
+
+// Polls only run while a rating is in flight, so whatever they render next is a new result.
+func (in OutfitRatingPanelInput) pollURL() string {
+	if in.Builder {
+		return fmt.Sprintf("%s&fresh=1", in.url("rating"))
+	}
+	return fmt.Sprintf("%s?fresh=1", in.url("rating"))
 }
 
 func ratingSelectionKey(ids []uuid.UUID) string {
@@ -71,58 +84,23 @@ templ LoadOutfitRating(in OutfitRatingPanelInput, oob bool) {
 templ OutfitRatingPanel(in OutfitRatingPanelInput) {
 	<section
 		id="outfit-rating-panel"
-		aria-label="Outfit rating"
-		class="flex flex-col gap-2"
+		aria-label="AI rating"
+		class="flex min-w-0 flex-col gap-3"
 		if in.active() {
-			hx-get={ in.url("rating") }
+			hx-get={ in.pollURL() }
 			hx-trigger="every 2s"
 			hx-swap="outerHTML"
 			hx-target="this"
 		}
 	>
-		<div class="flex flex-wrap items-center gap-2">
-			if !in.Builder {
-				for _, id := range in.ItemIDs {
-					<input type="hidden" name="item_ids" value={ id.String() }/>
-				}
+		if !in.Builder {
+			for _, id := range in.ItemIDs {
+				<input type="hidden" name="item_ids" value={ id.String() }/>
 			}
-			<button
-				type="button"
-				if in.active() || (!in.Builder && len(in.ItemIDs) == 0) {
-					disabled
-				}
-				if in.Builder && !in.active() {
-					:disabled="selectedItems.length === 0"
-				}
-				hx-post={ in.url("rate") }
-				hx-target="#outfit-rating-panel"
-				hx-swap="outerHTML"
-				hx-ext="ignore:json-enc"
-				hx-disabled-elt="this"
-				if in.Builder {
-					hx-include="#selected-items-list input[name='item_ids']"
-				} else {
-					hx-include="#outfit-rating-panel input[name='item_ids']"
-				}
-				class="border-border rounded-btn bg-card text-text shadow-btn hover:bg-surface cursor-pointer border-2 px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
-			>
-				switch in.status() {
-					case service.JobStatusPending, service.JobStatusQueued:
-						Queued
-					case service.JobStatusProcessing:
-						Rating…
-					default:
-						Get an AI rating
-				}
-			</button>
-			<p class="text-muted text-xs">Outfit photos and selected items’ cover photos are sent to the configured AI provider.</p>
-		</div>
-		if in.status() == service.JobStatusFailed {
-			<p role="status" class="text-error text-sm">{ in.State.Attempt.ErrorMessage }</p>
 		}
 		if rating := in.State.Rating; rating != nil {
 			<div id="rating-result" class="scroll-mt-24">
-				@OutfitRatingCard(*rating)
+				@OutfitRatingCard(*rating, in.fresh())
 			</div>
 			if len(rating.ItemIDs) > 0 {
 				if in.Builder {
@@ -131,8 +109,80 @@ templ OutfitRatingPanel(in OutfitRatingPanelInput) {
 					<p role="status" class="text-muted text-xs">Rated before your latest changes.</p>
 				}
 			}
+		} else {
+			<div class="flex items-center gap-3">
+				@ratingRowLabel("AI")
+				@scoreChip(scoreChipInput{Label: "AI rating", AI: true})
+				<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+					@rateButton(in)
+					@ratingPrivacyNote()
+				</div>
+			</div>
+		}
+		if in.status() == service.JobStatusFailed {
+			<p role="status" class="text-error text-sm">{ in.State.Attempt.ErrorMessage }</p>
+		}
+		if in.State.Rating != nil {
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+				@rateButton(in)
+				@ratingPrivacyNote()
+			</div>
 		}
 	</section>
+}
+
+templ rateButton(in OutfitRatingPanelInput) {
+	<button
+		type="button"
+		if in.active() || (!in.Builder && len(in.ItemIDs) == 0) {
+			disabled
+		}
+		if in.Builder && !in.active() {
+			:disabled="selectedItems.length === 0"
+		}
+		hx-post={ in.url("rate") }
+		hx-target="#outfit-rating-panel"
+		hx-swap="outerHTML"
+		hx-ext="ignore:json-enc"
+		hx-disabled-elt="this"
+		if in.Builder {
+			hx-include="#selected-items-list input[name='item_ids']"
+		} else {
+			hx-include="#outfit-rating-panel input[name='item_ids']"
+		}
+		class="border-border rounded-btn bg-card text-text shadow-btn hover:bg-surface shrink-0 cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+	>
+		switch  {
+			case in.status() == service.JobStatusPending, in.status() == service.JobStatusQueued:
+				Queued
+			case in.status() == service.JobStatusProcessing:
+				Rating…
+			case in.State.Rating != nil:
+				Re-rate
+			default:
+				Get an AI rating
+		}
+	</button>
+}
+
+templ ratingPrivacyNote() {
+	<p class="text-muted min-w-0 flex-1 basis-48 text-xs">Outfit photos and selected items’ cover photos are sent to the configured AI provider.</p>
+}
+
+templ ratingRowLabel(label string) {
+	<h3 class="text-muted w-7 shrink-0 text-xs font-bold tracking-wide uppercase">{ label }</h3>
+}
+
+templ scoreChip(in scoreChipInput) {
+	<p class={ in.class() }>
+		<span class="sr-only">{ fmt.Sprintf("%s: ", in.Label) }</span>
+		if in.Score != nil {
+			<span class="flex items-baseline"><span class="text-lg font-bold">{ fmt.Sprint(*in.Score) }</span><span class="text-xs font-semibold">/10</span></span>
+		} else {
+			<span aria-hidden="true" class="text-lg font-bold">–</span>
+			<span class="sr-only">Not rated</span>
+		}
+	</p>
 }
 
 func manualRatingURL(outfitID uuid.UUID) string {
@@ -144,7 +194,7 @@ func manualRatingVals(score int) string {
 }
 
 func manualScoreButtonClass(selected bool) string {
-	base := "border-border rounded-btn h-8 min-w-8 cursor-pointer border-2 px-1.5 text-sm font-semibold shadow-sm"
+	base := "border-border rounded-btn h-7 min-w-7 cursor-pointer border-2 px-1 text-xs font-semibold shadow-sm"
 	if selected {
 		return base + " bg-secondary text-ink"
 	}
@@ -152,19 +202,11 @@ func manualScoreButtonClass(selected bool) string {
 }
 
 templ ManualOutfitRating(outfitID uuid.UUID, score *int) {
-	<section id="manual-outfit-rating" aria-labelledby="manual-rating-heading" class="border-border bg-surface flex flex-col gap-2 rounded-2xl border-2 p-3">
-		<h3 id="manual-rating-heading" class="text-text font-bold">Your rating</h3>
-		<p class="text-text text-2xl leading-none font-bold">
-			if score != nil {
-				{ fmt.Sprintf("%d/10", *score) }
-			} else {
-				<span class="text-muted text-base font-semibold">Not rated</span>
-			}
-		</p>
-		<p class="text-muted text-xs">Shown on your outfit card.</p>
-		<div role="group" aria-labelledby="manual-rating-action" class="flex flex-col gap-2">
-			<p id="manual-rating-action" class="text-text text-sm font-semibold">Rate it yourself</p>
-			<div class="flex flex-wrap gap-1">
+	<section id="manual-outfit-rating" aria-label="Your rating" class="flex flex-col gap-1">
+		<div class="flex items-center gap-3">
+			@ratingRowLabel("You")
+			@scoreChip(scoreChipInput{Label: "Your rating", Score: score})
+			<div role="group" aria-label="Rate it yourself" class="flex min-w-0 flex-1 flex-wrap items-center gap-1">
 				for n := 0; n <= 10; n++ {
 					<button
 						type="button"
@@ -180,36 +222,30 @@ templ ManualOutfitRating(outfitID uuid.UUID, score *int) {
 						{ fmt.Sprint(n) }
 					</button>
 				}
+				if score != nil {
+					<button
+						type="button"
+						hx-delete={ manualRatingURL(outfitID) }
+						hx-target="#manual-outfit-rating"
+						hx-swap="outerHTML"
+						hx-disabled-elt="#manual-outfit-rating button"
+						class="text-muted hover:text-text ml-1 cursor-pointer text-xs font-semibold underline"
+					>
+						Clear
+					</button>
+				}
 			</div>
-			if score != nil {
-				<button
-					type="button"
-					hx-delete={ manualRatingURL(outfitID) }
-					hx-target="#manual-outfit-rating"
-					hx-swap="outerHTML"
-					hx-disabled-elt="#manual-outfit-rating button"
-					class="text-muted hover:text-text cursor-pointer self-start text-xs font-semibold underline"
-				>
-					Clear
-				</button>
-			}
 		</div>
 		<div id="manual-rating-errors" aria-live="polite"></div>
 	</section>
 }
 
 templ outfitRatings(outfit service.Outfit) {
-	<section aria-labelledby="ratings-heading" class="flex flex-col gap-2">
-		<div>
-			<h2 id="ratings-heading" class="text-text font-bold">Ratings</h2>
-			<p class="text-muted text-xs">Rate it yourself or get an AI second opinion.</p>
-		</div>
-		<div class="flex flex-col gap-3">
+	<section aria-labelledby="ratings-heading" class="border-border bg-card shadow-card rounded-card flex min-w-0 flex-col gap-3 border-3 p-4">
+		<h2 id="ratings-heading" class="text-text font-bold">Ratings</h2>
+		if !outfit.IsDraft {
 			@ManualOutfitRating(outfit.ID, outfit.ManualRating)
-			<section aria-labelledby="ai-rating-heading" class="flex min-w-0 flex-col gap-2">
-				<h3 id="ai-rating-heading" class="text-text font-bold">AI rating</h3>
-				@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: outfit.ID}, false)
-			</section>
-		</div>
+		}
+		@LoadOutfitRating(OutfitRatingPanelInput{OutfitID: outfit.ID}, false)
 	</section>
 }

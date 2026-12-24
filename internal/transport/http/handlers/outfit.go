@@ -711,7 +711,7 @@ func (h *OutfitHandler) ShowRating(w http.ResponseWriter, r *http.Request) {
 		h.ratingError(w, r, err)
 		return
 	}
-	in := pages.OutfitRatingPanelInput{OutfitID: outfitID, Builder: r.URL.Query().Get("builder") == "1", State: state}
+	in := pages.OutfitRatingPanelInput{OutfitID: outfitID, Builder: r.URL.Query().Get("builder") == "1", Fresh: r.URL.Query().Get("fresh") == "1", State: state}
 	if !in.Builder {
 		outfit, err := h.service.GetOutfit(ctx, outfitID)
 		if err != nil {

@@ -117,7 +117,7 @@ func TestUnitOutfitDetailHeader(t *testing.T) {
 	html := render(t, pages.OutfitDetail(outfit, time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC), nil))
 	_, body, ok := strings.Cut(html, "<main")
 	require.True(t, ok)
-	assert.Equal(t, 1, strings.Count(body, "Cold Morning Walk"))
+	assert.Equal(t, 1, strings.Count(body, ">Cold Morning Walk<"), "the name is shown once")
 	assert.Contains(t, body, "Easy layers for the market.")
 	assert.Contains(t, body, "Autumn")
 	assert.Contains(t, body, "#casual")

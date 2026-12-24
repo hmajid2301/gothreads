@@ -16,12 +16,14 @@ import (
 type Kind string
 
 const (
-	ItemArchived     Kind = "item_archived"
-	ItemRestored     Kind = "item_restored"
-	ItemUnarchived   Kind = "item_unarchived"
-	ItemArchiveSaved Kind = "item_archive_saved"
-	FormalitySaved   Kind = "formality_saved"
-	RepairCollected  Kind = "repair_collected"
+	ItemArchived      Kind = "item_archived"
+	ItemRestored      Kind = "item_restored"
+	ItemUnarchived    Kind = "item_unarchived"
+	ItemArchiveSaved  Kind = "item_archive_saved"
+	FormalitySaved    Kind = "formality_saved"
+	RepairCollected   Kind = "repair_collected"
+	CollectionCreated Kind = "collection_created"
+	CollectionDeleted Kind = "collection_deleted"
 )
 
 const maxN = 400
@@ -35,12 +37,14 @@ const (
 var ErrInvalid = errors.New("invalid flash")
 
 var idCounts = map[Kind]int{
-	ItemArchived:     1,
-	ItemRestored:     1,
-	ItemUnarchived:   1,
-	ItemArchiveSaved: 1,
-	FormalitySaved:   0,
-	RepairCollected:  1,
+	ItemArchived:      1,
+	ItemRestored:      1,
+	ItemUnarchived:    1,
+	ItemArchiveSaved:  1,
+	FormalitySaved:    0,
+	RepairCollected:   1,
+	CollectionCreated: 1,
+	CollectionDeleted: 0,
 }
 
 type Message struct {

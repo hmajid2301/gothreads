@@ -28,6 +28,9 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 		}
 		return flashToast{message: fmt.Sprintf("Saved formality for %d %s", m.N, noun), kind: ToastSuccess}, true
 	}
+	if m.Kind == flash.CollectionDeleted {
+		return flashToast{message: "Collection deleted", kind: ToastSuccess}, true
+	}
 	if len(m.IDs) == 0 {
 		return flashToast{}, false
 	}
@@ -47,6 +50,8 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 		return flashToast{message: "Archive details saved", kind: ToastSuccess}, true
 	case flash.RepairCollected:
 		return flashToast{message: "Collected", kind: ToastSuccess}, true
+	case flash.CollectionCreated:
+		return flashToast{message: "Collection created", kind: ToastSuccess}, true
 	}
 	return flashToast{}, false
 }

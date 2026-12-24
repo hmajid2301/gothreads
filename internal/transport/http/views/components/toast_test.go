@@ -104,6 +104,20 @@ func TestUnitToast(t *testing.T) {
 			},
 			want: []string{"Formality review saved"},
 		},
+		{
+			name: "flash collection created",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.CollectionCreated, IDs: []uuid.UUID{id}})
+			},
+			want: []string{"Collection created"},
+		},
+		{
+			name: "flash collection deleted",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.CollectionDeleted})
+			},
+			want: []string{"Collection deleted"},
+		},
 	}
 
 	for _, tt := range tests {

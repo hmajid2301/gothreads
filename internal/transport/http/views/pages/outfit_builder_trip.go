@@ -181,10 +181,11 @@ func builderSuggestFields(trip *BuilderTrip) string {
 }
 
 func builderItemShow(trip *BuilderTrip) string {
+	const collection = " && (!onlyCollection || $el.dataset.collectionMember === 'true')"
 	if trip == nil {
-		return "matches($el, q)"
+		return "matches($el, q)" + collection
 	}
-	return "matches($el, q) && (!bagOnly || $el.dataset.inBag === 'true')"
+	return "matches($el, q) && (!bagOnly || $el.dataset.inBag === 'true')" + collection
 }
 
 func builderSubmitID(mobile bool) string {

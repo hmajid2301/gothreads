@@ -344,6 +344,7 @@ templ tripSettingsFields(form url.Values) {
 templ TripPage(v TripView) {
 	@layouts.Base(v.Trip.Settings.Destination+" · Trips", "trips") {
 		@TripWorkspace(v)
+		@CollectionCreateModal()
 	}
 }
 

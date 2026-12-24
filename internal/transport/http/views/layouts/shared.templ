@@ -19,9 +19,9 @@ templ Shared(title string, view ShareView) {
 					</span>
 					<p class="text-text text-sm">
 						if owner := OwnerLabel(view.OwnerName); owner != "" {
-							Viewing <span class="font-bold">{ owner }</span>'s outfit
+							Viewing <span class="font-bold">{ owner }</span>'s { view.Kind() }
 						} else {
-							Viewing a shared outfit
+							Viewing a shared { view.Kind() }
 						}
 						<span class="border-border bg-info text-ink ml-1 inline-flex rounded-full border-2 px-2 py-0.5 text-xs font-semibold">read-only</span>
 					</p>

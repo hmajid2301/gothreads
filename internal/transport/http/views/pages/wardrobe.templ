@@ -21,6 +21,26 @@ type WardrobeView struct {
 	// MissingFormality is only loaded on the unfiltered closet view.
 	MissingFormality int
 	AnyAtRepair      bool
+	Collections      []service.Collection
+}
+
+func (v WardrobeView) collectionName() string {
+	if v.Filter.Collection == nil {
+		return ""
+	}
+	for _, c := range v.Collections {
+		if c.ID == *v.Filter.Collection {
+			return c.Name
+		}
+	}
+	return "Unknown"
+}
+
+func (v WardrobeView) collectionParam() string {
+	if v.Filter.Collection == nil {
+		return ""
+	}
+	return v.Filter.Collection.String()
 }
 
 func formalityFilterLabel(value string) string {
@@ -62,6 +82,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 		key, label, value string
 		on                bool
 	}{
+		{key: "collection", label: fmt.Sprintf("Collection: %s", v.collectionName()), value: v.collectionParam(), on: f.Collection != nil},
 		{key: "due", label: "Due for a wash", value: "1", on: f.Due},
 		{key: "fav", label: "Favourites", value: "1", on: f.Favourite},
 		{key: "filter", label: "Drafts", value: "drafts", on: f.DraftsOnly},
@@ -106,6 +127,7 @@ func (v WardrobeView) urlWithout(key string) string {
 	for k, val := range map[string]string{
 		"q": f.Query, "category": f.Category, "brand": f.Brand, "color": f.Color, "swatch": f.Swatch,
 		"size": sizeKey(f.Size), "material": f.Material, "season": f.Season, "dest": f.Destination, "formality": f.Formality,
+		"collection": v.collectionParam(),
 	} {
 		if val != "" && k != key {
 			vals.Set(k, val)
@@ -253,6 +275,9 @@ templ Wardrobe(view WardrobeView) {
 		>
 			<div hx-ext="sse" sse-connect="/items/uploads/events" sse-swap="message" class="hidden"></div>
 			<div id="wardrobe-content">
+				if !view.Filter.Due {
+					@WardrobeTabs("items")
+				}
 				<header class="mb-6 flex flex-wrap items-center justify-between gap-4">
 					<div class="flex items-center gap-3">
 						<h1 class="text-text text-3xl font-bold md:text-4xl">
@@ -395,6 +420,7 @@ templ Wardrobe(view WardrobeView) {
 					</div>
 				</div>
 			</div>
+			@CollectionCreateModal()
 			<a href="/items/new" aria-label="Add item" x-show="!selecting" x-cloak class="bg-primary text-ink border-border shadow-fab hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active fixed right-5 bottom-6 z-30 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-3 text-2xl font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:hidden">
 				+
 			</a>
@@ -479,6 +505,9 @@ templ wardrobeFilters(view WardrobeView) {
 			}
 			if view.Filter.Fit != "" {
 				<input name="fit" value={ string(view.Filter.Fit) } type="hidden"/>
+			}
+			if view.Filter.Collection != nil {
+				<input name="collection" value={ view.collectionParam() } type="hidden"/>
 			}
 		</div>
 		if view.ShowArchived {
@@ -587,6 +616,7 @@ templ bulkBar(view WardrobeView) {
 					if !view.ShowArchived {
 						<button type="button" @click="panel = panel === 'formality' ? null : 'formality'" :aria-expanded="panel === 'formality'" class={ bulkButton }>Formality…</button>
 					}
+					<button type="button" @click="panel = panel === 'collection' ? null : 'collection'" :aria-expanded="panel === 'collection'" class={ bulkButton }>Add to collection…</button>
 					@bulkAction("favourite", "★ Favourite")
 					@bulkAction("unfavourite", "Unfavourite")
 					@bulkAction("washed", "Mark washed")
@@ -640,8 +670,28 @@ templ bulkBar(view WardrobeView) {
 						@bulkAction("set_formality", "Set formality")
 					</fieldset>
 				}
+				@bulkCollectionPanel(view.Collections)
 			</div>
 		</form>
+	</div>
+}
+
+templ bulkCollectionPanel(collections []service.Collection) {
+	<div x-show="panel === 'collection'" x-cloak data-bulk-collection class="flex flex-wrap items-center gap-3">
+		if len(collections) == 0 {
+			<p class="text-muted text-sm">No collections yet</p>
+		} else {
+			<label class="text-text text-sm font-semibold">
+				Add to
+				<select name="collection_id" :disabled="panel !== 'collection'" class="border-border bg-card text-text ml-1 rounded-xl border-2 px-3 py-1.5 text-sm">
+					for _, c := range collections {
+						<option value={ c.ID.String() }>{ c.Name }</option>
+					}
+				</select>
+			</label>
+			@bulkAction("add_to_collection", "Add")
+		}
+		<button type="button" @click="$dispatch('open-collection-create', { name: '', item_ids: [...selected] })" :disabled="selected.length === 0" class={ bulkButton, "disabled:opacity-50" }>New collection…</button>
 	</div>
 }
 

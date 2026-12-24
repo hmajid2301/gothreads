@@ -32,6 +32,19 @@ type OutfitBuilderInput struct {
 	Trip        *BuilderTrip
 	Preselected []service.Item
 	Plan        *BuilderPlan
+	Collection  *BuilderCollection
+}
+
+type BuilderCollection struct {
+	Name    string
+	Members map[uuid.UUID]bool
+}
+
+func (in OutfitBuilderInput) collectionMembers() map[uuid.UUID]bool {
+	if in.Collection == nil {
+		return nil
+	}
+	return in.Collection.Members
 }
 
 type BuilderPlan struct {
@@ -308,7 +321,8 @@ func builderXData(in OutfitBuilderInput) string {
 	}
 	labelsJSON, _ := json.Marshal(labels)
 	pendingJSON, _ := json.Marshal(pendingIDs)
-	return fmt.Sprintf("{ rowOrder: %s, rowLabels: %s, pickedIds: %s, %s, %s, %s%s }",
+	return fmt.Sprintf("{ onlyCollection: %t, rowOrder: %s, rowLabels: %s, pickedIds: %s, %s, %s, %s%s }",
+		in.Collection != nil,
 		rowOrder,
 		labelsJSON,
 		pendingJSON,

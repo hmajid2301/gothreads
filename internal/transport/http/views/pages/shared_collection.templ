@@ -1,0 +1,73 @@
+package pages
+
+import (
+	"fmt"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+func flattenGroups(groups []service.SlotGroup) []service.Item {
+	var out []service.Item
+	for _, g := range groups {
+		out = append(out, g.Items...)
+	}
+	return out
+}
+
+templ SharedCollectionDetail(view layouts.ShareView, collection service.Collection, groups []service.SlotGroup) {
+	{{ items := sharedDialogItems(flattenGroups(groups), view.ShowSizes) }}
+	@layouts.Shared(collection.Name, view) {
+		<div
+			data-items={ templ.JSONString(items) }
+			x-data="{ lightbox: null, items: JSON.parse($el.dataset.items), open: -1, galleryIdx: 0, get current() { return this.open === -1 ? null : this.items[this.open] }, openItem(i) { this.open = i; this.galleryIdx = 0 }, step(d) { const n = this.items.length; this.open = (this.open + d + n) % n; this.galleryIdx = 0 } }"
+			@keydown.escape.window="if (lightbox) { lightbox = null } else { open = -1 }"
+		>
+			<div class="mb-5">
+				<div class="flex flex-wrap items-center gap-3">
+					<h1 class="text-text text-3xl font-bold">{ collection.Name }</h1>
+					if collection.Season != "" {
+						@collectionSeasonChip(collection.Season)
+					}
+				</div>
+				if collection.Description != "" {
+					<p class="text-muted mt-1 text-sm">{ collection.Description }</p>
+				}
+				<p class="text-muted mt-1 text-xs">{ plural(len(items), "item") }</p>
+			</div>
+			<div class="border-border bg-surface shadow-card rounded-card flex flex-col border-3">
+				if len(groups) == 0 {
+					<div class="flex h-64 items-center justify-center text-5xl" aria-hidden="true">🧺</div>
+				}
+				{{ idx := 0 }}
+				for gi, g := range groups {
+					<section class={ "px-5 pt-3 pb-5 md:px-8", templ.KV("border-border border-t-3", gi > 0) } aria-label={ g.Label }>
+						<h2 class="text-muted mb-3 text-xs font-bold tracking-wider uppercase">{ g.Label }</h2>
+						<div class="flex flex-wrap justify-center gap-4 md:gap-6">
+							for _, item := range g.Items {
+								<button type="button" @click={ fmt.Sprintf("openItem(%d)", idx) } class="group flex w-28 cursor-pointer flex-col items-center text-center md:w-36">
+									if item.ImageURL != "" {
+										<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="border-border bg-photo group-focus-visible:ring-primary aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90"/>
+									} else {
+										<div class="border-border bg-card group-focus-visible:ring-primary flex aspect-square w-full items-center justify-center rounded-xl border-2 text-3xl transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
+									}
+									<span class="text-text mt-1.5 w-full truncate text-xs font-semibold">{ item.Name }</span>
+									if item.Brand != "" {
+										<span class="text-muted w-full truncate text-xs">{ item.Brand }</span>
+									}
+								</button>
+								{{ idx++ }}
+							}
+						</div>
+					</section>
+				}
+			</div>
+			<p class="text-muted mt-2 text-center text-xs">Tap an item for details</p>
+			if len(items) > 0 {
+				@sharedItemDialog(items)
+				@components.PhotoLightbox()
+			}
+		</div>
+	}
+}

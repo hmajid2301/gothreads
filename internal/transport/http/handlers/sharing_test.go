@@ -41,7 +41,7 @@ func TestUnitSharingHandler_ShowSharing(t *testing.T) {
 				}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"For Sam", "Office", `alt="Linen Shirt"`, "Never expires", "/sharing/links/" + linkID.String(), "Share an outfit from its page.", "https://example.com/s/tok456", "https://example.com/s/tok789", "Copy link", "navigator.clipboard.writeText"},
+			wantInBody: []string{"For Sam", "Office", `alt="Linen Shirt"`, "Never expires", "/sharing/links/" + linkID.String(), "Share an outfit or a collection from its page.", "https://example.com/s/tok456", "https://example.com/s/tok789", "Copy link", "navigator.clipboard.writeText"},
 			wantNotInBody: []string{"No share links yet", "Untitled link", `hx-post="/sharing/links"`},
 		},
 		{

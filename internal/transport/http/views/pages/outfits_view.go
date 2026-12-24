@@ -18,6 +18,7 @@ type OutfitsView struct {
 	Sort               service.OutfitSort
 	Today              time.Time
 	NeedsWardrobeItems bool
+	Collection         *service.Collection
 }
 
 func (v OutfitsView) subtitle() string {

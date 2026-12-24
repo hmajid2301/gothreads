@@ -86,6 +86,7 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (NOT sqlc.arg(drafts_only)::boolean OR i.is_draft)
   AND (NOT sqlc.arg(in_wash)::boolean OR i.in_wash)
   AND (NOT sqlc.arg(at_repair)::boolean OR i.at_repair)
+  AND (sqlc.narg(collection_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = sqlc.narg(collection_id)::uuid AND ci.item_id = i.id))
   AND (sqlc.narg(destination)::text IS NULL OR (sqlc.narg(destination) = 'none' AND i.archive_destination IS NULL) OR i.archive_destination = sqlc.narg(destination))
   AND (
     sqlc.narg(fit)::text IS NULL

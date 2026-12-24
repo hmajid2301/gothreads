@@ -493,17 +493,32 @@ WHERE NOT is_draft
     OR EXISTS (SELECT 1 FROM outfit_tags t WHERE t.outfit_id = outfits.id AND t.tag = $1::text))
   AND (NOT $2::boolean OR favourite)
   AND ($3::text IS NULL OR $3::text = ANY(seasons))
+  AND ($4::uuid IS NULL OR (
+    EXISTS (SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+            WHERE oi.outfit_id = outfits.id AND i.category <> 'Accessories')
+    AND NOT EXISTS (
+        SELECT 1 FROM outfit_items oi JOIN items i ON i.id = oi.item_id
+        WHERE oi.outfit_id = outfits.id AND i.category <> 'Accessories'
+          AND NOT EXISTS (SELECT 1 FROM collection_items ci WHERE ci.collection_id = $4::uuid AND ci.item_id = i.id)
+    )
+  ))
 ORDER BY created_at DESC
 `
 
 type ListOutfitsParams struct {
-	Tag       *string `json:"tag"`
-	Favourite bool    `json:"favourite"`
-	Season    *string `json:"season"`
+	Tag          *string       `json:"tag"`
+	Favourite    bool          `json:"favourite"`
+	Season       *string       `json:"season"`
+	CollectionID uuid.NullUUID `json:"collection_id"`
 }
 
 func (q *Queries) ListOutfits(ctx context.Context, arg ListOutfitsParams) ([]Outfit, error) {
-	rows, err := q.db.Query(ctx, listOutfits, arg.Tag, arg.Favourite, arg.Season)
+	rows, err := q.db.Query(ctx, listOutfits,
+		arg.Tag,
+		arg.Favourite,
+		arg.Season,
+		arg.CollectionID,
+	)
 	if err != nil {
 		return nil, err
 	}

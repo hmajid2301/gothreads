@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -17,9 +19,9 @@ type ShareLinkView struct {
 templ Sharing(rows []ShareLinkView) {
 	@layouts.Base("Sharing", "sharing") {
 		<div>
-			@components.PageHeader("Sharing", "Links you've made to share outfits. Anyone with a link can see that outfit and its items, but can't change anything.") {
+			@components.PageHeader("Sharing", "Links you've made to share outfits and collections. Anyone with a link can see that outfit or collection and its items, but can't change anything.") {
 			}
-			<p class="text-muted mb-6 text-sm">Share an outfit from its page.</p>
+			<p class="text-muted mb-6 text-sm">Share an outfit or a collection from its page.</p>
 			<ul id="share-links" class="flex flex-col gap-3">
 				for _, row := range rows {
 					@ShareLinkRow(row)
@@ -33,6 +35,10 @@ templ Sharing(rows []ShareLinkView) {
 }
 
 templ ShareLinkForm(outfit service.Outfit) {
+	@ShareLinkFormFor("outfit_id", outfit.ID)
+}
+
+templ ShareLinkFormFor(field string, id uuid.UUID) {
 	<form
 		hx-post="/sharing/links"
 		hx-swap="none"
@@ -40,7 +46,7 @@ templ ShareLinkForm(outfit service.Outfit) {
 		@htmx:after-request="if ($event.detail.successful) { $el.reset(); protect = false; expiry = '7d' }"
 		class="rounded-card border-border bg-card shadow-card mb-6 flex flex-col gap-4 border-3 p-5"
 	>
-		<input type="hidden" name="outfit_id" value={ outfit.ID.String() }/>
+		<input type="hidden" name={ field } value={ id.String() }/>
 		<input type="hidden" name="expiry" :value="expiry" value="7d"/>
 		<fieldset>
 			<legend class="text-text mb-1.5 text-sm font-medium">Expires</legend>
@@ -117,6 +123,7 @@ templ ShareLinkRow(row ShareLinkView) {
 		@shareCollage(row.Link.Collage)
 		<div class="min-w-0 flex-1">
 			<p class="text-text truncate font-semibold">{ row.Link.Title() }</p>
+			<p class="text-muted text-xs font-semibold">{ row.Link.Kind() }</p>
 			<p class="text-muted mt-0.5 text-xs">
 				Created { row.Link.CreatedAt.Format("2 Jan 2006") } · { shareExpiryText(row.Link, time.Now()) }
 			</p>

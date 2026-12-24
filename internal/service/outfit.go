@@ -57,17 +57,18 @@ const (
 )
 
 type OutfitFilter struct {
-	Tag       string
-	Favourite bool
-	Season    string
-	SeasonNow string
-	Sort      OutfitSort
-	Ratings   bool
-	Archived  *bool
+	Tag        string
+	Favourite  bool
+	Season     string
+	SeasonNow  string
+	Sort       OutfitSort
+	Ratings    bool
+	Archived   *bool
+	Collection *uuid.UUID
 }
 
 func (f OutfitFilter) Active() bool {
-	return f.Tag != "" || f.Favourite || f.Season != "" || f.SeasonNow != ""
+	return f.Collection != nil || f.Tag != "" || f.Favourite || f.Season != "" || f.SeasonNow != ""
 }
 
 type ItemLister interface {
@@ -434,6 +435,7 @@ func (s *OutfitService) ListTagCounts(ctx context.Context) ([]TagCount, error) {
 func (s *OutfitService) FilterOutfits(ctx context.Context, filter OutfitFilter) ([]Outfit, error) {
 	rows, err := s.queries.ListOutfits(ctx, db.ListOutfitsParams{
 		Tag: optionalStringParam(filter.Tag), Favourite: filter.Favourite, Season: optionalStringParam(filter.Season),
+		CollectionID: nullableUUID(filter.Collection),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list outfits: %w", err)
@@ -618,15 +620,26 @@ func SuggestOutfits(outfits []Outfit, day time.Time, precipChance int, limit int
 }
 
 func (s *OutfitService) SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]OutfitSuggestion, error) {
-	outfits, err := s.ListOutfits(ctx)
+	return s.SuggestSavedForDay(ctx, SuggestForDayInput{Day: day, PrecipChance: precipChance, Limit: limit})
+}
+
+type SuggestForDayInput struct {
+	Day          time.Time
+	PrecipChance int
+	Limit        int
+	CollectionID *uuid.UUID
+}
+
+func (s *OutfitService) SuggestSavedForDay(ctx context.Context, in SuggestForDayInput) ([]OutfitSuggestion, error) {
+	outfits, err := s.FilterOutfits(ctx, OutfitFilter{Collection: in.CollectionID})
 	if err != nil {
 		return nil, fmt.Errorf("failed to suggest outfits: %w", err)
 	}
 	minimum, today := s.minimumFit(ctx), s.today()
 	outfits = slices.DeleteFunc(outfits, func(o Outfit) bool {
-		return o.Archived || OutfitBelowMinFit(o.Items, minimum) || OutfitUnavailable(o.Items, day, today)
+		return o.Archived || OutfitBelowMinFit(o.Items, minimum) || OutfitUnavailable(o.Items, in.Day, today)
 	})
-	return SuggestOutfits(outfits, day, precipChance, limit), nil
+	return SuggestOutfits(outfits, in.Day, in.PrecipChance, in.Limit), nil
 }
 
 func sortOutfits(outfits []Outfit, sort OutfitSort) {

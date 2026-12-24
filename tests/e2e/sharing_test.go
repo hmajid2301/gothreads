@@ -25,7 +25,7 @@ func TestE2ESharing_CreateAndRevokeLink(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/sharing", webappURL))
 	waitForAlpine(t, page)
-	require.NoError(t, expect.Locator(page.GetByText("Share an outfit from its page.")).ToBeVisible())
+	require.NoError(t, expect.Locator(page.GetByText("Share an outfit or a collection from its page.")).ToBeVisible())
 	require.NoError(t, expect.Locator(page.Locator("button:has-text('Create link')")).ToHaveCount(0))
 
 	shareURL := createOutfitShareLink(t, page, outfitName)

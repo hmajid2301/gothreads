@@ -33,16 +33,18 @@ const (
 )
 
 type ShareLink struct {
-	ID          uuid.UUID
-	Token       string
-	Label       string
-	ExpiresAt   *time.Time
-	CreatedAt   time.Time
-	OutfitID    *uuid.UUID
-	OutfitName  string
-	HasPassword bool
-	ShowSizes   bool
-	Collage     []Item
+	ID             uuid.UUID
+	Token          string
+	Label          string
+	ExpiresAt      *time.Time
+	CreatedAt      time.Time
+	OutfitID       *uuid.UUID
+	OutfitName     string
+	CollectionID   *uuid.UUID
+	CollectionName string
+	HasPassword    bool
+	ShowSizes      bool
+	Collage        []Item
 }
 
 func (l ShareLink) Title() string {
@@ -52,7 +54,17 @@ func (l ShareLink) Title() string {
 	if l.OutfitName != "" {
 		return l.OutfitName
 	}
+	if l.CollectionName != "" {
+		return l.CollectionName
+	}
 	return "Deleted outfit"
+}
+
+func (l ShareLink) Kind() string {
+	if l.CollectionID != nil {
+		return "Collection"
+	}
+	return "Outfit"
 }
 
 func (l ShareLink) Expired(now time.Time) bool {
@@ -65,17 +77,19 @@ type CreateShareLinkParams struct {
 	Label        string
 	ExpiresAt    *time.Time
 	OutfitID     *uuid.UUID
+	CollectionID *uuid.UUID
 	PasswordHash []byte
 	ShowSizes    bool
 }
 
 type CreateShareLinkInput struct {
-	UserID    uuid.UUID
-	Label     string
-	Expiry    ShareExpiry
-	OutfitID  uuid.UUID
-	Password  string
-	ShowSizes bool
+	UserID       uuid.UUID
+	Label        string
+	Expiry       ShareExpiry
+	OutfitID     uuid.UUID
+	CollectionID uuid.UUID
+	Password     string
+	ShowSizes    bool
 }
 
 type ShareStore interface {
@@ -90,6 +104,7 @@ type ShareOwner struct {
 	ID           uuid.UUID
 	Name         string
 	OutfitID     *uuid.UUID
+	CollectionID *uuid.UUID
 	PasswordHash []byte
 	ShowSizes    bool
 }
@@ -129,7 +144,7 @@ func (s *ShareService) ListShareLinksForOutfit(ctx context.Context, outfitID uui
 }
 
 func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLinkInput) (ShareLink, error) {
-	if input.OutfitID == uuid.Nil {
+	if (input.OutfitID == uuid.Nil) == (input.CollectionID == uuid.Nil) {
 		return ShareLink{}, ErrShareOutfitNotFound
 	}
 	expiresAt, err := s.expiresAt(input.Expiry)
@@ -156,12 +171,16 @@ func (s *ShareService) CreateShareLink(ctx context.Context, input CreateShareLin
 		Token:        token,
 		Label:        input.Label,
 		ExpiresAt:    expiresAt,
-		OutfitID:     &input.OutfitID,
+		OutfitID:     optionalUUID(input.OutfitID),
+		CollectionID: optionalUUID(input.CollectionID),
 		PasswordHash: passwordHash,
 		ShowSizes:    input.ShowSizes,
 	})
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
+			if input.CollectionID != uuid.Nil {
+				return ShareLink{}, ErrCollectionNotFound
+			}
 			return ShareLink{}, ErrShareOutfitNotFound
 		}
 		return ShareLink{}, fmt.Errorf("failed to create share link: %w", err)
@@ -212,4 +231,11 @@ func (s *ShareService) expiresAt(expiry ShareExpiry) (*time.Time, error) {
 	}
 	t := time.Now().AddDate(0, 0, days)
 	return &t, nil
+}
+
+func optionalUUID(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil {
+		return nil
+	}
+	return &id
 }

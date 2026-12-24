@@ -93,6 +93,12 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 							if input.mode() != builderModeEdit {
 								@DraftStatus("", false)
 							}
+							if input.Collection != nil {
+								<span x-show="onlyCollection" x-cloak data-only-collection class="border-border bg-secondary text-ink inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">
+									{ fmt.Sprintf("Only: %s", input.Collection.Name) }
+									<button type="button" @click="onlyCollection = false" aria-label="Show all items" class="cursor-pointer font-bold">✕</button>
+								</span>
+							}
 						</div>
 						<div class="flex items-center gap-2">
 							<label for="outfit-name" class="sr-only">Name</label>
@@ -185,7 +191,7 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 							}
 							@BuilderAddMissing(input.outfitID())
 							for _, row := range builderRows(items, outfit) {
-								@builderRowCard(row, input.mode() == builderModeEdit, input.Trip)
+								@builderRowCard(row, input.mode() == builderModeEdit, input.Trip, input.collectionMembers())
 							}
 						</div>
 					</div>
@@ -272,7 +278,7 @@ templ builderPreviewSlot(category string) {
 	>Adding…</div>
 }
 
-templ builderRowCard(row builderRow, edit bool, trip *BuilderTrip) {
+templ builderRowCard(row builderRow, edit bool, trip *BuilderTrip, members map[uuid.UUID]bool) {
 	<section
 		data-row={ row.Category }
 		id={ builderRowID(row.Category) }
@@ -363,7 +369,7 @@ templ builderRowCard(row builderRow, edit bool, trip *BuilderTrip) {
 					class="border-border bg-highlight text-ink flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-1 text-center text-xs font-semibold"
 				><span aria-hidden="true" class="text-xl">+</span>New from link or photo</button>
 				for _, item := range row.Items {
-					@builderItemCard(item, trip)
+					@builderItemCard(item, trip, members[item.ID])
 				}
 				if len(row.Items) == 0 {
 					<p class="text-muted col-span-2 self-center text-sm sm:col-span-3">{ fmt.Sprintf("No %s in your wardrobe yet.", strings.ToLower(row.Label)) }</p>
@@ -373,7 +379,7 @@ templ builderRowCard(row builderRow, edit bool, trip *BuilderTrip) {
 	</section>
 }
 
-templ builderItemCard(item service.Item, trip *BuilderTrip) {
+templ builderItemCard(item service.Item, trip *BuilderTrip, member bool) {
 	<button
 		type="button"
 		data-id={ item.ID.String() }
@@ -385,6 +391,9 @@ templ builderItemCard(item service.Item, trip *BuilderTrip) {
 		data-outdoor={ fmt.Sprintf("%t", service.IsOutdoorLayer(item)) }
 		if trip != nil {
 			data-in-bag={ fmt.Sprintf("%t", trip.inBag(item.ID)) }
+		}
+		if member {
+			data-collection-member="true"
 		}
 		x-show={ builderItemShow(trip) }
 		x-cloak

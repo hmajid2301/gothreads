@@ -136,6 +136,9 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 				@outfitShareModal(outfit)
 			}
 			@components.PhotoLightbox()
+			if !outfit.IsDraft {
+				@CollectionCreateModal()
+			}
 		</div>
 	}
 }
@@ -273,6 +276,14 @@ templ outfitMoreMenu(outfit service.Outfit) {
 			aria-label="More actions"
 			class="border-border bg-card shadow-card absolute right-0 bottom-full z-30 mb-2 flex w-44 flex-col overflow-hidden rounded-2xl border-3 py-1 md:top-full md:bottom-auto md:mt-2 md:mb-0"
 		>
+			if !outfit.IsDraft {
+				<button
+					type="button"
+					role="menuitem"
+					@click={ fmt.Sprintf("open = false; %s", collectionCreateDetail(outfit.Name, []string{}, "from_outfit_id", outfit.ID.String())) }
+					class="text-text hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
+				>Make a collection</button>
+			}
 			<button
 				type="button"
 				role="menuitem"

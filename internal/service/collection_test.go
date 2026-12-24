@@ -1,0 +1,331 @@
+package service_test
+
+import (
+	"testing"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	"gothreads/internal/service/mocks"
+)
+
+func TestUnitNormalizeCollectionName(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "trims", in: "  Autumn capsule ", want: "Autumn capsule"},
+		{name: "collapses inner whitespace", in: "Office\t  week\n", want: "Office week"},
+		{name: "blank", in: "   ", want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, service.NormalizeCollectionName(tt.in))
+		})
+	}
+}
+
+func TestUnitSlotLabel(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		item service.Item
+		want string
+	}{
+		{item: service.Item{Category: "Tops"}, want: "Tops"},
+		{item: service.Item{Category: "Bottoms"}, want: "Bottoms"},
+		{item: service.Item{Category: "Outerwear", OuterwearType: "Suit"}, want: "Bottoms"},
+		{item: service.Item{Category: "Dresses"}, want: "Dresses"},
+		{item: service.Item{Category: "Shoes"}, want: "Shoes"},
+		{item: service.Item{Category: "Outerwear", OuterwearType: "Coat"}, want: "Layers"},
+		{item: service.Item{Category: "Accessories"}, want: "Accessories"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, service.SlotLabel(tt.item))
+		})
+	}
+}
+
+func TestUnitCollectionServiceGet(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.NewV7())
+	top := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Tops", ImageURL: "/images/top.png"}
+	draft := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Tops", IsDraft: true, ImageURL: "/images/draft.png"}
+	shoes := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Shoes", ImageURL: "/images/shoes.png"}
+	bag := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Accessories"}
+	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Outerwear", OuterwearType: "Coat", ImageURL: "/images/coat.png"}
+	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Bottoms", ImageURL: "/images/jeans.png"}
+	old := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Bottoms", Archived: true, ImageURL: "/images/old.png"}
+	outfits := make([]service.Outfit, 13)
+	for i := range outfits {
+		outfits[i] = service.Outfit{ID: uuid.Must(uuid.NewV7())}
+	}
+
+	tests := []struct {
+		name       string
+		current    []service.Item
+		outfits    []service.Outfit
+		wantGroups []service.SlotGroup
+		wantActive int
+		wantCovers []string
+		wantValid  int
+		wantMore   bool
+	}{
+		{
+			name:    "groups, covers and count",
+			current: []service.Item{coat, top, draft, bag, shoes, jeans},
+			outfits: outfits[:2],
+			wantGroups: []service.SlotGroup{
+				{Label: "Tops", Items: []service.Item{top, draft}},
+				{Label: "Bottoms", Items: []service.Item{jeans}},
+				{Label: "Shoes", Items: []service.Item{shoes}},
+				{Label: "Layers", Items: []service.Item{coat}},
+				{Label: "Accessories", Items: []service.Item{bag}},
+			},
+			wantActive: 5,
+			wantCovers: []string{"/images/top.png", "/images/jeans.png", "/images/shoes.png", "/images/coat.png"},
+			wantValid:  1,
+		},
+		{
+			name:       "more than twelve outfits",
+			current:    []service.Item{top},
+			outfits:    outfits,
+			wantGroups: []service.SlotGroup{{Label: "Tops", Items: []service.Item{top}}},
+			wantActive: 1,
+			wantCovers: []string{"/images/top.png"},
+			wantMore:   true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := newCollectionEnv(t)
+			env.store.EXPECT().GetCollection(mock.Anything, id).Return(service.Collection{ID: id, Name: "Capsule"}, nil)
+			env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Collection: &id}).Return(tt.current, nil)
+			env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Collection: &id, Archived: true}).Return([]service.Item{old}, nil)
+			env.outfits.EXPECT().FilterOutfits(mock.Anything, service.OutfitFilter{Collection: &id, Sort: service.SortNewest}).Return(tt.outfits, nil)
+
+			got, err := env.svc.Get(t.Context(), id)
+
+			require.NoError(t, err)
+			assert.Equal(t, "Capsule", got.Name)
+			assert.Equal(t, tt.wantGroups, got.Groups)
+			assert.Equal(t, []service.Item{old}, got.Archived)
+			assert.Equal(t, tt.wantActive, got.Active)
+			assert.Equal(t, tt.wantCovers, got.Covers)
+			assert.Equal(t, tt.wantValid, got.Count.Valid)
+			assert.Equal(t, tt.wantMore, got.More)
+			assert.LessOrEqual(t, len(got.Outfits), service.CollectionOutfitLimit)
+		})
+	}
+
+	t.Run("not found", func(t *testing.T) {
+		t.Parallel()
+
+		env := newCollectionEnv(t)
+		env.store.EXPECT().GetCollection(mock.Anything, id).Return(service.Collection{}, service.ErrCollectionNotFound)
+
+		_, err := env.svc.Get(t.Context(), id)
+
+		require.ErrorIs(t, err, service.ErrCollectionNotFound)
+	})
+}
+
+func TestUnitCollectionServiceCreate(t *testing.T) {
+	t.Parallel()
+
+	userID, outfitID, tripID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	a, b := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	target := 10
+	zero, tooMany := 0, 201
+
+	tests := []struct {
+		name    string
+		in      service.CreateCollectionInput
+		setup   func(env collectionEnv)
+		want    service.CollectionWrite
+		wantErr error
+	}{
+		{
+			name: "item ids, deduped",
+			in:   service.CreateCollectionInput{UserID: userID, Name: "  Autumn   capsule ", Season: "autumn", Target: &target, ItemIDs: []uuid.UUID{a, b, a}},
+			want: service.CollectionWrite{UserID: userID, Name: "Autumn capsule", Season: "autumn", Target: &target, ItemIDs: []uuid.UUID{a, b}},
+		},
+		{
+			name: "from outfit",
+			in:   service.CreateCollectionInput{UserID: userID, Name: "Weekend", FromOutfitID: &outfitID},
+			setup: func(env collectionEnv) {
+				env.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{Items: []service.Item{{ID: a}, {ID: b}}}, nil)
+			},
+			want: service.CollectionWrite{UserID: userID, Name: "Weekend", ItemIDs: []uuid.UUID{a, b}},
+		},
+		{
+			name: "from trip",
+			in:   service.CreateCollectionInput{UserID: userID, Name: "Rome trip", FromTripID: &tripID},
+			setup: func(env collectionEnv) {
+				env.store.EXPECT().ListTripItemIDs(mock.Anything, tripID).Return([]uuid.UUID{b}, nil)
+			},
+			want: service.CollectionWrite{UserID: userID, Name: "Rome trip", ItemIDs: []uuid.UUID{b}},
+		},
+		{
+			name:    "more than one source",
+			in:      service.CreateCollectionInput{UserID: userID, Name: "Mixed", ItemIDs: []uuid.UUID{a}, FromOutfitID: &outfitID},
+			wantErr: service.ErrInvalidCollection,
+		},
+		{name: "blank name", in: service.CreateCollectionInput{Name: "  "}, wantErr: service.ErrInvalidCollection},
+		{name: "unknown season", in: service.CreateCollectionInput{Name: "x", Season: "monsoon"}, wantErr: service.ErrInvalidCollection},
+		{name: "target zero", in: service.CreateCollectionInput{Name: "x", Target: &zero}, wantErr: service.ErrInvalidCollection},
+		{name: "target too big", in: service.CreateCollectionInput{Name: "x", Target: &tooMany}, wantErr: service.ErrInvalidCollection},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := newCollectionEnv(t)
+			if tt.setup != nil {
+				tt.setup(env)
+			}
+			if tt.wantErr == nil {
+				env.store.EXPECT().CreateCollection(mock.Anything, tt.want).Return(service.Collection{Name: tt.want.Name}, nil)
+			}
+
+			got, err := env.svc.Create(t.Context(), tt.in)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.Name, got.Name)
+		})
+	}
+
+	t.Run("name taken", func(t *testing.T) {
+		t.Parallel()
+
+		env := newCollectionEnv(t)
+		env.store.EXPECT().CreateCollection(mock.Anything, mock.Anything).Return(service.Collection{}, service.ErrCollectionNameTaken)
+
+		_, err := env.svc.Create(t.Context(), service.CreateCollectionInput{Name: "Dup"})
+
+		require.ErrorIs(t, err, service.ErrCollectionNameTaken)
+	})
+}
+
+func TestUnitCollectionServiceActiveItemIDs(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.NewV7())
+	top := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Tops"}
+	draft := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Shoes", IsDraft: true}
+	bag := service.Item{ID: uuid.Must(uuid.NewV7()), Category: "Accessories"}
+
+	tests := []struct {
+		name    string
+		current []service.Item
+		want    []uuid.UUID
+		wantErr error
+	}{
+		{name: "drops drafts, keeps accessories", current: []service.Item{top, draft, bag}, want: []uuid.UUID{top.ID, bag.ID}},
+		{name: "accessories only", current: []service.Item{bag}, wantErr: service.ErrEmptyCollection},
+		{name: "drafts only", current: []service.Item{draft}, wantErr: service.ErrEmptyCollection},
+		{name: "empty", wantErr: service.ErrEmptyCollection},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := newCollectionEnv(t)
+			env.store.EXPECT().GetCollection(mock.Anything, id).Return(service.Collection{ID: id}, nil)
+			env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Collection: &id}).Return(tt.current, nil)
+
+			got, err := env.svc.ActiveItemIDs(t.Context(), id)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestUnitCollectionServiceItems(t *testing.T) {
+	t.Parallel()
+
+	id, a := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+
+	t.Run("add dedupes", func(t *testing.T) {
+		t.Parallel()
+
+		env := newCollectionEnv(t)
+		env.store.EXPECT().GetCollection(mock.Anything, id).Return(service.Collection{ID: id}, nil)
+		env.store.EXPECT().AddCollectionItems(mock.Anything, id, []uuid.UUID{a}).Return(1, nil)
+
+		n, err := env.svc.AddItems(t.Context(), id, []uuid.UUID{a, a, uuid.Nil})
+
+		require.NoError(t, err)
+		assert.Equal(t, 1, n)
+	})
+
+	t.Run("remove", func(t *testing.T) {
+		t.Parallel()
+
+		env := newCollectionEnv(t)
+		env.store.EXPECT().GetCollection(mock.Anything, id).Return(service.Collection{ID: id}, nil)
+		env.store.EXPECT().RemoveCollectionItem(mock.Anything, id, a).Return(nil)
+
+		require.NoError(t, env.svc.RemoveItem(t.Context(), id, a))
+	})
+
+	t.Run("unknown collection", func(t *testing.T) {
+		t.Parallel()
+
+		env := newCollectionEnv(t)
+		env.store.EXPECT().GetCollection(mock.Anything, id).Return(service.Collection{}, service.ErrCollectionNotFound)
+
+		_, err := env.svc.AddItems(t.Context(), id, []uuid.UUID{a})
+
+		require.ErrorIs(t, err, service.ErrCollectionNotFound)
+	})
+}
+
+type collectionEnv struct {
+	svc     *service.CollectionService
+	store   *mocks.MockCollectionStore
+	items   *mocks.MockCollectionItemReader
+	outfits *mocks.MockCollectionOutfitReader
+}
+
+func newCollectionEnv(t *testing.T) collectionEnv {
+	t.Helper()
+
+	settings := mocks.NewMockSettingsStore(t)
+	settings.EXPECT().GetSettings(mock.Anything).Return(service.Settings{}, nil).Maybe()
+	overrides := mocks.NewMockColourOverrideStore(t)
+	overrides.EXPECT().ListColourOverrides(mock.Anything).Return(nil, nil).Maybe()
+	env := collectionEnv{
+		store:   mocks.NewMockCollectionStore(t),
+		items:   mocks.NewMockCollectionItemReader(t),
+		outfits: mocks.NewMockCollectionOutfitReader(t),
+	}
+	env.svc = service.NewCollectionService(service.NewCollectionServiceInput{
+		Store: env.store, Items: env.items, Outfits: env.outfits,
+		Formula: service.NewOutfitFormulaService(settings, overrides),
+	})
+	return env
+}

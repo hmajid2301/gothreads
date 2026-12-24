@@ -7,10 +7,11 @@ import (
 )
 
 type ShareView struct {
-	Token     string
-	OwnerName string
-	OutfitID  *uuid.UUID
-	ShowSizes bool
+	Token        string
+	OwnerName    string
+	OutfitID     *uuid.UUID
+	CollectionID *uuid.UUID
+	ShowSizes    bool
 }
 
 func OwnerLabel(name string) string {
@@ -19,4 +20,11 @@ func OwnerLabel(name string) string {
 		return ""
 	}
 	return name
+}
+
+func (v ShareView) Kind() string {
+	if v.CollectionID != nil {
+		return "collection"
+	}
+	return "outfit"
 }

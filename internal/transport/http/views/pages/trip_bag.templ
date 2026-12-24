@@ -26,7 +26,12 @@ templ tripBagStrip(v TripView) {
 	<section class={ tripPanel, "space-y-3" } aria-labelledby="trip-bag-title">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<h2 id="trip-bag-title" class="text-xl font-bold">🧳 Your bag · { fmt.Sprint(len(v.Bag)) } pieces</h2>
-			<a class={ tripLink } href={ templ.SafeURL(fmt.Sprintf("%s?mode=packing", TripURL(v.Trip.ID))) }>Packing checklist →</a>
+			<span class="flex flex-wrap items-center gap-3">
+				if len(v.Bag) > 0 {
+					<button type="button" @click={ collectionCreateDetail(fmt.Sprintf("%s trip", v.Trip.Settings.Destination), []string{}, "from_trip_id", v.Trip.ID.String()) } class={ tripButton }>Make a collection</button>
+				}
+				<a class={ tripLink } href={ templ.SafeURL(fmt.Sprintf("%s?mode=packing", TripURL(v.Trip.ID))) }>Packing checklist →</a>
+			</span>
 		</div>
 		@tripPackingStats(v.Packing)
 		if len(v.Bag) == 0 {

@@ -35,6 +35,9 @@ packages:
       CalendarStore:
       OccasionStore:
       ShareStore:
+      CollectionStore:
+      CollectionItemReader:
+      CollectionOutfitReader:
       SettingsStore:
       ColourOverrideStore:
       ExportStore:

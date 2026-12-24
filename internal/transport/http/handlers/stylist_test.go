@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
@@ -79,6 +81,104 @@ func TestUnitStylistHandlerAsk(t *testing.T) {
 		h := newHandler(svc)
 
 		rec := do(h, "message=dress+me")
+
+		assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+}
+
+func TestUnitStylistHandlerWear(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	outfitID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+
+	newHandler := func(outfits handlers.StylistOutfits, calendar handlers.StylistCalendar) *handlers.StylistHandler {
+		return handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
+			Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+			Service:  mocks.NewMockStylistService(t),
+			Outfits:  outfits,
+			Calendar: calendar,
+			Validate: validator.New(),
+		})
+	}
+
+	do := func(h *handlers.StylistHandler, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/ask/wear", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+		rec := httptest.NewRecorder()
+		h.Wear(rec, req)
+		return rec
+	}
+
+	t.Run("no item ids", func(t *testing.T) {
+		h := newHandler(mocks.NewMockStylistOutfits(t), mocks.NewMockStylistCalendar(t))
+
+		rec := do(h, "date=")
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("invalid item id", func(t *testing.T) {
+		h := newHandler(mocks.NewMockStylistOutfits(t), mocks.NewMockStylistCalendar(t))
+
+		rec := do(h, "item_ids=not-a-uuid")
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("invalid date", func(t *testing.T) {
+		h := newHandler(mocks.NewMockStylistOutfits(t), mocks.NewMockStylistCalendar(t))
+
+		rec := do(h, "item_ids="+itemID.String()+"&date=31-02-2020")
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("wear today", func(t *testing.T) {
+		outfits := mocks.NewMockStylistOutfits(t)
+		calendar := mocks.NewMockStylistCalendar(t)
+		outfits.EXPECT().CreateOutfit(mock.Anything, userID, mock.MatchedBy(func(in service.CreateOutfitInput) bool {
+			return slices.Equal(in.ItemIDs, []uuid.UUID{itemID}) && in.Name != ""
+		})).Return(service.Outfit{ID: outfitID}, nil)
+		calendar.EXPECT().SetOutfitDay(mock.Anything, mock.Anything, mock.Anything, outfitID).Return(service.OutfitDay{}, nil)
+
+		rec := do(newHandler(outfits, calendar), "item_ids="+itemID.String())
+
+		require.Equal(t, http.StatusOK, rec.Code)
+		assert.Contains(t, rec.Body.String(), "Worn today")
+	})
+
+	t.Run("plan future day", func(t *testing.T) {
+		outfits := mocks.NewMockStylistOutfits(t)
+		calendar := mocks.NewMockStylistCalendar(t)
+		outfits.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).Return(service.Outfit{ID: outfitID}, nil)
+		calendar.EXPECT().SetOutfitDay(mock.Anything, mock.Anything, mock.Anything, outfitID).Return(service.OutfitDay{}, nil)
+
+		rec := do(newHandler(outfits, calendar), "item_ids="+itemID.String()+"&date=2099-01-15")
+
+		require.Equal(t, http.StatusOK, rec.Code)
+		assert.Contains(t, rec.Body.String(), "Planned for")
+	})
+
+	t.Run("create outfit error", func(t *testing.T) {
+		outfits := mocks.NewMockStylistOutfits(t)
+		calendar := mocks.NewMockStylistCalendar(t)
+		outfits.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).Return(service.Outfit{}, assert.AnError)
+
+		rec := do(newHandler(outfits, calendar), "item_ids="+itemID.String())
+
+		assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+
+	t.Run("set day error", func(t *testing.T) {
+		outfits := mocks.NewMockStylistOutfits(t)
+		calendar := mocks.NewMockStylistCalendar(t)
+		outfits.EXPECT().CreateOutfit(mock.Anything, userID, mock.Anything).Return(service.Outfit{ID: outfitID}, nil)
+		calendar.EXPECT().SetOutfitDay(mock.Anything, mock.Anything, mock.Anything, outfitID).Return(service.OutfitDay{}, assert.AnError)
+
+		rec := do(newHandler(outfits, calendar), "item_ids="+itemID.String())
 
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
 	})

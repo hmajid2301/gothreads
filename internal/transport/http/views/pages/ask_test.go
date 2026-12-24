@@ -41,3 +41,24 @@ func TestUnitAskOutfitCardRenders(t *testing.T) {
 	assert.Contains(t, html, "Blue shirt")
 	assert.Contains(t, html, "Jeans")
 }
+
+func TestUnitAskOutfitCardWearForm(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	items := []service.Item{{ID: itemID, Name: "Blue shirt", Category: "Tops"}}
+	html := render(t, pages.AskOutfitCard(items))
+
+	assert.Contains(t, html, `hx-post="/ask/wear"`)
+	assert.Contains(t, html, `name="item_ids"`)
+	assert.Contains(t, html, itemID.String())
+	assert.Contains(t, html, `type="date"`)
+	assert.Contains(t, html, "Wear this")
+}
+
+func TestUnitAskWearDoneRenders(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.AskWearDone("Planned for Thu 26 Dec"))
+	assert.Contains(t, html, "Planned for Thu 26 Dec")
+}

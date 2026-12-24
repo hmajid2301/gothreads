@@ -95,6 +95,9 @@ packages:
       TripForecaster:
       CalendarTrips:
       HomeTrips:
+      HomeRepairLister:
+      RepairService:
+      RepairItems:
       TripBuilderOutfits:
       ItemBulkService:
       CalendarOccasions:

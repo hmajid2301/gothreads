@@ -53,6 +53,7 @@ type Handlers struct {
 	SSEOutfit           *transport_sse.OutfitHandler
 	WardrobeAnalysis    *handlers.WardrobeAnalysisHandler
 	Insights            *handlers.InsightsHandler
+	Repair              *handlers.RepairHandler
 	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
 	Formality           *handlers.FormalityHandler
 	SSEFormality        *transport_sse.FormalityBackfillHandler
@@ -266,6 +267,19 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /items/{id}/wear", s.handlers.Wear.LogWear)
 	authed.HandleFunc("POST /items/{id}/wash", s.handlers.Wear.MarkWashed)
 	authed.HandleFunc("GET /items/{id}/wears", s.handlers.Wear.ListItemWear)
+	authed.HandleFunc("GET /items/{id}/repairs", s.handlers.Repair.Panel)
+	authed.HandleFunc("GET /items/{id}/repairs/new", s.handlers.Repair.NewForm)
+	authed.HandleFunc("GET /items/{id}/repairs/conflicts", s.handlers.Repair.Conflicts)
+	authed.HandleFunc("POST /items/{id}/repairs", s.handlers.Repair.Create)
+	authed.HandleFunc("GET /repairs", s.handlers.Repair.List)
+	authed.HandleFunc("GET /repairs/{id}/edit", s.handlers.Repair.EditForm)
+	authed.HandleFunc("PUT /repairs/{id}", s.handlers.Repair.Update)
+	authed.HandleFunc("DELETE /repairs/{id}", s.handlers.Repair.Delete)
+	authed.HandleFunc("GET /repairs/{id}/collect", s.handlers.Repair.CollectForm)
+	authed.HandleFunc("POST /repairs/{id}/complete", s.handlers.Repair.Complete)
+	authed.HandleFunc("POST /repairs/{id}/reopen", s.handlers.Repair.Reopen)
+	authed.HandleFunc("POST /repairs/{id}/photos", s.handlers.Repair.AddPhoto)
+	authed.HandleFunc("DELETE /repairs/{id}/photos/{photoID}", s.handlers.Repair.DeletePhoto)
 	authed.HandleFunc("PUT /items/{id}/fit", s.handlers.Fit.SetLevel)
 	authed.HandleFunc("POST /items/{id}/fit/checks", s.handlers.Fit.StartCheck)
 	authed.HandleFunc("GET /items/{id}/fit/checks/{checkID}", s.handlers.Fit.ShowCheck)

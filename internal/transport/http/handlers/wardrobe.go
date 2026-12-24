@@ -36,6 +36,10 @@ type FormalityCounter interface {
 	MissingFormalityCount(ctx context.Context) (int, error)
 }
 
+type HomeRepairLister interface {
+	ListRepairs(ctx context.Context, filter service.RepairFilter) ([]service.Repair, error)
+}
+
 type LastWornLister interface {
 	ListLastWornDates(ctx context.Context) (map[uuid.UUID]time.Time, error)
 }
@@ -49,6 +53,7 @@ type WardrobeHandler struct {
 	weather      service.TodayWeather
 	trips        HomeTrips
 	formality    FormalityCounter
+	repairs      HomeRepairLister
 }
 
 type NewWardrobeHandlerInput struct {
@@ -60,6 +65,7 @@ type NewWardrobeHandlerInput struct {
 	Weather   service.TodayWeather
 	Trips     HomeTrips
 	Formality FormalityCounter
+	Repairs   HomeRepairLister
 }
 
 func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
@@ -72,6 +78,7 @@ func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
 		weather:      input.Weather,
 		trips:        input.Trips,
 		formality:    input.Formality,
+		repairs:      input.Repairs,
 	}
 }
 
@@ -126,6 +133,7 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		Items: items, ShowArchived: filter.Archived, ArchivedCount: counts.Archived,
 		Filter: filter, FilterValues: filterValues, FitCounts: counts.Fit, DestinationCounts: destCounts,
 		MissingFormality: missingFormality,
+		AnyAtRepair:      counts.AtRepair > 0,
 	})).ServeHTTP(w, r)
 }
 
@@ -170,6 +178,7 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		Season:     wardrobeSeason(q.Get("season")),
 		DraftsOnly: q.Get("filter") == "drafts",
 		InWash:     q.Get("wash") == "1",
+		AtRepair:   q.Get("repair") == "1",
 	}
 	if fit, ok := service.ParseFitFilter(q.Get("fit")); ok {
 		filter.Fit = fit
@@ -292,8 +301,14 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	repairs := h.homeRepairs(ctx, today)
+	if repairs != nil && len(repairs.Away) > 0 {
+		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("🧵 %d at repair", len(repairs.Away)), Href: "/repairs"})
+	}
+
 	view := pages.HomeView{
 		TripWash:     tripWash,
+		Repairs:      repairs,
 		Today:        today,
 		Day:          day,
 		WornCount:    wornCount,
@@ -304,4 +319,26 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.Home(view)).ServeHTTP(w, r)
+}
+
+func (h *WardrobeHandler) homeRepairs(ctx context.Context, today time.Time) *pages.HomeRepairs {
+	if h.repairs == nil {
+		return nil
+	}
+	open := true
+	repairs, err := h.repairs.ListRepairs(ctx, service.RepairFilter{Open: &open})
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list open repairs", slog.Any("error", err))
+		return nil
+	}
+	if len(repairs) == 0 {
+		return nil
+	}
+	out := &pages.HomeRepairs{Away: repairs}
+	for _, r := range repairs {
+		if r.Overdue(today) {
+			out.Overdue = append(out.Overdue, r)
+		}
+	}
+	return out
 }

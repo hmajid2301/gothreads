@@ -296,6 +296,8 @@ func mainLogic() error {
 		WithNamer(aiClient).
 		WithMinFit(settingsService)
 
+	repairService := service.NewRepairService(service.NewRepairServiceInput{Logger: logger, Store: store.NewRepairStore(pool), Images: s3Client})
+
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.ItemImportLinkJobKind, &jobprocessors.ImportLink{Svc: productImportService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
@@ -414,6 +416,7 @@ func mainLogic() error {
 			Weather:   weatherService,
 			Trips:     tripService,
 			Formality: formalityService,
+			Repairs:   repairService,
 		}),
 		Search: handlers.NewSearchHandler(handlers.NewSearchHandlerInput{
 			Logger: logger, Items: itemService, Outfits: outfitService,
@@ -479,7 +482,7 @@ func mainLogic() error {
 		Insights: handlers.NewInsightsHandler(handlers.NewInsightsHandlerInput{
 			Logger: logger,
 			Insights: service.NewInsightsService(service.NewInsightsServiceInput{
-				Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService,
+				Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService, Repairs: repairService,
 			}),
 			Analysis:  analysisService,
 			Occasions: occasionService,
@@ -489,6 +492,9 @@ func mainLogic() error {
 			Logger: logger, Service: formalityService, Validate: httptransport.NewRequestValidator(),
 		}),
 		SSEFormality: transport_sse.NewFormalityBackfillHandler(logger, formalityService),
+		Repair: handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
+			Logger: logger, Repairs: repairService, Items: itemService, Validate: httptransport.NewRequestValidator(),
+		}),
 	}
 
 	if conf.MCP.Enabled {

@@ -1,0 +1,134 @@
+package pages
+
+import (
+	"fmt"
+	"net/url"
+
+	"gothreads/internal/service"
+	"gothreads/internal/service/colours"
+	"gothreads/internal/service/outfitformula"
+	"gothreads/internal/transport/http/views/components"
+)
+
+const ColourPairErrorsID = "colour-pair-errors"
+
+templ colourPairsRow(count int) {
+	@settingRow("colour-pairs", "Colour pairs", ColourPairsValue(count, false)) {
+		<p class="text-muted mb-4 text-sm">Outfit counts treat some colour pairs as clashes. Mark a pair as fine or as a clash to overrule the built-in rule. Shoes aren't checked.</p>
+		<div hx-get="/settings/colour-pairs" hx-trigger="load" hx-swap="outerHTML">
+			<p class="text-muted text-sm">Loading…</p>
+		</div>
+	}
+}
+
+templ ColourPairsValue(count int, oob bool) {
+	<span
+		id="colour-pairs-value"
+		class="text-muted text-sm"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		{ colourPairSummary(count) }
+	</span>
+}
+
+func colourPairSummary(count int) string {
+	switch count {
+	case 0:
+		return "Built-in rules"
+	case 1:
+		return "1 custom pair"
+	default:
+		return fmt.Sprintf("%d custom pairs", count)
+	}
+}
+
+templ ColourPairs(overrides []service.ColourOverride) {
+	<div id="colour-pairs-settings" class="flex flex-col gap-4">
+		if len(overrides) == 0 {
+			<p class="text-muted text-sm">No custom pairs. The built-in rules apply.</p>
+		} else {
+			<ul class="flex flex-col gap-2">
+				for _, o := range overrides {
+					<li class="border-border-soft flex flex-wrap items-center gap-3 rounded-xl border-2 px-3 py-2">
+						<span class="flex items-center gap-1">
+							@components.SwatchDot(o.A, "h-5 w-5")
+							@components.SwatchDot(o.B, "h-5 w-5")
+						</span>
+						<span class="text-text text-sm font-semibold">{ fmt.Sprintf("%s + %s", o.A, o.B) }</span>
+						@verdictChip(o.Verdict)
+						<span class="text-muted text-xs">{ fmt.Sprintf("Built-in: %s", levelLabel(o.Default)) }</span>
+						<button
+							type="button"
+							hx-delete={ colourPairURL(o.A, o.B) }
+							hx-target="#colour-pairs-settings"
+							hx-swap="outerHTML"
+							aria-label={ fmt.Sprintf("Remove %s + %s", o.A, o.B) }
+							class="text-muted hover:text-error ml-auto cursor-pointer px-2 py-1 text-sm font-semibold"
+						>Remove</button>
+					</li>
+				}
+			</ul>
+		}
+		<form
+			hx-post="/settings/colour-pairs"
+			hx-target="#colour-pairs-settings"
+			hx-swap="outerHTML"
+			class="flex flex-col gap-3"
+		>
+			<div class="flex flex-wrap items-end gap-3">
+				@swatchSelect("swatch_a", "First colour", "Navy")
+				@swatchSelect("swatch_b", "Second colour", "Black")
+			</div>
+			<div role="radiogroup" aria-label="Verdict" class="flex flex-wrap gap-2">
+				@verdictOption(outfitformula.VerdictFine, "Fine", true)
+				@verdictOption(outfitformula.VerdictClash, "Clash", false)
+			</div>
+			<div id={ ColourPairErrorsID } aria-live="polite"></div>
+			<div>
+				@components.ButtonPrimary("Add", templ.Attributes{"type": "submit"})
+			</div>
+		</form>
+	</div>
+}
+
+templ swatchSelect(name, label, selected string) {
+	<label class="flex min-w-40 flex-1 flex-col">
+		<span class="text-text mb-1.5 block text-sm font-medium">{ label }</span>
+		<select name={ name } required class={ settingsField }>
+			for _, s := range colours.Swatches {
+				<option value={ s } selected?={ s == selected }>{ s }</option>
+			}
+		</select>
+	</label>
+}
+
+templ verdictOption(value, label string, checked bool) {
+	<label class="relative cursor-pointer">
+		<input type="radio" name="verdict" value={ value } checked?={ checked } class="peer sr-only"/>
+		<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-primary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ label }</span>
+	</label>
+}
+
+templ verdictChip(verdict string) {
+	if verdict == outfitformula.VerdictClash {
+		<span class="border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Clash</span>
+	} else {
+		<span class="border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Fine</span>
+	}
+}
+
+func levelLabel(l outfitformula.Level) string {
+	switch l {
+	case outfitformula.LevelOK:
+		return "OK"
+	case outfitformula.LevelClash:
+		return "Clash"
+	}
+	return "Good"
+}
+
+func colourPairURL(a, b string) string {
+	return fmt.Sprintf("/settings/colour-pairs?a=%s&b=%s", url.QueryEscape(a), url.QueryEscape(b))
+}

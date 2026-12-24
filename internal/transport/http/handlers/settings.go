@@ -58,6 +58,10 @@ type OccasionLister interface {
 	List(ctx context.Context) ([]service.Occasion, error)
 }
 
+type ColourPairLister interface {
+	List(ctx context.Context) ([]service.ColourOverride, error)
+}
+
 type deleteAccountRequest struct {
 	Confirm string `json:"confirm" validate:"required,max=320"`
 }
@@ -80,6 +84,7 @@ type SettingsHandler struct {
 	sessions  SessionEnder
 	shares    ShareLinkLister
 	occasions OccasionLister
+	colours   ColourPairLister
 	validate  *validator.Validate
 }
 
@@ -92,6 +97,7 @@ type NewSettingsHandlerInput struct {
 	Sessions  SessionEnder
 	Shares    ShareLinkLister
 	Occasions OccasionLister
+	Colours   ColourPairLister
 }
 
 func NewSettingsHandler(input NewSettingsHandlerInput) *SettingsHandler {
@@ -104,6 +110,7 @@ func NewSettingsHandler(input NewSettingsHandlerInput) *SettingsHandler {
 		sessions:  input.Sessions,
 		shares:    input.Shares,
 		occasions: input.Occasions,
+		colours:   input.Colours,
 		validate:  validator.New(),
 	}
 }
@@ -201,10 +208,18 @@ func (h *SettingsHandler) ShowSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	colourPairs, err := h.colours.List(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list colour overrides", slog.Any("error", err))
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
 	templ.Handler(pages.Settings(pages.SettingsView{
 		Settings:       settings,
 		ShareLinkCount: countActiveShareLinks(links, time.Now()),
 		OccasionCount:  countActiveOccasions(occasions),
+		ColourPairs:    len(colourPairs),
 	})).ServeHTTP(w, r)
 }
 

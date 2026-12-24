@@ -18,7 +18,7 @@ import (
 func ArchiveBadgeText(d service.ArchiveDetails) string {
 	if label := service.ArchiveDestinationLabel(d.Destination); label != "" {
 		if d.Amount != nil {
-			return fmt.Sprintf("%s · %s", label, MoneyLabel(*d.Amount))
+			return fmt.Sprintf("%s · %s", label, MoneyTotal(*d.Amount))
 		}
 		return label
 	}

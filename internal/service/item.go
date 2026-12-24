@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,6 +45,11 @@ type ItemQueries interface {
 	DeleteItem(ctx context.Context, itemID uuid.UUID) error
 	ListItemPhotos(ctx context.Context, itemID uuid.UUID) ([]db.ListItemPhotosRow, error)
 	SwapItemPhotoWithCover(ctx context.Context, input db.SwapItemPhotoWithCoverParams) (string, error)
+	SumRepairCostsByItem(ctx context.Context, itemIDs []uuid.UUID) ([]db.SumRepairCostsByItemRow, error)
+}
+
+type RepairCostAttacher interface {
+	AttachRepairCosts(ctx context.Context, items []Item) ([]Item, error)
 }
 
 type ItemTransactions interface {
@@ -191,6 +197,7 @@ type Item struct {
 	Photos           []ItemPhoto
 	GroupID          *uuid.UUID
 	CopyCount        int
+	RepairCosts      []RepairCost
 }
 
 type ItemFilter struct {
@@ -235,7 +242,11 @@ type Money struct {
 }
 
 func (m Money) Decimal() string {
-	return fmt.Sprintf("%d.%02d", m.Minor/100, m.Minor%100)
+	sign, minor := "", m.Minor
+	if minor < 0 {
+		sign, minor = "-", -minor
+	}
+	return fmt.Sprintf("%s%d.%02d", sign, minor/100, minor%100)
 }
 
 func (m Money) PerWear(wears int) Money {
@@ -316,7 +327,34 @@ func (s *ItemService) GetItem(ctx context.Context, itemID uuid.UUID) (Item, erro
 	for i, photo := range photos {
 		item.Photos[i] = ItemPhoto{ID: photo.ID, ImageURL: photo.ImageUrl, CreatedAt: rowTimestamp(photo.CreatedAt)}
 	}
-	return item, nil
+	attached, err := s.AttachRepairCosts(ctx, []Item{item})
+	if err != nil {
+		return Item{}, err
+	}
+	return attached[0], nil
+}
+
+func (s *ItemService) AttachRepairCosts(ctx context.Context, items []Item) ([]Item, error) {
+	if len(items) == 0 {
+		return items, nil
+	}
+	ids := make([]uuid.UUID, len(items))
+	for i, item := range items {
+		ids[i] = item.ID
+	}
+	rows, err := s.queries.SumRepairCostsByItem(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to sum repair costs: %w", err)
+	}
+	costs := make(map[uuid.UUID][]RepairCost, len(rows))
+	for _, row := range rows {
+		costs[row.ItemID] = append(costs[row.ItemID], RepairCost{Total: Money{Minor: row.TotalMinor, Currency: row.Currency}, Repairs: int(row.Repairs)})
+	}
+	out := slices.Clone(items)
+	for i := range out {
+		out[i].RepairCosts = costs[out[i].ID]
+	}
+	return out, nil
 }
 
 func (s *ItemService) ListItems(ctx context.Context) ([]Item, error) {

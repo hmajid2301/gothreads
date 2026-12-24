@@ -282,6 +282,72 @@ func TestUnitBuildInsights(t *testing.T) {
 			},
 		},
 		{
+			name: "cost per wear rows come from net cost",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d,
+				Items: []service.Item{
+					withRepairCost(coat, 5000),
+					withSale(insightItem("Flipped", "Tops", "", 2, gbp(3000)), 4500),
+					withRepairCost(insightItem("Cheap tee", "Tops", "", 10, gbp(500)), 1000),
+					insightItem("Basic tee", "Tops", "", 10, gbp(1000)),
+				},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.Len(t, got.CostPerWear, 4)
+				assert.Equal(t, "Coat", got.CostPerWear[0].Item.Name)
+				assert.Equal(t, service.Money{Minor: 27000, Currency: "GBP"}, got.CostPerWear[0].Net.Net)
+				assert.Equal(t, 266, got.CostPerWear[0].WearsToTarget)
+				assert.Equal(t, "Cheap tee", got.CostPerWear[1].Item.Name)
+				assert.Equal(t, 5, got.CostPerWear[1].WearsToTarget)
+				last := got.CostPerWear[3]
+				assert.Equal(t, "Flipped", last.Item.Name)
+				assert.True(t, last.Net.Profit())
+				assert.True(t, last.PaidOff, "a profit item is paid off")
+				assert.Zero(t, last.WearsToTarget)
+				require.NotNil(t, got.BestValue)
+				assert.Equal(t, "Flipped", got.BestValue.Item.Name)
+			},
+		},
+		{
+			name: "best value picks by net, not price",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d,
+				Items: []service.Item{
+					withRepairCost(insightItem("Cheap tee", "Tops", "", 10, gbp(500)), 1000),
+					insightItem("Basic tee", "Tops", "", 10, gbp(1000)),
+					insightItem("Euro tee", "Tops", "", 100, &service.Money{Minor: 100, Currency: "EUR"}),
+				},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.NotNil(t, got.BestValue)
+				assert.Equal(t, "Basic tee", got.BestValue.Item.Name)
+				assert.Equal(t, service.Money{Minor: 100, Currency: "GBP"}, got.BestValue.Cost)
+			},
+		},
+		{
+			name: "money counts archived items, repairs and sales in the dominant currency",
+			in: service.BuildInsightsInput{
+				Today: day(0), Range: service.InsightsRange90d,
+				Items: []service.Item{withRepairCost(tee, 800)},
+				ArchivedItems: []service.Item{
+					withSale(insightItem("Sold coat", "Outerwear", "", 6, gbp(9000)), 3000),
+				},
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				require.NotNil(t, got.Spend)
+				assert.Equal(t, service.Money{Minor: 2000, Currency: "GBP"}, got.Spend.Total)
+				require.NotNil(t, got.Money)
+				assert.Equal(t, service.Money{Minor: 11000, Currency: "GBP"}, got.Money.Spent)
+				assert.Equal(t, service.Money{Minor: 3000, Currency: "GBP"}, got.Money.Recovered)
+				for _, row := range got.CostPerWear {
+					assert.NotEqual(t, "Sold coat", row.Item.Name)
+				}
+			},
+		},
+		{
 			name: "best value stays in the most common currency",
 			in: service.BuildInsightsInput{
 				Today: day(0), Range: service.InsightsRange90d,
@@ -536,19 +602,21 @@ func TestUnitInsightsServicePage(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		setup   func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, archived *mocks.MockInsightsArchived, outfits *mocks.MockInsightsOutfits)
+		setup   func(m insightsPageMocks)
 		wantErr string
 		check   func(t *testing.T, got service.Insights)
 	}{
 		{
 			name: "loads all-time wears and filters to the range",
-			setup: func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, archived *mocks.MockInsightsArchived, outfits *mocks.MockInsightsOutfits) {
-				items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
-				archived.EXPECT().ListArchivedItems(mock.Anything).Return([]service.Item{gone}, nil)
-				outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-				s.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return([]service.ItemWear{{ItemID: tee.ID, WornOn: today}, {ItemID: tee.ID, WornOn: today.AddDate(0, 0, -40)}}, nil)
-				s.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
-				s.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{tee.ID: today}, nil)
+			setup: func(m insightsPageMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
+				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return([]service.Item{gone}, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{tee}).Return([]service.Item{withRepairCost(tee, 900)}, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{gone}).Return([]service.Item{withRepairCost(gone, 1100)}, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return([]service.ItemWear{{ItemID: tee.ID, WornOn: today}, {ItemID: tee.ID, WornOn: today.AddDate(0, 0, -40)}}, nil)
+				m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+				m.store.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{tee.ID: today}, nil)
 			},
 			check: func(t *testing.T, got service.Insights) {
 				t.Helper()
@@ -559,17 +627,30 @@ func TestUnitInsightsServicePage(t *testing.T) {
 				assert.Equal(t, 1, got.Previous.DaysDressed)
 				require.NotNil(t, got.Leaving)
 				assert.Equal(t, 1, got.Leaving.Count)
+				assert.Equal(t, []service.CurrencyMoney{{
+					Currency: "GBP", Spent: service.Money{Minor: 2000, Currency: "GBP"}, Recovered: service.Money{Currency: "GBP"},
+				}}, got.Stats.Money, "repair costs on active and archived items are attached")
 			},
 		},
 		{
 			name: "item wear error is wrapped",
-			setup: func(s *mocks.MockInsightsStore, items *mocks.MockItemLister, archived *mocks.MockInsightsArchived, outfits *mocks.MockInsightsOutfits) {
-				items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
-				archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
-				outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
-				s.EXPECT().ListItemWearsSince(mock.Anything, mock.Anything).Return(nil, dbErr)
+			setup: func(m insightsPageMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item(nil)).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.store.EXPECT().ListItemWearsSince(mock.Anything, mock.Anything).Return(nil, dbErr)
 			},
 			wantErr: "failed to list item wears",
+		},
+		{
+			name: "repair cost error is wrapped",
+			setup: func(m insightsPageMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee}, nil)
+				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item{tee}).Return(nil, dbErr)
+			},
+			wantErr: "failed to attach repair costs",
 		},
 	}
 
@@ -577,12 +658,12 @@ func TestUnitInsightsServicePage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			store := mocks.NewMockInsightsStore(t)
-			items := mocks.NewMockItemLister(t)
-			archived := mocks.NewMockInsightsArchived(t)
-			outfits := mocks.NewMockInsightsOutfits(t)
-			tt.setup(store, items, archived, outfits)
-			svc := service.NewInsightsService(service.NewInsightsServiceInput{Store: store, Items: items, Archived: archived, Outfits: outfits, Now: now})
+			m := insightsPageMocks{
+				store: mocks.NewMockInsightsStore(t), items: mocks.NewMockItemLister(t), archived: mocks.NewMockInsightsArchived(t),
+				outfits: mocks.NewMockInsightsOutfits(t), costs: mocks.NewMockRepairCostAttacher(t),
+			}
+			tt.setup(m)
+			svc := service.NewInsightsService(service.NewInsightsServiceInput{Store: m.store, Items: m.items, Archived: m.archived, Outfits: m.outfits, Costs: m.costs, Now: now})
 
 			got, err := svc.Page(t.Context(), service.InsightsRange30d)
 
@@ -595,4 +676,22 @@ func TestUnitInsightsServicePage(t *testing.T) {
 			tt.check(t, got)
 		})
 	}
+}
+
+type insightsPageMocks struct {
+	store    *mocks.MockInsightsStore
+	items    *mocks.MockItemLister
+	archived *mocks.MockInsightsArchived
+	outfits  *mocks.MockInsightsOutfits
+	costs    *mocks.MockRepairCostAttacher
+}
+
+func withRepairCost(item service.Item, minor int64) service.Item {
+	item.RepairCosts = []service.RepairCost{{Total: service.Money{Minor: minor, Currency: "GBP"}, Repairs: 1}}
+	return item
+}
+
+func withSale(item service.Item, minor int64) service.Item {
+	item.Archive = service.ArchiveDetails{Destination: "sold", Amount: &service.Money{Minor: minor, Currency: "GBP"}}
+	return item
 }

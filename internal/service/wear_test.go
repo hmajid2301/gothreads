@@ -50,6 +50,59 @@ func TestUnitWearService_LogWear(t *testing.T) {
 	}
 }
 
+func TestUnitWearService_NetCost(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
+	repaired := service.Item{ID: itemID, WearCount: 10, Price: gbp(8000), RepairCosts: []service.RepairCost{{Total: *gbp(2500), Repairs: 1}}}
+	unpriced := service.Item{ID: itemID, WearCount: 10}
+
+	tests := []struct {
+		name     string
+		item     service.Item
+		itemErr  error
+		wantItem bool
+		wantNet  *service.Money
+	}{
+		{name: "attaches the re-read item and its net", item: repaired, wantItem: true, wantNet: gbp(10500)},
+		{name: "no price has no net", item: unpriced, wantItem: true},
+		{name: "a failed re-read still returns the wear", itemErr: errors.New("boom")},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockWearStore(t)
+			items := mocks.NewMockWearItems(t)
+			logIn := service.CreateWearEventInput{ItemID: itemID, Source: service.WearSourceManual}
+			delIn := service.DeleteWearEventInput{ItemID: itemID, WearID: uuid.Must(uuid.NewV7())}
+			store.EXPECT().CreateWearEvent(mock.Anything, logIn).Return(service.WearEvent{ItemID: itemID, WearCount: 10}, nil)
+			store.EXPECT().DeleteWearEvent(mock.Anything, delIn).Return(service.WearTotals{WearCount: 9}, nil)
+			items.EXPECT().GetItem(mock.Anything, itemID).Return(tt.item, tt.itemErr).Times(2)
+			svc := service.NewWearService(store).WithItems(items)
+
+			event, err := svc.LogWear(t.Context(), logIn)
+			require.NoError(t, err)
+			totals, err := svc.DeleteWear(t.Context(), delIn)
+			require.NoError(t, err)
+
+			assert.Equal(t, tt.wantItem, event.Item != nil)
+			assert.Equal(t, tt.wantItem, totals.Item != nil)
+			if tt.wantNet == nil {
+				assert.Nil(t, event.Net)
+				assert.Nil(t, totals.Net)
+				return
+			}
+			require.NotNil(t, event.Net)
+			require.NotNil(t, totals.Net)
+			assert.Equal(t, *tt.wantNet, event.Net.Net)
+			assert.Equal(t, *tt.wantNet, totals.Net.Net)
+		})
+	}
+}
+
 func TestUnitWearService_ListItemWear(t *testing.T) {
 	t.Parallel()
 
@@ -176,6 +229,29 @@ func TestUnitMoney_PerWear(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, tt.price.PerWear(tt.wears))
+		})
+	}
+}
+
+func TestUnitMoney_Decimal(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		minor int64
+		want  string
+	}{
+		{name: "pounds and pence", minor: 8050, want: "80.50"},
+		{name: "pence only", minor: 5, want: "0.05"},
+		{name: "negative", minor: -1550, want: "-15.50"},
+		{name: "negative pence", minor: -5, want: "-0.05"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, service.Money{Minor: tt.minor, Currency: "GBP"}.Decimal())
 		})
 	}
 }

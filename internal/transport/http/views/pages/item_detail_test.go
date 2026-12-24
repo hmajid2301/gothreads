@@ -183,7 +183,7 @@ func TestUnitItemDetailStats(t *testing.T) {
 		{
 			name: "worn, per wear and until wash",
 			item: service.Item{ID: itemID, Name: "Jacket", WearCount: 4, Price: price, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}},
-			want: []string{`id="wear-count"`, `id="wear-per-wear"`, `id="laundry-status"`, "4×", "30.00 GBP", "worn", "per wear", "4 left", "until wash"},
+			want: []string{`id="wear-count"`, `id="wear-per-wear"`, `id="laundry-status"`, "4×", ">£30.00<", "worn", "per wear", "4 left", "until wash"},
 		},
 		{
 			name:    "until wash clamps at zero",
@@ -194,14 +194,14 @@ func TestUnitItemDetailStats(t *testing.T) {
 		{
 			name:    "never wash shows a dash",
 			item:    service.Item{ID: itemID, Name: "Belt", WearCount: 4, Price: price, Laundry: service.Laundry{WearsSinceWash: 4, Threshold: service.NeverWashThreshold}},
-			want:    []string{"30.00 GBP", ">—<", "until wash"},
+			want:    []string{">£30.00<", ">—<", "until wash"},
 			missing: []string{">-4 left<", ">0 left<"},
 		},
 		{
 			name:    "no price shows a dash per wear",
 			item:    service.Item{ID: itemID, Name: "Tee", WearCount: 4, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}},
 			want:    []string{"4×", ">—<", ">4 left<"},
-			missing: []string{" GBP", ".00 "},
+			missing: []string{" GBP", ".00 ", "£"},
 		},
 		{
 			name:    "unworn item shows a dash per wear",
@@ -224,6 +224,103 @@ func TestUnitItemDetailStats(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnitItemDetailNetCost(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
+	repairs := func(costs ...service.RepairCost) []service.RepairCost { return costs }
+	sold := func(minor int64) service.ArchiveDetails {
+		return service.ArchiveDetails{Destination: "sold", Amount: gbp(minor)}
+	}
+
+	tests := []struct {
+		name    string
+		item    service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name:    "price only has no breakdown",
+			item:    service.Item{ID: itemID, Name: "Tee", WearCount: 10, Price: gbp(8000)},
+			want:    []string{`<div id="item-net-cost"`, ">£8.00<"},
+			missing: []string{"data-net-cost", "Price £80", "paid off"},
+		},
+		{
+			name: "repairs are added",
+			item: service.Item{ID: itemID, Name: "Boots", WearCount: 10, Price: gbp(8000), RepairCosts: repairs(service.RepairCost{Total: *gbp(2500), Repairs: 1})},
+			want: []string{"data-net-cost", "Price £80 + repairs £25 = ", "<b class=\"text-text\">net £105</b>", " · £10.50/wear", ">£10.50<"},
+		},
+		{
+			name: "a sale is taken off",
+			item: service.Item{
+				ID: itemID, Name: "Jacket", WearCount: 10, Price: gbp(8000), Archived: true,
+				RepairCosts: repairs(service.RepairCost{Total: *gbp(2500), Repairs: 1}), Archive: sold(3000),
+			},
+			want: []string{"Price £80 + repairs £25 − sold £30 = ", "net £75</b>", " · £7.50/wear"},
+		},
+		{
+			name: "a profit is shown and paid off",
+			item: service.Item{ID: itemID, Name: "Coat", WearCount: 3, Price: gbp(3000), Archived: true, Archive: sold(4500)},
+			want: []string{"Price £30 − sold £45 = ", "net −£15 (profit)</b>", " · £0.00/wear", "data-paid-off", "✓ paid off"},
+		},
+		{
+			name: "other currencies are excluded",
+			item: service.Item{
+				ID: itemID, Name: "Boots", WearCount: 10, Price: gbp(8000),
+				RepairCosts: repairs(service.RepairCost{Total: service.Money{Minor: 1500, Currency: "EUR"}, Repairs: 1}),
+			},
+			want: []string{"Price £80 = ", "net £80</b>", "data-net-excluded", "1 repair in EUR not included"},
+		},
+		{
+			name: "no price shows repairs and sale with a link to add a price",
+			item: service.Item{
+				ID: itemID, Name: "Gift", WearCount: 2, Archived: true,
+				RepairCosts: repairs(service.RepairCost{Total: *gbp(2500), Repairs: 1}), Archive: sold(3000),
+			},
+			want:    []string{"Repairs £25 · sold £30", "Add a price to see net cost", fmt.Sprintf(`href="/items/%s/edit"`, itemID)},
+			missing: []string{"net £", "paid off"},
+		},
+		{
+			name:    "no price and nothing to show",
+			item:    service.Item{ID: itemID, Name: "Gift", WearCount: 2},
+			want:    []string{`<div id="item-net-cost"`},
+			missing: []string{"data-net-cost", "Add a price to see net cost"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.ItemDetail(tt.item, nil))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitItemCostOOB(t *testing.T) {
+	t.Parallel()
+
+	item := service.Item{
+		ID: uuid.Must(uuid.NewV7()), WearCount: 9, Price: &service.Money{Minor: 8000, Currency: "GBP"},
+		RepairCosts: []service.RepairCost{{Total: service.Money{Minor: 2500, Currency: "GBP"}, Repairs: 1}},
+	}
+
+	html := render(t, pages.ItemCostOOB(item, 10))
+
+	assert.Contains(t, html, `<div id="wear-per-wear" hx-swap-oob="true">`)
+	assert.Contains(t, html, `<div id="item-net-cost" hx-swap-oob="true"`)
+	assert.Contains(t, html, ">£10.50<")
+	assert.Contains(t, html, "net £105</b> · £10.50/wear")
 }
 
 func TestUnitItemDetailOutfits(t *testing.T) {

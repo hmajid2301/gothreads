@@ -199,10 +199,6 @@ func TestIntegrationRepairStore(t *testing.T) {
 	require.Len(t, doneRepairs, 1)
 	assert.Equal(t, done.ID, doneRepairs[0].ID)
 
-	totals, err := env.repairs.SumRepairCostsByItem(ctx, []uuid.UUID{env.item.ID})
-	require.NoError(t, err)
-	assert.Equal(t, []service.Money{*cost}, totals[env.item.ID])
-
 	archiveItem(t, env.pool, ctx, env.item.ID)
 	openRepairs, err = env.repairs.ListRepairs(ctx, service.RepairFilter{Open: &open})
 	require.NoError(t, err)

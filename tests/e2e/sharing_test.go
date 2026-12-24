@@ -85,7 +85,6 @@ func TestE2ESharing_OutfitPageListsLinks(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, fmt.Sprintf("sharing-page-%d@example.com", time.Now().UnixNano()))
-	require.NoError(t, page.Context().GrantPermissions([]string{"clipboard-read", "clipboard-write"}))
 	page.On("dialog", func(d playwright.Dialog) { _ = d.Accept() })
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	itemName, outfitName := "Page Link Shirt "+suffix, "Page Link Outfit "+suffix
@@ -101,7 +100,10 @@ func TestE2ESharing_OutfitPageListsLinks(t *testing.T) {
 	require.NoError(t, shareButton.Click())
 	require.NoError(t, expect.Locator(hint).ToBeHidden())
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Close"}).Click())
-	_, err := page.Evaluate(`() => { window.noReload = true }`)
+	_, err := page.Evaluate(`() => {
+		window.noReload = true
+		Object.defineProperty(navigator.clipboard, "writeText", { value: (text) => { window.copiedText = text; return Promise.resolve() } })
+	}`)
 	require.NoError(t, err)
 
 	shareURL := createShareLinkOnOutfitPage(t, page)
@@ -110,7 +112,7 @@ func TestE2ESharing_OutfitPageListsLinks(t *testing.T) {
 	rows := section.Locator("li")
 	require.NoError(t, expect.Locator(rows).ToHaveCount(1))
 	require.NoError(t, expect.Locator(rows.First()).ToContainText("Expires"))
-	clipboard, err := page.Evaluate(`() => navigator.clipboard.readText()`)
+	clipboard, err := page.Evaluate(`() => window.copiedText`)
 	require.NoError(t, err)
 	require.Equal(t, shareURL, clipboard)
 

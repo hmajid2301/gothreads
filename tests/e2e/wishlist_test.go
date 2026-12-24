@@ -167,7 +167,7 @@ func TestE2EWishlistAVIFNamedJPG(t *testing.T) {
 
 	photo := page.Locator("article").GetByAltText("reference photo 1")
 	require.NoError(t, expect.Locator(photo).ToBeVisible())
-	loaded, err := photo.Evaluate(`img => img.complete && img.naturalWidth > 0`, nil)
+	loaded, err := photo.Evaluate(`img => img.decode().then(() => img.naturalWidth > 0)`, nil)
 	require.NoError(t, err)
 	require.Equal(t, true, loaded)
 }

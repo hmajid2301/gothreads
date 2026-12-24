@@ -21,6 +21,7 @@ type ItemService interface {
 	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (service.Item, error)
 	SetItemArchived(ctx context.Context, input service.SetItemArchivedInput) (service.Item, error)
 	UpdateArchiveDetails(ctx context.Context, in service.UpdateArchiveDetailsInput) (service.Item, error)
+	SetItemFormality(ctx context.Context, itemID uuid.UUID, value string) (service.Item, error)
 }
 
 type OutfitService interface {
@@ -206,6 +207,10 @@ func (t *tools) register(srv *mcp.Server) {
 		Name: "unarchive_item", Annotations: write("Restore archived item", true),
 		Description: "Restore an archived item to the wardrobe and clear its archive note and details. Restoring an active item does nothing. Requires write access.",
 	}, t.unarchiveItem)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "set_item_formality", Annotations: write("Set item formality", true),
+		Description: "Set how dressy an item is (casual, smart_casual, smart or formal), or clear it with an empty string. Returns the updated item. Requires write access.",
+	}, t.setItemFormality)
 }
 
 func (t *tools) toolError(ctx context.Context, tool string, err error) error {

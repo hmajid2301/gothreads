@@ -30,6 +30,8 @@ type item struct {
 	Brand       string   `json:"brand,omitempty"`
 	Color       string   `json:"color,omitempty"`
 	ColorSwatch string   `json:"color_swatch,omitempty"`
+	Outerwear   string   `json:"outerwear_type,omitempty"`
+	Formality   string   `json:"formality,omitempty"`
 	Size        string   `json:"size,omitempty"`
 	Seasons     []string `json:"seasons,omitempty"`
 	Favourite   bool     `json:"favourite,omitempty"`
@@ -83,16 +85,17 @@ type want struct {
 }
 
 type searchItemsInput struct {
-	Query     string `json:"query,omitempty" jsonschema:"free text matched against name, brand, colour and notes"`
-	Category  string `json:"category,omitempty" jsonschema:"category e.g. tops, bottoms, shoes, outerwear, accessories"`
-	Brand     string `json:"brand,omitempty"`
-	Color     string `json:"color,omitempty" jsonschema:"exact free-text colour as written on the item; prefer swatch"`
-	Swatch    string `json:"swatch,omitempty" jsonschema:"colour swatch: Beige, Black, Blue, Brown, Burgundy, Green, Grey, Light blue, Navy, Orange, Pattern, Pink, Purple, Red, Stripes, White or Yellow"`
-	Season    string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
-	Favourite bool   `json:"favourite,omitempty" jsonschema:"only favourites"`
-	Archived  bool   `json:"archived,omitempty" jsonschema:"search archived items instead of active ones"`
+	Query       string `json:"query,omitempty" jsonschema:"free text matched against name, brand, colour and notes"`
+	Category    string `json:"category,omitempty" jsonschema:"category e.g. tops, bottoms, shoes, outerwear, accessories"`
+	Brand       string `json:"brand,omitempty"`
+	Color       string `json:"color,omitempty" jsonschema:"exact free-text colour as written on the item; prefer swatch"`
+	Swatch      string `json:"swatch,omitempty" jsonschema:"colour swatch: Beige, Black, Blue, Brown, Burgundy, Green, Grey, Light blue, Navy, Orange, Pattern, Pink, Purple, Red, Stripes, White or Yellow"`
+	Season      string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
+	Formality   string `json:"formality,omitempty" jsonschema:"casual, smart_casual, smart or formal; none for items without a formality"`
+	Favourite   bool   `json:"favourite,omitempty" jsonschema:"only favourites"`
+	Archived    bool   `json:"archived,omitempty" jsonschema:"search archived items instead of active ones"`
 	Destination string `json:"destination,omitempty" jsonschema:"with archived: sold, donated, gave_away, recycled, binned, lost, returned, other, or none for no destination"`
-	Limit     int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
+	Limit       int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
 }
 
 type itemsOutput struct {
@@ -112,9 +115,13 @@ func (t *tools) searchItems(ctx context.Context, _ *mcp.CallToolRequest, in sear
 	if in.Destination != "" && in.Destination != service.ArchiveNone && service.ArchiveDestinationLabel(in.Destination) == "" {
 		return nil, itemsOutput{}, fmt.Errorf("%w: destination must be one of: %s, none", errInvalidInput, archiveValues(service.ArchiveDestinations))
 	}
+	formality, err := optionalFormality(in.Formality, true)
+	if err != nil {
+		return nil, itemsOutput{}, err
+	}
 	found, err := t.items.SearchItems(ctx, service.ItemFilter{
 		Query: in.Query, Category: in.Category, Brand: in.Brand, Color: in.Color, Swatch: swatch,
-		Season: season, Favourite: in.Favourite, Archived: in.Archived, Destination: in.Destination,
+		Season: season, Favourite: in.Favourite, Archived: in.Archived, Destination: in.Destination, Formality: formality,
 	})
 	if err != nil {
 		return nil, itemsOutput{}, t.toolError(ctx, "search_items", err)
@@ -559,6 +566,51 @@ func (t *tools) unarchiveItem(ctx context.Context, _ *mcp.CallToolRequest, in un
 	return nil, okOutput{OK: true}, nil
 }
 
+type setItemFormalityInput struct {
+	ID        string `json:"id" jsonschema:"UUID"`
+	Formality string `json:"formality" jsonschema:"casual, smart_casual, smart or formal; empty string clears"`
+}
+
+func (t *tools) setItemFormality(ctx context.Context, _ *mcp.CallToolRequest, in setItemFormalityInput) (*mcp.CallToolResult, item, error) {
+	if !t.canWrite(ctx) {
+		return nil, item{}, errInsufficientScope
+	}
+	id, err := parseID(in.ID)
+	if err != nil {
+		return nil, item{}, err
+	}
+	formality, err := optionalFormality(in.Formality, false)
+	if err != nil {
+		return nil, item{}, err
+	}
+	it, err := t.items.SetItemFormality(ctx, id, formality)
+	if err != nil {
+		return nil, item{}, t.toolError(ctx, "set_item_formality", err)
+	}
+	return nil, toItem(it, true), nil
+}
+
+func optionalFormality(raw string, allowNone bool) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	if allowNone && strings.EqualFold(raw, "none") {
+		return "none", nil
+	}
+	if v, ok := service.ParseFormality(raw); ok {
+		return v, nil
+	}
+	values := make([]string, len(service.Formalities))
+	for i, f := range service.Formalities {
+		values[i] = f.Value
+	}
+	if allowNone {
+		values = append(values, "none")
+	}
+	return "", fmt.Errorf("%w: formality must be one of: %s", errInvalidInput, strings.Join(values, ", "))
+}
+
 func (t *tools) today() time.Time {
 	y, m, d := t.now().UTC().Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
@@ -614,6 +666,7 @@ func clampLimit(n int) int {
 func toItem(it service.Item, detailed bool) item {
 	out := item{
 		ID: it.ID.String(), Name: it.Name, Category: it.Category, Brand: it.Brand, Color: it.Color, ColorSwatch: it.ColorSwatch,
+		Outerwear: it.OuterwearType, Formality: it.Formality,
 		Size: it.Size.Label(), Seasons: it.Seasons, Favourite: it.Favourite, Archived: it.Archived,
 		WearCount: it.WearCount, ImageURL: it.ImageURL,
 	}

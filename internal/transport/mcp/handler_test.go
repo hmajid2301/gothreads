@@ -313,7 +313,7 @@ func TestUnitMCPTools(t *testing.T) {
 		{
 			name:   "archive item with every field",
 			scopes: writeScope,
-			tool: "archive_item", args: fmt.Sprintf(
+			tool:   "archive_item", args: fmt.Sprintf(
 				`{"id":%q,"note":"Vinted","destination":"sold","why":"doesnt_fit","amount":"35.00","currency":"gbp","left_on":"2026-12-03"}`, itemID),
 			setup: func(env *testEnv) {
 				env.items.EXPECT().UpdateArchiveDetails(mock.Anything, service.UpdateArchiveDetailsInput{
@@ -450,6 +450,67 @@ func TestUnitMCPTools(t *testing.T) {
 				env.items.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID}).Return(service.Item{}, service.ErrItemNotFound)
 			},
 			wantError: "item not found",
+		},
+		{
+			name:   "set item formality",
+			scopes: writeScope,
+			tool:   "set_item_formality", args: fmt.Sprintf(`{"id":%q,"formality":"Smart casual"}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SetItemFormality(mock.Anything, itemID, "smart_casual").
+					Return(service.Item{ID: itemID, Name: "Chinos", Category: "Bottoms", Formality: "smart_casual"}, nil)
+			},
+			wantJSON: []string{`"formality":"smart_casual"`, `"name":"Chinos"`},
+		},
+		{
+			name:   "clear item formality",
+			scopes: writeScope,
+			tool:   "set_item_formality", args: fmt.Sprintf(`{"id":%q,"formality":""}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SetItemFormality(mock.Anything, itemID, "").Return(service.Item{ID: itemID, Name: "Chinos"}, nil)
+			},
+			wantJSON: []string{`"name":"Chinos"`},
+		},
+		{
+			name:   "set item formality invalid value",
+			scopes: writeScope,
+			tool:   "set_item_formality", args: fmt.Sprintf(`{"id":%q,"formality":"black tie"}`, itemID),
+			wantError: "formality must be one of: casual, smart_casual, smart, formal",
+		},
+		{
+			name: "set item formality without write scope",
+			tool: "set_item_formality", args: fmt.Sprintf(`{"id":%q,"formality":"smart"}`, itemID),
+			wantError: "lacks the write scope",
+		},
+		{
+			name:   "set item formality not found",
+			scopes: writeScope,
+			tool:   "set_item_formality", args: fmt.Sprintf(`{"id":%q,"formality":"smart"}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SetItemFormality(mock.Anything, itemID, "smart").Return(service.Item{}, service.ErrItemNotFound)
+			},
+			wantError: "item not found",
+		},
+		{
+			name: "search items by formality",
+			tool: "search_items", args: `{"formality":"Smart"}`,
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Formality: "smart"}).
+					Return([]service.Item{{ID: itemID, Name: "Navy Check Suit", Category: "Outerwear", OuterwearType: "Suit", Formality: "smart"}}, nil)
+			},
+			wantJSON: []string{`"formality":"smart"`, `"outerwear_type":"Suit"`},
+		},
+		{
+			name: "search items without formality",
+			tool: "search_items", args: `{"formality":"none"}`,
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Formality: "none"}).Return(nil, nil)
+			},
+			wantJSON: []string{`"total":0`},
+		},
+		{
+			name: "search items unknown formality",
+			tool: "search_items", args: `{"formality":"gala"}`,
+			wantError: "formality must be one of: casual, smart_casual, smart, formal, none",
 		},
 	}
 

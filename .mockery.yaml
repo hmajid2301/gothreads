@@ -22,6 +22,11 @@ packages:
       FormalityBackfillJobStore:
       FormalityBackfillDispatcher:
       StyleMatcher:
+      Styler:
+      StylistCalendar:
+      StylistWeather:
+      StylistWishlist:
+      StylistGaps:
       OutfitQueries:
       OutfitDraftWriter:
       ItemLister:

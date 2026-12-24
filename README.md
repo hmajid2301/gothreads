@@ -165,6 +165,8 @@ Gothreads can expose an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp
 
 `archive_item` archives an item and records where it went (`sold`, `donated`, `gave_away`, `recycled`, `binned`, `lost`, `returned`, `other`), why (`worn_out`, `doesnt_fit`, `not_my_style`, `upgraded`, `damaged`, `other`), the sale price or refund (sold or returned only) and the date it left. On an archived item it changes only the fields you send, and an empty string clears one. `unarchive_item` restores the item and clears all of it. `get_item` and `search_items` return these details as `archive` on archived items, and `search_items` takes `destination` (or `none`) with `archived: true`.
 
+`log_repair` logs a repair, alteration or care job on an item. With `mode: "away"` the item is at repair, so suggestions and fills skip it until it's due back, and the response lists the planned days that include it as `affected_days`. With `mode: "done"` it records finished work. `complete_repair` marks an open repair as collected, with an optional final cost and who did it. `list_open_repairs` lists what's still away, with the item and whether it's overdue. `get_item` returns the item's `repairs` and every item carries `at_repair`.
+
 | Variable | Purpose |
 |---|---|
 | `GOTHREADS_MCP_ENABLED` | `true` to mount `/mcp` (default `false`) |
@@ -179,7 +181,7 @@ Security model:
 - Tokens must be signed by `GOTHREADS_OAUTH_ISSUER_URL`, be unexpired, and carry an allowed `aud`. Tokens issued to the web login client are rejected unless you add its client ID to `GOTHREADS_MCP_AUDIENCES`.
 - The token `sub` must belong to an existing Gothreads account. MCP never creates accounts, so sign in to the web app once first.
 - Every tool runs as that user through the same Postgres row-level security as the web app, so it can only see or change what the user can in the UI.
-- Without the write scope, write tools (`log_wear`, `create_outfit`, `set_calendar_day`, `clear_calendar_day`, `add_to_wishlist`, `set_favourite`, `archive_item`, `unarchive_item`, `set_item_formality`) return an error. Nothing can delete items or outfits.
+- Without the write scope, write tools (`log_wear`, `create_outfit`, `set_calendar_day`, `clear_calendar_day`, `add_to_wishlist`, `set_favourite`, `archive_item`, `unarchive_item`, `set_item_formality`, `log_repair`, `complete_repair`) return an error. Nothing can delete items, outfits or repairs.
 - Clients discover the authorization server from `/.well-known/oauth-protected-resource/mcp` (RFC 9728).
 
 Requires an OIDC provider that issues JWT access tokens with an `aud` and a `scope` (or `scp`) claim.

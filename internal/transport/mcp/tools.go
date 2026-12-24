@@ -36,12 +36,14 @@ type item struct {
 	Seasons     []string `json:"seasons,omitempty"`
 	Favourite   bool     `json:"favourite,omitempty"`
 	Archived    bool     `json:"archived,omitempty"`
+	AtRepair    bool     `json:"at_repair,omitempty"`
 	WearCount   int      `json:"wear_count"`
 	ImageURL    string   `json:"image_url,omitempty"`
 	Description string   `json:"description,omitempty"`
 	Materials   []string `json:"materials,omitempty"`
 	Washing     string   `json:"washing,omitempty"`
 	Archive     *archive `json:"archive,omitempty"`
+	Repairs     []repair `json:"repairs,omitempty"`
 }
 
 type archive struct {
@@ -147,7 +149,11 @@ func (t *tools) getItem(ctx context.Context, _ *mcp.CallToolRequest, in idInput)
 	if err != nil {
 		return nil, item{}, t.toolError(ctx, "get_item", err)
 	}
-	return nil, toItem(it, true), nil
+	out := toItem(it, true)
+	if out.Repairs, err = t.itemRepairs(ctx, it); err != nil {
+		return nil, item{}, err
+	}
+	return nil, out, nil
 }
 
 type listOutfitsInput struct {
@@ -667,7 +673,7 @@ func toItem(it service.Item, detailed bool) item {
 	out := item{
 		ID: it.ID.String(), Name: it.Name, Category: it.Category, Brand: it.Brand, Color: it.Color, ColorSwatch: it.ColorSwatch,
 		Outerwear: it.OuterwearType, Formality: it.Formality,
-		Size: it.Size.Label(), Seasons: it.Seasons, Favourite: it.Favourite, Archived: it.Archived,
+		Size: it.Size.Label(), Seasons: it.Seasons, Favourite: it.Favourite, Archived: it.Archived, AtRepair: it.AtRepair,
 		WearCount: it.WearCount, ImageURL: it.ImageURL,
 	}
 	if it.Archived {

@@ -50,6 +50,15 @@ type WishlistWriter interface {
 	CreateWant(ctx context.Context, in service.CreateWantInput) (service.Want, error)
 }
 
+type RepairService interface {
+	LogRepair(ctx context.Context, in service.LogRepairInput) (service.Repair, error)
+	CompleteRepair(ctx context.Context, in service.CompleteRepairInput) (service.Repair, error)
+	GetRepair(ctx context.Context, id uuid.UUID) (service.Repair, error)
+	ListRepairs(ctx context.Context, filter service.RepairFilter) ([]service.Repair, error)
+	ListItemRepairs(ctx context.Context, itemID uuid.UUID) ([]service.Repair, error)
+	RepairConflicts(ctx context.Context, in service.RepairConflictsInput) ([]service.RepairConflict, error)
+}
+
 type WeatherService interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 }
@@ -65,6 +74,7 @@ type NewServerInput struct {
 	WishlistReader WishlistReader
 	WishlistWriter WishlistWriter
 	Weather        WeatherService
+	Repairs        RepairService
 	Now            func() time.Time
 }
 
@@ -78,6 +88,7 @@ type tools struct {
 	wantsR   WishlistReader
 	wantsW   WishlistWriter
 	weather  WeatherService
+	repairs  RepairService
 	now      func() time.Time
 }
 
@@ -97,7 +108,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, now: now,
+		weather: input.Weather, repairs: input.Repairs, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -211,6 +222,7 @@ func (t *tools) register(srv *mcp.Server) {
 		Name: "set_item_formality", Annotations: write("Set item formality", true),
 		Description: "Set how dressy an item is (casual, smart_casual, smart or formal), or clear it with an empty string. Returns the updated item. Requires write access.",
 	}, t.setItemFormality)
+	t.registerRepairs(srv, readOnly, write)
 }
 
 func (t *tools) toolError(ctx context.Context, tool string, err error) error {
@@ -222,12 +234,17 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrNotFound),
 		errors.Is(err, service.ErrInvalidOutfit),
 		errors.Is(err, service.ErrInvalidWant),
-		errors.Is(err, service.ErrWantSizeNeedsCategory):
+		errors.Is(err, service.ErrWantSizeNeedsCategory),
+		errors.Is(err, service.ErrRepairNotFound):
 		return err
 	case errors.Is(err, service.ErrInvalidArchiveDetails),
 		errors.Is(err, service.ErrLeftOnInFuture),
 		errors.Is(err, service.ErrLeftOnBeforeAcquired),
-		errors.Is(err, service.ErrArchiveAmountNotAllowed):
+		errors.Is(err, service.ErrArchiveAmountNotAllowed),
+		errors.Is(err, service.ErrInvalidRepair),
+		errors.Is(err, service.ErrRepairDateInFuture),
+		errors.Is(err, service.ErrRepairDateOrder),
+		errors.Is(err, service.ErrRepairAlreadyDone):
 		return fmt.Errorf("%w: %w", errInvalidInput, err)
 	default:
 		t.logger.ErrorContext(ctx, "mcp tool failed", slog.String("tool", tool), slog.Any("error", err))

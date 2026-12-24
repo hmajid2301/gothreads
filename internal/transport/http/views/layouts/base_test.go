@@ -73,6 +73,8 @@ func TestUnitBaseNavProgress(t *testing.T) {
 	assert.Contains(t, html, `@htmx:before-request.window="navLoading = $event.detail.requestConfig.headers['HX-Boosted'] === 'true'"`)
 	assert.Contains(t, html, `@htmx:after-swap.window="navLoading = false"`)
 	assert.Contains(t, html, `@htmx:response-error.window="navLoading = false"`)
+	assert.Contains(t, html, `src="/static/img/gopher/happy.svg"`)
+	assert.Contains(t, html, `:class="{ 'opacity-60': navLoading }"`)
 }
 
 func TestUnitBaseMobileNav(t *testing.T) {
@@ -102,8 +104,7 @@ func TestUnitBaseMobileNav(t *testing.T) {
 		},
 		{
 			name:  "drawer marks the current page",
-			match: []string{`<a href="/outfits" aria-current="page"`},
-			want:  []string{`href="/sizes"`, `href="/settings"`, `href="/logout"`, `href="/sharing"`},
+			want:  []string{`<a href="/outfits" :aria-current="page === &#39;outfits&#39; ? &#39;page&#39; : false"`, `href="/sizes"`, `href="/settings"`, `href="/logout"`, `href="/sharing"`},
 		},
 		{
 			name:  "toasts sit at the top on phones",
@@ -115,7 +116,7 @@ func TestUnitBaseMobileNav(t *testing.T) {
 		},
 		{
 			name:    "id sits on the wrapper so htmx settle never resets the drawer's x-show style",
-			match:   []string{`<div id="mobile-nav" x-data="\{ navOpen: false \}"[^>]*class="md:hidden">`},
+			match:   []string{`<div id="mobile-nav" x-data="\{ navOpen: false,[^"]*"[^>]*class="md:hidden">`},
 			missing: []string{`<body hx-boost="true" hx-ext="json-enc" x-data`},
 		},
 		{
@@ -223,17 +224,18 @@ func TestUnitNavGroups(t *testing.T) {
 		menu := section(t, render(t, "home"), `data-menu="account"`, `</header>`)
 		assert.Contains(t, menu, `aria-haspopup="menu"`)
 		assert.Equal(t, []string{"/settings", "/logout"}, list(menu))
-		assert.NotContains(t, menu, "bg-secondary")
+		assert.Contains(t, menu, `:class="page === 'settings' ?`)
 	})
 
 	for _, tt := range []struct{ page, href string }{{"laundry", "/wardrobe?due=1"}, {"trips", "/trips"}} {
 		t.Run("more active on "+tt.page, func(t *testing.T) {
 			t.Parallel()
 			html := render(t, tt.page)
+			assert.Contains(t, html, `x-data="{ page: &#39;`+tt.page+`&#39;, morePages: [`)
 			more := section(t, html, `data-menu="more"`, `</nav>`)
-			assert.Contains(t, more, "bg-secondary")
-			assert.Contains(t, more, `href="`+tt.href+`" aria-current="page"`)
-			assert.NotContains(t, section(t, html, `data-menu="account"`, `</header>`), "bg-secondary")
+			assert.Contains(t, more, `:class="morePages.includes(page) ?`)
+			assert.Contains(t, more, `href="`+tt.href+`" :aria-current="page === &#39;`+tt.page+`&#39; ? &#39;page&#39; : false"`)
+			assert.Contains(t, section(t, html, `data-menu="account"`, `</header>`), `:class="page === 'settings' ?`)
 		})
 	}
 

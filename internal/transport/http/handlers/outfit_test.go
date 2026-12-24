@@ -1104,14 +1104,14 @@ func TestUnitOutfitHandler_ManualRating(t *testing.T) {
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().SetManualRating(mock.Anything, service.SetManualRatingInput{OutfitID: outfitID, Score: new(0)}).Return(nil)
 			},
-			wantStatus: http.StatusOK, want: []string{`id="manual-outfit-rating"`, "0/10"},
+			wantStatus: http.StatusOK, want: []string{`id="manual-outfit-rating"`, `<span class="text-lg font-bold">0</span><span class="text-xs font-semibold">/10</span>`},
 		},
 		{
 			name: "ten", method: http.MethodPut, body: `{"score":10}`,
 			setupMock: func(svc *mocks.MockOutfitService) {
 				svc.EXPECT().SetManualRating(mock.Anything, service.SetManualRatingInput{OutfitID: outfitID, Score: new(10)}).Return(nil)
 			},
-			wantStatus: http.StatusOK, want: []string{"10/10"},
+			wantStatus: http.StatusOK, want: []string{`<span class="text-lg font-bold">10</span>`},
 		},
 		{
 			name: "clear", method: http.MethodDelete,

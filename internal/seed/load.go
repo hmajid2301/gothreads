@@ -271,6 +271,8 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 			SizeExtra:        []byte("[]"),
 			LaundryThreshold: &threshold,
 			Seasons:          seasons,
+			OuterwearType:    stringPtr(seedItem.Outerwear),
+			Formality:        stringPtr(seedItem.Formality),
 		})
 		if err != nil {
 			return nil, fmt.Errorf("failed to create item %q: %w", seedItem.Key, err)

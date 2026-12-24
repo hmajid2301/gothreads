@@ -105,6 +105,21 @@ func TestParseAnalyzeResult(t *testing.T) {
 			want:  AnalyzeResult{Name: "Tee", Category: "Tops", Color: "Navy", Tags: []string{}},
 		},
 		{
+			name:  "keeps a formality value",
+			input: `{"name": "Chinos", "category": "Bottoms", "formality": "smart_casual"}`,
+			want:  AnalyzeResult{Name: "Chinos", Category: "Bottoms", Formality: "smart_casual", Tags: []string{}},
+		},
+		{
+			name:  "keeps a formality label",
+			input: `{"name": "Blazer", "category": "Outerwear", "formality": "Smart"}`,
+			want:  AnalyzeResult{Name: "Blazer", Category: "Outerwear", Formality: "smart", Tags: []string{}},
+		},
+		{
+			name:  "drops an unknown formality",
+			input: `{"name": "Robe", "category": "Tops", "formality": "loungey"}`,
+			want:  AnalyzeResult{Name: "Robe", Category: "Tops", Tags: []string{}},
+		},
+		{
 			name:  "code fence with no json prefix",
 			input: "```\n{\"name\": \"Coat\", \"category\": \"Outerwear\", \"color\": \"Grey\"}\n```",
 			want: AnalyzeResult{

@@ -870,6 +870,8 @@ func suggestionSummary(item Item) ai.ItemSummary {
 		Color:        item.Color,
 		Seasons:      item.Seasons,
 		OutdoorLayer: IsOutdoorLayer(item),
+		Suit:         IsSuit(item),
+		Formality:    item.Formality,
 	}
 }
 

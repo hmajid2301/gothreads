@@ -32,6 +32,10 @@ type OutfitLister interface {
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
 }
 
+type FormalityCounter interface {
+	MissingFormalityCount(ctx context.Context) (int, error)
+}
+
 type LastWornLister interface {
 	ListLastWornDates(ctx context.Context) (map[uuid.UUID]time.Time, error)
 }
@@ -44,16 +48,18 @@ type WardrobeHandler struct {
 	lastWorn     LastWornLister
 	weather      service.TodayWeather
 	trips        HomeTrips
+	formality    FormalityCounter
 }
 
 type NewWardrobeHandlerInput struct {
-	Logger   *slog.Logger
-	Service  WardrobeService
-	Outfits  OutfitLister
-	Calendar CalendarService
-	LastWorn LastWornLister
-	Weather  service.TodayWeather
-	Trips    HomeTrips
+	Logger    *slog.Logger
+	Service   WardrobeService
+	Outfits   OutfitLister
+	Calendar  CalendarService
+	LastWorn  LastWornLister
+	Weather   service.TodayWeather
+	Trips     HomeTrips
+	Formality FormalityCounter
 }
 
 func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
@@ -65,6 +71,7 @@ func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
 		lastWorn:     input.LastWorn,
 		weather:      input.Weather,
 		trips:        input.Trips,
+		formality:    input.Formality,
 	}
 }
 
@@ -106,9 +113,19 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	missingFormality := 0
+	if h.formality != nil && !filter.Active() && !filter.Archived {
+		missingFormality, err = h.formality.MissingFormalityCount(ctx)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to count items missing formality", slog.Any("error", err))
+			missingFormality = 0
+		}
+	}
+
 	templ.Handler(pages.Wardrobe(pages.WardrobeView{
 		Items: items, ShowArchived: filter.Archived, ArchivedCount: counts.Archived,
 		Filter: filter, FilterValues: filterValues, FitCounts: counts.Fit, DestinationCounts: destCounts,
+		MissingFormality: missingFormality,
 	})).ServeHTTP(w, r)
 }
 
@@ -156,6 +173,11 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 	}
 	if fit, ok := service.ParseFitFilter(q.Get("fit")); ok {
 		filter.Fit = fit
+	}
+	if raw := strings.TrimSpace(q.Get("formality")); raw == "none" {
+		filter.Formality = raw
+	} else if v, ok := service.ParseFormality(raw); ok {
+		filter.Formality = v
 	}
 	if size, ok := service.ParseSizeKey(strings.TrimSpace(q.Get("size"))); ok {
 		filter.Size = &size

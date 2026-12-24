@@ -109,6 +109,7 @@ packages:
       MySizes:
       ProductImportService:
       WardrobeAnalysisService:
+      FormalityBackfillService:
       OccasionCounter:
       InsightsPager:
       ImageStore:
@@ -120,6 +121,7 @@ packages:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:
+      FormalityBackfillService:
   gothreads/internal/transport/mcp:
     interfaces:
       UserLookup:

@@ -101,6 +101,35 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			wantStatus: http.StatusOK, wantToast: "Restored 2 items", wantTrigger: true,
 		},
 		{
+			name: "set formality",
+			body: `{"action":"set_formality","ids":["` + a.String() + `","` + b.String() + `"],"formality":"casual","category":"Tops"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkSetFormality, IDs: []uuid.UUID{a, b}, Category: "Tops", Formality: "casual"}).Return(service.BulkResult{Count: 2}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Set formality on 2 items", wantTrigger: true,
+		},
+		{
+			name: "clear formality",
+			body: `{"action":"set_formality","ids":"` + a.String() + `","formality":""}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkSetFormality, IDs: []uuid.UUID{a}}).Return(service.BulkResult{Count: 1}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Cleared formality on 1 item", wantTrigger: true,
+		},
+		{
+			name: "formality is ignored on other actions",
+			body: `{"action":"favourite","ids":"` + a.String() + `","formality":"smart"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkFavourite, IDs: []uuid.UUID{a}}).Return(service.BulkResult{Count: 1}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Favourited 1 item", wantTrigger: true,
+		},
+		{
+			name:       "bad formality value",
+			body:       `{"action":"set_formality","ids":"` + a.String() + `","formality":"gym"}`,
+			wantStatus: http.StatusBadRequest, wantToast: "must be one of",
+		},
+		{
 			name: "seasons as array",
 			body: `{"action":"add_seasons","ids":["` + a.String() + `","` + b.String() + `"],"seasons":["winter","spring"]}`,
 			setup: func(m *mocks.MockItemBulkService) {

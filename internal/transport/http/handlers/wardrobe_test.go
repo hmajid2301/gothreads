@@ -642,6 +642,27 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 			want:       []string{"Remove filter: Colour: Light blue"},
 		},
 		{
+			name:       "formality filter",
+			url:        "/wardrobe?formality=smart",
+			wantFilter: service.ItemFilter{Formality: "smart"},
+			results:    active,
+			want:       []string{"Remove filter: Formality: Smart", `name="formality" value="smart" checked`, "Filters (1)"},
+		},
+		{
+			name:       "formality not set filter",
+			url:        "/wardrobe?formality=none",
+			wantFilter: service.ItemFilter{Formality: "none"},
+			results:    active,
+			want:       []string{"Remove filter: Formality: Not set"},
+		},
+		{
+			name:       "unknown formality is ignored",
+			url:        "/wardrobe?formality=gala&q=nike",
+			wantFilter: service.ItemFilter{Query: "nike"},
+			results:    active,
+			want:       []string{"Nike Tee"},
+		},
+		{
 			name:           "no results shows clear filters",
 			url:            "/wardrobe?q=sandals",
 			wantFilter:     service.ItemFilter{Query: "sandals"},
@@ -693,6 +714,58 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
+}
+
+func TestUnitShowWardrobe_FormalityNudge(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	items := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Grey Tee", Category: "Tops"}}
+
+	tests := []struct {
+		name      string
+		url       string
+		missing   int
+		counts    bool
+		wantNudge bool
+	}{
+		{name: "shows at three missing", url: "/wardrobe", missing: 3, counts: true, wantNudge: true},
+		{name: "hidden below three", url: "/wardrobe", missing: 2, counts: true},
+		{name: "filtered view skips the count", url: "/wardrobe?category=Tops"},
+		{name: "archived view skips the count", url: "/wardrobe?archived=1"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := wardrobeMocks{items: mocks.NewMockItemService(t)}
+			formality := mocks.NewMockFormalityBackfillService(t)
+			handler := handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Service: m.items, Formality: formality,
+			})
+			m.items.EXPECT().ListItems(mock.Anything).Return(items, nil).Maybe()
+			m.items.EXPECT().ListArchivedItems(mock.Anything).Return(items, nil).Maybe()
+			m.items.EXPECT().SearchItems(mock.Anything, mock.Anything).Return(items, nil).Maybe()
+			m.items.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
+			m.items.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
+			m.items.EXPECT().CountArchivedByDestination(mock.Anything).Return(nil, nil).Maybe()
+			if tt.counts {
+				formality.EXPECT().MissingFormalityCount(mock.Anything).Return(tt.missing, nil)
+			}
+			w := httptest.NewRecorder()
+
+			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
+
+			require.Equal(t, http.StatusOK, w.Code)
+			body := w.Body.String()
+			assert.Equal(t, tt.wantNudge, strings.Contains(body, `id="formality-nudge"`))
+			if tt.wantNudge {
+				assert.Contains(t, body, "3 items have no formality yet.")
+				assert.Contains(t, body, `href="/items/formality"`)
+			}
+		})
+	}
 }
 
 func TestUnitShowWardrobe_FilterForm(t *testing.T) {

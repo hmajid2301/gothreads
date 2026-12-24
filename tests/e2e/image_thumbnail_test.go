@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
@@ -72,6 +73,45 @@ func TestE2EImage_OutfitPhotosLoadThumbnails(t *testing.T) {
 	require.NoError(t, expect.Locator(cover).ToHaveAttribute("src", thumb), "the grid cover must use the thumbnail")
 
 	requireThumbnail(t, page, original, 1200)
+}
+
+func TestE2EImage_OutfitDetailPhotoFullSizeOnClick(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, fmt.Sprintf("image-outfit-lightbox-%d@example.com", time.Now().UnixNano()))
+	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	itemName, outfitName := "Lightbox Shirt "+suffix, "Lightbox Fit "+suffix
+	createItemViaAPI(t, page, itemName, "Tops")
+	createOutfitViaUI(t, page, outfitName, itemName)
+	openOutfit(t, page, outfitName)
+	require.NoError(t, page.Locator("#outfit-photos input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
+		{Name: "me.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
+	}))
+	youInThis := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "View full size photo"}).Last()
+	require.NoError(t, expect.Locator(youInThis.Locator("img")).ToHaveAttribute("src", regexp.MustCompile(`^/images/[^?]+\?w=480$`)))
+	thumb, err := youInThis.Locator("img").GetAttribute("src")
+	require.NoError(t, err)
+	original := strings.TrimSuffix(thumb, "?w=480")
+
+	fullSizeRequested := trackRequestSuffix(page, original)
+	gotoAndWait(t, page, page.URL())
+	waitForAlpine(t, page)
+	cover := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "View full size photo"}).First()
+	require.NoError(t, expect.Locator(cover.Locator("img")).ToHaveAttribute("src", thumb))
+	require.NoError(t, page.WaitForLoadState(playwright.PageWaitForLoadStateOptions{State: playwright.LoadStateNetworkidle}))
+	require.False(t, fullSizeRequested(), "full-size photo must not load before the click")
+
+	require.NoError(t, cover.Click())
+	lightbox := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Outfit photo"})
+	require.NoError(t, expect.Locator(lightbox.Locator("img")).ToHaveAttribute("src", original))
+	require.Eventually(t, fullSizeRequested, 5*time.Second, 50*time.Millisecond)
+	require.NoError(t, page.Keyboard().Press("Escape"))
+	require.NoError(t, expect.Locator(lightbox).ToBeHidden())
+
+	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "View full size photo"}).Last().Click())
+	require.NoError(t, expect.Locator(lightbox.Locator("img")).ToHaveAttribute("src", original))
+	require.NoError(t, lightbox.Click())
+	require.NoError(t, expect.Locator(lightbox).ToBeHidden())
 }
 
 // requireThumbnail checks that ?w=480 serves a small resized image, that the original stays available, and that the stored thumbnail is reused.

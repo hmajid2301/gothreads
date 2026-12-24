@@ -11,7 +11,9 @@ templ OutfitPhotos(outfit service.Outfit) {
 	<div id="outfit-photos" class="scrollbar-hide flex gap-2 overflow-x-auto">
 		for _, photo := range outfit.Photos {
 			<div class="border-border bg-card shadow-card relative shrink-0 rounded-xl border-2 p-1">
-				<img src={ components.Thumb(photo.ImageURL) } alt={ outfit.Name } class="h-24 w-20 rounded-lg object-cover"/>
+				<button type="button" data-full={ photo.ImageURL } data-alt={ outfit.Name } @click={ openPhotoLightbox } aria-label="View full size photo" class="block cursor-zoom-in">
+					<img src={ components.Thumb(photo.ImageURL) } alt={ outfit.Name } loading="lazy" decoding="async" class="h-24 w-20 rounded-lg object-cover"/>
+				</button>
 				<button
 					hx-delete={ fmt.Sprintf("/outfits/%s/photos/%s", outfit.ID.String(), photo.ID.String()) }
 					hx-target="#outfit-photos"

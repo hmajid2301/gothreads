@@ -318,13 +318,6 @@ func mainLogic() error {
 		Dispatcher: itemJobEnqueuer,
 	})
 	handler.Register(service.WardrobeAnalyzeJobKind, &jobprocessors.WardrobeAnalyze{Svc: analysisService})
-	stylistService := service.NewStylistService(service.StylistServiceInput{
-		Items:    itemService,
-		Calendar: service.NewCalendarService(wearStore),
-		Weather:  weatherService,
-		Wishlist: wishlistStore,
-		Styler:   aiClient,
-	})
 	formalityService := service.NewFormalityBackfillService(service.FormalityBackfillServiceInput{
 		Logger:     logger,
 		Items:      store.NewFormalityStore(pool),
@@ -343,6 +336,14 @@ func mainLogic() error {
 		Dispatcher: itemJobEnqueuer,
 	})
 	handler.Register(service.OutfitGapsRankJobKind, &jobprocessors.OutfitGapsRank{Svc: gapsService})
+	stylistService := service.NewStylistService(service.StylistServiceInput{
+		Items:    itemService,
+		Calendar: service.NewCalendarService(wearStore),
+		Weather:  weatherService,
+		Wishlist: wishlistStore,
+		Gaps:     gapsService,
+		Styler:   aiClient,
+	})
 	buyCheckService := service.NewBuyCheckService(service.BuyCheckServiceInput{
 		Photos:        s3Client,
 		ProductImages: productPageClient,

@@ -18,6 +18,7 @@ func TestUnitStylistBuildContext(t *testing.T) {
 	t.Parallel()
 
 	now := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
+	userID := uuid.Must(uuid.NewV7())
 	shirtID := uuid.Must(uuid.NewV7())
 	jeansID := uuid.Must(uuid.NewV7())
 
@@ -44,11 +45,19 @@ func TestUnitStylistBuildContext(t *testing.T) {
 		{Name: "Leather jacket", Category: "Outerwear"},
 	}, nil)
 
+	gaps := mocks.NewMockStylistGaps(t)
+	gaps.EXPECT().Gaps(mock.Anything, service.GapScope{UserID: userID}).Return(service.GapsResult{
+		Gaps: []service.Gap{
+			{Name: "Navy Bottoms · casual", NewOutfits: 3},
+			{Name: "White Sneakers · smart", NewOutfits: 1},
+		},
+	}, nil)
+
 	svc := service.NewStylistService(service.StylistServiceInput{
-		Items: items, Calendar: calendar, Weather: weather, Wishlist: wishlist, Now: func() time.Time { return now },
+		Items: items, Calendar: calendar, Weather: weather, Wishlist: wishlist, Gaps: gaps, Now: func() time.Time { return now },
 	})
 
-	ctx, err := svc.BuildContext(t.Context(), uuid.Must(uuid.NewV7()))
+	ctx, err := svc.BuildContext(t.Context(), userID)
 	require.NoError(t, err)
 
 	require.Len(t, ctx.Wardrobe, 2)
@@ -66,7 +75,9 @@ func TestUnitStylistBuildContext(t *testing.T) {
 	require.Len(t, ctx.Wishlist, 1)
 	assert.Equal(t, ai.ChatWant{Name: "Leather jacket", Category: "Outerwear"}, ctx.Wishlist[0])
 
-	assert.Empty(t, ctx.Gaps)
+	require.Len(t, ctx.Gaps, 2)
+	assert.Equal(t, ai.ChatGap{Description: "Navy Bottoms · casual", NewOutfits: 3}, ctx.Gaps[0])
+	assert.Equal(t, ai.ChatGap{Description: "White Sneakers · smart", NewOutfits: 1}, ctx.Gaps[1])
 }
 
 func TestUnitStylistBuildContext_EmptyWardrobe(t *testing.T) {

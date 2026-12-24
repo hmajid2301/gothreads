@@ -6,9 +6,8 @@ package mocks
 
 import (
 	"context"
-	"gothreads/internal/service/ai"
+	"gothreads/internal/service"
 
-	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -49,27 +48,25 @@ func (_m *MockStylistGaps) EXPECT() *MockStylistGaps_Expecter {
 }
 
 // Gaps provides a mock function for the type MockStylistGaps
-func (_mock *MockStylistGaps) Gaps(ctx context.Context, userID uuid.UUID) ([]ai.ChatGap, error) {
-	ret := _mock.Called(ctx, userID)
+func (_mock *MockStylistGaps) Gaps(ctx context.Context, scope service.GapScope) (service.GapsResult, error) {
+	ret := _mock.Called(ctx, scope)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Gaps")
 	}
 
-	var r0 []ai.ChatGap
+	var r0 service.GapsResult
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]ai.ChatGap, error)); ok {
-		return returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.GapScope) (service.GapsResult, error)); ok {
+		return returnFunc(ctx, scope)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []ai.ChatGap); ok {
-		r0 = returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.GapScope) service.GapsResult); ok {
+		r0 = returnFunc(ctx, scope)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]ai.ChatGap)
-		}
+		r0 = ret.Get(0).(service.GapsResult)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.GapScope) error); ok {
+		r1 = returnFunc(ctx, scope)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -83,20 +80,20 @@ type MockStylistGaps_Gaps_Call struct {
 
 // Gaps is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID uuid.UUID
-func (_e *MockStylistGaps_Expecter) Gaps(ctx any, userID any) *MockStylistGaps_Gaps_Call {
-	return &MockStylistGaps_Gaps_Call{Call: _e.mock.On("Gaps", ctx, userID)}
+//   - scope service.GapScope
+func (_e *MockStylistGaps_Expecter) Gaps(ctx any, scope any) *MockStylistGaps_Gaps_Call {
+	return &MockStylistGaps_Gaps_Call{Call: _e.mock.On("Gaps", ctx, scope)}
 }
 
-func (_c *MockStylistGaps_Gaps_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockStylistGaps_Gaps_Call {
+func (_c *MockStylistGaps_Gaps_Call) Run(run func(ctx context.Context, scope service.GapScope)) *MockStylistGaps_Gaps_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 service.GapScope
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(service.GapScope)
 		}
 		run(
 			arg0,
@@ -106,12 +103,12 @@ func (_c *MockStylistGaps_Gaps_Call) Run(run func(ctx context.Context, userID uu
 	return _c
 }
 
-func (_c *MockStylistGaps_Gaps_Call) Return(chatGaps []ai.ChatGap, err error) *MockStylistGaps_Gaps_Call {
-	_c.Call.Return(chatGaps, err)
+func (_c *MockStylistGaps_Gaps_Call) Return(gapsResult service.GapsResult, err error) *MockStylistGaps_Gaps_Call {
+	_c.Call.Return(gapsResult, err)
 	return _c
 }
 
-func (_c *MockStylistGaps_Gaps_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]ai.ChatGap, error)) *MockStylistGaps_Gaps_Call {
+func (_c *MockStylistGaps_Gaps_Call) RunAndReturn(run func(ctx context.Context, scope service.GapScope) (service.GapsResult, error)) *MockStylistGaps_Gaps_Call {
 	_c.Call.Return(run)
 	return _c
 }

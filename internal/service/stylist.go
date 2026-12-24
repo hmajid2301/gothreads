@@ -32,7 +32,7 @@ type StylistWishlist interface {
 }
 
 type StylistGaps interface {
-	Gaps(ctx context.Context, userID uuid.UUID) ([]ai.ChatGap, error)
+	Gaps(ctx context.Context, scope GapScope) (GapsResult, error)
 }
 
 type StylistServiceInput struct {
@@ -147,9 +147,12 @@ func (s *StylistService) BuildContext(ctx context.Context, userID uuid.UUID) (ai
 
 	var gaps []ai.ChatGap
 	if s.gaps != nil {
-		gaps, err = s.gaps.Gaps(ctx, userID)
+		result, err := s.gaps.Gaps(ctx, GapScope{UserID: userID})
 		if err != nil {
 			return ai.ChatContext{}, fmt.Errorf("failed to list gaps for stylist: %w", err)
+		}
+		for _, gap := range result.Gaps {
+			gaps = append(gaps, ai.ChatGap{Description: gap.Name, NewOutfits: gap.NewOutfits})
 		}
 	}
 

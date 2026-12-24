@@ -53,7 +53,7 @@ func (l *stringList) UnmarshalJSON(data []byte) error {
 }
 
 type bulkItemsRequest struct {
-	Action   string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed delete add_seasons remove_seasons set_category"`
+	Action   string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed in_wash delete add_seasons remove_seasons set_category"`
 	IDs      stringList `json:"ids" validate:"required,min=1,max=500"`
 	Seasons  stringList `json:"seasons" validate:"required_if=Action add_seasons,required_if=Action remove_seasons"`
 	Category string     `json:"category" validate:"required_if=Action set_category"`

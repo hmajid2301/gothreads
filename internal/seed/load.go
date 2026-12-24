@@ -3,6 +3,7 @@ package seed
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -61,9 +62,11 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 		return err
 	}
 	today := dateOnly(time.Now())
-	if err := insertArchived(ctx, insertArchivedInput{Pool: pool, Photos: photos, UserID: userID, Today: today}); err != nil {
+	archivedIDs, err := insertArchived(ctx, insertArchivedInput{Pool: pool, Photos: photos, UserID: userID, Today: today})
+	if err != nil {
 		return err
 	}
+	maps.Copy(itemIDs, archivedIDs)
 	if err := insertRepairs(ctx, insertRepairsInput{Queries: queries, Photos: photos, UserID: userID, ItemIDs: itemIDs, Today: today}); err != nil {
 		return err
 	}
@@ -82,26 +85,26 @@ type insertArchivedInput struct {
 	Today  time.Time
 }
 
-func insertArchived(ctx context.Context, input insertArchivedInput) error {
+func insertArchived(ctx context.Context, input insertArchivedInput) (map[string]uuid.UUID, error) {
 	seeds := make([]ItemSeed, len(Archived))
 	for i, archived := range Archived {
 		seeds[i] = archived.Item
 	}
 	images, err := loadImages(seeds)
 	if err != nil {
-		return fmt.Errorf("failed to load archived seed images: %w", err)
+		return nil, fmt.Errorf("failed to load archived seed images: %w", err)
 	}
 	queries := db.New(input.Pool)
 	ids, err := insertItems(ctx, insertItemsInput{Queries: queries, Photos: input.Photos, UserID: input.UserID, Images: images, Seeds: seeds})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, archived := range Archived {
 		id := ids[archived.Item.Key]
 		leftOn := input.Today.AddDate(0, 0, -archived.LeftDaysAgo)
 		acquiredOn := leftOn.AddDate(0, 0, -archived.KeptDays)
 		if _, err := input.Pool.Exec(ctx, `UPDATE items SET acquired_on = $2, wear_count = $3 WHERE id = $1`, id, acquiredOn, archived.Wears); err != nil {
-			return fmt.Errorf("failed to backdate archived item %q: %w", archived.Item.Key, err)
+			return nil, fmt.Errorf("failed to backdate archived item %q: %w", archived.Item.Key, err)
 		}
 		params := db.SetItemArchivedParams{
 			ID: id, Archived: true, Note: stringPtr(archived.Note), Destination: stringPtr(archived.Destination), Why: stringPtr(archived.Why),
@@ -110,16 +113,16 @@ func insertArchived(ctx context.Context, input insertArchivedInput) error {
 		if archived.Amount != "" {
 			minor, err := parsePriceMinor(archived.Amount)
 			if err != nil {
-				return fmt.Errorf("failed to parse amount for archived item %q: %w", archived.Item.Key, err)
+				return nil, fmt.Errorf("failed to parse amount for archived item %q: %w", archived.Item.Key, err)
 			}
 			currency := "GBP"
 			params.AmountMinor, params.Currency = &minor, &currency
 		}
 		if _, err := queries.SetItemArchived(ctx, params); err != nil {
-			return fmt.Errorf("failed to archive item %q: %w", archived.Item.Key, err)
+			return nil, fmt.Errorf("failed to archive item %q: %w", archived.Item.Key, err)
 		}
 	}
-	return nil
+	return ids, nil
 }
 
 type insertRepairsInput struct {
@@ -144,11 +147,10 @@ func insertRepairs(ctx context.Context, input insertRepairsInput) error {
 			params.DoneOn = pgtype.Date{Time: input.Today.AddDate(0, 0, -*seedRepair.DoneAgo), Valid: true}
 		}
 		if seedRepair.Cost != "" {
-			minor, err := parsePriceMinor(seedRepair.Cost)
+			minor, currency, err := parseSeedMoney(seedRepair.Cost)
 			if err != nil {
 				return fmt.Errorf("failed to parse cost for repair on %q: %w", seedRepair.ItemKey, err)
 			}
-			currency := "GBP"
 			params.CostMinor, params.Currency = &minor, &currency
 		}
 		repair, err := input.Queries.CreateRepair(ctx, params)
@@ -438,9 +440,28 @@ func logCalendar(ctx context.Context, input logCalendarInput) error {
 	return nil
 }
 
+var seedCurrencies = []struct{ symbol, code string }{{"£", "GBP"}, {"€", "EUR"}}
+
+func parseSeedMoney(amount string) (int64, string, error) {
+	for _, c := range seedCurrencies {
+		if value, ok := strings.CutPrefix(amount, c.symbol); ok {
+			minor, err := parseMinor(amount, value)
+			return minor, c.code, err
+		}
+	}
+	return 0, "", fmt.Errorf("invalid amount %q", amount)
+}
+
 func parsePriceMinor(price string) (int64, error) {
 	value, ok := strings.CutPrefix(price, "£")
-	if !ok || value == "" {
+	if !ok {
+		return 0, fmt.Errorf("invalid price %q", price)
+	}
+	return parseMinor(price, value)
+}
+
+func parseMinor(price, value string) (int64, error) {
+	if value == "" {
 		return 0, fmt.Errorf("invalid price %q", price)
 	}
 	whole, fraction, hasFraction := strings.Cut(value, ".")

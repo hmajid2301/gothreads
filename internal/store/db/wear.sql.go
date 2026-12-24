@@ -331,7 +331,7 @@ func (q *Queries) ListLastWornDates(ctx context.Context) ([]ListLastWornDatesRow
 }
 
 const listOutfitDayItems = `-- name: ListOutfitDayItems :many
-SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on
+SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type
 FROM outfit_days od
 JOIN LATERAL (
     SELECT di.item_id, di.position FROM outfit_day_items di
@@ -352,14 +352,17 @@ type ListOutfitDayItemsParams struct {
 }
 
 type ListOutfitDayItemsRow struct {
-	EntryID     uuid.UUID   `json:"entry_id"`
-	ID          uuid.UUID   `json:"id"`
-	Name        string      `json:"name"`
-	Category    string      `json:"category"`
-	ImageUrl    *string     `json:"image_url"`
-	InWash      bool        `json:"in_wash"`
-	AtRepair    bool        `json:"at_repair"`
-	RepairDueOn pgtype.Date `json:"repair_due_on"`
+	EntryID       uuid.UUID   `json:"entry_id"`
+	ID            uuid.UUID   `json:"id"`
+	Name          string      `json:"name"`
+	Category      string      `json:"category"`
+	ImageUrl      *string     `json:"image_url"`
+	InWash        bool        `json:"in_wash"`
+	AtRepair      bool        `json:"at_repair"`
+	RepairDueOn   pgtype.Date `json:"repair_due_on"`
+	Color         *string     `json:"color"`
+	ColorSwatch   *string     `json:"color_swatch"`
+	OuterwearType *string     `json:"outerwear_type"`
 }
 
 func (q *Queries) ListOutfitDayItems(ctx context.Context, arg ListOutfitDayItemsParams) ([]ListOutfitDayItemsRow, error) {
@@ -380,6 +383,9 @@ func (q *Queries) ListOutfitDayItems(ctx context.Context, arg ListOutfitDayItems
 			&i.InWash,
 			&i.AtRepair,
 			&i.RepairDueOn,
+			&i.Color,
+			&i.ColorSwatch,
+			&i.OuterwearType,
 		); err != nil {
 			return nil, err
 		}

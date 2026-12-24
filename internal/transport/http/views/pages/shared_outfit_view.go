@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"gothreads/internal/service"
-	"gothreads/internal/service/colours"
 	"gothreads/internal/transport/http/views/components"
 )
 
@@ -148,10 +147,7 @@ func sharedDialogItems(items []service.Item, showSizes bool) []sharedDialogItem 
 }
 
 func sharedItemColour(item service.Item) (swatch, text string) {
-	swatch = item.ColorSwatch
-	if components.SwatchClass(swatch) == "" {
-		swatch = colours.Match(item.Color)
-	}
+	swatch = components.ItemSwatch(item)
 	text = strings.TrimSpace(item.Color)
 	if text == "" {
 		text = swatch

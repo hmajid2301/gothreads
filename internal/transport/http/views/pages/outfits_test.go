@@ -30,15 +30,15 @@ func TestUnitOutfitCard(t *testing.T) {
 		notWant []string
 	}{
 		{
-			name:    "cover photo replaces the tiles",
-			outfit:  service.Outfit{Name: "Walk", Cover: "/cover.jpg", Items: []service.Item{tee}},
-			want:    []string{`src="/cover.jpg"`},
-			notWant: []string{`src="/img/tee.jpg"`},
+			name:   "cover photo is the first card",
+			outfit: service.Outfit{Name: "Walk", Cover: "/cover.jpg", Items: []service.Item{tee}},
+			want:   []string{`src="/cover.jpg"`, `alt="Tee"`},
 		},
 		{
-			name:   "no cover shows 2x2 tiles",
-			outfit: service.Outfit{Name: "Walk", Items: []service.Item{tee, jeans}},
-			want:   []string{`src="/img/tee.jpg"`, `src="/img/jeans.jpg"`, "grid-cols-2"},
+			name:    "no cover shows a card per item",
+			outfit:  service.Outfit{Name: "Walk", Items: []service.Item{tee, jeans}},
+			want:    []string{`alt="Tee"`, `alt="Jeans"`, "aspect-100/56"},
+			notWant: []string{"grid-cols-2 gap-2 p-3"},
 		},
 		{
 			name:   "tags show as hashtag text",
@@ -74,7 +74,7 @@ func TestUnitOutfitCard(t *testing.T) {
 		{
 			name:    "unrated has no sticker",
 			outfit:  service.Outfit{Name: "Walk", Items: []service.Item{tee}},
-			notWant: []string{"/10", "out of 10"},
+			notWant: []string{"/10<", "out of 10"},
 		},
 		{
 			name:    "cards drop item count and category pills",

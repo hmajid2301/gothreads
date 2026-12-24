@@ -103,10 +103,13 @@ templ TodayCard(view HomeView) {
 		if od != nil {
 			<div class="flex flex-col gap-4 sm:flex-row sm:items-center">
 				<div class="w-full shrink-0 sm:w-40">
-					@homeFlatLay(od.Cover, od.Items, "grid w-full grid-cols-2 gap-1.5")
+					@homePreview(od.Items, calendarCover(*od))
 				</div>
 				<div class="min-w-0 flex-1">
 					<p class="text-text text-lg font-semibold">{ od.OutfitName }</p>
+					<span class="mt-1 block max-w-40">
+						@components.OutfitColourBar(od.Items)
+					</span>
 					<p class="text-muted mt-1 text-sm">{ fmt.Sprintf("Worn %d×", view.WornCount) }</p>
 					<div class="mt-4 flex flex-wrap gap-2">
 						if od.Status == service.OutfitDayPlanned {
@@ -141,8 +144,9 @@ templ TodayCard(view HomeView) {
 							hx-swap="none"
 							class="border-border bg-card text-text hover:border-primary hover:shadow-card rounded-card flex w-full cursor-pointer flex-col gap-2 border-3 p-3 text-left shadow-sm transition-all duration-150 ease-out"
 						>
-							@homeFlatLay(alt.Outfit.Cover, alt.Outfit.Items, "grid w-full grid-cols-2 gap-1.5")
+							@homePreview(alt.Outfit.Items, alt.Outfit.Cover)
 							<span class="text-text block text-sm font-semibold">{ alt.Outfit.Name }</span>
+							@components.OutfitColourBar(alt.Outfit.Items)
 							<span class="text-muted block text-xs">{ alt.Reason }</span>
 						</button>
 					}
@@ -161,11 +165,9 @@ templ TodayCard(view HomeView) {
 	</section>
 }
 
-templ homeFlatLay(cover string, items []service.Item, tilesClass string) {
-	if cover != "" {
-		<img src={ components.Thumb(cover) } alt="" class="border-border bg-card aspect-square w-full rounded-xl border-2 object-cover dark:brightness-90"/>
-	} else if len(items) > 0 {
-		@components.ItemTiles(items, tilesClass)
+templ homePreview(items []service.Item, photo string) {
+	if len(items) > 0 || photo != "" {
+		@components.OutfitPreview(components.OutfitPreviewInput{Items: items, Photo: photo, Size: components.PreviewLarge})
 	} else {
 		<span class="border-border bg-card text-muted flex aspect-square w-full items-center justify-center rounded-xl border-2 text-2xl" aria-hidden="true">👕</span>
 	}

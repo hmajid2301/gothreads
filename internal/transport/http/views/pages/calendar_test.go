@@ -29,15 +29,14 @@ func TestUnitCalendarPage(t *testing.T) {
 		missing []string
 	}{
 		{
-			name: "month view has the grid, the day pane and the drawer fallback",
+			name: "month view has the grid and the day drawer, with no docked pane",
 			view: pages.CalendarView{Anchor: month, Today: today, Selected: today, Grid: pages.MonthGrid(month)},
 			want: []string{
-				`id="calendar-grid"`, "grid-cols-7", `id="day-pane-content" data-day-pane`,
-				`hx-get="/calendar/days/2026-12-10/edit"`, "w-day-pane", "xl:block",
+				`id="calendar-grid"`, "grid-cols-7", `hx-get="/calendar/days/2026-12-10/edit"`, `hx-target="#day-editor"`,
 				`id="day-editor" data-day-pane`, `<dialog `, `hx-post="/calendar/fill"`,
-				`selected: &#34;2026-12-10&#34;`, `hx-disinherit="*"`,
+				`selected: &#34;2026-12-10&#34;`,
 			},
-			missing: []string{"calendar-panel", "Coming up"},
+			missing: []string{"calendar-panel", "Coming up", "day-pane-content", "w-day-pane", "wide:", "hx-trigger=\"load["},
 		},
 		{
 			name:    "week view is a single column with the same pane",
@@ -160,6 +159,15 @@ func TestUnitDayCell(t *testing.T) {
 	swapped.Swapped = true
 	occasions := entry("Night", service.OutfitDayWorn)
 	occasions.Occasions = []service.Occasion{{ID: uuid.Must(uuid.NewV7()), Name: "Date"}, {ID: uuid.Must(uuid.NewV7()), Name: "Prayer"}}
+	full := entry("Full fit", service.OutfitDayWorn)
+	full.Items = []service.Item{
+		{Name: "Watch", Category: "Accessories", ImageURL: "/images/watch.png"},
+		{Name: "Rain Mac", Category: "Outerwear", ImageURL: "/images/mac.png", ColorSwatch: "Beige"},
+		{Name: "Oat Knit", Category: "Tops", ImageURL: "/images/knit.png"},
+		{Name: "Dark Jeans", Category: "Bottoms", ImageURL: "/images/jeans.png", ColorSwatch: "Navy"},
+		{Name: "Runners", Category: "Shoes", ImageURL: "/images/runners.png"},
+		{Name: "Belt", Category: "Accessories", ImageURL: "/images/belt.png"},
+	}
 
 	tests := []struct {
 		name    string
@@ -200,9 +208,15 @@ func TestUnitDayCell(t *testing.T) {
 			missing: []string{`id="forecast-2026-12-01"`},
 		},
 		{
-			name: "day photo is the chip picture",
+			name: "day photo leads the desktop preview",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: []service.OutfitDay{withPhoto}},
 			want: []string{`src="/images/day.png?w=480"`},
+		},
+		{
+			name:    "every core item gets a card and a bar segment",
+			in:      pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: []service.OutfitDay{full}},
+			want:    []string{`alt="Rain Mac"`, `alt="Oat Knit"`, `alt="Dark Jeans"`, `alt="Runners"`, "bg-swatch-soft-navy", "bg-swatch-navy", "w-18/25"},
+			missing: []string{`alt="Watch"`, `alt="Belt"`, ">+"},
 		},
 		{
 			name: "swapped entries keep their mark",
@@ -223,7 +237,7 @@ func TestUnitDayCell(t *testing.T) {
 		{
 			name: "week row lays chips out side by side",
 			in:   pages.DayCellInput{Day: day, Today: today, InMonth: true, Week: true, Entries: three},
-			want: []string{"flex-row items-center", "flex w-56 items-center gap-2", `hx-get="/calendar/days/2026-12-01/edit?view=week"`},
+			want: []string{"flex-row items-center", "flex w-80 items-center gap-3", `hx-get="/calendar/days/2026-12-01/edit?view=week"`},
 		},
 	}
 
@@ -242,11 +256,62 @@ func TestUnitDayCell(t *testing.T) {
 	}
 }
 
+func TestUnitDayCellPreviews(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	entry := func(name string, prefix string) service.OutfitDay {
+		return service.OutfitDay{
+			ID: uuid.Must(uuid.NewV7()), Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: name, Status: service.OutfitDayWorn,
+			Items: []service.Item{
+				{Name: prefix + " Mac", Category: "Outerwear", ImageURL: "/images/mac.png"},
+				{Name: prefix + " Tee", Category: "Tops", ImageURL: "/images/tee.png"},
+				{Name: prefix + " Jeans", Category: "Bottoms", ImageURL: "/images/jeans.png"},
+				{Name: prefix + " Boots", Category: "Shoes", ImageURL: "/images/boots.png"},
+			},
+		}
+	}
+	office, gig := entry("Office", "Office"), entry("Gig", "Gig")
+
+	tests := []struct {
+		name      string
+		entries   []service.OutfitDay
+		wantCount map[string]int
+	}{
+		{
+			name:      "one entry uses the grid",
+			entries:   []service.OutfitDay{office},
+			wantCount: map[string]int{"w-52/100": 4, "w-28/100": 0, `alt="Office Mac"`: 2, `font-semibold">Office<`: 1},
+		},
+		{
+			name:    "two entries use a strip each on desktop and the first zig-zag on phones",
+			entries: []service.OutfitDay{office, gig},
+			wantCount: map[string]int{
+				"w-52/100": 0, "w-28/100": 8, `alt="Office Mac"`: 2, `alt="Gig Mac"`: 1,
+				`font-semibold">Office<`: 1, `font-semibold">Gig<`: 1, "hidden md:flex md:flex-col": 1, "rounded-full border": 4,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.DayCell(pages.DayCellInput{Day: day, Today: today, InMonth: true, Entries: tt.entries}))
+
+			for s, n := range tt.wantCount {
+				assert.Equal(t, n, strings.Count(html, s), s)
+			}
+		})
+	}
+}
+
 func TestUnitDayPane(t *testing.T) {
 	t.Parallel()
 
 	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
-	work := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Work", Cover: "/images/work.png"}
+	work := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Work", Cover: "/images/work.png", Items: []service.Item{{Name: "Work Shirt", Category: "Tops", ImageURL: "/images/shirt.png"}}}
 	gym := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Gym"}
 	sleep := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Sleep"}
 	date := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Date night"}
@@ -269,7 +334,7 @@ func TestUnitDayPane(t *testing.T) {
 			in:   pages.DayPaneInput{Day: future, Cutoff: today, Outfits: []service.Outfit{work, gym}},
 			want: []string{
 				"Upcoming", "Sunday 13 December", "Nothing on this day yet", `hx-post="/calendar/entries"`,
-				`date: &#34;2026-12-13&#34;, outfit_ids: picked, today`, `>Plan</button>`, `src="/images/work.png?w=480"`,
+				`date: &#34;2026-12-13&#34;, outfit_ids: picked, today`, `>Plan</button>`, `alt="Work Shirt"`, "bg-surface",
 				`href="/outfits/new?date=2026-12-13"`, `id="day-pane-errors"`,
 			},
 			missing: []string{"Wore it", "Mark worn"},

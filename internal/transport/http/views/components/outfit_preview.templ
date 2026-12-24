@@ -1,0 +1,287 @@
+package components
+
+import (
+	"slices"
+
+	"gothreads/internal/service"
+	"gothreads/internal/service/colours"
+)
+
+type PreviewSize int
+
+const (
+	PreviewMini PreviewSize = iota
+	PreviewCell
+	PreviewMedium
+	PreviewLarge
+	PreviewStrip
+)
+
+type OutfitPreviewInput struct {
+	Items  []service.Item
+	Photo  string
+	Size   PreviewSize
+	Zigzag bool
+}
+
+type previewCard struct {
+	Item  service.Item
+	Photo string
+	Fill  bool
+}
+
+type gridLayout struct {
+	aspect string
+	size   string
+	cols   [3]string
+	tops   [][2]string
+}
+
+type stripLayout struct {
+	aspect string
+	size   string
+	lefts  []string
+}
+
+type zigzagLayout struct {
+	aspect string
+	tops   []string
+}
+
+// Positions follow the v10 "Tc" mock-up: cards are ~52% wide with a 5% column overlap, rows overlap by 14% of a card,
+// the right column drops 6%, phone cells step a 72%-wide card down by two-thirds of its height,
+// and strips lay cards in one row overlapping by 15%.
+// Classes are listed literally so Tailwind can find them.
+var gridLayouts = []gridLayout{
+	{aspect: "aspect-100/56", size: "w-52/100", cols: [3]string{"left-1/100", "left-47/100", "left-24/100"}, tops: [][2]string{{"top-0", "top-6/100"}}},
+	{aspect: "aspect-square", size: "w-52/100", cols: [3]string{"left-1/100", "left-47/100", "left-24/100"}, tops: [][2]string{{"top-0", "top-3/100"}, {"top-45/100", "top-48/100"}}},
+	{aspect: "aspect-square", size: "w-35/100", cols: [3]string{"left-17/100", "left-48/100", "left-32/100"}, tops: [][2]string{{"top-1/100", "top-3/100"}, {"top-31/100", "top-34/100"}, {"top-62/100", "top-64/100"}}},
+	{aspect: "aspect-square", size: "w-27/100", cols: [3]string{"left-24/100", "left-49/100", "left-36/100"}, tops: [][2]string{{"top-1/100", "top-2/100"}, {"top-24/100", "top-26/100"}, {"top-47/100", "top-49/100"}, {"top-71/100", "top-72/100"}}},
+	{aspect: "aspect-square", size: "w-22/100", cols: [3]string{"left-29/100", "left-49/100", "left-39/100"}, tops: [][2]string{{"top-0", "top-2/100"}, {"top-19/100", "top-21/100"}, {"top-38/100", "top-40/100"}, {"top-57/100", "top-59/100"}, {"top-76/100", "top-77/100"}}},
+	{aspect: "aspect-square", size: "w-18/100", cols: [3]string{"left-33/100", "left-49/100", "left-41/100"}, tops: [][2]string{{"top-2/100", "top-3/100"}, {"top-17/100", "top-18/100"}, {"top-33/100", "top-34/100"}, {"top-48/100", "top-49/100"}, {"top-64/100", "top-65/100"}, {"top-79/100", "top-80/100"}}},
+}
+
+var zigzagLayouts = []zigzagLayout{
+	{aspect: "aspect-100/72", tops: []string{"top-0"}},
+	{aspect: "aspect-100/120", tops: []string{"top-0", "top-40/100"}},
+	{aspect: "aspect-100/168", tops: []string{"top-0", "top-29/100", "top-57/100"}},
+	{aspect: "aspect-100/216", tops: []string{"top-0", "top-22/100", "top-44/100", "top-67/100"}},
+	{aspect: "aspect-100/264", tops: []string{"top-0", "top-18/100", "top-36/100", "top-55/100", "top-73/100"}},
+	{aspect: "aspect-100/312", tops: []string{"top-0", "top-15/100", "top-31/100", "top-46/100", "top-62/100", "top-77/100"}},
+	{aspect: "aspect-100/360", tops: []string{"top-0", "top-13/100", "top-27/100", "top-40/100", "top-53/100", "top-67/100", "top-80/100"}},
+	{aspect: "aspect-100/408", tops: []string{"top-0", "top-12/100", "top-24/100", "top-35/100", "top-47/100", "top-59/100", "top-71/100", "top-82/100"}},
+}
+
+var stripLayouts = []stripLayout{
+	{aspect: "aspect-100/36", size: "w-36/100", lefts: []string{"left-32/100"}},
+	{aspect: "aspect-100/36", size: "w-36/100", lefts: []string{"left-17/100", "left-47/100"}},
+	{aspect: "aspect-100/36", size: "w-36/100", lefts: []string{"left-1/100", "left-32/100", "left-63/100"}},
+	{aspect: "aspect-100/28", size: "w-28/100", lefts: []string{"left-0", "left-24/100", "left-48/100", "left-72/100"}},
+	{aspect: "aspect-100/22", size: "w-22/100", lefts: []string{"left-2/100", "left-20/100", "left-39/100", "left-58/100", "left-76/100"}},
+	{aspect: "aspect-100/19", size: "w-19/100", lefts: []string{"left-0", "left-16/100", "left-32/100", "left-49/100", "left-65/100", "left-81/100"}},
+	{aspect: "aspect-100/16", size: "w-16/100", lefts: []string{"left-1/100", "left-15/100", "left-28/100", "left-42/100", "left-56/100", "left-69/100", "left-83/100"}},
+	{aspect: "aspect-100/14", size: "w-14/100", lefts: []string{"left-1/100", "left-13/100", "left-25/100", "left-37/100", "left-49/100", "left-61/100", "left-73/100", "left-85/100"}},
+}
+
+var softSwatchClasses = map[string]string{
+	"Beige":      "bg-swatch-soft-beige",
+	"Black":      "bg-swatch-soft-black",
+	"Blue":       "bg-swatch-soft-blue",
+	"Brown":      "bg-swatch-soft-brown",
+	"Burgundy":   "bg-swatch-soft-burgundy",
+	"Green":      "bg-swatch-soft-green",
+	"Grey":       "bg-swatch-soft-grey",
+	"Light blue": "bg-swatch-soft-light-blue",
+	"Navy":       "bg-swatch-soft-navy",
+	"Orange":     "bg-swatch-soft-orange",
+	"Pattern":    "swatch-pattern-soft",
+	"Pink":       "bg-swatch-soft-pink",
+	"Purple":     "bg-swatch-soft-purple",
+	"Red":        "bg-swatch-soft-red",
+	"Stripes":    "swatch-stripes-soft",
+	"White":      "bg-swatch-soft-white",
+	"Yellow":     "bg-swatch-soft-yellow",
+}
+
+func SoftSwatchClass(name string) string {
+	return softSwatchClasses[name]
+}
+
+func ItemSwatch(item service.Item) string {
+	if SwatchClass(item.ColorSwatch) != "" {
+		return item.ColorSwatch
+	}
+	return colours.Match(item.Color)
+}
+
+func previewBackdrop(item service.Item) string {
+	if class := SoftSwatchClass(ItemSwatch(item)); class != "" {
+		return class
+	}
+	return "bg-photo"
+}
+
+func colourBarClass(item service.Item) string {
+	if class := SwatchClass(ItemSwatch(item)); class != "" {
+		return class
+	}
+	return "bg-surface"
+}
+
+func previewItems(items []service.Item) []service.Item {
+	type ranked struct {
+		item service.Item
+		rank int
+	}
+	core := make([]ranked, 0, len(items))
+	for _, item := range items {
+		if rank, ok := service.PreviewSlot(item); ok {
+			core = append(core, ranked{item: item, rank: rank})
+		}
+	}
+	if len(core) == 0 {
+		return items
+	}
+	slices.SortStableFunc(core, func(a, b ranked) int { return a.rank - b.rank })
+	out := make([]service.Item, len(core))
+	for i, c := range core {
+		out[i] = c.item
+	}
+	return out
+}
+
+func previewCards(in OutfitPreviewInput) []previewCard {
+	items := previewItems(in.Items)
+	if in.Photo != "" && !slices.ContainsFunc(items, func(item service.Item) bool { return item.ImageURL != "" }) {
+		return []previewCard{{Photo: in.Photo, Fill: true}}
+	}
+	cards := make([]previewCard, 0, len(items)+1)
+	if in.Photo != "" && in.Size != PreviewMini {
+		cards = append(cards, previewCard{Photo: in.Photo})
+	}
+	for _, item := range items {
+		cards = append(cards, previewCard{Item: item})
+	}
+	return cards
+}
+
+func gridLayoutFor(n int) gridLayout {
+	rows := max((n+1)/2, 1)
+	return gridLayouts[min(rows, len(gridLayouts))-1]
+}
+
+func gridCardPosition(layout gridLayout, i, n int) (left, top string) {
+	row := min(i/2, len(layout.tops)-1)
+	col := i % 2
+	left = layout.cols[col]
+	if n%2 == 1 && i == n-1 {
+		left = layout.cols[2]
+	}
+	return left, layout.tops[row][col]
+}
+
+func stripLayoutFor(n int) stripLayout {
+	return stripLayouts[min(max(n, 1), len(stripLayouts))-1]
+}
+
+func zigzagLayoutFor(n int) zigzagLayout {
+	return zigzagLayouts[min(max(n, 1), len(zigzagLayouts))-1]
+}
+
+func zigzagCardPosition(layout zigzagLayout, i int) (left, top string) {
+	left = "left-0"
+	if i%2 == 1 {
+		left = "right-0"
+	}
+	return left, layout.tops[min(i, len(layout.tops)-1)]
+}
+
+func compactPreview(size PreviewSize) bool {
+	return size == PreviewMini || size == PreviewStrip
+}
+
+func previewFrameClass(size PreviewSize) string {
+	if compactPreview(size) {
+		return "border-border absolute aspect-square overflow-hidden rounded-md border shadow-sm"
+	}
+	return "border-border absolute aspect-square overflow-hidden rounded-lg border-2 shadow-sm"
+}
+
+func previewInsetClass(size PreviewSize) string {
+	switch size {
+	case PreviewMini, PreviewStrip:
+		return "p-0.5"
+	case PreviewCell, PreviewMedium:
+		return "p-1"
+	default:
+		return "p-2"
+	}
+}
+
+func previewEmojiClass(size PreviewSize) string {
+	switch size {
+	case PreviewMini, PreviewStrip:
+		return "text-2xs"
+	case PreviewLarge:
+		return "text-2xl"
+	default:
+		return "text-base"
+	}
+}
+
+templ OutfitPreview(in OutfitPreviewInput) {
+	{{ cards := previewCards(in) }}
+	if len(cards) == 1 && cards[0].Fill {
+		<span class={ "relative block w-full", templ.KV("aspect-100/56", in.Size == PreviewStrip), templ.KV("aspect-square", in.Size != PreviewStrip) }>
+			@previewCardView(in.Size, cards[0], "left-0", "top-0", "h-full w-full")
+		</span>
+	} else if in.Size == PreviewStrip {
+		{{ layout := stripLayoutFor(len(cards)) }}
+		<span class={ "relative block w-full", layout.aspect }>
+			for i, card := range cards {
+				@previewCardView(in.Size, card, layout.lefts[min(i, len(layout.lefts)-1)], "top-0", layout.size)
+			}
+		</span>
+	} else if in.Zigzag {
+		{{ layout := zigzagLayoutFor(len(cards)) }}
+		<span class={ "relative block w-full", layout.aspect }>
+			for i, card := range cards {
+				{{ left, top := zigzagCardPosition(layout, i) }}
+				@previewCardView(in.Size, card, left, top, "w-18/25")
+			}
+		</span>
+	} else {
+		{{ layout := gridLayoutFor(len(cards)) }}
+		<span class={ "relative block w-full", layout.aspect }>
+			for i, card := range cards {
+				{{ left, top := gridCardPosition(layout, i, len(cards)) }}
+				@previewCardView(in.Size, card, left, top, layout.size)
+			}
+		</span>
+	}
+}
+
+templ previewCardView(size PreviewSize, card previewCard, left, top, width string) {
+	if card.Photo != "" {
+		<span class={ previewFrameClass(size), "bg-photo", left, top, width }>
+			<img src={ Thumb(card.Photo) } alt="" class="h-full w-full object-cover dark:brightness-90"/>
+		</span>
+	} else if card.Item.ImageURL != "" {
+		<span class={ previewFrameClass(size), previewBackdrop(card.Item), previewInsetClass(size), left, top, width }>
+			<img src={ Thumb(card.Item.ImageURL) } alt={ card.Item.Name } class="h-full w-full object-contain dark:brightness-90"/>
+		</span>
+	} else {
+		<span class={ previewFrameClass(size), previewBackdrop(card.Item), previewEmojiClass(size), "flex items-center justify-center", left, top, width } role="img" aria-label={ card.Item.Name }>{ CategoryEmoji(card.Item.Category) }</span>
+	}
+}
+
+templ OutfitColourBar(items []service.Item) {
+	{{ bar := previewItems(items) }}
+	if len(bar) > 0 {
+		<span aria-hidden="true" class="border-border flex h-1.5 w-full overflow-hidden rounded-full border">
+			for _, item := range bar {
+				<span class={ "flex-1", colourBarClass(item) }></span>
+			}
+		</span>
+	}
+}

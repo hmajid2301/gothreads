@@ -246,9 +246,9 @@ func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 	workerCtx, workerCancel := context.WithCancel(t.Context())
 	defer workerCancel()
 
-	go func() {
-		_ = workerClient.Start(workerCtx)
-	}()
+	// Start returns once River has wired up its work cancel func. Calling StopAndCancel
+	// before then cancels nothing, so the running job never sees ctx.Done().
+	require.NoError(t, workerClient.Start(workerCtx))
 
 	itemJobEnqueuer := jobprocessors.NewJobEnqueuer(pool, queueStore)
 	queued, err := itemJobEnqueuer.EnqueueAnalyzeUpload(authCtx, service.EnqueueAnalyzeUploadInput{
@@ -268,8 +268,7 @@ func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 		t.Fatalf("job %d did not start within 30s", riverJobID)
 	}
 
-	// River retries completer writes up to 3 times with 10s timeouts and ~7s of backoff, so a loaded database can take ~37s.
-	stopCtx, stopCancel := context.WithTimeout(t.Context(), 60*time.Second)
+	stopCtx, stopCancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer stopCancel()
 	err = workerClient.StopAndCancel(stopCtx)
 	require.NoError(t, err, "StopAndCancel should complete without error")

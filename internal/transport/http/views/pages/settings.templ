@@ -14,6 +14,7 @@ type SettingsView struct {
 	Settings       service.Settings
 	ShareLinkCount int
 	OccasionCount  int
+	ColourPairs    int
 }
 
 const settingsField = "border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
@@ -31,6 +32,7 @@ templ Settings(view SettingsView) {
 				@laundryRow(view.Settings.Laundry)
 				@occasionsRow(view.OccasionCount)
 				@suggestionsRow(view.Settings.MinFit)
+				@colourPairsRow(view.ColourPairs)
 				@appearanceRow()
 				@shareLinksRow(view.ShareLinkCount)
 				@dataRow()
@@ -48,6 +50,7 @@ templ settingsNav() {
 			@navItem("#laundry", "Laundry")
 			@navItem("#occasions", "Occasions")
 			@navItem("#suggestions", "Suggestions")
+			@navItem("#colour-pairs", "Colour pairs")
 			@navItem("#appearance", "Appearance")
 			@navItem("#sharing", "Share links")
 			@navItem("#data", "Your data")

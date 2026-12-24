@@ -141,7 +141,8 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 
 	missingFormality := 0
 	if h.formality != nil && !filter.Active() && !filter.Archived {
-		missingFormality, err = h.formality.MissingFormalityCount(ctx)
+		count, err := h.formality.MissingFormalityCount(ctx)
+		missingFormality = count
 		if err != nil {
 			h.logger.ErrorContext(ctx, "failed to count items missing formality", slog.Any("error", err))
 			missingFormality = 0

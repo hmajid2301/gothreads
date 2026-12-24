@@ -13,7 +13,7 @@ import (
 func TestE2EOutfits_TagFilter(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "outfits-tags@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("outfits-tags@example.com"))
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Tag Tee %s", suffix)
 	dinner := fmt.Sprintf("Dinner %s", suffix)

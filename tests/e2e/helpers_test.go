@@ -245,7 +245,6 @@ func pickBuilderItem(t *testing.T, page playwright.Page, row, name string) {
 	if visible, err := section.Locator("[data-picker]").IsVisible(); err != nil || !visible {
 		require.NoError(t, section.Locator("button[aria-expanded]").Click())
 	}
-	// Users with fixed emails keep items from earlier runs, so names can repeat.
 	require.NoError(t, builderPickerItem(page, row, name).First().Click())
 }
 

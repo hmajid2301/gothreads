@@ -11,7 +11,7 @@ import (
 func TestE2EItemOuterwear_Type(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "item-outerwear@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("item-outerwear@example.com"))
 	createItemViaAPI(t, page, "Waxed Thing", "Tops")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))

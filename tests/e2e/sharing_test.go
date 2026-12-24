@@ -16,7 +16,7 @@ import (
 func TestE2ESharing_CreateAndRevokeLink(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "sharing-links@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("sharing-links@example.com"))
 	page.On("dialog", func(d playwright.Dialog) { _ = d.Accept() })
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	itemName, outfitName := "Link Shirt "+suffix, "Link Outfit "+suffix
@@ -45,7 +45,7 @@ func TestE2ESharing_CreateAndRevokeLink(t *testing.T) {
 func TestE2ESharing_OutfitLinkIsReadOnly(t *testing.T) {
 	t.Parallel()
 
-	owner := setupTestWithLogin(t, "sharing-owner@example.com")
+	owner := setupTestWithLogin(t, uniqueEmail("sharing-owner@example.com"))
 	owner.On("dialog", func(d playwright.Dialog) { _ = d.Accept() })
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	itemName, outfitName := "Shared Shirt "+suffix, "Shared Weekend "+suffix

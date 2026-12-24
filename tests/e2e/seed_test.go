@@ -9,7 +9,7 @@ import (
 func TestE2ESeed_SeedUserPopulatesWardrobe(t *testing.T) {
 	t.Parallel()
 
-	email := "seed-user@example.com"
+	email := uniqueEmail("seed-user@example.com")
 	page := setupTestWithLogin(t, email)
 
 	seedUser(t, email)
@@ -23,7 +23,7 @@ func TestE2ESeed_SeedUserPopulatesWardrobe(t *testing.T) {
 func TestE2ESeed_SeedItemPopulatesWardrobe(t *testing.T) {
 	t.Parallel()
 
-	email := "seed-item@example.com"
+	email := uniqueEmail("seed-item@example.com")
 	page := setupTestWithLogin(t, email)
 
 	seedItem(t, email, "leather")
@@ -37,7 +37,7 @@ func TestE2ESeed_SeedItemPopulatesWardrobe(t *testing.T) {
 func TestE2ESeed_SeedOutfitPopulatesOutfits(t *testing.T) {
 	t.Parallel()
 
-	email := "seed-outfit@example.com"
+	email := uniqueEmail("seed-outfit@example.com")
 	page := setupTestWithLogin(t, email)
 
 	seedOutfit(t, email, "market")

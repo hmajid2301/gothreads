@@ -43,7 +43,7 @@ func TestE2EOutfits(t *testing.T) {
 	t.Run("OutfitBuilderPageWithItems", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "outfits-builder@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("outfits-builder@example.com"))
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/outfits/new", webappURL))
 
@@ -53,7 +53,7 @@ func TestE2EOutfits(t *testing.T) {
 	t.Run("OutfitsListShowsNav", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "outfits-nav@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("outfits-nav@example.com"))
 
 		gotoAndWait(t, page, webappURL)
 
@@ -65,7 +65,7 @@ func TestE2EOutfits(t *testing.T) {
 	t.Run("MobileMenuNavigates", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "outfits-mobile-nav@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("outfits-mobile-nav@example.com"))
 		require.NoError(t, page.SetViewportSize(390, 844))
 		gotoAndWait(t, page, webappURL)
 		waitForAlpine(t, page)
@@ -133,7 +133,7 @@ func TestE2EOutfits_BuilderKeyboardSelectAndCreate(t *testing.T) {
 func TestE2EOutfits_BuilderRows(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "outfits-builder-slots@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("outfits-builder-slots@example.com"))
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Slot Tee %s", suffix)
 	otherTee := fmt.Sprintf("Slot Polo %s", suffix)
@@ -221,7 +221,7 @@ func TestE2EOutfits_OutdoorAccessories(t *testing.T) {
 func TestE2EOutfits_EditOutfit(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "outfits-edit@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("outfits-edit@example.com"))
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Edit Tee %s", suffix)
 	jeansName := fmt.Sprintf("Edit Jeans %s", suffix)
@@ -373,7 +373,7 @@ func waitForText(t *testing.T, page playwright.Page, selector, text string) {
 func TestE2EOutfits_NamePrefill(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "outfits-name-prefill@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("outfits-name-prefill@example.com"))
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Prefill Tee %s", suffix)
 	jeansName := fmt.Sprintf("Prefill Jeans %s", suffix)
@@ -399,7 +399,7 @@ func TestE2EOutfits_NamePrefill(t *testing.T) {
 func TestE2EOutfits_SavedOrderFollowsRows(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "outfits-reorder@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("outfits-reorder@example.com"))
 	suffix := time.Now().Format("150405.000")
 	teeName := fmt.Sprintf("Order Tee %s", suffix)
 	jeansName := fmt.Sprintf("Order Jeans %s", suffix)

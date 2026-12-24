@@ -11,7 +11,7 @@ import (
 func TestE2EItemColourSwatch(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "item-swatch@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("item-swatch@example.com"))
 	createItemWithBrandViaAPI(t, page, itemSeed{Name: "Swatch Oxford", Category: "Tops", Color: "Navy blue"})
 	createItemWithBrandViaAPI(t, page, itemSeed{Name: "Swatch Chinos", Category: "Bottoms", Color: "Stone"})
 

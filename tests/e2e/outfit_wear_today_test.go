@@ -13,7 +13,7 @@ import (
 func TestE2EOutfitWearTodayShowsOnCalendar(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "outfit-wear-today@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("outfit-wear-today@example.com"))
 	suffix := uuid.Must(uuid.NewV7()).String()[:8]
 	itemName := "Wear Today Shirt " + suffix
 	outfitName := "Wear Today Fit " + suffix
@@ -49,7 +49,7 @@ func TestE2EOutfitWearTodayShowsOnCalendar(t *testing.T) {
 func TestE2EOutfitWearTodayThenBackToCalendar(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "outfit-wear-today-back@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("outfit-wear-today-back@example.com"))
 	suffix := uuid.Must(uuid.NewV7()).String()[:8]
 	itemName := "Back Shirt " + suffix
 	outfitName := "Back Fit " + suffix

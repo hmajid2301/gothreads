@@ -11,7 +11,7 @@ import (
 func TestE2EItem_AccessoryTypeAndMaterial(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "item-accessory@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("item-accessory@example.com"))
 	createItemViaAPI(t, page, "Leather Thing", "Tops")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
@@ -43,7 +43,7 @@ func TestE2EItem_AccessoryTypeAndMaterial(t *testing.T) {
 func TestE2EItem_MaterialParts(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "item-material-parts@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("item-material-parts@example.com"))
 	createItemViaAPI(t, page, "Wool Coat", "Outerwear")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
@@ -86,7 +86,7 @@ func TestE2EItem_MaterialParts(t *testing.T) {
 func TestE2EItem_Materials(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "item-materials@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("item-materials@example.com"))
 	createItemViaAPI(t, page, "Biker Jacket", "Outerwear")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))

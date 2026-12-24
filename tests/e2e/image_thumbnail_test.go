@@ -20,7 +20,7 @@ import (
 func TestE2EImage_WardrobeLoadsThumbnails(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "image-thumbnails@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("image-thumbnails@example.com"))
 	name := fmt.Sprintf("Thumbnail Coat %s", uuid.Must(uuid.NewV7()).String()[:8])
 	createItemViaAPI(t, page, name, "Outerwear")
 
@@ -48,7 +48,7 @@ func TestE2EImage_WardrobeLoadsThumbnails(t *testing.T) {
 func TestE2EImage_OutfitPhotosLoadThumbnails(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "image-outfit-thumbnails@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("image-outfit-thumbnails@example.com"))
 	suffix := uuid.Must(uuid.NewV7()).String()[:8]
 	itemName := "Outfit Thumb Shirt " + suffix
 	outfitName := "Outfit Thumb Fit " + suffix

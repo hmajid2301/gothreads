@@ -26,7 +26,7 @@ func TestE2EItemCareIconsFromAI(t *testing.T) {
       {"id":"chatcmpl-care-icons","object":"chat.completion","model":"test-text","choices":[{"index":0,"message":{"role":"assistant","content":"{\"care_instructions\":[{\"kind\":\"machine_wash\",\"text\":\"Machine wash at max 30°C\",\"max_temp_c\":30},{\"kind\":\"do_not_tumble_dry\",\"text\":\"Do not tumble dry\"}]}"},"finish_reason":"stop"}]}
 `)
 
-	page := setupTestWithLogin(t, "item-care-icons@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("item-care-icons@example.com"))
 	createItemViaAPI(t, page, "Care Icon Crew", "Tops")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))

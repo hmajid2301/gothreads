@@ -12,7 +12,7 @@ import (
 func TestE2EWear_LogFromItemDetail(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "wear-log@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("wear-log@example.com"))
 
 	itemName := "Wear Test Shirt"
 	createItemViaAPI(t, page, itemName, "Tops")
@@ -41,7 +41,7 @@ func TestE2EWear_LogFromItemDetail(t *testing.T) {
 func TestE2EWear_HistoryShowsWornDay(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "wear-history@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("wear-history@example.com"))
 
 	itemName := "Wear History " + uuid.Must(uuid.NewV7()).String()[:8]
 	createItemViaAPI(t, page, itemName, "Tops")

@@ -9,6 +9,10 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/identity"
+	"gothreads/internal/seed"
+	"gothreads/internal/store/db"
 )
 
 func TestE2ECalendar_PaneLogsSeveralOutfits(t *testing.T) {
@@ -24,7 +28,7 @@ func TestE2ECalendar_PaneLogsSeveralOutfits(t *testing.T) {
 
 	day := time.Now().UTC().AddDate(0, 0, -1)
 	cell := openCalendarDay(t, page, day)
-	pane := page.Locator("#day-pane-content")
+	pane := page.Locator("#day-editor")
 	require.NoError(t, expect.Locator(pane).ToContainText(day.Format("Monday 2 January")))
 	require.NoError(t, expect.Locator(pane).ToContainText("Nothing on this day yet"))
 
@@ -67,7 +71,7 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	now := time.Now().UTC()
 	day := time.Date(now.Year(), now.Month()+2, 15, 0, 0, 0, 0, time.UTC)
 	cell := openCalendarDay(t, page, day)
-	pane := page.Locator("#day-pane-content")
+	pane := page.Locator("#day-editor")
 	require.NoError(t, expect.Locator(pane).ToContainText("Upcoming"))
 	require.NoError(t, expect.Locator(pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan", Exact: playwright.Bool(true)})).ToBeDisabled())
 
@@ -77,6 +81,7 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
 	require.NoError(t, expect.Locator(pane).ToContainText("Planned"))
 	require.NoError(t, expect.Locator(pane).Not().ToContainText("Mark worn"))
+	require.NoError(t, page.Keyboard().Press("Escape"))
 
 	require.NoError(t, cell.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: outfitName}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]{36}$`)))
@@ -93,7 +98,7 @@ func TestE2ECalendar_TomorrowIsPlanned(t *testing.T) {
 	createOutfitViaUI(t, page, "Tomorrow Fit", itemName)
 
 	cell := openCalendarDay(t, page, time.Now().AddDate(0, 0, 1))
-	pane := page.Locator("#day-pane-content")
+	pane := page.Locator("#day-editor")
 	tickOutfit(t, pane, "Tomorrow Fit")
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned Tomorrow Fit"))
@@ -113,7 +118,7 @@ func TestE2ECalendar_DrawerOnSmallScreens(t *testing.T) {
 	day := time.Now().UTC().AddDate(0, 0, 3)
 	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
 	waitForAlpine(t, page)
-	require.NoError(t, expect.Locator(page.Locator("#day-pane-content")).ToBeHidden())
+	require.NoError(t, expect.Locator(page.GetByRole("dialog")).ToBeHidden())
 
 	launcher := page.Locator(fmt.Sprintf("#%s", dayButtonID(day)))
 	dialog := page.GetByRole("dialog")
@@ -140,7 +145,7 @@ func TestE2ECalendar_HomeChangeOutfitUsesPane(t *testing.T) {
 	createOutfitViaUI(t, page, "Linen Weekend", itemName)
 
 	openCalendarDay(t, page, time.Now().UTC())
-	pane := page.Locator("#day-pane-content")
+	pane := page.Locator("#day-editor")
 	tickOutfit(t, pane, "Linen Layers")
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wore it (1)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(pane.Locator("article")).ToHaveCount(1))
@@ -184,7 +189,7 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	waitForAlpine(t, page)
 
 	require.NoError(t, page.Locator("#"+dayButtonID(next)).Click())
-	pane := page.Locator("#day-pane-content")
+	pane := page.Locator("#day-editor")
 	require.NoError(t, expect.Locator(pane).ToContainText(next.Format("Monday 2 January")))
 	tickOutfit(t, pane, outfitName)
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
@@ -192,10 +197,128 @@ func TestE2ECalendar_WeekView(t *testing.T) {
 	cell := page.Locator(fmt.Sprintf("#day-%s", next.Format(time.DateOnly)))
 	require.NoError(t, expect.Locator(cell).ToContainText(outfitName))
 	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
+	require.NoError(t, page.Keyboard().Press("Escape"))
 
 	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "Month", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(fmt.Sprintf("**/calendar?month=%s", next.Format("2006-01"))))
 	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("#day-%s", next.Format(time.DateOnly)))).ToContainText(outfitName))
+}
+
+func TestE2ECalendar_DrawerAtDesktopWidth(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("calendar-desktop-drawer@example.com"))
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	day := time.Now().UTC().AddDate(0, 0, 2)
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?month=%s", webappURL, day.Format("2006-01")))
+	waitForAlpine(t, page)
+	dialog := page.GetByRole("dialog")
+	require.NoError(t, expect.Locator(page.Locator(`aside[aria-label="Selected day"]`)).ToHaveCount(0))
+	require.NoError(t, expect.Locator(dialog).ToBeHidden())
+
+	launcher := page.Locator("#" + dayButtonID(day))
+	require.NoError(t, launcher.Click(playwright.LocatorClickOptions{Position: &playwright.Position{X: 8, Y: 8}}))
+	require.NoError(t, expect.Locator(dialog).ToBeVisible())
+	require.NoError(t, expect.Locator(dialog).ToContainText(day.Format("Monday 2 January")))
+
+	require.NoError(t, page.Keyboard().Press("Escape"))
+	require.NoError(t, expect.Locator(dialog).ToBeHidden())
+	require.NoError(t, expect.Locator(launcher).ToBeFocused())
+}
+
+func TestE2ECalendar_MonthCellShowsCoreItems(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("calendar-core-items@example.com")
+	page := setupTestWithLogin(t, email)
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	seedOutfitWithItems(t, email, "Market Plus Cap", "bomber", "white-tee", "dark-jeans", "tan-sneakers", "cap")
+
+	cell := logOutfitsToday(t, page, "Market Plus Cap")
+
+	for _, name := range []string{"Rust Bomber Jacket", "White Crew Tee", "Dark Straight Jeans", "Tan Leather Sneakers"} {
+		require.NoError(t, expect.Locator(cell.Locator(fmt.Sprintf("img[alt=%q]:visible", name))).ToHaveCount(1))
+	}
+	require.NoError(t, expect.Locator(cell.Locator(`img[alt="White Trucker Cap"]`)).ToHaveCount(0))
+	require.NoError(t, expect.Locator(cell).Not().ToContainText(regexp.MustCompile(`\+\d`)))
+}
+
+func TestE2ECalendar_TwoOutfitsShowStrips(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("calendar-strips@example.com")
+	page := setupTestWithLogin(t, email)
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	seedOutfitWithItems(t, email, "Strip Market", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
+	seedOutfitWithItems(t, email, "Strip Gig", "leather", "grey-tee", "levis", "court", "cap")
+
+	cell := logOutfitsToday(t, page, "Strip Market", "Strip Gig")
+
+	require.NoError(t, expect.Locator(cell).ToContainText("Strip Market"))
+	require.NoError(t, expect.Locator(cell).ToContainText("Strip Gig"))
+	for _, name := range []string{
+		"Rust Bomber Jacket", "White Crew Tee", "Dark Straight Jeans", "Tan Leather Sneakers",
+		"Black Leather Jacket", "Grey Everyday Tee", "Levi's 501 Stack", "White Court Sneakers",
+	} {
+		require.NoError(t, expect.Locator(cell.Locator(fmt.Sprintf("img[alt=%q]:visible", name))).ToHaveCount(1))
+	}
+	require.NoError(t, expect.Locator(cell.Locator("img:visible")).ToHaveCount(8))
+}
+
+func TestE2EOutfitPreview_HomeAndOutfitsShowEveryCoreItem(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("preview-five@example.com")
+	page := setupTestWithLogin(t, email)
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	seedOutfitWithItems(t, email, "Five Piece", "leather", "bomber", "white-tee", "dark-jeans", "tan-sneakers")
+	core := []string{"Black Leather Jacket", "Rust Bomber Jacket", "White Crew Tee", "Dark Straight Jeans", "Tan Leather Sneakers"}
+
+	logOutfitsToday(t, page, "Five Piece")
+
+	gotoAndWait(t, page, webappURL)
+	todayCard := page.Locator("#today-card")
+	require.NoError(t, expect.Locator(todayCard).ToContainText("Five Piece"))
+	for _, name := range core {
+		require.NoError(t, expect.Locator(todayCard.Locator(fmt.Sprintf("img[alt=%q]", name))).ToBeVisible())
+	}
+
+	gotoAndWait(t, page, webappURL+"/outfits")
+	card := page.Locator("a[data-nav-card]").Filter(playwright.LocatorFilterOptions{HasText: "Five Piece"})
+	for _, name := range core {
+		require.NoError(t, expect.Locator(card.Locator(fmt.Sprintf("img[alt=%q]", name))).ToBeVisible())
+	}
+}
+
+func seedOutfitWithItems(t *testing.T, email, name string, itemKeys ...string) {
+	t.Helper()
+
+	user := resolveUser(t, email)
+	ids, err := seed.LoadItems(t.Context(), seedPool, seedS3, user.ID, itemKeys...)
+	require.NoError(t, err)
+	itemIDs := make([]uuid.UUID, len(itemKeys))
+	for i, key := range itemKeys {
+		itemIDs[i] = ids[key]
+	}
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: user.ID, IsAuthenticated: true})
+	_, err = db.New(seedPool).CreateOutfit(ctx, db.CreateOutfitParams{UserID: user.ID, Name: name, ItemIds: itemIDs, Tags: []string{}, Seasons: []string{}})
+	require.NoError(t, err)
+}
+
+func logOutfitsToday(t *testing.T, page playwright.Page, names ...string) playwright.Locator {
+	t.Helper()
+
+	cell := openCalendarDay(t, page, time.Now().UTC())
+	dialog := page.GetByRole("dialog")
+	for _, name := range names {
+		tickOutfit(t, dialog, name)
+	}
+	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: fmt.Sprintf("Wore it (%d)", len(names)), Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(dialog.Locator("article")).ToHaveCount(len(names)))
+	require.NoError(t, page.Keyboard().Press("Escape"))
+	require.NoError(t, expect.Locator(dialog).ToBeHidden())
+	return cell
 }
 
 func openCalendarDay(t *testing.T, page playwright.Page, day time.Time) playwright.Locator {

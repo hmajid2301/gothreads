@@ -166,14 +166,14 @@ templ outfitCard(outfit service.Outfit, href string, today time.Time) {
 						<span class="sr-only">{ outfitScoreLabel(outfit) }</span>
 					</span>
 				}
-				if outfit.Cover != "" {
-					<img src={ components.Thumb(outfit.Cover) } alt="" class="h-full w-full object-cover object-top dark:brightness-90"/>
-				} else if len(outfit.Items) == 0 {
+				if outfit.Cover == "" && len(outfit.Items) == 0 {
 					<span class="text-muted">
 						@components.Icon("basket", "h-10 w-10")
 					</span>
 				} else {
-					@components.ItemTiles(outfit.Items, "grid aspect-square h-full grid-cols-2 gap-2 p-3")
+					<span class="flex aspect-square h-full items-center p-3">
+						@components.OutfitPreview(components.OutfitPreviewInput{Items: outfit.Items, Photo: outfit.Cover, Size: components.PreviewLarge})
+					</span>
 				}
 			</div>
 			<div class="flex flex-1 flex-col p-3">
@@ -183,6 +183,9 @@ templ outfitCard(outfit service.Outfit, href string, today time.Time) {
 					}
 					{ outfit.Name }
 				</h2>
+				<span class="mt-1.5 block">
+					@components.OutfitColourBar(outfit.Items)
+				</span>
 				<p class={ "mt-1 text-xs", templ.KV("text-text font-semibold", outfitCardStale(outfit, today)), templ.KV("text-muted", !outfitCardStale(outfit, today)) }>
 					{ outfitCardLine(outfit, today) }
 				</p>

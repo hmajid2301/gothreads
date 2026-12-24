@@ -31,7 +31,7 @@ func TestE2ECalendarForecast(t *testing.T) {
 	badge := page.Locator("#forecast-" + date)
 	openCalendarDay(t, page, day)
 	require.NoError(t, expect.Locator(badge).ToHaveText("🌧️ 10°"))
-	pane := page.Locator("#day-pane-content")
+	pane := page.Locator("#day-editor")
 	require.NoError(t, expect.Locator(pane.Locator(`[aria-label="Forecast: Rain, 7–10°C, 45% chance of rain"]`)).ToBeVisible())
 	tickOutfit(t, pane, "Rainy Plan")
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())

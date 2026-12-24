@@ -70,21 +70,6 @@ func (in DayPaneInput) options() []dayPaneOption {
 	return options
 }
 
-func outfitPicture(o service.Outfit) (string, service.Item) {
-	if o.Cover != "" {
-		return o.Cover, service.Item{}
-	}
-	for _, item := range o.Items {
-		if item.ImageURL != "" {
-			return item.ImageURL, item
-		}
-	}
-	if len(o.Items) > 0 {
-		return "", o.Items[0]
-	}
-	return "", service.Item{}
-}
-
 const dayPaneTarget = "closest [data-day-pane]"
 
 templ DayPane(in DayPaneInput) {
@@ -123,9 +108,14 @@ templ DayPane(in DayPaneInput) {
 templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {
 	<article x-data="{ open: false }" class="border-border bg-card rounded-2xl border-3 p-2 shadow-sm">
 		<div class="flex items-center gap-3">
-			@calendarOutfitPreview(entry, "w-16 shrink-0")
+			<span class="block w-24 shrink-0">
+				@components.OutfitPreview(components.OutfitPreviewInput{Items: entry.Items, Photo: calendarCover(entry), Size: components.PreviewMedium})
+			</span>
 			<div class="min-w-0 flex-1">
 				<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) } class="text-text hover:text-primary line-clamp-2 font-bold">{ entry.OutfitName } →</a>
+				<span class="my-1 block w-24">
+					@components.OutfitColourBar(entry.Items)
+				</span>
 				<p class="text-muted text-xs">
 					if entry.Status == service.OutfitDayPlanned {
 						Planned
@@ -227,8 +217,9 @@ templ dayPaneAdd(in DayPaneInput) {
 							:class={ fmt.Sprintf("picked.includes(%q) ? 'border-border bg-highlight text-ink' : 'border-border-soft bg-card hover:border-border'", id) }
 							class="relative flex w-full cursor-pointer flex-col items-center gap-1 rounded-xl border-2 p-1.5 text-center"
 						>
-							@outfitTilePicture(opt.Outfit)
-							<span class="text-2xs line-clamp-2 leading-tight font-semibold">{ opt.Outfit.Name }</span>
+							@components.OutfitPreview(components.OutfitPreviewInput{Items: opt.Outfit.Items, Photo: opt.Outfit.Cover, Size: components.PreviewMini})
+							<span class="text-2xs line-clamp-2 w-full leading-tight font-semibold">{ opt.Outfit.Name }</span>
+							@components.OutfitColourBar(opt.Outfit.Items)
 							<span x-show={ fmt.Sprintf("picked.includes(%q)", id) } x-cloak class="bg-primary text-ink border-border text-2xs absolute top-1 right-1 grid size-5 place-items-center rounded-full border-2 font-bold" aria-hidden="true">✓</span>
 						</button>
 					</li>
@@ -255,13 +246,4 @@ templ dayPaneAdd(in DayPaneInput) {
 			>+ Build new</a>
 		</div>
 	</section>
-}
-
-templ outfitTilePicture(o service.Outfit) {
-	{{ src, fallback := outfitPicture(o) }}
-	if src != "" {
-		<img src={ components.Thumb(src) } alt="" class="dark:bg-photo h-16 w-full rounded-lg object-cover dark:brightness-90"/>
-	} else {
-		<span class="bg-surface flex h-16 w-full items-center justify-center rounded-lg text-xl" aria-hidden="true">{ components.CategoryEmoji(fallback.Category) }</span>
-	}
 }

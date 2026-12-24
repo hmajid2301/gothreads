@@ -44,7 +44,7 @@ func TestUnitCalendarHandler_ShowCalendar(t *testing.T) {
 			wantInBody: []string{
 				"November 2026", "Office Fit", "Spillover Fit", `id="day-2026-11-03"`, "/calendar?month=2026-10", "/calendar?month=2026-12",
 				`href="/calendar?view=week&amp;date=2026-11-01"`, `href="/calendar?month=2026-11" aria-current="page"`,
-				`hx-get="/calendar/forecast?from=2026-10-26&amp;to=2026-12-06"`, "min-h-20", `hx-get="/calendar/days/2026-11-01/edit"`,
+				`hx-get="/calendar/forecast?from=2026-10-26&amp;to=2026-12-06"`, "min-h-24", `hx-get="/calendar/days/2026-11-01/edit"`,
 			},
 		},
 		{
@@ -537,7 +537,7 @@ func TestUnitCalendarHandler_WeekView(t *testing.T) {
 		missing []string
 	}{
 		{name: "week keeps compact cells", query: "?view=week", want: []string{"/edit?view=week", "flex-row items-center"}, missing: []string{"md:min-h-32"}},
-		{name: "month keeps small cells", query: "", want: []string{"min-h-20 md:min-h-32"}, missing: []string{"view=week"}},
+		{name: "month keeps small cells", query: "", want: []string{"min-h-24 md:min-h-32"}, missing: []string{"view=week"}},
 	}
 
 	for _, tt := range tests {

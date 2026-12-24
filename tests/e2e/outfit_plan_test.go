@@ -21,7 +21,7 @@ func TestE2EOutfitBuilder_BuildForFutureDay(t *testing.T) {
 	createOutfitViaUI(t, page, "Existing Look", itemName)
 
 	openCalendarDay(t, page, day)
-	editor := page.Locator("#day-pane-content")
+	editor := page.Locator("#day-editor")
 	require.NoError(t, editor.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "+ Build new"}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(fmt.Sprintf(`/outfits/new\?date=%s$`, day.Format(time.DateOnly)))))
 	waitForAlpine(t, page)

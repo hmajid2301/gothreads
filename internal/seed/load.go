@@ -64,6 +64,9 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	if err := insertColourOverrides(ctx, store.NewColourOverrideStore(pool), userID); err != nil {
 		return err
 	}
+	if err := insertWants(ctx, store.NewWishlistStore(pool)); err != nil {
+		return err
+	}
 	today := dateOnly(time.Now())
 	archivedIDs, err := insertArchived(ctx, insertArchivedInput{Pool: pool, Photos: photos, UserID: userID, Today: today})
 	if err != nil {
@@ -224,6 +227,17 @@ func insertCollections(ctx context.Context, collections *store.CollectionStore, 
 	return nil
 }
 
+func insertWants(ctx context.Context, wants *store.WishlistStore) error {
+	for _, w := range Wants {
+		if _, err := wants.CreateWant(ctx, service.CreateWantInput{
+			Kind: service.WantStyle, Name: w.Name, Category: w.Category, Swatch: w.Swatch, Formality: w.Formality, Notes: w.Notes,
+		}); err != nil {
+			return fmt.Errorf("failed to insert want %q: %w", w.Name, err)
+		}
+	}
+	return nil
+}
+
 func clearUserData(ctx context.Context, queries *db.Queries) error {
 	collections, err := queries.ListCollections(ctx, nil)
 	if err != nil {
@@ -254,6 +268,15 @@ func clearUserData(ctx context.Context, queries *db.Queries) error {
 	}
 	if err := queries.DeleteColourOverrides(ctx); err != nil {
 		return fmt.Errorf("failed to delete colour overrides: %w", err)
+	}
+	wants, err := queries.ListWants(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to list wants: %w", err)
+	}
+	for _, want := range wants {
+		if _, err := queries.DeleteWant(ctx, want.ID); err != nil {
+			return fmt.Errorf("failed to delete want %s: %w", want.ID, err)
+		}
 	}
 
 	for _, archived := range []bool{false, true} {
@@ -379,6 +402,7 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 			Seasons:          seasons,
 			OuterwearType:    stringPtr(seedItem.Outerwear),
 			Formality:        stringPtr(seedItem.Formality),
+			ColorSwatch:      stringPtr(seedItem.Swatch),
 		})
 		if err != nil {
 			return nil, fmt.Errorf("failed to create item %q: %w", seedItem.Key, err)

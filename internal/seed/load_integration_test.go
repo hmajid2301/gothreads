@@ -17,6 +17,8 @@ import (
 
 	"gothreads/internal/gothreadstest"
 	"gothreads/internal/identity"
+	"gothreads/internal/service"
+	"gothreads/internal/store"
 	"gothreads/internal/store/db"
 )
 
@@ -34,6 +36,9 @@ func TestIntegrationSeedLoad(t *testing.T) {
 	})
 	t.Run("RLS honours the target user", func(t *testing.T) {
 		env.assertRLS(t)
+	})
+	t.Run("wardrobe leaves gaps and wants match them", func(t *testing.T) {
+		env.assertGaps(t)
 	})
 	t.Run("second load is idempotent", func(t *testing.T) {
 		env.photos.reset()
@@ -111,6 +116,12 @@ func (e *seedTestEnv) assertSeeded(t *testing.T) {
 	assert.Equal(t, len(ColourOverrides), e.countForUser(t, "colour_overrides", e.userID))
 	assert.Equal(t, len(Collections), e.countForUser(t, "collections", e.userID))
 	assert.Equal(t, expectedCollectionItemTotal(), e.countForUser(t, "collection_items", e.userID))
+	assert.Equal(t, len(Wants), e.countForUser(t, "wants", e.userID))
+	var styled int
+	require.NoError(t, e.adminPool.QueryRow(t.Context(),
+		"SELECT COUNT(*) FROM wants WHERE user_id = $1 AND swatch <> '' AND formality <> ''", e.userID,
+	).Scan(&styled))
+	assert.Equal(t, 2, styled)
 
 	assert.Equal(t, len(Repairs), e.countForUser(t, "item_repairs", e.userID))
 	assert.Equal(t, expectedRepairPhotoTotal(), e.countForUser(t, "item_repair_photos", e.userID))
@@ -125,6 +136,26 @@ func (e *seedTestEnv) assertSeeded(t *testing.T) {
 		"SELECT COUNT(*) FROM outfit_days WHERE user_id = $1 AND status <> 'worn'", e.userID,
 	).Scan(&planned))
 	assert.Zero(t, planned)
+}
+
+func (e *seedTestEnv) assertGaps(t *testing.T) {
+	t.Helper()
+
+	ctx := e.authCtx(t, e.userID)
+	gaps := service.NewOutfitGapsService(service.OutfitGapsServiceInput{
+		Items:    gothreadstest.NewItemService(e.pool),
+		Formula:  service.NewOutfitFormulaService(store.NewSettingsStore(e.queries), store.NewColourOverrideStore(e.pool)),
+		Wishlist: store.NewWishlistStore(e.pool),
+		Jobs:     store.NewItemUploadStore(e.queries),
+	})
+
+	got, err := gaps.Gaps(ctx, service.GapScope{UserID: e.userID})
+	require.NoError(t, err)
+
+	assert.GreaterOrEqual(t, len(got.Gaps), 5)
+	assert.True(t, slices.ContainsFunc(got.Gaps, func(g service.Gap) bool {
+		return g.Wanted || len(g.WantedIn) > 0
+	}), "a seeded want shows as on the wishlist")
 }
 
 func (e *seedTestEnv) assertImageURLs(t *testing.T) {

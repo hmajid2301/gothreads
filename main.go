@@ -327,6 +327,15 @@ func mainLogic() error {
 	})
 	handler.Register(service.FormalityBackfillJobKind, &jobprocessors.FormalityBackfill{Svc: formalityService})
 	sizesService := service.NewSizesService(service.NewSizesServiceInput{Store: sizesStore, Settings: settingsStore})
+	gapsService := service.NewOutfitGapsService(service.OutfitGapsServiceInput{
+		Items:      itemService,
+		Formula:    service.NewOutfitFormulaService(settingsStore, store.NewColourOverrideStore(pool)),
+		Wishlist:   wishlistStore,
+		Ranker:     aiClient,
+		Jobs:       itemUploadStore,
+		Dispatcher: itemJobEnqueuer,
+	})
+	handler.Register(service.OutfitGapsRankJobKind, &jobprocessors.OutfitGapsRank{Svc: gapsService})
 	buyCheckService := service.NewBuyCheckService(service.BuyCheckServiceInput{
 		Photos:        s3Client,
 		ProductImages: productPageClient,
@@ -339,6 +348,7 @@ func mainLogic() error {
 		AI:            aiClient,
 		Jobs:          itemUploadStore,
 		Dispatcher:    itemJobEnqueuer,
+		Outfits:       gapsService,
 	})
 	handler.Register(service.BuyCheckJobKind, &jobprocessors.BuyCheck{Svc: buyCheckService})
 	wantFitService := service.NewWantFitService(service.WantFitServiceInput{
@@ -430,7 +440,7 @@ func mainLogic() error {
 		}),
 		Wishlist: handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
 			Logger: logger, Store: wishlistStore, Wishlist: wishlistService, BuyCheck: buyCheckService, Items: itemService,
-			Validate: httptransport.NewRequestValidator(),
+			Outfits: gapsService, Validate: httptransport.NewRequestValidator(),
 		}),
 		Sizes: handlers.NewSizesHandler(handlers.NewSizesHandlerInput{
 			Logger:   logger,
@@ -497,6 +507,9 @@ func mainLogic() error {
 			Analysis:  analysisService,
 			Occasions: occasionService,
 		}),
+		OutfitGaps: handlers.NewOutfitGapsHandler(handlers.NewOutfitGapsHandlerInput{
+			Logger: logger, Gaps: gapsService, AI: aiClient, Validate: httptransport.NewRequestValidator(),
+		}),
 		SSEWardrobeAnalysis: transport_sse.NewWardrobeAnalysisHandler(logger, analysisService),
 		Formality: handlers.NewFormalityHandler(handlers.NewFormalityHandlerInput{
 			Logger: logger, Service: formalityService, Validate: httptransport.NewRequestValidator(),
@@ -515,7 +528,7 @@ func mainLogic() error {
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
 			Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore),
 			Wear: service.NewWearService(wearStore).WithItems(itemService), WishlistReader: wishlistStore, WishlistWriter: wishlistService,
-			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService,
+			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService,
 		})
 		if err != nil {
 			return err
@@ -599,6 +612,7 @@ type newMCPHandlerInput struct {
 	Repairs        transport_mcp.RepairService
 	Colours        transport_mcp.ColourOverrideService
 	Collections    transport_mcp.CollectionService
+	Gaps           transport_mcp.GapsService
 }
 
 func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
@@ -607,7 +621,7 @@ func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 		Logger: in.Logger, Version: version, Scopes: scopes,
 		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
 		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
-		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections,
+		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections, Gaps: in.Gaps,
 	})
 	verifier := transport_mcp.NewVerifier(transport_mcp.NewVerifierInput{
 		Logger:    in.Logger,

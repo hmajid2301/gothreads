@@ -9,6 +9,8 @@ import (
 	"unicode/utf8"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/colours"
+	"gothreads/internal/service/formality"
 )
 
 const (
@@ -38,6 +40,7 @@ type ItemSeed struct {
 	Favourite bool
 	Outerwear string
 	Formality string
+	Swatch    string
 }
 
 type OutfitSeed struct {
@@ -59,22 +62,22 @@ type CalendarDaySeed struct {
 }
 
 var Items = []ItemSeed{
-	{Key: "bomber", Name: "Rust Bomber Jacket", Category: "Outerwear", Brand: "Arket", Price: "£120", Image: "images/bomber.jpg", Threshold: defaultThreshold, Seasons: []string{"spring", "autumn"}, Favourite: true, Formality: "casual"},
-	{Key: "leather", Name: "Black Leather Jacket", Category: "Outerwear", Brand: "AllSaints", Price: "£349", Image: "images/leather.jpg", Threshold: 11, Formality: "smart_casual"},
-	{Key: "suit", Name: "Navy Check Suit", Category: "Outerwear", Brand: "Suitsupply", Price: "£499", Image: "images/suit.jpg", Threshold: 4, Outerwear: "Suit", Formality: "smart"},
-	{Key: "poncho", Name: "Cream Knit Poncho", Category: "Outerwear", Brand: "& Other Stories", Price: "£89", Image: "images/poncho.jpg", Threshold: defaultThreshold, Formality: "casual"},
-	{Key: "white-tee", Name: "White Crew Tee", Category: "Tops", Brand: "Uniqlo", Price: "£14.90", Image: "images/white-tee.jpg", Threshold: 6, Formality: "casual"},
-	{Key: "grey-tee", Name: "Grey Everyday Tee", Category: "Tops", Brand: "COS", Price: "£25", Image: "images/grey-tee.jpg", Threshold: defaultThreshold, Formality: "casual"},
-	{Key: "cat-tee", Name: "Graphic Cat Tee", Category: "Tops", Brand: "Kapital", Price: "£65", Image: "images/cat-tee.jpg", Threshold: defaultThreshold, Seasons: []string{"summer"}, Formality: "casual"},
-	{Key: "chambray", Name: "Chambray Shirt", Category: "Tops", Brand: "J.Crew", Price: "£59", Image: "images/chambray.jpg", Threshold: defaultThreshold, Formality: "smart_casual"},
-	{Key: "dark-jeans", Name: "Dark Straight Jeans", Category: "Bottoms", Brand: "Levi's", Price: "£90", Image: "images/dark-jeans.jpg", Threshold: defaultThreshold, Formality: "casual"},
-	{Key: "levis", Name: "Levi's 501 Stack", Category: "Bottoms", Brand: "Levi's", Price: "£100", Image: "images/levis.jpg", Threshold: 9, Formality: "casual"},
-	{Key: "tan-sneakers", Name: "Tan Leather Sneakers", Category: "Shoes", Brand: "Nike", Price: "£110", Image: "images/tan-sneakers.jpg", Threshold: defaultThreshold, Formality: "smart_casual"},
-	{Key: "court", Name: "White Court Sneakers", Category: "Shoes", Brand: "Puma", Price: "£75", Image: "images/court.jpg", Threshold: defaultThreshold, Formality: "casual"},
-	{Key: "runners", Name: "Grey Runners", Category: "Shoes", Brand: "Nike", Price: "£95", Image: "images/runners.jpg", Threshold: defaultThreshold, Formality: "casual"},
-	{Key: "boots", Name: "Brown Work Boots", Category: "Shoes", Brand: "Red Wing", Price: "£320", Image: "images/boots.jpg", Threshold: defaultThreshold, Formality: "smart_casual"},
-	{Key: "red-bag", Name: "Red Top-Handle Bag", Category: "Accessories", Brand: "Strathberry", Price: "£450", Image: "images/red-bag.jpg", Threshold: defaultThreshold, Formality: "smart"},
-	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", Threshold: defaultThreshold, Seasons: []string{"summer"}, Formality: "casual"},
+	{Key: "bomber", Name: "Rust Bomber Jacket", Category: "Outerwear", Brand: "Arket", Price: "£120", Image: "images/bomber.jpg", Threshold: defaultThreshold, Seasons: []string{"spring", "autumn"}, Favourite: true, Formality: "casual", Swatch: "Orange"},
+	{Key: "leather", Name: "Black Leather Jacket", Category: "Outerwear", Brand: "AllSaints", Price: "£349", Image: "images/leather.jpg", Threshold: 11, Formality: "smart_casual", Swatch: "Black"},
+	{Key: "suit", Name: "Navy Check Suit", Category: "Outerwear", Brand: "Suitsupply", Price: "£499", Image: "images/suit.jpg", Threshold: 4, Outerwear: "Suit", Formality: "smart", Swatch: "Navy"},
+	{Key: "poncho", Name: "Cream Knit Poncho", Category: "Outerwear", Brand: "& Other Stories", Price: "£89", Image: "images/poncho.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Beige"},
+	{Key: "white-tee", Name: "White Crew Tee", Category: "Tops", Brand: "Uniqlo", Price: "£14.90", Image: "images/white-tee.jpg", Threshold: 6, Formality: "casual", Swatch: "White"},
+	{Key: "grey-tee", Name: "Grey Everyday Tee", Category: "Tops", Brand: "COS", Price: "£25", Image: "images/grey-tee.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Grey"},
+	{Key: "cat-tee", Name: "Graphic Cat Tee", Category: "Tops", Brand: "Kapital", Price: "£65", Image: "images/cat-tee.jpg", Threshold: defaultThreshold, Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
+	{Key: "chambray", Name: "Chambray Shirt", Category: "Tops", Brand: "J.Crew", Price: "£59", Image: "images/chambray.jpg", Threshold: defaultThreshold, Formality: "smart_casual", Swatch: "Light blue"},
+	{Key: "dark-jeans", Name: "Dark Straight Jeans", Category: "Bottoms", Brand: "Levi's", Price: "£90", Image: "images/dark-jeans.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Navy"},
+	{Key: "levis", Name: "Levi's 501 Stack", Category: "Bottoms", Brand: "Levi's", Price: "£100", Image: "images/levis.jpg", Threshold: 9, Formality: "casual", Swatch: "Blue"},
+	{Key: "tan-sneakers", Name: "Tan Leather Sneakers", Category: "Shoes", Brand: "Nike", Price: "£110", Image: "images/tan-sneakers.jpg", Threshold: defaultThreshold, Formality: "smart_casual", Swatch: "Brown"},
+	{Key: "court", Name: "White Court Sneakers", Category: "Shoes", Brand: "Puma", Price: "£75", Image: "images/court.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "White"},
+	{Key: "runners", Name: "Grey Runners", Category: "Shoes", Brand: "Nike", Price: "£95", Image: "images/runners.jpg", Threshold: defaultThreshold, Formality: "casual", Swatch: "Grey"},
+	{Key: "boots", Name: "Brown Work Boots", Category: "Shoes", Brand: "Red Wing", Price: "£320", Image: "images/boots.jpg", Threshold: defaultThreshold, Formality: "smart_casual", Swatch: "Brown"},
+	{Key: "red-bag", Name: "Red Top-Handle Bag", Category: "Accessories", Brand: "Strathberry", Price: "£450", Image: "images/red-bag.jpg", Threshold: defaultThreshold, Formality: "smart", Swatch: "Red"},
+	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", Threshold: defaultThreshold, Seasons: []string{"summer"}, Formality: "casual", Swatch: "White"},
 }
 
 type ArchivedSeed struct {
@@ -167,6 +170,20 @@ var Repairs = []RepairSeed{
 
 func days(n int) *int {
 	return &n
+}
+
+type WantSeed struct {
+	Name      string
+	Category  string
+	Swatch    string
+	Formality string
+	Notes     string
+}
+
+var Wants = []WantSeed{
+	{Name: "Navy chinos", Category: "Bottoms", Swatch: "Navy", Formality: "smart_casual", Notes: "Slim, not skinny."},
+	{Name: "Brown suede loafers", Category: "Shoes", Swatch: "Brown", Formality: "smart"},
+	{Name: "Olive overshirt", Category: "Outerwear", Notes: "Something for spring evenings."},
 }
 
 var Occasions = []string{"Work", "Date", "Night out", "Friday prayer", "Casual"}
@@ -349,6 +366,18 @@ func Validate() error {
 			if !itemKeys[key] {
 				return fmt.Errorf("collection %q references unknown item %q", c.Name, key)
 			}
+		}
+	}
+
+	for _, want := range Wants {
+		if want.Name == "" {
+			return errors.New("want with empty name")
+		}
+		if want.Swatch != "" && !colours.Valid(want.Swatch) {
+			return fmt.Errorf("want %q has invalid swatch %q", want.Name, want.Swatch)
+		}
+		if _, ok := formality.Rank(want.Formality); want.Formality != "" && !ok {
+			return fmt.Errorf("want %q has invalid formality %q", want.Name, want.Formality)
 		}
 	}
 

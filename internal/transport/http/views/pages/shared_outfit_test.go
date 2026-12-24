@@ -225,8 +225,10 @@ func TestUnitSharedOutfitDetailPhotos(t *testing.T) {
 	assert.Contains(t, body, `:src="photos[photoIdx].thumb"`)
 	assert.NotContains(t, body, `src="/images/outfits/cover.png"`, "full size never loads up front")
 	assert.Contains(t, body, `<div x-show="lightbox" x-cloak`)
-	assert.Contains(t, body, `:src="lightbox ? photos[photoIdx].src : null"`)
-	assert.Contains(t, body, `lightbox = false`)
+	assert.Contains(t, body, `@click="lightbox = { src: photos[photoIdx].src, alt: outfitName, label: 'Outfit photo' }"`)
+	assert.Contains(t, body, `:src="lightbox?.src"`)
+	assert.Contains(t, body, `data-name="Weekend"`)
+	assert.Contains(t, body, `lightbox = null`)
 	assert.Contains(t, body, `loading="lazy"`)
 	assert.Contains(t, body, "/images/outfits/wide.png?w=")
 	assert.Contains(t, body, `aria-label="Show Cover"`)
@@ -244,7 +246,7 @@ func TestUnitSharedOutfitDetailPhotosHiddenWhenEmpty(t *testing.T) {
 
 	assert.Contains(t, body, "md:col-span-5")
 	assert.NotContains(t, body, "md:col-span-2")
-	assert.NotContains(t, body, `x-show="lightbox"`)
+	assert.Contains(t, body, `x-show="lightbox"`, "item photos still open full size")
 	assert.Contains(t, body, "1 item</p>")
 	assert.NotContains(t, body, "item ·")
 }
@@ -264,7 +266,10 @@ func TestUnitSharedOutfitDetailDialogData(t *testing.T) {
 	require.NoError(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok", ShowSizes: true}, outfit).Render(t.Context(), &buf))
 	body := buf.String()
 
-	assert.Contains(t, body, "current.gallery[galleryIdx]")
+	assert.Contains(t, body, `:src="current.gallery[galleryIdx]?.thumb"`)
+	assert.Contains(t, body, `@click="lightbox = { src: current.gallery[galleryIdx].src, alt: current.name, label: 'Item photo' }"`)
+	assert.Contains(t, body, `:src="g.thumb"`)
+	assert.Contains(t, body, `{&#34;src&#34;:&#34;/images/items/jumper-back.png&#34;,&#34;thumb&#34;:&#34;/images/items/jumper-back.png?w=480&#34;}`)
 	assert.Contains(t, body, "current.shop")
 	assert.Contains(t, body, "uniqlo.com/product/123")
 	assert.Contains(t, body, "current.materials")

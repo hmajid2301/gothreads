@@ -25,8 +25,9 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 		<div
 			data-photos={ templ.JSONString(photos) }
 			data-items={ templ.JSONString(items) }
-			x-data="{ photos: JSON.parse($el.dataset.photos), photoIdx: 0, lightbox: false, items: JSON.parse($el.dataset.items), open: -1, galleryIdx: 0, get current() { return this.open === -1 ? null : this.items[this.open] }, openItem(i) { this.open = i; this.galleryIdx = 0 }, step(d) { const n = this.items.length; this.open = (this.open + d + n) % n; this.galleryIdx = 0 } }"
-			@keydown.escape.window="open = -1; lightbox = false"
+			data-name={ outfit.Name }
+			x-data="{ outfitName: $el.dataset.name, photos: JSON.parse($el.dataset.photos), photoIdx: 0, lightbox: null, items: JSON.parse($el.dataset.items), open: -1, galleryIdx: 0, get current() { return this.open === -1 ? null : this.items[this.open] }, openItem(i) { this.open = i; this.galleryIdx = 0 }, step(d) { const n = this.items.length; this.open = (this.open + d + n) % n; this.galleryIdx = 0 } }"
+			@keydown.escape.window="if (lightbox) { lightbox = null } else { open = -1 }"
 		>
 			<div class="mb-5">
 				<h1 class="text-text text-3xl font-bold">{ outfit.Name }</h1>
@@ -40,7 +41,7 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 					<div class="md:col-span-2">
 						<div class="md:sticky md:top-6">
 							<div class="border-border bg-card shadow-card rounded-card overflow-hidden border-3">
-								<button type="button" @click="lightbox = true" aria-label="View full size photo" class="relative block w-full cursor-zoom-in">
+								<button type="button" @click="lightbox = { src: photos[photoIdx].src, alt: outfitName, label: 'Outfit photo' }" aria-label="View full size photo" class="relative block w-full cursor-zoom-in">
 									<img
 										src={ photos[0].Thumb }
 										:src="photos[photoIdx].thumb"
@@ -73,11 +74,11 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 					<p class="text-muted mt-2 text-center text-xs">Tap an item for details</p>
 				</div>
 			</section>
-			if len(photos) > 0 {
-				@sharedPhotoLightbox(outfit.Name)
-			}
 			if len(items) > 0 {
 				@sharedItemDialog(items)
+			}
+			if len(photos) > 0 || len(items) > 0 {
+				@sharedLightbox()
 			}
 		</div>
 	}
@@ -123,9 +124,9 @@ templ sharedFlatLay(outfit service.Outfit) {
 	</div>
 }
 
-templ sharedPhotoLightbox(name string) {
-	<div x-show="lightbox" x-cloak @click="lightbox = false" class="bg-ink/80 fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Outfit photo">
-		<img :src="lightbox ? photos[photoIdx].src : null" alt={ name } class="border-border rounded-card max-h-full max-w-full border-3 object-contain"/>
+templ sharedLightbox() {
+	<div x-show="lightbox" x-cloak @click="lightbox = null" class="bg-ink/80 fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center p-4" role="dialog" aria-modal="true" :aria-label="lightbox?.label">
+		<img :src="lightbox?.src" :alt="lightbox?.alt" class="border-border rounded-card max-h-full max-w-full border-3 object-contain"/>
 	</div>
 }
 
@@ -136,12 +137,19 @@ templ sharedItemDialog(items []sharedDialogItem) {
 			<template x-if="open !== -1">
 				<div class="grid md:grid-cols-2">
 					<div class="bg-surface p-4">
-						<img
-							:src="current.gallery[galleryIdx]"
-							:alt="current.name"
+						<button
+							type="button"
 							x-show="current.gallery.length > 0"
-							class="border-border aspect-square w-full rounded-xl border-3 object-cover dark:brightness-90"
-						/>
+							@click="lightbox = { src: current.gallery[galleryIdx].src, alt: current.name, label: 'Item photo' }"
+							aria-label="View full size item photo"
+							class="block w-full cursor-zoom-in"
+						>
+							<img
+								:src="current.gallery[galleryIdx]?.thumb"
+								:alt="current.name"
+								class="border-border aspect-square w-full rounded-xl border-3 object-cover dark:brightness-90"
+							/>
+						</button>
 						<div
 							x-show="current.gallery.length === 0"
 							x-cloak
@@ -152,7 +160,7 @@ templ sharedItemDialog(items []sharedDialogItem) {
 						<div class="mt-3 flex gap-2" x-show="current.gallery.length > 1" x-cloak>
 							<template x-for="(g, i) in current.gallery" :key="i">
 								<button type="button" @click="galleryIdx = i" :class="galleryIdx === i ? 'ring-primary ring-3' : ''" class="border-border h-14 w-14 cursor-pointer overflow-hidden rounded-xl border-2">
-									<img :src="g" alt="" class="h-full w-full object-cover dark:brightness-90"/>
+									<img :src="g.thumb" alt="" loading="lazy" class="h-full w-full object-cover dark:brightness-90"/>
 								</button>
 							</template>
 						</div>

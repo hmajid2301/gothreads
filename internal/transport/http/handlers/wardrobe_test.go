@@ -452,16 +452,47 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
 	active := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Active Tee", Category: "Tops", Price: &service.Money{Minor: 1000, Currency: "GBP"}}}
 	archived := []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Old Coat", Category: "Outerwear", Archived: true, Price: &service.Money{Minor: 5000, Currency: "GBP"}}}
+	sold := service.Item{
+		ID: uuid.Must(uuid.NewV7()), Name: "Sold Jacket", Category: "Outerwear", Archived: true,
+		Archive: service.ArchiveDetails{Destination: "sold", Amount: &service.Money{Minor: 3500, Currency: "GBP"}},
+	}
+	donated := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Donated Tee", Category: "Tops", Archived: true, Archive: service.ArchiveDetails{Destination: "donated", Why: "doesnt_fit"}}
 
 	tests := []struct {
 		name           string
 		url            string
 		archived       []service.Item
+		search         *service.ItemFilter
+		counts         map[string]int
 		want           []string
 		missing        []string
 		gridMissing    []string
 		emptyStateCopy string
 	}{
+		{
+			name: "dest filter searches archived by destination", url: "/wardrobe?archived=1&dest=sold", archived: []service.Item{sold},
+			search: &service.ItemFilter{Archived: true, Destination: "sold"}, counts: map[string]int{"sold": 1},
+			want: []string{"Sold Jacket", "Sold · £35", "Went: Sold"},
+		},
+		{
+			name: "none filter searches items without a destination", url: "/wardrobe?archived=1&dest=none",
+			search: &service.ItemFilter{Archived: true, Destination: "none"},
+			want:   []string{"No destination · 0"},
+		},
+		{
+			name: "unknown dest is ignored", url: "/wardrobe?archived=1&dest=eaten", archived: archived,
+			missing: []string{"Went:"},
+		},
+		{
+			name: "dest is ignored without archived", url: "/wardrobe?dest=sold",
+			missing: []string{"Went:", "Where it went"},
+		},
+		{
+			name: "destination chips show counts and hide zero counts", url: "/wardrobe?archived=1", archived: []service.Item{sold, donated, archived[0]},
+			counts:      map[string]int{"sold": 1, "donated": 1, "none": 1},
+			want:        []string{"Where it went", "Sold · 1", "Donated · 1", "No destination · 1", "Sold · £35", ">Donated</span>", ">No reason</span>"},
+			missing:     []string{"Lost · ", "Recycled · "},
+		},
 		{
 			name: "closet hides archived and links to them", url: "/wardrobe", archived: archived,
 			want:        []string{"Active Tee", `>Wardrobe</h1>`, `href="/wardrobe?archived=1"`, "Show archived (1)"},
@@ -490,10 +521,17 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 			t.Parallel()
 
 			handler, itemSvc, _ := setupWardrobeTest(t)
-			if strings.Contains(tt.url, "archived=1") {
+			isArchived := strings.Contains(tt.url, "archived=1")
+			switch {
+			case tt.search != nil:
+				itemSvc.EXPECT().SearchItems(mock.Anything, *tt.search).Return(tt.archived, nil)
+			case isArchived:
 				itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(tt.archived, nil)
-			} else {
+			default:
 				itemSvc.EXPECT().ListItems(mock.Anything).Return(active, nil)
+			}
+			if isArchived {
+				itemSvc.EXPECT().CountArchivedByDestination(mock.Anything).Return(tt.counts, nil)
 			}
 			itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{Archived: len(tt.archived)}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
@@ -620,6 +658,7 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 
 			handler, itemSvc, _ := setupWardrobeTest(t)
 			itemSvc.EXPECT().SearchItems(mock.Anything, tt.wantFilter).Return(tt.results, nil)
+			itemSvc.EXPECT().CountArchivedByDestination(mock.Anything).Return(nil, nil).Maybe()
 			itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
@@ -718,6 +757,7 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 			itemSvc.EXPECT().ListItems(mock.Anything).Return(items, nil).Maybe()
 			itemSvc.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil).Maybe()
 			itemSvc.EXPECT().SearchItems(mock.Anything, mock.Anything).Return(items, nil).Maybe()
+			itemSvc.EXPECT().CountArchivedByDestination(mock.Anything).Return(nil, nil).Maybe()
 			itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(tt.values, nil)
 

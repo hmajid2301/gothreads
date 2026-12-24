@@ -20,6 +20,7 @@ type WardrobeService interface {
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
 	CountWardrobeItems(ctx context.Context) (service.WardrobeCounts, error)
+	CountArchivedByDestination(ctx context.Context) (map[string]int, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
 }
@@ -95,9 +96,19 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var destCounts map[string]int
+	if filter.Archived {
+		destCounts, err = h.service.CountArchivedByDestination(ctx)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to count archived items by destination", slog.Any("error", err))
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+	}
+
 	templ.Handler(pages.Wardrobe(pages.WardrobeView{
 		Items: items, ShowArchived: filter.Archived, ArchivedCount: counts.Archived,
-		Filter: filter, FilterValues: filterValues, FitCounts: counts.Fit,
+		Filter: filter, FilterValues: filterValues, FitCounts: counts.Fit, DestinationCounts: destCounts,
 	})).ServeHTTP(w, r)
 }
 
@@ -148,6 +159,9 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 	}
 	if size, ok := service.ParseSizeKey(strings.TrimSpace(q.Get("size"))); ok {
 		filter.Size = &size
+	}
+	if dest := q.Get("dest"); filter.Archived && (dest == service.ArchiveNone || service.ArchiveDestinationLabel(dest) != "") {
+		filter.Destination = dest
 	}
 	return filter
 }

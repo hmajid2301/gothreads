@@ -50,6 +50,7 @@ func TestE2EWardrobeBulkEdit(t *testing.T) {
 
 	require.NoError(t, btn("Select all shown").Click())
 	require.NoError(t, expect.Locator(page.Locator("#bulk-items")).ToContainText("3 selected"))
+	require.NoError(t, btn("Archive…").Click())
 	require.NoError(t, btn("Archive").Click())
 	require.NoError(t, expect.Locator(toast).ToContainText("Archived 3 items"))
 	require.NoError(t, expect.Locator(grid).Not().ToContainText("Bulk"))

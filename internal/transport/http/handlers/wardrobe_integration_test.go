@@ -28,6 +28,12 @@ func TestIntegrationWardrobeQueries(t *testing.T) {
 	require.NoError(t, err)
 	_, err = items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: coat.ID, Archived: true})
 	require.NoError(t, err)
+	parka, err := items.CreateItem(ctx, userID, service.CreateItemInput{Name: "Sold Parka", Category: "Outerwear"})
+	require.NoError(t, err)
+	_, err = items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: parka.ID, Archived: true, Details: service.ArchiveDetails{
+		Destination: "sold", Amount: &service.Money{Minor: 3500, Currency: "GBP"},
+	}})
+	require.NoError(t, err)
 
 	tests := []struct {
 		name      string
@@ -40,15 +46,22 @@ func TestIntegrationWardrobeQueries(t *testing.T) {
 			name:      "closet",
 			url:       "/wardrobe",
 			wantNames: []string{"ListItems", "CountWardrobeItems", "ListItemFilterValues"},
-			want:      []string{"Oxford Shirt", "Selvedge Jeans", "Show archived (1)"},
-			missing:   []string{"Retired Coat"},
+			want:      []string{"Oxford Shirt", "Selvedge Jeans", "Show archived (2)"},
+			missing:   []string{"Retired Coat", "Sold Parka"},
 		},
 		{
 			name:      "archived view",
 			url:       "/wardrobe?archived=1",
-			wantNames: []string{"ListItems", "CountWardrobeItems", "ListItemFilterValues"},
-			want:      []string{"Retired Coat"},
+			wantNames: []string{"ListItems", "CountWardrobeItems", "ListItemFilterValues", "CountArchivedByDestination"},
+			want:      []string{"Retired Coat", "Sold Parka", "Sold · £35", ">No reason</span>", "Sold · 1", "No destination · 1"},
 			missing:   []string{"Oxford Shirt", "Selvedge Jeans"},
+		},
+		{
+			name:      "archived view filtered by destination",
+			url:       "/wardrobe?archived=1&dest=sold",
+			wantNames: []string{"SearchItems", "CountWardrobeItems", "ListItemFilterValues", "CountArchivedByDestination"},
+			want:      []string{"Sold Parka", "Sold · £35", "Went: Sold"},
+			missing:   []string{"Retired Coat", "Oxford Shirt"},
 		},
 		{
 			name:      "filtered",

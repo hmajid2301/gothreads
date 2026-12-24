@@ -91,6 +91,7 @@ func TestE2EItem_UndoBulkArchive(t *testing.T) {
 	for _, name := range names {
 		require.NoError(t, page.GetByLabel("Select "+name).Check())
 	}
+	require.NoError(t, btn("Archive…").Click())
 	require.NoError(t, btn("Archive").Click())
 	require.NoError(t, expect.Locator(toast).ToContainText("Archived 2 items"))
 	for _, name := range names {

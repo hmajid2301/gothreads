@@ -780,7 +780,9 @@ func TestUnitUpdateItem_CareAndAcquired(t *testing.T) {
 		wantInBody   string
 		wantCare     string
 		wantAcquired string
+		serviceErr   error
 	}{
+		{name: "acquired after it left", acquired: "2024-03-15", serviceErr: service.ErrAcquiredAfterLeftOn, wantStatus: http.StatusBadRequest, wantAcquired: "2024-03-15", wantInBody: "Acquired date can&#39;t be after it left"},
 		{name: "both set", care: "  Wash 30°C\nNo tumble  ", acquired: "2024-03-15", wantStatus: http.StatusOK, wantCare: "Wash 30°C\nNo tumble", wantAcquired: "2024-03-15"},
 		{name: "both empty", wantStatus: http.StatusOK},
 		{name: "tomorrow allowed for timezones ahead of UTC", acquired: tomorrow, wantStatus: http.StatusOK, wantAcquired: tomorrow},
@@ -794,10 +796,10 @@ func TestUnitUpdateItem_CareAndAcquired(t *testing.T) {
 			t.Parallel()
 
 			handler, svc := setupMockTest(t)
-			if tt.wantStatus == http.StatusOK {
+			if tt.wantStatus == http.StatusOK || tt.serviceErr != nil {
 				svc.EXPECT().UpdateItem(mock.Anything, itemID, mock.MatchedBy(func(in service.UpdateItemInput) bool {
 					return in.WashingDetails == tt.wantCare && dateString(in.AcquiredOn) == tt.wantAcquired
-				})).Return(service.Item{ID: itemID}, nil)
+				})).Return(service.Item{ID: itemID}, tt.serviceErr)
 			}
 
 			form := url.Values{"name": {"Shirt"}, "category": {"Tops"}, "washing_details": {tt.care}, "acquired_on": {tt.acquired}}
@@ -888,6 +890,7 @@ func TestUnitItemHandler_SetArchived(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	itemID := uuid.Must(uuid.NewV7())
+	leftOn := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
 		name         string
@@ -903,14 +906,35 @@ func TestUnitItemHandler_SetArchived(t *testing.T) {
 		wantFlash    flash.Kind
 		wantBody     string
 		wantNote     string
+		wantDetails  service.ArchiveDetails
 	}{
 		{name: "archive from insights refreshes in place", archive: true, pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantFlash: flash.ItemArchived},
 		{
 			name: "archive from item page goes to wardrobe", archive: true, form: url.Values{"note": {"sold on Vinted"}, "then": {"wardrobe"}}, pathID: itemID.String(),
 			wantStatus: http.StatusOK, wantRedirect: "/wardrobe", wantFlash: flash.ItemArchived, wantNote: "sold on Vinted",
 		},
-		{name: "invalid then", archive: true, form: url.Values{"then": {"calendar"}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "must be one of: wardrobe"},
-		{name: "note too long", archive: true, form: url.Values{"note": {strings.Repeat("x", 201)}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "Archive note must be 200 characters or fewer"},
+		{
+			name: "chips amount and date pass through", archive: true, pathID: itemID.String(),
+			form: url.Values{
+				"then": {"wardrobe"}, "destination": {"sold"}, "why": {"doesnt_fit"}, "amount": {"35"}, "currency": {"GBP"}, "left_on": {"2026-12-03"},
+			},
+			wantStatus: http.StatusOK, wantRedirect: "/wardrobe", wantFlash: flash.ItemArchived,
+			wantDetails: service.ArchiveDetails{Destination: "sold", Why: "doesnt_fit", Amount: &service.Money{Minor: 3500, Currency: "GBP"}, LeftOn: &leftOn},
+		},
+		{
+			name: "edit details stays on the item", archive: true, pathID: itemID.String(), form: url.Values{"then": {"item"}, "destination": {"donated"}},
+			wantStatus: http.StatusOK, wantRefresh: true, wantFlash: flash.ItemArchiveSaved, wantDetails: service.ArchiveDetails{Destination: "donated"},
+		},
+		{name: "invalid then", archive: true, form: url.Values{"then": {"calendar"}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: `role="alert"`},
+		{name: "unknown destination", archive: true, form: url.Values{"destination": {"eaten"}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "Invalid value for Destination."},
+		{name: "unknown why", archive: true, form: url.Values{"why": {"bored"}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "Invalid value for Why."},
+		{name: "bad amount", archive: true, form: url.Values{"destination": {"sold"}, "amount": {"1.999"}, "currency": {"GBP"}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "Amount must be a positive amount like 35.00"},
+		{name: "amount without currency", archive: true, form: url.Values{"destination": {"sold"}, "amount": {"10"}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "Invalid value for Currency."},
+		{name: "bad date", archive: true, form: url.Values{"left_on": {"03/12/2026"}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "Invalid value for LeftOn."},
+		{name: "note too long", archive: true, form: url.Values{"note": {strings.Repeat("x", 201)}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "Use at most 200 characters."},
+		{name: "left on in the future", archive: true, pathID: itemID.String(), err: service.ErrLeftOnInFuture, wantStatus: http.StatusBadRequest, wantBody: "Left date can&#39;t be in the future"},
+		{name: "left on before acquired", archive: true, pathID: itemID.String(), err: service.ErrLeftOnBeforeAcquired, wantStatus: http.StatusBadRequest, wantBody: "Left date can&#39;t be before you got it"},
+		{name: "amount not allowed", archive: true, pathID: itemID.String(), err: service.ErrArchiveAmountNotAllowed, wantStatus: http.StatusBadRequest, wantBody: "Only sold or returned items have an amount"},
 		{name: "unarchive from toast", json: `{"from":"toast"}`, pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantFlash: flash.ItemRestored},
 		{name: "unarchive from item menu", json: `{}`, pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantFlash: flash.ItemUnarchived},
 		{name: "unarchive without body", pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantFlash: flash.ItemUnarchived},
@@ -927,7 +951,7 @@ func TestUnitItemHandler_SetArchived(t *testing.T) {
 
 			handler, svc := setupMockTest(t)
 			if !tt.skipService {
-				svc.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: tt.archive, Note: tt.wantNote}).Return(service.Item{ID: itemID}, tt.err)
+				svc.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: tt.archive, Note: tt.wantNote, Details: tt.wantDetails}).Return(service.Item{ID: itemID}, tt.err)
 			}
 
 			var body io.Reader

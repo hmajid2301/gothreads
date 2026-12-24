@@ -36,6 +36,7 @@ type ItemService interface {
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
 	CountWardrobeItems(ctx context.Context) (service.WardrobeCounts, error)
+	CountArchivedByDestination(ctx context.Context) (map[string]int, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
 	ListMaterialSuggestions(ctx context.Context) ([]string, error)
@@ -299,7 +300,7 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		copies = []service.Item{item}
 	}
 
-	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Copies: copies, Tab: r.URL.Query().Get("tab")}
+	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Copies: copies, Tab: r.URL.Query().Get("tab"), Today: time.Now().UTC().Format(time.DateOnly)}
 	if in.Tab == "fit" && h.fit != nil {
 		view, err := h.fit.ItemFitView(ctx, itemID)
 		if err != nil {
@@ -664,6 +665,10 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Check the care instructions")
 			return
 		}
+		if errors.Is(err, service.ErrAcquiredAfterLeftOn) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Acquired date can't be after it left")
+			return
+		}
 		h.logger.ErrorContext(ctx, "failed to update item", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
 		return
@@ -777,7 +782,13 @@ func (h *ItemHandler) SetInWash(w http.ResponseWriter, r *http.Request) {
 }
 
 type archiveItemRequest struct {
-	Then string `json:"then" validate:"omitempty,oneof=wardrobe"`
+	Note        string `form:"note" validate:"max=200"`
+	Then        string `form:"then" validate:"omitempty,oneof=wardrobe item"`
+	Destination string `form:"destination" validate:"omitempty,oneof=sold donated gave_away recycled binned lost returned other"`
+	Why         string `form:"why" validate:"omitempty,oneof=worn_out doesnt_fit not_my_style upgraded damaged other"`
+	Amount      string `form:"amount" validate:"omitempty,max=12"`
+	Currency    string `form:"currency" validate:"required_with=Amount,omitempty,iso4217"`
+	LeftOn      string `form:"left_on" validate:"omitempty,datetime=2006-01-02"`
 }
 
 type unarchiveItemRequest struct {
@@ -791,26 +802,54 @@ func (h *ItemHandler) ArchiveItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	note := strings.TrimSpace(r.FormValue("note"))
-	if len(note) > 200 {
-		response.ErrorWithToast(w, r, http.StatusBadRequest, "Archive note must be 200 characters or fewer")
+	req := archiveItemRequest{
+		Note:        strings.TrimSpace(r.FormValue("note")),
+		Then:        r.FormValue("then"),
+		Destination: r.FormValue("destination"),
+		Why:         r.FormValue("why"),
+		Amount:      strings.TrimSpace(r.FormValue("amount")),
+		Currency:    r.FormValue("currency"),
+		LeftOn:      r.FormValue("left_on"),
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var invalid validator.ValidationErrors
+		if errors.As(err, &invalid) {
+			templ.Handler(components.FormErrors(invalid), templ.WithStatus(http.StatusBadRequest)).ServeHTTP(w, r)
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid archive request")
 		return
 	}
-	req := archiveItemRequest{Then: r.FormValue("then")}
-	if !h.validArchiveRequest(w, r, req) {
+	amount, err := service.ParseMoney(req.Amount, req.Currency)
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Amount must be a positive amount like 35.00")
+		return
+	}
+	details := service.ArchiveDetails{Destination: req.Destination, Why: req.Why, Amount: amount}
+	if req.LeftOn != "" {
+		leftOn, err := time.Parse(time.DateOnly, req.LeftOn)
+		if err != nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Left date must be a date")
+			return
+		}
+		details.LeftOn = &leftOn
+	}
+
+	if !h.setArchived(w, r, service.SetItemArchivedInput{ItemID: itemID, Archived: true, Note: req.Note, Details: details}) {
 		return
 	}
 
-	if !h.setArchived(w, r, service.SetItemArchivedInput{ItemID: itemID, Archived: true, Note: note}) {
-		return
-	}
-
-	h.setFlash(w, r, flash.Message{Kind: flash.ItemArchived, IDs: []uuid.UUID{itemID}})
-	if req.Then == "wardrobe" {
+	switch req.Then {
+	case "wardrobe":
+		h.setFlash(w, r, flash.Message{Kind: flash.ItemArchived, IDs: []uuid.UUID{itemID}})
 		w.Header().Set("HX-Redirect", "/wardrobe")
-		return
+	case "item":
+		h.setFlash(w, r, flash.Message{Kind: flash.ItemArchiveSaved, IDs: []uuid.UUID{itemID}})
+		w.Header().Set("HX-Refresh", "true")
+	default:
+		h.setFlash(w, r, flash.Message{Kind: flash.ItemArchived, IDs: []uuid.UUID{itemID}})
+		w.Header().Set("HX-Refresh", "true")
 	}
-	w.Header().Set("HX-Refresh", "true")
 }
 
 func (h *ItemHandler) UnarchiveItem(w http.ResponseWriter, r *http.Request) {
@@ -865,11 +904,30 @@ func (h *ItemHandler) setArchived(w http.ResponseWriter, r *http.Request, input 
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
 			return false
 		}
+		if msg, ok := archiveErrorMessage(err); ok {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, msg)
+			return false
+		}
 		h.logger.ErrorContext(ctx, "failed to set item archived", slog.Any("error", err), slog.Bool("archived", input.Archived))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
 		return false
 	}
 	return true
+}
+
+func archiveErrorMessage(err error) (string, bool) {
+	switch {
+	case errors.Is(err, service.ErrLeftOnInFuture):
+		return "Left date can't be in the future", true
+	case errors.Is(err, service.ErrLeftOnBeforeAcquired):
+		return "Left date can't be before you got it", true
+	case errors.Is(err, service.ErrArchiveAmountNotAllowed):
+		return "Only sold or returned items have an amount", true
+	case errors.Is(err, service.ErrInvalidArchiveDetails):
+		return "Check the archive details", true
+	default:
+		return "", false
+	}
 }
 
 func (h *ItemHandler) setFlash(w http.ResponseWriter, r *http.Request, m flash.Message) {
@@ -986,30 +1044,8 @@ func toItemResponse(item service.Item) itemResponse {
 	return resp
 }
 
-var errInvalidPrice = errors.New("invalid price")
-
 func parsePrice(price, currency string) (*service.Money, error) {
-	if price == "" {
-		return nil, nil
-	}
-	whole, frac, _ := strings.Cut(price, ".")
-	if whole == "" || len(frac) > 2 || !allDigits(whole) || !allDigits(frac) {
-		return nil, errInvalidPrice
-	}
-	minor, err := strconv.ParseInt(whole+(frac + "00")[:2], 10, 64)
-	if err != nil {
-		return nil, errInvalidPrice
-	}
-	return &service.Money{Minor: minor, Currency: currency}, nil
-}
-
-func allDigits(s string) bool {
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	return true
+	return service.ParseMoney(price, currency)
 }
 
 func toItemResponses(items []service.Item) []itemResponse {

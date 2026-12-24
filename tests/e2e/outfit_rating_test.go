@@ -36,6 +36,11 @@ func TestE2EOutfits_ManualAndAIRating(t *testing.T) {
 	result := page.Locator("#rating-result")
 	require.NoError(t, expect.Locator(ratingSectionToggle(result, "Full review")).ToHaveAttribute("aria-expanded", "true"))
 	require.NoError(t, expect.Locator(result.Locator("#rating-review")).ToBeVisible())
+	require.NoError(t, expect.Locator(ratingSummary(result)).ToBeHidden())
+	require.NoError(t, ratingSectionToggle(result, "Full review").Click())
+	require.NoError(t, expect.Locator(ratingSummary(result)).ToBeVisible())
+	expandRatingSection(t, result, "Full review")
+	require.NoError(t, expect.Locator(ratingSummary(result)).ToBeHidden())
 	require.NoError(t, expect.Locator(result.Locator("#rating-strengths")).ToBeHidden())
 	expandRatingSection(t, result, "Strengths (1)")
 	require.NoError(t, expect.Locator(result.Locator("#rating-strengths")).ToContainText("Easy palette"))
@@ -46,6 +51,7 @@ func TestE2EOutfits_ManualAndAIRating(t *testing.T) {
 	gotoAndWait(t, page, detailURL)
 	require.NoError(t, expect.Locator(ratingSectionToggle(result, "Full review")).ToHaveAttribute("aria-expanded", "false"))
 	require.NoError(t, expect.Locator(result.Locator("#rating-review")).ToBeHidden())
+	require.NoError(t, expect.Locator(ratingSummary(result)).ToBeVisible())
 
 	require.NoError(t, manual.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Clear"}).Click())
 	require.NoError(t, expect.Locator(manual).ToContainText("Not rated"))
@@ -56,6 +62,10 @@ func TestE2EOutfits_ManualAndAIRating(t *testing.T) {
 
 func ratingSectionToggle(scope playwright.Locator, name string) playwright.Locator {
 	return scope.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: name, Exact: playwright.Bool(true)})
+}
+
+func ratingSummary(scope playwright.Locator) playwright.Locator {
+	return scope.Locator("p.line-clamp-2")
 }
 
 func expandRatingSection(t *testing.T, scope playwright.Locator, name string) {

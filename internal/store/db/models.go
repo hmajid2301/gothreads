@@ -165,6 +165,14 @@ type CategoryLaundryThreshold struct {
 	Threshold int32     `json:"threshold"`
 }
 
+type ColourOverride struct {
+	UserID    uuid.UUID          `json:"user_id"`
+	SwatchA   string             `json:"swatch_a"`
+	SwatchB   string             `json:"swatch_b"`
+	Verdict   string             `json:"verdict"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type FitGuide struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`

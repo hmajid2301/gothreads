@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 )
@@ -101,6 +102,34 @@ func TestUnitLeaving(t *testing.T) {
 				assert.Empty(t, got.Recovered)
 			},
 		},
+		{
+			name: "recent holds at most five, newest first, with net and per wear",
+			items: []service.Item{
+				named(leftItem(leftItemInput{leftOn: inRange.AddDate(0, 0, 1), wears: 10, price: &service.Money{Minor: 8000, Currency: "GBP"}, dest: "sold", amount: &service.Money{Minor: 3000, Currency: "GBP"}}), "Coat"),
+				named(leftItem(leftItemInput{leftOn: inRange.AddDate(0, 0, 2)}), "Unpriced"),
+				named(leftItem(leftItemInput{leftOn: inRange, price: &service.Money{Minor: 2000, Currency: "GBP"}}), "Unworn"),
+				named(leftItem(leftItemInput{leftOn: inRange.AddDate(0, 0, 3)}), "Newest"),
+				named(leftItem(leftItemInput{leftOn: inRange.AddDate(0, 0, -1)}), "Oldest"),
+				named(leftItem(leftItemInput{leftOn: inRange.AddDate(0, 0, 1)}), "Boots"),
+			},
+			check: func(t *testing.T, got *service.LeavingSummary) {
+				t.Helper()
+				names := make([]string, len(got.Recent))
+				for i, r := range got.Recent {
+					names[i] = r.Item.Name
+				}
+				assert.Equal(t, []string{"Newest", "Unpriced", "Boots", "Coat", "Unworn"}, names)
+				assert.Nil(t, got.Recent[0].Net, "no price, no net")
+				assert.Nil(t, got.Recent[0].PerWear)
+				coat := got.Recent[3]
+				require.NotNil(t, coat.Net)
+				assert.Equal(t, service.Money{Minor: 5000, Currency: "GBP"}, coat.Net.Net)
+				require.NotNil(t, coat.PerWear)
+				assert.Equal(t, service.Money{Minor: 500, Currency: "GBP"}, *coat.PerWear)
+				require.NotNil(t, got.Recent[4].Net)
+				assert.Nil(t, got.Recent[4].PerWear, "no wears, no per wear")
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -123,13 +152,19 @@ type leftItemInput struct {
 	acquired *time.Time
 	created  time.Time
 	wears    int
+	price    *service.Money
 }
 
 func leftItem(in leftItemInput) service.Item {
 	leftOn := in.leftOn
 	return service.Item{
-		ID: uuid.Must(uuid.NewV7()), Name: "Gone", Category: in.category, Archived: true, WearCount: in.wears,
+		ID: uuid.Must(uuid.NewV7()), Name: "Gone", Category: in.category, Archived: true, WearCount: in.wears, Price: in.price,
 		AcquiredOn: in.acquired, CreatedAt: in.created,
 		Archive: service.ArchiveDetails{Destination: in.dest, Why: in.why, Amount: in.amount, LeftOn: &leftOn},
 	}
+}
+
+func named(item service.Item, name string) service.Item {
+	item.Name = name
+	return item
 }

@@ -202,18 +202,6 @@ func (s *RepairStore) ListRepairConflicts(ctx context.Context, in service.Repair
 	return out, nil
 }
 
-func (s *RepairStore) SumRepairCostsByItem(ctx context.Context, itemIDs []uuid.UUID) (map[uuid.UUID][]service.Money, error) {
-	rows, err := s.queries.SumRepairCostsByItem(ctx, itemIDs)
-	if err != nil {
-		return nil, fmt.Errorf("failed to sum repair costs: %w", err)
-	}
-	totals := make(map[uuid.UUID][]service.Money, len(rows))
-	for _, row := range rows {
-		totals[row.ItemID] = append(totals[row.ItemID], service.Money{Minor: row.TotalMinor, Currency: row.Currency})
-	}
-	return totals, nil
-}
-
 func (s *RepairStore) attachPhotos(ctx context.Context, repairs []service.Repair) error {
 	if len(repairs) == 0 {
 		return nil

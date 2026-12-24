@@ -199,8 +199,10 @@ func purchaseItems(items []Item, limit int) []ai.PurchaseItem {
 			break
 		}
 		p := ai.PurchaseItem{ID: item.ID.String(), Name: item.Name, Category: item.Category, Colour: item.Color, Brand: item.Brand, Wears: item.WearCount}
-		if item.Price != nil && item.WearCount > 0 {
-			p.CostPerWear = formatMoney(item.Price.PerWear(item.WearCount))
+		if net, ok := ItemNetCost(item); ok {
+			if perWear, ok := net.PerWear(item.WearCount); ok {
+				p.CostPerWear = formatMoney(perWear)
+			}
 		}
 		out = append(out, p)
 	}
@@ -340,6 +342,7 @@ type BuyCheckServiceInput struct {
 	Wishlist   BuyCheckWishlist
 	Chart      SizeChartFinder
 	Items      ItemLister
+	Costs      RepairCostAttacher
 	Sizes      BuySizes
 	AI         PurchaseChecker
 	Jobs       BuyCheckJobStore
@@ -355,6 +358,7 @@ type BuyCheckService struct {
 	wishlist   BuyCheckWishlist
 	chart      SizeChartFinder
 	items      ItemLister
+	costs      RepairCostAttacher
 	sizes      BuySizes
 	ai         PurchaseChecker
 	jobs       BuyCheckJobStore
@@ -364,7 +368,7 @@ type BuyCheckService struct {
 func NewBuyCheckService(in BuyCheckServiceInput) *BuyCheckService {
 	return &BuyCheckService{
 		photos: in.Photos, productImages: in.ProductImages, linkPreviews: in.LinkPreviews,
-		wishlist: in.Wishlist, chart: in.Chart, items: in.Items, sizes: in.Sizes,
+		wishlist: in.Wishlist, chart: in.Chart, items: in.Items, costs: in.Costs, sizes: in.Sizes,
 		ai: in.AI, jobs: in.Jobs, dispatcher: in.Dispatcher,
 	}
 }
@@ -509,6 +513,11 @@ func (s *BuyCheckService) check(ctx context.Context, wantID uuid.UUID) (BuyCheck
 	items, err := s.items.ListItems(ctx)
 	if err != nil {
 		return BuyCheckResult{}, fmt.Errorf("failed to list items: %w", err)
+	}
+	if s.costs != nil {
+		if items, err = s.costs.AttachRepairCosts(ctx, items); err != nil {
+			return BuyCheckResult{}, fmt.Errorf("failed to attach repair costs: %w", err)
+		}
 	}
 	sizes, err := s.sizes.Page(ctx)
 	if err != nil {

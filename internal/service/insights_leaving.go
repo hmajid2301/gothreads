@@ -26,11 +26,21 @@ type LeavingSummary struct {
 	KeptDays   []CategoryKept
 	AvgWears   float64
 	LeftUnworn int
+	Recent     []LeftItem
+}
+
+type LeftItem struct {
+	Item    Item
+	Net     *NetCost
+	PerWear *Money
 }
 
 var wardrobeCategoryOrder = []string{"Outerwear", "Tops", "Bottoms", "Dresses", "Shoes", "Accessories"}
 
-const hoursPerDay = 24
+const (
+	hoursPerDay   = 24
+	leavingRecent = 5
+)
 
 func Leaving(archived []Item, since time.Time) *LeavingSummary {
 	var left []Item
@@ -75,6 +85,7 @@ func Leaving(archived []Item, since time.Time) *LeavingSummary {
 	slices.SortFunc(out.Recovered, func(a, b Money) int {
 		return cmp.Or(cmp.Compare(b.Minor, a.Minor), cmp.Compare(a.Currency, b.Currency))
 	})
+	out.Recent = recentLeft(left)
 	out.ByDest = reasonCounts(ArchiveDestinations, dests, "No destination")
 	out.ByWhy = reasonCounts(ArchiveWhys, whys, "No reason given")
 	out.AvgWears = float64(wears) / float64(len(left))
@@ -89,6 +100,25 @@ func Leaving(archived []Item, since time.Time) *LeavingSummary {
 	for _, category := range categories {
 		k := byCategory[category]
 		out.KeptDays = append(out.KeptDays, CategoryKept{Category: category, AvgDays: k.days / k.count, Count: k.count})
+	}
+	return out
+}
+
+func recentLeft(left []Item) []LeftItem {
+	sorted := slices.Clone(left)
+	slices.SortStableFunc(sorted, func(a, b Item) int {
+		return cmp.Or(b.Archive.LeftOn.Compare(*a.Archive.LeftOn), cmp.Compare(a.Name, b.Name))
+	})
+	sorted = sorted[:min(len(sorted), leavingRecent)]
+	out := make([]LeftItem, len(sorted))
+	for i, item := range sorted {
+		out[i] = LeftItem{Item: item}
+		if net, ok := ItemNetCost(item); ok {
+			out[i].Net = &net
+			if perWear, ok := net.PerWear(item.WearCount); ok {
+				out[i].PerWear = &perWear
+			}
+		}
 	}
 	return out
 }

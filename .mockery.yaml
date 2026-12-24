@@ -30,6 +30,8 @@ packages:
       OutfitNamer:
       OutfitJobStore:
       WearStore:
+      WearItems:
+      RepairCostAttacher:
       CalendarStore:
       OccasionStore:
       ShareStore:

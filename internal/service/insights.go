@@ -125,6 +125,7 @@ type Insights struct {
 	YearRoundCore    []Item
 	AvgOutfit        float64
 	Spend            *CurrencySpend
+	Money            *CurrencyMoney
 	DaysDressed      int
 	Wears            int
 	ItemsWorn        int
@@ -208,7 +209,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 		RangeDays:  in.Range.Days(),
 		Wears:      len(wears),
 		TotalItems: len(items),
-		Stats:      SummarizeWardrobe(items),
+		Stats:      SummarizeWardrobe(SummarizeWardrobeInput{Active: items, Archived: in.ArchivedItems}),
 		DueCount:   len(DueForWash(items, len(items))),
 	}
 
@@ -221,7 +222,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 		out.MostOverdue = &due[0]
 	}
 	out.AvgOutfit = avgOutfit(wears)
-	out.Spend = dominantSpend(items, out.Stats.Spend)
+	out.Spend, out.Money = dominantSpend(items, out.Stats)
 	out.Streak, out.BestStreak = streaks(days, in.Today)
 
 	out.MostWornItems = rankItems(wears, byID)
@@ -430,9 +431,13 @@ func costPerWearRows(items []Item) []CostPerWearRow {
 	ranked := CostPerWear(items)
 	rows := make([]CostPerWearRow, 0, len(ranked))
 	for _, r := range ranked {
-		needed := int((r.Item.Price.Minor + costPerWearTarget - 1) / costPerWearTarget)
-		toGo := needed - r.Item.WearCount
-		rows = append(rows, CostPerWearRow{ItemCostPerWear: r, WearsToTarget: max(toGo, 0), PaidOff: toGo <= 0})
+		paidOff := r.Net.PaidOff(r.Item.WearCount)
+		toGo := 0
+		if !paidOff {
+			needed := int((max(r.Net.Net.Minor, 0) + costPerWearTarget - 1) / costPerWearTarget)
+			toGo = max(needed-r.Item.WearCount, 0)
+		}
+		rows = append(rows, CostPerWearRow{ItemCostPerWear: r, WearsToTarget: toGo, PaidOff: paidOff})
 	}
 	return rows
 }
@@ -465,7 +470,7 @@ func dominantCurrency(counts map[string]int) string {
 	return currency
 }
 
-func dominantSpend(items []Item, spend []CurrencySpend) *CurrencySpend {
+func dominantSpend(items []Item, stats WardrobeStats) (*CurrencySpend, *CurrencyMoney) {
 	counts := map[string]int{}
 	for _, item := range items {
 		if item.Price != nil && item.WearCount > 0 {
@@ -473,12 +478,21 @@ func dominantSpend(items []Item, spend []CurrencySpend) *CurrencySpend {
 		}
 	}
 	currency := dominantCurrency(counts)
-	for i, s := range spend {
+	var spend *CurrencySpend
+	for i, s := range stats.Spend {
 		if s.Total.Currency == currency {
-			return &spend[i]
+			spend = &stats.Spend[i]
 		}
 	}
-	return nil
+	if spend == nil {
+		return nil, nil
+	}
+	for i, m := range stats.Money {
+		if m.Currency == currency {
+			return spend, &stats.Money[i]
+		}
+	}
+	return spend, nil
 }
 
 func avgOutfit(wears []ItemWear) float64 {
@@ -666,6 +680,7 @@ type NewInsightsServiceInput struct {
 	Archived InsightsArchived
 	Outfits  InsightsOutfits
 	Repairs  InsightsRepairs
+	Costs    RepairCostAttacher
 	Now      func() time.Time
 }
 
@@ -675,6 +690,7 @@ type InsightsService struct {
 	archived InsightsArchived
 	outfits  InsightsOutfits
 	repairs  InsightsRepairs
+	costs    RepairCostAttacher
 	now      func() time.Time
 }
 
@@ -683,7 +699,7 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 	if now == nil {
 		now = time.Now
 	}
-	return &InsightsService{store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, repairs: in.Repairs, now: now}
+	return &InsightsService{store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, repairs: in.Repairs, costs: in.Costs, now: now}
 }
 
 func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, error) {
@@ -696,6 +712,14 @@ func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, 
 	archived, err := s.archived.ListArchivedItems(ctx)
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list archived items: %w", err)
+	}
+	if s.costs != nil {
+		if items, err = s.costs.AttachRepairCosts(ctx, items); err != nil {
+			return Insights{}, fmt.Errorf("failed to attach repair costs: %w", err)
+		}
+		if archived, err = s.costs.AttachRepairCosts(ctx, archived); err != nil {
+			return Insights{}, fmt.Errorf("failed to attach archived repair costs: %w", err)
+		}
 	}
 	outfits, err := s.outfits.ListOutfits(ctx)
 	if err != nil {

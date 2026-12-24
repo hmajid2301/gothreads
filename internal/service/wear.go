@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -29,6 +30,8 @@ type WearEvent struct {
 	WearCount  int
 	Laundry    Laundry
 	Price      *Money
+	Item       *Item
+	Net        *NetCost
 }
 
 type Laundry struct {
@@ -52,6 +55,8 @@ type WearTotals struct {
 	WearCount int
 	Laundry   Laundry
 	Price     *Money
+	Item      *Item
+	Net       *NetCost
 }
 
 var ErrWearNotFound = errors.New("wear event not found")
@@ -63,12 +68,38 @@ type WearStore interface {
 	DeleteWearEvent(ctx context.Context, input DeleteWearEventInput) (WearTotals, error)
 }
 
+type WearItems interface {
+	GetItem(ctx context.Context, itemID uuid.UUID) (Item, error)
+}
+
 type WearService struct {
 	store WearStore
+	items WearItems
 }
 
 func NewWearService(store WearStore) *WearService {
 	return &WearService{store: store}
+}
+
+func (s *WearService) WithItems(items WearItems) *WearService {
+	s.items = items
+	return s
+}
+
+func (s *WearService) itemCost(ctx context.Context, itemID uuid.UUID) (*Item, *NetCost) {
+	if s.items == nil {
+		return nil, nil
+	}
+	item, err := s.items.GetItem(ctx, itemID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to reload item for net cost", slog.Any("error", err), slog.String("item_id", itemID.String()))
+		return nil, nil
+	}
+	net, ok := ItemNetCost(item)
+	if !ok {
+		return &item, nil
+	}
+	return &item, &net
 }
 
 func (s *WearService) LogWear(ctx context.Context, input CreateWearEventInput) (WearEvent, error) {
@@ -80,6 +111,7 @@ func (s *WearService) LogWear(ctx context.Context, input CreateWearEventInput) (
 		return WearEvent{}, fmt.Errorf("failed to log wear: %w", err)
 	}
 
+	event.Item, event.Net = s.itemCost(ctx, event.ItemID)
 	return event, nil
 }
 
@@ -113,5 +145,6 @@ func (s *WearService) DeleteWear(ctx context.Context, input DeleteWearEventInput
 		return WearTotals{}, fmt.Errorf("failed to delete wear: %w", err)
 	}
 
+	totals.Item, totals.Net = s.itemCost(ctx, input.ItemID)
 	return totals, nil
 }

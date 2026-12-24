@@ -142,15 +142,16 @@ func TestItemService_GetItem(t *testing.T) {
 		itemID := uuid.Must(uuid.NewV7())
 
 		photoID := uuid.Must(uuid.NewV7())
-		expectItemWithPhotos(store.MockItemQueries, db.Item{ID: itemID, UserID: userID, Name: "Test", Category: "Tops"}, []db.ListItemPhotosRow{
-			{ID: photoID, ImageUrl: "/images/items/detail.png"},
-		})
+		store.EXPECT().GetItem(mock.Anything, itemID).Return(db.GetItemRow{Item: db.Item{ID: itemID, UserID: userID, Name: "Test", Category: "Tops"}}, nil)
+		store.EXPECT().ListItemPhotos(mock.Anything, itemID).Return([]db.ListItemPhotosRow{{ID: photoID, ImageUrl: "/images/items/detail.png"}}, nil)
+		store.EXPECT().SumRepairCostsByItem(mock.Anything, []uuid.UUID{itemID}).Return([]db.SumRepairCostsByItemRow{{ItemID: itemID, Currency: "GBP", TotalMinor: 2500, Repairs: 1}}, nil)
 
 		result, err := svc.GetItem(ctx, itemID)
 
 		require.NoError(t, err)
 		assert.Equal(t, itemID, result.ID)
 		assert.Equal(t, []service.ItemPhoto{{ID: photoID, ImageURL: "/images/items/detail.png"}}, result.Photos)
+		assert.Equal(t, []service.RepairCost{{Total: service.Money{Minor: 2500, Currency: "GBP"}, Repairs: 1}}, result.RepairCosts)
 	})
 
 	t.Run("should return error when store fails", func(t *testing.T) {
@@ -167,6 +168,72 @@ func TestItemService_GetItem(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to get item")
 	})
+}
+
+func TestUnitAttachRepairCosts(t *testing.T) {
+	t.Parallel()
+
+	first := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Boots"}
+	second := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee"}
+	dbErr := errors.New("db down")
+
+	tests := []struct {
+		name    string
+		items   []service.Item
+		setup   func(q *mocks.MockItemQueries)
+		want    []service.Item
+		wantErr error
+	}{
+		{
+			name:  "empty list makes no query",
+			items: nil,
+			setup: func(*mocks.MockItemQueries) {},
+			want:  nil,
+		},
+		{
+			name:  "attaches totals per currency",
+			items: []service.Item{first, second},
+			setup: func(q *mocks.MockItemQueries) {
+				q.EXPECT().SumRepairCostsByItem(mock.Anything, []uuid.UUID{first.ID, second.ID}).Return([]db.SumRepairCostsByItemRow{
+					{ItemID: first.ID, Currency: "EUR", TotalMinor: 1500, Repairs: 1},
+					{ItemID: first.ID, Currency: "GBP", TotalMinor: 3500, Repairs: 2},
+				}, nil)
+			},
+			want: []service.Item{
+				{ID: first.ID, Name: "Boots", RepairCosts: []service.RepairCost{
+					{Total: service.Money{Minor: 1500, Currency: "EUR"}, Repairs: 1},
+					{Total: service.Money{Minor: 3500, Currency: "GBP"}, Repairs: 2},
+				}},
+				second,
+			},
+		},
+		{
+			name:  "wraps query errors",
+			items: []service.Item{first},
+			setup: func(q *mocks.MockItemQueries) {
+				q.EXPECT().SumRepairCostsByItem(mock.Anything, []uuid.UUID{first.ID}).Return(nil, dbErr)
+			},
+			wantErr: dbErr,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, store, _, _, _, _, _ := newTestItemService(t)
+			tt.setup(store.MockItemQueries)
+
+			got, err := svc.AttachRepairCosts(t.Context(), tt.items)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }
 
 func TestItemService_ListItems(t *testing.T) {
@@ -1339,6 +1406,7 @@ func newTestItemService(t *testing.T) (
 func expectItemWithPhotos(queries *mocks.MockItemQueries, item db.Item, photos []db.ListItemPhotosRow) {
 	queries.EXPECT().GetItem(mock.Anything, item.ID).Return(db.GetItemRow{Item: item}, nil).Once()
 	queries.EXPECT().ListItemPhotos(mock.Anything, item.ID).Return(photos, nil).Once()
+	queries.EXPECT().SumRepairCostsByItem(mock.Anything, []uuid.UUID{item.ID}).Return(nil, nil).Once()
 }
 
 func itemPtr[T any](value T) *T {

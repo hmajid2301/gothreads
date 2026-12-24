@@ -1217,6 +1217,74 @@ func (_c *MockItemQueries_SetItemInWash_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// SumRepairCostsByItem provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) SumRepairCostsByItem(ctx context.Context, itemIDs []uuid.UUID) ([]db.SumRepairCostsByItemRow, error) {
+	ret := _mock.Called(ctx, itemIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SumRepairCostsByItem")
+	}
+
+	var r0 []db.SumRepairCostsByItemRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ([]db.SumRepairCostsByItemRow, error)); ok {
+		return returnFunc(ctx, itemIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) []db.SumRepairCostsByItemRow); ok {
+		r0 = returnFunc(ctx, itemIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.SumRepairCostsByItemRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, itemIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemQueries_SumRepairCostsByItem_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SumRepairCostsByItem'
+type MockItemQueries_SumRepairCostsByItem_Call struct {
+	*mock.Call
+}
+
+// SumRepairCostsByItem is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemIDs []uuid.UUID
+func (_e *MockItemQueries_Expecter) SumRepairCostsByItem(ctx any, itemIDs any) *MockItemQueries_SumRepairCostsByItem_Call {
+	return &MockItemQueries_SumRepairCostsByItem_Call{Call: _e.mock.On("SumRepairCostsByItem", ctx, itemIDs)}
+}
+
+func (_c *MockItemQueries_SumRepairCostsByItem_Call) Run(run func(ctx context.Context, itemIDs []uuid.UUID)) *MockItemQueries_SumRepairCostsByItem_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemQueries_SumRepairCostsByItem_Call) Return(sumRepairCostsByItemRows []db.SumRepairCostsByItemRow, err error) *MockItemQueries_SumRepairCostsByItem_Call {
+	_c.Call.Return(sumRepairCostsByItemRows, err)
+	return _c
+}
+
+func (_c *MockItemQueries_SumRepairCostsByItem_Call) RunAndReturn(run func(ctx context.Context, itemIDs []uuid.UUID) ([]db.SumRepairCostsByItemRow, error)) *MockItemQueries_SumRepairCostsByItem_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SwapItemPhotoWithCover provides a mock function for the type MockItemQueries
 func (_mock *MockItemQueries) SwapItemPhotoWithCover(ctx context.Context, input db.SwapItemPhotoWithCoverParams) (string, error) {
 	ret := _mock.Called(ctx, input)

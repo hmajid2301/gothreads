@@ -126,6 +126,34 @@ func TestUnitBuildPurchaseInput(t *testing.T) {
 	}
 }
 
+func TestUnitPurchaseItems(t *testing.T) {
+	t.Parallel()
+
+	gbp := func(minor int64) *Money { return &Money{Minor: minor, Currency: "GBP"} }
+
+	tests := []struct {
+		name string
+		item Item
+		want string
+	}{
+		{name: "price only", item: Item{Name: "Tee", WearCount: 10, Price: gbp(2000)}, want: "2.00 GBP"},
+		{name: "repairs raise the net per wear", item: Item{Name: "Boots", WearCount: 10, Price: gbp(8000), RepairCosts: []RepairCost{{Total: Money{Minor: 2500, Currency: "GBP"}, Repairs: 1}}}, want: "10.50 GBP"},
+		{name: "a profit clamps at zero", item: Item{Name: "Coat", WearCount: 4, Price: gbp(3000), Archive: ArchiveDetails{Destination: "sold", Amount: gbp(4500)}}, want: "0.00 GBP"},
+		{name: "never worn has none", item: Item{Name: "New", Price: gbp(3000)}},
+		{name: "no price has none", item: Item{Name: "Gift", WearCount: 3}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := purchaseItems([]Item{tt.item}, 1)
+
+			assert.Equal(t, tt.want, got[0].CostPerWear)
+		})
+	}
+}
+
 func TestUnitBuildPurchaseInputCapsPairable(t *testing.T) {
 	t.Parallel()
 

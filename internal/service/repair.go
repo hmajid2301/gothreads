@@ -149,7 +149,6 @@ type RepairStore interface {
 	AddRepairPhoto(ctx context.Context, in AddRepairPhotoParams) (RepairPhoto, error)
 	DeleteRepairPhoto(ctx context.Context, in DeleteRepairPhotoInput) error
 	ListRepairConflicts(ctx context.Context, in RepairConflictsInput) ([]RepairConflictRow, error)
-	SumRepairCostsByItem(ctx context.Context, itemIDs []uuid.UUID) (map[uuid.UUID][]Money, error)
 }
 
 type RepairService struct {
@@ -341,14 +340,6 @@ func (s *RepairService) ListRepairs(ctx context.Context, filter RepairFilter) ([
 		return nil, fmt.Errorf("failed to list repairs: %w", err)
 	}
 	return repairs, nil
-}
-
-func (s *RepairService) SumRepairCostsByItem(ctx context.Context, itemIDs []uuid.UUID) (map[uuid.UUID][]Money, error) {
-	totals, err := s.store.SumRepairCostsByItem(ctx, itemIDs)
-	if err != nil {
-		return nil, fmt.Errorf("failed to sum repair costs: %w", err)
-	}
-	return totals, nil
 }
 
 func (s *RepairService) RepairConflicts(ctx context.Context, in RepairConflictsInput) ([]RepairConflict, error) {

@@ -108,9 +108,7 @@ services:
                   "match": "*",
                   "claims": {
                     "sub": "$${subject}",
-                    "aud": ["default"],
-                    "email": "$${subject}@example.com",
-                    "name": "$${subject}"
+                    "aud": ["default"]
                   }
                 }
               ]

@@ -106,6 +106,22 @@ func TestUnitSeedData(t *testing.T) {
 			wantErr: "invalid season",
 		},
 		{
+			name: "archived amount on a destination without one",
+			mutate: func() {
+				Archived = slices.Clone(Archived)
+				Archived[0].Destination = "donated"
+			},
+			wantErr: "amount without a sale or refund",
+		},
+		{
+			name: "archived key clashes with an item",
+			mutate: func() {
+				Archived = slices.Clone(Archived)
+				Archived[0].Item.Key = Items[0].Key
+			},
+			wantErr: "duplicate key",
+		},
+		{
 			name: "invalid outfit season",
 			mutate: func() {
 				Outfits = slices.Clone(Outfits)
@@ -191,8 +207,9 @@ func snapshotDataset() func() {
 	outfits := slices.Clone(Outfits)
 	calendar := slices.Clone(Calendar)
 	occasions := slices.Clone(Occasions)
+	archived := slices.Clone(Archived)
 	return func() {
-		Items, Outfits, Calendar, Occasions = items, outfits, calendar, occasions
+		Items, Outfits, Calendar, Occasions, Archived = items, outfits, calendar, occasions, archived
 	}
 }
 

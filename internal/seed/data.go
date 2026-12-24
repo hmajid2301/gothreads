@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"strings"
 	"unicode/utf8"
+
+	"gothreads/internal/service"
 )
 
 const (
@@ -73,6 +75,44 @@ var Items = []ItemSeed{
 	{Key: "cap", Name: "White Trucker Cap", Category: "Accessories", Brand: "Carhartt", Price: "£25", Image: "images/cap.jpg", Threshold: defaultThreshold, Seasons: []string{"summer"}},
 }
 
+type ArchivedSeed struct {
+	Item        ItemSeed
+	Destination string
+	Why         string
+	Amount      string
+	Note        string
+	KeptDays    int
+	LeftDaysAgo int
+	Wears       int
+}
+
+var Archived = []ArchivedSeed{
+	{
+		Item:        ItemSeed{Key: "denim-jacket", Name: "Faded Denim Jacket", Category: "Outerwear", Brand: "Levi's", Price: "£80", Image: "images/bomber.jpg", Threshold: defaultThreshold},
+		Destination: "sold", Why: "doesnt_fit", Amount: "£35", Note: "Sold on Vinted", KeptDays: 820, LeftDaysAgo: 21, Wears: 18,
+	},
+	{
+		Item:        ItemSeed{Key: "striped-tee", Name: "Breton Striped Tee", Category: "Tops", Brand: "Saint James", Price: "£55", Image: "images/grey-tee.jpg", Threshold: defaultThreshold},
+		Destination: "donated", Why: "not_my_style", KeptDays: 400, LeftDaysAgo: 30, Wears: 6,
+	},
+	{
+		Item:        ItemSeed{Key: "old-runners", Name: "Worn-out Runners", Category: "Shoes", Brand: "Asics", Price: "£85", Image: "images/runners.jpg", Threshold: defaultThreshold},
+		Destination: "recycled", Why: "worn_out", Note: "Shoe bank at the gym", KeptDays: 640, LeftDaysAgo: 12, Wears: 74,
+	},
+	{
+		Item:        ItemSeed{Key: "linen-shirt", Name: "Linen Overshirt", Category: "Tops", Brand: "Arket", Price: "£69", Image: "images/chambray.jpg", Threshold: defaultThreshold},
+		Destination: "returned", Why: "doesnt_fit", Amount: "£69", KeptDays: 9, LeftDaysAgo: 45, Wears: 0,
+	},
+	{
+		Item:        ItemSeed{Key: "canvas-cap", Name: "Canvas Cap", Category: "Accessories", Brand: "Patagonia", Price: "£30", Image: "images/cap.jpg", Threshold: defaultThreshold},
+		Why: "damaged", KeptDays: 300, LeftDaysAgo: 60, Wears: 22,
+	},
+	{
+		Item:     ItemSeed{Key: "white-sneakers", Name: "Old White Sneakers", Category: "Shoes", Brand: "Adidas", Price: "£70", Image: "images/court.jpg", Threshold: defaultThreshold},
+		KeptDays: 700, LeftDaysAgo: 75, Wears: 41,
+	},
+}
+
 var Occasions = []string{"Work", "Date", "Night out", "Friday prayer", "Casual"}
 
 var Outfits = []OutfitSeed{
@@ -137,6 +177,26 @@ func Validate() error {
 		}
 		if info.IsDir() {
 			return fmt.Errorf("image path for item %q is a directory: %s", item.Key, item.Image)
+		}
+	}
+
+	for _, archived := range Archived {
+		key := archived.Item.Key
+		if key == "" || itemKeys[key] {
+			return fmt.Errorf("archived item has an empty or duplicate key %q", key)
+		}
+		itemKeys[key] = true
+		if archived.Destination != "" && service.ArchiveDestinationLabel(archived.Destination) == "" {
+			return fmt.Errorf("archived item %q has invalid destination %q", key, archived.Destination)
+		}
+		if archived.Why != "" && service.ArchiveWhyLabel(archived.Why) == "" {
+			return fmt.Errorf("archived item %q has invalid why %q", key, archived.Why)
+		}
+		if archived.Amount != "" && !service.ArchiveTakesAmount(archived.Destination) {
+			return fmt.Errorf("archived item %q has an amount without a sale or refund", key)
+		}
+		if archived.KeptDays < 0 || archived.LeftDaysAgo < 0 {
+			return fmt.Errorf("archived item %q has negative days", key)
 		}
 	}
 

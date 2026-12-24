@@ -57,6 +57,14 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			},
 			wantStatus: http.StatusOK, wantToast: "Removed seasons from 1 item", wantTrigger: true,
 		},
+		{
+			name: "put in wash",
+			body: `{"action":"in_wash","ids":"` + a.String() + `"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkInWash, IDs: []uuid.UUID{a}}).Return(1, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Put in the wash: 1 item", wantTrigger: true,
+		},
 		{name: "no ids", body: `{"action":"archive"}`, wantStatus: http.StatusBadRequest, wantToast: "ids is required"},
 		{name: "bad uuid", body: `{"action":"archive","ids":["nope"]}`, wantStatus: http.StatusBadRequest, wantToast: "Choose items to update"},
 		{name: "unknown action", body: `{"action":"paint","ids":"` + a.String() + `"}`, wantStatus: http.StatusBadRequest, wantToast: "action"},

@@ -101,13 +101,14 @@ func (r InsightsRange) Short() string {
 }
 
 type BuildInsightsInput struct {
-	Today       time.Time
-	Range       InsightsRange
-	Items       []Item
-	Outfits     []Outfit
-	ItemWears   []ItemWear
-	OutfitWears []OutfitWear
-	LastWorn    map[uuid.UUID]time.Time
+	Today         time.Time
+	Range         InsightsRange
+	Items         []Item
+	Outfits       []Outfit
+	ItemWears     []ItemWear
+	OutfitWears   []OutfitWear
+	LastWorn      map[uuid.UUID]time.Time
+	ArchivedItems []Item
 }
 
 type Insights struct {
@@ -140,6 +141,7 @@ type Insights struct {
 	Ghosts           []Ghost
 	Facts            Facts
 	Categories       []CategoryCount
+	Leaving          *LeavingSummary
 }
 
 type PeriodSummary struct {
@@ -242,6 +244,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 	out.SeasonFavourites, out.YearRoundCore = seasonFavourites(in.Today, activeWears, in.OutfitWears, byID, in.Outfits)
 	out.Facts = facts(items, wears, byID)
 	out.Categories = rangeCategories(items, wears, byID)
+	out.Leaving = Leaving(in.ArchivedItems, since)
 	return out
 }
 
@@ -646,18 +649,24 @@ type InsightsOutfits interface {
 	ListOutfits(ctx context.Context) ([]Outfit, error)
 }
 
+type InsightsArchived interface {
+	ListArchivedItems(ctx context.Context) ([]Item, error)
+}
+
 type NewInsightsServiceInput struct {
-	Store   InsightsStore
-	Items   ItemLister
-	Outfits InsightsOutfits
-	Now     func() time.Time
+	Store    InsightsStore
+	Items    ItemLister
+	Archived InsightsArchived
+	Outfits  InsightsOutfits
+	Now      func() time.Time
 }
 
 type InsightsService struct {
-	store   InsightsStore
-	items   ItemLister
-	outfits InsightsOutfits
-	now     func() time.Time
+	store    InsightsStore
+	items    ItemLister
+	archived InsightsArchived
+	outfits  InsightsOutfits
+	now      func() time.Time
 }
 
 func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
@@ -665,7 +674,7 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 	if now == nil {
 		now = time.Now
 	}
-	return &InsightsService{store: in.Store, items: in.Items, outfits: in.Outfits, now: now}
+	return &InsightsService{store: in.Store, items: in.Items, archived: in.Archived, outfits: in.Outfits, now: now}
 }
 
 func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, error) {
@@ -674,6 +683,10 @@ func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, 
 	items, err := s.items.ListItems(ctx)
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list items: %w", err)
+	}
+	archived, err := s.archived.ListArchivedItems(ctx)
+	if err != nil {
+		return Insights{}, fmt.Errorf("failed to list archived items: %w", err)
 	}
 	outfits, err := s.outfits.ListOutfits(ctx)
 	if err != nil {
@@ -694,6 +707,6 @@ func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, 
 
 	return BuildInsights(BuildInsightsInput{
 		Today: today, Range: r, Items: items, Outfits: outfits,
-		ItemWears: itemWears, OutfitWears: outfitWears, LastWorn: lastWorn,
+		ItemWears: itemWears, OutfitWears: outfitWears, LastWorn: lastWorn, ArchivedItems: archived,
 	}), nil
 }

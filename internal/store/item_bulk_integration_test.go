@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -65,6 +66,22 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 			},
 		},
 		{
+			name: "archive with destination only sets it on newly archived rows",
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids, Destination: "donated", Why: "not_my_style"}
+			},
+			archived: []int{0},
+			want:     1,
+			archive:  func(ids []uuid.UUID) []uuid.UUID { return ids[1:] },
+			check: func(t *testing.T, got []service.Item) {
+				assert.Equal(t, "sold", got[0].Archive.Destination)
+				assert.Equal(t, "donated", got[1].Archive.Destination)
+				assert.Equal(t, "not_my_style", got[1].Archive.Why)
+				require.NotNil(t, got[1].Archive.LeftOn)
+				assert.Equal(t, time.Now().UTC().Format(time.DateOnly), got[1].Archive.LeftOn.Format(time.DateOnly))
+			},
+		},
+		{
 			name: "unarchive clears the note",
 			input: func(ids []uuid.UUID) service.BulkItemsInput {
 				return service.BulkItemsInput{Action: service.BulkUnarchive, IDs: ids}
@@ -75,6 +92,7 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 				for _, it := range got {
 					assert.False(t, it.Archived)
 					assert.Empty(t, it.ArchivedNote)
+					assert.Equal(t, service.ArchiveDetails{}, it.Archive)
 				}
 			},
 		},
@@ -101,6 +119,7 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 				for _, it := range got {
 					assert.True(t, it.Archived)
 					assert.Equal(t, "too small", it.ArchivedNote)
+					assert.Equal(t, "sold", it.Archive.Destination)
 				}
 			},
 		},
@@ -203,7 +222,9 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 			require.NoError(t, err)
 			ids := []uuid.UUID{shirt.ID, belt.ID}
 			for _, i := range tt.archived {
-				_, err = items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: ids[i], Archived: true, Note: "too small"})
+				_, err = items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: ids[i], Archived: true, Note: "too small", Details: service.ArchiveDetails{
+					Destination: "sold", Why: "doesnt_fit", Amount: &service.Money{Minor: 1000, Currency: "GBP"},
+				}})
 				require.NoError(t, err)
 			}
 

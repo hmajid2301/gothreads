@@ -30,6 +30,7 @@ type ItemQueries interface {
 	ListCopies(ctx context.Context, groupID uuid.UUID) ([]db.ListCopiesRow, error)
 	SetItemGroup(ctx context.Context, input db.SetItemGroupParams) (db.Item, error)
 	CountWardrobeItems(ctx context.Context) (db.CountWardrobeItemsRow, error)
+	CountArchivedByDestination(ctx context.Context) ([]db.CountArchivedByDestinationRow, error)
 	SearchItems(ctx context.Context, filter db.SearchItemsParams) ([]db.SearchItemsRow, error)
 	ListItemFilterValues(ctx context.Context) ([]db.ListItemFilterValuesRow, error)
 	MaterialNameReader
@@ -92,6 +93,7 @@ type ItemService struct {
 	outfits      OutfitItemAppender
 	bulk         ItemBulkStore
 	objects      UploadObjectRecorder
+	now          func() time.Time
 }
 
 func (s *ItemService) WithOutfits(outfits OutfitItemAppender) *ItemService {
@@ -120,9 +122,14 @@ type NewItemServiceInput struct {
 	AI           ItemAI
 	Jobs         ItemJobDispatcher
 	Objects      UploadObjectRecorder
+	Now          func() time.Time
 }
 
 func NewItemService(input NewItemServiceInput) *ItemService {
+	now := input.Now
+	if now == nil {
+		now = time.Now
+	}
 	return &ItemService{
 		logger:       input.Logger,
 		queries:      input.Queries,
@@ -136,6 +143,7 @@ func NewItemService(input NewItemServiceInput) *ItemService {
 		swatches:     input.AI.Swatches,
 		jobs:         input.Jobs,
 		objects:      input.Objects,
+		now:          now,
 	}
 }
 
@@ -170,6 +178,7 @@ type Item struct {
 	Seasons          []string
 	Archived         bool
 	ArchivedNote     string
+	Archive          ArchiveDetails
 	CreatedAt        time.Time
 	Photos           []ItemPhoto
 	GroupID          *uuid.UUID
@@ -192,10 +201,11 @@ type ItemFilter struct {
 	DraftsOnly bool
 	InWash     bool
 	Fit        FitFilter
+	Destination string
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.Fit != ""
+	return f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.Fit != "" || f.Destination != ""
 }
 
 type ItemFilterValues struct {
@@ -373,17 +383,34 @@ type SetItemArchivedInput struct {
 	ItemID   uuid.UUID
 	Archived bool
 	Note     string
+	Details  ArchiveDetails
 }
 
 func (s *ItemService) SetItemArchived(ctx context.Context, input SetItemArchivedInput) (Item, error) {
-	row, err := s.queries.SetItemArchived(ctx, db.SetItemArchivedParams{ID: input.ItemID, Archived: input.Archived, Note: optionalStringParam(input.Note)})
-	if err != nil {
-		if isRowNotFound(err) {
-			return Item{}, ErrItemNotFound
-		}
-		return Item{}, fmt.Errorf("failed to set item archived: %w", err)
+	if !input.Archived {
+		return s.writeArchived(ctx, db.SetItemArchivedParams{ID: input.ItemID})
 	}
-	return ItemFromRow(row), nil
+	item, err := s.loadItem(ctx, input.ItemID)
+	if err != nil {
+		return Item{}, err
+	}
+	details := input.Details
+	if err := s.validateArchive(item, &details); err != nil {
+		return Item{}, err
+	}
+	return s.writeArchived(ctx, archivedParams(input.ItemID, input.Note, details))
+}
+
+func (s *ItemService) CountArchivedByDestination(ctx context.Context) (map[string]int, error) {
+	rows, err := s.queries.CountArchivedByDestination(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count archived items by destination: %w", err)
+	}
+	counts := make(map[string]int, len(rows))
+	for _, row := range rows {
+		counts[row.Destination] = int(row.Count)
+	}
+	return counts, nil
 }
 
 func (s *ItemService) ListItemsByID(ctx context.Context, itemIDs []uuid.UUID) ([]Item, error) {
@@ -538,6 +565,11 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 	if err != nil {
 		return Item{}, err
 	}
+	if input.AcquiredOn != nil {
+		if err := s.checkAcquiredBeforeLeft(ctx, itemID, *input.AcquiredOn); err != nil {
+			return Item{}, err
+		}
+	}
 	row, err := s.queries.UpdateItem(ctx, params)
 	if err != nil {
 		if isRowNotFound(err) {
@@ -546,6 +578,17 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 		return Item{}, fmt.Errorf("failed to update item: %w", err)
 	}
 	return ItemFromRow(row), nil
+}
+
+func (s *ItemService) checkAcquiredBeforeLeft(ctx context.Context, itemID uuid.UUID, acquiredOn time.Time) error {
+	item, err := s.loadItem(ctx, itemID)
+	if err != nil {
+		return err
+	}
+	if item.Archived && item.Archive.LeftOn != nil && dateOnly(acquiredOn).After(dateOnly(*item.Archive.LeftOn)) {
+		return ErrAcquiredAfterLeftOn
+	}
+	return nil
 }
 
 type ReplaceCoverInput struct {

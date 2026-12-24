@@ -29,10 +29,12 @@ const MaxBulkItems = 500
 var ErrInvalidBulkEdit = errors.New("invalid bulk edit")
 
 type BulkItemsInput struct {
-	Action   BulkAction
-	IDs      []uuid.UUID
-	Seasons  []string
-	Category string
+	Action      BulkAction
+	IDs         []uuid.UUID
+	Seasons     []string
+	Category    string
+	Destination string
+	Why         string
 }
 
 type BulkResult struct {
@@ -88,6 +90,13 @@ func normalizeBulk(in BulkItemsInput) (BulkItemsInput, error) {
 		return BulkItemsInput{}, fmt.Errorf("%w: choose 1-%d items", ErrInvalidBulkEdit, MaxBulkItems)
 	}
 	in.IDs = ids
+
+	if (in.Destination != "" || in.Why != "") && in.Action != BulkArchive {
+		return BulkItemsInput{}, fmt.Errorf("%w: a destination or why only goes with archive", ErrInvalidBulkEdit)
+	}
+	if !validArchiveOption(ArchiveDestinations, in.Destination) || !validArchiveOption(ArchiveWhys, in.Why) {
+		return BulkItemsInput{}, fmt.Errorf("%w: unknown destination or why", ErrInvalidBulkEdit)
+	}
 
 	switch in.Action {
 	case BulkFavourite, BulkUnfavourite, BulkArchive, BulkUnarchive, BulkWashed, BulkInWash, BulkDelete:

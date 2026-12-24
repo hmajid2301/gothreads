@@ -165,7 +165,18 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 		DraftsOnly:  filter.DraftsOnly,
 		InWash:      filter.InWash,
 		Fit:         optionalStringParam(string(filter.Fit)),
+		Destination: archiveDestinationFilter(filter),
 	}
+}
+
+func archiveDestinationFilter(filter ItemFilter) *string {
+	if !filter.Archived {
+		return nil
+	}
+	if filter.Destination == ArchiveNone || validArchiveOption(ArchiveDestinations, filter.Destination) {
+		return optionalStringParam(filter.Destination)
+	}
+	return nil
 }
 
 func searchTerms(query string) []string {
@@ -205,6 +216,7 @@ func ItemFromRow(row db.Item) Item {
 		Seasons:          NormalizeSeasons(row.Seasons),
 		Archived:         row.ArchivedAt.Valid,
 		ArchivedNote:     rowString(row.ArchivedNote),
+		Archive:          archiveDetailsFromRow(row),
 		CreatedAt:        rowTimestamp(row.CreatedAt),
 	}
 	if row.GroupID.Valid {

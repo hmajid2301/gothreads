@@ -53,7 +53,7 @@ templ OutfitRatingCard(rating service.OutfitRatingResult, reviewOpen bool) {
 		<div class="flex items-center gap-3">
 			@ratingRowLabel("AI")
 			@scoreChip(scoreChipInput{Label: "AI rating", Score: &rating.Score, AI: true})
-			<p class="text-text line-clamp-2 min-w-0 flex-1 text-sm">{ firstSentence(rating.Feedback) }</p>
+			<p x-show="!showReview" x-cloak class="text-text line-clamp-2 min-w-0 flex-1 text-sm">{ firstSentence(rating.Feedback) }</p>
 		</div>
 		if len(rating.ItemIDs) > 0 && rating.PhotoCount == 0 {
 			<p class="text-muted text-xs">Based on item details only.</p>

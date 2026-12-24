@@ -261,8 +261,9 @@ func (t *tools) getCalendar(ctx context.Context, _ *mcp.CallToolRequest, in cale
 }
 
 type suggestInput struct {
-	Date  string `json:"date,omitempty" jsonschema:"YYYY-MM-DD, defaults to today"`
-	Limit int    `json:"limit,omitempty" jsonschema:"max suggestions, default 3, max 10"`
+	Date         string `json:"date,omitempty" jsonschema:"YYYY-MM-DD, defaults to today"`
+	Limit        int    `json:"limit,omitempty" jsonschema:"max suggestions, default 3, max 10"`
+	CollectionID string `json:"collection_id,omitempty" jsonschema:"collection UUID; only rank saved outfits made from its items"`
 }
 
 type suggestion struct {
@@ -288,6 +289,14 @@ func (t *tools) suggestOutfits(ctx context.Context, _ *mcp.CallToolRequest, in s
 	if in.Limit > 0 {
 		limit = min(in.Limit, 10)
 	}
+	var collectionID *uuid.UUID
+	if in.CollectionID != "" {
+		id, err := parseID(in.CollectionID)
+		if err != nil {
+			return nil, suggestOutput{}, err
+		}
+		collectionID = &id
+	}
 
 	out := suggestOutput{Date: day.Format(time.DateOnly)}
 	precip := 0
@@ -302,7 +311,7 @@ func (t *tools) suggestOutfits(ctx context.Context, _ *mcp.CallToolRequest, in s
 		}
 	}
 
-	found, err := t.outfits.SuggestForDay(ctx, day, precip, limit)
+	found, err := t.outfits.SuggestSavedForDay(ctx, service.SuggestForDayInput{Day: day, PrecipChance: precip, Limit: limit, CollectionID: collectionID})
 	if err != nil {
 		return nil, suggestOutput{}, t.toolError(ctx, "suggest_outfits_for_day", err)
 	}

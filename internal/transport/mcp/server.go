@@ -27,7 +27,7 @@ type ItemService interface {
 type OutfitService interface {
 	FilterOutfits(ctx context.Context, filter service.OutfitFilter) ([]service.Outfit, error)
 	GetOutfit(ctx context.Context, outfitID uuid.UUID) (service.Outfit, error)
-	SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error)
+	SuggestSavedForDay(ctx context.Context, in service.SuggestForDayInput) ([]service.OutfitSuggestion, error)
 	CreateOutfit(ctx context.Context, userID uuid.UUID, input service.CreateOutfitInput) (service.Outfit, error)
 	SetFavourite(ctx context.Context, outfitID uuid.UUID, favourite bool) (service.Outfit, error)
 }
@@ -82,22 +82,24 @@ type NewServerInput struct {
 	Weather        WeatherService
 	Repairs        RepairService
 	Colours        ColourOverrideService
+	Collections    CollectionService
 	Now            func() time.Time
 }
 
 type tools struct {
-	logger   *slog.Logger
-	scopes   Scopes
-	items    ItemService
-	outfits  OutfitService
-	calendar CalendarService
-	wear     WearService
-	wantsR   WishlistReader
-	wantsW   WishlistWriter
-	weather  WeatherService
-	repairs  RepairService
-	colours  ColourOverrideService
-	now      func() time.Time
+	logger      *slog.Logger
+	scopes      Scopes
+	items       ItemService
+	outfits     OutfitService
+	calendar    CalendarService
+	wear        WearService
+	wantsR      WishlistReader
+	wantsW      WishlistWriter
+	weather     WeatherService
+	repairs     RepairService
+	colours     ColourOverrideService
+	collections CollectionService
+	now         func() time.Time
 }
 
 var (
@@ -116,7 +118,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -185,7 +187,8 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.getCalendar)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "suggest_outfits_for_day", Annotations: readOnly,
-		Description: "Suggest saved outfits for a date using season, rain forecast and how recently they were worn.",
+		Description: "Suggest saved outfits for a date using season, rain forecast and how recently they were worn. " +
+			"With collection_id, only outfits made entirely from that collection's items are ranked. Never starts an AI job.",
 	}, t.suggestOutfits)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "list_wishlist", Annotations: readOnly,
@@ -232,6 +235,7 @@ func (t *tools) register(srv *mcp.Server) {
 	}, t.setItemFormality)
 	t.registerRepairs(srv, readOnly, write)
 	t.registerColourOverrides(srv, readOnly, write)
+	t.registerCollections(srv, readOnly, write)
 }
 
 func (t *tools) toolError(ctx context.Context, tool string, err error) error {
@@ -244,7 +248,8 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrInvalidOutfit),
 		errors.Is(err, service.ErrInvalidWant),
 		errors.Is(err, service.ErrWantSizeNeedsCategory),
-		errors.Is(err, service.ErrRepairNotFound):
+		errors.Is(err, service.ErrRepairNotFound),
+		errors.Is(err, service.ErrCollectionNotFound):
 		return err
 	case errors.Is(err, service.ErrInvalidArchiveDetails),
 		errors.Is(err, service.ErrLeftOnInFuture),
@@ -255,7 +260,9 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrRepairDateOrder),
 		errors.Is(err, service.ErrRepairAlreadyDone),
 		errors.Is(err, service.ErrInvalidSwatchPair),
-		errors.Is(err, service.ErrInvalidVerdict):
+		errors.Is(err, service.ErrInvalidVerdict),
+		errors.Is(err, service.ErrInvalidCollection),
+		errors.Is(err, service.ErrCollectionNameTaken):
 		return fmt.Errorf("%w: %w", errInvalidInput, err)
 	default:
 		t.logger.ErrorContext(ctx, "mcp tool failed", slog.String("tool", tool), slog.Any("error", err))

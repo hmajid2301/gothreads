@@ -7,7 +7,6 @@ package mocks
 import (
 	"context"
 	"gothreads/internal/service"
-	"time"
 
 	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
@@ -327,82 +326,70 @@ func (_c *MockOutfitService_SetFavourite_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
-// SuggestForDay provides a mock function for the type MockOutfitService
-func (_mock *MockOutfitService) SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error) {
-	ret := _mock.Called(ctx, day, precipChance, limit)
+// SuggestSavedForDay provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) SuggestSavedForDay(ctx context.Context, in service.SuggestForDayInput) ([]service.OutfitSuggestion, error) {
+	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SuggestForDay")
+		panic("no return value specified for SuggestSavedForDay")
 	}
 
 	var r0 []service.OutfitSuggestion
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, int, int) ([]service.OutfitSuggestion, error)); ok {
-		return returnFunc(ctx, day, precipChance, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SuggestForDayInput) ([]service.OutfitSuggestion, error)); ok {
+		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, int, int) []service.OutfitSuggestion); ok {
-		r0 = returnFunc(ctx, day, precipChance, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.SuggestForDayInput) []service.OutfitSuggestion); ok {
+		r0 = returnFunc(ctx, in)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]service.OutfitSuggestion)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, int, int) error); ok {
-		r1 = returnFunc(ctx, day, precipChance, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.SuggestForDayInput) error); ok {
+		r1 = returnFunc(ctx, in)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockOutfitService_SuggestForDay_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SuggestForDay'
-type MockOutfitService_SuggestForDay_Call struct {
+// MockOutfitService_SuggestSavedForDay_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SuggestSavedForDay'
+type MockOutfitService_SuggestSavedForDay_Call struct {
 	*mock.Call
 }
 
-// SuggestForDay is a helper method to define mock.On call
+// SuggestSavedForDay is a helper method to define mock.On call
 //   - ctx context.Context
-//   - day time.Time
-//   - precipChance int
-//   - limit int
-func (_e *MockOutfitService_Expecter) SuggestForDay(ctx any, day any, precipChance any, limit any) *MockOutfitService_SuggestForDay_Call {
-	return &MockOutfitService_SuggestForDay_Call{Call: _e.mock.On("SuggestForDay", ctx, day, precipChance, limit)}
+//   - in service.SuggestForDayInput
+func (_e *MockOutfitService_Expecter) SuggestSavedForDay(ctx any, in any) *MockOutfitService_SuggestSavedForDay_Call {
+	return &MockOutfitService_SuggestSavedForDay_Call{Call: _e.mock.On("SuggestSavedForDay", ctx, in)}
 }
 
-func (_c *MockOutfitService_SuggestForDay_Call) Run(run func(ctx context.Context, day time.Time, precipChance int, limit int)) *MockOutfitService_SuggestForDay_Call {
+func (_c *MockOutfitService_SuggestSavedForDay_Call) Run(run func(ctx context.Context, in service.SuggestForDayInput)) *MockOutfitService_SuggestSavedForDay_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 time.Time
+		var arg1 service.SuggestForDayInput
 		if args[1] != nil {
-			arg1 = args[1].(time.Time)
-		}
-		var arg2 int
-		if args[2] != nil {
-			arg2 = args[2].(int)
-		}
-		var arg3 int
-		if args[3] != nil {
-			arg3 = args[3].(int)
+			arg1 = args[1].(service.SuggestForDayInput)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
-			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *MockOutfitService_SuggestForDay_Call) Return(outfitSuggestions []service.OutfitSuggestion, err error) *MockOutfitService_SuggestForDay_Call {
+func (_c *MockOutfitService_SuggestSavedForDay_Call) Return(outfitSuggestions []service.OutfitSuggestion, err error) *MockOutfitService_SuggestSavedForDay_Call {
 	_c.Call.Return(outfitSuggestions, err)
 	return _c
 }
 
-func (_c *MockOutfitService_SuggestForDay_Call) RunAndReturn(run func(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error)) *MockOutfitService_SuggestForDay_Call {
+func (_c *MockOutfitService_SuggestSavedForDay_Call) RunAndReturn(run func(ctx context.Context, in service.SuggestForDayInput) ([]service.OutfitSuggestion, error)) *MockOutfitService_SuggestSavedForDay_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -515,7 +515,7 @@ func mainLogic() error {
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
 			Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore),
 			Wear: service.NewWearService(wearStore).WithItems(itemService), WishlistReader: wishlistStore, WishlistWriter: wishlistService,
-			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService,
+			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService,
 		})
 		if err != nil {
 			return err
@@ -598,6 +598,7 @@ type newMCPHandlerInput struct {
 	Weather        transport_mcp.WeatherService
 	Repairs        transport_mcp.RepairService
 	Colours        transport_mcp.ColourOverrideService
+	Collections    transport_mcp.CollectionService
 }
 
 func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
@@ -606,7 +607,7 @@ func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 		Logger: in.Logger, Version: version, Scopes: scopes,
 		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
 		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
-		Repairs: in.Repairs, Colours: in.Colours,
+		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections,
 	})
 	verifier := transport_mcp.NewVerifier(transport_mcp.NewVerifierInput{
 		Logger:    in.Logger,

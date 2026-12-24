@@ -231,7 +231,7 @@ func TestUnitMCPTools(t *testing.T) {
 			tool: "suggest_outfits_for_day", args: `{}`,
 			setup: func(env *testEnv) {
 				env.weather.EXPECT().Forecast(mock.Anything).Return(map[string]service.Weather{"2026-12-18": {PrecipChance: 80}}, nil)
-				env.outfits.EXPECT().SuggestForDay(mock.Anything, today, 80, 3).
+				env.outfits.EXPECT().SuggestSavedForDay(mock.Anything, service.SuggestForDayInput{Day: today, PrecipChance: 80, Limit: 3}).
 					Return([]service.OutfitSuggestion{{Outfit: service.Outfit{ID: outfitID, Name: "Rainy day"}, Reason: "rain"}}, nil)
 			},
 			wantJSON: []string{`"precip_chance":80`, `"name":"Rainy day"`},
@@ -789,7 +789,8 @@ type testEnv struct {
 	wantsW   *mocks.MockWishlistWriter
 	weather  *mocks.MockWeatherService
 	repairs  *mocks.MockRepairService
-	colours  *mocks.MockColourOverrideService
+	colours     *mocks.MockColourOverrideService
+	collections *mocks.MockCollectionService
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -808,7 +809,8 @@ func newTestEnv(t *testing.T) *testEnv {
 		wantsW:   mocks.NewMockWishlistWriter(t),
 		weather:  mocks.NewMockWeatherService(t),
 		repairs:  mocks.NewMockRepairService(t),
-		colours:  mocks.NewMockColourOverrideService(t),
+		colours:     mocks.NewMockColourOverrideService(t),
+		collections: mocks.NewMockCollectionService(t),
 	}
 
 	scopes := transportmcp.Scopes{Read: readScope, Write: writeScope}
@@ -816,7 +818,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
-		Colours: env.colours,
+		Colours: env.colours, Collections: env.collections,
 		Now:     func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	})
 	verifier := transportmcp.NewVerifier(transportmcp.NewVerifierInput{

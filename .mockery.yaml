@@ -142,6 +142,7 @@ packages:
       FormalityBackfillService:
   gothreads/internal/transport/mcp:
     interfaces:
+      CollectionService:
       UserLookup:
       ItemService:
       OutfitService:

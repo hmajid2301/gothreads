@@ -108,6 +108,7 @@ func (e *seedTestEnv) assertSeeded(t *testing.T) {
 	assert.Equal(t, expectedTagTotal(), e.countForUser(t, "outfit_tags", e.userID))
 	assert.Equal(t, len(Occasions), e.countForUser(t, "occasions", e.userID))
 	assert.Equal(t, expectedDayOccasionTotal(), e.countForUser(t, "outfit_day_occasions", e.userID))
+	assert.Equal(t, len(ColourOverrides), e.countForUser(t, "colour_overrides", e.userID))
 
 	assert.Equal(t, len(Repairs), e.countForUser(t, "item_repairs", e.userID))
 	assert.Equal(t, expectedRepairPhotoTotal(), e.countForUser(t, "item_repair_photos", e.userID))

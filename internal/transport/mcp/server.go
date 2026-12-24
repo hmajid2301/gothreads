@@ -59,6 +59,12 @@ type RepairService interface {
 	RepairConflicts(ctx context.Context, in service.RepairConflictsInput) ([]service.RepairConflict, error)
 }
 
+type ColourOverrideService interface {
+	List(ctx context.Context) ([]service.ColourOverride, error)
+	Set(ctx context.Context, input service.SetColourOverrideInput) (service.ColourOverride, error)
+	Remove(ctx context.Context, a, b string) error
+}
+
 type WeatherService interface {
 	Forecast(ctx context.Context) (map[string]service.Weather, error)
 }
@@ -75,6 +81,7 @@ type NewServerInput struct {
 	WishlistWriter WishlistWriter
 	Weather        WeatherService
 	Repairs        RepairService
+	Colours        ColourOverrideService
 	Now            func() time.Time
 }
 
@@ -89,6 +96,7 @@ type tools struct {
 	wantsW   WishlistWriter
 	weather  WeatherService
 	repairs  RepairService
+	colours  ColourOverrideService
 	now      func() time.Time
 }
 
@@ -108,7 +116,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -223,6 +231,7 @@ func (t *tools) register(srv *mcp.Server) {
 		Description: "Set how dressy an item is (casual, smart_casual, smart or formal), or clear it with an empty string. Returns the updated item. Requires write access.",
 	}, t.setItemFormality)
 	t.registerRepairs(srv, readOnly, write)
+	t.registerColourOverrides(srv, readOnly, write)
 }
 
 func (t *tools) toolError(ctx context.Context, tool string, err error) error {
@@ -244,7 +253,9 @@ func (t *tools) toolError(ctx context.Context, tool string, err error) error {
 		errors.Is(err, service.ErrInvalidRepair),
 		errors.Is(err, service.ErrRepairDateInFuture),
 		errors.Is(err, service.ErrRepairDateOrder),
-		errors.Is(err, service.ErrRepairAlreadyDone):
+		errors.Is(err, service.ErrRepairAlreadyDone),
+		errors.Is(err, service.ErrInvalidSwatchPair),
+		errors.Is(err, service.ErrInvalidVerdict):
 		return fmt.Errorf("%w: %w", errInvalidInput, err)
 	default:
 		t.logger.ErrorContext(ctx, "mcp tool failed", slog.String("tool", tool), slog.Any("error", err))

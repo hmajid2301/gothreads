@@ -7,6 +7,8 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service/colours"
 )
 
 func TestUnitSeedLoadRejectsNilPhotoStore(t *testing.T) {
@@ -33,6 +35,14 @@ func TestUnitSeedData(t *testing.T) {
 			outfitKeys = append(outfitKeys, outfit.Key)
 		}
 		assert.Equal(t, outfitKeys, uniqueStrings(outfitKeys))
+	})
+
+	t.Run("colour overrides are valid pairs", func(t *testing.T) {
+		assert.Len(t, ColourOverrides, 2)
+		for _, o := range ColourOverrides {
+			assert.True(t, colours.Valid(o.A) && colours.Valid(o.B), "%s + %s", o.A, o.B)
+			assert.Contains(t, []string{"fine", "clash"}, o.Verdict)
+		}
 	})
 
 	t.Run("every outfit item key resolves", func(t *testing.T) {

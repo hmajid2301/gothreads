@@ -150,6 +150,7 @@ packages:
       OutfitGapsService:
       AIAvailability:
       WantOutfitCounter:
+      StylistService:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:

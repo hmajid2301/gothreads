@@ -42,6 +42,7 @@ func TestUnitOutfitRatingPanel(t *testing.T) {
 			html := out.String()
 			assert.Contains(t, html, tc.want)
 			assert.Contains(t, html, `<p x-show="!showReview" x-cloak class="text-text line-clamp-2 min-w-0 flex-1 text-sm">Good fit.</p>`)
+			assert.Contains(t, html, `<span aria-hidden="true" class="text-success">✓</span>`)
 			assert.Contains(t, html, "Good fit. Swap the shoes.")
 			assert.Contains(t, html, "Nice colours")
 			assert.Contains(t, html, "Swap shoes")

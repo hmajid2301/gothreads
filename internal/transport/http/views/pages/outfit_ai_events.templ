@@ -68,7 +68,7 @@ templ OutfitRatingCard(rating service.OutfitRatingResult, reviewOpen bool) {
 				} else {
 					<ul class="text-text space-y-1.5 text-sm">
 						for _, strength := range rating.Strengths {
-							<li class="flex gap-2"><span aria-hidden="true" class="text-secondary">✓</span><span>{ strength }</span></li>
+							<li class="flex gap-2"><span aria-hidden="true" class="text-success">✓</span><span>{ strength }</span></li>
 						}
 					</ul>
 				}

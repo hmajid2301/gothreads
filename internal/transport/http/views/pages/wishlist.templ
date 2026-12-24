@@ -257,7 +257,7 @@ templ WishlistCard(in WishlistCardInput) {
 							</form>
 						</details>
 					}
-					<details class="min-w-0">
+					<details class="min-w-0 open:basis-full">
 						<summary class={ wishlistAction }>Edit</summary>
 						<form method="post" action={ wantURL(want, "edit") } hx-post={ wantURL(want, "edit") } class="mt-2 grid gap-2">
 							@wantFields(want, fmt.Sprintf("want-%s-", want.ID))

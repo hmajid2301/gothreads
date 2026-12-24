@@ -106,6 +106,7 @@ packages:
       ItemBulkService:
       CalendarOccasions:
       OccasionService:
+      ColourOverrideService:
       LastWornLister:
       ShareService:
       ShareResolver:

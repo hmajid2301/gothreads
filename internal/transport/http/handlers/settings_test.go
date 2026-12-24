@@ -33,6 +33,7 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 		err        error
 		links      []service.ShareLink
 		occasions  []service.Occasion
+		colours    []service.ColourOverride
 		wantStatus int
 		wantInBody []string
 	}{
@@ -66,7 +67,13 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 		{
 			name:       "no share links or occasions",
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"No share links yet", "No occasions"},
+			wantInBody: []string{"No share links yet", "No occasions", "Built-in rules"},
+		},
+		{
+			name:       "colour pairs row",
+			colours:    []service.ColourOverride{{A: "Black", B: "Navy", Verdict: "fine"}, {A: "Green", B: "Red", Verdict: "fine"}},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{`id="colour-pairs"`, `href="#colour-pairs"`, "2 custom pairs", `hx-get="/settings/colour-pairs"`, "Mark a pair as fine or as a clash"},
 		},
 		{
 			name:       "danger zone asks for the account email",
@@ -90,11 +97,12 @@ func TestUnitSettingsHandler_ShowSettings(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			handler, svc, shares, occasions := setupSettingsShowTest(t)
+			handler, svc, shares, occasions, colourPairs := setupSettingsShowTest(t)
 			svc.EXPECT().GetSettings(mock.Anything).Return(tt.settings, tt.err)
 			if tt.err == nil {
 				shares.EXPECT().ListShareLinks(mock.Anything).Return(tt.links, nil)
 				occasions.EXPECT().List(mock.Anything).Return(tt.occasions, nil)
+				colourPairs.EXPECT().List(mock.Anything).Return(tt.colours, nil)
 			}
 
 			w := httptest.NewRecorder()
@@ -487,12 +495,13 @@ func TestUnitSettingsHandler_DeleteAccount(t *testing.T) {
 	}
 }
 
-func setupSettingsShowTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService, *mocks.MockShareService, *mocks.MockOccasionService) {
+func setupSettingsShowTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService, *mocks.MockShareService, *mocks.MockOccasionService, *mocks.MockColourOverrideService) {
 	t.Helper()
 
 	svc := mocks.NewMockSettingsService(t)
 	shares := mocks.NewMockShareService(t)
 	occasions := mocks.NewMockOccasionService(t)
+	colourPairs := mocks.NewMockColourOverrideService(t)
 	handler := handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
 		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Settings:  svc,
@@ -500,8 +509,9 @@ func setupSettingsShowTest(t *testing.T) (*handlers.SettingsHandler, *mocks.Mock
 		Images:    mocks.NewMockExportImages(t),
 		Shares:    shares,
 		Occasions: occasions,
+		Colours:   colourPairs,
 	})
-	return handler, svc, shares, occasions
+	return handler, svc, shares, occasions, colourPairs
 }
 
 func setupSettingsTest(t *testing.T) (*handlers.SettingsHandler, *mocks.MockSettingsService) {

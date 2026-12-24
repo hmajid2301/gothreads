@@ -16,6 +16,8 @@ import (
 	"github.com/go-playground/validator/v10"
 
 	"gothreads/internal/config"
+	"gothreads/internal/service/colours"
+	"gothreads/internal/service/outfitformula"
 	"gothreads/internal/store/s3"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/flash"
@@ -45,6 +47,7 @@ type Handlers struct {
 	Sharing             *handlers.SharingHandler
 	Settings            *handlers.SettingsHandler
 	Occasion            *handlers.OccasionHandler
+	ColourOverride      *handlers.ColourOverrideHandler
 	Weather             *handlers.WeatherHandler
 	ProductPage         *handlers.ProductPageHandler
 	ProductImport       *handlers.ProductImportHandler
@@ -122,6 +125,18 @@ func NewRequestValidator() *validator.Validate {
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		return name
 	})
+	if err := v.RegisterValidation("swatch", func(fl validator.FieldLevel) bool {
+		return colours.Valid(fl.Field().String())
+	}); err != nil {
+		panic(fmt.Sprintf("failed to register swatch validation: %v", err))
+	}
+	// Fails when this field and the sibling named by the param are both patterned swatches.
+	if err := v.RegisterValidation("not_pattern_pair", func(fl validator.FieldLevel) bool {
+		other := fl.Parent().FieldByName(fl.Param())
+		return !other.IsValid() || !outfitformula.IsPattern(fl.Field().String()) || !outfitformula.IsPattern(other.String())
+	}); err != nil {
+		panic(fmt.Sprintf("failed to register pattern pair validation: %v", err))
+	}
 	return v
 }
 
@@ -330,6 +345,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /settings/occasions", s.handlers.Occasion.Add)
 	authed.HandleFunc("PUT /settings/occasions/{id}", s.handlers.Occasion.Rename)
 	authed.HandleFunc("DELETE /settings/occasions/{id}", s.handlers.Occasion.Archive)
+	authed.HandleFunc("GET /settings/colour-pairs", s.handlers.ColourOverride.List)
+	authed.HandleFunc("POST /settings/colour-pairs", s.handlers.ColourOverride.Set)
+	authed.HandleFunc("DELETE /settings/colour-pairs", s.handlers.ColourOverride.Remove)
 	authed.HandleFunc("GET /weather/today", s.handlers.Weather.ShowToday)
 	authed.HandleFunc("GET /sharing", s.handlers.Sharing.ShowSharing)
 	authed.HandleFunc("POST /sharing/links", s.handlers.Sharing.CreateLink)

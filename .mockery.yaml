@@ -36,6 +36,7 @@ packages:
       OccasionStore:
       ShareStore:
       SettingsStore:
+      ColourOverrideStore:
       ExportStore:
       ExportImageReader:
       AccountStore:

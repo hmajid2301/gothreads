@@ -57,6 +57,7 @@ type Handlers struct {
 	WardrobeAnalysis    *handlers.WardrobeAnalysisHandler
 	Insights            *handlers.InsightsHandler
 	Repair              *handlers.RepairHandler
+	Collection          *handlers.CollectionHandler
 	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
 	Formality           *handlers.FormalityHandler
 	SSEFormality        *transport_sse.FormalityBackfillHandler
@@ -193,6 +194,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	shared.HandleFunc("GET /s/{token}", s.handlers.Shared.NotFound)
 	shared.HandleFunc("GET /s/{token}/{rest...}", s.handlers.Shared.NotFound)
 	shared.HandleFunc("GET /s/{token}/outfits/{id}", s.handlers.Shared.ShowOutfit)
+	shared.HandleFunc("GET /s/{token}/collections/{id}", s.handlers.Shared.ShowCollection)
 
 	authed := router.Group()
 	authed.Use(s.authMiddleware.Middleware)
@@ -234,6 +236,16 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /trips/{id}/packing", s.handlers.Trip.Packing)
 	authed.HandleFunc("POST /trips/{id}/fill", s.handlers.Trip.Fill)
 	authed.HandleFunc("GET /trips/{id}/fill/{jobID}", s.handlers.Trip.FillStatus)
+
+	authed.HandleFunc("GET /collections", s.handlers.Collection.List)
+	authed.HandleFunc("POST /collections", s.handlers.Collection.Create)
+	authed.HandleFunc("GET /collections/{id}", s.handlers.Collection.Show)
+	authed.HandleFunc("PUT /collections/{id}", s.handlers.Collection.Update)
+	authed.HandleFunc("DELETE /collections/{id}", s.handlers.Collection.Delete)
+	authed.HandleFunc("GET /collections/{id}/picker", s.handlers.Collection.Picker)
+	authed.HandleFunc("POST /collections/{id}/items", s.handlers.Collection.AddItems)
+	authed.HandleFunc("DELETE /collections/{id}/items/{itemID}", s.handlers.Collection.RemoveItem)
+	authed.HandleFunc("GET /items/{id}/collections", s.handlers.Collection.ItemChecklist)
 
 	authed.HandleFunc("GET /items", s.handlers.Item.ListItems)
 	authed.HandleFunc("GET /items/new", s.handlers.Item.ShowNewItem)

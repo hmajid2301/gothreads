@@ -113,6 +113,11 @@ packages:
       LastWornLister:
       ShareService:
       ShareResolver:
+      SharedCollectionReader:
+      CollectionService:
+      CollectionItemSearcher:
+      CollectionLister:
+      OutfitCollections:
       SettingsService:
       AccountExporter:
       AccountDeleter:

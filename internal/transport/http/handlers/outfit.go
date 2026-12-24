@@ -61,18 +61,25 @@ type OutfitPlanner interface {
 	SetEntry(ctx context.Context, in service.CalendarSetEntryInput) (service.OutfitDay, error)
 }
 
+type OutfitCollections interface {
+	Summary(ctx context.Context, id uuid.UUID) (service.Collection, error)
+	MemberIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
+	ActiveItemIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
+}
+
 type OutfitShareReader interface {
 	ListShareLinksForOutfit(ctx context.Context, outfitID uuid.UUID) ([]service.ShareLink, error)
 }
 
 type OutfitHandler struct {
-	logger   *slog.Logger
-	service  OutfitService
-	shares   OutfitShareReader
-	sources  BuilderItemSources
-	weather  BuilderWeather
-	planner  OutfitPlanner
-	validate *validator.Validate
+	logger      *slog.Logger
+	service     OutfitService
+	collections OutfitCollections
+	shares      OutfitShareReader
+	sources     BuilderItemSources
+	weather     BuilderWeather
+	planner     OutfitPlanner
+	validate    *validator.Validate
 }
 
 func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler {
@@ -90,6 +97,11 @@ func (h *OutfitHandler) WithWeather(weather BuilderWeather) *OutfitHandler {
 
 func (h *OutfitHandler) WithPlanner(planner OutfitPlanner) *OutfitHandler {
 	h.planner = planner
+	return h
+}
+
+func (h *OutfitHandler) WithCollections(collections OutfitCollections) *OutfitHandler {
+	h.collections = collections
 	return h
 }
 
@@ -115,6 +127,10 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 		Today:  todayUTC(),
 	}
 	filter := service.OutfitFilter{Tag: view.Tag, Sort: view.Sort, Ratings: true}
+	if collection, ok := h.collection(ctx, r.URL.Query().Get("collection")); ok {
+		filter.Collection = &collection.ID
+		view.Collection = &collection
+	}
 	archived := false
 	switch {
 	case r.URL.Query().Get("archived") == "1":
@@ -125,6 +141,8 @@ func (h *OutfitHandler) ShowOutfits(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Query().Get("fav") == "1":
 		view.Tab = "fav"
 		filter.Favourite = true
+	case view.Collection != nil:
+		view.Tab = "all"
 	default:
 		filter.SeasonNow = season
 	}
@@ -190,8 +208,40 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 
 	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{
 		Items: items, Suggestions: h.tagSuggestions(ctx), Preselected: preselectedItems(items, r.URL.Query().Get("items")),
-		Plan: h.builderPlan(ctx, r.URL.Query().Get("date")),
+		Plan: h.builderPlan(ctx, r.URL.Query().Get("date")), Collection: h.builderCollection(ctx, r.URL.Query().Get("collection")),
 	})).ServeHTTP(w, r)
+}
+
+func (h *OutfitHandler) collection(ctx context.Context, raw string) (service.Collection, bool) {
+	id := uuid.FromStringOrNil(raw)
+	if h.collections == nil || id == uuid.Nil {
+		return service.Collection{}, false
+	}
+	collection, err := h.collections.Summary(ctx, id)
+	if err != nil {
+		if !errors.Is(err, service.ErrCollectionNotFound) {
+			h.logger.ErrorContext(ctx, "failed to get collection", slog.Any("error", err))
+		}
+		return service.Collection{}, false
+	}
+	return collection, true
+}
+
+func (h *OutfitHandler) builderCollection(ctx context.Context, raw string) *pages.BuilderCollection {
+	collection, ok := h.collection(ctx, raw)
+	if !ok {
+		return nil
+	}
+	ids, err := h.collections.MemberIDs(ctx, collection.ID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list collection members", slog.Any("error", err))
+		return nil
+	}
+	members := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		members[id] = true
+	}
+	return &pages.BuilderCollection{Name: collection.Name, Members: members}
 }
 
 func preselectedItems(items []service.Item, raw string) []service.Item {
@@ -528,6 +578,13 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req := service.SuggestOutfitRequest{Tags: formTags(r.Form["tags"]), Category: category, Brief: form.Brief}
+	if raw := r.Form.Get("collection_id"); raw != "" {
+		ids, ok := h.collectionSuggestItems(w, r, raw)
+		if !ok {
+			return
+		}
+		req.OnlyItemIDs = ids
+	}
 	h.planSuggestion(ctx, r.Form.Get(plannedOnField), &req)
 	if keep := nonEmpty(r.Form["keep_item_ids"]); len(keep) > 0 {
 		if len(keep) > maxKeepItems {
@@ -549,6 +606,28 @@ func (h *OutfitHandler) SuggestOutfit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.SuccessWithToast(w, r, "Outfit suggestion started")
+}
+
+func (h *OutfitHandler) collectionSuggestItems(w http.ResponseWriter, r *http.Request, raw string) ([]uuid.UUID, bool) {
+	id := uuid.FromStringOrNil(raw)
+	if id == uuid.Nil || h.collections == nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid collection")
+		return nil, false
+	}
+	ids, err := h.collections.ActiveItemIDs(r.Context(), id)
+	switch {
+	case errors.Is(err, service.ErrEmptyCollection):
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "This collection has no wearable items")
+		return nil, false
+	case errors.Is(err, service.ErrCollectionNotFound):
+		response.ErrorWithToast(w, r, http.StatusNotFound, "Collection not found")
+		return nil, false
+	case err != nil:
+		h.logger.ErrorContext(r.Context(), "failed to list collection items", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to start AI suggestion")
+		return nil, false
+	}
+	return ids, true
 }
 
 func (h *OutfitHandler) NameOutfit(w http.ResponseWriter, r *http.Request) {

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"gothreads/internal/service"
+	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -40,8 +41,8 @@ func TestUnitSharingHandler_ShowSharing(t *testing.T) {
 					{ID: uuid.Must(uuid.NewV7()), Token: "tok789", OutfitName: "Office"},
 				}, nil)
 			},
-			wantStatus: http.StatusOK,
-			wantInBody: []string{"For Sam", "Office", `alt="Linen Shirt"`, "Never expires", "/sharing/links/" + linkID.String(), "Share an outfit or a collection from its page.", "https://example.com/s/tok456", "https://example.com/s/tok789", "Copy link", "navigator.clipboard.writeText"},
+			wantStatus:    http.StatusOK,
+			wantInBody:    []string{"For Sam", "Office", `alt="Linen Shirt"`, "Never expires", "/sharing/links/" + linkID.String(), "Share an outfit or a collection from its page.", "https://example.com/s/tok456", "https://example.com/s/tok789", "Copy link", "navigator.clipboard.writeText"},
 			wantNotInBody: []string{"No share links yet", "Untitled link", `hx-post="/sharing/links"`},
 		},
 		{
@@ -86,15 +87,15 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 	t.Parallel()
 
 	userID := uuid.Must(uuid.NewV7())
-	outfitID := uuid.Must(uuid.NewV7())
+	outfitID, collectionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	withOutfit := func(body string) string {
 		return strings.Replace(body, "{", fmt.Sprintf(`{"outfit_id":%q,`, outfitID), 1)
 	}
 
 	tests := []struct {
-		name       string
-		body       string
-		setupMock  func(*mocks.MockShareService)
+		name        string
+		body        string
+		setupMock   func(*mocks.MockShareService)
 		wantStatus  int
 		wantInBody  []string
 		wantTrigger string
@@ -106,7 +107,7 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, Expiry: service.ShareExpiry30Days, OutfitID: outfitID}).
 					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "tok123", OutfitName: "Weekend"}, nil)
 			},
-			wantStatus: http.StatusOK,
+			wantStatus:  http.StatusOK,
 			wantInBody:  []string{"Weekend", "http://localhost:9090/s/tok123", "navigator.clipboard.writeText", "Share link created", `<ul id="share-links" hx-swap-oob="afterbegin"><li`},
 			wantTrigger: `{"share-link-created":{"url":"http://localhost:9090/s/tok123"}}`,
 		},
@@ -117,7 +118,7 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, OutfitID: outfitID, ShowSizes: true}).
 					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "tok", ShowSizes: true}, nil)
 			},
-			wantStatus: http.StatusOK,
+			wantStatus:  http.StatusOK,
 			wantInBody:  []string{"Sizes shown"},
 			wantTrigger: `{"share-link-created":{"url":"http://localhost:9090/s/tok"}}`,
 		},
@@ -149,7 +150,28 @@ func TestUnitSharingHandler_CreateLink(t *testing.T) {
 			wantStatus: http.StatusNotFound,
 			wantInBody: []string{"Outfit not found"},
 		},
-		{name: "outfit is required", body: `{"expiry":"7d"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"is required"}},
+		{
+			name: "collection link",
+			body: fmt.Sprintf(`{"collection_id":%q}`, collectionID),
+			setupMock: func(s *mocks.MockShareService) {
+				s.EXPECT().CreateShareLink(mock.Anything, service.CreateShareLinkInput{UserID: userID, CollectionID: collectionID}).
+					Return(service.ShareLink{ID: uuid.Must(uuid.NewV7()), Token: "col", CollectionID: &collectionID, CollectionName: "Capsule"}, nil)
+			},
+			wantStatus:  http.StatusOK,
+			wantInBody:  []string{"Capsule", "Collection"},
+			wantTrigger: `{"share-link-created":{"url":"http://localhost:9090/s/col"}}`,
+		},
+		{
+			name: "missing collection",
+			body: fmt.Sprintf(`{"collection_id":%q}`, collectionID),
+			setupMock: func(s *mocks.MockShareService) {
+				s.EXPECT().CreateShareLink(mock.Anything, mock.Anything).Return(service.ShareLink{}, service.ErrCollectionNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+			wantInBody: []string{"Collection not found"},
+		},
+		{name: "outfit or collection is required", body: `{"expiry":"7d"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"is required"}},
+		{name: "not both", body: fmt.Sprintf(`{"outfit_id":%q,"collection_id":%q}`, outfitID, collectionID), wantStatus: http.StatusBadRequest},
 		{name: "outfit must be a uuid", body: `{"outfit_id":"nope"}`, wantStatus: http.StatusBadRequest},
 		{name: "invalid json", body: `{`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},
 		{name: "unknown expiry", body: withOutfit(`{"expiry":"1y"}`), wantStatus: http.StatusBadRequest, wantInBody: []string{"must be one of"}},
@@ -221,5 +243,5 @@ func setupSharingTest(t *testing.T) (*handlers.SharingHandler, *mocks.MockShareS
 	t.Helper()
 
 	shares := mocks.NewMockShareService(t)
-	return handlers.NewSharingHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), shares), shares
+	return handlers.NewSharingHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), shares, httptransport.NewRequestValidator()), shares
 }

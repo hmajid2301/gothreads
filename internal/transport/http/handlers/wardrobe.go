@@ -41,6 +41,10 @@ type HomeRepairLister interface {
 	ListRepairs(ctx context.Context, filter service.RepairFilter) ([]service.Repair, error)
 }
 
+type CollectionLister interface {
+	List(ctx context.Context, season string) ([]service.Collection, error)
+}
+
 type LastWornLister interface {
 	ListLastWornDates(ctx context.Context) (map[uuid.UUID]time.Time, error)
 }
@@ -55,18 +59,20 @@ type WardrobeHandler struct {
 	trips        HomeTrips
 	formality    FormalityCounter
 	repairs      HomeRepairLister
+	collections  CollectionLister
 }
 
 type NewWardrobeHandlerInput struct {
-	Logger    *slog.Logger
-	Service   WardrobeService
-	Outfits   OutfitLister
-	Calendar  CalendarService
-	LastWorn  LastWornLister
-	Weather   service.TodayWeather
-	Trips     HomeTrips
-	Formality FormalityCounter
-	Repairs   HomeRepairLister
+	Logger      *slog.Logger
+	Service     WardrobeService
+	Outfits     OutfitLister
+	Calendar    CalendarService
+	LastWorn    LastWornLister
+	Weather     service.TodayWeather
+	Trips       HomeTrips
+	Formality   FormalityCounter
+	Repairs     HomeRepairLister
+	Collections CollectionLister
 }
 
 func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
@@ -80,6 +86,7 @@ func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
 		trips:        input.Trips,
 		formality:    input.Formality,
 		repairs:      input.Repairs,
+		collections:  input.Collections,
 	}
 }
 
@@ -96,6 +103,7 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		items        []service.Item
 		counts       service.WardrobeCounts
 		filterValues service.ItemFilterValues
+		collections  []service.Collection
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
@@ -122,6 +130,16 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	})
+	if h.collections != nil {
+		g.Go(func() error {
+			got, err := h.collections.List(gctx, "")
+			collections = got
+			if err != nil {
+				return fmt.Errorf("failed to list collections: %w", err)
+			}
+			return nil
+		})
+	}
 	if err := g.Wait(); err != nil {
 		h.logger.ErrorContext(ctx, "failed to load wardrobe", slog.Any("error", err))
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
@@ -154,6 +172,7 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		Filter: filter, FilterValues: filterValues, FitCounts: counts.Fit, DestinationCounts: destCounts,
 		MissingFormality: missingFormality,
 		AnyAtRepair:      counts.AtRepair > 0,
+		Collections:      collections,
 	})).ServeHTTP(w, r)
 }
 
@@ -202,6 +221,9 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 	}
 	if fit, ok := service.ParseFitFilter(q.Get("fit")); ok {
 		filter.Fit = fit
+	}
+	if id := uuid.FromStringOrNil(q.Get("collection")); id != uuid.Nil {
+		filter.Collection = &id
 	}
 	if raw := strings.TrimSpace(q.Get("formality")); raw == "none" {
 		filter.Formality = raw

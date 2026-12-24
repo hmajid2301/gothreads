@@ -13,7 +13,7 @@ import (
 
 func resolveUser(t *testing.T, email string) service.User {
 	t.Helper()
-	user, err := store.NewUserStore(db.New(seedPool)).GetUserByEmail(t.Context(), email)
+	user, err := store.NewUserStore(db.New(seedPool)).GetUserByOAuthSub(t.Context(), email)
 	require.NoErrorf(t, err, "resolve seed user %q", email)
 	return user
 }

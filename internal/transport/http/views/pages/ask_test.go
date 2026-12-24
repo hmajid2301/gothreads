@@ -26,6 +26,7 @@ func TestUnitAskConnectRenders(t *testing.T) {
 	html := render(t, pages.AskConnect(turnID))
 	assert.Contains(t, html, `hx-ext="sse"`)
 	assert.Contains(t, html, `sse-connect="/ask/stream?turn=`+turnID.String()+`"`)
+	assert.Contains(t, html, `sse-close="done"`)
 	assert.Contains(t, html, `hx-swap="beforeend"`)
 }
 

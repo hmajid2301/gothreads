@@ -30,7 +30,7 @@ templ AskCard() {
 }
 
 templ AskConnect(turnID uuid.UUID) {
-	<div hx-ext="sse" sse-connect={ "/ask/stream?turn=" + turnID.String() } sse-swap="message" hx-swap="beforeend"></div>
+	<div hx-ext="sse" sse-connect={ "/ask/stream?turn=" + turnID.String() } sse-swap="message" sse-close="done" hx-swap="beforeend"></div>
 }
 
 templ AskProse(text string) {

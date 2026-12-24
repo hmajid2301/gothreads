@@ -95,6 +95,12 @@ func TestE2ESharing_OutfitPageListsLinks(t *testing.T) {
 	openOutfit(t, page, outfitName)
 	section := page.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Shared links"})
 	require.NoError(t, expect.Locator(section).ToBeHidden())
+	shareButton := page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Share", Exact: playwright.Bool(true)})
+	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Share this outfit"})
+	hint := dialog.GetByText("Your links are listed at the bottom of this page.")
+	require.NoError(t, shareButton.Click())
+	require.NoError(t, expect.Locator(hint).ToBeHidden())
+	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Close"}).Click())
 	_, err := page.Evaluate(`() => { window.noReload = true }`)
 	require.NoError(t, err)
 
@@ -108,9 +114,8 @@ func TestE2ESharing_OutfitPageListsLinks(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, shareURL, clipboard)
 
-	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Share", Exact: playwright.Bool(true)}).Click())
-	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Share this outfit"})
-	require.NoError(t, expect.Locator(dialog.GetByText("Your links are listed at the bottom of this page.")).ToBeVisible())
+	require.NoError(t, shareButton.Click())
+	require.NoError(t, expect.Locator(hint).ToBeVisible())
 	require.NoError(t, expect.Locator(dialog.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "Share link"})).ToHaveCount(0))
 	require.NoError(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Close"}).Click())
 
@@ -121,6 +126,12 @@ func TestE2ESharing_OutfitPageListsLinks(t *testing.T) {
 	noReload, err := page.Evaluate(`() => window.noReload === true`)
 	require.NoError(t, err)
 	require.Equal(t, true, noReload)
+
+	createShareLinkOnOutfitPage(t, page)
+	_, err = page.Reload()
+	require.NoError(t, err)
+	require.NoError(t, expect.Locator(section).ToBeVisible())
+	require.NoError(t, expect.Locator(rows).ToHaveCount(1))
 }
 
 func TestE2ESharing_SharedOutfitShowsItemColour(t *testing.T) {

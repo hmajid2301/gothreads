@@ -87,9 +87,10 @@ func TestUnitOutfitDetailShareLinks(t *testing.T) {
 		rows        []pages.ShareLinkView
 		wantSection bool
 		wantRows    int
+		wantData    string
 	}{
-		{name: "lists links at the bottom", rows: rows, wantSection: true, wantRows: 1},
-		{name: "keeps an empty section ready for the first link", wantSection: true},
+		{name: "lists links at the bottom", rows: rows, wantSection: true, wantRows: 1, wantData: `x-data="{ shareOpen: false, hasLinks: true }"`},
+		{name: "keeps an empty section ready for the first link", wantSection: true, wantData: `x-data="{ shareOpen: false, hasLinks: false }"`},
 		{name: "draft has no section", draft: true, rows: rows},
 	}
 	for _, tt := range tests {
@@ -106,8 +107,12 @@ func TestUnitOutfitDetailShareLinks(t *testing.T) {
 			}
 			assert.Equal(t, 1, strings.Count(html, `id="share-links"`), "only the page lists links")
 			assert.Less(t, strings.Index(html, "You in this"), strings.Index(html, "Shared links"), "section sits below You in this")
-			assert.Contains(t, html, `class="hidden has-share-links:block"`)
-			assert.Contains(t, html, "Your links are listed at the bottom of this page.")
+			assert.Contains(t, html, tt.wantData)
+			assert.Contains(t, html, `@htmx:after-request="if ($refs.shareLinks) hasLinks = $refs.shareLinks.children.length > 0"`)
+			assert.Contains(t, html, `<section aria-labelledby="outfit-share-links-heading" x-show="hasLinks" x-cloak>`)
+			assert.Contains(t, html, `<ul id="share-links" x-ref="shareLinks"`)
+			assert.Contains(t, html, `<p x-show="hasLinks" x-cloak class="text-muted text-sm">Your links are listed at the bottom of this page.</p>`)
+			assert.NotContains(t, html, "has-share-links")
 			assert.Contains(t, html, `@share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url)`)
 			assert.Contains(t, html, `hx-post="/sharing/links" hx-swap="none"`)
 		})

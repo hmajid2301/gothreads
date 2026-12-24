@@ -1,10 +1,13 @@
 package handlers_test
 
 import (
+	"encoding/json"
+	"html"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -32,6 +35,7 @@ func TestUnitItemBulkHandler(t *testing.T) {
 		wantStatus  int
 		wantToast   string
 		wantTrigger bool
+		wantUndo    []string
 	}{
 		{
 			name: "single id string from json-enc",
@@ -40,6 +44,31 @@ func TestUnitItemBulkHandler(t *testing.T) {
 				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}}).Return(service.BulkResult{Count: 1}, nil)
 			},
 			wantStatus: http.StatusOK, wantToast: "Archived 1 item", wantTrigger: true,
+		},
+		{
+			name: "archive offers undo for the ids it archived",
+			body: `{"action":"archive","ids":["` + a.String() + `","` + b.String() + `"]}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a, b}}).
+					Return(service.BulkResult{Count: 1, ArchivedIDs: []uuid.UUID{b}}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Archived 1 item", wantTrigger: true, wantUndo: []string{b.String()},
+		},
+		{
+			name: "archive of already archived items has no undo",
+			body: `{"action":"archive","ids":"` + a.String() + `"}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}}).Return(service.BulkResult{}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Archived 0 items", wantTrigger: true,
+		},
+		{
+			name: "unarchive is a plain toast",
+			body: `{"action":"unarchive","ids":["` + a.String() + `","` + b.String() + `"]}`,
+			setup: func(m *mocks.MockItemBulkService) {
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkUnarchive, IDs: []uuid.UUID{a, b}}).Return(service.BulkResult{Count: 2}, nil)
+			},
+			wantStatus: http.StatusOK, wantToast: "Restored 2 items", wantTrigger: true,
 		},
 		{
 			name: "seasons as array",
@@ -109,6 +138,28 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			require.Equal(t, tt.wantStatus, w.Code)
 			assert.Contains(t, w.Body.String(), tt.wantToast)
 			assert.Equal(t, tt.wantTrigger, w.Header().Get("HX-Trigger") == `{"bulk-items-done":{"target":"body"}}`)
+			assertBulkUndo(t, w.Body.String(), tt.wantUndo)
 		})
 	}
+}
+
+func assertBulkUndo(t *testing.T, body string, wantIDs []string) {
+	t.Helper()
+
+	m := regexp.MustCompile(`hx-vals="([^"]*)"`).FindStringSubmatch(body)
+	if wantIDs == nil {
+		assert.Nil(t, m, "no undo action")
+		assert.NotContains(t, body, ">Undo<")
+		return
+	}
+	require.NotNil(t, m, "undo action carries hx-vals")
+	assert.Contains(t, body, `hx-post="/items/bulk"`)
+	assert.Contains(t, body, ">Undo</button>")
+	var vals struct {
+		Action string   `json:"action"`
+		IDs    []string `json:"ids"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(html.UnescapeString(m[1])), &vals))
+	assert.Equal(t, "unarchive", vals.Action)
+	assert.Equal(t, wantIDs, vals.IDs)
 }

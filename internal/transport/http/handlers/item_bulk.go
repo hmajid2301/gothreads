@@ -12,6 +12,7 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
 )
 
 const bulkItemsDone = `{"bulk-items-done":{"target":"body"}}`
@@ -100,5 +101,15 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("HX-Trigger", bulkItemsDone)
+	if action == service.BulkArchive && len(res.ArchivedIDs) > 0 {
+		undo := make([]string, len(res.ArchivedIDs))
+		for i, id := range res.ArchivedIDs {
+			undo[i] = id.String()
+		}
+		response.SuccessWithToastAction(w, r, action.Done(res.Count), components.ToastAction{
+			Label: "Undo", PostURL: "/items/bulk", Vals: map[string]any{"action": string(service.BulkUnarchive), "ids": undo},
+		})
+		return
+	}
 	response.SuccessWithToast(w, r, action.Done(res.Count))
 }

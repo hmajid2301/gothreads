@@ -305,7 +305,7 @@ templ DayCell(in DayCellInput) {
 		if in.OOB {
 			hx-swap-oob="true"
 		}
-		class={ "relative", templ.KV("min-h-20 md:min-h-32", !in.Week), templ.KV("min-h-20", in.Week), templ.KV("bg-info -mx-1 px-1 md:-mx-1.5 md:px-1.5", in.Trip != nil) }
+		class={ "relative", templ.KV("opacity-50", !in.InMonth), templ.KV("min-h-20 md:min-h-32", !in.Week), templ.KV("min-h-20", in.Week), templ.KV("bg-info -mx-1 px-1 md:-mx-1.5 md:px-1.5", in.Trip != nil) }
 		if in.Trip != nil {
 			title={ fmt.Sprintf("%s trip", in.Trip.Destination) }
 		}
@@ -366,6 +366,7 @@ templ DayCell(in DayCellInput) {
 templ calendarChip(entry service.OutfitDay, week bool) {
 	<div
 		class="relative z-10"
+		:class="peek && 'z-30'"
 		x-data="{ peek: false }"
 		@mouseenter="peek = true"
 		@mouseleave="peek = false"
@@ -445,7 +446,7 @@ templ dayPeek(od *service.OutfitDay) {
 					Worn
 				}
 			</p>
-			<ul class="mt-2 grid grid-cols-2 gap-1.5">
+			<ul class="mt-2 flex flex-col gap-1.5">
 				for _, item := range od.Items {
 					<li class="flex min-w-0 items-center gap-1.5">
 						@dayPeekThumb(item)

@@ -171,6 +171,16 @@ func days(n int) *int {
 
 var Occasions = []string{"Work", "Date", "Night out", "Friday prayer", "Casual"}
 
+type ColourOverrideSeed struct {
+	A, B    string
+	Verdict string
+}
+
+var ColourOverrides = []ColourOverrideSeed{
+	{A: "Black", B: "Navy", Verdict: "fine"},
+	{A: "Green", B: "Red", Verdict: "fine"},
+}
+
 var Outfits = []OutfitSeed{
 	{Key: "market", Name: "Saturday Market Run", ItemKeys: []string{"bomber", "white-tee", "dark-jeans", "tan-sneakers"}, Tags: []string{"casual", "weekend"}, Seasons: []string{"autumn"}, WearCount: 4, LastDaysAgo: 0, Occasions: []string{"Casual"}},
 	{Key: "office", Name: "Office Tuesday", ItemKeys: []string{"suit", "chambray", "boots"}, Tags: []string{"business casual"}, Seasons: []string{"autumn", "winter"}, WearCount: 4, LastDaysAgo: 1, Occasions: []string{"Work", "Friday prayer"}},

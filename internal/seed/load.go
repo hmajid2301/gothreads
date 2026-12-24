@@ -61,6 +61,9 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	if err != nil {
 		return err
 	}
+	if err := insertColourOverrides(ctx, store.NewColourOverrideStore(pool), userID); err != nil {
+		return err
+	}
 	today := dateOnly(time.Now())
 	archivedIDs, err := insertArchived(ctx, insertArchivedInput{Pool: pool, Photos: photos, UserID: userID, Today: today})
 	if err != nil {
@@ -196,6 +199,15 @@ func insertOccasions(ctx context.Context, occasions *store.OccasionStore) (map[s
 	return ids, nil
 }
 
+func insertColourOverrides(ctx context.Context, overrides *store.ColourOverrideStore, userID uuid.UUID) error {
+	for _, o := range ColourOverrides {
+		if err := overrides.UpsertColourOverride(ctx, userID, service.ColourOverride{A: o.A, B: o.B, Verdict: o.Verdict}); err != nil {
+			return fmt.Errorf("failed to insert colour override %s + %s: %w", o.A, o.B, err)
+		}
+	}
+	return nil
+}
+
 func clearUserData(ctx context.Context, queries *db.Queries) error {
 	outfits, err := queries.ListOutfits(ctx, db.ListOutfitsParams{})
 	if err != nil {
@@ -213,6 +225,9 @@ func clearUserData(ctx context.Context, queries *db.Queries) error {
 
 	if err := queries.DeleteOccasions(ctx); err != nil {
 		return fmt.Errorf("failed to delete occasions: %w", err)
+	}
+	if err := queries.DeleteColourOverrides(ctx); err != nil {
+		return fmt.Errorf("failed to delete colour overrides: %w", err)
 	}
 
 	for _, archived := range []bool{false, true} {

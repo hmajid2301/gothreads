@@ -64,6 +64,13 @@ func TestUnitItemServiceBulkUpdate(t *testing.T) {
 			wantStore: &service.BulkItemsInput{Action: service.BulkSetFormality, IDs: []uuid.UUID{a}},
 		},
 		{name: "unknown formality", in: service.BulkItemsInput{Action: service.BulkSetFormality, IDs: []uuid.UUID{a}, Formality: "gym"}, wantErr: service.ErrInvalidBulkEdit},
+		{
+			name:      "add to collection dedupes ids",
+			in:        service.BulkItemsInput{Action: service.BulkAddToCollection, IDs: []uuid.UUID{a, a, b}, CollectionID: b},
+			wantStore: &service.BulkItemsInput{Action: service.BulkAddToCollection, IDs: []uuid.UUID{a, b}, CollectionID: b},
+		},
+		{name: "add to collection without collection", in: service.BulkItemsInput{Action: service.BulkAddToCollection, IDs: []uuid.UUID{a}}, wantErr: service.ErrInvalidBulkEdit},
+		{name: "collection on another action", in: service.BulkItemsInput{Action: service.BulkFavourite, IDs: []uuid.UUID{a}, CollectionID: b}, wantErr: service.ErrInvalidBulkEdit},
 		{name: "formality on another action", in: service.BulkItemsInput{Action: service.BulkFavourite, IDs: []uuid.UUID{a}, Formality: "smart"}, wantErr: service.ErrInvalidBulkEdit},
 		{name: "no ids", in: service.BulkItemsInput{Action: service.BulkDelete}, wantErr: service.ErrInvalidBulkEdit},
 		{name: "only nil ids", in: service.BulkItemsInput{Action: service.BulkDelete, IDs: []uuid.UUID{uuid.Nil}}, wantErr: service.ErrInvalidBulkEdit},

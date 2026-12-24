@@ -30,11 +30,21 @@ func (s *ShareStore) CreateShareLink(ctx context.Context, params service.CreateS
 		Label:        firstNonEmptyPtr(params.Label),
 		ExpiresAt:    expiresAt,
 		OutfitID:     nullUUID(params.OutfitID),
+		CollectionID: nullUUID(params.CollectionID),
 		PasswordHash: params.PasswordHash,
 		ShowSizes:    params.ShowSizes,
 	})
 	if err != nil {
 		return service.ShareLink{}, fmt.Errorf("failed to create share link: %w", mapNotFound(err))
+	}
+	if row.CollectionID.Valid {
+		name, err := s.queries.GetCollectionName(ctx, row.CollectionID.UUID)
+		if err != nil {
+			return service.ShareLink{}, fmt.Errorf("failed to get shared collection name: %w", err)
+		}
+		link := toShareLink(row, "")
+		link.CollectionName = name
+		return link, nil
 	}
 	if !row.OutfitID.Valid {
 		return toShareLink(row, ""), nil
@@ -93,6 +103,7 @@ func (s *ShareStore) ListShareLinks(ctx context.Context) ([]service.ShareLink, e
 	links := make([]service.ShareLink, len(rows))
 	for i, r := range rows {
 		links[i] = toShareLink(r.ShareLink, ptrToString(r.OutfitName))
+		links[i].CollectionName = ptrToString(r.CollectionName)
 		links[i].Collage = collages[r.ShareLink.ID]
 	}
 	return links, nil
@@ -114,19 +125,20 @@ func (s *ShareStore) GetShareOwner(ctx context.Context) (service.ShareOwner, err
 	if err != nil {
 		return service.ShareOwner{}, fmt.Errorf("failed to get share owner: %w", mapNotFound(err))
 	}
-	return service.ShareOwner{ID: row.ID, Name: row.Name, OutfitID: uuidPtr(row.OutfitID), PasswordHash: row.PasswordHash, ShowSizes: row.ShowSizes}, nil
+	return service.ShareOwner{ID: row.ID, Name: row.Name, OutfitID: uuidPtr(row.OutfitID), CollectionID: uuidPtr(row.CollectionID), PasswordHash: row.PasswordHash, ShowSizes: row.ShowSizes}, nil
 }
 
 func toShareLink(row db.ShareLink, outfitName string) service.ShareLink {
 	link := service.ShareLink{
-		ID:          row.ID,
-		Token:       row.Token,
-		Label:       ptrToString(row.Label),
-		CreatedAt:   timeFromTimestamptz(row.CreatedAt),
-		OutfitID:    uuidPtr(row.OutfitID),
-		OutfitName:  outfitName,
-		HasPassword: len(row.PasswordHash) > 0,
-		ShowSizes:   row.ShowSizes,
+		ID:           row.ID,
+		Token:        row.Token,
+		Label:        ptrToString(row.Label),
+		CreatedAt:    timeFromTimestamptz(row.CreatedAt),
+		OutfitID:     uuidPtr(row.OutfitID),
+		OutfitName:   outfitName,
+		CollectionID: uuidPtr(row.CollectionID),
+		HasPassword:  len(row.PasswordHash) > 0,
+		ShowSizes:    row.ShowSizes,
 	}
 	if row.ExpiresAt.Valid {
 		link.ExpiresAt = toPtr(row.ExpiresAt.Time)

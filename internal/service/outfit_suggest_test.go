@@ -144,4 +144,23 @@ func TestUnitOutfitService_SuggestForDay(t *testing.T) {
 		_, err := svc.SuggestForDay(t.Context(), day, 0, 3)
 		require.ErrorIs(t, err, assert.AnError)
 	})
+
+	t.Run("a collection limits the candidates", func(t *testing.T) {
+		t.Parallel()
+
+		svc, store, _, _, _ := newTestOutfitService(t)
+		collectionID := uuid.Must(uuid.NewV7())
+		capsule := db.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Capsule look"}
+
+		store.EXPECT().ListOutfits(mock.Anything, db.ListOutfitsParams{CollectionID: uuid.NullUUID{UUID: collectionID, Valid: true}}).Return([]db.Outfit{capsule}, nil)
+		store.EXPECT().ListOutfitTags(mock.Anything, []uuid.UUID{capsule.ID}).Return(nil, nil)
+		store.EXPECT().ListOutfitItemsByOutfit(mock.Anything, []uuid.UUID{capsule.ID}).Return(nil, nil)
+		store.EXPECT().LatestOutfitPhotos(mock.Anything, []uuid.UUID{capsule.ID}).Return(nil, nil)
+		store.EXPECT().ListOutfitWearStats(mock.Anything).Return(nil, nil)
+
+		got, err := svc.SuggestSavedForDay(t.Context(), service.SuggestForDayInput{Day: day, Limit: 3, CollectionID: &collectionID})
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, "Capsule look", got[0].Outfit.Name)
+	})
 }

@@ -57,6 +57,8 @@ func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItem
 		n, err = q.BulkSetItemFormality(ctx, db.BulkSetItemFormalityParams{Ids: ids, Formality: formality})
 	case service.BulkDelete:
 		n, err = q.BulkDeleteItems(ctx, ids)
+	case service.BulkAddToCollection:
+		n, err = q.AddCollectionItems(ctx, db.AddCollectionItemsParams{CollectionID: in.CollectionID, ItemIds: ids})
 	default:
 		return service.BulkResult{}, fmt.Errorf("failed to bulk update items: %w", service.ErrInvalidBulkEdit)
 	}

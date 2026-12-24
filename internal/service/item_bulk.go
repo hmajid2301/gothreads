@@ -12,17 +12,18 @@ import (
 type BulkAction string
 
 const (
-	BulkFavourite     BulkAction = "favourite"
-	BulkUnfavourite   BulkAction = "unfavourite"
-	BulkArchive       BulkAction = "archive"
-	BulkUnarchive     BulkAction = "unarchive"
-	BulkWashed        BulkAction = "washed"
-	BulkInWash        BulkAction = "in_wash"
-	BulkDelete        BulkAction = "delete"
-	BulkAddSeasons    BulkAction = "add_seasons"
-	BulkRemoveSeasons BulkAction = "remove_seasons"
-	BulkSetCategory   BulkAction = "set_category"
-	BulkSetFormality  BulkAction = "set_formality"
+	BulkFavourite       BulkAction = "favourite"
+	BulkUnfavourite     BulkAction = "unfavourite"
+	BulkArchive         BulkAction = "archive"
+	BulkUnarchive       BulkAction = "unarchive"
+	BulkWashed          BulkAction = "washed"
+	BulkInWash          BulkAction = "in_wash"
+	BulkDelete          BulkAction = "delete"
+	BulkAddSeasons      BulkAction = "add_seasons"
+	BulkRemoveSeasons   BulkAction = "remove_seasons"
+	BulkSetCategory     BulkAction = "set_category"
+	BulkSetFormality    BulkAction = "set_formality"
+	BulkAddToCollection BulkAction = "add_to_collection"
 )
 
 const MaxBulkItems = 500
@@ -30,13 +31,14 @@ const MaxBulkItems = 500
 var ErrInvalidBulkEdit = errors.New("invalid bulk edit")
 
 type BulkItemsInput struct {
-	Action      BulkAction
-	IDs         []uuid.UUID
-	Seasons     []string
-	Category    string
-	Destination string
-	Why         string
-	Formality   string
+	Action       BulkAction
+	IDs          []uuid.UUID
+	Seasons      []string
+	Category     string
+	Destination  string
+	Why          string
+	Formality    string
+	CollectionID uuid.UUID
 }
 
 type BulkResult struct {
@@ -57,6 +59,9 @@ func (a BulkAction) Done(n int) string {
 	noun := "items"
 	if n == 1 {
 		noun = "item"
+	}
+	if a == BulkAddToCollection {
+		return fmt.Sprintf("Added %d %s to collection", n, noun)
 	}
 	return fmt.Sprintf("%s %d %s", verbs[a], n, noun)
 }
@@ -102,9 +107,12 @@ func normalizeBulk(in BulkItemsInput) (BulkItemsInput, error) {
 	if in.Formality != "" && in.Action != BulkSetFormality {
 		return BulkItemsInput{}, fmt.Errorf("%w: formality only applies to %s", ErrInvalidBulkEdit, BulkSetFormality)
 	}
+	if (in.CollectionID != uuid.Nil) != (in.Action == BulkAddToCollection) {
+		return BulkItemsInput{}, fmt.Errorf("%w: a collection goes with %s and nothing else", ErrInvalidBulkEdit, BulkAddToCollection)
+	}
 
 	switch in.Action {
-	case BulkFavourite, BulkUnfavourite, BulkArchive, BulkUnarchive, BulkWashed, BulkInWash, BulkDelete:
+	case BulkFavourite, BulkUnfavourite, BulkArchive, BulkUnarchive, BulkWashed, BulkInWash, BulkDelete, BulkAddToCollection:
 	case BulkAddSeasons, BulkRemoveSeasons:
 		in.Seasons = NormalizeSeasons(in.Seasons)
 		if len(in.Seasons) == 0 {

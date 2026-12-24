@@ -296,6 +296,8 @@ func mainLogic() error {
 		WithNamer(aiClient).
 		WithMinFit(settingsService)
 
+	repairService := service.NewRepairService(service.NewRepairServiceInput{Logger: logger, Store: store.NewRepairStore(pool), Images: s3Client})
+
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 	handler.Register(service.ItemImportLinkJobKind, &jobprocessors.ImportLink{Svc: productImportService})
 	handler.Register(service.OutfitSuggestJobKind, &jobprocessors.OutfitSuggest{Svc: outfitService})
@@ -414,6 +416,7 @@ func mainLogic() error {
 			Weather:   weatherService,
 			Trips:     tripService,
 			Formality: formalityService,
+			Repairs:   repairService,
 		}),
 		Search: handlers.NewSearchHandler(handlers.NewSearchHandlerInput{
 			Logger: logger, Items: itemService, Outfits: outfitService,
@@ -479,7 +482,7 @@ func mainLogic() error {
 		Insights: handlers.NewInsightsHandler(handlers.NewInsightsHandlerInput{
 			Logger: logger,
 			Insights: service.NewInsightsService(service.NewInsightsServiceInput{
-				Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService,
+				Store: wearStore, Items: itemService, Archived: itemService, Outfits: outfitService, Repairs: repairService,
 			}),
 			Analysis:  analysisService,
 			Occasions: occasionService,
@@ -489,6 +492,9 @@ func mainLogic() error {
 			Logger: logger, Service: formalityService, Validate: httptransport.NewRequestValidator(),
 		}),
 		SSEFormality: transport_sse.NewFormalityBackfillHandler(logger, formalityService),
+		Repair: handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
+			Logger: logger, Repairs: repairService, Items: itemService, Validate: httptransport.NewRequestValidator(),
+		}),
 	}
 
 	if conf.MCP.Enabled {
@@ -496,7 +502,7 @@ func mainLogic() error {
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
 			Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore),
 			Wear: service.NewWearService(wearStore), WishlistReader: wishlistStore, WishlistWriter: wishlistService,
-			Weather: weatherService,
+			Weather: weatherService, Repairs: repairService,
 		})
 		if err != nil {
 			return err
@@ -577,6 +583,7 @@ type newMCPHandlerInput struct {
 	WishlistReader transport_mcp.WishlistReader
 	WishlistWriter transport_mcp.WishlistWriter
 	Weather        transport_mcp.WeatherService
+	Repairs        transport_mcp.RepairService
 }
 
 func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
@@ -585,6 +592,7 @@ func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 		Logger: in.Logger, Version: version, Scopes: scopes,
 		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
 		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
+		Repairs: in.Repairs,
 	})
 	verifier := transport_mcp.NewVerifier(transport_mcp.NewVerifierInput{
 		Logger:    in.Logger,

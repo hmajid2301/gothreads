@@ -95,6 +95,9 @@ packages:
       TripForecaster:
       CalendarTrips:
       HomeTrips:
+      HomeRepairLister:
+      RepairService:
+      RepairItems:
       TripBuilderOutfits:
       ItemBulkService:
       CalendarOccasions:
@@ -134,3 +137,4 @@ packages:
       WishlistReader:
       WishlistWriter:
       WeatherService:
+      RepairService:

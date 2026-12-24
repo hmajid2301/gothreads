@@ -64,6 +64,9 @@ func Load(ctx context.Context, pool *pgxpool.Pool, photos PhotoStore, userID uui
 	if err := insertArchived(ctx, insertArchivedInput{Pool: pool, Photos: photos, UserID: userID, Today: today}); err != nil {
 		return err
 	}
+	if err := insertRepairs(ctx, insertRepairsInput{Queries: queries, Photos: photos, UserID: userID, ItemIDs: itemIDs, Today: today}); err != nil {
+		return err
+	}
 	return logCalendar(ctx, logCalendarInput{
 		WearStore:   store.NewWearStore(pool),
 		OutfitIDs:   outfitIDs,
@@ -115,6 +118,66 @@ func insertArchived(ctx context.Context, input insertArchivedInput) error {
 		if _, err := queries.SetItemArchived(ctx, params); err != nil {
 			return fmt.Errorf("failed to archive item %q: %w", archived.Item.Key, err)
 		}
+	}
+	return nil
+}
+
+type insertRepairsInput struct {
+	Queries *db.Queries
+	Photos  PhotoStore
+	UserID  uuid.UUID
+	ItemIDs map[string]uuid.UUID
+	Today   time.Time
+}
+
+func insertRepairs(ctx context.Context, input insertRepairsInput) error {
+	for _, seedRepair := range Repairs {
+		params := db.CreateRepairParams{
+			ItemID: input.ItemIDs[seedRepair.ItemKey], Kind: seedRepair.Kind, Description: seedRepair.Description,
+			DoneBy:    stringPtr(seedRepair.DoneBy),
+			DroppedOn: pgtype.Date{Time: input.Today.AddDate(0, 0, -seedRepair.DroppedAgo), Valid: true},
+		}
+		if seedRepair.DueIn != nil {
+			params.DueOn = pgtype.Date{Time: input.Today.AddDate(0, 0, *seedRepair.DueIn), Valid: true}
+		}
+		if seedRepair.DoneAgo != nil {
+			params.DoneOn = pgtype.Date{Time: input.Today.AddDate(0, 0, -*seedRepair.DoneAgo), Valid: true}
+		}
+		if seedRepair.Cost != "" {
+			minor, err := parsePriceMinor(seedRepair.Cost)
+			if err != nil {
+				return fmt.Errorf("failed to parse cost for repair on %q: %w", seedRepair.ItemKey, err)
+			}
+			currency := "GBP"
+			params.CostMinor, params.Currency = &minor, &currency
+		}
+		repair, err := input.Queries.CreateRepair(ctx, params)
+		if err != nil {
+			return fmt.Errorf("failed to create repair on %q: %w", seedRepair.ItemKey, err)
+		}
+		for _, photo := range seedRepair.Photos {
+			if err := insertRepairPhoto(ctx, input, repair.ID, photo); err != nil {
+				return fmt.Errorf("failed to add repair photo on %q: %w", seedRepair.ItemKey, err)
+			}
+		}
+	}
+	return nil
+}
+
+func insertRepairPhoto(ctx context.Context, input insertRepairsInput, repairID uuid.UUID, photo RepairPhotoSeed) error {
+	data, err := readImage(photo.Image)
+	if err != nil {
+		return fmt.Errorf("failed to read %s: %w", photo.Image, err)
+	}
+	key := fmt.Sprintf("items/%s/repairs/%s/%s.jpg", input.UserID, repairID, uuid.Must(uuid.NewV7()))
+	if err := input.Photos.UploadImage(ctx, input.UserID, data, key, "image/jpeg"); err != nil {
+		return fmt.Errorf("failed to upload %s: %w", photo.Image, err)
+	}
+	_, err = input.Queries.CreateRepairPhoto(ctx, db.CreateRepairPhotoParams{
+		RepairID: repairID, Stage: photo.Stage, ImageUrl: fmt.Sprintf("/images/%s", key), MaxPhotos: int32(service.MaxRepairPhotos),
+	})
+	if err != nil {
+		return fmt.Errorf("failed to insert photo row: %w", err)
 	}
 	return nil
 }

@@ -1,0 +1,422 @@
+package handlers_test
+
+import (
+	"bytes"
+	"io"
+	"log/slog"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/service"
+	httptransport "gothreads/internal/transport/http"
+	"gothreads/internal/transport/http/handlers"
+	"gothreads/internal/transport/http/handlers/mocks"
+)
+
+func TestUnitRepairHandler(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	repairID := uuid.Must(uuid.NewV7())
+	today := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	due := today.AddDate(0, 0, 5)
+	item := service.Item{ID: itemID, Name: "Blazer", Price: &service.Money{Minor: 9000, Currency: "GBP"}}
+	atRepair := item
+	atRepair.AtRepair, atRepair.RepairDueOn, atRepair.RepairNextDueOn = true, &due, &due
+	open := service.Repair{ID: repairID, ItemID: itemID, Kind: "alteration", Description: "Hem", DroppedOn: &today, DueOn: &due}
+	done := service.Repair{ID: repairID, ItemID: itemID, Kind: "care", Description: "Polish", DoneOn: &today, DoneBy: "Me"}
+
+	panel := func(m repairMocks, it service.Item, repairs ...service.Repair) {
+		m.items.EXPECT().GetItem(mock.Anything, itemID).Return(it, nil)
+		m.repairs.EXPECT().ListItemRepairs(mock.Anything, itemID).Return(repairs, nil)
+	}
+
+	tests := []struct {
+		name       string
+		method     string
+		path       string
+		body       string
+		multipart  map[string]string
+		values     map[string]string
+		call       func(h *handlers.RepairHandler) http.HandlerFunc
+		setup      func(m repairMocks)
+		wantStatus int
+		wantIn     []string
+		wantNot    []string
+		wantHeader map[string]string
+	}{
+		{
+			name: "panel lists repairs open first", method: http.MethodGet, path: "/items/x/repairs",
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Panel },
+			setup:  func(m repairMocks) { panel(m, atRepair, done, open) },
+			wantIn: []string{`id="item-repairs"`, "It's away now", "Already done", "Tailoring / alteration", "Dropped 12 Dec · due 17 Dec", "Mark collected", "Done 12 Dec", "Reopen"},
+		},
+		{
+			name: "new away form defaults dropped to today and loads affected days", method: http.MethodGet, path: "/items/x/repairs/new?mode=away",
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.NewForm },
+			setup:  func(m repairMocks) { m.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil) },
+			wantIn: []string{`name="dropped_on" value="2026-12-12"`, `name="due_on"`, "/repairs/conflicts", `name="mode" value="away"`, `<option value="GBP" selected`},
+			wantNot: []string{`name="done_on"`},
+		},
+		{
+			name: "new done form asks for done on", method: http.MethodGet, path: "/items/x/repairs/new?mode=done",
+			values:  map[string]string{"id": itemID.String()},
+			call:    func(h *handlers.RepairHandler) http.HandlerFunc { return h.NewForm },
+			setup:   func(m repairMocks) { m.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil) },
+			wantIn:  []string{`name="done_on" value="2026-12-12"`, `name="mode" value="done"`},
+			wantNot: []string{"/repairs/conflicts", `name="due_on"`},
+		},
+		{
+			name: "create away", method: http.MethodPost, path: "/items/x/repairs",
+			body:   `{"mode":"away","kind":"alteration","description":"Hem","cost":"25","currency":"GBP","done_by":"","dropped_on":"2026-12-12","due_on":"2026-12-17"}`,
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Create },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().LogRepair(mock.Anything, service.LogRepairInput{
+					ItemID: itemID, Mode: "away", Kind: "alteration", Description: "Hem", Cost: &service.Money{Minor: 2500, Currency: "GBP"},
+					DroppedOn: &today, DueOn: &due,
+				}).Return(open, nil)
+				panel(m, atRepair, open)
+			},
+			wantIn: []string{`id="item-repairs"`, `id="item-status" hx-swap-oob="true"`, "At repair", "Repair logged"},
+		},
+		{
+			name: "create done", method: http.MethodPost, path: "/items/x/repairs",
+			body:   `{"mode":"done","kind":"care","description":"Polish","done_by":"Me"}`,
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Create },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().LogRepair(mock.Anything, service.LogRepairInput{ItemID: itemID, Mode: "done", Kind: "care", Description: "Polish", DoneBy: "Me"}).Return(done, nil)
+				panel(m, item, done)
+			},
+			wantIn:  []string{"Repair logged", "Done 12 Dec"},
+			wantNot: []string{"data-at-repair"},
+		},
+		{
+			name: "create validation errors render form errors", method: http.MethodPost, path: "/items/x/repairs",
+			body:       `{"mode":"away","kind":"magic","description":""}`,
+			values:     map[string]string{"id": itemID.String()},
+			call:       func(h *handlers.RepairHandler) http.HandlerFunc { return h.Create },
+			wantStatus: http.StatusBadRequest,
+			wantIn:     []string{"kind", "description"},
+			wantHeader: map[string]string{"HX-Retarget": "#repair-form-errors"},
+		},
+		{
+			name: "create with a bad cost", method: http.MethodPost, path: "/items/x/repairs",
+			body:       `{"mode":"away","kind":"repair","description":"Zip","cost":"ten","currency":"GBP"}`,
+			values:     map[string]string{"id": itemID.String()},
+			call:       func(h *handlers.RepairHandler) http.HandlerFunc { return h.Create },
+			wantStatus: http.StatusBadRequest,
+			wantIn:     []string{"Cost must be a positive amount"},
+		},
+		{
+			name: "create in the future shows a toast", method: http.MethodPost, path: "/items/x/repairs",
+			body:   `{"mode":"away","kind":"repair","description":"Zip","dropped_on":"2027-02-01"}`,
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Create },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().LogRepair(mock.Anything, mock.Anything).Return(service.Repair{}, service.ErrRepairDateInFuture)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantIn:     []string{"be in the future"},
+		},
+		{
+			name: "create on a missing item", method: http.MethodPost, path: "/items/x/repairs",
+			body:   `{"mode":"away","kind":"repair","description":"Zip"}`,
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Create },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().LogRepair(mock.Anything, mock.Anything).Return(service.Repair{}, service.ErrItemNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "edit form for a done repair", method: http.MethodGet, path: "/repairs/x/edit",
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.EditForm },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().GetRepair(mock.Anything, repairID).Return(done, nil)
+				m.items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+			},
+			wantIn:  []string{"Edit repair", `hx-put="/repairs/`, `value="Polish"`, `name="done_on" value="2026-12-12"`},
+			wantNot: []string{`name="mode"`},
+		},
+		{
+			name: "update refuses a state change", method: http.MethodPut, path: "/repairs/x",
+			body:   `{"kind":"alteration","description":"Hem","done_on":"2026-12-12"}`,
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Update },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().UpdateRepair(mock.Anything, mock.Anything).Return(service.Repair{}, service.ErrRepairStateChange)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantIn:     []string{"Mark collected or Reopen"},
+		},
+		{
+			name: "update", method: http.MethodPut, path: "/repairs/x",
+			body:   `{"kind":"alteration","description":"Hem 3cm","dropped_on":"2026-12-12","due_on":"2026-12-17"}`,
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Update },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().UpdateRepair(mock.Anything, service.UpdateRepairInput{ID: repairID, Kind: "alteration", Description: "Hem 3cm", DroppedOn: &today, DueOn: &due}).Return(open, nil)
+				panel(m, atRepair, open)
+			},
+			wantIn: []string{"Repair updated"},
+		},
+		{
+			name: "collect form prefills cost and who", method: http.MethodGet, path: "/repairs/x/collect?from=home",
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.CollectForm },
+			setup: func(m repairMocks) {
+				withCost := open
+				withCost.Cost, withCost.DoneBy = &service.Money{Minor: 2000, Currency: "EUR"}, "Tailor Joe"
+				m.repairs.EXPECT().GetRepair(mock.Anything, repairID).Return(withCost, nil)
+			},
+			wantIn: []string{`name="done_on" value="2026-12-12"`, `value="20.00"`, `<option value="EUR" selected`, `value="Tailor Joe"`, `name="from" value="home"`, `hx-target="#repair-form-errors"`},
+		},
+		{
+			name: "complete from the item page re-renders the panel", method: http.MethodPost, path: "/repairs/x/complete",
+			body:   `{"from":"item","done_on":"2026-12-12","cost":"25","currency":"GBP","done_by":"Tailor Joe"}`,
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Complete },
+			setup: func(m repairMocks) {
+				by := "Tailor Joe"
+				m.repairs.EXPECT().CompleteRepair(mock.Anything, service.CompleteRepairInput{ID: repairID, DoneOn: &today, Cost: &service.Money{Minor: 2500, Currency: "GBP"}, DoneBy: &by}).Return(done, nil)
+				panel(m, item, done)
+			},
+			wantIn:  []string{"Collected", `id="item-status" hx-swap-oob="true"`},
+			wantNot: []string{"data-at-repair"},
+		},
+		{
+			name: "complete from home refreshes", method: http.MethodPost, path: "/repairs/x/complete",
+			body:   `{"from":"home","done_on":"2026-12-12","done_by":""}`,
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Complete },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().CompleteRepair(mock.Anything, mock.Anything).Return(done, nil)
+			},
+			wantHeader: map[string]string{"HX-Refresh": "true"},
+		},
+		{
+			name: "complete an already done repair", method: http.MethodPost, path: "/repairs/x/complete",
+			body:   `{"from":"item"}`,
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Complete },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().CompleteRepair(mock.Anything, mock.Anything).Return(service.Repair{}, service.ErrRepairAlreadyDone)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantIn:     []string{"already collected"},
+		},
+		{
+			name: "reopen", method: http.MethodPost, path: "/repairs/x/reopen",
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Reopen },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().ReopenRepair(mock.Anything, repairID).Return(open, nil)
+				panel(m, atRepair, open)
+			},
+			wantIn: []string{"Repair reopened", "At repair"},
+		},
+		{
+			name: "delete", method: http.MethodDelete, path: "/repairs/x",
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Delete },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().GetRepair(mock.Anything, repairID).Return(open, nil)
+				m.repairs.EXPECT().DeleteRepair(mock.Anything, repairID).Return(nil)
+				panel(m, item)
+			},
+			wantIn: []string{"Repair deleted", "No repairs, alterations or care logged yet."},
+		},
+		{
+			name: "delete a missing repair", method: http.MethodDelete, path: "/repairs/x",
+			values: map[string]string{"id": repairID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Delete },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().GetRepair(mock.Anything, repairID).Return(service.Repair{}, service.ErrRepairNotFound)
+			},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name: "photo upload with an invalid stage", method: http.MethodPost, path: "/repairs/x/photos",
+			multipart:  map[string]string{"stage": "during"},
+			values:     map[string]string{"id": repairID.String()},
+			call:       func(h *handlers.RepairHandler) http.HandlerFunc { return h.AddPhoto },
+			wantStatus: http.StatusBadRequest,
+			wantIn:     []string{"Choose before or after"},
+		},
+		{
+			name: "photo upload", method: http.MethodPost, path: "/repairs/x/photos",
+			multipart: map[string]string{"stage": "before"},
+			values:    map[string]string{"id": repairID.String()},
+			call:      func(h *handlers.RepairHandler) http.HandlerFunc { return h.AddPhoto },
+			setup: func(m repairMocks) {
+				withPhoto := open
+				withPhoto.Photos = []service.RepairPhoto{{ID: uuid.Must(uuid.NewV7()), Stage: "before", ImageURL: "/images/before.png"}}
+				m.repairs.EXPECT().AddRepairPhoto(mock.Anything, mock.MatchedBy(func(in service.AddRepairPhotoInput) bool {
+					return in.UserID == userID && in.RepairID == repairID && in.Stage == "before" && len(in.ImageData) > 0
+				})).Return(withPhoto, nil)
+				panel(m, atRepair, withPhoto)
+			},
+			wantIn: []string{"Photo added", `src="/images/before.png"`, "Before"},
+		},
+		{
+			name: "photo limit", method: http.MethodPost, path: "/repairs/x/photos",
+			multipart: map[string]string{"stage": "after"},
+			values:    map[string]string{"id": repairID.String()},
+			call:      func(h *handlers.RepairHandler) http.HandlerFunc { return h.AddPhoto },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().AddRepairPhoto(mock.Anything, mock.Anything).Return(service.Repair{}, service.ErrRepairPhotoLimit)
+			},
+			wantStatus: http.StatusBadRequest,
+			wantIn:     []string{"up to 4 photos"},
+		},
+		{
+			name: "conflicts fragment is empty without planned days", method: http.MethodGet, path: "/items/x/repairs/conflicts?dropped_on=2026-12-12&due_on=2026-12-17",
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Conflicts },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().RepairConflicts(mock.Anything, service.RepairConflictsInput{ItemID: itemID, From: &today, Until: &due}).Return(nil, nil)
+			},
+			wantNot: []string{"Affected days"},
+		},
+		{
+			name: "conflicts fragment lists calendar and trip days", method: http.MethodGet, path: "/items/x/repairs/conflicts?dropped_on=2026-12-12",
+			values: map[string]string{"id": itemID.String()},
+			call:   func(h *handlers.RepairHandler) http.HandlerFunc { return h.Conflicts },
+			setup: func(m repairMocks) {
+				m.repairs.EXPECT().RepairConflicts(mock.Anything, service.RepairConflictsInput{ItemID: itemID, From: &today}).Return([]service.RepairConflict{
+					{Date: &due, Kind: service.RepairConflictCalendar, Label: "Thu 17 Dec · Office", URL: "/calendar?view=week&date=2026-12-17"},
+					{Kind: service.RepairConflictTripBag, Label: "Packed for Lisbon (4–9 Jan)", URL: "/trips/abc"},
+				}, nil)
+			},
+			wantIn: []string{"Affected days", "Nothing is removed.", "Thu 17 Dec · Office", "Packed for Lisbon (4–9 Jan)", `href="/trips/abc"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			m := repairMocks{repairs: mocks.NewMockRepairService(t), items: mocks.NewMockRepairItems(t)}
+			m.repairs.EXPECT().Today().Return(today).Maybe()
+			if tt.setup != nil {
+				tt.setup(m)
+			}
+			h := handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Repairs: m.repairs, Items: m.items, Validate: httptransport.NewRequestValidator(),
+			})
+
+			req := repairRequest(t, repairRequestInput{method: tt.method, path: tt.path, body: tt.body, multipart: tt.multipart, userID: userID})
+			for k, v := range tt.values {
+				req.SetPathValue(k, v)
+			}
+			w := httptest.NewRecorder()
+			tt.call(h)(w, req)
+
+			wantStatus := tt.wantStatus
+			if wantStatus == 0 {
+				wantStatus = http.StatusOK
+			}
+			assert.Equal(t, wantStatus, w.Code, w.Body.String())
+			for _, s := range tt.wantIn {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.wantNot {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+			for k, v := range tt.wantHeader {
+				assert.Equal(t, v, w.Header().Get(k))
+			}
+		})
+	}
+}
+
+func TestUnitRepairHandler_List(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	overdue := today.AddDate(0, 0, -2)
+	yes, no := true, false
+
+	tests := []struct {
+		name    string
+		query   string
+		filter  service.RepairFilter
+		repairs []service.Repair
+		wantIn  []string
+	}{
+		{name: "defaults to open without archived", filter: service.RepairFilter{Open: &yes}, repairs: []service.Repair{
+			{ID: uuid.Must(uuid.NewV7()), ItemName: "Blazer", Kind: "alteration", Description: "Hem", DroppedOn: &overdue, DueOn: &overdue},
+		}, wantIn: []string{`aria-current="page" class="rounded-full px-4 py-1 bg-primary text-ink">Open`, "Blazer", "Overdue", "Mark collected"}},
+		{name: "done includes archived", query: "done", filter: service.RepairFilter{Open: &no, IncludeArchived: true}, repairs: []service.Repair{
+			{ID: uuid.Must(uuid.NewV7()), ItemName: "Old boots", ItemArchived: true, Kind: "shoe_repair", Description: "Resole", DoneOn: &today},
+		}, wantIn: []string{"Old boots", "Archived", "opacity-60"}},
+		{name: "all includes archived", query: "all", filter: service.RepairFilter{IncludeArchived: true}, wantIn: []string{"Nothing at repair"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			repairs := mocks.NewMockRepairService(t)
+			repairs.EXPECT().Today().Return(today)
+			repairs.EXPECT().ListRepairs(mock.Anything, tt.filter).Return(tt.repairs, nil)
+			h := handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Repairs: repairs, Items: mocks.NewMockRepairItems(t), Validate: httptransport.NewRequestValidator(),
+			})
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/repairs?status="+tt.query, nil)
+			w := httptest.NewRecorder()
+			h.List(w, req)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			for _, s := range tt.wantIn {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+type repairMocks struct {
+	repairs *mocks.MockRepairService
+	items   *mocks.MockRepairItems
+}
+
+type repairRequestInput struct {
+	method, path, body string
+	multipart          map[string]string
+	userID             uuid.UUID
+}
+
+func repairRequest(t *testing.T, in repairRequestInput) *http.Request {
+	t.Helper()
+	if in.multipart == nil {
+		req := authedRequest(t, in.method, in.path, strings.NewReader(in.body), in.userID)
+		req.Header.Set("Content-Type", "application/json")
+		return req
+	}
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for k, v := range in.multipart {
+		require.NoError(t, writer.WriteField(k, v))
+	}
+	part, err := writer.CreateFormFile("image", "photo.png")
+	require.NoError(t, err)
+	_, err = part.Write(testLargePNGBytes)
+	require.NoError(t, err)
+	require.NoError(t, writer.Close())
+	req := authedRequest(t, in.method, in.path, &body, in.userID)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	return req
+}

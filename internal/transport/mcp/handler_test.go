@@ -163,6 +163,7 @@ func TestUnitMCPTools(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
 	itemID := uuid.Must(uuid.NewV7())
 	outfitID := uuid.Must(uuid.NewV7())
+	repairID := uuid.Must(uuid.NewV7())
 	today := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
@@ -512,6 +513,114 @@ func TestUnitMCPTools(t *testing.T) {
 			tool: "search_items", args: `{"formality":"gala"}`,
 			wantError: "formality must be one of: casual, smart_casual, smart, formal, none",
 		},
+		{
+			name:   "log repair away returns affected days",
+			scopes: writeScope,
+			tool:   "log_repair", args: fmt.Sprintf(`{"item_id":%q,"mode":"away","kind":"alteration","description":"Hem","cost":"25","due_on":"2026-12-22"}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Price: &service.Money{Minor: 9000, Currency: "GBP"}}, nil)
+				due := time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
+				env.repairs.EXPECT().LogRepair(mock.Anything, service.LogRepairInput{
+					ItemID: itemID, Mode: "away", Kind: "alteration", Description: "Hem", Cost: &service.Money{Minor: 2500, Currency: "GBP"}, DueOn: &due,
+				}).Return(service.Repair{ID: repairID, ItemID: itemID, Kind: "alteration", Description: "Hem", DroppedOn: &today, DueOn: &due, Cost: &service.Money{Minor: 2500, Currency: "GBP"}}, nil)
+				env.repairs.EXPECT().RepairConflicts(mock.Anything, service.RepairConflictsInput{ItemID: itemID, From: &today, Until: &due}).
+					Return([]service.RepairConflict{{Date: &due, Kind: service.RepairConflictCalendar, Label: "Tue 22 Dec · Office"}}, nil)
+			},
+			wantJSON: []string{`"cost":"25.00"`, `"currency":"GBP"`, `"open":true`, `"affected_days":[{"date":"2026-12-22","kind":"calendar","label":"Tue 22 Dec · Office"}]`},
+		},
+		{
+			name:   "log repair done has no affected days",
+			scopes: writeScope,
+			tool:   "log_repair", args: fmt.Sprintf(`{"item_id":%q,"mode":"done","kind":"care","description":"Polish","done_by":"Me"}`, itemID),
+			setup: func(env *testEnv) {
+				env.repairs.EXPECT().LogRepair(mock.Anything, service.LogRepairInput{ItemID: itemID, Mode: "done", Kind: "care", Description: "Polish", DoneBy: "Me"}).
+					Return(service.Repair{ID: repairID, ItemID: itemID, Kind: "care", Description: "Polish", DoneOn: &today}, nil)
+			},
+			wantJSON: []string{`"open":false`, `"done_on":"2026-12-18"`},
+			wantNot:  []string{`affected_days`},
+		},
+		{
+			name: "log repair without write scope",
+			tool: "log_repair", args: fmt.Sprintf(`{"item_id":%q,"mode":"away","kind":"repair","description":"Zip"}`, itemID),
+			wantError: "lacks the write scope",
+		},
+		{
+			name:   "log repair rejects an unknown kind",
+			scopes: writeScope,
+			tool:   "log_repair", args: fmt.Sprintf(`{"item_id":%q,"mode":"away","kind":"magic","description":"Zip"}`, itemID),
+			wantError: "kind must be one of: alteration, repair",
+		},
+		{
+			name:   "log repair rejects a bad date",
+			scopes: writeScope,
+			tool:   "log_repair", args: fmt.Sprintf(`{"item_id":%q,"mode":"away","kind":"repair","description":"Zip","due_on":"next week"}`, itemID),
+			wantError: "is not a YYYY-MM-DD date",
+		},
+		{
+			name:   "log repair rejects a future drop-off",
+			scopes: writeScope,
+			tool:   "log_repair", args: fmt.Sprintf(`{"item_id":%q,"mode":"away","kind":"repair","description":"Zip","dropped_on":"2027-01-10"}`, itemID),
+			setup: func(env *testEnv) {
+				env.repairs.EXPECT().LogRepair(mock.Anything, mock.Anything).Return(service.Repair{}, service.ErrRepairDateInFuture)
+			},
+			wantError: "repair date is in the future",
+		},
+		{
+			name:   "log repair cost needs a currency when the item has no price",
+			scopes: writeScope,
+			tool:   "log_repair", args: fmt.Sprintf(`{"item_id":%q,"mode":"done","kind":"repair","description":"Zip","cost":"10"}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID}, nil)
+			},
+			wantError: "currency is required",
+		},
+		{
+			name:   "complete repair",
+			scopes: writeScope,
+			tool:   "complete_repair", args: fmt.Sprintf(`{"id":%q,"cost":"25","currency":"gbp","done_by":"Tailor Joe"}`, repairID),
+			setup: func(env *testEnv) {
+				by := "Tailor Joe"
+				env.repairs.EXPECT().CompleteRepair(mock.Anything, service.CompleteRepairInput{ID: repairID, Cost: &service.Money{Minor: 2500, Currency: "GBP"}, DoneBy: &by}).
+					Return(service.Repair{ID: repairID, Kind: "alteration", Description: "Hem", DoneOn: &today, DoneBy: by}, nil)
+			},
+			wantJSON: []string{`"open":false`, `"done_by":"Tailor Joe"`},
+		},
+		{
+			name:   "complete an already done repair",
+			scopes: writeScope,
+			tool:   "complete_repair", args: fmt.Sprintf(`{"id":%q}`, repairID),
+			setup: func(env *testEnv) {
+				env.repairs.EXPECT().CompleteRepair(mock.Anything, service.CompleteRepairInput{ID: repairID}).Return(service.Repair{}, service.ErrRepairAlreadyDone)
+			},
+			wantError: "invalid input: repair is already done",
+		},
+		{
+			name: "complete repair without write scope",
+			tool: "complete_repair", args: fmt.Sprintf(`{"id":%q}`, repairID),
+			wantError: "lacks the write scope",
+		},
+		{
+			name: "list open repairs flags overdue",
+			tool: "list_open_repairs", args: `{}`,
+			setup: func(env *testEnv) {
+				open, due := true, time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+				env.repairs.EXPECT().ListRepairs(mock.Anything, service.RepairFilter{Open: &open}).
+					Return([]service.Repair{{ID: repairID, ItemID: itemID, ItemName: "Blazer", Kind: "alteration", Description: "Hem", DroppedOn: &due, DueOn: &due}}, nil)
+			},
+			wantJSON: []string{`"item_name":"Blazer"`, `"overdue":true`, fmt.Sprintf(`"item_id":%q`, itemID)},
+		},
+		{
+			name: "get item includes repairs and at repair",
+			tool: "get_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, Name: "Blazer", AtRepair: true}, nil)
+				env.repairs.EXPECT().ListItemRepairs(mock.Anything, itemID).Return([]service.Repair{
+					{ID: repairID, Kind: "alteration", Description: "Hem", DroppedOn: &today, Photos: []service.RepairPhoto{{ImageURL: "/images/secret.png"}}},
+				}, nil)
+			},
+			wantJSON: []string{`"at_repair":true`, `"repairs":[{`, `"photos":1`},
+			wantNot:  []string{`secret.png`},
+		},
 	}
 
 	for _, tt := range tests {
@@ -523,6 +632,7 @@ func TestUnitMCPTools(t *testing.T) {
 			if tt.setup != nil {
 				tt.setup(env)
 			}
+			env.repairs.EXPECT().ListItemRepairs(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 
 			token := env.provider.IssueToken(t, map[string]any{"sub": "user-sub", "scope": strings.TrimSpace(readScope + " " + tt.scopes)})
 			result := env.callTool(t, token, tt.tool, tt.args)
@@ -575,6 +685,7 @@ type testEnv struct {
 	wantsR   *mocks.MockWishlistReader
 	wantsW   *mocks.MockWishlistWriter
 	weather  *mocks.MockWeatherService
+	repairs  *mocks.MockRepairService
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -592,13 +703,14 @@ func newTestEnv(t *testing.T) *testEnv {
 		wantsR:   mocks.NewMockWishlistReader(t),
 		wantsW:   mocks.NewMockWishlistWriter(t),
 		weather:  mocks.NewMockWeatherService(t),
+		repairs:  mocks.NewMockRepairService(t),
 	}
 
 	scopes := transportmcp.Scopes{Read: readScope, Write: writeScope}
 	server := transportmcp.NewServer(transportmcp.NewServerInput{
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
-		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather,
+		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
 		Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	})
 	verifier := transportmcp.NewVerifier(transportmcp.NewVerifierInput{

@@ -318,6 +318,13 @@ func mainLogic() error {
 		Dispatcher: itemJobEnqueuer,
 	})
 	handler.Register(service.WardrobeAnalyzeJobKind, &jobprocessors.WardrobeAnalyze{Svc: analysisService})
+	stylistService := service.NewStylistService(service.StylistServiceInput{
+		Items:    itemService,
+		Calendar: service.NewCalendarService(wearStore),
+		Weather:  weatherService,
+		Wishlist: wishlistStore,
+		Styler:   aiClient,
+	})
 	formalityService := service.NewFormalityBackfillService(service.FormalityBackfillServiceInput{
 		Logger:     logger,
 		Items:      store.NewFormalityStore(pool),
@@ -515,6 +522,10 @@ func mainLogic() error {
 			Logger: logger, Service: formalityService, Validate: httptransport.NewRequestValidator(),
 		}),
 		SSEFormality: transport_sse.NewFormalityBackfillHandler(logger, formalityService),
+		Stylist: handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
+			Logger: logger, Service: stylistService, Validate: httptransport.NewRequestValidator(),
+		}),
+		SSEStylist: transport_sse.NewStylistStreamHandler(logger, stylistService, itemService),
 		Repair: handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
 			Logger: logger, Repairs: repairService, Items: itemService, Validate: httptransport.NewRequestValidator(),
 		}),

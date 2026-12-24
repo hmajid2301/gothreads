@@ -13,6 +13,7 @@ templ AskCard() {
 		<form hx-post="/ask" hx-target="#ask-answer" hx-swap="beforeend">
 			<textarea
 				name="message"
+				aria-label="Ask threads question"
 				rows="2"
 				placeholder="What should I wear to a job interview on Thursday?"
 				class="border-border bg-surface text-text w-full rounded-lg border-2 p-3 text-sm"

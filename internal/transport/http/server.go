@@ -63,6 +63,8 @@ type Handlers struct {
 	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
 	Formality           *handlers.FormalityHandler
 	SSEFormality        *transport_sse.FormalityBackfillHandler
+	Stylist             *handlers.StylistHandler
+	SSEStylist          *transport_sse.StylistStreamHandler
 	MCP                 *transport_mcp.Handler
 }
 
@@ -220,6 +222,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /wardrobe/analysis/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {
 		s.handlers.SSEWardrobeAnalysis.StreamEvents(w, r, user.UserID)
 	}))
+	authed.HandleFunc("POST /ask", s.handlers.Stylist.Ask)
+	authed.HandleFunc("GET /ask/stream", s.handlers.SSEStylist.Stream)
 
 	authed.HandleFunc("GET /search", s.handlers.Search.Search)
 	registerWishlistRoutes(authed, s.handlers.Wishlist)

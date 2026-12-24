@@ -140,6 +140,10 @@ type WardrobeAnalyzeJob struct {
 	JobID uuid.UUID `json:"job_id"`
 }
 
+type FormalityBackfillJob struct {
+	JobID uuid.UUID `json:"job_id"`
+}
+
 type WantFitJob struct {
 	JobID  uuid.UUID `json:"job_id"`
 	WantID uuid.UUID `json:"want_id"`

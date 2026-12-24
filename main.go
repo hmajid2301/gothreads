@@ -311,6 +311,14 @@ func mainLogic() error {
 		Dispatcher: itemJobEnqueuer,
 	})
 	handler.Register(service.WardrobeAnalyzeJobKind, &jobprocessors.WardrobeAnalyze{Svc: analysisService})
+	formalityService := service.NewFormalityBackfillService(service.FormalityBackfillServiceInput{
+		Logger:     logger,
+		Items:      store.NewFormalityStore(pool),
+		Suggester:  aiClient,
+		Jobs:       itemUploadStore,
+		Dispatcher: itemJobEnqueuer,
+	})
+	handler.Register(service.FormalityBackfillJobKind, &jobprocessors.FormalityBackfill{Svc: formalityService})
 	sizesService := service.NewSizesService(service.NewSizesServiceInput{Store: sizesStore, Settings: settingsStore})
 	buyCheckService := service.NewBuyCheckService(service.BuyCheckServiceInput{
 		Photos:        s3Client,

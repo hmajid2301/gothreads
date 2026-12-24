@@ -65,11 +65,11 @@ func TestUnitItemServiceBulkUpdate(t *testing.T) {
 
 			store := mocks.NewMockItemBulkStore(t)
 			if tt.wantStore != nil {
-				store.EXPECT().BulkUpdateItems(mock.Anything, *tt.wantStore).Return(len(tt.wantStore.IDs), tt.storeErr)
+				store.EXPECT().BulkUpdateItems(mock.Anything, *tt.wantStore).Return(service.BulkResult{Count: len(tt.wantStore.IDs), ArchivedIDs: tt.wantStore.IDs}, tt.storeErr)
 			}
 			svc := service.NewItemService(service.NewItemServiceInput{}).WithBulk(store)
 
-			n, err := svc.BulkUpdate(t.Context(), tt.in)
+			res, err := svc.BulkUpdate(t.Context(), tt.in)
 			switch {
 			case tt.wantErr != nil:
 				require.ErrorIs(t, err, tt.wantErr)
@@ -77,7 +77,7 @@ func TestUnitItemServiceBulkUpdate(t *testing.T) {
 				require.ErrorIs(t, err, tt.storeErr)
 			default:
 				require.NoError(t, err)
-				assert.Equal(t, len(tt.wantStore.IDs), n)
+				assert.Equal(t, service.BulkResult{Count: len(tt.wantStore.IDs), ArchivedIDs: tt.wantStore.IDs}, res)
 			}
 		})
 	}

@@ -37,7 +37,7 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			name: "single id string from json-enc",
 			body: `{"action":"archive","ids":"` + a.String() + `"}`,
 			setup: func(m *mocks.MockItemBulkService) {
-				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}}).Return(1, nil)
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkArchive, IDs: []uuid.UUID{a}}).Return(service.BulkResult{Count: 1}, nil)
 			},
 			wantStatus: http.StatusOK, wantToast: "Archived 1 item", wantTrigger: true,
 		},
@@ -45,7 +45,7 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			name: "seasons as array",
 			body: `{"action":"add_seasons","ids":["` + a.String() + `","` + b.String() + `"],"seasons":["winter","spring"]}`,
 			setup: func(m *mocks.MockItemBulkService) {
-				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkAddSeasons, IDs: []uuid.UUID{a, b}, Seasons: []string{"winter", "spring"}}).Return(2, nil)
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkAddSeasons, IDs: []uuid.UUID{a, b}, Seasons: []string{"winter", "spring"}}).Return(service.BulkResult{Count: 2}, nil)
 			},
 			wantStatus: http.StatusOK, wantToast: "Added seasons to 2 items", wantTrigger: true,
 		},
@@ -53,7 +53,7 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			name: "single season string",
 			body: `{"action":"remove_seasons","ids":"` + a.String() + `","seasons":"summer"}`,
 			setup: func(m *mocks.MockItemBulkService) {
-				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkRemoveSeasons, IDs: []uuid.UUID{a}, Seasons: []string{"summer"}}).Return(1, nil)
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkRemoveSeasons, IDs: []uuid.UUID{a}, Seasons: []string{"summer"}}).Return(service.BulkResult{Count: 1}, nil)
 			},
 			wantStatus: http.StatusOK, wantToast: "Removed seasons from 1 item", wantTrigger: true,
 		},
@@ -61,7 +61,7 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			name: "put in wash",
 			body: `{"action":"in_wash","ids":"` + a.String() + `"}`,
 			setup: func(m *mocks.MockItemBulkService) {
-				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkInWash, IDs: []uuid.UUID{a}}).Return(1, nil)
+				m.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkInWash, IDs: []uuid.UUID{a}}).Return(service.BulkResult{Count: 1}, nil)
 			},
 			wantStatus: http.StatusOK, wantToast: "Put in the wash: 1 item", wantTrigger: true,
 		},
@@ -74,7 +74,7 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			name: "service rejects input",
 			body: `{"action":"add_seasons","ids":"` + a.String() + `","seasons":"bogus"}`,
 			setup: func(m *mocks.MockItemBulkService) {
-				m.EXPECT().BulkUpdate(mock.Anything, mock.Anything).Return(0, service.ErrInvalidBulkEdit)
+				m.EXPECT().BulkUpdate(mock.Anything, mock.Anything).Return(service.BulkResult{}, service.ErrInvalidBulkEdit)
 			},
 			wantStatus: http.StatusBadRequest, wantToast: "Choose items to update",
 		},
@@ -82,7 +82,7 @@ func TestUnitItemBulkHandler(t *testing.T) {
 			name: "service failure",
 			body: `{"action":"delete","ids":"` + a.String() + `"}`,
 			setup: func(m *mocks.MockItemBulkService) {
-				m.EXPECT().BulkUpdate(mock.Anything, mock.Anything).Return(0, assert.AnError)
+				m.EXPECT().BulkUpdate(mock.Anything, mock.Anything).Return(service.BulkResult{}, assert.AnError)
 			},
 			wantStatus: http.StatusInternalServerError, wantToast: "Failed to update items",
 		},

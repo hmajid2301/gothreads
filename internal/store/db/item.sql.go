@@ -35,6 +35,32 @@ func (q *Queries) BulkAddItemSeasons(ctx context.Context, arg BulkAddItemSeasons
 	return result.RowsAffected(), nil
 }
 
+const bulkArchiveItems = `-- name: BulkArchiveItems :many
+UPDATE items SET archived_at = NOW(), updated_at = NOW()
+WHERE id = ANY($1::uuid[]) AND archived_at IS NULL
+RETURNING id
+`
+
+func (q *Queries) BulkArchiveItems(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, bulkArchiveItems, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const bulkDeleteItems = `-- name: BulkDeleteItems :execrows
 DELETE FROM items WHERE id = ANY($1::uuid[])
 `
@@ -74,26 +100,6 @@ type BulkRemoveItemSeasonsParams struct {
 
 func (q *Queries) BulkRemoveItemSeasons(ctx context.Context, arg BulkRemoveItemSeasonsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, bulkRemoveItemSeasons, arg.Seasons, arg.Ids)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const bulkSetItemArchived = `-- name: BulkSetItemArchived :execrows
-UPDATE items
-SET archived_at = CASE WHEN $1::boolean THEN COALESCE(archived_at, NOW()) END,
-    updated_at = NOW()
-WHERE id = ANY($2::uuid[])
-`
-
-type BulkSetItemArchivedParams struct {
-	Archived bool        `json:"archived"`
-	Ids      []uuid.UUID `json:"ids"`
-}
-
-func (q *Queries) BulkSetItemArchived(ctx context.Context, arg BulkSetItemArchivedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, bulkSetItemArchived, arg.Archived, arg.Ids)
 	if err != nil {
 		return 0, err
 	}
@@ -156,6 +162,19 @@ WHERE id = ANY($1::uuid[])
 
 func (q *Queries) BulkSetItemsInWash(ctx context.Context, ids []uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, bulkSetItemsInWash, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkUnarchiveItems = `-- name: BulkUnarchiveItems :execrows
+UPDATE items SET archived_at = NULL, archived_note = NULL, updated_at = NOW()
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) BulkUnarchiveItems(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkUnarchiveItems, ids)
 	if err != nil {
 		return 0, err
 	}

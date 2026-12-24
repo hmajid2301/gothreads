@@ -17,16 +17,20 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name    string
-		input   func(ids []uuid.UUID) service.BulkItemsInput
-		want    int
-		check   func(t *testing.T, got []service.Item)
-		foreign bool
+		name     string
+		input    func(ids []uuid.UUID) service.BulkItemsInput
+		want     int
+		archived []int
+		check    func(t *testing.T, got []service.Item)
+		archive  func(ids []uuid.UUID) []uuid.UUID
+		foreign  bool
 	}{
 		{
-			name:  "favourite",
-			input: func(ids []uuid.UUID) service.BulkItemsInput { return service.BulkItemsInput{Action: service.BulkFavourite, IDs: ids} },
-			want:  2,
+			name: "favourite",
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkFavourite, IDs: ids}
+			},
+			want: 2,
 			check: func(t *testing.T, got []service.Item) {
 				for _, it := range got {
 					assert.True(t, it.Favourite)
@@ -34,19 +38,78 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 			},
 		},
 		{
-			name:  "archive",
-			input: func(ids []uuid.UUID) service.BulkItemsInput { return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids} },
-			want:  2,
+			name: "archive",
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids}
+			},
+			want: 2,
 			check: func(t *testing.T, got []service.Item) {
 				for _, it := range got {
 					assert.True(t, it.Archived)
 				}
 			},
+			archive: func(ids []uuid.UUID) []uuid.UUID { return ids },
 		},
 		{
-			name:  "washed",
-			input: func(ids []uuid.UUID) service.BulkItemsInput { return service.BulkItemsInput{Action: service.BulkWashed, IDs: ids} },
-			want:  2,
+			name: "archive reports only previously active items",
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids}
+			},
+			archived: []int{0},
+			want:     1,
+			archive:  func(ids []uuid.UUID) []uuid.UUID { return ids[1:] },
+			check: func(t *testing.T, got []service.Item) {
+				assert.True(t, got[0].Archived)
+				assert.Equal(t, "too small", got[0].ArchivedNote)
+				assert.True(t, got[1].Archived)
+			},
+		},
+		{
+			name: "unarchive clears the note",
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkUnarchive, IDs: ids}
+			},
+			archived: []int{0, 1},
+			want:     2,
+			check: func(t *testing.T, got []service.Item) {
+				for _, it := range got {
+					assert.False(t, it.Archived)
+					assert.Empty(t, it.ArchivedNote)
+				}
+			},
+		},
+		{
+			name: "another user's items are not archived",
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids}
+			},
+			foreign: true,
+			check: func(t *testing.T, got []service.Item) {
+				for _, it := range got {
+					assert.False(t, it.Archived)
+				}
+			},
+		},
+		{
+			name: "another user's items are not unarchived",
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkUnarchive, IDs: ids}
+			},
+			archived: []int{0, 1},
+			foreign:  true,
+			check: func(t *testing.T, got []service.Item) {
+				for _, it := range got {
+					assert.True(t, it.Archived)
+					assert.Equal(t, "too small", it.ArchivedNote)
+				}
+			},
+		},
+		{
+			name: "washed",
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkWashed, IDs: ids}
+			},
+			want: 2,
 			check: func(t *testing.T, got []service.Item) {
 				for _, it := range got {
 					assert.Zero(t, it.Laundry.WearsSinceWash)
@@ -54,9 +117,11 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 			},
 		},
 		{
-			name:  "in wash",
-			input: func(ids []uuid.UUID) service.BulkItemsInput { return service.BulkItemsInput{Action: service.BulkInWash, IDs: ids} },
-			want:  2,
+			name: "in wash",
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkInWash, IDs: ids}
+			},
+			want: 2,
 			check: func(t *testing.T, got []service.Item) {
 				for _, it := range got {
 					assert.True(t, it.InWash)
@@ -102,12 +167,16 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 		},
 		{
 			name: "delete",
-			input: func(ids []uuid.UUID) service.BulkItemsInput { return service.BulkItemsInput{Action: service.BulkDelete, IDs: ids} },
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkDelete, IDs: ids}
+			},
 			want: 2,
 		},
 		{
-			name:    "another user's items are untouched",
-			input:   func(ids []uuid.UUID) service.BulkItemsInput { return service.BulkItemsInput{Action: service.BulkDelete, IDs: ids} },
+			name: "another user's items are untouched",
+			input: func(ids []uuid.UUID) service.BulkItemsInput {
+				return service.BulkItemsInput{Action: service.BulkDelete, IDs: ids}
+			},
 			foreign: true,
 		},
 	}
@@ -133,14 +202,23 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 			_, err = pool.Exec(t.Context(), `UPDATE items SET wears_since_wash = 3`)
 			require.NoError(t, err)
 			ids := []uuid.UUID{shirt.ID, belt.ID}
+			for _, i := range tt.archived {
+				_, err = items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: ids[i], Archived: true, Note: "too small"})
+				require.NoError(t, err)
+			}
 
 			actor := ctx
 			if tt.foreign {
 				actor = authContext(t.Context(), createUser(t, pool))
 			}
-			n, err := store.NewItemBulkStore(db.New(pool)).BulkUpdateItems(actor, tt.input(ids))
+			res, err := store.NewItemBulkStore(db.New(pool)).BulkUpdateItems(actor, tt.input(ids))
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, n)
+			assert.Equal(t, tt.want, res.Count)
+			if tt.archive != nil {
+				assert.ElementsMatch(t, tt.archive(ids), res.ArchivedIDs)
+			} else {
+				assert.Empty(t, res.ArchivedIDs)
+			}
 
 			var got []service.Item
 			for _, id := range ids {

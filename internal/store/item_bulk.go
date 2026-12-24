@@ -16,7 +16,7 @@ func NewItemBulkStore(queries *db.Queries) *ItemBulkStore {
 	return &ItemBulkStore{queries: queries}
 }
 
-func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItemsInput) (int, error) {
+func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItemsInput) (service.BulkResult, error) {
 	q, ids := s.queries, in.IDs
 	var (
 		n   int64
@@ -25,8 +25,14 @@ func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItem
 	switch in.Action {
 	case service.BulkFavourite, service.BulkUnfavourite:
 		n, err = q.BulkSetItemFavourite(ctx, db.BulkSetItemFavouriteParams{Ids: ids, Favourite: in.Action == service.BulkFavourite})
-	case service.BulkArchive, service.BulkUnarchive:
-		n, err = q.BulkSetItemArchived(ctx, db.BulkSetItemArchivedParams{Ids: ids, Archived: in.Action == service.BulkArchive})
+	case service.BulkArchive:
+		archived, err := q.BulkArchiveItems(ctx, ids)
+		if err != nil {
+			return service.BulkResult{}, fmt.Errorf("failed to bulk archive items: %w", err)
+		}
+		return service.BulkResult{Count: len(archived), ArchivedIDs: archived}, nil
+	case service.BulkUnarchive:
+		n, err = q.BulkUnarchiveItems(ctx, ids)
 	case service.BulkWashed:
 		n, err = q.BulkMarkItemsWashed(ctx, ids)
 	case service.BulkInWash:
@@ -44,10 +50,10 @@ func (s *ItemBulkStore) BulkUpdateItems(ctx context.Context, in service.BulkItem
 	case service.BulkDelete:
 		n, err = q.BulkDeleteItems(ctx, ids)
 	default:
-		return 0, fmt.Errorf("failed to bulk update items: %w", service.ErrInvalidBulkEdit)
+		return service.BulkResult{}, fmt.Errorf("failed to bulk update items: %w", service.ErrInvalidBulkEdit)
 	}
 	if err != nil {
-		return 0, fmt.Errorf("failed to bulk update items: %w", err)
+		return service.BulkResult{}, fmt.Errorf("failed to bulk update items: %w", err)
 	}
-	return int(n), nil
+	return service.BulkResult{Count: int(n)}, nil
 }

@@ -39,12 +39,12 @@ func (h *TripHandler) WashPrompt(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		n, err := h.washer.BulkUpdate(ctx, service.BulkItemsInput{Action: service.BulkWashed, IDs: prompt.ItemIDs})
+		res, err := h.washer.BulkUpdate(ctx, service.BulkItemsInput{Action: service.BulkWashed, IDs: prompt.ItemIDs})
 		if err != nil {
 			h.fail(w, r, err)
 			return
 		}
-		message = service.BulkWashed.Done(n)
+		message = service.BulkWashed.Done(res.Count)
 	case "dismiss":
 	default:
 		http.NotFound(w, r)

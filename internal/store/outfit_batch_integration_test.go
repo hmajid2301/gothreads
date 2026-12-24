@@ -130,14 +130,18 @@ func TestIntegrationOutfitBatchHydration(t *testing.T) {
 		wantLen   int
 	}{
 		{
-			name:      "outfits list",
-			call:      func(ctx context.Context) ([]service.Outfit, error) { return outfits.FilterOutfits(ctx, service.OutfitFilter{}) },
+			name: "outfits list",
+			call: func(ctx context.Context) ([]service.Outfit, error) {
+				return outfits.FilterOutfits(ctx, service.OutfitFilter{})
+			},
 			wantNames: append(append([]string{"ListOutfits"}, hydrate...), "ListOutfitWearStats"),
 			wantLen:   batchOutfitCount + 1,
 		},
 		{
-			name:      "item page outfits",
-			call:      func(ctx context.Context) ([]service.Outfit, error) { return outfits.ListOutfitsForItem(ctx, fx.sharedItem) },
+			name: "item page outfits",
+			call: func(ctx context.Context) ([]service.Outfit, error) {
+				return outfits.ListOutfitsForItem(ctx, fx.sharedItem)
+			},
 			wantNames: append(append([]string{"ListOutfitsForItem"}, hydrate...), "ListOutfitWearStats"),
 			wantLen:   batchOutfitCount,
 		},

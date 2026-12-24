@@ -42,10 +42,15 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			itemID: itemID.String(),
 			body:   `{"worn_on":"` + today + `"}`,
 			setupMock: func(svc *mocks.MockWearService) {
-				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 3, Laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}, Price: &service.Money{Minor: 3000, Currency: "GBP"}}, nil)
+				item := service.Item{ID: itemID, WearCount: 3, Price: &service.Money{Minor: 3000, Currency: "GBP"}, RepairCosts: []service.RepairCost{{Total: service.Money{Minor: 1500, Currency: "GBP"}, Repairs: 1}}}
+				net, _ := service.ItemNetCost(item)
+				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wantInput)).Return(service.WearEvent{WearCount: 3, Laundry: service.Laundry{WearsSinceWash: 5, Threshold: 5}, Price: item.Price, Item: &item, Net: &net}, nil)
 			},
-			wantStatus:    http.StatusOK,
-			wantInBody:    []string{`id="wear-count"`, `id="wear-per-wear"`, `id="laundry-status"`, `hx-swap-oob="true"`, ">3×<", ">10.00 GBP<", ">0 left<", "Logged wear #3", "toast-container"},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{
+				`id="wear-count"`, `<div id="wear-per-wear" hx-swap-oob="true">`, `<div id="item-net-cost" hx-swap-oob="true"`, `id="laundry-status"`,
+				">3×<", ">£15.00<", "net £45</b> · £15.00/wear", ">0 left<", "Logged wear #3", "toast-container",
+			},
 			wantNotInBody: []string{"Mark washed", "Laundry time", "3 times"},
 		},
 		{
@@ -209,11 +214,29 @@ func TestUnitWearHandler_DeleteWear(t *testing.T) {
 			itemID: itemID.String(),
 			wearID: wearID.String(),
 			setupMock: func(svc *mocks.MockWearService) {
-				svc.EXPECT().DeleteWear(mock.Anything, input).Return(service.WearTotals{WearCount: 1, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}, Price: &service.Money{Minor: 3000, Currency: "GBP"}}, nil)
+				item := service.Item{ID: itemID, WearCount: 1, Price: &service.Money{Minor: 3000, Currency: "GBP"}, Archive: service.ArchiveDetails{Destination: "sold", Amount: &service.Money{Minor: 1000, Currency: "GBP"}}}
+				net, _ := service.ItemNetCost(item)
+				svc.EXPECT().DeleteWear(mock.Anything, input).Return(service.WearTotals{WearCount: 1, Laundry: service.Laundry{WearsSinceWash: 1, Threshold: 5}, Price: item.Price, Item: &item, Net: &net}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{
+				`id="wear-count"`, `<div id="wear-per-wear" hx-swap-oob="true">`, `<div id="item-net-cost" hx-swap-oob="true"`, `id="laundry-status"`,
+				">1×<", ">£20.00<", "− sold £10 = ", ">4 left<", "Wear removed",
+			},
+			wantNotInBody: []string{"Mark washed", "1/5 wears"},
+			wantTrigger:   "wear-changed",
+		},
+		{
+			name:   "without the re-read item only the per wear cell swaps",
+			itemID: itemID.String(),
+			wearID: wearID.String(),
+			setupMock: func(svc *mocks.MockWearService) {
+				net := service.NetCost{Net: service.Money{Minor: 3000, Currency: "GBP"}}
+				svc.EXPECT().DeleteWear(mock.Anything, input).Return(service.WearTotals{WearCount: 2, Net: &net}, nil)
 			},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{`id="wear-count"`, `id="wear-per-wear"`, `id="laundry-status"`, `hx-swap-oob="true"`, ">1×<", ">30.00 GBP<", ">4 left<", "Wear removed"},
-			wantNotInBody: []string{"Mark washed", "1/5 wears"},
+			wantInBody:    []string{`<div id="wear-per-wear" hx-swap-oob="true">`, ">£15.00<"},
+			wantNotInBody: []string{`id="item-net-cost"`},
 			wantTrigger:   "wear-changed",
 		},
 		{

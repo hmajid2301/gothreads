@@ -92,7 +92,7 @@ func (h *WearHandler) LogWear(w http.ResponseWriter, r *http.Request) {
 	toast := components.Toast(fmt.Sprintf("Logged wear #%d", event.WearCount), components.ToastSuccess)
 	templ.Handler(templ.Join(
 		pages.WearCount(event.WearCount, event.Price, true),
-		pages.WearPerWear(event.WearCount, event.Price, true),
+		itemCostOOB(event.Item, event.Net, event.WearCount),
 		pages.LaundryStatus(event.Laundry, true),
 		toast,
 	)).ServeHTTP(w, r)
@@ -174,8 +174,15 @@ func (h *WearHandler) DeleteWear(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("HX-Trigger", wearChanged)
 	templ.Handler(templ.Join(
 		pages.WearCount(totals.WearCount, totals.Price, true),
-		pages.WearPerWear(totals.WearCount, totals.Price, true),
+		itemCostOOB(totals.Item, totals.Net, totals.WearCount),
 		pages.LaundryStatus(totals.Laundry, true),
 		components.Toast("Wear removed", components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+func itemCostOOB(item *service.Item, net *service.NetCost, wears int) templ.Component {
+	if item != nil {
+		return pages.ItemCostOOB(*item, wears)
+	}
+	return pages.WearPerWear(wears, net, true)
 }

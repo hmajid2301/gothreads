@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
 )
 
 const (
@@ -87,15 +88,48 @@ func costPerWearSubtitle(row service.ItemCostPerWear) string {
 	if row.Item.Price == nil {
 		return fmt.Sprintf("worn %d×", row.Item.WearCount)
 	}
-	return fmt.Sprintf("%s %s · worn %d×", row.Item.Price.Decimal(), row.Item.Price.Currency, row.Item.WearCount)
+	return fmt.Sprintf("net %s · worn %d×", components.MoneyTotal(row.Net.Net), row.Item.WearCount)
+}
+
+func excludedText(net service.NetCost) string {
+	parts := make([]string, len(net.Excluded))
+	for i, e := range net.Excluded {
+		parts[i] = e.String()
+	}
+	return strings.Join(parts, "; ")
+}
+
+func moneySubline(spend *service.CurrencySpend, money *service.CurrencyMoney) string {
+	if money == nil {
+		return fmt.Sprintf("%s spent", components.MoneyTotal(spend.Total))
+	}
+	line := fmt.Sprintf("%s spent", components.MoneyTotal(money.Spent))
+	if money.Recovered.Minor > 0 {
+		line = fmt.Sprintf("%s · %s recovered", line, components.MoneyTotal(money.Recovered))
+	}
+	return line
+}
+
+func leftCostLabel(left service.LeftItem) string {
+	if left.Net == nil {
+		return "no price"
+	}
+	label := fmt.Sprintf("net %s", components.MoneyTotal(left.Net.Net))
+	if left.Net.Profit() {
+		label = fmt.Sprintf("%s (profit)", label)
+	}
+	if left.PerWear != nil {
+		label = fmt.Sprintf("%s · %s/wear", label, components.MoneyPerWear(*left.PerWear))
+	}
+	return label
 }
 
 func paidOffCopy(rows []service.CostPerWearRow, spend *service.CurrencySpend) string {
 	switch {
 	case spend != nil:
-		return fmt.Sprintf("All-time wears. Paid off = under 1.00 %s per wear.", spend.Total.Currency)
+		return fmt.Sprintf("All-time wears, after repairs and sales. Paid off = under 1.00 %s per wear.", spend.Total.Currency)
 	case len(rows) > 0:
-		return fmt.Sprintf("All-time wears. Paid off = under 1.00 %s per wear.", rows[0].Cost.Currency)
+		return fmt.Sprintf("All-time wears, after repairs and sales. Paid off = under 1.00 %s per wear.", rows[0].Cost.Currency)
 	default:
 		return "All-time wears."
 	}

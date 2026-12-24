@@ -314,9 +314,9 @@ func RepairDates(r service.Repair) string {
 func RepairCostWho(r service.Repair) string {
 	switch {
 	case r.Cost != nil && r.DoneBy != "":
-		return fmt.Sprintf("%s · %s", MoneyLabel(*r.Cost), r.DoneBy)
+		return fmt.Sprintf("%s · %s", MoneyTotal(*r.Cost), r.DoneBy)
 	case r.Cost != nil:
-		return MoneyLabel(*r.Cost)
+		return MoneyTotal(*r.Cost)
 	default:
 		return r.DoneBy
 	}

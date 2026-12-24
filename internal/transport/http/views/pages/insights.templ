@@ -33,7 +33,7 @@ templ Insights(view InsightsView) {
 				@daysDressedCard(in)
 				@closetInUseCard(in)
 				@avgOutfitCard(in)
-				@costPerWearCard(in.Spend)
+				@costPerWearCard(in.Spend, in.Money)
 			</section>
 			@worthALook(in)
 			<h2 class="text-text mb-3 text-xl font-bold">Top rotation 🏆</h2>
@@ -186,7 +186,7 @@ templ avgOutfitCard(in service.Insights) {
 	}
 }
 
-templ costPerWearCard(spend *service.CurrencySpend) {
+templ costPerWearCard(spend *service.CurrencySpend, money *service.CurrencyMoney) {
 	@kpiCard() {
 		<p class="text-muted flex flex-wrap items-center gap-1 text-xs font-semibold tracking-widest uppercase">
 			Cost / wear
@@ -196,11 +196,11 @@ templ costPerWearCard(spend *service.CurrencySpend) {
 			<p class="text-text mt-1.5 text-3xl font-bold">—</p>
 			<p class="text-muted mt-1 text-xs">Add prices to your items</p>
 		} else if cpw, ok := spend.PerWear(); ok {
-			<p class="text-text mt-1.5 text-3xl font-bold">{ cpw.Decimal() } <span class="text-muted text-sm">{ cpw.Currency }</span></p>
-			<p class="text-muted mt-1 text-xs">{ fmt.Sprintf("%s %s spent", spend.Total.Decimal(), spend.Total.Currency) }</p>
+			<p class="text-text mt-1.5 text-3xl font-bold">{ components.MoneyPerWear(cpw) }</p>
+			<p data-money-subline class="text-muted mt-1 text-xs">{ moneySubline(spend, money) }</p>
 		} else {
 			<p class="text-text mt-1.5 text-3xl font-bold">—</p>
-			<p class="text-muted mt-1 text-xs">{ fmt.Sprintf("%s %s spent, wear your priced items to see this", spend.Total.Decimal(), spend.Total.Currency) }</p>
+			<p class="text-muted mt-1 text-xs">{ fmt.Sprintf("%s, wear your priced items to see this", moneySubline(spend, money)) }</p>
 		}
 	}
 }
@@ -473,7 +473,7 @@ templ costPerWearRows(rows []service.CostPerWearRow, best *service.ItemCostPerWe
 		<thead class="text-muted text-left text-xs">
 			<tr>
 				<th class="py-1 font-semibold">Item</th>
-				<th class="py-1 text-right font-semibold">Price</th>
+				<th class="py-1 text-right font-semibold">Net cost</th>
 				<th class="py-1 text-right font-semibold">Wears</th>
 				<th class="py-1 pl-6 font-semibold">Progress to paid off</th>
 				<th class="py-1 text-right font-semibold">/ wear</th>
@@ -491,12 +491,20 @@ templ costPerWearRows(rows []service.CostPerWearRow, best *service.ItemCostPerWe
 							}
 						</a>
 					</td>
-					<td class="text-right">{ row.Item.Price.Decimal() }</td>
+					<td class="text-right">
+						<span class="whitespace-nowrap">
+							{ components.MoneyTotal(row.Net.Net) }
+							@excludedInfo(row.Net)
+						</span>
+						if row.Net.Net != row.Net.Price {
+							<span data-net-price class="text-muted block text-xs">{ fmt.Sprintf("price %s", components.MoneyTotal(row.Net.Price)) }</span>
+						}
+					</td>
 					<td class="text-right">{ fmt.Sprintf("%d", row.Item.WearCount) }</td>
 					<td class="pl-6">
 						@paidOffProgress(row, isBest(row, best))
 					</td>
-					<td class="text-right font-bold whitespace-nowrap">{ row.Cost.Decimal() } <span class="text-xs font-normal">{ row.Cost.Currency }</span></td>
+					<td class="text-right font-bold whitespace-nowrap">{ components.MoneyPerWear(row.Cost) }</td>
 				</tr>
 			}
 		</tbody>
@@ -506,15 +514,24 @@ templ costPerWearRows(rows []service.CostPerWearRow, best *service.ItemCostPerWe
 			<li data-cost-per-wear-card class={ "py-2.5", costCardClass(row, best) }>
 				<div class="flex items-baseline justify-between gap-2">
 					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", row.Item.ID)) } class="truncate font-semibold hover:underline">{ row.Item.Name }</a>
-					<b class="shrink-0">{ row.Cost.Decimal() } <span class="text-xs font-normal">{ fmt.Sprintf("%s / wear", row.Cost.Currency) }</span></b>
+					<b class="shrink-0">{ components.MoneyPerWear(row.Cost) } <span class="text-xs font-normal">/ wear</span></b>
 				</div>
-				<p class={ "text-xs", templ.KV("text-muted", !isBest(row, best)) }>{ costPerWearSubtitle(row.ItemCostPerWear) }</p>
+				<p class={ "text-xs", templ.KV("text-muted", !isBest(row, best)) }>
+					{ costPerWearSubtitle(row.ItemCostPerWear) }
+					@excludedInfo(row.Net)
+				</p>
 				<div class="mt-1">
 					@paidOffProgress(row, isBest(row, best))
 				</div>
 			</li>
 		}
 	</ul>
+}
+
+templ excludedInfo(net service.NetCost) {
+	if text := excludedText(net); text != "" {
+		<span data-net-excluded title={ text } aria-label={ text } class="text-muted ml-0.5 cursor-help">ⓘ</span>
+	}
 }
 
 templ paidOffProgress(row service.CostPerWearRow, best bool) {
@@ -716,6 +733,24 @@ templ leavingCard(l *service.LeavingSummary, r service.InsightsRange) {
 					<span>· { fmt.Sprintf("%d left unworn", l.LeftUnworn) }</span>
 				}
 			</p>
+			if len(l.Recent) > 0 {
+				<div class="mt-5 mb-2 flex items-baseline justify-between gap-2">
+					<h3 class="text-text text-sm font-bold">Left this period</h3>
+					<a href="/wardrobe?archived=1" class="text-text text-xs font-semibold underline">See all</a>
+				</div>
+				<ul class="divide-border-soft divide-y text-sm">
+					for _, left := range l.Recent {
+						<li data-leaving-recent class="flex items-center gap-3 py-2">
+							@itemChip(left.Item)
+							<div class="min-w-0 flex-1">
+								<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", left.Item.ID)) } class="text-text block truncate font-semibold hover:underline">{ left.Item.Name }</a>
+								<p class="text-muted text-xs">{ leftCostLabel(left) }</p>
+							</div>
+							@components.ArchiveBadge(left.Item.Archive)
+						</li>
+					}
+				</ul>
+			}
 		</section>
 	}
 }
@@ -768,7 +803,7 @@ templ leavingBreakdown(title, attr string, rows []service.ReasonCount, total int
 func recoveredLabel(amounts []service.Money) string {
 	labels := make([]string, len(amounts))
 	for i, m := range amounts {
-		labels[i] = components.MoneyLabel(m)
+		labels[i] = components.MoneyTotal(m)
 	}
 	return strings.Join(labels, " + ")
 }

@@ -77,7 +77,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 							<p class="text-muted text-xs">worn</p>
 						</div>
 						<div class="p-3">
-							@WearPerWear(item.WearCount, item.Price, false)
+							@WearPerWear(item.WearCount, netCost(item), false)
 							<p class="text-muted text-xs">per wear</p>
 						</div>
 						<div class="p-3">
@@ -85,6 +85,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 							<p class="text-muted text-xs">until wash</p>
 						</div>
 					</div>
+					@NetCostLine(item, item.WearCount, false)
 					<div class="flex flex-wrap gap-2">
 						<button
 							type="button"
@@ -556,14 +557,6 @@ func itemFactLine(item service.Item) string {
 	return strings.Join(parts, " · ")
 }
 
-func perWearValue(count int, price *service.Money) string {
-	if price == nil || count == 0 {
-		return "—"
-	}
-	cpw := price.PerWear(count)
-	return fmt.Sprintf("%s %s", cpw.Decimal(), cpw.Currency)
-}
-
 func untilWashValue(laundry service.Laundry) string {
 	if laundry.Threshold == service.NeverWashThreshold {
 		return "—"
@@ -616,16 +609,6 @@ templ WearCount(count int, price *service.Money, oob bool) {
 		}
 		class="text-text text-xl font-bold"
 	>{ fmt.Sprintf("%d×", count) }</p>
-}
-
-templ WearPerWear(count int, price *service.Money, oob bool) {
-	<p
-		id="wear-per-wear"
-		if oob {
-			hx-swap-oob="true"
-		}
-		class="text-text text-xl font-bold"
-	>{ perWearValue(count, price) }</p>
 }
 
 templ LaundryStatus(laundry service.Laundry, oob bool) {

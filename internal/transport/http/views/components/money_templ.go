@@ -9,36 +9,7 @@ package components
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import (
-	"fmt"
-
-	"gothreads/internal/service"
-)
-
 var Currencies = []string{"GBP", "EUR", "USD"}
-
-func MoneyLabel(m service.Money) string {
-	if symbol := CurrencySymbol(m.Currency); symbol != "" {
-		if m.Minor%100 == 0 {
-			return fmt.Sprintf("%s%d", symbol, m.Minor/100)
-		}
-		return fmt.Sprintf("%s%s", symbol, m.Decimal())
-	}
-	return fmt.Sprintf("%s %s", m.Decimal(), m.Currency)
-}
-
-func CurrencySymbol(currency string) string {
-	switch currency {
-	case "GBP":
-		return "£"
-	case "EUR":
-		return "€"
-	case "USD":
-		return "$"
-	default:
-		return ""
-	}
-}
 
 type CurrencySelectInput struct {
 	ID       string
@@ -75,7 +46,7 @@ func CurrencySelect(in CurrencySelectInput) templ.Component {
 			var templ_7745c5c3_Var2 string
 			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(in.ID).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/money.templ`, Line: 44, Col: 12}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/money.templ`, Line: 15, Col: 12}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 			if templ_7745c5c3_Err != nil {
@@ -121,7 +92,7 @@ func CurrencySelect(in CurrencySelectInput) templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(c).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/money.templ`, Line: 53, Col: 20}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/money.templ`, Line: 24, Col: 20}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 			if templ_7745c5c3_Err != nil {
@@ -144,7 +115,7 @@ func CurrencySelect(in CurrencySelectInput) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(c)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/money.templ`, Line: 53, Col: 57}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/money.templ`, Line: 24, Col: 57}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {

@@ -829,7 +829,7 @@ func priceSummary(price *service.Money) string {
 	if price == nil {
 		return "no price"
 	}
-	return components.MoneyLabel(*price)
+	return components.MoneyTotal(*price)
 }
 
 func materialsSummary(item service.Item) string {

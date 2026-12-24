@@ -41,8 +41,8 @@ func TestUnitInsightsPage(t *testing.T) {
 		BestValue:       &service.ItemCostPerWear{Item: chinos, Cost: service.Money{Minor: 83, Currency: "GBP"}},
 		Neglected:       &service.Ghost{Item: coat, LastWorn: day.AddDate(0, -5, 0)},
 		CostPerWear: []service.CostPerWearRow{
-			{ItemCostPerWear: service.ItemCostPerWear{Item: coat, Cost: service.Money{Minor: 5500, Currency: "GBP"}}, WearsToTarget: 216},
-			{ItemCostPerWear: service.ItemCostPerWear{Item: chinos, Cost: service.Money{Minor: 83, Currency: "GBP"}}, PaidOff: true},
+			{ItemCostPerWear: service.ItemCostPerWear{Item: coat, Cost: service.Money{Minor: 5500, Currency: "GBP"}, Net: netOf(coat)}, WearsToTarget: 216},
+			{ItemCostPerWear: service.ItemCostPerWear{Item: chinos, Cost: service.Money{Minor: 83, Currency: "GBP"}, Net: netOf(chinos)}, PaidOff: true},
 		},
 		Ghosts: []service.Ghost{{Item: dress}, {Item: coat, LastWorn: day.AddDate(0, -5, 0)}},
 		Facts: service.Facts{
@@ -101,7 +101,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				`href="/insights?range=all"`, `aria-current="page"`,
 				"Days dressed", "▲ 9", "75% of days logged",
 				"Closet in use", "75%", "▲ 4 pts",
-				"Avg outfit", ">1.8 <span", "all-time", "2.92", "272.00 GBP spent",
+				"Avg outfit", ">1.8 <span", "all-time", "£2.92", "£272 spent",
 				`id="worth-a-look"`, "2 items due a wash", "Black Jeans", `href="/wardrobe?due=1"`,
 				"2 closet ghosts", "1 never worn · triage below", "Not worn in the last 90 days.",
 				"Wool Overcoat", fmt.Sprintf(`href="/outfits/new?items=%s"`, coat.ID), "Style it",
@@ -109,7 +109,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				"Best pair", "worn together 22×",
 				"41% of your dressed days used a saved outfit", "Save one",
 				`id="season-favourites"`, "Winter", "NOW", "Go-to outfit", "Nothing logged yet", "Year-round core",
-				`id="cost-per-wear"`, "Paid off = under 1.00 GBP per wear", "216 to go", "Paid off", "best value",
+				`id="cost-per-wear"`, "All-time wears, after repairs and sales. Paid off = under 1.00 GBP per wear.", ">Net cost<", "£220", "£55.00", "216 to go", "Paid off", "best value",
 				"data-cost-per-wear-card",
 				`id="by-category"`, "0/1", "1/1</b>", "· 25 wears",
 				`id="by-occasion"`, "Work · 32",
@@ -121,6 +121,7 @@ func TestUnitInsightsPage(t *testing.T) {
 			notWant: []string{
 				"each wear cost you", "Avg cost / wear", `uppercase">Wears<`, `uppercase">Due a wash<`,
 				"The awards", "MVP item", "Signature outfit", "Build an outfit from these",
+				"data-net-price", "data-net-excluded", "recovered",
 			},
 		},
 		{
@@ -153,7 +154,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				Range: service.InsightsRange90d,
 				Spend: &service.CurrencySpend{Total: service.Money{Minor: 8500, Currency: "GBP"}},
 			}},
-			want: []string{"85.00 GBP spent, wear your priced items to see this"},
+			want: []string{"£85 spent, wear your priced items to see this"},
 		},
 	}
 
@@ -172,4 +173,103 @@ func TestUnitInsightsPage(t *testing.T) {
 			assert.Equal(t, 1, strings.Count(html, `id="wardrobe-analysis"`))
 		})
 	}
+}
+
+func TestUnitInsightsNetCost(t *testing.T) {
+	t.Parallel()
+
+	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
+	boots := service.Item{
+		ID: uuid.Must(uuid.NewV7()), Name: "Chelsea Boots", Category: "Shoes", WearCount: 10, Price: gbp(8000),
+		RepairCosts: []service.RepairCost{
+			{Total: *gbp(2500), Repairs: 1},
+			{Total: service.Money{Minor: 1500, Currency: "EUR"}, Repairs: 1},
+		},
+	}
+	leftOn := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	jacket := service.Item{
+		ID: uuid.Must(uuid.NewV7()), Name: "Denim Jacket", Category: "Outerwear", WearCount: 10, Price: gbp(8000), Archived: true,
+		RepairCosts: []service.RepairCost{{Total: *gbp(2500), Repairs: 1}},
+		Archive:     service.ArchiveDetails{Destination: "sold", Amount: gbp(3000), LeftOn: &leftOn},
+	}
+	gift := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Gift Scarf", Category: "Accessories", Archived: true, Archive: service.ArchiveDetails{Destination: "donated", LeftOn: &leftOn}}
+	jacketNet, jacketPerWear := netOf(jacket), service.Money{Minor: 750, Currency: "GBP"}
+	spend := &service.CurrencySpend{Total: service.Money{Minor: 10500, Currency: "GBP"}, Wears: 10}
+
+	tests := []struct {
+		name    string
+		in      service.Insights
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "subline shows spent and recovered",
+			in: service.Insights{
+				Range: service.InsightsRange90d, Spend: spend,
+				Money: &service.CurrencyMoney{Currency: "GBP", Spent: service.Money{Minor: 124000, Currency: "GBP"}, Recovered: service.Money{Minor: 8500, Currency: "GBP"}},
+			},
+			want: []string{"£10.50", "£1,240 spent · £85 recovered"},
+		},
+		{
+			name: "subline leaves out zero recovered",
+			in: service.Insights{
+				Range: service.InsightsRange90d, Spend: spend,
+				Money: &service.CurrencyMoney{Currency: "GBP", Spent: service.Money{Minor: 124000, Currency: "GBP"}, Recovered: service.Money{Currency: "GBP"}},
+			},
+			want:    []string{"£1,240 spent<"},
+			notWant: []string{"recovered"},
+		},
+		{
+			name: "net cost column, price line and excluded info",
+			in: service.Insights{
+				Range: service.InsightsRange90d, Spend: spend,
+				CostPerWear: []service.CostPerWearRow{
+					{ItemCostPerWear: service.ItemCostPerWear{Item: boots, Cost: service.Money{Minor: 1050, Currency: "GBP"}, Net: netOf(boots)}, WearsToTarget: 95},
+				},
+			},
+			want: []string{
+				">Net cost<", "£105", "price £80", "£10.50", "95 to go",
+				`title="1 repair in EUR not included"`, `aria-label="1 repair in EUR not included"`, "ⓘ",
+				"net £105 · worn 10×",
+			},
+		},
+		{
+			name: "leaving card lists what left this period",
+			in: service.Insights{
+				Range: service.InsightsRange90d,
+				Leaving: &service.LeavingSummary{
+					Count: 2,
+					Recent: []service.LeftItem{
+						{Item: jacket, Net: &jacketNet, PerWear: &jacketPerWear},
+						{Item: gift},
+					},
+				},
+			},
+			want: []string{
+				"Left this period", `href="/wardrobe?archived=1"`, "See all",
+				fmt.Sprintf(`href="/items/%s"`, jacket.ID), "Denim Jacket", "net £75 · £7.50/wear", "Sold · £30",
+				"Gift Scarf", "no price",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Insights(pages.InsightsView{Insights: tt.in}))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func netOf(item service.Item) service.NetCost {
+	net, _ := service.ItemNetCost(item)
+	return net
 }

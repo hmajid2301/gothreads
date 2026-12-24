@@ -1,35 +1,6 @@
 package components
 
-import (
-	"fmt"
-
-	"gothreads/internal/service"
-)
-
 var Currencies = []string{"GBP", "EUR", "USD"}
-
-func MoneyLabel(m service.Money) string {
-	if symbol := CurrencySymbol(m.Currency); symbol != "" {
-		if m.Minor%100 == 0 {
-			return fmt.Sprintf("%s%d", symbol, m.Minor/100)
-		}
-		return fmt.Sprintf("%s%s", symbol, m.Decimal())
-	}
-	return fmt.Sprintf("%s %s", m.Decimal(), m.Currency)
-}
-
-func CurrencySymbol(currency string) string {
-	switch currency {
-	case "GBP":
-		return "£"
-	case "EUR":
-		return "€"
-	case "USD":
-		return "$"
-	default:
-		return ""
-	}
-}
 
 type CurrencySelectInput struct {
 	ID       string

@@ -1,6 +1,8 @@
 package pages
 
 import (
+	"fmt"
+
 	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/service"
@@ -10,7 +12,7 @@ import (
 templ AskCard() {
 	<section class="border-border bg-card rounded-card shadow-card mb-6 border-3 p-5">
 		<h2 class="text-muted mb-2 text-xs font-semibold tracking-widest uppercase">Ask threads</h2>
-		<form hx-post="/ask" hx-target="#ask-answer" hx-swap="beforeend">
+		<form hx-post="/ask" hx-ext="ignore:json-enc" hx-target="#ask-answer" hx-swap="beforeend">
 			<textarea
 				name="message"
 				aria-label="Ask threads question"
@@ -31,7 +33,7 @@ templ AskCard() {
 }
 
 templ AskConnect(turnID uuid.UUID) {
-	<div hx-ext="sse" sse-connect={ "/ask/stream?turn=" + turnID.String() } sse-swap="message" sse-close="done" hx-swap="beforeend"></div>
+	<div hx-ext="sse" sse-connect={ fmt.Sprintf("/ask/stream?turn=%s", turnID.String()) } sse-swap="message" sse-close="done" hx-swap="beforeend"></div>
 }
 
 templ AskProse(text string) {

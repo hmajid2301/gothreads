@@ -106,10 +106,10 @@ func TestUnitStreamChat_StreamsProseAndMarker(t *testing.T) {
 					"delta": map[string]string{"content": c},
 				}},
 			})
-			fmt.Fprintf(w, "data: %s\n\n", payload)
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", payload)
 			flusher.Flush()
 		}
-		fmt.Fprint(w, "data: [DONE]\n\n")
+		_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
 		flusher.Flush()
 	})
 

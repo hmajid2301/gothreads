@@ -12,7 +12,7 @@ import (
 func TestE2EFavouritesAndSeasons(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "favourites-seasons@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("favourites-seasons@example.com"))
 	suffix := uuid.Must(uuid.NewV7()).String()[:8]
 	linen := "Fav Linen " + suffix
 	wool := "Plain Wool " + suffix

@@ -12,7 +12,7 @@ import (
 func TestE2EItem_ReplacePhoto(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "item-replace-photo@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("item-replace-photo@example.com"))
 	createItemViaAPI(t, page, "Photo Swap Shirt", "Tops")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))

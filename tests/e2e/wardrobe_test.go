@@ -19,7 +19,7 @@ func TestE2EWardrobe(t *testing.T) {
 	t.Run("EmptyState", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "wardrobe-empty@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("wardrobe-empty@example.com"))
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 
@@ -35,7 +35,7 @@ func TestE2EWardrobe(t *testing.T) {
 	t.Run("FilterChipsRender", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "wardrobe-filters@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("wardrobe-filters@example.com"))
 
 		createItemViaAPI(t, page, "Test Tee", "Tops")
 		gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
@@ -50,7 +50,7 @@ func TestE2EWardrobe(t *testing.T) {
 	t.Run("FilterChipsFilterGrid", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "wardrobe-filter-grid@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("wardrobe-filter-grid@example.com"))
 
 		suffix := uuid.Must(uuid.NewV4()).String()[:8]
 		teeName := fmt.Sprintf("Filter Tee %s", suffix)
@@ -74,7 +74,7 @@ func TestE2EWardrobe(t *testing.T) {
 	t.Run("TakePhotoFillsUpload", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "wardrobe-camera@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("wardrobe-camera@example.com"))
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/items/new", webappURL))
 
@@ -92,7 +92,7 @@ func TestE2EWardrobe(t *testing.T) {
 	t.Run("QueuesMultipleUploads", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "wardrobe-uploads@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("wardrobe-uploads@example.com"))
 
 		gotoAndWait(t, page, fmt.Sprintf("%s/items/new", webappURL))
 

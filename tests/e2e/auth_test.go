@@ -15,7 +15,7 @@ func TestE2EAuth_CrossUserIsolation(t *testing.T) {
 	t.Run("UserBCannotSeeUserAItem", func(t *testing.T) {
 		t.Parallel()
 
-		pageA := setupTestWithLogin(t, "auth-isolate-a@example.com")
+		pageA := setupTestWithLogin(t, uniqueEmail("auth-isolate-a@example.com"))
 
 		itemName := "Secret Jacket Auth A"
 		createItemViaAPI(t, pageA, itemName, "Outerwear")
@@ -28,7 +28,7 @@ func TestE2EAuth_CrossUserIsolation(t *testing.T) {
 		require.NoError(t, err)
 		itemURL := webappURL + href
 
-		pageB := setupSecondUser(t, "auth-isolate-b@example.com")
+		pageB := setupSecondUser(t, uniqueEmail("auth-isolate-b@example.com"))
 		gotoAndWait(t, pageB, fmt.Sprintf("%s/wardrobe", webappURL))
 
 		require.NoError(t, expect.Locator(pageB.Locator("body")).Not().ToContainText(itemName))
@@ -44,12 +44,12 @@ func TestE2EAuth_CrossUserIsolation(t *testing.T) {
 	t.Run("UserASeesOnlyOwnItems", func(t *testing.T) {
 		t.Parallel()
 
-		pageA := setupTestWithLogin(t, "auth-list-a@example.com")
+		pageA := setupTestWithLogin(t, uniqueEmail("auth-list-a@example.com"))
 
 		itemNameA := "Alice Dress Auth"
 		createItemViaAPI(t, pageA, itemNameA, "Dresses")
 
-		pageB := setupSecondUser(t, "auth-list-b@example.com")
+		pageB := setupSecondUser(t, uniqueEmail("auth-list-b@example.com"))
 
 		itemNameB := "Bob Shoes Auth"
 		createItemViaAPI(t, pageB, itemNameB, "Shoes")

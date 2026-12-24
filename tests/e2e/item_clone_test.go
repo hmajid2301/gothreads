@@ -14,7 +14,7 @@ func TestE2EItem_Clone(t *testing.T) {
 	t.Parallel()
 
 	name := fmt.Sprintf("Twin Shirt %s", uuid.Must(uuid.NewV7()).String()[:8])
-	page := setupTestWithLogin(t, "item-clone@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("item-clone@example.com"))
 	createItemViaAPI(t, page, name, "Tops")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))

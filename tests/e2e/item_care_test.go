@@ -11,7 +11,7 @@ import (
 func TestE2EItem_CareAndAcquired(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "item-care@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("item-care@example.com"))
 	createItemViaAPI(t, page, "Wool Jumper", "Tops")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))

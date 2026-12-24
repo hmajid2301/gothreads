@@ -14,7 +14,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 	t.Run("ShowsEditFormWithItemData", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "edit-page@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("edit-page@example.com"))
 
 		itemName := "Edit Test Shirt"
 		createItemViaAPI(t, page, itemName, "Tops")
@@ -40,7 +40,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 	t.Run("ShowsAIBadgeWithSourceParam", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "edit-ai-badge@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("edit-ai-badge@example.com"))
 
 		itemName := "AI Badge Shirt"
 		createItemViaAPI(t, page, itemName, "Tops")
@@ -61,7 +61,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 	t.Run("NoAIBadgeWithoutSourceParam", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "edit-no-ai@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("edit-no-ai@example.com"))
 
 		itemName := "No AI Shirt"
 		createItemViaAPI(t, page, itemName, "Tops")
@@ -84,7 +84,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 	t.Run("EditButtonLinksToEditPage", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "edit-button@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("edit-button@example.com"))
 
 		itemName := "Button Link Shirt"
 		createItemViaAPI(t, page, itemName, "Tops")
@@ -106,7 +106,7 @@ func TestE2EItem_EditPage(t *testing.T) {
 	t.Run("NoDeleteOnEditPage", func(t *testing.T) {
 		t.Parallel()
 
-		page := setupTestWithLogin(t, "delete-edit@example.com")
+		page := setupTestWithLogin(t, uniqueEmail("delete-edit@example.com"))
 
 		itemName := "Delete Edit Shirt"
 		createItemViaAPI(t, page, itemName, "Tops")

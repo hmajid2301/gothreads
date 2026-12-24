@@ -26,7 +26,7 @@ func TestE2EAuth_UnauthRedirectsToLogin(t *testing.T) {
 func TestE2EHome_ShowsGreeting(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, "home-greeting@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("home-greeting@example.com"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/", webappURL))
 

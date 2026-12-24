@@ -15,7 +15,7 @@ func TestE2EItem_ArchiveAndUnarchive(t *testing.T) {
 	t.Parallel()
 
 	name := fmt.Sprintf("Retired Jacket %s", uuid.Must(uuid.NewV7()).String()[:8])
-	page := setupTestWithLogin(t, "item-archive@example.com")
+	page := setupTestWithLogin(t, uniqueEmail("item-archive@example.com"))
 	createItemViaAPI(t, page, name, "Outerwear")
 	card := wardrobeCard(page, name)
 	toast := page.Locator("#toast-container")

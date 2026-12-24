@@ -5,8 +5,11 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/gofrs/uuid/v5"
 
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
@@ -31,7 +34,19 @@ type AuthMiddleware struct {
 	userLookup     UserLookup
 	userUpsert     UserUpsert
 	tokenRefresher TokenRefresher
+
+	now          func() time.Time
+	userCacheTTL time.Duration
+	mu           sync.Mutex
+	users        map[string]cachedUser
 }
+
+type cachedUser struct {
+	userID    uuid.UUID
+	fetchedAt time.Time
+}
+
+const defaultUserCacheTTL = 5 * time.Minute
 
 type AuthMiddlewareConfig struct {
 	Logger         *slog.Logger
@@ -39,15 +54,28 @@ type AuthMiddlewareConfig struct {
 	UserLookup     UserLookup
 	UserUpsert     UserUpsert
 	TokenRefresher TokenRefresher
+	UserCacheTTL   time.Duration
+	Now            func() time.Time
 }
 
 func NewAuthMiddleware(config AuthMiddlewareConfig) *AuthMiddleware {
+	now := config.Now
+	if now == nil {
+		now = time.Now
+	}
+	ttl := config.UserCacheTTL
+	if ttl <= 0 {
+		ttl = defaultUserCacheTTL
+	}
 	return &AuthMiddleware{
 		logger:         config.Logger,
 		verifier:       config.OIDCVerifier,
 		userLookup:     config.UserLookup,
 		userUpsert:     config.UserUpsert,
 		tokenRefresher: config.TokenRefresher,
+		now:            now,
+		userCacheTTL:   ttl,
+		users:          make(map[string]cachedUser),
 	}
 }
 
@@ -90,6 +118,10 @@ func (m *AuthMiddleware) resolveUser(w http.ResponseWriter, r *http.Request, cla
 	email, _ := claims["email"].(string)
 	name, _ := claims["name"].(string)
 
+	if userID, ok := m.cachedUserID(sub); ok {
+		return identity.User{UserID: userID, Name: name, Email: email, IsAuthenticated: true}, true
+	}
+
 	user, err := m.userLookup.GetUserByOAuthSub(r.Context(), sub)
 	if err != nil {
 		user, err = m.userUpsert.UpsertUserFromOAuth(r.Context(), sub, email, name)
@@ -102,12 +134,29 @@ func (m *AuthMiddleware) resolveUser(w http.ResponseWriter, r *http.Request, cla
 		}
 	}
 
+	m.cacheUserID(sub, user.ID)
 	return identity.User{
 		UserID:          user.ID,
 		Name:            name,
 		Email:           email,
 		IsAuthenticated: true,
 	}, true
+}
+
+func (m *AuthMiddleware) cachedUserID(sub string) (uuid.UUID, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	entry, ok := m.users[sub]
+	if !ok || m.now().Sub(entry.fetchedAt) >= m.userCacheTTL {
+		return uuid.Nil, false
+	}
+	return entry.userID, true
+}
+
+func (m *AuthMiddleware) cacheUserID(sub string, id uuid.UUID) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.users[sub] = cachedUser{userID: id, fetchedAt: m.now()}
 }
 
 func (m *AuthMiddleware) extractToken(r *http.Request) string {

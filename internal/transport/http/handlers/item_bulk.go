@@ -12,12 +12,13 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
 )
 
 const bulkItemsDone = `{"bulk-items-done":{"target":"body"}}`
 
 type ItemBulkService interface {
-	BulkUpdate(ctx context.Context, in service.BulkItemsInput) (int, error)
+	BulkUpdate(ctx context.Context, in service.BulkItemsInput) (service.BulkResult, error)
 }
 
 type ItemBulkHandler struct {
@@ -88,7 +89,7 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	action := service.BulkAction(req.Action)
-	n, err := h.service.BulkUpdate(ctx, service.BulkItemsInput{Action: action, IDs: ids, Seasons: req.Seasons, Category: req.Category})
+	res, err := h.service.BulkUpdate(ctx, service.BulkItemsInput{Action: action, IDs: ids, Seasons: req.Seasons, Category: req.Category})
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidBulkEdit) {
 			response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose items to update")
@@ -100,5 +101,15 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("HX-Trigger", bulkItemsDone)
-	response.SuccessWithToast(w, r, action.Done(n))
+	if action == service.BulkArchive && len(res.ArchivedIDs) > 0 {
+		undo := make([]string, len(res.ArchivedIDs))
+		for i, id := range res.ArchivedIDs {
+			undo[i] = id.String()
+		}
+		response.SuccessWithToastAction(w, r, action.Done(res.Count), components.ToastAction{
+			Label: "Undo", PostURL: "/items/bulk", Vals: map[string]any{"action": string(service.BulkUnarchive), "ids": undo},
+		})
+		return
+	}
+	response.SuccessWithToast(w, r, action.Done(res.Count))
 }

@@ -21,12 +21,12 @@ func (h *TripHandler) WashLaundry(w http.ResponseWriter, r *http.Request) {
 				return service.Trip{}, "", service.ErrNotFound
 			}
 		}
-		n, err := h.washer.BulkUpdate(r.Context(), service.BulkItemsInput{Action: service.BulkWashed, IDs: ids})
+		res, err := h.washer.BulkUpdate(r.Context(), service.BulkItemsInput{Action: service.BulkWashed, IDs: ids})
 		if err != nil {
 			return service.Trip{}, "", err
 		}
 		updated, err := h.trips.Get(r.Context(), tripUser(r), trip.ID)
-		return updated, service.BulkWashed.Done(n), err
+		return updated, service.BulkWashed.Done(res.Count), err
 	})
 }
 

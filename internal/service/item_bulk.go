@@ -35,8 +35,13 @@ type BulkItemsInput struct {
 	Category string
 }
 
+type BulkResult struct {
+	Count       int
+	ArchivedIDs []uuid.UUID
+}
+
 type ItemBulkStore interface {
-	BulkUpdateItems(ctx context.Context, in BulkItemsInput) (int, error)
+	BulkUpdateItems(ctx context.Context, in BulkItemsInput) (BulkResult, error)
 }
 
 func (a BulkAction) Done(n int) string {
@@ -57,16 +62,16 @@ func (s *ItemService) WithBulk(store ItemBulkStore) *ItemService {
 	return s
 }
 
-func (s *ItemService) BulkUpdate(ctx context.Context, in BulkItemsInput) (int, error) {
+func (s *ItemService) BulkUpdate(ctx context.Context, in BulkItemsInput) (BulkResult, error) {
 	in, err := normalizeBulk(in)
 	if err != nil {
-		return 0, err
+		return BulkResult{}, err
 	}
-	n, err := s.bulk.BulkUpdateItems(ctx, in)
+	res, err := s.bulk.BulkUpdateItems(ctx, in)
 	if err != nil {
-		return 0, fmt.Errorf("failed to bulk %s items: %w", in.Action, err)
+		return BulkResult{}, fmt.Errorf("failed to bulk %s items: %w", in.Action, err)
 	}
-	return n, nil
+	return res, nil
 }
 
 func normalizeBulk(in BulkItemsInput) (BulkItemsInput, error) {

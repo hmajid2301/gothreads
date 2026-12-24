@@ -84,7 +84,7 @@ function networkFirst(request, cacheName) {
   return caches.open(cacheName).then((cache) =>
     fetch(request)
       .then((response) => {
-        if (response && response.ok) {
+        if (response && response.ok && !response.headers.has("X-Gothreads-Flash")) {
           cache.put(request.url, response.clone());
         }
         return response;

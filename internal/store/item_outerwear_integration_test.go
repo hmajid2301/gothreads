@@ -85,9 +85,9 @@ func TestIntegrationItemStore_OuterwearTypeLifecycle(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []uuid.UUID{coat.ID, clone.ID}, ids)
 
-	n, err := store.NewItemBulkStore(db.New(env.pool)).BulkUpdateItems(ctx, service.BulkItemsInput{Action: service.BulkSetCategory, IDs: []uuid.UUID{clone.ID}, Category: "Tops"})
+	res, err := store.NewItemBulkStore(db.New(env.pool)).BulkUpdateItems(ctx, service.BulkItemsInput{Action: service.BulkSetCategory, IDs: []uuid.UUID{clone.ID}, Category: "Tops"})
 	require.NoError(t, err)
-	assert.Equal(t, 1, n)
+	assert.Equal(t, 1, res.Count)
 	moved, err := env.items.GetItem(ctx, clone.ID)
 	require.NoError(t, err)
 	assert.Empty(t, moved.OuterwearType)

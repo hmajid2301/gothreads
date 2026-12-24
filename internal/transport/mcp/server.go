@@ -19,6 +19,7 @@ type ItemService interface {
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	GetItem(ctx context.Context, itemID uuid.UUID) (service.Item, error)
 	SetItemFavourite(ctx context.Context, itemID uuid.UUID, favourite bool) (service.Item, error)
+	SetItemArchived(ctx context.Context, input service.SetItemArchivedInput) (service.Item, error)
 }
 
 type OutfitService interface {
@@ -194,6 +195,15 @@ func (t *tools) register(srv *mcp.Server) {
 		Name: "set_favourite", Annotations: write("Set favourite", true),
 		Description: "Mark or unmark an item or outfit as a favourite. Requires write access.",
 	}, t.setFavourite)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "archive_item", Annotations: write("Archive item", true),
+		Description: "Archive an item so it is hidden from the wardrobe, outfit builder, suggestions and share links, with an optional note. " +
+			"Archiving an archived item keeps its archive date and replaces the note. Requires write access.",
+	}, t.archiveItem)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "unarchive_item", Annotations: write("Restore archived item", true),
+		Description: "Restore an archived item to the wardrobe and clear its archive note. Restoring an active item does nothing. Requires write access.",
+	}, t.unarchiveItem)
 }
 
 func (t *tools) toolError(ctx context.Context, tool string, err error) error {

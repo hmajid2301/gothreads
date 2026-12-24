@@ -299,6 +299,71 @@ func TestUnitMCPTools(t *testing.T) {
 			},
 			wantJSON: []string{`"ok":true`},
 		},
+		{
+			name:   "archive item with note",
+			scopes: writeScope,
+			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q,"note":"  sold on Vinted "}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: true, Note: "sold on Vinted"}).
+					Return(service.Item{ID: itemID, Archived: true}, nil)
+			},
+			wantJSON: []string{`"ok":true`},
+		},
+		{
+			name: "archive item without write scope",
+			tool: "archive_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			wantError: "lacks the write scope",
+		},
+		{
+			name:   "archive item bad id",
+			scopes: writeScope,
+			tool:   "archive_item", args: `{"id":"nope"}`,
+			wantError: "is not a valid id",
+		},
+		{
+			name:   "archive item note too long",
+			scopes: writeScope,
+			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q,"note":%q}`, itemID, strings.Repeat("x", 201)),
+			wantError: "note must be at most 200 characters",
+		},
+		{
+			name:   "archive item not found",
+			scopes: writeScope,
+			tool:   "archive_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: true}).Return(service.Item{}, service.ErrItemNotFound)
+			},
+			wantError: "item not found",
+		},
+		{
+			name:   "unarchive item",
+			scopes: writeScope,
+			tool:   "unarchive_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID}).Return(service.Item{ID: itemID}, nil)
+			},
+			wantJSON: []string{`"ok":true`},
+		},
+		{
+			name: "unarchive item without write scope",
+			tool: "unarchive_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			wantError: "lacks the write scope",
+		},
+		{
+			name:   "unarchive item bad id",
+			scopes: writeScope,
+			tool:   "unarchive_item", args: `{"id":""}`,
+			wantError: "is not a valid id",
+		},
+		{
+			name:   "unarchive item not found",
+			scopes: writeScope,
+			tool:   "unarchive_item", args: fmt.Sprintf(`{"id":%q}`, itemID),
+			setup: func(env *testEnv) {
+				env.items.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID}).Return(service.Item{}, service.ErrItemNotFound)
+			},
+			wantError: "item not found",
+		},
 	}
 
 	for _, tt := range tests {

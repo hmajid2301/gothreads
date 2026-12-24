@@ -1,0 +1,109 @@
+package components_test
+
+import (
+	"bytes"
+	"context"
+	"testing"
+
+	"github.com/a-h/templ"
+	"github.com/gofrs/uuid/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gothreads/internal/transport/http/flash"
+	"gothreads/internal/transport/http/views/components"
+)
+
+func TestUnitToast(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.Must(uuid.FromString("0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"))
+
+	tests := []struct {
+		name    string
+		ctx     func(ctx context.Context) context.Context
+		comp    templ.Component
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "plain toast",
+			comp:    components.Toast("Item saved", components.ToastSuccess),
+			want:    []string{`id="toast-container"`, `hx-swap-oob="true"`, `role="status"`, "ms: 5000", "Item saved", `aria-label="Dismiss"`},
+			notWant: []string{"ms: 8000", "hx-post", "@mouseenter", "<a "},
+		},
+		{
+			name: "post action",
+			comp: components.ToastWithAction("Archived 2 items", components.ToastSuccess, components.ToastAction{
+				Label: "Undo", PostURL: "/items/bulk", Vals: map[string]any{"action": "unarchive", "ids": []string{"a", "b"}},
+			}),
+			want: []string{
+				`role="status"`, "ms: 8000", `@mouseenter="stop()"`, `@focusin="stop()"`, `@mouseleave="start()"`, `@focusout="start()"`,
+				`<button type="button" hx-post="/items/bulk"`, `hx-vals="{&#34;action&#34;:&#34;unarchive&#34;,&#34;ids&#34;:[&#34;a&#34;,&#34;b&#34;]}"`,
+				`hx-swap="none"`, ">Undo</button>",
+			},
+			notWant: []string{"ms: 5000", "<a "},
+		},
+		{
+			name: "link action",
+			comp: components.ToastWithAction("Restored", components.ToastSuccess, components.ToastAction{
+				Label: "Open item", Href: "/items/abc",
+			}),
+			want:    []string{`role="status"`, "ms: 8000", `<a href="/items/abc"`, ">Open item</a>"},
+			notWant: []string{"hx-post"},
+		},
+		{
+			name:    "flash without message renders nothing",
+			ctx:     func(ctx context.Context) context.Context { return ctx },
+			notWant: []string{"role"},
+		},
+		{
+			name: "flash item archived",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.ItemArchived, IDs: []uuid.UUID{id}})
+			},
+			want:    []string{"Item archived", `hx-post="/items/` + id.String() + `/unarchive"`, `hx-vals="{&#34;from&#34;:&#34;toast&#34;}"`, ">Undo</button>", "ms: 8000"},
+			notWant: []string{"hx-swap-oob", `id="toast-container"`},
+		},
+		{
+			name: "flash item restored",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.ItemRestored, IDs: []uuid.UUID{id}})
+			},
+			want:    []string{"Restored", `<a href="/items/` + id.String() + `"`, ">Open item</a>"},
+			notWant: []string{"hx-post", "hx-swap-oob"},
+		},
+		{
+			name: "flash item unarchived",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.ItemUnarchived, IDs: []uuid.UUID{id}})
+			},
+			want:    []string{"Item restored to your wardrobe", "ms: 5000"},
+			notWant: []string{"hx-post", "<a "},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+			comp := tt.comp
+			if tt.ctx != nil {
+				ctx = tt.ctx(ctx)
+				comp = components.FlashToast(ctx)
+			}
+
+			var buf bytes.Buffer
+			require.NoError(t, comp.Render(ctx, &buf))
+
+			html := buf.String()
+			for _, w := range tt.want {
+				assert.Contains(t, html, w)
+			}
+			for _, w := range tt.notWant {
+				assert.NotContains(t, html, w)
+			}
+		})
+	}
+}

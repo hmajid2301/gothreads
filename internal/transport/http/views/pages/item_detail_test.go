@@ -53,7 +53,7 @@ func TestUnitArchivedItemRendering(t *testing.T) {
 		{
 			name:    "active item offers archive",
 			page:    pages.ItemDetail(active, nil),
-			want:    []string{fmt.Sprintf(`hx-post="/items/%s/archive"`, itemID), "Wardrobe / Tops", "Wear today", fmt.Sprintf(`href="/items/%s/edit"`, itemID)},
+			want:    []string{fmt.Sprintf(`hx-post="/items/%s/archive"`, itemID), "Wardrobe / Tops", "Wear today", fmt.Sprintf(`href="/items/%s/edit"`, itemID), `name="then" value="wardrobe"`},
 			missing: []string{"/unarchive", ">Archived<", "Wear It Today"},
 		},
 		{

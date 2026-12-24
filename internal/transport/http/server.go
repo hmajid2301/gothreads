@@ -18,6 +18,7 @@ import (
 	"gothreads/internal/config"
 	"gothreads/internal/store/s3"
 	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/flash"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/middleware"
 	"gothreads/internal/transport/http/views/pages"
@@ -177,6 +178,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	authed := router.Group()
 	authed.Use(s.authMiddleware.Middleware)
+	authed.Use(flash.Middleware(s.logger))
 
 	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
 	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)

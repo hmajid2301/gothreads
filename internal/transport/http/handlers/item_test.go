@@ -21,10 +21,12 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/flash"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -881,27 +883,40 @@ func TestDeleteItem(t *testing.T) {
 	}
 }
 
-func TestUnitSetItemArchived(t *testing.T) {
+func TestUnitItemHandler_SetArchived(t *testing.T) {
 	t.Parallel()
 
 	userID := uuid.Must(uuid.NewV7())
 	itemID := uuid.Must(uuid.NewV7())
 
 	tests := []struct {
-		name        string
-		archive     bool
-		note        string
-		pathID      string
-		err         error
-		wantStatus  int
-		wantRefresh bool
-		wantBody    string
+		name         string
+		archive      bool
+		form         url.Values
+		json         string
+		pathID       string
+		err          error
+		skipService  bool
+		wantStatus   int
+		wantRefresh  bool
+		wantRedirect string
+		wantFlash    flash.Kind
+		wantBody     string
+		wantNote     string
 	}{
-		{name: "archive", archive: true, pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantBody: "Item archived"},
-		{name: "archive with note", archive: true, note: "sold on Vinted", pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantBody: "Item archived"},
-		{name: "note too long", archive: true, note: strings.Repeat("x", 201), pathID: itemID.String(), wantStatus: http.StatusBadRequest, wantBody: "Archive note must be 200 characters or fewer"},
-		{name: "unarchive", pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantBody: "Item restored"},
-		{name: "invalid uuid", archive: true, pathID: "nope", wantStatus: http.StatusBadRequest, wantBody: "Invalid item ID"},
+		{name: "archive from insights refreshes in place", archive: true, pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantFlash: flash.ItemArchived},
+		{
+			name: "archive from item page goes to wardrobe", archive: true, form: url.Values{"note": {"sold on Vinted"}, "then": {"wardrobe"}}, pathID: itemID.String(),
+			wantStatus: http.StatusOK, wantRedirect: "/wardrobe", wantFlash: flash.ItemArchived, wantNote: "sold on Vinted",
+		},
+		{name: "invalid then", archive: true, form: url.Values{"then": {"calendar"}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "must be one of: wardrobe"},
+		{name: "note too long", archive: true, form: url.Values{"note": {strings.Repeat("x", 201)}}, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "Archive note must be 200 characters or fewer"},
+		{name: "unarchive from toast", json: `{"from":"toast"}`, pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantFlash: flash.ItemRestored},
+		{name: "unarchive from item menu", json: `{}`, pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantFlash: flash.ItemUnarchived},
+		{name: "unarchive without body", pathID: itemID.String(), wantStatus: http.StatusOK, wantRefresh: true, wantFlash: flash.ItemUnarchived},
+		{name: "unarchive invalid from", json: `{"from":"email"}`, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "must be one of: toast"},
+		{name: "unarchive malformed body", json: `{`, pathID: itemID.String(), skipService: true, wantStatus: http.StatusBadRequest, wantBody: "Invalid unarchive request"},
+		{name: "invalid uuid", archive: true, pathID: "nope", skipService: true, wantStatus: http.StatusBadRequest, wantBody: "Invalid item ID"},
 		{name: "not found", archive: true, pathID: itemID.String(), err: service.ErrItemNotFound, wantStatus: http.StatusNotFound, wantBody: "Item not found"},
 		{name: "service error", pathID: itemID.String(), err: assert.AnError, wantStatus: http.StatusInternalServerError, wantBody: "Failed to update item"},
 	}
@@ -911,17 +926,23 @@ func TestUnitSetItemArchived(t *testing.T) {
 			t.Parallel()
 
 			handler, svc := setupMockTest(t)
-			if tt.pathID == itemID.String() && len(tt.note) <= 200 {
-				svc.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: tt.archive, Note: tt.note}).Return(service.Item{ID: itemID}, tt.err)
+			if !tt.skipService {
+				svc.EXPECT().SetItemArchived(mock.Anything, service.SetItemArchivedInput{ItemID: itemID, Archived: tt.archive, Note: tt.wantNote}).Return(service.Item{ID: itemID}, tt.err)
 			}
 
 			var body io.Reader
-			if tt.note != "" {
-				body = strings.NewReader("note=" + url.QueryEscape(tt.note))
+			switch {
+			case tt.form != nil:
+				body = strings.NewReader(tt.form.Encode())
+			case tt.json != "":
+				body = strings.NewReader(tt.json)
 			}
 			req := authedRequest(t, http.MethodPost, "/items/{id}/archive", body, userID)
-			if tt.note != "" {
+			switch {
+			case tt.form != nil:
 				req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			case tt.json != "":
+				req.Header.Set("Content-Type", "application/json")
 			}
 			req.SetPathValue("id", tt.pathID)
 			w := httptest.NewRecorder()
@@ -934,7 +955,9 @@ func TestUnitSetItemArchived(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, w.Code)
 			assert.Equal(t, tt.wantRefresh, w.Header().Get("HX-Refresh") == "true")
+			assert.Equal(t, tt.wantRedirect, w.Header().Get("HX-Redirect"))
 			assert.Contains(t, w.Body.String(), tt.wantBody)
+			assertFlash(t, w, tt.wantFlash, itemID)
 		})
 	}
 }
@@ -1543,4 +1566,23 @@ func TestUnitItemHandler_ShowNewItemPrefill(t *testing.T) {
 	assert.Contains(t, body, `value="https://shop.example/loafers"`)
 	assert.Contains(t, body, "75.00")
 	assert.Contains(t, body, "byHand: true")
+}
+
+func assertFlash(t *testing.T, w *httptest.ResponseRecorder, want flash.Kind, id uuid.UUID) {
+	t.Helper()
+
+	var found *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == flash.CookieName {
+			found = c
+		}
+	}
+	if want == "" {
+		assert.Nil(t, found, "no flash cookie")
+		return
+	}
+	require.NotNil(t, found, "flash cookie set")
+	got, err := flash.Decode(found.Value)
+	require.NoError(t, err)
+	assert.Equal(t, flash.Message{Kind: want, IDs: []uuid.UUID{id}}, got)
 }

@@ -41,7 +41,7 @@ func TestUnitTripLaundryWash(t *testing.T) {
 			store.EXPECT().GetTrip(mock.Anything, env.owner, trip.ID).Return(trip, nil)
 			washer := mocks.NewMockItemBulkService(t)
 			if tc.wantIDs != nil {
-				washer.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkWashed, IDs: tc.wantIDs}).Return(len(tc.wantIDs), nil)
+				washer.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkWashed, IDs: tc.wantIDs}).Return(service.BulkResult{Count: len(tc.wantIDs)}, nil)
 			}
 			h := tripLaundryHandler(store, washer)
 

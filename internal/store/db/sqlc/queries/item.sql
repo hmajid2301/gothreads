@@ -191,10 +191,13 @@ LIMIT sqlc.arg(row_limit)::int;
 UPDATE items SET favourite = sqlc.arg(favourite)::boolean, updated_at = NOW()
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
--- name: BulkSetItemArchived :execrows
-UPDATE items
-SET archived_at = CASE WHEN sqlc.arg(archived)::boolean THEN COALESCE(archived_at, NOW()) END,
-    updated_at = NOW()
+-- name: BulkArchiveItems :many
+UPDATE items SET archived_at = NOW(), updated_at = NOW()
+WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND archived_at IS NULL
+RETURNING id;
+
+-- name: BulkUnarchiveItems :execrows
+UPDATE items SET archived_at = NULL, archived_note = NULL, updated_at = NOW()
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: BulkMarkItemsWashed :execrows

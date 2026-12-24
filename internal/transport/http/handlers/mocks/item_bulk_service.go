@@ -48,22 +48,22 @@ func (_m *MockItemBulkService) EXPECT() *MockItemBulkService_Expecter {
 }
 
 // BulkUpdate provides a mock function for the type MockItemBulkService
-func (_mock *MockItemBulkService) BulkUpdate(ctx context.Context, in service.BulkItemsInput) (int, error) {
+func (_mock *MockItemBulkService) BulkUpdate(ctx context.Context, in service.BulkItemsInput) (service.BulkResult, error) {
 	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for BulkUpdate")
 	}
 
-	var r0 int
+	var r0 service.BulkResult
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.BulkItemsInput) (int, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.BulkItemsInput) (service.BulkResult, error)); ok {
 		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, service.BulkItemsInput) int); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.BulkItemsInput) service.BulkResult); ok {
 		r0 = returnFunc(ctx, in)
 	} else {
-		r0 = ret.Get(0).(int)
+		r0 = ret.Get(0).(service.BulkResult)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, service.BulkItemsInput) error); ok {
 		r1 = returnFunc(ctx, in)
@@ -103,12 +103,12 @@ func (_c *MockItemBulkService_BulkUpdate_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *MockItemBulkService_BulkUpdate_Call) Return(n int, err error) *MockItemBulkService_BulkUpdate_Call {
-	_c.Call.Return(n, err)
+func (_c *MockItemBulkService_BulkUpdate_Call) Return(bulkResult service.BulkResult, err error) *MockItemBulkService_BulkUpdate_Call {
+	_c.Call.Return(bulkResult, err)
 	return _c
 }
 
-func (_c *MockItemBulkService_BulkUpdate_Call) RunAndReturn(run func(ctx context.Context, in service.BulkItemsInput) (int, error)) *MockItemBulkService_BulkUpdate_Call {
+func (_c *MockItemBulkService_BulkUpdate_Call) RunAndReturn(run func(ctx context.Context, in service.BulkItemsInput) (service.BulkResult, error)) *MockItemBulkService_BulkUpdate_Call {
 	_c.Call.Return(run)
 	return _c
 }

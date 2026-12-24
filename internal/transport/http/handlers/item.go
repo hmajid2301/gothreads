@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/service/carelabel"
 	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/flash"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/pages"
@@ -774,17 +776,15 @@ func (h *ItemHandler) SetInWash(w http.ResponseWriter, r *http.Request) {
 	templ.Handler(pages.InWashButton(item)).ServeHTTP(w, r)
 }
 
+type archiveItemRequest struct {
+	Then string `json:"then" validate:"omitempty,oneof=wardrobe"`
+}
+
+type unarchiveItemRequest struct {
+	From string `json:"from" validate:"omitempty,oneof=toast"`
+}
+
 func (h *ItemHandler) ArchiveItem(w http.ResponseWriter, r *http.Request) {
-	h.setArchived(w, r, true)
-}
-
-func (h *ItemHandler) UnarchiveItem(w http.ResponseWriter, r *http.Request) {
-	h.setArchived(w, r, false)
-}
-
-func (h *ItemHandler) setArchived(w http.ResponseWriter, r *http.Request, archived bool) {
-	ctx := r.Context()
-
 	itemID, err := uuid.FromString(r.PathValue("id"))
 	if err != nil {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
@@ -796,23 +796,86 @@ func (h *ItemHandler) setArchived(w http.ResponseWriter, r *http.Request, archiv
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Archive note must be 200 characters or fewer")
 		return
 	}
-
-	if _, err := h.service.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: itemID, Archived: archived, Note: note}); err != nil {
-		if errors.Is(err, service.ErrItemNotFound) {
-			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
-			return
-		}
-		h.logger.ErrorContext(ctx, "failed to set item archived", slog.Any("error", err), slog.Bool("archived", archived))
-		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
+	req := archiveItemRequest{Then: r.FormValue("then")}
+	if !h.validArchiveRequest(w, r, req) {
 		return
 	}
 
-	msg := "Item restored to your wardrobe"
-	if archived {
-		msg = "Item archived"
+	if !h.setArchived(w, r, service.SetItemArchivedInput{ItemID: itemID, Archived: true, Note: note}) {
+		return
+	}
+
+	h.setFlash(w, r, flash.Message{Kind: flash.ItemArchived, IDs: []uuid.UUID{itemID}})
+	if req.Then == "wardrobe" {
+		w.Header().Set("HX-Redirect", "/wardrobe")
+		return
 	}
 	w.Header().Set("HX-Refresh", "true")
-	response.SuccessWithToast(w, r, msg)
+}
+
+func (h *ItemHandler) UnarchiveItem(w http.ResponseWriter, r *http.Request) {
+	itemID, err := uuid.FromString(r.PathValue("id"))
+	if err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+
+	var req unarchiveItemRequest
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req)
+		if err != nil && !errors.Is(err, io.EOF) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid unarchive request")
+			return
+		}
+	}
+	if !h.validArchiveRequest(w, r, req) {
+		return
+	}
+
+	if !h.setArchived(w, r, service.SetItemArchivedInput{ItemID: itemID}) {
+		return
+	}
+
+	kind := flash.ItemUnarchived
+	if req.From == "toast" {
+		kind = flash.ItemRestored
+	}
+	h.setFlash(w, r, flash.Message{Kind: kind, IDs: []uuid.UUID{itemID}})
+	w.Header().Set("HX-Refresh", "true")
+}
+
+func (h *ItemHandler) validArchiveRequest(w http.ResponseWriter, r *http.Request, req any) bool {
+	err := h.validate.Struct(req)
+	if err == nil {
+		return true
+	}
+	var errs validator.ValidationErrors
+	if errors.As(err, &errs) {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+		return false
+	}
+	response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid archive request")
+	return false
+}
+
+func (h *ItemHandler) setArchived(w http.ResponseWriter, r *http.Request, input service.SetItemArchivedInput) bool {
+	ctx := r.Context()
+	if _, err := h.service.SetItemArchived(ctx, input); err != nil {
+		if errors.Is(err, service.ErrItemNotFound) {
+			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
+			return false
+		}
+		h.logger.ErrorContext(ctx, "failed to set item archived", slog.Any("error", err), slog.Bool("archived", input.Archived))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
+		return false
+	}
+	return true
+}
+
+func (h *ItemHandler) setFlash(w http.ResponseWriter, r *http.Request, m flash.Message) {
+	if err := flash.Set(w, r, m); err != nil {
+		h.logger.ErrorContext(r.Context(), "failed to set flash", slog.Any("error", err), slog.String("kind", string(m.Kind)))
+	}
 }
 
 func (h *ItemHandler) CloneItem(w http.ResponseWriter, r *http.Request) {

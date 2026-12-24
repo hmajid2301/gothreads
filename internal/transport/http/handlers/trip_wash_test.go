@@ -46,7 +46,7 @@ func TestUnitTripWashPromptActions(t *testing.T) {
 				})).Return(tc.prompt, nil)
 			}
 			if tc.wash {
-				washer.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkWashed, IDs: worn}).Return(2, nil)
+				washer.EXPECT().BulkUpdate(mock.Anything, service.BulkItemsInput{Action: service.BulkWashed, IDs: worn}).Return(service.BulkResult{Count: 2}, nil)
 			}
 			if tc.wash || tc.action == "dismiss" {
 				wash.EXPECT().DismissTripWashPrompt(mock.Anything, owner, trip).Return(nil)

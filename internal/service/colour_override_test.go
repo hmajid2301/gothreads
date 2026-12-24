@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/colours"
 	"gothreads/internal/service/mocks"
 	"gothreads/internal/service/outfitformula"
 )
@@ -130,4 +131,90 @@ func TestUnitColourOverrideService_List(t *testing.T) {
 		{A: "Black", B: "Navy", Verdict: "clash", Default: outfitformula.LevelOK},
 		{A: "Green", B: "Red", Verdict: "fine", Default: outfitformula.LevelClash},
 	}, got)
+}
+
+func TestUnitColourGrid(t *testing.T) {
+	t.Parallel()
+
+	type cell struct {
+		a, b       string
+		level      outfitformula.Level
+		def        outfitformula.Level
+		overridden bool
+	}
+
+	tests := []struct {
+		name      string
+		overrides []service.ColourOverride
+		want      []cell
+	}{
+		{
+			name: "no overrides equals the built-in matrix",
+		},
+		{
+			name:      "fine flips one pair both ways",
+			overrides: []service.ColourOverride{{A: "Black", B: "Navy", Verdict: "fine"}},
+			want: []cell{
+				{a: "Black", b: "Navy", level: outfitformula.LevelGood, def: outfitformula.LevelOK, overridden: true},
+				{a: "Navy", b: "Black", level: outfitformula.LevelGood, def: outfitformula.LevelOK, overridden: true},
+			},
+		},
+		{
+			name:      "clash flips one pair both ways",
+			overrides: []service.ColourOverride{{A: "Light blue", B: "Red", Verdict: "clash"}},
+			want: []cell{
+				{a: "Light blue", b: "Red", level: outfitformula.LevelClash, def: outfitformula.LevelOK, overridden: true},
+				{a: "Red", b: "Light blue", level: outfitformula.LevelClash, def: outfitformula.LevelOK, overridden: true},
+			},
+		},
+		{
+			name:      "override matching the built-in level is still marked",
+			overrides: []service.ColourOverride{{A: "Beige", B: "White", Verdict: "fine"}},
+			want: []cell{
+				{a: "Beige", b: "White", level: outfitformula.LevelGood, def: outfitformula.LevelGood, overridden: true},
+				{a: "White", b: "Beige", level: outfitformula.LevelGood, def: outfitformula.LevelGood, overridden: true},
+			},
+		},
+		{
+			name:      "same swatch override marks the diagonal",
+			overrides: []service.ColourOverride{{A: "Green", B: "Green", Verdict: "clash"}},
+			want: []cell{
+				{a: "Green", b: "Green", level: outfitformula.LevelClash, def: outfitformula.LevelOK, overridden: true},
+			},
+		},
+		{
+			name: "pattern pairs and unknown input are ignored",
+			overrides: []service.ColourOverride{
+				{A: "Pattern", B: "Stripes", Verdict: "fine"},
+				{A: "Teal", B: "Red", Verdict: "fine"},
+				{A: "Black", B: "Navy", Verdict: "maybe"},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			grid := service.ColourGrid(tt.overrides)
+
+			require.Len(t, grid, len(colours.Swatches))
+			changed := map[[2]string]cell{}
+			for _, c := range tt.want {
+				changed[[2]string{c.a, c.b}] = c
+			}
+			for i, a := range colours.Swatches {
+				require.Len(t, grid[i], len(colours.Swatches))
+				for j, b := range colours.Swatches {
+					got := grid[i][j]
+					assert.Equal(t, grid[j][i].Level, got.Level, "%s+%s symmetric", a, b)
+					want, ok := changed[[2]string{a, b}]
+					if !ok {
+						want = cell{a: a, b: b, level: outfitformula.Harmony(a, b), def: outfitformula.Harmony(a, b)}
+					}
+					assert.Equal(t, service.ColourCell{A: a, B: b, Level: want.level, Default: want.def, Overridden: want.overridden}, got)
+				}
+			}
+		})
+	}
 }

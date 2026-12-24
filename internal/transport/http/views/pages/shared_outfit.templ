@@ -78,7 +78,7 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 				@sharedItemDialog(items)
 			}
 			if len(photos) > 0 || len(items) > 0 {
-				@sharedLightbox()
+				@components.PhotoLightbox()
 			}
 		</div>
 	}
@@ -121,12 +121,6 @@ templ sharedFlatLay(outfit service.Outfit) {
 				</div>
 			</section>
 		}
-	</div>
-}
-
-templ sharedLightbox() {
-	<div x-show="lightbox" x-cloak @click="lightbox = null" class="bg-ink/80 fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center p-4" role="dialog" aria-modal="true" :aria-label="lightbox?.label">
-		<img :src="lightbox?.src" :alt="lightbox?.alt" class="border-border rounded-card max-h-full max-w-full border-3 object-contain"/>
 	</div>
 }
 

@@ -238,6 +238,9 @@ type Item struct {
 	LeftOn              pgtype.Date        `json:"left_on"`
 	Formality           *string            `json:"formality"`
 	FormalityReviewedAt pgtype.Timestamptz `json:"formality_reviewed_at"`
+	AtRepair            bool               `json:"at_repair"`
+	RepairDueOn         pgtype.Date        `json:"repair_due_on"`
+	RepairNextDueOn     pgtype.Date        `json:"repair_next_due_on"`
 }
 
 type ItemFitCheck struct {
@@ -279,6 +282,31 @@ type ItemPhoto struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`
 	ItemID    uuid.UUID          `json:"item_id"`
+	ImageUrl  string             `json:"image_url"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type ItemRepair struct {
+	ID          uuid.UUID          `json:"id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	ItemID      uuid.UUID          `json:"item_id"`
+	Kind        string             `json:"kind"`
+	Description string             `json:"description"`
+	CostMinor   *int64             `json:"cost_minor"`
+	Currency    *string            `json:"currency"`
+	DoneBy      *string            `json:"done_by"`
+	DroppedOn   pgtype.Date        `json:"dropped_on"`
+	DueOn       pgtype.Date        `json:"due_on"`
+	DoneOn      pgtype.Date        `json:"done_on"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ItemRepairPhoto struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	RepairID  uuid.UUID          `json:"repair_id"`
+	Stage     string             `json:"stage"`
 	ImageUrl  string             `json:"image_url"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }

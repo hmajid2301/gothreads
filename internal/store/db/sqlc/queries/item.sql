@@ -41,7 +41,8 @@ SELECT
     count(*) FILTER (WHERE archived_at IS NOT NULL)::int AS archived,
     count(*) FILTER (WHERE archived_at IS NULL AND fit_level >= 4)::int AS fit_good,
     count(*) FILTER (WHERE archived_at IS NULL AND fit_level <= 2)::int AS fit_poor,
-    count(*) FILTER (WHERE archived_at IS NULL AND fit_level IS NULL)::int AS fit_unset
+    count(*) FILTER (WHERE archived_at IS NULL AND fit_level IS NULL)::int AS fit_unset,
+    count(*) FILTER (WHERE archived_at IS NULL AND at_repair)::int AS at_repair
 FROM items;
 
 -- name: SearchItems :many
@@ -84,6 +85,7 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (sqlc.narg(season)::text IS NULL OR sqlc.narg(season)::text = ANY(i.seasons))
   AND (NOT sqlc.arg(drafts_only)::boolean OR i.is_draft)
   AND (NOT sqlc.arg(in_wash)::boolean OR i.in_wash)
+  AND (NOT sqlc.arg(at_repair)::boolean OR i.at_repair)
   AND (sqlc.narg(destination)::text IS NULL OR (sqlc.narg(destination) = 'none' AND i.archive_destination IS NULL) OR i.archive_destination = sqlc.narg(destination))
   AND (
     sqlc.narg(fit)::text IS NULL

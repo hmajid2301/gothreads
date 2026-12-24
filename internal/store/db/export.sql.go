@@ -74,7 +74,7 @@ func (q *Queries) ExportItemPhotos(ctx context.Context) ([]ExportItemPhotosRow, 
 }
 
 const exportItems = `-- name: ExportItems :many
-SELECT id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch, group_id, archived_note, archive_destination, archive_why, archive_amount_minor, archive_currency, left_on, formality, formality_reviewed_at FROM items ORDER BY created_at, id
+SELECT id, user_id, name, description, category, brand, color, image_url, created_at, updated_at, wear_count, wears_since_wash, price_minor, currency, source_url, accessory_type, archived_at, washing_details, acquired_on, laundry_threshold, materials, care_ai, outdoor_layer, favourite, seasons, is_draft, size_system, size_value, size_extra, size_fit, size_fit_note, fit_level, fit_set_at, fit_set_by, fit_check_id, care_instructions, in_wash, outerwear_type, color_swatch, group_id, archived_note, archive_destination, archive_why, archive_amount_minor, archive_currency, left_on, formality, formality_reviewed_at, at_repair, repair_due_on, repair_next_due_on FROM items ORDER BY created_at, id
 `
 
 func (q *Queries) ExportItems(ctx context.Context) ([]Item, error) {
@@ -135,6 +135,9 @@ func (q *Queries) ExportItems(ctx context.Context) ([]Item, error) {
 			&i.LeftOn,
 			&i.Formality,
 			&i.FormalityReviewedAt,
+			&i.AtRepair,
+			&i.RepairDueOn,
+			&i.RepairNextDueOn,
 		); err != nil {
 			return nil, err
 		}

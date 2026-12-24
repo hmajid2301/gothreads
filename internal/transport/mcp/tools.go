@@ -39,6 +39,16 @@ type item struct {
 	Description string   `json:"description,omitempty"`
 	Materials   []string `json:"materials,omitempty"`
 	Washing     string   `json:"washing,omitempty"`
+	Archive     *archive `json:"archive,omitempty"`
+}
+
+type archive struct {
+	Destination string `json:"destination,omitempty"`
+	Why         string `json:"why,omitempty"`
+	Amount      string `json:"amount,omitempty"`
+	Currency    string `json:"currency,omitempty"`
+	LeftOn      string `json:"left_on,omitempty"`
+	Note        string `json:"note,omitempty"`
 }
 
 type outfit struct {
@@ -81,6 +91,7 @@ type searchItemsInput struct {
 	Season    string `json:"season,omitempty" jsonschema:"one of spring, summer, autumn, winter"`
 	Favourite bool   `json:"favourite,omitempty" jsonschema:"only favourites"`
 	Archived  bool   `json:"archived,omitempty" jsonschema:"search archived items instead of active ones"`
+	Destination string `json:"destination,omitempty" jsonschema:"with archived: sold, donated, gave_away, recycled, binned, lost, returned, other, or none for no destination"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"max results, default 50, max 200"`
 }
 
@@ -98,9 +109,12 @@ func (t *tools) searchItems(ctx context.Context, _ *mcp.CallToolRequest, in sear
 	if err != nil {
 		return nil, itemsOutput{}, err
 	}
+	if in.Destination != "" && in.Destination != service.ArchiveNone && service.ArchiveDestinationLabel(in.Destination) == "" {
+		return nil, itemsOutput{}, fmt.Errorf("%w: destination must be one of: %s, none", errInvalidInput, archiveValues(service.ArchiveDestinations))
+	}
 	found, err := t.items.SearchItems(ctx, service.ItemFilter{
 		Query: in.Query, Category: in.Category, Brand: in.Brand, Color: in.Color, Swatch: swatch,
-		Season: season, Favourite: in.Favourite, Archived: in.Archived,
+		Season: season, Favourite: in.Favourite, Archived: in.Archived, Destination: in.Destination,
 	})
 	if err != nil {
 		return nil, itemsOutput{}, t.toolError(ctx, "search_items", err)
@@ -467,8 +481,13 @@ func (t *tools) setFavourite(ctx context.Context, _ *mcp.CallToolRequest, in set
 }
 
 type archiveItemInput struct {
-	ID   string `json:"id" jsonschema:"UUID"`
-	Note string `json:"note,omitempty" jsonschema:"why it was archived, at most 200 characters"`
+	ID          string  `json:"id" jsonschema:"UUID"`
+	Note        *string `json:"note,omitempty" jsonschema:"≤200 chars; empty string clears"`
+	Destination *string `json:"destination,omitempty" jsonschema:"sold, donated, gave_away, recycled, binned, lost, returned, other; empty clears"`
+	Why         *string `json:"why,omitempty" jsonschema:"worn_out, doesnt_fit, not_my_style, upgraded, damaged, other; empty clears"`
+	Amount      *string `json:"amount,omitempty" jsonschema:"decimal like 35.00, only for sold or returned; empty clears"`
+	Currency    *string `json:"currency,omitempty" jsonschema:"ISO 4217; defaults to the stored archive currency, then the item's price currency"`
+	LeftOn      *string `json:"left_on,omitempty" jsonschema:"YYYY-MM-DD; defaults to today"`
 }
 
 func (t *tools) archiveItem(ctx context.Context, _ *mcp.CallToolRequest, in archiveItemInput) (*mcp.CallToolResult, okOutput, error) {
@@ -479,14 +498,47 @@ func (t *tools) archiveItem(ctx context.Context, _ *mcp.CallToolRequest, in arch
 	if err != nil {
 		return nil, okOutput{}, err
 	}
-	note := strings.TrimSpace(in.Note)
-	if len(note) > 200 {
+	if in.Note != nil && len(strings.TrimSpace(*in.Note)) > 200 {
 		return nil, okOutput{}, fmt.Errorf("%w: note must be at most 200 characters", errInvalidInput)
 	}
-	if _, err := t.items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: id, Archived: true, Note: note}); err != nil {
+	if in.Destination != nil && *in.Destination != "" && service.ArchiveDestinationLabel(*in.Destination) == "" {
+		return nil, okOutput{}, fmt.Errorf("%w: destination must be one of: %s", errInvalidInput, archiveValues(service.ArchiveDestinations))
+	}
+	if in.Why != nil && *in.Why != "" && service.ArchiveWhyLabel(*in.Why) == "" {
+		return nil, okOutput{}, fmt.Errorf("%w: why must be one of: %s", errInvalidInput, archiveValues(service.ArchiveWhys))
+	}
+	if in.Amount != nil && *in.Amount != "" {
+		if _, err := service.ParseMoney(*in.Amount, ""); err != nil {
+			return nil, okOutput{}, fmt.Errorf("%w: amount must be a positive amount like 35.00", errInvalidInput)
+		}
+		if in.Destination != nil && !service.ArchiveTakesAmount(*in.Destination) {
+			return nil, okOutput{}, fmt.Errorf("%w: only sold or returned items have an amount", errInvalidInput)
+		}
+	}
+	if in.LeftOn != nil {
+		if _, err := parseDate(*in.LeftOn); err != nil {
+			return nil, okOutput{}, err
+		}
+	}
+	if in.Currency != nil {
+		upper := strings.ToUpper(strings.TrimSpace(*in.Currency))
+		in.Currency = &upper
+	}
+	_, err = t.items.UpdateArchiveDetails(ctx, service.UpdateArchiveDetailsInput{
+		ItemID: id, Note: in.Note, Destination: in.Destination, Why: in.Why, Amount: in.Amount, Currency: in.Currency, LeftOn: in.LeftOn,
+	})
+	if err != nil {
 		return nil, okOutput{}, t.toolError(ctx, "archive_item", err)
 	}
 	return nil, okOutput{OK: true}, nil
+}
+
+func archiveValues(options []service.ArchiveOption) string {
+	values := make([]string, len(options))
+	for i, o := range options {
+		values[i] = o.Value
+	}
+	return strings.Join(values, ", ")
 }
 
 type unarchiveItemInput struct {
@@ -565,6 +617,9 @@ func toItem(it service.Item, detailed bool) item {
 		Size: it.Size.Label(), Seasons: it.Seasons, Favourite: it.Favourite, Archived: it.Archived,
 		WearCount: it.WearCount, ImageURL: it.ImageURL,
 	}
+	if it.Archived {
+		out.Archive = toArchive(it)
+	}
 	if detailed {
 		out.Description = it.Description
 		out.Washing = it.WashingDetails
@@ -575,6 +630,17 @@ func toItem(it service.Item, detailed bool) item {
 			}
 			out.Materials = append(out.Materials, m.Name)
 		}
+	}
+	return out
+}
+
+func toArchive(it service.Item) *archive {
+	out := &archive{Destination: it.Archive.Destination, Why: it.Archive.Why, Note: it.ArchivedNote}
+	if a := it.Archive.Amount; a != nil {
+		out.Amount, out.Currency = a.Decimal(), a.Currency
+	}
+	if it.Archive.LeftOn != nil {
+		out.LeftOn = it.Archive.LeftOn.Format(time.DateOnly)
 	}
 	return out
 }

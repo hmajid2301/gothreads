@@ -1,13 +1,13 @@
 -- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size_system, size_value, size_extra, size_fit, size_fit_note, image_url, price_minor, currency, source_url,
-    accessory_type, outerwear_type, materials, washing_details, care_instructions, laundry_threshold, outdoor_layer, seasons, is_draft, color_swatch, group_id
+    accessory_type, outerwear_type, materials, washing_details, care_instructions, laundry_threshold, outdoor_layer, seasons, is_draft, color_swatch, group_id, formality
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     sqlc.narg(size_system), sqlc.narg(size_value), sqlc.arg(size_extra), sqlc.narg(size_fit), sqlc.narg(size_fit_note),
     $7, $8, $9, $10,
     sqlc.narg(accessory_type), sqlc.narg(outerwear_type), sqlc.arg(materials), sqlc.narg(washing_details), COALESCE(sqlc.narg(care_instructions)::jsonb, '[]'::jsonb), sqlc.narg(laundry_threshold), sqlc.narg(outdoor_layer),
-    sqlc.arg(seasons)::text[], sqlc.arg(is_draft), sqlc.narg(color_swatch), sqlc.narg(group_id)
+    sqlc.arg(seasons)::text[], sqlc.arg(is_draft), sqlc.narg(color_swatch), sqlc.narg(group_id), sqlc.narg(formality)
 )
 RETURNING *;
 
@@ -75,6 +75,7 @@ WHERE (i.archived_at IS NOT NULL) = sqlc.arg(archived)::boolean
   AND (sqlc.narg(brand)::text IS NULL OR lower(i.brand) = lower(sqlc.narg(brand)))
   AND (sqlc.narg(color)::text IS NULL OR lower(i.color) = lower(sqlc.narg(color)))
   AND (sqlc.narg(color_swatch)::text IS NULL OR i.color_swatch = sqlc.narg(color_swatch))
+  AND (sqlc.narg(formality)::text IS NULL OR (sqlc.narg(formality) = 'none' AND i.formality IS NULL) OR i.formality = sqlc.narg(formality))
   AND (sqlc.narg(material)::text IS NULL OR EXISTS (
     SELECT 1 FROM jsonb_to_recordset(i.materials) AS m(name text) WHERE lower(btrim(m.name)) = lower(sqlc.narg(material))
   ))
@@ -142,6 +143,7 @@ SET
     accessory_type = sqlc.narg(accessory_type),
     outerwear_type = sqlc.narg(outerwear_type),
     color_swatch = sqlc.narg(color_swatch),
+    formality = sqlc.narg(formality),
     materials = sqlc.arg(materials),
     care_ai = CASE WHEN materials = sqlc.arg(materials)::jsonb THEN care_ai END,
     washing_details = sqlc.narg(washing_details),
@@ -262,6 +264,42 @@ SET category = sqlc.arg(category)::text,
     ) ELSE '[]'::jsonb END,
     updated_at = NOW()
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: BulkSetItemFormality :execrows
+UPDATE items SET formality = sqlc.narg(formality), updated_at = NOW()
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: SetItemFormality :one
+UPDATE items SET formality = sqlc.narg(formality), updated_at = NOW()
+WHERE id = sqlc.arg(id)::uuid
+RETURNING *;
+
+-- name: ListItemsMissingFormality :many
+SELECT id, name, category, accessory_type, outerwear_type, brand, materials, description, image_url
+FROM items
+WHERE archived_at IS NULL AND formality IS NULL AND formality_reviewed_at IS NULL
+ORDER BY created_at DESC, id
+LIMIT sqlc.arg(lim)::int;
+
+-- name: CountItemsMissingFormality :one
+SELECT count(*)::int AS missing FROM items
+WHERE archived_at IS NULL AND formality IS NULL AND formality_reviewed_at IS NULL;
+
+-- name: ListItemsMissingFormalityByIDs :many
+SELECT * FROM items
+WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND archived_at IS NULL AND formality IS NULL AND formality_reviewed_at IS NULL;
+
+-- name: ReviewItemFormality :one
+WITH prev AS (
+    SELECT id, formality FROM items WHERE id = sqlc.arg(id)::uuid AND archived_at IS NULL FOR UPDATE
+)
+UPDATE items i SET
+    formality = COALESCE(prev.formality, sqlc.narg(formality)),
+    formality_reviewed_at = NOW(),
+    updated_at = NOW()
+FROM prev
+WHERE i.id = prev.id
+RETURNING (prev.formality IS NULL AND sqlc.narg(formality)::text IS NOT NULL)::boolean AS set_now;
 
 -- name: BulkDeleteItems :execrows
 DELETE FROM items WHERE id = ANY(sqlc.arg(ids)::uuid[]);

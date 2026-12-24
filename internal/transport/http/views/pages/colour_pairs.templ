@@ -15,8 +15,10 @@ const ColourPairErrorsID = "colour-pair-errors"
 templ colourPairsRow(count int) {
 	@settingRow("colour-pairs", "Colour pairs", ColourPairsValue(count, false)) {
 		<p class="text-muted mb-4 text-sm">Outfit counts treat some colour pairs as clashes. Mark a pair as fine or as a clash to overrule the built-in rule. Shoes aren't checked.</p>
-		<div hx-get="/settings/colour-pairs" hx-trigger="load" hx-swap="outerHTML">
-			<p class="text-muted text-sm">Loading…</p>
+		<div x-data="{ matrixOpen: false }">
+			<div hx-get="/settings/colour-pairs" hx-trigger="load" hx-swap="outerHTML">
+				<p class="text-muted text-sm">Loading…</p>
+			</div>
 		</div>
 	}
 }
@@ -44,7 +46,7 @@ func colourPairSummary(count int) string {
 	}
 }
 
-templ ColourPairs(overrides []service.ColourOverride) {
+templ ColourPairs(overrides []service.ColourOverride, grid [][]service.ColourCell) {
 	<div id="colour-pairs-settings" class="flex flex-col gap-4">
 		if len(overrides) == 0 {
 			<p class="text-muted text-sm">No custom pairs. The built-in rules apply.</p>
@@ -90,7 +92,91 @@ templ ColourPairs(overrides []service.ColourOverride) {
 				@components.ButtonPrimary("Add", templ.Attributes{"type": "submit"})
 			</div>
 		</form>
+		@colourMatrix(grid)
 	</div>
+}
+
+templ colourMatrix(grid [][]service.ColourCell) {
+	<div class="border-border-soft flex flex-col gap-3 border-t-2 pt-4">
+		<div>
+			<button
+				type="button"
+				@click="matrixOpen = !matrixOpen"
+				:aria-expanded="matrixOpen ? 'true' : 'false'"
+				aria-expanded="false"
+				aria-controls="colour-matrix"
+				class="border-border bg-card text-text hover:bg-surface inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+			>
+				<span x-text="matrixOpen ? 'Hide full matrix' : 'Show full matrix'">Show full matrix</span>
+				<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 transition-transform duration-200" :class="matrixOpen && 'rotate-180'">
+					<path d="m6 9 6 6 6-6"></path>
+				</svg>
+			</button>
+		</div>
+		<div id="colour-matrix" x-show="matrixOpen" x-cloak class="flex flex-col gap-3">
+			<p class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+				<span class="border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5">✓ Good</span>
+				<span class="border-border bg-highlight text-ink rounded-full border-2 px-2 py-0.5">~ OK</span>
+				<span class="border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5">✗ Clash</span>
+				<span class="text-text flex items-center gap-1.5">
+					<span aria-hidden="true" class="border-border bg-secondary ring-ink inline-block h-4 w-4 border ring-2 ring-inset"></span>
+					Your override
+				</span>
+			</p>
+			<div class="border-border-soft overflow-x-auto rounded-xl border-2">
+				<table class="text-xs">
+					<caption class="sr-only">Colour pairs after your overrides</caption>
+					<thead>
+						<tr>
+							<th scope="col" class="bg-card sticky left-0 z-10"><span class="sr-only">Colour</span></th>
+							for _, s := range colours.Swatches {
+								<th scope="col" class="h-24 w-8 p-0 align-bottom">
+									<div class="flex flex-col items-center gap-1 pb-1">
+										<span class="relative block h-20 w-8">
+											<span class="text-text absolute bottom-0 left-1/2 origin-bottom-left translate-x-2 -rotate-90 font-semibold whitespace-nowrap">{ s }</span>
+										</span>
+										@components.SwatchDot(s, "h-3.5 w-3.5")
+									</div>
+								</th>
+							}
+						</tr>
+					</thead>
+					<tbody>
+						for i, row := range grid {
+							<tr>
+								<th scope="row" class="bg-card text-text sticky left-0 z-10 py-0 pr-3 pl-2 text-left font-semibold whitespace-nowrap">
+									<span class="flex items-center gap-2">
+										@components.SwatchDot(colours.Swatches[i], "h-3.5 w-3.5")
+										{ colours.Swatches[i] }
+									</span>
+								</th>
+								for _, c := range row {
+									<td class="p-0">
+										@matrixCell(c)
+									</td>
+								}
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+}
+
+templ matrixCell(c service.ColourCell) {
+	<span
+		data-pair={ fmt.Sprintf("%s+%s", c.A, c.B) }
+		data-level={ c.Level.String() }
+		if c.Overridden {
+			data-override="true"
+		}
+		title={ cellTitle(c) }
+		class={ "border-border-soft text-ink flex h-8 w-8 items-center justify-center border text-sm font-bold", levelClass(c.Level), templ.KV("ring-ink ring-2 ring-inset", c.Overridden) }
+	>
+		<span aria-hidden="true">{ levelSymbol(c.Level) }</span>
+		<span class="sr-only">{ cellTitle(c) }</span>
+	</span>
 }
 
 templ swatchSelect(name, label, selected string) {
@@ -127,6 +213,34 @@ func levelLabel(l outfitformula.Level) string {
 		return "Clash"
 	}
 	return "Good"
+}
+
+func levelClass(l outfitformula.Level) string {
+	switch l {
+	case outfitformula.LevelOK:
+		return "bg-highlight"
+	case outfitformula.LevelClash:
+		return "bg-accent"
+	}
+	return "bg-secondary"
+}
+
+func levelSymbol(l outfitformula.Level) string {
+	switch l {
+	case outfitformula.LevelOK:
+		return "~"
+	case outfitformula.LevelClash:
+		return "✗"
+	}
+	return "✓"
+}
+
+func cellTitle(c service.ColourCell) string {
+	title := fmt.Sprintf("%s + %s: %s", c.A, c.B, levelLabel(c.Level))
+	if c.Overridden {
+		return fmt.Sprintf("%s. Your override (built-in: %s)", title, levelLabel(c.Default))
+	}
+	return title
 }
 
 func colourPairURL(a, b string) string {

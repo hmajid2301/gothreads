@@ -50,6 +50,23 @@ func TestUnitColourOverrideHandler(t *testing.T) {
 			wantNotBody: []string{"toast"},
 		},
 		{
+			name:   "list renders the effective matrix with override markers",
+			method: http.MethodGet,
+			setupMock: func(svc *mocks.MockColourOverrideService) {
+				svc.EXPECT().List(mock.Anything).Return([]service.ColourOverride{pair}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{
+				`id="colour-matrix" x-show="matrixOpen" x-cloak`, "Show full matrix", "Your override",
+				`data-pair="Navy+Black" data-level="good" data-override="true" title="Navy + Black: Good. Your override (built-in: OK)"`,
+				`data-pair="Black+Navy" data-level="good" data-override="true"`,
+				`data-pair="Green+Red" data-level="clash" title="Green + Red: Clash"`,
+				`data-pair="Black+Brown" data-level="ok" title="Black + Brown: OK"`,
+				"bg-secondary ring-ink ring-2 ring-inset", "sticky left-0",
+			},
+			wantNotBody: []string{`data-pair="Green+Red" data-level="clash" data-override`},
+		},
+		{
 			name:   "list empty state",
 			method: http.MethodGet,
 			setupMock: func(svc *mocks.MockColourOverrideService) {

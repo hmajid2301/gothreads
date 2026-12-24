@@ -89,7 +89,7 @@ func (h *ColourOverrideHandler) render(w http.ResponseWriter, r *http.Request, t
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to load colour pairs")
 		return
 	}
-	parts := []templ.Component{pages.ColourPairs(overrides), pages.ColourPairsValue(len(overrides), true)}
+	parts := []templ.Component{pages.ColourPairs(overrides, service.ColourGrid(overrides)), pages.ColourPairsValue(len(overrides), true)}
 	if toast != "" {
 		parts = append(parts, components.Toast(toast, components.ToastSuccess))
 	}

@@ -466,6 +466,47 @@ func (t *tools) setFavourite(ctx context.Context, _ *mcp.CallToolRequest, in set
 	return nil, okOutput{OK: true}, nil
 }
 
+type archiveItemInput struct {
+	ID   string `json:"id" jsonschema:"UUID"`
+	Note string `json:"note,omitempty" jsonschema:"why it was archived, at most 200 characters"`
+}
+
+func (t *tools) archiveItem(ctx context.Context, _ *mcp.CallToolRequest, in archiveItemInput) (*mcp.CallToolResult, okOutput, error) {
+	if !t.canWrite(ctx) {
+		return nil, okOutput{}, errInsufficientScope
+	}
+	id, err := parseID(in.ID)
+	if err != nil {
+		return nil, okOutput{}, err
+	}
+	note := strings.TrimSpace(in.Note)
+	if len(note) > 200 {
+		return nil, okOutput{}, fmt.Errorf("%w: note must be at most 200 characters", errInvalidInput)
+	}
+	if _, err := t.items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: id, Archived: true, Note: note}); err != nil {
+		return nil, okOutput{}, t.toolError(ctx, "archive_item", err)
+	}
+	return nil, okOutput{OK: true}, nil
+}
+
+type unarchiveItemInput struct {
+	ID string `json:"id" jsonschema:"UUID"`
+}
+
+func (t *tools) unarchiveItem(ctx context.Context, _ *mcp.CallToolRequest, in unarchiveItemInput) (*mcp.CallToolResult, okOutput, error) {
+	if !t.canWrite(ctx) {
+		return nil, okOutput{}, errInsufficientScope
+	}
+	id, err := parseID(in.ID)
+	if err != nil {
+		return nil, okOutput{}, err
+	}
+	if _, err := t.items.SetItemArchived(ctx, service.SetItemArchivedInput{ItemID: id}); err != nil {
+		return nil, okOutput{}, t.toolError(ctx, "unarchive_item", err)
+	}
+	return nil, okOutput{OK: true}, nil
+}
+
 func (t *tools) today() time.Time {
 	y, m, d := t.now().UTC().Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)

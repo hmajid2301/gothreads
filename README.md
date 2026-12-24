@@ -177,7 +177,7 @@ Security model:
 - Tokens must be signed by `GOTHREADS_OAUTH_ISSUER_URL`, be unexpired, and carry an allowed `aud`. Tokens issued to the web login client are rejected unless you add its client ID to `GOTHREADS_MCP_AUDIENCES`.
 - The token `sub` must belong to an existing Gothreads account. MCP never creates accounts, so sign in to the web app once first.
 - Every tool runs as that user through the same Postgres row-level security as the web app, so it can only see or change what the user can in the UI.
-- Without the write scope, write tools (`log_wear`, `create_outfit`, `set_calendar_day`, `clear_calendar_day`, `add_to_wishlist`, `set_favourite`) return an error. Nothing can delete items or outfits.
+- Without the write scope, write tools (`log_wear`, `create_outfit`, `set_calendar_day`, `clear_calendar_day`, `add_to_wishlist`, `set_favourite`, `archive_item`, `unarchive_item`) return an error. Nothing can delete items or outfits.
 - Clients discover the authorization server from `/.well-known/oauth-protected-resource/mcp` (RFC 9728).
 
 Requires an OIDC provider that issues JWT access tokens with an `aud` and a `scope` (or `scp`) claim.

@@ -3,7 +3,9 @@ package e2e
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -137,6 +139,58 @@ func TestE2ESharing_SharedOutfitShowsItemColour(t *testing.T) {
 	item := lay.Locator(fmt.Sprintf("button:has-text('%s')", itemName))
 	require.NoError(t, expect.Locator(item).ToContainText("Burgundy cable knit"))
 	require.NoError(t, expect.Locator(item.Locator(".bg-swatch-burgundy")).ToBeVisible())
+
+	require.NoError(t, item.Click())
+	detail := viewer.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: itemName})
+	require.NoError(t, expect.Locator(detail).ToContainText("Burgundy cable knit"))
+	require.NoError(t, expect.Locator(detail.Locator(".bg-swatch-burgundy")).ToBeVisible())
+}
+
+func TestE2ESharing_SharedOutfitPhotoFullSizeOnClick(t *testing.T) {
+	t.Parallel()
+
+	owner := setupTestWithLogin(t, fmt.Sprintf("sharing-photo-%d@example.com", time.Now().UnixNano()))
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	itemName, outfitName := "Photo Shirt "+suffix, "Photo Outfit "+suffix
+	createItemViaAPI(t, owner, itemName, "Tops")
+	createOutfitViaUI(t, owner, outfitName, itemName)
+	openOutfit(t, owner, outfitName)
+	require.NoError(t, owner.Locator("#outfit-photos input[type='file'][name='image']").SetInputFiles([]playwright.InputFile{
+		{Name: "me.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
+	}))
+	ownerPhoto := owner.Locator(fmt.Sprintf("#outfit-photos img[alt='%s']", outfitName))
+	require.NoError(t, expect.Locator(ownerPhoto).ToHaveAttribute("src", regexp.MustCompile(`\?w=480$`)))
+	thumb, err := ownerPhoto.GetAttribute("src")
+	require.NoError(t, err)
+	original := strings.TrimSuffix(thumb, "?w=480")
+	shareURL := createShareLinkOnOutfitPage(t, owner)
+
+	viewer := newAnonymousPage(t)
+	var mu sync.Mutex
+	var requested []string
+	viewer.On("request", func(r playwright.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		requested = append(requested, r.URL())
+	})
+	fullSizeRequested := func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.ContainsFunc(requested, func(u string) bool { return strings.HasSuffix(u, original) })
+	}
+	gotoAndWait(t, viewer, shareURL)
+	photo := viewer.GetByRole("button", playwright.PageGetByRoleOptions{Name: "View full size photo"})
+	require.NoError(t, expect.Locator(photo.Locator("img")).ToHaveAttribute("src", thumb))
+	require.NoError(t, viewer.WaitForLoadState(playwright.PageWaitForLoadStateOptions{State: playwright.LoadStateNetworkidle}))
+	require.False(t, fullSizeRequested(), "full-size photo must not load before the click")
+
+	require.NoError(t, photo.Click())
+	lightbox := viewer.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Outfit photo"})
+	require.NoError(t, expect.Locator(lightbox.Locator("img")).ToHaveAttribute("src", original))
+	require.Eventually(t, fullSizeRequested, 5*time.Second, 50*time.Millisecond)
+
+	require.NoError(t, viewer.Keyboard().Press("Escape"))
+	require.NoError(t, expect.Locator(lightbox).ToBeHidden())
 }
 
 func newAnonymousPage(t *testing.T) playwright.Page {

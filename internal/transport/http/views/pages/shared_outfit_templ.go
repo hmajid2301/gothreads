@@ -125,7 +125,7 @@ func SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) templ.Com
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\" x-data=\"{ photos: JSON.parse($el.dataset.photos), photoIdx: 0, items: JSON.parse($el.dataset.items), open: -1, galleryIdx: 0, get current() { return this.open === -1 ? null : this.items[this.open] }, openItem(i) { this.open = i; this.galleryIdx = 0 }, step(d) { const n = this.items.length; this.open = (this.open + d + n) % n; this.galleryIdx = 0 } }\" @keydown.escape.window=\"open = -1\"><div class=\"mb-5\"><h1 class=\"text-text text-3xl font-bold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\" x-data=\"{ photos: JSON.parse($el.dataset.photos), photoIdx: 0, lightbox: false, items: JSON.parse($el.dataset.items), open: -1, galleryIdx: 0, get current() { return this.open === -1 ? null : this.items[this.open] }, openItem(i) { this.open = i; this.galleryIdx = 0 }, step(d) { const n = this.items.length; this.open = (this.open + d + n) % n; this.galleryIdx = 0 } }\" @keydown.escape.window=\"open = -1; lightbox = false\"><div class=\"mb-5\"><h1 class=\"text-text text-3xl font-bold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -179,20 +179,20 @@ func SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) templ.Com
 				return templ_7745c5c3_Err
 			}
 			if len(photos) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<div class=\"md:col-span-2\"><div class=\"md:sticky md:top-6\"><div class=\"border-border bg-card shadow-card rounded-card overflow-hidden border-3\"><div class=\"relative\"><img src=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<div class=\"md:col-span-2\"><div class=\"md:sticky md:top-6\"><div class=\"border-border bg-card shadow-card rounded-card overflow-hidden border-3\"><button type=\"button\" @click=\"lightbox = true\" aria-label=\"View full size photo\" class=\"relative block w-full cursor-zoom-in\"><img src=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var10 string
-				templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(photos[0].Src).ResolveURL(ctx)
+				templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(photos[0].Thumb).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 45, Col: 29}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 45, Col: 31}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" :src=\"photos[photoIdx].src\" alt=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" :src=\"photos[photoIdx].thumb\" alt=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -218,7 +218,7 @@ func SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) templ.Com
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</span></div></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</span></button></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -272,15 +272,15 @@ func SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) templ.Com
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var16 string
-						templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression(components.Thumb(photo.Src)).ResolveURL(ctx)
+						templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression(photo.Thumb).ResolveURL(ctx)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 63, Col: 49}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 63, Col: 33}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" alt=\"\" class=\"h-full w-full object-cover dark:brightness-90\"></button>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" alt=\"\" loading=\"lazy\" class=\"h-full w-full object-cover dark:brightness-90\"></button>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -342,6 +342,12 @@ func SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) templ.Com
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<p class=\"text-muted mt-2 text-center text-xs\">Tap an item for details</p></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
+			}
+			if len(photos) > 0 {
+				templ_7745c5c3_Err = sharedPhotoLightbox(outfit.Name).Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
 			}
 			if len(items) > 0 {
 				templ_7745c5c3_Err = sharedItemDialog(items).Render(ctx, templ_7745c5c3_Buffer)
@@ -421,7 +427,7 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 				var templ_7745c5c3_Var22 string
 				templ_7745c5c3_Var22, templ_7745c5c3_Err = templruntime.NewAttributeExpression(row.Label).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 90, Col: 115}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 93, Col: 115}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var22)
 				if templ_7745c5c3_Err != nil {
@@ -448,7 +454,7 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 			var templ_7745c5c3_Var23 string
 			templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.JoinStringErrs(row.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 91, Col: 86}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 94, Col: 86}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var23))
 			if templ_7745c5c3_Err != nil {
@@ -472,7 +478,7 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 					var templ_7745c5c3_Var24 string
 					templ_7745c5c3_Var24, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("openItem(%d)", idx)).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 97, Col: 71}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 100, Col: 71}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var24)
 					if templ_7745c5c3_Err != nil {
@@ -490,7 +496,7 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 						var templ_7745c5c3_Var25 string
 						templ_7745c5c3_Var25, templ_7745c5c3_Err = templruntime.NewAttributeExpression(components.Thumb(item.ImageURL)).ResolveURL(ctx)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 99, Col: 52}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 102, Col: 52}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var25)
 						if templ_7745c5c3_Err != nil {
@@ -503,13 +509,13 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 						var templ_7745c5c3_Var26 string
 						templ_7745c5c3_Var26, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.Name).Resolve(ctx)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 99, Col: 70}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 102, Col: 70}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var26)
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "\" class=\"border-border bg-card group-focus-visible:ring-primary aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90\"> ")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "\" loading=\"lazy\" class=\"border-border bg-card group-focus-visible:ring-primary aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90\"> ")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -521,7 +527,7 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 						var templ_7745c5c3_Var27 string
 						templ_7745c5c3_Var27, templ_7745c5c3_Err = templ.JoinStringErrs(components.CategoryEmoji(item.Category))
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 101, Col: 309}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 104, Col: 309}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var27))
 						if templ_7745c5c3_Err != nil {
@@ -539,7 +545,7 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 					var templ_7745c5c3_Var28 string
 					templ_7745c5c3_Var28, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 103, Col: 89}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 106, Col: 89}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var28))
 					if templ_7745c5c3_Err != nil {
@@ -557,7 +563,7 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 						var templ_7745c5c3_Var29 string
 						templ_7745c5c3_Var29, templ_7745c5c3_Err = templ.JoinStringErrs(item.Brand)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 105, Col: 71}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 108, Col: 71}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var29))
 						if templ_7745c5c3_Err != nil {
@@ -584,7 +590,7 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 						var templ_7745c5c3_Var30 string
 						templ_7745c5c3_Var30, templ_7745c5c3_Err = templ.JoinStringErrs(colour)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 110, Col: 42}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 113, Col: 42}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var30))
 						if templ_7745c5c3_Err != nil {
@@ -618,6 +624,44 @@ func sharedFlatLay(outfit service.Outfit) templ.Component {
 	})
 }
 
+func sharedPhotoLightbox(name string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div x-show=\"lightbox\" x-cloak @click=\"lightbox = false\" class=\"bg-ink/80 fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center p-4\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Outfit photo\"><img :src=\"lightbox ? photos[photoIdx].src : null\" alt=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var32 string
+		templ_7745c5c3_Var32, templ_7745c5c3_Err = templruntime.NewAttributeExpression(name).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 128, Col: 63}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var32)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "\" class=\"border-border rounded-card max-h-full max-w-full border-3 object-contain\"></div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
 func sharedItemDialog(items []sharedDialogItem) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -635,7 +679,7 @@ func sharedItemDialog(items []sharedDialogItem) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div x-show=\"open !== -1\" x-cloak class=\"fixed inset-0 z-50 flex items-end justify-center md:items-center\" role=\"dialog\" aria-modal=\"true\" :aria-label=\"current?.name\"><div class=\"bg-ink/50 absolute inset-0 cursor-pointer\" @click=\"open = -1\"></div><div class=\"border-border bg-card shadow-raised md:rounded-card relative max-h-screen w-full overflow-y-auto rounded-t-card border-3 md:max-w-2xl\"><template x-if=\"open !== -1\"><div class=\"grid md:grid-cols-2\"><div class=\"bg-surface p-4\"><img :src=\"current.gallery[galleryIdx]\" :alt=\"current.name\" x-show=\"current.gallery.length > 0\" class=\"border-border aspect-square w-full rounded-xl border-3 object-cover dark:brightness-90\"><div x-show=\"current.gallery.length === 0\" x-cloak class=\"border-border bg-card flex aspect-square w-full items-center justify-center rounded-xl border-3 text-6xl\" aria-hidden=\"true\" x-text=\"current.emoji\"></div><div class=\"mt-3 flex gap-2\" x-show=\"current.gallery.length > 1\" x-cloak><template x-for=\"(g, i) in current.gallery\" :key=\"i\"><button type=\"button\" @click=\"galleryIdx = i\" :class=\"galleryIdx === i ? 'ring-primary ring-3' : ''\" class=\"border-border h-14 w-14 cursor-pointer overflow-hidden rounded-xl border-2\"><img :src=\"g\" alt=\"\" class=\"h-full w-full object-cover dark:brightness-90\"></button></template></div></div><div class=\"flex flex-col gap-3 p-5\"><div class=\"flex items-start gap-2\"><div class=\"min-w-0 flex-1\"><h2 class=\"text-text text-xl font-bold\" x-text=\"current.name\"></h2><p class=\"text-muted text-sm\" x-text=\"current.brand\"></p></div><button type=\"button\" @click=\"open = -1\" aria-label=\"Close\" class=\"border-border bg-card text-text cursor-pointer rounded-full border-2 px-2.5 py-0.5 font-bold\">✕</button></div><div class=\"flex flex-wrap gap-2\"><span class=\"border-border rounded-full border-2 px-2 py-0.5 text-xs font-semibold\" :class=\"current.catClass\" x-text=\"current.category\"></span> <span x-show=\"current.colour\" x-cloak class=\"border-border bg-card text-text inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 text-xs font-semibold\"><template x-if=\"current.swatch\"><span aria-hidden=\"true\" class=\"border-border inline-block h-3 w-3 shrink-0 rounded-full border-2\" :class=\"current.swatch\"></span></template><span x-text=\"current.colour\"></span></span> <span x-show=\"current.size\" x-cloak class=\"border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5 text-xs font-semibold\" x-text=\"current.size\"></span></div><p x-show=\"current.desc\" x-cloak class=\"text-text text-sm\" x-text=\"current.desc\"></p><dl x-show=\"current.materials\" x-cloak class=\"text-sm\"><dt class=\"text-muted text-xs font-bold tracking-wider uppercase\">Materials</dt><dd class=\"text-text\" x-text=\"current.materials\"></dd></dl><div class=\"mt-auto flex gap-2 pt-2\"><a x-show=\"current.shop\" x-cloak :href=\"current.shopUrl\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"border-border bg-primary text-ink rounded-btn shadow-btn cursor-pointer border-3 px-4 py-1.5 text-sm font-semibold\" x-text=\"`View on ${current.shop} ↗`\"></a></div><div class=\"text-muted flex justify-between text-xs\"><button type=\"button\" class=\"cursor-pointer\" @click=\"step(-1)\">‹ Previous</button> <button type=\"button\" class=\"cursor-pointer\" @click=\"step(1)\">Next ›</button></div></div></div></template></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<div x-show=\"open !== -1\" x-cloak class=\"fixed inset-0 z-50 flex items-end justify-center md:items-center\" role=\"dialog\" aria-modal=\"true\" :aria-label=\"current?.name\"><div class=\"bg-ink/50 absolute inset-0 cursor-pointer\" @click=\"open = -1\"></div><div class=\"border-border bg-card shadow-raised md:rounded-card relative max-h-screen w-full overflow-y-auto rounded-t-card border-3 md:max-w-2xl\"><template x-if=\"open !== -1\"><div class=\"grid md:grid-cols-2\"><div class=\"bg-surface p-4\"><img :src=\"current.gallery[galleryIdx]\" :alt=\"current.name\" x-show=\"current.gallery.length > 0\" class=\"border-border aspect-square w-full rounded-xl border-3 object-cover dark:brightness-90\"><div x-show=\"current.gallery.length === 0\" x-cloak class=\"border-border bg-card flex aspect-square w-full items-center justify-center rounded-xl border-3 text-6xl\" aria-hidden=\"true\" x-text=\"current.emoji\"></div><div class=\"mt-3 flex gap-2\" x-show=\"current.gallery.length > 1\" x-cloak><template x-for=\"(g, i) in current.gallery\" :key=\"i\"><button type=\"button\" @click=\"galleryIdx = i\" :class=\"galleryIdx === i ? 'ring-primary ring-3' : ''\" class=\"border-border h-14 w-14 cursor-pointer overflow-hidden rounded-xl border-2\"><img :src=\"g\" alt=\"\" class=\"h-full w-full object-cover dark:brightness-90\"></button></template></div></div><div class=\"flex flex-col gap-3 p-5\"><div class=\"flex items-start gap-2\"><div class=\"min-w-0 flex-1\"><h2 class=\"text-text text-xl font-bold\" x-text=\"current.name\"></h2><p class=\"text-muted text-sm\" x-text=\"current.brand\"></p></div><button type=\"button\" @click=\"open = -1\" aria-label=\"Close\" class=\"border-border bg-card text-text cursor-pointer rounded-full border-2 px-2.5 py-0.5 font-bold\">✕</button></div><div class=\"flex flex-wrap gap-2\"><span class=\"border-border rounded-full border-2 px-2 py-0.5 text-xs font-semibold\" :class=\"current.catClass\" x-text=\"current.category\"></span> <span x-show=\"current.colour\" x-cloak class=\"border-border bg-card text-text inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 text-xs font-semibold\"><template x-if=\"current.swatch\"><span aria-hidden=\"true\" class=\"border-border inline-block h-3 w-3 shrink-0 rounded-full border-2\" :class=\"current.swatch\"></span></template><span x-text=\"current.colour\"></span></span> <span x-show=\"current.size\" x-cloak class=\"border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5 text-xs font-semibold\" x-text=\"current.size\"></span></div><p x-show=\"current.desc\" x-cloak class=\"text-text text-sm\" x-text=\"current.desc\"></p><dl x-show=\"current.materials\" x-cloak class=\"text-sm\"><dt class=\"text-muted text-xs font-bold tracking-wider uppercase\">Materials</dt><dd class=\"text-text\" x-text=\"current.materials\"></dd></dl><div class=\"mt-auto flex gap-2 pt-2\"><a x-show=\"current.shop\" x-cloak :href=\"current.shopUrl\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"border-border bg-primary text-ink rounded-btn shadow-btn cursor-pointer border-3 px-4 py-1.5 text-sm font-semibold\" x-text=\"`View on ${current.shop} ↗`\"></a></div><div class=\"text-muted flex justify-between text-xs\"><button type=\"button\" class=\"cursor-pointer\" @click=\"step(-1)\">‹ Previous</button> <button type=\"button\" class=\"cursor-pointer\" @click=\"step(1)\">Next ›</button></div></div></div></template></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -667,7 +711,7 @@ func ShareUnlock(v ShareUnlockView) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Var33 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_Var35 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
 			if !templ_7745c5c3_IsBuffer {
@@ -679,75 +723,75 @@ func ShareUnlock(v ShareUnlockView) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<div class=\"flex flex-col items-center py-12 text-center\"><span class=\"mb-4 text-5xl\" aria-hidden=\"true\">🔒</span><h1 class=\"text-text mb-2 text-3xl font-bold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "<div class=\"flex flex-col items-center py-12 text-center\"><span class=\"mb-4 text-5xl\" aria-hidden=\"true\">🔒</span><h1 class=\"text-text mb-2 text-3xl font-bold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if owner := layouts.OwnerLabel(v.OwnerName); owner != "" {
-				var templ_7745c5c3_Var34 string
-				templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.JoinStringErrs(owner)
+				var templ_7745c5c3_Var36 string
+				templ_7745c5c3_Var36, templ_7745c5c3_Err = templ.JoinStringErrs(owner)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 209, Col: 12}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 218, Col: 12}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var34))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var36))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, " shared this with a password")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, " shared this with a password")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "This outfit is password protected")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "This outfit is password protected")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</h1><p class=\"text-muted mb-6 max-w-sm text-sm\">Enter the password they gave you to have a look.</p><form method=\"post\" action=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</h1><p class=\"text-muted mb-6 max-w-sm text-sm\">Enter the password they gave you to have a look.</p><form method=\"post\" action=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var35 string
-			templ_7745c5c3_Var35, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(v.Action)).ResolveURL(ctx)
+			var templ_7745c5c3_Var37 string
+			templ_7745c5c3_Var37, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(v.Action)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 215, Col: 55}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 224, Col: 55}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var35)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "\" class=\"rounded-card border-border bg-card shadow-card flex w-full max-w-sm flex-col gap-3 border-3 p-5 text-left\"><input type=\"hidden\" name=\"next\" value=\"")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var37)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var36 string
-			templ_7745c5c3_Var36, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.Next).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 216, Col: 51}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var36)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "\" class=\"rounded-card border-border bg-card shadow-card flex w-full max-w-sm flex-col gap-3 border-3 p-5 text-left\"><input type=\"hidden\" name=\"next\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "\"> <label for=\"share-password\" class=\"text-text text-sm font-medium\">Password</label> <input type=\"password\" id=\"share-password\" name=\"password\" required autofocus autocomplete=\"current-password\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"> ")
+			var templ_7745c5c3_Var38 string
+			templ_7745c5c3_Var38, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.Next).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 225, Col: 51}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var38)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "\"> <label for=\"share-password\" class=\"text-text text-sm font-medium\">Password</label> <input type=\"password\" id=\"share-password\" name=\"password\" required autofocus autocomplete=\"current-password\" class=\"border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none\"> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if v.Error != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<p role=\"alert\" class=\"text-error text-sm font-medium\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "<p role=\"alert\" class=\"text-error text-sm font-medium\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var37 string
-				templ_7745c5c3_Var37, templ_7745c5c3_Err = templ.JoinStringErrs(v.Error)
+				var templ_7745c5c3_Var39 string
+				templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs(v.Error)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 228, Col: 69}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/shared_outfit.templ`, Line: 237, Col: 69}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var37))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var39))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -756,13 +800,13 @@ func ShareUnlock(v ShareUnlockView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "</form></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "</form></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = layouts.Bare("Password required").Render(templ.WithChildren(ctx, templ_7745c5c3_Var33), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = layouts.Bare("Password required").Render(templ.WithChildren(ctx, templ_7745c5c3_Var35), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

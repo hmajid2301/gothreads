@@ -25,8 +25,8 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 		<div
 			data-photos={ templ.JSONString(photos) }
 			data-items={ templ.JSONString(items) }
-			x-data="{ photos: JSON.parse($el.dataset.photos), photoIdx: 0, items: JSON.parse($el.dataset.items), open: -1, galleryIdx: 0, get current() { return this.open === -1 ? null : this.items[this.open] }, openItem(i) { this.open = i; this.galleryIdx = 0 }, step(d) { const n = this.items.length; this.open = (this.open + d + n) % n; this.galleryIdx = 0 } }"
-			@keydown.escape.window="open = -1"
+			x-data="{ photos: JSON.parse($el.dataset.photos), photoIdx: 0, lightbox: false, items: JSON.parse($el.dataset.items), open: -1, galleryIdx: 0, get current() { return this.open === -1 ? null : this.items[this.open] }, openItem(i) { this.open = i; this.galleryIdx = 0 }, step(d) { const n = this.items.length; this.open = (this.open + d + n) % n; this.galleryIdx = 0 } }"
+			@keydown.escape.window="open = -1; lightbox = false"
 		>
 			<div class="mb-5">
 				<h1 class="text-text text-3xl font-bold">{ outfit.Name }</h1>
@@ -40,15 +40,15 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 					<div class="md:col-span-2">
 						<div class="md:sticky md:top-6">
 							<div class="border-border bg-card shadow-card rounded-card overflow-hidden border-3">
-								<div class="relative">
+								<button type="button" @click="lightbox = true" aria-label="View full size photo" class="relative block w-full cursor-zoom-in">
 									<img
-										src={ photos[0].Src }
-										:src="photos[photoIdx].src"
+										src={ photos[0].Thumb }
+										:src="photos[photoIdx].thumb"
 										alt={ outfit.Name }
 										class="aspect-4/5 w-full object-cover dark:brightness-90"
 									/>
 									<span class="border-border bg-accent text-ink absolute top-3 left-3 rounded-full border-2 px-2 py-0.5 text-xs font-bold" x-text="photos[photoIdx].label">{ photos[0].Label }</span>
-								</div>
+								</button>
 							</div>
 							if len(photos) > 1 {
 								<div class="mt-3 flex gap-2">
@@ -60,7 +60,7 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 											class="border-border h-16 w-14 cursor-pointer overflow-hidden rounded-xl border-2"
 											aria-label={ fmt.Sprintf("Show %s", photo.Label) }
 										>
-											<img src={ components.Thumb(photo.Src) } alt="" class="h-full w-full object-cover dark:brightness-90"/>
+											<img src={ photo.Thumb } alt="" loading="lazy" class="h-full w-full object-cover dark:brightness-90"/>
 										</button>
 									}
 								</div>
@@ -73,6 +73,9 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 					<p class="text-muted mt-2 text-center text-xs">Tap an item for details</p>
 				</div>
 			</section>
+			if len(photos) > 0 {
+				@sharedPhotoLightbox(outfit.Name)
+			}
 			if len(items) > 0 {
 				@sharedItemDialog(items)
 			}
@@ -96,7 +99,7 @@ templ sharedFlatLay(outfit service.Outfit) {
 								{{ item := outfit.Items[idx] }}
 								<button type="button" @click={ fmt.Sprintf("openItem(%d)", idx) } class="group flex w-28 cursor-pointer flex-col items-center text-center md:w-36">
 									if item.ImageURL != "" {
-										<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="border-border bg-card group-focus-visible:ring-primary aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90"/>
+										<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } loading="lazy" class="border-border bg-card group-focus-visible:ring-primary aspect-square w-full rounded-xl border-2 object-cover transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3 dark:brightness-90"/>
 									} else {
 										<div class="border-border bg-card group-focus-visible:ring-primary flex aspect-square w-full items-center justify-center rounded-xl border-2 text-3xl transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
 									}
@@ -117,6 +120,12 @@ templ sharedFlatLay(outfit service.Outfit) {
 				</div>
 			</section>
 		}
+	</div>
+}
+
+templ sharedPhotoLightbox(name string) {
+	<div x-show="lightbox" x-cloak @click="lightbox = false" class="bg-ink/80 fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Outfit photo">
+		<img :src="lightbox ? photos[photoIdx].src : null" alt={ name } class="border-border rounded-card max-h-full max-w-full border-3 object-contain"/>
 	</div>
 }
 

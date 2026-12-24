@@ -18,6 +18,7 @@ type sharedLayRow struct {
 
 type sharedOutfitPhoto struct {
 	Src   string `json:"src"`
+	Thumb string `json:"thumb"`
 	Label string `json:"label"`
 }
 
@@ -113,7 +114,7 @@ func sharedOutfitPhotos(outfit service.Outfit) []sharedOutfitPhoto {
 		if i == 0 {
 			label = "Cover"
 		}
-		photos = append(photos, sharedOutfitPhoto{Src: photo.ImageURL, Label: label})
+		photos = append(photos, sharedOutfitPhoto{Src: photo.ImageURL, Thumb: components.Thumb(photo.ImageURL), Label: label})
 	}
 	return photos
 }

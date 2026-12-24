@@ -221,8 +221,13 @@ func TestUnitSharedOutfitDetailPhotos(t *testing.T) {
 
 	assert.Contains(t, body, "md:col-span-2")
 	assert.Contains(t, body, "md:col-span-3")
-	assert.Contains(t, body, "photos[photoIdx].src")
-	assert.Contains(t, body, "/images/outfits/cover.png?w=")
+	assert.Contains(t, body, `src="/images/outfits/cover.png?w=`)
+	assert.Contains(t, body, `:src="photos[photoIdx].thumb"`)
+	assert.NotContains(t, body, `src="/images/outfits/cover.png"`, "full size never loads up front")
+	assert.Contains(t, body, `<div x-show="lightbox" x-cloak`)
+	assert.Contains(t, body, `:src="lightbox ? photos[photoIdx].src : null"`)
+	assert.Contains(t, body, `lightbox = false`)
+	assert.Contains(t, body, `loading="lazy"`)
 	assert.Contains(t, body, "/images/outfits/wide.png?w=")
 	assert.Contains(t, body, `aria-label="Show Cover"`)
 	assert.Contains(t, body, `aria-label="Show Photo"`)
@@ -239,6 +244,7 @@ func TestUnitSharedOutfitDetailPhotosHiddenWhenEmpty(t *testing.T) {
 
 	assert.Contains(t, body, "md:col-span-5")
 	assert.NotContains(t, body, "md:col-span-2")
+	assert.NotContains(t, body, `x-show="lightbox"`)
 	assert.Contains(t, body, "1 item</p>")
 	assert.NotContains(t, body, "item ·")
 }

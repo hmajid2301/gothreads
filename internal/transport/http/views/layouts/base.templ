@@ -31,6 +31,15 @@ templ Base(title string, activePage string) {
 		@head(title)
 		<body hx-boost="true" hx-ext="json-enc" class="bg-canvas text-text min-h-screen overflow-x-clip font-sans antialiased">
 			<div
+				x-data="{ navLoading: false }"
+				@htmx:before-request.window="navLoading = $event.detail.requestConfig.headers['HX-Boosted'] === 'true'"
+				@htmx:after-swap.window="navLoading = false"
+				@htmx:response-error.window="navLoading = false"
+				class="pointer-events-none fixed inset-x-0 top-0 z-50"
+			>
+				<div x-show="navLoading" x-cloak class="bg-primary h-1 w-full animate-pulse" role="progressbar" aria-label="Page loading"></div>
+			</div>
+			<div
 				x-data={ shortcutsState }
 				data-routes={ templ.JSONString(shortcutRoutes()) }
 				@keydown.window="onKey($event)"

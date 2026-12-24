@@ -177,18 +177,7 @@ func TestE2ESharing_SharedOutfitPhotoFullSizeOnClick(t *testing.T) {
 	shareURL := createShareLinkOnOutfitPage(t, owner)
 
 	viewer := newAnonymousPage(t)
-	var mu sync.Mutex
-	var requested []string
-	viewer.On("request", func(r playwright.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		requested = append(requested, r.URL())
-	})
-	fullSizeRequested := func() bool {
-		mu.Lock()
-		defer mu.Unlock()
-		return slices.ContainsFunc(requested, func(u string) bool { return strings.HasSuffix(u, original) })
-	}
+	fullSizeRequested := trackRequestSuffix(viewer, original)
 	gotoAndWait(t, viewer, shareURL)
 	photo := viewer.GetByRole("button", playwright.PageGetByRoleOptions{Name: "View full size photo"})
 	require.NoError(t, expect.Locator(photo.Locator("img")).ToHaveAttribute("src", thumb))
@@ -202,6 +191,51 @@ func TestE2ESharing_SharedOutfitPhotoFullSizeOnClick(t *testing.T) {
 
 	require.NoError(t, viewer.Keyboard().Press("Escape"))
 	require.NoError(t, expect.Locator(lightbox).ToBeHidden())
+}
+
+func TestE2ESharing_SharedItemGalleryFullSizeOnClick(t *testing.T) {
+	t.Parallel()
+
+	owner := setupTestWithLogin(t, fmt.Sprintf("sharing-gallery-%d@example.com", time.Now().UnixNano()))
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	itemName, outfitName := "Gallery Coat "+suffix, "Gallery Outfit "+suffix
+	createItemViaAPI(t, owner, itemName, "Outerwear")
+	gotoAndWait(t, owner, fmt.Sprintf("%s/wardrobe", webappURL))
+	href, err := owner.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
+	require.NoError(t, err)
+	gotoAndWait(t, owner, fmt.Sprintf("%s%s/edit", webappURL, href))
+	waitForAlpine(t, owner)
+	require.NoError(t, owner.Locator("#item-photo ~ form input[type='file'][name='image']:not([capture])").SetInputFiles([]playwright.InputFile{
+		{Name: "coat.png", MimeType: "image/png", Buffer: largeNoisyPNG(1200, 1500)},
+	}))
+	editImg := owner.Locator("#item-photo img").First()
+	require.NoError(t, expect.Locator(editImg).ToHaveAttribute("src", regexp.MustCompile(`^/images/items/[^?]+$`)))
+	original, err := editImg.GetAttribute("src")
+	require.NoError(t, err)
+	createOutfitViaUI(t, owner, outfitName, itemName)
+	shareURL := createOutfitShareLink(t, owner, outfitName)
+
+	viewer := newAnonymousPage(t)
+	fullSizeRequested := trackRequestSuffix(viewer, original)
+	gotoAndWait(t, viewer, shareURL)
+	lay := viewer.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Outfit flat lay"})
+	require.NoError(t, lay.Locator(fmt.Sprintf("button:has-text('%s')", itemName)).Click())
+	detail := viewer.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: itemName})
+	zoom := detail.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "View full size item photo"})
+	require.NoError(t, expect.Locator(zoom.Locator("img")).ToHaveAttribute("src", original+"?w=480"))
+	require.NoError(t, viewer.WaitForLoadState(playwright.PageWaitForLoadStateOptions{State: playwright.LoadStateNetworkidle}))
+	require.False(t, fullSizeRequested(), "full-size item photo must not load before the click")
+
+	require.NoError(t, zoom.Click())
+	lightbox := viewer.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Item photo"})
+	require.NoError(t, expect.Locator(lightbox.Locator("img")).ToHaveAttribute("src", original))
+	require.Eventually(t, fullSizeRequested, 5*time.Second, 50*time.Millisecond)
+
+	require.NoError(t, viewer.Keyboard().Press("Escape"))
+	require.NoError(t, expect.Locator(lightbox).ToBeHidden())
+	require.NoError(t, expect.Locator(detail).ToBeVisible())
+	require.NoError(t, viewer.Keyboard().Press("Escape"))
+	require.NoError(t, expect.Locator(detail).ToBeHidden())
 }
 
 func newAnonymousPage(t *testing.T) playwright.Page {
@@ -268,4 +302,19 @@ func createShareLinkOnOutfitPage(t *testing.T, page playwright.Page) string {
 	url, err := link.InputValue()
 	require.NoError(t, err)
 	return url
+}
+
+func trackRequestSuffix(page playwright.Page, suffix string) func() bool {
+	var mu sync.Mutex
+	var requested []string
+	page.On("request", func(r playwright.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		requested = append(requested, r.URL())
+	})
+	return func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.ContainsFunc(requested, func(u string) bool { return strings.HasSuffix(u, suffix) })
+	}
 }

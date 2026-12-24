@@ -87,8 +87,13 @@ templ insightsHero(in service.Insights) {
 		<div class="md:col-span-3">
 			<p class="text-xs font-bold tracking-widest uppercase">Your { in.Range.Label() }</p>
 			if in.DaysDressed == 0 {
-				<p class="mt-2 text-2xl font-bold md:text-3xl">{ fmt.Sprintf("Nothing logged in the %s yet.", in.Range.Label()) }</p>
-				<p class="mt-2 text-sm">Log a wear on an item or plan a day in the calendar to fill this page.</p>
+				<div class="flex items-center gap-4">
+					@components.Gopher(components.GopherHappy, "h-16 w-auto shrink-0")
+					<div>
+						<p class="mt-2 text-2xl font-bold md:text-3xl">{ fmt.Sprintf("Nothing logged in the %s yet.", in.Range.Label()) }</p>
+						<p class="mt-2 text-sm">Log a wear on an item or plan a day in the calendar to fill this page.</p>
+					</div>
+				</div>
 			} else {
 				<p class="mt-2 text-2xl leading-snug font-bold md:text-3xl">
 					You got dressed on
@@ -652,7 +657,10 @@ templ closetGhosts(in service.Insights) {
 			}
 		</div>
 		if len(in.Ghosts) == 0 {
-			<p class="text-muted text-sm">No closet ghosts. You wore everything!</p>
+			<div class="flex flex-col items-center gap-3 py-6 text-center">
+				@components.Gopher(components.GopherHappy, "h-16 w-auto")
+				<p class="text-muted text-sm">No closet ghosts. You wore everything!</p>
+			</div>
 		} else {
 			@ghostGroup("never", never)
 			@ghostGroup("dormant", dormant)

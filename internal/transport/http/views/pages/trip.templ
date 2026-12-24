@@ -245,7 +245,8 @@ templ TripListContent(v TripListView) {
 			@components.FormError(v.Notice)
 		}
 		if v.Next == nil {
-			<section class={ tripPanel } aria-labelledby="trip-empty-title">
+			<section class={ tripPanel, "flex flex-col items-center py-6 text-center" } aria-labelledby="trip-empty-title">
+				@components.Gopher(components.GopherBucketHat, "mb-3 h-24 w-auto")
 				<h2 id="trip-empty-title" class="text-xl font-bold">No trips yet</h2>
 				<p class="text-muted mt-2">Plan your first trip to start packing.</p>
 			</section>

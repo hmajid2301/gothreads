@@ -142,6 +142,9 @@ packages:
       BuyChecker:
       ItemSearcher:
       OutfitSearcher:
+      OutfitGapsService:
+      AIAvailability:
+      WantOutfitCounter:
   gothreads/internal/transport/sse:
     interfaces:
       WardrobeAnalysisService:

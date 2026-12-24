@@ -51,6 +51,7 @@ templ Insights(view InsightsView) {
 					@funFacts(in.Facts)
 				</div>
 			</div>
+			@gapsCard()
 			@closetGhosts(in)
 			@leavingCard(in.Leaving, in.Range)
 			@repairsCard(in.Repairs, in.Range)
@@ -634,6 +635,16 @@ templ funFacts(f service.Facts) {
 			</div>
 		</section>
 	}
+}
+
+templ gapsCard() {
+	<section id="gaps" aria-label="Gaps" class="rounded-card border-border bg-card shadow-card mb-6 border-3 p-5">
+		<div class="mb-4">
+			<h2 class="text-text font-bold">What would add the most outfits</h2>
+			<p class="text-muted text-xs">One piece you don’t own yet, and how many new outfits it would unlock.</p>
+		</div>
+		@GapsLoader()
+	</section>
 }
 
 templ closetGhosts(in service.Insights) {

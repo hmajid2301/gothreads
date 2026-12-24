@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
+	httptransport "gothreads/internal/transport/http"
 	"gothreads/internal/transport/http/handlers"
 	handlermocks "gothreads/internal/transport/http/handlers/mocks"
 )
@@ -170,6 +171,91 @@ func TestUnitWishlistHandlerSizes(t *testing.T) {
 			h.Create(w, r)
 			require.Equal(t, tt.wantStatus, w.Code)
 			require.Contains(t, w.Body.String(), tt.wantBody)
+		})
+	}
+}
+
+func TestUnitWishlistHandlerSwatchAndFormality(t *testing.T) {
+	for _, tt := range []struct {
+		name, contentType, body string
+		wantStatus              int
+		wantBody                string
+		wantCreate              *service.CreateWantInput
+	}{
+		{
+			name: "json create", contentType: "application/json", wantStatus: http.StatusOK,
+			body:       `{"kind":"style","name":"Chinos","category":"Bottoms","swatch":"Navy","formality":"smart_casual"}`,
+			wantCreate: &service.CreateWantInput{Kind: service.WantStyle, Name: "Chinos", Category: "Bottoms", Swatch: "Navy", Formality: "smart_casual"},
+		},
+		{
+			name: "form create", contentType: "application/x-www-form-urlencoded", wantStatus: http.StatusOK,
+			body:       "kind=style&name=Chinos&swatch=Light+blue&formality=casual",
+			wantCreate: &service.CreateWantInput{Kind: service.WantStyle, Name: "Chinos", Swatch: "Light blue", Formality: "casual"},
+		},
+		{
+			name: "unknown swatch", contentType: "application/json", wantStatus: http.StatusBadRequest,
+			body: `{"kind":"style","name":"Chinos","swatch":"Teal"}`, wantBody: `role="alert"`,
+		},
+		{
+			name: "unknown formality", contentType: "application/json", wantStatus: http.StatusBadRequest,
+			body: `{"kind":"style","name":"Chinos","formality":"black_tie"}`, wantBody: "formality must be one of",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := mocks.NewMockWishlistStore(t)
+			if tt.wantCreate != nil {
+				store.EXPECT().CreateWant(t.Context(), *tt.wantCreate).Return(service.Want{Kind: service.WantStyle, Name: "Chinos"}, nil).Once()
+			}
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store})
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/wishlist", strings.NewReader(tt.body))
+			r.Header.Set("Content-Type", tt.contentType)
+			r.Header.Set("HX-Request", "true")
+			w := httptest.NewRecorder()
+
+			h.Create(w, r)
+
+			require.Equal(t, tt.wantStatus, w.Code)
+			require.Contains(t, w.Body.String(), tt.wantBody)
+		})
+	}
+}
+
+func TestUnitWishlistHandlerDetailShowsNewOutfits(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		outfits  service.WantOutfits
+		ok       bool
+		wantBody string
+		hidden   bool
+	}{
+		{name: "exact count", outfits: service.WantOutfits{NewOutfits: 6}, ok: true, wantBody: "Would add +6 outfits"},
+		{name: "upper bound", outfits: service.WantOutfits{NewOutfits: 9, UpperBound: true}, ok: true, wantBody: "Would add up to +9 outfits · set a formality for an exact count"},
+		{name: "upper bound of zero still shows", outfits: service.WantOutfits{UpperBound: true}, ok: true, wantBody: "Would add up to +0 outfits"},
+		{name: "zero is hidden", outfits: service.WantOutfits{}, ok: true, hidden: true},
+		{name: "non-core is hidden", hidden: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			want := service.Want{ID: uuid.Must(uuid.NewV7()), Kind: service.WantStyle, Name: "Chinos", Category: "Bottoms", Swatch: "Navy", Formality: "smart_casual"}
+			store := mocks.NewMockWishlistStore(t)
+			store.EXPECT().GetWant(t.Context(), want.ID).Return(want, nil).Once()
+			counter := handlermocks.NewMockWantOutfitCounter(t)
+			counter.EXPECT().WantNewOutfits(t.Context(), want).Return(tt.outfits, tt.ok, nil).Once()
+			h := wishlistHandlerForTest(t, wishlistHandlerTestInput{Store: store, Outfits: counter})
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, fmt.Sprintf("/wishlist/%s", want.ID), nil)
+			r.SetPathValue("id", want.ID.String())
+			w := httptest.NewRecorder()
+
+			h.Detail(w, r)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			body := w.Body.String()
+			require.Contains(t, body, `name="swatch" value="Navy" checked`)
+			require.Contains(t, body, `name="formality" value="smart_casual" checked`)
+			if tt.hidden {
+				require.NotContains(t, body, "data-want-outfits")
+				return
+			}
+			require.Contains(t, body, tt.wantBody)
 		})
 	}
 }
@@ -423,6 +509,7 @@ type wishlistHandlerTestInput struct {
 	Reader     service.WishlistProductReader
 	MySizes    []service.MySize
 	MySizesErr error
+	Outfits    handlers.WantOutfitCounter
 }
 
 func wishlistHandlerForTest(t *testing.T, in wishlistHandlerTestInput) *handlers.WishlistHandler {
@@ -437,8 +524,8 @@ func wishlistHandlerForTest(t *testing.T, in wishlistHandlerTestInput) *handlers
 	items := mocks.NewMockItemLister(t)
 	items.EXPECT().ListItems(mock.Anything).Return(nil, nil).Maybe()
 	return handlers.NewWishlistHandler(handlers.NewWishlistHandlerInput{
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Store: in.Store, BuyCheck: checks, Items: items,
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Store: in.Store, BuyCheck: checks, Items: items, Outfits: in.Outfits,
 		Wishlist: service.NewWishlistService(service.NewWishlistServiceInput{Store: in.Store, Reader: in.Reader, MySizes: lister}),
-		Validate: validator.New(),
+		Validate: httptransport.NewRequestValidator(),
 	})
 }

@@ -79,6 +79,9 @@ templ buyCheckResult(in BuyCheckPanelInput) {
 			@buyCheckItems("Works with", result.PairsWith, in.Items)
 			@buyCheckItems("Similar to", result.SimilarTo, in.Items)
 			<p class="text-text text-sm">{ costPerWearText(*result, in.Want) }</p>
+			if result.NewOutfits != nil {
+				<p class="text-text text-sm">{ WantOutfitsText(service.WantOutfits{NewOutfits: *result.NewOutfits, UpperBound: result.UpperBound}) }</p>
+			}
 			if len(result.Notes) > 0 {
 				<ul class="text-muted list-disc pl-5 text-sm">
 					for _, note := range result.Notes {

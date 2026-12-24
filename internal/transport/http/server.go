@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"reflect"
+	"regexp"
 	"strings"
 	"time"
 
@@ -56,6 +57,7 @@ type Handlers struct {
 	SSEOutfit           *transport_sse.OutfitHandler
 	WardrobeAnalysis    *handlers.WardrobeAnalysisHandler
 	Insights            *handlers.InsightsHandler
+	OutfitGaps          *handlers.OutfitGapsHandler
 	Repair              *handlers.RepairHandler
 	Collection          *handlers.CollectionHandler
 	SSEWardrobeAnalysis *transport_sse.WardrobeAnalysisHandler
@@ -120,6 +122,8 @@ func NewServer(
 	return s
 }
 
+var gapKeyPattern = regexp.MustCompile(`^(top|bottom|dress|shoes):[A-Za-z ]*:(casual|smart_casual|smart|formal)$`)
+
 func NewRequestValidator() *validator.Validate {
 	v := validator.New()
 	v.RegisterTagNameFunc(func(field reflect.StructField) string {
@@ -137,6 +141,11 @@ func NewRequestValidator() *validator.Validate {
 		return !other.IsValid() || !outfitformula.IsPattern(fl.Field().String()) || !outfitformula.IsPattern(other.String())
 	}); err != nil {
 		panic(fmt.Sprintf("failed to register pattern pair validation: %v", err))
+	}
+	if err := v.RegisterValidation("gap_key", func(fl validator.FieldLevel) bool {
+		return gapKeyPattern.MatchString(fl.Field().String())
+	}); err != nil {
+		panic(fmt.Sprintf("failed to register gap key validation: %v", err))
 	}
 	return v
 }
@@ -203,6 +212,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
 	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)
 	authed.HandleFunc("GET /insights", s.handlers.Insights.Show)
+	authed.HandleFunc("GET /gaps", s.handlers.OutfitGaps.Show)
+	authed.HandleFunc("POST /gaps/rank", s.handlers.OutfitGaps.Rank)
+	authed.HandleFunc("POST /gaps/wishlist", s.handlers.OutfitGaps.AddToWishlist)
 	authed.HandleFunc("GET /wardrobe/analysis", handlers.RedirectToInsights)
 	authed.HandleFunc("POST /wardrobe/analysis", s.handlers.WardrobeAnalysis.Analyse)
 	authed.HandleFunc("GET /wardrobe/analysis/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {

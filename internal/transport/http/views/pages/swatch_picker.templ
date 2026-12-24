@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"cmp"
 	"fmt"
 	"github.com/gofrs/uuid/v5"
 	"gothreads/internal/service/colours"
@@ -13,6 +14,17 @@ type SwatchPickerInput struct {
 	Suggested bool
 	Matched   bool
 	CanAsk    bool
+	Field     string
+	ID        string
+	Legend    string
+	Help      string
+}
+
+func (in SwatchPickerInput) field() string {
+	if in.Field == "" {
+		return "color_swatch"
+	}
+	return in.Field
 }
 
 func swatchPickerFor(itemID uuid.UUID, saved, colorText, imageURL string) SwatchPickerInput {
@@ -26,9 +38,9 @@ func swatchPickerFor(itemID uuid.UUID, saved, colorText, imageURL string) Swatch
 }
 
 templ SwatchPicker(in SwatchPickerInput) {
-	<fieldset id="swatch-picker" class="flex flex-col gap-2">
+	<fieldset id={ cmp.Or(in.ID, "swatch-picker") } class="flex flex-col gap-2">
 		<legend class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">
-			Colour swatch
+			{ cmp.Or(in.Legend, "Colour swatch") }
 			if in.Suggested {
 				<span class="border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Suggested from the photo</span>
 			} else if in.Matched {
@@ -37,12 +49,12 @@ templ SwatchPicker(in SwatchPickerInput) {
 		</legend>
 		<div class="flex flex-wrap gap-2">
 			<label class="relative cursor-pointer" title="None">
-				<input type="radio" name="color_swatch" value="" checked?={ in.Selected == "" } aria-label="No swatch" class="peer sr-only"/>
+				<input type="radio" name={ in.field() } value="" checked?={ in.Selected == "" } aria-label="No swatch" class="peer sr-only"/>
 				<span class="border-border bg-card text-muted hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-9 items-center rounded-full border-2 px-3 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3">None</span>
 			</label>
 			for _, s := range colours.Swatches {
 				<label class="relative cursor-pointer" title={ s }>
-					<input type="radio" name="color_swatch" value={ s } checked?={ s == in.Selected } aria-label={ s } class="peer sr-only"/>
+					<input type="radio" name={ in.field() } value={ s } checked?={ s == in.Selected } aria-label={ s } class="peer sr-only"/>
 					<span class="border-border bg-card hover:bg-surface peer-checked:bg-secondary peer-focus-visible:ring-primary flex h-9 w-9 items-center justify-center rounded-full border-2 peer-checked:shadow-sm peer-focus-visible:ring-3">
 						@components.SwatchDot(s, "h-6 w-6")
 					</span>
@@ -63,6 +75,6 @@ templ SwatchPicker(in SwatchPickerInput) {
 				Suggest from photo
 			</button>
 		}
-		<p class="text-muted text-xs">Used by the wardrobe colour filter. Nothing changes until you save.</p>
+		<p class="text-muted text-xs">{ cmp.Or(in.Help, "Used by the wardrobe colour filter. Nothing changes until you save.") }</p>
 	</fieldset>
 }

@@ -599,6 +599,8 @@ type Want struct {
 	SizeSystem *string            `json:"size_system"`
 	SizeValue  *string            `json:"size_value"`
 	FitLine    *string            `json:"fit_line"`
+	Swatch     string             `json:"swatch"`
+	Formality  string             `json:"formality"`
 }
 
 type WantLink struct {

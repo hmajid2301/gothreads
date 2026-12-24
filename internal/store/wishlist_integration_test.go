@@ -141,7 +141,7 @@ func TestIntegrationWishlistStorePreviewMigrationPreservesLinks(t *testing.T) {
 		('00000000-0000-4000-8000-000000000001', $1, $3, 2400, 'GBP', '2026-12-01 10:00:00+00', '2026-12-01 10:00:00+00')`, wantID, second, first)
 	require.NoError(t, err)
 
-	gothreadstest.MigrateUpTo(t, pool, 20261218000001)
+	gothreadstest.MigrateUpTo(t, pool, 20261224000009)
 	wants := store.NewWishlistStore(pool)
 	_, err = wants.AddWantLinks(ctx, service.AddWantLinksInput{WantID: wantID, URLs: []string{first, third}})
 	require.NoError(t, err)

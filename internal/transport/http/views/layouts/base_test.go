@@ -62,6 +62,19 @@ func TestUnitBaseThemeToggleHasAccessibleName(t *testing.T) {
 	assert.Contains(t, buf.String(), `aria-label="Toggle theme"`)
 }
 
+func TestUnitBaseNavProgress(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	require.NoError(t, layouts.Base("Home", "home").Render(t.Context(), &buf))
+	html := buf.String()
+
+	assert.Contains(t, html, `role="progressbar" aria-label="Page loading"`)
+	assert.Contains(t, html, `@htmx:before-request.window="navLoading = $event.detail.requestConfig.headers['HX-Boosted'] === 'true'"`)
+	assert.Contains(t, html, `@htmx:after-swap.window="navLoading = false"`)
+	assert.Contains(t, html, `@htmx:response-error.window="navLoading = false"`)
+}
+
 func TestUnitBaseMobileNav(t *testing.T) {
 	t.Parallel()
 

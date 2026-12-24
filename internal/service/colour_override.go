@@ -97,6 +97,43 @@ func FormulaOverrides(overrides []ColourOverride) []outfitformula.Override {
 	return out
 }
 
+type ColourCell struct {
+	A, B       string
+	Level      outfitformula.Level
+	Default    outfitformula.Level
+	Overridden bool
+}
+
+func ColourGrid(overrides []ColourOverride) [][]ColourCell {
+	grid := make([][]ColourCell, len(colours.Swatches))
+	for i, a := range colours.Swatches {
+		grid[i] = make([]ColourCell, len(colours.Swatches))
+		for j, b := range colours.Swatches {
+			l := outfitformula.Harmony(a, b)
+			grid[i][j] = ColourCell{A: a, B: b, Level: l, Default: l}
+		}
+	}
+	for _, o := range overrides {
+		i, j := swatchPos(o.A), swatchPos(o.B)
+		if i < 0 || j < 0 || (outfitformula.IsPattern(o.A) && outfitformula.IsPattern(o.B)) {
+			continue
+		}
+		var l outfitformula.Level
+		switch o.Verdict {
+		case outfitformula.VerdictFine:
+			l = outfitformula.LevelGood
+		case outfitformula.VerdictClash:
+			l = outfitformula.LevelClash
+		default:
+			continue
+		}
+		for _, c := range []*ColourCell{&grid[i][j], &grid[j][i]} {
+			c.Level, c.Overridden = l, true
+		}
+	}
+	return grid
+}
+
 func checkSwatchPair(a, b string) (string, string, error) {
 	if !colours.Valid(a) {
 		return "", "", fmt.Errorf("%w: unknown swatch %q", ErrInvalidSwatchPair, a)

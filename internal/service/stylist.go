@@ -164,7 +164,9 @@ func (s *StylistService) BeginTurn(ctx context.Context, userID uuid.UUID, messag
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.turns[id] = stylistTurn{userID: userID, message: message, expiresAt: s.now().Add(stylistTurnTTL)}
+	now := s.now()
+	s.sweepExpiredLocked(now)
+	s.turns[id] = stylistTurn{userID: userID, message: message, expiresAt: now.Add(stylistTurnTTL)}
 	return id, nil
 }
 
@@ -172,13 +174,22 @@ func (s *StylistService) TakeTurn(ctx context.Context, turnID uuid.UUID) (uuid.U
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	s.sweepExpiredLocked(s.now())
+
 	turn, ok := s.turns[turnID]
-	if !ok || !turn.expiresAt.After(s.now()) {
-		delete(s.turns, turnID)
+	if !ok {
 		return uuid.Nil, "", ErrTurnNotFound
 	}
 	delete(s.turns, turnID)
 	return turn.userID, turn.message, nil
+}
+
+func (s *StylistService) sweepExpiredLocked(now time.Time) {
+	for id, turn := range s.turns {
+		if !turn.expiresAt.After(now) {
+			delete(s.turns, id)
+		}
+	}
 }
 
 func (s *StylistService) Stream(ctx context.Context, userID uuid.UUID, message string) (*ai.ChatStream, error) {

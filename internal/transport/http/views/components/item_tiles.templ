@@ -27,7 +27,7 @@ templ ItemTiles(items []service.Item, class string) {
 
 templ itemTile(item service.Item) {
 	if item.ImageURL != "" {
-		<img src={ Thumb(item.ImageURL) } alt={ item.Name } class="border-border bg-card aspect-square w-full rounded-lg border-2 object-cover dark:brightness-90"/>
+		<img src={ Thumb(item.ImageURL) } alt={ item.Name } class="border-border bg-photo aspect-square w-full rounded-lg border-2 object-cover dark:brightness-90"/>
 	} else {
 		<span class="border-border bg-card flex aspect-square w-full items-center justify-center rounded-lg border-2 text-base">{ CategoryEmoji(item.Category) }</span>
 	}

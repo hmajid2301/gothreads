@@ -257,7 +257,7 @@ templ builderPreviewSlot(category string) {
 			class={ "border-border bg-card hover:shadow-card shrink-0 cursor-pointer overflow-hidden rounded-2xl border-3 shadow-sm transition-shadow", builderTileSize(category) }
 		>
 			<template x-if="item.imageUrl">
-				<img :src="item.imageUrl" :alt="item.name" class="h-full w-full object-cover dark:brightness-90"/>
+				<img :src="item.imageUrl" :alt="item.name" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>
 			</template>
 			<template x-if="!item.imageUrl">
 				<span role="img" :aria-label="item.name" class="flex h-full w-full items-center justify-center text-3xl">🛍️</span>
@@ -293,7 +293,7 @@ templ builderRowCard(row builderRow, edit bool, trip *BuilderTrip) {
 			<template x-for={ fmt.Sprintf("item in %s", builderRowCall("rowItems", row.Category)) } :key="'row-' + item.id">
 				<li class="flex items-center gap-3 rounded-xl p-1" :class="justAdded.includes(item.id) ? 'bg-secondary/40 ring-secondary ring-2' : ''">
 					<template x-if="item.imageUrl">
-						<img :src="item.imageUrl" alt="" class="border-border bg-surface h-12 w-12 shrink-0 rounded-xl border-2 object-cover dark:brightness-90"/>
+						<img :src="item.imageUrl" alt="" class="border-border bg-surface dark:bg-photo h-12 w-12 shrink-0 rounded-xl border-2 object-cover dark:brightness-90"/>
 					</template>
 					<template x-if="!item.imageUrl">
 						<span aria-hidden="true" class="border-border bg-surface flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 text-2xl">🛍️</span>
@@ -398,7 +398,7 @@ templ builderItemCard(item service.Item, trip *BuilderTrip) {
 	>
 		<div class="bg-surface relative aspect-square w-full">
 			if item.ImageURL != "" {
-				<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class={ "h-full w-full object-cover", templ.KV("opacity-50", item.InWash || item.AtRepair) }/>
+				<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class={ "dark:bg-photo h-full w-full object-cover", templ.KV("opacity-50", item.InWash || item.AtRepair) }/>
 			} else {
 				<div class={ "flex h-full w-full items-center justify-center text-2xl", templ.KV("opacity-50", item.InWash || item.AtRepair) } aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
 			}

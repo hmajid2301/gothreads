@@ -227,7 +227,7 @@ templ outfitDetailItems(outfit service.Outfit) {
 templ outfitDetailItem(item service.Item) {
 	<div class="border-border bg-card shadow-card rounded-card flex items-center gap-3 border-3 p-2">
 		if item.ImageURL != "" {
-			<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="h-12 w-12 rounded-xl object-cover"/>
+			<img src={ components.Thumb(item.ImageURL) } alt={ item.Name } class="dark:bg-photo h-12 w-12 rounded-xl object-cover"/>
 		} else {
 			<div class="bg-surface flex h-12 w-12 items-center justify-center rounded-xl text-xl">
 				{ components.CategoryEmoji(item.Category) }

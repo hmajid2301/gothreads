@@ -435,7 +435,7 @@ templ careIconsAI(item service.Item) {
 				for i, photo := range images {
 					<label class="flex cursor-pointer items-center gap-1">
 						<input type="radio" name="care_photo" value={ photo.URL } x-model="carePhoto" aria-label={ fmt.Sprintf("Care label photo %d", i+1) }/>
-						<img src={ components.Thumb(photo.URL) } class="border-border h-12 w-12 rounded-lg border object-cover dark:brightness-90" alt="" loading="lazy"/>
+						<img src={ components.Thumb(photo.URL) } class="border-border dark:bg-photo h-12 w-12 rounded-lg border object-cover dark:brightness-90" alt="" loading="lazy"/>
 					</label>
 				}
 			</fieldset>

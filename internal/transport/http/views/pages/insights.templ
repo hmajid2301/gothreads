@@ -260,7 +260,7 @@ templ awardThumb(item service.Item, class string) {
 templ itemChip(item service.Item) {
 	<span class="border-border bg-surface flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2">
 		if item.ImageURL != "" {
-			<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-cover"/>
+			<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="dark:bg-photo h-full w-full object-cover"/>
 		} else {
 			<span aria-hidden="true">{ components.CategoryEmoji(item.Category) }</span>
 		}

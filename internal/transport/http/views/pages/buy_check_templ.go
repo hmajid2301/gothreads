@@ -557,7 +557,7 @@ func buyCheckItems(label string, ids []uuid.UUID, items map[uuid.UUID]service.It
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" class=\"border-border bg-card h-12 w-12 rounded-lg border-2 object-cover dark:brightness-90\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" class=\"border-border bg-photo h-12 w-12 rounded-lg border-2 object-cover dark:brightness-90\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

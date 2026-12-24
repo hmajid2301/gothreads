@@ -637,7 +637,7 @@ templ tripPacking(v TripView, emptyDays int) {
 							<label x-show="(!q || $el.dataset.name.includes(q.toLowerCase())) && (!cat || $el.dataset.category === cat)" x-cloak data-name={ strings.ToLower(item.Name) } data-category={ item.Category } class="border-border-soft hover:bg-surface has-checked:bg-secondary has-checked:text-ink flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border p-2 text-sm">
 								<input type="checkbox" name="item_ids" value={ item.ID.String() } @change="n += $event.target.checked ? 1 : -1" class="self-end"/>
 								if item.ImageURL != "" {
-									<img loading="lazy" src={ components.Thumb(item.ImageURL) } alt="" class="aspect-square w-full rounded object-cover"/>
+									<img loading="lazy" src={ components.Thumb(item.ImageURL) } alt="" class="dark:bg-photo aspect-square w-full rounded object-cover"/>
 								} else {
 									<span aria-hidden="true" class="bg-surface grid aspect-square place-items-center rounded text-3xl">{ components.CategoryEmoji(item.Category) }</span>
 								}

@@ -197,7 +197,7 @@ templ repairRow(r service.Repair, today time.Time) {
 	<li data-repair-row={ r.ID.String() } class={ "flex items-center gap-3 rounded-2xl border-2 p-3", repairCardClass(r, today), templ.KV("opacity-60", r.ItemArchived) }>
 		<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=repairs", r.ItemID)) } class="border-border bg-surface h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2">
 			if r.ItemImageURL != "" {
-				<img src={ r.ItemImageURL } alt="" class="h-full w-full object-cover" loading="lazy"/>
+				<img src={ r.ItemImageURL } alt="" class="dark:bg-photo h-full w-full object-cover" loading="lazy"/>
 			}
 		</a>
 		<div class="min-w-0 flex-1">

@@ -47,11 +47,11 @@ func calendarFanPhotos(entry service.OutfitDay) []string {
 templ calendarPhotoFan(entry service.OutfitDay, class string) {
 	{{ photos := calendarFanPhotos(entry) }}
 	if len(photos) == 1 {
-		<img src={ components.Thumb(photos[0]) } alt="" class={ class, "border-border bg-card aspect-square rounded-md border object-cover" }/>
+		<img src={ components.Thumb(photos[0]) } alt="" class={ class, "border-border bg-photo aspect-square rounded-md border object-cover" }/>
 	} else if len(photos) > 1 {
 		<span class={ class, "relative block aspect-square" } aria-hidden="true">
 			for i, src := range photos {
-				<img src={ components.Thumb(src) } alt="" class={ "border-border bg-card absolute top-1/8 h-3/4 w-3/5 rounded-md border object-cover shadow-sm", templ.KV("left-1/5 z-10", i == 0), templ.KV("left-0 -rotate-12", i == 1), templ.KV("right-0 rotate-12", i == 2) }/>
+				<img src={ components.Thumb(src) } alt="" class={ "border-border bg-photo absolute top-1/8 h-3/4 w-3/5 rounded-md border object-cover shadow-sm", templ.KV("left-1/5 z-10", i == 0), templ.KV("left-0 -rotate-12", i == 1), templ.KV("right-0 rotate-12", i == 2) }/>
 			}
 		</span>
 	}

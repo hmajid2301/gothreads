@@ -48,9 +48,9 @@ func stylistStreamMock(message string, chunks []string) string {
 	var sse strings.Builder
 	for _, c := range chunks {
 		payload, _ := json.Marshal(map[string]any{
-			"id":     "chatcmpl-stylist",
-			"object": "chat.completion.chunk",
-			"model":  "test-text",
+			"id":      "chatcmpl-stylist",
+			"object":  "chat.completion.chunk",
+			"model":   "test-text",
 			"choices": []map[string]any{{"index": 0, "delta": map[string]string{"content": c}}},
 		})
 		fmt.Fprintf(&sse, "data: %s\n\n", payload)
@@ -63,7 +63,7 @@ func stylistStreamMock(message string, chunks []string) string {
 	b.WriteString("    path: /v1/chat/completions\n")
 	b.WriteString("    body:\n")
 	b.WriteString("      matcher: ShouldMatch\n")
-	b.WriteString(fmt.Sprintf("      value: %q\n", message))
+	fmt.Fprintf(&b, "      value: %q\n", message)
 	b.WriteString("  response:\n")
 	b.WriteString("    status: 200\n")
 	b.WriteString("    headers:\n")

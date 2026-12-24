@@ -268,4 +268,55 @@ func TestUnitSharedOutfitDetailDialogData(t *testing.T) {
 	assert.NotContains(t, body, "GBP")
 }
 
+func TestUnitSharedOutfitDetailItemColour(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		item       service.Item
+		wantDot    string
+		wantColour string
+	}{
+		{name: "stored swatch", item: service.Item{Color: "Burgundy cable knit", ColorSwatch: "Burgundy"}, wantDot: "bg-swatch-burgundy", wantColour: "Burgundy cable knit"},
+		{name: "pattern swatch", item: service.Item{Color: "Breton top", ColorSwatch: "Stripes"}, wantDot: "swatch-stripes", wantColour: "Breton top"},
+		{name: "matched from colour text", item: service.Item{Color: "Navy wax"}, wantDot: "bg-swatch-navy", wantColour: "Navy wax"},
+		{name: "swatch without colour text", item: service.Item{ColorSwatch: "Green"}, wantDot: "bg-swatch-green", wantColour: "Green"},
+		{name: "colour text without swatch", item: service.Item{Color: "Heather"}, wantColour: "Heather"},
+		{name: "no colour", item: service.Item{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			item := tt.item
+			item.ID, item.Name, item.Category = uuid.Must(uuid.NewV7()), "Jumper", "Tops"
+			outfit := service.Outfit{Name: "Weekend", Items: []service.Item{item}}
+
+			var buf bytes.Buffer
+			require.NoError(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok"}, outfit).Render(t.Context(), &buf))
+			lay := sharedFlatLayHTML(t, buf.String())
+
+			if tt.wantDot != "" {
+				assert.Contains(t, lay, tt.wantDot)
+			} else {
+				assert.NotContains(t, lay, "swatch-")
+			}
+			if tt.wantColour != "" {
+				assert.Contains(t, lay, fmt.Sprintf(`<span class="truncate">%s</span>`, tt.wantColour))
+			} else {
+				assert.NotContains(t, lay, `<span class="truncate">`)
+			}
+		})
+	}
+}
+
+func sharedFlatLayHTML(t *testing.T, body string) string {
+	t.Helper()
+
+	start := strings.Index(body, `aria-label="Outfit flat lay"`)
+	end := strings.Index(body, `role="dialog"`)
+	require.True(t, start >= 0 && end > start, "flat lay and dialog markers present")
+	return body[start:end]
+}
+
 func ptr[T any](v T) *T { return &v }

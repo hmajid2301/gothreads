@@ -104,6 +104,12 @@ templ sharedFlatLay(outfit service.Outfit) {
 									if item.Brand != "" {
 										<span class="text-muted w-full truncate text-xs">{ item.Brand }</span>
 									}
+									if swatch, colour := sharedItemColour(item); colour != "" {
+										<span class="text-muted mt-0.5 flex w-full items-center justify-center gap-1 text-xs">
+											@components.SwatchDot(swatch, "h-3 w-3")
+											<span class="truncate">{ colour }</span>
+										</span>
+									}
 								</button>
 							}
 						</div>
@@ -153,7 +159,9 @@ templ sharedItemDialog(items []sharedDialogItem) {
 						<div class="flex flex-wrap gap-2">
 							<span class="border-border rounded-full border-2 px-2 py-0.5 text-xs font-semibold" :class="current.catClass" x-text="current.category"></span>
 							<span x-show="current.colour" x-cloak class="border-border bg-card text-text inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 text-xs font-semibold">
-								<span class="border-border h-3 w-3 rounded-full border" :class="current.swatch"></span>
+								<template x-if="current.swatch">
+									<span aria-hidden="true" class="border-border inline-block h-3 w-3 shrink-0 rounded-full border-2" :class="current.swatch"></span>
+								</template>
 								<span x-text="current.colour"></span>
 							</span>
 							<span x-show="current.size" x-cloak class="border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5 text-xs font-semibold" x-text="current.size"></span>

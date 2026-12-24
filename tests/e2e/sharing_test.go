@@ -79,6 +79,24 @@ func TestE2ESharing_OutfitLinkIsReadOnly(t *testing.T) {
 	require.NoError(t, expect.Locator(viewer.Locator("h1")).ToHaveText("This link isn't available"))
 }
 
+func TestE2ESharing_SharedOutfitShowsItemColour(t *testing.T) {
+	t.Parallel()
+
+	owner := setupTestWithLogin(t, fmt.Sprintf("sharing-colour-%d@example.com", time.Now().UnixNano()))
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	itemName, outfitName := "Colour Jumper "+suffix, "Colour Outfit "+suffix
+	createItemWithBrandViaAPI(t, owner, itemSeed{Name: itemName, Category: "Tops", Color: "Burgundy cable knit"})
+	createOutfitViaUI(t, owner, outfitName, itemName)
+	shareURL := createOutfitShareLink(t, owner, outfitName)
+
+	viewer := newAnonymousPage(t)
+	gotoAndWait(t, viewer, shareURL)
+	lay := viewer.GetByRole("region", playwright.PageGetByRoleOptions{Name: "Outfit flat lay"})
+	item := lay.Locator(fmt.Sprintf("button:has-text('%s')", itemName))
+	require.NoError(t, expect.Locator(item).ToContainText("Burgundy cable knit"))
+	require.NoError(t, expect.Locator(item.Locator(".bg-swatch-burgundy")).ToBeVisible())
+}
+
 func newAnonymousPage(t *testing.T) playwright.Page {
 	t.Helper()
 

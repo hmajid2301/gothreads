@@ -89,8 +89,8 @@ func TestUnitOutfitDetailShareLinks(t *testing.T) {
 		wantRows    int
 		wantData    string
 	}{
-		{name: "lists links at the bottom", rows: rows, wantSection: true, wantRows: 1, wantData: `x-data="{ shareOpen: false, hasLinks: true }"`},
-		{name: "keeps an empty section ready for the first link", wantSection: true, wantData: `x-data="{ shareOpen: false, hasLinks: false }"`},
+		{name: "lists links at the bottom", rows: rows, wantSection: true, wantRows: 1, wantData: `x-data="{ shareOpen: false, hasLinks: true, lightbox: null }"`},
+		{name: "keeps an empty section ready for the first link", wantSection: true, wantData: `x-data="{ shareOpen: false, hasLinks: false, lightbox: null }"`},
 		{name: "draft has no section", draft: true, rows: rows},
 	}
 	for _, tt := range tests {
@@ -115,6 +115,38 @@ func TestUnitOutfitDetailShareLinks(t *testing.T) {
 			assert.NotContains(t, html, "has-share-links")
 			assert.Contains(t, html, `@share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url)`)
 			assert.Contains(t, html, `hx-post="/sharing/links" hx-swap="none"`)
+		})
+	}
+}
+
+func TestUnitOutfitDetailPhotoLightbox(t *testing.T) {
+	t.Parallel()
+
+	photo := service.OutfitPhoto{ID: uuid.Must(uuid.NewV7()), ImageURL: "/images/outfit-photos/me.png"}
+	tests := []struct {
+		name    string
+		outfit  service.Outfit
+		buttons int
+	}{
+		{name: "cover and you in this open full size", outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend", Cover: photo.ImageURL, Photos: []service.OutfitPhoto{photo}}, buttons: 2},
+		{name: "lightbox ready before the first photo is uploaded", outfit: service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitDetail(tt.outfit, time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC), nil))
+
+			assert.Equal(t, tt.buttons, strings.Count(html, `aria-label="View full size photo"`))
+			assert.Equal(t, tt.buttons, strings.Count(html, `data-full="/images/outfit-photos/me.png"`))
+			assert.NotContains(t, html, `src="/images/outfit-photos/me.png"`, "full size never loads up front")
+			assert.Contains(t, html, `@keydown.escape.window="lightbox = null"`)
+			assert.Contains(t, html, `<div x-show="lightbox" x-cloak`)
+			assert.Contains(t, html, `:src="lightbox?.src"`)
+			if tt.buttons > 0 {
+				assert.Contains(t, html, `src="/images/outfit-photos/me.png?w=480" alt="Weekend" loading="lazy" decoding="async"`)
+				assert.Contains(t, html, `@click="lightbox = { src: $el.dataset.full, alt: $el.dataset.alt, label: &#39;Outfit photo&#39; }"`)
+			}
 		})
 	}
 }

@@ -11,7 +11,7 @@ import (
 
 templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLinkView) {
 	@layouts.Base(draftOutfitName(outfit), "outfits") {
-		<div x-data={ fmt.Sprintf("{ shareOpen: false, hasLinks: %t }", len(shareRows) > 0) } @htmx:after-request="if ($refs.shareLinks) hasLinks = $refs.shareLinks.children.length > 0" @share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url).catch(() => {})">
+		<div x-data={ fmt.Sprintf("{ shareOpen: false, hasLinks: %t, lightbox: null }", len(shareRows) > 0) } @keydown.escape.window="lightbox = null" @htmx:after-request="if ($refs.shareLinks) hasLinks = $refs.shareLinks.children.length > 0" @share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url).catch(() => {})">
 			<div class="mb-4 flex items-center gap-3">
 				<a href="/outfits" class="border-border bg-card text-text hover:bg-surface grid h-9 w-9 place-items-center rounded-full border-2 shadow-sm">
 					←
@@ -135,6 +135,7 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 			if !outfit.IsDraft {
 				@outfitShareModal(outfit)
 			}
+			@components.PhotoLightbox()
 		</div>
 	}
 }
@@ -190,6 +191,8 @@ templ outfitShareModal(outfit service.Outfit) {
 	</div>
 }
 
+const openPhotoLightbox = "lightbox = { src: $el.dataset.full, alt: $el.dataset.alt, label: 'Outfit photo' }"
+
 func planDayState() string {
 	return `{ planOpen: false, today: new Date().toLocaleDateString('en-CA'), planDate: new Date(Date.now() + 86400000).toLocaleDateString('en-CA') }`
 }
@@ -198,7 +201,9 @@ templ outfitFlatLay(outfit service.Outfit) {
 	<div class="flex flex-col gap-3">
 		if outfit.Cover != "" {
 			<div class="border-border bg-card shadow-card rounded-card border-3 p-2">
-				<img src={ components.Thumb(outfit.Cover) } alt="" class="aspect-4/3 w-full rounded-xl object-cover"/>
+				<button type="button" data-full={ outfit.Cover } data-alt={ outfit.Name } @click={ openPhotoLightbox } aria-label="View full size photo" class="block w-full cursor-zoom-in">
+					<img src={ components.Thumb(outfit.Cover) } alt="" class="aspect-4/3 w-full rounded-xl object-cover"/>
+				</button>
 			</div>
 		}
 		if len(outfit.Items) > 0 {

@@ -1,5 +1,7 @@
 package components
 
+import "context"
+
 type ToastType string
 
 const (
@@ -9,33 +11,94 @@ const (
 	ToastInfo    ToastType = "info"
 )
 
+type ToastAction struct {
+	Label   string
+	PostURL string
+	Href    string
+	Vals    map[string]any
+}
+
+const (
+	toastPlainMS  = 5000
+	toastActionMS = 8000
+)
+
 templ Toast(message string, t ToastType) {
+	@toastOOB(message, t, nil)
+}
+
+templ ToastWithAction(message string, t ToastType, action ToastAction) {
+	@toastOOB(message, t, &action)
+}
+
+templ FlashToast(ctx context.Context) {
+	if f, ok := flashToastFor(ctx); ok {
+		@toastBody(f.message, f.kind, f.action)
+	}
+}
+
+templ toastOOB(message string, t ToastType, action *ToastAction) {
 	<div id="toast-container" hx-swap-oob="true" class="pointer-events-none fixed top-16 right-4 left-4 z-50 flex flex-col items-end gap-2 md:top-auto md:bottom-4 md:left-auto">
-		<div
-			x-data="{ show: true }"
-			x-show="show"
-			x-init="setTimeout(() => { show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300) }, 5000)"
-			class="border-border bg-card shadow-card pointer-events-auto flex max-w-sm items-stretch overflow-hidden rounded-xl border-3"
-		>
-			<span
-				aria-hidden="true"
-				class={
-					"w-2 shrink-0 border-r-3 border-border",
-					templ.KV("bg-success", t == ToastSuccess),
-					templ.KV("bg-error", t == ToastError),
-					templ.KV("bg-warning", t == ToastWarning),
-					templ.KV("bg-info", t == ToastInfo),
-				}
-			></span>
-			<div class="flex flex-1 items-center gap-3 px-4 py-3">
-				if t == ToastSuccess {
-					@Gopher(GopherHappy, "h-8 w-8 shrink-0")
-				}
-				<div class="text-text flex-1 text-sm">{ message }</div>
-				<button @click="show = false; setTimeout(() => $el.closest('#toast-container').innerHTML = '', 300)" class="text-muted hover:text-text flex-shrink-0 cursor-pointer">
-					<svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-				</button>
-			</div>
+		@toastBody(message, t, action)
+	</div>
+}
+
+templ toastBody(message string, t ToastType, action *ToastAction) {
+	<div
+		role="status"
+		x-data={ toastData(action != nil) }
+		x-show="show"
+		x-init="start()"
+		if action != nil {
+			@mouseenter="stop()"
+			@focusin="stop()"
+			@mouseleave="start()"
+			@focusout="start()"
+		}
+		class="border-border bg-card shadow-card pointer-events-auto flex max-w-sm items-stretch overflow-hidden rounded-xl border-3"
+	>
+		<span
+			aria-hidden="true"
+			class={
+				"w-2 shrink-0 border-r-3 border-border",
+				templ.KV("bg-success", t == ToastSuccess),
+				templ.KV("bg-error", t == ToastError),
+				templ.KV("bg-warning", t == ToastWarning),
+				templ.KV("bg-info", t == ToastInfo),
+			}
+		></span>
+		<div class="flex flex-1 items-center gap-3 px-4 py-3">
+			if t == ToastSuccess {
+				@Gopher(GopherHappy, "h-8 w-8 shrink-0")
+			}
+			<div class="text-text flex-1 text-sm">{ message }</div>
+			if action != nil {
+				@toastActionControl(*action)
+			}
+			<button type="button" aria-label="Dismiss" @click="dismiss()" class="text-muted hover:text-text flex-shrink-0 cursor-pointer">
+				<svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+			</button>
 		</div>
 	</div>
+}
+
+templ toastActionControl(action ToastAction) {
+	if action.PostURL != "" {
+		<button
+			type="button"
+			hx-post={ action.PostURL }
+			if action.Vals != nil {
+				hx-vals={ templ.JSONString(action.Vals) }
+			}
+			hx-swap="none"
+			@click="stop(); show = false"
+			class="bg-primary text-ink border-border shrink-0 cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold"
+		>{ action.Label }</button>
+	} else {
+		<a
+			href={ templ.SafeURL(action.Href) }
+			@click="stop(); show = false"
+			class="bg-primary text-ink border-border shrink-0 rounded-full border-2 px-3 py-1 text-xs font-semibold"
+		>{ action.Label }</a>
+	}
 }

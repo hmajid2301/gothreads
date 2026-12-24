@@ -24,6 +24,12 @@ func SuccessWithToast(w http.ResponseWriter, r *http.Request, message string) {
 	}
 }
 
+func SuccessWithToastAction(w http.ResponseWriter, r *http.Request, message string, action components.ToastAction) {
+	if err := components.ToastWithAction(message, components.ToastSuccess, action).Render(r.Context(), w); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render success toast", slog.Any("error", err))
+	}
+}
+
 func WarningWithToast(w http.ResponseWriter, r *http.Request, message string) {
 	if err := components.Toast(message, components.ToastWarning).Render(r.Context(), w); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render warning toast", slog.Any("error", err))

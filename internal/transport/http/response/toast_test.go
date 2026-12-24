@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/transport/http/response"
+	"gothreads/internal/transport/http/views/components"
 )
 
 type testInput struct {
@@ -48,6 +49,21 @@ func TestSuccessWithToast(t *testing.T) {
 	assert.Contains(t, body, "toast-container")
 	assert.Contains(t, body, "Item saved")
 	assert.Contains(t, body, `src="/static/img/gopher/happy.svg"`)
+}
+
+func TestUnitSuccessWithToastAction(t *testing.T) {
+	t.Parallel()
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/", nil)
+
+	response.SuccessWithToastAction(w, r, "Archived 1 item", components.ToastAction{Label: "Undo", PostURL: "/items/bulk"})
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	body := w.Body.String()
+	assert.Contains(t, body, "toast-container")
+	assert.Contains(t, body, "Archived 1 item")
+	assert.Contains(t, body, `hx-post="/items/bulk"`)
 }
 
 func TestWarningWithToast(t *testing.T) {

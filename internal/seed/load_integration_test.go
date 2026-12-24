@@ -109,6 +109,8 @@ func (e *seedTestEnv) assertSeeded(t *testing.T) {
 	assert.Equal(t, len(Occasions), e.countForUser(t, "occasions", e.userID))
 	assert.Equal(t, expectedDayOccasionTotal(), e.countForUser(t, "outfit_day_occasions", e.userID))
 	assert.Equal(t, len(ColourOverrides), e.countForUser(t, "colour_overrides", e.userID))
+	assert.Equal(t, len(Collections), e.countForUser(t, "collections", e.userID))
+	assert.Equal(t, expectedCollectionItemTotal(), e.countForUser(t, "collection_items", e.userID))
 
 	assert.Equal(t, len(Repairs), e.countForUser(t, "item_repairs", e.userID))
 	assert.Equal(t, expectedRepairPhotoTotal(), e.countForUser(t, "item_repair_photos", e.userID))
@@ -413,6 +415,14 @@ func expectedTagTotal() int {
 	total := 0
 	for _, outfit := range Outfits {
 		total += len(outfit.Tags)
+	}
+	return total
+}
+
+func expectedCollectionItemTotal() int {
+	total := 0
+	for _, c := range Collections {
+		total += len(c.ItemKeys)
 	}
 	return total
 }

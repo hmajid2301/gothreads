@@ -181,6 +181,21 @@ var ColourOverrides = []ColourOverrideSeed{
 	{A: "Green", B: "Red", Verdict: "fine"},
 }
 
+type CollectionSeed struct {
+	Name     string
+	Season   string
+	Target   *int
+	ItemKeys []string
+}
+
+var Collections = []CollectionSeed{
+	{
+		Name: "Autumn capsule", Season: "autumn", Target: days(10),
+		ItemKeys: []string{"white-tee", "grey-tee", "chambray", "dark-jeans", "levis", "suit", "tan-sneakers", "boots", "bomber", "striped-tee"},
+	},
+	{Name: "Office week", ItemKeys: []string{"suit", "chambray", "white-tee", "leather", "dark-jeans", "boots"}},
+}
+
 var Outfits = []OutfitSeed{
 	{Key: "market", Name: "Saturday Market Run", ItemKeys: []string{"bomber", "white-tee", "dark-jeans", "tan-sneakers"}, Tags: []string{"casual", "weekend"}, Seasons: []string{"autumn"}, WearCount: 4, LastDaysAgo: 0, Occasions: []string{"Casual"}},
 	{Key: "office", Name: "Office Tuesday", ItemKeys: []string{"suit", "chambray", "boots"}, Tags: []string{"business casual"}, Seasons: []string{"autumn", "winter"}, WearCount: 4, LastDaysAgo: 1, Occasions: []string{"Work", "Friday prayer"}},
@@ -319,6 +334,20 @@ func Validate() error {
 		for _, name := range outfit.Occasions {
 			if !occasionNames[strings.ToLower(name)] {
 				return fmt.Errorf("outfit %q has unknown occasion %q", outfit.Key, name)
+			}
+		}
+	}
+
+	for _, c := range Collections {
+		if service.NormalizeCollectionName(c.Name) != c.Name || c.Name == "" {
+			return fmt.Errorf("collection %q has an invalid name", c.Name)
+		}
+		if c.Season != "" && !validSeasons[c.Season] {
+			return fmt.Errorf("collection %q has invalid season %q", c.Name, c.Season)
+		}
+		for _, key := range c.ItemKeys {
+			if !itemKeys[key] {
+				return fmt.Errorf("collection %q references unknown item %q", c.Name, key)
 			}
 		}
 	}

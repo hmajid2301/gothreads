@@ -35,8 +35,14 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 				</span>
 			</div>
 			<div class="grid gap-6 md:grid-cols-2">
-				<div>
-					@outfitFlatLay(outfit)
+				<div x-data="{ view: 'lay' }" class="flex flex-col gap-3">
+					@outfitViewTabs(outfitViews)
+					<div id="outfit-view-lay" role="tabpanel" aria-labelledby="outfit-tab-lay" x-show="view === 'lay'" x-cloak>
+						@outfitFlatLay(outfit)
+					</div>
+					<div id="outfit-view-card" role="tabpanel" aria-labelledby="outfit-tab-card" x-show="view === 'card'" x-cloak>
+						@components.OutfitCard(components.OutfitCardInput{Outfit: outfit})
+					</div>
 				</div>
 				<div class="space-y-5">
 					<div>
@@ -293,5 +299,22 @@ templ outfitMoreMenu(outfit service.Outfit) {
 				class="text-error hover:bg-surface cursor-pointer px-4 py-2.5 text-left text-sm font-semibold"
 			>Delete</button>
 		</div>
+	</div>
+}
+
+templ outfitViewTabs(views []outfitView) {
+	<div role="tablist" aria-label="Outfit views" class="flex flex-wrap gap-2">
+		for _, v := range views {
+			<button
+				type="button"
+				role="tab"
+				id={ fmt.Sprintf("outfit-tab-%s", v.Key) }
+				aria-controls={ fmt.Sprintf("outfit-view-%s", v.Key) }
+				@click={ fmt.Sprintf("view = '%s'", v.Key) }
+				:aria-selected={ fmt.Sprintf("(view === '%s').toString()", v.Key) }
+				:class={ fmt.Sprintf("view === '%s' ? 'border-border bg-secondary text-ink' : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-surface'", v.Key) }
+				class="cursor-pointer rounded-full border-2 px-3.5 py-1.5 text-sm font-semibold"
+			>{ v.Label }</button>
+		}
 	</div>
 }

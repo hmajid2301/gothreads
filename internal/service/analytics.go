@@ -238,3 +238,59 @@ func wardrobeMoney(items []Item) []CurrencyMoney {
 	slices.SortFunc(out, func(a, b CurrencyMoney) int { return cmp.Compare(a.Currency, b.Currency) })
 	return out
 }
+
+type OutfitCostLine struct {
+	Item       Item
+	Net        NetCost
+	Priced     bool
+	PerWear    Money
+	HasPerWear bool
+}
+
+type OutfitCostTotal struct {
+	Cost       Money
+	PerWear    Money
+	HasPerWear bool
+}
+
+type OutfitCost struct {
+	Lines  []OutfitCostLine
+	Totals []OutfitCostTotal
+	Priced int
+}
+
+// A look's cost per wear is the sum of each priced piece's own cost per wear, so it is what one more outing in it costs.
+func SummarizeOutfitCost(items []Item) OutfitCost {
+	out := OutfitCost{Lines: make([]OutfitCostLine, 0, len(items))}
+	totals := map[string]*OutfitCostTotal{}
+	var order []string
+	for _, item := range items {
+		line := OutfitCostLine{Item: item}
+		net, ok := ItemNetCost(item)
+		if !ok {
+			out.Lines = append(out.Lines, line)
+			continue
+		}
+		line.Net, line.Priced = net, true
+		line.PerWear, line.HasPerWear = net.PerWear(item.WearCount)
+		out.Lines = append(out.Lines, line)
+		out.Priced++
+
+		currency := net.Net.Currency
+		t, ok := totals[currency]
+		if !ok {
+			t = &OutfitCostTotal{Cost: Money{Currency: currency}, PerWear: Money{Currency: currency}}
+			totals[currency] = t
+			order = append(order, currency)
+		}
+		t.Cost.Minor += max(net.Net.Minor, 0)
+		if line.HasPerWear {
+			t.PerWear.Minor += line.PerWear.Minor
+			t.HasPerWear = true
+		}
+	}
+	for _, currency := range order {
+		out.Totals = append(out.Totals, *totals[currency])
+	}
+	return out
+}

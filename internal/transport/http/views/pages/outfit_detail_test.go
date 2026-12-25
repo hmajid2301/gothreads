@@ -205,3 +205,33 @@ func TestUnitOutfitDetailWearCalendar(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitOutfitDetailViews(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee", Category: "Tops", WearCount: 4, Price: &service.Money{Minor: 2000, Currency: "GBP"}}
+
+	tests := []struct {
+		name string
+		key  string
+		want []string
+	}{
+		{name: "flat lay", key: "lay", want: []string{`id="outfit-layout"`}},
+		{name: "trading card", key: "card", want: []string{`id="outfit-card"`, ">Per wear</dt>", ">£5.00</dd>"}},
+	}
+
+	html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Basics", Items: []service.Item{tee}}, today, nil))
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Contains(t, html, `id="outfit-tab-`+tt.key+`"`)
+			assert.Contains(t, html, `x-show="view === '`+tt.key+`'"`)
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+		})
+	}
+}

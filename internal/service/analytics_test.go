@@ -338,6 +338,89 @@ func TestUnitCostPerWear(t *testing.T) {
 	}
 }
 
+func TestUnitSummarizeOutfitCost(t *testing.T) {
+	t.Parallel()
+
+	gbp := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "GBP"} }
+	eur := func(minor int64) *service.Money { return &service.Money{Minor: minor, Currency: "EUR"} }
+	sold := withArchive(item("Coat", "Outerwear", 2, gbp(10000)), "sold", service.Money{Minor: 12000, Currency: "GBP"})
+
+	type line struct {
+		name       string
+		priced     bool
+		perWear    int64
+		hasPerWear bool
+	}
+	tests := []struct {
+		name       string
+		items      []service.Item
+		wantLines  []line
+		wantTotals []service.OutfitCostTotal
+		wantPriced int
+	}{
+		{
+			name:      "no prices",
+			items:     []service.Item{item("Tee", "Tops", 3, nil), item("Jeans", "Bottoms", 1, nil)},
+			wantLines: []line{{name: "Tee"}, {name: "Jeans"}},
+		},
+		{
+			name: "sums net cost and per-wear cost of priced pieces",
+			items: []service.Item{
+				item("Tee", "Tops", 4, gbp(2000)),
+				item("Jeans", "Bottoms", 10, gbp(8000)),
+				item("Cap", "Accessories", 2, nil),
+			},
+			wantLines: []line{
+				{name: "Tee", priced: true, perWear: 500, hasPerWear: true},
+				{name: "Jeans", priced: true, perWear: 800, hasPerWear: true},
+				{name: "Cap"},
+			},
+			wantTotals: []service.OutfitCostTotal{{Cost: *gbp(10000), PerWear: *gbp(1300), HasPerWear: true}},
+			wantPriced: 2,
+		},
+		{
+			name:       "never-worn piece counts towards cost but not per wear",
+			items:      []service.Item{item("Boots", "Shoes", 0, gbp(15000))},
+			wantLines:  []line{{name: "Boots", priced: true}},
+			wantTotals: []service.OutfitCostTotal{{Cost: *gbp(15000), PerWear: *gbp(0)}},
+			wantPriced: 1,
+		},
+		{
+			name:       "sold at a profit adds nothing",
+			items:      []service.Item{sold},
+			wantLines:  []line{{name: "Coat", priced: true, hasPerWear: true}},
+			wantTotals: []service.OutfitCostTotal{{Cost: *gbp(0), PerWear: *gbp(0), HasPerWear: true}},
+			wantPriced: 1,
+		},
+		{
+			name:      "keeps currencies apart in first-seen order",
+			items:     []service.Item{item("Tee", "Tops", 2, eur(1000)), item("Jeans", "Bottoms", 2, gbp(4000))},
+			wantLines: []line{{name: "Tee", priced: true, perWear: 500, hasPerWear: true}, {name: "Jeans", priced: true, perWear: 2000, hasPerWear: true}},
+			wantTotals: []service.OutfitCostTotal{
+				{Cost: *eur(1000), PerWear: *eur(500), HasPerWear: true},
+				{Cost: *gbp(4000), PerWear: *gbp(2000), HasPerWear: true},
+			},
+			wantPriced: 2,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := service.SummarizeOutfitCost(tt.items)
+
+			lines := make([]line, 0, len(got.Lines))
+			for _, l := range got.Lines {
+				lines = append(lines, line{name: l.Item.Name, priced: l.Priced, perWear: l.PerWear.Minor, hasPerWear: l.HasPerWear})
+			}
+			assert.Equal(t, tt.wantLines, lines)
+			assert.Equal(t, tt.wantTotals, got.Totals)
+			assert.Equal(t, tt.wantPriced, got.Priced)
+		})
+	}
+}
+
 func item(name, category string, wears int, price *service.Money) service.Item {
 	return service.Item{Name: name, Category: category, WearCount: wears, Price: price}
 }

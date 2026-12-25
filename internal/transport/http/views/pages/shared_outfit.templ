@@ -74,6 +74,12 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 					<p class="text-muted-foreground mt-2 text-center text-xs">Tap an item for details</p>
 				</div>
 			</section>
+			if len(outfit.Items) > 0 {
+				<section aria-labelledby="shared-card-heading" class="mt-10 flex flex-col items-center gap-3">
+					<h2 id="shared-card-heading" class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Outfit card</h2>
+					@components.OutfitCard(components.OutfitCardInput{Outfit: outfit, Public: true})
+				</section>
+			}
 			if len(items) > 0 {
 				@sharedItemDialog(items)
 			}

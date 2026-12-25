@@ -321,6 +321,48 @@ func TestUnitSharedOutfitDetailItemColour(t *testing.T) {
 	}
 }
 
+func TestUnitSharedOutfitDetailCard(t *testing.T) {
+	t.Parallel()
+
+	gbp := &service.Money{Minor: 9000, Currency: "GBP"}
+	tests := []struct {
+		name    string
+		outfit  service.Outfit
+		want    []string
+		missing []string
+	}{
+		{
+			name: "public card without wear or cost data",
+			outfit: service.Outfit{
+				Name: "Weekend", WornCount: 7, LastWorn: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC),
+				Items: []service.Item{{ID: uuid.Must(uuid.NewV7()), Name: "Coat", Category: "Outerwear", Brand: "Arket", WearCount: 12, Price: gbp}},
+			},
+			want:    []string{`id="outfit-card"`, ">Colours</dt>", ">Brands</dt>"},
+			missing: []string{"£", "Per wear", "Last worn", "20 Dec 2026", "12×", "7×"},
+		},
+		{
+			name:    "no card for an empty outfit",
+			outfit:  service.Outfit{Name: "Empty"},
+			missing: []string{`id="outfit-card"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok"}, tt.outfit))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
 func sharedFlatLayHTML(t *testing.T, body string) string {
 	t.Helper()
 

@@ -534,6 +534,23 @@ type ShareLink struct {
 	CollectionID uuid.NullUUID      `json:"collection_id"`
 }
 
+type StylistConversation struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	Title     string             `json:"title"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type StylistMessage struct {
+	ID             uuid.UUID          `json:"id"`
+	ConversationID uuid.UUID          `json:"conversation_id"`
+	UserID         uuid.UUID          `json:"user_id"`
+	Role           string             `json:"role"`
+	Parts          []byte             `json:"parts"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
 type Trip struct {
 	ID                  uuid.UUID   `json:"id"`
 	UserID              uuid.UUID   `json:"user_id"`

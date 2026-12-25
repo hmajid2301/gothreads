@@ -55,6 +55,11 @@ func TestIntegrationExportStore_ExportV4Sections(t *testing.T) {
 	require.NotNil(t, got.WearHistory[0].CalendarEntryID)
 	assert.Equal(t, fx.entryIDs[0], *got.WearHistory[0].CalendarEntryID)
 
+	require.Len(t, got.WashEvents, 1)
+	assert.Equal(t, fx.shirtID, got.WashEvents[0].ItemID)
+	assert.Equal(t, "2026-12-02", got.WashEvents[0].WashedOn)
+	assert.Equal(t, 4, got.WashEvents[0].WearsBefore)
+
 	require.Len(t, got.Repairs, 1)
 	assert.Equal(t, fx.repairID, got.Repairs[0].ID)
 	assert.Equal(t, "alteration", got.Repairs[0].Kind)
@@ -156,6 +161,8 @@ func seedEveryKind(t *testing.T, owner *pgxpool.Pool, userID uuid.UUID) everyKin
 	exec(`INSERT INTO outfit_day_items (user_id, entry_id, item_id, position) VALUES ($1, $2, $3, 0)`, userID, fx.entryIDs[1], fx.shirtID)
 	exec(`INSERT INTO outfit_day_occasions (user_id, entry_id, occasion_id) SELECT $1, $2, id FROM occasions WHERE user_id = $1`, userID, fx.entryIDs[0])
 	exec(`INSERT INTO wear_history (user_id, item_id, worn_on, source, calendar_entry_id, created_at) VALUES ($1, $2, '2026-12-01', 'calendar', $3, now() - interval '1 hour'), ($1, $4, '2026-12-01', 'calendar', $5, now())`, userID, fx.shirtID, fx.entryIDs[0], fx.coatID, fx.entryIDs[1])
+
+	exec(`INSERT INTO wash_events (user_id, item_id, washed_on, wears_before) VALUES ($1, $2, '2026-12-02', 4)`, userID, fx.shirtID)
 
 	exec(`INSERT INTO colour_overrides (user_id, swatch_a, swatch_b, verdict) VALUES ($1, 'Navy', 'Black', 'fine')`, userID)
 	collectionID := uuid.Must(uuid.NewV7())

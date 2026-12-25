@@ -69,6 +69,22 @@ func TestUnitMarkdown(t *testing.T) {
 			notWant: []string{"<a", "href"},
 		},
 		{
+			name: "bold item mention links to the item",
+			text: "Try your **Chambray Shirt** [[7f7cda96-d5cd-4460-bbeb-78cd41a23acc]].",
+			want: `<p>Try your <a href="/items/7f7cda96-d5cd-4460-bbeb-78cd41a23acc"><strong>Chambray Shirt</strong></a>.</p>`,
+		},
+		{
+			name: "item mention with the outfit prefix links to the item",
+			text: "**Grey Tee** [[outfit: 4dae7b31-304f-4249-b2ed-706c96b33e15]]",
+			want: `<p><a href="/items/4dae7b31-304f-4249-b2ed-706c96b33e15"><strong>Grey Tee</strong></a></p>`,
+		},
+		{
+			name:    "item mention without a bold name is dropped",
+			text:    "Wear it [[7f7cda96-d5cd-4460-bbeb-78cd41a23acc]] today.",
+			want:    "<p>Wear it today.</p>",
+			notWant: []string{"[[", "<a"},
+		},
+		{
 			name:    "heading becomes a bold paragraph",
 			text:    "### Outfit",
 			want:    "<p><strong>Outfit</strong></p>",

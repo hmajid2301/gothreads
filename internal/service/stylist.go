@@ -319,7 +319,40 @@ func (s *StylistService) Conversation(ctx context.Context, userID, id uuid.UUID)
 	if err != nil {
 		return StylistConversation{}, nil, fmt.Errorf("failed to load stylist chat messages: %w", err)
 	}
+	for i := range messages {
+		messages[i].Parts = splitProseMarkers(messages[i].Parts)
+	}
 	return conversation, messages, nil
+}
+
+// Older replies kept [[<id>,…]] markers as literal prose, or saved single-item mentions as
+// one-item outfits. Both are re-split with the current marker rules.
+func splitProseMarkers(parts []StylistPart) []StylistPart {
+	out := make([]StylistPart, 0, len(parts))
+	addProse := func(text string) {
+		if n := len(out); n > 0 && out[n-1].Kind == StylistPartProse {
+			out[n-1].Text += text
+			return
+		}
+		out = append(out, StylistPart{Kind: StylistPartProse, Text: text})
+	}
+	for _, part := range parts {
+		switch {
+		case part.Kind == StylistPartOutfit && len(part.ItemIDs) == 1:
+			addProse(fmt.Sprintf(" [[%s]]", part.ItemIDs[0]))
+		case part.Kind == StylistPartProse:
+			for _, ev := range ai.SplitMarkers(part.Text) {
+				if ev.Kind == ai.ChatEventOutfit {
+					out = append(out, StylistPart{Kind: StylistPartOutfit, ItemIDs: ev.ItemIDs})
+				} else {
+					addProse(ev.Text)
+				}
+			}
+		default:
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 func (s *StylistService) ListConversations(ctx context.Context, userID uuid.UUID, query string) ([]StylistConversation, error) {

@@ -42,8 +42,13 @@ func TestUnitParseChatMarkers(t *testing.T) {
 		},
 		{
 			name:   "two adjacent markers",
-			inputs: []string{"[[outfit: " + id1.String() + "]][[outfit: " + id2.String() + "]]"},
-			want:   []ChatEvent{outfit(id1), outfit(id2)},
+			inputs: []string{"[[outfit: " + id1.String() + "," + id2.String() + "]][[outfit: " + id2.String() + "," + id1.String() + "]]"},
+			want:   []ChatEvent{outfit(id1, id2), outfit(id2, id1)},
+		},
+		{
+			name:   "single item marker stays in the prose as a mention",
+			inputs: []string{"Your **Tee** ", "[[" + id1.String() + "]]", " is free."},
+			want:   []ChatEvent{prose("Your **Tee** "), prose("[[" + id1.String() + "]]"), prose(" is free.")},
 		},
 		{
 			name:   "marker without the outfit prefix",
@@ -97,9 +102,10 @@ func TestUnitStreamChat_StreamsProseAndMarker(t *testing.T) {
 	t.Parallel()
 
 	id1 := uuid.Must(uuid.NewV7())
+	id2 := uuid.Must(uuid.NewV7())
 	chunks := []string{
 		"Try this: ",
-		"[[outfit: " + id1.String() + "]]",
+		"[[outfit: " + id1.String() + "," + id2.String() + "]]",
 		" for your interview.",
 	}
 
@@ -135,7 +141,7 @@ func TestUnitStreamChat_StreamsProseAndMarker(t *testing.T) {
 	assert.Equal(t, ChatEventProse, got[0].Kind)
 	assert.Equal(t, "Try this: ", got[0].Text)
 	assert.Equal(t, ChatEventOutfit, got[1].Kind)
-	assert.Equal(t, []uuid.UUID{id1}, got[1].ItemIDs)
+	assert.Equal(t, []uuid.UUID{id1, id2}, got[1].ItemIDs)
 	assert.Equal(t, ChatEventProse, got[2].Kind)
 	assert.Equal(t, " for your interview.", got[2].Text)
 	assert.Equal(t, ChatEventDone, got[3].Kind)

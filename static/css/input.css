@@ -296,6 +296,15 @@
   & strong {
     font-weight: 600;
   }
+  & a {
+    text-decoration-line: underline;
+    text-decoration-color: var(--color-primary);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 2px;
+  }
+  & a:hover {
+    text-decoration-color: currentColor;
+  }
   & em {
     font-style: italic;
   }

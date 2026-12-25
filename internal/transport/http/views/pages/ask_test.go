@@ -19,6 +19,11 @@ func TestUnitAskCardRenders(t *testing.T) {
 	assert.Contains(t, html, `name="message"`)
 	assert.Contains(t, html, `id="ask-answer"`)
 	assert.Contains(t, html, `href="/ask"`)
+	assert.Contains(t, html, `x-model="message"`)
+	for _, prompt := range []string{"What should I wear today?", "Plan an outfit for tomorrow", "Dress me for a job interview", "What haven&#39;t I worn lately?"} {
+		assert.Contains(t, html, `data-prompt="`+prompt+`"`)
+	}
+	assert.Contains(t, html, `$refs.composer.requestSubmit()`)
 }
 
 func TestUnitAskPageRenders(t *testing.T) {

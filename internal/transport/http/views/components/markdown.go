@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"regexp"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -17,7 +18,8 @@ import (
 )
 
 // Goldmark stays in safe mode (no WithUnsafe); chatRenderer narrows the output further to
-// paragraphs, emphasis, lists, inline code and line breaks. Links and images keep only their text.
+// paragraphs, emphasis, lists, inline code and line breaks. Images and links keep only their text,
+// except links to one of the user's items.
 var markdown = goldmark.New(
 	goldmark.WithRenderer(renderer.NewRenderer(renderer.WithNodeRenderers(
 		util.Prioritized(goldhtml.NewRenderer(goldhtml.WithHardWraps()), 1000),
@@ -25,10 +27,21 @@ var markdown = goldmark.New(
 	))),
 )
 
+var (
+	boldItemMention = regexp.MustCompile(`(\*\*[^*\n]+\*\*)\s*\[\[(?:outfit:)?\s*([0-9a-fA-F-]{36})\s*\]\]`)
+	itemMention     = regexp.MustCompile(`\s*\[\[(?:outfit:)?\s*[0-9a-fA-F-]{36}\s*\]\]`)
+	itemLink        = regexp.MustCompile(`^/items/[0-9a-fA-F-]{36}$`)
+)
+
+func linkItemMentions(text string) string {
+	text = boldItemMention.ReplaceAllString(text, "[$1](/items/$2)")
+	return itemMention.ReplaceAllString(text, "")
+}
+
 func Markdown(text string) templ.Component {
 	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		var buf bytes.Buffer
-		if err := markdown.Convert([]byte(text), &buf); err != nil {
+		if err := markdown.Convert([]byte(linkItemMentions(text)), &buf); err != nil {
 			return fmt.Errorf("failed to render markdown: %w", err)
 		}
 		return templ.Raw(buf.String()).Render(ctx, w)
@@ -42,7 +55,7 @@ func (chatRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(ast.KindCodeBlock, renderCodeBlock)
 	reg.Register(ast.KindFencedCodeBlock, renderCodeBlock)
 	reg.Register(ast.KindAutoLink, renderAutoLink)
-	reg.Register(ast.KindLink, renderChildrenOnly)
+	reg.Register(ast.KindLink, renderItemLink)
 	reg.Register(ast.KindImage, renderChildrenOnly)
 	reg.Register(ast.KindBlockquote, renderChildrenOnly)
 	reg.Register(ast.KindHTMLBlock, renderNothing)
@@ -77,6 +90,19 @@ func renderAutoLink(w util.BufWriter, source []byte, n ast.Node, entering bool) 
 		_, _ = w.WriteString(html.EscapeString(string(n.(*ast.AutoLink).Label(source))))
 	}
 	return ast.WalkSkipChildren, nil
+}
+
+func renderItemLink(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+	dest := string(n.(*ast.Link).Destination)
+	if !itemLink.MatchString(dest) {
+		return ast.WalkContinue, nil
+	}
+	if entering {
+		_, _ = fmt.Fprintf(w, `<a href="%s">`, html.EscapeString(dest))
+	} else {
+		_, _ = w.WriteString("</a>")
+	}
+	return ast.WalkContinue, nil
 }
 
 func renderChildrenOnly(util.BufWriter, []byte, ast.Node, bool) (ast.WalkStatus, error) {

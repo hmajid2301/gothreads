@@ -56,7 +56,7 @@ WITH prior AS (
     SELECT user_id, id, sqlc.arg(washed_on)::date, wears_since_wash FROM prior
 ), washed AS (
     UPDATE items i
-    SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
+    SET wears_since_wash = 0, in_wash = false, in_wash_since = NULL, updated_at = NOW()
     FROM prior, users u
     WHERE i.id = prior.id AND u.id = i.user_id
     RETURNING i.wears_since_wash, COALESCE(i.laundry_threshold, (SELECT c.threshold FROM category_laundry_thresholds c WHERE c.user_id = i.user_id AND c.category = i.category), u.laundry_threshold)::int AS laundry_threshold

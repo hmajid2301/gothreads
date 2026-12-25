@@ -283,6 +283,7 @@ type Item struct {
 	RepairDueOn         pgtype.Date        `json:"repair_due_on"`
 	RepairNextDueOn     pgtype.Date        `json:"repair_next_due_on"`
 	Pattern             *string            `json:"pattern"`
+	InWashSince         pgtype.Timestamptz `json:"in_wash_since"`
 }
 
 type ItemEmbedding struct {

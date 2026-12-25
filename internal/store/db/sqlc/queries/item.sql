@@ -238,16 +238,19 @@ WITH prior AS (
     INSERT INTO wash_events (user_id, item_id, washed_on, wears_before)
     SELECT user_id, id, sqlc.arg(washed_on)::date, wears_since_wash FROM prior
 )
-UPDATE items i SET wears_since_wash = 0, in_wash = false, updated_at = NOW()
+UPDATE items i SET wears_since_wash = 0, in_wash = false, in_wash_since = NULL, updated_at = NOW()
 FROM prior
 WHERE i.id = prior.id;
 
 -- name: BulkSetItemsInWash :execrows
-UPDATE items SET in_wash = true, updated_at = NOW()
+UPDATE items SET in_wash = true, in_wash_since = coalesce(in_wash_since, NOW()), updated_at = NOW()
 WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: SetItemInWash :one
-UPDATE items SET in_wash = sqlc.arg(in_wash)::boolean, updated_at = NOW()
+UPDATE items
+SET in_wash = sqlc.arg(in_wash)::boolean,
+    in_wash_since = CASE WHEN sqlc.arg(in_wash)::boolean THEN coalesce(in_wash_since, NOW()) END,
+    updated_at = NOW()
 WHERE id = sqlc.arg(id)::uuid
 RETURNING *;
 

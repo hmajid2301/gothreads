@@ -722,7 +722,7 @@ func sentenceItemChip(p service.SentencePiece, small bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -776,10 +776,14 @@ func sentenceItemChip(p service.SentencePiece, small bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		templ_7745c5c3_Err = components.SwatchDot(components.ItemSwatch(p.Item), "size-3 sm:size-4").Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<span class=\"truncate\">")
 		if templ_7745c5c3_Err != nil {
@@ -788,7 +792,7 @@ func sentenceItemChip(p service.SentencePiece, small bool) templ.Component {
 		var templ_7745c5c3_Var39 string
 		templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs(p.Label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/home_sentence.templ`, Line: 118, Col: 34}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/home_sentence.templ`, Line: 119, Col: 34}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var39))
 		if templ_7745c5c3_Err != nil {
@@ -946,14 +950,30 @@ func sentenceLinkChipClass(small bool) string {
 }
 
 func sentenceItemChipClass(item service.Item, small bool) string {
-	fill := components.SoftSwatchClass(components.ItemSwatch(item))
-	if fill == "" {
-		fill = "bg-secondary"
-	}
+	fill := sentenceChipFill(item.Category)
 	if small {
 		return fmt.Sprintf("%s text-ink border-border hover:shadow-btn inline-flex max-w-full items-center gap-2 rounded-full border-2 py-0.5 pr-3 pl-1 align-middle text-lg font-medium shadow-sm transition-all duration-150 ease-out sm:text-2xl", fill)
 	}
 	return fmt.Sprintf("%s text-ink border-border hover:shadow-btn inline-flex max-w-full items-center gap-2 rounded-full border-3 py-0.5 pr-3 pl-1 align-middle text-xl shadow-sm transition-all duration-150 ease-out sm:pr-4 sm:text-2xl lg:text-3xl", fill)
+}
+
+func sentenceChipFill(category string) string {
+	switch category {
+	case "Tops":
+		return "bg-cat-tops"
+	case "Bottoms":
+		return "bg-cat-bottoms"
+	case "Shoes":
+		return "bg-cat-shoes"
+	case "Outerwear":
+		return "bg-cat-outerwear"
+	case "Accessories":
+		return "bg-cat-accessories"
+	case "Dresses":
+		return "bg-cat-dresses"
+	default:
+		return "bg-secondary"
+	}
 }
 
 func sentenceChipImageClass(small bool) string {

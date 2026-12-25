@@ -61,7 +61,7 @@ func TestUnitMobileLayoutDoesNotOverflow(t *testing.T) {
 	}
 }
 
-func TestUnitMobileTripControls(t *testing.T) {
+func TestUnitMobileTripCalendarControls(t *testing.T) {
 	t.Parallel()
 
 	day := time.Date(2027, 1, 8, 0, 0, 0, 0, time.UTC)
@@ -78,6 +78,12 @@ func TestUnitMobileTripControls(t *testing.T) {
 		TripID: trip.ID, Destination: "Lisbon", Day: day, ShoeCap: 2,
 		Days: []service.TripDay{{Date: day}, {Date: day.AddDate(0, 0, 1)}},
 	}})
+	casual := service.Occasion{ID: uuid.Must(uuid.NewV7()), Name: "Casual"}
+	pane := pages.DayPane(pages.DayPaneInput{
+		Day: day, Cutoff: day, Occasions: []service.Occasion{casual},
+		Entries: []service.OutfitDay{{ID: uuid.Must(uuid.NewV7()), Day: day, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "Gig Night", Status: service.OutfitDayPlanned, Occasions: []service.Occasion{casual}}},
+	})
+	weather := service.Weather{Code: 3, TempMin: 9, TempMax: 14}
 
 	tests := []struct {
 		name    string
@@ -111,6 +117,31 @@ func TestUnitMobileTripControls(t *testing.T) {
 			classes: [][]string{
 				{"shrink-0", "rounded-full", "py-2.5"},
 				{"aria-pressed:bg-primary", "py-2.5", "lg:py-0.5"},
+			},
+		},
+		{
+			name: "calendar cells drop the forecast temperature when narrow",
+			page: templ.Join(
+				pages.ForecastBadge(day, &weather, false),
+				pages.DayCell(pages.DayCellInput{Day: day, Today: day, InMonth: true}),
+			),
+			classes: [][]string{{"@max-day:hidden"}, {"hidden", "@max-day:inline"}, {"relative", "@container"}},
+		},
+		{
+			name: "day pane controls are tappable on phones",
+			page: pane,
+			classes: [][]string{
+				{"h-10", "w-10", "md:h-8", "md:w-8"},
+				{"has-checked:bg-highlight", "py-2.5", "md:py-0.5"},
+				{"border-dashed", "py-2.5", "md:py-0.5"},
+			},
+		},
+		{
+			name: "calendar view toggle and drawer close are tappable on phones",
+			page: pages.Calendar(pages.CalendarView{Anchor: day, Today: day, Selected: day, Grid: pages.MonthGrid(day)}),
+			classes: [][]string{
+				{"rounded-full", "px-4", "py-2.5", "md:py-1.5"},
+				{"absolute", "h-10", "w-10", "md:h-8", "md:w-8"},
 			},
 		},
 	}

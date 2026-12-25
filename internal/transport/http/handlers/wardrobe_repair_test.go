@@ -43,11 +43,11 @@ func TestUnitShowWardrobe_AtRepair(t *testing.T) {
 			t.Parallel()
 			handler, itemSvc, _ := setupWardrobeTest(t)
 			if strings.Contains(tt.url, "repair=1") {
-				itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{AtRepair: true}).Return([]service.Item{blazer}, nil)
+				itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{AtRepair: true, Sort: service.ItemSortCategory}).Return([]service.Item{blazer}, nil)
 			} else {
 				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 			}
-			itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{AtRepair: tt.atRepair}, nil)
+			itemSvc.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{AtRepair: tt.atRepair}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 
 			w := httptest.NewRecorder()

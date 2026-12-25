@@ -130,7 +130,7 @@ func TestUnitWardrobeRepairBadges(t *testing.T) {
 	}{
 		{
 			name: "overdue beats at repair beats in the wash",
-			view: pages.WardrobeView{AnyAtRepair: true, Items: []service.Item{
+			view: pages.WardrobeView{Counts: service.FacetCounts{AtRepair: 1}, Items: []service.Item{
 				item(func(it *service.Item) { it.AtRepair, it.InWash, it.RepairNextDueOn = true, true, &past }),
 				item(func(it *service.Item) { it.AtRepair, it.InWash, it.RepairNextDueOn = true, true, &later }),
 				item(func(it *service.Item) { it.InWash = true }),

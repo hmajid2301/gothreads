@@ -36,7 +36,7 @@ type ItemService interface {
 	ListCopies(ctx context.Context, groupID *uuid.UUID) ([]service.Item, error)
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
-	CountWardrobeItems(ctx context.Context) (service.WardrobeCounts, error)
+	FacetCounts(ctx context.Context) (service.FacetCounts, error)
 	CountArchivedByDestination(ctx context.Context) (map[string]int, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)

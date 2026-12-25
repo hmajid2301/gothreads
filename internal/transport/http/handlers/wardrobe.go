@@ -21,7 +21,7 @@ import (
 type WardrobeService interface {
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
-	CountWardrobeItems(ctx context.Context) (service.WardrobeCounts, error)
+	FacetCounts(ctx context.Context) (service.FacetCounts, error)
 	CountArchivedByDestination(ctx context.Context) (map[string]int, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
@@ -109,7 +109,7 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 
 	var (
 		items        []service.Item
-		counts       service.WardrobeCounts
+		counts       service.FacetCounts
 		filterValues service.ItemFilterValues
 		collections  []service.Collection
 	)
@@ -123,10 +123,10 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	g.Go(func() error {
-		got, err := h.service.CountWardrobeItems(gctx)
+		got, err := h.service.FacetCounts(gctx)
 		counts = got
 		if err != nil {
-			return fmt.Errorf("failed to count wardrobe items: %w", err)
+			return fmt.Errorf("failed to count wardrobe facets: %w", err)
 		}
 		return nil
 	})
@@ -176,44 +176,55 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.Wardrobe(pages.WardrobeView{
-		Items: items, ShowArchived: filter.Archived, ArchivedCount: counts.Archived,
-		Filter: filter, FilterValues: filterValues, FitCounts: counts.Fit, DestinationCounts: destCounts,
+		Items: items, ShowArchived: filter.Archived, Counts: counts,
+		Filter: filter, FilterValues: filterValues, DestinationCounts: destCounts,
 		MissingFormality: missingFormality,
-		AnyAtRepair:      counts.AtRepair > 0,
 		Collections:      collections,
 	})).ServeHTTP(w, r)
 }
 
 func (h *WardrobeHandler) wardrobeItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error) {
+	items, lastWorn, err := h.filteredItems(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	items = service.GroupCopies(items)
+	if (filter.Due || filter.NotWorn) && filter.Sort == service.DefaultItemSort(filter.Query) {
+		return items, nil
+	}
+	if filter.Sort == service.ItemSortLongestUnworn && lastWorn == nil {
+		lastWorn, err = h.lastWorn.ListLastWornDates(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to list last worn dates: %w", err)
+		}
+	}
+	return service.SortItems(service.SortItemsInput{Items: items, Sort: filter.Sort, LastWorn: lastWorn}), nil
+}
+
+func (h *WardrobeHandler) filteredItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, map[uuid.UUID]time.Time, error) {
 	switch {
 	case filter.Active():
 		items, err := h.service.SearchItems(ctx, filter)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if filter.Due {
 			items = service.DueForWash(items, len(items))
 		}
-		if filter.NotWorn {
-			lastWorn, err := h.lastWorn.ListLastWornDates(ctx)
-			if err != nil {
-				return nil, fmt.Errorf("failed to list last worn dates: %w", err)
-			}
-			items = service.NotWornSince(items, lastWorn, clock.Today(ctx).AddDate(0, 0, -service.NotWornDays), len(items))
+		if !filter.NotWorn {
+			return items, nil, nil
 		}
-		return service.GroupCopies(items), nil
+		lastWorn, err := h.lastWorn.ListLastWornDates(ctx)
+		if err != nil {
+			return nil, nil, fmt.Errorf("failed to list last worn dates: %w", err)
+		}
+		return service.NotWornSince(items, lastWorn, clock.Today(ctx).AddDate(0, 0, -service.NotWornDays), len(items)), lastWorn, nil
 	case filter.Archived:
 		items, err := h.service.ListArchivedItems(ctx)
-		if err != nil {
-			return nil, err
-		}
-		return service.GroupCopies(items), nil
+		return items, nil, err
 	default:
 		items, err := h.service.ListItems(ctx)
-		if err != nil {
-			return nil, err
-		}
-		return service.GroupCopies(items), nil
+		return items, nil, err
 	}
 }
 
@@ -235,6 +246,7 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		InWash:     q.Get("wash") == "1",
 		AtRepair:   q.Get("repair") == "1",
 	}
+	filter.Sort = parseItemSort(q.Get("sort"), filter.Query)
 	if fit, ok := service.ParseFitFilter(q.Get("fit")); ok {
 		filter.Fit = fit
 	}
@@ -256,6 +268,18 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		filter.Destination = dest
 	}
 	return filter
+}
+
+func parseItemSort(value, query string) service.ItemSort {
+	switch sort := service.ItemSort(value); sort {
+	case service.ItemSortCategory, service.ItemSortNewest, service.ItemSortLeastWorn, service.ItemSortMostWorn, service.ItemSortLongestUnworn:
+		return sort
+	case service.ItemSortBest:
+		if query != "" {
+			return sort
+		}
+	}
+	return service.DefaultItemSort(query)
 }
 
 func wardrobeSeason(value string) string {

@@ -110,23 +110,25 @@ func (_c *MockItemQueries_CountArchivedByDestination_Call) RunAndReturn(run func
 	return _c
 }
 
-// CountWardrobeItems provides a mock function for the type MockItemQueries
-func (_mock *MockItemQueries) CountWardrobeItems(ctx context.Context) (db.CountWardrobeItemsRow, error) {
+// CountWardrobeFacets provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) CountWardrobeFacets(ctx context.Context) ([]db.CountWardrobeFacetsRow, error) {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
-		panic("no return value specified for CountWardrobeItems")
+		panic("no return value specified for CountWardrobeFacets")
 	}
 
-	var r0 db.CountWardrobeItemsRow
+	var r0 []db.CountWardrobeFacetsRow
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) (db.CountWardrobeItemsRow, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]db.CountWardrobeFacetsRow, error)); ok {
 		return returnFunc(ctx)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) db.CountWardrobeItemsRow); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []db.CountWardrobeFacetsRow); ok {
 		r0 = returnFunc(ctx)
 	} else {
-		r0 = ret.Get(0).(db.CountWardrobeItemsRow)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.CountWardrobeFacetsRow)
+		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
 		r1 = returnFunc(ctx)
@@ -136,18 +138,18 @@ func (_mock *MockItemQueries) CountWardrobeItems(ctx context.Context) (db.CountW
 	return r0, r1
 }
 
-// MockItemQueries_CountWardrobeItems_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountWardrobeItems'
-type MockItemQueries_CountWardrobeItems_Call struct {
+// MockItemQueries_CountWardrobeFacets_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountWardrobeFacets'
+type MockItemQueries_CountWardrobeFacets_Call struct {
 	*mock.Call
 }
 
-// CountWardrobeItems is a helper method to define mock.On call
+// CountWardrobeFacets is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockItemQueries_Expecter) CountWardrobeItems(ctx any) *MockItemQueries_CountWardrobeItems_Call {
-	return &MockItemQueries_CountWardrobeItems_Call{Call: _e.mock.On("CountWardrobeItems", ctx)}
+func (_e *MockItemQueries_Expecter) CountWardrobeFacets(ctx any) *MockItemQueries_CountWardrobeFacets_Call {
+	return &MockItemQueries_CountWardrobeFacets_Call{Call: _e.mock.On("CountWardrobeFacets", ctx)}
 }
 
-func (_c *MockItemQueries_CountWardrobeItems_Call) Run(run func(ctx context.Context)) *MockItemQueries_CountWardrobeItems_Call {
+func (_c *MockItemQueries_CountWardrobeFacets_Call) Run(run func(ctx context.Context)) *MockItemQueries_CountWardrobeFacets_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -160,12 +162,12 @@ func (_c *MockItemQueries_CountWardrobeItems_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *MockItemQueries_CountWardrobeItems_Call) Return(countWardrobeItemsRow db.CountWardrobeItemsRow, err error) *MockItemQueries_CountWardrobeItems_Call {
-	_c.Call.Return(countWardrobeItemsRow, err)
+func (_c *MockItemQueries_CountWardrobeFacets_Call) Return(countWardrobeFacetsRows []db.CountWardrobeFacetsRow, err error) *MockItemQueries_CountWardrobeFacets_Call {
+	_c.Call.Return(countWardrobeFacetsRows, err)
 	return _c
 }
 
-func (_c *MockItemQueries_CountWardrobeItems_Call) RunAndReturn(run func(ctx context.Context) (db.CountWardrobeItemsRow, error)) *MockItemQueries_CountWardrobeItems_Call {
+func (_c *MockItemQueries_CountWardrobeFacets_Call) RunAndReturn(run func(ctx context.Context) ([]db.CountWardrobeFacetsRow, error)) *MockItemQueries_CountWardrobeFacets_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -621,6 +623,68 @@ func (_c *MockItemQueries_ListItems_Call) Return(listItemsRows []db.ListItemsRow
 }
 
 func (_c *MockItemQueries_ListItems_Call) RunAndReturn(run func(ctx context.Context, archived bool) ([]db.ListItemsRow, error)) *MockItemQueries_ListItems_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListLastWornDates provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) ListLastWornDates(ctx context.Context) ([]db.ListLastWornDatesRow, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListLastWornDates")
+	}
+
+	var r0 []db.ListLastWornDatesRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]db.ListLastWornDatesRow, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []db.ListLastWornDatesRow); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]db.ListLastWornDatesRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemQueries_ListLastWornDates_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListLastWornDates'
+type MockItemQueries_ListLastWornDates_Call struct {
+	*mock.Call
+}
+
+// ListLastWornDates is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockItemQueries_Expecter) ListLastWornDates(ctx any) *MockItemQueries_ListLastWornDates_Call {
+	return &MockItemQueries_ListLastWornDates_Call{Call: _e.mock.On("ListLastWornDates", ctx)}
+}
+
+func (_c *MockItemQueries_ListLastWornDates_Call) Run(run func(ctx context.Context)) *MockItemQueries_ListLastWornDates_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemQueries_ListLastWornDates_Call) Return(listLastWornDatesRows []db.ListLastWornDatesRow, err error) *MockItemQueries_ListLastWornDates_Call {
+	_c.Call.Return(listLastWornDatesRows, err)
+	return _c
+}
+
+func (_c *MockItemQueries_ListLastWornDates_Call) RunAndReturn(run func(ctx context.Context) ([]db.ListLastWornDatesRow, error)) *MockItemQueries_ListLastWornDates_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -40,7 +40,7 @@ func TestIntegrationItemStore_ListItemsCategoryOrder(t *testing.T) {
 		names[i] = item.Name
 		assert.False(t, item.CreatedAt.IsZero(), "%s has no creation time", item.Name)
 	}
-	assert.Equal(t, []string{"Parka", "Polo", "Tee", "Chinos", "Boots", "Cap", "Scarf"}, names)
+	assert.Equal(t, []string{"Polo", "Tee", "Chinos", "Boots", "Parka", "Cap", "Scarf"}, names)
 }
 
 func TestIntegrationItemStore_SetItemArchived(t *testing.T) {

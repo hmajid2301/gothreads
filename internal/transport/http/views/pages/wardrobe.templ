@@ -13,14 +13,12 @@ import (
 type WardrobeView struct {
 	Items             []service.Item
 	ShowArchived      bool
-	ArchivedCount     int
+	Counts            service.FacetCounts
 	Filter            service.ItemFilter
 	FilterValues      service.ItemFilterValues
-	FitCounts         map[service.FitFilter]int
 	DestinationCounts map[string]int
 	// MissingFormality is only loaded on the unfiltered closet view.
 	MissingFormality int
-	AnyAtRepair      bool
 	Collections      []service.Collection
 }
 
@@ -175,6 +173,9 @@ func (v WardrobeView) urlWithout(key string) string {
 	if f.Fit != "" && key != "fit" {
 		vals.Set("fit", string(f.Fit))
 	}
+	if sort := v.sort(); sort != service.DefaultItemSort(f.Query) && key != "sort" {
+		vals.Set("sort", string(sort))
+	}
 	if len(vals) == 0 {
 		return "/wardrobe"
 	}
@@ -187,6 +188,39 @@ func (v WardrobeView) urlWith(key, value string) string {
 		return fmt.Sprintf("/wardrobe?%s=%s", key, value)
 	}
 	return fmt.Sprintf("%s&%s=%s", base, key, value)
+}
+
+func (v WardrobeView) sort() service.ItemSort {
+	if v.Filter.Sort == "" {
+		return service.DefaultItemSort(v.Filter.Query)
+	}
+	return v.Filter.Sort
+}
+
+type sortOption struct {
+	Value string
+	Label string
+	Sort  service.ItemSort
+}
+
+func (v WardrobeView) sortOptions() []sortOption {
+	options := []sortOption{
+		{Label: "Category", Sort: service.ItemSortCategory},
+		{Label: "Newest", Sort: service.ItemSortNewest},
+		{Label: "Least worn", Sort: service.ItemSortLeastWorn},
+		{Label: "Most worn", Sort: service.ItemSortMostWorn},
+		{Label: "Longest unworn", Sort: service.ItemSortLongestUnworn},
+	}
+	if v.Filter.Query != "" {
+		options = append([]sortOption{{Label: "Best match", Sort: service.ItemSortBest}}, options...)
+	}
+	def := service.DefaultItemSort(v.Filter.Query)
+	for i := range options {
+		if options[i].Sort != def {
+			options[i].Value = string(options[i].Sort)
+		}
+	}
+	return options
 }
 
 func destinationLabel(value string) string {
@@ -317,6 +351,7 @@ templ Wardrobe(view WardrobeView) {
 						</span>
 					</div>
 					<div class="flex flex-wrap items-center gap-3">
+						@wardrobeSort(view)
 						<a href="/items/new" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active hidden cursor-pointer items-center justify-center gap-2 border-3 px-6 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 md:inline-flex">
 							+ Add Item
 						</a>
@@ -481,6 +516,17 @@ templ washAllShown(items []service.Item) {
 	}
 }
 
+templ wardrobeSort(view WardrobeView) {
+	<div class="flex items-center gap-2">
+		<label class="text-muted-foreground text-xs font-semibold" for="wardrobe-sort">Sort</label>
+		<select id="wardrobe-sort" name="sort" form="wardrobe-filters" class="border-border bg-card text-foreground rounded-full border-2 px-3 py-1.5 text-xs font-semibold">
+			for _, o := range view.sortOptions() {
+				<option value={ o.Value } selected?={ o.Sort == view.sort() }>{ o.Label }</option>
+			}
+		</select>
+	</div>
+}
+
 templ wardrobeFilters(view WardrobeView) {
 	<form
 		id="wardrobe-filters"
@@ -488,9 +534,9 @@ templ wardrobeFilters(view WardrobeView) {
 		method="get"
 		hx-get="/wardrobe"
 		if view.Filter.Due {
-			hx-trigger="input changed from:#wardrobe-search, change, submit, bulk-items-done from:body"
+			hx-trigger="input changed from:#wardrobe-search, change, change from:#wardrobe-sort, submit, bulk-items-done from:body"
 		} else {
-			hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit, bulk-items-done from:body"
+			hx-trigger="input changed delay:300ms from:#wardrobe-search, change, change from:#wardrobe-sort, submit, bulk-items-done from:body"
 		}
 		hx-select="#wardrobe-results"
 		hx-target="#wardrobe-results"
@@ -503,6 +549,7 @@ templ wardrobeFilters(view WardrobeView) {
 		hx-sync="#wardrobe-page:replace"
 		x-data="{ sheetOpen: false, desktop: matchMedia('(min-width: 48rem)').matches }"
 		x-init="matchMedia('(min-width: 48rem)').addEventListener('change', e => desktop = e.matches)"
+		@htmx:config-request.camel="if ($event.detail.parameters.sort === '') delete $event.detail.parameters.sort"
 		class="mb-6 flex flex-col gap-3"
 	>
 		<div
@@ -548,9 +595,9 @@ templ wardrobeFilters(view WardrobeView) {
 			@facetChips(view.destinationChips())
 		}
 		<fieldset aria-label="Clothing category" class="flex flex-wrap gap-2">
-			@categoryChip("", "All", view.Filter.Category)
+			@categoryChip(categoryChipInput{Label: "All", Selected: view.Filter.Category})
 			for _, cat := range categories {
-				@categoryChip(cat, cat, view.Filter.Category)
+				@categoryChip(categoryChipInput{Value: cat, Label: cat, Selected: view.Filter.Category, Count: view.Counts.Category[cat], ShowCount: true})
 			}
 		</fieldset>
 		<div class="flex flex-wrap items-center gap-3 empty:hidden">
@@ -610,13 +657,13 @@ templ wardrobeFilters(view WardrobeView) {
 			</label>
 			@draftsChip(view.Filter.DraftsOnly, view.urlWithout("filter"), view.urlWith("filter", "drafts"))
 			@inWashChip(view)
-			if view.Filter.AtRepair || view.AnyAtRepair {
+			if view.Filter.AtRepair || view.Counts.AtRepair > 0 {
 				@atRepairChip(view)
 			}
 			for _, fit := range service.FitFilters {
 				@fitChip(view, fit)
 			}
-			if view.ShowArchived || view.ArchivedCount > 0 {
+			if view.ShowArchived || view.Counts.Archived > 0 {
 				@archivedChip(view)
 			}
 		</div>
@@ -851,11 +898,22 @@ templ facetChip(name, value, label, selected string) {
 	</label>
 }
 
-templ categoryChip(value, label, selected string) {
+type categoryChipInput struct {
+	Value     string
+	Label     string
+	Selected  string
+	Count     int
+	ShowCount bool
+}
+
+templ categoryChip(in categoryChipInput) {
 	<label class="relative flex-shrink-0 cursor-pointer">
-		<input type="radio" name="category" value={ value } checked?={ value == selected } class="peer sr-only"/>
+		<input type="radio" name="category" value={ in.Value } checked?={ in.Value == in.Selected } class="peer sr-only"/>
 		<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
-			{ label }
+			{ in.Label }
+			if in.ShowCount {
+				<span class="tabular-nums opacity-70">{ fmt.Sprint(in.Count) }</span>
+			}
 		</span>
 	</label>
 }
@@ -901,7 +959,7 @@ templ archivedChip(view WardrobeView) {
 			aria-current="page"
 			class="border-border bg-foreground text-background flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
 		>
-			{ fmt.Sprintf("Show archived (%d)", view.ArchivedCount) }
+			{ fmt.Sprintf("Show archived (%d)", view.Counts.Archived) }
 		</a>
 	} else {
 		<a
@@ -909,7 +967,7 @@ templ archivedChip(view WardrobeView) {
 			{ wardrobeFilterLink(view.Filter.Due)... }
 			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 		>
-			{ fmt.Sprintf("Show archived (%d)", view.ArchivedCount) }
+			{ fmt.Sprintf("Show archived (%d)", view.Counts.Archived) }
 		</a>
 	}
 }
@@ -942,7 +1000,7 @@ templ fitChip(view WardrobeView, fit service.FitFilter) {
 }
 
 func fitChipLabel(view WardrobeView, fit service.FitFilter) string {
-	return fmt.Sprintf("%s · %d", fit.Label(), view.FitCounts[fit])
+	return fmt.Sprintf("%s · %d", fit.Label(), view.Counts.Fit[fit])
 }
 
 templ atRepairChip(view WardrobeView) {

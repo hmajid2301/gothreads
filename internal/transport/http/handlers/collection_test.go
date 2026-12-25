@@ -535,11 +535,11 @@ func TestUnitShowWardrobe_Collections(t *testing.T) {
 			lister.EXPECT().List(mock.Anything, "").Return(tt.collections, nil)
 			itemSvc := mocks.NewMockItemService(t)
 			if tt.query != "" {
-				itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Collection: &collectionID}).Return([]service.Item{item}, nil)
+				itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Collection: &collectionID, Sort: service.ItemSortCategory}).Return([]service.Item{item}, nil)
 			} else {
 				itemSvc.EXPECT().ListItems(mock.Anything).Return([]service.Item{item}, nil)
 			}
-			itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
+			itemSvc.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{}, nil)
 			itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 			handler := handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
 				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Service: itemSvc, Collections: lister,

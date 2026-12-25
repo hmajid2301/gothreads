@@ -820,6 +820,49 @@ func TestUnitMCPTools(t *testing.T) {
 	}
 }
 
+func TestUnitMCPWriteToolsDuringImport(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name      string
+		tool      string
+		args      string
+		setup     func(env *testEnv)
+		wantError string
+	}{
+		{name: "write tool is blocked", tool: "log_wear", args: fmt.Sprintf(`{"item_id":%q}`, itemID), wantError: "import in progress"},
+		{
+			name: "read tool still works", tool: "list_wishlist", args: `{}`,
+			setup: func(env *testEnv) { env.wantsR.EXPECT().ListWants(mock.Anything).Return(nil, nil) },
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := buildTestEnv(t, false, true)
+			env.users.EXPECT().GetUserByOAuthSub(mock.Anything, "user-sub").Return(service.User{ID: userID}, nil)
+			if tt.setup != nil {
+				tt.setup(env)
+			}
+			token := env.provider.IssueToken(t, map[string]any{"sub": "user-sub", "scope": readScope + " " + writeScope})
+
+			result := env.callTool(t, token, tt.tool, tt.args)
+
+			if tt.wantError != "" {
+				require.True(t, result.IsError)
+				assert.Contains(t, textOf(result), tt.wantError)
+				return
+			}
+			require.False(t, result.IsError, textOf(result))
+		})
+	}
+}
+
 func TestUnitMCPToolsSetIdentity(t *testing.T) {
 	t.Parallel()
 
@@ -855,6 +898,7 @@ type testEnv struct {
 	collections *mocks.MockCollectionService
 	gaps     *mocks.MockGapsService
 	visual   *mocks.MockVisualSearch
+	imports  *mocks.MockImportLock
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -863,6 +907,11 @@ func newTestEnv(t *testing.T) *testEnv {
 }
 
 func newTestEnvWith(t *testing.T, visualOn bool) *testEnv {
+	t.Helper()
+	return buildTestEnv(t, visualOn, false)
+}
+
+func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 	t.Helper()
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -881,14 +930,16 @@ func newTestEnvWith(t *testing.T, visualOn bool) *testEnv {
 		colours:     mocks.NewMockColourOverrideService(t),
 		collections: mocks.NewMockCollectionService(t),
 		gaps:     mocks.NewMockGapsService(t),
+		imports:  mocks.NewMockImportLock(t),
 	}
+	env.imports.EXPECT().Running(mock.Anything).Return(importRunning, nil).Maybe()
 
 	scopes := transportmcp.Scopes{Read: readScope, Write: writeScope}
 	serverInput := transportmcp.NewServerInput{
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
-		Colours: env.colours, Collections: env.collections, Gaps: env.gaps,
+		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Imports: env.imports,
 		Now:     func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	}
 	if visualOn {

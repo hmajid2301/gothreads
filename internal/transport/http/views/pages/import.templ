@@ -1,0 +1,325 @@
+package pages
+
+import (
+	"fmt"
+	"strconv"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+	"gothreads/internal/transport/http/views/layouts"
+)
+
+const (
+	ImportResultID      = "import-result"
+	ImportConfirmErrors = "import-confirm-errors"
+	importProgressID    = "import-progress"
+)
+
+func importURL(id fmt.Stringer, suffix string) string {
+	return fmt.Sprintf("/settings/import/%s%s", id, suffix)
+}
+
+type importCount struct {
+	Label string
+	N     int
+}
+
+func importCounts(c service.ImportCounts) []importCount {
+	return []importCount{
+		{"Items", c.Items}, {"Outfits", c.Outfits}, {"Wears", c.Wears}, {"Calendar entries", c.CalendarEntries},
+		{"Collections", c.Collections}, {"Trips", c.Trips}, {"Wishlist", c.Wishlist}, {"Repairs", c.Repairs},
+		{"Fit data", c.FitData}, {"Photos", c.Photos},
+	}
+}
+
+func importStepState(imp service.Import, step service.ImportStep) string {
+	current := -1
+	for i, s := range service.ImportSteps {
+		if s == imp.Stage {
+			current = i
+		}
+	}
+	idx := -1
+	for i, s := range service.ImportSteps {
+		if s == step {
+			idx = i
+		}
+	}
+	switch {
+	case imp.Status == service.ImportDone || (current >= 0 && idx < current):
+		return "done"
+	case idx == current:
+		return "active"
+	default:
+		return "todo"
+	}
+}
+
+templ ImportDataRow(backups []service.Import) {
+	<div id="data" class="rounded-card border-border bg-card shadow-card flex scroll-mt-24 flex-col gap-4 border-3 p-5">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<span class="text-foreground text-base font-semibold">Your data</span>
+			<a
+				href="/settings/export"
+				download
+				hx-boost="false"
+				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-flex cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+			>
+				Download (zip with photos)
+			</a>
+		</div>
+		<form
+			hx-post="/settings/import"
+			hx-encoding="multipart/form-data"
+			hx-ext="ignore:json-enc"
+			hx-target={ fmt.Sprintf("#%s", ImportResultID) }
+			hx-swap="innerHTML"
+			hx-disabled-elt="find button"
+			class="border-border-soft flex flex-col gap-3 border-t-2 pt-4"
+			x-data="{ chosen: false }"
+		>
+			<label class="text-foreground text-sm font-semibold" for="import-file">Import from a gothreads export…</label>
+			<p class="text-muted-foreground text-sm">Pick an export ZIP. You'll see what's in it before anything changes.</p>
+			<div class="flex flex-wrap items-center gap-3">
+				<input
+					id="import-file"
+					type="file"
+					name="file"
+					accept=".zip,application/zip,application/json"
+					required
+					@change="chosen = $event.target.files.length > 0"
+					class="text-foreground file:border-border file:bg-surface file:text-foreground file:rounded-btn text-sm file:mr-3 file:cursor-pointer file:border-2 file:px-3 file:py-1.5 file:text-sm file:font-semibold"
+				/>
+				@components.ButtonGhost("Check file", templ.Attributes{"type": "submit", ":disabled": "!chosen"})
+			</div>
+		</form>
+		<div id={ ImportResultID }></div>
+		if len(backups) > 0 {
+			<div class="border-border-soft border-t-2 pt-4">
+				<h3 class="text-foreground mb-2 text-sm font-semibold">Backups</h3>
+				<ul class="flex flex-col gap-2">
+					for _, b := range backups {
+						@importBackupRow(b)
+					}
+				</ul>
+			</div>
+		}
+	</div>
+}
+
+templ importBackupRow(b service.Import) {
+	<li class="bg-surface flex flex-wrap items-center justify-between gap-3 rounded-xl px-3 py-2">
+		<span class="text-foreground text-sm">
+			Before the import on { b.CreatedAt.Format("2 Jan 2006, 15:04") }
+			if b.BackupExpiresAt != nil {
+				<span class="text-muted-foreground">· kept until { b.BackupExpiresAt.Format("2 Jan") }</span>
+			}
+		</span>
+		<span class="flex items-center gap-3">
+			<a href={ templ.SafeURL(importURL(b.ID, "/backup")) } download hx-boost="false" class="text-foreground text-sm font-semibold underline">Download</a>
+			<button
+				type="button"
+				hx-post={ importURL(b.ID, "/restore") }
+				hx-ext="ignore:json-enc"
+				hx-target={ fmt.Sprintf("#%s", ImportResultID) }
+				hx-swap="innerHTML"
+				class="text-foreground cursor-pointer text-sm font-semibold underline"
+			>
+				Restore this backup
+			</button>
+		</span>
+	</li>
+}
+
+templ ImportSummary(imp service.Import) {
+	<section id="import-summary" aria-labelledby="import-summary-title" class="rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-5">
+		<div>
+			<h2 id="import-summary-title" class="text-foreground text-lg font-semibold">
+				if len(imp.Summary.Errors) > 0 {
+					This file can't be imported
+				} else {
+					Ready to import
+				}
+			</h2>
+			if imp.Summary.Version > 0 {
+				<p class="text-muted-foreground text-sm">
+					{ fmt.Sprintf("Export version %d", imp.Summary.Version) }
+					if !imp.Summary.ExportedAt.IsZero() {
+						· made { imp.Summary.ExportedAt.Format("2 Jan 2006, 15:04") }
+					}
+				</p>
+			}
+		</div>
+		if imp.Summary.Version > 0 {
+			<dl class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+				for _, c := range importCounts(imp.Summary.Counts) {
+					<div class="bg-surface rounded-xl px-3 py-2">
+						<dt class="text-muted-foreground text-xs font-semibold">{ c.Label }</dt>
+						<dd class="text-foreground text-lg font-bold">{ strconv.Itoa(c.N) }</dd>
+					</div>
+				}
+			</dl>
+		}
+		if len(imp.Summary.NotInExport) > 0 {
+			<div class="bg-highlight text-ink rounded-xl px-4 py-3">
+				<h3 class="text-sm font-semibold">Not in this export</h3>
+				<p class="text-sm">This file is from an older version, so it doesn't include:</p>
+				<ul class="mt-1 list-disc pl-5 text-sm">
+					for _, s := range imp.Summary.NotInExport {
+						<li>{ s }</li>
+					}
+				</ul>
+			</div>
+		}
+		if len(imp.Summary.Errors) > 0 {
+			<div role="alert" class="border-error rounded-xl border-2 px-4 py-3">
+				<h3 class="text-error text-sm font-semibold">Problems</h3>
+				<ul class="text-foreground mt-1 list-disc pl-5 text-sm">
+					for _, e := range imp.Summary.Errors {
+						<li>{ e }</li>
+					}
+					if imp.Summary.MoreErrors > 0 {
+						<li>{ fmt.Sprintf("+%d more", imp.Summary.MoreErrors) }</li>
+					}
+				</ul>
+			</div>
+		}
+		if len(imp.Summary.Warnings) > 0 {
+			<details class="bg-surface rounded-xl px-4 py-3">
+				<summary class="text-foreground cursor-pointer text-sm font-semibold">{ fmt.Sprintf("%d warnings", len(imp.Summary.Warnings)+imp.Summary.MoreWarns) }</summary>
+				<ul class="text-muted-foreground mt-2 list-disc pl-5 text-sm">
+					for _, w := range imp.Summary.Warnings {
+						<li>{ w }</li>
+					}
+					if imp.Summary.MoreWarns > 0 {
+						<li>{ fmt.Sprintf("+%d more", imp.Summary.MoreWarns) }</li>
+					}
+				</ul>
+			</details>
+		}
+		if imp.CanConfirm() {
+			@importConfirmForm(imp)
+		}
+	</section>
+}
+
+templ importConfirmForm(imp service.Import) {
+	<form
+		hx-post={ importURL(imp.ID, "/confirm") }
+		hx-swap="none"
+		x-data="{ typed: '' }"
+		class="border-error flex flex-col gap-3 rounded-xl border-3 p-4"
+	>
+		<p class="text-foreground text-sm font-semibold">This deletes everything in your wardrobe and replaces it with this file. A backup is kept for 7 days.</p>
+		<label class="flex flex-col gap-1.5">
+			<span class="text-foreground text-sm font-medium">Type <span class="font-semibold">{ service.ImportConfirmWord }</span> to confirm</span>
+			<input
+				type="text"
+				name="confirm"
+				x-model="typed"
+				required
+				autocomplete="off"
+				autocapitalize="characters"
+				spellcheck="false"
+				class={ settingsField }
+			/>
+		</label>
+		<div id={ ImportConfirmErrors }></div>
+		<div class="flex justify-end">
+			<button
+				type="submit"
+				:disabled={ fmt.Sprintf("typed.trim() !== '%s'", service.ImportConfirmWord) }
+				class="rounded-btn border-error bg-card text-error shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+			>
+				Replace my wardrobe
+			</button>
+		</div>
+	</form>
+}
+
+templ ImportPage(imp service.Import) {
+	@layouts.Base("Import", "settings") {
+		<div class="mx-auto flex max-w-3xl flex-col gap-4">
+			@components.PageHeader("Import", "Replace your wardrobe with a gothreads export.") {
+				<a href="/settings#data" class="text-muted-foreground hover:text-foreground text-sm font-semibold underline">Back to settings</a>
+			}
+			if imp.Status == service.ImportUploaded {
+				@ImportSummary(imp)
+			} else {
+				@ImportProgress(imp)
+			}
+		</div>
+	}
+}
+
+templ ImportProgress(imp service.Import) {
+	<section
+		id={ importProgressID }
+		aria-labelledby="import-progress-title"
+		class="rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-5"
+		if imp.Status == service.ImportRunning {
+			hx-ext="sse"
+			sse-connect={ importURL(imp.ID, "/events") }
+			sse-swap="message"
+			hx-swap="outerHTML"
+		}
+		if imp.Status == service.ImportDone {
+			hx-get={ importURL(imp.ID, "") }
+			hx-trigger="load delay:1500ms"
+			hx-swap="none"
+		}
+	>
+		<div class="flex items-center gap-3">
+			if imp.Status == service.ImportRunning {
+				@components.Gopher(components.GopherHappy, "h-12 w-auto animate-pulse")
+			}
+			<div>
+				<h2 id="import-progress-title" class="text-foreground text-lg font-semibold">
+					switch imp.Status {
+						case service.ImportDone:
+							Done
+						case service.ImportFailed:
+							Import failed
+						default:
+							Replacing your wardrobe…
+					}
+				</h2>
+				<p class="text-muted-foreground text-sm" role="status">
+					switch imp.Status {
+						case service.ImportDone:
+							Your wardrobe has been replaced. Taking you back to Settings…
+						case service.ImportFailed:
+							Nothing was changed.
+						default:
+							This can take a few minutes. You can leave this page.
+					}
+				</p>
+			</div>
+		</div>
+		if imp.Status == service.ImportFailed {
+			<p role="alert" class="text-error text-sm font-semibold">{ imp.Error }</p>
+		} else {
+			<ol class="flex flex-col gap-2">
+				for _, step := range service.ImportSteps {
+					@importStep(step, importStepState(imp, step))
+				}
+			</ol>
+		}
+	</section>
+}
+
+templ importStep(step service.ImportStep, state string) {
+	<li class="flex items-center gap-3 text-sm" data-state={ state }>
+		switch state {
+			case "done":
+				<span aria-hidden="true" class="bg-secondary text-ink border-border flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs font-bold">✓</span>
+				<span class="text-foreground">{ step.Label() }</span>
+			case "active":
+				<span aria-hidden="true" class="bg-primary text-ink border-border flex h-6 w-6 animate-pulse items-center justify-center rounded-full border-2 text-xs font-bold">…</span>
+				<span class="text-foreground font-semibold">{ step.Label() }</span>
+			default:
+				<span aria-hidden="true" class="border-border-soft h-6 w-6 rounded-full border-2"></span>
+				<span class="text-muted-foreground">{ step.Label() }</span>
+		}
+	</li>
+}

@@ -24,6 +24,7 @@ const (
 	RepairCollected   Kind = "repair_collected"
 	CollectionCreated Kind = "collection_created"
 	CollectionDeleted Kind = "collection_deleted"
+	ImportDone        Kind = "import_done"
 )
 
 const maxN = 400
@@ -45,6 +46,7 @@ var idCounts = map[Kind]int{
 	RepairCollected:   1,
 	CollectionCreated: 1,
 	CollectionDeleted: 0,
+	ImportDone:        1,
 }
 
 type Message struct {

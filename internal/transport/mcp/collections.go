@@ -166,8 +166,8 @@ func (t *tools) getCollection(ctx context.Context, _ *mcp.CallToolRequest, in co
 }
 
 func (t *tools) createCollection(ctx context.Context, _ *mcp.CallToolRequest, in createCollectionInput) (*mcp.CallToolResult, collection, error) {
-	if !t.canWrite(ctx) {
-		return nil, collection{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, collection{}, err
 	}
 	ids, err := parseIDs(in.ItemIDs)
 	if err != nil {
@@ -184,8 +184,8 @@ func (t *tools) createCollection(ctx context.Context, _ *mcp.CallToolRequest, in
 }
 
 func (t *tools) addToCollection(ctx context.Context, _ *mcp.CallToolRequest, in addToCollectionInput) (*mcp.CallToolResult, addToCollectionOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, addToCollectionOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, addToCollectionOutput{}, err
 	}
 	id, err := parseID(in.CollectionID)
 	if err != nil {
@@ -206,8 +206,8 @@ func (t *tools) addToCollection(ctx context.Context, _ *mcp.CallToolRequest, in 
 }
 
 func (t *tools) removeFromCollection(ctx context.Context, _ *mcp.CallToolRequest, in removeFromCollectionInput) (*mcp.CallToolResult, okOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, okOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, okOutput{}, err
 	}
 	id, err := parseID(in.CollectionID)
 	if err != nil {
@@ -224,8 +224,8 @@ func (t *tools) removeFromCollection(ctx context.Context, _ *mcp.CallToolRequest
 }
 
 func (t *tools) deleteCollection(ctx context.Context, _ *mcp.CallToolRequest, in collectionIDInput) (*mcp.CallToolResult, okOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, okOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, okOutput{}, err
 	}
 	id, err := parseID(in.CollectionID)
 	if err != nil {

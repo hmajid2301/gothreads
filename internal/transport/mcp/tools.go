@@ -369,8 +369,8 @@ type logWearOutput struct {
 }
 
 func (t *tools) logWear(ctx context.Context, _ *mcp.CallToolRequest, in logWearInput) (*mcp.CallToolResult, logWearOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, logWearOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, logWearOutput{}, err
 	}
 	id, err := parseID(in.ItemID)
 	if err != nil {
@@ -404,8 +404,8 @@ type createOutfitInput struct {
 }
 
 func (t *tools) createOutfit(ctx context.Context, _ *mcp.CallToolRequest, in createOutfitInput) (*mcp.CallToolResult, outfit, error) {
-	if !t.canWrite(ctx) {
-		return nil, outfit{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, outfit{}, err
 	}
 	if len(in.ItemIDs) == 0 || len(in.ItemIDs) > 30 {
 		return nil, outfit{}, fmt.Errorf("%w: an outfit needs between 1 and 30 items", errInvalidInput)
@@ -448,8 +448,8 @@ type setCalendarDayInput struct {
 }
 
 func (t *tools) setCalendarDay(ctx context.Context, _ *mcp.CallToolRequest, in setCalendarDayInput) (*mcp.CallToolResult, calendarDay, error) {
-	if !t.canWrite(ctx) {
-		return nil, calendarDay{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, calendarDay{}, err
 	}
 	day, err := parseDate(in.Date)
 	if err != nil {
@@ -475,8 +475,8 @@ type okOutput struct {
 }
 
 func (t *tools) clearCalendarDay(ctx context.Context, _ *mcp.CallToolRequest, in dateInput) (*mcp.CallToolResult, okOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, okOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, okOutput{}, err
 	}
 	day, err := parseDate(in.Date)
 	if err != nil {
@@ -500,8 +500,8 @@ type addToWishlistInput struct {
 }
 
 func (t *tools) addToWishlist(ctx context.Context, _ *mcp.CallToolRequest, in addToWishlistInput) (*mcp.CallToolResult, want, error) {
-	if !t.canWrite(ctx) {
-		return nil, want{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, want{}, err
 	}
 	kind := service.WantKind(in.Kind)
 	switch {
@@ -539,8 +539,8 @@ type setFavouriteInput struct {
 }
 
 func (t *tools) setFavourite(ctx context.Context, _ *mcp.CallToolRequest, in setFavouriteInput) (*mcp.CallToolResult, okOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, okOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, okOutput{}, err
 	}
 	id, err := parseID(in.ID)
 	if err != nil {
@@ -571,8 +571,8 @@ type archiveItemInput struct {
 }
 
 func (t *tools) archiveItem(ctx context.Context, _ *mcp.CallToolRequest, in archiveItemInput) (*mcp.CallToolResult, okOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, okOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, okOutput{}, err
 	}
 	id, err := parseID(in.ID)
 	if err != nil {
@@ -626,8 +626,8 @@ type unarchiveItemInput struct {
 }
 
 func (t *tools) unarchiveItem(ctx context.Context, _ *mcp.CallToolRequest, in unarchiveItemInput) (*mcp.CallToolResult, okOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, okOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, okOutput{}, err
 	}
 	id, err := parseID(in.ID)
 	if err != nil {
@@ -645,8 +645,8 @@ type setItemFormalityInput struct {
 }
 
 func (t *tools) setItemFormality(ctx context.Context, _ *mcp.CallToolRequest, in setItemFormalityInput) (*mcp.CallToolResult, item, error) {
-	if !t.canWrite(ctx) {
-		return nil, item{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, item{}, err
 	}
 	id, err := parseID(in.ID)
 	if err != nil {

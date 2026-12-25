@@ -1,6 +1,7 @@
 package components_test
 
 import (
+	"fmt"
 	"bytes"
 	"context"
 	"testing"
@@ -117,6 +118,13 @@ func TestUnitToast(t *testing.T) {
 				return flash.WithMessage(ctx, flash.Message{Kind: flash.CollectionDeleted})
 			},
 			want: []string{"Collection deleted"},
+		},
+		{
+			name: "flash import done links to the backup",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.ImportDone, IDs: []uuid.UUID{id}})
+			},
+			want: []string{"Wardrobe replaced from your import", "Download backup", fmt.Sprintf("/settings/import/%s/backup", id)},
 		},
 	}
 

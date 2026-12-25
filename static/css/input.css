@@ -119,6 +119,35 @@
   --text-2xs: 0.65rem;
   --text-3xs: 0.6rem;
   --font-sans: "Fredoka", ui-rounded, system-ui, sans-serif;
+
+  /* Each motion has an identical "-again" twin so Alpine can restart it by swapping the class. */
+  --animate-step-out: step-out 450ms ease-out both;
+  --animate-step-out-again: step-out-again 450ms ease-out both;
+  --animate-curtain-tug: curtain-tug 600ms ease-out both;
+  --animate-curtain-tug-again: curtain-tug-again 600ms ease-out both;
+
+  @keyframes step-out {
+    from {
+      opacity: 0;
+      translate: -0.75rem 0.5rem;
+    }
+  }
+  @keyframes step-out-again {
+    from {
+      opacity: 0;
+      translate: -0.75rem 0.5rem;
+    }
+  }
+  @keyframes curtain-tug {
+    from {
+      translate: -1.5rem 0;
+    }
+  }
+  @keyframes curtain-tug-again {
+    from {
+      translate: -1.5rem 0;
+    }
+  }
 }
 
 @theme inline {
@@ -138,6 +167,7 @@
   --color-swatch-soft-white: color-mix(in srgb, var(--color-swatch-white) 45%, var(--color-photo));
   --color-swatch-soft-yellow: color-mix(in srgb, var(--color-swatch-yellow) 45%, var(--color-photo));
   --color-pattern-ink-soft: color-mix(in srgb, var(--color-ink) 45%, var(--color-photo));
+  --color-curtain-fold: color-mix(in srgb, var(--color-info) 72%, var(--color-ink));
 }
 
 [data-theme="light"] {
@@ -172,6 +202,11 @@
 
 @utility mark-highlight {
   background-image: linear-gradient(transparent 58%, var(--color-mark) 58% 92%, transparent 92%);
+}
+
+@utility bg-tiles-* {
+  background-image: conic-gradient(var(--color-card) 25%, var(--color-surface) 0 50%, var(--color-card) 0 75%, var(--color-surface) 0);
+  background-size: --spacing(--value(integer)) --spacing(--value(integer));
 }
 
 @utility swatch-stripes {
@@ -367,30 +402,4 @@
 }
 button.htmx-request {
   pointer-events: none;
-}
-
-@keyframes float-slow {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
-.sticker-float {
-  animation: float-slow 6s ease-in-out infinite;
-}
-.sticker-float:nth-child(2n) {
-  animation-duration: 7.5s;
-  animation-delay: -2s;
-}
-.sticker-float:nth-child(3n) {
-  animation-duration: 8.5s;
-  animation-delay: -4s;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sticker-float {
-    animation: none;
-  }
 }

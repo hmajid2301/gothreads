@@ -180,7 +180,9 @@ templ CopyLink(url string) {
 
 templ shareCollage(items []service.Item) {
 	if len(items) > 0 {
-		@components.ItemTiles(items, "grid w-16 shrink-0 grid-cols-2 gap-1")
+		<span class="w-16 shrink-0">
+			@components.OutfitPreview(components.OutfitPreviewInput{Items: items, Size: components.PreviewMini})
+		</span>
 	} else {
 		<span class="border-border bg-surface flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border-2 text-2xl" aria-hidden="true">🧺</span>
 	}

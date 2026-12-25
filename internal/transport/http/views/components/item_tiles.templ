@@ -1,26 +1,11 @@
 package components
 
-import (
-	"fmt"
-
-	"gothreads/internal/service"
-)
-
-func tileItems(items []service.Item) ([]service.Item, int) {
-	if len(items) <= 4 {
-		return items, 0
-	}
-	return items[:3], len(items) - 3
-}
+import "gothreads/internal/service"
 
 templ ItemTiles(items []service.Item, class string) {
-	{{ tiles, hidden := tileItems(items) }}
 	<span class={ class }>
-		for _, item := range tiles {
+		for _, item := range items {
 			@itemTile(item)
-		}
-		if hidden > 0 {
-			<span class="text-ink bg-highlight border-border flex aspect-square items-center justify-center rounded-lg border-2 text-xs font-bold">{ fmt.Sprintf("+%d", hidden) }</span>
 		}
 	</span>
 }

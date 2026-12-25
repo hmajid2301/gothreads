@@ -98,7 +98,9 @@ templ draftOutfitCard(outfit service.Outfit) {
 				if len(outfit.Items) == 0 {
 					<span class="text-4xl" aria-hidden="true">🧺</span>
 				} else {
-					@components.ItemTiles(outfit.Items, "grid aspect-square h-full grid-cols-2 gap-2 p-3")
+					<span class="aspect-square h-full">
+						@components.OutfitPreview(components.OutfitPreviewInput{Items: outfit.Items, Photo: outfit.Cover, Size: components.PreviewLarge})
+					</span>
 				}
 			</div>
 			<div class="flex items-center gap-2 p-4">

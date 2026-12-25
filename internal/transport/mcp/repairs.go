@@ -97,7 +97,7 @@ func (t *tools) listOpenRepairs(ctx context.Context, _ *mcp.CallToolRequest, _ e
 	if err != nil {
 		return nil, openRepairsOutput{}, t.toolError(ctx, "list_open_repairs", err)
 	}
-	today := t.today()
+	today := t.today(ctx)
 	out := openRepairsOutput{Repairs: make([]openRepair, len(repairs))}
 	for i, r := range repairs {
 		out.Repairs[i] = openRepair{repair: toRepair(r, today), ItemID: r.ItemID.String(), ItemName: r.ItemName}
@@ -148,7 +148,7 @@ func (t *tools) logRepair(ctx context.Context, _ *mcp.CallToolRequest, in logRep
 	if err != nil {
 		return nil, logRepairOutput{}, t.toolError(ctx, "log_repair", err)
 	}
-	out := logRepairOutput{Repair: toRepair(r, t.today())}
+	out := logRepairOutput{Repair: toRepair(r, t.today(ctx))}
 	if r.Open() {
 		conflicts, err := t.repairs.RepairConflicts(ctx, service.RepairConflictsInput{ItemID: itemID, From: r.DroppedOn, Until: r.DueOn})
 		if err != nil {
@@ -198,7 +198,7 @@ func (t *tools) completeRepair(ctx context.Context, _ *mcp.CallToolRequest, in c
 	if err != nil {
 		return nil, repairOutput{}, t.toolError(ctx, "complete_repair", err)
 	}
-	return nil, repairOutput{Repair: toRepair(r, t.today())}, nil
+	return nil, repairOutput{Repair: toRepair(r, t.today(ctx))}, nil
 }
 
 func (t *tools) repairCurrency(ctx context.Context, r service.Repair) (string, error) {
@@ -223,7 +223,7 @@ func (t *tools) itemRepairs(ctx context.Context, it service.Item) ([]repair, err
 	if err != nil {
 		return nil, t.toolError(ctx, "get_item", err)
 	}
-	today := t.today()
+	today := t.today(ctx)
 	out := make([]repair, len(repairs))
 	for i, r := range repairs {
 		out[i] = toRepair(r, today)

@@ -33,6 +33,7 @@ import (
 type Handlers struct {
 	Health              *handlers.HealthHandler
 	RequestMetrics      middleware.RequestRecorder
+	Timezone            *middleware.TimezoneMiddleware
 	Item                *handlers.ItemHandler
 	Fit                 *handlers.FitHandler
 	ItemBulk            *handlers.ItemBulkHandler
@@ -212,6 +213,9 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	authed := router.Group()
 	authed.Use(s.authMiddleware.Middleware)
+	if s.handlers.Timezone != nil {
+		authed.Use(s.handlers.Timezone.Middleware)
+	}
 	authed.Use(flash.Middleware(s.logger))
 	authed.Use(s.handlers.Visual.Middleware)
 	authed.Use(s.handlers.Import.WriteLock)

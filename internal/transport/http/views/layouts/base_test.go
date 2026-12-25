@@ -55,6 +55,15 @@ func TestUnitLayoutsSelfHostScripts(t *testing.T) {
 	}
 }
 
+func TestUnitBaseSetsTimezoneCookie(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	require.NoError(t, layouts.Base("Home", "home").Render(t.Context(), &buf))
+
+	assert.Contains(t, buf.String(), "document.cookie = `tz=${Intl.DateTimeFormat().resolvedOptions().timeZone}; path=/; max-age=31536000; SameSite=Lax`")
+}
+
 func TestUnitBaseThemeToggleHasAccessibleName(t *testing.T) {
 	t.Parallel()
 

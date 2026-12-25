@@ -118,6 +118,7 @@
   --color-swatch-soft-red: color-mix(in srgb, var(--color-swatch-red) 45%, var(--color-photo));
   --color-swatch-soft-white: color-mix(in srgb, var(--color-swatch-white) 45%, var(--color-photo));
   --color-swatch-soft-yellow: color-mix(in srgb, var(--color-swatch-yellow) 45%, var(--color-photo));
+  --color-pattern-ink-soft: color-mix(in srgb, var(--color-ink) 45%, var(--color-photo));
 }
 
 [data-theme="light"] {
@@ -168,6 +169,113 @@
 
 @utility swatch-pattern-soft {
   background-image: conic-gradient(color-mix(in srgb, var(--color-swatch-red) 45%, var(--color-photo)) 0 25%, color-mix(in srgb, var(--color-swatch-yellow) 45%, var(--color-photo)) 0 50%, color-mix(in srgb, var(--color-swatch-green) 45%, var(--color-photo)) 0 75%, color-mix(in srgb, var(--color-swatch-blue) 45%, var(--color-photo)) 0);
+}
+
+@utility pattern-stripes {
+  background-image: repeating-linear-gradient(45deg, transparent 0 6px, var(--color-swatch-white) 6px 12px);
+}
+@utility pattern-stripes-soft {
+  background-image: repeating-linear-gradient(45deg, transparent 0 6px, var(--color-photo) 6px 12px);
+}
+
+@utility pattern-pinstripe {
+  background-image: repeating-linear-gradient(90deg, transparent 0 2px, var(--color-swatch-white) 2px 12px);
+}
+@utility pattern-pinstripe-soft {
+  background-image: repeating-linear-gradient(90deg, transparent 0 2px, var(--color-photo) 2px 12px);
+}
+
+@utility pattern-check {
+  background-image: repeating-linear-gradient(0deg, transparent 0 4px, var(--color-swatch-white) 4px 8px), repeating-linear-gradient(90deg, transparent 0 4px, var(--color-swatch-white) 4px 8px);
+  background-size: 12px 12px;
+}
+@utility pattern-check-soft {
+  background-image: repeating-linear-gradient(0deg, transparent 0 4px, var(--color-photo) 4px 8px), repeating-linear-gradient(90deg, transparent 0 4px, var(--color-photo) 4px 8px);
+  background-size: 12px 12px;
+}
+
+@utility pattern-gingham {
+  background-image: conic-gradient(transparent 90deg, var(--color-swatch-white) 90deg 180deg, transparent 180deg 270deg, var(--color-swatch-white) 270deg);
+  background-size: 8px 8px;
+}
+@utility pattern-gingham-soft {
+  background-image: conic-gradient(transparent 90deg, var(--color-photo) 90deg 180deg, transparent 180deg 270deg, var(--color-photo) 270deg);
+  background-size: 8px 8px;
+}
+
+@utility pattern-houndstooth {
+  background-image: conic-gradient(from 45deg, transparent 0 90deg, var(--color-swatch-white) 90deg 180deg, transparent 180deg 270deg, var(--color-swatch-white) 270deg);
+  background-size: 12px 12px;
+}
+@utility pattern-houndstooth-soft {
+  background-image: conic-gradient(from 45deg, transparent 0 90deg, var(--color-photo) 90deg 180deg, transparent 180deg 270deg, var(--color-photo) 270deg);
+  background-size: 12px 12px;
+}
+
+@utility pattern-herringbone {
+  background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--color-swatch-white) 4px 8px), repeating-linear-gradient(-45deg, transparent 0 4px, var(--color-swatch-white) 4px 8px);
+}
+@utility pattern-herringbone-soft {
+  background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--color-photo) 4px 8px), repeating-linear-gradient(-45deg, transparent 0 4px, var(--color-photo) 4px 8px);
+}
+
+@utility pattern-polka-dot {
+  background-image: radial-gradient(circle, transparent 0 3px, var(--color-swatch-white) 4px);
+  background-size: 12px 12px;
+}
+@utility pattern-polka-dot-soft {
+  background-image: radial-gradient(circle, transparent 0 3px, var(--color-photo) 4px);
+  background-size: 12px 12px;
+}
+
+@utility pattern-floral {
+  background-image: conic-gradient(transparent 0 45deg, var(--color-swatch-white) 45deg 90deg, transparent 90deg 135deg, var(--color-swatch-white) 135deg 180deg, transparent 180deg 225deg, var(--color-swatch-white) 225deg 270deg, transparent 270deg 315deg, var(--color-swatch-white) 315deg);
+  background-size: 24px 24px;
+}
+@utility pattern-floral-soft {
+  background-image: conic-gradient(transparent 0 45deg, var(--color-photo) 45deg 90deg, transparent 90deg 135deg, var(--color-photo) 135deg 180deg, transparent 180deg 225deg, var(--color-photo) 225deg 270deg, transparent 270deg 315deg, var(--color-photo) 315deg);
+  background-size: 24px 24px;
+}
+
+@utility pattern-camo {
+  background-image: radial-gradient(ellipse 22px 10px, transparent 0 60%, var(--color-swatch-white) 60%);
+  background-size: 48px 36px;
+}
+@utility pattern-camo-soft {
+  background-image: radial-gradient(ellipse 22px 10px, transparent 0 60%, var(--color-photo) 60%);
+  background-size: 48px 36px;
+}
+
+@utility pattern-leopard {
+  background-image: radial-gradient(ellipse 10px 8px, transparent 0 60%, var(--color-swatch-white) 60%);
+  background-size: 24px 20px;
+}
+@utility pattern-leopard-soft {
+  background-image: radial-gradient(ellipse 10px 8px, transparent 0 60%, var(--color-photo) 60%);
+  background-size: 24px 20px;
+}
+
+@utility pattern-paisley {
+  background-image: conic-gradient(from 45deg at 65% 50%, transparent 0 60deg, var(--color-swatch-white) 60deg 120deg, transparent 120deg 180deg, var(--color-swatch-white) 180deg 240deg, transparent 240deg 300deg, var(--color-swatch-white) 300deg 360deg);
+  background-size: 28px 28px;
+}
+@utility pattern-paisley-soft {
+  background-image: conic-gradient(from 45deg at 65% 50%, transparent 0 60deg, var(--color-photo) 60deg 120deg, transparent 120deg 180deg, var(--color-photo) 180deg 240deg, transparent 240deg 300deg, var(--color-photo) 300deg 360deg);
+  background-size: 28px 28px;
+}
+
+@utility pattern-knit {
+  background-image: repeating-linear-gradient(90deg, transparent 0 3px, var(--color-swatch-white) 3px 4px);
+}
+@utility pattern-knit-soft {
+  background-image: repeating-linear-gradient(90deg, transparent 0 3px, var(--color-photo) 3px 4px);
+}
+
+@utility pattern-other {
+  background-image: repeating-linear-gradient(0deg, transparent 0 1px, var(--color-swatch-white) 1px 6px), repeating-linear-gradient(90deg, transparent 0 1px, var(--color-swatch-white) 1px 6px);
+}
+@utility pattern-other-soft {
+  background-image: repeating-linear-gradient(0deg, transparent 0 1px, var(--color-photo) 1px 6px), repeating-linear-gradient(90deg, transparent 0 1px, var(--color-photo) 1px 6px);
 }
 
 @utility chat-prose {

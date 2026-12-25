@@ -66,6 +66,22 @@ func formalityFilterLabels() []string {
 	return append(out, "Not set")
 }
 
+func patternFilterLabel(value string) string {
+	if value == "none" {
+		return "Not set"
+	}
+	return service.PatternLabel(value)
+}
+
+func (v WardrobeView) patternChips() facetChipsInput {
+	values := append(slices.Clone(v.FilterValues.Patterns), "none")
+	labels := make([]string, len(values))
+	for i, val := range values {
+		labels[i] = patternFilterLabel(val)
+	}
+	return facetChipsInput{Name: "pattern", Legend: "Pattern", Values: values, Labels: labels, Selected: v.Filter.Pattern}
+}
+
 func (v WardrobeView) showFormalityNudge() bool {
 	return !v.ShowArchived && !v.Filter.Active() && v.MissingFormality >= 3
 }
@@ -91,6 +107,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 		{key: "fit", label: fmt.Sprintf("Fit: %s", f.Fit.Label()), value: string(f.Fit), on: f.Fit != ""},
 		{key: "season", label: fmt.Sprintf("Season: %s", service.SeasonLabel(f.Season)), value: f.Season, on: f.Season != ""},
 		{key: "formality", label: fmt.Sprintf("Formality: %s", formalityFilterLabel(f.Formality)), value: f.Formality, on: f.Formality != ""},
+		{key: "pattern", label: fmt.Sprintf("Pattern: %s", patternFilterLabel(f.Pattern)), value: f.Pattern, on: f.Pattern != ""},
 		{key: "brand", label: fmt.Sprintf("Brand: %s", f.Brand), value: f.Brand, on: f.Brand != ""},
 		{key: "color", label: fmt.Sprintf("Colour: %s", f.Color), value: f.Color, on: f.Color != ""},
 		{key: "swatch", label: fmt.Sprintf("Colour: %s", f.Swatch), value: f.Swatch, on: f.Swatch != ""},
@@ -126,7 +143,7 @@ func (v WardrobeView) urlWithout(key string) string {
 	vals := url.Values{}
 	for k, val := range map[string]string{
 		"q": f.Query, "category": f.Category, "brand": f.Brand, "color": f.Color, "swatch": f.Swatch,
-		"size": sizeKey(f.Size), "material": f.Material, "season": f.Season, "dest": f.Destination, "formality": f.Formality,
+		"size": sizeKey(f.Size), "material": f.Material, "season": f.Season, "dest": f.Destination, "formality": f.Formality, "pattern": f.Pattern,
 		"collection": v.collectionParam(),
 	} {
 		if val != "" && k != key {
@@ -191,7 +208,7 @@ func (v WardrobeView) destinationChips() facetChipsInput {
 
 func (v WardrobeView) facetCount() int {
 	n := 0
-	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Swatch, v.Filter.Material, v.Filter.Season, v.Filter.Formality} {
+	for _, val := range []string{v.Filter.Brand, v.Filter.Color, v.Filter.Swatch, v.Filter.Material, v.Filter.Season, v.Filter.Formality, v.Filter.Pattern} {
 		if val != "" {
 			n++
 		}
@@ -553,6 +570,7 @@ templ wardrobeFilters(view WardrobeView) {
 					<h2 class="text-foreground text-lg font-bold md:hidden">Filters</h2>
 					@facetChips(facetChipsInput{Name: "brand", Legend: "Brand", Values: view.FilterValues.Brands, Selected: view.Filter.Brand})
 					@swatchChips(view.FilterValues.Swatches, view.Filter.Swatch)
+					@facetChips(view.patternChips())
 					@facetChips(facetChipsInput{Name: "size", Legend: "Size", Values: sizeKeys(view.FilterValues.Sizes), Labels: sizeLabels(view.FilterValues.Sizes), Selected: sizeKey(view.Filter.Size)})
 					@facetChips(facetChipsInput{Name: "material", Legend: "Material", Values: view.FilterValues.Materials, Selected: view.Filter.Material})
 					@facetChips(facetChipsInput{Name: "season", Legend: "Season", Values: service.Seasons, Labels: seasonLabels(), Selected: view.Filter.Season})
@@ -625,6 +643,7 @@ templ bulkBar(view WardrobeView) {
 					<button type="button" @click="panel = panel === 'category' ? null : 'category'" :aria-expanded="panel === 'category'" class={ bulkButton }>Category…</button>
 					if !view.ShowArchived {
 						<button type="button" @click="panel = panel === 'formality' ? null : 'formality'" :aria-expanded="panel === 'formality'" class={ bulkButton }>Formality…</button>
+						<button type="button" @click="panel = panel === 'pattern' ? null : 'pattern'" :aria-expanded="panel === 'pattern'" class={ bulkButton }>Pattern…</button>
 					}
 					<button type="button" @click="panel = panel === 'collection' ? null : 'collection'" :aria-expanded="panel === 'collection'" class={ bulkButton }>Add to collection…</button>
 					@bulkAction("favourite", "★ Favourite")
@@ -678,6 +697,13 @@ templ bulkBar(view WardrobeView) {
 							@formalityChip("formality", opt, opt.Value == "")
 						}
 						@bulkAction("set_formality", "Set formality")
+					</fieldset>
+					<fieldset x-show="panel === 'pattern'" x-cloak class="flex flex-wrap items-center gap-2">
+						<legend class="sr-only">Pattern</legend>
+						for _, opt := range patternBulkChoices() {
+							@patternChip("pattern", opt, opt.Value == "")
+						}
+						@bulkAction("set_pattern", "Set pattern")
 					</fieldset>
 				}
 				@bulkCollectionPanel(view.Collections)

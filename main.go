@@ -226,6 +226,7 @@ func mainLogic() error {
 			Care:      aiClient,
 			Swatches:  aiClient,
 			Formality: aiClient,
+			Patterns:  aiClient,
 		},
 		Jobs:    itemJobEnqueuer,
 		Objects: uploadObjectStore,

@@ -259,6 +259,28 @@ func TestUnitEditItemAIBadgeUsesInkOnPastel(t *testing.T) {
 	assert.NotContains(t, html, "text-accent")
 }
 
+func TestUnitEditItemPatternPicker(t *testing.T) {
+	t.Parallel()
+
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Check Suit", Category: "Outerwear", Pattern: "check"}
+	html := render(t, pages.EditItem(pages.EditItemInput{Item: item}))
+
+	assert.Contains(t, html, `id="pattern-picker"`)
+	assert.Regexp(t, `<input[^>]*name="pattern"[^>]*value="check"[^>]*checked`, html)
+	formalityIdx := strings.Index(html, `id="formality-picker"`)
+	patternIdx := strings.Index(html, `id="pattern-picker"`)
+	assert.True(t, formalityIdx >= 0 && patternIdx > formalityIdx, "pattern picker must render after the formality picker")
+}
+
+func TestUnitEditItemPatternAIBadge(t *testing.T) {
+	t.Parallel()
+
+	item := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy Check Suit", Category: "Outerwear", Pattern: "check"}
+	html := render(t, pages.EditItem(pages.EditItemInput{Item: item, AISource: true}))
+
+	assert.Contains(t, html, "AI")
+}
+
 func TestUnitEditItemReturnTo(t *testing.T) {
 	t.Parallel()
 

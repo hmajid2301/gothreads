@@ -54,6 +54,14 @@ func TestUnitToast(t *testing.T) {
 			notWant: []string{"hx-post", "<a "},
 		},
 		{
+			name: "delete action",
+			comp: components.ToastWithAction("Surprise!", components.ToastSuccess, components.ToastAction{
+				Label: "Undo", DeleteURL: "/calendar/days/2026-12-25",
+			}),
+			want:    []string{`<button type="button" hx-delete="/calendar/days/2026-12-25"`, `hx-swap="none"`, ">Undo</button>"},
+			notWant: []string{"hx-post", "hx-put", "<a "},
+		},
+		{
 			name: "link action",
 			comp: components.ToastWithAction("Restored", components.ToastSuccess, components.ToastAction{
 				Label: "Open item", Href: "/items/abc",

@@ -1956,7 +1956,7 @@ func facetChips(in facetChipsInput) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if len(in.Values) > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "<fieldset class=\"flex flex-wrap gap-2\"><legend class=\"text-muted-foreground mb-1.5 text-xs font-semibold tracking-wider uppercase\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "<fieldset class=\"flex flex-wrap gap-2\"><legend class=\"text-muted-foreground mb-1.5 text-sm font-semibold tracking-wider uppercase\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2010,7 +2010,7 @@ func swatchChips(values []string, selected string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if len(values) > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 140, "<fieldset class=\"flex flex-wrap gap-2\"><legend class=\"text-muted-foreground mb-1.5 text-xs font-semibold tracking-wider uppercase\">Colour</legend>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 140, "<fieldset class=\"flex flex-wrap gap-2\"><legend class=\"text-muted-foreground mb-1.5 text-sm font-semibold tracking-wider uppercase\">Colour</legend>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

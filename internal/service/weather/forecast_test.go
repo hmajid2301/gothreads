@@ -39,6 +39,32 @@ func TestUnitClient_Forecast(t *testing.T) {
 			body:   `{"daily":{"time":["2026-12-08"],"weather_code":[0],"temperature_2m_max":[20],"temperature_2m_min":[12],"precipitation_probability_max":[null]}}`,
 			want:   []service.DayWeather{{Day: time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC), Weather: service.Weather{Code: 0, TempMin: 12, TempMax: 20}}},
 		},
+		{
+			name:   "hourly forecast grouped under its day",
+			status: http.StatusOK,
+			body:   `{"daily":{"time":["2026-12-08","2026-12-09"],"weather_code":[61,0],"temperature_2m_max":[9.9,12],"temperature_2m_min":[6.8,4],"precipitation_probability_max":[45,5]},"hourly":{"time":["2026-12-08T08:00","2026-12-08T18:00","2026-12-09T08:00"],"weather_code":[3,61,0],"temperature_2m":[7.2,8.4,4.1],"precipitation_probability":[10,null,0]}}`,
+			want: []service.DayWeather{
+				{
+					Day:     time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC),
+					Weather: service.Weather{Code: 61, TempMin: 6.8, TempMax: 9.9, PrecipChance: 45},
+					Hours: []service.HourWeather{
+						{Time: time.Date(2026, 12, 8, 8, 0, 0, 0, time.UTC), Code: 3, Temp: 7.2, PrecipChance: 10},
+						{Time: time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC), Code: 61, Temp: 8.4},
+					},
+				},
+				{
+					Day:     time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
+					Weather: service.Weather{Code: 0, TempMin: 4, TempMax: 12, PrecipChance: 5},
+					Hours:   []service.HourWeather{{Time: time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC), Code: 0, Temp: 4.1}},
+				},
+			},
+		},
+		{
+			name:   "mismatched hourly arrays are ignored",
+			status: http.StatusOK,
+			body:   `{"daily":{"time":["2026-12-08"],"weather_code":[0],"temperature_2m_max":[20],"temperature_2m_min":[12]},"hourly":{"time":["2026-12-08T08:00"],"weather_code":[],"temperature_2m":[14]}}`,
+			want:   []service.DayWeather{{Day: time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC), Weather: service.Weather{Code: 0, TempMin: 12, TempMax: 20}}},
+		},
 		{name: "no daily data", status: http.StatusOK, body: `{"daily":{}}`, wantErr: true},
 		{
 			name:    "mismatched arrays",
@@ -67,6 +93,7 @@ func TestUnitClient_Forecast(t *testing.T) {
 				assert.Equal(t, "-0.1257", q.Get("longitude"))
 				assert.Equal(t, "auto", q.Get("timezone"))
 				assert.Equal(t, "16", q.Get("forecast_days"))
+				assert.Equal(t, "weather_code,temperature_2m,precipitation_probability", q.Get("hourly"))
 				w.WriteHeader(tt.status)
 				_, _ = w.Write([]byte(tt.body))
 			}))

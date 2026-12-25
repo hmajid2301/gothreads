@@ -97,7 +97,7 @@ func TestUnitHomeRepairs(t *testing.T) {
 			})
 			hm.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{}, nil)
 			hm.outfits.EXPECT().HasOutfits(mock.Anything).Return(false, nil)
-			hm.calendar.EXPECT().GetDay(mock.Anything, mock.Anything).Return(nil, nil)
+			hm.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 
 			w := httptest.NewRecorder()
 			handler.ShowHome(w, authedRequest(t, http.MethodGet, "/", nil, userID))

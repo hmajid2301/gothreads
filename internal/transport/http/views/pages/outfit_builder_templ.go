@@ -261,7 +261,7 @@ func OutfitBuilder(input OutfitBuilderInput) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, " class=\"border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm\">←</a><div class=\"min-w-0 grow basis-64\"><div class=\"flex items-center gap-2\"><h1 class=\"text-muted-foreground text-xs font-semibold tracking-wider uppercase\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, " class=\"border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm\">←</a><div class=\"min-w-0 grow basis-64\"><div class=\"flex items-center gap-2\"><h1 class=\"text-muted-foreground text-sm font-semibold tracking-wider uppercase\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -618,14 +618,14 @@ func builderPreview() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "\" x-cloak class=\"border-border-soft flex flex-wrap items-center justify-center gap-3 self-stretch border-t-2 border-dashed pt-3\"><p class=\"text-muted-foreground text-2xs font-semibold tracking-wider uppercase\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "\" x-cloak class=\"border-border-soft flex flex-wrap items-center justify-center gap-3 self-stretch border-t-2 border-dashed pt-3\"><p class=\"text-muted-foreground text-xs font-semibold tracking-wider uppercase\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var20 string
 			templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(builderRowLabel(row))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder.templ`, Line: 247, Col: 107}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder.templ`, Line: 247, Col: 106}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
 			if templ_7745c5c3_Err != nil {
@@ -914,7 +914,7 @@ func builderRowCard(row builderRow, edit bool, trip *BuilderTrip, members map[uu
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "\" class=\"text-muted-foreground text-xs font-semibold tracking-wider uppercase\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "\" class=\"text-muted-foreground text-sm font-semibold tracking-wider uppercase\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

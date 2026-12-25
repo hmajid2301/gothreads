@@ -782,7 +782,7 @@ func seasonLabels() []string {
 templ facetChips(in facetChipsInput) {
 	if len(in.Values) > 0 {
 		<fieldset class="flex flex-wrap gap-2">
-			<legend class="text-muted-foreground mb-1.5 text-xs font-semibold tracking-wider uppercase">{ in.Legend }</legend>
+			<legend class="text-muted-foreground mb-1.5 text-sm font-semibold tracking-wider uppercase">{ in.Legend }</legend>
 			@facetChip(in.Name, "", "Any", in.Selected)
 			for i, v := range in.Values {
 				@facetChip(in.Name, v, in.label(i), in.Selected)
@@ -794,7 +794,7 @@ templ facetChips(in facetChipsInput) {
 templ swatchChips(values []string, selected string) {
 	if len(values) > 0 {
 		<fieldset class="flex flex-wrap gap-2">
-			<legend class="text-muted-foreground mb-1.5 text-xs font-semibold tracking-wider uppercase">Colour</legend>
+			<legend class="text-muted-foreground mb-1.5 text-sm font-semibold tracking-wider uppercase">Colour</legend>
 			@facetChip("swatch", "", "Any", selected)
 			for _, v := range values {
 				<label class="relative flex-shrink-0 cursor-pointer" title={ v }>

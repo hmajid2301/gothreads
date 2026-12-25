@@ -19,12 +19,14 @@ func TestUnitWeatherService_Today(t *testing.T) {
 
 	london := &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}
 	rain := service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45}
+	hours := []service.HourWeather{{Time: time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC), Code: 3, Temp: 7}}
 
 	tests := []struct {
 		name            string
 		settings        service.Settings
 		settingsErr     error
 		forecast        *service.Weather
+		hours           []service.HourWeather
 		forecastErr     error
 		want            service.WeatherReport
 		wantErr         bool
@@ -35,7 +37,8 @@ func TestUnitWeatherService_Today(t *testing.T) {
 			name:     "forecast at saved location",
 			settings: service.Settings{Location: london},
 			forecast: &rain,
-			want:     service.WeatherReport{Location: london, Weather: &rain},
+			hours:    hours,
+			want:     service.WeatherReport{Location: london, Weather: &rain, Hours: hours},
 		},
 		{
 			name:            "forecast failure is unavailable, not an error",
@@ -60,7 +63,7 @@ func TestUnitWeatherService_Today(t *testing.T) {
 					w = *tt.forecast
 				}
 				forecaster.EXPECT().Forecast(mock.Anything, 51.5, -0.12).
-					Return([]service.DayWeather{{Day: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), Weather: w}}, tt.forecastErr)
+					Return([]service.DayWeather{{Day: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), Weather: w, Hours: tt.hours}}, tt.forecastErr)
 			}
 
 			svc := service.NewWeatherService(slog.New(slog.NewTextHandler(io.Discard, nil)), store, forecaster)

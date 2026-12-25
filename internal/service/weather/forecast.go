@@ -20,7 +20,15 @@ type forecastResponse struct {
 		TempMin      []float64 `json:"temperature_2m_min"`
 		PrecipChance []*int    `json:"precipitation_probability_max"`
 	} `json:"daily"`
+	Hourly struct {
+		Time         []string  `json:"time"`
+		WeatherCode  []int     `json:"weather_code"`
+		Temp         []float64 `json:"temperature_2m"`
+		PrecipChance []*int    `json:"precipitation_probability"`
+	} `json:"hourly"`
 }
+
+const hourLayout = "2006-01-02T15:04"
 
 const forecastDays = 16
 
@@ -41,6 +49,7 @@ func (c *Client) Forecast(ctx context.Context, lat, lon float64) ([]service.DayW
 	params.Set("latitude", latStr)
 	params.Set("longitude", lonStr)
 	params.Set("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max")
+	params.Set("hourly", "weather_code,temperature_2m,precipitation_probability")
 	params.Set("timezone", "auto")
 	params.Set("forecast_days", strconv.Itoa(forecastDays))
 	reqURL := fmt.Sprintf("%s/v1/forecast?%s", c.forecastURL, params.Encode())
@@ -83,6 +92,7 @@ func (c *Client) Forecast(ctx context.Context, lat, lon float64) ([]service.DayW
 		}
 		days[i] = service.DayWeather{Day: day, Weather: w}
 	}
+	attachHours(days, body)
 
 	c.mu.Lock()
 	c.forecasts[key] = cachedForecast{days: days, fetchedAt: c.now()}
@@ -98,4 +108,30 @@ func (c *Client) cached(key string) ([]service.DayWeather, bool) {
 		return nil, false
 	}
 	return entry.days, true
+}
+
+func attachHours(days []service.DayWeather, body forecastResponse) {
+	h := body.Hourly
+	if len(h.WeatherCode) != len(h.Time) || len(h.Temp) != len(h.Time) {
+		return
+	}
+	index := make(map[string]int, len(days))
+	for i, d := range days {
+		index[d.Day.Format(time.DateOnly)] = i
+	}
+	for i, raw := range h.Time {
+		at, err := time.Parse(hourLayout, raw)
+		if err != nil {
+			continue
+		}
+		di, ok := index[at.Format(time.DateOnly)]
+		if !ok {
+			continue
+		}
+		hour := service.HourWeather{Time: at, Code: h.WeatherCode[i], Temp: h.Temp[i]}
+		if i < len(h.PrecipChance) && h.PrecipChance[i] != nil {
+			hour.PrecipChance = *h.PrecipChance[i]
+		}
+		days[di].Hours = append(days[di].Hours, hour)
+	}
 }

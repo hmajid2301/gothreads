@@ -12,7 +12,7 @@ templ EmptyState(v GopherVariant, title, description string) {
 }
 
 templ SectionLabel(label string) {
-	<h2 class="text-muted-foreground mb-3 text-xs font-bold tracking-wider uppercase">{ label }</h2>
+	<h2 class="text-muted-foreground mb-3 text-sm font-bold tracking-wider uppercase">{ label }</h2>
 }
 
 templ PageHeader(title, subtitle string) {
@@ -31,7 +31,7 @@ templ PageHeader(title, subtitle string) {
 
 templ StatCard(label, value, hint string) {
 	<div class="rounded-card border-border bg-card shadow-card hover:shadow-card-hover border-3 p-5 transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5">
-		<p class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{ label }</p>
+		<p class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">{ label }</p>
 		<p class="text-foreground mt-1.5 text-3xl font-bold">{ value }</p>
 		if hint != "" {
 			<p class="text-muted-foreground mt-1 text-xs">{ hint }</p>

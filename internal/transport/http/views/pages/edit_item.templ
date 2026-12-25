@@ -108,7 +108,7 @@ templ EditItem(input EditItemInput) {
 							<input type="hidden" name="return_to" value={ input.ReturnTo }/>
 						}
 						<section class="rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-5">
-							<p class="text-muted-foreground text-xs font-bold tracking-wider uppercase">Basics</p>
+							<p class="text-muted-foreground text-sm font-bold tracking-wider uppercase">Basics</p>
 							@components.InputFieldAI("name", "Name", item.Name, aiSource && item.Name != "")
 							<fieldset>
 								<legend class="text-foreground mb-1.5 flex items-center gap-2 text-sm font-medium">

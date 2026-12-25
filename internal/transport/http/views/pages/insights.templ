@@ -87,7 +87,7 @@ templ insightsRangeSwitch(current service.InsightsRange) {
 templ insightsHero(in service.Insights) {
 	<section aria-label="Overview" class="rounded-card border-border bg-highlight text-ink shadow-card mb-6 grid grid-cols-1 gap-6 border-3 p-6 md:grid-cols-5">
 		<div class="md:col-span-3">
-			<p class="text-xs font-bold tracking-widest uppercase">Your { in.Range.Label() }</p>
+			<p class="text-sm font-bold tracking-wider uppercase">Your { in.Range.Label() }</p>
 			if in.DaysDressed == 0 {
 				<div class="flex items-center gap-4">
 					@components.Gopher(components.GopherHappy, "h-16 w-auto shrink-0")
@@ -148,7 +148,7 @@ templ kpiCard() {
 }
 
 templ kpiLabel(label string) {
-	<p class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{ label }</p>
+	<p class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">{ label }</p>
 }
 
 templ delta(label string, ok bool, up bool) {
@@ -195,7 +195,7 @@ templ avgOutfitCard(in service.Insights) {
 
 templ costPerWearCard(spend *service.CurrencySpend, money *service.CurrencyMoney) {
 	@kpiCard() {
-		<p class="text-muted-foreground flex flex-wrap items-center gap-1 text-xs font-semibold tracking-widest uppercase">
+		<p class="text-muted-foreground flex flex-wrap items-center gap-1 text-sm font-semibold tracking-wider uppercase">
 			Cost / wear
 			<span class="bg-surface rounded-full px-1.5 tracking-normal normal-case">all-time</span>
 		</p>

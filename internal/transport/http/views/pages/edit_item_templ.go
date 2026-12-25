@@ -260,7 +260,7 @@ func EditItem(input EditItemInput) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<section class=\"rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-5\"><p class=\"text-muted-foreground text-xs font-bold tracking-wider uppercase\">Basics</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<section class=\"rounded-card border-border bg-card shadow-card flex flex-col gap-4 border-3 p-5\"><p class=\"text-muted-foreground text-sm font-bold tracking-wider uppercase\">Basics</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

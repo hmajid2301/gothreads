@@ -32,7 +32,7 @@ func WeatherBadgeLoader() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"weather-badge\" hx-get=\"/weather/today\" hx-trigger=\"load\" hx-target=\"this\" hx-swap=\"outerHTML\" class=\"text-muted-foreground text-xs\">Checking the weather...</div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"weather-badge\" hx-get=\"/weather/today\" hx-trigger=\"load\" hx-target=\"this\" hx-swap=\"outerHTML\" class=\"text-muted-foreground text-sm\">Checking the weather...</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -57,7 +57,7 @@ func WeatherBadge(report service.WeatherReport) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div id=\"weather-badge\" role=\"status\" class=\"flex flex-wrap items-center gap-2 text-xs\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div id=\"weather-badge\" role=\"status\" class=\"flex flex-wrap items-center gap-2 text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

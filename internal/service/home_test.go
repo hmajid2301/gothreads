@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -9,6 +10,137 @@ import (
 
 	"gothreads/internal/service"
 )
+
+func TestUnitWeekOf(t *testing.T) {
+	t.Parallel()
+
+	monday := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	wed := service.OutfitDay{Day: monday.AddDate(0, 0, 2), OutfitName: "Gig Night"}
+	wedLate := service.OutfitDay{Day: monday.AddDate(0, 0, 2), OutfitName: "Late Drinks"}
+	sun := service.OutfitDay{Day: monday.AddDate(0, 0, 6), OutfitName: "Cosy Sunday"}
+	lastWeek := service.OutfitDay{Day: monday.AddDate(0, 0, -1), OutfitName: "Old"}
+
+	tests := []struct {
+		name    string
+		today   time.Time
+		entries []service.OutfitDay
+		want    map[int][]string
+	}{
+		{name: "monday starts the week", today: monday, entries: []service.OutfitDay{wed, sun}, want: map[int][]string{2: {"Gig Night"}, 6: {"Cosy Sunday"}}},
+		{name: "sunday belongs to the week before it", today: monday.AddDate(0, 0, 6), entries: []service.OutfitDay{sun}, want: map[int][]string{6: {"Cosy Sunday"}}},
+		{name: "several entries on one day stay together", today: monday.AddDate(0, 0, 3), entries: []service.OutfitDay{wed, wedLate}, want: map[int][]string{2: {"Gig Night", "Late Drinks"}}},
+		{name: "entries outside the week are dropped", today: monday, entries: []service.OutfitDay{lastWeek}, want: map[int][]string{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			week := service.WeekOf(tt.today, tt.entries)
+
+			assert.Len(t, week, 7)
+			for i, day := range week {
+				assert.Equal(t, monday.AddDate(0, 0, i), day.Day)
+				var names []string
+				for _, e := range day.Entries {
+					names = append(names, e.OutfitName)
+				}
+				assert.Equal(t, tt.want[i], names)
+			}
+		})
+	}
+}
+
+func TestUnitWeekStart(t *testing.T) {
+	t.Parallel()
+
+	monday := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name  string
+		today time.Time
+	}{
+		{name: "monday", today: monday},
+		{name: "friday", today: monday.AddDate(0, 0, 4)},
+		{name: "sunday", today: monday.AddDate(0, 0, 6)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, monday, service.WeekStart(tt.today))
+		})
+	}
+}
+
+func TestUnitHourHints(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+	at := func(h int, temp float64, precip int) service.HourWeather {
+		return service.HourWeather{Time: day.Add(time.Duration(h) * time.Hour), Temp: temp, PrecipChance: precip}
+	}
+	bomber := service.Item{Name: "Rust Bomber", Category: "Outerwear", OuterwearType: "Jacket"}
+	tee := service.Item{Name: "White Tee", Category: "Tops"}
+
+	tests := []struct {
+		name  string
+		hours []service.HourWeather
+		items []service.Item
+		want  []string
+	}{
+		{
+			name:  "keeps the hint hours only",
+			hours: []service.HourWeather{at(7, 9, 0), at(8, 9, 0), at(12, 16, 0), at(13, 17, 0), at(15, 16, 0), at(18, 12, 0), at(21, 10, 0)},
+			items: []service.Item{bomber, tee},
+			want:  []string{"8:jacket on", "12:jacket off", "15:jacket off", "18:jacket on", "21:jacket on"},
+		},
+		{
+			name:  "untyped outerwear counts as a layer",
+			hours: []service.HourWeather{at(8, 9, 0)},
+			items: []service.Item{{Name: "Rust Bomber", Category: "Outerwear"}},
+			want:  []string{"8:bomber on"},
+		},
+		{
+			name:  "a suit is not an outdoor layer",
+			hours: []service.HourWeather{at(8, 9, 0)},
+			items: []service.Item{{Name: "Navy Suit", Category: "Outerwear", OuterwearType: "Suit"}},
+			want:  []string{"8:add a layer"},
+		},
+		{
+			name:  "rain beats temperature",
+			hours: []service.HourWeather{at(8, 9, 70)},
+			items: []service.Item{bomber},
+			want:  []string{"8:rain likely"},
+		},
+		{
+			name:  "no outdoor layer in the outfit",
+			hours: []service.HourWeather{at(8, 9, 0), at(12, 18, 0)},
+			items: []service.Item{tee},
+			want:  []string{"8:add a layer", "12:no layer needed"},
+		},
+		{
+			name:  "no outfit yet",
+			hours: []service.HourWeather{at(8, 9, 0)},
+			want:  []string{"8:add a layer"},
+		},
+		{name: "no hours", items: []service.Item{bomber}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var got []string
+			for _, h := range service.HourHints(tt.hours, tt.items) {
+				got = append(got, fmt.Sprintf("%d:%s", h.Hour.Time.Hour(), h.Hint))
+			}
+
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
 
 func TestUnitRecentOutfits(t *testing.T) {
 	t.Parallel()

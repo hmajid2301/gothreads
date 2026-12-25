@@ -301,10 +301,18 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	}
 	alternatives := service.HomeAlternatives(notWorn, today, precip, 3)
 
-	day, err := h.calendar.GetDay(ctx, today)
+	weekStart := service.WeekStart(today)
+	entries, err := h.calendar.ListRange(ctx, weekStart, weekStart.AddDate(0, 0, 6))
 	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to get today's outfit", slog.Any("error", err))
-		day = nil
+		h.logger.ErrorContext(ctx, "failed to list this week's outfits", slog.Any("error", err))
+		entries = nil
+	}
+	week := service.WeekOf(today, entries)
+	var day *service.OutfitDay
+	for _, wd := range week {
+		if wd.Day.Equal(today) && len(wd.Entries) > 0 {
+			day = &wd.Entries[0]
+		}
 	}
 	wornCount := 0
 	if day != nil {
@@ -353,6 +361,7 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		Repairs:      repairs,
 		Today:        today,
 		Day:          day,
+		Week:         week,
 		WornCount:    wornCount,
 		Weather:      report,
 		Alternatives: alternatives,

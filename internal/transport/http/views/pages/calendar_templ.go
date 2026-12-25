@@ -294,7 +294,7 @@ func Calendar(view CalendarView) templ.Component {
 			}
 			if !view.Week {
 				for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<div class=\"text-muted-foreground text-center text-xs font-semibold tracking-wider uppercase\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<div class=\"text-muted-foreground text-center text-sm font-semibold tracking-wider uppercase\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

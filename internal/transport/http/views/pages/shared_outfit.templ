@@ -92,7 +92,7 @@ templ sharedFlatLay(outfit service.Outfit) {
 		}
 		for ri, row := range rows {
 			<section class={ "px-5 pt-3 pb-5 md:px-8", templ.KV("border-border border-t-3", ri > 0) } aria-label={ row.Label }>
-				<h2 class="text-muted-foreground mb-3 text-xs font-bold tracking-wider uppercase">{ row.Label }</h2>
+				<h2 class="text-muted-foreground mb-3 text-sm font-bold tracking-wider uppercase">{ row.Label }</h2>
 				<div class="flex flex-col gap-4">
 					for _, line := range row.Lines {
 						<div class="flex flex-wrap justify-center gap-4 md:gap-6">
@@ -179,7 +179,7 @@ templ sharedItemDialog(items []sharedDialogItem) {
 						</div>
 						<p x-show="current.desc" x-cloak class="text-foreground text-sm" x-text="current.desc"></p>
 						<dl x-show="current.materials" x-cloak class="text-sm">
-							<dt class="text-muted-foreground text-xs font-bold tracking-wider uppercase">Materials</dt>
+							<dt class="text-muted-foreground text-sm font-bold tracking-wider uppercase">Materials</dt>
 							<dd class="text-foreground" x-text="current.materials"></dd>
 						</dl>
 						<div class="mt-auto flex gap-2 pt-2">

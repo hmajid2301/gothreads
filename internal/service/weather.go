@@ -52,11 +52,25 @@ func (w Weather) Badge() string {
 type DayWeather struct {
 	Day time.Time
 	Weather
+	Hours []HourWeather
+}
+
+type HourWeather struct {
+	Time         time.Time
+	Code         int
+	Temp         float64
+	PrecipChance int
+}
+
+func (h HourWeather) Emoji() string {
+	emoji, _ := Weather{Code: h.Code}.Condition()
+	return emoji
 }
 
 type WeatherReport struct {
 	Location *Location
 	Weather  *Weather
+	Hours    []HourWeather
 }
 
 func (r WeatherReport) Unavailable() bool {
@@ -93,6 +107,7 @@ func (s *WeatherService) Today(ctx context.Context) (WeatherReport, error) {
 		return report, nil
 	}
 	report.Weather = &days[0].Weather
+	report.Hours = days[0].Hours
 	return report, nil
 }
 

@@ -1,0 +1,7 @@
+package pages
+
+import "strconv"
+
+templ HomeSentenceToggleValue(next bool) {
+	<input type="hidden" id="home-sentence-open" name="open" value={ strconv.FormatBool(next) }/>
+}

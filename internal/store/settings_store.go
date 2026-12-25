@@ -112,3 +112,21 @@ func (s *SettingsStore) SetMinFit(ctx context.Context, userID uuid.UUID, level s
 	}
 	return nil
 }
+
+func (s *SettingsStore) HomeSentenceOpen(ctx context.Context) (bool, error) {
+	open, err := s.queries.GetHomeSentenceOpen(ctx)
+	if err != nil {
+		if errors.Is(mapNotFound(err), service.ErrNotFound) {
+			return true, nil
+		}
+		return false, fmt.Errorf("failed to get home sentence state: %w", err)
+	}
+	return open, nil
+}
+
+func (s *SettingsStore) SetHomeSentenceOpen(ctx context.Context, userID uuid.UUID, open bool) error {
+	if err := s.queries.UpsertHomeSentenceOpen(ctx, db.UpsertHomeSentenceOpenParams{UserID: userID, HomeSentenceOpen: open}); err != nil {
+		return fmt.Errorf("failed to set home sentence state: %w", err)
+	}
+	return nil
+}

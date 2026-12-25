@@ -130,6 +130,43 @@ func TestIntegrationSettingsStore_BuilderHideAccessories(t *testing.T) {
 	assert.True(t, other.BuilderHideAccessories, "only the current user is updated")
 }
 
+func TestIntegrationSettingsStore_HomeSentenceOpen(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	settings := store.NewSettingsStore(db.New(pool))
+	ownerID := createUser(t, pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	otherCtx := authContext(t.Context(), createUser(t, pool))
+
+	open, err := settings.HomeSentenceOpen(ownerCtx)
+	require.NoError(t, err)
+	assert.True(t, open, "no row defaults to open")
+
+	london := service.Location{Name: "London", Latitude: 51.5, Longitude: -0.1}
+	require.NoError(t, settings.SetLocation(ownerCtx, ownerID, &london))
+	open, err = settings.HomeSentenceOpen(ownerCtx)
+	require.NoError(t, err)
+	assert.True(t, open, "location row defaults to open")
+
+	require.NoError(t, settings.SetHomeSentenceOpen(ownerCtx, ownerID, false))
+	open, err = settings.HomeSentenceOpen(ownerCtx)
+	require.NoError(t, err)
+	assert.False(t, open)
+	got, err := settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	require.NotNil(t, got.Location, "keeps the location")
+
+	other, err := settings.HomeSentenceOpen(otherCtx)
+	require.NoError(t, err)
+	assert.True(t, other, "only the current user is updated")
+
+	require.NoError(t, settings.SetHomeSentenceOpen(ownerCtx, ownerID, true))
+	open, err = settings.HomeSentenceOpen(ownerCtx)
+	require.NoError(t, err)
+	assert.True(t, open)
+}
+
 func TestIntegrationSettingsStore_MinFit(t *testing.T) {
 	t.Parallel()
 

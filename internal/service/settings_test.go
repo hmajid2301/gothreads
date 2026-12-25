@@ -153,6 +153,70 @@ func TestUnitSettingsService_SetBuilderHideAccessories(t *testing.T) {
 	}
 }
 
+func TestUnitSettingsService_HomeSentenceOpen(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		open     bool
+		err      error
+		wantOpen bool
+	}{
+		{name: "open", open: true, wantOpen: true},
+		{name: "closed", open: false, wantOpen: false},
+		{name: "store failure falls back to open", err: assert.AnError, wantOpen: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := mocks.NewMockSettingsStore(t)
+			store.EXPECT().HomeSentenceOpen(mock.Anything).Return(tt.open, tt.err)
+
+			open, err := service.NewSettingsService(store, mocks.NewMockGeocoder(t)).HomeSentenceOpen(t.Context())
+
+			assert.Equal(t, tt.wantOpen, open)
+			if tt.err != nil {
+				require.ErrorIs(t, err, tt.err)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestUnitSettingsService_SetHomeSentenceOpen(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		err     error
+		wantErr bool
+	}{
+		{name: "saves"},
+		{name: "store failure", err: assert.AnError, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			userID := uuid.Must(uuid.NewV7())
+			store := mocks.NewMockSettingsStore(t)
+			store.EXPECT().SetHomeSentenceOpen(mock.Anything, userID, false).Return(tt.err)
+
+			err := service.NewSettingsService(store, mocks.NewMockGeocoder(t)).SetHomeSentenceOpen(t.Context(), userID, false)
+
+			if tt.wantErr {
+				require.ErrorIs(t, err, assert.AnError)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestUnitSettingsService_SetMinFit(t *testing.T) {
 	t.Parallel()
 

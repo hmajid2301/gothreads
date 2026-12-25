@@ -14,6 +14,7 @@ const (
 type ToastAction struct {
 	Label   string
 	PostURL string
+	PutURL  string
 	Href    string
 	Vals    map[string]any
 }
@@ -83,10 +84,14 @@ templ toastBody(message string, t ToastType, action *ToastAction) {
 }
 
 templ toastActionControl(action ToastAction) {
-	if action.PostURL != "" {
+	if action.PostURL != "" || action.PutURL != "" {
 		<button
 			type="button"
-			hx-post={ action.PostURL }
+			if action.PutURL != "" {
+				hx-put={ action.PutURL }
+			} else {
+				hx-post={ action.PostURL }
+			}
 			if action.Vals != nil {
 				hx-vals={ templ.JSONString(action.Vals) }
 			}

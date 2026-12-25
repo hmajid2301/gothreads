@@ -69,6 +69,44 @@ func TestE2EStylistAskCardChip(t *testing.T) {
 	require.NoError(t, expect.Locator(page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "Ask threads question", Exact: playwright.Bool(true)})).ToHaveValue("Plan an outfit for tomorrow"))
 }
 
+func TestE2EStylistItemMention(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("stylist-mention@example.com")
+	page := setupTestWithLogin(t, email)
+	owner := resolveUser(t, email).ID
+
+	items, err := seed.LoadItems(t.Context(), seedPool, seedS3, owner, "white-tee", "dark-jeans")
+	require.NoError(t, err)
+	tee := items["white-tee"]
+
+	message := "what have I not worn, " + email
+	chunks := []string{"Your **White Crew Tee** ", fmt.Sprintf("[[%s]]", tee), " is waiting."}
+	registerSmockerMocks(t, stylistStreamMock(message, chunks))
+
+	for _, reload := range []bool{false, true} {
+		if !reload {
+			gotoAndWait(t, page, webappURL+"/ask")
+			waitForAlpine(t, page)
+			box := page.GetByRole("textbox", playwright.PageGetByRoleOptions{Name: "Message threads", Exact: playwright.Bool(true)})
+			require.NoError(t, box.Fill(message))
+			require.NoError(t, box.Press("Enter"))
+		} else {
+			require.NoError(t, expect.Locator(page.Locator("#ask-conversations > li")).ToHaveCount(1))
+			_, err := page.Reload()
+			require.NoError(t, err)
+			waitForAlpine(t, page)
+		}
+
+		thread := page.Locator("#ask-thread")
+		link := thread.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "White Crew Tee", Exact: playwright.Bool(true)})
+		require.NoError(t, expect.Locator(link).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(30000)}))
+		require.NoError(t, expect.Locator(link).ToHaveAttribute("href", fmt.Sprintf("/items/%s", tee)))
+		require.NoError(t, expect.Locator(thread.GetByText("Suggested outfit")).ToHaveCount(0))
+		require.NoError(t, expect.Locator(thread.GetByText("[[", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToHaveCount(0))
+	}
+}
+
 func TestE2EStylistAskChatPage(t *testing.T) {
 	t.Parallel()
 

@@ -100,6 +100,7 @@ func (v WardrobeView) activeFilters() []activeFilter {
 	}{
 		{key: "collection", label: fmt.Sprintf("Collection: %s", v.collectionName()), value: v.collectionParam(), on: f.Collection != nil},
 		{key: "due", label: "Due for a wash", value: "1", on: f.Due},
+		{key: "notworn", label: "Not worn lately", value: "1", on: f.NotWorn},
 		{key: "fav", label: "Favourites", value: "1", on: f.Favourite},
 		{key: "filter", label: "Drafts", value: "drafts", on: f.DraftsOnly},
 		{key: "wash", label: "In the wash", value: "1", on: f.InWash},
@@ -155,6 +156,9 @@ func (v WardrobeView) urlWithout(key string) string {
 	}
 	if f.Due && key != "due" {
 		vals.Set("due", "1")
+	}
+	if f.NotWorn && key != "notworn" {
+		vals.Set("notworn", "1")
 	}
 	if f.Favourite && key != "fav" {
 		vals.Set("fav", "1")
@@ -520,6 +524,9 @@ templ wardrobeFilters(view WardrobeView) {
 			}
 			if view.Filter.Due {
 				<input name="due" value="1" type="hidden"/>
+			}
+			if view.Filter.NotWorn {
+				<input name="notworn" value="1" type="hidden"/>
 			}
 			if view.Filter.DraftsOnly {
 				<input name="filter" value="drafts" type="hidden"/>

@@ -236,6 +236,7 @@ func TestUnitNotWornSince(t *testing.T) {
 	old := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Old"}
 	older := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Older"}
 	recent := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Recent"}
+	added := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Added", CreatedAt: cutoff.AddDate(0, 0, 3)}
 	lastWorn := map[uuid.UUID]time.Time{
 		old.ID:    cutoff.AddDate(0, 0, -1),
 		older.ID:  cutoff.AddDate(0, -2, 0),
@@ -251,6 +252,7 @@ func TestUnitNotWornSince(t *testing.T) {
 		{name: "never worn first then oldest", items: []service.Item{recent, old, never, older}, limit: 6, want: []string{"Never", "Older", "Old"}},
 		{name: "capped at limit", items: []service.Item{recent, old, never, older}, limit: 2, want: []string{"Never", "Older"}},
 		{name: "everything worn lately", items: []service.Item{recent}, limit: 6},
+		{name: "skips items added since the cutoff", items: []service.Item{added, never}, limit: 6, want: []string{"Never"}},
 	}
 
 	for _, tt := range tests {

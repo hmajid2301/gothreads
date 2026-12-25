@@ -186,6 +186,13 @@ func (h *WardrobeHandler) wardrobeItems(ctx context.Context, filter service.Item
 		if filter.Due {
 			items = service.DueForWash(items, len(items))
 		}
+		if filter.NotWorn {
+			lastWorn, err := h.lastWorn.ListLastWornDates(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("failed to list last worn dates: %w", err)
+			}
+			items = service.NotWornSince(items, lastWorn, todayUTC().AddDate(0, 0, -service.NotWornDays), len(items))
+		}
 		return service.GroupCopies(items), nil
 	case filter.Archived:
 		items, err := h.service.ListArchivedItems(ctx)
@@ -213,6 +220,7 @@ func wardrobeFilter(r *http.Request) service.ItemFilter {
 		Material:   strings.TrimSpace(q.Get("material")),
 		Archived:   q.Get("archived") == "1",
 		Due:        q.Get("due") == "1",
+		NotWorn:    q.Get("notworn") == "1",
 		Favourite:  q.Get("fav") == "1",
 		Season:     wardrobeSeason(q.Get("season")),
 		DraftsOnly: q.Get("filter") == "drafts",

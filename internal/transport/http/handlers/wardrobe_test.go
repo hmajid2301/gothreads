@@ -761,6 +761,86 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 	})
 }
 
+func TestUnitShowWardrobe_NotWorn(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	today := todayUTC()
+	longAgo := today.AddDate(0, -6, 0)
+	stale := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Stale Coat", Category: "Outerwear", CreatedAt: longAgo}
+	never := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Never Scarf", Category: "Accessories", CreatedAt: longAgo}
+	fresh := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Fresh Tee", Category: "Tops", CreatedAt: longAgo}
+	added := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "New Boots", Category: "Shoes", CreatedAt: today.AddDate(0, 0, -2)}
+	lastWorn := map[uuid.UUID]time.Time{
+		stale.ID: today.AddDate(0, 0, -45),
+		fresh.ID: today.AddDate(0, 0, -3),
+	}
+
+	tests := []struct {
+		name        string
+		url         string
+		wantFilter  service.ItemFilter
+		want        []string
+		gridMissing []string
+	}{
+		{
+			name:        "shows items not worn in 30 days, skipping new ones",
+			url:         "/wardrobe?notworn=1",
+			wantFilter:  service.ItemFilter{NotWorn: true},
+			want:        []string{"Stale Coat", "Never Scarf", "2 items", "Remove filter: Not worn lately", `name="notworn" value="1"`},
+			gridMissing: []string{"Fresh Tee", "New Boots"},
+		},
+		{
+			name:        "keeps notworn when removing another filter",
+			url:         "/wardrobe?notworn=1&brand=Barbour",
+			wantFilter:  service.ItemFilter{NotWorn: true, Brand: "Barbour"},
+			want:        []string{"Stale Coat", `href="/wardrobe?notworn=1"`, `href="/wardrobe?brand=Barbour"`},
+			gridMissing: []string{"Fresh Tee", "New Boots"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, m := setupWardrobeHandler(t)
+			m.items.EXPECT().SearchItems(mock.Anything, tt.wantFilter).Return([]service.Item{fresh, stale, added, never}, nil)
+			m.items.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
+			m.items.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
+			m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(lastWorn, nil)
+
+			w := httptest.NewRecorder()
+			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
+
+			require.Equal(t, http.StatusOK, w.Code)
+			body := w.Body.String()
+			for _, s := range tt.want {
+				assert.Contains(t, body, s)
+			}
+			_, grid, ok := strings.Cut(body, `id="wardrobe-grid"`)
+			require.True(t, ok)
+			for _, s := range tt.gridMissing {
+				assert.NotContains(t, grid, s)
+			}
+		})
+	}
+
+	t.Run("returns 500 when last worn dates fail", func(t *testing.T) {
+		t.Parallel()
+
+		handler, m := setupWardrobeHandler(t)
+		m.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{NotWorn: true}).Return([]service.Item{stale}, nil)
+		m.items.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil).Maybe()
+		m.items.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil).Maybe()
+		m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, assert.AnError)
+
+		w := httptest.NewRecorder()
+		handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, "/wardrobe?notworn=1", nil, userID))
+
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+	})
+}
+
 func TestUnitShowWardrobe_FormalityNudge(t *testing.T) {
 	t.Parallel()
 

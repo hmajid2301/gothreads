@@ -219,6 +219,7 @@ type ItemFilter struct {
 	Material string
 	Archived bool
 	Due      bool
+	NotWorn  bool
 	// Favourite and Season are preferences you browse by, not exclusions; untagged items only drop out while a season is chosen.
 	Favourite   bool
 	Season      string
@@ -233,7 +234,7 @@ type ItemFilter struct {
 }
 
 func (f ItemFilter) Active() bool {
-	return f.Collection != nil || f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.AtRepair || f.Fit != "" || f.Destination != "" || f.Formality != "" || f.Pattern != ""
+	return f.Collection != nil || f.Query != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Swatch != "" || f.Size != nil || f.Material != "" || f.Due || f.NotWorn || f.Favourite || f.Season != "" || f.DraftsOnly || f.InWash || f.AtRepair || f.Fit != "" || f.Destination != "" || f.Formality != "" || f.Pattern != ""
 }
 
 type ItemFilterValues struct {

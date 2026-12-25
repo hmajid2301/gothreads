@@ -400,6 +400,7 @@ func insertItems(ctx context.Context, input insertItemsInput) (map[string]uuid.U
 			SizeExtra:        []byte("[]"),
 			LaundryThreshold: &threshold,
 			Seasons:          seasons,
+			AccessoryType:    stringPtr(seedItem.Accessory),
 			OuterwearType:    stringPtr(seedItem.Outerwear),
 			Formality:        stringPtr(seedItem.Formality),
 			ColorSwatch:      stringPtr(seedItem.Swatch),

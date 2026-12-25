@@ -31,6 +31,7 @@ func TestIntegrationSeedLoad(t *testing.T) {
 	t.Run("first load seeds rows photos and relative dates", func(t *testing.T) {
 		env.assertSeeded(t)
 		env.assertImageURLs(t)
+		env.assertAccessoryTypes(t)
 		env.assertWearDates(t)
 		env.assertLaundryState(t)
 	})
@@ -188,6 +189,37 @@ func (e *seedTestEnv) assertImageURLs(t *testing.T) {
 		require.NoError(t, rows.Scan(&name, &imageURL))
 		require.NotNil(t, imageURL)
 		got[name] = *imageURL
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, expected, got)
+}
+
+func (e *seedTestEnv) assertAccessoryTypes(t *testing.T) {
+	t.Helper()
+
+	expected := make(map[string]*string, len(Items)+len(Archived))
+	seeds := slices.Clone(Items)
+	for _, archived := range Archived {
+		seeds = append(seeds, archived.Item)
+	}
+	for _, item := range seeds {
+		var accessory *string
+		if item.Accessory != "" {
+			accessory = &item.Accessory
+		}
+		expected[item.Name] = accessory
+	}
+
+	rows, err := e.adminPool.Query(t.Context(), "SELECT name, accessory_type FROM items WHERE user_id = $1", e.userID)
+	require.NoError(t, err)
+	defer rows.Close()
+
+	got := make(map[string]*string, len(expected))
+	for rows.Next() {
+		var name string
+		var accessory *string
+		require.NoError(t, rows.Scan(&name, &accessory))
+		got[name] = accessory
 	}
 	require.NoError(t, rows.Err())
 	assert.Equal(t, expected, got)

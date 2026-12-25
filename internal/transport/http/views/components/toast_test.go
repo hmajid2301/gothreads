@@ -126,6 +126,13 @@ func TestUnitToast(t *testing.T) {
 			},
 			want: []string{"Wardrobe replaced from your import", "Download backup", fmt.Sprintf("/settings/import/%s/backup", id)},
 		},
+		{
+			name: "flash stylist chat deleted",
+			ctx: func(ctx context.Context) context.Context {
+				return flash.WithMessage(ctx, flash.Message{Kind: flash.StylistChatDeleted})
+			},
+			want: []string{"Chat deleted"},
+		},
 	}
 
 	for _, tt := range tests {

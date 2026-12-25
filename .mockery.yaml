@@ -171,6 +171,7 @@ packages:
       StylistService:
       StylistOutfits:
       StylistCalendar:
+      StylistItems:
       VisualSearcher:
       VisualItems:
       VisualProgressReader:

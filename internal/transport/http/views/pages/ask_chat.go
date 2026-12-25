@@ -1,0 +1,118 @@
+package pages
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+)
+
+type AskThreadPart struct {
+	Text  string
+	Items []service.Item
+}
+
+type AskThreadMessage struct {
+	FromUser bool
+	Parts    []AskThreadPart
+}
+
+type AskPageInput struct {
+	Now           time.Time
+	Active        service.StylistConversation
+	Messages      []AskThreadMessage
+	Conversations []service.StylistConversation
+}
+
+type AskConversationListInput struct {
+	Conversations []service.StylistConversation
+	ActiveID      uuid.UUID
+	Query         string
+	Now           time.Time
+}
+
+func AskRenameErrorsID(id uuid.UUID) string {
+	return fmt.Sprintf("ask-rename-errors-%s", id)
+}
+
+func askConversationRowID(id uuid.UUID) string {
+	return fmt.Sprintf("ask-conversation-%s", id)
+}
+
+func askConversationValue(id uuid.UUID) string {
+	if id == uuid.Nil {
+		return ""
+	}
+	return id.String()
+}
+
+func askHeading(active service.StylistConversation) string {
+	if active.ID == uuid.Nil {
+		return "New chat"
+	}
+	return active.Title
+}
+
+func askMessageText(m AskThreadMessage) string {
+	var b strings.Builder
+	for _, part := range m.Parts {
+		b.WriteString(part.Text)
+	}
+	return b.String()
+}
+
+func askDeleteURL(id uuid.UUID, active bool) string {
+	if active {
+		return fmt.Sprintf("/ask/conversations/%s?active=true", id)
+	}
+	return fmt.Sprintf("/ask/conversations/%s", id)
+}
+
+func askConversationDate(t, now time.Time) string {
+	t, now = t.UTC(), now.UTC()
+	day := func(v time.Time) time.Time { return time.Date(v.Year(), v.Month(), v.Day(), 0, 0, 0, 0, time.UTC) }
+	days := int(day(now).Sub(day(t)).Hours() / 24)
+	switch {
+	case days <= 0:
+		return t.Format("15:04")
+	case days == 1:
+		return "Yesterday"
+	case days < 7:
+		return t.Format("Monday")
+	case t.Year() == now.Year():
+		return t.Format("2 Jan")
+	default:
+		return t.Format("2 Jan 2006")
+	}
+}
+
+func askRowClass(active bool) string {
+	if active {
+		return "border-border bg-secondary shadow-sm flex items-center gap-1 rounded-btn border-2 py-1.5 pr-1.5 pl-3"
+	}
+	return "hover:bg-surface flex items-center gap-1 rounded-btn border-2 border-transparent py-1.5 pr-1.5 pl-3"
+}
+
+func askRowTitleClass(active bool) string {
+	if active {
+		return "text-ink block truncate text-sm font-semibold"
+	}
+	return "text-foreground block truncate text-sm font-semibold"
+}
+
+func askRowDateClass(active bool) string {
+	if active {
+		return "text-ink block text-xs"
+	}
+	return "text-muted-foreground block text-xs"
+}
+
+func askRowIconClass(active bool) string {
+	if active {
+		return "text-ink cursor-pointer rounded-lg px-1.5 py-1 text-sm hover:opacity-70"
+	}
+	return "text-muted-foreground hover:text-foreground hover:bg-card cursor-pointer rounded-lg px-1.5 py-1 text-sm"
+}

@@ -566,7 +566,7 @@ func mainLogic() error {
 		}),
 		SSEFormality: transport_sse.NewFormalityBackfillHandler(logger, formalityService),
 		Stylist: handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
-			Logger: logger, Service: stylistService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore), Validate: httptransport.NewRequestValidator(),
+			Logger: logger, Service: stylistService, Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore), Validate: httptransport.NewRequestValidator(),
 		}),
 		SSEStylist: transport_sse.NewStylistStreamHandler(logger, stylistService, itemService),
 		Repair: handlers.NewRepairHandler(handlers.NewRepairHandlerInput{

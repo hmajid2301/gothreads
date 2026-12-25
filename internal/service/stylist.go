@@ -305,7 +305,7 @@ func (s *StylistService) SaveReply(ctx context.Context, in SaveReplyInput) error
 func (s *StylistService) LatestConversation(ctx context.Context, userID uuid.UUID) (StylistConversation, error) {
 	conversation, err := s.store.LatestConversation(ctx, userID)
 	if err != nil {
-		return StylistConversation{}, fmt.Errorf("failed to get latest stylist conversation: %w", err)
+		return StylistConversation{}, fmt.Errorf("failed to open the latest stylist chat: %w", err)
 	}
 	return conversation, nil
 }
@@ -313,11 +313,11 @@ func (s *StylistService) LatestConversation(ctx context.Context, userID uuid.UUI
 func (s *StylistService) Conversation(ctx context.Context, userID, id uuid.UUID) (StylistConversation, []StylistMessage, error) {
 	conversation, err := s.store.GetConversation(ctx, userID, id)
 	if err != nil {
-		return StylistConversation{}, nil, fmt.Errorf("failed to get stylist conversation: %w", err)
+		return StylistConversation{}, nil, fmt.Errorf("failed to open stylist chat: %w", err)
 	}
 	messages, err := s.store.ListMessages(ctx, ListStylistMessagesInput{UserID: userID, ConversationID: id, Limit: stylistTranscriptLimit})
 	if err != nil {
-		return StylistConversation{}, nil, fmt.Errorf("failed to list stylist messages: %w", err)
+		return StylistConversation{}, nil, fmt.Errorf("failed to load stylist chat messages: %w", err)
 	}
 	return conversation, messages, nil
 }
@@ -325,7 +325,7 @@ func (s *StylistService) Conversation(ctx context.Context, userID, id uuid.UUID)
 func (s *StylistService) ListConversations(ctx context.Context, userID uuid.UUID, query string) ([]StylistConversation, error) {
 	conversations, err := s.store.ListConversations(ctx, ListConversationsInput{UserID: userID, Query: query, Limit: stylistSidebarLimit})
 	if err != nil {
-		return nil, fmt.Errorf("failed to list stylist conversations: %w", err)
+		return nil, fmt.Errorf("failed to load stylist chats: %w", err)
 	}
 	return conversations, nil
 }
@@ -333,14 +333,14 @@ func (s *StylistService) ListConversations(ctx context.Context, userID uuid.UUID
 func (s *StylistService) RenameConversation(ctx context.Context, in RenameConversationInput) (StylistConversation, error) {
 	conversation, err := s.store.RenameConversation(ctx, in)
 	if err != nil {
-		return StylistConversation{}, fmt.Errorf("failed to rename stylist conversation: %w", err)
+		return StylistConversation{}, fmt.Errorf("failed to rename stylist chat: %w", err)
 	}
 	return conversation, nil
 }
 
 func (s *StylistService) DeleteConversation(ctx context.Context, userID, id uuid.UUID) error {
 	if err := s.store.DeleteConversation(ctx, userID, id); err != nil {
-		return fmt.Errorf("failed to delete stylist conversation: %w", err)
+		return fmt.Errorf("failed to delete stylist chat: %w", err)
 	}
 	return nil
 }

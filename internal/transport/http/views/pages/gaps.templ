@@ -25,10 +25,10 @@ type GapRowInput struct {
 
 const gapChipsShown = 4
 
-const gapAction = "border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap"
+const gapAction = "border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap"
 
 templ GapsLoader() {
-	<div id={ GapsSectionID } hx-get="/gaps" hx-trigger="load" hx-swap="outerHTML" class="text-muted text-sm">
+	<div id={ GapsSectionID } hx-get="/gaps" hx-trigger="load" hx-swap="outerHTML" class="text-muted-foreground text-sm">
 		<p role="status">Finding gaps…</p>
 	</div>
 }
@@ -48,7 +48,7 @@ templ GapsSection(in GapsSectionInput) {
 		<div id={ GapsErrorsID } class="empty:hidden"></div>
 		@gapsRanking(in)
 		if len(in.Result.Gaps) == 0 {
-			<p class="text-muted text-sm">Nothing missing: every core slot is covered.</p>
+			<p class="text-muted-foreground text-sm">Nothing missing: every core slot is covered.</p>
 		} else {
 			<ol aria-label="Gaps" class="grid gap-2">
 				for i, gap := range in.Result.Gaps {
@@ -67,7 +67,7 @@ templ GapsSection(in GapsSectionInput) {
 templ gapsRanking(in GapsSectionInput) {
 	{{ ranking := in.Result.Ranking }}
 	if ranking.Running {
-		<p role="status" class="text-text flex items-center gap-2 text-sm font-semibold">
+		<p role="status" class="text-foreground flex items-center gap-2 text-sm font-semibold">
 			<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
 			Ranking…
 		</p>
@@ -77,11 +77,11 @@ templ gapsRanking(in GapsSectionInput) {
 				<p role="alert" class="text-error font-semibold">{ ranking.Failed }</p>
 			}
 			if ranking.Stale {
-				<p class="text-muted">AI ranking is out of date</p>
+				<p class="text-muted-foreground">AI ranking is out of date</p>
 				@gapsRankButton("Re-rank")
 			} else if ranking.RankedAt != nil && ranking.Failed == "" {
 				@components.AIBadge()
-				<span class="text-muted text-xs">Ranked for style</span>
+				<span class="text-muted-foreground text-xs">Ranked for style</span>
 			} else {
 				@gapsRankButton("Rank with AI")
 			}
@@ -116,7 +116,7 @@ templ gapChip(gap service.Gap, swatch string) {
 			hx-swap="outerHTML"
 			hx-disabled-elt="this"
 			aria-label={ fmt.Sprintf("Add %s to your wishlist", service.GapName(gap.Slot, swatch, gap.Formality)) }
-			class="border-border bg-card text-text hover:bg-surface inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-2 py-0.5 font-semibold"
+			class="border-border bg-card text-foreground hover:bg-surface inline-flex cursor-pointer items-center gap-1 rounded-full border-2 px-2 py-0.5 font-semibold"
 		>
 			@components.SwatchDot(swatch, "h-3 w-3")
 			{ swatch } +
@@ -133,19 +133,19 @@ templ GapRow(in GapRowInput) {
 			x-show="more"
 			x-cloak
 		}
-		class="border-border bg-canvas flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3"
+		class="border-border bg-background flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3"
 	>
 		if gap.Swatch != "" {
 			@components.SwatchDot(gap.Swatch, "h-7 w-7")
 		}
 		<div class="min-w-0 flex-1">
-			<p class="text-text font-semibold">{ gap.Name }</p>
+			<p class="text-foreground font-semibold">{ gap.Name }</p>
 			if gap.Reason != "" {
-				<p class="text-muted text-xs">{ gap.Reason }</p>
+				<p class="text-muted-foreground text-xs">{ gap.Reason }</p>
 			}
 			if len(gap.AlsoIn) > 0 {
 				<div x-data="{ chips: false }" class="mt-1 flex flex-wrap items-center gap-1 text-xs">
-					<span class="text-muted">Also works in</span>
+					<span class="text-muted-foreground">Also works in</span>
 					for i, swatch := range gap.AlsoIn {
 						<span
 							if i >= gapChipsShown {
@@ -158,7 +158,7 @@ templ GapRow(in GapRowInput) {
 						</span>
 					}
 					if len(gap.AlsoIn) > gapChipsShown {
-						<button type="button" x-show="!chips" x-cloak @click="chips = true" class="text-muted hover:text-text cursor-pointer px-1 font-semibold underline">
+						<button type="button" x-show="!chips" x-cloak @click="chips = true" class="text-muted-foreground hover:text-foreground cursor-pointer px-1 font-semibold underline">
 							{ fmt.Sprintf("+%d more", len(gap.AlsoIn)-gapChipsShown) }
 						</button>
 					}
@@ -167,7 +167,7 @@ templ GapRow(in GapRowInput) {
 		</div>
 		<span class="border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5 text-xs font-bold whitespace-nowrap">{ service.PlusOutfits(gap.NewOutfits) }</span>
 		if gap.Wanted {
-			<span class="text-text text-xs font-semibold whitespace-nowrap">On your wishlist ✓</span>
+			<span class="text-foreground text-xs font-semibold whitespace-nowrap">On your wishlist ✓</span>
 		} else {
 			<button
 				type="button"

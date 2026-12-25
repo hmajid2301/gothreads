@@ -39,7 +39,7 @@ func swatchPickerFor(itemID uuid.UUID, saved, colorText, imageURL string) Swatch
 
 templ SwatchPicker(in SwatchPickerInput) {
 	<fieldset id={ cmp.Or(in.ID, "swatch-picker") } class="flex flex-col gap-2">
-		<legend class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium">
+		<legend class="text-foreground mb-1.5 flex items-center gap-2 text-sm font-medium">
 			{ cmp.Or(in.Legend, "Colour swatch") }
 			if in.Suggested {
 				<span class="border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5 text-xs font-semibold">Suggested from the photo</span>
@@ -50,7 +50,7 @@ templ SwatchPicker(in SwatchPickerInput) {
 		<div class="flex flex-wrap gap-2">
 			<label class="relative cursor-pointer" title="None">
 				<input type="radio" name={ in.field() } value="" checked?={ in.Selected == "" } aria-label="No swatch" class="peer sr-only"/>
-				<span class="border-border bg-card text-muted hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-9 items-center rounded-full border-2 px-3 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3">None</span>
+				<span class="border-border bg-card text-muted-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-9 items-center rounded-full border-2 px-3 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3">None</span>
 			</label>
 			for _, s := range colours.Swatches {
 				<label class="relative cursor-pointer" title={ s }>
@@ -70,11 +70,11 @@ templ SwatchPicker(in SwatchPickerInput) {
 				hx-ext="ignore:json-enc"
 				hx-indicator="this"
 				hx-disabled-elt="this"
-				class="border-border rounded-btn bg-card text-text hover:shadow-btn cursor-pointer self-start border-3 px-3 py-1.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60"
+				class="border-border rounded-btn bg-card text-foreground hover:shadow-btn cursor-pointer self-start border-3 px-3 py-1.5 text-sm font-medium shadow-sm transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60"
 			>
 				Suggest from photo
 			</button>
 		}
-		<p class="text-muted text-xs">{ cmp.Or(in.Help, "Used by the wardrobe colour filter. Nothing changes until you save.") }</p>
+		<p class="text-muted-foreground text-xs">{ cmp.Or(in.Help, "Used by the wardrobe colour filter. Nothing changes until you save.") }</p>
 	</fieldset>
 }

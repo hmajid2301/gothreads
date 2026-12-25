@@ -92,21 +92,21 @@ templ Calendar(view CalendarView) {
 			<div class="rounded-card border-border bg-card shadow-card border-3 p-2 md:p-5">
 				if view.Week {
 					<nav class="mb-4 flex items-center justify-between" aria-label="Week">
-						<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, -7))) } aria-label="Previous week" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
-						<h2 class="text-text text-center text-xl font-bold">{ WeekTitle(view.Grid) }</h2>
-						<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, 7))) } aria-label="Next week" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
+						<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, -7))) } aria-label="Previous week" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+						<h2 class="text-foreground text-center text-xl font-bold">{ WeekTitle(view.Grid) }</h2>
+						<a href={ templ.SafeURL(view.weekLink(view.Grid[0].AddDate(0, 0, 7))) } aria-label="Next week" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
 					</nav>
 				} else {
 					<nav class="mb-4 flex items-center justify-between" aria-label="Month">
-						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, -1, 0))) } aria-label="Previous month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
-						<h2 class="text-text text-xl font-bold">{ view.Anchor.Format("January 2006") }</h2>
-						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, 1, 0))) } aria-label="Next month" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
+						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, -1, 0))) } aria-label="Previous month" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+						<h2 class="text-foreground text-xl font-bold">{ view.Anchor.Format("January 2006") }</h2>
+						<a href={ templ.SafeURL(view.monthLink(view.Anchor.AddDate(0, 1, 0))) } aria-label="Next month" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">→</a>
 					</nav>
 				}
 				<div id="calendar-grid" class={ "grid gap-1.5 md:gap-2", templ.KV("grid-cols-7", !view.Week), templ.KV("grid-cols-1", view.Week) }>
 					if !view.Week {
 						for _, wd := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
-							<div class="text-muted text-center text-xs font-semibold tracking-wider uppercase">{ wd }</div>
+							<div class="text-muted-foreground text-center text-xs font-semibold tracking-wider uppercase">{ wd }</div>
 						}
 					}
 					for _, d := range view.Grid {
@@ -187,7 +187,7 @@ templ dayEditorDrawer(fallbackID string) {
 			class="backdrop:bg-ink/50 fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
 		>
 			<div class="border-border bg-card shadow-raised fixed inset-x-0 bottom-0 max-h-11/12 overflow-y-auto rounded-t-card border-3 p-5 md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-full md:max-w-md md:rounded-none">
-				<button type="button" x-ref="closeButton" autofocus @click="close()" aria-label="Close" class="text-muted hover:text-text hover:bg-surface focus-visible:ring-primary absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg focus-visible:ring-2">✕</button>
+				<button type="button" x-ref="closeButton" autofocus @click="close()" aria-label="Close" class="text-muted-foreground hover:text-foreground hover:bg-surface focus-visible:ring-primary absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg focus-visible:ring-2">✕</button>
 				<div id="day-editor" data-day-pane x-ref="content"></div>
 			</div>
 		</dialog>
@@ -202,8 +202,8 @@ templ viewToggle(label, href string, active bool) {
 		}
 		class={
 			"rounded-full px-4 py-1.5 text-sm font-semibold transition-all duration-150",
-			templ.KV("bg-text text-canvas shadow-sm", active),
-			templ.KV("text-text hover:bg-surface", !active),
+			templ.KV("bg-foreground text-background shadow-sm", active),
+			templ.KV("text-foreground hover:bg-surface", !active),
 		}
 	>{ label }</a>
 }
@@ -322,7 +322,7 @@ templ DayCell(in DayCellInput) {
 				if in.Week {
 					<span class="text-xs font-semibold uppercase">{ day.Format("Mon") }</span>
 				}
-				<span class={ "font-bold", templ.KV("text-lg", in.Week), templ.KV("text-muted", !in.InMonth) }>{ day.Format("2") }</span>
+				<span class={ "font-bold", templ.KV("text-lg", in.Week), templ.KV("text-muted-foreground", !in.InMonth) }>{ day.Format("2") }</span>
 				if !day.Before(today) {
 					<span class={ templ.KV("ml-auto", !in.Week) }>
 						@ForecastBadge(day, nil, false)
@@ -375,7 +375,7 @@ templ calendarChip(entry service.OutfitDay, week, strip bool) {
 		<a
 			href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", entry.OutfitID)) }
 			class={
-				"text-text block rounded-lg transition-all duration-150 ease-out hover:-translate-y-0.5",
+				"text-foreground block rounded-lg transition-all duration-150 ease-out hover:-translate-y-0.5",
 				templ.KV("border-border bg-card border-2", week),
 				templ.KV("md:border-border md:bg-card md:border-2", !week),
 				templ.KV("flex w-80 items-center gap-3 p-1.5", week),
@@ -403,7 +403,7 @@ templ calendarChip(entry service.OutfitDay, week, strip bool) {
 			<span class={ "block min-w-0 px-1.5 py-1", templ.KV("hidden md:block", !week), templ.KV("flex-1", week) }>
 				<span class="line-clamp-2 text-xs leading-tight font-semibold">{ entry.OutfitName }</span>
 				if len(entry.Occasions) > 0 {
-					<span class="text-muted text-2xs block truncate">{ occasionNames(entry.Occasions) }</span>
+					<span class="text-muted-foreground text-2xs block truncate">{ occasionNames(entry.Occasions) }</span>
 				}
 				<span class="mt-1 block">
 					@components.OutfitColourBar(entry.Items)
@@ -430,8 +430,8 @@ templ dayPeek(od *service.OutfitDay) {
 		class={ "absolute top-full z-30 hidden w-60 pt-1 md:block", peekAlign(od.Day) }
 	>
 		<div class="border-border bg-card shadow-card rounded-2xl border-3 p-3">
-			<p class="text-text text-sm font-bold">{ od.OutfitName }</p>
-			<p class="text-muted text-xs">
+			<p class="text-foreground text-sm font-bold">{ od.OutfitName }</p>
+			<p class="text-muted-foreground text-xs">
 				{ fmt.Sprintf("%d pieces · ", len(od.Items)) }
 				if od.Status == service.OutfitDayPlanned {
 					Planned
@@ -443,7 +443,7 @@ templ dayPeek(od *service.OutfitDay) {
 				for _, item := range od.Items {
 					<li class="flex min-w-0 items-center gap-1.5">
 						@dayPeekThumb(item)
-						<p class="text-text min-w-0 flex-1 truncate text-xs font-medium">{ item.Name }</p>
+						<p class="text-foreground min-w-0 flex-1 truncate text-xs font-medium">{ item.Name }</p>
 						if item.IsDraft {
 							@components.DraftBadge()
 						}

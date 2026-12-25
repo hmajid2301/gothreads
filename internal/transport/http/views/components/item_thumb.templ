@@ -93,10 +93,10 @@ templ ItemThumb(item ItemThumbData, index int) {
 					/>
 				} else {
 					<div class="flex h-full w-full flex-col items-center justify-center gap-2">
-						<span class="text-muted transition-transform duration-300 group-hover:scale-110">
+						<span class="text-muted-foreground transition-transform duration-300 group-hover:scale-110">
 							@Icon(CategoryIcon(item.Category), "h-12 w-12")
 						</span>
-						<span class="text-muted text-xs">No photo yet</span>
+						<span class="text-muted-foreground text-xs">No photo yet</span>
 					</div>
 				}
 				if badge := item.statusBadge(); badge != "" {
@@ -126,9 +126,9 @@ templ ItemThumb(item ItemThumbData, index int) {
 			</div>
 			<div class="flex flex-col items-start gap-2 p-3">
 				<div class="w-full min-w-0">
-					<p class="text-text truncate text-sm font-semibold">{ item.Name }</p>
+					<p class="text-foreground truncate text-sm font-semibold">{ item.Name }</p>
 					if sub := item.subtitle(); sub != "" {
-						<p class="text-muted mt-0.5 truncate text-xs">{ sub }</p>
+						<p class="text-muted-foreground mt-0.5 truncate text-xs">{ sub }</p>
 					}
 					if item.Archived {
 						<div class="mt-1.5 flex min-w-0">
@@ -136,7 +136,7 @@ templ ItemThumb(item ItemThumbData, index int) {
 						</div>
 					}
 					if item.ArchivedNote != "" {
-						<p class="text-muted mt-0.5 truncate text-xs">{ item.ArchivedNote }</p>
+						<p class="text-muted-foreground mt-0.5 truncate text-xs">{ item.ArchivedNote }</p>
 					}
 				</div>
 			</div>
@@ -144,7 +144,7 @@ templ ItemThumb(item ItemThumbData, index int) {
 		if service.FitFilterPoor.Matches(item.Fit) {
 			<div class="absolute bottom-16 left-2.5 flex items-center gap-1.5">
 				@FitBadge(item.Fit)
-				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=fit", item.ID)) } class="bg-card text-text ring-border rounded-full px-2 py-0.5 text-xs font-semibold underline ring-2">Re-check</a>
+				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=fit", item.ID)) } class="bg-card text-foreground ring-border rounded-full px-2 py-0.5 text-xs font-semibold underline ring-2">Re-check</a>
 			</div>
 		}
 	</div>

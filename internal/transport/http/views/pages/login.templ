@@ -15,7 +15,7 @@ templ Login(gopher components.GopherVariant) {
 			<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap"/>
 			<link rel="stylesheet" href="/static/css/output.css"/>
 		</head>
-		<body class="bg-canvas text-text relative min-h-screen font-sans antialiased">
+		<body class="bg-background text-foreground relative min-h-screen font-sans antialiased">
 			<div aria-hidden="true" class="pointer-events-none fixed inset-0 overflow-hidden">
 				<div class="sticker-float border-border bg-info shadow-card absolute top-24 right-8 h-24 w-24 -rotate-6 rounded-full border-3 opacity-50"></div>
 				<div class="sticker-float border-border bg-highlight shadow-card absolute bottom-24 left-6 h-28 w-28 rotate-12 rounded-2xl border-3 opacity-50"></div>
@@ -30,8 +30,8 @@ templ Login(gopher components.GopherVariant) {
 						<img src="/static/favicon.svg" alt="" class="h-7 w-7"/>
 						go threads
 					</span>
-					<h1 class="text-text mt-5 text-5xl leading-tight font-bold">your wardrobe,<br/>your rules.</h1>
-					<p class="text-muted mt-4 max-w-sm text-base">A privacy-first digital wardrobe that remembers every fit, so you never stare at a full closet thinking “nothing to wear” again.</p>
+					<h1 class="text-foreground mt-5 text-5xl leading-tight font-bold">your wardrobe,<br/>your rules.</h1>
+					<p class="text-muted-foreground mt-4 max-w-sm text-base">A privacy-first digital wardrobe that remembers every fit, so you never stare at a full closet thinking “nothing to wear” again.</p>
 					<div class="mt-6 flex flex-wrap gap-2">
 						<span class="border-border bg-secondary text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold">🔒 Privacy-first</span>
 						<span class="border-border bg-info text-ink rounded-full border-2 px-3 py-1 text-sm font-semibold">✨ AI styling</span>
@@ -45,7 +45,7 @@ templ Login(gopher components.GopherVariant) {
 						Enter your wardrobe
 						<span aria-hidden="true" class="transition-transform duration-200 group-hover:translate-x-1">→</span>
 					</a>
-					<p class="text-muted mt-4 text-xs">Self-hosted &middot; Your data stays with you</p>
+					<p class="text-muted-foreground mt-4 text-xs">Self-hosted &middot; Your data stays with you</p>
 				</div>
 				<div class="relative flex justify-center">
 					<div class="rounded-card border-border bg-card shadow-raised flex -rotate-2 flex-col items-center border-3 p-8 transition-all duration-200 hover:rotate-0">

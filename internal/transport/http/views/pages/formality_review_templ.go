@@ -73,7 +73,7 @@ func FormalityReview(in service.FormalityReview) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"mx-auto flex max-w-3xl flex-col gap-6\"><div class=\"flex items-center gap-4\"><a href=\"/wardrobe\" aria-label=\"Back to wardrobe\" class=\"border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm\">←</a><h1 class=\"text-text text-2xl font-bold\">Formality suggestions</h1></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"mx-auto flex max-w-3xl flex-col gap-6\"><div class=\"flex items-center gap-4\"><a href=\"/wardrobe\" aria-label=\"Back to wardrobe\" class=\"border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm\">←</a><h1 class=\"text-foreground text-2xl font-bold\">Formality suggestions</h1></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -152,7 +152,7 @@ func FormalityReviewState(in service.FormalityReview) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		switch {
 		case in.State.Status == service.FormalityBackfillRunning:
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div id=\"formality-review\" hx-ext=\"sse\" sse-connect=\"/items/formality/events\" sse-swap=\"message\" hx-swap=\"outerHTML\" class=\"rounded-card border-border bg-card shadow-card border-3 p-5\"><p class=\"text-text flex items-center gap-2 text-sm font-semibold\" role=\"status\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div id=\"formality-review\" hx-ext=\"sse\" sse-connect=\"/items/formality/events\" sse-swap=\"message\" hx-swap=\"outerHTML\" class=\"rounded-card border-border bg-card shadow-card border-3 p-5\"><p class=\"text-foreground flex items-center gap-2 text-sm font-semibold\" role=\"status\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -173,7 +173,7 @@ func FormalityReviewState(in service.FormalityReview) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</p><p class=\"text-muted mt-1 text-xs\">This usually takes under a minute, and you can leave this page.</p></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</p><p class=\"text-muted-foreground mt-1 text-xs\">This usually takes under a minute, and you can leave this page.</p></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -207,25 +207,25 @@ func FormalityReviewState(in service.FormalityReview) templ.Component {
 				}
 			}
 			if in.Missing == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<p class=\"text-text text-sm\">Every item has a formality, or you've reviewed it.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<p class=\"text-foreground text-sm\">Every item has a formality, or you've reviewed it.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p class=\"text-text mb-1 text-sm font-semibold\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p class=\"text-foreground mb-1 text-sm font-semibold\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var8 string
 				templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%s have no formality yet.", plural(in.Missing, "item")))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_review.templ`, Line: 93, Col: 123}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_review.templ`, Line: 93, Col: 129}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</p><p class=\"text-muted mb-4 text-sm\">AI suggests a level for each one. Nothing changes until you review and save.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</p><p class=\"text-muted-foreground mb-4 text-sm\">AI suggests a level for each one. Nothing changes until you review and save.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -261,20 +261,20 @@ func formalityReviewForm(rows []service.FormalityReviewRow) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		sure, unsure := formalityReviewSplit(rows)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<form id=\"formality-review\" hx-post=\"/items/formality/accept\" hx-target=\"#formality-review-errors\" hx-disabled-elt=\"find button[type=submit]\" class=\"flex flex-col gap-4\"><h2 class=\"text-text text-lg font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<form id=\"formality-review\" hx-post=\"/items/formality/accept\" hx-target=\"#formality-review-errors\" hx-disabled-elt=\"find button[type=submit]\" class=\"flex flex-col gap-4\"><h2 class=\"text-foreground text-lg font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var10 string
 		templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("Review %s", plural(len(rows), "suggestion")))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_review.templ`, Line: 110, Col: 101}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_review.templ`, Line: 110, Col: 107}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</h2><p class=\"text-muted text-sm\">Only items that still have no formality are updated. Items you leave on None won't be suggested again.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</h2><p class=\"text-muted-foreground text-sm\">Only items that still have no formality are updated. Items you leave on None won't be suggested again.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -295,7 +295,7 @@ func formalityReviewForm(rows []service.FormalityReviewRow) templ.Component {
 			}
 		}
 		if len(unsure) > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<h3 class=\"text-text mt-2 text-sm font-semibold\">AI wasn't sure about these</h3><ul class=\"flex flex-col gap-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<h3 class=\"text-foreground mt-2 text-sm font-semibold\">AI wasn't sure about these</h3><ul class=\"flex flex-col gap-3\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -310,7 +310,7 @@ func formalityReviewForm(rows []service.FormalityReviewRow) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div id=\"formality-review-errors\"></div><div class=\"flex flex-wrap items-center gap-3\"><button type=\"submit\" class=\"rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-60\">Save</button> <button type=\"button\" hx-post=\"/items/formality/backfill\" hx-target=\"#formality-review\" hx-swap=\"outerHTML\" hx-ext=\"ignore:json-enc\" hx-disabled-elt=\"this\" class=\"border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-4 py-2 text-sm font-semibold\">Run again</button> <a href=\"/wardrobe\" class=\"text-muted hover:text-text text-sm font-semibold underline\">Cancel</a></div></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<div id=\"formality-review-errors\"></div><div class=\"flex flex-wrap items-center gap-3\"><button type=\"submit\" class=\"rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-60\">Save</button> <button type=\"button\" hx-post=\"/items/formality/backfill\" hx-target=\"#formality-review\" hx-swap=\"outerHTML\" hx-ext=\"ignore:json-enc\" hx-disabled-elt=\"this\" class=\"border-border rounded-btn bg-card text-foreground hover:bg-surface cursor-pointer border-2 px-4 py-2 text-sm font-semibold\">Run again</button> <a href=\"/wardrobe\" class=\"text-muted-foreground hover:text-foreground text-sm font-semibold underline\">Cancel</a></div></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -411,7 +411,7 @@ func formalityReviewRow(row service.FormalityReviewRow) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</div><div class=\"min-w-0\"><p class=\"text-text flex items-center gap-2 truncate text-sm font-semibold\"><span class=\"truncate\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</div><div class=\"min-w-0\"><p class=\"text-foreground flex items-center gap-2 truncate text-sm font-semibold\"><span class=\"truncate\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -434,14 +434,14 @@ func formalityReviewRow(row service.FormalityReviewRow) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</p><p class=\"text-muted text-xs\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</p><p class=\"text-muted-foreground text-xs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var18 string
 		templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(formalityRowType(row.Item))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_review.templ`, Line: 168, Col: 62}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_review.templ`, Line: 168, Col: 73}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var18))
 		if templ_7745c5c3_Err != nil {
@@ -501,14 +501,14 @@ func formalityReviewRow(row service.FormalityReviewRow) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, " class=\"peer sr-only\"> <span class=\"border-border bg-card text-muted hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-8 items-center rounded-full border-2 px-2.5 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, " class=\"peer sr-only\"> <span class=\"border-border bg-card text-muted-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-8 items-center rounded-full border-2 px-2.5 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var22 string
 			templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(opt.Label)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_review.templ`, Line: 176, Col: 282}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/formality_review.templ`, Line: 176, Col: 293}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 			if templ_7745c5c3_Err != nil {

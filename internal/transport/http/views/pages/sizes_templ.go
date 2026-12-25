@@ -19,7 +19,7 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-const sizesInputClass = "border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+const sizesInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 
 func Sizes(page service.SizesPage) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -72,12 +72,12 @@ func Sizes(page service.SizesPage) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div x-data=\"{ dirty: false }\" @measurements-dirty=\"dirty = $event.detail\"><section aria-labelledby=\"units-heading\" class=\"rounded-card border-border bg-card shadow-card border-3 p-5\"><h2 id=\"units-heading\" class=\"text-text mb-3 text-lg font-semibold\">Units</h2><form hx-put=\"/sizes/units\" hx-trigger=\"change\" hx-target=\"#sizes-measurements\" hx-swap=\"outerHTML\" role=\"radiogroup\" aria-label=\"Units\" class=\"flex flex-wrap gap-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div x-data=\"{ dirty: false }\" @measurements-dirty=\"dirty = $event.detail\"><section aria-labelledby=\"units-heading\" class=\"rounded-card border-border bg-card shadow-card border-3 p-5\"><h2 id=\"units-heading\" class=\"text-foreground mb-3 text-lg font-semibold\">Units</h2><form hx-put=\"/sizes/units\" hx-trigger=\"change\" hx-target=\"#sizes-measurements\" hx-swap=\"outerHTML\" role=\"radiogroup\" aria-label=\"Units\" class=\"flex flex-wrap gap-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, u := range []service.Units{service.UnitsMetric, service.UnitsImperial} {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<label class=\"text-text has-checked:text-ink border-border bg-card has-checked:bg-primary has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-3\"><input type=\"radio\" name=\"units\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<label class=\"text-foreground has-checked:text-ink border-border bg-card has-checked:bg-primary has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-3\"><input type=\"radio\" name=\"units\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -118,7 +118,7 @@ func Sizes(page service.SizesPage) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</form><p x-show=\"dirty\" x-cloak class=\"text-muted mt-2 text-xs\">Save your measurements before switching units</p></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</form><p x-show=\"dirty\" x-cloak class=\"text-muted-foreground mt-2 text-xs\">Save your measurements before switching units</p></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -210,7 +210,7 @@ func SizesMeasurements(page service.SizesPage) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<section id=\"sizes-measurements\" aria-labelledby=\"measurements-heading\" class=\"rounded-card border-border bg-card shadow-card mt-6 border-3 p-5\"><h2 id=\"measurements-heading\" class=\"text-text mb-1 text-lg font-semibold\">Measurements</h2><p class=\"text-muted mb-4 text-sm\">Private. Never shared and never sent to AI.</p><form hx-put=\"/sizes/measurements\" hx-target=\"#sizes-measurements\" hx-swap=\"outerHTML\" x-data=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<section id=\"sizes-measurements\" aria-labelledby=\"measurements-heading\" class=\"rounded-card border-border bg-card shadow-card mt-6 border-3 p-5\"><h2 id=\"measurements-heading\" class=\"text-foreground mb-1 text-lg font-semibold\">Measurements</h2><p class=\"text-muted-foreground mb-4 text-sm\">Private. Never shared and never sent to AI.</p><form hx-put=\"/sizes/measurements\" hx-target=\"#sizes-measurements\" hx-swap=\"outerHTML\" x-data=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -241,14 +241,14 @@ func SizesMeasurements(page service.SizesPage) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" class=\"text-text mb-1.5 block text-sm font-medium\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" class=\"text-foreground mb-1.5 block text-sm font-medium\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var9 string
 			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(kind.Label())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sizes.templ`, Line: 114, Col: 122}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sizes.templ`, Line: 114, Col: 128}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 			if templ_7745c5c3_Err != nil {
@@ -320,14 +320,14 @@ func SizesMeasurements(page service.SizesPage) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "> <span class=\"text-muted w-6 text-sm\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "> <span class=\"text-muted-foreground w-6 text-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var14 string
 			templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(measurementSuffix(kind, page.Units))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sizes.templ`, Line: 124, Col: 81}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sizes.templ`, Line: 124, Col: 92}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 			if templ_7745c5c3_Err != nil {
@@ -338,14 +338,14 @@ func SizesMeasurements(page service.SizesPage) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if m := measurementByKind(page, kind); m != nil {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<p class=\"text-muted mt-1 text-xs\">updated ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<p class=\"text-muted-foreground mt-1 text-xs\">updated ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var15 string
 				templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(m.UpdatedAt.Format("2 Jan 2006"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sizes.templ`, Line: 127, Col: 84}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sizes.templ`, Line: 127, Col: 95}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
 				if templ_7745c5c3_Err != nil {
@@ -430,26 +430,26 @@ func SizesMine(page service.SizesPage) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		grouped := groupMySizes(page.MySizes)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<section id=\"sizes-mine\" aria-labelledby=\"mine-heading\" class=\"rounded-card border-border bg-card shadow-card mt-6 border-3 p-5\"><h2 id=\"mine-heading\" class=\"text-text mb-1 text-lg font-semibold\">My sizes</h2><p class=\"text-muted mb-4 text-sm\">The size you usually take, per category and brand.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<section id=\"sizes-mine\" aria-labelledby=\"mine-heading\" class=\"rounded-card border-border bg-card shadow-card mt-6 border-3 p-5\"><h2 id=\"mine-heading\" class=\"text-foreground mb-1 text-lg font-semibold\">My sizes</h2><p class=\"text-muted-foreground mb-4 text-sm\">The size you usually take, per category and brand.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(page.MySizes) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<p class=\"text-muted mb-4 text-sm\">No sizes saved yet.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<p class=\"text-muted-foreground mb-4 text-sm\">No sizes saved yet.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
 		for _, category := range service.ItemCategories {
 			if len(grouped[category]) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<h3 class=\"text-text mt-3 mb-1 text-sm font-semibold\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<h3 class=\"text-foreground mt-3 mb-1 text-sm font-semibold\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var17 string
 				templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(category)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sizes.templ`, Line: 184, Col: 68}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sizes.templ`, Line: 184, Col: 74}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
 				if templ_7745c5c3_Err != nil {
@@ -460,14 +460,14 @@ func SizesMine(page service.SizesPage) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				for _, m := range grouped[category] {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<li class=\"border-border bg-surface flex items-center justify-between gap-3 rounded-xl border-2 px-3 py-2\"><span class=\"text-text text-sm font-medium\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<li class=\"border-border bg-surface flex items-center justify-between gap-3 rounded-xl border-2 px-3 py-2\"><span class=\"text-foreground text-sm font-medium\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var18 string
 					templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(mySizeLabel(m))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sizes.templ`, Line: 188, Col: 67}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/sizes.templ`, Line: 188, Col: 73}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var18))
 					if templ_7745c5c3_Err != nil {
@@ -499,7 +499,7 @@ func SizesMine(page service.SizesPage) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" class=\"text-muted hover:text-text cursor-pointer text-sm\">✕</button></li>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\" class=\"text-muted-foreground hover:text-foreground cursor-pointer text-sm\">✕</button></li>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -523,7 +523,7 @@ func SizesMine(page service.SizesPage) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "\" class=\"mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2\"><div><label for=\"mine-category\" class=\"text-muted mb-1 block text-xs font-medium\">Category</label> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "\" class=\"mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2\"><div><label for=\"mine-category\" class=\"text-muted-foreground mb-1 block text-xs font-medium\">Category</label> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -609,7 +609,7 @@ func SizesMine(page service.SizesPage) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "</select></div><div><label for=\"mine-brand\" class=\"text-muted mb-1 block text-xs font-medium\">Brand (optional)</label> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "</select></div><div><label for=\"mine-brand\" class=\"text-muted-foreground mb-1 block text-xs font-medium\">Brand (optional)</label> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -649,7 +649,7 @@ func SizesMine(page service.SizesPage) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "></div><div><label for=\"mine-system\" class=\"text-muted mb-1 block text-xs font-medium\">System</label> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "></div><div><label for=\"mine-system\" class=\"text-muted-foreground mb-1 block text-xs font-medium\">System</label> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -689,7 +689,7 @@ func SizesMine(page service.SizesPage) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "><option value=\"\">Pick a system</option><template x-for=\"s in systems\" :key=\"s.key\"><option :value=\"s.key\" :selected=\"s.key === system\" x-text=\"s.label\"></option></template></select></div><div x-show=\"system\" x-cloak><label for=\"mine-value\" class=\"text-muted mb-1 block text-xs font-medium\">Value</label><template x-if=\"options\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "><option value=\"\">Pick a system</option><template x-for=\"s in systems\" :key=\"s.key\"><option :value=\"s.key\" :selected=\"s.key === system\" x-text=\"s.label\"></option></template></select></div><div x-show=\"system\" x-cloak><label for=\"mine-value\" class=\"text-muted-foreground mb-1 block text-xs font-medium\">Value</label><template x-if=\"options\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -782,7 +782,7 @@ func SizesMine(page service.SizesPage) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if len(page.Hints) > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<h3 class=\"text-text mt-6 mb-2 text-sm font-semibold\">Suggestions from your wardrobe</h3><ul class=\"flex flex-col gap-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<h3 class=\"text-foreground mt-6 mb-2 text-sm font-semibold\">Suggestions from your wardrobe</h3><ul class=\"flex flex-col gap-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

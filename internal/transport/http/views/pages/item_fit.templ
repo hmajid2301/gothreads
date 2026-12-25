@@ -17,10 +17,10 @@ templ ItemFitTab(v service.ItemFitView) {
 			<div class="flex flex-wrap items-center gap-3">
 				@components.FitBar(item.Fit.Level)
 				if v.LastCheck != nil && v.LastCheck.Verdict != "" && item.Fit.CheckID == v.LastCheck.ID {
-					<span class="text-text text-sm">{ v.LastCheck.Verdict }</span>
+					<span class="text-foreground text-sm">{ v.LastCheck.Verdict }</span>
 				}
 			</div>
-			<p class="text-muted text-xs">{ fitSourceLine(item.Fit) }</p>
+			<p class="text-muted-foreground text-xs">{ fitSourceLine(item.Fit) }</p>
 			@components.FitLevelPicker(components.FitLevelPickerInput{URL: fmt.Sprintf("/items/%s/fit", item.ID), Current: item.Fit.Level})
 		</div>
 		if v.LastCheck != nil && len(v.LastCheck.Findings) > 0 {
@@ -31,7 +31,7 @@ templ ItemFitTab(v service.ItemFitView) {
 			</ul>
 		}
 		<div class="flex flex-col gap-2">
-			<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/fit/photos", item.ID)) } class="text-text text-sm font-bold underline">
+			<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/fit/photos", item.ID)) } class="text-foreground text-sm font-bold underline">
 				{ fmt.Sprintf("Fit photos (%d of %d)", len(v.Photos), len(service.FitPoses)) }
 			</a>
 			if len(v.Photos) > 0 {
@@ -39,7 +39,7 @@ templ ItemFitTab(v service.ItemFitView) {
 					for _, p := range v.Photos {
 						<figure class="relative shrink-0">
 							<img src={ components.Thumb(p.ImageURL) } alt={ p.Pose.Label() } class="border-border h-20 w-16 rounded-xl border-2 object-cover"/>
-							<figcaption class="bg-card ring-border text-text absolute top-1 left-1 rounded-full px-1.5 text-xs font-semibold ring-1">{ p.Pose.Label() }</figcaption>
+							<figcaption class="bg-card ring-border text-foreground absolute top-1 left-1 rounded-full px-1.5 text-xs font-semibold ring-1">{ p.Pose.Label() }</figcaption>
 						</figure>
 					}
 				</div>
@@ -61,23 +61,23 @@ templ ItemFitTab(v service.ItemFitView) {
 				</button>
 			} else {
 				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/fit/photos", item.ID)) } class="rounded-btn border-border bg-primary text-ink shadow-btn border-3 px-4 py-2 text-sm font-semibold">Add fit photos</a>
-				<span class="text-muted text-xs">Add a fit photo first to run a check.</span>
+				<span class="text-muted-foreground text-xs">Add a fit photo first to run a check.</span>
 			}
 		</div>
-		<p class="text-muted text-xs">
+		<p class="text-muted-foreground text-xs">
 			Checked against
-			<a href={ templ.SafeURL(fmt.Sprintf("/fit/rules/%s?item=%s", item.Category, item.ID)) } class="text-text font-semibold underline">
+			<a href={ templ.SafeURL(fmt.Sprintf("/fit/rules/%s?item=%s", item.Category, item.ID)) } class="text-foreground font-semibold underline">
 				{ fmt.Sprintf("%d %s fit rules", v.RuleCount, item.Category) }
 			</a>
 		</p>
 		if len(v.Events) > 0 {
 			<section class="border-border bg-card rounded-2xl border-2 p-3">
-				<h3 class="text-muted mb-2 text-xs font-semibold tracking-wider uppercase">History</h3>
+				<h3 class="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">History</h3>
 				<ul class="flex flex-col gap-1 text-sm">
 					for _, e := range v.Events {
 						<li class="flex items-center justify-between gap-2">
 							@components.FitBadge(e.Level)
-							<span class="text-muted text-xs">{ fitEventLine(e) }</span>
+							<span class="text-muted-foreground text-xs">{ fitEventLine(e) }</span>
 						</li>
 					}
 				</ul>
@@ -102,8 +102,8 @@ templ FitCheckPage(in FitCheckPageInput) {
 templ FitCheckMissing(itemID uuid.UUID) {
 	@layouts.Base("Fit check", "wardrobe") {
 		<div class="flex flex-col items-center py-12 text-center">
-			<h1 class="text-text mb-2 text-3xl font-bold">Fit check not found</h1>
-			<p class="text-muted mb-8 max-w-sm text-sm">This check didn't start. Head back and try again.</p>
+			<h1 class="text-foreground mb-2 text-3xl font-bold">Fit check not found</h1>
+			<p class="text-muted-foreground mb-8 max-w-sm text-sm">This check didn't start. Head back and try again.</p>
 			@components.ButtonLink("Back to fit", fmt.Sprintf("/items/%s?tab=fit", itemID))
 		</div>
 	}
@@ -114,8 +114,8 @@ templ FitCheckPanel(in FitCheckPageInput) {
 	{{ check := in.Check }}
 	<div id="fit-check" class="mx-auto flex w-full max-w-3xl flex-col gap-5">
 		<div class="flex items-center gap-3">
-			<a href={ templ.SafeURL(itemTabURL(item, "fit")) } aria-label="Back to item" class="border-border bg-card text-text flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">←</a>
-			<span class="text-muted truncate text-sm">{ fmt.Sprintf("%s / Fit check", item.Name) }</span>
+			<a href={ templ.SafeURL(itemTabURL(item, "fit")) } aria-label="Back to item" class="border-border bg-card text-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+			<span class="text-muted-foreground truncate text-sm">{ fmt.Sprintf("%s / Fit check", item.Name) }</span>
 		</div>
 		switch check.Status {
 			case "pending":
@@ -132,13 +132,13 @@ templ FitCheckPanel(in FitCheckPageInput) {
 							<img src={ components.Thumb(p.ImageURL) } alt={ p.Pose.Label() } class="border-border h-20 w-16 animate-pulse rounded-xl border-2 object-cover"/>
 						}
 					</div>
-					<p class="text-text text-lg font-bold">Checking fit…</p>
-					<p class="text-muted text-sm">{ fmt.Sprintf("Comparing %d photos against %d %s fit rules. You can leave this page.", len(in.Photos), len(check.Rules), item.Category) }</p>
+					<p class="text-foreground text-lg font-bold">Checking fit…</p>
+					<p class="text-muted-foreground text-sm">{ fmt.Sprintf("Comparing %d photos against %d %s fit rules. You can leave this page.", len(in.Photos), len(check.Rules), item.Category) }</p>
 				</div>
 			case "failed":
 				<div class="border-border bg-card shadow-card rounded-card flex flex-col items-center gap-4 border-3 p-6 text-center">
-					<p class="text-text text-lg font-bold">Couldn't check the fit</p>
-					<p class="text-muted text-sm">Something went wrong. Your fit wasn't changed.</p>
+					<p class="text-foreground text-lg font-bold">Couldn't check the fit</p>
+					<p class="text-muted-foreground text-sm">Something went wrong. Your fit wasn't changed.</p>
 					<button type="button" hx-post={ fmt.Sprintf("/items/%s/fit/checks", item.ID) } hx-swap="none" class="rounded-btn border-border bg-primary text-ink shadow-btn cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Try again</button>
 				</div>
 			default:
@@ -174,14 +174,14 @@ templ fitCheckResult(in FitCheckPageInput) {
 			<div>
 				@components.FitBar(check.Level)
 				if check.Verdict != "" {
-					<p class="text-text mt-1 text-lg font-bold">{ check.Verdict }</p>
+					<p class="text-foreground mt-1 text-lg font-bold">{ check.Verdict }</p>
 				}
 				if in.Previous.Level.Valid() {
-					<p class="text-muted text-xs">{ fmt.Sprintf("Was: %s (%s, %s)", in.Previous.Level.Label(), setByWord(in.Previous.SetBy), in.Previous.SetAt.Format("2 Jan")) }</p>
+					<p class="text-muted-foreground text-xs">{ fmt.Sprintf("Was: %s (%s, %s)", in.Previous.Level.Label(), setByWord(in.Previous.SetBy), in.Previous.SetAt.Format("2 Jan")) }</p>
 				}
 			</div>
 			<div>
-				<p class="text-muted mb-1 text-xs font-semibold">Change it before saving if it's wrong</p>
+				<p class="text-muted-foreground mb-1 text-xs font-semibold">Change it before saving if it's wrong</p>
 				@components.FitLevelPicker(components.FitLevelPickerInput{Name: "level", Current: check.Level})
 			</div>
 			<ul class="flex flex-col gap-2">
@@ -190,12 +190,12 @@ templ fitCheckResult(in FitCheckPageInput) {
 				}
 			</ul>
 			if check.Tip != "" {
-				<p class="border-border bg-surface text-text rounded-2xl border-2 p-3 text-sm"><b>Tip:</b> { check.Tip }</p>
+				<p class="border-border bg-surface text-foreground rounded-2xl border-2 p-3 text-sm"><b>Tip:</b> { check.Tip }</p>
 			}
 			<div class="flex flex-wrap gap-2">
 				<button type="submit" class="rounded-btn border-border bg-primary text-ink shadow-btn flex-1 cursor-pointer border-3 px-4 py-2 text-sm font-semibold whitespace-nowrap">Save fit</button>
-				<button type="button" hx-post={ fmt.Sprintf("/items/%s/fit/checks/%s/discard", item.ID, check.ID) } hx-swap="none" class="rounded-btn border-border bg-card text-text cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Keep current</button>
-				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/fit/photos", item.ID)) } class="rounded-btn border-border bg-card text-text border-3 px-4 py-2 text-sm font-semibold">Add more photos</a>
+				<button type="button" hx-post={ fmt.Sprintf("/items/%s/fit/checks/%s/discard", item.ID, check.ID) } hx-swap="none" class="rounded-btn border-border bg-card text-foreground cursor-pointer border-3 px-4 py-2 text-sm font-semibold">Keep current</button>
+				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/fit/photos", item.ID)) } class="rounded-btn border-border bg-card text-foreground border-3 px-4 py-2 text-sm font-semibold">Add more photos</a>
 			</div>
 		</form>
 	</div>

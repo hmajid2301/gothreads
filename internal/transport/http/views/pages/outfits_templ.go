@@ -193,7 +193,7 @@ func Outfits(v OutfitsView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<label class=\"text-muted text-xs font-semibold\" for=\"outfit-sort\">Sort</label> <select id=\"outfit-sort\" name=\"sort\" class=\"border-border bg-card text-text rounded-full border-2 px-3 py-1.5 text-xs font-semibold\"><option value=\"longest\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<label class=\"text-muted-foreground text-xs font-semibold\" for=\"outfit-sort\">Sort</label> <select id=\"outfit-sort\" name=\"sort\" class=\"border-border bg-card text-foreground rounded-full border-2 px-3 py-1.5 text-xs font-semibold\"><option value=\"longest\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -532,7 +532,7 @@ func outfitSegment(href, label string, active, partial bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var18 = []any{"border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-text text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active)}
+				var templ_7745c5c3_Var18 = []any{"border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-foreground text-background", active), templ.KV("bg-card text-foreground hover:bg-surface", !active)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var18...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -609,7 +609,7 @@ func outfitSegment(href, label string, active, partial bool) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var22 = []any{"border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-text text-canvas", active), templ.KV("bg-card text-text hover:bg-surface", !active)}
+				var templ_7745c5c3_Var22 = []any{"border-border cursor-pointer border-l-2 px-3 py-1.5 first:border-l-0", templ.KV("bg-foreground text-background", active), templ.KV("bg-card text-foreground hover:bg-surface", !active)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var22...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -721,8 +721,8 @@ func outfitFilterChip(href, label string, active bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var28 = []any{"border-border flex-shrink-0 cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150",
-				templ.KV("bg-text text-canvas shadow-sm", active),
-				templ.KV("bg-card text-text hover:bg-surface", !active),
+				templ.KV("bg-foreground text-background shadow-sm", active),
+				templ.KV("bg-card text-foreground hover:bg-surface", !active),
 			}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var28...)
 			if templ_7745c5c3_Err != nil {
@@ -879,7 +879,7 @@ func outfitCard(outfit service.Outfit, href string, today time.Time) templ.Compo
 			}
 		}
 		if outfit.Cover == "" && len(outfit.Items) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "<span class=\"text-muted\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "<span class=\"text-muted-foreground\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -905,7 +905,7 @@ func outfitCard(outfit service.Outfit, href string, today time.Time) templ.Compo
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "</div><div class=\"flex flex-1 flex-col p-3\"><h2 class=\"text-text leading-tight font-bold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "</div><div class=\"flex flex-1 flex-col p-3\"><h2 class=\"text-foreground leading-tight font-bold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -944,7 +944,7 @@ func outfitCard(outfit service.Outfit, href string, today time.Time) templ.Compo
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var38 = []any{"mt-1 text-xs", templ.KV("text-text font-semibold", outfitCardStale(outfit, today)), templ.KV("text-muted", !outfitCardStale(outfit, today))}
+			var templ_7745c5c3_Var38 = []any{"mt-1 text-xs", templ.KV("text-foreground font-semibold", outfitCardStale(outfit, today)), templ.KV("text-muted-foreground", !outfitCardStale(outfit, today))}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var38...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -990,14 +990,14 @@ func outfitCard(outfit service.Outfit, href string, today time.Time) templ.Compo
 			return templ_7745c5c3_Err
 		}
 		if len(outfit.Tags) > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "<p class=\"text-muted mt-1 truncate text-xs\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "<p class=\"text-muted-foreground mt-1 truncate text-xs\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var41 string
 			templ_7745c5c3_Var41, templ_7745c5c3_Err = templ.JoinStringErrs(outfitTagLine(outfit.Tags))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfits.templ`, Line: 214, Col: 77}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfits.templ`, Line: 214, Col: 88}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var41))
 			if templ_7745c5c3_Err != nil {

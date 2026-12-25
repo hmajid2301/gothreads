@@ -36,16 +36,16 @@ templ ItemGallery(item service.Item, editable bool) {
 			if len(images) == 0 {
 				<div class="bg-surface flex aspect-3/4 w-full flex-col items-center justify-center">
 					<span class="text-6xl">{ components.CategoryEmoji(item.Category) }</span>
-					<p class="text-muted mt-2 text-sm">No photo</p>
+					<p class="text-muted-foreground mt-2 text-sm">No photo</p>
 				</div>
 			} else {
 				<button type="button" @click="zoom = true" class="block w-full cursor-zoom-in" aria-label="View photo full size">
 					<img src={ images[0].URL } :src="images[active].url" alt={ item.Name } class="dark:bg-photo aspect-3/4 w-full object-cover dark:brightness-90"/>
 				</button>
 				if len(images) > 1 {
-					<button type="button" @click="prev()" aria-label="Previous photo" class="border-border bg-card text-text absolute top-1/2 left-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm">‹</button>
-					<button type="button" @click="next()" aria-label="Next photo" class="border-border bg-card text-text absolute top-1/2 right-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm">›</button>
-					<span class="border-border bg-card text-text absolute bottom-3 left-3 rounded-full border-2 px-2 py-0.5 text-xs font-semibold" x-text="`${active + 1} / ${images.length}`">1 / { fmt.Sprint(len(images)) }</span>
+					<button type="button" @click="prev()" aria-label="Previous photo" class="border-border bg-card text-foreground absolute top-1/2 left-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm">‹</button>
+					<button type="button" @click="next()" aria-label="Next photo" class="border-border bg-card text-foreground absolute top-1/2 right-3 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm">›</button>
+					<span class="border-border bg-card text-foreground absolute bottom-3 left-3 rounded-full border-2 px-2 py-0.5 text-xs font-semibold" x-text="`${active + 1} / ${images.length}`">1 / { fmt.Sprint(len(images)) }</span>
 				}
 			}
 		</div>
@@ -102,7 +102,7 @@ templ ItemGallery(item service.Item, editable bool) {
 							hx-indicator="#gallery-upload-indicator"
 							hx-disabled-elt="find input"
 						>
-							<label class="border-border bg-surface hover:bg-card focus-within:ring-primary text-muted flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3" title="Add a photo, e.g. the back or a detail">
+							<label class="border-border bg-surface hover:bg-card focus-within:ring-primary text-muted-foreground flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed text-center text-xs font-semibold focus-within:ring-3" title="Add a photo, e.g. the back or a detail">
 								<span class="text-lg" aria-hidden="true">＋</span>
 								Add
 								<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class="sr-only" aria-label="Add photo"/>
@@ -127,7 +127,7 @@ templ ItemGallery(item service.Item, editable bool) {
 				class="bg-ink/80 fixed inset-0 z-50 flex items-center justify-center p-4"
 			>
 				<img :src="images[active].url" alt={ item.Name } class="border-border bg-photo max-h-full max-w-full rounded-2xl border-3 object-contain dark:brightness-90"/>
-				<button type="button" @click="zoom = false" aria-label="Close" class="border-border bg-card text-text absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2">✕</button>
+				<button type="button" @click="zoom = false" aria-label="Close" class="border-border bg-card text-foreground absolute top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2">✕</button>
 			</div>
 		}
 	</div>

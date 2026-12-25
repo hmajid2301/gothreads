@@ -10,7 +10,7 @@ import (
 	"gothreads/internal/transport/http/views/layouts"
 )
 
-const sizesInputClass = "border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+const sizesInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 
 templ Sizes(page service.SizesPage) {
 	@layouts.Base("Sizes", "sizes") {
@@ -19,7 +19,7 @@ templ Sizes(page service.SizesPage) {
 			}
 			<div x-data="{ dirty: false }" @measurements-dirty="dirty = $event.detail">
 				<section aria-labelledby="units-heading" class="rounded-card border-border bg-card shadow-card border-3 p-5">
-					<h2 id="units-heading" class="text-text mb-3 text-lg font-semibold">Units</h2>
+					<h2 id="units-heading" class="text-foreground mb-3 text-lg font-semibold">Units</h2>
 					<form
 						hx-put="/sizes/units"
 						hx-trigger="change"
@@ -31,14 +31,14 @@ templ Sizes(page service.SizesPage) {
 					>
 						for _, u := range []service.Units{service.UnitsMetric, service.UnitsImperial} {
 							<label
-								class="text-text has-checked:text-ink border-border bg-card has-checked:bg-primary has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-3"
+								class="text-foreground has-checked:text-ink border-border bg-card has-checked:bg-primary has-focus-visible:ring-primary cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-3"
 							>
 								<input type="radio" name="units" value={ string(u) } checked?={ u == page.Units } class="sr-only" :disabled="dirty"/>
 								{ unitsLabel(u) }
 							</label>
 						}
 					</form>
-					<p x-show="dirty" x-cloak class="text-muted mt-2 text-xs">Save your measurements before switching units</p>
+					<p x-show="dirty" x-cloak class="text-muted-foreground mt-2 text-xs">Save your measurements before switching units</p>
 				</section>
 				@SizesMeasurements(page)
 			</div>
@@ -98,8 +98,8 @@ templ SizesMeasurements(page service.SizesPage) {
 		aria-labelledby="measurements-heading"
 		class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5"
 	>
-		<h2 id="measurements-heading" class="text-text mb-1 text-lg font-semibold">Measurements</h2>
-		<p class="text-muted mb-4 text-sm">Private. Never shared and never sent to AI.</p>
+		<h2 id="measurements-heading" class="text-foreground mb-1 text-lg font-semibold">Measurements</h2>
+		<p class="text-muted-foreground mb-4 text-sm">Private. Never shared and never sent to AI.</p>
 		<form
 			hx-put="/sizes/measurements"
 			hx-target="#sizes-measurements"
@@ -111,7 +111,7 @@ templ SizesMeasurements(page service.SizesPage) {
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 				for _, kind := range service.MeasurementKinds {
 					<div>
-						<label for={ fmt.Sprintf("measurement-%s", kind) } class="text-text mb-1.5 block text-sm font-medium">{ kind.Label() }</label>
+						<label for={ fmt.Sprintf("measurement-%s", kind) } class="text-foreground mb-1.5 block text-sm font-medium">{ kind.Label() }</label>
 						<div class="flex items-center gap-2">
 							<input
 								type="text"
@@ -121,10 +121,10 @@ templ SizesMeasurements(page service.SizesPage) {
 								maxlength="10"
 								class={ sizesInputClass }
 							/>
-							<span class="text-muted w-6 text-sm">{ measurementSuffix(kind, page.Units) }</span>
+							<span class="text-muted-foreground w-6 text-sm">{ measurementSuffix(kind, page.Units) }</span>
 						</div>
 						if m := measurementByKind(page, kind); m != nil {
-							<p class="text-muted mt-1 text-xs">updated { m.UpdatedAt.Format("2 Jan 2006") }</p>
+							<p class="text-muted-foreground mt-1 text-xs">updated { m.UpdatedAt.Format("2 Jan 2006") }</p>
 						}
 					</div>
 				}
@@ -174,25 +174,25 @@ get options() { const s = this.systems.find(s => s.key === this.system); return 
 templ SizesMine(page service.SizesPage) {
 	{{ grouped := groupMySizes(page.MySizes) }}
 	<section id="sizes-mine" aria-labelledby="mine-heading" class="rounded-card border-border bg-card shadow-card mt-6 border-3 p-5">
-		<h2 id="mine-heading" class="text-text mb-1 text-lg font-semibold">My sizes</h2>
-		<p class="text-muted mb-4 text-sm">The size you usually take, per category and brand.</p>
+		<h2 id="mine-heading" class="text-foreground mb-1 text-lg font-semibold">My sizes</h2>
+		<p class="text-muted-foreground mb-4 text-sm">The size you usually take, per category and brand.</p>
 		if len(page.MySizes) == 0 {
-			<p class="text-muted mb-4 text-sm">No sizes saved yet.</p>
+			<p class="text-muted-foreground mb-4 text-sm">No sizes saved yet.</p>
 		}
 		for _, category := range service.ItemCategories {
 			if len(grouped[category]) > 0 {
-				<h3 class="text-text mt-3 mb-1 text-sm font-semibold">{ category }</h3>
+				<h3 class="text-foreground mt-3 mb-1 text-sm font-semibold">{ category }</h3>
 				<ul class="mb-2 flex flex-col gap-2">
 					for _, m := range grouped[category] {
 						<li class="border-border bg-surface flex items-center justify-between gap-3 rounded-xl border-2 px-3 py-2">
-							<span class="text-text text-sm font-medium">{ mySizeLabel(m) }</span>
+							<span class="text-foreground text-sm font-medium">{ mySizeLabel(m) }</span>
 							<button
 								type="button"
 								hx-delete={ fmt.Sprintf("/sizes/mine/%s", m.ID) }
 								hx-target="#sizes-mine"
 								hx-swap="outerHTML"
 								aria-label={ fmt.Sprintf("Remove %s", mySizeLabel(m)) }
-								class="text-muted hover:text-text cursor-pointer text-sm"
+								class="text-muted-foreground hover:text-foreground cursor-pointer text-sm"
 							>✕</button>
 						</li>
 					}
@@ -207,7 +207,7 @@ templ SizesMine(page service.SizesPage) {
 			class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"
 		>
 			<div>
-				<label for="mine-category" class="text-muted mb-1 block text-xs font-medium">Category</label>
+				<label for="mine-category" class="text-muted-foreground mb-1 block text-xs font-medium">Category</label>
 				<select id="mine-category" name="category" x-model="category" @change="system = ''; value = ''" class={ sizesInputClass }>
 					for _, c := range service.ItemCategories {
 						<option value={ c } selected?={ c == "Shoes" }>{ c }</option>
@@ -215,11 +215,11 @@ templ SizesMine(page service.SizesPage) {
 				</select>
 			</div>
 			<div>
-				<label for="mine-brand" class="text-muted mb-1 block text-xs font-medium">Brand (optional)</label>
+				<label for="mine-brand" class="text-muted-foreground mb-1 block text-xs font-medium">Brand (optional)</label>
 				<input type="text" id="mine-brand" name="brand" x-model="brand" maxlength="100" class={ sizesInputClass }/>
 			</div>
 			<div>
-				<label for="mine-system" class="text-muted mb-1 block text-xs font-medium">System</label>
+				<label for="mine-system" class="text-muted-foreground mb-1 block text-xs font-medium">System</label>
 				<select id="mine-system" name="system" x-model="system" @change="value = ''" class={ sizesInputClass }>
 					<option value="">Pick a system</option>
 					<template x-for="s in systems" :key="s.key">
@@ -228,7 +228,7 @@ templ SizesMine(page service.SizesPage) {
 				</select>
 			</div>
 			<div x-show="system" x-cloak>
-				<label for="mine-value" class="text-muted mb-1 block text-xs font-medium">Value</label>
+				<label for="mine-value" class="text-muted-foreground mb-1 block text-xs font-medium">Value</label>
 				<template x-if="options">
 					<select id="mine-value" name="value" x-model="value" class={ sizesInputClass }>
 						<option value="">Pick a size</option>
@@ -246,7 +246,7 @@ templ SizesMine(page service.SizesPage) {
 			</div>
 		</form>
 		if len(page.Hints) > 0 {
-			<h3 class="text-text mt-6 mb-2 text-sm font-semibold">Suggestions from your wardrobe</h3>
+			<h3 class="text-foreground mt-6 mb-2 text-sm font-semibold">Suggestions from your wardrobe</h3>
 			<ul class="flex flex-col gap-2">
 				for _, h := range page.Hints {
 					<li class="border-border bg-highlight flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 px-3 py-2">

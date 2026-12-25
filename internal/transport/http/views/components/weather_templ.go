@@ -32,7 +32,7 @@ func WeatherBadgeLoader() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"weather-badge\" hx-get=\"/weather/today\" hx-trigger=\"load\" hx-target=\"this\" hx-swap=\"outerHTML\" class=\"text-muted text-xs\">Checking the weather...</div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"weather-badge\" hx-get=\"/weather/today\" hx-trigger=\"load\" hx-target=\"this\" hx-swap=\"outerHTML\" class=\"text-muted-foreground text-xs\">Checking the weather...</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -125,14 +125,14 @@ func WeatherBadge(report service.WeatherReport) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</span> <a href=\"/settings\" class=\"text-muted hover:text-text underline\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</span> <a href=\"/settings\" class=\"text-muted-foreground hover:text-foreground underline\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var7 string
 			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(report.Location.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/weather.templ`, Line: 26, Col: 90}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/weather.templ`, Line: 26, Col: 107}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 			if templ_7745c5c3_Err != nil {
@@ -143,12 +143,12 @@ func WeatherBadge(report service.WeatherReport) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else if report.Unavailable() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"text-muted\">Weather unavailable right now. Suggestions won't use it.</span> <a href=\"/settings\" class=\"text-muted hover:text-text underline\">Settings</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"text-muted-foreground\">Weather unavailable right now. Suggestions won't use it.</span> <a href=\"/settings\" class=\"text-muted-foreground hover:text-foreground underline\">Settings</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<a href=\"/settings\" class=\"text-muted hover:text-text underline\">Set your location</a> <span class=\"text-muted\">to dress for the weather.</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<a href=\"/settings\" class=\"text-muted-foreground hover:text-foreground underline\">Set your location</a> <span class=\"text-muted-foreground\">to dress for the weather.</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -50,7 +50,7 @@ func colourPairsRow(count int) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p class=\"text-muted mb-4 text-sm\">Outfit counts treat some colour pairs as clashes. Mark a pair as fine or as a clash to overrule the built-in rule. Shoes aren't checked.</p><div x-data=\"{ matrixOpen: false }\"><div hx-get=\"/settings/colour-pairs\" hx-trigger=\"load\" hx-swap=\"outerHTML\"><p class=\"text-muted text-sm\">Loading…</p></div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p class=\"text-muted-foreground mb-4 text-sm\">Outfit counts treat some colour pairs as clashes. Mark a pair as fine or as a clash to overrule the built-in rule. Shoes aren't checked.</p><div x-data=\"{ matrixOpen: false }\"><div hx-get=\"/settings/colour-pairs\" hx-trigger=\"load\" hx-swap=\"outerHTML\"><p class=\"text-muted-foreground text-sm\">Loading…</p></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -81,7 +81,7 @@ func ColourPairsValue(count int, oob bool) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<span id=\"colour-pairs-value\" class=\"text-muted text-sm\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<span id=\"colour-pairs-value\" class=\"text-muted-foreground text-sm\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -145,7 +145,7 @@ func ColourPairs(overrides []service.ColourOverride, grid [][]service.ColourCell
 			return templ_7745c5c3_Err
 		}
 		if len(overrides) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<p class=\"text-muted text-sm\">No custom pairs. The built-in rules apply.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<p class=\"text-muted-foreground text-sm\">No custom pairs. The built-in rules apply.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -167,14 +167,14 @@ func ColourPairs(overrides []service.ColourOverride, grid [][]service.ColourCell
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</span> <span class=\"text-text text-sm font-semibold\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</span> <span class=\"text-foreground text-sm font-semibold\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var6 string
 				templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%s + %s", o.A, o.B))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/colour_pairs.templ`, Line: 61, Col: 86}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/colour_pairs.templ`, Line: 61, Col: 92}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 				if templ_7745c5c3_Err != nil {
@@ -188,14 +188,14 @@ func ColourPairs(overrides []service.ColourOverride, grid [][]service.ColourCell
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"text-muted text-xs\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"text-muted-foreground text-xs\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var7 string
 				templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("Built-in: %s", levelLabel(o.Default)))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/colour_pairs.templ`, Line: 63, Col: 91}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/colour_pairs.templ`, Line: 63, Col: 102}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 				if templ_7745c5c3_Err != nil {
@@ -227,7 +227,7 @@ func ColourPairs(overrides []service.ColourOverride, grid [][]service.ColourCell
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" class=\"text-muted hover:text-error ml-auto cursor-pointer px-2 py-1 text-sm font-semibold\">Remove</button></li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" class=\"text-muted-foreground hover:text-error ml-auto cursor-pointer px-2 py-1 text-sm font-semibold\">Remove</button></li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -315,19 +315,19 @@ func colourMatrix(grid [][]service.ColourCell) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<div class=\"border-border-soft flex flex-col gap-3 border-t-2 pt-4\"><div><button type=\"button\" @click=\"matrixOpen = !matrixOpen\" :aria-expanded=\"matrixOpen ? 'true' : 'false'\" aria-expanded=\"false\" aria-controls=\"colour-matrix\" class=\"border-border bg-card text-text hover:bg-surface inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150\"><span x-text=\"matrixOpen ? 'Hide full matrix' : 'Show full matrix'\">Show full matrix</span> <svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"h-4 w-4 transition-transform duration-200\" :class=\"matrixOpen && 'rotate-180'\"><path d=\"m6 9 6 6 6-6\"></path></svg></button></div><div id=\"colour-matrix\" x-show=\"matrixOpen\" x-cloak class=\"flex flex-col gap-3\"><p class=\"flex flex-wrap items-center gap-2 text-xs font-semibold\"><span class=\"border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5\">✓ Good</span> <span class=\"border-border bg-highlight text-ink rounded-full border-2 px-2 py-0.5\">~ OK</span> <span class=\"border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5\">✗ Clash</span> <span class=\"text-text flex items-center gap-1.5\"><span aria-hidden=\"true\" class=\"border-border bg-secondary ring-ink inline-block h-4 w-4 border ring-2 ring-inset\"></span> Your override</span></p><div class=\"border-border-soft overflow-x-auto rounded-xl border-2\"><table class=\"text-xs\"><caption class=\"sr-only\">Colour pairs after your overrides</caption> <thead><tr><th scope=\"col\" class=\"bg-card sticky left-0 z-10\"><span class=\"sr-only\">Colour</span></th>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<div class=\"border-border-soft flex flex-col gap-3 border-t-2 pt-4\"><div><button type=\"button\" @click=\"matrixOpen = !matrixOpen\" :aria-expanded=\"matrixOpen ? 'true' : 'false'\" aria-expanded=\"false\" aria-controls=\"colour-matrix\" class=\"border-border bg-card text-foreground hover:bg-surface inline-flex cursor-pointer items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150\"><span x-text=\"matrixOpen ? 'Hide full matrix' : 'Show full matrix'\">Show full matrix</span> <svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"h-4 w-4 transition-transform duration-200\" :class=\"matrixOpen && 'rotate-180'\"><path d=\"m6 9 6 6 6-6\"></path></svg></button></div><div id=\"colour-matrix\" x-show=\"matrixOpen\" x-cloak class=\"flex flex-col gap-3\"><p class=\"flex flex-wrap items-center gap-2 text-xs font-semibold\"><span class=\"border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5\">✓ Good</span> <span class=\"border-border bg-highlight text-ink rounded-full border-2 px-2 py-0.5\">~ OK</span> <span class=\"border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5\">✗ Clash</span> <span class=\"text-foreground flex items-center gap-1.5\"><span aria-hidden=\"true\" class=\"border-border bg-secondary ring-ink inline-block h-4 w-4 border ring-2 ring-inset\"></span> Your override</span></p><div class=\"border-border-soft overflow-x-auto rounded-xl border-2\"><table class=\"text-xs\"><caption class=\"sr-only\">Colour pairs after your overrides</caption> <thead><tr><th scope=\"col\" class=\"bg-card sticky left-0 z-10\"><span class=\"sr-only\">Colour</span></th>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, s := range colours.Swatches {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<th scope=\"col\" class=\"h-24 w-8 p-0 align-bottom\"><div class=\"flex flex-col items-center gap-1 pb-1\"><span class=\"relative block h-20 w-8\"><span class=\"text-text absolute bottom-0 left-1/2 origin-bottom-left translate-x-2 -rotate-90 font-semibold whitespace-nowrap\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<th scope=\"col\" class=\"h-24 w-8 p-0 align-bottom\"><div class=\"flex flex-col items-center gap-1 pb-1\"><span class=\"relative block h-20 w-8\"><span class=\"text-foreground absolute bottom-0 left-1/2 origin-bottom-left translate-x-2 -rotate-90 font-semibold whitespace-nowrap\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var12 string
 			templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(s)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/colour_pairs.templ`, Line: 136, Col: 141}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/colour_pairs.templ`, Line: 136, Col: 147}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 			if templ_7745c5c3_Err != nil {
@@ -351,7 +351,7 @@ func colourMatrix(grid [][]service.ColourCell) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		for i, row := range grid {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<tr><th scope=\"row\" class=\"bg-card text-text sticky left-0 z-10 py-0 pr-3 pl-2 text-left font-semibold whitespace-nowrap\"><span class=\"flex items-center gap-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<tr><th scope=\"row\" class=\"bg-card text-foreground sticky left-0 z-10 py-0 pr-3 pl-2 text-left font-semibold whitespace-nowrap\"><span class=\"flex items-center gap-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -556,14 +556,14 @@ func swatchSelect(name, label, selected string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<label class=\"flex min-w-40 flex-1 flex-col\"><span class=\"text-text mb-1.5 block text-sm font-medium\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<label class=\"flex min-w-40 flex-1 flex-col\"><span class=\"text-foreground mb-1.5 block text-sm font-medium\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var23 string
 		templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/colour_pairs.templ`, Line: 184, Col: 66}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/colour_pairs.templ`, Line: 184, Col: 72}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var23))
 		if templ_7745c5c3_Err != nil {
@@ -716,14 +716,14 @@ func verdictOption(value, label string, checked bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, " class=\"peer sr-only\"> <span class=\"border-border bg-card text-text hover:bg-surface peer-checked:bg-primary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, " class=\"peer sr-only\"> <span class=\"border-border bg-card text-foreground hover:bg-surface peer-checked:bg-primary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var31 string
 		templ_7745c5c3_Var31, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/colour_pairs.templ`, Line: 196, Col: 289}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/colour_pairs.templ`, Line: 196, Col: 295}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var31))
 		if templ_7745c5c3_Err != nil {

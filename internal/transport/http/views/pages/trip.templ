@@ -17,8 +17,8 @@ import (
 )
 
 const tripPanel = "min-w-0 rounded-2xl border-2 border-border bg-card p-4 shadow-sm"
-const tripField = "block w-full min-w-0 rounded-lg border-2 border-border bg-canvas p-2 text-sm text-text"
-const tripButton = "cursor-pointer rounded-lg border-2 border-border bg-card px-3 py-1.5 text-sm font-semibold text-text hover:bg-surface disabled:opacity-50"
+const tripField = "block w-full min-w-0 rounded-lg border-2 border-border bg-background p-2 text-sm text-foreground"
+const tripButton = "cursor-pointer rounded-lg border-2 border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground hover:bg-surface disabled:opacity-50"
 const tripPrimary = "cursor-pointer rounded-lg border-2 border-border bg-primary px-3 py-1.5 text-sm font-bold text-ink hover:brightness-95 disabled:opacity-50"
 const tripLink = "font-semibold underline underline-offset-4"
 
@@ -237,7 +237,7 @@ templ TripListContent(v TripListView) {
 		<header class="flex flex-wrap items-center justify-between gap-3">
 			<div>
 				<h1 class="text-3xl font-bold">Trips</h1>
-				<p class="text-muted">Plan your outfits, then pack what you need.</p>
+				<p class="text-muted-foreground">Plan your outfits, then pack what you need.</p>
 			</div>
 			<a href="/trips/new" class={ tripPrimary, "inline-block" }>New trip</a>
 		</header>
@@ -248,7 +248,7 @@ templ TripListContent(v TripListView) {
 			<section class={ tripPanel, "flex flex-col items-center py-6 text-center" } aria-labelledby="trip-empty-title">
 				@components.Gopher(components.GopherBucketHat, "mb-3 h-24 w-auto")
 				<h2 id="trip-empty-title" class="text-xl font-bold">No trips yet</h2>
-				<p class="text-muted mt-2">Plan your first trip to start packing.</p>
+				<p class="text-muted-foreground mt-2">Plan your first trip to start packing.</p>
 			</section>
 		} else {
 			@tripNextCard(v)
@@ -264,12 +264,12 @@ templ tripNextCard(v TripListView) {
 	{{ date := trip.Settings.Depart.Format(time.DateOnly) }}
 	<section class={ tripPanel, "space-y-3" } aria-labelledby="trip-next-title">
 		<header class="space-y-1">
-			<p class="text-muted text-sm font-bold tracking-wider uppercase">Next trip</p>
+			<p class="text-muted-foreground text-sm font-bold tracking-wider uppercase">Next trip</p>
 			<h2 id="trip-next-title" class="text-2xl font-extrabold break-words">{ trip.Settings.Destination }</h2>
-			<p class="text-muted">{ tripCountdown(trip.Settings.Depart, v.Today) } · { tripDates(trip.Settings) } · { tripBagLabel(trip.Settings.Bag) }</p>
+			<p class="text-muted-foreground">{ tripCountdown(trip.Settings.Depart, v.Today) } · { tripDates(trip.Settings) } · { tripBagLabel(trip.Settings.Bag) }</p>
 		</header>
 		if w, ok := v.Forecast[date]; ok {
-			<p class="border-border-soft bg-surface text-text inline-flex w-fit items-center gap-1 rounded-full border px-3 py-1 text-sm" title={ w.Summary() }>{ w.Badge() }</p>
+			<p class="border-border-soft bg-surface text-foreground inline-flex w-fit items-center gap-1 rounded-full border px-3 py-1 text-sm" title={ w.Summary() }>{ w.Badge() }</p>
 		}
 		<p class="font-semibold">{ tripProgress(service.BuildPacking(*trip)) }</p>
 		<div class="flex flex-wrap items-center gap-2">
@@ -290,7 +290,7 @@ templ tripPastList(trips []service.Trip) {
 				<li>
 					<a class="border-border hover:bg-surface block rounded-lg border-2 p-3 break-words" href={ templ.SafeURL(TripURL(trip.ID)) }>
 						<strong>{ trip.Settings.Destination }</strong>
-						<span class="text-muted block text-sm">{ tripDates(trip.Settings) } · { tripBagLabel(trip.Settings.Bag) }</span>
+						<span class="text-muted-foreground block text-sm">{ tripDates(trip.Settings) } · { tripBagLabel(trip.Settings.Bag) }</span>
 					</a>
 				</li>
 			}
@@ -326,7 +326,7 @@ templ tripSettingsFields(form url.Values) {
 					<label class="border-border-soft hover:bg-surface has-checked:bg-secondary has-checked:text-ink flex cursor-pointer flex-col gap-1 rounded-lg border-2 p-3">
 						<input class="sr-only" type="radio" name="bag" value={ string(bag) } checked?={ form.Get("bag") == string(bag) } required/>
 						<span class="font-bold">{ tripBagLabel(bag) }</span>
-						<span class="text-muted text-sm">{ tripShoePairs(tripBagShoeLimit(bag)) }</span>
+						<span class="text-muted-foreground text-sm">{ tripShoePairs(tripBagShoeLimit(bag)) }</span>
 					</label>
 				}
 			</div>
@@ -354,9 +354,9 @@ templ TripWorkspace(v TripView) {
 	<div id="trip-workspace" hx-history="false" hx-ext="ignore:json-enc" hx-sync="#trip-workspace:drop" hx-disabled-elt="#trip-packing input:not([type=hidden]), #trip-packing button" class="space-y-4">
 		<header class="space-y-1">
 			<a class={ tripLink, "text-sm" } href="/trips">← All trips</a>
-			<p class="text-muted text-sm font-bold tracking-wider uppercase">Trip planner</p>
+			<p class="text-muted-foreground text-sm font-bold tracking-wider uppercase">Trip planner</p>
 			<h1 class="text-3xl font-extrabold break-words">{ v.Trip.Settings.Destination }</h1>
-			<p class="text-muted">{ tripDates(v.Trip.Settings) } · { tripBagLabel(v.Trip.Settings.Bag) }</p>
+			<p class="text-muted-foreground">{ tripDates(v.Trip.Settings) } · { tripBagLabel(v.Trip.Settings.Bag) }</p>
 			if n := len(v.Laundry.WashFirst); n > 0 {
 				<a href="#trip-laundry" hx-boost="false" class="bg-highlight text-ink border-border inline-block rounded-full border-2 px-3 py-0.5 text-sm font-bold">{ fmt.Sprintf("🧺 %d to wash first", n) }</a>
 			}
@@ -433,7 +433,7 @@ templ TripWorkspace(v TripView) {
 				<section class={ tripPanel, "space-y-3 lg:col-span-3" } aria-labelledby="trip-days-title">
 					<header class="space-y-2">
 						<h2 id="trip-days-title" class="text-xl font-bold">Outfits by date</h2>
-						<p class="text-muted text-sm">Solid: on your calendar · Dashed: proposed, trip only</p>
+						<p class="text-muted-foreground text-sm">Solid: on your calendar · Dashed: proposed, trip only</p>
 					</header>
 					if v.Action == "move" {
 						@tripRejectedMove(v, days)
@@ -474,7 +474,7 @@ templ TripFillArea(v TripView) {
 }
 
 templ tripAIPhotoDisclosure() {
-	<p class="text-muted text-xs">AI may review wardrobe covers from the draft and your trip pieces. It does not send calendar photos.</p>
+	<p class="text-muted-foreground text-xs">AI may review wardrobe covers from the draft and your trip pieces. It does not send calendar photos.</p>
 }
 
 templ tripVersionField(trip service.Trip) {
@@ -494,11 +494,11 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 			}
 			@components.RepairWarnings(v.awayOn(day))
 			if w, ok := v.Forecast[date]; ok {
-				<span class="text-text text-sm font-semibold" title={ w.Summary() }>{ w.Badge() }</span>
+				<span class="text-foreground text-sm font-semibold" title={ w.Summary() }>{ w.Badge() }</span>
 			}
 		</header>
 		if !tripHasLook(day) {
-			<p class="text-muted">No look planned</p>
+			<p class="text-muted-foreground">No look planned</p>
 		} else {
 			{{ items := v.dayItems(day) }}
 			<div class="flex items-start gap-3">
@@ -555,7 +555,7 @@ templ tripMoveForm(trip service.Trip, day service.TripDay, days []service.TripDa
 			</select>
 		</label>
 		<button class={ tripButton } type="submit">Move look</button>
-		<small class="text-muted basis-full">Swaps looks if the date already has one.</small>
+		<small class="text-muted-foreground basis-full">Swaps looks if the date already has one.</small>
 	</form>
 }
 
@@ -570,15 +570,15 @@ templ tripPackingStats(p service.Packing) {
 	<div class="grid gap-2 sm:grid-cols-3" role="status">
 		<div class="border-border-soft bg-surface rounded-lg border-2 p-2 text-center" aria-label="Items">
 			<p class="text-lg font-extrabold">{ strconv.Itoa(len(p.Rows)) }</p>
-			<p class="text-muted text-sm">items</p>
+			<p class="text-muted-foreground text-sm">items</p>
 		</div>
 		<div class="border-border-soft bg-surface rounded-lg border-2 p-2 text-center" aria-label="Shoes">
 			<p class="text-lg font-extrabold">{ fmt.Sprintf("%d / %d", p.Shoes, p.ShoeCap) }</p>
-			<p class="text-muted text-sm">shoes</p>
+			<p class="text-muted-foreground text-sm">shoes</p>
 		</div>
 		<div class="border-border-soft bg-surface rounded-lg border-2 p-2 text-center" aria-label="Packed">
 			<p class="text-lg font-extrabold">{ fmt.Sprintf("%d / %d", p.Packed, p.Packed+p.ToPack) }</p>
-			<p class="text-muted text-sm">packed</p>
+			<p class="text-muted-foreground text-sm">packed</p>
 		</div>
 	</div>
 	if p.OverShoeCap {
@@ -615,7 +615,7 @@ templ tripPacking(v TripView, emptyDays int) {
 			</p>
 		}
 		if len(v.Packing.CategoryCounts) > 0 {
-			<ul class="text-muted flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Item counts by category">
+			<ul class="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Item counts by category">
 				for _, category := range slices.Sorted(maps.Keys(v.Packing.CategoryCounts)) {
 					<li>{ fmt.Sprintf("%s: %d", category, v.Packing.CategoryCounts[category]) }</li>
 				}
@@ -658,7 +658,7 @@ templ tripPacking(v TripView, emptyDays int) {
 			</details>
 		}
 		if len(v.Packing.Rows) == 0 {
-			<p class="text-muted text-sm">Plan a look or add an extra to start your checklist.</p>
+			<p class="text-muted-foreground text-sm">Plan a look or add an extra to start your checklist.</p>
 		}
 		if v.Mode == "packing" {
 			if v.PackingView == "day" {
@@ -715,7 +715,7 @@ templ tripPackingRow(v TripView, row service.PackingRow) {
 			} else {
 				<strong>{ row.Piece.Item.Name }</strong>
 			}
-			<small class="text-muted">
+			<small class="text-muted-foreground">
 				if row.Piece.Extra {
 					Extra ·
 				}

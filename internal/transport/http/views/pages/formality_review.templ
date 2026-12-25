@@ -39,10 +39,10 @@ templ FormalityReview(in service.FormalityReview) {
 	@layouts.Base("Formality suggestions", "wardrobe") {
 		<div class="mx-auto flex max-w-3xl flex-col gap-6">
 			<div class="flex items-center gap-4">
-				<a href="/wardrobe" aria-label="Back to wardrobe" class="border-border bg-card text-text hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
+				<a href="/wardrobe" aria-label="Back to wardrobe" class="border-border bg-card text-foreground hover:bg-surface flex h-10 w-10 items-center justify-center rounded-full border-3 shadow-sm">
 					←
 				</a>
-				<h1 class="text-text text-2xl font-bold">Formality suggestions</h1>
+				<h1 class="text-foreground text-2xl font-bold">Formality suggestions</h1>
 			</div>
 			@FormalityReviewState(in)
 		</div>
@@ -74,11 +74,11 @@ templ FormalityReviewState(in service.FormalityReview) {
 				hx-swap="outerHTML"
 				class="rounded-card border-border bg-card shadow-card border-3 p-5"
 			>
-				<p class="text-text flex items-center gap-2 text-sm font-semibold" role="status">
+				<p class="text-foreground flex items-center gap-2 text-sm font-semibold" role="status">
 					@components.Gopher(components.GopherHappy, "h-5 w-auto animate-pulse")
 					{ fmt.Sprintf("Suggesting formality for %s…", plural(min(in.Missing, service.MaxFormalityBackfillItems), "item")) }
 				</p>
-				<p class="text-muted mt-1 text-xs">This usually takes under a minute, and you can leave this page.</p>
+				<p class="text-muted-foreground mt-1 text-xs">This usually takes under a minute, and you can leave this page.</p>
 			</div>
 		case in.State.Status == service.FormalityBackfillDone && len(in.Rows) > 0:
 			@formalityReviewForm(in.Rows)
@@ -88,10 +88,10 @@ templ FormalityReviewState(in service.FormalityReview) {
 					<p role="alert" class="text-error mb-3 text-sm font-semibold">{ in.State.Message }</p>
 				}
 				if in.Missing == 0 {
-					<p class="text-text text-sm">Every item has a formality, or you've reviewed it.</p>
+					<p class="text-foreground text-sm">Every item has a formality, or you've reviewed it.</p>
 				} else {
-					<p class="text-text mb-1 text-sm font-semibold">{ fmt.Sprintf("%s have no formality yet.", plural(in.Missing, "item")) }</p>
-					<p class="text-muted mb-4 text-sm">AI suggests a level for each one. Nothing changes until you review and save.</p>
+					<p class="text-foreground mb-1 text-sm font-semibold">{ fmt.Sprintf("%s have no formality yet.", plural(in.Missing, "item")) }</p>
+					<p class="text-muted-foreground mb-4 text-sm">AI suggests a level for each one. Nothing changes until you review and save.</p>
 					@formalitySuggestButton("Suggest with AI")
 				}
 			</div>
@@ -107,8 +107,8 @@ templ formalityReviewForm(rows []service.FormalityReviewRow) {
 		hx-disabled-elt="find button[type=submit]"
 		class="flex flex-col gap-4"
 	>
-		<h2 class="text-text text-lg font-bold">{ fmt.Sprintf("Review %s", plural(len(rows), "suggestion")) }</h2>
-		<p class="text-muted text-sm">Only items that still have no formality are updated. Items you leave on None won't be suggested again.</p>
+		<h2 class="text-foreground text-lg font-bold">{ fmt.Sprintf("Review %s", plural(len(rows), "suggestion")) }</h2>
+		<p class="text-muted-foreground text-sm">Only items that still have no formality are updated. Items you leave on None won't be suggested again.</p>
 		if len(sure) > 0 {
 			<ul class="flex flex-col gap-3">
 				for _, row := range sure {
@@ -117,7 +117,7 @@ templ formalityReviewForm(rows []service.FormalityReviewRow) {
 			</ul>
 		}
 		if len(unsure) > 0 {
-			<h3 class="text-text mt-2 text-sm font-semibold">AI wasn't sure about these</h3>
+			<h3 class="text-foreground mt-2 text-sm font-semibold">AI wasn't sure about these</h3>
 			<ul class="flex flex-col gap-3">
 				for _, row := range unsure {
 					@formalityReviewRow(row)
@@ -137,9 +137,9 @@ templ formalityReviewForm(rows []service.FormalityReviewRow) {
 				hx-swap="outerHTML"
 				hx-ext="ignore:json-enc"
 				hx-disabled-elt="this"
-				class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-2 px-4 py-2 text-sm font-semibold"
+				class="border-border rounded-btn bg-card text-foreground hover:bg-surface cursor-pointer border-2 px-4 py-2 text-sm font-semibold"
 			>Run again</button>
-			<a href="/wardrobe" class="text-muted hover:text-text text-sm font-semibold underline">Cancel</a>
+			<a href="/wardrobe" class="text-muted-foreground hover:text-foreground text-sm font-semibold underline">Cancel</a>
 		</div>
 	</form>
 }
@@ -159,13 +159,13 @@ templ formalityReviewRow(row service.FormalityReviewRow) {
 				}
 			</div>
 			<div class="min-w-0">
-				<p class="text-text flex items-center gap-2 truncate text-sm font-semibold">
+				<p class="text-foreground flex items-center gap-2 truncate text-sm font-semibold">
 					<span class="truncate">{ row.Item.Name }</span>
 					if row.Suggested != "" {
 						@components.AIBadge()
 					}
 				</p>
-				<p class="text-muted text-xs">{ formalityRowType(row.Item) }</p>
+				<p class="text-muted-foreground text-xs">{ formalityRowType(row.Item) }</p>
 			</div>
 		</div>
 		<fieldset class="flex flex-wrap gap-1.5">
@@ -173,7 +173,7 @@ templ formalityReviewRow(row service.FormalityReviewRow) {
 			for _, opt := range formalityChoices() {
 				<label class="relative cursor-pointer">
 					<input type="radio" name={ name } value={ opt.Value } x-model="pick" checked?={ opt.Value == row.Suggested } class="peer sr-only"/>
-					<span class="border-border bg-card text-muted hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-8 items-center rounded-full border-2 px-2.5 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3">{ opt.Label }</span>
+					<span class="border-border bg-card text-muted-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex h-8 items-center rounded-full border-2 px-2.5 text-xs font-semibold peer-checked:shadow-sm peer-focus-visible:ring-3">{ opt.Label }</span>
 				</label>
 			}
 		</fieldset>

@@ -34,14 +34,14 @@ func builderTripRail(trip BuilderTrip, items []service.Item) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<nav x-data hx-boost=\"false\" aria-label=\"Trip days\" class=\"hidden w-40 shrink-0 flex-col gap-2 lg:sticky lg:top-24 lg:flex\"><p class=\"text-muted text-xs font-semibold tracking-wider uppercase\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<nav x-data hx-boost=\"false\" aria-label=\"Trip days\" class=\"hidden w-40 shrink-0 flex-col gap-2 lg:sticky lg:top-24 lg:flex\"><p class=\"text-muted-foreground text-xs font-semibold tracking-wider uppercase\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(trip.Destination)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 13, Col: 89}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 13, Col: 100}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
@@ -194,7 +194,7 @@ func builderTripRail(trip BuilderTrip, items []service.Item) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<p class=\"text-muted text-2xs\">Switching days keeps this draft.</p><a href=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<p class=\"text-muted-foreground text-2xs\">Switching days keeps this draft.</p><a href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -207,7 +207,7 @@ func builderTripRail(trip BuilderTrip, items []service.Item) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\" @click.prevent=\"$dispatch('trip-nav', $el.getAttribute('href'))\" class=\"border-border bg-card text-text hover:bg-surface rounded-full border-2 px-3 py-1 text-center text-xs font-semibold shadow-sm\">← Trip</a></nav>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\" @click.prevent=\"$dispatch('trip-nav', $el.getAttribute('href'))\" class=\"border-border bg-card text-foreground hover:bg-surface rounded-full border-2 px-3 py-1 text-center text-xs font-semibold shadow-sm\">← Trip</a></nav>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -674,14 +674,14 @@ func builderTripWeather(trip BuilderTrip) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<span id=\"weather-badge\" class=\"text-muted text-xs\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<span id=\"weather-badge\" class=\"text-muted-foreground text-xs\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var34 string
 			templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("No forecast for %s yet", trip.Day.Format(time.DateOnly)))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 116, Col: 125}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 116, Col: 136}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var34))
 			if templ_7745c5c3_Err != nil {
@@ -714,14 +714,14 @@ func builderTripImpact(input OutfitBuilderInput) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		trip := input.Trip
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "<div class=\"flex flex-wrap gap-1.5 text-xs font-semibold\" aria-label=\"Trip impact\"><span class=\"border-border bg-surface text-text rounded-full border-2 px-2 py-0.5\" x-text=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "<div class=\"flex flex-wrap gap-1.5 text-xs font-semibold\" aria-label=\"Trip impact\"><span class=\"border-border bg-surface text-foreground rounded-full border-2 px-2 py-0.5\" x-text=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var36 string
 		templ_7745c5c3_Var36, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("'🧳 %d→' + bagAfter", len(trip.BagItemIDs))).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 123, Col: 154}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 123, Col: 160}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var36)
 		if templ_7745c5c3_Err != nil {
@@ -734,20 +734,20 @@ func builderTripImpact(input OutfitBuilderInput) templ.Component {
 		var templ_7745c5c3_Var37 string
 		templ_7745c5c3_Var37, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("🧳 %d→%d", len(trip.BagItemIDs), len(trip.BagItemIDs)))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 123, Col: 230}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 123, Col: 236}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var37))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "</span> <span x-show=\"overCount\" x-cloak class=\"border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5\" x-text=\"'🧺 ' + overCount + ' over'\"></span> <span class=\"border-border bg-surface text-text rounded-full border-2 px-2 py-0.5\" x-text=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "</span> <span x-show=\"overCount\" x-cloak class=\"border-border bg-accent text-ink rounded-full border-2 px-2 py-0.5\" x-text=\"'🧺 ' + overCount + ' over'\"></span> <span class=\"border-border bg-surface text-foreground rounded-full border-2 px-2 py-0.5\" x-text=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var38 string
 		templ_7745c5c3_Var38, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("'shoes ' + shoesAfter + '/%d'", trip.ShoeCap)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 125, Col: 152}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 125, Col: 158}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var38)
 		if templ_7745c5c3_Err != nil {
@@ -760,7 +760,7 @@ func builderTripImpact(input OutfitBuilderInput) templ.Component {
 		var templ_7745c5c3_Var39 string
 		templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("shoes %d/%d", trip.BagShoes, trip.ShoeCap))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 125, Col: 212}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/outfit_builder_trip.templ`, Line: 125, Col: 218}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var39))
 		if templ_7745c5c3_Err != nil {
@@ -771,7 +771,7 @@ func builderTripImpact(input OutfitBuilderInput) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if input.mode() == builderModeEdit {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<p class=\"text-muted text-xs\">Edits this outfit everywhere it is used.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<p class=\"text-muted-foreground text-xs\">Edits this outfit everywhere it is used.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -829,7 +829,7 @@ func builderTripBagToggle() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "<div class=\"flex items-center justify-between gap-2\"><p class=\"text-muted text-xs\">Picks from All join the bag when you save.</p><div class=\"bg-surface border-border inline-flex rounded-full border-2 p-0.5 text-xs font-semibold\" role=\"group\" aria-label=\"Show items from\"><button type=\"button\" @click=\"bagOnly = true\" :aria-pressed=\"bagOnly.toString()\" class=\"text-muted aria-pressed:bg-primary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5\">🧳 Bag</button> <button type=\"button\" @click=\"bagOnly = false\" :aria-pressed=\"(!bagOnly).toString()\" class=\"text-muted aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5\">All</button></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "<div class=\"flex items-center justify-between gap-2\"><p class=\"text-muted-foreground text-xs\">Picks from All join the bag when you save.</p><div class=\"bg-surface border-border inline-flex rounded-full border-2 p-0.5 text-xs font-semibold\" role=\"group\" aria-label=\"Show items from\"><button type=\"button\" @click=\"bagOnly = true\" :aria-pressed=\"bagOnly.toString()\" class=\"text-muted-foreground aria-pressed:bg-primary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5\">🧳 Bag</button> <button type=\"button\" @click=\"bagOnly = false\" :aria-pressed=\"(!bagOnly).toString()\" class=\"text-muted-foreground aria-pressed:bg-secondary aria-pressed:text-ink cursor-pointer rounded-full px-3 py-0.5\">All</button></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -854,7 +854,7 @@ func builderTripLeaveGuard(trip BuilderTrip) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "<div x-show=\"leaveTo\" x-cloak @click.self=\"leaveTo = ''\" @keydown.escape.window=\"leaveTo = ''\" class=\"bg-ink/40 fixed inset-0 z-50 flex items-center justify-center p-4\"><div role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"builder-leave-title\" class=\"rounded-card border-border bg-card shadow-raised w-full max-w-sm border-3 p-5\"><h2 id=\"builder-leave-title\" class=\"text-text text-lg font-bold\">Save your outfit changes first?</h2><p class=\"text-muted mt-1 text-sm\">These changes edit the outfit everywhere it is used.</p><input type=\"hidden\" name=\"return_to\" :value=\"leaveTo\" :disabled=\"!leaveTo\"><div class=\"mt-4 flex gap-2\"><button type=\"button\" hx-post=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "<div x-show=\"leaveTo\" x-cloak @click.self=\"leaveTo = ''\" @keydown.escape.window=\"leaveTo = ''\" class=\"bg-ink/40 fixed inset-0 z-50 flex items-center justify-center p-4\"><div role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"builder-leave-title\" class=\"rounded-card border-border bg-card shadow-raised w-full max-w-sm border-3 p-5\"><h2 id=\"builder-leave-title\" class=\"text-foreground text-lg font-bold\">Save your outfit changes first?</h2><p class=\"text-muted-foreground mt-1 text-sm\">These changes edit the outfit everywhere it is used.</p><input type=\"hidden\" name=\"return_to\" :value=\"leaveTo\" :disabled=\"!leaveTo\"><div class=\"mt-4 flex gap-2\"><button type=\"button\" hx-post=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -867,7 +867,7 @@ func builderTripLeaveGuard(trip BuilderTrip) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "\" hx-disabled-elt=\"this\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn flex-1 cursor-pointer border-3 py-2 text-sm font-bold\">Save &amp; go</button> <button type=\"button\" @click=\"location.href = leaveTo\" class=\"text-text bg-card border-border rounded-btn shadow-btn cursor-pointer border-3 px-3 py-2 text-sm font-semibold\">Discard</button> <button type=\"button\" @click=\"leaveTo = ''\" class=\"text-text bg-card border-border rounded-btn shadow-btn cursor-pointer border-3 px-3 py-2 text-sm font-semibold\">Cancel</button></div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "\" hx-disabled-elt=\"this\" class=\"text-ink bg-primary border-border rounded-btn shadow-btn flex-1 cursor-pointer border-3 py-2 text-sm font-bold\">Save &amp; go</button> <button type=\"button\" @click=\"location.href = leaveTo\" class=\"text-foreground bg-card border-border rounded-btn shadow-btn cursor-pointer border-3 px-3 py-2 text-sm font-semibold\">Discard</button> <button type=\"button\" @click=\"leaveTo = ''\" class=\"text-foreground bg-card border-border rounded-btn shadow-btn cursor-pointer border-3 px-3 py-2 text-sm font-semibold\">Cancel</button></div></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

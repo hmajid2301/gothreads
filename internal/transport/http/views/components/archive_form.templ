@@ -98,14 +98,14 @@ templ ArchiveForm(in ArchiveFormInput) {
 	>
 		<input type="hidden" name="then" value={ in.then() }/>
 		if in.edit() {
-			<h2 class="text-text text-lg font-bold">Edit archive details</h2>
+			<h2 class="text-foreground text-lg font-bold">Edit archive details</h2>
 		} else {
-			<h2 class="text-text text-lg font-bold">Archive item</h2>
-			<p class="text-muted text-sm">It will be hidden from your wardrobe, outfit builder, suggestions and share links.</p>
+			<h2 class="text-foreground text-lg font-bold">Archive item</h2>
+			<p class="text-muted-foreground text-sm">It will be hidden from your wardrobe, outfit builder, suggestions and share links.</p>
 		}
 		@archiveChips(archiveChipsInput{Name: "destination", Model: "dest", Legend: "Where did it go?", Options: service.ArchiveDestinations, Selected: in.details().Destination})
 		<div x-show={ archiveAmountShown } x-cloak class="flex flex-col gap-1.5">
-			<label for={ in.id("amount") } class="text-text text-sm font-semibold" x-text="dest === 'returned' ? 'Refund' : 'Sale price'">Sale price</label>
+			<label for={ in.id("amount") } class="text-foreground text-sm font-semibold" x-text="dest === 'returned' ? 'Refund' : 'Sale price'">Sale price</label>
 			<div class="flex gap-2">
 				<input
 					type="text"
@@ -117,14 +117,14 @@ templ ArchiveForm(in ArchiveFormInput) {
 					x-model="amount"
 					disabled?={ !service.ArchiveTakesAmount(in.details().Destination) }
 					:disabled={ fmt.Sprintf("!(%s)", archiveAmountShown) }
-					class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 				/>
 				@CurrencySelect(CurrencySelectInput{ID: in.id("currency"), Selected: in.currency(), Attrs: archiveCurrencyAttrs(in.details().Destination)})
 			</div>
 		</div>
 		@archiveChips(archiveChipsInput{Name: "why", Model: "why", Legend: "Why?", Options: service.ArchiveWhys, Selected: in.details().Why})
 		<label class="flex flex-col gap-1.5">
-			<span class="text-text text-sm font-semibold">Left on</span>
+			<span class="text-foreground text-sm font-semibold">Left on</span>
 			<input
 				type="date"
 				name="left_on"
@@ -135,16 +135,16 @@ templ ArchiveForm(in ArchiveFormInput) {
 				if min := in.minLeftOn(); min != "" {
 					min={ min }
 				}
-				class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+				class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 			/>
 		</label>
 		<label class="flex flex-col gap-1.5">
-			<span class="text-text text-sm font-semibold">Anything else? (optional)</span>
-			<textarea name="note" maxlength="200" rows="3" placeholder="Where you sold it, who has it now…" class="border-border bg-surface text-text placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 p-3 text-sm focus:ring-3 focus:outline-none">{ in.note() }</textarea>
+			<span class="text-foreground text-sm font-semibold">Anything else? (optional)</span>
+			<textarea name="note" maxlength="200" rows="3" placeholder="Where you sold it, who has it now…" class="border-border bg-surface text-foreground placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 p-3 text-sm focus:ring-3 focus:outline-none">{ in.note() }</textarea>
 		</label>
 		<div id={ in.id("errors") } aria-live="polite"></div>
 		<div class="flex justify-end gap-2">
-			<button type="button" @click="$dispatch('close-archive-form')" class="border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm">Cancel</button>
+			<button type="button" @click="$dispatch('close-archive-form')" class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm">Cancel</button>
 			<button type="submit" class="rounded-btn bg-primary text-ink border-border shadow-btn hover:bg-primary-hover hover:shadow-btn-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out">
 				if in.edit() {
 					Save
@@ -174,7 +174,7 @@ type archiveChipsInput struct {
 
 templ archiveChips(in archiveChipsInput) {
 	<fieldset class="flex flex-wrap gap-2">
-		<legend class="text-text mb-1.5 text-sm font-semibold">{ in.Legend }</legend>
+		<legend class="text-foreground mb-1.5 text-sm font-semibold">{ in.Legend }</legend>
 		<input type="hidden" name={ in.Name } value="" :disabled={ fmt.Sprintf("%s !== ''", in.Model) } disabled?={ in.Selected != "" }/>
 		for _, o := range in.Options {
 			<label class="relative flex-shrink-0 cursor-pointer">
@@ -187,7 +187,7 @@ templ archiveChips(in archiveChipsInput) {
 					@click={ fmt.Sprintf("if (%s === $el.value) %s = ''", in.Model, in.Model) }
 					class="peer sr-only"
 				/>
-				<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
+				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
 			</label>
 		}
 	</fieldset>

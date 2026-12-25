@@ -46,7 +46,7 @@ templ BuyCheckPanel(in BuyCheckPanelInput) {
 }
 
 templ buyCheckPhotoDisclosure() {
-	<p class="text-muted mt-1 text-xs">AI may compare this product’s cover with up to three wardrobe covers; sizing uses size data.</p>
+	<p class="text-muted-foreground mt-1 text-xs">AI may compare this product’s cover with up to three wardrobe covers; sizing uses size data.</p>
 }
 
 templ buyCheckResult(in BuyCheckPanelInput) {
@@ -59,31 +59,31 @@ templ buyCheckResult(in BuyCheckPanelInput) {
 				}
 			</div>
 			if result.Reason != "" {
-				<p class="text-text text-sm">{ result.Reason }</p>
+				<p class="text-foreground text-sm">{ result.Reason }</p>
 			}
-			<p class="text-text text-sm">
+			<p class="text-foreground text-sm">
 				if result.NeedsSizes {
 					Size: <a href="/sizes" class="font-semibold underline">Add your sizes</a> to get a size suggestion.
 				} else if result.Size != "" {
 					<span class="font-semibold">{ fmt.Sprintf("Size: %s", result.Size) }</span>
 					if note := sizeConfidenceNote(*result); note != "" {
-						<span class="text-muted">{ " " + note }</span>
+						<span class="text-muted-foreground">{ " " + note }</span>
 					}
 				} else {
 					Size: not sure from this page.
 				}
 			</p>
 			if result.SizeWhy != "" && !result.NeedsSizes {
-				<p class="text-muted text-xs">{ result.SizeWhy }</p>
+				<p class="text-muted-foreground text-xs">{ result.SizeWhy }</p>
 			}
 			@buyCheckItems("Works with", result.PairsWith, in.Items)
 			@buyCheckItems("Similar to", result.SimilarTo, in.Items)
-			<p class="text-text text-sm">{ costPerWearText(*result, in.Want) }</p>
+			<p class="text-foreground text-sm">{ costPerWearText(*result, in.Want) }</p>
 			if result.NewOutfits != nil {
-				<p class="text-text text-sm">{ WantOutfitsText(service.WantOutfits{NewOutfits: *result.NewOutfits, UpperBound: result.UpperBound}) }</p>
+				<p class="text-foreground text-sm">{ WantOutfitsText(service.WantOutfits{NewOutfits: *result.NewOutfits, UpperBound: result.UpperBound}) }</p>
 			}
 			if len(result.Notes) > 0 {
-				<ul class="text-muted list-disc pl-5 text-sm">
+				<ul class="text-muted-foreground list-disc pl-5 text-sm">
 					for _, note := range result.Notes {
 						<li>{ note }</li>
 					}
@@ -96,7 +96,7 @@ templ buyCheckResult(in BuyCheckPanelInput) {
 templ buyCheckItems(label string, ids []uuid.UUID, items map[uuid.UUID]service.Item) {
 	if found := buyCheckFound(ids, items); len(found) > 0 {
 		<div>
-			<p class="text-muted text-xs font-semibold">{ label }</p>
+			<p class="text-muted-foreground text-xs font-semibold">{ label }</p>
 			<div class="mt-1 flex flex-wrap gap-2">
 				for _, item := range found {
 					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", item.ID)) } title={ item.Name } class="block h-12 w-12">

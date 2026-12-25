@@ -18,8 +18,8 @@ type WishlistView struct {
 	Notice string
 }
 
-const wishlistField = "border-border bg-canvas text-text w-full rounded-xl border-2 px-3 py-2"
-const wishlistAction = "border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium"
+const wishlistField = "border-border bg-background text-foreground w-full rounded-xl border-2 px-3 py-2"
+const wishlistAction = "border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium"
 const wishlistPrimary = "border-border bg-primary text-ink shadow-sm cursor-pointer rounded-full border-2 px-4 py-2 text-sm font-bold"
 
 templ Wishlist(view WishlistView) {
@@ -31,7 +31,7 @@ templ Wishlist(view WishlistView) {
 templ WishlistRequestError(message string) {
 	@layouts.Base("Wishlist", "wishlist") {
 		@components.FormError(message)
-		<a href="/wishlist" class="text-text mt-4 inline-block underline">Back to Wishlist</a>
+		<a href="/wishlist" class="text-foreground mt-4 inline-block underline">Back to Wishlist</a>
 	}
 }
 
@@ -39,13 +39,13 @@ templ wishlistContent(view WishlistView) {
 	<div id="wishlist-content" hx-history="false" x-data @htmx:before-request="$refs.wishlistErrors.replaceChildren()">
 		<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
 			<div>
-				<h1 class="text-text text-4xl font-bold md:text-5xl">Wishlist</h1>
-				<p class="text-muted mt-1">Save what you’re looking for and compare listings before you buy.</p>
+				<h1 class="text-foreground text-4xl font-bold md:text-5xl">Wishlist</h1>
+				<p class="text-muted-foreground mt-1">Save what you’re looking for and compare listings before you buy.</p>
 			</div>
 			<a href="/wishlist/new" class={ wishlistPrimary }>+ Add to wishlist</a>
 		</div>
 		<details class="mb-5">
-			<summary class="text-muted hover:text-text w-fit cursor-pointer text-sm font-semibold">Check a shop link</summary>
+			<summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-sm font-semibold">Check a shop link</summary>
 			<form method="post" action="/wishlist/check-link" hx-post="/wishlist/check-link" hx-disabled-elt="find button" class="border-border bg-card mt-2 flex max-w-xl flex-wrap items-center gap-2 rounded-xl border-2 p-2">
 				<label class="min-w-0 flex-1">
 					<span class="sr-only">Should I buy this? Paste a shop link</span>
@@ -61,14 +61,14 @@ templ wishlistContent(view WishlistView) {
 		}
 		<div class="grid gap-5">
 			<section id="wishlist-gaps" aria-label="What to look for" class="border-border bg-card shadow-card rounded-card border-3 p-4">
-				<h2 class="text-text mb-1 font-bold">What to look for</h2>
-				<p class="text-muted mb-3 text-xs">The single pieces that would add the most outfits to your wardrobe.</p>
+				<h2 class="text-foreground mb-1 font-bold">What to look for</h2>
+				<p class="text-muted-foreground mb-3 text-xs">The single pieces that would add the most outfits to your wardrobe.</p>
 				@GapsLoader()
 			</section>
 			@wishlistRows(WishlistRowsInput{Wants: view.Wants, Kind: service.WantStyle, ID: "wishlist-styles", Title: "Looking for"})
 			@wishlistRows(WishlistRowsInput{Wants: view.Wants, Kind: service.WantProduct, ID: "wishlist-cards", Title: "Saved products"})
 			if len(view.Wants) == 0 {
-				<p class="border-border-soft text-muted bg-card rounded-xl border-2 border-dashed px-4 py-5 text-sm">Save a style or product you’d like to add to your wardrobe.</p>
+				<p class="border-border-soft text-muted-foreground bg-card rounded-xl border-2 border-dashed px-4 py-5 text-sm">Save a style or product you’d like to add to your wardrobe.</p>
 			}
 		</div>
 	</div>
@@ -82,7 +82,7 @@ type WishlistRowsInput struct {
 
 templ wishlistRows(in WishlistRowsInput) {
 	<section id={ in.ID } aria-label={ in.Title } hidden?={ !slices.ContainsFunc(in.Wants, func(w service.Want) bool { return w.Kind == in.Kind }) }>
-		<h2 class="text-muted mb-2 text-sm font-semibold">{ in.Title }</h2>
+		<h2 class="text-muted-foreground mb-2 text-sm font-semibold">{ in.Title }</h2>
 		<ul class="grid gap-2">
 			for _, want := range in.Wants {
 				if want.Kind == in.Kind {
@@ -102,13 +102,13 @@ templ wishlistRow(want service.Want) {
 				<span aria-hidden="true" class="bg-surface size-12 shrink-0 rounded-lg"></span>
 			}
 			<div class="min-w-0 flex-1">
-				<h2 class="text-text font-bold wrap-anywhere">{ want.Name }</h2>
+				<h2 class="text-foreground font-bold wrap-anywhere">{ want.Name }</h2>
 				if want.Category != "" {
-					<p class="text-muted text-sm">{ want.Category }</p>
+					<p class="text-muted-foreground text-sm">{ want.Category }</p>
 				}
 			</div>
-			<span class="text-muted shrink-0 text-sm">{ wishlistListingCount(len(want.Links)) }</span>
-			<span aria-hidden="true" class="text-muted">→</span>
+			<span class="text-muted-foreground shrink-0 text-sm">{ wishlistListingCount(len(want.Links)) }</span>
+			<span aria-hidden="true" class="text-muted-foreground">→</span>
 		</a>
 	</li>
 }
@@ -116,9 +116,9 @@ templ wishlistRow(want service.Want) {
 templ WishlistNew() {
 	@layouts.Base("Add to wishlist", "wishlist") {
 		<div hx-history="false" x-data class="mx-auto max-w-xl" @htmx:before-request="$refs.wishlistErrors.replaceChildren()">
-			<a href="/wishlist" class="text-muted hover:text-text text-sm font-semibold">← Back to Wishlist</a>
-			<h1 class="text-text mt-3 text-4xl font-bold">Add to wishlist</h1>
-			<p class="text-muted mt-1 mb-4">Save something you’re looking for, even if you haven’t found a shop yet.</p>
+			<a href="/wishlist" class="text-muted-foreground hover:text-foreground text-sm font-semibold">← Back to Wishlist</a>
+			<h1 class="text-foreground mt-3 text-4xl font-bold">Add to wishlist</h1>
+			<p class="text-muted-foreground mt-1 mb-4">Save something you’re looking for, even if you haven’t found a shop yet.</p>
 			<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
 			<form method="post" action="/wishlist" enctype="multipart/form-data" hx-post="/wishlist" hx-encoding="multipart/form-data" hx-ext="ignore:json-enc" hx-disabled-elt="find button" class="border-border bg-card shadow-card rounded-card grid gap-4 border-3 p-5">
 				@wantNameField("")
@@ -132,14 +132,14 @@ templ WishlistNew() {
 				<label class="grid gap-1 text-sm font-semibold">
 					Shop links
 					<textarea name="urls" rows="2" placeholder="https://…" class={ wishlistField }></textarea>
-					<span class="text-muted text-xs font-normal">Add one URL per line. An exact product needs exactly one link.</span>
+					<span class="text-muted-foreground text-xs font-normal">Add one URL per line. An exact product needs exactly one link.</span>
 				</label>
 				<label class="grid gap-1 text-sm font-semibold">
 					Reference photo (optional)
 					<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg" class={ wishlistField }/>
 				</label>
 				<details>
-					<summary class="text-muted hover:text-text cursor-pointer text-sm font-semibold">Add notes, category or size</summary>
+					<summary class="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-semibold">Add notes, category or size</summary>
 					<div class="mt-3 grid gap-3">@wantOptionalFields(service.Want{}, "want-new-")</div>
 				</details>
 				<div class="flex flex-wrap items-center gap-3">
@@ -155,7 +155,7 @@ templ WishlistNew() {
 templ WishlistDetail(in WishlistCardInput) {
 	@layouts.Base(in.Want.Name, "wishlist") {
 		<div hx-history="false" x-data class="mx-auto max-w-5xl" @htmx:before-request="$refs.wishlistErrors.replaceChildren()">
-			<a href="/wishlist" class="text-muted hover:text-text mb-4 inline-block text-sm font-semibold">← Back to Wishlist</a>
+			<a href="/wishlist" class="text-muted-foreground hover:text-foreground mb-4 inline-block text-sm font-semibold">← Back to Wishlist</a>
 			<div id="wishlist-errors" x-ref="wishlistErrors" class="mb-4 empty:hidden"></div>
 			@WishlistCard(in)
 		</div>
@@ -186,7 +186,7 @@ templ wishlistSummary(in WishlistCardInput, oob bool) {
 		class="min-w-0"
 	>
 		<div class="flex flex-wrap items-center gap-2">
-			<h1 class="text-text text-3xl font-bold wrap-anywhere">{ want.Name }</h1>
+			<h1 class="text-foreground text-3xl font-bold wrap-anywhere">{ want.Name }</h1>
 			if want.Category != "" {
 				<span class="bg-info text-ink rounded-full px-2 py-0.5 text-xs font-semibold">{ want.Category }</span>
 			}
@@ -195,19 +195,19 @@ templ wishlistSummary(in WishlistCardInput, oob bool) {
 			<p role="status" class="text-ink bg-highlight mt-2 rounded-xl px-2 py-1 text-sm">{ in.Notice }</p>
 		}
 		if want.Brand != "" {
-			<p class="text-muted mt-1 text-sm">{ want.Brand }</p>
+			<p class="text-muted-foreground mt-1 text-sm">{ want.Brand }</p>
 		}
 		if want.Size != nil {
-			<p class="text-text mt-1 text-sm font-semibold">{ fmt.Sprintf("Planned: %s", want.Size.String()) }</p>
+			<p class="text-foreground mt-1 text-sm font-semibold">{ fmt.Sprintf("Planned: %s", want.Size.String()) }</p>
 		}
 		if want.Swatch != "" || want.Formality != "" {
-			<p class="text-text mt-1 flex items-center gap-2 text-sm">
+			<p class="text-foreground mt-1 flex items-center gap-2 text-sm">
 				if want.Swatch != "" {
 					@components.SwatchDot(want.Swatch, "h-4 w-4")
 					<span>{ want.Swatch }</span>
 				}
 				if want.Formality != "" {
-					<span class="text-muted">{ service.FormalityLabel(want.Formality) }</span>
+					<span class="text-muted-foreground">{ service.FormalityLabel(want.Formality) }</span>
 				}
 			</p>
 		}
@@ -218,7 +218,7 @@ templ wishlistSummary(in WishlistCardInput, oob bool) {
 			<p class="text-ink bg-highlight mt-2 rounded-xl px-2 py-1 text-sm">{ usual }</p>
 		}
 		if want.Notes != "" {
-			<p class="text-muted mt-1 text-sm wrap-anywhere whitespace-pre-wrap">{ want.Notes }</p>
+			<p class="text-muted-foreground mt-1 text-sm wrap-anywhere whitespace-pre-wrap">{ want.Notes }</p>
 		}
 	</div>
 }
@@ -230,11 +230,11 @@ templ WishlistCard(in WishlistCardInput) {
 			<div>
 				@wishlistSummary(in, false)
 				<section class="mt-4" aria-label="Reference photos">
-					<h2 class="text-text mb-2 text-sm font-semibold">Reference photos</h2>
+					<h2 class="text-foreground mb-2 text-sm font-semibold">Reference photos</h2>
 					@wishlistPhotos(WishlistPhotosInput{Base: wantURL(want, "photos"), IDs: want.PhotoIDs, Label: "reference photo"})
 				</section>
 				if want.Kind == service.WantStyle && len(want.Links) > 0 {
-					<h3 class="text-text mt-4 mb-2 text-sm font-semibold">{ fmt.Sprintf("Candidate listings (%d)", len(want.Links)) }</h3>
+					<h3 class="text-foreground mt-4 mb-2 text-sm font-semibold">{ fmt.Sprintf("Candidate listings (%d)", len(want.Links)) }</h3>
 					<ul class={ "grid gap-3", templ.KV("sm:grid-cols-2", len(want.Links) > 1), templ.KV("lg:grid-cols-3", len(want.Links) > 2) }>
 						for i, link := range want.Links {
 							@wishlistCandidate(want, link, i+1)
@@ -317,9 +317,9 @@ templ wantOptionalFields(want service.Want, idPrefix string) {
 
 templ wantLink(want service.Want, link service.WantLink) {
 	<div class="border-border-soft mt-2 border-t-2 pt-2">
-		<a href={ templ.URL(link.URL) } target="_blank" rel="noopener noreferrer" class="text-text text-sm font-semibold wrap-anywhere underline" aria-label={ fmt.Sprintf("Open %s in a new tab", retailerLabel(link.URL)) }>{ retailerLabel(link.URL) } <span aria-hidden="true">↗</span></a>
+		<a href={ templ.URL(link.URL) } target="_blank" rel="noopener noreferrer" class="text-foreground text-sm font-semibold wrap-anywhere underline" aria-label={ fmt.Sprintf("Open %s in a new tab", retailerLabel(link.URL)) }>{ retailerLabel(link.URL) } <span aria-hidden="true">↗</span></a>
 		if link.Price != nil && link.CheckedAt != nil {
-			<p class="text-muted mt-1 text-xs">
+			<p class="text-muted-foreground mt-1 text-xs">
 				{ fmt.Sprintf("%s %s · checked %s UTC", link.Price.Decimal(), link.Price.Currency, link.CheckedAt.UTC().Format("2 Jan 2006, 15:04")) }
 			</p>
 		}
@@ -327,7 +327,7 @@ templ wantLink(want service.Want, link service.WantLink) {
 		@wishlistListingPhotos(want, link)
 		<div class="mt-2 flex flex-wrap gap-3">
 			<form method="post" action={ wantLinkURL(want, link, "check-price") } hx-post={ wantLinkURL(want, link, "check-price") }>
-				<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Check price</button>
+				<button type="submit" class="text-muted-foreground hover:text-foreground cursor-pointer text-xs underline">Check price</button>
 			</form>
 		</div>
 	</div>
@@ -341,13 +341,13 @@ templ wishlistCandidate(want service.Want, link service.WantLink, position int) 
 				<img src={ wantLinkURL(want, link, "image") } alt="" loading="lazy" class="bg-card size-24 shrink-0 rounded-lg object-contain"/>
 			}
 			<div class="min-w-0">
-				<a href={ templ.URL(link.URL) } target="_blank" rel="noopener noreferrer" aria-label={ fmt.Sprintf("Open listing %d: %s (%s) in a new tab", position, title, retailerLabel(link.URL)) } class="text-text text-sm font-semibold wrap-anywhere underline">{ fmt.Sprintf("%d. %s", position, title) } <span aria-hidden="true">↗</span></a>
-				<p class="text-muted mt-1 text-xs wrap-anywhere">{ retailerLabel(link.URL) }</p>
+				<a href={ templ.URL(link.URL) } target="_blank" rel="noopener noreferrer" aria-label={ fmt.Sprintf("Open listing %d: %s (%s) in a new tab", position, title, retailerLabel(link.URL)) } class="text-foreground text-sm font-semibold wrap-anywhere underline">{ fmt.Sprintf("%d. %s", position, title) } <span aria-hidden="true">↗</span></a>
+				<p class="text-muted-foreground mt-1 text-xs wrap-anywhere">{ retailerLabel(link.URL) }</p>
 				if link.Price != nil {
-					<p class="text-text mt-1 text-sm font-bold">{ fmt.Sprintf("%s %s", link.Price.Decimal(), link.Price.Currency) }</p>
+					<p class="text-foreground mt-1 text-sm font-bold">{ fmt.Sprintf("%s %s", link.Price.Decimal(), link.Price.Currency) }</p>
 				}
 				if link.Title == "" && !link.HasPreviewImage && link.Price == nil {
-					<p class="text-muted mt-1 text-xs">Preview unavailable</p>
+					<p class="text-muted-foreground mt-1 text-xs">Preview unavailable</p>
 				}
 			</div>
 		</div>
@@ -355,10 +355,10 @@ templ wishlistCandidate(want service.Want, link service.WantLink, position int) 
 		@wishlistListingPhotos(want, link)
 		<div class="mt-auto flex flex-wrap gap-x-3 gap-y-1">
 			<form method="post" action={ wantLinkURL(want, link, "refresh") } hx-post={ wantLinkURL(want, link, "refresh") }>
-				<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Refresh preview</button>
+				<button type="submit" class="text-muted-foreground hover:text-foreground cursor-pointer text-xs underline">Refresh preview</button>
 			</form>
 			<form method="post" action={ wantLinkURL(want, link, "remove") } hx-post={ wantLinkURL(want, link, "remove") }>
-				<button type="submit" class="text-muted hover:text-text cursor-pointer text-xs underline">Remove link</button>
+				<button type="submit" class="text-muted-foreground hover:text-foreground cursor-pointer text-xs underline">Remove link</button>
 			</form>
 		</div>
 	</li>
@@ -366,7 +366,7 @@ templ wishlistCandidate(want service.Want, link service.WantLink, position int) 
 
 templ wishlistListingPhotos(want service.Want, link service.WantLink) {
 	<details class="mt-2 text-sm" open?={ len(link.PhotoIDs) > 0 }>
-		<summary class="text-muted hover:text-text cursor-pointer font-semibold">Listing photos</summary>
+		<summary class="text-muted-foreground hover:text-foreground cursor-pointer font-semibold">Listing photos</summary>
 		<div class="mt-2">
 			@wishlistPhotos(WishlistPhotosInput{Base: wantLinkURL(want, link, "photos"), IDs: link.PhotoIDs, Label: "listing photo"})
 		</div>
@@ -389,7 +389,7 @@ templ wishlistPhotos(in WishlistPhotosInput) {
 						<img src={ photo } alt={ fmt.Sprintf("%s %d", in.Label, i+1) } loading="lazy" class="bg-surface border-border-soft size-24 rounded-lg border-2 object-cover"/>
 					</a>
 					<form method="post" action={ fmt.Sprintf("%s/remove", photo) } hx-post={ fmt.Sprintf("%s/remove", photo) } hx-confirm="Remove this photo?">
-						<button type="submit" aria-label={ fmt.Sprintf("Remove %s %d", in.Label, i+1) } class="text-muted hover:text-text cursor-pointer text-xs underline">Remove</button>
+						<button type="submit" aria-label={ fmt.Sprintf("Remove %s %d", in.Label, i+1) } class="text-muted-foreground hover:text-foreground cursor-pointer text-xs underline">Remove</button>
 					</form>
 				</li>
 			}
@@ -408,7 +408,7 @@ templ wishlistPhotos(in WishlistPhotosInput) {
 templ WishlistPhotoRemoveConfirm(action, back string) {
 	@layouts.Base("Remove photo", "wishlist") {
 		<form method="post" action={ action } class="border-border bg-card shadow-card rounded-card mx-auto grid max-w-md gap-4 border-3 p-5">
-			<h1 class="text-text text-2xl font-bold">Remove this photo?</h1>
+			<h1 class="text-foreground text-2xl font-bold">Remove this photo?</h1>
 			<div class="flex flex-wrap gap-2">
 				<button type="submit" name="confirm" value="yes" class={ wishlistPrimary }>Remove photo</button>
 				<a href={ back } class={ wishlistAction }>Keep photo</a>
@@ -419,7 +419,7 @@ templ WishlistPhotoRemoveConfirm(action, back string) {
 
 templ wishlistLinkBrand(want service.Want, link service.WantLink) {
 	<details class="mt-2 text-sm">
-		<summary class="text-muted hover:text-text cursor-pointer">
+		<summary class="text-muted-foreground hover:text-foreground cursor-pointer">
 			if link.Brand == "" {
 				Add listing brand
 			} else {

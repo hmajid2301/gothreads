@@ -23,9 +23,9 @@ templ TripConfirmSheet(trip service.Trip, plans []service.TripConfirmPlan) {
 						<legend class="font-bold">{ plan.Date.Format("Mon 2 Jan") }</legend>
 						<label class="flex items-center gap-2"><input type="checkbox" name="days[]" value={ date } checked/> { service.TripConfirmName("", plan.Title) }</label>
 						if plan.ReuseID != uuid.Nil {
-							<p class="text-muted text-sm">{ fmt.Sprintf("Same items as saved “%s” → will reuse it", plan.ReuseName) }</p>
+							<p class="text-muted-foreground text-sm">{ fmt.Sprintf("Same items as saved “%s” → will reuse it", plan.ReuseName) }</p>
 						} else {
-							<p class="text-muted text-sm">New combination → becomes a new outfit</p>
+							<p class="text-muted-foreground text-sm">New combination → becomes a new outfit</p>
 							<label class="block text-sm">Outfit name <input class={ tripField } name={ fmt.Sprintf("name_%s", date) } value={ service.TripConfirmName("", plan.Title) }/></label>
 							if plan.Closest != nil {
 								<label class="flex items-center gap-2 text-sm">

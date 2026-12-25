@@ -53,20 +53,20 @@ templ OutfitRatingCard(rating service.OutfitRatingResult, reviewOpen bool) {
 		<div class="flex items-center gap-3">
 			@ratingRowLabel("AI")
 			@scoreChip(scoreChipInput{Label: "AI rating", Score: &rating.Score, AI: true})
-			<p x-show="!showReview" x-cloak class="text-text line-clamp-2 min-w-0 flex-1 text-sm">{ firstSentence(rating.Feedback) }</p>
+			<p x-show="!showReview" x-cloak class="text-foreground line-clamp-2 min-w-0 flex-1 text-sm">{ firstSentence(rating.Feedback) }</p>
 		</div>
 		if len(rating.ItemIDs) > 0 && rating.PhotoCount == 0 {
-			<p class="text-muted text-xs">Based on item details only.</p>
+			<p class="text-muted-foreground text-xs">Based on item details only.</p>
 		}
 		<div class="border-border-soft flex flex-col border-b-2">
 			@ratingSection(ratingSectionInput{ID: "rating-review", Title: "Full review", Flag: "showReview", Open: reviewOpen}) {
-				<p class="text-text text-sm leading-relaxed">{ rating.Feedback }</p>
+				<p class="text-foreground text-sm leading-relaxed">{ rating.Feedback }</p>
 			}
 			@ratingSection(ratingSectionInput{ID: "rating-strengths", Title: fmt.Sprintf("Strengths (%d)", len(rating.Strengths)), Flag: "showStrengths"}) {
 				if len(rating.Strengths) == 0 {
-					<p class="text-muted text-xs">No strengths provided.</p>
+					<p class="text-muted-foreground text-xs">No strengths provided.</p>
 				} else {
-					<ul class="text-text space-y-1.5 text-sm">
+					<ul class="text-foreground space-y-1.5 text-sm">
 						for _, strength := range rating.Strengths {
 							<li class="flex gap-2"><span aria-hidden="true" class="text-success">✓</span><span>{ strength }</span></li>
 						}
@@ -75,9 +75,9 @@ templ OutfitRatingCard(rating service.OutfitRatingResult, reviewOpen bool) {
 			}
 			@ratingSection(ratingSectionInput{ID: "rating-improvements", Title: fmt.Sprintf("Improvements (%d)", len(rating.Improvements)), Flag: "showImprovements"}) {
 				if len(rating.Improvements) == 0 {
-					<p class="text-muted text-xs">No improvements provided.</p>
+					<p class="text-muted-foreground text-xs">No improvements provided.</p>
 				} else {
-					<ul class="text-text space-y-1.5 text-sm">
+					<ul class="text-foreground space-y-1.5 text-sm">
 						for _, improvement := range rating.Improvements {
 							<li class="flex gap-2"><span aria-hidden="true" class="text-primary">→</span><span>{ improvement }</span></li>
 						}
@@ -97,10 +97,10 @@ templ ratingSection(in ratingSectionInput) {
 				aria-expanded={ fmt.Sprint(in.Open) }
 				:aria-expanded={ in.ariaExpanded() }
 				@click={ in.toggle() }
-				class="text-text hover:bg-surface flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-1 py-2 text-left text-sm font-semibold"
+				class="text-foreground hover:bg-surface flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-1 py-2 text-left text-sm font-semibold"
 			>
 				{ in.Title }
-				<span aria-hidden="true" class="text-muted transition-transform duration-150 ease-out motion-reduce:transition-none" :class={ in.chevron() }>›</span>
+				<span aria-hidden="true" class="text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none" :class={ in.chevron() }>›</span>
 			</button>
 		</h4>
 		<div id={ in.ID } x-show={ in.Flag } x-cloak class="px-1 pb-3">
@@ -113,8 +113,8 @@ templ OutfitAIRateErrorEvent(message string) {
 	<div class="hidden" x-init="stopAI('ratingLoading', 'ratingNote'); ratedKey = ''"></div>
 	<div id="rating-result" hx-swap-oob="outerHTML" class="mt-4">
 		<div class="border-border bg-surface rounded-xl border-2 p-4">
-			<h3 class="text-text mb-2 text-sm font-semibold">AI Outfit Rating</h3>
-			<p class="text-muted text-xs">{ message }</p>
+			<h3 class="text-foreground mb-2 text-sm font-semibold">AI Outfit Rating</h3>
+			<p class="text-muted-foreground text-xs">{ message }</p>
 		</div>
 	</div>
 	@components.Toast(message, components.ToastWarning)

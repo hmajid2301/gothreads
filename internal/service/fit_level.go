@@ -47,7 +47,7 @@ func (l FitLevel) Badge() string {
 	case FitWell, FitPerfect:
 		return "bg-secondary text-ink ring-ink"
 	}
-	return "bg-surface text-text ring-border"
+	return "bg-surface text-foreground ring-border"
 }
 
 type FitPose string

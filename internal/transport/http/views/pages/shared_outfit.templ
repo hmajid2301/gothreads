@@ -12,8 +12,8 @@ templ ShareNotFound() {
 	@layouts.Bare("Link not available") {
 		<div class="flex flex-col items-center py-12 text-center">
 			@components.Gopher(components.GopherNotFound, "mb-6 h-48 w-auto")
-			<h1 class="text-text mb-2 text-3xl font-bold">This link isn't available</h1>
-			<p class="text-muted max-w-sm text-sm">It may have expired or been revoked. Ask the owner for a new link.</p>
+			<h1 class="text-foreground mb-2 text-3xl font-bold">This link isn't available</h1>
+			<p class="text-muted-foreground max-w-sm text-sm">It may have expired or been revoked. Ask the owner for a new link.</p>
 		</div>
 	}
 }
@@ -30,11 +30,11 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 			@keydown.escape.window="if (lightbox) { lightbox = null } else { open = -1 }"
 		>
 			<div class="mb-5">
-				<h1 class="text-text text-3xl font-bold">{ outfit.Name }</h1>
+				<h1 class="text-foreground text-3xl font-bold">{ outfit.Name }</h1>
 				if outfit.Description != "" {
-					<p class="text-muted text-sm">{ outfit.Description }</p>
+					<p class="text-muted-foreground text-sm">{ outfit.Description }</p>
 				}
-				<p class="text-muted mt-1 text-xs">{ sharedMetaLine(len(outfit.Items), len(photos)) }</p>
+				<p class="text-muted-foreground mt-1 text-xs">{ sharedMetaLine(len(outfit.Items), len(photos)) }</p>
 			</div>
 			<section class="grid gap-6 md:grid-cols-5" aria-label="Outfit flat lay">
 				if len(photos) > 0 {
@@ -71,7 +71,7 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 				}
 				<div class={ templ.KV("md:col-span-3", len(photos) > 0), templ.KV("md:col-span-5", len(photos) == 0) }>
 					@sharedFlatLay(outfit)
-					<p class="text-muted mt-2 text-center text-xs">Tap an item for details</p>
+					<p class="text-muted-foreground mt-2 text-center text-xs">Tap an item for details</p>
 				</div>
 			</section>
 			if len(items) > 0 {
@@ -92,7 +92,7 @@ templ sharedFlatLay(outfit service.Outfit) {
 		}
 		for ri, row := range rows {
 			<section class={ "px-5 pt-3 pb-5 md:px-8", templ.KV("border-border border-t-3", ri > 0) } aria-label={ row.Label }>
-				<h2 class="text-muted mb-3 text-xs font-bold tracking-wider uppercase">{ row.Label }</h2>
+				<h2 class="text-muted-foreground mb-3 text-xs font-bold tracking-wider uppercase">{ row.Label }</h2>
 				<div class="flex flex-col gap-4">
 					for _, line := range row.Lines {
 						<div class="flex flex-wrap justify-center gap-4 md:gap-6">
@@ -104,12 +104,12 @@ templ sharedFlatLay(outfit service.Outfit) {
 									} else {
 										<div class="border-border bg-card group-focus-visible:ring-primary flex aspect-square w-full items-center justify-center rounded-xl border-2 text-3xl transition-transform duration-150 group-hover:-translate-y-1 group-focus-visible:ring-3" aria-hidden="true">{ components.CategoryEmoji(item.Category) }</div>
 									}
-									<span class="text-text mt-1.5 w-full truncate text-xs font-semibold">{ item.Name }</span>
+									<span class="text-foreground mt-1.5 w-full truncate text-xs font-semibold">{ item.Name }</span>
 									if item.Brand != "" {
-										<span class="text-muted w-full truncate text-xs">{ item.Brand }</span>
+										<span class="text-muted-foreground w-full truncate text-xs">{ item.Brand }</span>
 									}
 									if swatch, colour := sharedItemColour(item); colour != "" {
-										<span class="text-muted mt-0.5 flex w-full items-center justify-center gap-1 text-xs">
+										<span class="text-muted-foreground mt-0.5 flex w-full items-center justify-center gap-1 text-xs">
 											@components.SwatchDot(swatch, "h-3 w-3")
 											<span class="truncate">{ colour }</span>
 										</span>
@@ -162,14 +162,14 @@ templ sharedItemDialog(items []sharedDialogItem) {
 					<div class="flex flex-col gap-3 p-5">
 						<div class="flex items-start gap-2">
 							<div class="min-w-0 flex-1">
-								<h2 class="text-text text-xl font-bold" x-text="current.name"></h2>
-								<p class="text-muted text-sm" x-text="current.brand"></p>
+								<h2 class="text-foreground text-xl font-bold" x-text="current.name"></h2>
+								<p class="text-muted-foreground text-sm" x-text="current.brand"></p>
 							</div>
-							<button type="button" @click="open = -1" aria-label="Close" class="border-border bg-card text-text cursor-pointer rounded-full border-2 px-2.5 py-0.5 font-bold">✕</button>
+							<button type="button" @click="open = -1" aria-label="Close" class="border-border bg-card text-foreground cursor-pointer rounded-full border-2 px-2.5 py-0.5 font-bold">✕</button>
 						</div>
 						<div class="flex flex-wrap gap-2">
 							<span class="border-border rounded-full border-2 px-2 py-0.5 text-xs font-semibold" :class="current.catClass" x-text="current.category"></span>
-							<span x-show="current.colour" x-cloak class="border-border bg-card text-text inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 text-xs font-semibold">
+							<span x-show="current.colour" x-cloak class="border-border bg-card text-foreground inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 text-xs font-semibold">
 								<template x-if="current.swatch">
 									<span aria-hidden="true" class="border-border inline-block h-3 w-3 shrink-0 rounded-full border-2" :class="current.swatch"></span>
 								</template>
@@ -177,10 +177,10 @@ templ sharedItemDialog(items []sharedDialogItem) {
 							</span>
 							<span x-show="current.size" x-cloak class="border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5 text-xs font-semibold" x-text="current.size"></span>
 						</div>
-						<p x-show="current.desc" x-cloak class="text-text text-sm" x-text="current.desc"></p>
+						<p x-show="current.desc" x-cloak class="text-foreground text-sm" x-text="current.desc"></p>
 						<dl x-show="current.materials" x-cloak class="text-sm">
-							<dt class="text-muted text-xs font-bold tracking-wider uppercase">Materials</dt>
-							<dd class="text-text" x-text="current.materials"></dd>
+							<dt class="text-muted-foreground text-xs font-bold tracking-wider uppercase">Materials</dt>
+							<dd class="text-foreground" x-text="current.materials"></dd>
 						</dl>
 						<div class="mt-auto flex gap-2 pt-2">
 							<a
@@ -193,7 +193,7 @@ templ sharedItemDialog(items []sharedDialogItem) {
 								x-text="`View on ${current.shop} ↗`"
 							></a>
 						</div>
-						<div class="text-muted flex justify-between text-xs">
+						<div class="text-muted-foreground flex justify-between text-xs">
 							<button type="button" class="cursor-pointer" @click="step(-1)">‹ Previous</button>
 							<button type="button" class="cursor-pointer" @click="step(1)">Next ›</button>
 						</div>
@@ -215,17 +215,17 @@ templ ShareUnlock(v ShareUnlockView) {
 	@layouts.Bare("Password required") {
 		<div class="flex flex-col items-center py-12 text-center">
 			<span class="mb-4 text-5xl" aria-hidden="true">🔒</span>
-			<h1 class="text-text mb-2 text-3xl font-bold">
+			<h1 class="text-foreground mb-2 text-3xl font-bold">
 				if owner := layouts.OwnerLabel(v.OwnerName); owner != "" {
 					{ owner } shared this with a password
 				} else {
 					This outfit is password protected
 				}
 			</h1>
-			<p class="text-muted mb-6 max-w-sm text-sm">Enter the password they gave you to have a look.</p>
+			<p class="text-muted-foreground mb-6 max-w-sm text-sm">Enter the password they gave you to have a look.</p>
 			<form method="post" action={ templ.SafeURL(v.Action) } class="rounded-card border-border bg-card shadow-card flex w-full max-w-sm flex-col gap-3 border-3 p-5 text-left">
 				<input type="hidden" name="next" value={ v.Next }/>
-				<label for="share-password" class="text-text text-sm font-medium">Password</label>
+				<label for="share-password" class="text-foreground text-sm font-medium">Password</label>
 				<input
 					type="password"
 					id="share-password"
@@ -233,7 +233,7 @@ templ ShareUnlock(v ShareUnlockView) {
 					required
 					autofocus
 					autocomplete="current-password"
-					class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 				/>
 				if v.Error != "" {
 					<p role="alert" class="text-error text-sm font-medium">{ v.Error }</p>

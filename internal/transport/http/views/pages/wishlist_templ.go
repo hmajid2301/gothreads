@@ -27,8 +27,8 @@ type WishlistView struct {
 	Notice string
 }
 
-const wishlistField = "border-border bg-canvas text-text w-full rounded-xl border-2 px-3 py-2"
-const wishlistAction = "border-border bg-card text-text hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium"
+const wishlistField = "border-border bg-background text-foreground w-full rounded-xl border-2 px-3 py-2"
+const wishlistAction = "border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium"
 const wishlistPrimary = "border-border bg-primary text-ink shadow-sm cursor-pointer rounded-full border-2 px-4 py-2 text-sm font-bold"
 
 func Wishlist(view WishlistView) templ.Component {
@@ -107,7 +107,7 @@ func WishlistRequestError(message string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<a href=\"/wishlist\" class=\"text-text mt-4 inline-block underline\">Back to Wishlist</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<a href=\"/wishlist\" class=\"text-foreground mt-4 inline-block underline\">Back to Wishlist</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -138,7 +138,7 @@ func wishlistContent(view WishlistView) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div id=\"wishlist-content\" hx-history=\"false\" x-data @htmx:before-request=\"$refs.wishlistErrors.replaceChildren()\"><div class=\"mb-5 flex flex-wrap items-center justify-between gap-3\"><div><h1 class=\"text-text text-4xl font-bold md:text-5xl\">Wishlist</h1><p class=\"text-muted mt-1\">Save what you’re looking for and compare listings before you buy.</p></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div id=\"wishlist-content\" hx-history=\"false\" x-data @htmx:before-request=\"$refs.wishlistErrors.replaceChildren()\"><div class=\"mb-5 flex flex-wrap items-center justify-between gap-3\"><div><h1 class=\"text-foreground text-4xl font-bold md:text-5xl\">Wishlist</h1><p class=\"text-muted-foreground mt-1\">Save what you’re looking for and compare listings before you buy.</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -178,7 +178,7 @@ func wishlistContent(view WishlistView) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, ">+ Add to wishlist</a></div><details class=\"mb-5\"><summary class=\"text-muted hover:text-text w-fit cursor-pointer text-sm font-semibold\">Check a shop link</summary><form method=\"post\" action=\"/wishlist/check-link\" hx-post=\"/wishlist/check-link\" hx-disabled-elt=\"find button\" class=\"border-border bg-card mt-2 flex max-w-xl flex-wrap items-center gap-2 rounded-xl border-2 p-2\"><label class=\"min-w-0 flex-1\"><span class=\"sr-only\">Should I buy this? Paste a shop link</span> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, ">+ Add to wishlist</a></div><details class=\"mb-5\"><summary class=\"text-muted-foreground hover:text-foreground w-fit cursor-pointer text-sm font-semibold\">Check a shop link</summary><form method=\"post\" action=\"/wishlist/check-link\" hx-post=\"/wishlist/check-link\" hx-disabled-elt=\"find button\" class=\"border-border bg-card mt-2 flex max-w-xl flex-wrap items-center gap-2 rounded-xl border-2 p-2\"><label class=\"min-w-0 flex-1\"><span class=\"sr-only\">Should I buy this? Paste a shop link</span> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -289,7 +289,7 @@ func wishlistContent(view WishlistView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<div class=\"grid gap-5\"><section id=\"wishlist-gaps\" aria-label=\"What to look for\" class=\"border-border bg-card shadow-card rounded-card border-3 p-4\"><h2 class=\"text-text mb-1 font-bold\">What to look for</h2><p class=\"text-muted mb-3 text-xs\">The single pieces that would add the most outfits to your wardrobe.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<div class=\"grid gap-5\"><section id=\"wishlist-gaps\" aria-label=\"What to look for\" class=\"border-border bg-card shadow-card rounded-card border-3 p-4\"><h2 class=\"text-foreground mb-1 font-bold\">What to look for</h2><p class=\"text-muted-foreground mb-3 text-xs\">The single pieces that would add the most outfits to your wardrobe.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -310,7 +310,7 @@ func wishlistContent(view WishlistView) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if len(view.Wants) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<p class=\"border-border-soft text-muted bg-card rounded-xl border-2 border-dashed px-4 py-5 text-sm\">Save a style or product you’d like to add to your wardrobe.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<p class=\"border-border-soft text-muted-foreground bg-card rounded-xl border-2 border-dashed px-4 py-5 text-sm\">Save a style or product you’d like to add to your wardrobe.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -382,14 +382,14 @@ func wishlistRows(in WishlistRowsInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "><h2 class=\"text-muted mb-2 text-sm font-semibold\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "><h2 class=\"text-muted-foreground mb-2 text-sm font-semibold\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var16 string
 		templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(in.Title)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 85, Col: 62}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 85, Col: 73}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 		if templ_7745c5c3_Err != nil {
@@ -473,14 +473,14 @@ func wishlistRow(want service.Want) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<div class=\"min-w-0 flex-1\"><h2 class=\"text-text font-bold wrap-anywhere\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<div class=\"min-w-0 flex-1\"><h2 class=\"text-foreground font-bold wrap-anywhere\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var20 string
 		templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(want.Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 105, Col: 61}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 105, Col: 67}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
 		if templ_7745c5c3_Err != nil {
@@ -491,14 +491,14 @@ func wishlistRow(want service.Want) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if want.Category != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<p class=\"text-muted text-sm\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<p class=\"text-muted-foreground text-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var21 string
 			templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs(want.Category)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 107, Col: 50}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 107, Col: 61}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var21))
 			if templ_7745c5c3_Err != nil {
@@ -509,20 +509,20 @@ func wishlistRow(want service.Want) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</div><span class=\"text-muted shrink-0 text-sm\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</div><span class=\"text-muted-foreground shrink-0 text-sm\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var22 string
 		templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(wishlistListingCount(len(want.Links)))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 110, Col: 84}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 110, Col: 95}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</span> <span aria-hidden=\"true\" class=\"text-muted\">→</span></a></li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</span> <span aria-hidden=\"true\" class=\"text-muted-foreground\">→</span></a></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -559,7 +559,7 @@ func WishlistNew() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<div hx-history=\"false\" x-data class=\"mx-auto max-w-xl\" @htmx:before-request=\"$refs.wishlistErrors.replaceChildren()\"><a href=\"/wishlist\" class=\"text-muted hover:text-text text-sm font-semibold\">← Back to Wishlist</a><h1 class=\"text-text mt-3 text-4xl font-bold\">Add to wishlist</h1><p class=\"text-muted mt-1 mb-4\">Save something you’re looking for, even if you haven’t found a shop yet.</p><div id=\"wishlist-errors\" x-ref=\"wishlistErrors\" class=\"mb-4 empty:hidden\"></div><form method=\"post\" action=\"/wishlist\" enctype=\"multipart/form-data\" hx-post=\"/wishlist\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-disabled-elt=\"find button\" class=\"border-border bg-card shadow-card rounded-card grid gap-4 border-3 p-5\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<div hx-history=\"false\" x-data class=\"mx-auto max-w-xl\" @htmx:before-request=\"$refs.wishlistErrors.replaceChildren()\"><a href=\"/wishlist\" class=\"text-muted-foreground hover:text-foreground text-sm font-semibold\">← Back to Wishlist</a><h1 class=\"text-foreground mt-3 text-4xl font-bold\">Add to wishlist</h1><p class=\"text-muted-foreground mt-1 mb-4\">Save something you’re looking for, even if you haven’t found a shop yet.</p><div id=\"wishlist-errors\" x-ref=\"wishlistErrors\" class=\"mb-4 empty:hidden\"></div><form method=\"post\" action=\"/wishlist\" enctype=\"multipart/form-data\" hx-post=\"/wishlist\" hx-encoding=\"multipart/form-data\" hx-ext=\"ignore:json-enc\" hx-disabled-elt=\"find button\" class=\"border-border bg-card shadow-card rounded-card grid gap-4 border-3 p-5\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -647,7 +647,7 @@ func WishlistNew() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "></textarea> <span class=\"text-muted text-xs font-normal\">Add one URL per line. An exact product needs exactly one link.</span></label> <label class=\"grid gap-1 text-sm font-semibold\">Reference photo (optional) ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "></textarea> <span class=\"text-muted-foreground text-xs font-normal\">Add one URL per line. An exact product needs exactly one link.</span></label> <label class=\"grid gap-1 text-sm font-semibold\">Reference photo (optional) ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -687,7 +687,7 @@ func WishlistNew() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "></label> <details><summary class=\"text-muted hover:text-text cursor-pointer text-sm font-semibold\">Add notes, category or size</summary><div class=\"mt-3 grid gap-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "></label> <details><summary class=\"text-muted-foreground hover:text-foreground cursor-pointer text-sm font-semibold\">Add notes, category or size</summary><div class=\"mt-3 grid gap-3\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -826,7 +826,7 @@ func WishlistDetail(in WishlistCardInput) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<div hx-history=\"false\" x-data class=\"mx-auto max-w-5xl\" @htmx:before-request=\"$refs.wishlistErrors.replaceChildren()\"><a href=\"/wishlist\" class=\"text-muted hover:text-text mb-4 inline-block text-sm font-semibold\">← Back to Wishlist</a><div id=\"wishlist-errors\" x-ref=\"wishlistErrors\" class=\"mb-4 empty:hidden\"></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<div hx-history=\"false\" x-data class=\"mx-auto max-w-5xl\" @htmx:before-request=\"$refs.wishlistErrors.replaceChildren()\"><a href=\"/wishlist\" class=\"text-muted-foreground hover:text-foreground mb-4 inline-block text-sm font-semibold\">← Back to Wishlist</a><div id=\"wishlist-errors\" x-ref=\"wishlistErrors\" class=\"mb-4 empty:hidden\"></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -927,14 +927,14 @@ func wishlistSummary(in WishlistCardInput, oob bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, " class=\"min-w-0\"><div class=\"flex flex-wrap items-center gap-2\"><h1 class=\"text-text text-3xl font-bold wrap-anywhere\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, " class=\"min-w-0\"><div class=\"flex flex-wrap items-center gap-2\"><h1 class=\"text-foreground text-3xl font-bold wrap-anywhere\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var40 string
 		templ_7745c5c3_Var40, templ_7745c5c3_Err = templ.JoinStringErrs(want.Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 189, Col: 69}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 189, Col: 75}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var40))
 		if templ_7745c5c3_Err != nil {
@@ -987,14 +987,14 @@ func wishlistSummary(in WishlistCardInput, oob bool) templ.Component {
 			}
 		}
 		if want.Brand != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "<p class=\"text-muted mt-1 text-sm\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "<p class=\"text-muted-foreground mt-1 text-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var43 string
 			templ_7745c5c3_Var43, templ_7745c5c3_Err = templ.JoinStringErrs(want.Brand)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 198, Col: 50}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 198, Col: 61}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var43))
 			if templ_7745c5c3_Err != nil {
@@ -1006,14 +1006,14 @@ func wishlistSummary(in WishlistCardInput, oob bool) templ.Component {
 			}
 		}
 		if want.Size != nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "<p class=\"text-text mt-1 text-sm font-semibold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "<p class=\"text-foreground mt-1 text-sm font-semibold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var44 string
 			templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("Planned: %s", want.Size.String()))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 201, Col: 99}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 201, Col: 105}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var44))
 			if templ_7745c5c3_Err != nil {
@@ -1025,7 +1025,7 @@ func wishlistSummary(in WishlistCardInput, oob bool) templ.Component {
 			}
 		}
 		if want.Swatch != "" || want.Formality != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "<p class=\"text-text mt-1 flex items-center gap-2 text-sm\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "<p class=\"text-foreground mt-1 flex items-center gap-2 text-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1053,14 +1053,14 @@ func wishlistSummary(in WishlistCardInput, oob bool) templ.Component {
 				}
 			}
 			if want.Formality != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "<span class=\"text-muted\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "<span class=\"text-muted-foreground\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var46 string
 				templ_7745c5c3_Var46, templ_7745c5c3_Err = templ.JoinStringErrs(service.FormalityLabel(want.Formality))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 210, Col: 70}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 210, Col: 81}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var46))
 				if templ_7745c5c3_Err != nil {
@@ -1115,14 +1115,14 @@ func wishlistSummary(in WishlistCardInput, oob bool) templ.Component {
 			}
 		}
 		if want.Notes != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<p class=\"text-muted mt-1 text-sm wrap-anywhere whitespace-pre-wrap\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<p class=\"text-muted-foreground mt-1 text-sm wrap-anywhere whitespace-pre-wrap\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var49 string
 			templ_7745c5c3_Var49, templ_7745c5c3_Err = templ.JoinStringErrs(want.Notes)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 221, Col: 84}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 221, Col: 95}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var49))
 			if templ_7745c5c3_Err != nil {
@@ -1180,7 +1180,7 @@ func WishlistCard(in WishlistCardInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "<section class=\"mt-4\" aria-label=\"Reference photos\"><h2 class=\"text-text mb-2 text-sm font-semibold\">Reference photos</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "<section class=\"mt-4\" aria-label=\"Reference photos\"><h2 class=\"text-foreground mb-2 text-sm font-semibold\">Reference photos</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1193,14 +1193,14 @@ func WishlistCard(in WishlistCardInput) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if want.Kind == service.WantStyle && len(want.Links) > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<h3 class=\"text-text mt-4 mb-2 text-sm font-semibold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<h3 class=\"text-foreground mt-4 mb-2 text-sm font-semibold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var52 string
 			templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("Candidate listings (%d)", len(want.Links)))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 237, Col: 116}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 237, Col: 122}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var52))
 			if templ_7745c5c3_Err != nil {
@@ -2088,14 +2088,14 @@ func wantLink(want service.Want, link service.WantLink) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 155, "\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-text text-sm font-semibold wrap-anywhere underline\" aria-label=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 155, "\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-foreground text-sm font-semibold wrap-anywhere underline\" aria-label=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var97 string
 		templ_7745c5c3_Var97, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("Open %s in a new tab", retailerLabel(link.URL))).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 320, Col: 213}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 320, Col: 219}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var97)
 		if templ_7745c5c3_Err != nil {
@@ -2108,7 +2108,7 @@ func wantLink(want service.Want, link service.WantLink) templ.Component {
 		var templ_7745c5c3_Var98 string
 		templ_7745c5c3_Var98, templ_7745c5c3_Err = templ.JoinStringErrs(retailerLabel(link.URL))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 320, Col: 241}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 320, Col: 247}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var98))
 		if templ_7745c5c3_Err != nil {
@@ -2119,7 +2119,7 @@ func wantLink(want service.Want, link service.WantLink) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if link.Price != nil && link.CheckedAt != nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 158, "<p class=\"text-muted mt-1 text-xs\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 158, "<p class=\"text-muted-foreground mt-1 text-xs\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2171,7 +2171,7 @@ func wantLink(want service.Want, link service.WantLink) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 162, "\"><button type=\"submit\" class=\"text-muted hover:text-text cursor-pointer text-xs underline\">Check price</button></form></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 162, "\"><button type=\"submit\" class=\"text-muted-foreground hover:text-foreground cursor-pointer text-xs underline\">Check price</button></form></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -2246,27 +2246,27 @@ func wishlistCandidate(want service.Want, link service.WantLink, position int) t
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 168, "\" class=\"text-text text-sm font-semibold wrap-anywhere underline\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 168, "\" class=\"text-foreground text-sm font-semibold wrap-anywhere underline\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var106 string
 		templ_7745c5c3_Var106, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d. %s", position, title))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 344, Col: 292}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 344, Col: 298}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var106))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 169, " <span aria-hidden=\"true\">↗</span></a><p class=\"text-muted mt-1 text-xs wrap-anywhere\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 169, " <span aria-hidden=\"true\">↗</span></a><p class=\"text-muted-foreground mt-1 text-xs wrap-anywhere\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var107 string
 		templ_7745c5c3_Var107, templ_7745c5c3_Err = templ.JoinStringErrs(retailerLabel(link.URL))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 345, Col: 78}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 345, Col: 89}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var107))
 		if templ_7745c5c3_Err != nil {
@@ -2277,14 +2277,14 @@ func wishlistCandidate(want service.Want, link service.WantLink, position int) t
 			return templ_7745c5c3_Err
 		}
 		if link.Price != nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 171, "<p class=\"text-text mt-1 text-sm font-bold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 171, "<p class=\"text-foreground mt-1 text-sm font-bold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var108 string
 			templ_7745c5c3_Var108, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%s %s", link.Price.Decimal(), link.Price.Currency))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 347, Col: 114}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/pages/wishlist.templ`, Line: 347, Col: 120}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var108))
 			if templ_7745c5c3_Err != nil {
@@ -2296,7 +2296,7 @@ func wishlistCandidate(want service.Want, link service.WantLink, position int) t
 			}
 		}
 		if link.Title == "" && !link.HasPreviewImage && link.Price == nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 173, "<p class=\"text-muted mt-1 text-xs\">Preview unavailable</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 173, "<p class=\"text-muted-foreground mt-1 text-xs\">Preview unavailable</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2339,7 +2339,7 @@ func wishlistCandidate(want service.Want, link service.WantLink, position int) t
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 177, "\"><button type=\"submit\" class=\"text-muted hover:text-text cursor-pointer text-xs underline\">Refresh preview</button></form><form method=\"post\" action=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 177, "\"><button type=\"submit\" class=\"text-muted-foreground hover:text-foreground cursor-pointer text-xs underline\">Refresh preview</button></form><form method=\"post\" action=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -2365,7 +2365,7 @@ func wishlistCandidate(want service.Want, link service.WantLink, position int) t
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 179, "\"><button type=\"submit\" class=\"text-muted hover:text-text cursor-pointer text-xs underline\">Remove link</button></form></div></li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 179, "\"><button type=\"submit\" class=\"text-muted-foreground hover:text-foreground cursor-pointer text-xs underline\">Remove link</button></form></div></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -2400,7 +2400,7 @@ func wishlistListingPhotos(want service.Want, link service.WantLink) templ.Compo
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 182, "><summary class=\"text-muted hover:text-text cursor-pointer font-semibold\">Listing photos</summary><div class=\"mt-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 182, "><summary class=\"text-muted-foreground hover:text-foreground cursor-pointer font-semibold\">Listing photos</summary><div class=\"mt-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -2524,7 +2524,7 @@ func wishlistPhotos(in WishlistPhotosInput) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 191, "\" class=\"text-muted hover:text-text cursor-pointer text-xs underline\">Remove</button></form></li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 191, "\" class=\"text-muted-foreground hover:text-foreground cursor-pointer text-xs underline\">Remove</button></form></li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2711,7 +2711,7 @@ func WishlistPhotoRemoveConfirm(action, back string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 205, "\" class=\"border-border bg-card shadow-card rounded-card mx-auto grid max-w-md gap-4 border-3 p-5\"><h1 class=\"text-text text-2xl font-bold\">Remove this photo?</h1><div class=\"flex flex-wrap gap-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 205, "\" class=\"border-border bg-card shadow-card rounded-card mx-auto grid max-w-md gap-4 border-3 p-5\"><h1 class=\"text-foreground text-2xl font-bold\">Remove this photo?</h1><div class=\"flex flex-wrap gap-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2835,7 +2835,7 @@ func wishlistLinkBrand(want service.Want, link service.WantLink) templ.Component
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 213, "<details class=\"mt-2 text-sm\"><summary class=\"text-muted hover:text-text cursor-pointer\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 213, "<details class=\"mt-2 text-sm\"><summary class=\"text-muted-foreground hover:text-foreground cursor-pointer\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

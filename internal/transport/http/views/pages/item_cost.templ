@@ -20,7 +20,7 @@ templ WearPerWear(count int, net *service.NetCost, oob bool) {
 			hx-swap-oob="true"
 		}
 	>
-		<p class="text-text text-xl font-bold">{ perWearValue(count, net) }</p>
+		<p class="text-foreground text-xl font-bold">{ perWearValue(count, net) }</p>
 		if net != nil && net.PaidOff(count) {
 			<span data-paid-off class="bg-secondary text-ink mx-auto my-0.5 block w-fit rounded-full px-2 py-0.5 text-xs font-bold">✓ paid off</span>
 		}
@@ -33,18 +33,18 @@ templ NetCostLine(item service.Item, wears int, oob bool) {
 		if oob {
 			hx-swap-oob="true"
 		}
-		class="text-muted -mt-2 space-y-0.5 text-sm empty:hidden"
+		class="text-muted-foreground -mt-2 space-y-0.5 text-sm empty:hidden"
 	>
 		if net := netCost(item); net != nil {
 			if net.HasBreakdown() {
-				<p data-net-cost>{ netCostPrefix(item, *net) }<b class="text-text">{ netCostTotal(*net) }</b>{ netCostSuffix(*net, wears) }</p>
+				<p data-net-cost>{ netCostPrefix(item, *net) }<b class="text-foreground">{ netCostTotal(*net) }</b>{ netCostSuffix(*net, wears) }</p>
 				for _, e := range net.Excluded {
 					<p data-net-excluded class="text-xs">{ e.String() }</p>
 				}
 			}
 		} else if parts := unpricedCostParts(item); len(parts) > 0 {
 			<p data-net-cost>{ strings.Join(parts, " · ") }</p>
-			<p><a href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) } class="text-text font-semibold underline">Add a price to see net cost</a></p>
+			<p><a href={ templ.SafeURL(fmt.Sprintf("/items/%s/edit", item.ID)) } class="text-foreground font-semibold underline">Add a price to see net cost</a></p>
 		}
 	</div>
 }

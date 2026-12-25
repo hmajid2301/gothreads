@@ -9,7 +9,7 @@ templ InputField(name, label, value string, required bool) {
 			id={ name }
 			value={ value }
 			required?={ required }
-			class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 		/>
 	</div>
 }
@@ -23,7 +23,7 @@ templ InputFieldAI(name, label, value string, aiDetected bool) {
 			id={ name }
 			value={ value }
 			class={
-				"w-full rounded-xl border-2 border-border px-3.5 py-2.5 text-sm text-text shadow-inset transition-all duration-150 ease-out placeholder:text-muted focus:outline-none focus:ring-3 focus:ring-primary",
+				"w-full rounded-xl border-2 border-border px-3.5 py-2.5 text-sm text-foreground shadow-inset transition-all duration-150 ease-out placeholder:text-muted-foreground focus:outline-none focus:ring-3 focus:ring-primary",
 				templ.KV("bg-accent-light", aiDetected && value != ""),
 				templ.KV("bg-card", !(aiDetected && value != "")),
 			}
@@ -38,7 +38,7 @@ templ TextArea(name, label, value string) {
 			name={ name }
 			id={ name }
 			rows="3"
-			class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 		>{ value }</textarea>
 	</div>
 }
@@ -49,7 +49,7 @@ templ Select(name, label string, options []string, selected string) {
 		<select
 			name={ name }
 			id={ name }
-			class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+			class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 		>
 			for _, opt := range options {
 				<option value={ opt } selected?={ opt == selected }>{ opt }</option>
@@ -63,7 +63,7 @@ templ FieldLabel(id, label string, aiDetected bool) {
 		if id != "" {
 			for={ id }
 		}
-		class="text-text mb-1.5 flex items-center gap-2 text-sm font-medium"
+		class="text-foreground mb-1.5 flex items-center gap-2 text-sm font-medium"
 	>
 		<span>{ label }</span>
 		if aiDetected {

@@ -10,10 +10,10 @@ import (
 
 templ OccasionSettings(occasions []service.Occasion) {
 	{{ active, archived := splitOccasions(occasions) }}
-	<span id="occasions-value" hx-swap-oob="true" class="text-muted text-sm">{ occasionSummary(len(active)) }</span>
+	<span id="occasions-value" hx-swap-oob="true" class="text-muted-foreground text-sm">{ occasionSummary(len(active)) }</span>
 	<div id="occasion-settings" class="flex flex-col gap-4">
 		if len(active) == 0 {
-			<p class="text-muted text-sm">No occasions yet. Add one below or from a calendar day.</p>
+			<p class="text-muted-foreground text-sm">No occasions yet. Add one below or from a calendar day.</p>
 		} else {
 			<ul class="flex flex-col gap-2">
 				for _, o := range active {
@@ -31,16 +31,16 @@ templ OccasionSettings(occasions []service.Occasion) {
 								required
 								maxlength="32"
 								aria-label={ "Rename " + o.Name }
-								class="border-border bg-card text-text shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
+								class="border-border bg-card text-foreground shadow-inset focus:ring-primary min-w-0 flex-1 rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none"
 							/>
-							<button type="submit" class="border-border rounded-btn bg-card text-text hover:bg-surface cursor-pointer border-3 px-3 py-2 text-sm font-semibold shadow-sm">Rename</button>
+							<button type="submit" class="border-border rounded-btn bg-card text-foreground hover:bg-surface cursor-pointer border-3 px-3 py-2 text-sm font-semibold shadow-sm">Rename</button>
 							<button
 								type="button"
 								hx-delete={ fmt.Sprintf("/settings/occasions/%s", o.ID) }
 								hx-target="#occasion-settings"
 								hx-swap="outerHTML"
 								aria-label={ "Archive " + o.Name }
-								class="text-muted hover:text-error cursor-pointer px-2 py-2 text-sm font-semibold"
+								class="text-muted-foreground hover:text-error cursor-pointer px-2 py-2 text-sm font-semibold"
 							>Archive</button>
 						</form>
 					</li>
@@ -54,33 +54,33 @@ templ OccasionSettings(occasions []service.Occasion) {
 			class="flex items-end gap-2"
 		>
 			<label class="min-w-0 flex-1">
-				<span class="text-text mb-1.5 block text-sm font-medium">New occasion</span>
+				<span class="text-foreground mb-1.5 block text-sm font-medium">New occasion</span>
 				<input
 					type="text"
 					name="name"
 					required
 					maxlength="32"
 					placeholder="e.g. Friday prayer"
-					class="border-border bg-card text-text shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
+					class="border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm focus:ring-3 focus:outline-none"
 				/>
 			</label>
 			@components.ButtonPrimary("Add", templ.Attributes{"type": "submit"})
 		</form>
 		if len(archived) > 0 {
 			<div>
-				<h3 class="text-muted mb-2 text-sm font-semibold">Archived</h3>
-				<p class="text-muted mb-2 text-xs">Hidden from the calendar picker. Past days and stats keep them.</p>
+				<h3 class="text-muted-foreground mb-2 text-sm font-semibold">Archived</h3>
+				<p class="text-muted-foreground mb-2 text-xs">Hidden from the calendar picker. Past days and stats keep them.</p>
 				<ul class="flex flex-wrap gap-2">
 					for _, o := range archived {
 						<li class="border-border-soft bg-surface flex items-center gap-2 rounded-full border-2 py-1 pr-1 pl-3">
-							<span class="text-muted text-sm">{ o.Name }</span>
+							<span class="text-muted-foreground text-sm">{ o.Name }</span>
 							<button
 								type="button"
 								hx-post="/settings/occasions"
 								hx-vals={ occasionNameVals(o.Name) }
 								hx-target="#occasion-settings"
 								hx-swap="outerHTML"
-								class="text-text hover:text-primary cursor-pointer rounded-full px-2 text-xs font-semibold"
+								class="text-foreground hover:text-primary cursor-pointer rounded-full px-2 text-xs font-semibold"
 							>Restore</button>
 						</li>
 					}

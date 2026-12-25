@@ -136,7 +136,7 @@ func FavouriteButton(id, action string, favourite bool) templ.Component {
 			}
 			var templ_7745c5c3_Var8 = []any{"border-border flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-3 text-lg shadow-sm transition-colors",
 				templ.KV("bg-highlight text-ink", favourite),
-				templ.KV("bg-card text-muted hover:text-text", !favourite),
+				templ.KV("bg-card text-muted-foreground hover:text-foreground", !favourite),
 			}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var8...)
 			if templ_7745c5c3_Err != nil {
@@ -212,14 +212,14 @@ func SeasonChips(seasons []string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			for _, season := range seasons {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<li class=\"border-border-soft bg-surface text-text rounded-full border px-2.5 py-0.5 text-xs font-semibold\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<li class=\"border-border-soft bg-surface text-foreground rounded-full border px-2.5 py-0.5 text-xs font-semibold\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var11 string
 				templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(service.SeasonLabel(season))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/favourite.templ`, Line: 43, Col: 141}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/favourite.templ`, Line: 43, Col: 147}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 				if templ_7745c5c3_Err != nil {
@@ -257,12 +257,12 @@ func SeasonFields(selected []string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<fieldset><legend class=\"text-muted mb-1.5 block text-xs font-medium\">Seasons (optional)</legend><div class=\"flex flex-wrap gap-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<fieldset><legend class=\"text-muted-foreground mb-1.5 block text-xs font-medium\">Seasons (optional)</legend><div class=\"flex flex-wrap gap-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, season := range service.Seasons {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<label class=\"border-border bg-card has-checked:bg-text has-checked:text-canvas flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-sm font-semibold\"><input type=\"checkbox\" name=\"seasons\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<label class=\"border-border bg-card has-checked:bg-foreground has-checked:text-background flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-sm font-semibold\"><input type=\"checkbox\" name=\"seasons\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -303,7 +303,7 @@ func SeasonFields(selected []string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</div><p class=\"text-muted mt-1 text-xs\">Leave blank if it works any time of year.</p></fieldset>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</div><p class=\"text-muted-foreground mt-1 text-xs\">Leave blank if it works any time of year.</p></fieldset>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

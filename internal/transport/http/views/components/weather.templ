@@ -7,7 +7,7 @@ import (
 )
 
 templ WeatherBadgeLoader() {
-	<div id="weather-badge" hx-get="/weather/today" hx-trigger="load" hx-target="this" hx-swap="outerHTML" class="text-muted text-xs">
+	<div id="weather-badge" hx-get="/weather/today" hx-trigger="load" hx-target="this" hx-swap="outerHTML" class="text-muted-foreground text-xs">
 		Checking the weather...
 	</div>
 }
@@ -23,13 +23,13 @@ templ WeatherBadge(report service.WeatherReport) {
 					<span class="font-medium">· { fmt.Sprintf("%d%% rain", report.Weather.PrecipChance) }</span>
 				}
 			</span>
-			<a href="/settings" class="text-muted hover:text-text underline">{ report.Location.Name }</a>
+			<a href="/settings" class="text-muted-foreground hover:text-foreground underline">{ report.Location.Name }</a>
 		} else if report.Unavailable() {
-			<span class="text-muted">Weather unavailable right now. Suggestions won't use it.</span>
-			<a href="/settings" class="text-muted hover:text-text underline">Settings</a>
+			<span class="text-muted-foreground">Weather unavailable right now. Suggestions won't use it.</span>
+			<a href="/settings" class="text-muted-foreground hover:text-foreground underline">Settings</a>
 		} else {
-			<a href="/settings" class="text-muted hover:text-text underline">Set your location</a>
-			<span class="text-muted">to dress for the weather.</span>
+			<a href="/settings" class="text-muted-foreground hover:text-foreground underline">Set your location</a>
+			<span class="text-muted-foreground">to dress for the weather.</span>
 		}
 	</div>
 }

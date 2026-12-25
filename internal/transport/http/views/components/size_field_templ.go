@@ -82,7 +82,7 @@ func sizeFieldXData(in SizeFieldInput) string {
 	return fmt.Sprintf("{ ...%s, %s }", string(b), fmt.Sprintf(sizeFieldMethods, SizeOptionsJSON()))
 }
 
-const sizeInputClass = "border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+const sizeInputClass = "border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 
 func SizeField(in SizeFieldInput) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -114,7 +114,7 @@ func SizeField(in SizeFieldInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" @category-changed.window=\"if ($event.target.form === $el.closest('form')) categoryChanged($event.detail)\" @reset.window=\"if ($event.target === $el.closest('form')) resetSize()\"><legend class=\"text-text mb-1.5 text-sm font-medium\">Size</legend><div class=\"grid grid-cols-2 gap-3\"><div><label for=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" @category-changed.window=\"if ($event.target.form === $el.closest('form')) categoryChanged($event.detail)\" @reset.window=\"if ($event.target === $el.closest('form')) resetSize()\"><legend class=\"text-foreground mb-1.5 text-sm font-medium\">Size</legend><div class=\"grid grid-cols-2 gap-3\"><div><label for=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -127,7 +127,7 @@ func SizeField(in SizeFieldInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" class=\"text-muted mb-1 block text-xs font-medium\">System</label> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" class=\"text-muted-foreground mb-1 block text-xs font-medium\">System</label> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -193,7 +193,7 @@ func SizeField(in SizeFieldInput) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" class=\"text-muted mb-1 block text-xs font-medium\">Value</label><template x-if=\"options(system)\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" class=\"text-muted-foreground mb-1 block text-xs font-medium\">Value</label><template x-if=\"options(system)\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -424,13 +424,13 @@ func SizeField(in SizeFieldInput) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "></template><button type=\"button\" @click=\"extra.splice(i, 1)\" aria-label=\"Remove size\" class=\"border-border bg-card text-text cursor-pointer rounded-xl border-2 px-3 py-2.5 text-sm font-semibold\">✕</button></div></template><button type=\"button\" x-show=\"extra.length < 3\" x-cloak @click=\"extra.push({ system: systems.length ? systems[0].key : '', value: '' })\" class=\"text-text cursor-pointer text-sm font-medium underline\">+ Add size from label</button></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "></template><button type=\"button\" @click=\"extra.splice(i, 1)\" aria-label=\"Remove size\" class=\"border-border bg-card text-foreground cursor-pointer rounded-xl border-2 px-3 py-2.5 text-sm font-semibold\">✕</button></div></template><button type=\"button\" x-show=\"extra.length < 3\" x-cloak @click=\"extra.push({ system: systems.length ? systems[0].key : '', value: '' })\" class=\"text-foreground cursor-pointer text-sm font-medium underline\">+ Add size from label</button></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
 		if !in.HideFit {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<div x-show=\"system\" x-cloak class=\"mt-3\"><p class=\"text-muted mb-1 text-xs font-medium\">Fit</p><div class=\"flex flex-wrap items-center gap-2\" role=\"radiogroup\" aria-label=\"Fit\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<div x-show=\"system\" x-cloak class=\"mt-3\"><p class=\"text-muted-foreground mb-1 text-xs font-medium\">Fit</p><div class=\"flex flex-wrap items-center gap-2\" role=\"radiogroup\" aria-label=\"Fit\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -440,9 +440,9 @@ func SizeField(in SizeFieldInput) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var20 string
-				templ_7745c5c3_Var20, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("fit === '%s' ? 'bg-primary text-ink' : 'bg-card text-text'", fit)).Resolve(ctx)
+				templ_7745c5c3_Var20, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("fit === '%s' ? 'bg-primary text-ink' : 'bg-card text-foreground'", fit)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/size_field.templ`, Line: 177, Col: 94}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/transport/http/views/components/size_field.templ`, Line: 177, Col: 100}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
 				if templ_7745c5c3_Err != nil {
@@ -479,7 +479,7 @@ func SizeField(in SizeFieldInput) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<button type=\"button\" x-show=\"fit\" x-cloak @click=\"fit = ''\" class=\"text-muted cursor-pointer text-xs underline\">Clear</button></div><label for=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<button type=\"button\" x-show=\"fit\" x-cloak @click=\"fit = ''\" class=\"text-muted-foreground cursor-pointer text-xs underline\">Clear</button></div><label for=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -492,7 +492,7 @@ func SizeField(in SizeFieldInput) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\" class=\"text-muted mt-2 mb-1 block text-xs font-medium\">Fit note</label> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "\" class=\"text-muted-foreground mt-2 mb-1 block text-xs font-medium\">Fit note</label> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

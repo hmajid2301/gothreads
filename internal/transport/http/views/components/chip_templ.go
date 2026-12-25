@@ -26,7 +26,7 @@ func Chip(label string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<span class=\"border-border bg-card text-text inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-medium\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<span class=\"border-border bg-card text-foreground inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-medium\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -252,7 +252,7 @@ func CategoryChipClasses(category string) string {
 	case "Dresses":
 		return "bg-cat-dresses text-cat-dresses-text"
 	default:
-		return "bg-surface text-text"
+		return "bg-surface text-foreground"
 	}
 }
 

@@ -207,7 +207,7 @@ func TestUnitItemDetailStats(t *testing.T) {
 			name:    "unworn item shows a dash per wear",
 			item:    service.Item{ID: itemID, Name: "Tee", WearCount: 0, Price: price, Laundry: service.Laundry{WearsSinceWash: 0, Threshold: 5}},
 			want:    []string{"0×", ">—<", ">5 left<"},
-			missing: []string{`<p class="text-text text-xl font-bold">120.00`},
+			missing: []string{`<p class="text-foreground text-xl font-bold">120.00`},
 		},
 	}
 
@@ -251,7 +251,7 @@ func TestUnitItemDetailNetCost(t *testing.T) {
 		{
 			name: "repairs are added",
 			item: service.Item{ID: itemID, Name: "Boots", WearCount: 10, Price: gbp(8000), RepairCosts: repairs(service.RepairCost{Total: *gbp(2500), Repairs: 1})},
-			want: []string{"data-net-cost", "Price £80 + repairs £25 = ", "<b class=\"text-text\">net £105</b>", " · £10.50/wear", ">£10.50<"},
+			want: []string{"data-net-cost", "Price £80 + repairs £25 = ", "<b class=\"text-foreground\">net £105</b>", " · £10.50/wear", ">£10.50<"},
 		},
 		{
 			name: "a sale is taken off",

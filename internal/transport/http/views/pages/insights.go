@@ -143,14 +143,14 @@ func costRowClass(row service.CostPerWearRow, best *service.ItemCostPerWear) str
 	if isBest(row, best) {
 		return "bg-highlight text-ink"
 	}
-	return "text-text"
+	return "text-foreground"
 }
 
 func costCardClass(row service.CostPerWearRow, best *service.ItemCostPerWear) string {
 	if isBest(row, best) {
 		return "bg-highlight text-ink -mx-2 rounded-xl px-2"
 	}
-	return "text-text"
+	return "text-foreground"
 }
 
 func podiumStepHeight(rank int) string {

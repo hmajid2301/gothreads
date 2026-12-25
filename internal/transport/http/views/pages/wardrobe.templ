@@ -280,7 +280,7 @@ templ Wardrobe(view WardrobeView) {
 				}
 				<header class="mb-6 flex flex-wrap items-center justify-between gap-4">
 					<div class="flex items-center gap-3">
-						<h1 class="text-text text-3xl font-bold md:text-4xl">
+						<h1 class="text-foreground text-3xl font-bold md:text-4xl">
 							if view.ShowArchived && !view.Filter.Due {
 								Archived
 							} else {
@@ -313,7 +313,7 @@ templ Wardrobe(view WardrobeView) {
 						aria-label="Search wardrobe"
 						aria-keyshortcuts="/"
 						autocomplete="off"
-						class="border-border bg-card text-text shadow-inset placeholder:text-muted focus:ring-primary w-full rounded-xl border-2 py-2.5 pr-10 pl-3.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
+						class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 py-2.5 pr-10 pl-3.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none"
 					/>
 					<span id="wardrobe-search-spinner" class="htmx-indicator absolute top-1/2 right-3 -translate-y-1/2" aria-hidden="true">
 						<svg class="text-primary h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
@@ -326,7 +326,7 @@ templ Wardrobe(view WardrobeView) {
 				<div id="wardrobe-empty-state" class="mb-6 empty:hidden">
 					if len(items) == 0 && view.Filter.Due && view.Filter.Query == "" && view.Filter.Category == "" && len(view.activeFilters()) == 1 {
 						@components.EmptyState(components.GopherEmptyWardrobe, "All caught up", "No clothes are due for a wash.") {
-							<a href="/wardrobe" hx-boost="false" class="text-text font-semibold underline">Back to wardrobe</a>
+							<a href="/wardrobe" hx-boost="false" class="text-foreground font-semibold underline">Back to wardrobe</a>
 						}
 					} else if len(items) == 0 && view.Filter.Active() {
 						@components.EmptyState(
@@ -371,7 +371,7 @@ templ Wardrobe(view WardrobeView) {
 									type="button"
 									@click="selecting = !selecting; if (!selecting) { selected = []; panel = null }"
 									:aria-pressed="selecting"
-									:class="selecting ? 'bg-primary text-ink' : 'bg-card text-text hover:bg-surface'"
+									:class="selecting ? 'bg-primary text-ink' : 'bg-card text-foreground hover:bg-surface'"
 									class="border-border rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm"
 									x-text="selecting ? 'Done' : 'Select'"
 								>Select</button>
@@ -446,7 +446,7 @@ templ washAllShown(items []service.Item) {
 			<button type="submit" class="border-border bg-primary text-ink hover:bg-primary-hover rounded-btn cursor-pointer border-2 px-4 py-2 text-sm font-semibold shadow-sm disabled:opacity-50">Mark all shown as washed</button>
 		</form>
 	} else {
-		<p class="text-muted text-sm">{ fmt.Sprintf("Filter or select up to %d items to mark washed at once.", service.MaxBulkItems) }</p>
+		<p class="text-muted-foreground text-sm">{ fmt.Sprintf("Filter or select up to %d items to mark washed at once.", service.MaxBulkItems) }</p>
 	}
 }
 
@@ -526,7 +526,7 @@ templ wardrobeFilters(view WardrobeView) {
 					aria-label="Open filters"
 					@click="sheetOpen = !sheetOpen"
 					:aria-expanded="sheetOpen"
-					class="border-border bg-card text-text hover:bg-surface rounded-btn inline-flex shrink-0 cursor-pointer items-center gap-2 border-2 px-4 py-2.5 text-sm font-semibold"
+					class="border-border bg-card text-foreground hover:bg-surface rounded-btn inline-flex shrink-0 cursor-pointer items-center gap-2 border-2 px-4 py-2.5 text-sm font-semibold"
 				>
 					<span id="filters-count">{ view.filtersLabel() }</span>
 				</button>
@@ -540,7 +540,7 @@ templ wardrobeFilters(view WardrobeView) {
 					@keydown.escape.window="sheetOpen = false"
 					class="border-border bg-card shadow-raised md:rounded-card md:shadow-card fixed inset-x-0 bottom-0 z-50 flex max-h-96 w-full flex-col gap-4 overflow-y-auto rounded-t-card border-t-3 p-5 md:static md:max-h-none md:border-3"
 				>
-					<h2 class="text-text text-lg font-bold md:hidden">Filters</h2>
+					<h2 class="text-foreground text-lg font-bold md:hidden">Filters</h2>
 					@facetChips(facetChipsInput{Name: "brand", Legend: "Brand", Values: view.FilterValues.Brands, Selected: view.Filter.Brand})
 					@swatchChips(view.FilterValues.Swatches, view.Filter.Swatch)
 					@facetChips(facetChipsInput{Name: "size", Legend: "Size", Values: sizeKeys(view.FilterValues.Sizes), Labels: sizeLabels(view.FilterValues.Sizes), Selected: sizeKey(view.Filter.Size)})
@@ -562,7 +562,7 @@ templ wardrobeFilters(view WardrobeView) {
 			}
 			if view.Filter.Active() {
 				<a
-					class="text-muted hover:text-text text-sm font-semibold underline"
+					class="text-muted-foreground hover:text-foreground text-sm font-semibold underline"
 					href={ templ.SafeURL(view.clearFiltersURL()) }
 					{ wardrobeFilterLink(view.Filter.Due)... }
 				>Clear filters</a>
@@ -571,7 +571,7 @@ templ wardrobeFilters(view WardrobeView) {
 		<div class="flex flex-wrap items-center gap-2">
 			<label class="relative flex-shrink-0 cursor-pointer">
 				<input type="checkbox" name="fav" value="1" checked?={ view.Filter.Favourite } class="peer sr-only"/>
-				<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-highlight peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">★ Favourites</span>
+				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-highlight peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">★ Favourites</span>
 			</label>
 			@draftsChip(view.Filter.DraftsOnly, view.urlWithout("filter"), view.urlWith("filter", "drafts"))
 			@inWashChip(view)
@@ -588,7 +588,7 @@ templ wardrobeFilters(view WardrobeView) {
 	</form>
 }
 
-const bulkButton = "border-border bg-card text-text hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold"
+const bulkButton = "border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1.5 text-sm font-semibold"
 
 templ bulkAction(value, label string) {
 	<button type="button" name="action" value={ value } hx-post="/items/bulk" :disabled="selected.length === 0" class={ bulkButton, "disabled:opacity-50" }>{ label }</button>
@@ -606,9 +606,9 @@ templ bulkBar(view WardrobeView) {
 		>
 			<div class="mx-auto flex max-w-6xl flex-col gap-3">
 				<div class="flex flex-wrap items-center gap-3">
-					<p class="text-text font-bold" aria-live="polite"><span x-text="selected.length">0</span> selected</p>
-					<button type="button" @click="$dispatch('select-all')" class="text-text text-sm font-semibold underline">Select all shown</button>
-					<button type="button" @click="selected = []" class="text-muted text-sm font-semibold underline">Clear</button>
+					<p class="text-foreground font-bold" aria-live="polite"><span x-text="selected.length">0</span> selected</p>
+					<button type="button" @click="$dispatch('select-all')" class="text-foreground text-sm font-semibold underline">Select all shown</button>
+					<button type="button" @click="selected = []" class="text-muted-foreground text-sm font-semibold underline">Clear</button>
 				</div>
 				<div class="flex flex-wrap items-center gap-2">
 					<button type="button" @click="panel = panel === 'seasons' ? null : 'seasons'" :aria-expanded="panel === 'seasons'" class={ bulkButton }>Seasons…</button>
@@ -639,7 +639,7 @@ templ bulkBar(view WardrobeView) {
 				<fieldset x-show="panel === 'seasons'" x-cloak class="flex flex-wrap items-center gap-3">
 					<legend class="sr-only">Seasons</legend>
 					for _, season := range service.Seasons {
-						<label class="text-text inline-flex items-center gap-1.5 text-sm font-semibold">
+						<label class="text-foreground inline-flex items-center gap-1.5 text-sm font-semibold">
 							<input type="checkbox" name="seasons" value={ season } class="accent-primary h-4 w-4"/>
 							{ service.SeasonLabel(season) }
 						</label>
@@ -651,9 +651,9 @@ templ bulkBar(view WardrobeView) {
 					@bulkArchivePanel()
 				}
 				<div x-show="panel === 'category'" x-cloak class="flex flex-wrap items-center gap-3">
-					<label class="text-text text-sm font-semibold">
+					<label class="text-foreground text-sm font-semibold">
 						Move to
-						<select name="category" class="border-border bg-card text-text ml-1 rounded-xl border-2 px-3 py-1.5 text-sm">
+						<select name="category" class="border-border bg-card text-foreground ml-1 rounded-xl border-2 px-3 py-1.5 text-sm">
 							for _, category := range service.ItemCategories {
 								<option value={ category }>{ category }</option>
 							}
@@ -679,11 +679,11 @@ templ bulkBar(view WardrobeView) {
 templ bulkCollectionPanel(collections []service.Collection) {
 	<div x-show="panel === 'collection'" x-cloak data-bulk-collection class="flex flex-wrap items-center gap-3">
 		if len(collections) == 0 {
-			<p class="text-muted text-sm">No collections yet</p>
+			<p class="text-muted-foreground text-sm">No collections yet</p>
 		} else {
-			<label class="text-text text-sm font-semibold">
+			<label class="text-foreground text-sm font-semibold">
 				Add to
-				<select name="collection_id" :disabled="panel !== 'collection'" class="border-border bg-card text-text ml-1 rounded-xl border-2 px-3 py-1.5 text-sm">
+				<select name="collection_id" :disabled="panel !== 'collection'" class="border-border bg-card text-foreground ml-1 rounded-xl border-2 px-3 py-1.5 text-sm">
 					for _, c := range collections {
 						<option value={ c.ID.String() }>{ c.Name }</option>
 					}
@@ -714,7 +714,7 @@ type bulkArchiveChipsInput struct {
 
 templ bulkArchiveChips(in bulkArchiveChipsInput) {
 	<fieldset class="flex flex-wrap items-center gap-2" :disabled="panel !== 'archive'">
-		<legend class="text-text mb-1.5 text-sm font-semibold">{ in.Legend }</legend>
+		<legend class="text-foreground mb-1.5 text-sm font-semibold">{ in.Legend }</legend>
 		for _, o := range in.Options {
 			<label class="relative flex-shrink-0 cursor-pointer">
 				<input
@@ -725,7 +725,7 @@ templ bulkArchiveChips(in bulkArchiveChipsInput) {
 					@click={ fmt.Sprintf("if (%s === $el.value) %s = ''", in.Model, in.Model) }
 					class="peer sr-only"
 				/>
-				<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
+				<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">{ o.Label }</span>
 			</label>
 		}
 	</fieldset>
@@ -772,7 +772,7 @@ func seasonLabels() []string {
 templ facetChips(in facetChipsInput) {
 	if len(in.Values) > 0 {
 		<fieldset class="flex flex-wrap gap-2">
-			<legend class="text-muted mb-1.5 text-xs font-semibold tracking-wider uppercase">{ in.Legend }</legend>
+			<legend class="text-muted-foreground mb-1.5 text-xs font-semibold tracking-wider uppercase">{ in.Legend }</legend>
 			@facetChip(in.Name, "", "Any", in.Selected)
 			for i, v := range in.Values {
 				@facetChip(in.Name, v, in.label(i), in.Selected)
@@ -784,12 +784,12 @@ templ facetChips(in facetChipsInput) {
 templ swatchChips(values []string, selected string) {
 	if len(values) > 0 {
 		<fieldset class="flex flex-wrap gap-2">
-			<legend class="text-muted mb-1.5 text-xs font-semibold tracking-wider uppercase">Colour</legend>
+			<legend class="text-muted-foreground mb-1.5 text-xs font-semibold tracking-wider uppercase">Colour</legend>
 			@facetChip("swatch", "", "Any", selected)
 			for _, v := range values {
 				<label class="relative flex-shrink-0 cursor-pointer" title={ v }>
 					<input type="radio" name="swatch" value={ v } checked?={ v == selected } aria-label={ v } class="peer sr-only"/>
-					<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex items-center gap-1.5 rounded-full border-2 py-1 pr-3 pl-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
+					<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary flex items-center gap-1.5 rounded-full border-2 py-1 pr-3 pl-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
 						@components.SwatchDot(v, "h-5 w-5")
 						{ v }
 					</span>
@@ -802,7 +802,7 @@ templ swatchChips(values []string, selected string) {
 templ facetChip(name, value, label, selected string) {
 	<label class="relative flex-shrink-0 cursor-pointer">
 		<input type="radio" name={ name } value={ value } checked?={ value == selected } class="peer sr-only"/>
-		<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
+		<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-secondary peer-checked:text-ink peer-focus-visible:ring-primary block rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
 			{ label }
 		</span>
 	</label>
@@ -811,7 +811,7 @@ templ facetChip(name, value, label, selected string) {
 templ categoryChip(value, label, selected string) {
 	<label class="relative flex-shrink-0 cursor-pointer">
 		<input type="radio" name="category" value={ value } checked?={ value == selected } class="peer sr-only"/>
-		<span class="border-border bg-card text-text hover:bg-surface peer-checked:bg-text peer-checked:text-canvas peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
+		<span class="border-border bg-card text-foreground hover:bg-surface peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-primary block rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150 peer-checked:shadow-sm peer-focus-visible:ring-3">
 			{ label }
 		</span>
 	</label>
@@ -843,7 +843,7 @@ templ draftsChip(active bool, offURL, onURL string) {
 		<a
 			href={ templ.SafeURL(onURL) }
 			{ wardrobeFilterLink(false)... }
-			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 		>
 			Drafts
 		</a>
@@ -856,7 +856,7 @@ templ archivedChip(view WardrobeView) {
 			href="/wardrobe"
 			{ wardrobeFilterLink(view.Filter.Due)... }
 			aria-current="page"
-			class="border-border bg-text text-canvas flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
+			class="border-border bg-foreground text-background flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
 		>
 			{ fmt.Sprintf("Show archived (%d)", view.ArchivedCount) }
 		</a>
@@ -864,7 +864,7 @@ templ archivedChip(view WardrobeView) {
 		<a
 			href="/wardrobe?archived=1"
 			{ wardrobeFilterLink(view.Filter.Due)... }
-			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 		>
 			{ fmt.Sprintf("Show archived (%d)", view.ArchivedCount) }
 		</a>
@@ -874,7 +874,7 @@ templ archivedChip(view WardrobeView) {
 templ filterChip(value, label string) {
 	<button
 		@click={ "filter = '" + value + "'" }
-		:class={ "filter === '" + value + "' ? 'bg-text text-canvas shadow-sm' : 'bg-card text-text hover:bg-surface'" }
+		:class={ "filter === '" + value + "' ? 'bg-foreground text-background shadow-sm' : 'bg-card text-foreground hover:bg-surface'" }
 		class="border-border flex-shrink-0 cursor-pointer rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 	>
 		{ label }
@@ -893,7 +893,7 @@ templ fitChip(view WardrobeView, fit service.FitFilter) {
 		<a
 			href={ templ.SafeURL(view.urlWith("fit", string(fit))) }
 			{ wardrobeFilterLink(false)... }
-			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-all duration-150"
+			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-all duration-150"
 		>{ fitChipLabel(view, fit) }</a>
 	}
 }
@@ -914,7 +914,7 @@ templ atRepairChip(view WardrobeView) {
 		<a
 			href={ templ.SafeURL(view.urlWith("repair", "1")) }
 			{ wardrobeFilterLink(false)... }
-			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 		>At repair</a>
 	}
 }
@@ -931,7 +931,7 @@ templ inWashChip(view WardrobeView) {
 		<a
 			href={ templ.SafeURL(view.urlWith("wash", "1")) }
 			{ wardrobeFilterLink(false)... }
-			class="border-border bg-card text-text hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
+			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 		>In the wash</a>
 	}
 }

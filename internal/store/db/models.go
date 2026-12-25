@@ -269,6 +269,16 @@ type Item struct {
 	RepairNextDueOn     pgtype.Date        `json:"repair_next_due_on"`
 }
 
+type ItemEmbedding struct {
+	ItemID     uuid.UUID          `json:"item_id"`
+	UserID     uuid.UUID          `json:"user_id"`
+	Model      string             `json:"model"`
+	Dims       int32              `json:"dims"`
+	ImageKey   string             `json:"image_key"`
+	Embedding  []float32          `json:"embedding"`
+	EmbeddedAt pgtype.Timestamptz `json:"embedded_at"`
+}
+
 type ItemFitCheck struct {
 	ID         uuid.UUID          `json:"id"`
 	UserID     uuid.UUID          `json:"user_id"`

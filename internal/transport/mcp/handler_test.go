@@ -311,6 +311,29 @@ func TestUnitMCPTools(t *testing.T) {
 			wantNot: []string{`"key":"shoes::k5"`},
 		},
 		{
+			name: "outfit gaps for a collection",
+			tool: "get_outfit_gaps", args: fmt.Sprintf(`{"collection_id":%q,"limit":1}`, outfitID),
+			setup: func(env *testEnv) {
+				env.gaps.EXPECT().Gaps(mock.Anything, service.GapScope{UserID: userID, CollectionID: &outfitID}).
+					Return(service.GapsResult{Gaps: []service.Gap{{Key: "shoes::smart", Slot: outfitformula.SlotShoes, Formality: "smart", NewOutfits: 3}}}, nil)
+			},
+			wantJSON: []string{`"key":"shoes::smart"`, `"new_outfits":3`},
+		},
+		{
+			name: "outfit gaps for another user's collection",
+			tool: "get_outfit_gaps", args: fmt.Sprintf(`{"collection_id":%q}`, outfitID),
+			setup: func(env *testEnv) {
+				env.gaps.EXPECT().Gaps(mock.Anything, service.GapScope{UserID: userID, CollectionID: &outfitID}).
+					Return(service.GapsResult{}, service.ErrCollectionNotFound)
+			},
+			wantError: "collection not found",
+		},
+		{
+			name: "outfit gaps with a malformed collection id",
+			tool: "get_outfit_gaps", args: `{"collection_id":"nope"}`,
+			wantError: "is not a valid id",
+		},
+		{
 			name: "outfit gaps limit out of range",
 			tool: "get_outfit_gaps", args: `{"limit":21}`,
 			wantError: "limit must be between 1 and 20",
@@ -882,23 +905,23 @@ func TestUnitMCPToolsSetIdentity(t *testing.T) {
 }
 
 type testEnv struct {
-	t        *testing.T
-	provider *gothreadstest.TestOIDCProvider
-	handler  transportmcp.Handler
-	users    *mocks.MockUserLookup
-	items    *mocks.MockItemService
-	outfits  *mocks.MockOutfitService
-	calendar *mocks.MockCalendarService
-	wear     *mocks.MockWearService
-	wantsR   *mocks.MockWishlistReader
-	wantsW   *mocks.MockWishlistWriter
-	weather  *mocks.MockWeatherService
-	repairs  *mocks.MockRepairService
+	t           *testing.T
+	provider    *gothreadstest.TestOIDCProvider
+	handler     transportmcp.Handler
+	users       *mocks.MockUserLookup
+	items       *mocks.MockItemService
+	outfits     *mocks.MockOutfitService
+	calendar    *mocks.MockCalendarService
+	wear        *mocks.MockWearService
+	wantsR      *mocks.MockWishlistReader
+	wantsW      *mocks.MockWishlistWriter
+	weather     *mocks.MockWeatherService
+	repairs     *mocks.MockRepairService
 	colours     *mocks.MockColourOverrideService
 	collections *mocks.MockCollectionService
-	gaps     *mocks.MockGapsService
-	visual   *mocks.MockVisualSearch
-	imports  *mocks.MockImportLock
+	gaps        *mocks.MockGapsService
+	visual      *mocks.MockVisualSearch
+	imports     *mocks.MockImportLock
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -916,21 +939,21 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	env := &testEnv{
-		t:        t,
-		provider: gothreadstest.NewTestOIDCProvider(t, resourceURL),
-		users:    mocks.NewMockUserLookup(t),
-		items:    mocks.NewMockItemService(t),
-		outfits:  mocks.NewMockOutfitService(t),
-		calendar: mocks.NewMockCalendarService(t),
-		wear:     mocks.NewMockWearService(t),
-		wantsR:   mocks.NewMockWishlistReader(t),
-		wantsW:   mocks.NewMockWishlistWriter(t),
-		weather:  mocks.NewMockWeatherService(t),
-		repairs:  mocks.NewMockRepairService(t),
+		t:           t,
+		provider:    gothreadstest.NewTestOIDCProvider(t, resourceURL),
+		users:       mocks.NewMockUserLookup(t),
+		items:       mocks.NewMockItemService(t),
+		outfits:     mocks.NewMockOutfitService(t),
+		calendar:    mocks.NewMockCalendarService(t),
+		wear:        mocks.NewMockWearService(t),
+		wantsR:      mocks.NewMockWishlistReader(t),
+		wantsW:      mocks.NewMockWishlistWriter(t),
+		weather:     mocks.NewMockWeatherService(t),
+		repairs:     mocks.NewMockRepairService(t),
 		colours:     mocks.NewMockColourOverrideService(t),
 		collections: mocks.NewMockCollectionService(t),
-		gaps:     mocks.NewMockGapsService(t),
-		imports:  mocks.NewMockImportLock(t),
+		gaps:        mocks.NewMockGapsService(t),
+		imports:     mocks.NewMockImportLock(t),
 	}
 	env.imports.EXPECT().Running(mock.Anything).Return(importRunning, nil).Maybe()
 
@@ -940,7 +963,7 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
 		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Imports: env.imports,
-		Now:     func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
+		Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	}
 	if visualOn {
 		env.visual = mocks.NewMockVisualSearch(t)

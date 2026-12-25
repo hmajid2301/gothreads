@@ -31,7 +31,8 @@ type gapRanking struct {
 }
 
 type outfitGapsInput struct {
-	Limit int `json:"limit,omitempty" jsonschema:"rows to return, 1 to 20 (default 5)"`
+	CollectionID string `json:"collection_id,omitempty" jsonschema:"collection UUID; only its active members count as owned (default: the whole wardrobe)"`
+	Limit        int    `json:"limit,omitempty" jsonschema:"rows to return, 1 to 20 (default 5)"`
 }
 
 type outfitGapsOutput struct {
@@ -48,7 +49,7 @@ func (t *tools) registerGaps(srv *mcp.Server, readOnly *mcp.ToolAnnotations) {
 		Description: "List the single pieces the user doesn't own that would unlock the most new outfits, best first. " +
 			"Each row is a slot (tops, bottoms, shoes or dresses) and formality, with the best colour swatch, the new outfit count, " +
 			"other swatches with the same count, and whether it is already on the wishlist. Includes the saved AI ranking's names " +
-			"and whether it is out of date; this tool never starts an AI ranking.",
+			"and whether it is out of date; this tool never starts an AI ranking. Pass collection_id to find the gaps in one collection.",
 	}, t.getOutfitGaps)
 }
 
@@ -60,7 +61,15 @@ func (t *tools) getOutfitGaps(ctx context.Context, _ *mcp.CallToolRequest, in ou
 	if limit < 1 || limit > service.MaxGaps {
 		return nil, outfitGapsOutput{}, fmt.Errorf("%w: limit must be between 1 and %d", errInvalidInput, service.MaxGaps)
 	}
-	result, err := t.gaps.Gaps(ctx, service.GapScope{UserID: identity.MustGetFromContext(ctx).UserID})
+	scope := service.GapScope{UserID: identity.MustGetFromContext(ctx).UserID}
+	if in.CollectionID != "" {
+		id, err := parseID(in.CollectionID)
+		if err != nil {
+			return nil, outfitGapsOutput{}, err
+		}
+		scope.CollectionID = &id
+	}
+	result, err := t.gaps.Gaps(ctx, scope)
 	if err != nil {
 		return nil, outfitGapsOutput{}, t.toolError(ctx, "get_outfit_gaps", err)
 	}

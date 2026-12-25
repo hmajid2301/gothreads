@@ -109,7 +109,7 @@ func rainReason(outfit Outfit) (string, bool) {
 		switch {
 		case item.Category == "Outerwear":
 			outer = true
-		case item.Category == "Shoes" && strings.Contains(strings.ToLower(item.Name), "boot"):
+		case isBoots(item):
 			boots = true
 		}
 	}
@@ -121,6 +121,10 @@ func rainReason(outfit Outfit) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+func isBoots(item Item) bool {
+	return item.Category == "Shoes" && strings.Contains(strings.ToLower(item.Name), "boot")
 }
 
 func wearReason(outfit Outfit, today time.Time) string {

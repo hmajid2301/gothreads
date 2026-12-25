@@ -14,6 +14,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/identity"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/colours"
@@ -440,7 +441,7 @@ func (s *OutfitGapsService) AddGapToWishlist(ctx context.Context, in AddGapInput
 	want, err := s.wishlist.CreateWant(ctx, CreateWantInput{
 		Kind: WantStyle, Name: name, Category: gapSlotCategories[chosen.Slot],
 		Swatch: chosen.Swatch, Formality: chosen.Formality,
-		Notes: fmt.Sprintf("%s (gap, %s)", PlusOutfits(n), s.now().Format("Jan 2006")),
+		Notes: fmt.Sprintf("%s (gap, %s)", PlusOutfits(n), s.now().In(clock.Location(ctx)).Format("Jan 2006")),
 	})
 	if err != nil {
 		return AddGapResult{}, fmt.Errorf("failed to create want: %w", err)

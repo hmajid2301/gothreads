@@ -401,6 +401,7 @@ func TestUnitWardrobeHandler_ShowHomeSentence(t *testing.T) {
 			m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
 			m.outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything).Return(nil, nil)
 			m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return([]service.OutfitDay{day}, nil)
+			m.calendar.EXPECT().PastPlans(mock.Anything, today).Return(nil, nil)
 			m.outfits.EXPECT().GetOutfit(mock.Anything, day.OutfitID).Return(service.Outfit{}, nil)
 			m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{tee.ID: today}, tt.lastErr)
 			prefs.EXPECT().HomeSentenceOpen(mock.Anything).Return(tt.open, tt.prefsErr)
@@ -1212,6 +1213,14 @@ type wardrobeMocks struct {
 }
 
 func setupWardrobeHandler(t *testing.T) (*handlers.WardrobeHandler, wardrobeMocks) {
+	t.Helper()
+
+	handler, m := newWardrobeHandler(t)
+	m.calendar.EXPECT().PastPlans(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+	return handler, m
+}
+
+func newWardrobeHandler(t *testing.T) (*handlers.WardrobeHandler, wardrobeMocks) {
 	t.Helper()
 
 	m := wardrobeMocks{

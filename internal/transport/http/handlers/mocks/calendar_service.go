@@ -579,6 +579,74 @@ func (_c *MockCalendarService_ListRange_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// PastPlans provides a mock function for the type MockCalendarService
+func (_mock *MockCalendarService) PastPlans(ctx context.Context, today time.Time) ([]service.OutfitDay, error) {
+	ret := _mock.Called(ctx, today)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PastPlans")
+	}
+
+	var r0 []service.OutfitDay
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) ([]service.OutfitDay, error)); ok {
+		return returnFunc(ctx, today)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) []service.OutfitDay); ok {
+		r0 = returnFunc(ctx, today)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.OutfitDay)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time) error); ok {
+		r1 = returnFunc(ctx, today)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCalendarService_PastPlans_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PastPlans'
+type MockCalendarService_PastPlans_Call struct {
+	*mock.Call
+}
+
+// PastPlans is a helper method to define mock.On call
+//   - ctx context.Context
+//   - today time.Time
+func (_e *MockCalendarService_Expecter) PastPlans(ctx any, today any) *MockCalendarService_PastPlans_Call {
+	return &MockCalendarService_PastPlans_Call{Call: _e.mock.On("PastPlans", ctx, today)}
+}
+
+func (_c *MockCalendarService_PastPlans_Call) Run(run func(ctx context.Context, today time.Time)) *MockCalendarService_PastPlans_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCalendarService_PastPlans_Call) Return(outfitDays []service.OutfitDay, err error) *MockCalendarService_PastPlans_Call {
+	_c.Call.Return(outfitDays, err)
+	return _c
+}
+
+func (_c *MockCalendarService_PastPlans_Call) RunAndReturn(run func(ctx context.Context, today time.Time) ([]service.OutfitDay, error)) *MockCalendarService_PastPlans_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetEntry provides a mock function for the type MockCalendarService
 func (_mock *MockCalendarService) SetEntry(ctx context.Context, in service.CalendarSetEntryInput) (service.OutfitDay, error) {
 	ret := _mock.Called(ctx, in)

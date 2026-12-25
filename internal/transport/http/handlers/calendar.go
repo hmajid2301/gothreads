@@ -36,6 +36,7 @@ type CalendarService interface {
 	SetEntryOccasions(ctx context.Context, in service.SetCalendarEntryOccasionsInput) (service.OutfitDay, error)
 	GetEntry(ctx context.Context, ref service.EntryRef) (*service.OutfitDay, error)
 	SetEntryItems(ctx context.Context, in service.SetCalendarEntryItemsInput) (service.OutfitDay, error)
+	PastPlans(ctx context.Context, today time.Time) ([]service.OutfitDay, error)
 }
 
 type CalendarOutfits interface {

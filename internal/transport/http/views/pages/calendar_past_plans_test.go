@@ -100,3 +100,55 @@ func TestUnitDayPaneNotConfirmed(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitPastPlansCard(t *testing.T) {
+	t.Parallel()
+
+	plan := func(daysAgo int, name string) service.OutfitDay {
+		return service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: time.Date(2026, 12, 25-daysAgo, 0, 0, 0, 0, time.UTC), OutfitName: name, Status: service.OutfitDayPlanned}
+	}
+	first, second := plan(1, "Office Oxford"), plan(3, "Sofa Joggers")
+	many := []service.OutfitDay{first, second, plan(4, "Third"), plan(5, "Fourth"), plan(6, "Fifth")}
+
+	tests := []struct {
+		name    string
+		plans   []service.OutfitDay
+		want    []string
+		missing []string
+	}{
+		{name: "no plans renders nothing", missing: []string{"past-plans"}},
+		{
+			name:  "lists each plan with mark worn and didn't wear it",
+			plans: []service.OutfitDay{first, second},
+			want: []string{
+				`id="past-plans"`, `hx-get="/calendar/past-plans"`, "calendar-day-changed from:body",
+				"Confirm past plans", "Office Oxford", "Thursday 24 December", "Sofa Joggers",
+				fmt.Sprintf(`hx-post="/calendar/days/2026-12-24/entries/%s/worn"`, first.ID),
+				fmt.Sprintf(`hx-delete="/calendar/days/2026-12-22/entries/%s"`, second.ID),
+				"Mark worn", "Didn't wear it",
+			},
+			missing: []string{"more on the calendar"},
+		},
+		{
+			name:    "caps the list and points at the calendar for the rest",
+			plans:   many,
+			want:    []string{"Third", "+2 more on the calendar"},
+			missing: []string{"Fourth", "Fifth"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.PastPlansCard(tt.plans))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}

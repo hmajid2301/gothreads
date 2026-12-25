@@ -43,6 +43,35 @@ func TestE2ECalendar_PastPlanIsNotConfirmedUntilMarkedWorn(t *testing.T) {
 	require.NoError(t, expect.Locator(ghost).ToHaveCount(0))
 }
 
+func TestE2EHome_ConfirmPastPlans(t *testing.T) {
+	t.Parallel()
+
+	email := uniqueEmail("home-past-plans@example.com")
+	page := setupTestWithLogin(t, email)
+	seedOutfitWithItems(t, email, "Gallery Day", "white-tee", "dark-jeans")
+	seedOutfitWithItems(t, email, "Sunday Walk", "grey-tee", "levis")
+	planPastDay(t, email, "Gallery Day", utcDay(-1))
+	planPastDay(t, email, "Sunday Walk", utcDay(-3))
+
+	gotoAndWait(t, page, webappURL+"/")
+	prompt := page.Locator("#past-plans")
+	require.NoError(t, expect.Locator(prompt).ToContainText("Confirm past plans"))
+	require.NoError(t, expect.Locator(prompt.Locator("li")).ToHaveCount(2))
+
+	walk := prompt.Locator("li").Filter(playwright.LocatorFilterOptions{HasText: "Sunday Walk"})
+	require.NoError(t, walk.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Didn't wear it"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Removed the plan you didn't wear"))
+	require.NoError(t, expect.Locator(prompt.Locator("li")).ToHaveCount(1))
+
+	gallery := prompt.Locator("li").Filter(playwright.LocatorFilterOptions{HasText: "Gallery Day"})
+	require.NoError(t, gallery.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Mark worn"}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged Gallery Day as worn"))
+	require.NoError(t, expect.Locator(prompt).ToHaveCount(0))
+
+	require.NoError(t, expectWearCount(t, page, "White Crew Tee", "1×"))
+	require.NoError(t, expectWearCount(t, page, "Grey Everyday Tee", "0×"))
+}
+
 func planPastDay(t *testing.T, email, outfitName string, day time.Time) {
 	t.Helper()
 

@@ -69,6 +69,7 @@ func TestUnitBuildHomeSentence_Outfit(t *testing.T) {
 
 	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 	outfitID := uuid.Must(uuid.NewV7())
+	entryID := uuid.Must(uuid.NewV7())
 	bomber := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rust Bomber Jacket"}
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Crew Tee"}
 	long := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Uniqlo Supima Cotton Crew Neck T-Shirt"}
@@ -95,36 +96,36 @@ func TestUnitBuildHomeSentence_Outfit(t *testing.T) {
 		{
 			name:       "planned names its pieces lower-cased",
 			hasOutfits: true,
-			day:        &service.OutfitDay{OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayPlanned, Items: []service.Item{bomber, tee}},
+			day:        &service.OutfitDay{ID: entryID, OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayPlanned, Items: []service.Item{bomber, tee}},
 			want: service.SentenceOutfit{
-				State: service.SentencePlanned, OutfitID: outfitID, Name: "City Commute",
+				State: service.SentencePlanned, EntryID: entryID, OutfitID: outfitID, Name: "City Commute",
 				Pieces: []service.SentencePiece{{Item: bomber, Label: "rust bomber jacket"}, {Item: tee, Label: "white crew tee"}},
 			},
 		},
 		{
 			name:       "worn today",
 			hasOutfits: true,
-			day:        &service.OutfitDay{OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayWorn, Items: []service.Item{tee}},
+			day:        &service.OutfitDay{ID: entryID, OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayWorn, Items: []service.Item{tee}},
 			want: service.SentenceOutfit{
-				State: service.SentenceWorn, OutfitID: outfitID, Name: "City Commute",
+				State: service.SentenceWorn, EntryID: entryID, OutfitID: outfitID, Name: "City Commute",
 				Pieces: []service.SentencePiece{{Item: tee, Label: "white crew tee"}},
 			},
 		},
 		{
 			name:       "long names are truncated",
 			hasOutfits: true,
-			day:        &service.OutfitDay{OutfitID: outfitID, OutfitName: "Basics", Status: service.OutfitDayWorn, Items: []service.Item{long}},
+			day:        &service.OutfitDay{ID: entryID, OutfitID: outfitID, OutfitName: "Basics", Status: service.OutfitDayWorn, Items: []service.Item{long}},
 			want: service.SentenceOutfit{
-				State: service.SentenceWorn, OutfitID: outfitID, Name: "Basics",
+				State: service.SentenceWorn, EntryID: entryID, OutfitID: outfitID, Name: "Basics",
 				Pieces: []service.SentencePiece{{Item: long, Label: "uniqlo supima cotton crew…"}},
 			},
 		},
 		{
 			name:       "more than five pieces lists five and counts the rest",
 			hasOutfits: true,
-			day:        &service.OutfitDay{OutfitID: outfitID, OutfitName: "Layers", Status: service.OutfitDayPlanned, Items: seven},
+			day:        &service.OutfitDay{ID: entryID, OutfitID: outfitID, OutfitName: "Layers", Status: service.OutfitDayPlanned, Items: seven},
 			want: service.SentenceOutfit{
-				State: service.SentencePlanned, OutfitID: outfitID, Name: "Layers", More: 2,
+				State: service.SentencePlanned, EntryID: entryID, OutfitID: outfitID, Name: "Layers", More: 2,
 				Pieces: []service.SentencePiece{
 					{Item: seven[0], Label: "a"}, {Item: seven[1], Label: "b"}, {Item: seven[2], Label: "c"}, {Item: seven[3], Label: "d"}, {Item: seven[4], Label: "e"},
 				},
@@ -133,8 +134,8 @@ func TestUnitBuildHomeSentence_Outfit(t *testing.T) {
 		{
 			name:       "an entry without items falls back to the outfit name",
 			hasOutfits: true,
-			day:        &service.OutfitDay{OutfitID: outfitID, OutfitName: "Gig Night", Status: service.OutfitDayPlanned},
-			want:       service.SentenceOutfit{State: service.SentencePlanned, OutfitID: outfitID, Name: "Gig Night"},
+			day:        &service.OutfitDay{ID: entryID, OutfitID: outfitID, OutfitName: "Gig Night", Status: service.OutfitDayPlanned},
+			want:       service.SentenceOutfit{State: service.SentencePlanned, EntryID: entryID, OutfitID: outfitID, Name: "Gig Night"},
 		},
 	}
 

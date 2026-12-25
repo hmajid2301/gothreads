@@ -21,6 +21,8 @@ templ HomeSentence(s service.HomeSentence, open bool) {
 		hx-swap="outerHTML"
 		hx-trigger="calendar-day-changed from:body"
 		hx-disinherit="*"
+		tabindex="-1"
+		x-data="{ swapping: false }"
 		class="rounded-card border-border bg-card shadow-card border-3"
 	>
 		@HomeSentenceToggleValue(!open)
@@ -62,10 +64,22 @@ templ sentenceActions(s service.HomeSentence) {
 			if s.Outfit.State == service.SentenceNothingPlanned {
 				@sentenceDayEditorButton(s, sentenceMint, "Pick an outfit")
 			} else {
-				@sentenceDayEditorButton(s, sentenceMint, "↻ Swap a piece")
+				if len(s.Outfit.Pieces) > 0 {
+					<button
+						type="button"
+						aria-pressed="false"
+						:aria-pressed="swapping.toString()"
+						@click="swapping = !swapping"
+						:class="swapping && 'ring-primary ring-3'"
+						class={ sentenceButtonClass(sentenceMint) }
+					>↻ Swap a piece</button>
+				}
 				@sentenceDayEditorButton(s, sentenceGhost, "Change outfit")
 			}
 			<button type="button" hx-post={ dayURL(s.Today, "/surprise", false) } hx-swap="none" hx-disabled-elt="this" class={ sentenceButtonClass(sentencePrimary) }>✨ Surprise me</button>
+			if len(s.Outfit.Pieces) > 0 {
+				<span x-show="swapping" x-cloak class="text-muted-foreground w-full text-sm font-medium">Tap a piece to swap it for today.</span>
+			}
 		</span>
 	}
 }
@@ -94,6 +108,8 @@ templ homeParts(parts []homePart) {
 		switch p.kind {
 			case homePartItem:
 				@sentenceItemChip(p.piece, p.small)
+			case homePartSwap:
+				@sentenceSwapChip(p.piece, p.entry)
 			case homePartLink:
 				<a href={ templ.SafeURL(p.href) } class={ sentenceLinkChipClass(p.small) }>{ p.text }</a>
 			case homePartWeather:
@@ -110,14 +126,36 @@ templ homeParts(parts []homePart) {
 
 templ sentenceItemChip(p service.SentencePiece, small bool) {
 	<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", p.Item.ID)) } title={ p.Item.Name } class={ sentenceItemChipClass(p.Item, small) }>
-		if p.Item.ImageURL != "" {
-			<img src={ components.Thumb(p.Item.ImageURL) } alt="" loading="lazy" class={ sentenceChipImageClass(small) }/>
-		} else {
-			<span aria-hidden="true" class={ sentenceChipImageClass(small) }>{ components.CategoryEmoji(p.Item.Category) }</span>
-		}
-		@components.SwatchDot(components.ItemSwatch(p.Item), "size-3 sm:size-4")
-		<span class="truncate">{ p.Label }</span>
+		@sentenceChipBody(p, small)
 	</a>
+}
+
+templ sentenceChipBody(p service.SentencePiece, small bool) {
+	if p.Item.ImageURL != "" {
+		<img src={ components.Thumb(p.Item.ImageURL) } alt="" loading="lazy" class={ sentenceChipImageClass(small) }/>
+	} else {
+		<span aria-hidden="true" class={ sentenceChipImageClass(small) }>{ components.CategoryEmoji(p.Item.Category) }</span>
+	}
+	@components.SwatchDot(components.ItemSwatch(p.Item), "size-3 sm:size-4")
+	<span class="truncate">{ p.Label }</span>
+}
+
+templ sentenceSwapChip(p service.SentencePiece, entry service.OutfitDay) {
+	<button
+		type="button"
+		id={ fmt.Sprintf("sentence-swap-chip-%s", p.Item.ID) }
+		data-day-editor-fallback="home-sentence"
+		hx-get={ swapPickerURL(entry, p.Item) }
+		hx-target="#day-editor"
+		hx-swap="innerHTML"
+		hx-sync="#day-editor:replace"
+		title={ p.Item.Name }
+		aria-label={ fmt.Sprintf("Swap %s", p.Item.Name) }
+		:class="swapping && 'ring-primary ring-3 -translate-y-0.5'"
+		class={ fmt.Sprintf("cursor-pointer %s", sentenceItemChipClass(p.Item, false)) }
+	>
+		@sentenceChipBody(p, false)
+	</button>
 }
 
 type homePartKind int
@@ -125,6 +163,7 @@ type homePartKind int
 const (
 	homePartText homePartKind = iota
 	homePartItem
+	homePartSwap
 	homePartLink
 	homePartWeather
 	homePartMark
@@ -137,6 +176,7 @@ type homePart struct {
 	href  string
 	piece service.SentencePiece
 	small bool
+	entry service.OutfitDay
 }
 
 func plainPart(s string) homePart { return homePart{text: s} }
@@ -177,7 +217,13 @@ func leadParts(s service.HomeSentence) []homePart {
 		parts = append(parts, plainPart(" "), homePart{kind: homePartLink, text: o.Name, href: fmt.Sprintf("/outfits/%s", o.OutfitID)})
 	} else {
 		parts = append(parts, plainPart(" your "))
-		parts = append(parts, itemParts(o.Pieces, o.More, false)...)
+		entry := service.OutfitDay{ID: o.EntryID, Day: s.Today}
+		for _, part := range itemParts(o.Pieces, o.More, false) {
+			if part.kind == homePartItem {
+				part.kind, part.entry = homePartSwap, entry
+			}
+			parts = append(parts, part)
+		}
 	}
 	return append(parts, plainPart("."))
 }

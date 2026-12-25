@@ -325,6 +325,7 @@ type SentenceWeather struct {
 
 type SentenceOutfit struct {
 	State    SentenceOutfitState
+	EntryID  uuid.UUID
 	OutfitID uuid.UUID
 	Name     string
 	Pieces   []SentencePiece
@@ -386,7 +387,7 @@ func sentenceOutfit(day *OutfitDay, hasOutfits bool) SentenceOutfit {
 		}
 		return SentenceOutfit{State: SentenceNoOutfits}
 	}
-	out := SentenceOutfit{State: SentencePlanned, OutfitID: day.OutfitID, Name: day.OutfitName}
+	out := SentenceOutfit{State: SentencePlanned, EntryID: day.ID, OutfitID: day.OutfitID, Name: day.OutfitName}
 	if day.Status == OutfitDayWorn {
 		out.State = SentenceWorn
 	}

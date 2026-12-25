@@ -3,6 +3,7 @@ package e2e
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -52,6 +53,7 @@ func TestE2EStylistAskChatPage(t *testing.T) {
 
 	email := uniqueEmail("stylist-chat@example.com")
 	page := setupTestWithLogin(t, email)
+	require.NoError(t, page.SetViewportSize(1440, 900))
 	owner := resolveUser(t, email).ID
 
 	items, err := seed.LoadItems(t.Context(), seedPool, seedS3, owner, "white-tee", "dark-jeans")
@@ -86,6 +88,62 @@ func TestE2EStylistAskChatPage(t *testing.T) {
 
 	require.NoError(t, thread.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wear this", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Worn today"))
+
+	rows := page.Locator("#ask-conversations > li")
+	require.NoError(t, expect.Locator(rows).ToHaveCount(1))
+
+	gotoAndWait(t, page, webappURL+"/ask")
+	waitForAlpine(t, page)
+	require.NoError(t, expect.Locator(thread.GetByText(message, playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
+	require.NoError(t, expect.Locator(thread.GetByText("Go with this", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
+	require.NoError(t, expect.Locator(thread.GetByText("White Crew Tee", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible())
+
+	second := "second chat for " + email
+	registerSmockerMocks(t, stylistStreamMock(second, []string{"Layer up with a knit."}))
+
+	require.NoError(t, page.GetByRole("link", playwright.PageGetByRoleOptions{Name: "+ New chat", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, page.WaitForURL(webappURL+"/ask/new"))
+	waitForAlpine(t, page)
+	require.NoError(t, expect.Locator(thread.GetByText(message, playwright.LocatorGetByTextOptions{Exact: playwright.Bool(true)})).ToHaveCount(0))
+
+	require.NoError(t, box.Fill(second))
+	require.NoError(t, box.Press("Enter"))
+	require.NoError(t, expect.Locator(thread.GetByText("Layer up with a knit.", playwright.LocatorGetByTextOptions{Exact: playwright.Bool(false)})).ToBeVisible(playwright.LocatorAssertionsToBeVisibleOptions{Timeout: playwright.Float(30000)}))
+	require.NoError(t, expect.Page(page).ToHaveURL(regexp.MustCompile(`/ask/[0-9a-f-]{36}$`)))
+	require.NoError(t, expect.Locator(page.Locator("#ask-heading")).ToContainText("second chat for"))
+	require.NoError(t, expect.Locator(rows).ToHaveCount(2))
+	require.NoError(t, expect.Locator(rows.First().Locator("a[aria-current=page]")).ToBeVisible())
+
+	newest := rows.First()
+	require.NoError(t, newest.Locator("button[aria-label^='Rename']").Click())
+	title := newest.GetByRole("textbox", playwright.LocatorGetByRoleOptions{Name: "Chat title", Exact: playwright.Bool(true)})
+	require.NoError(t, title.Fill("Winter layers"))
+	require.NoError(t, newest.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Chat renamed"))
+	require.NoError(t, expect.Locator(rows.First()).ToContainText("Winter layers"))
+
+	search := page.GetByRole("searchbox", playwright.PageGetByRoleOptions{Name: "Search chats", Exact: playwright.Bool(true)})
+	require.NoError(t, search.Fill("winter"))
+	require.NoError(t, expect.Locator(rows).ToHaveCount(1))
+	require.NoError(t, expect.Locator(rows.First()).ToContainText("Winter layers"))
+	require.NoError(t, search.Fill(strings.TrimSuffix(email, "@example.com")))
+	require.NoError(t, expect.Locator(rows).ToHaveCount(2), "both messages mention the email")
+	require.NoError(t, search.Fill("chat outfit"))
+	require.NoError(t, expect.Locator(rows).ToHaveCount(1))
+	require.NoError(t, expect.Locator(rows.First()).ToContainText("chat outfit for"))
+	require.NoError(t, search.Fill(""))
+	require.NoError(t, expect.Locator(rows).ToHaveCount(2))
+
+	page.OnDialog(func(dialog playwright.Dialog) { _ = dialog.Accept() })
+	require.NoError(t, rows.Nth(1).Locator("button[aria-label^='Delete']").Click())
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Chat deleted"))
+	require.NoError(t, expect.Locator(rows).ToHaveCount(1))
+	require.NoError(t, expect.Locator(rows.First()).ToContainText("Winter layers"))
+
+	require.NoError(t, rows.First().Locator("button[aria-label^='Delete']").Click())
+	require.NoError(t, page.WaitForURL(webappURL+"/ask"))
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Chat deleted"))
+	require.NoError(t, expect.Locator(page.Locator("#ask-conversations")).ToContainText("No chats yet"))
 }
 
 func stylistStreamMock(message string, chunks []string) string {

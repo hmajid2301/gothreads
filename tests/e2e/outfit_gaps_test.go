@@ -5,12 +5,15 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/mxschmitt/playwright-go"
 	"github.com/stretchr/testify/require"
 
 	"gothreads/internal/identity"
+	"gothreads/internal/service"
+	"gothreads/internal/service/outfitformula"
 	"gothreads/internal/store/db"
 )
 
@@ -141,6 +144,62 @@ func TestE2EOutfitGapsRankWithAI(t *testing.T) {
 	require.NoError(t, expect.Locator(card.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Re-rank"})).ToBeVisible())
 }
 
+func TestE2EOutfitGapsCollection(t *testing.T) {
+	t.Parallel()
+	email := uniqueEmail("gaps-collection@example.com")
+	page := setupTestWithLogin(t, email)
+	members := map[string]gapSeed{
+		"white-tee":  {Name: "White Crew Tee", Category: "Tops", Swatch: "White", Level: "casual"},
+		"dark-jeans": {Name: "Dark Straight Jeans", Category: "Bottoms", Swatch: "Navy", Level: "casual"},
+		"court":      {Name: "White Court Sneakers", Category: "Shoes", Swatch: "White", Level: "casual"},
+	}
+	outside := map[string]gapSeed{
+		"chambray":     {Name: "Chambray Shirt", Category: "Tops", Swatch: "Light blue", Level: "smart_casual"},
+		"grey-tee":     {Name: "Grey Everyday Tee", Category: "Tops", Swatch: "Grey", Level: "casual"},
+		"levis":        {Name: "Levi's 501 Stack", Category: "Bottoms", Swatch: "Blue", Level: "casual"},
+		"tan-sneakers": {Name: "Tan Leather Sneakers", Category: "Shoes", Swatch: "Brown", Level: "smart_casual"},
+	}
+	names := make([]string, 0, len(members))
+	for key, item := range members {
+		seedItem(t, email, key)
+		names = append(names, item.Name)
+	}
+	for key := range outside {
+		seedItem(t, email, key)
+	}
+	createCollectionViaBulk(t, page, fmt.Sprintf("Gaps capsule %d", time.Now().UnixNano()), names...)
+
+	section := page.Locator("section[data-collection-gaps]")
+	rows := section.Locator("li[data-gap]")
+	require.NoError(t, expect.Locator(section.GetByRole("heading", playwright.LocatorGetByRoleOptions{Name: "Gaps"})).ToBeVisible())
+	require.NoError(t, expect.Locator(rows.First()).ToBeVisible())
+	n, err := rows.Count()
+	require.NoError(t, err)
+	memberPieces := outfitformula.Input{Pieces: service.FormulaPieces(seedItems(members), service.FitNone)}
+	wardrobePieces := outfitformula.Input{Pieces: service.FormulaPieces(append(seedItems(members), seedItems(outside)...), service.FitNone)}
+	differs := false
+	for i := range n {
+		key, err := rows.Nth(i).GetAttribute("data-gap")
+		require.NoError(t, err)
+		plus, err := rows.Nth(i).Locator("> span.bg-secondary").TextContent()
+		require.NoError(t, err)
+		piece := gapPiece(t, key)
+		require.Equal(t, service.PlusOutfits(outfitformula.NewCores(memberPieces, piece)), plus, key)
+		differs = differs || outfitformula.NewCores(wardrobePieces, piece) != outfitformula.NewCores(memberPieces, piece)
+	}
+	require.True(t, differs, "the whole wardrobe would score at least one row differently")
+
+	row := section.Locator("li[data-gap]:has(button:text-is('Add to wishlist'))").First()
+	rowID, err := row.GetAttribute("data-gap-row")
+	require.NoError(t, err)
+	key, err := row.GetAttribute("data-gap")
+	require.NoError(t, err)
+	require.NoError(t, row.Locator("button:text-is('Add to wishlist')").Click())
+	require.NoError(t, expect.Locator(section.Locator(fmt.Sprintf("li[data-gap-row=%q]", rowID))).ToContainText("On your wishlist ✓"))
+	whole := service.PlusOutfits(outfitformula.NewCores(wardrobePieces, gapPiece(t, key)))
+	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText(fmt.Sprintf("Added to your wishlist: %s across your wardrobe", whole)))
+}
+
 func editWant(t *testing.T, page playwright.Page, level, swatch string) {
 	t.Helper()
 
@@ -176,6 +235,31 @@ func archiveSeededItem(t *testing.T, page playwright.Page, email, name string) {
 	status, err := page.Evaluate(fmt.Sprintf(`async () => (await fetch('%s/items/%s/archive', { method: 'POST' })).status`, webappURL, id))
 	require.NoError(t, err)
 	require.EqualValues(t, 200, status)
+}
+
+type gapSeed struct {
+	Name, Category, Swatch, Level string
+}
+
+func seedItems(seeds map[string]gapSeed) []service.Item {
+	items := make([]service.Item, 0, len(seeds))
+	for _, s := range seeds {
+		items = append(items, service.Item{ID: uuid.Must(uuid.NewV7()), Name: s.Name, Category: s.Category, ColorSwatch: s.Swatch, Formality: s.Level})
+	}
+	return items
+}
+
+func gapPiece(t *testing.T, key string) outfitformula.Piece {
+	t.Helper()
+
+	parts := strings.Split(key, ":")
+	require.Len(t, parts, 3, key)
+	slots := map[string]outfitformula.Slot{
+		"top": outfitformula.SlotTop, "bottom": outfitformula.SlotBottom, "dress": outfitformula.SlotDress, "shoes": outfitformula.SlotShoes,
+	}
+	slot, ok := slots[parts[0]]
+	require.True(t, ok, key)
+	return outfitformula.Piece{Slot: slot, Swatch: parts[1], Formality: parts[2]}
 }
 
 func gapNameParts(name string) (string, string) {

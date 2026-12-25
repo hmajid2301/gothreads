@@ -1,0 +1,112 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+const swapShown = 6
+
+type SwapPickerInput struct {
+	Entry      service.OutfitDay
+	Piece      service.Item
+	Candidates []service.SwapCandidate
+	Today      time.Time
+}
+
+func SwapItemsURL(entryID uuid.UUID) string {
+	return fmt.Sprintf("/calendar/entries/%s/items", entryID)
+}
+
+func swapPickerURL(entry service.OutfitDay, item service.Item) string {
+	return fmt.Sprintf("/calendar/entries/%s/swap?date=%s&item=%s", entry.ID, entry.Day.Format(time.DateOnly), item.ID)
+}
+
+func SwapVals(day time.Time, itemIDs []uuid.UUID) map[string]any {
+	return map[string]any{"date": day.Format(time.DateOnly), "item_ids": itemIDs}
+}
+
+func (in SwapPickerInput) vals(c service.SwapCandidate) (string, error) {
+	ids := service.SwapItemIDs(service.SwapItemIDsInput{Items: in.Entry.Items, From: in.Piece.ID, To: c.Item.ID})
+	return templ.JSONString(SwapVals(in.Entry.Day, ids))
+}
+
+func swapLastWorn(c service.SwapCandidate, today time.Time) string {
+	if c.LastWorn.IsZero() {
+		return "Never worn"
+	}
+	switch days := int(today.Sub(c.LastWorn) / (24 * time.Hour)); days {
+	case 0:
+		return "Worn today"
+	case 1:
+		return "Last worn yesterday"
+	default:
+		return fmt.Sprintf("Last worn %d days ago", days)
+	}
+}
+
+templ SwapPicker(in SwapPickerInput) {
+	<div class="flex flex-col gap-5">
+		<header class="pr-10">
+			<p class="text-muted-foreground text-sm">{ in.Entry.OutfitName }</p>
+			<h3 id="day-editor-title" class="text-foreground text-2xl font-bold">{ fmt.Sprintf("Swap your %s", in.Piece.Name) }</h3>
+			<p class="text-muted-foreground mt-1 text-sm">Only today changes. The saved outfit stays as it is.</p>
+		</header>
+		<div id="swap-errors" class="empty:hidden"></div>
+		if len(in.Candidates) == 0 {
+			<p class="text-muted-foreground border-border-soft rounded-2xl border-2 border-dashed p-5 text-center text-sm">{ fmt.Sprintf("Nothing else in %s is free to wear right now.", in.Piece.Category) }</p>
+		} else {
+			<div x-data="{ all: false }" class="flex flex-col gap-3">
+				<ul aria-label="Pieces to swap in" class="flex flex-col gap-2">
+					for i, c := range in.Candidates {
+						<li
+							if i >= swapShown {
+								x-show="all"
+								x-cloak
+							}
+						>
+							@swapCandidate(in, c)
+						</li>
+					}
+				</ul>
+				if extra := len(in.Candidates); extra > swapShown {
+					<button
+						type="button"
+						x-show="!all"
+						x-cloak
+						@click="all = true"
+						class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer self-start border-3 px-4 py-2 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
+					>{ fmt.Sprintf("See all %d", extra) }</button>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ swapCandidate(in SwapPickerInput, c service.SwapCandidate) {
+	<button
+		type="button"
+		hx-put={ SwapItemsURL(in.Entry.ID) }
+		hx-vals={ in.vals(c) }
+		hx-swap="none"
+		class="border-border bg-card text-foreground hover:bg-surface hover:shadow-card rounded-card flex w-full cursor-pointer items-center gap-3 border-3 p-2 text-left shadow-sm transition-all duration-150 ease-out"
+	>
+		if c.Item.ImageURL != "" {
+			<img src={ components.Thumb(c.Item.ImageURL) } alt="" loading="lazy" class="border-border bg-photo h-14 w-14 shrink-0 rounded-xl border-2 object-cover"/>
+		} else {
+			<span aria-hidden="true" class="border-border bg-surface flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border-2 text-2xl">{ components.CategoryEmoji(c.Item.Category) }</span>
+		}
+		<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+			<span class="truncate font-semibold">{ c.Item.Name }</span>
+			<span class="text-muted-foreground text-sm">{ swapLastWorn(c, in.Today) }</span>
+		</span>
+		if c.Rain {
+			<span class="bg-info text-ink border-border shrink-0 rounded-full border-2 px-2 py-0.5 text-xs font-semibold">🌧 good for rain</span>
+		}
+	</button>
+}

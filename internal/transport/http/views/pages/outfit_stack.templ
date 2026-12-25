@@ -1,0 +1,40 @@
+package pages
+
+import (
+	"gothreads/internal/service"
+	"gothreads/internal/transport/http/views/components"
+)
+
+templ outfitStack(outfit service.Outfit) {
+	<div id="outfit-stack" class="border-border bg-card shadow-card rounded-card border-3 p-2">
+		<div class="bg-surface rounded-xl px-4 pt-4 pb-8">
+			<p class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Head to toe</p>
+			if len(outfit.Items) > 0 {
+				<ol class="isolate mt-4 flex flex-col items-center">
+					for i, row := range stackRows(outfit.Items) {
+						<li class={ "relative flex justify-center", row.Z, templ.KV("-mt-8", i > 0) }>
+							for j, piece := range row.Pieces {
+								@outfitStackPiece(piece, row.Size, j > 0)
+							}
+						</li>
+					}
+				</ol>
+			} else {
+				<div class="flex h-64 items-center justify-center text-5xl" aria-hidden="true">🧺</div>
+			}
+		</div>
+	</div>
+}
+
+templ outfitStackPiece(piece stackPiece, size string, overlap bool) {
+	<span class={ "relative block", size, piece.Tilt, templ.KV("-ml-6", overlap) }>
+		<span class={ "border-border shadow-sm block aspect-square overflow-hidden rounded-xl border-3 p-2", components.ItemBackdrop(piece.Item) } role="img" aria-label={ piece.Item.Name }>
+			if piece.Item.ImageURL != "" {
+				<img src={ components.Thumb(piece.Item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-contain dark:brightness-90"/>
+			} else {
+				<span aria-hidden="true" class="grid h-full w-full place-items-center text-4xl">{ components.CategoryEmoji(piece.Item.Category) }</span>
+			}
+		</span>
+		<span class={ "border-border absolute -top-2 rounded-md border-2 px-2 py-0.5 text-xs font-bold whitespace-nowrap", piece.Tag, stackTagSide(overlap) }>{ piece.Label }</span>
+	</span>
+}

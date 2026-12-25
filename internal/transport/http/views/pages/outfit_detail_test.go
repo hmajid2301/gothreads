@@ -181,7 +181,7 @@ func TestUnitOutfitDetailWearCalendar(t *testing.T) {
 			want: []string{
 				"Wear history",
 				`href="/calendar?date=` + today.Format(time.DateOnly) + `"`,
-				`title="` + today.Format("2 Jan 2006") + ` · worn 2×"`,
+				`aria-label="Worn 2× on ` + today.Format("2 Jan 2006") + `"`,
 				"Last 12 months · worn 2× · last worn " + today.Format("2 Jan 2006"),
 			},
 			missing: []string{"Not worn yet"},
@@ -195,7 +195,7 @@ func TestUnitOutfitDetailWearCalendar(t *testing.T) {
 			name:    "never worn outfit",
 			outfit:  service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "New"},
 			want:    []string{"Wear history", "Not worn yet"},
-			missing: []string{"ring-1 ring-ink"},
+			missing: []string{"ring-1 ring-ink", "Less"},
 		},
 	}
 

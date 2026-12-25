@@ -251,7 +251,7 @@ func TestUnitItemTabs(t *testing.T) {
 	}{
 		{name: "overview by default", target: "/items/x", wantInBody: []string{"<!doctype html>", ">Details<", `aria-label="Item sections"`}},
 		{name: "fit tab full page", target: "/items/x?tab=fit", withFit: true, wantInBody: []string{"<!doctype html>", "5 Outerwear fit rules"}, notInBody: []string{">Details<"}},
-		{name: "fit tab panel only", target: "/items/x?tab=fit", htmxTarget: "item-tab", withFit: true, wantInBody: []string{"5 Outerwear fit rules"}, notInBody: []string{"<!doctype html>", "Item sections"}},
+		{name: "fit tab panel only", target: "/items/x?tab=fit", htmxTarget: "item-tab", withFit: true, wantInBody: []string{"5 Outerwear fit rules", `id="item-tabs" hx-swap-oob="true"`}, notInBody: []string{"<!doctype html>"}},
 		{name: "wear tab panel only", target: "/items/x?tab=wear", htmxTarget: "item-tab", wantInBody: []string{fmt.Sprintf(`hx-get="/items/%s/wears"`, itemID)}, notInBody: []string{"<!doctype html>"}},
 	}
 

@@ -158,11 +158,11 @@ templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLink
 templ outfitWearHistory(outfit service.Outfit, today time.Time) {
 	<section aria-label="Wear history" class="flex flex-col gap-2">
 		<h2 class="text-foreground font-bold">Wear history</h2>
-		@components.WearCalendar(components.WearCalendarInput{Dates: outfit.WornDates, Today: today, Weeks: 52})
 		if len(outfit.WornDates) == 0 {
 			<p class="text-muted-foreground text-xs">Not worn yet</p>
 		} else {
 			<p class="text-muted-foreground text-xs">{ fmt.Sprintf("Last 12 months · worn %d× · last worn %s", outfit.WornCount, outfit.LastWorn.Format("2 Jan 2006")) }</p>
+			@components.WearCalendar(components.WearCalendarInput{Dates: outfit.WornDates, Today: today, Weeks: 52})
 		}
 	</section>
 }

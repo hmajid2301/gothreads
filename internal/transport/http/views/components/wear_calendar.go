@@ -37,19 +37,38 @@ func WearWeeks(in WearCalendarInput) [][]WearCell {
 	return weeks
 }
 
-func wearCellClass(count int) string {
-	switch {
-	case count >= 2:
-		return "bg-accent ring-1 ring-ink"
-	case count == 1:
-		return "bg-primary ring-1 ring-ink"
-	default:
-		return "bg-border-soft"
+const wearMobileWeeks = 26
+
+var wearWeekdayLabels = []string{"M", "", "W", "", "F", "", ""}
+
+func wearWeekClass(older bool) string {
+	if older {
+		return "hidden min-w-0 flex-1 flex-col gap-0.5 md:flex"
 	}
+	return "flex min-w-0 flex-1 flex-col gap-0.5"
+}
+
+func wearMonthLabel(week []WearCell) string {
+	for _, c := range week {
+		if c.Day.Day() == 1 {
+			return c.Day.Format("Jan")
+		}
+	}
+	return ""
+}
+
+func wearCellClass(count int) string {
+	if count >= 2 {
+		return "bg-primary ring-1 ring-ink"
+	}
+	return "bg-primary/50 ring-1 ring-ink"
 }
 
 func wearCellTitle(c WearCell) string {
-	return fmt.Sprintf("%s · worn %d×", c.Day.Format("2 Jan 2006"), c.Count)
+	if c.Count == 1 {
+		return fmt.Sprintf("Worn on %s", c.Day.Format("2 Jan 2006"))
+	}
+	return fmt.Sprintf("Worn %d× on %s", c.Count, c.Day.Format("2 Jan 2006"))
 }
 
 func wearCellURL(c WearCell) string {

@@ -15,11 +15,13 @@ import (
 func TestE2EHomeNoHorizontalOverflowOnMobile(t *testing.T) {
 	t.Parallel()
 
-	page := setupTestWithLogin(t, fmt.Sprintf("home-mobile-%s@example.com", uuid.Must(uuid.NewV7())))
+	email := fmt.Sprintf("home-mobile-%s@example.com", uuid.Must(uuid.NewV7()))
+	page := setupTestWithLogin(t, email)
 	const dueName = "Waterproof insulated winter parka with detachable storm hood"
 	const neverWornName = "Oversized brushed cotton flannel shirt with contrast pockets"
 	createItemViaAPI(t, page, dueName, "Outerwear")
 	createItemViaAPI(t, page, neverWornName, "Tops")
+	backdateItems(t, email, 60)
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	item := page.Locator("#wardrobe-grid").GetByRole("link", playwright.LocatorGetByRoleOptions{

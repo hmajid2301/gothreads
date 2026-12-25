@@ -364,37 +364,6 @@ func (q *Queries) CountWardrobeFacets(ctx context.Context) ([]CountWardrobeFacet
 	return items, nil
 }
 
-const countWardrobeItems = `-- name: CountWardrobeItems :one
-SELECT
-    count(*) FILTER (WHERE archived_at IS NOT NULL)::int AS archived,
-    count(*) FILTER (WHERE archived_at IS NULL AND fit_level >= 4)::int AS fit_good,
-    count(*) FILTER (WHERE archived_at IS NULL AND fit_level <= 2)::int AS fit_poor,
-    count(*) FILTER (WHERE archived_at IS NULL AND fit_level IS NULL)::int AS fit_unset,
-    count(*) FILTER (WHERE archived_at IS NULL AND at_repair)::int AS at_repair
-FROM items
-`
-
-type CountWardrobeItemsRow struct {
-	Archived int32 `json:"archived"`
-	FitGood  int32 `json:"fit_good"`
-	FitPoor  int32 `json:"fit_poor"`
-	FitUnset int32 `json:"fit_unset"`
-	AtRepair int32 `json:"at_repair"`
-}
-
-func (q *Queries) CountWardrobeItems(ctx context.Context) (CountWardrobeItemsRow, error) {
-	row := q.db.QueryRow(ctx, countWardrobeItems)
-	var i CountWardrobeItemsRow
-	err := row.Scan(
-		&i.Archived,
-		&i.FitGood,
-		&i.FitPoor,
-		&i.FitUnset,
-		&i.AtRepair,
-	)
-	return i, err
-}
-
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size_system, size_value, size_extra, size_fit, size_fit_note, image_url, price_minor, currency, source_url,

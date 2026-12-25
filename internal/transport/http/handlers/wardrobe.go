@@ -21,7 +21,7 @@ import (
 type WardrobeService interface {
 	ListItems(ctx context.Context) ([]service.Item, error)
 	ListArchivedItems(ctx context.Context) ([]service.Item, error)
-	CountWardrobeItems(ctx context.Context) (service.WardrobeCounts, error)
+	FacetCounts(ctx context.Context) (service.FacetCounts, error)
 	CountArchivedByDestination(ctx context.Context) (map[string]int, error)
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
@@ -109,7 +109,7 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 
 	var (
 		items        []service.Item
-		counts       service.WardrobeCounts
+		counts       service.FacetCounts
 		filterValues service.ItemFilterValues
 		collections  []service.Collection
 	)
@@ -123,10 +123,10 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	g.Go(func() error {
-		got, err := h.service.CountWardrobeItems(gctx)
+		got, err := h.service.FacetCounts(gctx)
 		counts = got
 		if err != nil {
-			return fmt.Errorf("failed to count wardrobe items: %w", err)
+			return fmt.Errorf("failed to count wardrobe facets: %w", err)
 		}
 		return nil
 	})
@@ -176,10 +176,9 @@ func (h *WardrobeHandler) ShowWardrobe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.Wardrobe(pages.WardrobeView{
-		Items: items, ShowArchived: filter.Archived, ArchivedCount: counts.Archived,
-		Filter: filter, FilterValues: filterValues, FitCounts: counts.Fit, DestinationCounts: destCounts,
+		Items: items, ShowArchived: filter.Archived, Counts: counts,
+		Filter: filter, FilterValues: filterValues, DestinationCounts: destCounts,
 		MissingFormality: missingFormality,
-		AnyAtRepair:      counts.AtRepair > 0,
 		Collections:      collections,
 	})).ServeHTTP(w, r)
 }

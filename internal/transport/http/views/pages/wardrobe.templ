@@ -13,14 +13,12 @@ import (
 type WardrobeView struct {
 	Items             []service.Item
 	ShowArchived      bool
-	ArchivedCount     int
+	Counts            service.FacetCounts
 	Filter            service.ItemFilter
 	FilterValues      service.ItemFilterValues
-	FitCounts         map[service.FitFilter]int
 	DestinationCounts map[string]int
 	// MissingFormality is only loaded on the unfiltered closet view.
 	MissingFormality int
-	AnyAtRepair      bool
 	Collections      []service.Collection
 }
 
@@ -610,13 +608,13 @@ templ wardrobeFilters(view WardrobeView) {
 			</label>
 			@draftsChip(view.Filter.DraftsOnly, view.urlWithout("filter"), view.urlWith("filter", "drafts"))
 			@inWashChip(view)
-			if view.Filter.AtRepair || view.AnyAtRepair {
+			if view.Filter.AtRepair || view.Counts.AtRepair > 0 {
 				@atRepairChip(view)
 			}
 			for _, fit := range service.FitFilters {
 				@fitChip(view, fit)
 			}
-			if view.ShowArchived || view.ArchivedCount > 0 {
+			if view.ShowArchived || view.Counts.Archived > 0 {
 				@archivedChip(view)
 			}
 		</div>
@@ -901,7 +899,7 @@ templ archivedChip(view WardrobeView) {
 			aria-current="page"
 			class="border-border bg-foreground text-background flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150"
 		>
-			{ fmt.Sprintf("Show archived (%d)", view.ArchivedCount) }
+			{ fmt.Sprintf("Show archived (%d)", view.Counts.Archived) }
 		</a>
 	} else {
 		<a
@@ -909,7 +907,7 @@ templ archivedChip(view WardrobeView) {
 			{ wardrobeFilterLink(view.Filter.Due)... }
 			class="border-border bg-card text-foreground hover:bg-surface flex-shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all duration-150"
 		>
-			{ fmt.Sprintf("Show archived (%d)", view.ArchivedCount) }
+			{ fmt.Sprintf("Show archived (%d)", view.Counts.Archived) }
 		</a>
 	}
 }
@@ -942,7 +940,7 @@ templ fitChip(view WardrobeView, fit service.FitFilter) {
 }
 
 func fitChipLabel(view WardrobeView, fit service.FitFilter) string {
-	return fmt.Sprintf("%s · %d", fit.Label(), view.FitCounts[fit])
+	return fmt.Sprintf("%s · %d", fit.Label(), view.Counts.Fit[fit])
 }
 
 templ atRepairChip(view WardrobeView) {

@@ -290,34 +290,87 @@ func TestItemService_ListItems(t *testing.T) {
 	})
 }
 
-func TestUnitItemService_CountWardrobeItems(t *testing.T) {
+func TestUnitItemService_FacetCounts(t *testing.T) {
 	t.Parallel()
 
+	collection := uuid.Must(uuid.NewV7())
+	group := uuid.Must(uuid.NewV7())
+	old := facetsToday.AddDate(0, 0, -90)
+	neverWornCopy := facetRow(facetRowInput{id: group, group: group, created: old})
+	neverWornCopy2 := facetRow(facetRowInput{id: uuid.Must(uuid.NewV7()), group: group, created: old})
+	wornYesterday := facetRow(facetRowInput{id: uuid.Must(uuid.NewV7()), created: old})
+	wornLongAgo := facetRow(facetRowInput{id: uuid.Must(uuid.NewV7()), created: old})
+	fresh := facetRow(facetRowInput{id: uuid.Must(uuid.NewV7()), created: facetsToday.AddDate(0, 0, -5)})
+
 	tests := []struct {
-		name    string
-		row     db.CountWardrobeItemsRow
-		err     error
-		want    service.WardrobeCounts
-		wantErr string
+		name     string
+		rows     []db.CountWardrobeFacetsRow
+		items    []db.ListItemsRow
+		lastWorn []db.ListLastWornDatesRow
+		err      error
+		want     service.FacetCounts
+		wantErr  string
 	}{
 		{
-			name: "maps each count",
-			row:  db.CountWardrobeItemsRow{Archived: 3, FitGood: 4, FitPoor: 1, FitUnset: 7},
-			want: service.WardrobeCounts{Archived: 3, Fit: map[service.FitFilter]int{
-				service.FitFilterGood: 4, service.FitFilterPoor: 1, service.FitFilterUnset: 7,
-			}},
+			name: "maps each facet row",
+			rows: []db.CountWardrobeFacetsRow{
+				{Facet: "archived", Value: "archived", N: 3},
+				{Facet: "brand", Value: "Uniqlo", N: 2},
+				{Facet: "category", Value: "Tops", N: 58},
+				{Facet: "collection", Value: collection.String(), N: 4},
+				{Facet: "color_swatch", Value: "Navy", N: 14},
+				{Facet: "fit", Value: "good", N: 5},
+				{Facet: "fit", Value: "unset", N: 7},
+				{Facet: "formality", Value: "none", N: 6},
+				{Facet: "is", Value: "at_repair", N: 1},
+				{Facet: "is", Value: "draft", N: 2},
+				{Facet: "is", Value: "favourite", N: 9},
+				{Facet: "is", Value: "in_wash", N: 4},
+				{Facet: "material", Value: "Cotton", N: 11},
+				{Facet: "pattern", Value: "check", N: 3},
+				{Facet: "season", Value: "winter", N: 8},
+				{Facet: "size", Value: "letter:M", N: 12},
+			},
+			want: wantFacetCounts(func(c *service.FacetCounts) {
+				c.Archived, c.AtRepair, c.Drafts, c.Favourites, c.InWash = 3, 1, 2, 9, 4
+				c.Brand["Uniqlo"] = 2
+				c.Category["Tops"] = 58
+				c.Collection[collection] = 4
+				c.Swatch["Navy"] = 14
+				c.Fit[service.FitFilterGood], c.Fit[service.FitFilterUnset] = 5, 7
+				c.Formality["none"] = 6
+				c.Material["Cotton"] = 11
+				c.Pattern["check"] = 3
+				c.Season["winter"] = 8
+				c.Size["letter:M"] = 12
+			}),
 		},
-		{name: "store error", err: assert.AnError, wantErr: "failed to count wardrobe items"},
+		{
+			name:  "not worn lately counts copy groups once, skipping recent wears and new items",
+			items: []db.ListItemsRow{neverWornCopy, neverWornCopy2, wornYesterday, wornLongAgo, fresh},
+			lastWorn: []db.ListLastWornDatesRow{
+				{ItemID: wornYesterday.Item.ID, LastWorn: pgtype.Date{Time: facetsToday.AddDate(0, 0, -1), Valid: true}},
+				{ItemID: wornLongAgo.Item.ID, LastWorn: pgtype.Date{Time: facetsToday.AddDate(0, 0, -45), Valid: true}},
+			},
+			want: wantFacetCounts(func(c *service.FacetCounts) { c.NotWorn = 2 }),
+		},
+		{name: "store error", err: assert.AnError, wantErr: "failed to count wardrobe facets"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			svc, store, _, _, _, _, _ := newTestItemService(t)
-			store.EXPECT().CountWardrobeItems(mock.Anything).Return(tt.row, tt.err)
+			queries := mocks.NewMockItemQueries(t)
+			svc := service.NewItemService(service.NewItemServiceInput{
+				Queries: queries,
+				Now:     func() time.Time { return facetsToday.Add(9 * time.Hour) },
+			})
+			queries.EXPECT().CountWardrobeFacets(mock.Anything).Return(tt.rows, tt.err)
+			queries.EXPECT().ListItems(mock.Anything, false).Return(tt.items, nil).Maybe()
+			queries.EXPECT().ListLastWornDates(mock.Anything).Return(tt.lastWorn, nil).Maybe()
 
-			got, err := svc.CountWardrobeItems(t.Context())
+			got, err := svc.FacetCounts(t.Context())
 
 			if tt.wantErr != "" {
 				require.ErrorIs(t, err, tt.err)
@@ -1411,4 +1464,30 @@ func expectItemWithPhotos(queries *mocks.MockItemQueries, item db.Item, photos [
 
 func itemPtr[T any](value T) *T {
 	return &value
+}
+
+var facetsToday = time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+
+type facetRowInput struct {
+	id, group uuid.UUID
+	created   time.Time
+}
+
+func facetRow(in facetRowInput) db.ListItemsRow {
+	item := db.Item{ID: in.id, Name: in.id.String(), Category: "Tops", CreatedAt: pgtype.Timestamptz{Time: in.created, Valid: true}}
+	if in.group != uuid.Nil {
+		item.GroupID = uuid.NullUUID{UUID: in.group, Valid: true}
+	}
+	return db.ListItemsRow{Item: item}
+}
+
+func wantFacetCounts(set func(*service.FacetCounts)) service.FacetCounts {
+	c := service.FacetCounts{
+		Category: map[string]int{}, Swatch: map[string]int{}, Brand: map[string]int{}, Material: map[string]int{},
+		Size: map[string]int{}, Season: map[string]int{}, Formality: map[string]int{}, Pattern: map[string]int{},
+		Collection: map[uuid.UUID]int{},
+		Fit:        map[service.FitFilter]int{service.FitFilterGood: 0, service.FitFilterPoor: 0, service.FitFilterUnset: 0},
+	}
+	set(&c)
+	return c
 }

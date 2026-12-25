@@ -80,7 +80,7 @@ func TestUnitShowWardrobe_DraftsFilter(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
 	handler, itemSvc, _ := setupWardrobeTest(t)
 	draft := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Imported Tee", IsDraft: true}
-	itemSvc.EXPECT().CountWardrobeItems(mock.Anything).Return(service.WardrobeCounts{}, nil)
+	itemSvc.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{}, nil)
 	itemSvc.EXPECT().SearchItems(mock.Anything, mock.MatchedBy(func(f service.ItemFilter) bool { return f.DraftsOnly })).Return([]service.Item{draft}, nil)
 	itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
 

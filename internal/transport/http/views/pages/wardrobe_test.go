@@ -166,7 +166,7 @@ func TestUnitWardrobeActiveFilters(t *testing.T) {
 		},
 		{
 			name: "fit chips show counts",
-			view: pages.WardrobeView{FilterValues: values, FitCounts: map[service.FitFilter]int{service.FitFilterGood: 4, service.FitFilterPoor: 2, service.FitFilterUnset: 9}},
+			view: pages.WardrobeView{FilterValues: values, Counts: service.FacetCounts{Fit: map[service.FitFilter]int{service.FitFilterGood: 4, service.FitFilterPoor: 2, service.FitFilterUnset: 9}}},
 			want: []string{"Fits well+ · 4", "Fits badly or worse · 2", "Not checked · 9", `href="/wardrobe?fit=good"`, `href="/wardrobe?fit=poor"`, `href="/wardrobe?fit=unset"`},
 		},
 		{

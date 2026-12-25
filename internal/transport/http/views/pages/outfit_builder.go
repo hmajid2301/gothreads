@@ -33,6 +33,38 @@ type OutfitBuilderInput struct {
 	Preselected []service.Item
 	Plan        *BuilderPlan
 	Collection  *BuilderCollection
+	NotWorn     []service.NotWornItem
+}
+
+func builderItemData(item service.Item) templ.Attributes {
+	return templ.Attributes{
+		"data-id":        item.ID.String(),
+		"data-name":      item.Name,
+		"data-category":  item.Category,
+		"data-image-url": components.Thumb(item.ImageURL),
+		"data-layer":     fmt.Sprintf("%d", service.FlatLayLayer(item)),
+		"data-outdoor":   fmt.Sprintf("%t", service.IsOutdoorLayer(item)),
+	}
+}
+
+func builderNotWornLabel(nw service.NotWornItem) string {
+	switch {
+	case nw.Never:
+		return "never worn"
+	case nw.Days == 1:
+		return "1 day"
+	default:
+		return fmt.Sprintf("%d days", nw.Days)
+	}
+}
+
+func builderNotWornShow(items []service.NotWornItem) string {
+	ids := make([]string, len(items))
+	for i, nw := range items {
+		ids[i] = nw.Item.ID.String()
+	}
+	b, _ := json.Marshal(ids)
+	return fmt.Sprintf("%s.some(id => !isSelected(id))", b)
 }
 
 type BuilderCollection struct {

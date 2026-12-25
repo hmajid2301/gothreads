@@ -144,6 +144,41 @@ func InSeason(items []Item, season string) []Item {
 	return out
 }
 
+type NotWornItem struct {
+	Item  Item
+	Days  int
+	Never bool
+}
+
+type NotWornItemsInput struct {
+	Items    []Item
+	LastWorn map[uuid.UUID]time.Time
+	Season   string
+	Today    time.Time
+	Exclude  []Item
+	Limit    int
+}
+
+func NotWornItems(in NotWornItemsInput) []NotWornItem {
+	skip := make(map[uuid.UUID]bool, len(in.Exclude))
+	for _, item := range in.Exclude {
+		skip[item.ID] = true
+	}
+	candidates := slices.DeleteFunc(slices.Clone(in.Items), func(item Item) bool {
+		return skip[item.ID] || item.InWash || item.AtRepair
+	})
+	stale := NotWornSince(InSeason(candidates, in.Season), in.LastWorn, in.Today.AddDate(0, 0, -NotWornDays), in.Limit)
+	out := make([]NotWornItem, len(stale))
+	for i, item := range stale {
+		last, worn := in.LastWorn[item.ID]
+		out[i] = NotWornItem{Item: item, Never: !worn}
+		if worn {
+			out[i].Days = int(in.Today.Sub(last) / (24 * time.Hour))
+		}
+	}
+	return out
+}
+
 func NotWornSince(items []Item, lastWorn map[uuid.UUID]time.Time, cutoff time.Time, limit int) []Item {
 	var out []Item
 	for _, item := range items {

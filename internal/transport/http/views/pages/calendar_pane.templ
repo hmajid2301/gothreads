@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -70,6 +71,41 @@ func (in DayPaneInput) options() []dayPaneOption {
 	return options
 }
 
+func (in DayPaneInput) deck() []dayPaneOption {
+	taken := make(map[uuid.UUID]bool, len(in.Entries))
+	for _, e := range in.Entries {
+		taken[e.OutfitID] = true
+	}
+	var deck []dayPaneOption
+	for _, s := range in.Suggestions {
+		if !taken[s.Outfit.ID] {
+			taken[s.Outfit.ID] = true
+			deck = append(deck, dayPaneOption{Outfit: s.Outfit, Reason: s.Reason})
+		}
+	}
+	return deck
+}
+
+func (in DayPaneInput) deckWearLabel() string {
+	switch {
+	case in.planning():
+		return "Plan this"
+	case in.Day.Equal(in.Cutoff):
+		return "Wear this"
+	default:
+		return "Wore this"
+	}
+}
+
+func deckXData(deck []dayPaneOption) string {
+	ids := make([]string, len(deck))
+	for i, opt := range deck {
+		ids[i] = opt.Outfit.ID.String()
+	}
+	b, _ := json.Marshal(ids)
+	return fmt.Sprintf("{ i: 0, ids: %s }", b)
+}
+
 const dayPaneTarget = "closest [data-day-pane]"
 
 templ DayPane(in DayPaneInput) {
@@ -101,8 +137,70 @@ templ DayPane(in DayPaneInput) {
 				<p class="text-muted-foreground border-border-soft rounded-2xl border-2 border-dashed p-5 text-center text-sm">Nothing on this day yet</p>
 			}
 		</section>
+		if deck := in.deck(); len(deck) > 0 {
+			@dayPaneDeck(in, deck)
+		}
 		@dayPaneAdd(in)
 	</div>
+}
+
+templ dayPaneDeck(in DayPaneInput, deck []dayPaneOption) {
+	<section data-suggestion-deck aria-labelledby="day-deck-title" x-data={ deckXData(deck) } class="flex flex-col gap-3">
+		<div class="flex items-baseline justify-between gap-2">
+			<h4 id="day-deck-title" class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Suggested for this day</h4>
+			if len(deck) > 1 {
+				<p class="text-muted-foreground text-xs" aria-live="polite" x-text={ fmt.Sprintf("(i + 1) + ' of %d'", len(deck)) }>{ fmt.Sprintf("1 of %d", len(deck)) }</p>
+			}
+		</div>
+		<div class="relative mx-2 mt-1 mb-2">
+			if len(deck) > 2 {
+				<div aria-hidden="true" class="rounded-card border-border bg-secondary absolute inset-0 translate-x-3 translate-y-2 rotate-3 border-3 shadow-sm"></div>
+			}
+			if len(deck) > 1 {
+				<div aria-hidden="true" class="rounded-card border-border bg-accent absolute inset-0 -translate-x-3 translate-y-3 -rotate-3 border-3 shadow-sm"></div>
+			}
+			for k, opt := range deck {
+				<article
+					x-show={ fmt.Sprintf("i === %d", k) }
+					x-cloak
+					aria-label={ opt.Outfit.Name }
+					class="rounded-card border-border bg-card shadow-card relative flex flex-col gap-3 border-3 p-4"
+				>
+					<div class="flex items-start justify-between gap-3">
+						<div class="min-w-0">
+							<a href={ templ.SafeURL(fmt.Sprintf("/outfits/%s", opt.Outfit.ID)) } class="text-foreground hover:text-primary line-clamp-2 text-xl font-bold">{ opt.Outfit.Name }</a>
+							if opt.Reason != "" {
+								<span class="border-border bg-highlight text-ink mt-1 inline-block rounded-full border-2 px-2.5 py-0.5 text-xs font-semibold">{ opt.Reason }</span>
+							}
+						</div>
+						<span class="mt-2 block w-20 shrink-0">
+							@components.OutfitColourBar(opt.Outfit.Items)
+						</span>
+					</div>
+					<span class="mx-auto block w-48">
+						@components.OutfitPreview(components.OutfitPreviewInput{Items: opt.Outfit.Items, Photo: opt.Outfit.Cover, Size: components.PreviewMedium})
+					</span>
+				</article>
+			}
+		</div>
+		<div class="flex items-center justify-center gap-3">
+			<button
+				type="button"
+				hx-post="/calendar/entries"
+				:hx-vals={ fmt.Sprintf("JSON.stringify({ date: %q, outfit_ids: [ids[i]], today })", in.Day.Format(time.DateOnly)) }
+				hx-target={ dayPaneTarget }
+				hx-swap="innerHTML"
+				class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active cursor-pointer border-3 px-5 py-2.5 text-sm font-bold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
+			><span aria-hidden="true">★</span> { in.deckWearLabel() }</button>
+			if len(deck) > 1 {
+				<button
+					type="button"
+					@click={ fmt.Sprintf("i = (i + 1) %% %d", len(deck)) }
+					class="text-ink bg-secondary border-border rounded-btn cursor-pointer border-3 px-5 py-2.5 text-sm font-semibold shadow-sm"
+				><span aria-hidden="true">↻</span> Next</button>
+			}
+		</div>
+	</section>
 }
 
 templ dayPaneEntry(in DayPaneInput, entry service.OutfitDay) {

@@ -508,6 +508,7 @@ func mainLogic() error {
 			WithItemSources(handlers.BuilderItemSources{Imports: productImportService, Uploads: itemService}).
 			WithWeather(weatherService).
 			WithPlanner(service.NewCalendarService(wearStore)).
+			WithLastWorn(wearStore).
 			WithShares(shareService).
 			WithCollections(collectionService),
 		Wear: handlers.NewWearHandler(logger, service.NewWearService(wearStore).WithItems(itemService)),

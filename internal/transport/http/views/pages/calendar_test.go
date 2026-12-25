@@ -391,6 +391,72 @@ func TestUnitDayPane(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(render(t, pages.DayPane(tests[0].in)), `id="day-editor-title"`))
 }
 
+func TestUnitDayPaneDeck(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	work := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Work", Items: []service.Item{{Name: "Work Shirt", Category: "Tops", ImageURL: "/images/shirt.png"}}}
+	gym := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Gym"}
+	sleep := service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Sleep"}
+	suggestions := []service.OutfitSuggestion{{Outfit: work, Reason: "Never worn"}, {Outfit: gym, Reason: "Last worn 40 days ago"}, {Outfit: sleep}}
+
+	tests := []struct {
+		name    string
+		in      pages.DayPaneInput
+		want    []string
+		missing []string
+		cards   int
+	}{
+		{
+			name: "stacks suggestions with two peeking cards",
+			in:   pages.DayPaneInput{Day: today.AddDate(0, 0, 2), Cutoff: today, Suggestions: suggestions},
+			want: []string{
+				"data-suggestion-deck", "Suggested for this day", "1 of 3", "Never worn", "Last worn 40 days ago",
+				`x-show="i === 0"`, `x-show="i === 2"`, "bg-accent absolute", "bg-secondary absolute",
+				fmt.Sprintf(`&#34;%s&#34;,&#34;%s&#34;,&#34;%s&#34;`, work.ID, gym.ID, sleep.ID),
+				`:hx-vals="JSON.stringify({ date: &#34;2026-12-12&#34;, outfit_ids: [ids[i]], today })"`,
+				`@click="i = (i + 1) % 3"`, "Plan this", "↻</span> Next", `alt="Work Shirt"`,
+			},
+			cards: 3,
+		},
+		{
+			name:    "skips outfits already on the day and drops next for a single card",
+			in:      pages.DayPaneInput{Day: today, Cutoff: today, Entries: []service.OutfitDay{{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: work.ID, OutfitName: "Work"}, {ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: sleep.ID, OutfitName: "Sleep"}}, Suggestions: suggestions},
+			want:    []string{"Wear this", "Last worn 40 days ago"},
+			missing: []string{"Next", "1 of", "bg-accent absolute", "bg-secondary absolute"},
+			cards:   1,
+		},
+		{
+			name:    "past days log what was worn",
+			in:      pages.DayPaneInput{Day: today.AddDate(0, 0, -1), Cutoff: today, Suggestions: suggestions[:2]},
+			want:    []string{"Wore this", "bg-accent absolute"},
+			missing: []string{"bg-secondary absolute"},
+			cards:   2,
+		},
+		{
+			name:    "no deck without suggestions",
+			in:      pages.DayPaneInput{Day: today, Cutoff: today, Outfits: []service.Outfit{work}},
+			missing: []string{"data-suggestion-deck", "Suggested for this day"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.DayPane(tt.in))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+			assert.Equal(t, tt.cards, strings.Count(html, `x-show="i === `))
+		})
+	}
+}
+
 func render(t *testing.T, c templ.Component) string {
 	t.Helper()
 

@@ -584,6 +584,65 @@ func TestUnitOutfitAISuggestAppliedMarksAdditions(t *testing.T) {
 	assert.NotContains(t, html, "setSelectedItems(")
 }
 
+func TestUnitOutfitBuilderNotWornRow(t *testing.T) {
+	t.Parallel()
+
+	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Wool Coat", Category: "Outerwear", ImageURL: "/images/coat.png"}
+	scarf := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Red Scarf", Category: "Accessories"}
+	notWorn := []service.NotWornItem{{Item: coat, Days: 42}, {Item: scarf, Never: true}}
+
+	tests := []struct {
+		name      string
+		in        pages.OutfitBuilderInput
+		want      []string
+		notWant   []string
+		wantTiles int
+	}{
+		{
+			name: "shows tiles that add through the builder's toggleItem",
+			in:   pages.OutfitBuilderInput{Items: []service.Item{coat, scarf}, NotWorn: notWorn},
+			want: []string{
+				"Not worn lately",
+				"42 days",
+				"never worn",
+				`aria-label="Add Wool Coat (42 days)"`,
+				`@click="toggleItem($el.dataset)"`,
+				fmt.Sprintf(`data-id="%s"`, coat.ID),
+				`data-category="Outerwear"`,
+				`data-outdoor="false"`,
+				fmt.Sprintf(`x-show="!isSelected(&#39;%s&#39;)"`, scarf.ID),
+			},
+			wantTiles: 2,
+		},
+		{
+			name:    "hidden when nothing is stale",
+			in:      pages.OutfitBuilderInput{Items: []service.Item{coat}},
+			notWant: []string{"Not worn lately", "data-not-worn"},
+		},
+		{
+			name:    "hidden in the trip builder",
+			in:      pages.OutfitBuilderInput{Items: []service.Item{coat}, NotWorn: notWorn, Trip: &pages.BuilderTrip{TripID: uuid.Must(uuid.NewV7()), Destination: "Lisbon"}},
+			notWant: []string{"Not worn lately", "data-not-worn"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.OutfitBuilder(tt.in))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.notWant {
+				assert.NotContains(t, html, s)
+			}
+			assert.Equal(t, tt.wantTiles, strings.Count(html, `@click="toggleItem($el.dataset)"`))
+		})
+	}
+}
+
 func builderItems(categories ...string) []service.Item {
 	items := make([]service.Item, len(categories))
 	for i, c := range categories {

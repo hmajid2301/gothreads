@@ -22,7 +22,7 @@ func TestE2EInsightsInboxMarkAllWashed(t *testing.T) {
 	require.NoError(t, expect.Locator(wash).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Marked washed"))
 
-	gotoAndWait(t, page, webappURL+"/insights")
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
 	require.NoError(t, expect.Locator(insightRow(page, "stuck_wash")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.Locator("#insights-cleared")).ToContainText("Cleared this month · 4"))
 }
@@ -31,29 +31,29 @@ func TestE2EInsightsInboxRowMenu(t *testing.T) {
 	t.Parallel()
 
 	page := setupInboxTest(t, "inbox-menu@example.com")
-	knit := insightRow(page, "never_worn").Filter(playwright.LocatorFilterOptions{HasText: "Cream Cable Knit"})
-	tee := insightRow(page, "never_worn").Filter(playwright.LocatorFilterOptions{HasText: "Grey Marl Pocket Tee"})
+	jeans := insightRow(page, "never_worn").Filter(playwright.LocatorFilterOptions{HasText: "Raw Selvedge Jeans"})
+	trainers := insightRow(page, "never_worn").Filter(playwright.LocatorFilterOptions{HasText: "Wheat Air Force 1"})
 	toast := page.Locator("#toast-container")
 
-	openInsightRow(t, knit)
-	require.NoError(t, expect.Locator(knit.Locator("[data-insight-body]")).ToContainText("Cream Cable Knit"))
-	require.NoError(t, menuButton(knit, "Done").Click())
-	require.NoError(t, expect.Locator(knit).ToHaveCount(0))
+	openInsightRow(t, jeans)
+	require.NoError(t, expect.Locator(jeans.Locator("[data-insight-body]")).ToContainText("Raw Selvedge Jeans"))
+	require.NoError(t, menuButton(jeans, "Done").Click())
+	require.NoError(t, expect.Locator(jeans).ToHaveCount(0))
 	require.NoError(t, expect.Locator(toast).ToContainText("Marked done"))
 	require.NoError(t, expect.Locator(page.Locator("#insights-lead")).ToContainText("4 things"))
 
 	require.NoError(t, toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"}).Click())
-	require.NoError(t, expect.Locator(knit).ToBeVisible())
+	require.NoError(t, expect.Locator(jeans).ToBeVisible())
 	require.NoError(t, expect.Locator(page.Locator("#insights-lead")).ToContainText("5 things"))
 
-	openInsightRow(t, tee)
-	require.NoError(t, menuButton(tee, "Snooze a week").Click())
-	require.NoError(t, expect.Locator(tee).ToHaveCount(0))
+	openInsightRow(t, trainers)
+	require.NoError(t, menuButton(trainers, "Snooze a week").Click())
+	require.NoError(t, expect.Locator(trainers).ToHaveCount(0))
 	require.NoError(t, expect.Locator(toast).ToContainText("Snoozed until"))
 
-	gotoAndWait(t, page, webappURL+"/insights")
-	require.NoError(t, expect.Locator(knit).ToBeVisible())
-	require.NoError(t, expect.Locator(tee).ToHaveCount(0))
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
+	require.NoError(t, expect.Locator(jeans).ToBeVisible())
+	require.NoError(t, expect.Locator(trainers).ToHaveCount(0))
 }
 
 func TestE2EInsightsInboxChipsAndAsk(t *testing.T) {
@@ -86,7 +86,7 @@ func TestE2EInsightsInboxMobileStrip(t *testing.T) {
 
 	page := setupInboxTest(t, "inbox-mobile@example.com")
 	require.NoError(t, page.SetViewportSize(390, 844))
-	gotoAndWait(t, page, webappURL+"/insights")
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
 
 	fits, err := page.Evaluate(`() => document.documentElement.scrollWidth <= innerWidth`)
 	require.NoError(t, err)
@@ -103,7 +103,7 @@ func TestE2EInsightsInboxEmpty(t *testing.T) {
 	page := setupTestWithLogin(t, uniqueEmail("inbox-empty@example.com"))
 	require.NoError(t, page.SetViewportSize(1440, 1000))
 
-	gotoAndWait(t, page, webappURL+"/insights")
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
 
 	require.NoError(t, expect.Locator(page.Locator("#insight-cards")).ToContainText("Nothing needs a look this week."))
 	require.NoError(t, expect.Locator(page.GetByText("Log a few wears and this fills up.")).ToBeVisible())
@@ -118,9 +118,9 @@ func setupInboxTest(t *testing.T, base string) playwright.Page {
 	page := setupTestWithLogin(t, email)
 	user := resolveUser(t, email)
 	require.NoError(t, seed.Load(t.Context(), seedPool, seedS3, user.ID))
-	require.NoError(t, seed.LoadInbox(t.Context(), seedPool, seedS3, user.ID))
+	require.NoError(t, seed.LoadInbox(t.Context(), seed.LoadInboxInput{Pool: seedPool, Photos: seedS3, UserID: user.ID}))
 	require.NoError(t, page.SetViewportSize(1440, 1000))
-	gotoAndWait(t, page, webappURL+"/insights")
+	gotoAndWait(t, page, fmt.Sprintf("%s/insights", webappURL))
 	return page
 }
 

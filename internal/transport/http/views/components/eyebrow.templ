@@ -1,0 +1,12 @@
+package components
+
+templ Eyebrow(text string, class string) {
+	<p class={ "text-sm font-semibold tracking-wider uppercase", eyebrowColour(class) }>{ text }</p>
+}
+
+func eyebrowColour(class string) string {
+	if class == "" {
+		return "text-muted-foreground"
+	}
+	return class
+}

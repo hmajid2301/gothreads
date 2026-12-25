@@ -27,6 +27,7 @@ packages:
       StylistWeather:
       StylistWishlist:
       StylistGaps:
+      StylistStore:
       OutfitQueries:
       OutfitDraftWriter:
       ItemLister:

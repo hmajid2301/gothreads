@@ -21,7 +21,7 @@ import (
 )
 
 type StylistService interface {
-	BeginTurn(ctx context.Context, userID uuid.UUID, message string) (uuid.UUID, error)
+	BeginTurn(ctx context.Context, in service.BeginTurnInput) (service.StylistTurn, error)
 }
 
 type StylistOutfits interface {
@@ -58,6 +58,10 @@ func NewStylistHandler(input NewStylistHandlerInput) *StylistHandler {
 	}
 }
 
+func (h *StylistHandler) Show(w http.ResponseWriter, r *http.Request) {
+	templ.Handler(pages.AskPage(todayUTC())).ServeHTTP(w, r)
+}
+
 func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
@@ -70,7 +74,11 @@ func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 
 	form := struct {
 		Message string `json:"message" validate:"required,max=2000"`
-	}{Message: strings.TrimSpace(r.PostFormValue("message"))}
+		View    string `json:"view" validate:"omitempty,oneof=chat"`
+	}{
+		Message: strings.TrimSpace(r.PostFormValue("message")),
+		View:    r.PostFormValue("view"),
+	}
 
 	if err := h.validate.Struct(form); err != nil {
 		var invalid validator.ValidationErrors
@@ -84,14 +92,18 @@ func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	turnID, err := h.service.BeginTurn(ctx, user.UserID, form.Message)
+	turn, err := h.service.BeginTurn(ctx, service.BeginTurnInput{UserID: user.UserID, Latest: true, Message: form.Message})
 	if err != nil {
 		h.logger.ErrorContext(ctx, "failed to begin stylist turn", slog.Any("error", err))
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to start")
 		return
 	}
 
-	templ.Handler(pages.AskConnect(turnID)).ServeHTTP(w, r)
+	if form.View == "chat" {
+		templ.Handler(pages.AskChatTurn(form.Message, turn.ID)).ServeHTTP(w, r)
+		return
+	}
+	templ.Handler(pages.AskConnect(turn.ID)).ServeHTTP(w, r)
 }
 
 type wearOutfitRequest struct {

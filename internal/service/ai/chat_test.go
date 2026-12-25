@@ -130,3 +130,72 @@ func TestUnitStreamChat_StreamsProseAndMarker(t *testing.T) {
 	assert.Equal(t, " for your interview.", got[2].Text)
 	assert.Equal(t, ChatEventDone, got[3].Kind)
 }
+
+func TestUnitChatMessages(t *testing.T) {
+	t.Parallel()
+
+	shirt := uuid.Must(uuid.NewV7())
+	jeans := uuid.Must(uuid.NewV7())
+
+	type message struct {
+		Role    string `json:"role"`
+		Content string `json:"content"`
+	}
+
+	tests := []struct {
+		name string
+		in   ChatInput
+		want []message
+	}{
+		{
+			name: "no history sends system and the new message",
+			in:   ChatInput{Message: "dress me"},
+			want: []message{
+				{Role: "system", Content: systemStylist},
+				{Role: "user", Content: "USER MESSAGE: dress me\n"},
+			},
+		},
+		{
+			name: "history goes between the system prompt and the new message",
+			in: ChatInput{
+				Message: "something warmer?",
+				History: []ChatMessage{
+					{Role: ChatRoleUser, Content: "what for Thursday?"},
+					{Role: ChatRoleAssistant, Content: "Try " + OutfitMarker([]uuid.UUID{shirt, jeans}) + " for the office."},
+				},
+			},
+			want: []message{
+				{Role: "system", Content: systemStylist},
+				{Role: "user", Content: "what for Thursday?"},
+				{Role: "assistant", Content: fmt.Sprintf("Try [[outfit: %s,%s]] for the office.", shirt, jeans)},
+				{Role: "user", Content: "USER MESSAGE: something warmer?\n"},
+			},
+		},
+		{
+			name: "empty and unknown history entries are dropped",
+			in: ChatInput{
+				Message: "hi",
+				History: []ChatMessage{
+					{Role: ChatRoleAssistant, Content: ""},
+					{Role: "tool", Content: "ignored"},
+				},
+			},
+			want: []message{
+				{Role: "system", Content: systemStylist},
+				{Role: "user", Content: "USER MESSAGE: hi\n"},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			raw, err := json.Marshal(chatMessages(tt.in))
+			require.NoError(t, err)
+
+			var got []message
+			require.NoError(t, json.Unmarshal(raw, &got))
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

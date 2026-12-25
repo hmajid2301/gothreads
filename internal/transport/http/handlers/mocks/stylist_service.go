@@ -6,8 +6,8 @@ package mocks
 
 import (
 	"context"
+	"gothreads/internal/service"
 
-	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -48,27 +48,25 @@ func (_m *MockStylistService) EXPECT() *MockStylistService_Expecter {
 }
 
 // BeginTurn provides a mock function for the type MockStylistService
-func (_mock *MockStylistService) BeginTurn(ctx context.Context, userID uuid.UUID, message string) (uuid.UUID, error) {
-	ret := _mock.Called(ctx, userID, message)
+func (_mock *MockStylistService) BeginTurn(ctx context.Context, in service.BeginTurnInput) (service.StylistTurn, error) {
+	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for BeginTurn")
 	}
 
-	var r0 uuid.UUID
+	var r0 service.StylistTurn
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) (uuid.UUID, error)); ok {
-		return returnFunc(ctx, userID, message)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.BeginTurnInput) (service.StylistTurn, error)); ok {
+		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) uuid.UUID); ok {
-		r0 = returnFunc(ctx, userID, message)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.BeginTurnInput) service.StylistTurn); ok {
+		r0 = returnFunc(ctx, in)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(uuid.UUID)
-		}
+		r0 = ret.Get(0).(service.StylistTurn)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string) error); ok {
-		r1 = returnFunc(ctx, userID, message)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.BeginTurnInput) error); ok {
+		r1 = returnFunc(ctx, in)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -82,41 +80,35 @@ type MockStylistService_BeginTurn_Call struct {
 
 // BeginTurn is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID uuid.UUID
-//   - message string
-func (_e *MockStylistService_Expecter) BeginTurn(ctx any, userID any, message any) *MockStylistService_BeginTurn_Call {
-	return &MockStylistService_BeginTurn_Call{Call: _e.mock.On("BeginTurn", ctx, userID, message)}
+//   - in service.BeginTurnInput
+func (_e *MockStylistService_Expecter) BeginTurn(ctx any, in any) *MockStylistService_BeginTurn_Call {
+	return &MockStylistService_BeginTurn_Call{Call: _e.mock.On("BeginTurn", ctx, in)}
 }
 
-func (_c *MockStylistService_BeginTurn_Call) Run(run func(ctx context.Context, userID uuid.UUID, message string)) *MockStylistService_BeginTurn_Call {
+func (_c *MockStylistService_BeginTurn_Call) Run(run func(ctx context.Context, in service.BeginTurnInput)) *MockStylistService_BeginTurn_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 service.BeginTurnInput
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg1 = args[1].(service.BeginTurnInput)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
 }
 
-func (_c *MockStylistService_BeginTurn_Call) Return(uUID uuid.UUID, err error) *MockStylistService_BeginTurn_Call {
-	_c.Call.Return(uUID, err)
+func (_c *MockStylistService_BeginTurn_Call) Return(stylistTurn service.StylistTurn, err error) *MockStylistService_BeginTurn_Call {
+	_c.Call.Return(stylistTurn, err)
 	return _c
 }
 
-func (_c *MockStylistService_BeginTurn_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, message string) (uuid.UUID, error)) *MockStylistService_BeginTurn_Call {
+func (_c *MockStylistService_BeginTurn_Call) RunAndReturn(run func(ctx context.Context, in service.BeginTurnInput) (service.StylistTurn, error)) *MockStylistService_BeginTurn_Call {
 	_c.Call.Return(run)
 	return _c
 }

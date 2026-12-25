@@ -66,7 +66,7 @@ func TestUnitStylistHandlerAsk(t *testing.T) {
 
 	t.Run("valid message", func(t *testing.T) {
 		svc := mocks.NewMockStylistService(t)
-		svc.EXPECT().BeginTurn(mock.Anything, userID, "dress me").Return(turnID, nil)
+		svc.EXPECT().BeginTurn(mock.Anything, service.BeginTurnInput{UserID: userID, Latest: true, Message: "dress me"}).Return(service.StylistTurn{ID: turnID}, nil)
 		h := newHandler(svc)
 
 		rec := do(h, "message=dress+me")
@@ -77,13 +77,102 @@ func TestUnitStylistHandlerAsk(t *testing.T) {
 
 	t.Run("begin turn error", func(t *testing.T) {
 		svc := mocks.NewMockStylistService(t)
-		svc.EXPECT().BeginTurn(mock.Anything, userID, "dress me").Return(uuid.Nil, assert.AnError)
+		svc.EXPECT().BeginTurn(mock.Anything, mock.Anything).Return(service.StylistTurn{}, assert.AnError)
 		h := newHandler(svc)
 
 		rec := do(h, "message=dress+me")
 
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
 	})
+}
+
+func TestUnitStylistHandlerAskViews(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	turnID := uuid.Must(uuid.NewV7())
+	connect := `sse-connect="/ask/stream?turn=` + turnID.String() + `"`
+
+	tests := []struct {
+		name       string
+		body       string
+		wantCode   int
+		wantTurn   bool
+		contains   []string
+		notContain []string
+	}{
+		{
+			name:       "card view returns only the stream",
+			body:       "message=dress+me",
+			wantCode:   http.StatusOK,
+			wantTurn:   true,
+			contains:   []string{connect},
+			notContain: []string{"dress me", "bg-secondary"},
+		},
+		{
+			name:     "chat view echoes the message in a bubble",
+			body:     "message=dress+me&view=chat",
+			wantCode: http.StatusOK,
+			wantTurn: true,
+			contains: []string{connect, "dress me", "bg-secondary", `id="ask-errors" hx-swap-oob="innerHTML"`},
+		},
+		{
+			name:     "unknown view is rejected",
+			body:     "message=dress+me&view=widget",
+			wantCode: http.StatusBadRequest,
+			contains: []string{`role="alert"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockStylistService(t)
+			if tt.wantTurn {
+				svc.EXPECT().BeginTurn(mock.Anything, service.BeginTurnInput{UserID: userID, Latest: true, Message: "dress me"}).Return(service.StylistTurn{ID: turnID}, nil)
+			}
+			h := handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
+				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+				Service:  svc,
+				Validate: validator.New(),
+			})
+			req := httptest.NewRequest(http.MethodPost, "/ask", strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+			rec := httptest.NewRecorder()
+
+			h.Ask(rec, req)
+
+			require.Equal(t, tt.wantCode, rec.Code)
+			for _, want := range tt.contains {
+				assert.Contains(t, rec.Body.String(), want)
+			}
+			for _, unwanted := range tt.notContain {
+				assert.NotContains(t, rec.Body.String(), unwanted)
+			}
+		})
+	}
+}
+
+func TestUnitStylistHandlerShow(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	h := handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Service:  mocks.NewMockStylistService(t),
+		Validate: validator.New(),
+	})
+	req := httptest.NewRequest(http.MethodGet, "/ask", nil)
+	req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+	rec := httptest.NewRecorder()
+
+	h.Show(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), `id="ask-thread"`)
+	assert.Contains(t, rec.Body.String(), `name="view" value="chat"`)
 }
 
 func TestUnitStylistHandlerWear(t *testing.T) {

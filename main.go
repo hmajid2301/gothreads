@@ -347,6 +347,7 @@ func mainLogic() error {
 		Wishlist: wishlistStore,
 		Gaps:     gapsService,
 		Styler:   aiClient,
+		Store:    store.NewStylistStore(db.New(pool)),
 	})
 	buyCheckService := service.NewBuyCheckService(service.BuyCheckServiceInput{
 		Photos:        s3Client,

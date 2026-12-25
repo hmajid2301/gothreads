@@ -47,6 +47,18 @@ templ InsightsYear(in service.YearReview) {
 				if in.Colour != nil {
 					@yearColourChapter(in.Colour, chapterEyebrow(chapters, "colour"))
 				}
+				if in.Money != nil {
+					@yearMoneyChapter(in.Money, chapterEyebrow(chapters, "money"))
+				}
+				if in.Road != nil {
+					@yearRoadChapter(in.Road, chapterEyebrow(chapters, "road"))
+				}
+				if in.Goodbyes != nil {
+					@yearGoodbyesChapter(in, chapterEyebrow(chapters, "goodbyes"))
+				}
+				if in.Next != nil {
+					@yearNextChapter(in, chapterEyebrow(chapters, "next"))
+				}
 			</div>
 		</div>
 	}
@@ -128,6 +140,14 @@ func yearSlabClass(fill string) string {
 	switch fill {
 	case "accent":
 		return "rounded-card border-border bg-accent text-ink shadow-card flex min-h-screen scroll-mt-32 snap-start flex-col gap-8 border-3 p-6 md:scroll-mt-36 lg:min-h-0 lg:scroll-mt-24 lg:p-10"
+	case "primary":
+		return "rounded-card border-border bg-primary text-ink shadow-card flex min-h-screen scroll-mt-32 snap-start flex-col gap-8 border-3 p-6 md:scroll-mt-36 lg:min-h-0 lg:scroll-mt-24 lg:p-10"
+	case "info":
+		return "rounded-card border-border bg-info text-ink shadow-card flex min-h-screen scroll-mt-32 snap-start flex-col gap-8 border-3 p-6 md:scroll-mt-36 lg:min-h-0 lg:scroll-mt-24 lg:p-10"
+	case "primary-light":
+		return "rounded-card border-border bg-primary-light text-ink shadow-card flex min-h-screen scroll-mt-32 snap-start flex-col gap-8 border-3 p-6 md:scroll-mt-36 lg:min-h-0 lg:scroll-mt-24 lg:p-10"
+	case "card":
+		return "rounded-card border-border bg-card text-foreground shadow-card flex min-h-screen scroll-mt-32 snap-start flex-col gap-8 border-3 p-6 md:scroll-mt-36 lg:min-h-0 lg:scroll-mt-24 lg:p-10"
 	case "highlight":
 		return "rounded-card border-border bg-highlight text-ink shadow-card flex min-h-screen scroll-mt-32 snap-start flex-col overflow-hidden border-3 md:scroll-mt-36 lg:min-h-0 lg:scroll-mt-24"
 	default:
@@ -307,5 +327,142 @@ templ yearColourChapter(c *service.YearColour, eyebrow string) {
 				</ul>
 			</div>
 		</div>
+	}
+}
+
+templ yearMoneyChapter(m *service.YearMoney, eyebrow string) {
+	@yearSlab("money", "primary") {
+		@components.Eyebrow(eyebrow, "text-ink")
+		<div class="grid flex-1 content-center gap-8 lg:grid-cols-5">
+			<div class="lg:col-span-2">
+				<p data-money-per-wear class="text-8xl leading-none font-bold tracking-tighter">{ components.MoneyPerWear(m.PerWear) }</p>
+				<p class="mt-3 text-2xl leading-tight font-semibold">
+					{ moneyLine(m) }
+					if line := spentLine(m); line != "" {
+						{ line }
+					}
+				</p>
+			</div>
+			if len(m.Hardest) > 0 || len(m.Paying) > 0 {
+				<div class="grid content-start gap-4 sm:grid-cols-2 lg:col-span-3">
+					if len(m.Hardest) > 0 {
+						@perWearList("Hardest workers", m.Hardest)
+					}
+					if len(m.Paying) > 0 {
+						@perWearList("Still paying off", m.Paying)
+					}
+				</div>
+			}
+		</div>
+	}
+}
+
+templ perWearList(title string, rows []service.ItemPerWear) {
+	<section class="rounded-btn border-border bg-card text-foreground border-2 p-4">
+		<h3 class="font-bold">{ title }</h3>
+		<ol class="mt-3 space-y-2 text-sm">
+			for _, row := range rows {
+				<li>
+					<a href={ templ.SafeURL(fmt.Sprintf("/items/%s", row.Item.ID)) } class="hover:bg-surface -mx-1 flex items-center gap-2 rounded-lg px-1">
+						@components.ItemTiles([]service.Item{row.Item}, "block w-8 shrink-0")
+						<span class="min-w-0 flex-1">{ row.Item.Name }</span>
+						<b>{ components.MoneyPerWear(row.PerWear) }</b>
+					</a>
+				</li>
+			}
+		</ol>
+	</section>
+}
+
+templ yearRoadChapter(r *service.YearRoad, eyebrow string) {
+	@yearSlab("road", "info") {
+		@components.Eyebrow(eyebrow, "text-ink")
+		<div class="grid flex-1 content-center gap-8 lg:grid-cols-5">
+			<p data-road-line class="text-4xl leading-tight font-bold lg:col-span-2">{ roadHeadline(r) }</p>
+			<div class="lg:col-span-3">
+				<ul class="space-y-3 text-sm font-semibold">
+					for _, t := range r.Trips {
+						<li>
+							<div class="flex justify-between gap-4">
+								<span>{ tripLabel(t) }</span>
+								if t.CameAlong > 0 {
+									<span>{ fmt.Sprintf("%d of %d worn", t.Worn, t.CameAlong) }</span>
+								} else {
+									<span>Nothing packed</span>
+								}
+							</div>
+							if t.CameAlong > 0 {
+								<div class="border-ink bg-photo mt-1 flex h-4 overflow-hidden rounded-full border-2" role="img" aria-label={ fmt.Sprintf("%d of %d worn", t.Worn, t.CameAlong) }>
+									<span class="bg-ink" style={ shareStyle("width", tripWornPct(t)) }></span>
+								</div>
+							}
+						</li>
+					}
+				</ul>
+				if r.Stowaway != nil {
+					<p class="mt-4 text-sm">{ stowawayLine(r) }</p>
+				}
+			</div>
+		</div>
+	}
+}
+
+templ yearGoodbyesChapter(in service.YearReview, eyebrow string) {
+	@yearSlab("goodbyes", "primary-light") {
+		@components.Eyebrow(eyebrow, "text-ink")
+		<div class="grid flex-1 content-center gap-8 lg:grid-cols-5">
+			<p data-goodbyes-line class="text-4xl leading-tight font-bold lg:col-span-2">{ goodbyesLine(in) }</p>
+			<ul class="lg:col-span-3">
+				for _, item := range goodbyeRows(in.Goodbyes) {
+					<li class="border-ink/30 flex justify-between gap-4 border-b-2 border-dashed py-2 last:border-b-0">
+						<span>{ goodbyeName(item) }</span>
+						if item.Archive.Amount != nil {
+							<span class="shrink-0 font-semibold">{ goodbyeWhere(item) }</span>
+						} else {
+							<span class="shrink-0">{ goodbyeWhere(item) }</span>
+						}
+					</li>
+				}
+				if more := goodbyesMore(in.Goodbyes); more > 0 {
+					<li data-goodbyes-more class="py-2 font-semibold">{ fmt.Sprintf("+%d more", more) }</li>
+				}
+			</ul>
+		</div>
+	}
+}
+
+templ yearNextChapter(in service.YearReview, eyebrow string) {
+	{{ list := resolutions(in.Next) }}
+	@yearSlab("next", "card") {
+		@components.Eyebrow(eyebrow, "")
+		if len(list) > 0 {
+			<div class="grid flex-1 content-center gap-8 lg:grid-cols-2">
+				<p class="text-4xl leading-tight font-bold lg:text-5xl">{ resolutionsHeadline(in, len(list)) }</p>
+				<ol data-resolutions class="space-y-4 text-lg">
+					for i, r := range list {
+						<li class="flex gap-3">
+							<span class="shrink-0">
+								@components.IconTile(components.IconTileInput{Fill: r.fill, Size: components.IconTileSmall, Glyph: fmt.Sprint(i + 1)})
+							</span>
+							<span>{ r.text }</span>
+						</li>
+					}
+				</ol>
+			</div>
+		} else {
+			<div class="flex flex-1 flex-col items-center justify-center gap-6 text-center">
+				<p class="text-4xl leading-tight font-bold lg:text-5xl">Same again next year.</p>
+				if len(in.Next.Uniform) > 0 {
+					<div class="flex items-center gap-1.5 sm:gap-3">
+						for i, item := range in.Next.Uniform {
+							if i > 0 {
+								<span class="text-2xl font-bold sm:text-4xl" aria-hidden="true">×</span>
+							}
+							@uniformTile(item, i)
+						}
+					</div>
+				}
+			</div>
+		}
 	}
 }

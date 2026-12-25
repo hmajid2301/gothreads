@@ -25,16 +25,33 @@ func TestE2EInsightsYear_ChaptersAndSwitcher(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/insights/%d", webappURL, year))
 
 	require.NoError(t, expect.Locator(page.GetByRole("heading", playwright.PageGetByRoleOptions{Level: playwright.Int(1)})).ToContainText(fmt.Sprint(year)))
-	for _, eyebrow := range []string{"01 · Days you got dressed", "02 · Your uniform", "03 · Your colour"} {
+	tripEnded := time.Now().UTC().After(time.Date(year, time.May, 20, 0, 0, 0, 0, time.UTC))
+	chapters := []string{"Days you got dressed", "Your uniform", "Your colour", "Money well worn"}
+	if tripEnded {
+		chapters = append(chapters, "On the road")
+	}
+	for i, title := range append(chapters, "Goodbyes", "Next year") {
+		eyebrow := fmt.Sprintf("%02d · %s", i+1, title)
 		require.NoError(t, expect.Locator(page.GetByText(eyebrow, playwright.PageGetByTextOptions{Exact: playwright.Bool(true)})).ToBeVisible())
 	}
 	require.NoError(t, expect.Locator(page.Locator("[data-uniform-line]")).ToContainText("Chambray Shirt, Dark Straight Jeans, Brown Work Boots."))
 	require.NoError(t, expect.Locator(page.Locator("[data-month-bar]")).ToHaveCount(12))
+	require.NoError(t, expect.Locator(page.Locator("#money")).ToContainText(regexp.MustCompile(`average cost per wear, (down|up) from £\d+\.\d\d\.`)))
+	require.NoError(t, expect.Locator(page.Locator("#money")).ToContainText("Hardest workers"))
+	require.NoError(t, expect.Locator(page.Locator("[data-goodbyes-line]")).ToContainText("1 was worn out, which is the good way to go."))
+	require.NoError(t, expect.Locator(page.Locator("#goodbyes")).ToContainText("Worn-out Runners · worn out"))
+	if tripEnded {
+		require.NoError(t, expect.Locator(page.Locator("[data-road-line]")).ToContainText(regexp.MustCompile(`^\d trips?, \d+ pieces packed, \d+ never worn\.$`)))
+		require.NoError(t, expect.Locator(page.Locator("#road")).ToContainText("The Grey Runners came along"))
+		require.NoError(t, expect.Locator(page.Locator("[data-resolutions]")).ToContainText("Pack one pair of shoes fewer. You never wore the Grey Runners."))
+	}
 	rail := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Chapters"}).Last()
 	require.NoError(t, expect.Locator(rail.Locator(`[aria-current="location"]`)).ToContainText("Days you got dressed"))
 
-	require.NoError(t, page.Locator("#colour").ScrollIntoViewIfNeeded())
-	require.NoError(t, expect.Locator(rail.Locator(`[aria-current="location"]`)).ToContainText("Your colour"))
+	for _, title := range []string{"Your colour", "Next year"} {
+		require.NoError(t, rail.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: title}).Click())
+		require.NoError(t, expect.Locator(rail.Locator(`[aria-current="location"]`)).ToContainText(title))
+	}
 
 	years := page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Year"})
 	require.NoError(t, years.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: fmt.Sprint(year - 1), Exact: playwright.Bool(true)}).Click())

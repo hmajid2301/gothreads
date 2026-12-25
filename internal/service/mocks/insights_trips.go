@@ -49,6 +49,80 @@ func (_m *MockInsightsTrips) EXPECT() *MockInsightsTrips_Expecter {
 	return &MockInsightsTrips_Expecter{mock: &_m.Mock}
 }
 
+// PieceFlags provides a mock function for the type MockInsightsTrips
+func (_mock *MockInsightsTrips) PieceFlags(ctx context.Context, owner uuid.UUID, tripIDs []uuid.UUID) ([]service.TripPieceFlag, error) {
+	ret := _mock.Called(ctx, owner, tripIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PieceFlags")
+	}
+
+	var r0 []service.TripPieceFlag
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID) ([]service.TripPieceFlag, error)); ok {
+		return returnFunc(ctx, owner, tripIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID) []service.TripPieceFlag); ok {
+		r0 = returnFunc(ctx, owner, tripIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.TripPieceFlag)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, owner, tripIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockInsightsTrips_PieceFlags_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PieceFlags'
+type MockInsightsTrips_PieceFlags_Call struct {
+	*mock.Call
+}
+
+// PieceFlags is a helper method to define mock.On call
+//   - ctx context.Context
+//   - owner uuid.UUID
+//   - tripIDs []uuid.UUID
+func (_e *MockInsightsTrips_Expecter) PieceFlags(ctx any, owner any, tripIDs any) *MockInsightsTrips_PieceFlags_Call {
+	return &MockInsightsTrips_PieceFlags_Call{Call: _e.mock.On("PieceFlags", ctx, owner, tripIDs)}
+}
+
+func (_c *MockInsightsTrips_PieceFlags_Call) Run(run func(ctx context.Context, owner uuid.UUID, tripIDs []uuid.UUID)) *MockInsightsTrips_PieceFlags_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockInsightsTrips_PieceFlags_Call) Return(tripPieceFlags []service.TripPieceFlag, err error) *MockInsightsTrips_PieceFlags_Call {
+	_c.Call.Return(tripPieceFlags, err)
+	return _c
+}
+
+func (_c *MockInsightsTrips_PieceFlags_Call) RunAndReturn(run func(ctx context.Context, owner uuid.UUID, tripIDs []uuid.UUID) ([]service.TripPieceFlag, error)) *MockInsightsTrips_PieceFlags_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Spans provides a mock function for the type MockInsightsTrips
 func (_mock *MockInsightsTrips) Spans(ctx context.Context, owner uuid.UUID, from time.Time, to time.Time) ([]service.TripSpan, error) {
 	ret := _mock.Called(ctx, owner, from, to)

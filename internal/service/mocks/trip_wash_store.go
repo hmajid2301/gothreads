@@ -111,6 +111,74 @@ func (_c *MockTripWashStore_DismissTripWashPrompt_Call) RunAndReturn(run func(ct
 	return _c
 }
 
+// TripPieceFlags provides a mock function for the type MockTripWashStore
+func (_mock *MockTripWashStore) TripPieceFlags(context1 context.Context, tripPieceFlagsQuery service.TripPieceFlagsQuery) ([]service.TripPieceFlag, error) {
+	ret := _mock.Called(context1, tripPieceFlagsQuery)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TripPieceFlags")
+	}
+
+	var r0 []service.TripPieceFlag
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.TripPieceFlagsQuery) ([]service.TripPieceFlag, error)); ok {
+		return returnFunc(context1, tripPieceFlagsQuery)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.TripPieceFlagsQuery) []service.TripPieceFlag); ok {
+		r0 = returnFunc(context1, tripPieceFlagsQuery)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.TripPieceFlag)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.TripPieceFlagsQuery) error); ok {
+		r1 = returnFunc(context1, tripPieceFlagsQuery)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTripWashStore_TripPieceFlags_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TripPieceFlags'
+type MockTripWashStore_TripPieceFlags_Call struct {
+	*mock.Call
+}
+
+// TripPieceFlags is a helper method to define mock.On call
+//   - context1 context.Context
+//   - tripPieceFlagsQuery service.TripPieceFlagsQuery
+func (_e *MockTripWashStore_Expecter) TripPieceFlags(context1 any, tripPieceFlagsQuery any) *MockTripWashStore_TripPieceFlags_Call {
+	return &MockTripWashStore_TripPieceFlags_Call{Call: _e.mock.On("TripPieceFlags", context1, tripPieceFlagsQuery)}
+}
+
+func (_c *MockTripWashStore_TripPieceFlags_Call) Run(run func(context1 context.Context, tripPieceFlagsQuery service.TripPieceFlagsQuery)) *MockTripWashStore_TripPieceFlags_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.TripPieceFlagsQuery
+		if args[1] != nil {
+			arg1 = args[1].(service.TripPieceFlagsQuery)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTripWashStore_TripPieceFlags_Call) Return(tripPieceFlags []service.TripPieceFlag, err error) *MockTripWashStore_TripPieceFlags_Call {
+	_c.Call.Return(tripPieceFlags, err)
+	return _c
+}
+
+func (_c *MockTripWashStore_TripPieceFlags_Call) RunAndReturn(run func(context1 context.Context, tripPieceFlagsQuery service.TripPieceFlagsQuery) ([]service.TripPieceFlag, error)) *MockTripWashStore_TripPieceFlags_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // TripSpans provides a mock function for the type MockTripWashStore
 func (_mock *MockTripWashStore) TripSpans(context1 context.Context, tripSpansQuery service.TripSpansQuery) ([]service.TripSpan, error) {
 	ret := _mock.Called(context1, tripSpansQuery)

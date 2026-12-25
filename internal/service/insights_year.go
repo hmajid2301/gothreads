@@ -62,15 +62,20 @@ type BuildYearReviewInput struct {
 	ItemWears   []ItemWear
 	OutfitWears []OutfitWear
 	Trips       []TripSpan
+	Pieces      []TripPieceFlag
 }
 
 type YearReview struct {
-	Year    int
-	SoFar   bool
-	Years   []int
-	Days    *YearDays
-	Uniform *YearUniform
-	Colour  *YearColour
+	Year     int
+	SoFar    bool
+	Years    []int
+	Days     *YearDays
+	Uniform  *YearUniform
+	Colour   *YearColour
+	Money    *YearMoney
+	Road     *YearRoad
+	Goodbyes *YearGoodbyes
+	Next     *YearNext
 }
 
 type YearDays struct {
@@ -163,6 +168,23 @@ func BuildYearReview(in BuildYearReviewInput) YearReview {
 	worn := newWornItems(in.Items, wears)
 	out.Uniform = yearUniform(worn, ratings)
 	out.Colour = yearColour(worn)
+
+	r := yearRange{from: from, to: to, end: to.AddDate(0, 0, -1)}
+	if today := dateOnly(in.Today); today.Before(r.end) {
+		r.end = today
+	}
+	ledger := newWearLedger(in.ItemWears)
+	byID := make(map[uuid.UUID]Item, len(in.Items))
+	for _, item := range in.Items {
+		byID[item.ID] = item
+	}
+	out.Money = yearMoney(in.Items, ledger, r)
+	road, tally := yearRoad(yearRoadInput{today: in.Today, items: byID, trips: in.Trips, pieces: in.Pieces, ledger: ledger})
+	out.Road = road
+	out.Goodbyes = yearGoodbyes(in.Items, r)
+	out.Next = yearNext(yearNextInput{
+		money: out.Money, uniform: out.Uniform, colour: rareColour(rareColourInput{items: in.Items, worn: worn, day: r.end, ledger: ledger}), items: byID, tally: tally,
+	})
 	return out
 }
 
@@ -523,6 +545,14 @@ func (s *InsightsService) Year(ctx context.Context, year int) (YearReview, error
 	if err != nil {
 		return YearReview{}, fmt.Errorf("failed to list archived items: %w", err)
 	}
+	if s.costs != nil {
+		if items, err = s.costs.AttachRepairCosts(ctx, items); err != nil {
+			return YearReview{}, fmt.Errorf("failed to attach repair costs: %w", err)
+		}
+		if archived, err = s.costs.AttachRepairCosts(ctx, archived); err != nil {
+			return YearReview{}, fmt.Errorf("failed to attach archived repair costs: %w", err)
+		}
+	}
 	outfits, err := s.outfits.ListOutfits(ctx)
 	if err != nil {
 		return YearReview{}, fmt.Errorf("failed to list outfits: %w", err)
@@ -543,16 +573,27 @@ func (s *InsightsService) Year(ctx context.Context, year int) (YearReview, error
 	}
 
 	var trips []TripSpan
+	var pieces []TripPieceFlag
 	if s.trips != nil {
+		owner := identity.GetFromContext(ctx).UserID
 		from := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
-		trips, err = s.trips.Spans(ctx, identity.GetFromContext(ctx).UserID, from, from.AddDate(1, 0, -1))
+		trips, err = s.trips.Spans(ctx, owner, from, from.AddDate(1, 0, -1))
 		if err != nil {
 			return YearReview{}, fmt.Errorf("failed to list trips: %w", err)
+		}
+		if len(trips) > 0 {
+			ids := make([]uuid.UUID, len(trips))
+			for i, t := range trips {
+				ids[i] = t.ID
+			}
+			if pieces, err = s.trips.PieceFlags(ctx, owner, ids); err != nil {
+				return YearReview{}, fmt.Errorf("failed to list trip pieces: %w", err)
+			}
 		}
 	}
 
 	review := BuildYearReview(BuildYearReviewInput{
-		Today: today, Year: year, Items: all, Outfits: outfits, ItemWears: itemWears, OutfitWears: outfitWears, Trips: trips,
+		Today: today, Year: year, Items: all, Outfits: outfits, ItemWears: itemWears, OutfitWears: outfitWears, Trips: trips, Pieces: pieces,
 	})
 	review.Years = years
 	return review, nil

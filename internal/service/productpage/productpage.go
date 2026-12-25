@@ -93,7 +93,7 @@ func (c *Client) Scrape(ctx context.Context, rawURL string) (service.ProductDeta
 			return details, nil
 		}
 	}
-	page, err := c.scrapePage(ctx, rawURL, false)
+	page, err := c.scrapePage(ctx, rawURL, scrapeOptions{})
 	if err != nil {
 		return service.ProductDetails{}, err
 	}
@@ -101,23 +101,33 @@ func (c *Client) Scrape(ctx context.Context, rawURL string) (service.ProductDeta
 }
 
 func (c *Client) ScrapePage(ctx context.Context, rawURL string) (service.ProductPage, error) {
-	return c.scrapePage(ctx, rawURL, true)
+	return c.scrapePage(ctx, rawURL, scrapeOptions{render: true, graphQLFallback: true})
 }
 
-func (c *Client) scrapePage(ctx context.Context, rawURL string, render bool) (service.ProductPage, error) {
+type scrapeOptions struct {
+	render          bool
+	graphQLFallback bool
+}
+
+func (c *Client) scrapePage(ctx context.Context, rawURL string, opts scrapeOptions) (service.ProductPage, error) {
 	u, err := parseURL(rawURL)
 	if err != nil {
 		return service.ProductPage{}, err
 	}
 
-	page, err := c.fetchPage(ctx, u, render)
+	result, err := c.fetchPage(ctx, u, opts.render)
 	var status statusError
 	if errors.As(err, &status) {
+		if handle, ok := productHandle(u); ok && opts.graphQLFallback {
+			if d, gerr := c.fetchProductGraphQL(ctx, u, handle); gerr == nil {
+				return service.ProductPage{Details: d, Text: summary(page{}, d, careEvidence{})}, nil
+			}
+		}
 		if fallback, oerr := c.fetchOEmbed(ctx, u); oerr == nil {
 			return fallback, nil
 		}
 	}
-	return page, err
+	return result, err
 }
 
 func (c *Client) ParsePage(sourceURL, rawHTML string) (service.ProductPage, error) {

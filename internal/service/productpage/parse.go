@@ -39,7 +39,7 @@ func parseDocument(r io.Reader, base *url.URL) (service.ProductPage, careEvidenc
 	var d service.ProductDetails
 	for _, raw := range p.jsonLD {
 		if product, ok := findProduct(raw); ok {
-			d = fromJSONLD(product)
+			d = fromJSONLD(product, variantID(base))
 			break
 		}
 	}
@@ -249,15 +249,27 @@ func hasType(v any, want string) bool {
 	return false
 }
 
-func fromJSONLD(product map[string]any) service.ProductDetails {
-	if variants, ok := product["hasVariant"].([]any); ok && len(variants) > 0 {
-		if variant, ok := variants[0].(map[string]any); ok {
+func fromJSONLD(product map[string]any, variant string) service.ProductDetails {
+	var images []string
+	variants, _ := product["hasVariant"].([]any)
+	if chosen, ok := matchVariant(variants, variant); ok {
+		images = rankVariantImages(product, chosen, variants)
+		for _, key := range []string{"offers", "color", "material"} {
+			if v, ok := chosen[key]; ok && v != nil {
+				product[key] = v
+			}
+		}
+	} else if len(variants) > 0 {
+		if first, ok := variants[0].(map[string]any); ok {
 			for _, key := range []string{"offers", "image", "color", "material"} {
 				if _, ok := product[key]; !ok {
-					product[key] = variant[key]
+					product[key] = first[key]
 				}
 			}
 		}
+	}
+	if images == nil {
+		images = imageURLsFromJSONLD(product["image"])
 	}
 
 	d := service.ProductDetails{
@@ -266,7 +278,7 @@ func fromJSONLD(product map[string]any) service.ProductDetails {
 		Category:    itemCategory(str(product["category"])),
 		Color:       str(product["color"]),
 		Materials:   service.ParseMaterials(strings.Join(strList(product["material"]), ", ")),
-		ImageURLs:   imageURLsFromJSONLD(product["image"]),
+		ImageURLs:   images,
 	}
 
 	switch b := product["brand"].(type) {
@@ -309,30 +321,94 @@ func itemCategory(category string) string {
 	return ""
 }
 
+func matchVariant(variants []any, id string) (map[string]any, bool) {
+	if id == "" {
+		return nil, false
+	}
+	for _, el := range variants {
+		v, ok := el.(map[string]any)
+		if !ok {
+			continue
+		}
+		if str(v["sku"]) == id || str(v["productID"]) == id {
+			return v, true
+		}
+		links := []string{str(v["url"]), str(v["@id"])}
+		offers := v["offers"]
+		if o, ok := offers.(map[string]any); ok {
+			offers = []any{o}
+		}
+		if list, ok := offers.([]any); ok {
+			for _, o := range list {
+				if m, ok := o.(map[string]any); ok {
+					links = append(links, str(m["url"]))
+				}
+			}
+		}
+		for _, link := range links {
+			if u, err := url.Parse(link); err == nil && link != "" && u.Query().Get("variant") == id {
+				return v, true
+			}
+		}
+	}
+	return nil, false
+}
+
+func rankVariantImages(product, chosen map[string]any, variants []any) []string {
+	var ranking imageRanking
+	images := productImagesFromJSONLD(chosen["image"])
+	if len(images) > 0 {
+		ranking.variantImage = images[0].URL
+		images = images[1:]
+	}
+	images = append(images, productImagesFromJSONLD(product["image"])...)
+
+	ranking.colour = str(chosen["color"])
+	if ranking.colour != "" {
+		var colours []string
+		for _, el := range variants {
+			if v, ok := el.(map[string]any); ok {
+				colours = append(colours, str(v["color"]))
+			}
+		}
+		ranking.otherColours = otherValues(colours, ranking.colour)
+	}
+	return ranking.rank(images)
+}
+
 func imageURLsFromJSONLD(v any) []string {
-	var out []string
+	images := productImagesFromJSONLD(v)
+	out := make([]string, 0, len(images))
+	for _, img := range images {
+		out = append(out, img.URL)
+	}
+	return out
+}
+
+func productImagesFromJSONLD(v any) []productImage {
+	var out []productImage
 	switch t := v.(type) {
 	case string:
-		out = append(out, t)
+		out = append(out, productImage{URL: t})
 	case []any:
 		for _, el := range t {
 			switch img := el.(type) {
 			case string:
-				out = append(out, img)
+				out = append(out, productImage{URL: img})
 			case map[string]any:
-				if u := str(img["url"]); u != "" {
-					out = append(out, u)
-				} else {
-					out = append(out, str(img["contentUrl"]))
-				}
+				out = append(out, productImage{URL: firstNonEmpty(str(img["url"]), str(img["contentUrl"])), Alt: imageAlt(img)})
 			}
 		}
 	case map[string]any:
 		if u := firstNonEmpty(str(t["url"]), str(t["contentUrl"])); u != "" {
-			out = append(out, u)
+			out = append(out, productImage{URL: u, Alt: imageAlt(t)})
 		}
 	}
 	return out
+}
+
+func imageAlt(img map[string]any) string {
+	return firstNonEmpty(str(img["name"]), str(img["caption"]), str(img["description"]))
 }
 
 func strList(v any) []string {

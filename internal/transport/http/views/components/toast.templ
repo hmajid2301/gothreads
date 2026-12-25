@@ -17,6 +17,8 @@ type ToastAction struct {
 	PutURL  string
 	Href    string
 	Vals    map[string]any
+
+	DeleteURL string
 }
 
 const (
@@ -84,7 +86,15 @@ templ toastBody(message string, t ToastType, action *ToastAction) {
 }
 
 templ toastActionControl(action ToastAction) {
-	if action.PostURL != "" || action.PutURL != "" {
+	if action.DeleteURL != "" {
+		<button
+			type="button"
+			hx-delete={ action.DeleteURL }
+			hx-swap="none"
+			@click="stop(); show = false"
+			class="bg-primary text-ink border-border shrink-0 cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold"
+		>{ action.Label }</button>
+	} else if action.PostURL != "" || action.PutURL != "" {
 		<button
 			type="button"
 			if action.PutURL != "" {

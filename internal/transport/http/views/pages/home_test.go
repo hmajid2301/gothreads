@@ -78,6 +78,7 @@ func TestUnitTodayCard(t *testing.T) {
 	}
 	planned := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "Cold Morning Walk", Status: service.OutfitDayPlanned, Items: items}
 	worn := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "Cold Morning Walk", Status: service.OutfitDayWorn, Items: items}
+	surprise := `hx-post="/calendar/days/2026-12-11/surprise"`
 
 	tests := []struct {
 		name    string
@@ -92,6 +93,7 @@ func TestUnitTodayCard(t *testing.T) {
 				"Cold Morning Walk", `src="/images/knit.png?w=480"`, `src="/images/jeans.png?w=480"`,
 				"Worn today ✓", "Worn 3×", "Change outfit",
 				`hx-get="/calendar/days/2026-12-11/edit"`, `hx-target="#day-editor"`,
+				surprise, "✨ Surprise me",
 			},
 			missing: []string{`/worn"`, "Mark as worn", "Planned today"},
 		},
@@ -100,7 +102,7 @@ func TestUnitTodayCard(t *testing.T) {
 			view: pages.HomeView{Today: today, Day: planned, WornCount: 1, HasOutfits: true},
 			want: []string{
 				"Cold Morning Walk", "Planned today", `hx-post="/calendar/days/2026-12-11/worn"`, "Mark as worn",
-				"Worn 1×", "Change outfit",
+				"Worn 1×", "Change outfit", surprise,
 			},
 			missing: []string{"Worn today ✓"},
 		},
@@ -108,7 +110,7 @@ func TestUnitTodayCard(t *testing.T) {
 			name:    "no outfits at all points to the builder",
 			view:    pages.HomeView{Today: today},
 			want:    []string{`href="/outfits/new"`, "Build your first outfit"},
-			missing: []string{"Or change to", "Suggest an outfit for today"},
+			missing: []string{"Or change to", "Suggest an outfit for today", "Surprise me"},
 		},
 	}
 
@@ -248,6 +250,8 @@ func TestUnitHomeEmptyAlternatives(t *testing.T) {
 	assert.NotContains(t, html, `aria-label="Outfit alternatives"`)
 	assert.NotContains(t, html, "Build your first outfit")
 	assert.Contains(t, html, "✨ Suggest an outfit for today")
+	assert.Contains(t, html, `hx-post="/calendar/days/2026-12-11/surprise"`)
+	assert.Contains(t, html, "✨ Surprise me")
 }
 
 func TestUnitHomeWeek(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ var (
 	ErrInvalidOutfit   = errors.New("invalid outfit data")
 	ErrNoItemsSelected = errors.New("no items selected")
 	ErrOutfitNotDraft  = errors.New("outfit is not a draft")
+	ErrNoOtherOutfit   = errors.New("no other saved outfit")
 )
 
 const nameOutfitTimeout = 10 * time.Second
@@ -642,6 +644,52 @@ func (s *OutfitService) SuggestSavedForDay(ctx context.Context, in SuggestForDay
 		return o.Archived || OutfitBelowMinFit(o.Items, minimum) || OutfitUnavailable(o.Items, in.Day, today)
 	})
 	return SuggestOutfits(outfits, in.Day, in.PrecipChance, in.Limit), nil
+}
+
+type NextSavedForDayInput struct {
+	Day          time.Time
+	PrecipChance int
+	Current      uuid.UUID
+}
+
+func (s *OutfitService) NextSavedForDay(ctx context.Context, in NextSavedForDayInput) (Outfit, error) {
+	ranked, err := s.SuggestSavedForDay(ctx, SuggestForDayInput{Day: in.Day, PrecipChance: in.PrecipChance, Limit: math.MaxInt})
+	if err != nil {
+		return Outfit{}, err
+	}
+	outfits := make([]Outfit, 0, len(ranked))
+	for _, r := range ranked {
+		o := r.Outfit
+		// Today's entry counts as a wear, so rank the current outfit by its earlier wears.
+		if o.ID == in.Current && !o.LastWorn.Before(in.Day) {
+			if o.LastWorn, err = s.lastWornBefore(ctx, o.ID, in.Day); err != nil {
+				return Outfit{}, err
+			}
+		}
+		outfits = append(outfits, o)
+	}
+	ranked = SuggestOutfits(outfits, in.Day, in.PrecipChance, len(outfits))
+
+	cur := slices.IndexFunc(ranked, func(r OutfitSuggestion) bool { return r.Outfit.ID == in.Current })
+	for step := 1; step <= len(ranked); step++ {
+		if next := ranked[(cur+step)%len(ranked)].Outfit; next.ID != in.Current {
+			return next, nil
+		}
+	}
+	return Outfit{}, ErrNoOtherOutfit
+}
+
+func (s *OutfitService) lastWornBefore(ctx context.Context, outfitID uuid.UUID, day time.Time) (time.Time, error) {
+	dates, err := s.queries.ListOutfitWornDates(ctx, outfitID)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("failed to list outfit worn dates: %w", err)
+	}
+	for _, d := range dates {
+		if d.Valid && d.Time.Before(day) {
+			return d.Time, nil
+		}
+	}
+	return time.Time{}, nil
 }
 
 func sortOutfits(outfits []Outfit, sort OutfitSort) {

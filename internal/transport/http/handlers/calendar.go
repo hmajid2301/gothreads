@@ -41,6 +41,7 @@ type CalendarService interface {
 type CalendarOutfits interface {
 	ListOutfits(ctx context.Context) ([]service.Outfit, error)
 	SuggestForDay(ctx context.Context, day time.Time, precipChance int, limit int) ([]service.OutfitSuggestion, error)
+	NextSavedForDay(ctx context.Context, in service.NextSavedForDayInput) (service.Outfit, error)
 	ListNotWornLately(ctx context.Context, in service.NotWornLatelyInput) ([]service.Outfit, error)
 }
 

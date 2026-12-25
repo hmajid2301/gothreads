@@ -1247,6 +1247,72 @@ func (_c *MockOutfitService_NameOutfit_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// NextSavedForDay provides a mock function for the type MockOutfitService
+func (_mock *MockOutfitService) NextSavedForDay(ctx context.Context, in service.NextSavedForDayInput) (service.Outfit, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for NextSavedForDay")
+	}
+
+	var r0 service.Outfit
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.NextSavedForDayInput) (service.Outfit, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.NextSavedForDayInput) service.Outfit); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(service.Outfit)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.NextSavedForDayInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockOutfitService_NextSavedForDay_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'NextSavedForDay'
+type MockOutfitService_NextSavedForDay_Call struct {
+	*mock.Call
+}
+
+// NextSavedForDay is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.NextSavedForDayInput
+func (_e *MockOutfitService_Expecter) NextSavedForDay(ctx any, in any) *MockOutfitService_NextSavedForDay_Call {
+	return &MockOutfitService_NextSavedForDay_Call{Call: _e.mock.On("NextSavedForDay", ctx, in)}
+}
+
+func (_c *MockOutfitService_NextSavedForDay_Call) Run(run func(ctx context.Context, in service.NextSavedForDayInput)) *MockOutfitService_NextSavedForDay_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.NextSavedForDayInput
+		if args[1] != nil {
+			arg1 = args[1].(service.NextSavedForDayInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockOutfitService_NextSavedForDay_Call) Return(outfit service.Outfit, err error) *MockOutfitService_NextSavedForDay_Call {
+	_c.Call.Return(outfit, err)
+	return _c
+}
+
+func (_c *MockOutfitService_NextSavedForDay_Call) RunAndReturn(run func(ctx context.Context, in service.NextSavedForDayInput) (service.Outfit, error)) *MockOutfitService_NextSavedForDay_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // OutfitRatingState provides a mock function for the type MockOutfitService
 func (_mock *MockOutfitService) OutfitRatingState(ctx context.Context, userID uuid.UUID, outfitID uuid.UUID) (service.OutfitRatingState, error) {
 	ret := _mock.Called(ctx, userID, outfitID)

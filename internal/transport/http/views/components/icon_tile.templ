@@ -1,0 +1,36 @@
+package components
+
+templ IconTile(in IconTileInput) {
+	<span
+		aria-hidden="true"
+		class={ "inline-flex items-center justify-center rounded-btn border-2 border-border", in.Fill.classes(), in.Size.classes() }
+	>{ in.Glyph }</span>
+}
+
+func (f IconTileFill) classes() string {
+	switch f {
+	case IconTilePrimary:
+		return "bg-primary text-ink"
+	case IconTilePrimaryLight:
+		return "bg-primary-light text-ink"
+	case IconTileAccent:
+		return "bg-accent text-ink"
+	case IconTileAccentLight:
+		return "bg-accent-light text-ink"
+	case IconTileSecondary:
+		return "bg-secondary text-ink"
+	case IconTileInfo:
+		return "bg-info text-ink"
+	case IconTileHighlight:
+		return "bg-highlight text-ink"
+	default:
+		return "bg-surface text-foreground"
+	}
+}
+
+func (s IconTileSize) classes() string {
+	if s == IconTileSmall {
+		return "h-8 w-8 text-sm"
+	}
+	return "h-10 w-10 text-lg"
+}

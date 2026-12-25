@@ -11,6 +11,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service/colours"
 )
 
@@ -729,8 +730,7 @@ func NewInsightsService(in NewInsightsServiceInput) *InsightsService {
 }
 
 func (s *InsightsService) Page(ctx context.Context, r InsightsRange) (Insights, error) {
-	now := s.now().UTC()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	today := clock.TodayAt(s.now(), clock.Location(ctx))
 	items, err := s.items.ListItems(ctx)
 	if err != nil {
 		return Insights{}, fmt.Errorf("failed to list items: %w", err)

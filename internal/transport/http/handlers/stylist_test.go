@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
@@ -15,6 +16,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/flash"
@@ -220,10 +222,12 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 		items.EXPECT().ListItemsByID(mock.Anything, []uuid.UUID{shirtID, goneID, goneID}).
 			Return([]service.Item{{ID: shirtID, Name: "Blue shirt", Category: "Tops"}}, nil)
 	}
+	kiritimati := clock.Resolve("Pacific/Kiritimati")
 
 	tests := []struct {
 		name       string
 		path       string
+		zone       *time.Location
 		handle     func(h *handlers.StylistHandler) http.HandlerFunc
 		setup       func(svc *mocks.MockStylistService, items *mocks.MockStylistItems)
 		wantCode    int
@@ -254,6 +258,17 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 			},
 			wantCode: http.StatusOK,
 			contains: []string{"Ask me what to wear and I", `id="ask-thread"`, `name="view" value="chat"`, "No chats yet"},
+		},
+		{
+			name:   "greeting date is today in the user's zone",
+			path:   "/ask/new",
+			zone:   kiritimati,
+			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.New },
+			setup: func(svc *mocks.MockStylistService, _ *mocks.MockStylistItems) {
+				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return(nil, nil)
+			},
+			wantCode: http.StatusOK,
+			contains: []string{time.Now().In(kiritimati).Format("Monday 2 January")},
 		},
 		{
 			name:   "new chat shows the blank composer and the sidebar",
@@ -304,7 +319,11 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 			mux.HandleFunc("GET /ask", tt.handle(h))
 			mux.HandleFunc("GET /ask/{id}", tt.handle(h))
 			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
-			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+			ctx := auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true})
+			if tt.zone != nil {
+				ctx = clock.WithLocation(ctx, tt.zone)
+			}
+			req = req.WithContext(ctx)
 			rec := httptest.NewRecorder()
 
 			mux.ServeHTTP(rec, req)

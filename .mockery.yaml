@@ -49,6 +49,9 @@ packages:
       ExportImageReader:
       AccountStore:
       ObjectPurger:
+      ImportStore:
+      ImportObjects:
+      ImportExporter:
       Geocoder:
       Forecaster:
       TodayWeather:
@@ -107,6 +110,8 @@ packages:
       SweepStore:
   gothreads/internal/transport/http/handlers:
     interfaces:
+      AccountImporter:
+      ImportBackupLister:
       DBPinger:
       BacklogReader:
       FitService:
@@ -174,6 +179,7 @@ packages:
       FormalityBackfillService:
       StylistService:
       StylistItems:
+      ImportProgressReader:
   gothreads/internal/transport/mcp:
     interfaces:
       CollectionService:
@@ -189,3 +195,4 @@ packages:
       ColourOverrideService:
       GapsService:
       VisualSearch:
+      ImportLock:

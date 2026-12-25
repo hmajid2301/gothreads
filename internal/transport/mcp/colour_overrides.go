@@ -75,8 +75,8 @@ func (t *tools) listColourOverrides(ctx context.Context, _ *mcp.CallToolRequest,
 }
 
 func (t *tools) setColourOverride(ctx context.Context, _ *mcp.CallToolRequest, in setColourOverrideInput) (*mcp.CallToolResult, colourOverrideOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, colourOverrideOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, colourOverrideOutput{}, err
 	}
 	a, b, err := colourPair(in.colourPairInput)
 	if err != nil {
@@ -95,8 +95,8 @@ func (t *tools) setColourOverride(ctx context.Context, _ *mcp.CallToolRequest, i
 }
 
 func (t *tools) removeColourOverride(ctx context.Context, _ *mcp.CallToolRequest, in colourPairInput) (*mcp.CallToolResult, removeColourOverrideOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, removeColourOverrideOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, removeColourOverrideOutput{}, err
 	}
 	a, b, err := colourPair(in)
 	if err != nil {

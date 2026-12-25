@@ -22,18 +22,19 @@ func (q *Queries) ClearImportBackup(ctx context.Context, id uuid.UUID) error {
 }
 
 const createImport = `-- name: CreateImport :one
-INSERT INTO imports (user_id, status, zip_key, summary)
-VALUES (app_current_user_id(), 'uploaded', $1, $2)
+INSERT INTO imports (id, user_id, status, zip_key, summary)
+VALUES ($1, app_current_user_id(), 'uploaded', $2, $3)
 RETURNING id, user_id, status, stage, zip_key, backup_key, summary, error, created_at, started_at, finished_at, backup_expires_at
 `
 
 type CreateImportParams struct {
-	ZipKey  string `json:"zip_key"`
-	Summary []byte `json:"summary"`
+	ID      uuid.UUID `json:"id"`
+	ZipKey  string    `json:"zip_key"`
+	Summary []byte    `json:"summary"`
 }
 
 func (q *Queries) CreateImport(ctx context.Context, arg CreateImportParams) (Import, error) {
-	row := q.db.QueryRow(ctx, createImport, arg.ZipKey, arg.Summary)
+	row := q.db.QueryRow(ctx, createImport, arg.ID, arg.ZipKey, arg.Summary)
 	var i Import
 	err := row.Scan(
 		&i.ID,

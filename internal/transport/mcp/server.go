@@ -90,8 +90,13 @@ type NewServerInput struct {
 	Collections    CollectionService
 	Gaps           GapsService
 	// Visual is nil when no embedding server is configured.
-	Visual VisualSearch
-	Now            func() time.Time
+	Visual  VisualSearch
+	Imports ImportLock
+	Now     func() time.Time
+}
+
+type ImportLock interface {
+	Running(ctx context.Context) (bool, error)
 }
 
 type tools struct {
@@ -107,12 +112,14 @@ type tools struct {
 	repairs     RepairService
 	colours     ColourOverrideService
 	collections CollectionService
-	gaps     GapsService
-	visual   VisualSearch
+	gaps        GapsService
+	visual      VisualSearch
+	imports     ImportLock
 	now         func() time.Time
 }
 
 var (
+	errImportInProgress  = errors.New("import in progress: your wardrobe is being replaced, try again when it finishes")
 	errUnauthenticated   = errors.New("request is not authenticated")
 	errInsufficientScope = errors.New("token lacks the write scope; reconnect and grant write access to use this tool")
 )
@@ -128,7 +135,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, visual: input.Visual, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, visual: input.Visual, imports: input.Imports, now: now,
 	}
 
 	srv := mcp.NewServer(
@@ -167,6 +174,23 @@ func withScopes(ctx context.Context, scopes []string) context.Context {
 func (t *tools) canWrite(ctx context.Context) bool {
 	scopes, _ := ctx.Value(scopesKey{}).([]string)
 	return slices.Contains(scopes, t.scopes.Write)
+}
+
+func (t *tools) writeAllowed(ctx context.Context) error {
+	if !t.canWrite(ctx) {
+		return errInsufficientScope
+	}
+	if t.imports == nil {
+		return nil
+	}
+	running, err := t.imports.Running(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to check for a running import: %w", err)
+	}
+	if running {
+		return errImportInProgress
+	}
+	return nil
 }
 
 func (t *tools) register(srv *mcp.Server) {

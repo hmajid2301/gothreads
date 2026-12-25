@@ -16,6 +16,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 
 	cfg "gothreads/internal/config"
+	"gothreads/internal/service"
 	"gothreads/internal/service/imageprocessing"
 )
 
@@ -71,13 +72,45 @@ func (s *S3Client) PutImage(ctx context.Context, key string, data []byte, conten
 	return s.UploadImage(ctx, uuid.Nil, data, key, contentType)
 }
 
+func (s *S3Client) PutFile(ctx context.Context, key string, body io.ReadSeeker, contentType string) error {
+	size, err := body.Seek(0, io.SeekEnd)
+	if err != nil {
+		return fmt.Errorf("failed to size %s: %w", key, err)
+	}
+	if _, err := body.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("failed to rewind %s: %w", key, err)
+	}
+	_, err = s.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:        aws.String(s.bucket),
+		Key:           aws.String(key),
+		Body:          body,
+		ContentLength: aws.Int64(size),
+		ContentType:   aws.String(contentType),
+	})
+	if err != nil {
+		return fmt.Errorf("failed to put object %s: %w", key, err)
+	}
+	return nil
+}
+
+func (s *S3Client) OpenObject(ctx context.Context, key string) (io.ReadCloser, error) {
+	resp, err := s.client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get object %s: %w", key, notFound(err))
+	}
+	return resp.Body, nil
+}
+
 func (s *S3Client) GetImage(ctx context.Context, key string) ([]byte, string, error) {
 	resp, err := s.client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),
 	})
 	if err != nil {
-		return nil, "", fmt.Errorf("failed to get object %s: %w", key, err)
+		return nil, "", fmt.Errorf("failed to get object %s: %w", key, notFound(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -87,6 +120,14 @@ func (s *S3Client) GetImage(ctx context.Context, key string) ([]byte, string, er
 	}
 
 	return data, aws.ToString(resp.ContentType), nil
+}
+
+func notFound(err error) error {
+	var missing *types.NoSuchKey
+	if errors.As(err, &missing) {
+		return fmt.Errorf("%w: %w", service.ErrNotFound, err)
+	}
+	return err
 }
 
 func (s *S3Client) DeleteImage(ctx context.Context, key string) error {

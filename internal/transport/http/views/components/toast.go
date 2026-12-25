@@ -52,6 +52,10 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 		return flashToast{message: "Collected", kind: ToastSuccess}, true
 	case flash.CollectionCreated:
 		return flashToast{message: "Collection created", kind: ToastSuccess}, true
+	case flash.ImportDone:
+		return flashToast{message: "Wardrobe replaced from your import", kind: ToastSuccess, action: &ToastAction{
+			Label: "Download backup", Href: fmt.Sprintf("/settings/import/%s/backup", id),
+		}}, true
 	}
 	return flashToast{}, false
 }

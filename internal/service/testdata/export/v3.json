@@ -1,0 +1,20 @@
+{
+  "version": 3,
+  "exported_at": "2026-10-01T10:00:00Z",
+  "user": {"email": "me@example.com", "name": "Me"},
+  "settings": {"laundry_threshold": 5, "category_laundry_thresholds": {}, "location": null, "builder_hide_accessories": true, "min_fit": 4},
+  "sizes": {"units": "imperial", "measurements": [{"kind": "height", "value": 1778, "unit": "mm", "updated_at": "2026-09-01T10:00:00Z"}], "my_sizes": [{"category": "Shoes", "brand": "Nike", "system": "uk", "value": "9"}]},
+  "items": [
+    {"id": "01890000-0000-7000-8000-000000000001", "name": "Oxford shirt", "category": "Tops", "size": {"system": "uk", "value": "40", "fit": "true"}, "color_swatch": "White", "price": null, "wear_count": 1, "wears_since_wash": 1, "image": null, "fit": {"level": 4, "label": "Fits well", "set_by": "you", "set_at": "2026-09-01T10:00:00Z"}, "fit_photos": [{"pose": "front", "image": {"key": "items/u/fit/front.jpg", "url": "/images/items/u/fit/front.jpg", "file": "photos/fit/01890000-0000-7000-8000-000000000001/front.jpg"}}], "archived_at": null, "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z"}
+  ],
+  "outfits": [
+    {"id": "01890000-0000-7000-8000-000000000010", "name": "Office", "manual_rating": 7, "item_ids": ["01890000-0000-7000-8000-000000000001"], "created_at": "2026-01-03T09:00:00Z"}
+  ],
+  "wear_history": [
+    {"item_id": "01890000-0000-7000-8000-000000000001", "worn_on": "2026-01-05", "source": "manual", "notes": "gym", "created_at": "2026-01-05T20:00:00Z"}
+  ],
+  "calendar": [
+    {"id": "01890000-0000-7000-8000-000000000020", "label": "Morning", "date": "2026-01-05", "outfit_id": "01890000-0000-7000-8000-000000000010", "status": "worn", "occasion_ids": ["01890000-0000-7000-8000-000000000030"]}
+  ],
+  "occasions": [{"id": "01890000-0000-7000-8000-000000000030", "name": "Work"}]
+}

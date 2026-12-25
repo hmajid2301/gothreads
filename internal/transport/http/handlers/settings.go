@@ -62,6 +62,10 @@ type ColourPairLister interface {
 	List(ctx context.Context) ([]service.ColourOverride, error)
 }
 
+type ImportBackupLister interface {
+	Backups(ctx context.Context) ([]service.Import, error)
+}
+
 type VisualProgressReader interface {
 	Progress(ctx context.Context) (indexed, total int, err error)
 }
@@ -90,6 +94,7 @@ type SettingsHandler struct {
 	occasions OccasionLister
 	colours   ColourPairLister
 	visual    VisualProgressReader
+	imports   ImportBackupLister
 	validate  *validator.Validate
 }
 
@@ -103,6 +108,7 @@ type NewSettingsHandlerInput struct {
 	Shares    ShareLinkLister
 	Occasions OccasionLister
 	Colours   ColourPairLister
+	Imports   ImportBackupLister
 }
 
 func (h *SettingsHandler) WithVisual(progress VisualProgressReader) *SettingsHandler {
@@ -121,6 +127,7 @@ func NewSettingsHandler(input NewSettingsHandlerInput) *SettingsHandler {
 		shares:    input.Shares,
 		occasions: input.Occasions,
 		colours:   input.Colours,
+		imports:   input.Imports,
 		validate:  validator.New(),
 	}
 }
@@ -230,6 +237,13 @@ func (h *SettingsHandler) ShowSettings(w http.ResponseWriter, r *http.Request) {
 		ShareLinkCount: countActiveShareLinks(links, time.Now()),
 		OccasionCount:  countActiveOccasions(occasions),
 		ColourPairs:    len(colourPairs),
+	}
+	if h.imports != nil {
+		backups, err := h.imports.Backups(ctx)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list import backups", slog.Any("error", err))
+		}
+		view.Backups = backups
 	}
 	if h.visual != nil {
 		indexed, total, err := h.visual.Progress(ctx)

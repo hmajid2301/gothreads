@@ -16,6 +16,7 @@ type SettingsView struct {
 	OccasionCount  int
 	ColourPairs    int
 	VisualSearch   *VisualSearchProgress
+	Backups        []service.Import
 }
 
 type VisualSearchProgress struct {
@@ -51,7 +52,7 @@ templ Settings(view SettingsView) {
 				}
 				@appearanceRow()
 				@shareLinksRow(view.ShareLinkCount)
-				@dataRow()
+				@ImportDataRow(view.Backups)
 				@accountRow()
 				@deleteRow(view.Settings.DeleteConfirmPhrase())
 			</div>
@@ -282,20 +283,6 @@ func shareLinksSummary(count int) string {
 	default:
 		return fmt.Sprintf("%d active links", count)
 	}
-}
-
-templ dataRow() {
-	<div id="data" class="rounded-card border-border bg-card shadow-card flex scroll-mt-24 flex-wrap items-center justify-between gap-3 border-3 p-5">
-		<span class="text-foreground text-base font-semibold">Your data</span>
-		<a
-			href="/settings/export"
-			download
-			hx-boost="false"
-			class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover inline-flex cursor-pointer border-3 px-4 py-2 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5"
-		>
-			Download (zip with photos)
-		</a>
-	</div>
 }
 
 templ accountRow() {

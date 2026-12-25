@@ -177,6 +177,31 @@ func TestUnitEmbedConfig(t *testing.T) {
 	}
 }
 
+func TestUnitImportConfig(t *testing.T) {
+	tests := []struct {
+		name    string
+		max     string
+		wantMax int64
+	}{
+		{name: "defaults to one gibibyte", wantMax: 1073741824},
+		{name: "overrides the max bytes", max: "1048576", wantMax: 1048576},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setRequiredEnv(t)
+			if tt.max != "" {
+				t.Setenv("GOTHREADS_IMPORT_MAX_BYTES", tt.max)
+			}
+
+			cfg, err := LoadConfig(t.Context())
+
+			require.NoError(t, err)
+			require.Equal(t, tt.wantMax, cfg.Import.MaxBytes)
+		})
+	}
+}
+
 func setRequiredEnv(t *testing.T) {
 	t.Helper()
 

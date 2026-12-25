@@ -106,8 +106,8 @@ func (t *tools) listOpenRepairs(ctx context.Context, _ *mcp.CallToolRequest, _ e
 }
 
 func (t *tools) logRepair(ctx context.Context, _ *mcp.CallToolRequest, in logRepairInput) (*mcp.CallToolResult, logRepairOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, logRepairOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, logRepairOutput{}, err
 	}
 	itemID, err := parseID(in.ItemID)
 	if err != nil {
@@ -166,8 +166,8 @@ func (t *tools) logRepair(ctx context.Context, _ *mcp.CallToolRequest, in logRep
 }
 
 func (t *tools) completeRepair(ctx context.Context, _ *mcp.CallToolRequest, in completeRepairInput) (*mcp.CallToolResult, repairOutput, error) {
-	if !t.canWrite(ctx) {
-		return nil, repairOutput{}, errInsufficientScope
+	if err := t.writeAllowed(ctx); err != nil {
+		return nil, repairOutput{}, err
 	}
 	id, err := parseID(in.ID)
 	if err != nil {

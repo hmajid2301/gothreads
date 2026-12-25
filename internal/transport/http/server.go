@@ -66,6 +66,8 @@ type Handlers struct {
 	SSEFormality        *transport_sse.FormalityBackfillHandler
 	Stylist             *handlers.StylistHandler
 	SSEStylist          *transport_sse.StylistStreamHandler
+	Import              *handlers.ImportHandler
+	SSEImport           *transport_sse.ImportHandler
 	MCP                 *transport_mcp.Handler
 }
 
@@ -212,6 +214,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.Use(s.authMiddleware.Middleware)
 	authed.Use(flash.Middleware(s.logger))
 	authed.Use(s.handlers.Visual.Middleware)
+	authed.Use(s.handlers.Import.WriteLock)
 
 	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
 	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)
@@ -371,6 +374,12 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("DELETE /sizes/mine/{id}", s.handlers.Sizes.DeleteMySize)
 	authed.HandleFunc("GET /settings", s.handlers.Settings.ShowSettings)
 	authed.HandleFunc("GET /settings/export", s.handlers.Settings.Export)
+	authed.HandleFunc("POST /settings/import", s.handlers.Import.Upload)
+	authed.HandleFunc("GET /settings/import/{id}", s.handlers.Import.Show)
+	authed.HandleFunc("POST /settings/import/{id}/confirm", s.handlers.Import.Confirm)
+	authed.HandleFunc("GET /settings/import/{id}/events", s.handlers.SSEImport.StreamEvents)
+	authed.HandleFunc("GET /settings/import/{id}/backup", s.handlers.Import.Backup)
+	authed.HandleFunc("POST /settings/import/{id}/restore", s.handlers.Import.Restore)
 	authed.HandleFunc("POST /account/delete", s.handlers.Settings.DeleteAccount)
 	authed.HandleFunc("PUT /settings/location", s.handlers.Settings.SetLocation)
 	authed.HandleFunc("DELETE /settings/location", s.handlers.Settings.ClearLocation)

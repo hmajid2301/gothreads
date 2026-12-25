@@ -108,7 +108,7 @@ func TestE2ESettings_ExportData(t *testing.T) {
 	t.Parallel()
 
 	tag := uuid.Must(uuid.NewV7()).String()[:8]
-	page := setupTestWithLogin(t, fmt.Sprintf("settings-export-%s@example.com", tag))
+	page := setupTestWithLogin(t, uniqueEmail("settings-export@example.com"))
 	itemName := "Export Tee " + tag
 	createItemViaAPI(t, page, itemName, "Tops")
 
@@ -140,7 +140,7 @@ func TestE2ESettings_ExportData(t *testing.T) {
 		} `json:"items"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &export))
-	require.Equal(t, 3, export.Version)
+	require.Equal(t, 4, export.Version)
 	require.Len(t, export.Items, 1)
 	require.Equal(t, itemName, export.Items[0].Name)
 }

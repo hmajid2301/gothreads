@@ -15,6 +15,7 @@ import (
 
 	"gothreads/internal/config"
 	"gothreads/internal/gothreadstest"
+	"gothreads/internal/service"
 	"gothreads/internal/service/imageprocessing"
 	"gothreads/internal/store/s3"
 )
@@ -201,6 +202,29 @@ func TestUnitS3Client_DeleteKeysEmpty(t *testing.T) {
 	deleted, err := client.DeleteKeys(t.Context(), nil)
 	require.NoError(t, err)
 	assert.Equal(t, 0, deleted)
+}
+
+func TestIntegrationS3Client_PutFileOpenObject(t *testing.T) {
+	t.Parallel()
+
+	client := newTestS3Client(t)
+	key := fmt.Sprintf("imports/%s/%s.zip", uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()))
+	body := bytes.NewReader([]byte("zip-bytes"))
+	_, err := body.Seek(4, io.SeekStart)
+	require.NoError(t, err)
+
+	require.NoError(t, client.PutFile(t.Context(), key, body, "application/zip"))
+	rc, err := client.OpenObject(t.Context(), key)
+	require.NoError(t, err)
+	got, err := io.ReadAll(rc)
+	require.NoError(t, err)
+	require.NoError(t, rc.Close())
+
+	assert.Equal(t, "zip-bytes", string(got), "the whole file is stored whatever the read offset")
+	_, err = client.OpenObject(t.Context(), key+".missing")
+	require.ErrorIs(t, err, service.ErrNotFound)
+	_, _, err = client.GetImage(t.Context(), key+".missing")
+	require.ErrorIs(t, err, service.ErrNotFound)
 }
 
 func TestIntegrationS3Client_DeleteKeys(t *testing.T) {

@@ -386,8 +386,16 @@ func mainLogic() error {
 	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
 	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
 	handler.Register(service.AccountPurgeKeysJobKind, &jobprocessors.AccountPurgeKeys{Logger: logger, Svc: accountService})
+	importStore := store.NewImportStore(pool, queueStore)
+	exportService := service.NewExportService(store.NewExportStore(pool))
+	importService := service.NewImportService(service.NewImportServiceInput{Logger: logger, Store: importStore, Objects: s3Client, Exporter: exportService})
+	handler.Register(service.ImportJobKind, &jobprocessors.AccountImport{Svc: importService})
+	importCleaner := service.NewImportCleaner(service.NewImportCleanerInput{Store: importStore, Objects: s3Client, Logger: logger})
 
-	workerConfig := jobs.WorkerConfig{Plugins: []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})}}
+	workerConfig := jobs.WorkerConfig{
+		Plugins:  []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})},
+		Timeouts: map[string]time.Duration{service.ImportJobKind: service.ImportJobTimeout},
+	}
 	var visualService *visual.Service
 	var embedSweeper *visual.Sweeper
 	if conf.Embed.Enabled() {
@@ -405,6 +413,7 @@ func mainLogic() error {
 		})
 		itemService.WithEmbeds(itemJobEnqueuer).WithLookAlikes(visualService)
 		productImportService.WithEmbeds(itemJobEnqueuer)
+		importService.WithEmbeds(itemJobEnqueuer)
 		buyCheckService.WithLookAlikes(visualService)
 		handler.Register(service.ItemEmbedJobKind, &jobprocessors.EmbedItem{Svc: visualService, Jobs: itemUploadStore})
 		workerConfig.ExtraQueues = map[string]int{jobprocessors.EmbedQueue: 1}
@@ -517,13 +526,14 @@ func mainLogic() error {
 		Settings: handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
 			Logger:    logger,
 			Settings:  settingsService,
-			Exporter:  service.NewExportService(store.NewExportStore(pool)),
+			Exporter:  exportService,
 			Images:    s3Client,
 			Deleter:   accountService,
 			Sessions:  authHandler,
 			Shares:    shareService,
 			Occasions: occasionService,
 			Colours:   colourOverrideService,
+			Imports:   importService,
 		}),
 		Weather:       handlers.NewWeatherHandler(logger, weatherService),
 		ProductPage:   handlers.NewProductPageHandler(handlers.NewProductPageHandlerInput{Logger: logger, Scraper: productPageClient, MySizes: sizesStore}),
@@ -564,6 +574,10 @@ func mainLogic() error {
 			Logger: logger, Collections: collectionService, Items: itemService, Validate: httptransport.NewRequestValidator(),
 		}),
 		Visual: newVisualHandler(logger, visualService, itemService),
+		Import: handlers.NewImportHandler(handlers.NewImportHandlerInput{
+			Logger: logger, Imports: importService, Validate: httptransport.NewRequestValidator(), MaxBytes: conf.Import.MaxBytes,
+		}),
+		SSEImport: transport_sse.NewImportHandler(logger, importService),
 	}
 	if visualService != nil {
 		httpHandlers.Settings.WithVisual(visualService)
@@ -575,6 +589,7 @@ func mainLogic() error {
 			Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore),
 			Wear: service.NewWearService(wearStore).WithItems(itemService), WishlistReader: wishlistStore, WishlistWriter: wishlistService,
 			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService, Visual: visualService,
+			Imports: importService,
 		})
 		if err != nil {
 			return err
@@ -598,7 +613,7 @@ func mainLogic() error {
 
 	var reconcilers sync.WaitGroup
 	reconcilers.Go(func() {
-		jobs.RunReconciler(ctx, time.Minute, uploadReconciler, uploadObjectCleaner)
+		jobs.RunReconciler(ctx, time.Minute, uploadReconciler, uploadObjectCleaner, importCleaner)
 	})
 	if embedSweeper != nil {
 		reconcilers.Go(func() {
@@ -664,6 +679,7 @@ type newMCPHandlerInput struct {
 	Collections    transport_mcp.CollectionService
 	Gaps           transport_mcp.GapsService
 	Visual         *visual.Service
+	Imports        transport_mcp.ImportLock
 }
 
 func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
@@ -672,7 +688,7 @@ func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 		Logger: in.Logger, Version: version, Scopes: scopes,
 		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
 		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
-		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections, Gaps: in.Gaps,
+		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections, Gaps: in.Gaps, Imports: in.Imports,
 	}
 	if in.Visual != nil {
 		serverInput.Visual = in.Visual

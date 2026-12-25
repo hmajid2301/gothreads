@@ -1,6 +1,6 @@
 -- name: CreateImport :one
-INSERT INTO imports (user_id, status, zip_key, summary)
-VALUES (app_current_user_id(), 'uploaded', sqlc.arg(zip_key), sqlc.arg(summary))
+INSERT INTO imports (id, user_id, status, zip_key, summary)
+VALUES (sqlc.arg(id), app_current_user_id(), 'uploaded', sqlc.arg(zip_key), sqlc.arg(summary))
 RETURNING *;
 
 -- name: GetImport :one

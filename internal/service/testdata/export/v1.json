@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "exported_at": "2025-03-01T10:00:00Z",
+  "user": {"email": "me@example.com", "name": "Me"},
+  "settings": {"laundry_threshold": 4, "location": null},
+  "items": [
+    {"id": "01890000-0000-7000-8000-000000000001", "name": "Oxford shirt", "category": "Tops", "brand": "Uniqlo", "color": "White", "size": "M", "material": "Cotton", "price": {"minor": 2999, "currency": "GBP"}, "wear_count": 3, "wears_since_wash": 1, "image": {"key": "items/u/shirt.jpg", "url": "/images/items/u/shirt.jpg"}, "archived_at": null, "created_at": "2025-01-01T09:00:00Z", "updated_at": "2025-01-02T09:00:00Z"},
+    {"id": "01890000-0000-7000-8000-000000000002", "name": "Old jeans", "category": "Bottoms", "size": "", "price": null, "wear_count": 0, "wears_since_wash": 0, "image": null, "archived_at": "2025-02-01T09:00:00Z", "created_at": "2025-01-01T09:00:00Z", "updated_at": "2025-02-01T09:00:00Z"}
+  ],
+  "outfits": [
+    {"id": "01890000-0000-7000-8000-000000000010", "name": "Office", "occasion": "Work", "item_ids": ["01890000-0000-7000-8000-000000000002", "01890000-0000-7000-8000-000000000001"], "created_at": "2025-01-03T09:00:00Z"}
+  ],
+  "wear_history": [
+    {"item_id": "01890000-0000-7000-8000-000000000001", "worn_on": "2025-01-05", "source": "calendar", "created_at": "2025-01-05T20:00:00Z"}
+  ],
+  "calendar": [
+    {"date": "2025-01-05", "outfit_id": "01890000-0000-7000-8000-000000000010", "status": "worn"}
+  ]
+}

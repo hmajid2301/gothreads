@@ -115,28 +115,34 @@ func ItemSwatch(item service.Item) string {
 	return colours.Match(item.Color)
 }
 
-var patternClassBases = map[string]string{
-	"stripes":     "pattern-stripes",
-	"pinstripe":   "pattern-pinstripe",
-	"check":       "pattern-check",
-	"gingham":     "pattern-gingham",
-	"houndstooth": "pattern-houndstooth",
-	"herringbone": "pattern-herringbone",
-	"polka_dot":   "pattern-polka-dot",
-	"floral":      "pattern-floral",
-	"camo":        "pattern-camo",
-	"leopard":     "pattern-leopard",
-	"paisley":     "pattern-paisley",
-	"knit":        "pattern-knit",
-	"other":       "pattern-other",
+type patternClassNames struct {
+	full string
+	soft string
+}
+
+// Classes are listed literally so Tailwind's @source glob can find them.
+var patternClassNamesByValue = map[string]patternClassNames{
+	"stripes":     {full: "pattern-stripes", soft: "pattern-stripes-soft"},
+	"pinstripe":   {full: "pattern-pinstripe", soft: "pattern-pinstripe-soft"},
+	"check":       {full: "pattern-check", soft: "pattern-check-soft"},
+	"gingham":     {full: "pattern-gingham", soft: "pattern-gingham-soft"},
+	"houndstooth": {full: "pattern-houndstooth", soft: "pattern-houndstooth-soft"},
+	"herringbone": {full: "pattern-herringbone", soft: "pattern-herringbone-soft"},
+	"polka_dot":   {full: "pattern-polka-dot", soft: "pattern-polka-dot-soft"},
+	"floral":      {full: "pattern-floral", soft: "pattern-floral-soft"},
+	"camo":        {full: "pattern-camo", soft: "pattern-camo-soft"},
+	"leopard":     {full: "pattern-leopard", soft: "pattern-leopard-soft"},
+	"paisley":     {full: "pattern-paisley", soft: "pattern-paisley-soft"},
+	"knit":        {full: "pattern-knit", soft: "pattern-knit-soft"},
+	"other":       {full: "pattern-other", soft: "pattern-other-soft"},
 }
 
 func patternSoftClass(value string) string {
-	return patternClassBases[value] + "-soft"
+	return patternClassNamesByValue[value].soft
 }
 
 func patternClass(value string) string {
-	return patternClassBases[value]
+	return patternClassNamesByValue[value].full
 }
 
 func patternBaseClass(item service.Item) string {

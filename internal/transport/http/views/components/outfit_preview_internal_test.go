@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"gothreads/internal/service"
+	"gothreads/internal/service/patterns"
 )
 
 func TestUnitPreviewCards(t *testing.T) {
@@ -161,6 +162,37 @@ func TestUnitItemBackdrop(t *testing.T) {
 			t.Parallel()
 
 			assert.Equal(t, tt.want, ItemBackdrop(tt.item))
+		})
+	}
+}
+
+func TestUnitPatternBackdropClasses(t *testing.T) {
+	t.Parallel()
+
+	tests := make([]struct {
+		name  string
+		value string
+	}, 0, len(patterns.Values))
+	for _, v := range patterns.Values {
+		if v == "none" {
+			continue
+		}
+		tests = append(tests, struct {
+			name  string
+			value string
+		}{name: v, value: v})
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			full := patternClass(tt.value)
+			soft := patternSoftClass(tt.value)
+
+			assert.NotEmpty(t, full)
+			assert.NotEmpty(t, soft)
+			assert.NotEqual(t, full, soft)
 		})
 	}
 }

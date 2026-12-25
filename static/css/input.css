@@ -3,7 +3,6 @@
 @source "../../internal/transport/http/views/**/*_templ.go";
 @source "../../internal/transport/http/views/components/icon.go";
 @source "../offline.html";
-@source inline("pattern-houndstooth-soft pattern-floral-soft pattern-camo-soft pattern-leopard-soft pattern-paisley-soft");
 
 [x-cloak] {
   display: none !important;

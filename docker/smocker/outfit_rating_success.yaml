@@ -3,7 +3,7 @@
     path: /v1/chat/completions
     body:
       matcher: ShouldMatch
-      value: '(?s)Rate this outfit.*ITEMS:\\n- Rating Blue Shirt \(Tops, [^)]*\)\\n\\n\\nConsider:'
+      value: '(?s)Rate this outfit.*ITEMS:\\n- #1 Rating Blue Shirt \(Tops, [^)]*\)\\n\\n\\nConsider:'
   response:
     delay: 12s
     status: 200

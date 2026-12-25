@@ -139,10 +139,11 @@ type SuggestedItem struct {
 }
 
 type OutfitRating struct {
-	Score        int      `json:"score"`
-	Feedback     string   `json:"feedback"`
-	Strengths    []string `json:"strengths"`
-	Improvements []string `json:"improvements"`
+	Score        int            `json:"score"`
+	Feedback     string         `json:"feedback"`
+	Strengths    []string       `json:"strengths"`
+	Improvements []string       `json:"improvements"`
+	Harmony      *RatingHarmony `json:"harmony,omitempty"`
 }
 
 type AnalyzeResult struct {
@@ -442,22 +443,6 @@ func (c *AIClient) SuggestOutfit(ctx context.Context, input SuggestOutfitInput) 
 	return result, nil
 }
 
-const rateOutfitPrompt = `Rate this outfit combination on a scale of 0-10:
-
-ITEMS:
-%s
-
-Consider:
-- Color coordination and harmony
-- Style consistency (formal/casual mix)
-- Seasonal appropriateness
-- Overall aesthetic balance
-
-Respond ONLY with JSON matching this schema:
-%s
-
-Provide 2-3 strengths and 2-3 improvements. Score should be 0-10.`
-
 type RateOutfitInput struct {
 	Items  []ItemSummary
 	Photos []RatingPhoto
@@ -467,15 +452,11 @@ type RatingPhoto struct {
 	Label       string
 	ContentType string
 	Base64      string
+	ItemRef     int
 }
 
 func (c *AIClient) RateOutfit(ctx context.Context, in RateOutfitInput) (OutfitRating, error) {
-	var itemList strings.Builder
-	for _, item := range in.Items {
-		fmt.Fprintf(&itemList, "- %s (%s, %s)\n", item.Name, item.Category, item.Color)
-	}
-
-	prompt := fmt.Sprintf(rateOutfitPrompt, itemList.String(), schemaString(OutfitRating{}))
+	prompt := rateOutfitRequestPrompt(in)
 
 	params := openai.ChatCompletionNewParams{
 		Model:          c.textModel,
@@ -487,13 +468,7 @@ func (c *AIClient) RateOutfit(ctx context.Context, in RateOutfitInput) (OutfitRa
 	}
 
 	if len(in.Photos) > 0 {
-		var labels strings.Builder
-		for i, photo := range in.Photos {
-			fmt.Fprintf(&labels, "\n%d. %s", i+1, photo.Label)
-		}
-		parts := []openai.ChatCompletionContentPartUnionParam{
-			openai.TextContentPart(fmt.Sprintf("%s\nUse the photographs below as evidence. Outfit photos show the look; garment covers show individual pieces.%s", prompt, labels.String())),
-		}
+		parts := []openai.ChatCompletionContentPartUnionParam{openai.TextContentPart(prompt)}
 		for _, photo := range in.Photos {
 			parts = append(parts, openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{
 				URL: fmt.Sprintf("data:%s;base64,%s", photo.ContentType, photo.Base64),

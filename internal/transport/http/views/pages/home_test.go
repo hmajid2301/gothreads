@@ -36,6 +36,16 @@ func TestUnitHomeHeadline(t *testing.T) {
 			missing: []string{"England", "United Kingdom"},
 		},
 		{
+			name: "imperial summary and sticker",
+			weather: service.WeatherReport{
+				Location: london,
+				Weather:  &service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45, Units: service.UnitsImperial},
+				Units:    service.UnitsImperial,
+			},
+			want:    []string{"Rain, 45–50°F, 45% chance of rain.", "45–50°"},
+			missing: []string{"°C", "7–10°"},
+		},
+		{
 			name:    "no location asks for one",
 			weather: service.WeatherReport{},
 			want:    []string{"Friday 11 December", "Set your location"},
@@ -323,6 +333,12 @@ func TestUnitHomeHourHints(t *testing.T) {
 			view: pages.HomeView{Today: today, Day: worn, Weather: service.WeatherReport{Hours: hours}},
 			want: []string{`aria-label="Hourly forecast"`, "Through the day", "8am", "10°", "jacket on", "6pm", "rain likely"},
 			missing: []string{"9am"},
+		},
+		{
+			name:    "imperial hourly temperatures",
+			view:    pages.HomeView{Today: today, Day: worn, Weather: service.WeatherReport{Hours: hours, Units: service.UnitsImperial}},
+			want:    []string{"8am", "49°", "6pm", "52°"},
+			missing: []string{"10°", "11°"},
 		},
 		{
 			name:    "no hourly forecast hides the row",

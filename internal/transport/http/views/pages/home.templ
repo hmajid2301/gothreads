@@ -116,7 +116,7 @@ templ homeWeatherSticker(report service.WeatherReport) {
 		{{ emoji, label := report.Weather.Condition() }}
 		<div id="weather-sticker" role="status" aria-label={ report.Weather.Summary() } class="bg-info text-ink border-border shadow-card flex h-24 w-24 shrink-0 rotate-6 flex-col items-center justify-center rounded-full border-3 text-center sm:h-40 sm:w-40">
 			<span aria-hidden="true" class="text-2xl leading-none sm:text-5xl">{ emoji }</span>
-			<span class="text-lg font-bold sm:text-3xl">{ fmt.Sprintf("%.0f–%.0f°", report.Weather.TempMin, report.Weather.TempMax) }</span>
+			<span class="text-lg font-bold sm:text-3xl">{ fmt.Sprintf("%.0f–%.0f°", report.Weather.Units.Temp(report.Weather.TempMin), report.Weather.Units.Temp(report.Weather.TempMax)) }</span>
 			<span class="text-xs font-medium sm:text-sm">
 				if report.Weather.PrecipChance > 0 {
 					{ fmt.Sprintf("%d%% rain", report.Weather.PrecipChance) }
@@ -325,7 +325,7 @@ templ homeHourHints(view HomeView) {
 				for _, h := range hints {
 					<li class={ homeHourClass(h.Rain) }>
 						<span class="text-sm font-semibold">{ h.Hour.Time.Format("3pm") }</span>
-						<span class="text-lg leading-tight font-bold"><span aria-hidden="true">{ h.Hour.Emoji() }</span> { fmt.Sprintf("%.0f°", h.Hour.Temp) }</span>
+						<span class="text-lg leading-tight font-bold"><span aria-hidden="true">{ h.Hour.Emoji() }</span> { fmt.Sprintf("%.0f°", view.Weather.Units.Temp(h.Hour.Temp)) }</span>
 						<span class="w-full text-sm leading-tight break-words">{ h.Hint }</span>
 					</li>
 				}

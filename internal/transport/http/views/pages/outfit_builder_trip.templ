@@ -107,7 +107,7 @@ templ builderTripWeather(trip BuilderTrip) {
 		{{ emoji, label := trip.Weather.Condition() }}
 		<span id="weather-badge" role="status" class="text-ink bg-info border-border inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap">
 			<span aria-hidden="true">{ emoji }</span>
-			<span>{ label }, { fmt.Sprintf("%.0f–%.0f°C", trip.Weather.TempMin, trip.Weather.TempMax) }</span>
+			<span>{ label }, { trip.Weather.Range() }</span>
 			if trip.Weather.PrecipChance > 0 {
 				<span class="font-medium">· { fmt.Sprintf("%d%% rain", trip.Weather.PrecipChance) }</span>
 			}

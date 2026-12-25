@@ -17,6 +17,7 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
+	"gothreads/internal/transport/http/flash"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
 )
@@ -91,34 +92,81 @@ func TestUnitStylistHandlerAskViews(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	turnID := uuid.Must(uuid.NewV7())
+	conversationID := uuid.Must(uuid.NewV7())
 	connect := `sse-connect="/ask/stream?turn=` + turnID.String() + `"`
+	conversations := []service.StylistConversation{{ID: conversationID, Title: "Dress me"}}
 
 	tests := []struct {
 		name       string
 		body       string
+		setup      func(svc *mocks.MockStylistService)
 		wantCode   int
-		wantTurn   bool
+		wantPush   string
 		contains   []string
 		notContain []string
 	}{
 		{
-			name:       "card view returns only the stream",
-			body:       "message=dress+me",
+			name: "card view appends to the latest conversation and returns only the stream",
+			body: "message=dress+me",
+			setup: func(svc *mocks.MockStylistService) {
+				svc.EXPECT().BeginTurn(mock.Anything, service.BeginTurnInput{UserID: userID, Latest: true, Message: "dress me"}).
+					Return(service.StylistTurn{ID: turnID, UserID: userID, ConversationID: conversationID}, nil)
+			},
 			wantCode:   http.StatusOK,
-			wantTurn:   true,
 			contains:   []string{connect},
-			notContain: []string{"dress me", "bg-secondary"},
+			notContain: []string{"dress me", "bg-secondary", "hx-swap-oob"},
 		},
 		{
-			name:     "chat view echoes the message in a bubble",
-			body:     "message=dress+me&view=chat",
+			name: "first chat message starts a conversation and pushes its URL",
+			body: "message=dress+me&view=chat&conversation_id=",
+			setup: func(svc *mocks.MockStylistService) {
+				svc.EXPECT().BeginTurn(mock.Anything, service.BeginTurnInput{UserID: userID, Message: "dress me"}).
+					Return(service.StylistTurn{ID: turnID, UserID: userID, ConversationID: conversationID, NewConversation: true}, nil)
+				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return(conversations, nil)
+			},
 			wantCode: http.StatusOK,
-			wantTurn: true,
-			contains: []string{connect, "dress me", "bg-secondary", `id="ask-errors" hx-swap-oob="innerHTML"`},
+			wantPush: "/ask/" + conversationID.String(),
+			contains: []string{
+				connect, "dress me", "bg-secondary",
+				`id="ask-errors" hx-swap-oob="innerHTML"`,
+				`value="` + conversationID.String() + `" hx-swap-oob="true"`,
+				`id="ask-conversations" hx-swap-oob="innerHTML"`,
+				`aria-current="page"`,
+				`id="ask-heading" hx-swap-oob="true"`,
+			},
+		},
+		{
+			name: "follow-up goes to the posted conversation without pushing a URL",
+			body: "message=dress+me&view=chat&conversation_id=" + conversationID.String(),
+			setup: func(svc *mocks.MockStylistService) {
+				svc.EXPECT().BeginTurn(mock.Anything, service.BeginTurnInput{UserID: userID, ConversationID: conversationID, Message: "dress me"}).
+					Return(service.StylistTurn{ID: turnID, UserID: userID, ConversationID: conversationID}, nil)
+				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return(conversations, nil)
+			},
+			wantCode:   http.StatusOK,
+			contains:   []string{connect, `id="ask-conversations" hx-swap-oob="innerHTML"`},
+			notContain: []string{`id="ask-heading"`},
+		},
+		{
+			name: "someone else's conversation is not found",
+			body: "message=dress+me&view=chat&conversation_id=" + conversationID.String(),
+			setup: func(svc *mocks.MockStylistService) {
+				svc.EXPECT().BeginTurn(mock.Anything, mock.Anything).Return(service.StylistTurn{}, service.ErrConversationNotFound)
+			},
+			wantCode: http.StatusNotFound,
+			contains: []string{"Chat not found"},
+		},
+		{
+			name:     "malformed conversation id is rejected",
+			body:     "message=dress+me&view=chat&conversation_id=nope",
+			setup:    func(*mocks.MockStylistService) {},
+			wantCode: http.StatusBadRequest,
+			contains: []string{`role="alert"`},
 		},
 		{
 			name:     "unknown view is rejected",
 			body:     "message=dress+me&view=widget",
+			setup:    func(*mocks.MockStylistService) {},
 			wantCode: http.StatusBadRequest,
 			contains: []string{`role="alert"`},
 		},
@@ -129,14 +177,8 @@ func TestUnitStylistHandlerAskViews(t *testing.T) {
 			t.Parallel()
 
 			svc := mocks.NewMockStylistService(t)
-			if tt.wantTurn {
-				svc.EXPECT().BeginTurn(mock.Anything, service.BeginTurnInput{UserID: userID, Latest: true, Message: "dress me"}).Return(service.StylistTurn{ID: turnID}, nil)
-			}
-			h := handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
-				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-				Service:  svc,
-				Validate: validator.New(),
-			})
+			tt.setup(svc)
+			h := newStylistHandler(svc, nil)
 			req := httptest.NewRequest(http.MethodPost, "/ask", strings.NewReader(tt.body))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
@@ -145,6 +187,7 @@ func TestUnitStylistHandlerAskViews(t *testing.T) {
 			h.Ask(rec, req)
 
 			require.Equal(t, tt.wantCode, rec.Code)
+			assert.Equal(t, tt.wantPush, rec.Header().Get("HX-Push-Url"))
 			for _, want := range tt.contains {
 				assert.Contains(t, rec.Body.String(), want)
 			}
@@ -159,20 +202,291 @@ func TestUnitStylistHandlerShow(t *testing.T) {
 	t.Parallel()
 
 	userID := uuid.Must(uuid.NewV7())
-	h := handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
-		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Service:  mocks.NewMockStylistService(t),
-		Validate: validator.New(),
-	})
-	req := httptest.NewRequest(http.MethodGet, "/ask", nil)
-	req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
-	rec := httptest.NewRecorder()
+	conversationID := uuid.Must(uuid.NewV7())
+	shirtID := uuid.Must(uuid.NewV7())
+	goneID := uuid.Must(uuid.NewV7())
+	conversation := service.StylistConversation{ID: conversationID, Title: "Interview outfit"}
+	messages := []service.StylistMessage{
+		{Role: service.StylistRoleUser, Parts: []service.StylistPart{{Kind: service.StylistPartProse, Text: "What for Thursday?"}}},
+		{Role: service.StylistRoleAssistant, Parts: []service.StylistPart{
+			{Kind: service.StylistPartProse, Text: "Try the shirt"},
+			{Kind: service.StylistPartOutfit, ItemIDs: []uuid.UUID{shirtID, goneID}},
+			{Kind: service.StylistPartOutfit, ItemIDs: []uuid.UUID{goneID}},
+		}},
+	}
+	withConversation := func(svc *mocks.MockStylistService, items *mocks.MockStylistItems) {
+		svc.EXPECT().Conversation(mock.Anything, userID, conversationID).Return(conversation, messages, nil)
+		svc.EXPECT().ListConversations(mock.Anything, userID, "").Return([]service.StylistConversation{conversation}, nil)
+		items.EXPECT().ListItemsByID(mock.Anything, []uuid.UUID{shirtID, goneID, goneID}).
+			Return([]service.Item{{ID: shirtID, Name: "Blue shirt", Category: "Tops"}}, nil)
+	}
 
-	h.Show(rec, req)
+	tests := []struct {
+		name       string
+		path       string
+		handle     func(h *handlers.StylistHandler) http.HandlerFunc
+		setup       func(svc *mocks.MockStylistService, items *mocks.MockStylistItems)
+		wantCode    int
+		wantOutfits int
+		contains    []string
+		notContain  []string
+	}{
+		{
+			name:   "ask opens the most recent conversation",
+			path:   "/ask",
+			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.Show },
+			setup: func(svc *mocks.MockStylistService, items *mocks.MockStylistItems) {
+				svc.EXPECT().LatestConversation(mock.Anything, userID).Return(conversation, nil)
+				withConversation(svc, items)
+			},
+			wantCode:    http.StatusOK,
+			wantOutfits: 1,
+			contains:    []string{"What for Thursday?", "Try the shirt", "Blue shirt", `value="` + conversationID.String() + `"`},
+			notContain: []string{"Ask me what to wear and I"},
+		},
+		{
+			name:   "ask with no conversations shows the greeting",
+			path:   "/ask",
+			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.Show },
+			setup: func(svc *mocks.MockStylistService, _ *mocks.MockStylistItems) {
+				svc.EXPECT().LatestConversation(mock.Anything, userID).Return(service.StylistConversation{}, service.ErrConversationNotFound)
+				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return(nil, nil)
+			},
+			wantCode: http.StatusOK,
+			contains: []string{"Ask me what to wear and I", `id="ask-thread"`, `name="view" value="chat"`, "No chats yet"},
+		},
+		{
+			name:   "new chat shows the blank composer and the sidebar",
+			path:   "/ask/new",
+			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.New },
+			setup: func(svc *mocks.MockStylistService, _ *mocks.MockStylistItems) {
+				svc.EXPECT().ListConversations(mock.Anything, userID, "").Return([]service.StylistConversation{conversation}, nil)
+			},
+			wantCode:   http.StatusOK,
+			contains:   []string{"Ask me what to wear and I", `name="conversation_id" value=""`, "Interview outfit"},
+			notContain: []string{`aria-current="page"`},
+		},
+		{
+			name:     "conversation by id",
+			path:     "/ask/" + conversationID.String(),
+			handle:   func(h *handlers.StylistHandler) http.HandlerFunc { return h.ShowConversation },
+			setup:       withConversation,
+			wantCode:    http.StatusOK,
+			wantOutfits: 1,
+			contains:    []string{"What for Thursday?", `aria-current="page"`},
+		},
+		{
+			name:   "someone else's conversation is a 404",
+			path:   "/ask/" + conversationID.String(),
+			handle: func(h *handlers.StylistHandler) http.HandlerFunc { return h.ShowConversation },
+			setup: func(svc *mocks.MockStylistService, _ *mocks.MockStylistItems) {
+				svc.EXPECT().Conversation(mock.Anything, userID, conversationID).Return(service.StylistConversation{}, nil, service.ErrConversationNotFound)
+			},
+			wantCode: http.StatusNotFound,
+		},
+		{
+			name:     "malformed id is a 404",
+			path:     "/ask/nope",
+			handle:   func(h *handlers.StylistHandler) http.HandlerFunc { return h.ShowConversation },
+			setup:    func(*mocks.MockStylistService, *mocks.MockStylistItems) {},
+			wantCode: http.StatusNotFound,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Contains(t, rec.Body.String(), `id="ask-thread"`)
-	assert.Contains(t, rec.Body.String(), `name="view" value="chat"`)
+			svc := mocks.NewMockStylistService(t)
+			items := mocks.NewMockStylistItems(t)
+			tt.setup(svc, items)
+			h := newStylistHandler(svc, items)
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /ask", tt.handle(h))
+			mux.HandleFunc("GET /ask/{id}", tt.handle(h))
+			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
+			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+			rec := httptest.NewRecorder()
+
+			mux.ServeHTTP(rec, req)
+
+			require.Equal(t, tt.wantCode, rec.Code)
+			for _, want := range tt.contains {
+				assert.Contains(t, rec.Body.String(), want)
+			}
+			for _, unwanted := range tt.notContain {
+				assert.NotContains(t, rec.Body.String(), unwanted)
+			}
+			assert.Equal(t, tt.wantOutfits, strings.Count(rec.Body.String(), "Suggested outfit"), "outfits whose items are all gone are skipped")
+		})
+	}
+}
+
+func TestUnitStylistHandlerConversations(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	activeID := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name     string
+		query    string
+		setup    func(svc *mocks.MockStylistService)
+		contains []string
+	}{
+		{
+			name:  "filters by the search and keeps the active row highlighted",
+			query: "?q=+brunch+&conversation_id=" + activeID.String(),
+			setup: func(svc *mocks.MockStylistService) {
+				svc.EXPECT().ListConversations(mock.Anything, userID, "brunch").
+					Return([]service.StylistConversation{{ID: activeID, Title: "Sunday brunch"}}, nil)
+			},
+			contains: []string{"Sunday brunch", `aria-current="page"`},
+		},
+		{
+			name:  "no matches",
+			query: "?q=tux",
+			setup: func(svc *mocks.MockStylistService) {
+				svc.EXPECT().ListConversations(mock.Anything, userID, "tux").Return(nil, nil)
+			},
+			contains: []string{"No chats match “tux”."},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockStylistService(t)
+			tt.setup(svc)
+			h := newStylistHandler(svc, nil)
+			req := httptest.NewRequest(http.MethodGet, "/ask/conversations"+tt.query, nil)
+			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+			rec := httptest.NewRecorder()
+
+			h.Conversations(rec, req)
+
+			require.Equal(t, http.StatusOK, rec.Code)
+			for _, want := range tt.contains {
+				assert.Contains(t, rec.Body.String(), want)
+			}
+		})
+	}
+}
+
+func TestUnitStylistHandlerRename(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	id := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name     string
+		body     string
+		setup    func(svc *mocks.MockStylistService)
+		wantCode int
+		wantRetg string
+		contains []string
+	}{
+		{
+			name: "returns the renamed row with a toast",
+			body: `{"title":"  Thursday   interview ","active":"true"}`,
+			setup: func(svc *mocks.MockStylistService) {
+				svc.EXPECT().RenameConversation(mock.Anything, service.RenameConversationInput{UserID: userID, ID: id, Title: "Thursday interview"}).
+					Return(service.StylistConversation{ID: id, Title: "Thursday interview"}, nil)
+			},
+			wantCode: http.StatusOK,
+			contains: []string{"Thursday interview", `aria-current="page"`, "Chat renamed", `hx-swap-oob`},
+		},
+		{
+			name:     "title is required",
+			body:     `{"title":"   "}`,
+			setup:    func(*mocks.MockStylistService) {},
+			wantCode: http.StatusBadRequest,
+			wantRetg: "#ask-rename-errors-" + id.String(),
+			contains: []string{`role="alert"`},
+		},
+		{
+			name:     "title is at most 80 characters",
+			body:     `{"title":"` + strings.Repeat("a", 81) + `"}`,
+			setup:    func(*mocks.MockStylistService) {},
+			wantCode: http.StatusBadRequest,
+			wantRetg: "#ask-rename-errors-" + id.String(),
+			contains: []string{"Use at most 80 characters."},
+		},
+		{
+			name: "someone else's conversation is not found",
+			body: `{"title":"Hacked"}`,
+			setup: func(svc *mocks.MockStylistService) {
+				svc.EXPECT().RenameConversation(mock.Anything, mock.Anything).Return(service.StylistConversation{}, service.ErrConversationNotFound)
+			},
+			wantCode: http.StatusNotFound,
+			contains: []string{"Chat not found"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockStylistService(t)
+			tt.setup(svc)
+			h := newStylistHandler(svc, nil)
+			req := httptest.NewRequest(http.MethodPut, "/ask/conversations/"+id.String(), strings.NewReader(tt.body))
+			req.SetPathValue("id", id.String())
+			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+			rec := httptest.NewRecorder()
+
+			h.Rename(rec, req)
+
+			require.Equal(t, tt.wantCode, rec.Code)
+			assert.Equal(t, tt.wantRetg, rec.Header().Get("HX-Retarget"))
+			for _, want := range tt.contains {
+				assert.Contains(t, rec.Body.String(), want)
+			}
+		})
+	}
+}
+
+func TestUnitStylistHandlerDelete(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	id := uuid.Must(uuid.NewV7())
+
+	tests := []struct {
+		name         string
+		query        string
+		err          error
+		wantCode     int
+		wantRedirect string
+		wantFlash    bool
+		contains     []string
+	}{
+		{name: "another chat is removed from the list with a toast", wantCode: http.StatusOK, contains: []string{"Chat deleted"}},
+		{name: "the open chat redirects to ask with a flash", query: "?active=true", wantCode: http.StatusOK, wantRedirect: "/ask", wantFlash: true},
+		{name: "someone else's chat is not found", err: service.ErrConversationNotFound, wantCode: http.StatusNotFound, contains: []string{"Chat not found"}},
+		{name: "store failure", err: assert.AnError, wantCode: http.StatusInternalServerError, contains: []string{"Failed to delete chat"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockStylistService(t)
+			svc.EXPECT().DeleteConversation(mock.Anything, userID, id).Return(tt.err)
+			h := newStylistHandler(svc, nil)
+			req := httptest.NewRequest(http.MethodDelete, "/ask/conversations/"+id.String()+tt.query, nil)
+			req.SetPathValue("id", id.String())
+			req = req.WithContext(auth.SetInContext(t.Context(), auth.User{UserID: userID, IsAuthenticated: true}))
+			rec := httptest.NewRecorder()
+
+			h.Delete(rec, req)
+
+			require.Equal(t, tt.wantCode, rec.Code)
+			assert.Equal(t, tt.wantRedirect, rec.Header().Get("HX-Redirect"))
+			assert.Equal(t, tt.wantFlash, slices.ContainsFunc(rec.Result().Cookies(), func(c *http.Cookie) bool { return c.Name == flash.CookieName }))
+			for _, want := range tt.contains {
+				assert.Contains(t, rec.Body.String(), want)
+			}
+		})
+	}
 }
 
 func TestUnitStylistHandlerWear(t *testing.T) {
@@ -270,5 +584,14 @@ func TestUnitStylistHandlerWear(t *testing.T) {
 		rec := do(newHandler(outfits, calendar), "item_ids="+itemID.String())
 
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+}
+
+func newStylistHandler(svc handlers.StylistService, items handlers.StylistItems) *handlers.StylistHandler {
+	return handlers.NewStylistHandler(handlers.NewStylistHandlerInput{
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Service:  svc,
+		Items:    items,
+		Validate: validator.New(),
 	})
 }

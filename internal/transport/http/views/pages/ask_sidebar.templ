@@ -1,0 +1,133 @@
+package pages
+
+import (
+	"fmt"
+	"time"
+
+	"gothreads/internal/service"
+)
+
+templ askSidebar(in AskPageInput) {
+	<div x-show="drawer" x-cloak x-transition.opacity @click="drawer = false" class="bg-ink/50 fixed inset-0 z-50 lg:hidden"></div>
+	<aside
+		id="ask-sidebar"
+		aria-label="Chats"
+		x-cloak
+		:class="{ '-translate-x-full': !drawer }"
+		class="border-border bg-card lg:rounded-card lg:shadow-card fixed inset-y-0 left-0 z-50 flex w-80 max-w-4/5 flex-col gap-3 overflow-y-auto border-r-3 p-4 transition-transform duration-200 lg:sticky lg:top-24 lg:bottom-auto lg:z-auto lg:w-72 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:overflow-visible lg:border-3"
+	>
+		<div class="flex items-center justify-between gap-2">
+			<h2 class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Chats</h2>
+			<button type="button" @click="drawer = false" aria-label="Close chats" class="text-muted-foreground hover:text-foreground cursor-pointer px-1 text-lg lg:hidden">✕</button>
+		</div>
+		<a
+			href="/ask/new"
+			class="text-ink bg-primary border-border rounded-btn shadow-btn hover:bg-primary-hover hover:shadow-btn-hover border-3 px-4 py-2 text-center text-sm font-semibold transition-all duration-150 ease-out"
+		>+ New chat</a>
+		<input
+			type="search"
+			name="q"
+			aria-label="Search chats"
+			placeholder="Search chats…"
+			autocomplete="off"
+			hx-get="/ask/conversations"
+			hx-trigger="input changed delay:300ms, search"
+			hx-target="#ask-conversations"
+			hx-swap="innerHTML"
+			hx-include="#ask-conversation-id"
+			@keydown.enter.prevent
+			class="border-border bg-card text-foreground shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2 text-sm focus:ring-3 focus:outline-none"
+		/>
+		<ul id="ask-conversations" class="-mx-1 flex flex-col gap-1 px-1 py-1 lg:max-h-112 lg:overflow-y-auto">
+			@AskConversationList(AskConversationListInput{Conversations: in.Conversations, ActiveID: in.Active.ID, Now: in.Now})
+		</ul>
+	</aside>
+}
+
+templ AskConversationListOOB(in AskConversationListInput) {
+	<ul id="ask-conversations" hx-swap-oob="innerHTML">
+		@AskConversationList(in)
+	</ul>
+}
+
+templ AskConversationList(in AskConversationListInput) {
+	if len(in.Conversations) == 0 {
+		<li class="text-muted-foreground px-3 py-2 text-sm">
+			if in.Query != "" {
+				No chats match “{ in.Query }”.
+			} else {
+				No chats yet. Ask threads something to start one.
+			}
+		</li>
+	}
+	for _, c := range in.Conversations {
+		@AskConversationRow(c, c.ID == in.ActiveID, in.Now)
+	}
+}
+
+templ AskConversationRow(c service.StylistConversation, active bool, now time.Time) {
+	<li id={ askConversationRowID(c.ID) } x-data="{ editing: false }">
+		<div x-show="!editing" class={ askRowClass(active) }>
+			<a
+				href={ templ.SafeURL(fmt.Sprintf("/ask/%s", c.ID)) }
+				if active {
+					aria-current="page"
+				}
+				class="min-w-0 flex-1"
+			>
+				<span class={ askRowTitleClass(active) }>{ c.Title }</span>
+				<span class={ askRowDateClass(active) }>{ askConversationDate(c.UpdatedAt, now) }</span>
+			</a>
+			<button
+				type="button"
+				@click="editing = true; $nextTick(() => $refs.title.select())"
+				aria-label={ fmt.Sprintf("Rename %s", c.Title) }
+				class={ askRowIconClass(active) }
+			>✎</button>
+			<button
+				type="button"
+				hx-delete={ askDeleteURL(c.ID, active) }
+				hx-confirm="Delete this chat? Its messages will be gone for good."
+				hx-target="closest li"
+				hx-swap="outerHTML"
+				aria-label={ fmt.Sprintf("Delete %s", c.Title) }
+				class={ askRowIconClass(active) }
+			>✕</button>
+		</div>
+		<form
+			x-show="editing"
+			x-cloak
+			hx-put={ fmt.Sprintf("/ask/conversations/%s", c.ID) }
+			hx-target="closest li"
+			hx-swap="outerHTML"
+			@keydown.escape.stop="editing = false"
+			class="border-border bg-card rounded-btn flex flex-col gap-2 border-2 p-2"
+		>
+			if active {
+				<input type="hidden" name="active" value="true"/>
+			}
+			<input
+				type="text"
+				name="title"
+				x-ref="title"
+				value={ c.Title }
+				required
+				maxlength="80"
+				aria-label="Chat title"
+				class="border-border bg-card text-foreground focus:ring-primary w-full rounded-lg border-2 px-2 py-1 text-sm focus:ring-3 focus:outline-none"
+			/>
+			<div id={ AskRenameErrorsID(c.ID) } class="text-sm"></div>
+			<div class="flex gap-2">
+				<button
+					type="submit"
+					class="text-ink bg-primary border-border rounded-btn hover:bg-primary-hover cursor-pointer border-2 px-3 py-1 text-xs font-semibold"
+				>Save</button>
+				<button
+					type="button"
+					@click="editing = false"
+					class="text-foreground border-border bg-card hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1 text-xs font-semibold"
+				>Cancel</button>
+			</div>
+		</form>
+	</li>
+}

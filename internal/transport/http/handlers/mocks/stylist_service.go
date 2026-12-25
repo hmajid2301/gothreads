@@ -8,6 +8,7 @@ import (
 	"context"
 	"gothreads/internal/service"
 
+	"github.com/gofrs/uuid/v5"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -109,6 +110,355 @@ func (_c *MockStylistService_BeginTurn_Call) Return(stylistTurn service.StylistT
 }
 
 func (_c *MockStylistService_BeginTurn_Call) RunAndReturn(run func(ctx context.Context, in service.BeginTurnInput) (service.StylistTurn, error)) *MockStylistService_BeginTurn_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Conversation provides a mock function for the type MockStylistService
+func (_mock *MockStylistService) Conversation(ctx context.Context, userID uuid.UUID, id uuid.UUID) (service.StylistConversation, []service.StylistMessage, error) {
+	ret := _mock.Called(ctx, userID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Conversation")
+	}
+
+	var r0 service.StylistConversation
+	var r1 []service.StylistMessage
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (service.StylistConversation, []service.StylistMessage, error)); ok {
+		return returnFunc(ctx, userID, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) service.StylistConversation); ok {
+		r0 = returnFunc(ctx, userID, id)
+	} else {
+		r0 = ret.Get(0).(service.StylistConversation)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) []service.StylistMessage); ok {
+		r1 = returnFunc(ctx, userID, id)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).([]service.StylistMessage)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r2 = returnFunc(ctx, userID, id)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockStylistService_Conversation_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Conversation'
+type MockStylistService_Conversation_Call struct {
+	*mock.Call
+}
+
+// Conversation is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockStylistService_Expecter) Conversation(ctx any, userID any, id any) *MockStylistService_Conversation_Call {
+	return &MockStylistService_Conversation_Call{Call: _e.mock.On("Conversation", ctx, userID, id)}
+}
+
+func (_c *MockStylistService_Conversation_Call) Run(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID)) *MockStylistService_Conversation_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStylistService_Conversation_Call) Return(stylistConversation service.StylistConversation, stylistMessages []service.StylistMessage, err error) *MockStylistService_Conversation_Call {
+	_c.Call.Return(stylistConversation, stylistMessages, err)
+	return _c
+}
+
+func (_c *MockStylistService_Conversation_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID) (service.StylistConversation, []service.StylistMessage, error)) *MockStylistService_Conversation_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteConversation provides a mock function for the type MockStylistService
+func (_mock *MockStylistService) DeleteConversation(ctx context.Context, userID uuid.UUID, id uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteConversation")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStylistService_DeleteConversation_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteConversation'
+type MockStylistService_DeleteConversation_Call struct {
+	*mock.Call
+}
+
+// DeleteConversation is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockStylistService_Expecter) DeleteConversation(ctx any, userID any, id any) *MockStylistService_DeleteConversation_Call {
+	return &MockStylistService_DeleteConversation_Call{Call: _e.mock.On("DeleteConversation", ctx, userID, id)}
+}
+
+func (_c *MockStylistService_DeleteConversation_Call) Run(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID)) *MockStylistService_DeleteConversation_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStylistService_DeleteConversation_Call) Return(err error) *MockStylistService_DeleteConversation_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStylistService_DeleteConversation_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID) error) *MockStylistService_DeleteConversation_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LatestConversation provides a mock function for the type MockStylistService
+func (_mock *MockStylistService) LatestConversation(ctx context.Context, userID uuid.UUID) (service.StylistConversation, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LatestConversation")
+	}
+
+	var r0 service.StylistConversation
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (service.StylistConversation, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) service.StylistConversation); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		r0 = ret.Get(0).(service.StylistConversation)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStylistService_LatestConversation_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LatestConversation'
+type MockStylistService_LatestConversation_Call struct {
+	*mock.Call
+}
+
+// LatestConversation is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+func (_e *MockStylistService_Expecter) LatestConversation(ctx any, userID any) *MockStylistService_LatestConversation_Call {
+	return &MockStylistService_LatestConversation_Call{Call: _e.mock.On("LatestConversation", ctx, userID)}
+}
+
+func (_c *MockStylistService_LatestConversation_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockStylistService_LatestConversation_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStylistService_LatestConversation_Call) Return(stylistConversation service.StylistConversation, err error) *MockStylistService_LatestConversation_Call {
+	_c.Call.Return(stylistConversation, err)
+	return _c
+}
+
+func (_c *MockStylistService_LatestConversation_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) (service.StylistConversation, error)) *MockStylistService_LatestConversation_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListConversations provides a mock function for the type MockStylistService
+func (_mock *MockStylistService) ListConversations(ctx context.Context, userID uuid.UUID, query string) ([]service.StylistConversation, error) {
+	ret := _mock.Called(ctx, userID, query)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListConversations")
+	}
+
+	var r0 []service.StylistConversation
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) ([]service.StylistConversation, error)); ok {
+		return returnFunc(ctx, userID, query)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) []service.StylistConversation); ok {
+		r0 = returnFunc(ctx, userID, query)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.StylistConversation)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string) error); ok {
+		r1 = returnFunc(ctx, userID, query)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStylistService_ListConversations_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListConversations'
+type MockStylistService_ListConversations_Call struct {
+	*mock.Call
+}
+
+// ListConversations is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - query string
+func (_e *MockStylistService_Expecter) ListConversations(ctx any, userID any, query any) *MockStylistService_ListConversations_Call {
+	return &MockStylistService_ListConversations_Call{Call: _e.mock.On("ListConversations", ctx, userID, query)}
+}
+
+func (_c *MockStylistService_ListConversations_Call) Run(run func(ctx context.Context, userID uuid.UUID, query string)) *MockStylistService_ListConversations_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStylistService_ListConversations_Call) Return(stylistConversations []service.StylistConversation, err error) *MockStylistService_ListConversations_Call {
+	_c.Call.Return(stylistConversations, err)
+	return _c
+}
+
+func (_c *MockStylistService_ListConversations_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, query string) ([]service.StylistConversation, error)) *MockStylistService_ListConversations_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RenameConversation provides a mock function for the type MockStylistService
+func (_mock *MockStylistService) RenameConversation(ctx context.Context, in service.RenameConversationInput) (service.StylistConversation, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RenameConversation")
+	}
+
+	var r0 service.StylistConversation
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.RenameConversationInput) (service.StylistConversation, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.RenameConversationInput) service.StylistConversation); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(service.StylistConversation)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.RenameConversationInput) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStylistService_RenameConversation_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RenameConversation'
+type MockStylistService_RenameConversation_Call struct {
+	*mock.Call
+}
+
+// RenameConversation is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in service.RenameConversationInput
+func (_e *MockStylistService_Expecter) RenameConversation(ctx any, in any) *MockStylistService_RenameConversation_Call {
+	return &MockStylistService_RenameConversation_Call{Call: _e.mock.On("RenameConversation", ctx, in)}
+}
+
+func (_c *MockStylistService_RenameConversation_Call) Run(run func(ctx context.Context, in service.RenameConversationInput)) *MockStylistService_RenameConversation_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.RenameConversationInput
+		if args[1] != nil {
+			arg1 = args[1].(service.RenameConversationInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStylistService_RenameConversation_Call) Return(stylistConversation service.StylistConversation, err error) *MockStylistService_RenameConversation_Call {
+	_c.Call.Return(stylistConversation, err)
+	return _c
+}
+
+func (_c *MockStylistService_RenameConversation_Call) RunAndReturn(run func(ctx context.Context, in service.RenameConversationInput) (service.StylistConversation, error)) *MockStylistService_RenameConversation_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -31,6 +31,9 @@ func flashToastFor(ctx context.Context) (flashToast, bool) {
 	if m.Kind == flash.CollectionDeleted {
 		return flashToast{message: "Collection deleted", kind: ToastSuccess}, true
 	}
+	if m.Kind == flash.StylistChatDeleted {
+		return flashToast{message: "Chat deleted", kind: ToastSuccess}, true
+	}
 	if len(m.IDs) == 0 {
 		return flashToast{}, false
 	}

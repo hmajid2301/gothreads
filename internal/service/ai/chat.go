@@ -88,7 +88,7 @@ type ChatStream struct {
 	Events <-chan ChatEvent
 }
 
-var markerRe = regexp.MustCompile(`\[\[outfit:[^\]]*\]\]`)
+var markerRe = regexp.MustCompile(`\[\[(?:outfit:)?[^\]]*\]\]`)
 
 type markerParser struct {
 	buf strings.Builder
@@ -134,7 +134,8 @@ func (p *markerParser) drain(flush bool) []ChatEvent {
 }
 
 func parseMarkerIDs(raw string) ([]uuid.UUID, bool) {
-	inner := strings.TrimSuffix(strings.TrimPrefix(raw, "[[outfit:"), "]]")
+	inner := strings.TrimSuffix(strings.TrimPrefix(raw, "[["), "]]")
+	inner = strings.TrimPrefix(inner, "outfit:")
 	inner = strings.TrimSpace(inner)
 	if inner == "" {
 		return nil, false

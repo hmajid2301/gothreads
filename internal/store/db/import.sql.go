@@ -391,7 +391,7 @@ INSERT INTO items (
     size_system, size_value, size_extra, size_fit, size_fit_note, materials, washing_details, care_instructions, care_ai,
     price_minor, currency, source_url, acquired_on, wear_count, wears_since_wash, laundry_threshold, outdoor_layer,
     favourite, seasons, is_draft, in_wash, in_wash_since, fit_level, fit_set_by, fit_set_at, archived_at, archived_note,
-    archive_destination, archive_why, archive_amount_minor, archive_currency, left_on, formality, formality_reviewed_at,
+    archive_destination, archive_why, archive_amount_minor, archive_currency, left_on, formality, formality_reviewed_at, retailer,
     created_at, updated_at
 ) VALUES (
     $1, app_current_user_id(), $2, $3, $4, $5, $6,
@@ -403,7 +403,7 @@ INSERT INTO items (
     CASE WHEN $30::boolean THEN coalesce($31::timestamptz, now()) END,
     $32, $33, $34, $35, $36,
     $37, $38, $39, $40,
-    $41, $42, $43, $44, $45
+    $41, $42, $43, $44, $45, $46
 )
 `
 
@@ -451,6 +451,7 @@ type ImportItemParams struct {
 	LeftOn              pgtype.Date        `json:"left_on"`
 	Formality           *string            `json:"formality"`
 	FormalityReviewedAt pgtype.Timestamptz `json:"formality_reviewed_at"`
+	Retailer            *string            `json:"retailer"`
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 }
@@ -500,6 +501,7 @@ func (q *Queries) ImportItem(ctx context.Context, arg ImportItemParams) error {
 		arg.LeftOn,
 		arg.Formality,
 		arg.FormalityReviewedAt,
+		arg.Retailer,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)

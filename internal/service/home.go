@@ -325,6 +325,7 @@ type SentenceWeather struct {
 
 type SentenceOutfit struct {
 	State    SentenceOutfitState
+	EntryID  uuid.UUID
 	OutfitID uuid.UUID
 	Name     string
 	Pieces   []SentencePiece
@@ -363,7 +364,7 @@ func BuildHomeSentence(in HomeSentenceInput) HomeSentence {
 	}
 	if w := in.Weather.Weather; w != nil {
 		emoji, _ := w.Condition()
-		s.Weather = &SentenceWeather{Chip: fmt.Sprintf("%s %.0f–%.0f°C", emoji, w.TempMin, w.TempMax), Phrase: w.Phrase()}
+		s.Weather = &SentenceWeather{Chip: fmt.Sprintf("%s %s", emoji, w.Range()), Phrase: w.Phrase()}
 	}
 	return s
 }
@@ -386,7 +387,7 @@ func sentenceOutfit(day *OutfitDay, hasOutfits bool) SentenceOutfit {
 		}
 		return SentenceOutfit{State: SentenceNoOutfits}
 	}
-	out := SentenceOutfit{State: SentencePlanned, OutfitID: day.OutfitID, Name: day.OutfitName}
+	out := SentenceOutfit{State: SentencePlanned, EntryID: day.ID, OutfitID: day.OutfitID, Name: day.OutfitName}
 	if day.Status == OutfitDayWorn {
 		out.State = SentenceWorn
 	}

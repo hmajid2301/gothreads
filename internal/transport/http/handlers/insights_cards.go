@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/a-h/templ"
 
@@ -140,7 +141,8 @@ func insightStateToast(saved service.InsightState, state string) string {
 }
 
 func safeNext(raw string) (string, bool) {
-	if _, _, ok := parseLocalPath(raw); !ok {
+	u, _, ok := parseLocalPath(raw)
+	if !ok || strings.HasPrefix(raw, "//") || strings.HasPrefix(u.Path, "//") {
 		return "", false
 	}
 	return raw, true

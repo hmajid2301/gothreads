@@ -105,6 +105,10 @@ packages:
   gothreads/internal/service/ai:
     interfaces:
       Embedder:
+  gothreads/internal/jobs/processors:
+    interfaces:
+      OutfitSuggestService:
+      TripSuggestService:
   gothreads/internal/service/visual:
     interfaces:
       Store:

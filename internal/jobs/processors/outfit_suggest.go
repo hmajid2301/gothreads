@@ -10,6 +10,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/riverqueue/river"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/jobpayloads"
 	"gothreads/internal/service"
 	storequeue "gothreads/internal/store/queue"
@@ -29,6 +30,7 @@ func (p *OutfitSuggest) Process(ctx context.Context, raw json.RawMessage) error 
 		return fmt.Errorf("failed to unmarshal outfit suggest payload: %w", err)
 	}
 
+	ctx = clock.WithLocation(ctx, clock.Resolve(payload.Timezone))
 	day, _ := time.Parse(time.DateOnly, payload.Day)
 	if err := p.Svc.ProcessSuggestOutfitJob(ctx, service.ProcessSuggestOutfitJobInput{
 		JobID: payload.JobID,
@@ -63,6 +65,7 @@ func (d *JobEnqueuer) EnqueueOutfitSuggest(ctx context.Context, input service.En
 				KeepItemIDs:       input.KeepItemIDs,
 				Category:          input.Category,
 				Brief:             input.Brief,
+				Timezone:          clock.Location(ctx).String(),
 				OutfitSuggestTrip: input.Trip,
 			},
 			Options: storequeue.EnqueueOptions{

@@ -31,6 +31,10 @@ func TestUnitOutfitRatingReplay(t *testing.T) {
 
 	golden, err := os.ReadFile("testdata/outfit_rating_v0.json")
 	require.NoError(t, err)
+	withHarmony, err := os.ReadFile("testdata/outfit_rating_v2_harmony.json")
+	require.NoError(t, err)
+	blazerID := uuid.FromStringOrNil("0194a3f0-0000-7000-8000-000000000001")
+	teeID := uuid.FromStringOrNil("0194a3f0-0000-7000-8000-000000000002")
 
 	tests := []struct {
 		name       string
@@ -49,6 +53,40 @@ func TestUnitOutfitRatingReplay(t *testing.T) {
 				Strengths: []string{"Navy and tan pair well"}, Improvements: []string{"Swap the trainers for loafers"},
 			},
 			wantInCard: []string{">7<", "Good balance of tones", "Navy and tan pair well", "Swap the trainers for loafers"},
+			notInCard:  []string{"Colours", "data-harmony"},
+		},
+		{
+			name:     "harmony from photos",
+			result:   withHarmony,
+			wantType: service.OutfitAIEventRateApplied,
+			wantRating: &service.OutfitRatingResult{
+				V: 2, Score: 8, Feedback: "Sharp and calm", Strengths: []string{"Clean lines"}, Improvements: []string{"Add texture"},
+				ItemIDs: []uuid.UUID{blazerID, teeID}, PhotoCount: 2,
+				Harmony: &service.OutfitHarmony{
+					Score: 7, Source: service.HarmonySourcePhotos, Scheme: "complementary", Reason: "Rust tends to lift the navy.",
+					Palette: []service.HarmonyColour{
+						{ItemID: blazerID, Name: "Navy Blazer", Colour: "navy", Swatch: "Navy"},
+						{ItemID: teeID, Name: "Rust Tee", Colour: "rust", Swatch: "Orange"},
+					},
+					Swaps: []service.HarmonySwap{{ItemID: teeID, Name: "Rust Tee", Hint: "A cream tee keeps it softer."}},
+				},
+			},
+			wantInCard: []string{
+				"Colours", ">7<", `data-harmony="photos"`, "Complementary", "Rust tends to lift the navy.",
+				"bg-swatch-navy", "bg-swatch-orange", ">navy<", ">Rust Tee<", "Rust Tee:", "A cream tee keeps it softer.",
+			},
+			notInCard: []string{"from colour rules"},
+		},
+		{
+			name:     "harmony from colour rules",
+			result:   []byte(`{"v":1,"score":5,"feedback":"ok","harmony":{"score":7,"source":"rules","reason":"Red and pink tend to clash (Red Tee, Pink Trousers).","palette":[{"item_id":"0194a3f0-0000-7000-8000-000000000001","name":"Red Tee","colour":"Red","swatch":"Red"}]}}`),
+			wantType: service.OutfitAIEventRateApplied,
+			wantRating: &service.OutfitRatingResult{V: 1, Score: 5, Feedback: "ok", Harmony: &service.OutfitHarmony{
+				Score: 7, Source: service.HarmonySourceRules, Reason: "Red and pink tend to clash (Red Tee, Pink Trousers).",
+				Palette: []service.HarmonyColour{{ItemID: blazerID, Name: "Red Tee", Colour: "Red", Swatch: "Red"}},
+			}},
+			wantInCard: []string{"Colours", `data-harmony="rules"`, "Red and pink tend to clash", "bg-swatch-red", "from colour rules"},
+			notInCard:  []string{"Colour swaps", "No clear scheme"},
 		},
 		{
 			name:       "unknown fields are ignored",

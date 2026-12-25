@@ -82,3 +82,20 @@ func truncateWords(s string, limit int) string {
 	}
 	return fmt.Sprintf("%s…", strings.TrimRight(cut, " ,;:—-"))
 }
+
+var harmonySchemeLabels = map[string]string{
+	"neutral":             "Neutral",
+	"monochrome":          "Monochrome",
+	"analogous":           "Analogous",
+	"complementary":       "Complementary",
+	"split_complementary": "Split-complementary",
+	"triadic":             "Triadic",
+	"none":                "No clear scheme",
+}
+
+func harmonySchemeLabel(scheme string) string {
+	if label, ok := harmonySchemeLabels[scheme]; ok {
+		return label
+	}
+	return harmonySchemeLabels["none"]
+}

@@ -53,10 +53,16 @@ templ OutfitRatingCard(rating service.OutfitRatingResult, reviewOpen bool) {
 		<div class="flex items-center gap-3">
 			@ratingRowLabel("AI")
 			@scoreChip(scoreChipInput{Label: "AI rating", Score: &rating.Score, AI: true})
+			if rating.Harmony != nil {
+				@harmonyChip(rating.Harmony.Score)
+			}
 			<p x-show="!showReview" x-cloak class="text-foreground line-clamp-2 min-w-0 flex-1 text-sm">{ firstSentence(rating.Feedback) }</p>
 		</div>
 		if len(rating.ItemIDs) > 0 && rating.PhotoCount == 0 {
 			<p class="text-muted-foreground text-xs">Based on item details only.</p>
+		}
+		if rating.Harmony != nil {
+			@ratingHarmony(*rating.Harmony)
 		}
 		<div class="border-border-soft flex flex-col border-b-2">
 			@ratingSection(ratingSectionInput{ID: "rating-review", Title: "Full review", Flag: "showReview", Open: reviewOpen}) {
@@ -86,6 +92,47 @@ templ OutfitRatingCard(rating service.OutfitRatingResult, reviewOpen bool) {
 			}
 		</div>
 	</div>
+}
+
+templ harmonyChip(score int) {
+	<p class="border-border bg-info text-ink flex h-10 shrink-0 items-center gap-1 rounded-xl border-2 px-2 leading-none shadow-sm">
+		<span class="text-xs font-semibold">Colours</span>
+		<span class="flex items-baseline"><span class="text-lg font-bold">{ fmt.Sprint(score) }</span><span class="text-xs font-semibold">/10</span></span>
+	</p>
+}
+
+templ ratingHarmony(h service.OutfitHarmony) {
+	<section aria-label="Colour harmony" data-harmony={ h.Source } class="flex min-w-0 flex-col gap-2">
+		if h.Scheme != "" || h.Reason != "" {
+			<p class="text-foreground flex flex-wrap items-center gap-2 text-sm">
+				if h.Scheme != "" {
+					<span class="border-border bg-secondary text-ink rounded-full border-2 px-2 py-0.5 text-xs font-bold">{ harmonySchemeLabel(h.Scheme) }</span>
+				}
+				<span class="min-w-0 flex-1">{ h.Reason }</span>
+			</p>
+		}
+		if len(h.Palette) > 0 {
+			<ul aria-label="Palette" class="flex flex-wrap gap-1">
+				for _, c := range h.Palette {
+					<li class="border-border bg-card text-foreground inline-flex max-w-full items-center gap-1 rounded-full border-2 px-2 py-0.5 text-xs font-semibold">
+						@components.SwatchDot(c.Swatch, "h-3 w-3")
+						<span>{ c.Colour }</span>
+						<span class="text-muted-foreground truncate font-normal">{ c.Name }</span>
+					</li>
+				}
+			</ul>
+		}
+		if len(h.Swaps) > 0 {
+			<ul aria-label="Colour swaps" class="text-foreground space-y-1 text-sm">
+				for _, swap := range h.Swaps {
+					<li class="flex gap-2"><span aria-hidden="true" class="text-primary">⇄</span><span><span class="font-semibold">{ fmt.Sprintf("%s:", swap.Name) }</span> { swap.Hint }</span></li>
+				}
+			</ul>
+		}
+		if h.Source == service.HarmonySourceRules {
+			<p class="text-muted-foreground text-xs">Colours scored from colour rules, not photos.</p>
+		}
+	</section>
 }
 
 templ ratingSection(in ratingSectionInput) {

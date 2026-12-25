@@ -65,7 +65,7 @@ templ sentenceActions(s service.HomeSentence) {
 				@sentenceDayEditorButton(s, sentenceMint, "↻ Swap a piece")
 				@sentenceDayEditorButton(s, sentenceGhost, "Change outfit")
 			}
-			<button type="button" hx-post="/outfits/suggest" hx-swap="none" class={ sentenceButtonClass(sentencePrimary) }>✨ Surprise me</button>
+			<button type="button" hx-post={ dayURL(s.Today, "/surprise", false) } hx-swap="none" hx-disabled-elt="this" class={ sentenceButtonClass(sentencePrimary) }>✨ Surprise me</button>
 		</span>
 	}
 }

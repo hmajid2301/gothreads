@@ -79,8 +79,11 @@ type OutfitHandler struct {
 	sources     BuilderItemSources
 	weather     BuilderWeather
 	planner     OutfitPlanner
+	lastWorn    LastWornLister
 	validate    *validator.Validate
 }
+
+const builderNotWornLimit = 8
 
 func NewOutfitHandler(logger *slog.Logger, service OutfitService) *OutfitHandler {
 	return &OutfitHandler{
@@ -97,6 +100,11 @@ func (h *OutfitHandler) WithWeather(weather BuilderWeather) *OutfitHandler {
 
 func (h *OutfitHandler) WithPlanner(planner OutfitPlanner) *OutfitHandler {
 	h.planner = planner
+	return h
+}
+
+func (h *OutfitHandler) WithLastWorn(lastWorn LastWornLister) *OutfitHandler {
+	h.lastWorn = lastWorn
 	return h
 }
 
@@ -206,10 +214,26 @@ func (h *OutfitHandler) ShowOutfitBuilder(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	preselected := preselectedItems(items, r.URL.Query().Get("items"))
 	templ.Handler(pages.OutfitBuilder(pages.OutfitBuilderInput{
-		Items: items, Suggestions: h.tagSuggestions(ctx), Preselected: preselectedItems(items, r.URL.Query().Get("items")),
+		Items: items, Suggestions: h.tagSuggestions(ctx), Preselected: preselected,
 		Plan: h.builderPlan(ctx, r.URL.Query().Get("date")), Collection: h.builderCollection(ctx, r.URL.Query().Get("collection")),
+		NotWorn: h.builderNotWorn(ctx, items, preselected),
 	})).ServeHTTP(w, r)
+}
+
+func (h *OutfitHandler) builderNotWorn(ctx context.Context, items, exclude []service.Item) []service.NotWornItem {
+	if h.lastWorn == nil {
+		return nil
+	}
+	lastWorn, err := h.lastWorn.ListLastWornDates(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to list last worn dates", slog.Any("error", err))
+		return nil
+	}
+	return service.NotWornItems(service.NotWornItemsInput{
+		Items: items, LastWorn: lastWorn, Season: h.currentSeason(ctx), Today: todayUTC(), Exclude: exclude, Limit: builderNotWornLimit,
+	})
 }
 
 func (h *OutfitHandler) collection(ctx context.Context, raw string) (service.Collection, bool) {
@@ -287,7 +311,10 @@ func (h *OutfitHandler) ShowEditOutfit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	in := pages.OutfitBuilderInput{Items: items, Outfit: &outfit, Draft: outfit.IsDraft, Suggestions: h.tagSuggestions(ctx)}
+	in := pages.OutfitBuilderInput{
+		Items: items, Outfit: &outfit, Draft: outfit.IsDraft, Suggestions: h.tagSuggestions(ctx),
+		NotWorn: h.builderNotWorn(ctx, items, outfit.Items),
+	}
 	if outfit.IsDraft {
 		in.Plan = h.builderPlan(ctx, r.URL.Query().Get("date"))
 	}

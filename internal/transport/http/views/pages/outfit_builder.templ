@@ -189,6 +189,9 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 							if input.Trip != nil {
 								@builderTripBagToggle()
 							}
+							if input.Trip == nil && len(input.NotWorn) > 0 {
+								@builderNotWornRow(input.NotWorn)
+							}
 							@BuilderAddMissing(input.outfitID())
 							for _, row := range builderRows(items, outfit) {
 								@builderRowCard(row, input.mode() == builderModeEdit, input.Trip, input.collectionMembers())
@@ -211,6 +214,40 @@ templ OutfitBuilder(input OutfitBuilderInput) {
 			</form>
 		</div>
 	}
+}
+
+templ builderNotWornRow(items []service.NotWornItem) {
+	<section data-not-worn x-show={ builderNotWornShow(items) } x-cloak aria-labelledby="builder-not-worn-label" class="rounded-card border-border bg-card border-3 p-3 shadow-sm">
+		<div class="mb-2 flex items-baseline justify-between gap-2">
+			<h2 id="builder-not-worn-label" class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Not worn lately</h2>
+			<p class="text-muted-foreground text-xs">Tap to add</p>
+		</div>
+		<ul class="flex gap-2 overflow-x-auto p-0.5 pb-1">
+			for _, nw := range items {
+				<li x-show={ fmt.Sprintf("!isSelected('%s')", nw.Item.ID) } x-cloak class="w-20 shrink-0">
+					<button
+						type="button"
+						{ builderItemData(nw.Item)... }
+						@click="toggleItem($el.dataset)"
+						aria-label={ fmt.Sprintf("Add %s (%s)", nw.Item.Name, builderNotWornLabel(nw)) }
+						title={ nw.Item.Name }
+						class="group flex w-full cursor-pointer flex-col items-center gap-1 text-center"
+					>
+						<span class="border-border bg-surface group-hover:shadow-card-hover relative block aspect-square w-full overflow-hidden rounded-xl border-2 shadow-sm transition-all duration-150 ease-out">
+							if nw.Item.ImageURL != "" {
+								<img src={ components.Thumb(nw.Item.ImageURL) } alt="" loading="lazy" class="dark:bg-photo h-full w-full object-cover dark:brightness-90"/>
+							} else {
+								<span aria-hidden="true" class="flex h-full w-full items-center justify-center text-2xl">{ components.CategoryEmoji(nw.Item.Category) }</span>
+							}
+							<span aria-hidden="true" class="bg-primary text-ink border-border absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 text-xs font-bold">+</span>
+						</span>
+						<span class="text-foreground text-2xs w-full truncate font-semibold">{ nw.Item.Name }</span>
+						<span class="border-border bg-highlight text-ink text-3xs rounded-full border px-1.5 font-bold whitespace-nowrap">{ builderNotWornLabel(nw) }</span>
+					</button>
+				</li>
+			}
+		</ul>
+	</section>
 }
 
 templ builderPreview() {

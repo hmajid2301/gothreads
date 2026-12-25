@@ -261,6 +261,70 @@ func TestUnitNotWornSince(t *testing.T) {
 	}
 }
 
+func TestUnitNotWornItems(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	never := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Never"}
+	old := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Old"}
+	recent := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Recent"}
+	summer := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Summer", Seasons: []string{service.SeasonSummer}}
+	washing := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Washing", InWash: true}
+	repair := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Repair", AtRepair: true}
+	lastWorn := map[uuid.UUID]time.Time{
+		old.ID:    today.AddDate(0, 0, -45),
+		recent.ID: today.AddDate(0, 0, -3),
+	}
+	all := []service.Item{recent, old, never, summer, washing, repair}
+
+	tests := []struct {
+		name    string
+		season  string
+		exclude []service.Item
+		limit   int
+		want    []service.NotWornItem
+	}{
+		{
+			name:  "never worn first then days since worn, skipping washing and repair",
+			limit: 8,
+			want:  []service.NotWornItem{{Item: never, Never: true}, {Item: summer, Never: true}, {Item: old, Days: 45}},
+		},
+		{
+			name:   "drops out of season items",
+			season: service.SeasonWinter,
+			limit:  8,
+			want:   []service.NotWornItem{{Item: never, Never: true}, {Item: old, Days: 45}},
+		},
+		{
+			name:    "skips excluded items",
+			exclude: []service.Item{never, summer},
+			limit:   8,
+			want:    []service.NotWornItem{{Item: old, Days: 45}},
+		},
+		{
+			name:  "capped at limit",
+			limit: 1,
+			want:  []service.NotWornItem{{Item: never, Never: true}},
+		},
+		{
+			name:    "empty when everything is excluded",
+			exclude: all,
+			limit:   8,
+			want:    []service.NotWornItem{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := service.NotWornItems(service.NotWornItemsInput{Items: all, LastWorn: lastWorn, Season: tt.season, Today: today, Exclude: tt.exclude, Limit: tt.limit})
+
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestUnitInSeason(t *testing.T) {
 	t.Parallel()
 

@@ -215,3 +215,8 @@ type FitRulesJob struct {
 	GuideID  uuid.UUID `json:"guide_id"`
 	Category string    `json:"category"`
 }
+
+type ItemEmbedJob struct {
+	JobID  uuid.UUID `json:"job_id"`
+	ItemID uuid.UUID `json:"item_id"`
+}

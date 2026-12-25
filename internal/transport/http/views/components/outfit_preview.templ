@@ -5,6 +5,7 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/colours"
+	"gothreads/internal/service/patterns"
 )
 
 type PreviewSize int
@@ -114,7 +115,43 @@ func ItemSwatch(item service.Item) string {
 	return colours.Match(item.Color)
 }
 
+var patternClassBases = map[string]string{
+	"stripes":     "pattern-stripes",
+	"pinstripe":   "pattern-pinstripe",
+	"check":       "pattern-check",
+	"gingham":     "pattern-gingham",
+	"houndstooth": "pattern-houndstooth",
+	"herringbone": "pattern-herringbone",
+	"polka_dot":   "pattern-polka-dot",
+	"floral":      "pattern-floral",
+	"camo":        "pattern-camo",
+	"leopard":     "pattern-leopard",
+	"paisley":     "pattern-paisley",
+	"knit":        "pattern-knit",
+	"other":       "pattern-other",
+}
+
+func patternSoftClass(value string) string {
+	return patternClassBases[value] + "-soft"
+}
+
+func patternClass(value string) string {
+	return patternClassBases[value]
+}
+
+func patternBaseClass(item service.Item) string {
+	base := patterns.BaseColour(ItemSwatch(item), item.Color)
+	if class := SoftSwatchClass(base); class != "" {
+		return class
+	}
+	return "bg-pattern-ink-soft"
+}
+
 func ItemBackdrop(item service.Item) string {
+	pattern := item.Pattern
+	if pattern != "" && pattern != "none" {
+		return patternBaseClass(item) + " " + patternSoftClass(pattern)
+	}
 	if class := SoftSwatchClass(ItemSwatch(item)); class != "" {
 		return class
 	}
@@ -122,6 +159,15 @@ func ItemBackdrop(item service.Item) string {
 }
 
 func colourBarClass(item service.Item) string {
+	pattern := item.Pattern
+	if pattern != "" && pattern != "none" {
+		base := patterns.BaseColour(ItemSwatch(item), item.Color)
+		bar := "bg-ink"
+		if class := SwatchClass(base); class != "" {
+			bar = class
+		}
+		return bar + " " + patternClass(pattern)
+	}
 	if class := SwatchClass(ItemSwatch(item)); class != "" {
 		return class
 	}

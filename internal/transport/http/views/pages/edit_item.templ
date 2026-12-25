@@ -173,6 +173,7 @@ templ EditItem(input EditItemInput) {
 							</div>
 							@SwatchPicker(swatchPickerFor(item.ID, item.ColorSwatch, item.Color, item.ImageURL))
 							@FormalityPicker(FormalityPickerInput{ItemID: item.ID, Selected: item.Formality, AI: aiSource, CanAsk: item.Name != ""})
+							@PatternPicker(PatternPickerInput{ItemID: item.ID, Selected: item.Pattern, AI: aiSource, CanAsk: item.Name != ""})
 							@components.SeasonFields(item.Seasons)
 						</section>
 						<details class="rounded-card border-border bg-card shadow-card border-3 p-4">

@@ -118,6 +118,7 @@
   --color-swatch-soft-red: color-mix(in srgb, var(--color-swatch-red) 45%, var(--color-photo));
   --color-swatch-soft-white: color-mix(in srgb, var(--color-swatch-white) 45%, var(--color-photo));
   --color-swatch-soft-yellow: color-mix(in srgb, var(--color-swatch-yellow) 45%, var(--color-photo));
+  --color-pattern-ink-soft: color-mix(in srgb, var(--color-ink) 45%, var(--color-photo));
 }
 
 [data-theme="light"] {
@@ -168,6 +169,103 @@
 
 @utility swatch-pattern-soft {
   background-image: conic-gradient(color-mix(in srgb, var(--color-swatch-red) 45%, var(--color-photo)) 0 25%, color-mix(in srgb, var(--color-swatch-yellow) 45%, var(--color-photo)) 0 50%, color-mix(in srgb, var(--color-swatch-green) 45%, var(--color-photo)) 0 75%, color-mix(in srgb, var(--color-swatch-blue) 45%, var(--color-photo)) 0);
+}
+
+@utility pattern-stripes {
+  background-image: repeating-linear-gradient(45deg, transparent 0 6px, var(--color-swatch-white) 6px 12px);
+}
+@utility pattern-stripes-soft {
+  background-image: repeating-linear-gradient(45deg, transparent 0 6px, var(--color-photo) 6px 12px);
+}
+
+@utility pattern-pinstripe {
+  background-image: repeating-linear-gradient(90deg, transparent 0 2px, var(--color-swatch-white) 2px 12px);
+}
+@utility pattern-pinstripe-soft {
+  background-image: repeating-linear-gradient(90deg, transparent 0 2px, var(--color-photo) 2px 12px);
+}
+
+@utility pattern-check {
+  background-image: repeating-linear-gradient(0deg, transparent 0 4px, var(--color-swatch-white) 4px 8px), repeating-linear-gradient(90deg, transparent 0 4px, var(--color-swatch-white) 4px 8px);
+  background-size: 12px 12px;
+}
+@utility pattern-check-soft {
+  background-image: repeating-linear-gradient(0deg, transparent 0 4px, var(--color-photo) 4px 8px), repeating-linear-gradient(90deg, transparent 0 4px, var(--color-photo) 4px 8px);
+  background-size: 12px 12px;
+}
+
+@utility pattern-gingham {
+  background-image: conic-gradient(transparent 90deg, var(--color-swatch-white) 90deg 180deg, transparent 180deg 270deg, var(--color-swatch-white) 270deg);
+  background-size: 8px 8px;
+}
+@utility pattern-gingham-soft {
+  background-image: conic-gradient(transparent 90deg, var(--color-photo) 90deg 180deg, transparent 180deg 270deg, var(--color-photo) 270deg);
+  background-size: 8px 8px;
+}
+
+@utility pattern-houndstooth {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='16' height='16' fill='%23FFFFFF'/%3E%3Cpath d='M0 8L8 0L8 4L4 8Z' fill='transparent'/%3E%3Cpath d='M8 16L16 8L16 12L12 16Z' fill='transparent'/%3E%3C/svg%3E");
+}
+@utility pattern-houndstooth-soft {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='16' height='16' fill='%23FFFFFF'/%3E%3Cpath d='M0 8L8 0L8 4L4 8Z' fill='transparent'/%3E%3Cpath d='M8 16L16 8L16 12L12 16Z' fill='transparent'/%3E%3C/svg%3E");
+}
+
+@utility pattern-herringbone {
+  background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--color-swatch-white) 4px 8px), repeating-linear-gradient(-45deg, transparent 0 4px, var(--color-swatch-white) 4px 8px);
+}
+@utility pattern-herringbone-soft {
+  background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--color-photo) 4px 8px), repeating-linear-gradient(-45deg, transparent 0 4px, var(--color-photo) 4px 8px);
+}
+
+@utility pattern-polka-dot {
+  background-image: radial-gradient(circle, transparent 0 3px, var(--color-swatch-white) 4px);
+  background-size: 12px 12px;
+}
+@utility pattern-polka-dot-soft {
+  background-image: radial-gradient(circle, transparent 0 3px, var(--color-photo) 4px);
+  background-size: 12px 12px;
+}
+
+@utility pattern-floral {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' fill='%23FFFFFF'/%3E%3Cg fill='transparent'%3E%3Ccircle cx='12' cy='7' r='3.5'/%3E%3Ccircle cx='7' cy='11' r='3.5'/%3E%3Ccircle cx='17' cy='11' r='3.5'/%3E%3Ccircle cx='9' cy='16' r='3.5'/%3E%3Ccircle cx='15' cy='16' r='3.5'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/g%3E%3C/svg%3E");
+}
+@utility pattern-floral-soft {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' fill='%23FFFFFF'/%3E%3Cg fill='transparent'%3E%3Ccircle cx='12' cy='7' r='3.5'/%3E%3Ccircle cx='7' cy='11' r='3.5'/%3E%3Ccircle cx='17' cy='11' r='3.5'/%3E%3Ccircle cx='9' cy='16' r='3.5'/%3E%3Ccircle cx='15' cy='16' r='3.5'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@utility pattern-camo {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='%23FFFFFF'/%3E%3Cg fill='transparent'%3E%3Cellipse cx='10' cy='12' rx='9' ry='5'/%3E%3Cellipse cx='30' cy='8' rx='7' ry='4'/%3E%3Cellipse cx='20' cy='28' rx='10' ry='6'/%3E%3Cellipse cx='34' cy='32' rx='6' ry='4'/%3E%3C/g%3E%3C/svg%3E");
+}
+@utility pattern-camo-soft {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='%23FFFFFF'/%3E%3Cg fill='transparent'%3E%3Cellipse cx='10' cy='12' rx='9' ry='5'/%3E%3Cellipse cx='30' cy='8' rx='7' ry='4'/%3E%3Cellipse cx='20' cy='28' rx='10' ry='6'/%3E%3Cellipse cx='34' cy='32' rx='6' ry='4'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@utility pattern-leopard {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Crect width='32' height='32' fill='%23FFFFFF'/%3E%3Cg fill='transparent'%3E%3Cellipse cx='8' cy='8' rx='4' ry='3'/%3E%3Cellipse cx='24' cy='8' rx='4' ry='3'/%3E%3Cellipse cx='16' cy='24' rx='4' ry='3'/%3E%3C/g%3E%3C/svg%3E");
+}
+@utility pattern-leopard-soft {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Crect width='32' height='32' fill='%23FFFFFF'/%3E%3Cg fill='transparent'%3E%3Cellipse cx='8' cy='8' rx='4' ry='3'/%3E%3Cellipse cx='24' cy='8' rx='4' ry='3'/%3E%3Cellipse cx='16' cy='24' rx='4' ry='3'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@utility pattern-paisley {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Crect width='28' height='28' fill='%23FFFFFF'/%3E%3Cpath d='M14 4C20 9 20 16 14 22C9 17 8 10 14 4Z' fill='transparent'/%3E%3Ccircle cx='14' cy='20' r='3' fill='transparent'/%3E%3C/svg%3E");
+}
+@utility pattern-paisley-soft {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Crect width='28' height='28' fill='%23FFFFFF'/%3E%3Cpath d='M14 4C20 9 20 16 14 22C9 17 8 10 14 4Z' fill='transparent'/%3E%3Ccircle cx='14' cy='20' r='3' fill='transparent'/%3E%3C/svg%3E");
+}
+
+@utility pattern-knit {
+  background-image: repeating-linear-gradient(90deg, transparent 0 3px, var(--color-swatch-white) 3px 4px);
+}
+@utility pattern-knit-soft {
+  background-image: repeating-linear-gradient(90deg, transparent 0 3px, var(--color-photo) 3px 4px);
+}
+
+@utility pattern-other {
+  background-image: repeating-linear-gradient(0deg, transparent 0 1px, var(--color-swatch-white) 1px 6px), repeating-linear-gradient(90deg, transparent 0 1px, var(--color-swatch-white) 1px 6px);
+}
+@utility pattern-other-soft {
+  background-image: repeating-linear-gradient(0deg, transparent 0 1px, var(--color-photo) 1px 6px), repeating-linear-gradient(90deg, transparent 0 1px, var(--color-photo) 1px 6px);
 }
 
 @utility chat-prose {

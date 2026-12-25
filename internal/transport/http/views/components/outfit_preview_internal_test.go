@@ -141,6 +141,52 @@ func TestUnitPreviewBackdrop(t *testing.T) {
 	}
 }
 
+func TestUnitItemBackdrop(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		item service.Item
+		want string
+	}{
+		{name: "specific pattern with solid swatch", item: service.Item{ColorSwatch: "Navy", Pattern: "stripes"}, want: "bg-swatch-soft-navy pattern-stripes-soft"},
+		{name: "pattern swatch resolves a solid base", item: service.Item{ColorSwatch: "Pattern", Color: "navy tartan", Pattern: "check"}, want: "bg-swatch-soft-navy pattern-check-soft"},
+		{name: "pattern with no solid colour falls back to ink", item: service.Item{Color: "Mystery", Pattern: "floral"}, want: "bg-pattern-ink-soft pattern-floral-soft"},
+		{name: "null pattern keeps the swatch class", item: service.Item{ColorSwatch: "Navy"}, want: "bg-swatch-soft-navy"},
+		{name: "none pattern keeps the swatch class", item: service.Item{ColorSwatch: "Navy", Pattern: "none"}, want: "bg-swatch-soft-navy"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, ItemBackdrop(tt.item))
+		})
+	}
+}
+
+func TestUnitColourBarPattern(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		item service.Item
+		want string
+	}{
+		{name: "patterned item uses the full swatch plus pattern", item: service.Item{ColorSwatch: "Navy", Pattern: "stripes"}, want: "bg-swatch-navy pattern-stripes"},
+		{name: "patterned item with no solid colour uses ink", item: service.Item{Color: "Mystery", Pattern: "floral"}, want: "bg-ink pattern-floral"},
+		{name: "solid item keeps the swatch class", item: service.Item{ColorSwatch: "Navy"}, want: "bg-swatch-navy"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, colourBarClass(tt.item))
+		})
+	}
+}
+
 func TestUnitStripLayouts(t *testing.T) {
 	t.Parallel()
 

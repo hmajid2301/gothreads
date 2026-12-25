@@ -18,6 +18,7 @@ packages:
       CareAdvisor:
       SwatchSuggester:
       FormalitySuggester:
+      PatternSuggester:
       FormalityBackfillStore:
       FormalityBackfillJobStore:
       FormalityBackfillDispatcher:

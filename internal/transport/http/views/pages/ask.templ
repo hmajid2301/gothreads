@@ -127,7 +127,7 @@ templ askItemThumb(item service.Item) {
 templ AskPage(in AskPageInput) {
 	@layouts.Base("Ask threads", "ask") {
 		<div
-			x-data="{ message: '', drawer: false }"
+			x-data={ askPageData(in.Prefill) }
 			if len(in.Messages) > 0 {
 				x-init="$nextTick(() => $refs.end.scrollIntoView({ block: 'end' }))"
 			}

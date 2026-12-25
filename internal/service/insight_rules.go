@@ -61,6 +61,7 @@ type Insight struct {
 	Rule     string
 	Headline string
 	Evidence string
+	Badge    string
 	Why      string
 	Items    []ItemRef
 	Facts    []InsightFact
@@ -148,6 +149,7 @@ func stuckWash(in RuleInput) []Insight {
 	card := Insight{
 		Key:      fmt.Sprintf("%s:%s", RuleStuckWash, oldest.Format(isoDay)),
 		Rule:     RuleStuckWash,
+		Badge:    fmt.Sprint(len(found)),
 		Why:      fmt.Sprintf("These went into the wash %d or more days ago and haven't been marked washed. You might just have forgotten to mark them.", stuckWashDays),
 		Items:    refs,
 		Action:   InsightAction{Label: "Mark all washed", Post: "/items/bulk", Record: "marked_washed", ClearsOnSuccess: true},
@@ -193,6 +195,7 @@ func neverWorn(in RuleInput) []Insight {
 			Rule:     RuleNeverWorn,
 			Headline: fmt.Sprintf("%s hasn't been worn yet", g.item.Name),
 			Evidence: fmt.Sprintf("%s %d days ago", verb, g.days),
+			Badge:    "0×",
 			Why:      fmt.Sprintf("Pieces you've owned for %d days or more and never worn.", neverWornDays),
 			Items:    []ItemRef{itemRef(g.item, "")},
 			Facts:    facts,
@@ -241,6 +244,7 @@ func highCPW(in RuleInput) []Insight {
 			Rule:     RuleHighCPW,
 			Headline: fmt.Sprintf("%s costs %s a wear", c.Item.Name, insightMoney(c.Cost)),
 			Evidence: recentWears(recent[c.Item.ID]),
+			Badge:    cmp.Or(currencySymbol(c.Cost.Currency), c.Cost.Currency),
 			Why: fmt.Sprintf("Priced pieces costing %s or more a wear that you've worn %d times or fewer in the last %d days.",
 				insightMoney(Money{Minor: highCPWMinor, Currency: c.Cost.Currency}), highCPWMaxRecent, highCPWWindowDays),
 			Items: []ItemRef{itemRef(c.Item, "")},
@@ -341,15 +345,22 @@ func insightMoney(m Money) string {
 	if minor >= wholeMoneyFrom || minor%minorPerMajor == 0 {
 		amount = fmt.Sprint((minor + minorPerMajor/2) / minorPerMajor)
 	}
-	switch m.Currency {
+	if symbol := currencySymbol(m.Currency); symbol != "" {
+		return fmt.Sprintf("%s%s%s", sign, symbol, amount)
+	}
+	return fmt.Sprintf("%s%s %s", sign, amount, m.Currency)
+}
+
+func currencySymbol(currency string) string {
+	switch currency {
 	case "GBP":
-		return fmt.Sprintf("%s£%s", sign, amount)
+		return "£"
 	case "EUR":
-		return fmt.Sprintf("%s€%s", sign, amount)
+		return "€"
 	case "USD":
-		return fmt.Sprintf("%s$%s", sign, amount)
+		return "$"
 	default:
-		return fmt.Sprintf("%s%s %s", sign, amount, m.Currency)
+		return ""
 	}
 }
 

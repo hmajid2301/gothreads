@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ type AskThreadMessage struct {
 
 type AskPageInput struct {
 	Now           time.Time
+	Prefill       string
 	Active        service.StylistConversation
 	Messages      []AskThreadMessage
 	Conversations []service.StylistConversation
@@ -121,4 +123,12 @@ func askRowIconClass(active bool) string {
 		return "text-ink cursor-pointer rounded-lg px-1.5 py-1 text-sm hover:opacity-70"
 	}
 	return "text-muted-foreground hover:text-foreground hover:bg-card cursor-pointer rounded-lg px-1.5 py-1 text-sm"
+}
+
+func askPageData(prefill string) string {
+	message, err := json.Marshal(prefill)
+	if err != nil {
+		message = []byte(`""`)
+	}
+	return fmt.Sprintf("{ message: %s, drawer: false }", message)
 }

@@ -269,6 +269,9 @@ func clearUserData(ctx context.Context, queries *db.Queries) error {
 	if err := queries.DeleteColourOverrides(ctx); err != nil {
 		return fmt.Errorf("failed to delete colour overrides: %w", err)
 	}
+	if err := queries.WipeUserInsightStates(ctx); err != nil {
+		return fmt.Errorf("failed to delete insight states: %w", err)
+	}
 	wants, err := queries.ListWants(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to list wants: %w", err)

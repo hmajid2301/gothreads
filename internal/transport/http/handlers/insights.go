@@ -24,6 +24,8 @@ type InsightsHandler struct {
 	insights  InsightsPager
 	analysis  WardrobeAnalysisService
 	occasions OccasionCounter
+	inbox     InsightsInbox
+	states    InsightStates
 }
 
 type NewInsightsHandlerInput struct {
@@ -31,10 +33,14 @@ type NewInsightsHandlerInput struct {
 	Insights  InsightsPager
 	Analysis  WardrobeAnalysisService
 	Occasions OccasionCounter
+	Inbox     InsightsInbox
+	States    InsightStates
 }
 
 func NewInsightsHandler(in NewInsightsHandlerInput) *InsightsHandler {
-	return &InsightsHandler{logger: in.Logger, insights: in.Insights, analysis: in.Analysis, occasions: in.Occasions}
+	return &InsightsHandler{
+		logger: in.Logger, insights: in.Insights, analysis: in.Analysis, occasions: in.Occasions, inbox: in.Inbox, states: in.States,
+	}
 }
 
 func (h *InsightsHandler) Stats(w http.ResponseWriter, r *http.Request) {

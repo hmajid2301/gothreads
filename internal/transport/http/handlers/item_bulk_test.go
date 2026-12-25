@@ -253,6 +253,71 @@ func TestUnitItemBulkHandler(t *testing.T) {
 	}
 }
 
+func TestUnitItemBulkHandler_ClearsInsight(t *testing.T) {
+	t.Parallel()
+
+	a := uuid.Must(uuid.NewV7())
+	washed := service.BulkItemsInput{Action: service.BulkWashed, IDs: []uuid.UUID{a}}
+
+	tests := []struct {
+		name       string
+		body       string
+		bulk       bool
+		bulkErr    error
+		insight    bool
+		insightErr error
+		wantStatus int
+		wantToast  string
+	}{
+		{
+			name: "a bulk wash clears the insight", body: `{"action":"washed","ids":["` + a.String() + `"],"insight":"stuck_wash:2026-12-20"}`,
+			bulk: true, insight: true, wantStatus: http.StatusOK, wantToast: "Marked washed",
+		},
+		{
+			name: "a failed clear still reports the wash", body: `{"action":"washed","ids":["` + a.String() + `"],"insight":"stuck_wash:2026-12-20"}`,
+			bulk: true, insight: true, insightErr: assert.AnError, wantStatus: http.StatusOK, wantToast: "Marked washed",
+		},
+		{
+			name: "no insight, no clear", body: `{"action":"washed","ids":["` + a.String() + `"]}`,
+			bulk: true, wantStatus: http.StatusOK, wantToast: "Marked washed",
+		},
+		{
+			name: "a failed wash clears nothing", body: `{"action":"washed","ids":["` + a.String() + `"],"insight":"stuck_wash:2026-12-20"}`,
+			bulk: true, bulkErr: assert.AnError, wantStatus: http.StatusInternalServerError, wantToast: "Failed to update items",
+		},
+		{
+			name: "an unknown rule is rejected before the wash", body: `{"action":"washed","ids":["` + a.String() + `"],"insight":"weather:today"}`,
+			wantStatus: http.StatusBadRequest, wantToast: "Choose items to update",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := mocks.NewMockItemBulkService(t)
+			states := mocks.NewMockInsightStateSetter(t)
+			if tt.bulk {
+				svc.EXPECT().BulkUpdate(mock.Anything, washed).Return(service.BulkResult{Count: 1}, tt.bulkErr)
+			}
+			if tt.insight {
+				states.EXPECT().Set(mock.Anything, service.SetInsightStateInput{Key: "stuck_wash:2026-12-20", State: service.InsightCleared, Action: "marked_washed"}).
+					Return(service.InsightState{}, tt.insightErr)
+			}
+			h := handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Service: svc, Insights: states, Validate: httptransport.NewRequestValidator(),
+			})
+			req := httptest.NewRequest(http.MethodPost, "/items/bulk", strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+
+			h.Update(w, req)
+
+			require.Equal(t, tt.wantStatus, w.Code)
+			assert.Contains(t, w.Body.String(), tt.wantToast)
+		})
+	}
+}
+
 func assertBulkUndo(t *testing.T, body string, wantIDs []string) {
 	t.Helper()
 

@@ -146,6 +146,7 @@ packages:
       RepairItems:
       TripBuilderOutfits:
       ItemBulkService:
+      InsightStateSetter:
       CalendarOccasions:
       CalendarItems:
       OccasionService:
@@ -171,6 +172,8 @@ packages:
       FormalityBackfillService:
       OccasionCounter:
       InsightsPager:
+      InsightsInbox:
+      InsightStates:
       ImageStore:
       SizesService:
       UnitsSetter:

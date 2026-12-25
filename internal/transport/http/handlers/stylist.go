@@ -110,7 +110,7 @@ func (h *StylistHandler) renderPage(w http.ResponseWriter, r *http.Request, id u
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
 
-	in := pages.AskPageInput{Now: h.now().In(clock.Location(ctx))}
+	in := pages.AskPageInput{Now: h.now().In(clock.Location(ctx)), Prefill: r.URL.Query().Get("q")}
 	if id != uuid.Nil {
 		conversation, messages, err := h.service.Conversation(ctx, user.UserID, id)
 		if errors.Is(err, service.ErrConversationNotFound) {

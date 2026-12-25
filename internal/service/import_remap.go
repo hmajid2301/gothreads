@@ -114,6 +114,11 @@ func RemapExport(e *Export) {
 		w.ItemID = ids.id(w.ItemID)
 		w.CalendarEntryID = ids.ptr(w.CalendarEntryID)
 	}
+	for i := range e.WashEvents {
+		w := &e.WashEvents[i]
+		w.ID = ids.id(w.ID)
+		w.ItemID = ids.id(w.ItemID)
+	}
 	for i := range e.Collections {
 		c := &e.Collections[i]
 		c.ID = ids.id(c.ID)

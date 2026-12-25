@@ -46,6 +46,7 @@ func ValidateExport(e *Export, files ImportFiles) (errs, warnings []string) {
 	outfits := v.outfits(e.Outfits, items)
 	entries := v.calendar(e.Calendar, outfits, items, occasions)
 	v.wears(e.WearHistory, items, entries)
+	v.washes(e.WashEvents, items)
 	v.repairs(e.Repairs, items)
 	v.colourOverrides(e.ColourOverrides)
 	v.collections(e.Collections, items)
@@ -291,6 +292,19 @@ func (v *importValidator) wears(list []ExportWear, items, entries map[uuid.UUID]
 		if w.CalendarEntryID != nil {
 			v.ref(entries, *w.CalendarEntryID, where, "calendar entry")
 		}
+	}
+}
+
+func (v *importValidator) washes(list []ExportWash, items map[uuid.UUID]bool) {
+	ids := map[uuid.UUID]bool{}
+	for _, w := range list {
+		where := fmt.Sprintf("Wash on %s", w.WashedOn)
+		v.uniqueID(ids, w.ID, where)
+		v.requiredDate(where, "date", w.WashedOn)
+		if w.WearsBefore < 0 {
+			v.errf("%s: wears before must be 0 or more.", where)
+		}
+		v.ref(items, w.ItemID, where, "item")
 	}
 }
 

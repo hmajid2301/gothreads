@@ -22,6 +22,7 @@ type Export struct {
 	Items           []ExportItem           `json:"items"`
 	Outfits         []ExportOutfit         `json:"outfits"`
 	WearHistory     []ExportWear           `json:"wear_history"`
+	WashEvents      []ExportWash           `json:"wash_events"`
 	Calendar        []ExportCalendarDay    `json:"calendar"`
 	Occasions       []ExportOccasion       `json:"occasions"`
 	Repairs         []ExportRepair         `json:"repairs"`
@@ -182,6 +183,14 @@ type ExportWear struct {
 	Source          string     `json:"source"`
 	Notes           string     `json:"notes,omitempty"`
 	CreatedAt       time.Time  `json:"created_at"`
+}
+
+type ExportWash struct {
+	ID          uuid.UUID `json:"id"`
+	ItemID      uuid.UUID `json:"item_id"`
+	WashedOn    string    `json:"washed_on"`
+	WearsBefore int       `json:"wears_before"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 type ExportCalendarDay struct {

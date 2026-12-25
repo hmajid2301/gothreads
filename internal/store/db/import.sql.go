@@ -1015,6 +1015,30 @@ func (q *Queries) ImportWantPhoto(ctx context.Context, arg ImportWantPhotoParams
 	return err
 }
 
+const importWashEvent = `-- name: ImportWashEvent :exec
+INSERT INTO wash_events (id, user_id, item_id, washed_on, wears_before, created_at)
+VALUES ($1, app_current_user_id(), $2, $3, $4, $5)
+`
+
+type ImportWashEventParams struct {
+	ID          uuid.UUID          `json:"id"`
+	ItemID      uuid.UUID          `json:"item_id"`
+	WashedOn    pgtype.Date        `json:"washed_on"`
+	WearsBefore int32              `json:"wears_before"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ImportWashEvent(ctx context.Context, arg ImportWashEventParams) error {
+	_, err := q.db.Exec(ctx, importWashEvent,
+		arg.ID,
+		arg.ItemID,
+		arg.WashedOn,
+		arg.WearsBefore,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const importWear = `-- name: ImportWear :exec
 INSERT INTO wear_history (id, user_id, item_id, worn_on, source, notes, calendar_entry_id, created_at)
 VALUES ($1, app_current_user_id(), $2, $3, $4, $5, $6, $7)
@@ -1488,6 +1512,15 @@ DELETE FROM wants WHERE user_id = app_current_user_id()
 
 func (q *Queries) WipeUserWants(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, wipeUserWants)
+	return err
+}
+
+const wipeUserWashEvents = `-- name: WipeUserWashEvents :exec
+DELETE FROM wash_events WHERE user_id = app_current_user_id()
+`
+
+func (q *Queries) WipeUserWashEvents(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, wipeUserWashEvents)
 	return err
 }
 

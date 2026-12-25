@@ -11,7 +11,7 @@ import (
 
 templ OutfitDetail(outfit service.Outfit, today time.Time, shareRows []ShareLinkView) {
 	@layouts.Base(draftOutfitName(outfit), "outfits") {
-		<div x-data={ fmt.Sprintf("{ shareOpen: false, hasLinks: %t, lightbox: null }", len(shareRows) > 0) } @keydown.escape.window="lightbox = null" @htmx:after-request="if ($refs.shareLinks) hasLinks = $refs.shareLinks.children.length > 0" @share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url).catch(() => {})">
+		<div hx-history="false" x-data={ fmt.Sprintf("{ shareOpen: false, hasLinks: %t, lightbox: null }", len(shareRows) > 0) } @keydown.escape.window="lightbox = null" @htmx:after-request="if ($refs.shareLinks) hasLinks = $refs.shareLinks.children.length > 0" @share-link-created.window="shareOpen = false; navigator.clipboard.writeText($event.detail.url).catch(() => {})">
 			<div class="mb-4 flex items-center gap-3">
 				<a href="/outfits" class="border-border bg-card text-foreground hover:bg-surface grid h-9 w-9 place-items-center rounded-full border-2 shadow-sm">
 					←

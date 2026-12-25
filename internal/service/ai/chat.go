@@ -113,7 +113,7 @@ func (p *markerParser) drain(flush bool) []ChatEvent {
 			events = append(events, ChatEvent{Kind: ChatEventProse, Text: before})
 		}
 		raw := text[loc[0]:loc[1]]
-		if ids, ok := parseMarkerIDs(raw); ok {
+		if ids, ok := parseMarkerIDs(raw); ok && len(ids) > 1 {
 			events = append(events, ChatEvent{Kind: ChatEventOutfit, ItemIDs: ids})
 		} else {
 			events = append(events, ChatEvent{Kind: ChatEventProse, Text: raw})
@@ -131,6 +131,11 @@ func (p *markerParser) drain(flush bool) []ChatEvent {
 		p.buf.WriteString(tail)
 	}
 	return events
+}
+
+func SplitMarkers(text string) []ChatEvent {
+	p := &markerParser{}
+	return append(p.Write(text), p.Flush()...)
 }
 
 func parseMarkerIDs(raw string) ([]uuid.UUID, bool) {
@@ -152,7 +157,7 @@ func parseMarkerIDs(raw string) ([]uuid.UUID, bool) {
 	return ids, true
 }
 
-const systemStylist = "You are a helpful fashion stylist. Answer from the user's actual wardrobe, calendar, weather, wishlist and gaps below. When you recommend a concrete outfit, reference it inline exactly as [[outfit: <id>,<id>,…]] using the item IDs from the wardrobe list, separated by commas."
+const systemStylist = "You are a helpful fashion stylist. Answer from the user's actual wardrobe, calendar, weather, wishlist and gaps below. When you recommend a concrete outfit, reference it inline exactly as [[outfit: <id>,<id>,…]] using the item IDs from the wardrobe list, separated by commas. Only use that marker for a complete outfit of two or more items. When you mention a single item, write its name in bold followed by [[<id>]]."
 
 func (c *AIClient) StreamChat(ctx context.Context, in ChatInput) (*ChatStream, error) {
 	params := openai.ChatCompletionNewParams{

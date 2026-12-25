@@ -76,6 +76,14 @@ func TestUnitOutfitDetailHeadToToe(t *testing.T) {
 	}
 }
 
+func TestUnitOutfitDetailOptsOutOfHtmxHistory(t *testing.T) {
+	t.Parallel()
+
+	html := render(t, pages.OutfitDetail(service.Outfit{ID: uuid.Must(uuid.NewV7()), Name: "Weekend"}, time.Now().UTC(), nil))
+
+	assert.Contains(t, html, `<div hx-history="false" x-data=`)
+}
+
 func TestUnitOutfitDetailShareLinks(t *testing.T) {
 	t.Parallel()
 

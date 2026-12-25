@@ -23,11 +23,17 @@ var askSuggestions = []askSuggestion{
 }
 
 templ AskCard() {
-	<section class="border-border bg-card rounded-card shadow-card border-3 p-5">
+	<section x-data="{ message: '' }" class="border-border bg-card rounded-card shadow-card border-3 p-5">
 		<h2 class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">Ask threads</h2>
-		<form hx-post="/ask" hx-ext="ignore:json-enc" hx-target="#ask-answer" hx-swap="beforeend">
+		<div class="mb-3 flex flex-wrap gap-2">
+			for _, s := range askSuggestions {
+				@askChip(s)
+			}
+		</div>
+		<form x-ref="composer" hx-post="/ask" hx-ext="ignore:json-enc" hx-target="#ask-answer" hx-swap="beforeend">
 			<textarea
 				name="message"
+				x-model="message"
 				aria-label="Ask threads question"
 				rows="2"
 				placeholder="What should I wear to a job interview on Thursday?"
@@ -44,6 +50,15 @@ templ AskCard() {
 		<a href="/ask" class="text-muted-foreground hover:text-foreground mt-3 inline-block text-sm font-semibold underline">Open full chat</a>
 		<div id="ask-answer" class="mt-4 flex flex-col gap-3"></div>
 	</section>
+}
+
+templ askChip(s askSuggestion) {
+	<button
+		type="button"
+		data-prompt={ s.Label }
+		@click="message = $el.dataset.prompt; $nextTick(() => $refs.composer.requestSubmit())"
+		class={ "shadow-sm shrink-0 cursor-pointer rounded-full border-3 px-3 py-1 text-sm font-semibold whitespace-nowrap transition-all duration-150 ease-out", s.Class }
+	>{ s.Label }</button>
 }
 
 templ AskConnect(turnID uuid.UUID) {
@@ -169,12 +184,7 @@ templ AskPage(in AskPageInput) {
 						<div class="mx-auto flex max-w-3xl flex-col gap-3">
 							<div class="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
 								for _, s := range askSuggestions {
-									<button
-										type="button"
-										data-prompt={ s.Label }
-										@click="message = $el.dataset.prompt; $nextTick(() => $refs.composer.requestSubmit())"
-										class={ "shadow-sm shrink-0 cursor-pointer rounded-full border-3 px-3 py-1 text-sm font-semibold whitespace-nowrap transition-all duration-150 ease-out", s.Class }
-									>{ s.Label }</button>
+									@askChip(s)
 								}
 							</div>
 							<div id="ask-errors" class="text-sm"></div>

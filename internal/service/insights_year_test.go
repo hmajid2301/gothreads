@@ -409,6 +409,52 @@ func TestUnitBuildYearReviewColour(t *testing.T) {
 	}
 }
 
+func TestUnitBuildInsightsReviewLink(t *testing.T) {
+	t.Parallel()
+
+	tee := yearItem("Tee", "White")
+	gone := yearItem("Old Tee", "White")
+	gone.Archived = true
+
+	tests := []struct {
+		name        string
+		today       time.Time
+		itemWears   []service.ItemWear
+		outfitWears []service.OutfitWear
+		want        service.ReviewLink
+	}{
+		{name: "December highlights this year", today: date(2026, 12, 25), want: service.ReviewLink{Year: 2026, Highlight: true, SoFar: true}},
+		{name: "31 December is threaded", today: date(2026, 12, 31), want: service.ReviewLink{Year: 2026, Highlight: true}},
+		{name: "mid-year is a quiet link", today: date(2026, 6, 1), want: service.ReviewLink{Year: 2026, SoFar: true}},
+		{
+			name: "January points at last year when it has wears", today: date(2027, 1, 10),
+			itemWears: []service.ItemWear{{ItemID: gone.ID, WornOn: date(2026, 3, 3)}},
+			want:      service.ReviewLink{Year: 2026, Highlight: true},
+		},
+		{
+			name: "January counts outfit wears too", today: date(2027, 1, 10),
+			outfitWears: []service.OutfitWear{{WornOn: date(2026, 12, 31)}},
+			want:        service.ReviewLink{Year: 2026, Highlight: true},
+		},
+		{
+			name: "January without last year's wears stays on this year", today: date(2027, 1, 10),
+			itemWears: []service.ItemWear{{ItemID: tee.ID, WornOn: date(2027, 1, 2)}, {ItemID: tee.ID, WornOn: date(2025, 5, 5)}},
+			want:      service.ReviewLink{Year: 2027, Highlight: true, SoFar: true},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := service.BuildInsights(service.BuildInsightsInput{
+				Today: tt.today, Range: service.InsightsRange90d, Items: []service.Item{tee}, ArchivedItems: []service.Item{gone},
+				ItemWears: tt.itemWears, OutfitWears: tt.outfitWears,
+			})
+			assert.Equal(t, tt.want, got.Review)
+		})
+	}
+}
+
 func ptr[T any](v T) *T {
 	return &v
 }

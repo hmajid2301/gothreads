@@ -557,3 +557,22 @@ func (s *InsightsService) Year(ctx context.Context, year int) (YearReview, error
 	review.Years = years
 	return review, nil
 }
+
+type ReviewLink struct {
+	Year      int
+	Highlight bool
+	SoFar     bool
+}
+
+func reviewLink(today time.Time, wears []ItemWear, outfitWears []OutfitWear) ReviewLink {
+	link := ReviewLink{Year: today.Year(), Highlight: today.Month() == time.December || today.Month() == time.January}
+	if today.Month() == time.January {
+		from := time.Date(today.Year()-1, time.January, 1, 0, 0, 0, 0, time.UTC)
+		to := from.AddDate(1, 0, 0)
+		if len(itemWearsBetween(wears, from, to)) > 0 || len(outfitWearsBetween(outfitWears, from, to)) > 0 {
+			link.Year--
+		}
+	}
+	link.SoFar = ReviewSoFar(today, link.Year)
+	return link
+}

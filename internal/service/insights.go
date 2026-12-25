@@ -149,6 +149,7 @@ type Insights struct {
 	Swatches         []SwatchCount
 	Leaving          *LeavingSummary
 	Repairs          *RepairsSummary
+	Review           ReviewLink
 }
 
 type PeriodSummary struct {
@@ -254,6 +255,7 @@ func BuildInsights(in BuildInsightsInput) Insights {
 	out.Swatches = rangeSwatches(items)
 	out.Leaving = Leaving(in.ArchivedItems, since)
 	out.Repairs = RepairsInsight(in.Repairs, since)
+	out.Review = reviewLink(in.Today, in.ItemWears, in.OutfitWears)
 	return out
 }
 

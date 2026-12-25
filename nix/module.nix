@@ -81,6 +81,10 @@ in
         - GOTHREADS_AI_TEXT_MODEL: Text model name (default: llama3.2:3b)
         - GOTHREADS_REMBG_URL: Rembg service URL (default: http://localhost:5000)
         - GOTHREADS_REMBG_MODEL: Rembg model name (default: u2net)
+        - GOTHREADS_EMBED_BASE_URL: Ollama URL for visual search embeddings (default: disabled)
+        - GOTHREADS_EMBED_MODEL: Vision embedding model (default: embeddinggemma-2:440m)
+        - GOTHREADS_EMBED_DIMS: Embedding size (default: 256)
+        - GOTHREADS_EMBED_SWEEP_INTERVAL: How often missing embeddings are backfilled (default: 1h)
         - GOTHREADS_PRODUCT_PAGE_WEB_BOT_KEY_PATH: path to a PKCS#8 Ed25519 PEM for Web Bot Auth (default: disabled). Place the key somewhere the hardened unit can read, e.g. /var/lib/gothreads/web-bot-auth.pem.
         - GOTHREADS_PRODUCT_PAGE_WEB_BOT_DIRECTORY_URL: public HTTPS URL of the signature directory (default: disabled)
       '';

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/service/productpage"
+	"gothreads/internal/service/visual"
 	"gothreads/internal/service/weather"
 	"gothreads/internal/store"
 	"gothreads/internal/store/db"
@@ -384,7 +386,32 @@ func mainLogic() error {
 	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
 	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
 
-	workerClient, err := jobs.NewWorkerClient(pool, handler, jobs.WorkerConfig{Plugins: []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})}})
+	workerConfig := jobs.WorkerConfig{Plugins: []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})}}
+	var visualService *visual.Service
+	var embedSweeper *visual.Sweeper
+	if conf.Embed.Enabled() {
+		embedKey := visual.ModelKey{Model: conf.Embed.Model, Dims: conf.Embed.Dims}
+		embedStore := store.NewEmbeddingStore(pool)
+		visualService = visual.NewService(visual.NewServiceInput{
+			Logger:    logger,
+			Embedder:  ai.NewEmbedClient(ai.NewEmbedClientInput{BaseURL: conf.Embed.BaseURL, Model: conf.Embed.Model, Dims: conf.Embed.Dims}),
+			Store:     embedStore,
+			Items:     itemService,
+			Photos:    s3Client,
+			BgRemover: rembgClient,
+			Enqueuer:  itemJobEnqueuer,
+			Key:       embedKey,
+		})
+		itemService.WithEmbeds(itemJobEnqueuer).WithLookAlikes(visualService)
+		productImportService.WithEmbeds(itemJobEnqueuer)
+		buyCheckService.WithLookAlikes(visualService)
+		handler.Register(service.ItemEmbedJobKind, &jobprocessors.EmbedItem{Svc: visualService, Jobs: itemUploadStore})
+		workerConfig.ExtraQueues = map[string]int{jobprocessors.EmbedQueue: 1}
+		embedSweeper = visual.NewSweeper(visual.NewSweeperInput{Store: embedStore, Enqueuer: itemJobEnqueuer, Logger: logger, Key: embedKey})
+		logger.InfoContext(ctx, "visual search enabled", "model", conf.Embed.Model, "dims", conf.Embed.Dims)
+	}
+
+	workerClient, err := jobs.NewWorkerClient(pool, handler, workerConfig)
 	if err != nil {
 		return fmt.Errorf("failed to create worker client: %w", err)
 	}
@@ -535,7 +562,10 @@ func mainLogic() error {
 		Collection: handlers.NewCollectionHandler(handlers.NewCollectionHandlerInput{
 			Logger: logger, Collections: collectionService, Items: itemService, Validate: httptransport.NewRequestValidator(),
 		}),
-		Visual: handlers.NewVisualHandler(handlers.NewVisualHandlerInput{Logger: logger, Items: itemService, Validate: httptransport.NewRequestValidator()}),
+		Visual: newVisualHandler(logger, visualService, itemService),
+	}
+	if visualService != nil {
+		httpHandlers.Settings.WithVisual(visualService)
 	}
 
 	if conf.MCP.Enabled {
@@ -543,7 +573,7 @@ func mainLogic() error {
 			Logger: logger, Conf: conf, Provider: oidcProvider, Users: authService,
 			Items: itemService, Outfits: outfitService, Calendar: service.NewCalendarService(wearStore),
 			Wear: service.NewWearService(wearStore).WithItems(itemService), WishlistReader: wishlistStore, WishlistWriter: wishlistService,
-			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService,
+			Weather: weatherService, Repairs: repairService, Colours: colourOverrideService, Collections: collectionService, Gaps: gapsService, Visual: visualService,
 		})
 		if err != nil {
 			return err
@@ -565,11 +595,15 @@ func mainLogic() error {
 		}
 	}()
 
-	reconcilerDone := make(chan struct{})
-	go func() {
-		defer close(reconcilerDone)
+	var reconcilers sync.WaitGroup
+	reconcilers.Go(func() {
 		jobs.RunReconciler(ctx, time.Minute, uploadReconciler, uploadObjectCleaner)
-	}()
+	})
+	if embedSweeper != nil {
+		reconcilers.Go(func() {
+			jobs.RunReconciler(ctx, conf.Embed.SweepInterval, embedSweeper)
+		})
+	}
 
 	go func() {
 		if err := server.Serve(ctx, nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -578,7 +612,7 @@ func mainLogic() error {
 	}()
 
 	terminateHandler(ctx, cancel, logger, server, workerClient)
-	<-reconcilerDone
+	reconcilers.Wait()
 
 	return nil
 }
@@ -628,16 +662,21 @@ type newMCPHandlerInput struct {
 	Colours        transport_mcp.ColourOverrideService
 	Collections    transport_mcp.CollectionService
 	Gaps           transport_mcp.GapsService
+	Visual         *visual.Service
 }
 
 func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 	scopes := transport_mcp.Scopes{Read: in.Conf.MCP.ReadScope, Write: in.Conf.MCP.WriteScope}
-	server := transport_mcp.NewServer(transport_mcp.NewServerInput{
+	serverInput := transport_mcp.NewServerInput{
 		Logger: in.Logger, Version: version, Scopes: scopes,
 		Items: in.Items, Outfits: in.Outfits, Calendar: in.Calendar, Wear: in.Wear,
 		WishlistReader: in.WishlistReader, WishlistWriter: in.WishlistWriter, Weather: in.Weather,
 		Repairs: in.Repairs, Colours: in.Colours, Collections: in.Collections, Gaps: in.Gaps,
-	})
+	}
+	if in.Visual != nil {
+		serverInput.Visual = in.Visual
+	}
+	server := transport_mcp.NewServer(serverInput)
 	verifier := transport_mcp.NewVerifier(transport_mcp.NewVerifierInput{
 		Logger:    in.Logger,
 		Verifier:  in.Provider.Verifier(&oidc.Config{SkipClientIDCheck: true}),
@@ -653,4 +692,12 @@ func newMCPHandler(in newMCPHandlerInput) (transport_mcp.Handler, error) {
 		return transport_mcp.Handler{}, fmt.Errorf("failed to create mcp handler: %w", err)
 	}
 	return handler, nil
+}
+
+func newVisualHandler(logger *slog.Logger, svc *visual.Service, items *service.ItemService) *handlers.VisualHandler {
+	in := handlers.NewVisualHandlerInput{Logger: logger, Items: items, Validate: httptransport.NewRequestValidator()}
+	if svc != nil {
+		in.Visual = svc
+	}
+	return handlers.NewVisualHandler(in)
 }

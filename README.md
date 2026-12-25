@@ -97,12 +97,30 @@ Everything is configured through `GOTHREADS_*` environment variables. `.env.exam
 | `GOTHREADS_S3_*` | S3 endpoint, keys, bucket and public URL for images |
 | `GOTHREADS_AI_*` | AI base URL, vision model and text model |
 | `GOTHREADS_REMBG_URL` | Background-removal service |
+| `GOTHREADS_EMBED_*` | Image embeddings for visual search (off by default, see below) |
 | `GOTHREADS_OTEL_ENDPOINT` | OTLP/HTTP metrics endpoint, e.g. `http://localhost:4318/v1/metrics`. Metrics are off when unset |
 | `GOTHREADS_OTEL_LOGS_ENDPOINT` | OTLP/HTTP logs endpoint, e.g. `http://localhost:4318/v1/logs`. When unset, logs go only to stdout |
 | `GOTHREADS_OTEL_INTERVAL` | How often metrics are pushed (default `30s`) |
 | `GOTHREADS_MCP_*` | MCP server for LLM clients (off by default, see below) |
 | `GOTHREADS_PRODUCT_PAGE_WEB_BOT_KEY_PATH` | Path to an Ed25519 private key for Web Bot Auth (auto-generated on first boot when missing). Off when unset |
 | `GOTHREADS_PRODUCT_PAGE_WEB_BOT_DIRECTORY_URL` | Public HTTPS URL of the Web Bot Auth signature directory. Off when unset |
+
+### Visual search (optional)
+
+Visual search finds items that look alike: "Looks similar" on item pages, a duplicate warning on drafts, search by photo (the camera button in search and the wardrobe), "Looks like" results in search, look-alikes in the buy check, and fewer near-identical style matches. It needs a local [Ollama](https://ollama.com) with a vision embedding model. Ollama Cloud has no embeddings, so this is separate from `GOTHREADS_AI_*`:
+
+```sh
+ollama pull embeddinggemma-2:440m
+```
+
+| Variable | Purpose |
+|---|---|
+| `GOTHREADS_EMBED_BASE_URL` | Ollama base URL, e.g. `http://localhost:11434`. Visual search is off and hidden when unset |
+| `GOTHREADS_EMBED_MODEL` | Embedding model; must be a vision tag (default `embeddinggemma-2:440m`) |
+| `GOTHREADS_EMBED_DIMS` | Embedding size (default `256`) |
+| `GOTHREADS_EMBED_SWEEP_INTERVAL` | How often the background sweep embeds missing covers, up to 200 per run (default `1h`) |
+
+Embeddings are stored as `real[]` and compared in Go, so Postgres needs no extension. New and changed covers are embedded straight away on a single-worker `embed` queue; the sweep catches anything missed, including after an import or a model change. Settings shows how many items are indexed.
 
 ### Optional browser fallback for product imports
 
@@ -168,6 +186,8 @@ Gothreads can expose an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp
 `log_repair` logs a repair, alteration or care job on an item. With `mode: "away"` the item is at repair, so suggestions and fills skip it until it's due back, and the response lists the planned days that include it as `affected_days`. With `mode: "done"` it records finished work. `complete_repair` marks an open repair as collected, with an optional final cost and who did it. `list_open_repairs` lists what's still away, with the item and whether it's overdue. `get_item` returns the item's `repairs` and every item carries `at_repair`. When the item has a price, `get_item` also returns `net_cost`: the price plus repair costs minus the sale or refund, with `per_wear`, `profit`, and `excluded` notes for amounts in another currency (there's no FX).
 
 `list_collections` lists the user's collections (capsules and item sets) with their active item count. `get_collection` returns one collection's items (with `slot`, `archived` and `draft`) and how many valid outfits its active items make, with rejections by rule. `create_collection`, `add_to_collection` (skips items already in it and returns how many were added) and `remove_from_collection` edit collections. `delete_collection` deletes only the collection and its share links, never its items or outfits. `suggest_outfits_for_day` takes an optional `collection_id` to rank only saved outfits made from that collection's items; it never starts an AI job.
+
+With visual search on, `find_similar_items` returns items that look like a given item and `search_items_by_image` takes a base64 photo (JPEG, PNG or WebP, at most 700 KB decoded) and returns look-alikes, each with a cosine `score`. `search_items` then labels each hit `match: "keyword"` and, for a plain text query of 3+ characters, appends `match: "looks_like"` hits after the keyword ones. With it off, the two tools aren't listed.
 
 `list_colour_overrides` lists the user's colour pair overrides with the built-in level each one replaces. `set_colour_override` marks a swatch pair (`a`, `b`) as `fine` or `clash`, and `remove_colour_override` goes back to the built-in rule. Overrides affect outfit counts and gaps; only the top–bottom pair is checked, and two patterns (Pattern or Stripes) can't be overridden.
 

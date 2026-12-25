@@ -41,6 +41,7 @@ func TestUnitLayoutsSelfHostScripts(t *testing.T) {
 			assert.Contains(t, html, `<html lang="en"`)
 			assert.Contains(t, html, `<meta name="description"`)
 			assert.NotContains(t, html, "unpkg.com")
+			assert.NotContains(t, html, "fonts.googleapis.com")
 
 			srcs := scriptSrc.FindAllStringSubmatch(html, -1)
 			require.NotEmpty(t, srcs)

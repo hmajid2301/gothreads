@@ -9,6 +9,7 @@ const PRECACHE = [
   "/static/vendor/htmx-ext-json-enc@2.0.3/json-enc.js",
   "/static/vendor/htmx-ext-sse@2.2.4/sse.js",
   "/static/vendor/alpinejs@3.17.6/dist/cdn.min.js",
+  "/static/vendor/fredoka@v17/fredoka-latin.woff2",
   "/static/favicon.svg",
   "/static/favicon-32x32.png",
   "/static/manifest.webmanifest",

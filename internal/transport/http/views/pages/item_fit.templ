@@ -72,7 +72,7 @@ templ ItemFitTab(v service.ItemFitView) {
 		</p>
 		if len(v.Events) > 0 {
 			<section class="border-border bg-card rounded-2xl border-2 p-3">
-				<h3 class="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">History</h3>
+				<h3 class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">History</h3>
 				<ul class="flex flex-col gap-1 text-sm">
 					for _, e := range v.Events {
 						<li class="flex items-center justify-between gap-2">

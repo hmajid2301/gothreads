@@ -47,7 +47,7 @@ templ Home(view HomeView) {
 		<div class="mx-auto max-w-xl">
 			<div class="mb-6">
 				{{ location := view.shortLocation() }}
-				<p class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
+				<p class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
 					if location != "" {
 						{ view.Today.Format("Mon 2 Jan") } · { location }
 					} else {
@@ -89,7 +89,7 @@ templ TodayCard(view HomeView) {
 	>
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 			if od != nil {
-				<h2 id="today-heading" class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
+				<h2 id="today-heading" class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">
 					if od.Status == service.OutfitDayWorn {
 						Worn today ✓
 					} else {
@@ -97,7 +97,7 @@ templ TodayCard(view HomeView) {
 					}
 				</h2>
 			} else {
-				<h2 id="today-heading" class="text-muted-foreground text-xs font-semibold tracking-widest uppercase">Today</h2>
+				<h2 id="today-heading" class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Today</h2>
 			}
 			@components.WeatherBadgeLoader()
 		</div>
@@ -135,7 +135,7 @@ templ TodayCard(view HomeView) {
 			</div>
 		} else if view.HasOutfits {
 			if len(view.Alternatives) > 0 {
-				<h3 class="text-muted-foreground mb-2 text-xs font-semibold tracking-widest uppercase">Or change to</h3>
+				<h3 class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">Or change to</h3>
 				<div role="group" aria-label="Outfit alternatives" class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
 					for _, alt := range view.Alternatives {
 						<button

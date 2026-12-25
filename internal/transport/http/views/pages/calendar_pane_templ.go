@@ -601,7 +601,7 @@ func dayPaneAdd(in DayPaneInput) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<input type=\"search\" x-model=\"q\" placeholder=\"Search outfits\" aria-label=\"Search outfits\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none\"><p class=\"text-muted-foreground text-2xs mt-2 mb-1 font-semibold tracking-wider uppercase\">Tick one or more</p><ul role=\"list\" class=\"grid max-h-80 grid-cols-3 gap-2 overflow-y-auto p-0.5\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<input type=\"search\" x-model=\"q\" placeholder=\"Search outfits\" aria-label=\"Search outfits\" class=\"border-border bg-card text-foreground shadow-inset focus:ring-primary w-full rounded-xl border-2 px-3 py-2 text-sm focus:ring-3 focus:outline-none\"><p class=\"text-muted-foreground mt-2 mb-1 text-xs font-semibold tracking-wider uppercase\">Tick one or more</p><ul role=\"list\" class=\"grid max-h-80 grid-cols-3 gap-2 overflow-y-auto p-0.5\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

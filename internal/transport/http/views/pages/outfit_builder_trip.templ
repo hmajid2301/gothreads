@@ -10,7 +10,7 @@ import (
 
 templ builderTripRail(trip BuilderTrip, items []service.Item) {
 	<nav x-data hx-boost="false" aria-label="Trip days" class="hidden w-40 shrink-0 flex-col gap-2 lg:sticky lg:top-24 lg:flex">
-		<p class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">{ trip.Destination }</p>
+		<p class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">{ trip.Destination }</p>
 		for _, day := range trip.Days {
 			{{ current := day.Date.Equal(trip.Day) }}
 			<a

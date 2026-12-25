@@ -34,7 +34,7 @@ func builderTripRail(trip BuilderTrip, items []service.Item) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<nav x-data hx-boost=\"false\" aria-label=\"Trip days\" class=\"hidden w-40 shrink-0 flex-col gap-2 lg:sticky lg:top-24 lg:flex\"><p class=\"text-muted-foreground text-xs font-semibold tracking-wider uppercase\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<nav x-data hx-boost=\"false\" aria-label=\"Trip days\" class=\"hidden w-40 shrink-0 flex-col gap-2 lg:sticky lg:top-24 lg:flex\"><p class=\"text-muted-foreground text-sm font-semibold tracking-wider uppercase\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

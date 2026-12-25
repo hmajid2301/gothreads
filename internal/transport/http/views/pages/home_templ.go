@@ -85,7 +85,7 @@ func Home(view HomeView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			location := view.shortLocation()
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p class=\"text-muted-foreground text-xs font-semibold tracking-widest uppercase\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p class=\"text-muted-foreground text-sm font-semibold tracking-wider uppercase\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -241,7 +241,7 @@ func TodayCard(view HomeView) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if od != nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<h2 id=\"today-heading\" class=\"text-muted-foreground text-xs font-semibold tracking-widest uppercase\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<h2 id=\"today-heading\" class=\"text-muted-foreground text-sm font-semibold tracking-wider uppercase\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -261,7 +261,7 @@ func TodayCard(view HomeView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<h2 id=\"today-heading\" class=\"text-muted-foreground text-xs font-semibold tracking-widest uppercase\">Today</h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<h2 id=\"today-heading\" class=\"text-muted-foreground text-sm font-semibold tracking-wider uppercase\">Today</h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -359,7 +359,7 @@ func TodayCard(view HomeView) templ.Component {
 			}
 		} else if view.HasOutfits {
 			if len(view.Alternatives) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<h3 class=\"text-muted-foreground mb-2 text-xs font-semibold tracking-widest uppercase\">Or change to</h3><div role=\"group\" aria-label=\"Outfit alternatives\" class=\"mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<h3 class=\"text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase\">Or change to</h3><div role=\"group\" aria-label=\"Outfit alternatives\" class=\"mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

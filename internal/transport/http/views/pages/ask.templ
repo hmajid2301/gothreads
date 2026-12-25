@@ -11,7 +11,7 @@ import (
 
 templ AskCard() {
 	<section class="border-border bg-card rounded-card shadow-card mb-6 border-3 p-5">
-		<h2 class="text-muted-foreground mb-2 text-xs font-semibold tracking-widest uppercase">Ask threads</h2>
+		<h2 class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">Ask threads</h2>
 		<form hx-post="/ask" hx-ext="ignore:json-enc" hx-target="#ask-answer" hx-swap="beforeend">
 			<textarea
 				name="message"
@@ -42,7 +42,7 @@ templ AskProse(text string) {
 
 templ AskOutfitCard(items []service.Item) {
 	<div class="border-border bg-surface rounded-card border-2 p-3">
-		<p class="text-muted-foreground mb-2 text-xs font-semibold tracking-widest uppercase">Suggested outfit</p>
+		<p class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">Suggested outfit</p>
 		<div class="flex flex-wrap gap-3">
 			for _, item := range items {
 				<div class="flex w-20 flex-col items-center gap-1">

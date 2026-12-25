@@ -277,7 +277,7 @@ func ItemFitTab(v service.ItemFitView) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if len(v.Events) > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<section class=\"border-border bg-card rounded-2xl border-2 p-3\"><h3 class=\"text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase\">History</h3><ul class=\"flex flex-col gap-1 text-sm\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<section class=\"border-border bg-card rounded-2xl border-2 p-3\"><h3 class=\"text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase\">History</h3><ul class=\"flex flex-col gap-1 text-sm\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

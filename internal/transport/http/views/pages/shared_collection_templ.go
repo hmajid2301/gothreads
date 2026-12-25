@@ -188,7 +188,7 @@ func SharedCollectionDetail(view layouts.ShareView, collection service.Collectio
 					}
 					templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "><h2 class=\"text-muted-foreground mb-3 text-xs font-bold tracking-wider uppercase\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "><h2 class=\"text-muted-foreground mb-3 text-sm font-bold tracking-wider uppercase\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -19,6 +19,7 @@ func TestUnitWeatherService_Today(t *testing.T) {
 
 	london := &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}
 	rain := service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45}
+	rainImperial := service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45, Units: service.UnitsImperial}
 	hours := []service.HourWeather{{Time: time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC), Code: 3, Temp: 7}}
 
 	tests := []struct {
@@ -39,6 +40,13 @@ func TestUnitWeatherService_Today(t *testing.T) {
 			forecast: &rain,
 			hours:    hours,
 			want:     service.WeatherReport{Location: london, Weather: &rain, Hours: hours},
+		},
+		{
+			name:     "carries imperial units",
+			settings: service.Settings{Location: london, Units: service.UnitsImperial},
+			forecast: &rain,
+			hours:    hours,
+			want:     service.WeatherReport{Location: london, Weather: &rainImperial, Hours: hours, Units: service.UnitsImperial},
 		},
 		{
 			name:            "forecast failure is unavailable, not an error",
@@ -107,6 +115,12 @@ func TestUnitWeatherService_Forecast(t *testing.T) {
 			callForecast: true,
 			want:         map[string]service.Weather{"2026-12-09": rain, "2026-12-10": sun},
 		},
+		{
+			name:         "carries imperial units",
+			settings:     service.Settings{Location: london, Units: service.UnitsImperial},
+			callForecast: true,
+			want:         map[string]service.Weather{"2026-12-09": imperial(rain), "2026-12-10": imperial(sun)},
+		},
 		{name: "forecast failure is empty, not an error", settings: service.Settings{Location: london}, callForecast: true, forecastErr: assert.AnError},
 		{name: "settings error", settingsErr: assert.AnError, wantErr: true},
 	}
@@ -145,6 +159,9 @@ func TestUnitWeather_Badge(t *testing.T) {
 	}{
 		{name: "rounds max temperature", weather: service.Weather{Code: 61, TempMax: 9.6}, want: "🌧️ 10°"},
 		{name: "below zero", weather: service.Weather{Code: 73, TempMax: -2.2}, want: "❄️ -2°"},
+		{name: "explicit metric", weather: service.Weather{Code: 61, TempMax: 9.6, Units: service.UnitsMetric}, want: "🌧️ 10°"},
+		{name: "imperial converts to fahrenheit", weather: service.Weather{Code: 61, TempMax: 10, Units: service.UnitsImperial}, want: "🌧️ 50°"},
+		{name: "imperial below freezing", weather: service.Weather{Code: 73, TempMax: -2.2, Units: service.UnitsImperial}, want: "❄️ 28°"},
 	}
 
 	for _, tt := range tests {
@@ -152,6 +169,76 @@ func TestUnitWeather_Badge(t *testing.T) {
 			t.Parallel()
 
 			assert.Equal(t, tt.want, tt.weather.Badge())
+		})
+	}
+}
+
+func TestUnitWeather_Summary(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		weather   service.Weather
+		wantRange string
+		want      string
+	}{
+		{
+			name:      "default is metric",
+			weather:   service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45},
+			wantRange: "7–10°C",
+			want:      "Rain, 7–10°C, 45% chance of rain",
+		},
+		{
+			name:      "metric rounds",
+			weather:   service.Weather{Code: 0, TempMin: 11.6, TempMax: 20.4, Units: service.UnitsMetric},
+			wantRange: "12–20°C",
+			want:      "Clear, 12–20°C, 0% chance of rain",
+		},
+		{
+			name:      "imperial",
+			weather:   service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45, Units: service.UnitsImperial},
+			wantRange: "45–50°F",
+			want:      "Rain, 45–50°F, 45% chance of rain",
+		},
+		{
+			name:      "imperial below freezing",
+			weather:   service.Weather{Code: 73, TempMin: -20, TempMax: -2.2, Units: service.UnitsImperial},
+			wantRange: "-4–28°F",
+			want:      "Snow, -4–28°F, 0% chance of rain",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.wantRange, tt.weather.Range())
+			assert.Equal(t, tt.want, tt.weather.Summary())
+		})
+	}
+}
+
+func TestUnitUnits_Temp(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		units   service.Units
+		celsius float64
+		want    float64
+	}{
+		{name: "unset is celsius", units: "", celsius: 10, want: 10},
+		{name: "metric is celsius", units: service.UnitsMetric, celsius: -3.5, want: -3.5},
+		{name: "imperial freezing", units: service.UnitsImperial, celsius: 0, want: 32},
+		{name: "imperial warm", units: service.UnitsImperial, celsius: 25, want: 77},
+		{name: "imperial crossover", units: service.UnitsImperial, celsius: -40, want: -40},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.InDelta(t, tt.want, tt.units.Temp(tt.celsius), 0.001)
 		})
 	}
 }
@@ -193,25 +280,44 @@ func TestUnitWeatherService_ForecastAt(t *testing.T) {
 	days := []service.DayWeather{{Day: time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC), Weather: sun}}
 
 	tests := []struct {
-		name        string
-		forecastErr error
-		want        map[string]service.Weather
+		name         string
+		settings     service.Settings
+		settingsErr  error
+		callForecast bool
+		forecastErr  error
+		want         map[string]service.Weather
+		wantErr      bool
 	}{
-		{name: "uses the given coordinates", want: map[string]service.Weather{"2026-12-18": sun}},
-		{name: "forecast failure is empty, not an error", forecastErr: assert.AnError},
+		{name: "uses the given coordinates", callForecast: true, want: map[string]service.Weather{"2026-12-18": sun}},
+		{name: "carries imperial units", settings: service.Settings{Units: service.UnitsImperial}, callForecast: true, want: map[string]service.Weather{"2026-12-18": imperial(sun)}},
+		{name: "forecast failure is empty, not an error", callForecast: true, forecastErr: assert.AnError},
+		{name: "settings error", settingsErr: assert.AnError, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
+			store := mocks.NewMockSettingsStore(t)
 			forecaster := mocks.NewMockForecaster(t)
-			forecaster.EXPECT().Forecast(mock.Anything, 38.72, -9.14).Return(days, tt.forecastErr)
+			store.EXPECT().GetSettings(mock.Anything).Return(tt.settings, tt.settingsErr)
+			if tt.callForecast {
+				forecaster.EXPECT().Forecast(mock.Anything, 38.72, -9.14).Return(days, tt.forecastErr)
+			}
 
-			svc := service.NewWeatherService(slog.New(slog.NewTextHandler(io.Discard, nil)), mocks.NewMockSettingsStore(t), forecaster)
+			svc := service.NewWeatherService(slog.New(slog.NewTextHandler(io.Discard, nil)), store, forecaster)
 			got, err := svc.ForecastAt(t.Context(), 38.72, -9.14)
 
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func imperial(w service.Weather) service.Weather {
+	w.Units = service.UnitsImperial
+	return w
 }

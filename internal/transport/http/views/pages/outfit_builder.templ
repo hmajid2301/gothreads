@@ -605,7 +605,7 @@ templ builderPlanWeather(plan BuilderPlan) {
 			{{ emoji, label := plan.Weather.Condition() }}
 			<span class="text-ink bg-info border-border inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-3 py-1 font-semibold whitespace-nowrap">
 				<span aria-hidden="true">{ emoji }</span>
-				<span>{ label }, { fmt.Sprintf("%.0f–%.0f°C", plan.Weather.TempMin, plan.Weather.TempMax) }</span>
+				<span>{ label }, { plan.Weather.Range() }</span>
 				if plan.Weather.PrecipChance > 0 {
 					<span class="font-medium">· { fmt.Sprintf("%d%% rain", plan.Weather.PrecipChance) }</span>
 				}

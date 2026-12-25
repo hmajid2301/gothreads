@@ -18,7 +18,7 @@ templ WeatherBadge(report service.WeatherReport) {
 			{{ emoji, label := report.Weather.Condition() }}
 			<span class="text-ink bg-info border-border inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 font-semibold">
 				<span aria-hidden="true">{ emoji }</span>
-				<span>{ label }, { fmt.Sprintf("%.0f–%.0f°C", report.Weather.TempMin, report.Weather.TempMax) }</span>
+				<span>{ label }, { report.Weather.Range() }</span>
 				if report.Weather.PrecipChance > 0 {
 					<span class="font-medium">· { fmt.Sprintf("%d%% rain", report.Weather.PrecipChance) }</span>
 				}

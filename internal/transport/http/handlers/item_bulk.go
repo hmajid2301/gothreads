@@ -55,13 +55,14 @@ func (l *stringList) UnmarshalJSON(data []byte) error {
 }
 
 type bulkItemsRequest struct {
-	Action       string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed in_wash delete add_seasons remove_seasons set_category set_formality add_to_collection"`
+	Action       string     `json:"action" validate:"required,oneof=favourite unfavourite archive unarchive washed in_wash delete add_seasons remove_seasons set_category set_formality set_pattern add_to_collection"`
 	IDs          stringList `json:"ids" validate:"required,min=1,max=500"`
 	Seasons      stringList `json:"seasons" validate:"required_if=Action add_seasons,required_if=Action remove_seasons"`
 	Category     string     `json:"category" validate:"required_if=Action set_category"`
 	Destination  string     `json:"destination" validate:"omitempty,oneof=sold donated gave_away recycled binned lost returned other"`
 	Why          string     `json:"why" validate:"omitempty,oneof=worn_out doesnt_fit not_my_style upgraded damaged other"`
 	Formality    string     `json:"formality" validate:"omitempty,oneof=casual smart_casual smart formal"`
+	Pattern      string     `json:"pattern" validate:"omitempty,oneof=none stripes pinstripe check gingham houndstooth herringbone polka_dot floral camo leopard paisley knit other"`
 	CollectionID string     `json:"collection_id" validate:"required_if=Action add_to_collection,omitempty,uuid"`
 }
 
@@ -98,13 +99,17 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if action == service.BulkSetFormality {
 		formality = req.Formality
 	}
+	pattern := ""
+	if action == service.BulkSetPattern {
+		pattern = req.Pattern
+	}
 	var collectionID uuid.UUID
 	if action == service.BulkAddToCollection {
 		collectionID = uuid.FromStringOrNil(req.CollectionID)
 	}
 	res, err := h.service.BulkUpdate(ctx, service.BulkItemsInput{
 		Action: action, IDs: ids, Seasons: req.Seasons, Category: req.Category, Destination: req.Destination, Why: req.Why, Formality: formality,
-		CollectionID: collectionID,
+		Pattern: pattern, CollectionID: collectionID,
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidBulkEdit) {
@@ -129,6 +134,10 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	if action == service.BulkSetFormality && formality == "" {
 		response.SuccessWithToast(w, r, fmt.Sprintf("Cleared formality on %d %s", res.Count, itemNoun(res.Count)))
+		return
+	}
+	if action == service.BulkSetPattern && pattern == "" {
+		response.SuccessWithToast(w, r, fmt.Sprintf("Cleared pattern on %d %s", res.Count, itemNoun(res.Count)))
 		return
 	}
 	response.SuccessWithToast(w, r, action.Done(res.Count))

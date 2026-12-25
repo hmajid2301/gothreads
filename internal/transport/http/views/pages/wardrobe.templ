@@ -301,7 +301,7 @@ templ Wardrobe(view WardrobeView) {
 						</a>
 					</div>
 				</header>
-				<div class="mb-6" role="search" x-data @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
+				<div class="mb-6" role="search" x-data="{ photoPreview: '' }" @keydown.slash.window="if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); $refs.q.focus() }">
 					<div class="flex items-center gap-2">
 						<div class="relative min-w-48 flex-1">
 							<input

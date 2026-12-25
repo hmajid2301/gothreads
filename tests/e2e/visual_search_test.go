@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
+	"regexp"
 	"testing"
 	"time"
 
@@ -106,6 +107,31 @@ func TestE2EVisualSearchByPhoto(t *testing.T) {
 	results := palette.Locator("[data-photo-results]")
 	require.NoError(t, expect.Locator(results).ToContainText("Tops"))
 	require.NoError(t, expect.Locator(results.Locator("a[data-search-result]").First()).ToContainText("Chambray Shirt"))
+
+	assertPhotoChipClears(t, palette)
+
+	require.NoError(t, palette.Locator("input[type='file'][name='photo']").SetInputFiles([]playwright.InputFile{
+		{Name: "shop.jpg", MimeType: "image/jpeg", Buffer: seedPhoto(t, "chambray.jpg")},
+	}))
+	require.NoError(t, expect.Locator(results.Locator("[data-photo-chip]")).ToBeVisible())
+}
+
+func TestE2EVisualWardrobePhotoChip(t *testing.T) {
+	t.Parallel()
+	base := visualURL(t)
+	email := uniqueEmail("visual-wardrobe-photo@example.com")
+	page := setupVisualLogin(t, base, email)
+	seedEmbeddedItems(t, email, "chambray")
+
+	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", base))
+	search := page.Locator("[role=search]:has(#wardrobe-search)")
+	require.NoError(t, search.Locator("input[type='file'][name='photo']").SetInputFiles([]playwright.InputFile{
+		{Name: "shop.jpg", MimeType: "image/jpeg", Buffer: seedPhoto(t, "chambray.jpg")},
+	}))
+	require.NoError(t, expect.Locator(search.Locator("[data-photo-results]")).ToContainText("Chambray Shirt"))
+
+	assertPhotoChipClears(t, search)
+	require.NoError(t, expect.Locator(page.Locator("#wardrobe-photo-results")).ToBeHidden())
 }
 
 func TestE2EVisualPaletteLooksLike(t *testing.T) {
@@ -149,6 +175,23 @@ func TestE2EVisualSearchHiddenWhenOff(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/settings", webappURL))
 	require.NoError(t, expect.Locator(page.Locator("#visual-search")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(page.Locator("a[href='#visual-search']")).ToHaveCount(0))
+}
+
+func assertPhotoChipClears(t *testing.T, scope playwright.Locator) {
+	t.Helper()
+	chip := scope.Locator("[data-photo-chip]")
+	require.NoError(t, expect.Locator(chip).ToContainText("Searching by this photo"))
+	thumb := chip.GetByRole("img", playwright.LocatorGetByRoleOptions{Name: "Photo you searched with"})
+	require.NoError(t, expect.Locator(thumb).ToBeVisible())
+	require.NoError(t, expect.Locator(thumb).ToHaveAttribute("src", regexp.MustCompile(`^blob:`)))
+
+	require.NoError(t, chip.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Clear photo search"}).Click())
+
+	require.NoError(t, expect.Locator(chip).ToHaveCount(0))
+	require.NoError(t, expect.Locator(scope.Locator("[data-photo-results]")).ToHaveCount(0))
+	files, err := scope.Locator("input[type='file'][name='photo']").Evaluate("input => input.files.length", nil)
+	require.NoError(t, err)
+	require.EqualValues(t, 0, files)
 }
 
 func visualURL(t *testing.T) string {

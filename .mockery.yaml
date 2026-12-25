@@ -146,6 +146,7 @@ packages:
       RepairItems:
       TripBuilderOutfits:
       ItemBulkService:
+      InsightStateSetter:
       CalendarOccasions:
       CalendarItems:
       OccasionService:

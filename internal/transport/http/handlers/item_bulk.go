@@ -22,20 +22,26 @@ type ItemBulkService interface {
 	BulkUpdate(ctx context.Context, in service.BulkItemsInput) (service.BulkResult, error)
 }
 
+type InsightStateSetter interface {
+	Set(ctx context.Context, in service.SetInsightStateInput) (service.InsightState, error)
+}
+
 type ItemBulkHandler struct {
 	logger   *slog.Logger
 	service  ItemBulkService
+	insights InsightStateSetter
 	validate *validator.Validate
 }
 
 type NewItemBulkHandlerInput struct {
 	Logger   *slog.Logger
 	Service  ItemBulkService
+	Insights InsightStateSetter
 	Validate *validator.Validate
 }
 
 func NewItemBulkHandler(input NewItemBulkHandlerInput) *ItemBulkHandler {
-	return &ItemBulkHandler{logger: input.Logger, service: input.Service, validate: input.Validate}
+	return &ItemBulkHandler{logger: input.Logger, service: input.Service, insights: input.Insights, validate: input.Validate}
 }
 
 type stringList []string
@@ -64,6 +70,7 @@ type bulkItemsRequest struct {
 	Formality    string     `json:"formality" validate:"omitempty,oneof=casual smart_casual smart formal"`
 	Pattern      string     `json:"pattern" validate:"omitempty,oneof=none stripes pinstripe check gingham houndstooth herringbone polka_dot floral camo leopard paisley knit other"`
 	CollectionID string     `json:"collection_id" validate:"required_if=Action add_to_collection,omitempty,uuid"`
+	Insight      string     `json:"insight" validate:"omitempty,max=200"`
 }
 
 func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +90,12 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose items to update")
 		return
+	}
+	if req.Insight != "" {
+		if _, err := service.InsightRule(req.Insight); err != nil || h.insights == nil {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, "Choose items to update")
+			return
+		}
 	}
 	ids := make([]uuid.UUID, 0, len(req.IDs))
 	for _, raw := range req.IDs {
@@ -121,6 +134,7 @@ func (h *ItemBulkHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.clearInsight(ctx, req.Insight, action)
 	w.Header().Set("HX-Trigger", bulkItemsDone)
 	if action == service.BulkArchive && len(res.ArchivedIDs) > 0 {
 		undo := make([]string, len(res.ArchivedIDs))
@@ -148,4 +162,13 @@ func itemNoun(n int) string {
 		return "item"
 	}
 	return "items"
+}
+
+func (h *ItemBulkHandler) clearInsight(ctx context.Context, key string, action service.BulkAction) {
+	if key == "" || action != service.BulkWashed {
+		return
+	}
+	if _, err := h.insights.Set(ctx, service.SetInsightStateInput{Key: key, State: service.InsightCleared, Action: "marked_washed"}); err != nil {
+		h.logger.ErrorContext(ctx, "failed to clear insight after bulk update", slog.Any("error", err), slog.String("insight", key))
+	}
 }

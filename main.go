@@ -179,6 +179,7 @@ func mainLogic() error {
 	wearStore := store.NewWearStore(pool)
 	occasionService := service.NewOccasionService(store.NewOccasionStore(pool))
 	colourOverrideService := service.NewColourOverrideService(store.NewColourOverrideStore(pool))
+	insightStateService := service.NewInsightStateService(store.NewInsightStateStore(pool))
 	shareStore := store.NewShareStore(queries)
 	settingsStore := store.NewSettingsStore(queries)
 
@@ -473,7 +474,7 @@ func mainLogic() error {
 		Item:           handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWants(wishlistStore).WithFit(fitService).WithRatingActivity(itemUploadStore),
 		Fit:            handlers.NewFitHandler(handlers.NewFitHandlerInput{Logger: logger, Service: fitService, Items: itemService, Validate: httptransport.NewRequestValidator()}),
 		ItemBulk: handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
-			Logger: logger, Service: itemService, Validate: httptransport.NewRequestValidator(),
+			Logger: logger, Service: itemService, Insights: insightStateService, Validate: httptransport.NewRequestValidator(),
 		}),
 		Wardrobe: handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
 			Logger:      logger,

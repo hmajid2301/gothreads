@@ -48,7 +48,7 @@ func TestUnitHomeSentence(t *testing.T) {
 				fmt.Sprintf(`href="/items/%s"`, bomber.ID), `title="Rust Bomber Jacket"`, "rust bomber jacket</span></a>, ",
 				"white crew tee</span></a> and ", "dark jeans</span></a>.",
 				`src="/images/bomber.png?w=480"`, "bg-swatch-soft-orange",
-				"↻ Swap a piece", "Change outfit", "✨ Surprise me", `hx-post="/outfits/suggest"`,
+				"↻ Swap a piece", "Change outfit", "✨ Surprise me", `hx-post="/calendar/days/2026-12-25/surprise"`,
 				`hx-get="/calendar/days/2026-12-25/edit"`, `hx-target="#day-editor"`,
 				"needs a wash", `href="/wardrobe?notworn=1"`, "32 things</a> haven&#39;t left the wardrobe in a month, like your",
 				"Hey threads,", `href="/ask"`, `aria-label="Ask threads"`,
@@ -115,7 +115,7 @@ func TestUnitHomeSentence(t *testing.T) {
 			}, tt.want...) {
 				assert.Contains(t, html, s)
 			}
-			for _, s := range append([]string{`id="home-today-change"`, `id="ask-answer"`}, tt.missing...) {
+			for _, s := range append([]string{`id="home-today-change"`, `id="ask-answer"`, `hx-post="/outfits/suggest"`}, tt.missing...) {
 				assert.NotContains(t, html, s)
 			}
 			assert.Equal(t, 1, strings.Count(html, "<p "), "the Sentence is one paragraph")

@@ -230,8 +230,8 @@ templ itemOutfits(outfits []service.Outfit) {
 						class="border-border bg-card hover:shadow-card flex items-center gap-3 rounded-2xl border-2 p-2 transition-shadow duration-150"
 					>
 						<span class="w-16 shrink-0">
-						@components.OutfitPreview(components.OutfitPreviewInput{Items: outfit.Items, Photo: outfit.Cover, Size: components.PreviewMini})
-					</span>
+							@components.OutfitPreview(components.OutfitPreviewInput{Items: outfit.Items, Photo: outfit.Cover, Size: components.PreviewMini})
+						</span>
 						<div class="min-w-0">
 							<p class="text-foreground truncate text-sm font-bold">{ outfit.Name }</p>
 							<p class="text-muted-foreground text-xs">{ outfitWornLine(outfit) }</p>

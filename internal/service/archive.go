@@ -12,6 +12,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/store/db"
 )
 
@@ -119,9 +120,8 @@ func archiveDetailsFromRow(row db.Item) ArchiveDetails {
 	return details
 }
 
-func (s *ItemService) today() time.Time {
-	y, m, d := s.now().UTC().Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+func (s *ItemService) today(ctx context.Context) time.Time {
+	return clock.TodayAt(s.now(), clock.Location(ctx))
 }
 
 func sameDay(a, b *time.Time) bool {
@@ -136,18 +136,18 @@ func dateOnly(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
-func (s *ItemService) validateArchive(item Item, details *ArchiveDetails) error {
+func (s *ItemService) validateArchive(ctx context.Context, item Item, details *ArchiveDetails) error {
 	if !validArchiveOption(ArchiveDestinations, details.Destination) || !validArchiveOption(ArchiveWhys, details.Why) {
 		return fmt.Errorf("%w: unknown destination or why", ErrInvalidArchiveDetails)
 	}
 	if details.LeftOn == nil {
-		today := s.today()
+		today := s.today(ctx)
 		details.LeftOn = &today
 	}
 	leftOn := dateOnly(*details.LeftOn)
 	details.LeftOn = &leftOn
-	// A day ahead of UTC covers users east of UTC whose "today" is already tomorrow.
-	if leftOn.After(s.today().AddDate(0, 0, 1)) {
+	// A day's slack covers a browser whose zone is ahead of the saved location's.
+	if leftOn.After(s.today(ctx).AddDate(0, 0, 1)) {
 		return ErrLeftOnInFuture
 	}
 	// Backfilled and bulk rows can already break this rule, so only check a date that is new.
@@ -243,7 +243,7 @@ func (s *ItemService) UpdateArchiveDetails(ctx context.Context, in UpdateArchive
 		return Item{}, err
 	}
 
-	if err := s.validateArchive(item, &details); err != nil {
+	if err := s.validateArchive(ctx, item, &details); err != nil {
 		return Item{}, err
 	}
 	return s.writeArchived(ctx, archivedParams(item.ID, note, details))

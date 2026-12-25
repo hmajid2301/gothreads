@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
 )
@@ -30,7 +31,7 @@ func (h *TripHandler) WashPrompt(w http.ResponseWriter, r *http.Request) {
 	message := ""
 	switch r.PathValue("action") {
 	case "wash":
-		prompt, err := h.trips.WashPrompt(ctx, owner, todayUTC())
+		prompt, err := h.trips.WashPrompt(ctx, owner, clock.Today(ctx))
 		if err != nil {
 			h.fail(w, r, err)
 			return

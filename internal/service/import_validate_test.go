@@ -43,6 +43,12 @@ func TestUnitValidateExport(t *testing.T) {
 			e.Items[2].ArchiveDestination = "donated"
 		}, wantErr: "sold or returned"},
 		{name: "bad left-on date", mutate: func(e *service.Export) { e.Items[2].ArchivedAt, e.Items[2].LeftOn = &archived, "30/11/2026" }, wantErr: "YYYY-MM-DD"},
+		{name: "location timezone is kept", mutate: func(e *service.Export) {
+			e.Settings.Location = &service.ExportLocation{Name: "Auckland", Timezone: "Pacific/Auckland"}
+		}},
+		{name: "unknown location timezone", mutate: func(e *service.Export) {
+			e.Settings.Location = &service.ExportLocation{Name: "Auckland", Timezone: "Mars/Olympus"}
+		}, wantErr: "not a known timezone"},
 		{name: "duplicate item id", mutate: func(e *service.Export) { e.Items[1].ID = e.Items[0].ID }, wantErr: "used twice"},
 		{name: "duplicate repair photo id", mutate: func(e *service.Export) {
 			e.Repairs[0].Photos = append(e.Repairs[0].Photos, e.Repairs[0].Photos[0])

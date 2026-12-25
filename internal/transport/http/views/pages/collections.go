@@ -3,7 +3,6 @@ package pages
 import (
 	"encoding/json"
 	"fmt"
-	"time"
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/outfitformula"
@@ -149,11 +148,6 @@ func collectionCreateDetail(name string, itemIDs []string, field, id string) str
 	}
 	raw, _ := json.Marshal(detail)
 	return fmt.Sprintf("$dispatch('open-collection-create', %s)", raw)
-}
-
-func collectionToday() time.Time {
-	y, m, d := time.Now().UTC().Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
 func collectionThumb(item service.Item) components.ItemThumbData {

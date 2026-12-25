@@ -13,6 +13,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
@@ -81,7 +82,7 @@ func (h *CalendarHandler) ShowSwap(w http.ResponseWriter, r *http.Request) {
 	candidates := service.SwapCandidates(service.SwapCandidatesInput{
 		Piece: piece, Items: items, Outfit: entry.Items, LastWorn: lastWorn, PrecipChance: precip,
 	})
-	templ.Handler(pages.SwapPicker(pages.SwapPickerInput{Entry: *entry, Piece: piece, Candidates: candidates, Today: h.today()})).ServeHTTP(w, r)
+	templ.Handler(pages.SwapPicker(pages.SwapPickerInput{Entry: *entry, Piece: piece, Candidates: candidates, Today: clock.Today(ctx)})).ServeHTTP(w, r)
 }
 
 func (h *CalendarHandler) SetEntryItems(w http.ResponseWriter, r *http.Request) {

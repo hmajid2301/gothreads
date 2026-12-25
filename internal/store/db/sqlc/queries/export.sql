@@ -2,7 +2,7 @@
 SELECT email, name, laundry_threshold FROM users WHERE id = app_current_user_id();
 
 -- name: ExportSettings :many
-SELECT location_name, latitude, longitude, builder_hide_accessories, min_fit FROM user_settings;
+SELECT location_name, latitude, longitude, location_timezone, builder_hide_accessories, min_fit FROM user_settings;
 
 -- name: ExportUnits :many
 SELECT units FROM user_settings;

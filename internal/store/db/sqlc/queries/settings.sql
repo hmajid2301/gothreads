@@ -2,13 +2,24 @@
 SELECT * FROM user_settings;
 
 -- name: UpsertUserLocation :exec
-INSERT INTO user_settings (user_id, location_name, latitude, longitude)
-VALUES ($1, $2, $3, $4)
+INSERT INTO user_settings (user_id, location_name, latitude, longitude, location_timezone)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (user_id) DO UPDATE
 SET location_name = EXCLUDED.location_name,
     latitude = EXCLUDED.latitude,
     longitude = EXCLUDED.longitude,
+    location_timezone = EXCLUDED.location_timezone,
     updated_at = now();
+
+-- name: GetLocationTimezone :one
+SELECT location_timezone FROM user_settings;
+
+-- name: FillLocationTimezone :exec
+UPDATE user_settings
+SET location_timezone = sqlc.arg(timezone), updated_at = now()
+WHERE location_timezone IS NULL
+  AND latitude = sqlc.arg(latitude)
+  AND longitude = sqlc.arg(longitude);
 
 -- name: UpsertBuilderHideAccessories :exec
 INSERT INTO user_settings (user_id, builder_hide_accessories)

@@ -712,7 +712,6 @@ templ ghostGroup(group string, ghosts []service.Ghost) {
 							<button
 								type="button"
 								data-ghost-action
-								:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
 								hx-post={ fmt.Sprintf("/items/%s/wear", g.Item.ID) }
 								hx-swap="none"
 								class="bg-secondary text-ink border-border cursor-pointer rounded-full border-2 px-2 py-0.5"

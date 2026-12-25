@@ -15,6 +15,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/flash"
@@ -398,7 +399,7 @@ func (h *StylistHandler) Wear(w http.ResponseWriter, r *http.Request) {
 		ids = append(ids, uuid.FromStringOrNil(raw))
 	}
 
-	today := todayUTC()
+	today := clock.Today(ctx)
 	day := today
 	if req.Date != "" {
 		day, _ = time.Parse(time.DateOnly, req.Date)

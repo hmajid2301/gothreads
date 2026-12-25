@@ -11,6 +11,25 @@ import (
 	uuid "github.com/gofrs/uuid/v5"
 )
 
+const fillLocationTimezone = `-- name: FillLocationTimezone :exec
+UPDATE user_settings
+SET location_timezone = $1, updated_at = now()
+WHERE location_timezone IS NULL
+  AND latitude = $2
+  AND longitude = $3
+`
+
+type FillLocationTimezoneParams struct {
+	Timezone  *string  `json:"timezone"`
+	Latitude  *float64 `json:"latitude"`
+	Longitude *float64 `json:"longitude"`
+}
+
+func (q *Queries) FillLocationTimezone(ctx context.Context, arg FillLocationTimezoneParams) error {
+	_, err := q.db.Exec(ctx, fillLocationTimezone, arg.Timezone, arg.Latitude, arg.Longitude)
+	return err
+}
+
 const getHomeSentenceOpen = `-- name: GetHomeSentenceOpen :one
 SELECT home_sentence_open FROM user_settings
 `
@@ -22,8 +41,19 @@ func (q *Queries) GetHomeSentenceOpen(ctx context.Context) (bool, error) {
 	return home_sentence_open, err
 }
 
+const getLocationTimezone = `-- name: GetLocationTimezone :one
+SELECT location_timezone FROM user_settings
+`
+
+func (q *Queries) GetLocationTimezone(ctx context.Context) (*string, error) {
+	row := q.db.QueryRow(ctx, getLocationTimezone)
+	var location_timezone *string
+	err := row.Scan(&location_timezone)
+	return location_timezone, err
+}
+
 const getUserSettings = `-- name: GetUserSettings :one
-SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories, units, min_fit, home_sentence_open FROM user_settings
+SELECT user_id, location_name, latitude, longitude, updated_at, builder_hide_accessories, units, min_fit, home_sentence_open, location_timezone FROM user_settings
 `
 
 func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
@@ -39,6 +69,7 @@ func (q *Queries) GetUserSettings(ctx context.Context) (UserSetting, error) {
 		&i.Units,
 		&i.MinFit,
 		&i.HomeSentenceOpen,
+		&i.LocationTimezone,
 	)
 	return i, err
 }
@@ -140,20 +171,22 @@ func (q *Queries) UpsertHomeSentenceOpen(ctx context.Context, arg UpsertHomeSent
 }
 
 const upsertUserLocation = `-- name: UpsertUserLocation :exec
-INSERT INTO user_settings (user_id, location_name, latitude, longitude)
-VALUES ($1, $2, $3, $4)
+INSERT INTO user_settings (user_id, location_name, latitude, longitude, location_timezone)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (user_id) DO UPDATE
 SET location_name = EXCLUDED.location_name,
     latitude = EXCLUDED.latitude,
     longitude = EXCLUDED.longitude,
+    location_timezone = EXCLUDED.location_timezone,
     updated_at = now()
 `
 
 type UpsertUserLocationParams struct {
-	UserID       uuid.UUID `json:"user_id"`
-	LocationName *string   `json:"location_name"`
-	Latitude     *float64  `json:"latitude"`
-	Longitude    *float64  `json:"longitude"`
+	UserID           uuid.UUID `json:"user_id"`
+	LocationName     *string   `json:"location_name"`
+	Latitude         *float64  `json:"latitude"`
+	Longitude        *float64  `json:"longitude"`
+	LocationTimezone *string   `json:"location_timezone"`
 }
 
 func (q *Queries) UpsertUserLocation(ctx context.Context, arg UpsertUserLocationParams) error {
@@ -162,6 +195,7 @@ func (q *Queries) UpsertUserLocation(ctx context.Context, arg UpsertUserLocation
 		arg.LocationName,
 		arg.Latitude,
 		arg.Longitude,
+		arg.LocationTimezone,
 	)
 	return err
 }

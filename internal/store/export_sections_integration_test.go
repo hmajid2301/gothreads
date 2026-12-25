@@ -131,6 +131,7 @@ func seedEveryKind(t *testing.T, owner *pgxpool.Pool, userID uuid.UUID) everyKin
 	exec(`INSERT INTO items (id, user_id, name, category, archived_at, left_on, archive_destination, archive_why, archive_amount_minor, archive_currency, archived_note, wear_count, created_at)
 		VALUES ($1, $2, 'Wool coat', 'Outerwear', now(), '2026-11-30', 'sold', 'upgraded', 4000, 'GBP', 'Sold on Vinted', 1, now() - interval '1 day')`, fx.coatID, userID)
 	exec(`INSERT INTO item_photos (user_id, item_id, image_url) VALUES ($1, $2, '/images/items/shirt-back.jpg')`, userID, fx.shirtID)
+	exec(`INSERT INTO user_settings (user_id, location_name, latitude, longitude, location_timezone) VALUES ($1, 'Auckland', -36.85, 174.76, 'Pacific/Auckland')`, userID)
 	exec(`INSERT INTO item_fit_photos (user_id, item_id, pose, image_key) VALUES ($1, $2, 'front', 'items/fit-front.jpg')`, userID, fx.shirtID)
 
 	exec(`INSERT INTO fit_guides (id, user_id, category, item_id, kind, image_key, title) VALUES ($1, $2, 'Tops', $3, 'photo', 'items/guide.png', 'Shirt guide')`, fx.guideID, userID, fx.shirtID)

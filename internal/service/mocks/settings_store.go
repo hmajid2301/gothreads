@@ -48,6 +48,63 @@ func (_m *MockSettingsStore) EXPECT() *MockSettingsStore_Expecter {
 	return &MockSettingsStore_Expecter{mock: &_m.Mock}
 }
 
+// FillLocationTimezone provides a mock function for the type MockSettingsStore
+func (_mock *MockSettingsStore) FillLocationTimezone(ctx context.Context, loc service.Location) error {
+	ret := _mock.Called(ctx, loc)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FillLocationTimezone")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.Location) error); ok {
+		r0 = returnFunc(ctx, loc)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSettingsStore_FillLocationTimezone_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FillLocationTimezone'
+type MockSettingsStore_FillLocationTimezone_Call struct {
+	*mock.Call
+}
+
+// FillLocationTimezone is a helper method to define mock.On call
+//   - ctx context.Context
+//   - loc service.Location
+func (_e *MockSettingsStore_Expecter) FillLocationTimezone(ctx any, loc any) *MockSettingsStore_FillLocationTimezone_Call {
+	return &MockSettingsStore_FillLocationTimezone_Call{Call: _e.mock.On("FillLocationTimezone", ctx, loc)}
+}
+
+func (_c *MockSettingsStore_FillLocationTimezone_Call) Run(run func(ctx context.Context, loc service.Location)) *MockSettingsStore_FillLocationTimezone_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 service.Location
+		if args[1] != nil {
+			arg1 = args[1].(service.Location)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSettingsStore_FillLocationTimezone_Call) Return(err error) *MockSettingsStore_FillLocationTimezone_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSettingsStore_FillLocationTimezone_Call) RunAndReturn(run func(ctx context.Context, loc service.Location) error) *MockSettingsStore_FillLocationTimezone_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetSettings provides a mock function for the type MockSettingsStore
 func (_mock *MockSettingsStore) GetSettings(ctx context.Context) (service.Settings, error) {
 	ret := _mock.Called(ctx)
@@ -164,6 +221,66 @@ func (_c *MockSettingsStore_HomeSentenceOpen_Call) Return(b bool, err error) *Mo
 }
 
 func (_c *MockSettingsStore_HomeSentenceOpen_Call) RunAndReturn(run func(ctx context.Context) (bool, error)) *MockSettingsStore_HomeSentenceOpen_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// LocationTimezone provides a mock function for the type MockSettingsStore
+func (_mock *MockSettingsStore) LocationTimezone(ctx context.Context) (string, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LocationTimezone")
+	}
+
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (string, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) string); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSettingsStore_LocationTimezone_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LocationTimezone'
+type MockSettingsStore_LocationTimezone_Call struct {
+	*mock.Call
+}
+
+// LocationTimezone is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockSettingsStore_Expecter) LocationTimezone(ctx any) *MockSettingsStore_LocationTimezone_Call {
+	return &MockSettingsStore_LocationTimezone_Call{Call: _e.mock.On("LocationTimezone", ctx)}
+}
+
+func (_c *MockSettingsStore_LocationTimezone_Call) Run(run func(ctx context.Context)) *MockSettingsStore_LocationTimezone_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSettingsStore_LocationTimezone_Call) Return(s string, err error) *MockSettingsStore_LocationTimezone_Call {
+	_c.Call.Return(s, err)
+	return _c
+}
+
+func (_c *MockSettingsStore_LocationTimezone_Call) RunAndReturn(run func(ctx context.Context) (string, error)) *MockSettingsStore_LocationTimezone_Call {
 	_c.Call.Return(run)
 	return _c
 }

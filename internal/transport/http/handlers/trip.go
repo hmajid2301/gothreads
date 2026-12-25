@@ -17,6 +17,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/auth"
 	"gothreads/internal/transport/http/views/pages"
@@ -265,7 +266,7 @@ func (h *TripHandler) copyOutfitToDays(r *http.Request, edit service.TripPlanEdi
 		days = append(days, day)
 	}
 	trip, result, err := h.trips.CopyOutfitToDays(r.Context(), service.CopyOutfitToDaysInput{
-		TripPlanEdit: edit, OutfitID: id, Today: todayUTC(), Days: days,
+		TripPlanEdit: edit, OutfitID: id, Today: clock.Today(r.Context()), Days: days,
 	})
 	return trip, tripBatchStatus(result, false), err
 }
@@ -284,7 +285,7 @@ func (h *TripHandler) Move(w http.ResponseWriter, r *http.Request) {
 		}
 		updated, err := h.trips.MoveLook(r.Context(), service.MoveTripLookInput{
 			TripPlanEdit: service.TripPlanEdit{Owner: tripUser(r), TripID: trip.ID, ExpectedVersion: version},
-			From:         from, To: to, Today: todayUTC(),
+			From:         from, To: to, Today: clock.Today(r.Context()),
 		})
 		return updated, "", err
 	})
@@ -451,7 +452,7 @@ func (h *TripHandler) renderList(w http.ResponseWriter, r *http.Request, status 
 		h.fail(w, r, err)
 		return
 	}
-	today := todayUTC()
+	today := clock.Today(r.Context())
 	next, past := splitTrips(trips, today)
 	view := pages.TripListView{Next: next, Past: past, Today: today, Notice: notice}
 	if next != nil {
@@ -479,7 +480,7 @@ func (h *TripHandler) tripForecast(ctx context.Context, trip service.Trip, today
 func (h *TripHandler) renderTrip(w http.ResponseWriter, r *http.Request, status int, view pages.TripView) {
 	view.Packing = service.BuildPacking(view.Trip)
 	view.Bag = pages.TripBag(view.Packing)
-	view.Today = todayUTC()
+	view.Today = clock.Today(r.Context())
 	var err error
 	view.Items, err = h.wardrobe.ListItemsForBuilder(r.Context())
 	if err != nil {

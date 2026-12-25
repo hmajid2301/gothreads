@@ -13,6 +13,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/response"
 	"gothreads/internal/transport/http/views/components"
@@ -29,7 +30,7 @@ type WearService interface {
 const wearChanged = "wear-changed"
 
 type logWearRequest struct {
-	WornOn string `json:"worn_on" validate:"required,datetime=2006-01-02"`
+	WornOn string `json:"worn_on" validate:"omitempty,datetime=2006-01-02"`
 }
 
 type WearHandler struct {
@@ -66,8 +67,12 @@ func (h *WearHandler) LogWear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	wornOn, _ := time.Parse(time.DateOnly, req.WornOn)
-	if wornOn.After(time.Now().AddDate(0, 0, 1)) {
+	today := clock.Today(ctx)
+	wornOn := today
+	if req.WornOn != "" {
+		wornOn, _ = time.Parse(time.DateOnly, req.WornOn)
+	}
+	if wornOn.After(today) {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Date can't be in the future")
 		return
 	}
@@ -142,7 +147,7 @@ func (h *WearHandler) ListItemWear(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.WearHistory(pages.WearHistoryInput{ItemID: itemID, Events: events, Today: time.Now()})).ServeHTTP(w, r)
+	templ.Handler(pages.WearHistory(pages.WearHistoryInput{ItemID: itemID, Events: events, Today: clock.Today(r.Context())})).ServeHTTP(w, r)
 }
 
 func (h *WearHandler) DeleteWear(w http.ResponseWriter, r *http.Request) {

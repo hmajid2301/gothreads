@@ -273,6 +273,7 @@ func (r *replacer) settings(ctx context.Context) error {
 	}
 	if s.Location != nil {
 		params.LocationName, params.Latitude, params.Longitude = &s.Location.Name, &s.Location.Latitude, &s.Location.Longitude
+		params.LocationTimezone = optionalString(s.Location.Timezone)
 	}
 	if err := r.q.ImportUserSettings(ctx, params); err != nil {
 		return err

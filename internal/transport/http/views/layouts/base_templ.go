@@ -66,7 +66,7 @@ func Base(title string, activePage string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\" x-data=\"{ theme: localStorage.getItem('theme') || 'auto', sysDark: matchMedia('(prefers-color-scheme: dark)').matches, get dark() { return this.theme === 'dark' || (this.theme === 'auto' && this.sysDark) } }\" x-init=\"matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => sysDark = e.matches)\" :data-theme=\"dark ? 'dark' : 'light'\" x-effect=\"localStorage.setItem('theme', theme)\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\" x-data=\"{ theme: localStorage.getItem('theme') || 'auto', sysDark: matchMedia('(prefers-color-scheme: dark)').matches, get dark() { return this.theme === 'dark' || (this.theme === 'auto' && this.sysDark) } }\" x-init=\"matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => sysDark = e.matches); document.cookie = `tz=${Intl.DateTimeFormat().resolvedOptions().timeZone}; path=/; max-age=31536000; SameSite=Lax`\" :data-theme=\"dark ? 'dark' : 'light'\" x-effect=\"localStorage.setItem('theme', theme)\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

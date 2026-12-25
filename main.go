@@ -467,6 +467,7 @@ func mainLogic() error {
 			Logger: logger, DB: pool, Backlog: riverStats, Build: handlers.HealthBuild{Version: version, Commit: commit, Date: date},
 		}),
 		RequestMetrics: httpMetrics,
+		Timezone:       middleware.NewTimezoneMiddleware(logger, settingsStore),
 		Auth:           authHandler,
 		Item:           handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWants(wishlistStore).WithFit(fitService).WithRatingActivity(itemUploadStore),
 		Fit:            handlers.NewFitHandler(handlers.NewFitHandlerInput{Logger: logger, Service: fitService, Items: itemService, Validate: httptransport.NewRequestValidator()}),

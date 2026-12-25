@@ -7,11 +7,13 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/auth"
@@ -69,7 +71,7 @@ func TestUnitTripConfirmDays(t *testing.T) {
 			store := servicemocks.NewMockTripStore(t)
 			store.EXPECT().GetTrip(mock.Anything, env.owner, env.trip.ID).Return(env.trip, nil)
 			if tc.want != nil {
-				store.EXPECT().ConfirmTripDays(mock.Anything, service.ConfirmTripDaysInput{TripPlanEdit: edit, Today: todayUTC(), Days: tc.want}).Return(env.trip, nil)
+				store.EXPECT().ConfirmTripDays(mock.Anything, service.ConfirmTripDaysInput{TripPlanEdit: edit, Today: clock.TodayAt(time.Now(), time.UTC), Days: tc.want}).Return(env.trip, nil)
 			}
 			h := env.handler(store, mocks.NewMockTripBuilderOutfits(t))
 

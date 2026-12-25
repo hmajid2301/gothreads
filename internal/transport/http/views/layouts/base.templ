@@ -44,7 +44,7 @@ templ Base(title string, activePage string) {
 	<html
 		lang="en"
 		x-data="{ theme: localStorage.getItem('theme') || 'auto', sysDark: matchMedia('(prefers-color-scheme: dark)').matches, get dark() { return this.theme === 'dark' || (this.theme === 'auto' && this.sysDark) } }"
-		x-init="matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => sysDark = e.matches)"
+		x-init="matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => sysDark = e.matches); document.cookie = `tz=${Intl.DateTimeFormat().resolvedOptions().timeZone}; path=/; max-age=31536000; SameSite=Lax`"
 		:data-theme="dark ? 'dark' : 'light'"
 		x-effect="localStorage.setItem('theme', theme)"
 	>

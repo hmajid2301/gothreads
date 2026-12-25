@@ -82,6 +82,9 @@ func exportUser(ctx context.Context, q *db.Queries) (service.ExportUser, service
 	}
 	if len(rows) > 0 && rows[0].LocationName != nil && rows[0].Latitude != nil && rows[0].Longitude != nil {
 		settings.Location = &service.ExportLocation{Name: *rows[0].LocationName, Latitude: *rows[0].Latitude, Longitude: *rows[0].Longitude}
+		if rows[0].LocationTimezone != nil {
+			settings.Location.Timezone = *rows[0].LocationTimezone
+		}
 	}
 	return service.ExportUser{Email: user.Email, Name: user.Name}, settings, nil
 }

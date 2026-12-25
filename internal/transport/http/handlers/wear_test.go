@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/handlers"
 	"gothreads/internal/transport/http/handlers/mocks"
@@ -23,15 +24,19 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 	t.Parallel()
 
 	itemID := uuid.Must(uuid.NewV7())
-	today := time.Now().Format(time.DateOnly)
+	today := clock.TodayAt(time.Now(), time.UTC).Format(time.DateOnly)
 	wantInput := func(in service.CreateWearEventInput) bool {
 		return in.ItemID == itemID && in.Source == service.WearSourceManual && in.WornOn.Format(time.DateOnly) == today
 	}
+	kiritimati := clock.Resolve("Pacific/Kiritimati")
+	kiritimatiToday := clock.TodayAt(time.Now(), kiritimati)
+	wornOnKiritimatiToday := func(in service.CreateWearEventInput) bool { return in.WornOn.Equal(kiritimatiToday) }
 
 	tests := []struct {
 		name          string
 		itemID        string
 		body          string
+		zone          *time.Location
 		setupMock     func(*mocks.MockWearService)
 		wantStatus    int
 		wantInBody    []string
@@ -75,7 +80,34 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 		},
 		{name: "invalid item id", itemID: "nope", body: `{"worn_on":"` + today + `"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid item ID"}},
 		{name: "invalid json", itemID: itemID.String(), body: `{`, wantStatus: http.StatusBadRequest, wantInBody: []string{"Invalid request"}},
-		{name: "missing date", itemID: itemID.String(), body: `{}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"toast-container"}},
+		{
+			name:   "missing date is today in the user's zone",
+			itemID: itemID.String(),
+			body:   `{}`,
+			zone:   kiritimati,
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wornOnKiritimatiToday)).Return(service.WearEvent{WearCount: 1}, nil)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:   "today ahead of UTC is not the future",
+			itemID: itemID.String(),
+			body:   `{"worn_on":"` + kiritimatiToday.Format(time.DateOnly) + `"}`,
+			zone:   kiritimati,
+			setupMock: func(svc *mocks.MockWearService) {
+				svc.EXPECT().LogWear(mock.Anything, mock.MatchedBy(wornOnKiritimatiToday)).Return(service.WearEvent{WearCount: 1}, nil)
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "tomorrow in the user's zone is the future",
+			itemID:     itemID.String(),
+			body:       `{"worn_on":"` + kiritimatiToday.AddDate(0, 0, 1).Format(time.DateOnly) + `"}`,
+			zone:       kiritimati,
+			wantStatus: http.StatusBadRequest,
+			wantInBody: []string{"in the future"},
+		},
 		{name: "malformed date", itemID: itemID.String(), body: `{"worn_on":"06/12/2026"}`, wantStatus: http.StatusBadRequest, wantInBody: []string{"toast-container"}},
 		{
 			name:       "future date",
@@ -100,6 +132,9 @@ func TestUnitWearHandler_LogWear(t *testing.T) {
 			req := authedRequest(t, http.MethodPost, "/items/"+id+"/wear?"+query, strings.NewReader(tt.body), uuid.Must(uuid.NewV7()))
 			req.SetPathValue("id", id)
 			req.Header.Set("Content-Type", "application/json")
+			if tt.zone != nil {
+				req = req.WithContext(clock.WithLocation(req.Context(), tt.zone))
+			}
 			w := httptest.NewRecorder()
 
 			handler.LogWear(w, req)

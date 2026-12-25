@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
+	"gothreads/internal/clock"
 )
 
 type Weather struct {
@@ -129,8 +131,13 @@ func (r WeatherReport) Unavailable() bool {
 	return r.Location != nil && r.Weather == nil
 }
 
+type Forecast struct {
+	Timezone string
+	Days     []DayWeather
+}
+
 type Forecaster interface {
-	Forecast(ctx context.Context, lat, lon float64) ([]DayWeather, error)
+	Forecast(ctx context.Context, lat, lon float64) (Forecast, error)
 }
 
 type WeatherService struct {
@@ -153,15 +160,16 @@ func (s *WeatherService) Today(ctx context.Context) (WeatherReport, error) {
 	}
 
 	report := WeatherReport{Location: settings.Location, Units: settings.Units}
-	days, err := s.forecaster.Forecast(ctx, settings.Location.Latitude, settings.Location.Longitude)
-	if err != nil || len(days) == 0 {
+	forecast, err := s.forecaster.Forecast(ctx, settings.Location.Latitude, settings.Location.Longitude)
+	if err != nil || len(forecast.Days) == 0 {
 		s.logger.WarnContext(ctx, "weather forecast unavailable", slog.Any("error", err))
 		return report, nil
 	}
-	today := days[0].Weather
+	s.fillTimezone(ctx, *settings.Location, forecast.Timezone)
+	today := forecast.Days[0].Weather
 	today.Units = settings.Units
 	report.Weather = &today
-	report.Hours = days[0].Hours
+	report.Hours = forecast.Days[0].Hours
 	return report, nil
 }
 
@@ -173,7 +181,24 @@ func (s *WeatherService) Forecast(ctx context.Context) (map[string]Weather, erro
 	if settings.Location == nil {
 		return nil, nil
 	}
-	return s.forecastAt(ctx, settings.Location.Latitude, settings.Location.Longitude, settings.Units), nil
+	forecast, err := s.forecaster.Forecast(ctx, settings.Location.Latitude, settings.Location.Longitude)
+	if err != nil {
+		s.logger.WarnContext(ctx, "weather forecast unavailable", slog.Any("error", err))
+		return nil, nil
+	}
+	s.fillTimezone(ctx, *settings.Location, forecast.Timezone)
+	return byDay(forecast.Days, settings.Units), nil
+}
+
+// fillTimezone backfills the zone for locations saved before the geocoder's timezone was stored.
+func (s *WeatherService) fillTimezone(ctx context.Context, loc Location, timezone string) {
+	if loc.Timezone != "" || !clock.Valid(timezone) {
+		return
+	}
+	loc.Timezone = timezone
+	if err := s.settings.FillLocationTimezone(ctx, loc); err != nil {
+		s.logger.WarnContext(ctx, "failed to fill location timezone", slog.Any("error", err))
+	}
 }
 
 func (s *WeatherService) ForecastAt(ctx context.Context, lat, lon float64) (map[string]Weather, error) {
@@ -181,20 +206,20 @@ func (s *WeatherService) ForecastAt(ctx context.Context, lat, lon float64) (map[
 	if err != nil {
 		return nil, fmt.Errorf("failed to get weather units: %w", err)
 	}
-	return s.forecastAt(ctx, lat, lon, settings.Units), nil
-}
-
-func (s *WeatherService) forecastAt(ctx context.Context, lat, lon float64, units Units) map[string]Weather {
-	days, err := s.forecaster.Forecast(ctx, lat, lon)
+	forecast, err := s.forecaster.Forecast(ctx, lat, lon)
 	if err != nil {
 		s.logger.WarnContext(ctx, "weather forecast unavailable", slog.Any("error", err))
-		return nil
+		return nil, nil
 	}
-	byDay := make(map[string]Weather, len(days))
+	return byDay(forecast.Days, settings.Units), nil
+}
+
+func byDay(days []DayWeather, units Units) map[string]Weather {
+	out := make(map[string]Weather, len(days))
 	for _, d := range days {
 		w := d.Weather
 		w.Units = units
-		byDay[d.Day.Format(time.DateOnly)] = w
+		out[d.Day.Format(time.DateOnly)] = w
 	}
-	return byDay
+	return out
 }

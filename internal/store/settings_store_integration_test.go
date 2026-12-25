@@ -49,6 +49,57 @@ func TestIntegrationSettingsStore_Location(t *testing.T) {
 	assert.Nil(t, got.Location)
 }
 
+func TestIntegrationSettingsStore_LocationTimezone(t *testing.T) {
+	t.Parallel()
+
+	pool := gothreadstest.NewDB(t)
+	settings := store.NewSettingsStore(db.New(pool))
+	ownerID := createUser(t, pool)
+	ownerCtx := authContext(t.Context(), ownerID)
+	otherCtx := authContext(t.Context(), createUser(t, pool))
+
+	tz, err := settings.LocationTimezone(ownerCtx)
+	require.NoError(t, err)
+	assert.Empty(t, tz, "no row yet")
+
+	auckland := service.Location{Name: "Auckland, New Zealand", Latitude: -36.84853, Longitude: 174.76349, Timezone: "Pacific/Auckland"}
+	require.NoError(t, settings.SetLocation(ownerCtx, ownerID, &auckland))
+	tz, err = settings.LocationTimezone(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, "Pacific/Auckland", tz)
+	got, err := settings.GetSettings(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, auckland, *got.Location)
+
+	paris := service.Location{Name: "Paris, Île-de-France, France", Latitude: 48.85341, Longitude: 2.3488}
+	require.NoError(t, settings.SetLocation(ownerCtx, ownerID, &paris))
+	tz, err = settings.LocationTimezone(ownerCtx)
+	require.NoError(t, err)
+	assert.Empty(t, tz, "a location without a zone clears the old one")
+
+	require.NoError(t, settings.FillLocationTimezone(ownerCtx, auckland))
+	tz, err = settings.LocationTimezone(ownerCtx)
+	require.NoError(t, err)
+	assert.Empty(t, tz, "a forecast for a previous location does not fill")
+
+	paris.Timezone = "Europe/Paris"
+	require.NoError(t, settings.FillLocationTimezone(otherCtx, paris))
+	tz, err = settings.LocationTimezone(ownerCtx)
+	require.NoError(t, err)
+	assert.Empty(t, tz, "RLS stops another user filling it")
+
+	require.NoError(t, settings.FillLocationTimezone(ownerCtx, paris))
+	tz, err = settings.LocationTimezone(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, "Europe/Paris", tz)
+
+	paris.Timezone = "Europe/Madrid"
+	require.NoError(t, settings.FillLocationTimezone(ownerCtx, paris))
+	tz, err = settings.LocationTimezone(ownerCtx)
+	require.NoError(t, err)
+	assert.Equal(t, "Europe/Paris", tz, "a stored zone is never overwritten")
+}
+
 func TestIntegrationSettingsStore_LaundryThresholds(t *testing.T) {
 	t.Parallel()
 

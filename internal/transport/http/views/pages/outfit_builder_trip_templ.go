@@ -157,7 +157,7 @@ func builderTripRail(trip BuilderTrip, items []service.Item) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			if away := trip.awayOn(items, day); len(away) > 0 {
+			if away := trip.awayOn(ctx, items, day); len(away) > 0 {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span data-repair-warning title=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

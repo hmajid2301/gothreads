@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 )
 
@@ -144,7 +146,7 @@ func (t BuilderTrip) railItems(items []service.Item, day service.TripDay) []serv
 	return out
 }
 
-func (t BuilderTrip) awayOn(items []service.Item, day service.TripDay) []service.Item {
+func (t BuilderTrip) awayOn(ctx context.Context, items []service.Item, day service.TripDay) []service.Item {
 	if day.Status == service.OutfitDayWorn {
 		return nil
 	}
@@ -154,8 +156,7 @@ func (t BuilderTrip) awayOn(items []service.Item, day service.TripDay) []service
 			inDay = append(inDay, item)
 		}
 	}
-	y, m, d := time.Now().UTC().Date()
-	return service.AwayItems(inDay, day.Date, time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
+	return service.AwayItems(inDay, day.Date, clock.Today(ctx))
 }
 
 func repairWarningTitle(items []service.Item) string {

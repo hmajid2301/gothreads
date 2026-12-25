@@ -16,6 +16,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/carelabel"
 	"gothreads/internal/transport/http/auth"
@@ -309,7 +310,7 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		copies = []service.Item{item}
 	}
 
-	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Copies: copies, Tab: r.URL.Query().Get("tab"), Today: time.Now().UTC().Format(time.DateOnly)}
+	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Copies: copies, Tab: r.URL.Query().Get("tab"), Today: clock.Today(ctx).Format(time.DateOnly)}
 	if in.Tab == "fit" && h.fit != nil {
 		view, err := h.fit.ItemFitView(ctx, itemID)
 		if err != nil {
@@ -675,7 +676,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	acquiredOn, err := parseAcquiredOn(reqBody.AcquiredOn, time.Now())
+	acquiredOn, err := parseAcquiredOn(reqBody.AcquiredOn, clock.Today(ctx))
 	if err != nil {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Acquired date can't be in the future")
 		return
@@ -1133,7 +1134,7 @@ func toItemResponses(items []service.Item) []itemResponse {
 
 var errFutureDate = errors.New("date is in the future")
 
-func parseAcquiredOn(value string, now time.Time) (*time.Time, error) {
+func parseAcquiredOn(value string, today time.Time) (*time.Time, error) {
 	if value == "" {
 		return nil, nil
 	}
@@ -1141,8 +1142,8 @@ func parseAcquiredOn(value string, now time.Time) (*time.Time, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse acquired date: %w", err)
 	}
-	// A day ahead of UTC covers users east of UTC whose "today" is already tomorrow.
-	if day.After(now.UTC().AddDate(0, 0, 1)) {
+	// A day's slack covers a browser whose zone is ahead of the saved location's.
+	if day.After(today.AddDate(0, 0, 1)) {
 		return nil, errFutureDate
 	}
 	return &day, nil

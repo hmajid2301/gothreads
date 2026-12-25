@@ -154,8 +154,8 @@ DELETE FROM user_settings WHERE user_id = app_current_user_id();
 UPDATE users SET laundry_threshold = sqlc.arg(laundry_threshold), updated_at = now() WHERE id = app_current_user_id();
 
 -- name: ImportUserSettings :exec
-INSERT INTO user_settings (user_id, location_name, latitude, longitude, builder_hide_accessories, units, min_fit)
-VALUES (app_current_user_id(), sqlc.narg(location_name), sqlc.narg(latitude), sqlc.narg(longitude), sqlc.arg(builder_hide_accessories), sqlc.arg(units), sqlc.arg(min_fit));
+INSERT INTO user_settings (user_id, location_name, latitude, longitude, location_timezone, builder_hide_accessories, units, min_fit)
+VALUES (app_current_user_id(), sqlc.narg(location_name), sqlc.narg(latitude), sqlc.narg(longitude), sqlc.narg(location_timezone), sqlc.arg(builder_hide_accessories), sqlc.arg(units), sqlc.arg(min_fit));
 
 -- name: ImportCategoryLaundryThreshold :exec
 INSERT INTO category_laundry_thresholds (user_id, category, threshold) VALUES (app_current_user_id(), sqlc.arg(category), sqlc.arg(threshold));

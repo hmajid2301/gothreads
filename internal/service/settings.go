@@ -40,6 +40,7 @@ type Location struct {
 	Name      string
 	Latitude  float64
 	Longitude float64
+	Timezone  string
 }
 
 type Settings struct {
@@ -61,6 +62,8 @@ func (s Settings) DeleteConfirmPhrase() string {
 type SettingsStore interface {
 	GetSettings(ctx context.Context) (Settings, error)
 	SetLocation(ctx context.Context, userID uuid.UUID, loc *Location) error
+	LocationTimezone(ctx context.Context) (string, error)
+	FillLocationTimezone(ctx context.Context, loc Location) error
 	SetLaundryThresholds(ctx context.Context, thresholds LaundryThresholds) error
 	SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error
 	SetUnits(ctx context.Context, userID uuid.UUID, u Units) error

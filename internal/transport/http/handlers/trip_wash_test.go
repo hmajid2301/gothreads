@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	servicemocks "gothreads/internal/service/mocks"
 	"gothreads/internal/transport/http/auth"
@@ -42,7 +44,7 @@ func TestUnitTripWashPromptActions(t *testing.T) {
 			washer := mocks.NewMockItemBulkService(t)
 			if tc.action == "wash" {
 				wash.EXPECT().TripWashPrompt(mock.Anything, mock.MatchedBy(func(q service.TripWashPromptQuery) bool {
-					return q.Owner == owner && q.Today.Equal(todayUTC())
+					return q.Owner == owner && q.Today.Equal(clock.TodayAt(time.Now(), time.UTC))
 				})).Return(tc.prompt, nil)
 			}
 			if tc.wash {

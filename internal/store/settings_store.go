@@ -53,6 +53,9 @@ func (s *SettingsStore) GetSettings(ctx context.Context) (service.Settings, erro
 	settings.MinFit = service.FitLevel(row.MinFit)
 	if row.LocationName != nil && row.Latitude != nil && row.Longitude != nil {
 		settings.Location = &service.Location{Name: *row.LocationName, Latitude: *row.Latitude, Longitude: *row.Longitude}
+		if row.LocationTimezone != nil {
+			settings.Location.Timezone = *row.LocationTimezone
+		}
 	}
 	return settings, nil
 }
@@ -63,9 +66,32 @@ func (s *SettingsStore) SetLocation(ctx context.Context, userID uuid.UUID, loc *
 		params.LocationName = toPtr(loc.Name)
 		params.Latitude = toPtr(loc.Latitude)
 		params.Longitude = toPtr(loc.Longitude)
+		params.LocationTimezone = optionalString(loc.Timezone)
 	}
 	if err := s.queries.UpsertUserLocation(ctx, params); err != nil {
 		return fmt.Errorf("failed to set user location: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsStore) LocationTimezone(ctx context.Context) (string, error) {
+	tz, err := s.queries.GetLocationTimezone(ctx)
+	if err != nil {
+		if errors.Is(mapNotFound(err), service.ErrNotFound) {
+			return "", nil
+		}
+		return "", fmt.Errorf("failed to get location timezone: %w", err)
+	}
+	if tz == nil {
+		return "", nil
+	}
+	return *tz, nil
+}
+
+func (s *SettingsStore) FillLocationTimezone(ctx context.Context, loc service.Location) error {
+	params := db.FillLocationTimezoneParams{Timezone: &loc.Timezone, Latitude: &loc.Latitude, Longitude: &loc.Longitude}
+	if err := s.queries.FillLocationTimezone(ctx, params); err != nil {
+		return fmt.Errorf("failed to fill location timezone: %w", err)
 	}
 	return nil
 }

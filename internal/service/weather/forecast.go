@@ -13,7 +13,8 @@ import (
 )
 
 type forecastResponse struct {
-	Daily struct {
+	Timezone string `json:"timezone"`
+	Daily    struct {
 		Time         []string  `json:"time"`
 		WeatherCode  []int     `json:"weather_code"`
 		TempMax      []float64 `json:"temperature_2m_max"`
@@ -33,16 +34,16 @@ const hourLayout = "2006-01-02T15:04"
 const forecastDays = 16
 
 type cachedForecast struct {
-	days      []service.DayWeather
+	forecast  service.Forecast
 	fetchedAt time.Time
 }
 
-func (c *Client) Forecast(ctx context.Context, lat, lon float64) ([]service.DayWeather, error) {
+func (c *Client) Forecast(ctx context.Context, lat, lon float64) (service.Forecast, error) {
 	latStr := strconv.FormatFloat(lat, 'f', 4, 64)
 	lonStr := strconv.FormatFloat(lon, 'f', 4, 64)
 	key := fmt.Sprintf("%s,%s", latStr, lonStr)
-	if days, ok := c.cached(key); ok {
-		return days, nil
+	if forecast, ok := c.cached(key); ok {
+		return forecast, nil
 	}
 
 	params := url.Values{}
@@ -56,35 +57,35 @@ func (c *Client) Forecast(ctx context.Context, lat, lon float64) ([]service.DayW
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to build forecast request: %w", err)
+		return service.Forecast{}, fmt.Errorf("failed to build forecast request: %w", err)
 	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("failed to call forecast api: %w", err)
+		return service.Forecast{}, fmt.Errorf("failed to call forecast api: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("failed to get forecast: status %d", resp.StatusCode)
+		return service.Forecast{}, fmt.Errorf("failed to get forecast: status %d", resp.StatusCode)
 	}
 
 	var body forecastResponse
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return nil, fmt.Errorf("failed to decode forecast response: %w", err)
+		return service.Forecast{}, fmt.Errorf("failed to decode forecast response: %w", err)
 	}
 	d := body.Daily
 	if len(d.Time) == 0 {
-		return nil, fmt.Errorf("failed to get forecast: no daily data")
+		return service.Forecast{}, fmt.Errorf("failed to get forecast: no daily data")
 	}
 	if len(d.WeatherCode) != len(d.Time) || len(d.TempMax) != len(d.Time) || len(d.TempMin) != len(d.Time) {
-		return nil, fmt.Errorf("failed to get forecast: daily arrays differ in length")
+		return service.Forecast{}, fmt.Errorf("failed to get forecast: daily arrays differ in length")
 	}
 
 	days := make([]service.DayWeather, len(d.Time))
 	for i, raw := range d.Time {
 		day, err := time.Parse(time.DateOnly, raw)
 		if err != nil {
-			return nil, fmt.Errorf("failed to parse forecast day %q: %w", raw, err)
+			return service.Forecast{}, fmt.Errorf("failed to parse forecast day %q: %w", raw, err)
 		}
 		w := service.Weather{Code: d.WeatherCode[i], TempMin: d.TempMin[i], TempMax: d.TempMax[i]}
 		if i < len(d.PrecipChance) && d.PrecipChance[i] != nil {
@@ -94,20 +95,21 @@ func (c *Client) Forecast(ctx context.Context, lat, lon float64) ([]service.DayW
 	}
 	attachHours(days, body)
 
+	forecast := service.Forecast{Timezone: body.Timezone, Days: days}
 	c.mu.Lock()
-	c.forecasts[key] = cachedForecast{days: days, fetchedAt: c.now()}
+	c.forecasts[key] = cachedForecast{forecast: forecast, fetchedAt: c.now()}
 	c.mu.Unlock()
-	return days, nil
+	return forecast, nil
 }
 
-func (c *Client) cached(key string) ([]service.DayWeather, bool) {
+func (c *Client) cached(key string) (service.Forecast, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry, ok := c.forecasts[key]
 	if !ok || c.now().Sub(entry.fetchedAt) >= c.cacheTTL {
-		return nil, false
+		return service.Forecast{}, false
 	}
-	return entry.days, true
+	return entry.forecast, true
 }
 
 func attachHours(days []service.DayWeather, body forecastResponse) {

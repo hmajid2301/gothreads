@@ -5,6 +5,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -320,7 +321,7 @@ templ CollectionBody(d service.CollectionDetail) {
 			} else {
 				<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 					for _, outfit := range d.Outfits {
-						@outfitCard(outfit, fmt.Sprintf("/outfits/%s", outfit.ID), collectionToday())
+						@outfitCard(outfit, fmt.Sprintf("/outfits/%s", outfit.ID), clock.Today(ctx))
 					}
 				</div>
 			}

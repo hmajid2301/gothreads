@@ -17,6 +17,8 @@ import (
 func TestIntegrationItemBulkStore(t *testing.T) {
 	t.Parallel()
 
+	bulkLeftOn := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+
 	tests := []struct {
 		name     string
 		input    func(ids []uuid.UUID) service.BulkItemsInput
@@ -41,7 +43,7 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 		{
 			name: "archive",
 			input: func(ids []uuid.UUID) service.BulkItemsInput {
-				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids}
+				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids, LeftOn: bulkLeftOn}
 			},
 			want: 2,
 			check: func(t *testing.T, got []service.Item) {
@@ -54,7 +56,7 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 		{
 			name: "archive reports only previously active items",
 			input: func(ids []uuid.UUID) service.BulkItemsInput {
-				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids}
+				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids, LeftOn: bulkLeftOn}
 			},
 			archived: []int{0},
 			want:     1,
@@ -68,7 +70,7 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 		{
 			name: "archive with destination only sets it on newly archived rows",
 			input: func(ids []uuid.UUID) service.BulkItemsInput {
-				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids, Destination: "donated", Why: "not_my_style"}
+				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids, Destination: "donated", Why: "not_my_style", LeftOn: bulkLeftOn}
 			},
 			archived: []int{0},
 			want:     1,
@@ -78,7 +80,7 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 				assert.Equal(t, "donated", got[1].Archive.Destination)
 				assert.Equal(t, "not_my_style", got[1].Archive.Why)
 				require.NotNil(t, got[1].Archive.LeftOn)
-				assert.Equal(t, time.Now().UTC().Format(time.DateOnly), got[1].Archive.LeftOn.Format(time.DateOnly))
+				assert.Equal(t, bulkLeftOn, *got[1].Archive.LeftOn)
 			},
 		},
 		{
@@ -99,7 +101,7 @@ func TestIntegrationItemBulkStore(t *testing.T) {
 		{
 			name: "another user's items are not archived",
 			input: func(ids []uuid.UUID) service.BulkItemsInput {
-				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids}
+				return service.BulkItemsInput{Action: service.BulkArchive, IDs: ids, LeftOn: bulkLeftOn}
 			},
 			foreign: true,
 			check: func(t *testing.T, got []service.Item) {

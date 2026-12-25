@@ -18,6 +18,7 @@ func TestUnitWeatherService_Today(t *testing.T) {
 	t.Parallel()
 
 	london := &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12}
+	londonTZ := &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12, Timezone: "Europe/London"}
 	rain := service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45}
 	rainImperial := service.Weather{Code: 61, TempMin: 7, TempMax: 10, PrecipChance: 45, Units: service.UnitsImperial}
 	hours := []service.HourWeather{{Time: time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC), Code: 3, Temp: 7}}
@@ -29,11 +30,35 @@ func TestUnitWeatherService_Today(t *testing.T) {
 		forecast        *service.Weather
 		hours           []service.HourWeather
 		forecastErr     error
+		forecastTZ      string
 		want            service.WeatherReport
+		wantFill        *service.Location
 		wantErr         bool
 		wantUnavailable bool
 	}{
 		{name: "no location skips forecast", want: service.WeatherReport{}},
+		{
+			name:       "fills a missing location timezone from the forecast",
+			settings:   service.Settings{Location: london},
+			forecast:   &rain,
+			forecastTZ: "Europe/London",
+			want:       service.WeatherReport{Location: london, Weather: &rain},
+			wantFill:   &service.Location{Name: "London", Latitude: 51.5, Longitude: -0.12, Timezone: "Europe/London"},
+		},
+		{
+			name:       "keeps a stored location timezone",
+			settings:   service.Settings{Location: londonTZ},
+			forecast:   &rain,
+			forecastTZ: "Europe/Paris",
+			want:       service.WeatherReport{Location: londonTZ, Weather: &rain},
+		},
+		{
+			name:       "ignores an unknown forecast timezone",
+			settings:   service.Settings{Location: london},
+			forecast:   &rain,
+			forecastTZ: "GMT+99",
+			want:       service.WeatherReport{Location: london, Weather: &rain},
+		},
 		{
 			name:     "forecast at saved location",
 			settings: service.Settings{Location: london},
@@ -70,8 +95,13 @@ func TestUnitWeatherService_Today(t *testing.T) {
 				if tt.forecast != nil {
 					w = *tt.forecast
 				}
-				forecaster.EXPECT().Forecast(mock.Anything, 51.5, -0.12).
-					Return([]service.DayWeather{{Day: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), Weather: w, Hours: tt.hours}}, tt.forecastErr)
+				forecaster.EXPECT().Forecast(mock.Anything, 51.5, -0.12).Return(service.Forecast{
+					Timezone: tt.forecastTZ,
+					Days:     []service.DayWeather{{Day: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC), Weather: w, Hours: tt.hours}},
+				}, tt.forecastErr)
+			}
+			if tt.wantFill != nil {
+				store.EXPECT().FillLocationTimezone(mock.Anything, *tt.wantFill).Return(nil)
 			}
 
 			svc := service.NewWeatherService(slog.New(slog.NewTextHandler(io.Discard, nil)), store, forecaster)
@@ -133,7 +163,7 @@ func TestUnitWeatherService_Forecast(t *testing.T) {
 			forecaster := mocks.NewMockForecaster(t)
 			store.EXPECT().GetSettings(mock.Anything).Return(tt.settings, tt.settingsErr)
 			if tt.callForecast {
-				forecaster.EXPECT().Forecast(mock.Anything, 51.5, -0.12).Return(days, tt.forecastErr)
+				forecaster.EXPECT().Forecast(mock.Anything, 51.5, -0.12).Return(service.Forecast{Days: days}, tt.forecastErr)
 			}
 
 			svc := service.NewWeatherService(slog.New(slog.NewTextHandler(io.Discard, nil)), store, forecaster)
@@ -335,7 +365,7 @@ func TestUnitWeatherService_ForecastAt(t *testing.T) {
 			forecaster := mocks.NewMockForecaster(t)
 			store.EXPECT().GetSettings(mock.Anything).Return(tt.settings, tt.settingsErr)
 			if tt.callForecast {
-				forecaster.EXPECT().Forecast(mock.Anything, 38.72, -9.14).Return(days, tt.forecastErr)
+				forecaster.EXPECT().Forecast(mock.Anything, 38.72, -9.14).Return(service.Forecast{Days: days}, tt.forecastErr)
 			}
 
 			svc := service.NewWeatherService(slog.New(slog.NewTextHandler(io.Discard, nil)), store, forecaster)

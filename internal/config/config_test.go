@@ -3,6 +3,7 @@ package config
 import (
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -146,6 +147,32 @@ func TestUnitMCPConfig(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Equal(t, tt.wantAudiences, cfg.MCP.AllowedAudiences())
+		})
+	}
+}
+
+func TestUnitEmbedConfig(t *testing.T) {
+	tests := []struct {
+		name        string
+		baseURL     string
+		wantEnabled bool
+	}{
+		{name: "off without a base url", wantEnabled: false},
+		{name: "on with a base url", baseURL: "http://ollama:11434", wantEnabled: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setRequiredEnv(t)
+			t.Setenv("GOTHREADS_EMBED_BASE_URL", tt.baseURL)
+
+			cfg, err := LoadConfig(t.Context())
+
+			require.NoError(t, err)
+			require.Equal(t, tt.wantEnabled, cfg.Embed.Enabled())
+			require.Equal(t, "embeddinggemma-2:440m", cfg.Embed.Model)
+			require.Equal(t, 256, cfg.Embed.Dims)
+			require.Equal(t, time.Hour, cfg.Embed.SweepInterval)
 		})
 	}
 }

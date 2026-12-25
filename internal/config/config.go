@@ -20,6 +20,7 @@ type Config struct {
 	S3          S3          `env:", prefix=GOTHREADS_S3_"`
 	AI          AI          `env:", prefix=GOTHREADS_AI_"`
 	Rembg       Rembg       `env:", prefix=GOTHREADS_REMBG_"`
+	Embed       Embed       `env:", prefix=GOTHREADS_EMBED_"`
 	Weather     Weather     `env:", prefix=GOTHREADS_WEATHER_"`
 	ProductPage ProductPage `env:", prefix=GOTHREADS_PRODUCT_PAGE_"`
 	Otel        Otel        `env:", prefix=GOTHREADS_OTEL_"`
@@ -82,6 +83,17 @@ type AI struct {
 	APIKey      string `env:"API_KEY"`
 	VisionModel string `env:"VISION_MODEL, required"`
 	TextModel   string `env:"TEXT_MODEL, required"`
+}
+
+type Embed struct {
+	BaseURL       string        `env:"BASE_URL"`
+	Model         string        `env:"MODEL, default=embeddinggemma-2:440m"`
+	Dims          int           `env:"DIMS, default=256"`
+	SweepInterval time.Duration `env:"SWEEP_INTERVAL, default=1h"`
+}
+
+func (e Embed) Enabled() bool {
+	return e.BaseURL != ""
 }
 
 type Weather struct {

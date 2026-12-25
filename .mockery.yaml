@@ -93,6 +93,9 @@ packages:
       GapJobStore:
       GapRankingDispatcher:
       WantOutfitCounter:
+  gothreads/internal/service/ai:
+    interfaces:
+      Embedder:
   gothreads/internal/transport/http/handlers:
     interfaces:
       DBPinger:

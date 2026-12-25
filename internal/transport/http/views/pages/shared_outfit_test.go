@@ -168,7 +168,7 @@ func TestUnitSharedOutfitDetailFlatLay(t *testing.T) {
 	assert.Less(t, tile("Chinos"), tile("Sneakers"))
 	assert.Less(t, tile("Sneakers"), tile("Navy cap"))
 	assert.Less(t, tile("Navy cap"), tile("Red bag"))
-	assert.Equal(t, 8, strings.Count(body, "@click=\"openItem("))
+	assert.Equal(t, 8, strings.Count(sharedFlatLayHTML(t, body), "@click=\"openItem("))
 }
 
 func TestUnitSharedOutfitDetailFlatLayHidesEmptyRows(t *testing.T) {
@@ -352,6 +352,53 @@ func TestUnitSharedOutfitDetailCard(t *testing.T) {
 			t.Parallel()
 
 			html := render(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok"}, tt.outfit))
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitSharedOutfitDetailSentence(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		items   []service.Item
+		want    []string
+		missing []string
+	}{
+		{
+			name: "items become pills inside the sentence",
+			items: []service.Item{
+				{ID: uuid.Must(uuid.NewV7()), Name: "Dark Jeans", Category: "Bottoms"},
+				{ID: uuid.Must(uuid.NewV7()), Name: "White Tee", Category: "Tops", ImageURL: "/img/tee.jpg"},
+			},
+			want: []string{
+				`id="shared-sentence"`,
+				"Wearing a <button",
+				`@click="openItem(1)"`,
+				"bg-cat-tops text-cat-tops-text",
+				`<span class="border-border bg-photo grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full border-2 md:h-11 md:w-11"><img src="/img/tee.jpg"`,
+				"White Tee</button> and <button",
+				"Dark Jeans</button>.",
+			},
+		},
+		{
+			name:    "no sentence without items",
+			missing: []string{`id="shared-sentence"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.SharedOutfitDetail(layouts.ShareView{Token: "tok"}, service.Outfit{Name: "Weekend", Items: tt.items}))
 
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)

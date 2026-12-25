@@ -201,3 +201,98 @@ func sharedMetaLine(itemCount, photoCount int) string {
 	}
 	return s
 }
+
+type sentencePart struct {
+	Text string
+	Item int
+}
+
+func sharedSentence(items []service.Item) []sentencePart {
+	order := sharedSentenceOrder(items)
+	if len(order) == 0 {
+		return nil
+	}
+	parts := make([]sentencePart, 0, len(order)*2+2)
+	for i, idx := range order {
+		text := listSeparator(i, len(order))
+		if i == 0 {
+			text = "Wearing "
+		}
+		if article := itemArticle(items[idx].Name); article != "" {
+			text = fmt.Sprintf("%s%s ", text, article)
+		}
+		parts = append(parts, sentencePart{Text: text, Item: -1}, sentencePart{Item: idx})
+	}
+	return append(parts, sentencePart{Text: ".", Item: -1})
+}
+
+func sharedSentenceOrder(items []service.Item) []int {
+	order := make([]int, 0, len(items))
+	seen := make(map[int]bool, len(items))
+	for _, row := range sharedLayRows(items) {
+		for _, line := range row.Lines {
+			for _, idx := range line {
+				order = append(order, idx)
+				seen[idx] = true
+			}
+		}
+	}
+	for i := range items {
+		if !seen[i] {
+			order = append(order, i)
+		}
+	}
+	return order
+}
+
+func listSeparator(i, n int) string {
+	switch {
+	case i == 0:
+		return ""
+	case n == 2:
+		return " and "
+	case i == n-1:
+		return ", and "
+	default:
+		return ", "
+	}
+}
+
+var anPrefixExceptions = []string{"uni", "use", "usu", "eu", "one", "once"}
+
+var silentHPrefixes = []string{"hour", "honest", "heir"}
+
+func itemArticle(name string) string {
+	words := strings.Fields(strings.ToLower(name))
+	if len(words) == 0 || pluralWord(words[len(words)-1]) {
+		return ""
+	}
+	first := words[0]
+	for _, p := range silentHPrefixes {
+		if strings.HasPrefix(first, p) {
+			return "an"
+		}
+	}
+	if !strings.ContainsRune("aeiou", rune(first[0])) {
+		return "a"
+	}
+	for _, p := range anPrefixExceptions {
+		if strings.HasPrefix(first, p) {
+			return "a"
+		}
+	}
+	return "an"
+}
+
+// Clothes named in the plural ("Jeans", "Trainers") read without an article; "Dress" and "Levi's" do not count.
+func pluralWord(word string) bool {
+	if len(word) < 3 || !strings.HasSuffix(word, "s") {
+		return false
+	}
+	for _, suffix := range []string{"ss", "us", "is", "'s", "’s"} {
+		if strings.HasSuffix(word, suffix) {
+			return false
+		}
+	}
+	return true
+}

@@ -31,6 +31,7 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 		>
 			<div class="mb-5">
 				<h1 class="text-foreground text-3xl font-bold">{ outfit.Name }</h1>
+				@sharedSentenceHeader(outfit.Items)
 				if outfit.Description != "" {
 					<p class="text-muted-foreground text-sm">{ outfit.Description }</p>
 				}
@@ -88,6 +89,33 @@ templ SharedOutfitDetail(view layouts.ShareView, outfit service.Outfit) {
 			}
 		</div>
 	}
+}
+
+templ sharedSentenceHeader(items []service.Item) {
+	if parts := sharedSentence(items); len(parts) > 0 {
+		<p id="shared-sentence" class="text-foreground my-4 text-2xl leading-loose font-semibold md:text-4xl md:leading-loose">
+			for _, part := range parts {
+				if part.Item < 0 {
+					{ part.Text }
+				} else {
+					@sharedSentencePill(items[part.Item], part.Item)
+				}
+			}
+		</p>
+	}
+}
+
+templ sharedSentencePill(item service.Item, idx int) {
+	<button type="button" @click={ fmt.Sprintf("openItem(%d)", idx) } class={ "border-border shadow-sm inline-flex cursor-pointer items-center gap-2 rounded-full border-2 py-0.5 pr-3 pl-0.5 align-middle text-lg leading-tight md:gap-2.5 md:pr-4 md:text-2xl", components.CategoryChipClasses(item.Category) }>
+		<span class="border-border bg-photo grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full border-2 md:h-11 md:w-11">
+			if item.ImageURL != "" {
+				<img src={ components.Thumb(item.ImageURL) } alt="" loading="lazy" class="h-full w-full object-cover dark:brightness-90"/>
+			} else {
+				<span aria-hidden="true" class="text-base">{ components.CategoryEmoji(item.Category) }</span>
+			}
+		</span>
+		{ item.Name }
+	</button>
 }
 
 templ sharedFlatLay(outfit service.Outfit) {

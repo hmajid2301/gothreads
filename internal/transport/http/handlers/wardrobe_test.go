@@ -97,7 +97,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want: []string{
-				"What are you wearing?", `id="today-card"`, "Or change to", "City Commute", "Last worn 44 days ago",
+				`What are you <span class="mark-highlight px-1">wearing</span> today?`, `id="today-card"`, "Or change to", "City Commute", "Last worn 44 days ago",
 			},
 			missing: []string{"°C"},
 		},
@@ -112,7 +112,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"Build your first outfit", `href="/outfits/new"`, "What are you wearing?"},
+			want:       []string{"Build your first outfit", `href="/outfits/new"`, `What are you <span class="mark-highlight px-1">wearing</span> today?`},
 			missing: []string{
 				"Or change to", "Suggest an outfit for today",
 				"to wash", `href="/wardrobe?filter=drafts"`, `href="/wardrobe?notworn=1"`,
@@ -167,7 +167,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want: []string{
-				"London", "Rain, 6–10°C, 45% chance of rain. What are you wearing?",
+				"London", "Rain, 6–10°C, 45% chance of rain.", `id="weather-sticker"`,
 				"Or change to", "Raincoat Look", "Has an outer layer, for rain",
 			},
 			missing: []string{"England", "United Kingdom"},
@@ -183,7 +183,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
 			},
 			wantStatus: http.StatusOK,
-			want:       []string{"What are you wearing?"},
+			want:       []string{`What are you <span class="mark-highlight px-1">wearing</span> today?`},
 			missing:    []string{"°C"},
 		},
 		{

@@ -10,7 +10,7 @@ import (
 )
 
 templ AskCard() {
-	<section class="border-border bg-card rounded-card shadow-card mb-6 border-3 p-5">
+	<section class="border-border bg-card rounded-card shadow-card border-3 p-5">
 		<h2 class="text-muted-foreground mb-2 text-sm font-semibold tracking-wider uppercase">Ask threads</h2>
 		<form hx-post="/ask" hx-ext="ignore:json-enc" hx-target="#ask-answer" hx-swap="beforeend">
 			<textarea

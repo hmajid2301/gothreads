@@ -31,6 +31,7 @@
   --color-secondary: #B4EBC4;
   --color-info: #A9C1FF;
   --color-highlight: #FFE380;
+  --color-mark: #FFE380;
 
   --color-success: #23704A;
   --color-error: #B8323F;
@@ -142,9 +143,15 @@
   --color-wear-due: #FFC76B;
   --color-wear-overdue: #FF8FA3;
 
+  --color-mark: #8A6A1E;
+
   --color-shadow: #6E5876;
 
   color-scheme: dark;
+}
+
+@utility mark-highlight {
+  background-image: linear-gradient(transparent 58%, var(--color-mark) 58% 92%, transparent 92%);
 }
 
 @utility swatch-stripes {

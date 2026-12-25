@@ -31,20 +31,20 @@ func TestUnitHomeHeadline(t *testing.T) {
 				Weather:  &service.Weather{Code: 61, TempMin: 6.8, TempMax: 9.9, PrecipChance: 45},
 			},
 			want: []string{
-				"Fri 11 Dec", "London", "Rain, 7–10°C, 45% chance of rain. What are you wearing?",
+				"Friday 11 December", "London", "Rain, 7–10°C, 45% chance of rain.", "45% rain", `id="weather-sticker"`, `href="/settings"`,
 			},
 			missing: []string{"England", "United Kingdom"},
 		},
 		{
-			name:    "no location falls back to the question",
+			name:    "no location asks for one",
 			weather: service.WeatherReport{},
-			want:    []string{"Fri 11 Dec", "What are you wearing?"},
+			want:    []string{"Friday 11 December", "Set your location"},
 			missing: []string{"°C"},
 		},
 		{
-			name:    "location without forecast falls back to the question",
+			name:    "location without forecast says weather is unavailable",
 			weather: service.WeatherReport{Location: london},
-			want:    []string{"Fri 11 Dec", "London", "What are you wearing?"},
+			want:    []string{"Friday 11 December", "London", "Weather unavailable"},
 			missing: []string{"°C"},
 		},
 	}
@@ -55,7 +55,7 @@ func TestUnitHomeHeadline(t *testing.T) {
 
 			html := render(t, pages.Home(pages.HomeView{Today: today, Weather: tt.weather}))
 			for _, s := range append([]string{
-				`id="today-card"`, `id="weather-badge"`, `hx-get="/"`, `hx-select="#today-card"`,
+				`id="today-card"`, `What are you <span class="mark-highlight px-1">wearing</span> today?`, `hx-get="/"`, `hx-select="#today-card"`,
 				`hx-swap="outerHTML"`, `hx-trigger="calendar-day-changed from:body"`, `hx-disinherit="*"`, `id="day-editor"`,
 			}, tt.want...) {
 				assert.Contains(t, html, s)

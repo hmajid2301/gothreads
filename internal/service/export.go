@@ -99,6 +99,7 @@ type ExportItem struct {
 	CareInstructions    []carelabel.Instruction `json:"care_instructions,omitempty"`
 	Price               *ExportMoney            `json:"price"`
 	SourceURL           string                  `json:"source_url,omitempty"`
+	Retailer            string                  `json:"retailer,omitempty"`
 	AcquiredOn          string                  `json:"acquired_on,omitempty"`
 	WearCount           int                     `json:"wear_count"`
 	WearsSinceWash      int                     `json:"wears_since_wash"`

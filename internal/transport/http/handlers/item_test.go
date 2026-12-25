@@ -72,6 +72,7 @@ func setupMockTest(t *testing.T) (*handlers.ItemHandler, *mocks.MockItemService)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	svc := mocks.NewMockItemService(t)
 	svc.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+	svc.EXPECT().ListRetailers(mock.Anything).Return(nil, nil).Maybe()
 	handler := handlers.NewItemHandler(logger, svc)
 	return handler, svc
 }
@@ -1576,7 +1577,9 @@ func TestUnitItemHandler_ShowNewItemPrefill(t *testing.T) {
 	}, nil).Once()
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := handlers.NewItemHandler(logger, mocks.NewMockItemService(t)).WithWants(wantStore)
+	items := mocks.NewMockItemService(t)
+	items.EXPECT().ListRetailers(mock.Anything).Return([]string{"Selfridges"}, nil).Once()
+	handler := handlers.NewItemHandler(logger, items).WithWants(wantStore)
 
 	req := authedRequest(t, http.MethodGet, "/items/new?want="+wantID.String(), nil, userID)
 	w := httptest.NewRecorder()
@@ -1597,7 +1600,9 @@ func TestUnitItemHandler_ShowNewItemShareTarget(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := handlers.NewItemHandler(logger, mocks.NewMockItemService(t))
+	items := mocks.NewMockItemService(t)
+	items.EXPECT().ListRetailers(mock.Anything).Return(nil, nil).Maybe()
+	handler := handlers.NewItemHandler(logger, items)
 
 	tests := []struct {
 		name    string

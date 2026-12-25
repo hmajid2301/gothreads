@@ -57,6 +57,7 @@ func TestIntegrationImportStore_ReplaceAccountRoundTrip(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, normalisedExport(t, before), normalisedExport(t, after))
 			assert.NotEqual(t, before.Items[0].ID, after.Items[0].ID, "every id is new")
+			assert.Equal(t, "Selfridges", after.Items[0].Retailer)
 			require.NotNil(t, after.Items[0].GroupID)
 			assert.Equal(t, after.Items[0].GroupID, after.Items[1].GroupID, "copies stay grouped")
 			assert.NotEqual(t, *before.Items[0].GroupID, *after.Items[0].GroupID)

@@ -751,6 +751,68 @@ func (_c *MockItemQueries_ListMaterialNames_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// ListRetailers provides a mock function for the type MockItemQueries
+func (_mock *MockItemQueries) ListRetailers(ctx context.Context) ([]string, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListRetailers")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]string, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []string); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockItemQueries_ListRetailers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListRetailers'
+type MockItemQueries_ListRetailers_Call struct {
+	*mock.Call
+}
+
+// ListRetailers is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockItemQueries_Expecter) ListRetailers(ctx any) *MockItemQueries_ListRetailers_Call {
+	return &MockItemQueries_ListRetailers_Call{Call: _e.mock.On("ListRetailers", ctx)}
+}
+
+func (_c *MockItemQueries_ListRetailers_Call) Run(run func(ctx context.Context)) *MockItemQueries_ListRetailers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockItemQueries_ListRetailers_Call) Return(strings []string, err error) *MockItemQueries_ListRetailers_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockItemQueries_ListRetailers_Call) RunAndReturn(run func(ctx context.Context) ([]string, error)) *MockItemQueries_ListRetailers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SearchItems provides a mock function for the type MockItemQueries
 func (_mock *MockItemQueries) SearchItems(ctx context.Context, filter db.SearchItemsParams) ([]db.SearchItemsRow, error) {
 	ret := _mock.Called(ctx, filter)

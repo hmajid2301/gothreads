@@ -181,7 +181,7 @@ INSERT INTO items (
     size_system, size_value, size_extra, size_fit, size_fit_note, materials, washing_details, care_instructions, care_ai,
     price_minor, currency, source_url, acquired_on, wear_count, wears_since_wash, laundry_threshold, outdoor_layer,
     favourite, seasons, is_draft, in_wash, in_wash_since, fit_level, fit_set_by, fit_set_at, archived_at, archived_note,
-    archive_destination, archive_why, archive_amount_minor, archive_currency, left_on, formality, formality_reviewed_at,
+    archive_destination, archive_why, archive_amount_minor, archive_currency, left_on, formality, formality_reviewed_at, retailer,
     created_at, updated_at
 ) VALUES (
     sqlc.arg(id), app_current_user_id(), sqlc.arg(name), sqlc.narg(description), sqlc.arg(category), sqlc.narg(accessory_type), sqlc.narg(outerwear_type),
@@ -193,7 +193,7 @@ INSERT INTO items (
     CASE WHEN sqlc.arg(in_wash)::boolean THEN coalesce(sqlc.narg(in_wash_since)::timestamptz, now()) END,
     sqlc.narg(fit_level), sqlc.narg(fit_set_by), sqlc.narg(fit_set_at), sqlc.narg(archived_at), sqlc.narg(archived_note),
     sqlc.narg(archive_destination), sqlc.narg(archive_why), sqlc.narg(archive_amount_minor), sqlc.narg(archive_currency),
-    sqlc.narg(left_on), sqlc.narg(formality), sqlc.narg(formality_reviewed_at), sqlc.arg(created_at), sqlc.arg(updated_at)
+    sqlc.narg(left_on), sqlc.narg(formality), sqlc.narg(formality_reviewed_at), sqlc.narg(retailer), sqlc.arg(created_at), sqlc.arg(updated_at)
 );
 
 -- name: ImportItemPhoto :exec

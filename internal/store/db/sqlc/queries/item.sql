@@ -1,13 +1,13 @@
 -- name: CreateItem :one
 INSERT INTO items (
     user_id, name, description, category, brand, color, size_system, size_value, size_extra, size_fit, size_fit_note, image_url, price_minor, currency, source_url,
-    accessory_type, outerwear_type, materials, washing_details, care_instructions, laundry_threshold, outdoor_layer, seasons, is_draft, color_swatch, group_id, formality, pattern
+    accessory_type, outerwear_type, materials, washing_details, care_instructions, laundry_threshold, outdoor_layer, seasons, is_draft, color_swatch, group_id, formality, pattern, retailer
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     sqlc.narg(size_system), sqlc.narg(size_value), sqlc.arg(size_extra), sqlc.narg(size_fit), sqlc.narg(size_fit_note),
     $7, $8, $9, $10,
     sqlc.narg(accessory_type), sqlc.narg(outerwear_type), sqlc.arg(materials), sqlc.narg(washing_details), COALESCE(sqlc.narg(care_instructions)::jsonb, '[]'::jsonb), sqlc.narg(laundry_threshold), sqlc.narg(outdoor_layer),
-    sqlc.arg(seasons)::text[], sqlc.arg(is_draft), sqlc.narg(color_swatch), sqlc.narg(group_id), sqlc.narg(formality), sqlc.narg(pattern)
+    sqlc.arg(seasons)::text[], sqlc.arg(is_draft), sqlc.narg(color_swatch), sqlc.narg(group_id), sqlc.narg(formality), sqlc.narg(pattern), sqlc.narg(retailer)
 )
 RETURNING *;
 
@@ -162,6 +162,13 @@ WHERE btrim(m.name) <> ''
 GROUP BY lower(m.name)
 ORDER BY lower(m.name);
 
+-- name: ListRetailers :many
+SELECT min(btrim(retailer) COLLATE "C")::text AS retailer
+FROM items
+WHERE btrim(retailer) <> ''
+GROUP BY lower(btrim(retailer))
+ORDER BY lower(btrim(retailer));
+
 -- name: UpdateItem :one
 UPDATE items
 SET
@@ -179,6 +186,7 @@ SET
     price_minor = $8,
     currency = $9,
     source_url = $10,
+    retailer = sqlc.narg(retailer),
     accessory_type = sqlc.narg(accessory_type),
     outerwear_type = sqlc.narg(outerwear_type),
     color_swatch = sqlc.narg(color_swatch),

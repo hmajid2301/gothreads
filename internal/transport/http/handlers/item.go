@@ -41,6 +41,7 @@ type ItemService interface {
 	SearchItems(ctx context.Context, filter service.ItemFilter) ([]service.Item, error)
 	ListItemFilterValues(ctx context.Context) (service.ItemFilterValues, error)
 	ListMaterialSuggestions(ctx context.Context) ([]string, error)
+	ListRetailers(ctx context.Context) ([]string, error)
 	UpdateItem(ctx context.Context, itemID uuid.UUID, input service.UpdateItemInput) (service.Item, error)
 	ReplaceItemImage(ctx context.Context, userID, itemID uuid.UUID, imageData []byte) (service.Item, error)
 	SetItemArchived(ctx context.Context, input service.SetItemArchivedInput) (service.Item, error)
@@ -80,6 +81,7 @@ type createItemRequest struct {
 	ImageURL         string                  `json:"image_url" validate:"omitempty,url"`
 	Price            string                  `json:"price" validate:"omitempty,max=12"`
 	Currency         string                  `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
+	Retailer         string                  `json:"retailer" validate:"max=100"`
 	SourceURL        string                  `json:"source_url" validate:"omitempty,http_url,max=2048"`
 	CareInstructions []carelabel.Instruction `json:"care_instructions"`
 }
@@ -89,6 +91,7 @@ type createByHandRequest struct {
 	Category string `json:"category" validate:"omitempty,oneof=Tops Bottoms Shoes Outerwear Accessories Dresses"`
 	Brand    string `json:"brand" validate:"max=100"`
 	Color    string `json:"color" validate:"max=50"`
+	Retailer string `json:"retailer" validate:"max=100"`
 }
 
 type updateItemRequest struct {
@@ -102,6 +105,7 @@ type updateItemRequest struct {
 	ImageURL         string                   `json:"image_url" validate:"omitempty,url"`
 	Price            string                   `json:"price" validate:"omitempty,max=12"`
 	Currency         string                   `json:"currency" validate:"required_with=Price,omitempty,iso4217"`
+	Retailer         string                   `json:"retailer" validate:"max=100"`
 	SourceURL        string                   `json:"source_url" validate:"omitempty,http_url,max=2048"`
 	AccessoryType    string                   `json:"accessory_type" validate:"omitempty,oneof=Bag Belt Hat Scarf Jewellery Watch Sunglasses Gloves Tie Socks Other"`
 	OuterwearType    string                   `json:"outerwear_type" validate:"omitempty,oneof=Jumper Cardigan Hoodie Sweatshirt Fleece Gilet Jacket Coat Blazer Suit Raincoat Other"`
@@ -130,6 +134,7 @@ type itemResponse struct {
 	ImageURL         string                  `json:"image_url,omitempty"`
 	Price            string                  `json:"price,omitempty"`
 	Currency         string                  `json:"currency,omitempty"`
+	Retailer         string                  `json:"retailer,omitempty"`
 	SourceURL        string                  `json:"source_url,omitempty"`
 	CareInstructions []carelabel.Instruction `json:"care_instructions,omitempty"`
 }
@@ -207,7 +212,17 @@ func (h *ItemHandler) ShowNewItem(w http.ResponseWriter, r *http.Request) {
 	} else if shared := strings.TrimSpace(r.URL.Query().Get("text")); shared != "" {
 		input.ImportURLs = shared
 	}
+	input.Retailers = h.retailerSuggestions(r.Context())
 	templ.Handler(pages.NewItem(input)).ServeHTTP(w, r)
+}
+
+func (h *ItemHandler) retailerSuggestions(ctx context.Context) []string {
+	retailers, err := h.service.ListRetailers(ctx)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to list retailers", slog.Any("error", err))
+		return nil
+	}
+	return retailers
 }
 
 func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
@@ -245,6 +260,7 @@ func (h *ItemHandler) CreateItem(w http.ResponseWriter, r *http.Request) {
 		Size:             itemSizeFromRequest(reqBody.Size),
 		ImageURL:         reqBody.ImageURL,
 		Price:            price,
+		Retailer:         reqBody.Retailer,
 		SourceURL:        reqBody.SourceURL,
 		CareInstructions: reqBody.CareInstructions,
 	})
@@ -558,6 +574,7 @@ func (h *ItemHandler) EditItem(w http.ResponseWriter, r *http.Request) {
 		Item:                item,
 		AISource:            r.URL.Query().Get("source") == "ai",
 		MaterialSuggestions: materialSuggestions(ctx, h.logger, h.service),
+		Retailers:           h.retailerSuggestions(ctx),
 	}
 	if returnTo, ok := safeOutfitReturnTo(r.URL.Query().Get("return_to")); ok {
 		input.ReturnTo = returnTo
@@ -629,6 +646,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 			ImageURL:         r.FormValue("image_url"),
 			Price:            r.FormValue("price"),
 			Currency:         r.FormValue("currency"),
+			Retailer:         strings.TrimSpace(r.FormValue("retailer")),
 			SourceURL:        r.FormValue("source_url"),
 			AccessoryType:    r.FormValue("accessory_type"),
 			OuterwearType:    r.FormValue("outerwear_type"),
@@ -703,6 +721,7 @@ func (h *ItemHandler) UpdateItem(w http.ResponseWriter, r *http.Request) {
 		Size:             size,
 		ImageURL:         reqBody.ImageURL,
 		Price:            price,
+		Retailer:         reqBody.Retailer,
 		SourceURL:        reqBody.SourceURL,
 		AccessoryType:    reqBody.AccessoryType,
 		OuterwearType:    reqBody.OuterwearType,
@@ -1052,6 +1071,7 @@ func (h *ItemHandler) CreateByHand(w http.ResponseWriter, r *http.Request) {
 		Category: r.FormValue("category"),
 		Brand:    r.FormValue("brand"),
 		Color:    r.FormValue("color"),
+		Retailer: strings.TrimSpace(r.FormValue("retailer")),
 	}
 	if req.Category == "" {
 		req.Category = "Tops"
@@ -1079,6 +1099,7 @@ func (h *ItemHandler) CreateByHand(w http.ResponseWriter, r *http.Request) {
 		Color:     req.Color,
 		Size:      itemSizeFromForm(r),
 		Price:     price,
+		Retailer:  req.Retailer,
 		SourceURL: r.FormValue("source_url"),
 	})
 	if err != nil {
@@ -1110,6 +1131,7 @@ func toItemResponse(item service.Item) itemResponse {
 		Color:            item.Color,
 		Size:             item.Size.Label(),
 		ImageURL:         item.ImageURL,
+		Retailer:         item.Retailer,
 		SourceURL:        item.SourceURL,
 		CareInstructions: item.CareInstructions,
 	}

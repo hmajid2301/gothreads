@@ -139,8 +139,8 @@ func seedEveryKind(t *testing.T, owner *pgxpool.Pool, userID uuid.UUID) everyKin
 		require.NoError(t, err, sql)
 	}
 
-	exec(`INSERT INTO items (id, user_id, name, category, image_url, group_id, in_wash, in_wash_since, formality, formality_reviewed_at, care_ai, wear_count, wears_since_wash, created_at)
-		VALUES ($1, $2, 'Oxford shirt', 'Tops', '/images/items/shirt.jpg', $3, true, '2026-12-20T09:00:00Z', 'smart_casual', now(), 'Cold wash', 1, 1, now() - interval '3 days')`, fx.shirtID, userID, groupID)
+	exec(`INSERT INTO items (id, user_id, name, category, image_url, group_id, in_wash, in_wash_since, formality, formality_reviewed_at, care_ai, retailer, wear_count, wears_since_wash, created_at)
+		VALUES ($1, $2, 'Oxford shirt', 'Tops', '/images/items/shirt.jpg', $3, true, '2026-12-20T09:00:00Z', 'smart_casual', now(), 'Cold wash', 'Selfridges', 1, 1, now() - interval '3 days')`, fx.shirtID, userID, groupID)
 	exec(`INSERT INTO items (id, user_id, name, category, group_id, created_at) VALUES ($1, $2, 'Oxford shirt', 'Tops', $3, now() - interval '2 days')`, fx.copyID, userID, groupID)
 	exec(`INSERT INTO items (id, user_id, name, category, archived_at, left_on, archive_destination, archive_why, archive_amount_minor, archive_currency, archived_note, wear_count, created_at)
 		VALUES ($1, $2, 'Wool coat', 'Outerwear', now(), '2026-11-30', 'sold', 'upgraded', 4000, 'GBP', 'Sold on Vinted', 1, now() - interval '1 day')`, fx.coatID, userID)

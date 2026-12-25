@@ -37,6 +37,7 @@ type ItemQueries interface {
 	SearchItems(ctx context.Context, filter db.SearchItemsParams) ([]db.SearchItemsRow, error)
 	ListItemFilterValues(ctx context.Context) ([]db.ListItemFilterValuesRow, error)
 	MaterialNameReader
+	ListRetailers(ctx context.Context) ([]string, error)
 	UpdateItem(ctx context.Context, input db.UpdateItemParams) (db.Item, error)
 	SetItemArchived(ctx context.Context, input db.SetItemArchivedParams) (db.Item, error)
 	SetItemFavourite(ctx context.Context, input db.SetItemFavouriteParams) (db.Item, error)
@@ -181,6 +182,7 @@ type Item struct {
 	WearCount        int
 	Laundry          Laundry
 	Price            *Money
+	Retailer         string
 	SourceURL        string
 	AccessoryType    string
 	OuterwearType    string
@@ -282,6 +284,7 @@ type CreateItemInput struct {
 	Size             ItemSize
 	ImageURL         string
 	Price            *Money
+	Retailer         string
 	SourceURL        string
 	AccessoryType    string
 	OuterwearType    string
@@ -548,6 +551,7 @@ type UpdateItemInput struct {
 	Size             ItemSize
 	ImageURL         string
 	Price            *Money
+	Retailer         string
 	SourceURL        string
 	AccessoryType    string
 	OuterwearType    string
@@ -769,6 +773,7 @@ func (s *ItemService) CloneItem(ctx context.Context, userID, itemID uuid.UUID) (
 			Size:             src.Size,
 			ImageURL:         imageURL,
 			Price:            src.Price,
+			Retailer:         src.Retailer,
 			SourceURL:        src.SourceURL,
 			AccessoryType:    src.AccessoryType,
 			OuterwearType:    src.OuterwearType,

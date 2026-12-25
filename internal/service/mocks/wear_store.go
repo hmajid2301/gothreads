@@ -249,8 +249,8 @@ func (_c *MockWearStore_ListItemWearEvents_Call) RunAndReturn(run func(ctx conte
 }
 
 // MarkItemWashed provides a mock function for the type MockWearStore
-func (_mock *MockWearStore) MarkItemWashed(ctx context.Context, itemID uuid.UUID) (service.Laundry, error) {
-	ret := _mock.Called(ctx, itemID)
+func (_mock *MockWearStore) MarkItemWashed(ctx context.Context, input service.MarkWashedInput) (service.Laundry, error) {
+	ret := _mock.Called(ctx, input)
 
 	if len(ret) == 0 {
 		panic("no return value specified for MarkItemWashed")
@@ -258,16 +258,16 @@ func (_mock *MockWearStore) MarkItemWashed(ctx context.Context, itemID uuid.UUID
 
 	var r0 service.Laundry
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (service.Laundry, error)); ok {
-		return returnFunc(ctx, itemID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.MarkWashedInput) (service.Laundry, error)); ok {
+		return returnFunc(ctx, input)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) service.Laundry); ok {
-		r0 = returnFunc(ctx, itemID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, service.MarkWashedInput) service.Laundry); ok {
+		r0 = returnFunc(ctx, input)
 	} else {
 		r0 = ret.Get(0).(service.Laundry)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, itemID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, service.MarkWashedInput) error); ok {
+		r1 = returnFunc(ctx, input)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -281,20 +281,20 @@ type MockWearStore_MarkItemWashed_Call struct {
 
 // MarkItemWashed is a helper method to define mock.On call
 //   - ctx context.Context
-//   - itemID uuid.UUID
-func (_e *MockWearStore_Expecter) MarkItemWashed(ctx any, itemID any) *MockWearStore_MarkItemWashed_Call {
-	return &MockWearStore_MarkItemWashed_Call{Call: _e.mock.On("MarkItemWashed", ctx, itemID)}
+//   - input service.MarkWashedInput
+func (_e *MockWearStore_Expecter) MarkItemWashed(ctx any, input any) *MockWearStore_MarkItemWashed_Call {
+	return &MockWearStore_MarkItemWashed_Call{Call: _e.mock.On("MarkItemWashed", ctx, input)}
 }
 
-func (_c *MockWearStore_MarkItemWashed_Call) Run(run func(ctx context.Context, itemID uuid.UUID)) *MockWearStore_MarkItemWashed_Call {
+func (_c *MockWearStore_MarkItemWashed_Call) Run(run func(ctx context.Context, input service.MarkWashedInput)) *MockWearStore_MarkItemWashed_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 service.MarkWashedInput
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(service.MarkWashedInput)
 		}
 		run(
 			arg0,
@@ -309,7 +309,7 @@ func (_c *MockWearStore_MarkItemWashed_Call) Return(laundry service.Laundry, err
 	return _c
 }
 
-func (_c *MockWearStore_MarkItemWashed_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) (service.Laundry, error)) *MockWearStore_MarkItemWashed_Call {
+func (_c *MockWearStore_MarkItemWashed_Call) RunAndReturn(run func(ctx context.Context, input service.MarkWashedInput) (service.Laundry, error)) *MockWearStore_MarkItemWashed_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -171,7 +171,7 @@ func TestIntegrationWearStore_ClearOutfitDay(t *testing.T) {
 				require.NoError(t, err)
 			}
 			if tt.washAfter {
-				_, err := env.wear.MarkItemWashed(ctx, shirt.ID)
+				_, err := env.wear.MarkItemWashed(ctx, service.MarkWashedInput{ItemID: shirt.ID})
 				require.NoError(t, err)
 			}
 

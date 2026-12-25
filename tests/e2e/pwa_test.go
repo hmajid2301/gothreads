@@ -96,6 +96,14 @@ func TestE2EPWA_OfflineFallback(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, html, "You're offline")
 
+	bg, err := page.Locator("body").Evaluate(`(el) => getComputedStyle(el).backgroundColor`, nil)
+	require.NoError(t, err)
+	require.Equal(t, "rgb(255, 244, 236)", bg, "offline page should load its stylesheet and use bg-background")
+
+	cssOK, err := page.Evaluate(`() => fetch("/static/css/output.css", { cache: "no-store" }).then((r) => r.ok, () => false)`, nil)
+	require.NoError(t, err)
+	require.Equal(t, true, cssOK, "service worker should serve the precached stylesheet offline")
+
 	require.NoError(t, page.Context().SetOffline(false))
 }
 

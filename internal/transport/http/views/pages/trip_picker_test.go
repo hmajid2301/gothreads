@@ -70,3 +70,22 @@ func TestUnitTripPackingRowsAndExtraPicker(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitTripDayPickerPreviewIsAThumbnail(t *testing.T) {
+	t.Parallel()
+
+	tee := service.Item{ID: uuid.UUID{1}, Name: "Tee", Category: "Tops", ImageURL: "/img/tee.png"}
+	jeans := service.Item{ID: uuid.UUID{2}, Name: "Jeans", Category: "Bottoms", ImageURL: "/img/jeans.png"}
+	outfit := service.Outfit{ID: uuid.UUID{3}, Name: "Weekend", Items: []service.Item{tee, jeans}}
+	day := time.Date(2027, 6, 12, 0, 0, 0, 0, time.UTC)
+
+	html := render(t, pages.TripDayPicker(pages.TripPicker{Date: day, Options: []pages.TripPickerOption{{Outfit: outfit, InBag: 1}}}))
+
+	_, option, found := strings.Cut(html, `name="outfit_id"`)
+	require.True(t, found)
+	thumb, text, found := strings.Cut(option, "Weekend")
+	require.True(t, found)
+	assert.Contains(t, thumb, `<span class="w-24 shrink-0"><span class="relative block w-full`, "preview sits in a fixed-width thumbnail")
+	assert.Contains(t, thumb, `alt="Tee"`)
+	assert.Contains(t, text, "1 of 2 in bag")
+}

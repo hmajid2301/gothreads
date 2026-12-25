@@ -128,6 +128,33 @@ func colourBarClass(item service.Item) string {
 	return "bg-surface"
 }
 
+func outfitBarClasses(items []service.Item) []string {
+	bar := previewItems(items)
+	classes := make([]string, 0, len(bar))
+	for _, item := range bar {
+		classes = append(classes, colourBarClass(item))
+	}
+	return classes
+}
+
+// paletteClasses lists each swatch once, most common first.
+func paletteClasses(items []service.Item) []string {
+	counts := map[string]int{}
+	order := []string{}
+	for _, item := range items {
+		class := SwatchClass(ItemSwatch(item))
+		if class == "" {
+			continue
+		}
+		if counts[class] == 0 {
+			order = append(order, class)
+		}
+		counts[class]++
+	}
+	slices.SortStableFunc(order, func(a, b string) int { return counts[b] - counts[a] })
+	return order
+}
+
 func previewItems(items []service.Item) []service.Item {
 	type ranked struct {
 		item service.Item
@@ -276,11 +303,18 @@ templ previewCardView(size PreviewSize, card previewCard, left, top, width strin
 }
 
 templ OutfitColourBar(items []service.Item) {
-	{{ bar := previewItems(items) }}
-	if len(bar) > 0 {
+	@colourBar(outfitBarClasses(items))
+}
+
+templ CollectionColourBar(items []service.Item) {
+	@colourBar(paletteClasses(items))
+}
+
+templ colourBar(classes []string) {
+	if len(classes) > 0 {
 		<span aria-hidden="true" class="border-border flex h-1.5 w-full overflow-hidden rounded-full border">
-			for _, item := range bar {
-				<span class={ "flex-1", colourBarClass(item) }></span>
+			for _, class := range classes {
+				<span class={ "flex-1", class }></span>
 			}
 		</span>
 	}

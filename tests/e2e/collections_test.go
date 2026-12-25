@@ -115,6 +115,47 @@ func TestE2ECollections_BuildAndShare(t *testing.T) {
 	require.NoError(t, expect.Locator(viewer.Locator("a[href*='/outfits']")).ToHaveCount(0))
 }
 
+func TestE2ECollections_PreviewCard(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("collections-preview@example.com"))
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	quiet, favourite := "Quiet Tee "+suffix, "Favourite Tee "+suffix
+	jeans, shoes, belt := "Preview Jeans "+suffix, "Preview Shoes "+suffix, "Preview Belt "+suffix
+	createItemViaAPI(t, page, quiet, "Tops")
+	createItemWithBrandViaAPI(t, page, itemSeed{Name: favourite, Category: "Tops", Color: "navy"})
+	createItemViaAPI(t, page, jeans, "Bottoms")
+	createItemViaAPI(t, page, shoes, "Shoes")
+	createItemWithBrandViaAPI(t, page, itemSeed{Name: belt, Category: "Accessories", Color: "red"})
+	name := "Preview capsule " + suffix
+
+	createCollectionViaBulk(t, page, name, quiet, favourite, jeans, shoes, belt)
+	collectionURL := page.URL()
+	require.NoError(t, expect.Locator(page.Locator(fmt.Sprintf("[data-collection-item]:has-text(%q) div.bg-swatch-soft-navy", favourite))).ToBeVisible())
+	require.NoError(t, expect.Locator(page.Locator("#collection-body .card-tilt")).ToHaveCount(0))
+
+	gotoAndWait(t, page, webappURL+"/wardrobe")
+	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a:has-text(%q)", favourite)).First().GetAttribute("href")
+	require.NoError(t, err)
+	logWears(t, page, href, 2)
+
+	gotoAndWait(t, page, webappURL+"/collections")
+	card := page.Locator("[data-collection-card]").Filter(playwright.LocatorFilterOptions{HasText: name})
+	for _, item := range []string{favourite, jeans, shoes} {
+		require.NoError(t, expect.Locator(card.GetByRole("img", playwright.LocatorGetByRoleOptions{Name: item})).ToBeVisible())
+	}
+	require.NoError(t, expect.Locator(card.GetByRole("img", playwright.LocatorGetByRoleOptions{Name: quiet})).ToHaveCount(0))
+	require.NoError(t, expect.Locator(card.GetByRole("img", playwright.LocatorGetByRoleOptions{Name: belt})).ToHaveCount(0))
+	require.NoError(t, expect.Locator(card.Locator("[data-collection-count]")).ToHaveText("5 items"))
+	require.NoError(t, expect.Locator(card.Locator("span.bg-swatch-navy")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(card.Locator("span.bg-swatch-red")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(card).Not().ToContainText("+"))
+	require.NoError(t, expect.Locator(page.Locator("#collections-grid.card-tilt")).ToBeVisible())
+
+	require.NoError(t, card.Click())
+	require.NoError(t, page.WaitForURL(collectionURL))
+}
+
 func createCollectionViaBulk(t *testing.T, page playwright.Page, name string, items ...string) {
 	t.Helper()
 

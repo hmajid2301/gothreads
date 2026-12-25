@@ -27,7 +27,12 @@ func TestUnitCollectionHandler_List(t *testing.T) {
 	t.Parallel()
 
 	target := 10
-	capsule := service.Collection{ID: uuid.Must(uuid.NewV7()), Name: "Autumn capsule", Season: "autumn", Target: &target, Active: 7, Covers: []string{"/images/a.png"}}
+	shirt := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Navy shirt", Category: "Tops", ImageURL: "/images/a.png", ColorSwatch: "Navy"}
+	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Brown boots", Category: "Shoes", Color: "brown"}
+	capsule := service.Collection{
+		ID: uuid.Must(uuid.NewV7()), Name: "Autumn capsule", Season: "autumn", Target: &target, Active: 7,
+		Items: []service.Item{shirt, boots}, Preview: []service.Item{shirt, boots},
+	}
 	done := service.Collection{ID: uuid.Must(uuid.NewV7()), Name: "Ten by ten", Target: &target, Active: 10}
 
 	tests := []struct {
@@ -39,7 +44,10 @@ func TestUnitCollectionHandler_List(t *testing.T) {
 		wantStatus int
 		wantInBody []string
 	}{
-		{name: "cards with progress", rows: []service.Collection{capsule, done}, wantStatus: http.StatusOK, wantInBody: []string{"Autumn capsule", "7/10", "Complete", "card-tilt", `aria-current="page"`, "New collection", "/images/a.png", "bg-photo"}},
+		{name: "cards with progress", rows: []service.Collection{capsule, done}, wantStatus: http.StatusOK, wantInBody: []string{
+			"Autumn capsule", "7/10", "Complete", "card-tilt", `aria-current="page"`, "New collection", "7 items",
+			`alt="Navy shirt"`, "bg-swatch-soft-navy", `aria-label="Brown boots"`, "bg-swatch-soft-brown", "bg-swatch-navy", "bg-swatch-brown",
+		}},
 		{name: "season filter", query: "?season=autumn", season: "autumn", rows: []service.Collection{capsule}, wantStatus: http.StatusOK, wantInBody: []string{"Autumn capsule"}},
 		{name: "unknown season is ignored", query: "?season=monsoon", wantStatus: http.StatusOK, wantInBody: []string{"No collections yet"}},
 		{name: "empty state", wantStatus: http.StatusOK, wantInBody: []string{"No collections yet", "capsule"}},
@@ -67,7 +75,7 @@ func TestUnitCollectionHandler_Show(t *testing.T) {
 	t.Parallel()
 
 	id := uuid.Must(uuid.NewV7())
-	top := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White tee", Category: "Tops"}
+	top := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White tee", Category: "Tops", ImageURL: "/images/tee.png", ColorSwatch: "White"}
 	draft := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "New shirt", Category: "Tops", IsDraft: true}
 	old := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Old jeans", Category: "Bottoms", Archived: true}
 	full := service.CollectionDetail{
@@ -94,8 +102,9 @@ func TestUnitCollectionHandler_Show(t *testing.T) {
 				`data-slot-group="Tops"`, "White tee", "Draft", "data-archived-strip", "Old jeans", "Office look", "Show all",
 				fmt.Sprintf("/outfits?collection=%s", id), fmt.Sprintf("/outfits/new?collection=%s", id), `name="collection_id"`,
 				fmt.Sprintf(`hx-delete="/collections/%s/items/%s"`, id, top.ID), "Delete collection?", fmt.Sprintf(`name="collection_id" value="%s"`, id),
+				"bg-swatch-soft-white", "object-contain",
 			},
-			wantNotInBody: []string{"Formality</span>", "Pattern</span>"},
+			wantNotInBody: []string{"Formality</span>", "Pattern</span>", "card-tilt"},
 		},
 		{
 			name:          "no outfits hint",

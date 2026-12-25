@@ -13,7 +13,7 @@ import (
 func TestE2EItem_Clone(t *testing.T) {
 	t.Parallel()
 
-	name := fmt.Sprintf("Twin Shirt %s", uuid.Must(uuid.NewV7()).String()[:8])
+	name := fmt.Sprintf("Twin Shirt %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLogin(t, uniqueEmail("item-clone@example.com"))
 	createItemViaAPI(t, page, name, "Tops")
 

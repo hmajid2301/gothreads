@@ -43,7 +43,7 @@ func TestE2EWear_HistoryShowsWornDay(t *testing.T) {
 
 	page := setupTestWithLogin(t, uniqueEmail("wear-history@example.com"))
 
-	itemName := "Wear History " + uuid.Must(uuid.NewV7()).String()[:8]
+	itemName := "Wear History " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, itemName, "Tops")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))

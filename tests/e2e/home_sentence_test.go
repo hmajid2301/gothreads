@@ -58,7 +58,7 @@ func TestE2EHomeSentenceSurpriseMePlansAndUndoes(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("home-sentence-surprise@example.com"))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	item := fmt.Sprintf("Sentence Surprise Tee %s", suffix)
 	createItemViaAPI(t, page, item, "Tops")
 	createOutfitViaUI(t, page, fmt.Sprintf("Sentence Surprise Fit %s", suffix), item)

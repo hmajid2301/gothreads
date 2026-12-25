@@ -21,7 +21,7 @@ func TestE2EImage_WardrobeLoadsThumbnails(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("image-thumbnails@example.com"))
-	name := fmt.Sprintf("Thumbnail Coat %s", uuid.Must(uuid.NewV7()).String()[:8])
+	name := fmt.Sprintf("Thumbnail Coat %s", uuid.Must(uuid.NewV4()).String()[:8])
 	createItemViaAPI(t, page, name, "Outerwear")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
@@ -49,7 +49,7 @@ func TestE2EImage_OutfitPhotosLoadThumbnails(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("image-outfit-thumbnails@example.com"))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	itemName := "Outfit Thumb Shirt " + suffix
 	outfitName := "Outfit Thumb Fit " + suffix
 	createItemViaAPI(t, page, itemName, "Tops")
@@ -79,7 +79,7 @@ func TestE2EImage_OutfitDetailPhotoFullSizeOnClick(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, fmt.Sprintf("image-outfit-lightbox-%d@example.com", time.Now().UnixNano()))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	itemName, outfitName := "Lightbox Shirt "+suffix, "Lightbox Fit "+suffix
 	createItemViaAPI(t, page, itemName, "Tops")
 	createOutfitViaUI(t, page, outfitName, itemName)

@@ -14,7 +14,7 @@ import (
 func TestE2EItem_ArchiveAndUnarchive(t *testing.T) {
 	t.Parallel()
 
-	name := fmt.Sprintf("Retired Jacket %s", uuid.Must(uuid.NewV7()).String()[:8])
+	name := fmt.Sprintf("Retired Jacket %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLogin(t, uniqueEmail("item-archive@example.com"))
 	createItemViaAPI(t, page, name, "Outerwear")
 	card := wardrobeCard(page, name)
@@ -49,7 +49,7 @@ func TestE2EItem_ArchiveAndUnarchive(t *testing.T) {
 func TestE2EItem_UndoArchive(t *testing.T) {
 	t.Parallel()
 
-	name := fmt.Sprintf("Undo Jacket %s", uuid.Must(uuid.NewV7()).String()[:8])
+	name := fmt.Sprintf("Undo Jacket %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLogin(t, uniqueEmail("item-undo@example.com"))
 	createItemViaAPI(t, page, name, "Outerwear")
 	card := wardrobeCard(page, name)
@@ -75,7 +75,7 @@ func TestE2EItem_UndoArchive(t *testing.T) {
 func TestE2EItem_UndoBulkArchive(t *testing.T) {
 	t.Parallel()
 
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	names := []string{"Undo Tee " + suffix, "Undo Shirt " + suffix}
 	page := setupTestWithLogin(t, uniqueEmail("bulk-undo@example.com"))
 	for _, name := range names {
@@ -108,7 +108,7 @@ func TestE2EItem_UndoBulkArchive(t *testing.T) {
 func TestE2EItem_ArchiveFromInsightsGhosts(t *testing.T) {
 	t.Parallel()
 
-	name := fmt.Sprintf("Ghost Scarf %s", uuid.Must(uuid.NewV7()).String()[:8])
+	name := fmt.Sprintf("Ghost Scarf %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLogin(t, uniqueEmail("ghost-archive@example.com"))
 	page.On("dialog", func(d playwright.Dialog) { _ = d.Accept() })
 	createItemViaAPI(t, page, name, "Accessories")
@@ -127,7 +127,7 @@ func TestE2EItem_ArchiveFromInsightsGhosts(t *testing.T) {
 func TestE2EItem_ToastPausesOnHover(t *testing.T) {
 	t.Parallel()
 
-	name := fmt.Sprintf("Hover Coat %s", uuid.Must(uuid.NewV7()).String()[:8])
+	name := fmt.Sprintf("Hover Coat %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLogin(t, uniqueEmail("toast-hover@example.com"))
 	createItemViaAPI(t, page, name, "Outerwear")
 	toast := page.Locator("#toast-container [role=status]")
@@ -148,7 +148,7 @@ func TestE2EItem_ArchiveToastNotCachedOffline(t *testing.T) {
 	t.Parallel()
 	skipFirefoxOffline(t)
 
-	name := fmt.Sprintf("Offline Parka %s", uuid.Must(uuid.NewV7()).String()[:8])
+	name := fmt.Sprintf("Offline Parka %s", uuid.Must(uuid.NewV4()).String()[:8])
 	page := setupTestWithLoginServiceWorker(t, uniqueEmail("archive-offline@example.com"))
 	gotoAndWait(t, page, webappURL+"/")
 	_, err := page.WaitForFunction(

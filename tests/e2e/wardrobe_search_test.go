@@ -14,7 +14,7 @@ import (
 func TestE2EWardrobe_SearchAndFilter(t *testing.T) {
 	t.Parallel()
 
-	tag := uuid.Must(uuid.NewV7()).String()[:8]
+	tag := uuid.Must(uuid.NewV4()).String()[:8]
 	page := setupTestWithLogin(t, fmt.Sprintf("wardrobe-search-%s@example.com", tag))
 	createItemViaAPI(t, page, "Zephyr running tee", "Tops")
 	createItemViaAPI(t, page, "Zephyr cargo trousers", "Bottoms")
@@ -264,7 +264,7 @@ func TestE2EWardrobe_ClearLaundryDuringSearch(t *testing.T) {
 func TestE2EWardrobe_MobileFilterSheet(t *testing.T) {
 	t.Parallel()
 
-	tag := uuid.Must(uuid.NewV7()).String()[:8]
+	tag := uuid.Must(uuid.NewV4()).String()[:8]
 	page := setupTestWithLogin(t, fmt.Sprintf("wardrobe-sheet-%s@example.com", tag))
 	require.NoError(t, page.SetViewportSize(390, 844))
 	createItemWithBrandViaAPI(t, page, itemSeed{Name: "Sheet Tee", Category: "Tops", Brand: "Uniqlo"})

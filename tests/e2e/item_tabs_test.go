@@ -14,7 +14,7 @@ func TestE2EItemTabsOneActive(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("item-tabs@example.com"))
-	itemName := "Tab Test " + uuid.Must(uuid.NewV7()).String()[:8]
+	itemName := "Tab Test " + uuid.Must(uuid.NewV4()).String()[:8]
 	createItemViaAPI(t, page, itemName, "Tops")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))

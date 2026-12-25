@@ -51,7 +51,7 @@ func TestE2ESettings_WeatherLocation(t *testing.T) {
 func TestE2ESettings_LaundryThreshold(t *testing.T) {
 	t.Parallel()
 
-	tag := uuid.Must(uuid.NewV7()).String()[:8]
+	tag := uuid.Must(uuid.NewV4()).String()[:8]
 	page := setupTestWithLogin(t, fmt.Sprintf("settings-laundry-%s@example.com", tag))
 	itemName := "Laundry Tee " + tag
 	createItemViaAPI(t, page, itemName, "Tops")
@@ -107,7 +107,7 @@ func expandSettingsRow(t *testing.T, page playwright.Page, id string) {
 func TestE2ESettings_ExportData(t *testing.T) {
 	t.Parallel()
 
-	tag := uuid.Must(uuid.NewV7()).String()[:8]
+	tag := uuid.Must(uuid.NewV4()).String()[:8]
 	page := setupTestWithLogin(t, uniqueEmail("settings-export@example.com"))
 	itemName := "Export Tee " + tag
 	createItemViaAPI(t, page, itemName, "Tops")
@@ -148,7 +148,7 @@ func TestE2ESettings_ExportData(t *testing.T) {
 func TestE2ESettings_DeleteAccount(t *testing.T) {
 	t.Parallel()
 
-	tag := uuid.Must(uuid.NewV7()).String()[:8]
+	tag := uuid.Must(uuid.NewV4()).String()[:8]
 	email := fmt.Sprintf("settings-delete-%s@example.com", tag)
 	page := setupTestWithLogin(t, email)
 	itemName := "Doomed Tee " + tag

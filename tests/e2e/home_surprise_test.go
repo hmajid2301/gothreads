@@ -13,7 +13,7 @@ func TestE2EHomeSurpriseMeCyclesAndUndoes(t *testing.T) {
 	t.Parallel()
 
 	page := setupTestWithLogin(t, uniqueEmail("home-surprise@example.com"))
-	suffix := uuid.Must(uuid.NewV7()).String()[:8]
+	suffix := uuid.Must(uuid.NewV4()).String()[:8]
 	for _, name := range []string{"First", "Second"} {
 		item := fmt.Sprintf("Surprise %s Tee %s", name, suffix)
 		createItemViaAPI(t, page, item, "Tops")

@@ -240,6 +240,17 @@ func (s *FitService) ItemFitView(ctx context.Context, itemID uuid.UUID) (ItemFit
 	return view, nil
 }
 
+func (s *FitService) LatestFitCheck(ctx context.Context, itemID uuid.UUID) (FitCheck, error) {
+	check, err := s.store.LatestSavedFitCheck(ctx, itemID)
+	if err != nil {
+		if errors.Is(err, ErrFitCheckNotFound) {
+			return FitCheck{}, err
+		}
+		return FitCheck{}, fmt.Errorf("failed to get last fit check: %w", err)
+	}
+	return check, nil
+}
+
 type UploadFitPhotoInput struct {
 	UserID    uuid.UUID
 	ItemID    uuid.UUID

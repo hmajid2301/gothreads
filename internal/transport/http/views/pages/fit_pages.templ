@@ -26,7 +26,7 @@ templ FitPhotosPanel(in FitPhotosPageInput) {
 	{{ item := in.Item }}
 	<div id="fit-photos" class="mx-auto flex w-full max-w-3xl flex-col gap-5">
 		<div class="flex items-center gap-3">
-			<a href={ templ.SafeURL(itemTabURL(item, "fit")) } aria-label="Back to item" class="border-border bg-card text-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+			<a href={ templ.SafeURL(ItemAnchorURL(item.ID, "fit")) } aria-label="Back to item" class="border-border bg-card text-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">←</a>
 			<span class="text-muted-foreground truncate text-sm">{ fmt.Sprintf("%s / Fit photos", item.Name) }</span>
 		</div>
 		<section class="border-border bg-card shadow-card rounded-card flex flex-col gap-4 border-3 p-4">
@@ -53,7 +53,7 @@ templ FitPhotosPanel(in FitPhotosPageInput) {
 				} else {
 					<span class="text-muted-foreground text-sm">Add at least one photo to check the fit.</span>
 				}
-				<a href={ templ.SafeURL(itemTabURL(item, "fit")) } class="rounded-btn border-border bg-card text-foreground border-3 px-4 py-2 text-sm font-semibold">Back to item</a>
+				<a href={ templ.SafeURL(ItemAnchorURL(item.ID, "fit")) } class="rounded-btn border-border bg-card text-foreground border-3 px-4 py-2 text-sm font-semibold">Back to item</a>
 			</div>
 		</section>
 	</div>
@@ -107,7 +107,7 @@ templ FitRulesPanel(in FitRulesPageInput) {
 	<div id="fit-rules" class="mx-auto flex w-full max-w-3xl flex-col gap-5">
 		<div class="flex items-center gap-3">
 			if in.Item != nil {
-				<a href={ templ.SafeURL(itemTabURL(*in.Item, "fit")) } aria-label="Back to item" class="border-border bg-card text-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">←</a>
+				<a href={ templ.SafeURL(ItemAnchorURL(in.Item.ID, "fit")) } aria-label="Back to item" class="border-border bg-card text-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-3 shadow-sm">←</a>
 				<span class="text-muted-foreground truncate text-sm">{ fmt.Sprintf("%s / Fit rules", in.Item.Name) }</span>
 			} else {
 				<span class="text-muted-foreground truncate text-sm">Fit rules</span>
@@ -158,7 +158,7 @@ templ FitRulesPanel(in FitRulesPageInput) {
 			</form>
 		</section>
 		if in.Item != nil {
-			<a href={ templ.SafeURL(itemTabURL(*in.Item, "fit")) } class="text-foreground text-sm font-semibold underline">Back to item</a>
+			<a href={ templ.SafeURL(ItemAnchorURL(in.Item.ID, "fit")) } class="text-foreground text-sm font-semibold underline">Back to item</a>
 		}
 	</div>
 }

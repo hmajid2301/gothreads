@@ -34,7 +34,7 @@ func TestUnitItemThumb(t *testing.T) {
 			check: func(t *testing.T, html string) {
 				t.Helper()
 				assert.Contains(t, html, "Fits badly")
-				assert.Contains(t, html, `href="/items/item-1?tab=fit"`)
+				assert.Contains(t, html, `href="/items/item-1#fit"`)
 				assert.Contains(t, html, "Re-check")
 			},
 		},

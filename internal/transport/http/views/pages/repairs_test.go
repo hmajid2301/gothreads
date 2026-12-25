@@ -28,10 +28,9 @@ func TestUnitItemDetailRepairs(t *testing.T) {
 		notWant []string
 	}{
 		{
-			name: "repairs tab loads the panel",
+			name: "overview lazily loads the repairs panel in care and repairs",
 			item: func() service.Item { return base },
-			tab:  "repairs",
-			want: []string{"Repairs &amp; care", `aria-current="page"`, `hx-get="/items/` + base.ID.String() + `/repairs"`, `id="repair-modal"`},
+			want: []string{`id="care-repairs"`, "Care &amp; repairs", `hx-get="/items/` + base.ID.String() + `/repairs"`, `hx-trigger="revealed"`, `id="repair-modal"`},
 		},
 		{
 			name:    "at repair badge without overdue",

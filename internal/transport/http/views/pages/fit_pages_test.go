@@ -62,7 +62,7 @@ func TestUnitFitPages(t *testing.T) {
 			want: []string{
 				"What the check looks for · Outerwear", "built-in", "Seam sits on the shoulder bone",
 				`hx-post="/fit/rules/Outerwear"`, "Only for Rust Bomber Jacket", fmt.Sprintf(`value="%s"`, itemID),
-				fmt.Sprintf(`href="/items/%s?tab=fit"`, itemID),
+				fmt.Sprintf(`href="/items/%s#fit"`, itemID),
 			},
 			count: map[string]int{"built-in": 5, `aria-label="Move up"`: 4, `aria-label="Move down"`: 4},
 		},

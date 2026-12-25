@@ -150,7 +150,7 @@ type ItemHandler struct {
 }
 
 type ItemFitViewer interface {
-	ItemFitView(ctx context.Context, itemID uuid.UUID) (service.ItemFitView, error)
+	LatestFitCheck(ctx context.Context, itemID uuid.UUID) (service.FitCheck, error)
 }
 
 type RatingActivityReader interface {
@@ -294,6 +294,10 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
 		return
 	}
+	if target, ok := oldItemTabRedirect(itemID, r.URL.Query().Get("tab")); ok {
+		http.Redirect(w, r, target, http.StatusFound)
+		return
+	}
 
 	item, err := h.service.GetItem(ctx, itemID)
 	if err != nil {
@@ -327,22 +331,35 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Copies: copies, Tab: r.URL.Query().Get("tab"), Today: clock.Today(ctx).Format(time.DateOnly)}
-	if in.Tab == "fit" && h.fit != nil {
-		view, err := h.fit.ItemFitView(ctx, itemID)
-		if err != nil {
-			h.logger.ErrorContext(ctx, "failed to load item fit", slog.Any("error", err))
-			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
-			return
+	tabSwap := r.Header.Get("HX-Target") == "item-tab"
+	if h.fit != nil && (!tabSwap || in.Tab != "history") {
+		check, err := h.fit.LatestFitCheck(ctx, itemID)
+		switch {
+		case err == nil:
+			in.LastFitCheck = &check
+		case !errors.Is(err, service.ErrFitCheckNotFound):
+			h.logger.WarnContext(ctx, "failed to load last fit check", slog.Any("error", err), slog.String("item_id", itemID.String()))
 		}
-		in.Fit = &view
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	if r.Header.Get("HX-Target") == "item-tab" {
+	if tabSwap {
 		templ.Handler(pages.ItemTabSwap(in)).ServeHTTP(w, r)
 		return
 	}
 	templ.Handler(pages.ItemDetailPage(in)).ServeHTTP(w, r)
+}
+
+func oldItemTabRedirect(itemID uuid.UUID, tab string) (string, bool) {
+	switch tab {
+	case "wear":
+		return fmt.Sprintf("/items/%s?tab=history", itemID), true
+	case "fit":
+		return pages.ItemAnchorURL(itemID, "fit"), true
+	case "repairs":
+		return pages.ItemAnchorURL(itemID, "care-repairs"), true
+	}
+	return "", false
 }
 
 func (h *ItemHandler) SuggestCare(w http.ResponseWriter, r *http.Request) {

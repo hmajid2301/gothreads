@@ -20,9 +20,9 @@ func TestE2EItemFitGating(t *testing.T) {
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe", webappURL))
 	href, err := page.Locator("#wardrobe-grid a[href*='/items/']:has-text('Rust Bomber Jacket')").First().GetAttribute("href")
 	require.NoError(t, err)
-	gotoAndWait(t, page, fmt.Sprintf("%s%s?tab=fit", webappURL, href))
+	gotoAndWait(t, page, fmt.Sprintf("%s%s#fit", webappURL, href))
 	waitForAlpine(t, page)
-	tab := page.Locator("#item-tab")
+	tab := openFitDetails(t, page)
 	require.NoError(t, tab.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Fits badly", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(tab).ToContainText("Set by you"))
 
@@ -35,7 +35,7 @@ func TestE2EItemFitGating(t *testing.T) {
 
 	gotoAndWait(t, page, fmt.Sprintf("%s/wardrobe?fit=poor", webappURL))
 	grid := page.Locator("#wardrobe-grid")
-	require.NoError(t, expect.Locator(grid.Locator("a[href^='/items/']:not([href*='tab=fit'])")).ToHaveCount(1))
+	require.NoError(t, expect.Locator(grid.Locator("a[href^='/items/']:not([href*='#fit'])")).ToHaveCount(1))
 	require.NoError(t, expect.Locator(grid).ToContainText("Rust Bomber Jacket"))
 	require.NoError(t, expect.Locator(grid).ToContainText("Fits badly"))
 

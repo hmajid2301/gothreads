@@ -195,14 +195,14 @@ templ RepairsPage(in RepairsPageInput) {
 
 templ repairRow(r service.Repair, today time.Time) {
 	<li data-repair-row={ r.ID.String() } class={ "flex items-center gap-3 rounded-2xl border-2 p-3", repairCardClass(r, today), templ.KV("opacity-60", r.ItemArchived) }>
-		<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=repairs", r.ItemID)) } class="border-border bg-surface h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2">
+		<a href={ templ.SafeURL(ItemAnchorURL(r.ItemID, "care-repairs")) } class="border-border bg-surface h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2">
 			if r.ItemImageURL != "" {
 				<img src={ r.ItemImageURL } alt="" class="dark:bg-photo h-full w-full object-cover" loading="lazy"/>
 			}
 		</a>
 		<div class="min-w-0 flex-1">
 			<div class="flex flex-wrap items-center gap-2">
-				<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=repairs", r.ItemID)) } class="font-bold underline-offset-4 hover:underline">{ r.ItemName }</a>
+				<a href={ templ.SafeURL(ItemAnchorURL(r.ItemID, "care-repairs")) } class="font-bold underline-offset-4 hover:underline">{ r.ItemName }</a>
 				@components.RepairKindChip(r.Kind)
 				if r.Overdue(today) {
 					<span class="text-xs font-bold">Overdue</span>

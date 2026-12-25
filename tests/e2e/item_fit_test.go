@@ -21,15 +21,16 @@ func TestE2EItemFit(t *testing.T) {
 	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", name)).First().GetAttribute("href")
 	require.NoError(t, err)
 
-	gotoAndWait(t, page, fmt.Sprintf("%s%s?tab=fit", webappURL, href))
+	gotoAndWait(t, page, fmt.Sprintf("%s%s#fit", webappURL, href))
 	waitForAlpine(t, page)
-	tab := page.Locator("#item-tab")
+	tab := openFitDetails(t, page)
 	require.NoError(t, expect.Locator(tab).ToContainText("Not checked yet"))
 	require.NoError(t, expect.Locator(tab).ToContainText("5 Outerwear fit rules"))
 
 	require.NoError(t, tab.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Fits well", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(tab).ToContainText("Set by you"))
 	require.NoError(t, expect.Locator(tab.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Fits well", Exact: playwright.Bool(true)})).ToHaveAttribute("aria-pressed", "true"))
+	require.NoError(t, expect.Locator(page.Locator("#item-fit-row")).ToContainText("Fits well"))
 
 	require.NoError(t, tab.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Add fit photos"}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/fit/photos$`)))
@@ -50,8 +51,11 @@ func TestE2EItemFit(t *testing.T) {
 	waitForAlpine(t, page)
 	require.NoError(t, check.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Wearable", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, check.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Save fit"}).Click())
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(`\?tab=fit$`)))
-	tab = page.Locator("#item-tab")
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`#fit$`)))
+	waitForAlpine(t, page)
+	require.NoError(t, expect.Locator(page.Locator("#item-fit-row")).ToContainText("Wearable · checked"))
+	require.NoError(t, expect.Locator(page.Locator("#item-fit-row").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Re-check"})).ToBeVisible())
+	tab = openFitDetails(t, page)
 	require.NoError(t, expect.Locator(tab).ToContainText("Wearable"))
 	require.NoError(t, expect.Locator(tab).ToContainText("Set by you"))
 	require.NoError(t, expect.Locator(tab).ToContainText("Room to layer"))
@@ -82,4 +86,13 @@ func TestE2EItemFit(t *testing.T) {
 	require.NoError(t, suggestion.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Add", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(rules.Locator("ol input[name=name]").Last()).ToHaveValue("Neckline"))
 	require.NoError(t, expect.Locator(rules).ToContainText("from How a jacket should fit"))
+}
+
+func openFitDetails(t *testing.T, page playwright.Page) playwright.Locator {
+	t.Helper()
+
+	require.NoError(t, page.Locator("#fit summary").Click())
+	panel := page.Locator("#item-fit-details")
+	require.NoError(t, expect.Locator(panel.GetByRole("group", playwright.LocatorGetByRoleOptions{Name: "Fit on you"})).ToBeVisible())
+	return panel
 }

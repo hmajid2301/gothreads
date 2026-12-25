@@ -13,6 +13,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
 	"gothreads/internal/transport/http/auth"
@@ -23,6 +24,7 @@ import (
 type FitService interface {
 	SetLevel(ctx context.Context, itemID uuid.UUID, level service.FitLevel) (service.Item, error)
 	ItemFitView(ctx context.Context, itemID uuid.UUID) (service.ItemFitView, error)
+	LatestFitCheck(ctx context.Context, itemID uuid.UUID) (service.FitCheck, error)
 	StartCheck(ctx context.Context, userID, itemID uuid.UUID) (service.FitCheck, error)
 	GetCheck(ctx context.Context, itemID, checkID uuid.UUID) (service.FitCheck, error)
 	SaveCheck(ctx context.Context, in service.SaveCheckInput) (service.Item, error)
@@ -106,6 +108,20 @@ func (h *FitHandler) SetLevel(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, err, "failed to load fit")
 		return
 	}
+	row := pages.ItemFitRowInput{Item: view.Item, LastCheck: view.LastCheck, Today: clock.Today(r.Context())}
+	templ.Handler(templ.Join(pages.ItemFitTab(view), pages.ItemFitRow(row, true))).ServeHTTP(w, r)
+}
+
+func (h *FitHandler) Partial(w http.ResponseWriter, r *http.Request) {
+	itemID, ok := parseFitUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	view, err := h.service.ItemFitView(r.Context(), itemID)
+	if err != nil {
+		h.writeError(w, r, err, "failed to load fit")
+		return
+	}
 	templ.Handler(pages.ItemFitTab(view)).ServeHTTP(w, r)
 }
 
@@ -180,7 +196,7 @@ func (h *FitHandler) SaveCheck(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, err, "failed to save fit check")
 		return
 	}
-	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s?tab=fit", itemID))
+	w.Header().Set("HX-Redirect", pages.ItemAnchorURL(itemID, "fit"))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -197,7 +213,7 @@ func (h *FitHandler) DiscardCheck(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, err, "failed to discard fit check")
 		return
 	}
-	w.Header().Set("HX-Redirect", fmt.Sprintf("/items/%s?tab=fit", itemID))
+	w.Header().Set("HX-Redirect", pages.ItemAnchorURL(itemID, "fit"))
 	w.WriteHeader(http.StatusNoContent)
 }
 

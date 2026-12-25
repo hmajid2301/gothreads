@@ -334,6 +334,39 @@ func TestUnitFitService_PhotoGuide(t *testing.T) {
 	require.NoError(t, d.svc.DeleteGuide(t.Context(), guide.ID))
 }
 
+func TestUnitFitService_LatestFitCheck(t *testing.T) {
+	t.Parallel()
+
+	itemID := uuid.Must(uuid.NewV7())
+	check := service.FitCheck{ID: uuid.Must(uuid.NewV7()), Tip: "Sleeves a touch long"}
+	dbErr := errors.New("db down")
+
+	tests := []struct {
+		name    string
+		check   service.FitCheck
+		err     error
+		wantErr error
+	}{
+		{name: "returns the last saved check", check: check},
+		{name: "keeps not found", err: service.ErrFitCheckNotFound, wantErr: service.ErrFitCheckNotFound},
+		{name: "wraps other errors", err: dbErr, wantErr: dbErr},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			d := newFitDeps(t)
+			d.store.EXPECT().LatestSavedFitCheck(t.Context(), itemID).Return(tt.check, tt.err)
+
+			got, err := d.svc.LatestFitCheck(t.Context(), itemID)
+
+			require.ErrorIs(t, err, tt.wantErr)
+			assert.Equal(t, tt.check, got)
+		})
+	}
+}
+
 type fitDeps struct {
 	svc        *service.FitService
 	store      *mocks.MockFitStore

@@ -81,21 +81,38 @@ func TestUnitItemFitViews(t *testing.T) {
 			missing: []string{"/save"},
 		},
 		{
-			name:    "item page shows tabs and fit line",
-			page:    pages.ItemDetailPage(pages.ItemDetailInput{Item: rated, Tab: "overview"}),
-			want:    []string{`aria-label="Item sections"`, fmt.Sprintf(`href="/items/%s?tab=fit"`, itemID), fmt.Sprintf(`href="/items/%s?tab=wear"`, itemID), "Fit on you", "Fits badly", `id="item-tab"`, "Details"},
-			missing: []string{"Wear history"},
+			name:    "item page shows two tabs and the fit section",
+			page:    pages.ItemDetailPage(pages.ItemDetailInput{Item: rated, Today: "2026-12-20"}),
+			want:    []string{`aria-label="Item sections"`, fmt.Sprintf(`href="/items/%s"`, itemID), fmt.Sprintf(`href="/items/%s?tab=history"`, itemID), `id="fit"`, `id="item-fit-row"`, "Fits badly", "Fit details", `id="item-tab"`, "Details"},
+			missing: []string{"Wear history", "?tab=fit", "?tab=wear", "?tab=overview"},
 		},
 		{
-			name:    "item page fit tab",
-			page:    pages.ItemDetailPage(pages.ItemDetailInput{Item: rated, Tab: "fit", Fit: &service.ItemFitView{Item: rated, RuleCount: 5}}),
-			want:    []string{`aria-current="page"`, "5 Outerwear fit rules"},
-			missing: []string{">Details<"},
-		},
-		{
-			name: "item page wear tab loads history",
-			page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "wear"}),
+			name: "item page history tab loads wears",
+			page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "history"}),
 			want: []string{fmt.Sprintf(`hx-get="/items/%s/wears"`, itemID)},
+			missing: []string{`id="fit"`, `id="care-repairs"`},
+		},
+		{
+			name: "fit row with a check uses its date and tip",
+			page: pages.ItemFitRow(pages.ItemFitRowInput{Item: rated, LastCheck: &service.FitCheck{Tip: "Size up to an L", CreatedAt: setAt}, Today: setAt}, false),
+			want: []string{"Fits badly · checked 17 Dec · Size up to an L", fmt.Sprintf(`hx-post="/items/%s/fit/checks"`, itemID), "Re-check"},
+			missing: []string{"hx-swap-oob", "Add fit photos"},
+		},
+		{
+			name: "fit row from another year shows the year",
+			page: pages.ItemFitRow(pages.ItemFitRowInput{Item: rated, LastCheck: &service.FitCheck{CreatedAt: setAt}, Today: setAt.AddDate(1, 0, 0)}, true),
+			want: []string{"Fits badly · checked 17 Dec 2026<", `hx-swap-oob="true"`},
+		},
+		{
+			name:    "fit row without a check falls back to the size note",
+			page:    pages.ItemFitRow(pages.ItemFitRowInput{Item: service.Item{ID: itemID, Fit: service.ItemFit{Level: service.FitWell}, Size: service.ItemSize{FitNote: "Runs small"}}, Today: setAt}, false),
+			want:    []string{"Fits well · Runs small", fmt.Sprintf(`href="/items/%s/fit/photos"`, itemID), ">Add fit photos<"},
+			missing: []string{"checked", "Re-check"},
+		},
+		{
+			name: "fit row with nothing set",
+			page: pages.ItemFitRow(pages.ItemFitRowInput{Item: item, Today: setAt}, false),
+			want: []string{">Fit not set<"},
 		},
 	}
 

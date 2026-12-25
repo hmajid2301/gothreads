@@ -495,7 +495,7 @@ func TestUnitItemDetailActions(t *testing.T) {
 				fmt.Sprintf(`hx-post="/items/%s/archive"`, itemID),
 				`hx-ext="ignore:json-enc"`,
 				`name="note"`,
-				fmt.Sprintf(`href="/items/%s?tab=wear"`, itemID),
+				fmt.Sprintf(`href="/items/%s?tab=history"`, itemID),
 			},
 			missing: []string{"/unarchive", "Wear It Today", "Ask AI for care tips", "Remove", fmt.Sprintf(`hx-delete="/items/%s/wears/`, itemID)},
 		},
@@ -535,9 +535,9 @@ func TestUnitItemDetailTabs(t *testing.T) {
 	}{
 		{name: "overview by default", page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item}), active: "Overview"},
 		{name: "unknown tab falls back to overview", page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "nope"}), active: "Overview"},
-		{name: "wear tab from query", page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "wear"}), active: "Wear"},
-		{name: "repairs tab from query", page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "repairs"}), active: "Repairs &amp; care"},
-		{name: "tab swap re-renders the strip out of band", page: pages.ItemTabSwap(pages.ItemDetailInput{Item: item, Tab: "wear"}), active: "Wear", oob: true},
+		{name: "old tab names fall back to overview", page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "wear"}), active: "Overview"},
+		{name: "history tab from query", page: pages.ItemDetailPage(pages.ItemDetailInput{Item: item, Tab: "history"}), active: "History"},
+		{name: "tab swap re-renders the strip out of band", page: pages.ItemTabSwap(pages.ItemDetailInput{Item: item, Tab: "history"}), active: "History", oob: true},
 	}
 
 	for _, tt := range tests {

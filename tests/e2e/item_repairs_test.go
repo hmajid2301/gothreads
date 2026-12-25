@@ -170,7 +170,7 @@ func TestE2EItemRepairs_DoneWithPhotos(t *testing.T) {
 func openRepairsTab(t *testing.T, page playwright.Page, itemHref string) {
 	t.Helper()
 
-	gotoAndWait(t, page, fmt.Sprintf("%s%s?tab=repairs", webappURL, itemHref))
+	gotoAndWait(t, page, fmt.Sprintf("%s%s#care-repairs", webappURL, itemHref))
 	waitForAlpine(t, page)
 	require.NoError(t, expect.Locator(page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "It's away now"})).ToBeVisible())
 }

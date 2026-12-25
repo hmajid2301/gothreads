@@ -51,7 +51,7 @@ func TestE2EWear_HistoryShowsWornDay(t *testing.T) {
 	require.NoError(t, err)
 	gotoAndWait(t, page, webappURL+href)
 	waitForAlpine(t, page)
-	require.NoError(t, page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Item sections"}).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "Wear"}).Click())
+	require.NoError(t, page.GetByRole("navigation", playwright.PageGetByRoleOptions{Name: "Item sections"}).GetByRole("link", playwright.LocatorGetByRoleOptions{Name: "History"}).Click())
 
 	history := page.Locator("section[aria-label='Wear history']")
 	require.NoError(t, expect.Locator(history).ToContainText("Not worn yet"))

@@ -23,9 +23,9 @@ type ItemDetailInput struct {
 	Item    service.Item
 	Outfits []service.Outfit
 	Copies  []service.Item
-	Tab     string
-	Fit     *service.ItemFitView
-	Today   string
+	Tab          string
+	LastFitCheck *service.FitCheck
+	Today        string
 }
 
 templ ItemDetailPage(in ItemDetailInput) {
@@ -70,7 +70,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 								<p class="text-muted-foreground mt-1 text-sm">{ item.ArchivedNote }</p>
 							}
 						}
-						<a href={ templ.SafeURL(itemTabURL(item, "fit")) } class="mt-2 inline-flex items-center gap-2">
+						<a href="#fit" class="mt-2 inline-flex items-center gap-2">
 							<span class="text-muted-foreground text-xs font-semibold">Fit on you</span>
 							@components.FitBar(item.Fit.Level)
 						</a>
@@ -89,9 +89,6 @@ templ ItemDetailPage(in ItemDetailInput) {
 							<p class="text-muted-foreground text-xs">until wash</p>
 						</div>
 					</div>
-					if item.IsDraft && components.VisualSearchOn(ctx) {
-						@components.DuplicateWatch(item.ID.String(), 0)
-					}
 					@NetCostLine(item, item.WearCount, false)
 					<div class="flex flex-wrap gap-2">
 						<button
@@ -119,17 +116,6 @@ templ ItemDetailPage(in ItemDetailInput) {
 							Edit
 						</a>
 					</div>
-					@ItemCopies(item, in.Copies)
-					if !item.Archived && !item.IsDraft {
-						<section class="space-y-2" aria-label="Style matches">
-							<button type="button" hx-post={ fmt.Sprintf("/items/%s/style-matches", item.ID) } hx-target="#item-style-matches" hx-disabled-elt="this" class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1 text-sm font-semibold shadow-sm disabled:opacity-50">Find style matches</button>
-							<p class="text-muted-foreground text-xs">AI may use this item’s cover and up to five wardrobe covers.</p>
-							<div id="item-style-matches" aria-live="polite"></div>
-						</section>
-						if components.VisualSearchOn(ctx) {
-							@components.ItemSimilarPlaceholder(item.ID.String())
-						}
-					}
 					@itemTabs(item, itemTab(in.Tab), false)
 					<div id="item-tab" class="flex flex-col gap-5">
 						@ItemTabPanel(in)
@@ -203,27 +189,101 @@ templ itemTabs(item service.Item, active string, oob bool) {
 }
 
 templ ItemTabPanel(in ItemDetailInput) {
-	switch itemTab(in.Tab) {
-		case "fit":
-			if in.Fit != nil {
-				@ItemFitTab(*in.Fit)
-			}
-		case "wear":
-			<div
-				hx-get={ fmt.Sprintf("/items/%s/wears", in.Item.ID) }
-				hx-trigger="load, wear-changed from:body"
-			></div>
-		case "repairs":
-			<div
-				id={ components.RepairsPanelID }
-				hx-get={ fmt.Sprintf("/items/%s/repairs", in.Item.ID) }
-				hx-trigger="load"
-				hx-swap="outerHTML"
-			></div>
-		default:
-			@itemOutfits(in.Outfits)
-			@itemDetails(in.Item)
+	if itemTab(in.Tab) == "history" {
+		<div
+			hx-get={ fmt.Sprintf("/items/%s/wears", in.Item.ID) }
+			hx-trigger="load, wear-changed from:body"
+		></div>
+	} else {
+		@itemOverview(in)
 	}
+}
+
+templ itemOverview(in ItemDetailInput) {
+	{{ item := in.Item }}
+	@itemOutfits(in.Outfits)
+	@ItemCopies(item, in.Copies)
+	if item.IsDraft && components.VisualSearchOn(ctx) {
+		@components.DuplicateWatch(item.ID.String(), 0)
+	}
+	if !item.Archived && !item.IsDraft {
+		<section class="space-y-2" aria-label="Style matches">
+			<button type="button" hx-post={ fmt.Sprintf("/items/%s/style-matches", item.ID) } hx-target="#item-style-matches" hx-disabled-elt="this" class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-2 px-3 py-1 text-sm font-semibold shadow-sm disabled:opacity-50">Find style matches</button>
+			<p class="text-muted-foreground text-xs">AI may use this item’s cover and up to five wardrobe covers.</p>
+			<div id="item-style-matches" aria-live="polite"></div>
+		</section>
+		if components.VisualSearchOn(ctx) {
+			@components.ItemSimilarPlaceholder(item.ID.String())
+		}
+	}
+	@itemFitSection(in)
+	@itemCareRepairs(item)
+	@itemDetails(item)
+}
+
+templ itemFitSection(in ItemDetailInput) {
+	<section id="fit" aria-labelledby="fit-heading" class="flex scroll-mt-24 flex-col gap-2">
+		<h2 id="fit-heading" class="text-foreground font-bold">Fit</h2>
+		@ItemFitRow(ItemFitRowInput{Item: in.Item, LastCheck: in.LastFitCheck, Today: in.today(ctx)}, false)
+		<details class="border-border bg-card rounded-2xl border-2 p-3">
+			<summary class="text-foreground cursor-pointer text-sm font-bold">Fit details</summary>
+			<div
+				id="item-fit-details"
+				hx-get={ fmt.Sprintf("/items/%s/fit", in.Item.ID) }
+				hx-trigger="toggle once from:closest details"
+				class="mt-3"
+			>
+				<p class="text-muted-foreground text-sm">Loading…</p>
+			</div>
+		</details>
+	</section>
+}
+
+type ItemFitRowInput struct {
+	Item      service.Item
+	LastCheck *service.FitCheck
+	Today     time.Time
+}
+
+templ ItemFitRow(in ItemFitRowInput, oob bool) {
+	<div
+		id="item-fit-row"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="border-border bg-card flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3"
+	>
+		@components.FitBar(in.Item.Fit.Level)
+		<p class="text-foreground min-w-0 flex-1 text-sm">{ fitRowLine(in) }</p>
+		if in.LastCheck != nil {
+			<button
+				type="button"
+				hx-post={ fmt.Sprintf("/items/%s/fit/checks", in.Item.ID) }
+				hx-swap="none"
+				hx-disabled-elt="this"
+				class="text-foreground cursor-pointer text-sm font-semibold underline disabled:opacity-50"
+			>Re-check</button>
+		} else {
+			<a href={ templ.SafeURL(fmt.Sprintf("/items/%s/fit/photos", in.Item.ID)) } class="text-foreground text-sm font-semibold underline">Add fit photos</a>
+		}
+	</div>
+}
+
+templ itemCareRepairs(item service.Item) {
+	<section id="care-repairs" aria-labelledby="care-repairs-heading" class="flex scroll-mt-24 flex-col gap-3">
+		<h2 id="care-repairs-heading" class="text-foreground font-bold">Care &amp; repairs</h2>
+		<div class="border-border bg-card text-foreground rounded-2xl border-2 p-3 text-sm">
+			@ItemCare(item, true)
+		</div>
+		<div
+			id={ components.RepairsPanelID }
+			hx-get={ fmt.Sprintf("/items/%s/repairs", item.ID) }
+			hx-trigger="revealed"
+			hx-swap="outerHTML"
+		>
+			<p class="text-muted-foreground text-sm">Loading repairs…</p>
+		</div>
+	</section>
 }
 
 templ itemOutfits(outfits []service.Outfit) {
@@ -301,12 +361,6 @@ templ itemDetails(item service.Item) {
 					} else {
 						{ service.FormatMaterials(item.Materials) }
 					}
-				</dd>
-			</div>
-			<div>
-				<dt class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Care</dt>
-				<dd class="mt-0.5 text-sm">
-					@ItemCare(item, true)
 				</dd>
 			</div>
 			if item.Description != "" {
@@ -704,11 +758,10 @@ templ LaundryStatus(laundry service.Laundry, oob bool) {
 	>{ untilWashValue(laundry) }</p>
 }
 
-var itemTabNames = [][2]string{{"overview", "Overview"}, {"fit", "Fit"}, {"wear", "Wear"}, {"repairs", "Repairs & care"}}
+var itemTabNames = [][2]string{{"overview", "Overview"}, {"history", "History"}}
 
 func itemTab(tab string) string {
-	switch tab {
-	case "fit", "wear", "repairs":
+	if tab == "history" {
 		return tab
 	}
 	return "overview"
@@ -722,7 +775,39 @@ func itemTabClass(active bool) string {
 }
 
 func itemTabURL(item service.Item, tab string) string {
+	if itemTab(tab) == "overview" {
+		return fmt.Sprintf("/items/%s", item.ID)
+	}
 	return fmt.Sprintf("/items/%s?tab=%s", item.ID, tab)
+}
+
+func ItemAnchorURL(itemID uuid.UUID, anchor string) string {
+	return fmt.Sprintf("/items/%s#%s", itemID, anchor)
+}
+
+func fitRowLine(in ItemFitRowInput) string {
+	parts := []string{"Fit not set"}
+	if label := in.Item.Fit.Level.Label(); label != "" {
+		parts[0] = label
+	}
+	if in.LastCheck != nil {
+		parts = append(parts, fmt.Sprintf("checked %s", shortDate(in.LastCheck.CreatedAt, in.Today)))
+	}
+	note := in.Item.Size.FitNote
+	if in.LastCheck != nil && in.LastCheck.Tip != "" {
+		note = in.LastCheck.Tip
+	}
+	if note != "" {
+		parts = append(parts, note)
+	}
+	return strings.Join(parts, " · ")
+}
+
+func shortDate(day, today time.Time) string {
+	if day.Year() != today.Year() {
+		return day.Format("2 Jan 2006")
+	}
+	return day.Format("2 Jan")
 }
 
 templ InWashButton(item service.Item) {

@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
@@ -57,7 +59,28 @@ func TestUnitFitHandler(t *testing.T) {
 				svc.EXPECT().ItemFitView(mock.Anything, itemID).Return(service.ItemFitView{Item: rated, RuleCount: 5}, nil)
 			},
 			wantStatus: http.StatusOK,
-			wantInBody: []string{"Fits well", "Set by you"},
+			wantInBody: []string{"Fits well", "Set by you", `id="item-fit-row" hx-swap-oob="true"`},
+		},
+		{
+			name:   "partial renders the fit panel",
+			method: http.MethodGet,
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.Partial },
+			values: map[string]string{"id": itemID.String()},
+			setup: func(svc *mocks.MockFitService) {
+				svc.EXPECT().ItemFitView(mock.Anything, itemID).Return(service.ItemFitView{Item: rated, RuleCount: 5}, nil)
+			},
+			wantStatus: http.StatusOK,
+			wantInBody: []string{"5 Outerwear fit rules", "Set by you", `hx-target="#item-fit-details"`},
+		},
+		{
+			name:   "partial for a missing item",
+			method: http.MethodGet,
+			call:   func(h *handlers.FitHandler) http.HandlerFunc { return h.Partial },
+			values: map[string]string{"id": itemID.String()},
+			setup: func(svc *mocks.MockFitService) {
+				svc.EXPECT().ItemFitView(mock.Anything, itemID).Return(service.ItemFitView{}, service.ErrItemNotFound)
+			},
+			wantStatus: http.StatusNotFound,
 		},
 		{
 			name:   "set level accepts a string from json-enc",
@@ -162,7 +185,7 @@ func TestUnitFitHandler(t *testing.T) {
 				svc.EXPECT().GetCheck(mock.Anything, itemID, checkID).Return(service.FitCheck{}, service.ErrFitCheckNotFound)
 			},
 			wantStatus: http.StatusNotFound,
-			wantInBody: []string{"Fit check not found", fmt.Sprintf(`href="/items/%s?tab=fit"`, itemID)},
+			wantInBody: []string{"Fit check not found", fmt.Sprintf(`href="/items/%s#fit"`, itemID)},
 		},
 		{
 			name:   "save check",
@@ -174,7 +197,7 @@ func TestUnitFitHandler(t *testing.T) {
 				svc.EXPECT().SaveCheck(mock.Anything, service.SaveCheckInput{ItemID: itemID, CheckID: checkID, Level: service.FitWearable}).Return(item, nil)
 			},
 			wantStatus: http.StatusNoContent,
-			wantHeader: map[string]string{"HX-Redirect": fmt.Sprintf("/items/%s?tab=fit", itemID)},
+			wantHeader: map[string]string{"HX-Redirect": fmt.Sprintf("/items/%s#fit", itemID)},
 		},
 		{name: "save check needs a level", method: http.MethodPost, call: func(h *handlers.FitHandler) http.HandlerFunc { return h.SaveCheck }, values: map[string]string{"id": itemID.String(), "checkID": checkID.String()}, body: `{"level":0}`, wantStatus: http.StatusBadRequest},
 		{
@@ -198,7 +221,7 @@ func TestUnitFitHandler(t *testing.T) {
 				svc.EXPECT().DiscardCheck(mock.Anything, itemID, checkID).Return(nil)
 			},
 			wantStatus: http.StatusNoContent,
-			wantHeader: map[string]string{"HX-Redirect": fmt.Sprintf("/items/%s?tab=fit", itemID)},
+			wantHeader: map[string]string{"HX-Redirect": fmt.Sprintf("/items/%s#fit", itemID)},
 		},
 	}
 
@@ -239,20 +262,48 @@ func TestUnitItemTabs(t *testing.T) {
 
 	userID := uuid.Must(uuid.NewV7())
 	itemID := uuid.Must(uuid.NewV7())
-	item := service.Item{ID: itemID, Name: "Rust Bomber Jacket", Category: "Outerwear"}
+	item := service.Item{ID: itemID, Name: "Rust Bomber Jacket", Category: "Outerwear", Fit: service.ItemFit{Level: service.FitWell}}
+	check := service.FitCheck{ID: uuid.Must(uuid.NewV7()), Tip: "Sleeves a touch long", CreatedAt: time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)}
 
 	tests := []struct {
-		name       string
-		target     string
-		htmxTarget string
-		withFit    bool
-		wantInBody []string
-		notInBody  []string
+		name         string
+		target       string
+		htmxTarget   string
+		check        *service.FitCheck
+		checkErr     error
+		skipCheck    bool
+		wantStatus   int
+		wantLocation string
+		wantInBody   []string
+		notInBody    []string
 	}{
-		{name: "overview by default", target: "/items/x", wantInBody: []string{"<!doctype html>", ">Details<", `aria-label="Item sections"`}},
-		{name: "fit tab full page", target: "/items/x?tab=fit", withFit: true, wantInBody: []string{"<!doctype html>", "5 Outerwear fit rules"}, notInBody: []string{">Details<"}},
-		{name: "fit tab panel only", target: "/items/x?tab=fit", htmxTarget: "item-tab", withFit: true, wantInBody: []string{"5 Outerwear fit rules", `id="item-tabs" hx-swap-oob="true"`}, notInBody: []string{"<!doctype html>"}},
-		{name: "wear tab panel only", target: "/items/x?tab=wear", htmxTarget: "item-tab", wantInBody: []string{fmt.Sprintf(`hx-get="/items/%s/wears"`, itemID)}, notInBody: []string{"<!doctype html>"}},
+		{name: "old wear tab redirects to history", target: "/items/x?tab=wear", wantStatus: http.StatusFound, wantLocation: fmt.Sprintf("/items/%s?tab=history", itemID)},
+		{name: "old fit tab redirects to the fit section", target: "/items/x?tab=fit", wantStatus: http.StatusFound, wantLocation: fmt.Sprintf("/items/%s#fit", itemID)},
+		{name: "old repairs tab redirects to care and repairs", target: "/items/x?tab=repairs", wantStatus: http.StatusFound, wantLocation: fmt.Sprintf("/items/%s#care-repairs", itemID)},
+		{
+			name: "overview by default with fit and care sections", target: "/items/x", check: &check, wantStatus: http.StatusOK,
+			wantInBody: []string{
+				"<!doctype html>", ">Details<", `aria-label="Item sections"`, `id="fit"`, `id="care-repairs"`,
+				fmt.Sprintf(`hx-get="/items/%s/fit"`, itemID), `hx-trigger="toggle once from:closest details"`, "Fit details",
+				fmt.Sprintf(`hx-get="/items/%s/repairs"`, itemID), `hx-trigger="revealed"`,
+				"Fits well · checked 3 Nov · Sleeves a touch long", "Re-check",
+			},
+		},
+		{
+			name: "no fit check yet", target: "/items/x", checkErr: service.ErrFitCheckNotFound, wantStatus: http.StatusOK,
+			wantInBody: []string{fmt.Sprintf(`href="/items/%s/fit/photos"`, itemID), ">Add fit photos<"},
+			notInBody:  []string{"Re-check", "checked "},
+		},
+		{
+			name: "fit check failure still renders the page", target: "/items/x", checkErr: errors.New("db down"), wantStatus: http.StatusOK,
+			wantInBody: []string{"Rust Bomber Jacket", ">Add fit photos<"},
+			notInBody:  []string{"Re-check"},
+		},
+		{
+			name: "history panel only", target: "/items/x?tab=history", htmxTarget: "item-tab", skipCheck: true, wantStatus: http.StatusOK,
+			wantInBody: []string{fmt.Sprintf(`hx-get="/items/%s/wears"`, itemID), `id="item-tabs" hx-swap-oob="true"`},
+			notInBody:  []string{"<!doctype html>", `id="fit"`},
+		},
 	}
 
 	for _, tt := range tests {
@@ -260,11 +311,17 @@ func TestUnitItemTabs(t *testing.T) {
 			t.Parallel()
 
 			items := mocks.NewMockItemService(t)
-			items.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
-			items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
 			fit := mocks.NewMockFitService(t)
-			if tt.withFit {
-				fit.EXPECT().ItemFitView(mock.Anything, itemID).Return(service.ItemFitView{Item: item, RuleCount: 5}, nil)
+			if tt.wantStatus != http.StatusFound {
+				items.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil)
+				items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+				var found service.FitCheck
+				if tt.check != nil {
+					found = *tt.check
+				}
+				if !tt.skipCheck {
+					fit.EXPECT().LatestFitCheck(mock.Anything, itemID).Return(found, tt.checkErr)
+				}
 			}
 			h := handlers.NewItemHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), items).WithFit(fit)
 
@@ -277,7 +334,8 @@ func TestUnitItemTabs(t *testing.T) {
 			w := httptest.NewRecorder()
 			h.GetItem(w, req)
 
-			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Equal(t, tt.wantLocation, w.Header().Get("Location"))
 			for _, s := range tt.wantInBody {
 				assert.Contains(t, w.Body.String(), s)
 			}

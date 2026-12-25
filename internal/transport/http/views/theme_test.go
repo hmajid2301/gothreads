@@ -118,7 +118,7 @@ var (
 	inlineStyleRe    = regexp.MustCompile(`style="[^"]*(?:shadow|color)[^"]*"`)
 	rawPaletteRe     = regexp.MustCompile(`\b(?:red|green|blue|yellow)-\d{2,3}\b`)
 	classAttrRe      = regexp.MustCompile(`class=(?:"[^"]*"|\{[^}]*\})`)
-	pastelBgRe       = regexp.MustCompile(`(?:^|[\s"])bg-(?:primary|accent|secondary|info|highlight|cat-[a-z]+)(?:/\d+)?(?:[\s"]|$)`)
+	pastelBgRe       = regexp.MustCompile(`(?:^|[\s"])bg-(?:primary|accent|secondary|info|highlight|cat-[a-z]+)(?:-light)?(?:/\d+)?(?:[\s"]|$)`)
 	lightTextRe      = regexp.MustCompile(`(?:^|[\s"])text-(?:foreground|white)(?:/\d+)?(?:[\s"]|$)`)
 	// ink stays plum in dark mode, so it is unreadable on card, surface and background.
 	neutralBgRe   = regexp.MustCompile(`(?:^|[\s"'])bg-(?:card|surface|background)(?:[\s"']|$)`)

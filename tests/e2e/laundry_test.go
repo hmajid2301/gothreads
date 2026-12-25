@@ -92,7 +92,7 @@ func TestE2ELaundry(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToContainText("Clean · 1 wear left"))
 	require.NoError(t, button("Already washed it").Click())
 	require.NoError(t, expect.Locator(page.Locator("#laundry-status")).ToContainText("Clean · 5 wears left"))
-	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("4×"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("4 times"))
 }
 
 func TestE2ELaundryBulkBarStaysHiddenAfterSingleWash(t *testing.T) {

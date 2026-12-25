@@ -33,8 +33,8 @@ func TestE2ECalendar_EditingOutfitKeepsPastWornDay(t *testing.T) {
 	cell := openCalendarDay(t, page, day)
 	require.NoError(t, expect.Locator(cell.Locator(`img[alt="White Crew Tee"]:visible`)).ToHaveCount(1))
 	require.NoError(t, expect.Locator(cell.Locator(`img[alt="Grey Everyday Tee"]`)).ToHaveCount(0))
-	require.NoError(t, expectWearCount(t, page, "White Crew Tee", "1×"))
-	require.NoError(t, expectWearCount(t, page, "Grey Everyday Tee", "0×"))
+	require.NoError(t, expectWearCount(t, page, "White Crew Tee", "Worn once"))
+	require.NoError(t, expectWearCount(t, page, "Grey Everyday Tee", "Not worn yet"))
 }
 
 func utcDay(offset int) time.Time {

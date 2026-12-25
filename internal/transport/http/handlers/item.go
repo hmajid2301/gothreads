@@ -145,8 +145,13 @@ type ItemHandler struct {
 	outfits  OutfitGetter
 	wants    WantGetter
 	fit      ItemFitViewer
+	wears    ItemWearLister
 	ratings  RatingActivityReader
 	validate *validator.Validate
+}
+
+type ItemWearLister interface {
+	ListItemWear(ctx context.Context, itemID uuid.UUID) ([]service.WearEvent, error)
 }
 
 type ItemFitViewer interface {
@@ -164,6 +169,11 @@ func (h *ItemHandler) WithRatingActivity(ratings RatingActivityReader) *ItemHand
 
 func (h *ItemHandler) WithFit(fit ItemFitViewer) *ItemHandler {
 	h.fit = fit
+	return h
+}
+
+func (h *ItemHandler) WithWears(wears ItemWearLister) *ItemHandler {
+	h.wears = wears
 	return h
 }
 
@@ -331,6 +341,14 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Copies: copies, Tab: r.URL.Query().Get("tab"), Today: clock.Today(ctx).Format(time.DateOnly)}
+	if h.wears != nil {
+		in.Wears, err = h.wears.ListItemWear(ctx, itemID)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list item wear", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
+			return
+		}
+	}
 	tabSwap := r.Header.Get("HX-Target") == "item-tab"
 	if h.fit != nil && (!tabSwap || in.Tab != "history") {
 		check, err := h.fit.LatestFitCheck(ctx, itemID)

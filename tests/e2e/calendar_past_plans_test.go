@@ -38,7 +38,7 @@ func TestE2ECalendar_PastPlanIsNotConfirmedUntilMarkedWorn(t *testing.T) {
 	require.NoError(t, expect.Locator(cell.Locator("[data-not-confirmed]")).ToHaveCount(0))
 	require.NoError(t, expect.Locator(entry).ToContainText("Worn"))
 
-	require.NoError(t, expectWearCount(t, page, "White Crew Tee", "1×"))
+	require.NoError(t, expectWearCount(t, page, "White Crew Tee", "Worn once"))
 	gotoAndWait(t, page, webappURL+"/insights/stats")
 	require.NoError(t, expect.Locator(ghost).ToHaveCount(0))
 }
@@ -68,8 +68,8 @@ func TestE2EHome_ConfirmPastPlans(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged Gallery Day as worn"))
 	require.NoError(t, expect.Locator(prompt).ToHaveCount(0))
 
-	require.NoError(t, expectWearCount(t, page, "White Crew Tee", "1×"))
-	require.NoError(t, expectWearCount(t, page, "Grey Everyday Tee", "0×"))
+	require.NoError(t, expectWearCount(t, page, "White Crew Tee", "Worn once"))
+	require.NoError(t, expectWearCount(t, page, "Grey Everyday Tee", "Not worn yet"))
 }
 
 func planPastDay(t *testing.T, email, outfitName string, day time.Time) {

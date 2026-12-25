@@ -9,22 +9,54 @@ import (
 )
 
 templ ItemCostOOB(item service.Item, wears int) {
-	@WearPerWear(wears, netCost(item), true)
+	@itemSentenceCost(ItemSentenceInput{WearCount: wears, Net: netCost(item), Retired: item.Archived}, true)
 	@NetCostLine(item, wears, true)
 }
 
-templ WearPerWear(count int, net *service.NetCost, oob bool) {
-	<div
-		id="wear-per-wear"
+templ WearCostOOB(wears int, net *service.NetCost) {
+	@itemSentenceCost(ItemSentenceInput{WearCount: wears, Net: net}, true)
+}
+
+templ ItemSentence(in ItemSentenceInput) {
+	<p id="item-sentence" class="text-foreground text-lg leading-relaxed">
+		@itemSentenceWears(in, false)
+		@itemSentenceCost(in, false)
+	</p>
+}
+
+templ ItemSentenceWearsOOB(in ItemSentenceInput) {
+	@itemSentenceWears(in, true)
+}
+
+templ itemSentenceWears(in ItemSentenceInput, oob bool) {
+	{{ lead, count, tail := wearClause(in) }}
+	<span
+		id="item-sentence-wears"
 		if oob {
 			hx-swap-oob="true"
 		}
 	>
-		<p class="text-foreground text-xl font-bold">{ perWearValue(count, net) }</p>
-		if net != nil && net.PaidOff(count) {
-			<span data-paid-off class="bg-secondary text-ink mx-auto my-0.5 block w-fit rounded-full px-2 py-0.5 text-xs font-bold">✓ paid off</span>
+		if count != "" {
+			{ lead }<span id="wear-count" class="font-bold">@components.Mark(count)</span>{ tail }
+		} else {
+			{ lead }
 		}
-	</div>
+	</span>
+}
+
+templ itemSentenceCost(in ItemSentenceInput, oob bool) {
+	{{ cost := costClause(in) }}
+	<span
+		id="wear-per-wear"
+		if oob {
+			hx-swap-oob="true"
+		}
+		if in.Net != nil && in.Net.PaidOff(in.WearCount) && cost != "" {
+			data-paid-off
+		}
+	>
+		{ costText(cost) }
+	</span>
 }
 
 templ NetCostLine(item service.Item, wears int, oob bool) {
@@ -55,17 +87,6 @@ func netCost(item service.Item) *service.NetCost {
 		return nil
 	}
 	return &net
-}
-
-func perWearValue(count int, net *service.NetCost) string {
-	if net == nil {
-		return "—"
-	}
-	perWear, ok := net.PerWear(count)
-	if !ok {
-		return "—"
-	}
-	return components.MoneyPerWear(perWear)
 }
 
 func recoveredVerb(destination string) string {
@@ -114,4 +135,11 @@ func unpricedCostParts(item service.Item) []string {
 		parts = append(parts, fmt.Sprintf("%s %s", recoveredVerb(item.Archive.Destination), components.MoneyTotal(*a)))
 	}
 	return parts
+}
+
+func costText(cost string) string {
+	if cost == "" {
+		return ""
+	}
+	return fmt.Sprintf(" %s", cost)
 }

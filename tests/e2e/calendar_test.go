@@ -41,7 +41,7 @@ func TestE2ECalendar_PaneLogsSeveralOutfits(t *testing.T) {
 	require.NoError(t, expect.Locator(cell).ToContainText("Sofa Joggers"))
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("+1"))
 	require.NoError(t, expect.Locator(pane.Locator(`li[data-name="Office Oxford"]`)).ToHaveCount(0))
-	require.NoError(t, expectWearCount(t, page, itemName, "1×"))
+	require.NoError(t, expectWearCount(t, page, itemName, "Worn once"))
 
 	cell = openCalendarDay(t, page, day)
 	entry := pane.Locator("article").Filter(playwright.LocatorFilterOptions{HasText: "Sofa Joggers"})
@@ -57,7 +57,7 @@ func TestE2ECalendar_PaneLogsSeveralOutfits(t *testing.T) {
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Outfit removed"))
 	require.NoError(t, expect.Locator(cell).Not().ToContainText("Office Oxford"))
 	require.NoError(t, expect.Locator(cell).ToContainText("Sofa Joggers"))
-	require.NoError(t, expectWearCount(t, page, itemName, "0×"))
+	require.NoError(t, expectWearCount(t, page, itemName, "Not worn yet"))
 }
 
 func TestE2ECalendar_PlanFutureDay(t *testing.T) {
@@ -87,7 +87,7 @@ func TestE2ECalendar_PlanFutureDay(t *testing.T) {
 	require.NoError(t, cell.GetByRole("link", playwright.LocatorGetByRoleOptions{Name: outfitName}).Click())
 	require.NoError(t, page.WaitForURL(regexp.MustCompile(`/outfits/[0-9a-f-]{36}$`)))
 	require.NoError(t, expect.Locator(page.Locator("h1")).ToContainText(outfitName))
-	require.NoError(t, expectWearCount(t, page, itemName, "0×"))
+	require.NoError(t, expectWearCount(t, page, itemName, "Not worn yet"))
 }
 
 func TestE2ECalendar_TomorrowIsPlanned(t *testing.T) {
@@ -104,7 +104,7 @@ func TestE2ECalendar_TomorrowIsPlanned(t *testing.T) {
 	require.NoError(t, pane.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Plan (1)", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Planned Tomorrow Fit"))
 	require.NoError(t, expect.Locator(cell).ToContainText("Tomorrow Fit"))
-	require.NoError(t, expectWearCount(t, page, itemName, "0×"))
+	require.NoError(t, expectWearCount(t, page, itemName, "Not worn yet"))
 }
 
 func TestE2ECalendar_DrawerOnSmallScreens(t *testing.T) {
@@ -409,7 +409,7 @@ func expectWearCount(t *testing.T, page playwright.Page, itemName, want string) 
 	href, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
 	require.NoError(t, err)
 	gotoAndWait(t, page, webappURL+href)
-	return expect.Locator(page.Locator("#wear-count")).ToHaveText(want)
+	return expect.Locator(page.Locator("#item-sentence-wears")).ToContainText(want)
 }
 
 func dayEntries(scope playwright.Locator) playwright.Locator {

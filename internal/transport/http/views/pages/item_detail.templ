@@ -24,6 +24,7 @@ type ItemDetailInput struct {
 	Outfits      []service.Outfit
 	Copies       []service.Item
 	Tab          string
+	Wears        []service.WearEvent
 	LastFitCheck *service.FitCheck
 	Today        string
 }
@@ -75,16 +76,7 @@ templ ItemDetailPage(in ItemDetailInput) {
 							@components.FitBar(item.Fit.Level)
 						</a>
 					</div>
-					<div class="border-border bg-card divide-border-soft grid grid-cols-2 divide-x rounded-2xl border-2 text-center">
-						<div class="p-3">
-							@WearCount(item.WearCount, item.Price, false)
-							<p class="text-muted-foreground text-xs">worn</p>
-						</div>
-						<div class="p-3">
-							@WearPerWear(item.WearCount, netCost(item), false)
-							<p class="text-muted-foreground text-xs">per wear</p>
-						</div>
-					</div>
+					@ItemSentence(ItemSentenceFor(item, in.Wears, in.today(ctx)))
 					@NetCostLine(item, item.WearCount, false)
 					<div class="flex flex-wrap gap-2">
 						<button
@@ -721,16 +713,6 @@ func favouriteWearDay(events []service.WearEvent) (time.Weekday, bool) {
 		}
 	}
 	return best, !tied
-}
-
-templ WearCount(count int, price *service.Money, oob bool) {
-	<p
-		id="wear-count"
-		if oob {
-			hx-swap-oob="true"
-		}
-		class="text-foreground text-xl font-bold"
-	>{ fmt.Sprintf("%d×", count) }</p>
 }
 
 var itemTabNames = [][2]string{{"overview", "Overview"}, {"history", "History"}}

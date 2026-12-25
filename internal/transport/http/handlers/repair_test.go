@@ -35,7 +35,7 @@ func TestUnitRepairHandler(t *testing.T) {
 		ID: itemID, Name: "Blazer", WearCount: 10, Price: &service.Money{Minor: 9000, Currency: "GBP"},
 		RepairCosts: []service.RepairCost{{Total: service.Money{Minor: 2500, Currency: "GBP"}, Repairs: 1}},
 	}
-	costOOB := []string{`<div id="wear-per-wear" hx-swap-oob="true">`, ">£11.50<", `<div id="item-net-cost" hx-swap-oob="true"`, "Price £90 + repairs £25 = ", "net £115</b> · £11.50/wear"}
+	costOOB := []string{`<span id="wear-per-wear" hx-swap-oob="true"> £11.50 a wear`, `<div id="item-net-cost" hx-swap-oob="true"`, "Price £90 + repairs £25 = ", "net £115</b> · £11.50/wear"}
 	atRepair := item
 	atRepair.AtRepair, atRepair.RepairDueOn, atRepair.RepairNextDueOn = true, &due, &due
 	open := service.Repair{ID: repairID, ItemID: itemID, Kind: "alteration", Description: "Hem", DroppedOn: &today, DueOn: &due}

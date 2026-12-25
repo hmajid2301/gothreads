@@ -475,7 +475,7 @@ func mainLogic() error {
 		RequestMetrics: httpMetrics,
 		Timezone:       middleware.NewTimezoneMiddleware(logger, settingsStore),
 		Auth:           authHandler,
-		Item:           handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWants(wishlistStore).WithFit(fitService).WithRatingActivity(itemUploadStore),
+		Item:           handlers.NewItemHandler(logger, itemService).WithOutfits(outfitService).WithWears(service.NewWearService(wearStore)).WithWants(wishlistStore).WithFit(fitService).WithRatingActivity(itemUploadStore),
 		Fit:            handlers.NewFitHandler(handlers.NewFitHandlerInput{Logger: logger, Service: fitService, Items: itemService, Validate: httptransport.NewRequestValidator()}),
 		ItemBulk: handlers.NewItemBulkHandler(handlers.NewItemBulkHandlerInput{
 			Logger: logger, Service: itemService, Insights: insightStateService, Validate: httptransport.NewRequestValidator(),

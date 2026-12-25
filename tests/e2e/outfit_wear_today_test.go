@@ -43,7 +43,7 @@ func TestE2EOutfitWearTodayShowsOnCalendar(t *testing.T) {
 	itemHref, err := page.Locator(fmt.Sprintf("#wardrobe-grid a[href*='/items/']:has-text('%s')", itemName)).First().GetAttribute("href")
 	require.NoError(t, err)
 	gotoAndWait(t, page, webappURL+itemHref)
-	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("1×"), "repeated Wear today must not double-count")
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("once"), "repeated Wear today must not double-count")
 }
 
 func TestE2EOutfitWearTodayThenBackToCalendar(t *testing.T) {

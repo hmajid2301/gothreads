@@ -68,7 +68,7 @@ func TestE2ENetCost_ProfitIsPaidOff(t *testing.T) {
 
 	gotoAndWait(t, page, webappURL+href)
 	require.NoError(t, expect.Locator(page.Locator("#item-net-cost")).ToContainText("net −£15 (profit) · £0.00/wear"))
-	require.NoError(t, expect.Locator(page.Locator("#wear-per-wear [data-paid-off]")).ToHaveText("✓ paid off"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-per-wear[data-paid-off]")).ToContainText("£0.00 a wear, and it's paid itself off."))
 }
 
 func TestE2ENetCost_OtherCurrencyRepair(t *testing.T) {

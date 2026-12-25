@@ -23,19 +23,19 @@ func TestE2EWear_LogFromItemDetail(t *testing.T) {
 	gotoAndWait(t, page, webappURL+href)
 	waitForAlpine(t, page)
 
-	wearCount := page.Locator("#wear-count")
-	require.NoError(t, expect.Locator(wearCount).ToHaveText("0×"))
+	wearCount := page.Locator("#item-sentence-wears")
+	require.NoError(t, expect.Locator(wearCount).ToHaveText("Not worn yet."))
 
 	wearBtn := page.Locator("button:has-text('Wear today')")
 	require.NoError(t, wearBtn.Click())
-	require.NoError(t, expect.Locator(wearCount).ToHaveText("1×"))
+	require.NoError(t, expect.Locator(wearCount).ToHaveText("Worn once, today."))
 	require.NoError(t, expect.Locator(page.Locator("#toast-container")).ToContainText("Logged wear #1"))
 
 	require.NoError(t, wearBtn.Click())
-	require.NoError(t, expect.Locator(wearCount).ToHaveText("2×"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("twice"))
 
 	gotoAndWait(t, page, webappURL+href)
-	require.NoError(t, expect.Locator(wearCount).ToHaveText("2×"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("twice"))
 }
 
 func TestE2EWear_HistoryShowsWornDay(t *testing.T) {
@@ -58,8 +58,7 @@ func TestE2EWear_HistoryShowsWornDay(t *testing.T) {
 	require.NoError(t, expect.Locator(history.Locator("a[href^='/calendar']")).ToHaveCount(0))
 
 	require.NoError(t, history.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Mark as worn today"}).Click())
-	wearCount := page.Locator("#wear-count")
-	require.NoError(t, expect.Locator(wearCount).ToHaveText("1×"))
+	require.NoError(t, expect.Locator(page.Locator("#wear-count")).ToHaveText("once"))
 	require.NoError(t, expect.Locator(history).ToContainText("Worn once · last on"))
 	require.NoError(t, expect.Locator(history).Not().ToContainText("Not worn yet"))
 	require.NoError(t, expect.Locator(history.Locator("a[href^='/calendar']")).ToHaveCount(1))

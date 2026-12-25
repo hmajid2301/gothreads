@@ -642,3 +642,43 @@ func TestUnitFitPhotoAndRuleHandlers(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitGetItemSentence(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	itemID := uuid.Must(uuid.NewV7())
+	item := service.Item{ID: itemID, Name: "Navy Overshirt", Category: "Outerwear", WearCount: 2}
+	wears := []service.WearEvent{{WornOn: time.Date(2025, 3, 2, 0, 0, 0, 0, time.UTC)}, {WornOn: time.Date(2025, 4, 9, 0, 0, 0, 0, time.UTC)}}
+
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantInBody string
+	}{
+		{name: "first and last wear fill the sentence", wantStatus: http.StatusOK, wantInBody: "</span> since March 2025, most recently on 9 Apr 2025."},
+		{name: "a wear failure fails the page", err: errors.New("db down"), wantStatus: http.StatusInternalServerError, wantInBody: "Failed to get item"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			items := mocks.NewMockItemService(t)
+			items.EXPECT().GetItem(mock.Anything, itemID).Return(item, nil)
+			items.EXPECT().ListCopies(mock.Anything, mock.Anything).Return(nil, nil)
+			lister := mocks.NewMockItemWearLister(t)
+			lister.EXPECT().ListItemWear(mock.Anything, itemID).Return(wears, tt.err)
+			h := handlers.NewItemHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), items).WithWears(lister)
+
+			req := authedRequest(t, http.MethodGet, "/items/x", nil, userID)
+			req.SetPathValue("id", itemID.String())
+			w := httptest.NewRecorder()
+			h.GetItem(w, req)
+
+			assert.Equal(t, tt.wantStatus, w.Code)
+			assert.Contains(t, w.Body.String(), tt.wantInBody)
+		})
+	}
+}

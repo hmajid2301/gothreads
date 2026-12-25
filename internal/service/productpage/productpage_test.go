@@ -321,6 +321,85 @@ func TestUnitClient_ScrapeOEmbedFallback(t *testing.T) {
 	}
 }
 
+func TestUnitClient_ScrapePageGraphQLFallback(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		path       string
+		graphQL    string
+		oembed     string
+		want       service.ProductDetails
+		wantText   string
+		wantErr    error
+		wantGQLHit bool
+	}{
+		{
+			name:    "blocked page uses graphql variant",
+			path:    "/products/graphic-tee?variant=2",
+			graphQL: `{"data":{"product":{"title":"Graphic Tee","vendor":"Yes Friends","priceRange":{"minVariantPrice":{"amount":"30.0","currencyCode":"GBP"}},"images":{"nodes":[{"url":"https://cdn.example.com/black-1.jpg"},{"url":"https://cdn.example.com/ecru-1.jpg"}]},"options":[{"name":"Colour","values":["Washed Black","Washed Ecru"]}]},"variant":{"image":{"url":"https://cdn.example.com/ecru-1.jpg"},"selectedOptions":[{"name":"Colour","value":"Washed Ecru"}],"price":{"amount":"35.0","currencyCode":"GBP"},"product":{"handle":"graphic-tee"}}}}`,
+			oembed:  `{"title":"From oEmbed"}`,
+			want: service.ProductDetails{
+				Title:     "Graphic Tee",
+				Brand:     "Yes Friends",
+				Color:     "Washed Ecru",
+				Price:     &service.Money{Minor: 3500, Currency: "GBP"},
+				ImageURLs: []string{"https://cdn.example.com/ecru-1.jpg"},
+			},
+			wantText:   "Colour: Washed Ecru",
+			wantGQLHit: true,
+		},
+		{
+			name:       "graphql failing falls back to oembed",
+			path:       "/products/graphic-tee?variant=2",
+			graphQL:    `{"data":{"product":null}}`,
+			oembed:     `{"title":"From oEmbed","brand":"Yes Friends"}`,
+			want:       service.ProductDetails{Title: "From oEmbed", Brand: "Yes Friends"},
+			wantText:   "Title: From oEmbed",
+			wantGQLHit: true,
+		},
+		{
+			name:    "non shopify link skips graphql",
+			path:    "/p/graphic-tee",
+			graphQL: `{"data":{"product":{"title":"Graphic Tee"}}}`,
+			wantErr: service.ErrProductPageBlocked,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var gqlHits atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.Method == http.MethodPost && r.URL.Path == "/api/2026-10/graphql.json":
+					gqlHits.Add(1)
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = w.Write([]byte(tt.graphQL))
+				case strings.HasSuffix(r.URL.Path, ".oembed") && tt.oembed != "":
+					_, _ = w.Write([]byte(tt.oembed))
+				default:
+					w.WriteHeader(http.StatusTooManyRequests)
+				}
+			}))
+			t.Cleanup(srv.Close)
+
+			client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+			got, err := client.ScrapePage(t.Context(), srv.URL+tt.path)
+
+			assert.Equal(t, tt.wantGQLHit, gqlHits.Load() > 0)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.Details)
+			assert.Contains(t, got.Text, tt.wantText)
+		})
+	}
+}
+
 func TestUnitClient_ParsePage(t *testing.T) {
 	t.Parallel()
 

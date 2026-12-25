@@ -18,6 +18,7 @@ func TestUnitAskCardRenders(t *testing.T) {
 	assert.Contains(t, html, `hx-post="/ask"`)
 	assert.Contains(t, html, `name="message"`)
 	assert.Contains(t, html, `id="ask-answer"`)
+	assert.Contains(t, html, `href="/ask"`)
 }
 
 func TestUnitAskPageRenders(t *testing.T) {

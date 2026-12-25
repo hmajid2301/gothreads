@@ -67,16 +67,37 @@ ORDER BY d.worn_on, d.created_at, d.id;
 SELECT od.id AS entry_id, i.id, i.name, i.category, i.image_url, i.in_wash, i.at_repair, i.repair_due_on, i.color, i.color_swatch, i.outerwear_type, i.pattern
 FROM outfit_days od
 JOIN LATERAL (
+    SELECT wi.item_id, wi.position FROM outfit_day_worn_items wi
+    WHERE wi.user_id = od.user_id AND wi.entry_id = od.id
+    UNION ALL
     SELECT di.item_id, di.position FROM outfit_day_items di
     WHERE di.user_id = od.user_id AND di.entry_id = od.id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_worn_items wi WHERE wi.user_id = od.user_id AND wi.entry_id = od.id)
     UNION ALL
     SELECT oi.item_id, oi.position FROM outfit_items oi
     WHERE oi.outfit_id = od.outfit_id
+        AND NOT EXISTS (SELECT 1 FROM outfit_day_worn_items wi WHERE wi.user_id = od.user_id AND wi.entry_id = od.id)
         AND NOT EXISTS (SELECT 1 FROM outfit_day_items di WHERE di.user_id = od.user_id AND di.entry_id = od.id)
 ) effective ON true
 JOIN items i ON i.id = effective.item_id
 WHERE od.worn_on BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
 ORDER BY od.id, effective.position ASC, i.id ASC;
+
+-- name: DeleteOutfitDayWornItems :exec
+DELETE FROM outfit_day_worn_items WHERE entry_id = sqlc.arg(entry_id)::uuid;
+
+-- name: SnapshotOutfitDayWornItems :exec
+INSERT INTO outfit_day_worn_items (user_id, entry_id, item_id, position)
+SELECT DISTINCT ON (w.item_id) d.user_id, d.id, w.item_id,
+    coalesce(
+        (SELECT di.position FROM outfit_day_items di WHERE di.user_id = d.user_id AND di.entry_id = d.id AND di.item_id = w.item_id),
+        (SELECT oi.position FROM outfit_items oi WHERE oi.outfit_id = d.outfit_id AND oi.item_id = w.item_id),
+        2147483647
+    )::int
+FROM outfit_days d
+JOIN wear_history w ON w.user_id = d.user_id AND w.calendar_entry_id = d.id
+WHERE d.id = sqlc.arg(entry_id)::uuid AND d.status = 'worn'
+ORDER BY w.item_id;
 
 -- name: LockCalendarDay :exec
 SELECT pg_advisory_xact_lock(hashtextextended(app_current_user_id()::text || ':' || (sqlc.arg(worn_on)::date - DATE '2000-01-01')::text, 0));

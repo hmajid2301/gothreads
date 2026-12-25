@@ -204,6 +204,9 @@ func setCalendarOutfit(ctx context.Context, q *db.Queries, params service.SetOut
 	if err != nil {
 		return db.SetOutfitDayRow{}, err
 	}
+	if err := snapshotWornItems(ctx, q, row.ID); err != nil {
+		return db.SetOutfitDayRow{}, err
+	}
 	if first != uuid.Nil && first != row.ID {
 		return row, nil
 	}
@@ -224,13 +227,32 @@ func (s *WearStore) SetCalendarEntryItems(ctx context.Context, in service.SetCal
 	var row db.SetOutfitDayItemsRow
 	err := s.writeCalendarEntry(ctx, calendarEntryWrite{ref: in.Ref, apply: func(q *db.Queries, id uuid.UUID) error {
 		var err error
-		row, err = q.SetOutfitDayItems(ctx, db.SetOutfitDayItemsParams{EntryID: id, ItemIds: in.ItemIDs})
+		row, err = setEntryItems(ctx, q, db.SetOutfitDayItemsParams{EntryID: id, ItemIds: in.ItemIDs})
 		return err
 	}})
 	if err != nil {
 		return service.OutfitDay{}, fmt.Errorf("failed to set outfit day items: %w", err)
 	}
 	return outfitEntryFromWrite(db.SetOutfitDayRow(row)), nil
+}
+
+func setEntryItems(ctx context.Context, q *db.Queries, params db.SetOutfitDayItemsParams) (db.SetOutfitDayItemsRow, error) {
+	row, err := q.SetOutfitDayItems(ctx, params)
+	if err != nil {
+		return db.SetOutfitDayItemsRow{}, err
+	}
+	return row, snapshotWornItems(ctx, q, params.EntryID)
+}
+
+// The entry's calendar wear rows are what was logged, so the snapshot copies them.
+func snapshotWornItems(ctx context.Context, q *db.Queries, entryID uuid.UUID) error {
+	if err := q.DeleteOutfitDayWornItems(ctx, entryID); err != nil {
+		return fmt.Errorf("failed to clear worn items: %w", err)
+	}
+	if err := q.SnapshotOutfitDayWornItems(ctx, entryID); err != nil {
+		return fmt.Errorf("failed to snapshot worn items: %w", err)
+	}
+	return nil
 }
 
 func (s *WearStore) ConfirmOutfitDay(ctx context.Context, day time.Time) (service.OutfitDay, error) {
@@ -241,8 +263,10 @@ func (s *WearStore) ConfirmCalendarEntry(ctx context.Context, ref service.EntryR
 	var row db.ConfirmOutfitDayRow
 	err := s.writeCalendarEntry(ctx, calendarEntryWrite{ref: ref, apply: func(q *db.Queries, id uuid.UUID) error {
 		var err error
-		row, err = q.ConfirmOutfitDay(ctx, id)
-		return err
+		if row, err = q.ConfirmOutfitDay(ctx, id); err != nil {
+			return err
+		}
+		return snapshotWornItems(ctx, q, id)
 	}})
 	if err != nil {
 		return service.OutfitDay{}, fmt.Errorf("failed to confirm outfit day: %w", err)

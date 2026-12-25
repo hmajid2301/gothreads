@@ -192,7 +192,7 @@ func restoreTripDayDetails(ctx context.Context, q *db.Queries, input movedTripDa
 		return err
 	}
 	if len(input.details.Swaps) != 0 {
-		if _, err := q.SetOutfitDayItems(ctx, db.SetOutfitDayItemsParams{EntryID: id, ItemIds: input.details.Swaps}); err != nil {
+		if _, err := setEntryItems(ctx, q, db.SetOutfitDayItemsParams{EntryID: id, ItemIds: input.details.Swaps}); err != nil {
 			return err
 		}
 	}

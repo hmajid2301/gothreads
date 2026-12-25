@@ -99,6 +99,12 @@ packages:
   gothreads/internal/service/ai:
     interfaces:
       Embedder:
+  gothreads/internal/service/visual:
+    interfaces:
+      Store:
+      Items:
+      Photos:
+      SweepStore:
   gothreads/internal/transport/http/handlers:
     interfaces:
       DBPinger:

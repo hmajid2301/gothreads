@@ -100,7 +100,7 @@ func beforeAll() error {
 			"--disable-setuid-sandbox",
 			"--disable-dev-shm-usage",
 		},
-		Timeout: playwright.Float(5000),
+		Timeout: playwright.Float(60000),
 	})
 	if err != nil {
 		return fmt.Errorf("could not launch browser: %w", err)

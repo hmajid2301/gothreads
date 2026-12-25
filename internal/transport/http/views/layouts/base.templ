@@ -256,9 +256,7 @@ templ head(title string) {
 			name="htmx-config"
 			content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true},{"code":"...","swap":false}]}'
 		/>
-		<link rel="preconnect" href="https://fonts.googleapis.com"/>
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap"/>
+		<link rel="preload" href="/static/vendor/fredoka@v17/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin/>
 		<link rel="stylesheet" href="/static/css/output.css"/>
 		<script>
 			(function(){

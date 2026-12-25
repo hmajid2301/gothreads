@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
 )
@@ -625,9 +626,27 @@ func TestUnitInsightsServicePage(t *testing.T) {
 	tests := []struct {
 		name    string
 		setup   func(m insightsPageMocks)
+		zone    string
 		wantErr string
 		check   func(t *testing.T, got service.Insights)
 	}{
+		{
+			name: "range ends on today in the user's zone",
+			zone: "Pacific/Kiritimati",
+			setup: func(m insightsPageMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.archived.EXPECT().ListArchivedItems(mock.Anything).Return(nil, nil)
+				m.costs.EXPECT().AttachRepairCosts(mock.Anything, []service.Item(nil)).Return(nil, nil)
+				m.outfits.EXPECT().ListOutfits(mock.Anything).Return(nil, nil)
+				m.store.EXPECT().ListItemWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+				m.store.EXPECT().ListOutfitWearsSince(mock.Anything, time.Time{}).Return(nil, nil)
+				m.store.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+			},
+			check: func(t *testing.T, got service.Insights) {
+				t.Helper()
+				assert.Equal(t, service.InsightsRange30d.Since(today.AddDate(0, 0, 1)), got.Since)
+			},
+		},
 		{
 			name: "loads all-time wears and filters to the range",
 			setup: func(m insightsPageMocks) {
@@ -687,7 +706,12 @@ func TestUnitInsightsServicePage(t *testing.T) {
 			tt.setup(m)
 			svc := service.NewInsightsService(service.NewInsightsServiceInput{Store: m.store, Items: m.items, Archived: m.archived, Outfits: m.outfits, Costs: m.costs, Now: now})
 
-			got, err := svc.Page(t.Context(), service.InsightsRange30d)
+			ctx := t.Context()
+			if tt.zone != "" {
+				ctx = clock.WithLocation(ctx, clock.Resolve(tt.zone))
+			}
+
+			got, err := svc.Page(ctx, service.InsightsRange30d)
 
 			if tt.wantErr != "" {
 				require.ErrorIs(t, err, dbErr)

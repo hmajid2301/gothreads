@@ -252,6 +252,17 @@ func TestUnitMCPTools(t *testing.T) {
 			wantJSON: []string{`"wear_count":4`, `"worn_on":"2026-12-18"`},
 		},
 		{
+			name:   "log wear today in the location's zone",
+			scopes: writeScope,
+			tool:   "log_wear", args: fmt.Sprintf(`{"item_id":%q}`, itemID),
+			setup: func(env *testEnv) {
+				env.zone = "Pacific/Auckland"
+				env.wear.EXPECT().LogWear(mock.Anything, service.CreateWearEventInput{ItemID: itemID, WornOn: today.AddDate(0, 0, 1), Source: service.WearSourceManual}).
+					Return(service.WearEvent{WearCount: 5}, nil)
+			},
+			wantJSON: []string{`"wear_count":5`, `"worn_on":"2026-12-19"`},
+		},
+		{
 			name:   "log wear rejects future",
 			scopes: writeScope,
 			tool:   "log_wear", args: fmt.Sprintf(`{"item_id":%q,"date":"2026-12-25"}`, itemID),
@@ -922,6 +933,8 @@ type testEnv struct {
 	gaps        *mocks.MockGapsService
 	visual      *mocks.MockVisualSearch
 	imports     *mocks.MockImportLock
+	timezones   *mocks.MockTimezoneReader
+	zone        string
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -954,15 +967,17 @@ func buildTestEnv(t *testing.T, visualOn, importRunning bool) *testEnv {
 		collections: mocks.NewMockCollectionService(t),
 		gaps:        mocks.NewMockGapsService(t),
 		imports:     mocks.NewMockImportLock(t),
+		timezones:   mocks.NewMockTimezoneReader(t),
 	}
 	env.imports.EXPECT().Running(mock.Anything).Return(importRunning, nil).Maybe()
+	env.timezones.EXPECT().LocationTimezone(mock.Anything).RunAndReturn(func(context.Context) (string, error) { return env.zone, nil }).Maybe()
 
 	scopes := transportmcp.Scopes{Read: readScope, Write: writeScope}
 	serverInput := transportmcp.NewServerInput{
 		Logger: logger, Version: "test", Scopes: scopes,
 		Items: env.items, Outfits: env.outfits, Calendar: env.calendar, Wear: env.wear,
 		WishlistReader: env.wantsR, WishlistWriter: env.wantsW, Weather: env.weather, Repairs: env.repairs,
-		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Imports: env.imports,
+		Colours: env.colours, Collections: env.collections, Gaps: env.gaps, Imports: env.imports, Timezones: env.timezones,
 		Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) },
 	}
 	if visualOn {

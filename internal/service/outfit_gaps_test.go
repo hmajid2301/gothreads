@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/service/ai"
@@ -268,7 +269,7 @@ func TestUnitWantNewOutfits(t *testing.T) {
 func TestUnitAddGapToWishlist(t *testing.T) {
 	t.Parallel()
 
-	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 12, 31, 20, 0, 0, 0, time.UTC)
 	in := outfitformula.Input{Pieces: service.FormulaPieces(gapWardrobe(), service.FitNone)}
 	navyCasual := outfitformula.NewCores(in, outfitformula.Piece{Slot: outfitformula.SlotBottom, Swatch: "Navy", Formality: "casual"})
 	blackCasual := outfitformula.NewCores(in, outfitformula.Piece{Slot: outfitformula.SlotBottom, Swatch: "Black", Formality: "casual"})
@@ -277,6 +278,7 @@ func TestUnitAddGapToWishlist(t *testing.T) {
 
 	tests := []struct {
 		name       string
+		zone       string
 		in         service.AddGapInput
 		members    []service.Item
 		membersErr error
@@ -308,6 +310,15 @@ func TestUnitAddGapToWishlist(t *testing.T) {
 			},
 		},
 		{
+			name: "month follows the user's zone",
+			zone: "Pacific/Auckland",
+			in:   service.AddGapInput{Key: "bottom:Navy:casual"},
+			want: service.CreateWantInput{
+				Kind: service.WantStyle, Name: "Navy bottoms · casual", Category: "Bottoms", Swatch: "Navy", Formality: "casual",
+				Notes: fmt.Sprintf("+%d outfits (gap, Jan 2027)", navyCasual),
+			},
+		},
+		{
 			name:    "collection row counts the whole wardrobe",
 			in:      service.AddGapInput{Key: "bottom:Navy:casual", CollectionID: &collection},
 			members: gapWardrobe()[:2],
@@ -331,6 +342,9 @@ func TestUnitAddGapToWishlist(t *testing.T) {
 			t.Parallel()
 
 			ctx := t.Context()
+			if tt.zone != "" {
+				ctx = clock.WithLocation(ctx, clock.Resolve(tt.zone))
+			}
 			userID := uuid.Must(uuid.NewV7())
 			tt.in.UserID = userID
 			deps := newGapDepsAt(t, now)

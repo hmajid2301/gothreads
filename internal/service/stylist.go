@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service/ai"
 )
 
@@ -145,8 +146,8 @@ func (s *StylistService) BuildContext(ctx context.Context, userID uuid.UUID) (ai
 
 	var calendar []ai.ChatDay
 	if s.calendar != nil {
-		from := s.now()
-		days, err := s.calendar.ListRange(ctx, from, from.Add(7*24*time.Hour))
+		from := clock.TodayAt(s.now(), clock.Location(ctx))
+		days, err := s.calendar.ListRange(ctx, from, from.AddDate(0, 0, 7))
 		if err != nil {
 			return ai.ChatContext{}, fmt.Errorf("failed to list calendar for stylist: %w", err)
 		}

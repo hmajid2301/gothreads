@@ -92,8 +92,13 @@ type NewServerInput struct {
 	Gaps           GapsService
 	// Visual is nil when no embedding server is configured.
 	Visual  VisualSearch
-	Imports ImportLock
-	Now     func() time.Time
+	Imports   ImportLock
+	Timezones TimezoneReader
+	Now       func() time.Time
+}
+
+type TimezoneReader interface {
+	LocationTimezone(ctx context.Context) (string, error)
 }
 
 type ImportLock interface {
@@ -116,6 +121,7 @@ type tools struct {
 	gaps        GapsService
 	visual      VisualSearch
 	imports     ImportLock
+	timezones   TimezoneReader
 	now         func() time.Time
 }
 
@@ -136,7 +142,7 @@ func NewServer(input NewServerInput) *mcp.Server {
 	t := &tools{
 		logger: input.Logger, scopes: input.Scopes, items: input.Items, outfits: input.Outfits,
 		calendar: input.Calendar, wear: input.Wear, wantsR: input.WishlistReader, wantsW: input.WishlistWriter,
-		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, visual: input.Visual, imports: input.Imports, now: now,
+		weather: input.Weather, repairs: input.Repairs, colours: input.Colours, collections: input.Collections, gaps: input.Gaps, visual: input.Visual, imports: input.Imports, timezones: input.Timezones, now: now,
 	}
 
 	srv := mcp.NewServer(

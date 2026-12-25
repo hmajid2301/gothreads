@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/identity"
 	"gothreads/internal/service"
 	"gothreads/internal/service/colours"
@@ -297,7 +299,7 @@ type suggestOutput struct {
 }
 
 func (t *tools) suggestOutfits(ctx context.Context, _ *mcp.CallToolRequest, in suggestInput) (*mcp.CallToolResult, suggestOutput, error) {
-	day := t.today()
+	day := t.today(ctx)
 	if in.Date != "" {
 		var err error
 		if day, err = parseDate(in.Date); err != nil {
@@ -382,13 +384,14 @@ func (t *tools) logWear(ctx context.Context, _ *mcp.CallToolRequest, in logWearI
 	if err != nil {
 		return nil, logWearOutput{}, err
 	}
-	day := t.today()
+	today := t.today(ctx)
+	day := today
 	if in.Date != "" {
 		if day, err = parseDate(in.Date); err != nil {
 			return nil, logWearOutput{}, err
 		}
 	}
-	if day.After(t.today()) {
+	if day.After(today) {
 		return nil, logWearOutput{}, fmt.Errorf("%w: date can't be in the future", errInvalidInput)
 	}
 	event, err := t.wear.LogWear(ctx, service.CreateWearEventInput{ItemID: id, WornOn: day, Source: service.WearSourceManual})
@@ -465,7 +468,7 @@ func (t *tools) setCalendarDay(ctx context.Context, _ *mcp.CallToolRequest, in s
 	if err != nil {
 		return nil, calendarDay{}, err
 	}
-	od, err := t.calendar.SetOutfitDay(ctx, day, t.today(), id)
+	od, err := t.calendar.SetOutfitDay(ctx, day, t.today(ctx), id)
 	if err != nil {
 		return nil, calendarDay{}, t.toolError(ctx, "set_calendar_day", err)
 	}
@@ -735,9 +738,19 @@ func optionalFormality(raw string, allowNone bool) (string, error) {
 	return "", fmt.Errorf("%w: formality must be one of: %s", errInvalidInput, strings.Join(values, ", "))
 }
 
-func (t *tools) today() time.Time {
-	y, m, d := t.now().UTC().Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+func (t *tools) today(ctx context.Context) time.Time {
+	return clock.TodayAt(t.now(), t.location(ctx))
+}
+
+func (t *tools) location(ctx context.Context) *time.Location {
+	if t.timezones == nil {
+		return time.UTC
+	}
+	tz, err := t.timezones.LocationTimezone(ctx)
+	if err != nil {
+		t.logger.WarnContext(ctx, "failed to get location timezone", slog.Any("error", err))
+	}
+	return clock.Resolve(tz)
 }
 
 func parseID(raw string) (uuid.UUID, error) {

@@ -316,7 +316,7 @@ func TestUnitRepairHandler(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			m := repairMocks{repairs: mocks.NewMockRepairService(t), items: mocks.NewMockRepairItems(t)}
-			m.repairs.EXPECT().Today().Return(today).Maybe()
+			m.repairs.EXPECT().Today(mock.Anything).Return(today).Maybe()
 			if tt.setup != nil {
 				tt.setup(m)
 			}
@@ -375,7 +375,7 @@ func TestUnitRepairHandler_List(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			repairs := mocks.NewMockRepairService(t)
-			repairs.EXPECT().Today().Return(today)
+			repairs.EXPECT().Today(mock.Anything).Return(today)
 			repairs.EXPECT().ListRepairs(mock.Anything, tt.filter).Return(tt.repairs, nil)
 			h := handlers.NewRepairHandler(handlers.NewRepairHandlerInput{
 				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Repairs: repairs, Items: mocks.NewMockRepairItems(t), Validate: httptransport.NewRequestValidator(),

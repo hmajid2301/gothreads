@@ -24,6 +24,7 @@ type OutfitSuggestJob struct {
 	KeepItemIDs []uuid.UUID `json:"keep_item_ids,omitempty"`
 	Category    string      `json:"category,omitempty"`
 	Brief       string      `json:"brief,omitempty"`
+	Timezone    string      `json:"timezone,omitempty"`
 	OutfitSuggestTrip
 }
 
@@ -51,7 +52,8 @@ type OutfitSuggestState struct {
 }
 
 type TripSuggestJob struct {
-	JobID uuid.UUID `json:"job_id"`
+	JobID    uuid.UUID `json:"job_id"`
+	Timezone string    `json:"timezone,omitempty"`
 }
 
 type TripSuggestState struct {

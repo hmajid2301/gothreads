@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service"
 	"gothreads/internal/service/mocks"
 )
@@ -39,6 +40,33 @@ func TestUnitRepair(t *testing.T) {
 
 			assert.Equal(t, tt.wantOpen, tt.repair.Open())
 			assert.Equal(t, tt.wantOverdue, tt.repair.Overdue(today))
+		})
+	}
+}
+
+func TestUnitRepairServiceToday(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 24, 23, 30, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		zone string
+		want time.Time
+	}{
+		{name: "no zone is the UTC day", want: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)},
+		{name: "zone ahead of UTC is the next day", zone: "Pacific/Auckland", want: time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := service.NewRepairService(service.NewRepairServiceInput{Now: func() time.Time { return now }})
+			ctx := t.Context()
+			if tt.zone != "" {
+				ctx = clock.WithLocation(ctx, clock.Resolve(tt.zone))
+			}
+
+			assert.Equal(t, tt.want, svc.Today(ctx))
 		})
 	}
 }

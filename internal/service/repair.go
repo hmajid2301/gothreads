@@ -13,6 +13,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"gothreads/internal/clock"
 	"gothreads/internal/service/imageprocessing"
 )
 
@@ -175,8 +176,8 @@ func NewRepairService(in NewRepairServiceInput) *RepairService {
 	return &RepairService{logger: in.Logger, store: in.Store, images: in.Images, now: in.Now}
 }
 
-func (s *RepairService) Today() time.Time {
-	return dateOnly(s.now())
+func (s *RepairService) Today(ctx context.Context) time.Time {
+	return clock.TodayAt(s.now(), clock.Location(ctx))
 }
 
 type LogRepairInput struct {
@@ -192,7 +193,7 @@ type LogRepairInput struct {
 }
 
 func (s *RepairService) LogRepair(ctx context.Context, in LogRepairInput) (Repair, error) {
-	today := s.Today()
+	today := s.Today(ctx)
 	write := RepairWrite{ItemID: in.ItemID, Kind: in.Kind, Description: in.Description, Cost: in.Cost, DoneBy: in.DoneBy, DroppedOn: in.DroppedOn}
 	switch in.Mode {
 	case RepairModeAway:
@@ -208,7 +209,7 @@ func (s *RepairService) LogRepair(ctx context.Context, in LogRepairInput) (Repai
 	default:
 		return Repair{}, fmt.Errorf("%w: mode must be away or done", ErrInvalidRepair)
 	}
-	if err := s.validate(&write); err != nil {
+	if err := s.validate(ctx, &write); err != nil {
 		return Repair{}, err
 	}
 	repair, err := s.store.CreateRepair(ctx, write)
@@ -250,7 +251,7 @@ func (s *RepairService) UpdateRepair(ctx context.Context, in UpdateRepairInput) 
 	if !current.Open() {
 		write.DueOn = current.DueOn
 	}
-	if err := s.validate(&write); err != nil {
+	if err := s.validate(ctx, &write); err != nil {
 		return Repair{}, err
 	}
 	return s.write(ctx, write)
@@ -274,7 +275,7 @@ func (s *RepairService) CompleteRepair(ctx context.Context, in CompleteRepairInp
 	write := writeFromRepair(current)
 	write.DoneOn = in.DoneOn
 	if write.DoneOn == nil {
-		today := s.Today()
+		today := s.Today(ctx)
 		write.DoneOn = &today
 	}
 	if in.Cost != nil {
@@ -283,7 +284,7 @@ func (s *RepairService) CompleteRepair(ctx context.Context, in CompleteRepairInp
 	if in.DoneBy != nil {
 		write.DoneBy = *in.DoneBy
 	}
-	if err := s.validate(&write); err != nil {
+	if err := s.validate(ctx, &write); err != nil {
 		return Repair{}, err
 	}
 	return s.write(ctx, write)
@@ -344,7 +345,7 @@ func (s *RepairService) ListRepairs(ctx context.Context, filter RepairFilter) ([
 
 func (s *RepairService) RepairConflicts(ctx context.Context, in RepairConflictsInput) ([]RepairConflict, error) {
 	if in.From == nil {
-		today := s.Today()
+		today := s.Today(ctx)
 		in.From = &today
 	}
 	rows, err := s.store.ListRepairConflicts(ctx, in)
@@ -457,7 +458,7 @@ func (s *RepairService) write(ctx context.Context, write RepairWrite) (Repair, e
 	return repair, nil
 }
 
-func (s *RepairService) validate(w *RepairWrite) error {
+func (s *RepairService) validate(ctx context.Context, w *RepairWrite) error {
 	w.Description = strings.TrimSpace(w.Description)
 	w.DoneBy = strings.TrimSpace(w.DoneBy)
 	switch {
@@ -471,8 +472,8 @@ func (s *RepairService) validate(w *RepairWrite) error {
 		return fmt.Errorf("%w: cost needs a three-letter currency like GBP", ErrInvalidRepair)
 	}
 	w.DroppedOn, w.DueOn, w.DoneOn = datePtr(w.DroppedOn), datePtr(w.DueOn), datePtr(w.DoneOn)
-	// A day ahead of UTC covers users east of UTC whose "today" is already tomorrow.
-	limit := s.Today().AddDate(0, 0, 1)
+	// A day's slack covers a browser whose zone is ahead of the saved location's.
+	limit := s.Today(ctx).AddDate(0, 0, 1)
 	for _, day := range []*time.Time{w.DroppedOn, w.DoneOn} {
 		if day != nil && day.After(limit) {
 			return ErrRepairDateInFuture

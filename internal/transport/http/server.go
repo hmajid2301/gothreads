@@ -227,6 +227,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("GET /wardrobe/analysis/events", auth.WithAuthenticatedUser(func(w http.ResponseWriter, r *http.Request, user auth.User) {
 		s.handlers.SSEWardrobeAnalysis.StreamEvents(w, r, user.UserID)
 	}))
+	authed.HandleFunc("GET /ask", s.handlers.Stylist.Show)
 	authed.HandleFunc("POST /ask", s.handlers.Stylist.Ask)
 	authed.HandleFunc("POST /ask/wear", s.handlers.Stylist.Wear)
 	authed.HandleFunc("GET /ask/stream", s.handlers.SSEStylist.Stream)

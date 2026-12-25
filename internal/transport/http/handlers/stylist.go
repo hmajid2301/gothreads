@@ -58,6 +58,10 @@ func NewStylistHandler(input NewStylistHandlerInput) *StylistHandler {
 	}
 }
 
+func (h *StylistHandler) Show(w http.ResponseWriter, r *http.Request) {
+	templ.Handler(pages.AskPage(todayUTC())).ServeHTTP(w, r)
+}
+
 func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.MustGetFromContext(ctx)
@@ -70,7 +74,11 @@ func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 
 	form := struct {
 		Message string `json:"message" validate:"required,max=2000"`
-	}{Message: strings.TrimSpace(r.PostFormValue("message"))}
+		View    string `json:"view" validate:"omitempty,oneof=chat"`
+	}{
+		Message: strings.TrimSpace(r.PostFormValue("message")),
+		View:    r.PostFormValue("view"),
+	}
 
 	if err := h.validate.Struct(form); err != nil {
 		var invalid validator.ValidationErrors
@@ -91,6 +99,10 @@ func (h *StylistHandler) Ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if form.View == "chat" {
+		templ.Handler(pages.AskChatTurn(form.Message, turnID)).ServeHTTP(w, r)
+		return
+	}
 	templ.Handler(pages.AskConnect(turnID)).ServeHTTP(w, r)
 }
 

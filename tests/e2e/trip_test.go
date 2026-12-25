@@ -169,9 +169,9 @@ func TestE2ETripManualPlanning(t *testing.T) {
 	drawer := owner.Locator("#mobile-nav nav")
 	require.NoError(t, expect.Locator(link(drawer, "Trips")).ToHaveAttribute("aria-current", "page"))
 	require.NoError(t, button(drawer, "Close menu").Click())
-	jump := link(main, "Go to packing checklist")
+	jump := link(main, "Packing checklist →")
 	require.NoError(t, jump.Click())
-	require.NoError(t, expect.Page(owner).ToHaveURL(tripURL+"#trip-packing"))
+	require.NoError(t, expect.Page(owner).ToHaveURL(tripURL+"?mode=packing"))
 	require.NoError(t, expect.Locator(packing.GetByRole("heading")).ToBeInViewport())
 	assertTripNoOverflow(t, owner)
 

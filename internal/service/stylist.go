@@ -438,7 +438,7 @@ func weatherSummary(forecast map[string]Weather) string {
 	for _, day := range slices.Sorted(maps.Keys(forecast)) {
 		weather := forecast[day]
 		_, label := weather.Condition()
-		fmt.Fprintf(&b, "%s: %s %d–%d°C (%d%% rain)\n", day, label, int(weather.TempMin), int(weather.TempMax), weather.PrecipChance)
+		fmt.Fprintf(&b, "%s: %s %s (%d%% rain)\n", day, label, weather.Range(), weather.PrecipChance)
 	}
 	return b.String()
 }

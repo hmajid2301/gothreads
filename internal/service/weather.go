@@ -12,6 +12,21 @@ type Weather struct {
 	TempMin      float64
 	TempMax      float64
 	PrecipChance int
+	Units        Units
+}
+
+func (u Units) Temp(celsius float64) float64 {
+	if u == UnitsImperial {
+		return celsius*9/5 + 32
+	}
+	return celsius
+}
+
+func (u Units) tempSymbol() string {
+	if u == UnitsImperial {
+		return "°F"
+	}
+	return "°C"
 }
 
 func (w Weather) Condition() (emoji, label string) {
@@ -41,12 +56,16 @@ func (w Weather) Condition() (emoji, label string) {
 
 func (w Weather) Summary() string {
 	_, label := w.Condition()
-	return fmt.Sprintf("%s, %.0f–%.0f°C, %d%% chance of rain", label, w.TempMin, w.TempMax, w.PrecipChance)
+	return fmt.Sprintf("%s, %s, %d%% chance of rain", label, w.Range(), w.PrecipChance)
+}
+
+func (w Weather) Range() string {
+	return fmt.Sprintf("%.0f–%.0f%s", w.Units.Temp(w.TempMin), w.Units.Temp(w.TempMax), w.Units.tempSymbol())
 }
 
 func (w Weather) Badge() string {
 	emoji, _ := w.Condition()
-	return fmt.Sprintf("%s %.0f°", emoji, w.TempMax)
+	return fmt.Sprintf("%s %.0f°", emoji, w.Units.Temp(w.TempMax))
 }
 
 type DayWeather struct {
@@ -71,6 +90,7 @@ type WeatherReport struct {
 	Location *Location
 	Weather  *Weather
 	Hours    []HourWeather
+	Units    Units
 }
 
 func (r WeatherReport) Unavailable() bool {
@@ -100,13 +120,15 @@ func (s *WeatherService) Today(ctx context.Context) (WeatherReport, error) {
 		return WeatherReport{}, nil
 	}
 
-	report := WeatherReport{Location: settings.Location}
+	report := WeatherReport{Location: settings.Location, Units: settings.Units}
 	days, err := s.forecaster.Forecast(ctx, settings.Location.Latitude, settings.Location.Longitude)
 	if err != nil || len(days) == 0 {
 		s.logger.WarnContext(ctx, "weather forecast unavailable", slog.Any("error", err))
 		return report, nil
 	}
-	report.Weather = &days[0].Weather
+	today := days[0].Weather
+	today.Units = settings.Units
+	report.Weather = &today
 	report.Hours = days[0].Hours
 	return report, nil
 }
@@ -119,18 +141,28 @@ func (s *WeatherService) Forecast(ctx context.Context) (map[string]Weather, erro
 	if settings.Location == nil {
 		return nil, nil
 	}
-	return s.ForecastAt(ctx, settings.Location.Latitude, settings.Location.Longitude)
+	return s.forecastAt(ctx, settings.Location.Latitude, settings.Location.Longitude, settings.Units), nil
 }
 
 func (s *WeatherService) ForecastAt(ctx context.Context, lat, lon float64) (map[string]Weather, error) {
+	settings, err := s.settings.GetSettings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get weather units: %w", err)
+	}
+	return s.forecastAt(ctx, lat, lon, settings.Units), nil
+}
+
+func (s *WeatherService) forecastAt(ctx context.Context, lat, lon float64, units Units) map[string]Weather {
 	days, err := s.forecaster.Forecast(ctx, lat, lon)
 	if err != nil {
 		s.logger.WarnContext(ctx, "weather forecast unavailable", slog.Any("error", err))
-		return nil, nil
+		return nil
 	}
 	byDay := make(map[string]Weather, len(days))
 	for _, d := range days {
-		byDay[d.Day.Format(time.DateOnly)] = d.Weather
+		w := d.Weather
+		w.Units = units
+		byDay[d.Day.Format(time.DateOnly)] = w
 	}
-	return byDay, nil
+	return byDay
 }

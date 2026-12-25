@@ -32,6 +32,7 @@ type SettingsService interface {
 	SetLaundryThresholds(ctx context.Context, thresholds service.LaundryThresholds) error
 	SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error
 	SetMinFit(ctx context.Context, userID uuid.UUID, level service.FitLevel) error
+	SetHomeSentenceOpen(ctx context.Context, userID uuid.UUID, open bool) error
 }
 
 type AccountExporter interface {
@@ -429,6 +430,38 @@ func (h *SettingsHandler) SetBuilderPrefs(w http.ResponseWriter, r *http.Request
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type setHomeSentenceRequest struct {
+	Open string `json:"open" validate:"required,oneof=true false"`
+}
+
+func (h *SettingsHandler) SetHomeSentence(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user := auth.MustGetFromContext(ctx)
+
+	var req setHomeSentenceRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	if err := h.validate.Struct(req); err != nil {
+		var errs validator.ValidationErrors
+		if errors.As(err, &errs) {
+			response.ErrorWithToast(w, r, http.StatusBadRequest, response.ValidationErrors(errs))
+			return
+		}
+		response.ErrorWithToast(w, r, http.StatusBadRequest, "Validation failed")
+		return
+	}
+
+	open := req.Open == "true"
+	if err := h.settings.SetHomeSentenceOpen(ctx, user.UserID, open); err != nil {
+		h.logger.ErrorContext(ctx, "failed to set home sentence state", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to save preference")
+		return
+	}
+	templ.Handler(pages.HomeSentenceToggleValue(!open)).ServeHTTP(w, r)
 }
 
 type setMinFitRequest struct {

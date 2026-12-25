@@ -49,6 +49,10 @@ type LastWornLister interface {
 	ListLastWornDates(ctx context.Context) (map[uuid.UUID]time.Time, error)
 }
 
+type HomeSentencePrefs interface {
+	HomeSentenceOpen(ctx context.Context) (bool, error)
+}
+
 type WardrobeHandler struct {
 	logger       *slog.Logger
 	service      WardrobeService
@@ -60,6 +64,7 @@ type WardrobeHandler struct {
 	formality    FormalityCounter
 	repairs      HomeRepairLister
 	collections  CollectionLister
+	homePrefs    HomeSentencePrefs
 }
 
 type NewWardrobeHandlerInput struct {
@@ -73,6 +78,7 @@ type NewWardrobeHandlerInput struct {
 	Formality   FormalityCounter
 	Repairs     HomeRepairLister
 	Collections CollectionLister
+	HomePrefs   HomeSentencePrefs
 }
 
 func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
@@ -87,6 +93,7 @@ func NewWardrobeHandler(input NewWardrobeHandlerInput) *WardrobeHandler {
 		formality:    input.Formality,
 		repairs:      input.Repairs,
 		collections:  input.Collections,
+		homePrefs:    input.HomePrefs,
 	}
 }
 
@@ -350,9 +357,9 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		}
 		chips = append(chips, pages.HomeChip{Label: label, Href: "/wardrobe?filter=drafts"})
 	}
-	lastWorn, err := h.lastWorn.ListLastWornDates(ctx)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "failed to list last worn dates", slog.Any("error", err))
+	lastWorn, lastWornErr := h.lastWorn.ListLastWornDates(ctx)
+	if lastWornErr != nil {
+		h.logger.ErrorContext(ctx, "failed to list last worn dates", slog.Any("error", lastWornErr))
 	} else if stale := len(service.NotWornSince(service.InSeason(items, season), lastWorn, today.AddDate(0, 0, -service.NotWornDays), len(items))); stale > 0 {
 		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("👕 %d not worn lately", stale), Href: "/wardrobe?notworn=1"})
 	}
@@ -371,7 +378,16 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		chips = append(chips, pages.HomeChip{Label: fmt.Sprintf("🧵 %d at repair", len(repairs.Away)), Href: "/repairs"})
 	}
 
+	sentence := service.BuildHomeSentence(service.HomeSentenceInput{
+		Today: today, Weather: report, Day: day, HasOutfits: hasOutfits, Items: items, LastWorn: lastWorn,
+	})
+	if lastWornErr != nil {
+		sentence.NotWorn = nil
+	}
+
 	view := pages.HomeView{
+		Sentence:     sentence,
+		SentenceOpen: h.homeSentenceOpen(ctx),
 		TripWash:     tripWash,
 		Repairs:      repairs,
 		Today:        today,
@@ -386,6 +402,18 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	templ.Handler(pages.Home(view)).ServeHTTP(w, r)
+}
+
+func (h *WardrobeHandler) homeSentenceOpen(ctx context.Context) bool {
+	if h.homePrefs == nil {
+		return true
+	}
+	open, err := h.homePrefs.HomeSentenceOpen(ctx)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to get home sentence state", slog.Any("error", err))
+		return true
+	}
+	return open
 }
 
 func (h *WardrobeHandler) homeRepairs(ctx context.Context, today time.Time) *pages.HomeRepairs {

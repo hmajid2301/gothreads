@@ -628,6 +628,7 @@ type UserSetting struct {
 	BuilderHideAccessories bool               `json:"builder_hide_accessories"`
 	Units                  string             `json:"units"`
 	MinFit                 int16              `json:"min_fit"`
+	HomeSentenceOpen       bool               `json:"home_sentence_open"`
 }
 
 type Want struct {

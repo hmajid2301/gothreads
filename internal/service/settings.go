@@ -65,6 +65,8 @@ type SettingsStore interface {
 	SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error
 	SetUnits(ctx context.Context, userID uuid.UUID, u Units) error
 	SetMinFit(ctx context.Context, userID uuid.UUID, level FitLevel) error
+	HomeSentenceOpen(ctx context.Context) (bool, error)
+	SetHomeSentenceOpen(ctx context.Context, userID uuid.UUID, open bool) error
 }
 
 type Geocoder interface {
@@ -119,6 +121,21 @@ func (s *SettingsService) SetLaundryThresholds(ctx context.Context, thresholds L
 func (s *SettingsService) SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error {
 	if err := s.store.SetBuilderHideAccessories(ctx, userID, hide); err != nil {
 		return fmt.Errorf("failed to set builder preference: %w", err)
+	}
+	return nil
+}
+
+func (s *SettingsService) HomeSentenceOpen(ctx context.Context) (bool, error) {
+	open, err := s.store.HomeSentenceOpen(ctx)
+	if err != nil {
+		return true, fmt.Errorf("failed to get home sentence state: %w", err)
+	}
+	return open, nil
+}
+
+func (s *SettingsService) SetHomeSentenceOpen(ctx context.Context, userID uuid.UUID, open bool) error {
+	if err := s.store.SetHomeSentenceOpen(ctx, userID, open); err != nil {
+		return fmt.Errorf("failed to set home sentence state: %w", err)
 	}
 	return nil
 }

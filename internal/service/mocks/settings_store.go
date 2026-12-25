@@ -108,6 +108,66 @@ func (_c *MockSettingsStore_GetSettings_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// HomeSentenceOpen provides a mock function for the type MockSettingsStore
+func (_mock *MockSettingsStore) HomeSentenceOpen(ctx context.Context) (bool, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for HomeSentenceOpen")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) (bool, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) bool); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSettingsStore_HomeSentenceOpen_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'HomeSentenceOpen'
+type MockSettingsStore_HomeSentenceOpen_Call struct {
+	*mock.Call
+}
+
+// HomeSentenceOpen is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockSettingsStore_Expecter) HomeSentenceOpen(ctx any) *MockSettingsStore_HomeSentenceOpen_Call {
+	return &MockSettingsStore_HomeSentenceOpen_Call{Call: _e.mock.On("HomeSentenceOpen", ctx)}
+}
+
+func (_c *MockSettingsStore_HomeSentenceOpen_Call) Run(run func(ctx context.Context)) *MockSettingsStore_HomeSentenceOpen_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSettingsStore_HomeSentenceOpen_Call) Return(b bool, err error) *MockSettingsStore_HomeSentenceOpen_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockSettingsStore_HomeSentenceOpen_Call) RunAndReturn(run func(ctx context.Context) (bool, error)) *MockSettingsStore_HomeSentenceOpen_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetBuilderHideAccessories provides a mock function for the type MockSettingsStore
 func (_mock *MockSettingsStore) SetBuilderHideAccessories(ctx context.Context, userID uuid.UUID, hide bool) error {
 	ret := _mock.Called(ctx, userID, hide)
@@ -167,6 +227,69 @@ func (_c *MockSettingsStore_SetBuilderHideAccessories_Call) Return(err error) *M
 }
 
 func (_c *MockSettingsStore_SetBuilderHideAccessories_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, hide bool) error) *MockSettingsStore_SetBuilderHideAccessories_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetHomeSentenceOpen provides a mock function for the type MockSettingsStore
+func (_mock *MockSettingsStore) SetHomeSentenceOpen(ctx context.Context, userID uuid.UUID, open bool) error {
+	ret := _mock.Called(ctx, userID, open)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetHomeSentenceOpen")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, bool) error); ok {
+		r0 = returnFunc(ctx, userID, open)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockSettingsStore_SetHomeSentenceOpen_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetHomeSentenceOpen'
+type MockSettingsStore_SetHomeSentenceOpen_Call struct {
+	*mock.Call
+}
+
+// SetHomeSentenceOpen is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - open bool
+func (_e *MockSettingsStore_Expecter) SetHomeSentenceOpen(ctx any, userID any, open any) *MockSettingsStore_SetHomeSentenceOpen_Call {
+	return &MockSettingsStore_SetHomeSentenceOpen_Call{Call: _e.mock.On("SetHomeSentenceOpen", ctx, userID, open)}
+}
+
+func (_c *MockSettingsStore_SetHomeSentenceOpen_Call) Run(run func(ctx context.Context, userID uuid.UUID, open bool)) *MockSettingsStore_SetHomeSentenceOpen_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 bool
+		if args[2] != nil {
+			arg2 = args[2].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSettingsStore_SetHomeSentenceOpen_Call) Return(err error) *MockSettingsStore_SetHomeSentenceOpen_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockSettingsStore_SetHomeSentenceOpen_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, open bool) error) *MockSettingsStore_SetHomeSentenceOpen_Call {
 	_c.Call.Return(run)
 	return _c
 }

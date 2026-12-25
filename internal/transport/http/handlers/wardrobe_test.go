@@ -301,7 +301,7 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			},
 			wantStatus: http.StatusOK,
 			want:       []string{"🧺 9 drafts", `href="/wardrobe?filter=drafts"`},
-			missing:    []string{"🧺 1 draft", "🧺 8 draft", `href="/wardrobe?notworn=1"`},
+			missing:    []string{"🧺 1 draft", "🧺 8 draft", "not worn lately"},
 		},
 		{
 			name: "item list error is a 500",
@@ -324,6 +324,91 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 			handler.ShowHome(w, req)
 
 			assert.Equal(t, tt.wantStatus, w.Code)
+			for _, s := range tt.want {
+				assert.Contains(t, w.Body.String(), s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, w.Body.String(), s)
+			}
+		})
+	}
+}
+
+func TestUnitWardrobeHandler_ShowHomeSentence(t *testing.T) {
+	t.Parallel()
+
+	today := todayUTC()
+	userID := uuid.Must(uuid.NewV7())
+	longAgo := today.AddDate(-1, 0, 0)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Grey Tee", CreatedAt: longAgo, Laundry: service.Laundry{WearsSinceWash: 4, Threshold: 3}}
+	coat := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Wool Coat", CreatedAt: longAgo}
+	day := service.OutfitDay{Day: today, OutfitID: uuid.Must(uuid.NewV7()), OutfitName: "City Commute", Status: service.OutfitDayWorn, Items: []service.Item{tee}}
+
+	tests := []struct {
+		name     string
+		open     bool
+		prefsErr error
+		lastErr  error
+		want     []string
+		missing  []string
+	}{
+		{
+			name: "open with every clause",
+			open: true,
+			want: []string{
+				`id="home-sentence"`, `<details class="group" open>`, `value="false"`,
+				"Today you&#39;re", "grey tee</span></a>", "needs a wash",
+				`href="/wardrobe?notworn=1"`, "1 thing</a> hasn&#39;t left the wardrobe", "wool coat</span></a>",
+			},
+		},
+		{
+			name:    "closed renders closed",
+			want:    []string{`<details class="group">`, `value="true"`},
+			missing: []string{`<details class="group" open>`},
+		},
+		{
+			name:     "a settings error falls back to open",
+			prefsErr: assert.AnError,
+			want:     []string{`<details class="group" open>`},
+		},
+		{
+			name:    "a last worn error drops the not worn nudge",
+			open:    true,
+			lastErr: assert.AnError,
+			want:    []string{"needs a wash"},
+			missing: []string{"hasn&#39;t left the wardrobe"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := wardrobeMocks{
+				items:    mocks.NewMockItemService(t),
+				outfits:  mocks.NewMockOutfitService(t),
+				calendar: mocks.NewMockCalendarService(t),
+				lastWorn: mocks.NewMockLastWornLister(t),
+				weather:  servicemocks.NewMockTodayWeather(t),
+			}
+			prefs := mocks.NewMockHomeSentencePrefs(t)
+			handler := handlers.NewWardrobeHandler(handlers.NewWardrobeHandlerInput{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Service: m.items, Outfits: m.outfits,
+				Calendar: m.calendar, LastWorn: m.lastWorn, Weather: m.weather, HomePrefs: prefs,
+			})
+			m.items.EXPECT().ListItems(mock.Anything).Return([]service.Item{tee, coat}, nil)
+			m.outfits.EXPECT().HasOutfits(mock.Anything).Return(true, nil)
+			m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+			m.outfits.EXPECT().ListNotWornLately(mock.Anything, mock.Anything).Return(nil, nil)
+			m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return([]service.OutfitDay{day}, nil)
+			m.outfits.EXPECT().GetOutfit(mock.Anything, day.OutfitID).Return(service.Outfit{}, nil)
+			m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(map[uuid.UUID]time.Time{tee.ID: today}, tt.lastErr)
+			prefs.EXPECT().HomeSentenceOpen(mock.Anything).Return(tt.open, tt.prefsErr)
+
+			w := httptest.NewRecorder()
+			handler.ShowHome(w, authedRequest(t, http.MethodGet, "/", nil, userID))
+
+			assert.Equal(t, http.StatusOK, w.Code)
 			for _, s := range tt.want {
 				assert.Contains(t, w.Body.String(), s)
 			}

@@ -54,6 +54,38 @@ func (w Weather) Condition() (emoji, label string) {
 	}
 }
 
+func (w Weather) Phrase() string {
+	var phrase string
+	wet := false
+	switch c := w.Code; {
+	case c == 0:
+		phrase = "sunny"
+	case c == 1:
+		phrase = "bright out"
+	case c == 2:
+		phrase = "a bit cloudy"
+	case c == 3:
+		phrase = "grey out"
+	case c == 45 || c == 48:
+		phrase = "foggy out"
+	case c >= 51 && c <= 57:
+		phrase, wet = "drizzly", true
+	case c >= 61 && c <= 67, c >= 80 && c <= 82:
+		phrase, wet = "wet out", true
+	case c >= 71 && c <= 77, c == 85 || c == 86:
+		phrase, wet = "snowy", true
+	case c >= 95 && c <= 99:
+		phrase, wet = "stormy", true
+	}
+	if wet || w.PrecipChance < rainPrecipThreshold {
+		return phrase
+	}
+	if phrase == "" {
+		return "rain likely"
+	}
+	return fmt.Sprintf("%s, with rain likely", phrase)
+}
+
 func (w Weather) Summary() string {
 	_, label := w.Condition()
 	return fmt.Sprintf("%s, %s, %d%% chance of rain", label, w.Range(), w.PrecipChance)

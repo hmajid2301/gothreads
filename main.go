@@ -484,6 +484,7 @@ func mainLogic() error {
 			Formality:   formalityService,
 			Repairs:     repairService,
 			Collections: collectionService,
+			HomePrefs:   settingsService,
 		}),
 		Search: handlers.NewSearchHandler(handlers.NewSearchHandlerInput{
 			Logger: logger, Items: itemService, Outfits: outfitService,

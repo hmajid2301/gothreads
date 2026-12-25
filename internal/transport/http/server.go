@@ -396,6 +396,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("PUT /settings/laundry-threshold", s.handlers.Settings.SetLaundryThresholds)
 	authed.HandleFunc("PUT /settings/builder", s.handlers.Settings.SetBuilderPrefs)
 	authed.HandleFunc("PUT /settings/min-fit", s.handlers.Settings.SetMinFit)
+	authed.HandleFunc("POST /settings/home-sentence", s.handlers.Settings.SetHomeSentence)
 	authed.HandleFunc("GET /settings/occasions", s.handlers.Occasion.List)
 	authed.HandleFunc("POST /settings/occasions", s.handlers.Occasion.Add)
 	authed.HandleFunc("PUT /settings/occasions/{id}", s.handlers.Occasion.Rename)

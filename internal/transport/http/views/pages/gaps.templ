@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 )
@@ -14,21 +16,23 @@ const (
 )
 
 type GapsSectionInput struct {
-	Result service.GapsResult
-	AI     bool
+	Result       service.GapsResult
+	AI           bool
+	CollectionID *uuid.UUID
 }
 
 type GapRowInput struct {
-	Gap   service.Gap
-	Index int
+	Gap          service.Gap
+	Index        int
+	CollectionID *uuid.UUID
 }
 
 const gapChipsShown = 4
 
 const gapAction = "border-border bg-card text-foreground hover:bg-surface cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold whitespace-nowrap"
 
-templ GapsLoader() {
-	<div id={ GapsSectionID } hx-get="/gaps" hx-trigger="load" hx-swap="outerHTML" class="text-muted-foreground text-sm">
+templ GapsLoader(collectionID *uuid.UUID) {
+	<div id={ GapsSectionID } hx-get={ gapsURL(collectionID) } hx-trigger="load" hx-swap="outerHTML" class="text-muted-foreground text-sm">
 		<p role="status">Finding gaps…</p>
 	</div>
 }
@@ -39,7 +43,7 @@ templ GapsSection(in GapsSectionInput) {
 		id={ GapsSectionID }
 		x-data="{ more: false }"
 		if ranking.Running {
-			hx-get="/gaps"
+			hx-get={ gapsURL(in.CollectionID) }
 			hx-trigger="every 2s"
 			hx-swap="outerHTML"
 		}
@@ -52,7 +56,7 @@ templ GapsSection(in GapsSectionInput) {
 		} else {
 			<ol aria-label="Gaps" class="grid gap-2">
 				for i, gap := range in.Result.Gaps {
-					@GapRow(GapRowInput{Gap: gap, Index: i})
+					@GapRow(GapRowInput{Gap: gap, Index: i, CollectionID: in.CollectionID})
 				}
 			</ol>
 			if len(in.Result.Gaps) > service.GapsShown {
@@ -78,22 +82,22 @@ templ gapsRanking(in GapsSectionInput) {
 			}
 			if ranking.Stale {
 				<p class="text-muted-foreground">AI ranking is out of date</p>
-				@gapsRankButton("Re-rank")
+				@gapsRankButton("Re-rank", in.CollectionID)
 			} else if ranking.RankedAt != nil && ranking.Failed == "" {
 				@components.AIBadge()
 				<span class="text-muted-foreground text-xs">Ranked for style</span>
 			} else {
-				@gapsRankButton("Rank with AI")
+				@gapsRankButton("Rank with AI", in.CollectionID)
 			}
 		</div>
 	}
 }
 
-templ gapsRankButton(label string) {
+templ gapsRankButton(label string, collectionID *uuid.UUID) {
 	<button
 		type="button"
 		hx-post="/gaps/rank"
-		hx-vals="{}"
+		hx-vals={ gapScopeVals(collectionID) }
 		hx-target={ fmt.Sprintf("#%s", GapsSectionID) }
 		hx-swap="outerHTML"
 		hx-disabled-elt="this"
@@ -101,7 +105,8 @@ templ gapsRankButton(label string) {
 	>✨ { label }</button>
 }
 
-templ gapChip(gap service.Gap, swatch string) {
+templ gapChip(in GapRowInput, swatch string) {
+	{{ gap := in.Gap }}
 	if slices.Contains(gap.WantedIn, swatch) {
 		<span class="border-border bg-secondary text-ink inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 font-semibold">
 			@components.SwatchDot(swatch, "h-3 w-3")
@@ -111,7 +116,7 @@ templ gapChip(gap service.Gap, swatch string) {
 		<button
 			type="button"
 			hx-post="/gaps/wishlist"
-			hx-vals={ gapVals(gap.Key, swatch) }
+			hx-vals={ gapVals(gap.Key, swatch, in.CollectionID) }
 			hx-target="closest li"
 			hx-swap="outerHTML"
 			hx-disabled-elt="this"
@@ -154,7 +159,7 @@ templ GapRow(in GapRowInput) {
 							}
 							class="contents"
 						>
-							@gapChip(gap, swatch)
+							@gapChip(in, swatch)
 						</span>
 					}
 					if len(gap.AlsoIn) > gapChipsShown {
@@ -172,7 +177,7 @@ templ GapRow(in GapRowInput) {
 			<button
 				type="button"
 				hx-post="/gaps/wishlist"
-				hx-vals={ gapVals(gap.Key, "") }
+				hx-vals={ gapVals(gap.Key, "", in.CollectionID) }
 				hx-target="closest li"
 				hx-swap="outerHTML"
 				hx-disabled-elt="this"
@@ -187,9 +192,29 @@ func gapRowID(gap service.Gap) string {
 	return fmt.Sprintf("gap-%s-%s", gap.SlotNoun(), gap.Formality)
 }
 
-func gapVals(key, swatch string) string {
-	vals, _ := templ.JSONString(map[string]string{"key": key, "swatch": swatch})
-	return vals
+func gapsURL(collectionID *uuid.UUID) string {
+	if collectionID == nil {
+		return "/gaps"
+	}
+	return fmt.Sprintf("/gaps?collection_id=%s", collectionID)
+}
+
+func gapScopeVals(collectionID *uuid.UUID) string {
+	vals := map[string]string{}
+	if collectionID != nil {
+		vals["collection_id"] = collectionID.String()
+	}
+	encoded, _ := templ.JSONString(vals)
+	return encoded
+}
+
+func gapVals(key, swatch string, collectionID *uuid.UUID) string {
+	vals := map[string]string{"key": key, "swatch": swatch}
+	if collectionID != nil {
+		vals["collection_id"] = collectionID.String()
+	}
+	encoded, _ := templ.JSONString(vals)
+	return encoded
 }
 
 func WantOutfitsText(o service.WantOutfits) string {

@@ -271,6 +271,7 @@ templ CollectionHeader(d service.CollectionDetail) {
 templ CollectionBody(d service.CollectionDetail) {
 	<div id="collection-body" class="flex flex-col gap-6">
 		@collectionCountPanel(d)
+		@collectionGaps(d)
 		<div class="flex flex-wrap gap-3">
 			@components.ButtonLink("Build an outfit", fmt.Sprintf("/outfits/new?collection=%s", d.ID))
 			<form hx-post="/outfits/suggest" hx-ext="ignore:json-enc" hx-swap="none">
@@ -348,6 +349,16 @@ templ collectionCountPanel(d service.CollectionDetail) {
 				<p class="text-muted-foreground mt-2 text-xs">Combinations rejected by each rule. Colour is checked on the top–bottom pair only.</p>
 			</details>
 		}
+	</section>
+}
+
+templ collectionGaps(d service.CollectionDetail) {
+	<section aria-label="Gaps" data-collection-gaps class="rounded-card border-border bg-card shadow-card flex flex-col gap-3 border-3 p-5">
+		<div>
+			<h2 class="text-foreground font-bold">Gaps</h2>
+			<p class="text-muted-foreground text-xs">One piece this collection doesn’t have yet, and how many new outfits it would unlock here.</p>
+		</div>
+		@GapsLoader(&d.ID)
 	</section>
 }
 

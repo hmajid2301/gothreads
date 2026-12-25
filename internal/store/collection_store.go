@@ -30,10 +30,27 @@ func (s *CollectionStore) ListCollections(ctx context.Context, season string) ([
 	if err != nil {
 		return nil, fmt.Errorf("failed to list collections: %w", err)
 	}
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.Collection.ID)
+	}
+	itemRows, err := s.queries.ListCollectionPreviewItems(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list collection preview items: %w", err)
+	}
+	itemsByCollection := make(map[uuid.UUID][]service.Item, len(rows))
+	for _, r := range itemRows {
+		itemsByCollection[r.CollectionID] = append(itemsByCollection[r.CollectionID], service.Item{
+			ID: r.ID, Name: r.Name, Category: r.Category, ImageURL: ptrToString(r.ImageUrl),
+			Color: ptrToString(r.Color), ColorSwatch: ptrToString(r.ColorSwatch), OuterwearType: ptrToString(r.OuterwearType),
+			WearCount: int(r.WearCount), CreatedAt: timeFromTimestamptz(r.CreatedAt),
+		})
+	}
+
 	out := make([]service.Collection, 0, len(rows))
 	for _, row := range rows {
 		c := toCollection(row.Collection)
-		c.Active, c.Covers = int(row.ActiveCount), row.Covers
+		c.Active, c.Items = int(row.ActiveCount), itemsByCollection[c.ID]
 		out = append(out, c)
 	}
 	return out, nil

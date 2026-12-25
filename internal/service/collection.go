@@ -26,7 +26,6 @@ const (
 	MaxCollectionDescription = 500
 	MaxCollectionTarget      = 200
 	CollectionOutfitLimit    = 12
-	collectionCoverCount     = 4
 )
 
 var CollectionSeasons = []string{"spring", "summer", "autumn", "winter"}
@@ -40,7 +39,8 @@ type Collection struct {
 	Season      string
 	Target      *int
 	Active      int
-	Covers      []string
+	Items       []Item
+	Preview     []Item
 	CreatedAt   time.Time
 }
 
@@ -179,6 +179,9 @@ func (s *CollectionService) List(ctx context.Context, season string) ([]Collecti
 	if err != nil {
 		return nil, fmt.Errorf("failed to list collections: %w", err)
 	}
+	for i := range collections {
+		collections[i].Preview = collectionPreview(collections[i].Items)
+	}
 	return collections, nil
 }
 
@@ -209,7 +212,7 @@ func (s *CollectionService) Get(ctx context.Context, id uuid.UUID) (CollectionDe
 	}
 
 	detail := CollectionDetail{Collection: collection, Groups: GroupBySlot(current), Archived: archived}
-	detail.Active, detail.Covers = activeAndCovers(detail.Groups)
+	detail.Active = activeCount(detail.Groups)
 
 	detail.Count, err = s.formula.Count(ctx, slices.Concat(current, archived))
 	if err != nil {
@@ -368,20 +371,53 @@ func (s *CollectionService) members(ctx context.Context, id uuid.UUID) ([]Item, 
 	return current, archived, nil
 }
 
-func activeAndCovers(groups []SlotGroup) (int, []string) {
-	active, covers := 0, []string{}
+func activeCount(groups []SlotGroup) int {
+	active := 0
 	for _, group := range groups {
 		for _, item := range group.Items {
-			if item.IsDraft {
-				continue
-			}
-			active++
-			if item.ImageURL != "" && len(covers) < collectionCoverCount {
-				covers = append(covers, item.ImageURL)
+			if !item.IsDraft {
+				active++
 			}
 		}
 	}
-	return active, covers
+	return active
+}
+
+var previewSlots = []outfitformula.Slot{outfitformula.SlotTop, outfitformula.SlotBottom, outfitformula.SlotShoes, outfitformula.SlotLayer}
+
+func collectionPreview(items []Item) []Item {
+	byWear := slices.Clone(items)
+	slices.SortStableFunc(byWear, func(a, b Item) int { return b.WearCount - a.WearCount })
+
+	picks := map[outfitformula.Slot]Item{}
+	var accessory *Item
+	for i, item := range byWear {
+		slot, ok := formulaSlot(item)
+		if !ok {
+			if accessory == nil {
+				accessory = &byWear[i]
+			}
+			continue
+		}
+		// Layer and dress share the fourth card.
+		if slot == outfitformula.SlotDress {
+			slot = outfitformula.SlotLayer
+		}
+		if _, taken := picks[slot]; !taken {
+			picks[slot] = item
+		}
+	}
+
+	preview := []Item{}
+	for _, slot := range previewSlots {
+		if item, ok := picks[slot]; ok {
+			preview = append(preview, item)
+		}
+	}
+	if len(preview) == 0 && accessory != nil {
+		preview = append(preview, *accessory)
+	}
+	return preview
 }
 
 func collectionWrite(name, description, season string, target *int) (CollectionWrite, error) {

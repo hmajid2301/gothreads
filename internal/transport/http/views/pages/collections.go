@@ -7,6 +7,7 @@ import (
 
 	"gothreads/internal/service"
 	"gothreads/internal/service/outfitformula"
+	"gothreads/internal/transport/http/views/components"
 )
 
 const (
@@ -153,4 +154,10 @@ func collectionCreateDetail(name string, itemIDs []string, field, id string) str
 func collectionToday() time.Time {
 	y, m, d := time.Now().UTC().Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+func collectionThumb(item service.Item) components.ItemThumbData {
+	thumb := components.ThumbFromItem(item)
+	thumb.Backdrop = components.ItemBackdrop(item)
+	return thumb
 }

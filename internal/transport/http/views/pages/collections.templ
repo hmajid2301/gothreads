@@ -86,12 +86,15 @@ templ collectionSeasonFilter(season, label string, active bool) {
 templ collectionCard(c service.Collection) {
 	<a href={ templ.SafeURL(collectionURL(c)) } data-nav-card data-collection-card class="group focus-visible:outline-primary rounded-card flex h-full flex-col transition-all duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4">
 		<div class="rounded-card border-border bg-card shadow-card group-hover:shadow-card-hover flex h-full flex-1 flex-col overflow-hidden rounded-bl-card-tail border-3 transition-all duration-200 ease-out">
-			<div class="border-border bg-surface grid aspect-square grid-cols-2 gap-1.5 border-b-3 p-3">
-				for _, src := range c.Covers {
-					<img src={ components.Thumb(src) } alt="" loading="lazy" class="border-border bg-photo aspect-square w-full rounded-lg border-2 object-cover dark:brightness-90"/>
-				}
-				for range max(0, 4-len(c.Covers)) {
-					<span class="border-border-soft bg-card aspect-square w-full rounded-lg border-2 border-dashed" aria-hidden="true"></span>
+			<div class="border-border bg-surface flex h-56 items-center justify-center overflow-hidden border-b-3">
+				if len(c.Preview) == 0 {
+					<span class="text-muted-foreground">
+						@components.Icon("basket", "h-10 w-10")
+					</span>
+				} else {
+					<span class="flex aspect-square h-full items-center p-3">
+						@components.OutfitPreview(components.OutfitPreviewInput{Items: c.Preview, Size: components.PreviewLarge})
+					</span>
 				}
 			</div>
 			<div class="flex flex-1 flex-col gap-2 p-3">
@@ -101,7 +104,8 @@ templ collectionCard(c service.Collection) {
 						@collectionSeasonChip(c.Season)
 					}
 				</div>
-				<p class="text-muted-foreground text-xs">{ collectionItemCount(c) }</p>
+				@components.CollectionColourBar(c.Items)
+				<p data-collection-count class="text-muted-foreground text-xs">{ collectionItemCount(c) }</p>
 				@collectionProgress(c)
 			</div>
 		</div>
@@ -364,7 +368,7 @@ templ collectionGaps(d service.CollectionDetail) {
 
 templ collectionTile(collectionID uuid.UUID, item service.Item, i int) {
 	<div class="relative" data-collection-item={ item.ID.String() }>
-		@components.ItemThumb(components.ThumbFromItem(item), i)
+		@components.ItemThumb(collectionThumb(item), i)
 		<button
 			type="button"
 			hx-delete={ fmt.Sprintf("/collections/%s/items/%s", collectionID, item.ID) }

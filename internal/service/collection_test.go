@@ -79,12 +79,11 @@ func TestUnitCollectionServiceGet(t *testing.T) {
 		outfits    []service.Outfit
 		wantGroups []service.SlotGroup
 		wantActive int
-		wantCovers []string
 		wantValid  int
 		wantMore   bool
 	}{
 		{
-			name:    "groups, covers and count",
+			name:    "groups and count",
 			current: []service.Item{coat, top, draft, bag, shoes, jeans},
 			outfits: outfits[:2],
 			wantGroups: []service.SlotGroup{
@@ -95,7 +94,6 @@ func TestUnitCollectionServiceGet(t *testing.T) {
 				{Label: "Accessories", Items: []service.Item{bag}},
 			},
 			wantActive: 5,
-			wantCovers: []string{"/images/top.png", "/images/jeans.png", "/images/shoes.png", "/images/coat.png"},
 			wantValid:  1,
 		},
 		{
@@ -104,7 +102,6 @@ func TestUnitCollectionServiceGet(t *testing.T) {
 			outfits:    outfits,
 			wantGroups: []service.SlotGroup{{Label: "Tops", Items: []service.Item{top}}},
 			wantActive: 1,
-			wantCovers: []string{"/images/top.png"},
 			wantMore:   true,
 		},
 	}
@@ -125,7 +122,6 @@ func TestUnitCollectionServiceGet(t *testing.T) {
 			assert.Equal(t, tt.wantGroups, got.Groups)
 			assert.Equal(t, []service.Item{old}, got.Archived)
 			assert.Equal(t, tt.wantActive, got.Active)
-			assert.Equal(t, tt.wantCovers, got.Covers)
 			assert.Equal(t, tt.wantValid, got.Count.Valid)
 			assert.Equal(t, tt.wantMore, got.More)
 			assert.LessOrEqual(t, len(got.Outfits), service.CollectionOutfitLimit)
@@ -142,6 +138,67 @@ func TestUnitCollectionServiceGet(t *testing.T) {
 
 		require.ErrorIs(t, err, service.ErrCollectionNotFound)
 	})
+}
+
+func TestUnitCollectionServiceListPreview(t *testing.T) {
+	t.Parallel()
+
+	item := func(name, category string, wears int) service.Item {
+		return service.Item{ID: uuid.Must(uuid.NewV7()), Name: name, Category: category, WearCount: wears}
+	}
+	tee, shirt := item("Tee", "Tops", 3), item("Shirt", "Tops", 9)
+	jeans, chinos := item("Jeans", "Bottoms", 4), item("Chinos", "Bottoms", 1)
+	boots := item("Boots", "Shoes", 2)
+	coat, dress := item("Coat", "Outerwear", 5), item("Dress", "Dresses", 7)
+	suit := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Suit", Category: "Outerwear", OuterwearType: "Suit", WearCount: 8}
+	scarf, belt := item("Scarf", "Accessories", 20), item("Belt", "Accessories", 30)
+
+	tests := []struct {
+		name  string
+		items []service.Item
+		want  []service.Item
+	}{
+		{
+			name:  "most-worn per slot, top bottom shoes then layer",
+			items: []service.Item{tee, shirt, chinos, jeans, boots, coat, scarf},
+			want:  []service.Item{shirt, jeans, boots, coat},
+		},
+		{
+			name:  "dress beats a less-worn layer for the fourth card",
+			items: []service.Item{coat, dress, tee},
+			want:  []service.Item{tee, dress},
+		},
+		{
+			name:  "suit counts as a bottom",
+			items: []service.Item{jeans, suit},
+			want:  []service.Item{suit},
+		},
+		{
+			name:  "accessories only shows the most-worn accessory",
+			items: []service.Item{scarf, belt},
+			want:  []service.Item{belt},
+		},
+		{
+			name:  "empty",
+			items: nil,
+			want:  []service.Item{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := newCollectionEnv(t)
+			env.store.EXPECT().ListCollections(mock.Anything, "").Return([]service.Collection{{Name: "Capsule", Items: tt.items}}, nil)
+
+			got, err := env.svc.List(t.Context(), "")
+
+			require.NoError(t, err)
+			require.Len(t, got, 1)
+			assert.Equal(t, tt.want, got[0].Preview)
+			assert.Equal(t, tt.items, got[0].Items)
+		})
+	}
 }
 
 func TestUnitCollectionServiceCreate(t *testing.T) {

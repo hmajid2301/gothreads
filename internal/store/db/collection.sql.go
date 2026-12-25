@@ -181,15 +181,7 @@ func (q *Queries) ListCollectionPreviewItems(ctx context.Context, collectionIds 
 const listCollections = `-- name: ListCollections :many
 SELECT c.id, c.user_id, c.name, c.description, c.season, c.target_count, c.created_at, c.updated_at,
     (SELECT count(*) FROM collection_items ci JOIN items i ON i.id = ci.item_id
-     WHERE ci.collection_id = c.id AND i.archived_at IS NULL AND NOT i.is_draft)::int AS active_count,
-    ARRAY(
-        SELECT i.image_url FROM collection_items ci JOIN items i ON i.id = ci.item_id
-        WHERE ci.collection_id = c.id AND i.archived_at IS NULL AND NOT i.is_draft AND COALESCE(i.image_url, '') <> ''
-        ORDER BY array_position(ARRAY['Tops','Bottoms','Dresses','Shoes','Outerwear','Accessories']::text[],
-            CASE WHEN i.category = 'Outerwear' AND i.outerwear_type = 'Suit' THEN 'Bottoms' ELSE i.category END) NULLS LAST,
-            i.created_at DESC, i.id
-        LIMIT 4
-    )::text[] AS covers
+     WHERE ci.collection_id = c.id AND i.archived_at IS NULL AND NOT i.is_draft)::int AS active_count
 FROM collections c
 WHERE ($1::text IS NULL OR c.season = $1::text)
 ORDER BY c.created_at DESC, c.id
@@ -198,7 +190,6 @@ ORDER BY c.created_at DESC, c.id
 type ListCollectionsRow struct {
 	Collection  Collection `json:"collection"`
 	ActiveCount int32      `json:"active_count"`
-	Covers      []string   `json:"covers"`
 }
 
 func (q *Queries) ListCollections(ctx context.Context, season *string) ([]ListCollectionsRow, error) {
@@ -220,7 +211,6 @@ func (q *Queries) ListCollections(ctx context.Context, season *string) ([]ListCo
 			&i.Collection.CreatedAt,
 			&i.Collection.UpdatedAt,
 			&i.ActiveCount,
-			&i.Covers,
 		); err != nil {
 			return nil, err
 		}

@@ -53,7 +53,8 @@ func TestIntegrationCollectionStoreCRUD(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, winter, 1)
 	assert.Equal(t, 2, winter[0].Active)
-	assert.Equal(t, []string{"/images/top.png", "/images/shoes.png"}, winter[0].Covers)
+	require.Len(t, winter[0].Items, 2)
+	assert.ElementsMatch(t, []string{"/images/top.png", "/images/shoes.png"}, []string{winter[0].Items[0].ImageURL, winter[0].Items[1].ImageURL})
 
 	memberships, err := env.collections.ListCollectionsForItem(env.ctx, env.top.ID)
 	require.NoError(t, err)
@@ -102,6 +103,41 @@ func TestIntegrationCollectionStoreMembers(t *testing.T) {
 	var rows int
 	require.NoError(t, env.pool.QueryRow(env.ctx, `SELECT count(*) FROM collection_items WHERE collection_id = $1`, c.ID).Scan(&rows))
 	assert.Zero(t, rows, "deleting a collection drops its memberships")
+}
+
+func TestIntegrationCollectionStoreListItems(t *testing.T) {
+	t.Parallel()
+
+	env := newCollectionStoreEnv(t)
+	capsule := env.createCollection(t, "Capsule")
+	other := env.createCollection(t, "Office")
+	draft := env.newItem(t, "Draft tee", "Tops")
+	old := env.newItem(t, "Old jeans", "Bottoms")
+	_, err := env.collections.AddCollectionItems(env.ctx, capsule.ID, []uuid.UUID{env.top.ID, env.jeans.ID, env.shoes.ID, draft.ID, old.ID})
+	require.NoError(t, err)
+	_, err = env.collections.AddCollectionItems(env.ctx, other.ID, []uuid.UUID{env.bag.ID})
+	require.NoError(t, err)
+	_, err = env.pool.Exec(env.ctx, `UPDATE items SET wear_count = 5, color = 'indigo', color_swatch = 'Navy' WHERE id = $1`, env.jeans.ID)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(env.ctx, `UPDATE items SET wear_count = 2 WHERE id = $1`, env.shoes.ID)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(env.ctx, `UPDATE items SET is_draft = true WHERE id = $1`, draft.ID)
+	require.NoError(t, err)
+	archiveItem(t, env.pool, env.ctx, old.ID)
+
+	got, err := env.collections.ListCollections(env.ctx, "")
+
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	byName := map[string]service.Collection{got[0].Name: got[0], got[1].Name: got[1]}
+	items := byName["Capsule"].Items
+	require.Len(t, items, 3, "drafts and archived items are left out")
+	assert.Equal(t, []uuid.UUID{env.jeans.ID, env.shoes.ID, env.top.ID}, itemIDs(items), "most worn first")
+	assert.Equal(t, 5, items[0].WearCount)
+	assert.Equal(t, "indigo", items[0].Color)
+	assert.Equal(t, "Navy", items[0].ColorSwatch)
+	assert.Equal(t, "/images/shoes.png", items[1].ImageURL)
+	assert.Equal(t, []uuid.UUID{env.bag.ID}, itemIDs(byName["Office"].Items))
 }
 
 func TestIntegrationCollectionOutfits(t *testing.T) {

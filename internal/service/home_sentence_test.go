@@ -43,6 +43,12 @@ func TestUnitBuildHomeSentence_Header(t *testing.T) {
 			wantLocation: "London",
 			wantWeather:  &service.SentenceWeather{Chip: "🌡️ 3–5°C"},
 		},
+		{
+			name:         "imperial units show fahrenheit",
+			report:       service.WeatherReport{Location: london, Weather: &service.Weather{Code: 3, TempMin: 11.6, TempMax: 14.2, Units: service.UnitsImperial}},
+			wantLocation: "London",
+			wantWeather:  &service.SentenceWeather{Chip: "☁️ 53–58°F", Phrase: "grey out"},
+		},
 	}
 
 	for _, tt := range tests {

@@ -153,6 +153,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 			Color:            analysis.Color,
 			ColorSwatch:      analysis.ColorSwatch,
 			Formality:        analysis.Formality,
+			Pattern:          analysis.Pattern,
 			ImageURL:         imageProxyURL(finalImageKey),
 			Materials:        SanitizeMaterials(materialsFromAI(analysis.Materials)),
 			CareInstructions: analysis.CareInstructions,

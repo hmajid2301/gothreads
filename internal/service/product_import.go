@@ -174,6 +174,9 @@ func mergeProductExtract(d *ProductDetails, e ai.ProductExtract) {
 	if d.Formality == "" {
 		d.Formality, _ = ParseFormality(e.Formality)
 	}
+	if d.Pattern == "" {
+		d.Pattern, _ = ParsePattern(e.Pattern)
+	}
 	d.Materials = enrichProductMaterials(d.Materials, materialsFromAI(e.Materials))
 }
 

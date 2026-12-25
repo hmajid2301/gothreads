@@ -160,7 +160,7 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 				Objects:      appstore.NewUploadObjectStore(pool),
 				Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 				Scraper:      fakeScraper{page: tt.page, err: tt.pageErr},
-				Extractor:    fakeExtractor{extract: ai.ProductExtract{Formality: "smart_casual"}},
+				Extractor:    fakeExtractor{extract: ai.ProductExtract{Formality: "smart_casual", Pattern: "check"}},
 				Photos:       newIntegrationMemoryPhotoStorage(),
 				Materials:    queries,
 				Transactions: appstore.NewItemTransactions(pool),
@@ -286,6 +286,8 @@ func TestIntegrationImportLink_Process(t *testing.T) {
 			} else {
 				require.NotNil(t, drafts[0].Formality)
 				require.Equal(t, "smart_casual", *drafts[0].Formality)
+				require.NotNil(t, drafts[0].Pattern)
+				require.Equal(t, "check", *drafts[0].Pattern)
 			}
 			require.Equal(t, string(service.ImportStageDone), state.Stage)
 			require.Equal(t, drafts[0].ID.String(), state.CreatedItemID)

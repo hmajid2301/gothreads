@@ -61,6 +61,23 @@ func Match(text string) string {
 	return best
 }
 
+func MatchSolid(text string) string {
+	best, bestTier, bestPos := "", len(rules), len(text)+1
+	for i, r := range rules {
+		if r.swatch == "Stripes" || r.swatch == "Pattern" {
+			continue
+		}
+		loc := patterns[i].FindStringIndex(text)
+		if loc == nil {
+			continue
+		}
+		if r.tier < bestTier || (r.tier == bestTier && loc[0] < bestPos) {
+			best, bestTier, bestPos = r.swatch, r.tier, loc[0]
+		}
+	}
+	return best
+}
+
 func Valid(name string) bool {
 	return slices.Contains(Swatches, name)
 }

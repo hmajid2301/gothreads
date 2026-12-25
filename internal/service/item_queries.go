@@ -81,6 +81,7 @@ func ItemInsertParams(userID uuid.UUID, input CreateItemInput) (db.CreateItemPar
 		AccessoryType:    optionalStringParam(input.AccessoryType),
 		OuterwearType:    optionalStringParam(input.OuterwearType),
 		Formality:        optionalStringParam(input.Formality),
+		Pattern:          optionalStringParam(input.Pattern),
 		Materials:        materials,
 		WashingDetails:   optionalStringParam(input.WashingDetails),
 		CareInstructions: care,
@@ -134,6 +135,7 @@ func itemUpdateParams(itemID uuid.UUID, input UpdateItemInput) (db.UpdateItemPar
 		AccessoryType:    optionalStringParam(input.AccessoryType),
 		OuterwearType:    optionalStringParam(input.OuterwearType),
 		Formality:        optionalStringParam(input.Formality),
+		Pattern:          optionalStringParam(input.Pattern),
 		Materials:        materials,
 		WashingDetails:   optionalStringParam(input.WashingDetails),
 		CareInstructions: care,
@@ -171,6 +173,7 @@ func itemSearchParams(filter ItemFilter) db.SearchItemsParams {
 		Fit:          optionalStringParam(string(filter.Fit)),
 		Destination:  archiveDestinationFilter(filter),
 		Formality:    optionalStringParam(formalityFilterParam(filter.Formality)),
+		Pattern:      optionalStringParam(patternFilterParam(filter.Pattern)),
 	}
 }
 
@@ -212,6 +215,7 @@ func ItemFromRow(row db.Item) Item {
 		AccessoryType:    rowString(row.AccessoryType),
 		OuterwearType:    rowString(row.OuterwearType),
 		Formality:        rowString(row.Formality),
+		Pattern:          rowString(row.Pattern),
 		WashingDetails:   rowString(row.WashingDetails),
 		CareInstructions: ItemCareFromJSON(row.CareInstructions),
 		OutdoorLayer:     row.OutdoorLayer,
@@ -393,5 +397,10 @@ func formalityFilterParam(raw string) string {
 		return raw
 	}
 	v, _ := ParseFormality(raw)
+	return v
+}
+
+func patternFilterParam(raw string) string {
+	v, _ := ParsePattern(raw)
 	return v
 }

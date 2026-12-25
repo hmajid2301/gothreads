@@ -56,6 +56,9 @@ FROM item_repairs WHERE user_id = app_current_user_id() ORDER BY created_at, id;
 -- name: ExportRepairPhotos :many
 SELECT id, repair_id, stage, image_url FROM item_repair_photos WHERE user_id = app_current_user_id() ORDER BY repair_id, created_at, id;
 
+-- name: ExportInsightStates :many
+SELECT insight_key, rule, state, action, snooze_until, created_at, updated_at FROM insight_states WHERE user_id = app_current_user_id() ORDER BY created_at, insight_key;
+
 -- name: ExportColourOverrides :many
 SELECT swatch_a, swatch_b, verdict, created_at FROM colour_overrides WHERE user_id = app_current_user_id() ORDER BY swatch_a, swatch_b;
 

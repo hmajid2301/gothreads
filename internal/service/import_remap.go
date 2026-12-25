@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/gofrs/uuid/v5"
 )
@@ -153,6 +154,24 @@ func RemapExport(e *Export) {
 	for i := range e.Outfits {
 		e.Outfits[i].AIRating = remapRating(ids, e.Outfits[i].AIRating)
 	}
+	for i := range e.InsightStates {
+		e.InsightStates[i].Key = remapInsightKey(ids, e.InsightStates[i].Key)
+	}
+}
+
+// Keys embed item and repair IDs (never_worn:<item>, repair_due:<item>:<repair>), so they follow the new IDs.
+func remapInsightKey(ids importIDs, key string) string {
+	parts := strings.Split(key, ":")
+	for i, part := range parts {
+		old, err := uuid.FromString(part)
+		if err != nil {
+			continue
+		}
+		if id, ok := ids[old]; ok {
+			parts[i] = id.String()
+		}
+	}
+	return strings.Join(parts, ":")
 }
 
 func remapIDs(ids importIDs, list []uuid.UUID) []uuid.UUID {

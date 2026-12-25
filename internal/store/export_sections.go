@@ -21,6 +21,9 @@ func exportSections(ctx context.Context, q *db.Queries, export *service.Export) 
 	if export.ColourOverrides, err = exportColourOverrides(ctx, q); err != nil {
 		return err
 	}
+	if export.InsightStates, err = exportInsightStates(ctx, q); err != nil {
+		return err
+	}
 	if export.Collections, err = exportCollections(ctx, q); err != nil {
 		return err
 	}
@@ -36,6 +39,7 @@ func exportSections(ctx context.Context, q *db.Queries, export *service.Export) 
 
 func exportItemLifecycle(item *service.ExportItem, row db.Item) {
 	item.InWash = row.InWash
+	item.InWashSince = timePtr(row.InWashSince)
 	item.GroupID = uuidPtr(row.GroupID)
 	item.ArchivedNote = ptrToString(row.ArchivedNote)
 	item.CareAI = ptrToString(row.CareAi)
@@ -288,6 +292,21 @@ func exportMoney(minor *int64, currency *string) *service.ExportMoney {
 		return nil
 	}
 	return &service.ExportMoney{Minor: *minor, Currency: *currency}
+}
+
+func exportInsightStates(ctx context.Context, q *db.Queries) ([]service.ExportInsightState, error) {
+	rows, err := q.ExportInsightStates(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to export insight states: %w", err)
+	}
+	out := make([]service.ExportInsightState, len(rows))
+	for i, r := range rows {
+		out[i] = service.ExportInsightState{
+			Key: r.InsightKey, Rule: r.Rule, State: r.State, Action: ptrToString(r.Action), SnoozeUntil: dateString(r.SnoozeUntil),
+			CreatedAt: timeFromTimestamptz(r.CreatedAt), UpdatedAt: timeFromTimestamptz(r.UpdatedAt),
+		}
+	}
+	return out, nil
 }
 
 func timePtr(ts pgtype.Timestamptz) *time.Time {

@@ -357,12 +357,40 @@ func (q *Queries) ImportFitRule(ctx context.Context, arg ImportFitRuleParams) er
 	return err
 }
 
+const importInsightState = `-- name: ImportInsightState :exec
+INSERT INTO insight_states (user_id, insight_key, rule, state, action, snooze_until, created_at, updated_at)
+VALUES (app_current_user_id(), $1, $2, $3, $4, $5, $6, $7)
+`
+
+type ImportInsightStateParams struct {
+	InsightKey  string             `json:"insight_key"`
+	Rule        string             `json:"rule"`
+	State       string             `json:"state"`
+	Action      *string            `json:"action"`
+	SnoozeUntil pgtype.Date        `json:"snooze_until"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ImportInsightState(ctx context.Context, arg ImportInsightStateParams) error {
+	_, err := q.db.Exec(ctx, importInsightState,
+		arg.InsightKey,
+		arg.Rule,
+		arg.State,
+		arg.Action,
+		arg.SnoozeUntil,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
 const importItem = `-- name: ImportItem :exec
 INSERT INTO items (
     id, user_id, name, description, category, accessory_type, outerwear_type, brand, color, color_swatch, image_url,
     size_system, size_value, size_extra, size_fit, size_fit_note, materials, washing_details, care_instructions, care_ai,
     price_minor, currency, source_url, acquired_on, wear_count, wears_since_wash, laundry_threshold, outdoor_layer,
-    favourite, seasons, is_draft, in_wash, fit_level, fit_set_by, fit_set_at, archived_at, archived_note,
+    favourite, seasons, is_draft, in_wash, in_wash_since, fit_level, fit_set_by, fit_set_at, archived_at, archived_note,
     archive_destination, archive_why, archive_amount_minor, archive_currency, left_on, formality, formality_reviewed_at,
     created_at, updated_at
 ) VALUES (
@@ -372,9 +400,10 @@ INSERT INTO items (
     $16, $17, $18, $19,
     $20, $21, $22, $23, 0, $24,
     $25, $26, $27, $28, $29, $30,
-    $31, $32, $33, $34, $35,
-    $36, $37, $38, $39,
-    $40, $41, $42, $43, $44
+    CASE WHEN $30::boolean THEN coalesce($31::timestamptz, now()) END,
+    $32, $33, $34, $35, $36,
+    $37, $38, $39, $40,
+    $41, $42, $43, $44, $45
 )
 `
 
@@ -409,6 +438,7 @@ type ImportItemParams struct {
 	Seasons             []string           `json:"seasons"`
 	IsDraft             bool               `json:"is_draft"`
 	InWash              bool               `json:"in_wash"`
+	InWashSince         pgtype.Timestamptz `json:"in_wash_since"`
 	FitLevel            *int16             `json:"fit_level"`
 	FitSetBy            *string            `json:"fit_set_by"`
 	FitSetAt            pgtype.Timestamptz `json:"fit_set_at"`
@@ -457,6 +487,7 @@ func (q *Queries) ImportItem(ctx context.Context, arg ImportItemParams) error {
 		arg.Seasons,
 		arg.IsDraft,
 		arg.InWash,
+		arg.InWashSince,
 		arg.FitLevel,
 		arg.FitSetBy,
 		arg.FitSetAt,
@@ -1350,6 +1381,15 @@ DELETE FROM fit_rules WHERE user_id = app_current_user_id()
 
 func (q *Queries) WipeUserFitRules(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, wipeUserFitRules)
+	return err
+}
+
+const wipeUserInsightStates = `-- name: WipeUserInsightStates :exec
+DELETE FROM insight_states WHERE user_id = app_current_user_id()
+`
+
+func (q *Queries) WipeUserInsightStates(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, wipeUserInsightStates)
 	return err
 }
 

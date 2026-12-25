@@ -5,7 +5,7 @@
   "settings": {"laundry_threshold": 5, "category_laundry_thresholds": {}, "location": null, "builder_hide_accessories": true, "min_fit": 3},
   "sizes": {"units": "metric", "measurements": [], "my_sizes": []},
   "items": [
-    {"id": "01890000-0000-7000-8000-000000000001", "name": "Oxford shirt", "category": "Tops", "price": null, "wear_count": 1, "wears_since_wash": 1, "image": {"key": "items/u/shirt.jpg", "url": "/images/items/u/shirt.jpg", "file": "photos/items/01890000-0000-7000-8000-000000000001/cover.jpg"}, "archived_at": null, "in_wash": true, "group_id": "01890000-0000-7000-8000-0000000000aa", "fit_check_id": "01890000-0000-7000-8000-000000000050", "formality": "smart_casual", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z"},
+    {"id": "01890000-0000-7000-8000-000000000001", "name": "Oxford shirt", "category": "Tops", "price": null, "wear_count": 1, "wears_since_wash": 1, "image": {"key": "items/u/shirt.jpg", "url": "/images/items/u/shirt.jpg", "file": "photos/items/01890000-0000-7000-8000-000000000001/cover.jpg"}, "archived_at": null, "in_wash": true, "in_wash_since": "2026-01-02T08:00:00Z", "group_id": "01890000-0000-7000-8000-0000000000aa", "fit_check_id": "01890000-0000-7000-8000-000000000050", "formality": "smart_casual", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z"},
     {"id": "01890000-0000-7000-8000-000000000002", "name": "Oxford shirt", "category": "Tops", "price": null, "wear_count": 0, "wears_since_wash": 0, "image": null, "archived_at": null, "group_id": "01890000-0000-7000-8000-0000000000aa", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z"},
     {"id": "01890000-0000-7000-8000-000000000003", "name": "Wool coat", "category": "Outerwear", "price": null, "wear_count": 0, "wears_since_wash": 0, "image": null, "archived_at": "2026-11-30T09:00:00Z", "archive_destination": "sold", "archive_why": "upgraded", "archive_amount": {"minor": 4000, "currency": "GBP"}, "left_on": "2026-11-30", "created_at": "2026-01-01T09:00:00Z", "updated_at": "2026-01-02T09:00:00Z"}
   ],
@@ -27,6 +27,11 @@
   "occasions": [],
   "repairs": [
     {"id": "01890000-0000-7000-8000-000000000060", "item_id": "01890000-0000-7000-8000-000000000001", "kind": "alteration", "description": "Take in sides", "dropped_on": "2026-11-01", "photos": [{"stage": "before", "image": {"id": "01890000-0000-7000-8000-000000000061", "key": "items/u/repairs/r/p.jpg", "file": "photos/repairs/01890000-0000-7000-8000-000000000060/01890000-0000-7000-8000-000000000061.jpg"}}], "created_at": "2026-11-01T09:00:00Z", "updated_at": "2026-11-01T09:00:00Z"}
+  ],
+  "insight_states": [
+    {"key": "repair_due:01890000-0000-7000-8000-000000000001:01890000-0000-7000-8000-000000000060", "rule": "repair_due", "state": "cleared", "action": "logged_repair", "created_at": "2026-11-02T09:00:00Z", "updated_at": "2026-11-02T09:00:00Z"},
+    {"key": "never_worn:01890000-0000-7000-8000-000000000002", "rule": "never_worn", "state": "snoozed", "snooze_until": "2027-01-01", "created_at": "2026-12-25T09:00:00Z", "updated_at": "2026-12-25T09:00:00Z"},
+    {"key": "spend_spike:2026-12", "rule": "spend_spike", "state": "dismissed", "created_at": "2026-12-20T09:00:00Z", "updated_at": "2026-12-21T09:00:00Z"}
   ],
   "colour_overrides": [{"swatch_a": "Navy", "swatch_b": "Black", "verdict": "fine", "created_at": "2026-11-01T09:00:00Z"}],
   "collections": [{"id": "01890000-0000-7000-8000-000000000070", "name": "Capsule", "items": [{"item_id": "01890000-0000-7000-8000-000000000001", "added_at": "2026-11-01T09:00:00Z"}], "created_at": "2026-11-01T09:00:00Z", "updated_at": "2026-11-01T09:00:00Z"}],

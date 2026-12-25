@@ -93,6 +93,9 @@ DELETE FROM collection_items WHERE user_id = app_current_user_id();
 -- name: WipeUserCollections :exec
 DELETE FROM collections WHERE user_id = app_current_user_id();
 
+-- name: WipeUserInsightStates :exec
+DELETE FROM insight_states WHERE user_id = app_current_user_id();
+
 -- name: WipeUserColourOverrides :exec
 DELETE FROM colour_overrides WHERE user_id = app_current_user_id();
 
@@ -177,7 +180,7 @@ INSERT INTO items (
     id, user_id, name, description, category, accessory_type, outerwear_type, brand, color, color_swatch, image_url,
     size_system, size_value, size_extra, size_fit, size_fit_note, materials, washing_details, care_instructions, care_ai,
     price_minor, currency, source_url, acquired_on, wear_count, wears_since_wash, laundry_threshold, outdoor_layer,
-    favourite, seasons, is_draft, in_wash, fit_level, fit_set_by, fit_set_at, archived_at, archived_note,
+    favourite, seasons, is_draft, in_wash, in_wash_since, fit_level, fit_set_by, fit_set_at, archived_at, archived_note,
     archive_destination, archive_why, archive_amount_minor, archive_currency, left_on, formality, formality_reviewed_at,
     created_at, updated_at
 ) VALUES (
@@ -187,6 +190,7 @@ INSERT INTO items (
     sqlc.arg(materials), sqlc.narg(washing_details), sqlc.arg(care_instructions), sqlc.narg(care_ai),
     sqlc.narg(price_minor), sqlc.narg(currency), sqlc.narg(source_url), sqlc.narg(acquired_on), 0, sqlc.arg(wears_since_wash),
     sqlc.narg(laundry_threshold), sqlc.narg(outdoor_layer), sqlc.arg(favourite), sqlc.arg(seasons), sqlc.arg(is_draft), sqlc.arg(in_wash),
+    CASE WHEN sqlc.arg(in_wash)::boolean THEN coalesce(sqlc.narg(in_wash_since)::timestamptz, now()) END,
     sqlc.narg(fit_level), sqlc.narg(fit_set_by), sqlc.narg(fit_set_at), sqlc.narg(archived_at), sqlc.narg(archived_note),
     sqlc.narg(archive_destination), sqlc.narg(archive_why), sqlc.narg(archive_amount_minor), sqlc.narg(archive_currency),
     sqlc.narg(left_on), sqlc.narg(formality), sqlc.narg(formality_reviewed_at), sqlc.arg(created_at), sqlc.arg(updated_at)
@@ -257,6 +261,10 @@ VALUES (sqlc.arg(id), app_current_user_id(), sqlc.arg(item_id), sqlc.arg(worn_on
 -- name: ImportWashEvent :exec
 INSERT INTO wash_events (id, user_id, item_id, washed_on, wears_before, created_at)
 VALUES (sqlc.arg(id), app_current_user_id(), sqlc.arg(item_id), sqlc.arg(washed_on), sqlc.arg(wears_before), sqlc.arg(created_at));
+
+-- name: ImportInsightState :exec
+INSERT INTO insight_states (user_id, insight_key, rule, state, action, snooze_until, created_at, updated_at)
+VALUES (app_current_user_id(), sqlc.arg(insight_key), sqlc.arg(rule), sqlc.arg(state), sqlc.narg(action), sqlc.narg(snooze_until), sqlc.arg(created_at), sqlc.arg(updated_at));
 
 -- name: ImportColourOverride :exec
 INSERT INTO colour_overrides (user_id, swatch_a, swatch_b, verdict, created_at) VALUES (app_current_user_id(), sqlc.arg(swatch_a), sqlc.arg(swatch_b), sqlc.arg(verdict), sqlc.arg(created_at));

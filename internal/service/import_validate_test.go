@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -75,6 +76,13 @@ func TestUnitValidateExport(t *testing.T) {
 		{name: "wash without a date", mutate: func(e *service.Export) { e.WashEvents[0].WashedOn = "" }, wantErr: "date is required"},
 		{name: "wash with negative wears before", mutate: func(e *service.Export) { e.WashEvents[0].WearsBefore = -1 }, wantErr: "wears before"},
 		{name: "wash id used twice", mutate: func(e *service.Export) { e.WashEvents = append(e.WashEvents, e.WashEvents[0]) }, wantErr: "used twice"},
+		{name: "insight with an unknown rule", mutate: func(e *service.Export) { e.InsightStates[2].Key = "price_drop:2026-12" }, wantErr: "unknown insight"},
+		{name: "insight rule not its key prefix", mutate: func(e *service.Export) { e.InsightStates[2].Rule = "high_cpw" }, wantErr: "doesn't match"},
+		{name: "insight with an unknown state", mutate: func(e *service.Export) { e.InsightStates[2].State = "hidden" }, wantErr: "unknown state"},
+		{name: "snoozed insight without a date", mutate: func(e *service.Export) { e.InsightStates[1].SnoozeUntil = "" }, wantErr: "snooze date is required"},
+		{name: "dismissed insight with a snooze date", mutate: func(e *service.Export) { e.InsightStates[2].SnoozeUntil = "2027-01-01" }, wantErr: "only snoozed"},
+		{name: "insight snooze date malformed", mutate: func(e *service.Export) { e.InsightStates[1].SnoozeUntil = "01/01/2027" }, wantErr: "YYYY-MM-DD"},
+		{name: "insight listed twice", mutate: func(e *service.Export) { e.InsightStates = append(e.InsightStates, e.InsightStates[0]) }, wantErr: "listed twice"},
 		{name: "calendar with an unknown outfit", mutate: func(e *service.Export) { e.Calendar[0].OutfitID = unknown }, wantErr: "unknown outfit"},
 		{name: "unknown calendar status", mutate: func(e *service.Export) { e.Calendar[0].Status = "maybe" }, wantErr: "unknown status"},
 		{name: "repair kind unknown", mutate: func(e *service.Export) { e.Repairs[0].Kind = "magic" }, wantErr: "unknown kind"},
@@ -161,6 +169,9 @@ func TestUnitRemapExport(t *testing.T) {
 	assert.Equal(t, e.Calendar[0].ID, *e.WearHistory[0].CalendarEntryID)
 	assert.Equal(t, items[0].ID, e.WearHistory[0].ItemID)
 	assert.Equal(t, items[0].ID, e.WashEvents[0].ItemID)
+	assert.Equal(t, fmt.Sprintf("repair_due:%s:%s", items[0].ID, e.Repairs[0].ID), e.InsightStates[0].Key, "insight keys follow the item and repair")
+	assert.Equal(t, fmt.Sprintf("never_worn:%s", items[1].ID), e.InsightStates[1].Key)
+	assert.Equal(t, "spend_spike:2026-12", e.InsightStates[2].Key)
 	assert.Equal(t, []service.ExportOutfitItem{{ItemID: items[2].ID, Position: 0}, {ItemID: items[0].ID, Position: 1}}, e.Outfits[0].Items)
 	assert.Equal(t, e.Outfits[0].ID, e.Trips[0].DayDrafts[0].OutfitID)
 	assert.Equal(t, e.Wishlist[0].Links[0].ID, *e.Wishlist[0].Photos[0].LinkID)

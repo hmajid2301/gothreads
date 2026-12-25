@@ -330,6 +330,48 @@ func (q *Queries) ExportFitRules(ctx context.Context) ([]ExportFitRulesRow, erro
 	return items, nil
 }
 
+const exportInsightStates = `-- name: ExportInsightStates :many
+SELECT insight_key, rule, state, action, snooze_until, created_at, updated_at FROM insight_states WHERE user_id = app_current_user_id() ORDER BY created_at, insight_key
+`
+
+type ExportInsightStatesRow struct {
+	InsightKey  string             `json:"insight_key"`
+	Rule        string             `json:"rule"`
+	State       string             `json:"state"`
+	Action      *string            `json:"action"`
+	SnoozeUntil pgtype.Date        `json:"snooze_until"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ExportInsightStates(ctx context.Context) ([]ExportInsightStatesRow, error) {
+	rows, err := q.db.Query(ctx, exportInsightStates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportInsightStatesRow
+	for rows.Next() {
+		var i ExportInsightStatesRow
+		if err := rows.Scan(
+			&i.InsightKey,
+			&i.Rule,
+			&i.State,
+			&i.Action,
+			&i.SnoozeUntil,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportItemPhotos = `-- name: ExportItemPhotos :many
 SELECT id, item_id, image_url FROM item_photos ORDER BY item_id, created_at, id
 `

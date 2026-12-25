@@ -24,10 +24,10 @@ func GopherVariants() []GopherVariant {
 	return append(LoginGophers(), GopherEmptyWardrobe, GopherEmptyOutfits, GopherNotFound, GopherHappy)
 }
 
-func gopherSrc(v GopherVariant) string {
+func GopherSrc(v GopherVariant) string {
 	return fmt.Sprintf("/static/img/gopher/%s.svg", v)
 }
 
 templ Gopher(v GopherVariant, class string) {
-	<img src={ gopherSrc(v) } alt="" class={ class }/>
+	<img src={ GopherSrc(v) } alt="" class={ class }/>
 }

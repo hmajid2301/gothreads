@@ -200,7 +200,7 @@ func TestGetItem(t *testing.T) {
 				}, nil)
 			},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"Test Shirt", `href="/outfits/new"`, "+ New outfit with this"},
+			wantInBody:    []string{"Test Shirt", fmt.Sprintf(`href="/outfits/new?items=%s"`, itemID), "+ New outfit with this"},
 			wantNotInBody: []string{"In 0 outfit", "In 1 outfit"},
 		},
 		{

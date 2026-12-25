@@ -350,6 +350,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 	authed.HandleFunc("POST /repairs/{id}/reopen", s.handlers.Repair.Reopen)
 	authed.HandleFunc("POST /repairs/{id}/photos", s.handlers.Repair.AddPhoto)
 	authed.HandleFunc("DELETE /repairs/{id}/photos/{photoID}", s.handlers.Repair.DeletePhoto)
+	authed.HandleFunc("GET /items/{id}/fit", s.handlers.Fit.Partial)
 	authed.HandleFunc("PUT /items/{id}/fit", s.handlers.Fit.SetLevel)
 	authed.HandleFunc("POST /items/{id}/fit/checks", s.handlers.Fit.StartCheck)
 	authed.HandleFunc("GET /items/{id}/fit/checks/{checkID}", s.handlers.Fit.ShowCheck)

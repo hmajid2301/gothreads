@@ -145,12 +145,22 @@ type ItemHandler struct {
 	outfits  OutfitGetter
 	wants    WantGetter
 	fit      ItemFitViewer
+	wears    ItemWearLister
+	repairs  ItemRepairLister
 	ratings  RatingActivityReader
 	validate *validator.Validate
 }
 
+type ItemWearLister interface {
+	ListItemWear(ctx context.Context, itemID uuid.UUID) ([]service.WearEvent, error)
+}
+
+type ItemRepairLister interface {
+	ListItemRepairs(ctx context.Context, itemID uuid.UUID) ([]service.Repair, error)
+}
+
 type ItemFitViewer interface {
-	ItemFitView(ctx context.Context, itemID uuid.UUID) (service.ItemFitView, error)
+	LatestFitCheck(ctx context.Context, itemID uuid.UUID) (service.FitCheck, error)
 }
 
 type RatingActivityReader interface {
@@ -164,6 +174,16 @@ func (h *ItemHandler) WithRatingActivity(ratings RatingActivityReader) *ItemHand
 
 func (h *ItemHandler) WithFit(fit ItemFitViewer) *ItemHandler {
 	h.fit = fit
+	return h
+}
+
+func (h *ItemHandler) WithWears(wears ItemWearLister) *ItemHandler {
+	h.wears = wears
+	return h
+}
+
+func (h *ItemHandler) WithRepairs(repairs ItemRepairLister) *ItemHandler {
+	h.repairs = repairs
 	return h
 }
 
@@ -294,6 +314,10 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
 		return
 	}
+	if target, ok := oldItemTabRedirect(itemID, r.URL.Query().Get("tab")); ok {
+		http.Redirect(w, r, target, http.StatusFound)
+		return
+	}
 
 	item, err := h.service.GetItem(ctx, itemID)
 	if err != nil {
@@ -327,22 +351,52 @@ func (h *ItemHandler) GetItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	in := pages.ItemDetailInput{Item: item, Outfits: outfits, Copies: copies, Tab: r.URL.Query().Get("tab"), Today: clock.Today(ctx).Format(time.DateOnly)}
-	if in.Tab == "fit" && h.fit != nil {
-		view, err := h.fit.ItemFitView(ctx, itemID)
+	if h.wears != nil {
+		in.Wears, err = h.wears.ListItemWear(ctx, itemID)
 		if err != nil {
-			h.logger.ErrorContext(ctx, "failed to load item fit", slog.Any("error", err))
+			h.logger.ErrorContext(ctx, "failed to list item wear", slog.Any("error", err))
 			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
 			return
 		}
-		in.Fit = &view
+	}
+	if item.AtRepair && h.repairs != nil {
+		repairs, err := h.repairs.ListItemRepairs(ctx, itemID)
+		if err != nil {
+			h.logger.ErrorContext(ctx, "failed to list item repairs", slog.Any("error", err))
+			response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to get item")
+			return
+		}
+		in.OpenRepair = pages.OpenRepair(repairs)
+	}
+	tabSwap := r.Header.Get("HX-Target") == "item-tab"
+	if h.fit != nil && (!tabSwap || in.Tab != "history") {
+		check, err := h.fit.LatestFitCheck(ctx, itemID)
+		switch {
+		case err == nil:
+			in.LastFitCheck = &check
+		case !errors.Is(err, service.ErrFitCheckNotFound):
+			h.logger.WarnContext(ctx, "failed to load last fit check", slog.Any("error", err), slog.String("item_id", itemID.String()))
+		}
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	if r.Header.Get("HX-Target") == "item-tab" {
+	if tabSwap {
 		templ.Handler(pages.ItemTabSwap(in)).ServeHTTP(w, r)
 		return
 	}
 	templ.Handler(pages.ItemDetailPage(in)).ServeHTTP(w, r)
+}
+
+func oldItemTabRedirect(itemID uuid.UUID, tab string) (string, bool) {
+	switch tab {
+	case "wear":
+		return fmt.Sprintf("/items/%s?tab=history", itemID), true
+	case "fit":
+		return pages.ItemAnchorURL(itemID, "fit"), true
+	case "repairs":
+		return pages.ItemAnchorURL(itemID, "care-repairs"), true
+	}
+	return "", false
 }
 
 func (h *ItemHandler) SuggestCare(w http.ResponseWriter, r *http.Request) {
@@ -863,8 +917,7 @@ func (h *ItemHandler) SetInWash(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusBadRequest, "Invalid item ID")
 		return
 	}
-	item, err := h.service.SetItemInWash(ctx, itemID, r.Method == http.MethodPut)
-	if err != nil {
+	if _, err := h.service.SetItemInWash(ctx, itemID, r.Method == http.MethodPut); err != nil {
 		if errors.Is(err, service.ErrItemNotFound) {
 			response.ErrorWithToast(w, r, http.StatusNotFound, "Item not found")
 			return
@@ -873,7 +926,14 @@ func (h *ItemHandler) SetInWash(w http.ResponseWriter, r *http.Request) {
 		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
 		return
 	}
-	templ.Handler(pages.InWashButton(item)).ServeHTTP(w, r)
+	item, err := h.service.GetItem(ctx, itemID)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "failed to reload item after wash change", slog.Any("error", err))
+		response.ErrorWithToast(w, r, http.StatusInternalServerError, "Failed to update item")
+		return
+	}
+	laundry := pages.ItemLaundry(item)
+	templ.Handler(templ.Join(pages.WashButton(laundry, true), pages.LaundryCard(laundry, true))).ServeHTTP(w, r)
 }
 
 type archiveItemRequest struct {

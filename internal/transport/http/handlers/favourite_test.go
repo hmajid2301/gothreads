@@ -73,11 +73,14 @@ func TestUnitItemInWash(t *testing.T) {
 	}{
 		{
 			name: "PUT puts it in the wash", method: http.MethodPut, path: itemID.String(), want: true, wantStatus: http.StatusOK,
-			wantBody: []string{`aria-pressed="true"`, fmt.Sprintf(`hx-delete="/items/%s/in-wash"`, itemID), "In the wash"},
+			wantBody: []string{
+				`id="item-wash" hx-swap-oob="true"`, fmt.Sprintf(`hx-post="/items/%s/wash"`, itemID), ">Mark washed<",
+				`id="laundry-status" hx-swap-oob="true"`, ">In the wash<", fmt.Sprintf(`hx-delete="/items/%s/in-wash"`, itemID),
+			},
 		},
 		{
 			name: "DELETE takes it out", method: http.MethodDelete, path: itemID.String(), want: false, wantStatus: http.StatusOK,
-			wantBody: []string{`aria-pressed="false"`, fmt.Sprintf(`hx-put="/items/%s/in-wash"`, itemID), "Put in wash"},
+			wantBody: []string{`id="item-wash" hx-swap-oob="true"`, fmt.Sprintf(`hx-put="/items/%s/in-wash"`, itemID), ">Put in wash<", "Clean · 3 wears left"},
 		},
 		{name: "another user's item is not found", method: http.MethodPut, path: itemID.String(), want: true, err: service.ErrItemNotFound, wantStatus: http.StatusNotFound},
 		{name: "invalid id", method: http.MethodPut, path: "nope", wantStatus: http.StatusBadRequest},
@@ -89,6 +92,9 @@ func TestUnitItemInWash(t *testing.T) {
 			handler, svc := setupMockTest(t)
 			if tt.wantStatus != http.StatusBadRequest {
 				svc.EXPECT().SetItemInWash(mock.Anything, itemID, tt.want).Return(service.Item{ID: itemID, InWash: tt.want}, tt.err)
+				if tt.err == nil {
+					svc.EXPECT().GetItem(mock.Anything, itemID).Return(service.Item{ID: itemID, InWash: tt.want, Laundry: service.Laundry{WearsSinceWash: 2, Threshold: 5}}, nil)
+				}
 			}
 			req := authedRequest(t, tt.method, fmt.Sprintf("/items/%s/in-wash", tt.path), nil, uuid.Must(uuid.NewV7()))
 			req.SetPathValue("id", tt.path)

@@ -24,28 +24,35 @@ func TestE2EItemTabsOneActive(t *testing.T) {
 	gotoAndWait(t, page, webappURL+href)
 	waitForAlpine(t, page)
 	assertOneActiveTab(t, page, "Overview")
+	require.NoError(t, expect.Locator(itemTabLink(page, "Fit")).ToHaveCount(0))
 
-	require.NoError(t, itemTabLink(page, "Wear").Click())
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(`\?tab=wear$`)))
-	assertOneActiveTab(t, page, "Wear")
+	require.NoError(t, itemTabLink(page, "History").Click())
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`\?tab=history$`)))
+	assertOneActiveTab(t, page, "History")
+	require.NoError(t, expect.Locator(page.Locator("#item-tab")).ToContainText("Wear history"))
 
-	require.NoError(t, itemTabLink(page, "Fit").Click())
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(`\?tab=fit$`)))
-	assertOneActiveTab(t, page, "Fit")
+	require.NoError(t, itemTabLink(page, "Overview").Click())
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(regexp.QuoteMeta(href)+`$`)))
+	assertOneActiveTab(t, page, "Overview")
 
 	_, err = page.GoBack()
 	require.NoError(t, err)
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(`\?tab=wear$`)))
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`\?tab=history$`)))
 	waitForAlpine(t, page)
-	assertOneActiveTab(t, page, "Wear")
+	assertOneActiveTab(t, page, "History")
 
 	gotoAndWait(t, page, fmt.Sprintf("%s%s?tab=wear", webappURL, href))
-	waitForAlpine(t, page)
-	assertOneActiveTab(t, page, "Wear")
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(`\?tab=history$`)))
+	assertOneActiveTab(t, page, "History")
 
-	require.NoError(t, itemTabLink(page, "Overview").Click())
-	require.NoError(t, page.WaitForURL(regexp.MustCompile(`\?tab=overview$`)))
+	gotoAndWait(t, page, fmt.Sprintf("%s%s?tab=fit", webappURL, href))
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(regexp.QuoteMeta(href)+`#fit$`)))
 	assertOneActiveTab(t, page, "Overview")
+	require.NoError(t, expect.Locator(page.Locator("#fit")).ToBeInViewport())
+
+	gotoAndWait(t, page, fmt.Sprintf("%s%s?tab=repairs", webappURL, href))
+	require.NoError(t, page.WaitForURL(regexp.MustCompile(regexp.QuoteMeta(href)+`#care-repairs$`)))
+	require.NoError(t, expect.Locator(page.Locator("#care-repairs").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "It's away now"})).ToBeVisible())
 }
 
 func itemTabLink(page playwright.Page, name string) playwright.Locator {

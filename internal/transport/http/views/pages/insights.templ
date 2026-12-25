@@ -762,7 +762,7 @@ templ repairsCard(rs *service.RepairsSummary, r service.InsightsRange) {
 				<ul class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
 					for _, top := range rs.Top {
 						<li data-repairs-top class="border-border bg-background rounded-xl border-2 px-3 py-2">
-							<a href={ templ.SafeURL(fmt.Sprintf("/items/%s?tab=repairs", top.ItemID)) } class="text-foreground font-semibold hover:underline">{ top.ItemName }</a>
+							<a href={ templ.SafeURL(ItemAnchorURL(top.ItemID, "care-repairs")) } class="text-foreground font-semibold hover:underline">{ top.ItemName }</a>
 							<p class="text-muted-foreground text-xs">{ plural(top.Count, "repair") }</p>
 						</li>
 					}

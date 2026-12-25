@@ -27,6 +27,7 @@
 }
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant tall (@media (min-height: 60rem));
 
 @theme {
   --color-background: #FFF4EC;
@@ -199,6 +200,10 @@
   --color-shadow: #6E5876;
 
   color-scheme: dark;
+}
+
+@utility pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
 @utility mark-highlight {

@@ -119,6 +119,17 @@ func (n NetCost) PaidOff(wears int) bool {
 	return ok && perWear.Minor <= costPerWearTarget
 }
 
+func (n NetCost) WearsToPayOff(wears int) int {
+	if n.PaidOff(wears) {
+		return 0
+	}
+	total := max(wears+1, int(n.Net.Minor/(costPerWearTarget+1)))
+	for !n.PaidOff(total) {
+		total++
+	}
+	return total - wears
+}
+
 func (n NetCost) HasBreakdown() bool {
 	return n.Repairs.Minor != 0 || n.Recovered.Minor != 0 || len(n.Excluded) > 0
 }

@@ -38,7 +38,7 @@ func TestUnitNoPlusNTile(t *testing.T) {
 	}{
 		{
 			name:      "item detail outfits using this",
-			component: itemOutfits([]service.Outfit{outfit}),
+			component: itemOutfits(jacket.ID, []service.Outfit{outfit}),
 			want:      []string{`alt="Jacket"`, `alt="Tee"`, `alt="Jeans"`, `alt="Trainers"`},
 			notWant:   []string{`alt="Watch"`, `alt="Belt"`},
 		},

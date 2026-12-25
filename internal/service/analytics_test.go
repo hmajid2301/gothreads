@@ -135,6 +135,36 @@ func TestUnitNetCostPerWear(t *testing.T) {
 	}
 }
 
+func TestUnitNetCostWearsToPayOff(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		net   int64
+		wears int
+		want  int
+	}{
+		{name: "£140 after 23 wears", net: 14000, wears: 23, want: 117},
+		{name: "one wear short", net: 1000, wears: 9, want: 1},
+		{name: "already paid off", net: 800, wears: 10, want: 0},
+		{name: "never worn", net: 500, wears: 0, want: 5},
+		{name: "a profit is paid off", net: -1500, wears: 0, want: 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			net := service.NetCost{Net: service.Money{Minor: tt.net, Currency: "GBP"}}
+
+			got := net.WearsToPayOff(tt.wears)
+
+			assert.Equal(t, tt.want, got)
+			assert.True(t, net.PaidOff(tt.wears+got))
+		})
+	}
+}
+
 func TestUnitExcludedString(t *testing.T) {
 	t.Parallel()
 

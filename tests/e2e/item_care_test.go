@@ -27,7 +27,7 @@ func TestE2EItem_CareAndAcquired(t *testing.T) {
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(webappURL+href))
 
-	require.NoError(t, expect.Locator(page.Locator("#item-care")).ToContainText("Dry flat"))
+	require.NoError(t, expect.Locator(page.Locator("#care-repairs #item-care")).ToContainText("Dry flat"))
 
 	gotoAndWait(t, page, fmt.Sprintf("%s%s/edit", webappURL, href))
 	openItemEditGroup(t, page, "Size, price & shop link")

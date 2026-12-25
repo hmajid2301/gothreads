@@ -1,0 +1,113 @@
+package pages
+
+import (
+	"fmt"
+
+	"github.com/gofrs/uuid/v5"
+
+	"gothreads/internal/service"
+)
+
+type LaundryInput struct {
+	ItemID  uuid.UUID
+	Laundry service.Laundry
+	InWash  bool
+}
+
+func ItemLaundry(item service.Item) LaundryInput {
+	return LaundryInput{ItemID: item.ID, Laundry: item.Laundry, InWash: item.InWash}
+}
+
+const maxLaundryPips = 10
+
+templ WashButton(in LaundryInput, oob bool) {
+	if in.InWash {
+		<button
+			type="button"
+			id="item-wash"
+			if oob {
+				hx-swap-oob="true"
+			}
+			hx-post={ fmt.Sprintf("/items/%s/wash", in.ItemID) }
+			hx-swap="none"
+			hx-disabled-elt="this"
+			class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold disabled:opacity-50"
+		>Mark washed</button>
+	} else if in.Laundry.Threshold != service.NeverWashThreshold {
+		<button
+			type="button"
+			id="item-wash"
+			if oob {
+				hx-swap-oob="true"
+			}
+			hx-put={ fmt.Sprintf("/items/%s/in-wash", in.ItemID) }
+			hx-swap="none"
+			hx-disabled-elt="this"
+			class="rounded-btn border-border bg-card text-foreground shadow-btn hover:shadow-btn-hover cursor-pointer border-3 px-5 py-3 text-sm font-semibold disabled:opacity-50"
+		>Put in wash</button>
+	} else {
+		<span
+			id="item-wash"
+			if oob {
+				hx-swap-oob="true"
+			}
+			hidden
+		></span>
+	}
+}
+
+templ LaundryCard(in LaundryInput, oob bool) {
+	if in.Laundry.Threshold != service.NeverWashThreshold {
+		<section
+			id="laundry-status"
+			if oob {
+				hx-swap-oob="true"
+			}
+			aria-label="Laundry"
+			class="border-border bg-card rounded-card flex flex-wrap items-center gap-x-3 gap-y-2 border-3 px-4 py-3"
+		>
+			if in.Laundry.Threshold <= maxLaundryPips {
+				<span class="flex gap-1" aria-hidden="true">
+					for i := range in.Laundry.Threshold {
+						if i < in.Laundry.WearsSinceWash {
+							<span data-pip="worn" class="border-border bg-primary h-3 w-3 rounded-full border-2"></span>
+						} else {
+							<span data-pip="clean" class="border-border bg-card h-3 w-3 rounded-full border-2"></span>
+						}
+					}
+				</span>
+			}
+			<p class="text-foreground flex-1 text-sm font-semibold">{ laundryLine(in) }</p>
+			if in.InWash {
+				<button
+					type="button"
+					hx-delete={ fmt.Sprintf("/items/%s/in-wash", in.ItemID) }
+					hx-swap="none"
+					hx-disabled-elt="this"
+					class="text-muted-foreground hover:text-foreground cursor-pointer text-xs font-semibold underline disabled:opacity-50"
+				>Take it out</button>
+			} else if in.Laundry.WearsSinceWash > 0 {
+				<button
+					type="button"
+					hx-post={ fmt.Sprintf("/items/%s/wash", in.ItemID) }
+					hx-swap="none"
+					hx-disabled-elt="this"
+					class="text-muted-foreground hover:text-foreground cursor-pointer text-xs font-semibold underline disabled:opacity-50"
+				>Already washed it</button>
+			}
+		</section>
+	}
+}
+
+func laundryLine(in LaundryInput) string {
+	left := in.Laundry.Threshold - in.Laundry.WearsSinceWash
+	switch {
+	case in.InWash:
+		return "In the wash"
+	case left <= 0:
+		return "Due a wash"
+	case left == 1:
+		return "Clean · 1 wear left"
+	}
+	return fmt.Sprintf("Clean · %d wears left", left)
+}

@@ -24,7 +24,7 @@ func TestE2EItem_CareHints(t *testing.T) {
 	require.NoError(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Save", Exact: playwright.Bool(true)}).Click())
 	require.NoError(t, page.WaitForURL(webappURL+href))
 
-	care := page.Locator("#item-care")
+	care := page.Locator("#care-repairs #item-care")
 	require.NoError(t, expect.Locator(care).ToContainText("General care for suede"))
 	require.NoError(t, expect.Locator(care).ToContainText("Avoid rain"))
 
@@ -34,7 +34,7 @@ func TestE2EItem_CareHints(t *testing.T) {
 	require.NoError(t, expect.Locator(care.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Refresh AI tips"})).ToBeVisible())
 
 	gotoAndWait(t, page, webappURL+href)
-	require.NoError(t, expect.Locator(page.Locator("#item-care")).ToContainText("Stuff with paper to keep the shape"))
+	require.NoError(t, expect.Locator(page.Locator("#care-repairs #item-care")).ToContainText("Stuff with paper to keep the shape"))
 }
 
 const careTipsMocks = `

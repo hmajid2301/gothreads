@@ -95,10 +95,14 @@ func (h *WearHandler) LogWear(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html")
 	w.Header().Set("HX-Trigger", wearChanged)
 	toast := components.Toast(fmt.Sprintf("Logged wear #%d", event.WearCount), components.ToastSuccess)
+	if !onItemPage(r, itemID) {
+		templ.Handler(toast).ServeHTTP(w, r)
+		return
+	}
 	templ.Handler(templ.Join(
-		pages.WearCount(event.WearCount, event.Price, true),
+		h.sentenceWears(ctx, sentenceWearsInput{ItemID: itemID, Count: event.WearCount}),
 		itemCostOOB(event.Item, event.Net, event.WearCount),
-		pages.LaundryStatus(event.Laundry, true),
+		pages.LaundryCard(laundryAfterWear(laundryAfterWearInput{ItemID: itemID, Item: event.Item, Laundry: event.Laundry}), true),
 		toast,
 	)).ServeHTTP(w, r)
 }
@@ -124,10 +128,13 @@ func (h *WearHandler) MarkWashed(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(templ.Join(
-		pages.LaundryStatus(laundry, true),
-		components.Toast("Marked as washed", components.ToastSuccess),
-	)).ServeHTTP(w, r)
+	toast := components.Toast("Marked as washed", components.ToastSuccess)
+	if !onItemPage(r, itemID) {
+		templ.Handler(toast).ServeHTTP(w, r)
+		return
+	}
+	washed := pages.LaundryInput{ItemID: itemID, Laundry: laundry}
+	templ.Handler(templ.Join(pages.WashButton(washed, true), pages.LaundryCard(washed, true), toast)).ServeHTTP(w, r)
 }
 
 func (h *WearHandler) ListItemWear(w http.ResponseWriter, r *http.Request) {
@@ -178,16 +185,43 @@ func (h *WearHandler) DeleteWear(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html")
 	w.Header().Set("HX-Trigger", wearChanged)
 	templ.Handler(templ.Join(
-		pages.WearCount(totals.WearCount, totals.Price, true),
+		h.sentenceWears(ctx, sentenceWearsInput{ItemID: itemID, Count: totals.WearCount}),
 		itemCostOOB(totals.Item, totals.Net, totals.WearCount),
-		pages.LaundryStatus(totals.Laundry, true),
+		pages.LaundryCard(laundryAfterWear(laundryAfterWearInput{ItemID: itemID, Item: totals.Item, Laundry: totals.Laundry}), true),
 		components.Toast("Wear removed", components.ToastSuccess),
 	)).ServeHTTP(w, r)
+}
+
+type sentenceWearsInput struct {
+	ItemID uuid.UUID
+	Count  int
+}
+
+func (h *WearHandler) sentenceWears(ctx context.Context, in sentenceWearsInput) templ.Component {
+	events, err := h.service.ListItemWear(ctx, in.ItemID)
+	if err != nil {
+		h.logger.WarnContext(ctx, "failed to list item wear for the sentence", slog.Any("error", err), slog.String("item_id", in.ItemID.String()))
+	}
+	return pages.ItemSentenceWearsOOB(pages.ItemSentenceFor(service.Item{WearCount: in.Count}, events, clock.Today(ctx)))
+}
+
+type laundryAfterWearInput struct {
+	ItemID  uuid.UUID
+	Item    *service.Item
+	Laundry service.Laundry
+}
+
+func laundryAfterWear(in laundryAfterWearInput) pages.LaundryInput {
+	out := pages.LaundryInput{ItemID: in.ItemID, Laundry: in.Laundry}
+	if in.Item != nil {
+		out.InWash = in.Item.InWash
+	}
+	return out
 }
 
 func itemCostOOB(item *service.Item, net *service.NetCost, wears int) templ.Component {
 	if item != nil {
 		return pages.ItemCostOOB(*item, wears)
 	}
-	return pages.WearPerWear(wears, net, true)
+	return pages.WearCostOOB(wears, net)
 }

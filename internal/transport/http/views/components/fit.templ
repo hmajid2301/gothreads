@@ -53,7 +53,7 @@ templ FitLevelPicker(in FitLevelPickerInput) {
 					type="button"
 					hx-put={ in.URL }
 					hx-vals={ fmt.Sprintf(`{"level":%d}`, int(l)) }
-					hx-target="#item-tab"
+					hx-target="#item-fit-details"
 					hx-swap="innerHTML"
 					aria-pressed={ fmt.Sprint(l == in.Current) }
 					class={ "border-border cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-semibold", templ.KV("bg-foreground text-background", l == in.Current), templ.KV("bg-card text-foreground hover:bg-surface", l != in.Current) }

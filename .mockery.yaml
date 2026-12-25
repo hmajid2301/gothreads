@@ -136,6 +136,8 @@ packages:
       BuilderImporter:
       BuilderUploader:
       WearService:
+      ItemWearLister:
+      ItemRepairLister:
       CalendarService:
       CalendarForecaster:
       TripForecaster:

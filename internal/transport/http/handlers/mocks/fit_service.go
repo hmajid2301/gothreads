@@ -650,6 +650,72 @@ func (_c *MockFitService_ItemFitView_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// LatestFitCheck provides a mock function for the type MockFitService
+func (_mock *MockFitService) LatestFitCheck(ctx context.Context, itemID uuid.UUID) (service.FitCheck, error) {
+	ret := _mock.Called(ctx, itemID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LatestFitCheck")
+	}
+
+	var r0 service.FitCheck
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (service.FitCheck, error)); ok {
+		return returnFunc(ctx, itemID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) service.FitCheck); ok {
+		r0 = returnFunc(ctx, itemID)
+	} else {
+		r0 = ret.Get(0).(service.FitCheck)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, itemID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockFitService_LatestFitCheck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LatestFitCheck'
+type MockFitService_LatestFitCheck_Call struct {
+	*mock.Call
+}
+
+// LatestFitCheck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - itemID uuid.UUID
+func (_e *MockFitService_Expecter) LatestFitCheck(ctx any, itemID any) *MockFitService_LatestFitCheck_Call {
+	return &MockFitService_LatestFitCheck_Call{Call: _e.mock.On("LatestFitCheck", ctx, itemID)}
+}
+
+func (_c *MockFitService_LatestFitCheck_Call) Run(run func(ctx context.Context, itemID uuid.UUID)) *MockFitService_LatestFitCheck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockFitService_LatestFitCheck_Call) Return(fitCheck service.FitCheck, err error) *MockFitService_LatestFitCheck_Call {
+	_c.Call.Return(fitCheck, err)
+	return _c
+}
+
+func (_c *MockFitService_LatestFitCheck_Call) RunAndReturn(run func(ctx context.Context, itemID uuid.UUID) (service.FitCheck, error)) *MockFitService_LatestFitCheck_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListGuides provides a mock function for the type MockFitService
 func (_mock *MockFitService) ListGuides(ctx context.Context, category string, itemID uuid.UUID) ([]service.FitGuide, error) {
 	ret := _mock.Called(ctx, category, itemID)

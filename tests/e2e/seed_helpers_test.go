@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"gothreads/internal/identity"
 	"gothreads/internal/seed"
 	"gothreads/internal/service"
 	"gothreads/internal/store"
@@ -21,6 +22,14 @@ func resolveUser(t *testing.T, email string) service.User {
 func seedUser(t *testing.T, email string) {
 	t.Helper()
 	require.NoError(t, seed.Load(t.Context(), seedPool, seedS3, resolveUser(t, email).ID))
+}
+
+func backdateItems(t *testing.T, email string, days int) {
+	t.Helper()
+	user := resolveUser(t, email)
+	ctx := identity.SetInContext(t.Context(), identity.User{UserID: user.ID, IsAuthenticated: true})
+	_, err := seedPool.Exec(ctx, `UPDATE items SET created_at = created_at - make_interval(days => $2) WHERE user_id = $1`, user.ID, days)
+	require.NoError(t, err)
 }
 
 func seedItem(t *testing.T, email, key string) {

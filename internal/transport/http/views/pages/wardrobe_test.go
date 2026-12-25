@@ -221,6 +221,81 @@ func TestUnitWardrobeCategoryCounts(t *testing.T) {
 	assert.Regexp(t, `value=""[^>]*>\s*<span[^>]*>\s*All\s*</span>`, html)
 }
 
+func TestUnitWardrobeSortSelect(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		filter   service.ItemFilter
+		selected string
+		want     []string
+		missing  []string
+	}{
+		{
+			name:     "default is category",
+			filter:   service.ItemFilter{Sort: service.ItemSortCategory},
+			selected: `<option value="" selected>Category</option>`,
+			want:     []string{`<option value="newest">Newest</option>`, `<option value="least-worn">Least worn</option>`, `<option value="most-worn">Most worn</option>`, `<option value="longest-unworn">Longest unworn</option>`},
+			missing:  []string{"Best match"},
+		},
+		{
+			name:     "explicit sort is selected",
+			filter:   service.ItemFilter{Sort: service.ItemSortLeastWorn},
+			selected: `<option value="least-worn" selected>Least worn</option>`,
+			want:     []string{`<option value="">Category</option>`},
+		},
+		{
+			name:     "search text adds best match as the default",
+			filter:   service.ItemFilter{Query: "oxford", Sort: service.ItemSortBest},
+			selected: `<option value="" selected>Best match</option>`,
+			want:     []string{`<option value="category">Category</option>`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Wardrobe(pages.WardrobeView{Filter: tt.filter}))
+
+			assert.Contains(t, html, `<select id="wardrobe-sort" name="sort" form="wardrobe-filters"`)
+			assert.Contains(t, html, "change from:#wardrobe-sort")
+			assert.Contains(t, html, "delete $event.detail.parameters.sort")
+			assert.Contains(t, html, tt.selected)
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
+func TestUnitWardrobeFilterLinksKeepSort(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		filter service.ItemFilter
+		want   string
+	}{
+		{name: "explicit sort is kept", filter: service.ItemFilter{Brand: "Uniqlo", Sort: service.ItemSortLeastWorn}, want: `href="/wardrobe?sort=least-worn"`},
+		{name: "default sort is dropped", filter: service.ItemFilter{Brand: "Uniqlo", Sort: service.ItemSortCategory}, want: `href="/wardrobe"`},
+		{name: "best match is dropped with search text", filter: service.ItemFilter{Query: "tee", Brand: "Uniqlo", Sort: service.ItemSortBest}, want: `href="/wardrobe?q=tee"`},
+		{name: "category is kept with search text", filter: service.ItemFilter{Query: "tee", Brand: "Uniqlo", Sort: service.ItemSortCategory}, want: `href="/wardrobe?q=tee&amp;sort=category"`},
+		{name: "added filters keep sort", filter: service.ItemFilter{Sort: service.ItemSortMostWorn}, want: `href="/wardrobe?sort=most-worn&amp;fit=good"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.Wardrobe(pages.WardrobeView{Filter: tt.filter}))
+
+			assert.Contains(t, html, tt.want)
+		})
+	}
+}
+
 func TestUnitWardrobeFilterSheet(t *testing.T) {
 	t.Parallel()
 
@@ -242,7 +317,7 @@ func TestUnitWardrobeFilterSheet(t *testing.T) {
 		assert.Contains(t, html, s)
 	}
 	assert.Equal(t, 2, strings.Count(html, `name="brand"`))
-	assert.NotContains(t, html, "<select")
+	assert.Equal(t, 1, strings.Count(html, "<select"), "only the sort select")
 }
 
 func TestUnitWardrobeLaundryActions(t *testing.T) {

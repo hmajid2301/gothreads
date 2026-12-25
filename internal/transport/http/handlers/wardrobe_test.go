@@ -1,11 +1,13 @@
 package handlers_test
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -480,7 +482,7 @@ func TestShowWardrobe(t *testing.T) {
 					`name="category" value="Accessories"`, "0 items", "Upload First Item",
 				},
 				missing: []string{
-					`id="wardrobe-stats"`, "Most worn", "Least worn", "Add prices to your items", "Avg cost / wear",
+					`id="wardrobe-stats"`, "Add prices to your items", "Avg cost / wear",
 				},
 				emptyStateCopy: "Your wardrobe is empty",
 			},
@@ -491,7 +493,7 @@ func TestShowWardrobe(t *testing.T) {
 					{ID: uuid.Must(uuid.NewV7()), Name: "Boots", Category: "Shoes"},
 				},
 				want:    []string{`id="wardrobe-grid"`, "Tee", "Boots", "2 items"},
-				missing: []string{`id="wardrobe-stats"`, "Most worn", "Least worn"},
+				missing: []string{`id="wardrobe-stats"`, "Avg cost / wear"},
 			},
 		}
 
@@ -579,12 +581,12 @@ func TestUnitShowWardrobe_Archived(t *testing.T) {
 	}{
 		{
 			name: "dest filter searches archived by destination", url: "/wardrobe?archived=1&dest=sold", archived: []service.Item{sold},
-			search: &service.ItemFilter{Archived: true, Destination: "sold"}, counts: map[string]int{"sold": 1},
+			search: &service.ItemFilter{Archived: true, Destination: "sold", Sort: service.ItemSortCategory}, counts: map[string]int{"sold": 1},
 			want: []string{"Sold Jacket", "Sold · £35", "Went: Sold"},
 		},
 		{
 			name: "none filter searches items without a destination", url: "/wardrobe?archived=1&dest=none",
-			search: &service.ItemFilter{Archived: true, Destination: "none"},
+			search: &service.ItemFilter{Archived: true, Destination: "none", Sort: service.ItemSortCategory},
 			want:   []string{"No destination · 0"},
 		},
 		{
@@ -692,7 +694,7 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 		{
 			name:        "query params filter the grid",
 			url:         "/wardrobe?q=+nike+&category=Tops&brand=Nike&color=Black&size=uk:9&material=Wool",
-			wantFilter:  service.ItemFilter{Query: "nike", Category: "Tops", Brand: "Nike", Color: "Black", Size: &service.Size{System: service.SizeUK, Value: "9"}, Material: "Wool"},
+			wantFilter:  service.ItemFilter{Query: "nike", Category: "Tops", Brand: "Nike", Color: "Black", Size: &service.Size{System: service.SizeUK, Value: "9"}, Material: "Wool", Sort: service.ItemSortBest},
 			results:     match,
 			want:        []string{"Nike Tee", "1 item", `id="wardrobe-grid"`},
 			gridMissing: []string{"Jeans"},
@@ -700,28 +702,28 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 		{
 			name:       "malformed size is ignored",
 			url:        "/wardrobe?size=garbage&q=nike",
-			wantFilter: service.ItemFilter{Query: "nike"},
+			wantFilter: service.ItemFilter{Query: "nike", Sort: service.ItemSortBest},
 			results:    active,
 			want:       []string{"Nike Tee", "Jeans"},
 		},
 		{
 			name:       "unknown size system is ignored",
 			url:        "/wardrobe?size=foo:1&q=nike",
-			wantFilter: service.ItemFilter{Query: "nike"},
+			wantFilter: service.ItemFilter{Query: "nike", Sort: service.ItemSortBest},
 			results:    active,
 			want:       []string{"Nike Tee", "Jeans"},
 		},
 		{
 			name:       "empty size value is ignored",
 			url:        "/wardrobe?size=uk:&q=nike",
-			wantFilter: service.ItemFilter{Query: "nike"},
+			wantFilter: service.ItemFilter{Query: "nike", Sort: service.ItemSortBest},
 			results:    active,
 			want:       []string{"Nike Tee", "Jeans"},
 		},
 		{
 			name:        "due filter keeps items due for a wash",
 			url:         "/wardrobe?due=1",
-			wantFilter:  service.ItemFilter{Due: true},
+			wantFilter:  service.ItemFilter{Due: true, Sort: service.ItemSortCategory},
 			results:     active,
 			want:        []string{"Due for a wash", "Nike Tee", "1 item", `name="due" value="1"`},
 			gridMissing: []string{"Jeans"},
@@ -729,7 +731,7 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 		{
 			name:        "copies group into a single tile with a count",
 			url:         "/wardrobe?category=Tops",
-			wantFilter:  service.ItemFilter{Category: "Tops"},
+			wantFilter:  service.ItemFilter{Category: "Tops", Sort: service.ItemSortCategory},
 			results:     []service.Item{topsCopy, topsAnchor},
 			want:        []string{"Tee", "×2"},
 			gridMissing: []string{"Tee (copy)"},
@@ -737,7 +739,7 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 		{
 			name:           "archived view searches archived items",
 			url:            "/wardrobe?archived=1&q=coat",
-			wantFilter:     service.ItemFilter{Query: "coat", Archived: true},
+			wantFilter:     service.ItemFilter{Query: "coat", Archived: true, Sort: service.ItemSortBest},
 			results:        []service.Item{},
 			want:           []string{"No matches", `href="/wardrobe?archived=1"`},
 			emptyStateCopy: "No matches",
@@ -745,56 +747,56 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 		{
 			name:       "swatch filter",
 			url:        "/wardrobe?swatch=Light+blue",
-			wantFilter: service.ItemFilter{Swatch: "Light blue"},
+			wantFilter: service.ItemFilter{Swatch: "Light blue", Sort: service.ItemSortCategory},
 			results:    active,
 			want:       []string{"Remove filter: Colour: Light blue"},
 		},
 		{
 			name:       "formality filter",
 			url:        "/wardrobe?formality=smart",
-			wantFilter: service.ItemFilter{Formality: "smart"},
+			wantFilter: service.ItemFilter{Formality: "smart", Sort: service.ItemSortCategory},
 			results:    active,
 			want:       []string{"Remove filter: Formality: Smart", `name="formality" value="smart" checked`, "Filters (1)"},
 		},
 		{
 			name:       "formality not set filter",
 			url:        "/wardrobe?formality=none",
-			wantFilter: service.ItemFilter{Formality: "none"},
+			wantFilter: service.ItemFilter{Formality: "none", Sort: service.ItemSortCategory},
 			results:    active,
 			want:       []string{"Remove filter: Formality: Not set"},
 		},
 		{
 			name:       "unknown formality is ignored",
 			url:        "/wardrobe?formality=gala&q=nike",
-			wantFilter: service.ItemFilter{Query: "nike"},
+			wantFilter: service.ItemFilter{Query: "nike", Sort: service.ItemSortBest},
 			results:    active,
 			want:       []string{"Nike Tee"},
 		},
 		{
 			name:       "pattern filter",
 			url:        "/wardrobe?pattern=check",
-			wantFilter: service.ItemFilter{Pattern: "check"},
+			wantFilter: service.ItemFilter{Pattern: "check", Sort: service.ItemSortCategory},
 			results:    active,
 			want:       []string{"Remove filter: Pattern: Check", "Filters (1)"},
 		},
 		{
 			name:       "pattern not set filter",
 			url:        "/wardrobe?pattern=none",
-			wantFilter: service.ItemFilter{Pattern: "none"},
+			wantFilter: service.ItemFilter{Pattern: "none", Sort: service.ItemSortCategory},
 			results:    active,
 			want:       []string{"Remove filter: Pattern: Not set", `name="pattern" value="none" checked`},
 		},
 		{
 			name:       "unknown pattern is ignored",
 			url:        "/wardrobe?pattern=spotted&q=nike",
-			wantFilter: service.ItemFilter{Query: "nike"},
+			wantFilter: service.ItemFilter{Query: "nike", Sort: service.ItemSortBest},
 			results:    active,
 			want:       []string{"Nike Tee"},
 		},
 		{
 			name:           "no results shows clear filters",
 			url:            "/wardrobe?q=sandals",
-			wantFilter:     service.ItemFilter{Query: "sandals"},
+			wantFilter:     service.ItemFilter{Query: "sandals", Sort: service.ItemSortBest},
 			results:        []service.Item{},
 			want:           []string{"No matches", "Clear filters", `href="/wardrobe"`, "0 items"},
 			gridMissing:    []string{"Nike Tee", "Jeans"},
@@ -836,7 +838,7 @@ func TestUnitShowWardrobe_Filters(t *testing.T) {
 		t.Parallel()
 
 		handler, itemSvc, _ := setupWardrobeTest(t)
-		itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Query: "x"}).Return(nil, assert.AnError)
+		itemSvc.EXPECT().SearchItems(mock.Anything, service.ItemFilter{Query: "x", Sort: service.ItemSortBest}).Return(nil, assert.AnError)
 		itemSvc.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{}, nil).Maybe()
 		itemSvc.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil).Maybe()
 
@@ -872,14 +874,14 @@ func TestUnitShowWardrobe_NotWorn(t *testing.T) {
 		{
 			name:        "shows items not worn in 30 days, skipping new ones",
 			url:         "/wardrobe?notworn=1",
-			wantFilter:  service.ItemFilter{NotWorn: true},
+			wantFilter:  service.ItemFilter{NotWorn: true, Sort: service.ItemSortCategory},
 			want:        []string{"Stale Coat", "Never Scarf", "2 items", "Remove filter: Not worn lately", `name="notworn" value="1"`},
 			gridMissing: []string{"Fresh Tee", "New Boots"},
 		},
 		{
 			name:        "keeps notworn when removing another filter",
 			url:         "/wardrobe?notworn=1&brand=Barbour",
-			wantFilter:  service.ItemFilter{NotWorn: true, Brand: "Barbour"},
+			wantFilter:  service.ItemFilter{NotWorn: true, Brand: "Barbour", Sort: service.ItemSortCategory},
 			want:        []string{"Stale Coat", `href="/wardrobe?notworn=1"`, `href="/wardrobe?brand=Barbour"`},
 			gridMissing: []string{"Fresh Tee", "New Boots"},
 		},
@@ -915,7 +917,7 @@ func TestUnitShowWardrobe_NotWorn(t *testing.T) {
 		t.Parallel()
 
 		handler, m := setupWardrobeHandler(t)
-		m.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{NotWorn: true}).Return([]service.Item{stale}, nil)
+		m.items.EXPECT().SearchItems(mock.Anything, service.ItemFilter{NotWorn: true, Sort: service.ItemSortCategory}).Return([]service.Item{stale}, nil)
 		m.items.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{}, nil).Maybe()
 		m.items.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil).Maybe()
 		m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, assert.AnError)
@@ -925,6 +927,110 @@ func TestUnitShowWardrobe_NotWorn(t *testing.T) {
 
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 	})
+}
+
+func TestUnitParseItemSort(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		value string
+		query string
+		want  service.ItemSort
+	}{
+		{name: "empty is category", want: service.ItemSortCategory},
+		{name: "category", value: "category", want: service.ItemSortCategory},
+		{name: "newest", value: "newest", want: service.ItemSortNewest},
+		{name: "least worn", value: "least-worn", want: service.ItemSortLeastWorn},
+		{name: "most worn", value: "most-worn", want: service.ItemSortMostWorn},
+		{name: "longest unworn", value: "longest-unworn", want: service.ItemSortLongestUnworn},
+		{name: "unknown falls back to category", value: "price", want: service.ItemSortCategory},
+		{name: "empty with search text is best", query: "oxford", want: service.ItemSortBest},
+		{name: "unknown with search text is best", value: "price", query: "oxford", want: service.ItemSortBest},
+		{name: "best with search text", value: "best", query: "oxford", want: service.ItemSortBest},
+		{name: "best needs search text", value: "best", want: service.ItemSortCategory},
+		{name: "explicit sort with search text", value: "most-worn", query: "oxford", want: service.ItemSortMostWorn},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, handlers.ParseItemSort(tt.value, tt.query))
+		})
+	}
+}
+
+func TestUnitShowWardrobe_Sort(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.Must(uuid.NewV7())
+	longAgo := todayUTC().AddDate(0, -6, 0)
+	boots := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Brown Boots", Category: "Shoes", WearCount: 9, CreatedAt: longAgo}
+	oxford := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "White Oxford", Category: "Tops", WearCount: 2, CreatedAt: longAgo.AddDate(0, 0, 1)}
+	chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Olive Chinos", Category: "Bottoms", WearCount: 5, CreatedAt: longAgo.AddDate(0, 0, 2)}
+	listed := []service.Item{boots, oxford, chinos}
+	lastWorn := map[uuid.UUID]time.Time{
+		boots.ID:  todayUTC().AddDate(0, 0, -40),
+		oxford.ID: todayUTC().AddDate(0, 0, -90),
+	}
+
+	tests := []struct {
+		name       string
+		url        string
+		search     *service.ItemFilter
+		lastWorn   bool
+		wantOrder  []string
+		wantInBody []string
+	}{
+		{name: "default is category order", url: "/wardrobe", wantOrder: []string{"White Oxford", "Olive Chinos", "Brown Boots"}},
+		{name: "most worn", url: "/wardrobe?sort=most-worn", wantOrder: []string{"Brown Boots", "Olive Chinos", "White Oxford"}},
+		{name: "least worn", url: "/wardrobe?sort=least-worn", wantOrder: []string{"White Oxford", "Olive Chinos", "Brown Boots"}},
+		{name: "newest", url: "/wardrobe?sort=newest", wantOrder: []string{"Olive Chinos", "White Oxford", "Brown Boots"}},
+		{name: "longest unworn loads last worn dates", url: "/wardrobe?sort=longest-unworn", lastWorn: true, wantOrder: []string{"Olive Chinos", "White Oxford", "Brown Boots"}},
+		{
+			name: "not worn keeps its oldest-worn order by default", url: "/wardrobe?notworn=1",
+			search: &service.ItemFilter{NotWorn: true, Sort: service.ItemSortCategory}, lastWorn: true,
+			wantOrder: []string{"Olive Chinos", "White Oxford", "Brown Boots"},
+		},
+		{
+			name: "not worn follows an explicit sort", url: "/wardrobe?notworn=1&sort=most-worn",
+			search: &service.ItemFilter{NotWorn: true, Sort: service.ItemSortMostWorn}, lastWorn: true,
+			wantOrder: []string{"Brown Boots", "Olive Chinos", "White Oxford"}, wantInBody: []string{`href="/wardrobe?sort=most-worn"`},
+		},
+		{
+			name: "best match keeps search order", url: "/wardrobe?q=o",
+			search:    &service.ItemFilter{Query: "o", Sort: service.ItemSortBest},
+			wantOrder: []string{"Brown Boots", "White Oxford", "Olive Chinos"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			handler, m := setupWardrobeHandler(t)
+			if tt.search != nil {
+				m.items.EXPECT().SearchItems(mock.Anything, *tt.search).Return(listed, nil)
+			} else {
+				m.items.EXPECT().ListItems(mock.Anything).Return(listed, nil)
+			}
+			if tt.lastWorn {
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(lastWorn, nil)
+			}
+			m.items.EXPECT().FacetCounts(mock.Anything).Return(service.FacetCounts{}, nil)
+			m.items.EXPECT().ListItemFilterValues(mock.Anything).Return(service.ItemFilterValues{}, nil)
+
+			w := httptest.NewRecorder()
+			handler.ShowWardrobe(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
+
+			require.Equal(t, http.StatusOK, w.Code)
+			_, grid, ok := strings.Cut(w.Body.String(), `id="wardrobe-grid"`)
+			require.True(t, ok)
+			assert.Equal(t, tt.wantOrder, cardOrder(grid, tt.wantOrder))
+			for _, s := range tt.wantInBody {
+				assert.Contains(t, w.Body.String(), s)
+			}
+		})
+	}
 }
 
 func TestUnitShowWardrobe_FormalityNudge(t *testing.T) {
@@ -1002,7 +1108,7 @@ func TestUnitShowWardrobe_FilterForm(t *testing.T) {
 				`hx-push-url="true"`,
 				`hx-select-oob="#wardrobe-count, #active-filters, #filters-count, #wardrobe-empty-state, #wardrobe-filter-state"`,
 				`hx-select-oob="#wardrobe-count, #wardrobe-empty-state"`, `role="search"`,
-				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, submit, bulk-items-done from:body"`,
+				`hx-trigger="input changed delay:300ms from:#wardrobe-search, change, change from:#wardrobe-sort, submit, bulk-items-done from:body"`,
 				`@item-upload-completed.window=`, `hx-push-url="false"`,
 				`hx-include="closest form"`, `hx-sync="#wardrobe-page:abort"`,
 				`id="wardrobe-results"`, `name="q"`, `form="wardrobe-filters"`, `id="wardrobe-search"`, `type="search"`,
@@ -1269,4 +1375,10 @@ func beforeWardrobeGrid(t *testing.T, html string) string {
 func todayUTC() time.Time {
 	y, mo, d := time.Now().UTC().Date()
 	return time.Date(y, mo, d, 0, 0, 0, 0, time.UTC)
+}
+
+func cardOrder(grid string, names []string) []string {
+	out := slices.Clone(names)
+	slices.SortFunc(out, func(a, b string) int { return cmp.Compare(strings.Index(grid, a), strings.Index(grid, b)) })
+	return out
 }

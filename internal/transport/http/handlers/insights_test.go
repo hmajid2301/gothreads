@@ -18,7 +18,7 @@ import (
 	"gothreads/internal/transport/http/handlers/mocks"
 )
 
-func TestUnitInsightsHandler_Show(t *testing.T) {
+func TestUnitInsightsHandler_Stats(t *testing.T) {
 	t.Parallel()
 
 	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Blue Tee", Category: "Tops"}
@@ -40,22 +40,22 @@ func TestUnitInsightsHandler_Show(t *testing.T) {
 		notWant      []string
 	}{
 		{
-			name: "renders the page for the requested range", url: "/insights?range=30d", wantRange: service.InsightsRange30d,
+			name: "renders the page for the requested range", url: "/insights/stats?range=30d", wantRange: service.InsightsRange30d,
 			wantCode: http.StatusOK,
 			want:     []string{"<!doctype html>", "Insights", "and reached for 1 of your 1 piece.", "Blue Tee", `hx-post="/wardrobe/analysis"`},
 		},
-		{name: "unknown range falls back to 90 days", url: "/insights?range=bogus", wantRange: service.InsightsRange90d, wantCode: http.StatusOK},
+		{name: "unknown range falls back to 90 days", url: "/insights/stats?range=bogus", wantRange: service.InsightsRange90d, wantCode: http.StatusOK},
 		{
-			name: "occasions render", url: "/insights", wantRange: service.InsightsRange90d,
+			name: "occasions render", url: "/insights/stats", wantRange: service.InsightsRange90d,
 			occasions: []service.OccasionCount{{Occasion: service.Occasion{Name: "Work"}, Count: 3}},
 			wantCode:  http.StatusOK, want: []string{"By occasion", "Work · 3"},
 		},
 		{
-			name: "occasions error still renders the page", url: "/insights", wantRange: service.InsightsRange90d,
+			name: "occasions error still renders the page", url: "/insights/stats", wantRange: service.InsightsRange90d,
 			occasionsErr: assert.AnError, wantCode: http.StatusOK, want: []string{"Cost per wear"}, notWant: []string{`id="by-occasion"`},
 		},
-		{name: "insights error", url: "/insights", wantRange: service.InsightsRange90d, insightsErr: assert.AnError, wantCode: http.StatusInternalServerError},
-		{name: "analysis error", url: "/insights", wantRange: service.InsightsRange90d, analysisErr: assert.AnError, wantCode: http.StatusInternalServerError},
+		{name: "insights error", url: "/insights/stats", wantRange: service.InsightsRange90d, insightsErr: assert.AnError, wantCode: http.StatusInternalServerError},
+		{name: "analysis error", url: "/insights/stats", wantRange: service.InsightsRange90d, analysisErr: assert.AnError, wantCode: http.StatusInternalServerError},
 	}
 
 	for _, tt := range tests {
@@ -78,7 +78,7 @@ func TestUnitInsightsHandler_Show(t *testing.T) {
 			})
 
 			w := httptest.NewRecorder()
-			handler.Show(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
+			handler.Stats(w, authedRequest(t, http.MethodGet, tt.url, nil, userID))
 
 			assert.Equal(t, tt.wantCode, w.Code)
 			for _, s := range tt.want {
@@ -148,5 +148,5 @@ func TestUnitInsightsHandler_RedirectLegacy(t *testing.T) {
 	handlers.RedirectToInsights(w, httptest.NewRequest(http.MethodGet, "/wardrobe/analysis", nil))
 
 	assert.Equal(t, http.StatusMovedPermanently, w.Code)
-	assert.Equal(t, "/insights", w.Header().Get("Location"))
+	assert.Equal(t, "/insights/stats", w.Header().Get("Location"))
 }

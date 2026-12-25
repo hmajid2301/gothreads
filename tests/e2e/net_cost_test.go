@@ -40,7 +40,7 @@ func TestE2ENetCost_RepairAndSale(t *testing.T) {
 	gotoAndWait(t, page, webappURL+jacketHref)
 	require.NoError(t, expect.Locator(netCost).ToHaveText("Price £80 + repairs £25 − sold £30 = net £75 · £7.50/wear"))
 
-	gotoAndWait(t, page, webappURL+"/insights?range=30d")
+	gotoAndWait(t, page, webappURL+"/insights/stats?range=30d")
 	require.NoError(t, expect.Locator(page.Locator("[data-money-subline]")).ToContainText("£125 spent · £30 recovered"))
 	left := page.Locator("[data-leaving-recent]").Filter(playwright.LocatorFilterOptions{HasText: jacket})
 	require.NoError(t, expect.Locator(left).ToContainText("net £75 · £7.50/wear"))
@@ -85,7 +85,7 @@ func TestE2ENetCost_OtherCurrencyRepair(t *testing.T) {
 	logDoneRepair(t, page, "12", "EUR")
 	require.NoError(t, expect.Locator(page.Locator("#item-net-cost [data-net-excluded]")).ToHaveText("1 repair in EUR not included"))
 
-	gotoAndWait(t, page, webappURL+"/insights?range=30d")
+	gotoAndWait(t, page, webappURL+"/insights/stats?range=30d")
 	row := page.Locator("[data-cost-per-wear-row]").Filter(playwright.LocatorFilterOptions{HasText: boots}).First()
 	require.NoError(t, expect.Locator(row.Locator("[data-net-excluded]")).ToHaveAttribute("title", "1 repair in EUR not included"))
 }

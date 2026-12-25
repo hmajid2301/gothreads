@@ -222,7 +222,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) http.Handler {
 
 	authed.HandleFunc("GET /", s.handlers.Wardrobe.ShowHome)
 	authed.HandleFunc("GET /wardrobe", s.handlers.Wardrobe.ShowWardrobe)
-	authed.HandleFunc("GET /insights", s.handlers.Insights.Show)
+	authed.HandleFunc("GET /insights", s.handlers.Insights.Stats)
+	authed.HandleFunc("GET /insights/stats", s.handlers.Insights.Stats)
 	authed.HandleFunc("GET /insights/{year}", s.handlers.Insights.Year)
 	authed.HandleFunc("GET /gaps", s.handlers.OutfitGaps.Show)
 	authed.HandleFunc("POST /gaps/rank", s.handlers.OutfitGaps.Rank)

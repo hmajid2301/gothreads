@@ -66,6 +66,8 @@ packages:
       InsightsArchived:
       InsightsRepairs:
       InsightsTrips:
+      InsightsCalendar:
+      InsightsStates:
       RepairStore:
       PurchaseChecker:
       BuySizes:

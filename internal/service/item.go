@@ -197,6 +197,7 @@ type Item struct {
 	CareAI           string
 	Favourite        bool
 	InWash           bool
+	InWashSince      *time.Time
 	AtRepair         bool
 	RepairDueOn      *time.Time
 	RepairNextDueOn  *time.Time

@@ -45,7 +45,7 @@ func TestE2EItem_ArchiveWithReasons(t *testing.T) {
 	require.NoError(t, expect.Locator(wardrobeCard(page, bare)).ToHaveCount(0))
 	require.NoError(t, expect.Locator(wardrobeCard(page, sold)).ToHaveCount(1))
 
-	gotoAndWait(t, page, webappURL+"/insights?range=30d")
+	gotoAndWait(t, page, webappURL+"/insights/stats?range=30d")
 	leaving := page.Locator("#leaving")
 	require.NoError(t, expect.Locator(leaving).ToContainText("Leaving the wardrobe"))
 	require.NoError(t, expect.Locator(leaving).ToContainText("2 items left"))

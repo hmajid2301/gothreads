@@ -114,13 +114,13 @@ func TestE2EItem_ArchiveFromInsightsGhosts(t *testing.T) {
 	createItemViaAPI(t, page, name, "Accessories")
 	toast := page.Locator("#toast-container")
 
-	gotoAndWait(t, page, webappURL+"/insights")
+	gotoAndWait(t, page, webappURL+"/insights/stats")
 	ghost := page.Locator("#closet-ghosts li").Filter(playwright.LocatorFilterOptions{HasText: name})
 	require.NoError(t, ghost.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Archive"}).Click())
 
 	require.NoError(t, expect.Locator(toast).ToContainText("Item archived"))
 	require.NoError(t, expect.Locator(toast.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Undo"})).ToBeVisible())
-	require.Equal(t, webappURL+"/insights", page.URL())
+	require.Equal(t, webappURL+"/insights/stats", page.URL())
 	require.NoError(t, expect.Locator(ghost).ToHaveCount(0))
 }
 

@@ -142,7 +142,7 @@ func (h *WearHandler) ListItemWear(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	templ.Handler(pages.WearHistory(events)).ServeHTTP(w, r)
+	templ.Handler(pages.WearHistory(pages.WearHistoryInput{ItemID: itemID, Events: events, Today: time.Now()})).ServeHTTP(w, r)
 }
 
 func (h *WearHandler) DeleteWear(w http.ResponseWriter, r *http.Request) {

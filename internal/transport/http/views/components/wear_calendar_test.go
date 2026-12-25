@@ -72,18 +72,64 @@ func TestUnitWearCalendar(t *testing.T) {
 	t.Parallel()
 
 	wed := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
-	var buf bytes.Buffer
-	err := components.WearCalendar(components.WearCalendarInput{
-		Today: wed, Weeks: 2,
-		Dates: []time.Time{wed, wed, wed.AddDate(0, 0, -1)},
-	}).Render(t.Context(), &buf)
-	require.NoError(t, err)
-	html := buf.String()
 
-	assert.Contains(t, html, `href="/calendar?date=2026-12-16"`)
-	assert.Contains(t, html, `title="16 Dec 2026 · worn 2×"`)
-	assert.Contains(t, html, `title="15 Dec 2026 · worn 1×"`)
-	assert.Equal(t, 1, strings.Count(html, "bg-accent ring-1"))
-	assert.Equal(t, 1, strings.Count(html, "bg-primary ring-1"))
-	assert.Equal(t, 10, strings.Count(html, "<a "))
+	tests := []struct {
+		name    string
+		in      components.WearCalendarInput
+		want    []string
+		missing []string
+		match   []string
+		counts  map[string]int
+	}{
+		{
+			name: "worn days link to the calendar with a label, other days are plain",
+			in:   components.WearCalendarInput{Today: wed, Weeks: 2, Dates: []time.Time{wed, wed, wed.AddDate(0, 0, -1)}},
+			want: []string{
+				`href="/calendar?date=2026-12-16"`,
+				`aria-label="Worn 2× on 16 Dec 2026"`,
+				`aria-label="Worn on 15 Dec 2026"`,
+				`title="10 Dec 2026"`,
+			},
+			missing: []string{"md:flex"},
+			match: []string{
+				`aria-label="Worn 2× on 16 Dec 2026" class="[^"]*\bbg-primary ring-1 ring-ink\b`,
+				`aria-label="Worn on 15 Dec 2026" class="[^"]*\bbg-primary/50 ring-1 ring-ink\b`,
+			},
+			counts: map[string]int{"<a ": 2, `title="`: 10},
+		},
+		{
+			name:   "labels weekdays and months and shows a legend",
+			in:     components.WearCalendarInput{Today: wed, Weeks: 52},
+			want:   []string{">M<", ">W<", ">F<", "Less", "More"},
+			counts: map[string]int{">Jan<": 1, ">Jun<": 1, ">Dec<": 1, "<a ": 0},
+		},
+		{
+			name:   "keeps only the latest 26 weeks on small screens",
+			in:     components.WearCalendarInput{Today: wed, Weeks: 52},
+			counts: map[string]int{"md:flex": 26},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(t, components.WearCalendar(tt.in).Render(t.Context(), &buf))
+			html := buf.String()
+
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+			for _, re := range tt.match {
+				assert.Regexp(t, re, html)
+			}
+			for s, n := range tt.counts {
+				assert.Equal(t, n, strings.Count(html, s), s)
+			}
+		})
+	}
 }

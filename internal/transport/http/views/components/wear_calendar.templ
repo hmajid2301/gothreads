@@ -1,17 +1,38 @@
 package components
 
 templ WearCalendar(in WearCalendarInput) {
-	<div class="flex w-full gap-0.5">
-		for _, week := range WearWeeks(in) {
-			<div class="flex min-w-0 flex-1 flex-col gap-0.5">
-				for _, cell := range week {
-					if cell.Future {
-						<span class="aspect-square w-full" aria-hidden="true"></span>
-					} else {
-						<a href={ templ.SafeURL(wearCellURL(cell)) } title={ wearCellTitle(cell) } aria-label={ wearCellTitle(cell) } class={ "block aspect-square w-full rounded-sm", wearCellClass(cell.Count) }></a>
-					}
+	{{ weeks := WearWeeks(in) }}
+	<div class="flex flex-col gap-2">
+		<div class="flex w-full gap-0.5">
+			<div class="text-2xs text-muted-foreground flex min-w-0 flex-1 flex-col gap-0.5" aria-hidden="true">
+				<span class="h-4"></span>
+				for _, label := range wearWeekdayLabels {
+					<span class="relative aspect-square w-full">
+						<span class="absolute inset-y-0 left-0 flex items-center leading-none">{ label }</span>
+					</span>
 				}
 			</div>
-		}
+			for i, week := range weeks {
+				<div class={ wearWeekClass(len(weeks)-i > wearMobileWeeks) }>
+					<span class="text-2xs text-muted-foreground h-4 leading-none whitespace-nowrap" aria-hidden="true">{ wearMonthLabel(week) }</span>
+					for _, cell := range week {
+						if cell.Future {
+							<span class="aspect-square w-full" aria-hidden="true"></span>
+						} else if cell.Count == 0 {
+							<span title={ cell.Day.Format("2 Jan 2006") } aria-hidden="true" class="bg-border-soft block aspect-square w-full rounded-sm"></span>
+						} else {
+							<a href={ templ.SafeURL(wearCellURL(cell)) } title={ wearCellTitle(cell) } aria-label={ wearCellTitle(cell) } class={ "block aspect-square w-full rounded-sm", wearCellClass(cell.Count) }></a>
+						}
+					}
+				</div>
+			}
+		</div>
+		<div class="text-2xs text-muted-foreground flex items-center justify-end gap-1" aria-hidden="true">
+			<span>Less</span>
+			<span class="bg-border-soft h-2.5 w-2.5 rounded-sm"></span>
+			<span class={ "h-2.5 w-2.5 rounded-sm", wearCellClass(1) }></span>
+			<span class={ "h-2.5 w-2.5 rounded-sm", wearCellClass(2) }></span>
+			<span>More</span>
+		</div>
 	</div>
 }

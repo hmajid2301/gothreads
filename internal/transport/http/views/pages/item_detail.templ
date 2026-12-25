@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -437,15 +439,32 @@ templ itemCopyRow(copy service.Item, number int, current bool) {
 	</div>
 }
 
-templ WearHistory(events []service.WearEvent) {
-	<section aria-label="Wear history" class="flex flex-col gap-2">
+type WearHistoryInput struct {
+	ItemID uuid.UUID
+	Events []service.WearEvent
+	Today  time.Time
+}
+
+templ WearHistory(in WearHistoryInput) {
+	<section aria-label="Wear history" class="flex flex-col gap-3">
 		<h2 class="text-foreground font-bold">Wear history</h2>
-		@components.WearCalendar(components.WearCalendarInput{Dates: wearDates(events), Today: time.Now(), Weeks: 52})
-		if len(events) == 0 {
-			<p class="text-muted-foreground text-xs">Not worn yet</p>
+		if len(in.Events) == 0 {
+			<div class="border-border bg-card rounded-card flex flex-col items-start gap-3 border-3 border-dashed p-4">
+				<p class="text-foreground text-sm font-semibold">Not worn yet</p>
+				<p class="text-muted-foreground text-sm">Log a wear and the days you wore it fill in here.</p>
+				<button
+					type="button"
+					x-data
+					:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
+					hx-post={ fmt.Sprintf("/items/%s/wear", in.ItemID) }
+					hx-swap="none"
+					class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2 text-sm font-semibold"
+				>Mark as worn today</button>
+			</div>
 		} else {
-			<p class="text-muted-foreground text-xs">{ wearCaption(events) }</p>
-			@components.OccasionTally(service.TallyOccasions(events))
+			<p class="text-foreground text-sm">{ wearSummary(in) }</p>
+			@components.WearCalendar(components.WearCalendarInput{Dates: wearDates(in.Events), Today: in.Today, Weeks: 52})
+			@components.OccasionTally(service.TallyOccasions(in.Events))
 		}
 	</section>
 }
@@ -621,18 +640,49 @@ func wearDates(events []service.WearEvent) []time.Time {
 	return dates
 }
 
-func wearCaption(events []service.WearEvent) string {
-	latest := events[0]
-	for _, event := range events[1:] {
+func wearSummary(in WearHistoryInput) string {
+	latest := in.Events[0]
+	for _, event := range in.Events[1:] {
 		if event.WornOn.After(latest.WornOn) {
 			latest = event
 		}
 	}
-	caption := fmt.Sprintf("Last 12 months · last worn %s", latest.WornOn.Format("2 Jan 2006"))
-	if latest.OutfitName != "" {
-		caption = fmt.Sprintf("%s with %s", caption, latest.OutfitName)
+	times := "Worn once"
+	if n := len(in.Events); n > 1 {
+		times = fmt.Sprintf("Worn %d times", n)
 	}
-	return caption
+	layout := "2 Jan"
+	if latest.WornOn.Year() != in.Today.Year() {
+		layout = "2 Jan 2006"
+	}
+	summary := fmt.Sprintf("%s · last on %s", times, latest.WornOn.Format(layout))
+	if latest.OutfitName != "" {
+		summary = fmt.Sprintf("%s with %s", summary, latest.OutfitName)
+	}
+	if day, ok := favouriteWearDay(in.Events); ok {
+		summary = fmt.Sprintf("%s · most often on %ss", summary, day)
+	}
+	return summary
+}
+
+func favouriteWearDay(events []service.WearEvent) (time.Weekday, bool) {
+	if len(events) < 3 {
+		return 0, false
+	}
+	var counts [7]int
+	for _, event := range events {
+		counts[event.WornOn.Weekday()]++
+	}
+	best, tied := time.Sunday, false
+	for day := time.Monday; day <= time.Saturday; day++ {
+		switch {
+		case counts[day] > counts[best]:
+			best, tied = day, false
+		case counts[day] == counts[best]:
+			tied = true
+		}
+	}
+	return best, !tied
 }
 
 templ WearCount(count int, price *service.Money, oob bool) {

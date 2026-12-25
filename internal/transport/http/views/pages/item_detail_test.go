@@ -556,9 +556,9 @@ func TestUnitItemDetailTabs(t *testing.T) {
 func TestUnitWearHistory(t *testing.T) {
 	t.Parallel()
 
-	today := time.Now()
-	calendarEvent := service.WearEvent{WornOn: today, Source: service.WearSourceCalendar, OutfitName: "Saturday Market Run"}
-	manualEvent := service.WearEvent{WornOn: today, Source: service.WearSourceManual}
+	itemID := uuid.Must(uuid.NewV7())
+	today := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	day := func(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
 
 	tests := []struct {
 		name    string
@@ -567,35 +567,53 @@ func TestUnitWearHistory(t *testing.T) {
 		missing []string
 	}{
 		{
-			name:    "empty history renders an empty grid and caption",
-			events:  nil,
-			want:    []string{"Wear history", "Not worn yet", "bg-border-soft"},
-			missing: []string{"ring-1 ring-ink", "Last 12 months", "0001", "Remove", "hx-delete"},
+			name:    "never worn shows only an empty state with a wear action",
+			want:    []string{"Wear history", "Not worn yet", "Mark as worn today", fmt.Sprintf(`hx-post="/items/%s/wear"`, itemID)},
+			missing: []string{"bg-border-soft", "Less", "Worn once", "hx-delete"},
 		},
 		{
-			name:   "calendar wear names the outfit",
-			events: []service.WearEvent{calendarEvent},
+			name:   "calendar wear names the outfit and fills its day",
+			events: []service.WearEvent{{WornOn: today, Source: service.WearSourceCalendar, OutfitName: "Saturday Market Run"}},
 			want: []string{
-				"Last 12 months · last worn " + today.Format("2 Jan 2006") + " with Saturday Market Run",
-				"bg-primary ring-1 ring-ink",
-				`href="/calendar?date=` + today.Format("2006-01-02") + `"`,
+				"Worn once · last on 16 Dec with Saturday Market Run",
+				`href="/calendar?date=2026-12-16"`,
+				`aria-label="Worn on 16 Dec 2026"`,
+				"Less", "More",
 			},
-			missing: []string{"Remove", "hx-delete", "Calendar"},
+			missing: []string{"Not worn yet", "Mark as worn", "most often", "hx-delete"},
 		},
 		{
-			name:    "manual wear has no outfit name",
-			events:  []service.WearEvent{manualEvent},
-			want:    []string{"Last 12 months · last worn " + today.Format("2 Jan 2006")},
-			missing: []string{"with ", "Remove", "hx-delete"},
+			name:    "a wear from an earlier year shows the year",
+			events:  []service.WearEvent{{WornOn: time.Date(2025, 12, 20, 0, 0, 0, 0, time.UTC), Source: service.WearSourceManual}},
+			want:    []string{"Worn once · last on 20 Dec 2025"},
+			missing: []string{"with "},
 		},
 		{
-			name: "caption uses the most recent event",
+			name: "names the most common weekday",
 			events: []service.WearEvent{
-				{WornOn: today.AddDate(0, 0, -20)},
-				{WornOn: today.AddDate(0, 0, -1), OutfitName: "Work"},
-				{WornOn: today.AddDate(0, 0, -10)},
+				{WornOn: day(time.December, 4)},
+				{WornOn: day(time.December, 14), OutfitName: "Work"},
+				{WornOn: day(time.December, 11)},
+				{WornOn: day(time.November, 27)},
 			},
-			want: []string{"Last 12 months · last worn " + today.AddDate(0, 0, -1).Format("2 Jan 2006") + " with Work"},
+			want: []string{"Worn 4 times · last on 14 Dec with Work · most often on Fridays"},
+		},
+		{
+			name: "no weekday when there is a tie",
+			events: []service.WearEvent{
+				{WornOn: day(time.December, 11)},
+				{WornOn: day(time.December, 4)},
+				{WornOn: day(time.December, 14)},
+				{WornOn: day(time.December, 7)},
+			},
+			want:    []string{"Worn 4 times · last on 14 Dec"},
+			missing: []string{"most often"},
+		},
+		{
+			name:    "no weekday with fewer than three wears",
+			events:  []service.WearEvent{{WornOn: day(time.December, 11)}, {WornOn: day(time.December, 4)}},
+			want:    []string{"Worn 2 times · last on 11 Dec"},
+			missing: []string{"most often"},
 		},
 		{
 			name: "tallies occasions across wears, most first",
@@ -608,7 +626,7 @@ func TestUnitWearHistory(t *testing.T) {
 		},
 		{
 			name:    "no occasions hides the tally",
-			events:  []service.WearEvent{manualEvent},
+			events:  []service.WearEvent{{WornOn: today}},
 			missing: []string{"Worn for"},
 		},
 	}
@@ -617,18 +635,13 @@ func TestUnitWearHistory(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			html := render(t, pages.WearHistory(tt.events))
+			html := render(t, pages.WearHistory(pages.WearHistoryInput{ItemID: itemID, Events: tt.events, Today: today}))
+
 			for _, s := range tt.want {
 				assert.Contains(t, html, s)
 			}
 			for _, s := range tt.missing {
 				assert.NotContains(t, html, s)
-			}
-			if len(tt.events) == 0 {
-				assert.Equal(t, 52*7-futureDaysThisWeek(today), strings.Count(html, "bg-border-soft"))
-			}
-			if len(tt.events) == 1 && tt.events[0].OutfitName != "" {
-				assert.Equal(t, 1, strings.Count(html, "bg-primary ring-1 ring-ink"))
 			}
 		})
 	}
@@ -662,8 +675,4 @@ func TestUnitItemDetailNoOldTilesOrRemoveLinks(t *testing.T) {
 		assert.NotContains(t, html, s)
 	}
 	assert.Contains(t, html, "Soft cotton tee")
-}
-
-func futureDaysThisWeek(today time.Time) int {
-	return 6 - (int(today.Weekday())+6)%7
 }

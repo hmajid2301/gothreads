@@ -142,7 +142,7 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 				}, nil)
 			},
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"Wear history", "Last 12 months · last worn " + wornOn.Format("2 Jan 2006") + " with Saturday Market Run", "bg-primary ring-1 ring-ink"},
+			wantInBody:    []string{"Wear history", "Worn once · last on " + wornOn.Format("2 Jan") + " with Saturday Market Run", "bg-primary/50 ring-1 ring-ink"},
 			wantNotInBody: []string{"Remove", fmt.Sprintf(`hx-delete="/items/%s/wears/`, itemID), "Calendar"},
 		},
 		{
@@ -150,8 +150,8 @@ func TestUnitWearHandler_ListItemWear(t *testing.T) {
 			itemID:        itemID.String(),
 			setupMock:     func(svc *mocks.MockWearService) { svc.EXPECT().ListItemWear(mock.Anything, itemID).Return(nil, nil) },
 			wantStatus:    http.StatusOK,
-			wantInBody:    []string{"Not worn yet"},
-			wantNotInBody: []string{"bg-primary"},
+			wantInBody:    []string{"Not worn yet", "Mark as worn today", fmt.Sprintf(`hx-post="/items/%s/wear"`, itemID)},
+			wantNotInBody: []string{"bg-border-soft"},
 		},
 		{
 			name:   "service error",

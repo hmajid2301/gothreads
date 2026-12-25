@@ -332,12 +332,13 @@ func mainLogic() error {
 	handler.Register(service.FormalityBackfillJobKind, &jobprocessors.FormalityBackfill{Svc: formalityService})
 	sizesService := service.NewSizesService(service.NewSizesServiceInput{Store: sizesStore, Settings: settingsStore})
 	gapsService := service.NewOutfitGapsService(service.OutfitGapsServiceInput{
-		Items:      itemService,
-		Formula:    service.NewOutfitFormulaService(settingsStore, store.NewColourOverrideStore(pool)),
-		Wishlist:   wishlistStore,
-		Ranker:     aiClient,
-		Jobs:       itemUploadStore,
-		Dispatcher: itemJobEnqueuer,
+		Items:       itemService,
+		Collections: collectionService,
+		Formula:     service.NewOutfitFormulaService(settingsStore, store.NewColourOverrideStore(pool)),
+		Wishlist:    wishlistStore,
+		Ranker:      aiClient,
+		Jobs:        itemUploadStore,
+		Dispatcher:  itemJobEnqueuer,
 	})
 	handler.Register(service.OutfitGapsRankJobKind, &jobprocessors.OutfitGapsRank{Svc: gapsService})
 	stylistService := service.NewStylistService(service.StylistServiceInput{

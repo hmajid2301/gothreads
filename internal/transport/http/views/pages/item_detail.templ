@@ -96,8 +96,6 @@ templ ItemDetailPage(in ItemDetailInput) {
 					<div class="flex flex-wrap gap-2">
 						<button
 							type="button"
-							x-data
-							:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
 							hx-post={ fmt.Sprintf("/items/%s/wear", item.ID) }
 							hx-swap="none"
 							class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover hover:shadow-btn-hover active:shadow-btn-active flex-1 cursor-pointer border-3 px-5 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5"
@@ -423,8 +421,6 @@ templ itemCopyRow(copy service.Item, number int, current bool) {
 		if !copy.Archived {
 			<button
 				type="button"
-				x-data
-				:hx-vals="JSON.stringify({ worn_on: new Date().toLocaleDateString('en-CA') })"
 				hx-post={ fmt.Sprintf("/items/%s/wear", copy.ID) }
 				hx-swap="none"
 				class="rounded-btn border-border bg-primary text-ink shadow-btn hover:bg-primary-hover cursor-pointer border-3 px-4 py-2 text-xs font-semibold"

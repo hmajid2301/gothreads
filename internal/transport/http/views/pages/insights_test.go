@@ -121,7 +121,7 @@ func TestUnitInsightsPage(t *testing.T) {
 				"Ask the stylist", "Solid basics.",
 			},
 			notWant: []string{
-				`stroke-dasharray`, `id="gaps"`, "What would add the most outfits",
+				`stroke-dasharray`, `id="gaps"`, "What would add the most outfits", "worn_on",
 				"each wear cost you", "Avg cost / wear", `uppercase">Wears<`, `uppercase">Due a wash<`,
 				"The awards", "MVP item", "Signature outfit", "Build an outfit from these",
 				"data-net-price", "data-net-excluded", "recovered",

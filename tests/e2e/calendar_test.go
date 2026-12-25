@@ -236,6 +236,31 @@ func TestE2ECalendar_WeekViewFitsMobile(t *testing.T) {
 	assert.Equal(t, true, layout["chipsInside"], "outfit chips extend past the day: %v", layout)
 }
 
+func TestE2ECalendar_WeekColumnsOnDesktop(t *testing.T) {
+	t.Parallel()
+
+	page := setupTestWithLogin(t, uniqueEmail("calendar-week-columns@example.com"))
+	require.NoError(t, page.SetViewportSize(1440, 900))
+	nextWeek := time.Now().UTC().AddDate(0, 0, 7)
+	gotoAndWait(t, page, fmt.Sprintf("%s/calendar?view=week&date=%s", webappURL, nextWeek.Format(time.DateOnly)))
+	cells := page.Locator("#calendar-grid > div[id^='day-']")
+	require.NoError(t, expect.Locator(cells).ToHaveCount(7))
+
+	result, err := page.Evaluate(`() => {
+		const rects = [...document.querySelectorAll("#calendar-grid > div[id^='day-']")].map(c => c.getBoundingClientRect());
+		return {
+			oneRow: new Set(rects.map(r => Math.round(r.top))).size === 1,
+			fitsViewport: rects.every(r => r.right <= innerWidth),
+		};
+	}`)
+	require.NoError(t, err)
+	layout, ok := result.(map[string]any)
+	require.True(t, ok, "unexpected layout result: %v", result)
+	assert.Equal(t, true, layout["oneRow"], "week days should sit side by side: %v", layout)
+	assert.Equal(t, true, layout["fitsViewport"], "week columns should fit the viewport: %v", layout)
+	require.NoError(t, expect.Locator(page.Locator("#day-"+nextWeek.Format(time.DateOnly))).ToContainText("+ Plan"))
+}
+
 func TestE2ECalendar_DrawerAtDesktopWidth(t *testing.T) {
 	t.Parallel()
 

@@ -127,6 +127,84 @@ func TestUnitTodayCard(t *testing.T) {
 	}
 }
 
+func TestUnitTodayCardSwap(t *testing.T) {
+	t.Parallel()
+
+	today := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	tee := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Uniqlo Supima Cotton Crew Neck T-Shirt", Category: "Tops"}
+	jeans := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Dark jeans", Category: "Bottoms"}
+	chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chinos", Category: "Bottoms"}
+	entryID := uuid.Must(uuid.NewV7())
+	day := func(status service.OutfitDayStatus, swapped bool, items ...service.Item) *service.OutfitDay {
+		return &service.OutfitDay{ID: entryID, Day: today, OutfitName: "Boxing Day", Status: status, Swapped: swapped, Items: items}
+	}
+	chip := func(item service.Item) string {
+		return fmt.Sprintf(`hx-get="/calendar/entries/%s/swap?date=2026-12-25&amp;item=%s"`, entryID, item.ID)
+	}
+	reset := fmt.Sprintf(`hx-vals="{&#34;date&#34;:&#34;2026-12-25&#34;,&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;]}"`, tee.ID, jeans.ID)
+
+	tests := []struct {
+		name    string
+		view    pages.HomeView
+		want    []string
+		missing []string
+	}{
+		{
+			name: "planned day shows a chip per piece",
+			view: pages.HomeView{Today: today, Day: day(service.OutfitDayPlanned, false, tee, jeans), OutfitItemIDs: []uuid.UUID{tee.ID, jeans.ID}, HasOutfits: true},
+			want: []string{
+				"↻ Swap a piece", `x-data="{ swapping: false }"`, `@click="swapping = !swapping"`, `:aria-pressed="swapping.toString()"`,
+				`title="Uniqlo Supima Cotton Crew Neck T-Shirt"`, `title="Dark jeans"`, chip(tee), chip(jeans), `hx-target="#day-editor"`,
+				`data-day-editor-fallback="today-card"`,
+			},
+			missing: []string{">swapped<", "Reset to outfit"},
+		},
+		{
+			name:    "worn day still swaps",
+			view:    pages.HomeView{Today: today, Day: day(service.OutfitDayWorn, false, tee, jeans), HasOutfits: true},
+			want:    []string{"↻ Swap a piece", chip(tee)},
+			missing: []string{"Mark as worn"},
+		},
+		{
+			name: "swapped day offers a reset to the outfit's pieces",
+			view: pages.HomeView{Today: today, Day: day(service.OutfitDayPlanned, true, tee, chinos), OutfitItemIDs: []uuid.UUID{tee.ID, jeans.ID}, HasOutfits: true},
+			want: []string{
+				">swapped<", "Reset to outfit", fmt.Sprintf(`hx-put="/calendar/entries/%s/items"`, entryID), reset, chip(chinos),
+			},
+		},
+		{
+			name:    "swapped day without the outfit's pieces hides reset",
+			view:    pages.HomeView{Today: today, Day: day(service.OutfitDayPlanned, true, tee, chinos), HasOutfits: true},
+			want:    []string{">swapped<"},
+			missing: []string{"Reset to outfit"},
+		},
+		{
+			name:    "nothing planned hides the chips",
+			view:    pages.HomeView{Today: today, HasOutfits: true},
+			missing: []string{"Swap a piece", "/swap?"},
+		},
+		{
+			name:    "an entry without pieces hides the chips",
+			view:    pages.HomeView{Today: today, Day: day(service.OutfitDayPlanned, false), HasOutfits: true},
+			missing: []string{"Swap a piece", "/swap?"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			html := render(t, pages.TodayCard(tt.view))
+			for _, s := range tt.want {
+				assert.Contains(t, html, s)
+			}
+			for _, s := range tt.missing {
+				assert.NotContains(t, html, s)
+			}
+		})
+	}
+}
+
 func TestUnitHomeAlternatives(t *testing.T) {
 	t.Parallel()
 

@@ -30,6 +30,8 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 	outfitID := uuid.Must(uuid.NewV7())
 	planned := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayPlanned}
 	wornDay := &service.OutfitDay{Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayWorn}
+	tee, jeans, chinos := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Tee"}, service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Jeans"}, service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Chinos"}
+	swapped := &service.OutfitDay{ID: uuid.Must(uuid.NewV7()), Day: today, OutfitID: outfitID, OutfitName: "City Commute", Status: service.OutfitDayPlanned, Swapped: true, Items: []service.Item{tee, chinos}}
 	dirty := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Oxford Shirt", Category: "Tops", Laundry: service.Laundry{WearsSinceWash: 3, Threshold: 3}}
 	draft := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Imported Jacket", Category: "Outerwear", IsDraft: true}
 	unworn := service.Item{ID: uuid.Must(uuid.NewV7()), Name: "Rain Coat", Category: "Outerwear"}
@@ -153,6 +155,23 @@ func TestUnitWardrobeHandler_ShowHome(t *testing.T) {
 				fmt.Sprintf(`hx-post="/calendar/days/%s/worn"`, today.Format(time.DateOnly)),
 			},
 			missing: []string{"Worn today ✓"},
+		},
+		{
+			name: "swapped today resets to the outfit's own pieces",
+			setup: func(m wardrobeMocks) {
+				m.items.EXPECT().ListItems(mock.Anything).Return(nil, nil)
+				m.outfits.EXPECT().HasOutfits(mock.Anything).Return(true, nil)
+				m.weather.EXPECT().Today(mock.Anything).Return(service.WeatherReport{}, nil)
+				m.outfits.EXPECT().ListNotWornLately(mock.Anything, service.NotWornLatelyInput{Cutoff: cutoff, Season: "", Limit: 20, Day: today}).Return(nil, nil)
+				m.calendar.EXPECT().ListRange(mock.Anything, mock.Anything, mock.Anything).Return([]service.OutfitDay{*swapped}, nil)
+				m.outfits.EXPECT().GetOutfit(mock.Anything, outfitID).Return(service.Outfit{ID: outfitID, Name: "City Commute", Items: []service.Item{tee, jeans}}, nil)
+				m.lastWorn.EXPECT().ListLastWornDates(mock.Anything).Return(nil, nil)
+			},
+			wantStatus: http.StatusOK,
+			want: []string{
+				">swapped<", "Reset to outfit", `title="Chinos"`, "↻ Swap a piece",
+				fmt.Sprintf(`&#34;item_ids&#34;:[&#34;%s&#34;,&#34;%s&#34;]`, tee.ID, jeans.ID),
+			},
 		},
 		{
 			name: "weather location sets season and rain promotes an alternative",

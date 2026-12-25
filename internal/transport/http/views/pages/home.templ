@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gofrs/uuid/v5"
+
 	"gothreads/internal/service"
 	"gothreads/internal/transport/http/views/components"
 	"gothreads/internal/transport/http/views/layouts"
@@ -19,7 +21,8 @@ type HomeView struct {
 	Today        time.Time
 	Day          *service.OutfitDay
 	Week         []service.WeekDay
-	WornCount    int
+	WornCount     int
+	OutfitItemIDs []uuid.UUID
 	Weather      service.WeatherReport
 	Alternatives []service.HomeAlternative
 	Chips        []HomeChip
@@ -188,6 +191,9 @@ templ TodayCard(view HomeView) {
 					</div>
 				</div>
 			</div>
+			if len(od.Items) > 0 {
+				@todayPieces(view)
+			}
 		} else if view.HasOutfits {
 			<h2 id="today-heading" class="text-muted-foreground mb-4 text-sm font-semibold tracking-wider uppercase">Today</h2>
 			if len(view.Alternatives) > 0 {
@@ -222,6 +228,63 @@ templ TodayCard(view HomeView) {
 		}
 		@homeHourHints(view)
 	</section>
+}
+
+func swapChipID(item service.Item) string {
+	return fmt.Sprintf("swap-chip-%s", item.ID)
+}
+
+templ todayPieces(view HomeView) {
+	{{ od := view.Day }}
+	<div x-data="{ swapping: false }" class="border-border-soft mt-6 border-t-2 pt-4">
+		<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+			<div class="flex items-center gap-2">
+				<h3 class="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Today's pieces</h3>
+				if od.Swapped {
+					<span class="border-border bg-accent text-ink rounded-full border-2 px-2 text-sm font-semibold">swapped</span>
+				}
+			</div>
+			<div class="flex flex-wrap items-center gap-3">
+				if od.Swapped && len(view.OutfitItemIDs) > 0 {
+					<button
+						type="button"
+						hx-put={ SwapItemsURL(od.ID) }
+						hx-vals={ templ.JSONString(SwapVals(od.Day, view.OutfitItemIDs)) }
+						hx-swap="none"
+						class="text-foreground hover:text-muted-foreground cursor-pointer text-sm font-semibold underline underline-offset-4"
+					>Reset to outfit</button>
+				}
+				<button
+					type="button"
+					aria-pressed="false"
+					:aria-pressed="swapping.toString()"
+					@click="swapping = !swapping"
+					:class="swapping && 'ring-primary ring-3'"
+					class="border-border bg-card text-foreground hover:bg-surface rounded-btn cursor-pointer border-3 px-3 py-1.5 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
+				>↻ Swap a piece</button>
+			</div>
+		</div>
+		<p x-show="swapping" x-cloak class="text-muted-foreground mb-2 text-sm">Tap a piece to swap it for today.</p>
+		<ul aria-label="Today's pieces" class="flex flex-wrap gap-2">
+			for _, item := range od.Items {
+				<li class="max-w-full min-w-0">
+					<button
+						type="button"
+						id={ swapChipID(item) }
+						data-day-editor-fallback="today-card"
+						hx-get={ swapPickerURL(*od, item) }
+						hx-target="#day-editor"
+						hx-swap="innerHTML"
+						hx-sync="#day-editor:replace"
+						title={ item.Name }
+						aria-label={ fmt.Sprintf("Swap %s", item.Name) }
+						:class="swapping && 'ring-primary ring-3 -translate-y-0.5'"
+						class="border-border bg-surface text-foreground hover:bg-card flex max-w-full cursor-pointer items-center rounded-full border-2 px-3 py-1 text-sm font-semibold shadow-sm transition-all duration-150 ease-out"
+					><span class="max-w-56 truncate">{ item.Name }</span></button>
+				</li>
+			}
+		</ul>
+	</div>
 }
 
 func (v HomeView) hourHints() []service.HourHint {

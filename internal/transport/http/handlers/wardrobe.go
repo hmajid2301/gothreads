@@ -318,12 +318,16 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	wornCount := 0
+	var outfitItemIDs []uuid.UUID
 	if day != nil {
 		worn, err := h.outfitLister.GetOutfit(ctx, day.OutfitID)
 		if err != nil {
 			h.logger.ErrorContext(ctx, "failed to get worn outfit", slog.Any("error", err))
 		} else {
 			wornCount = worn.WornCount
+			for _, item := range worn.Items {
+				outfitItemIDs = append(outfitItemIDs, item.ID)
+			}
 		}
 	}
 
@@ -366,6 +370,7 @@ func (h *WardrobeHandler) ShowHome(w http.ResponseWriter, r *http.Request) {
 		Day:          day,
 		Week:         week,
 		WornCount:    wornCount,
+		OutfitItemIDs: outfitItemIDs,
 		Weather:      report,
 		Alternatives: alternatives,
 		Chips:        chips,

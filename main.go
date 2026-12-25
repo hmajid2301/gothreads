@@ -386,8 +386,16 @@ func mainLogic() error {
 	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
 	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
 	handler.Register(service.AccountPurgeKeysJobKind, &jobprocessors.AccountPurgeKeys{Logger: logger, Svc: accountService})
+	importStore := store.NewImportStore(pool, queueStore)
+	exportService := service.NewExportService(store.NewExportStore(pool))
+	importService := service.NewImportService(service.NewImportServiceInput{Logger: logger, Store: importStore, Objects: s3Client, Exporter: exportService})
+	handler.Register(service.ImportJobKind, &jobprocessors.AccountImport{Svc: importService})
+	importCleaner := service.NewImportCleaner(service.NewImportCleanerInput{Store: importStore, Objects: s3Client, Logger: logger})
 
-	workerConfig := jobs.WorkerConfig{Plugins: []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})}}
+	workerConfig := jobs.WorkerConfig{
+		Plugins:  []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})},
+		Timeouts: map[string]time.Duration{service.ImportJobKind: service.ImportJobTimeout},
+	}
 	var visualService *visual.Service
 	var embedSweeper *visual.Sweeper
 	if conf.Embed.Enabled() {
@@ -405,6 +413,7 @@ func mainLogic() error {
 		})
 		itemService.WithEmbeds(itemJobEnqueuer).WithLookAlikes(visualService)
 		productImportService.WithEmbeds(itemJobEnqueuer)
+		importService.WithEmbeds(itemJobEnqueuer)
 		buyCheckService.WithLookAlikes(visualService)
 		handler.Register(service.ItemEmbedJobKind, &jobprocessors.EmbedItem{Svc: visualService, Jobs: itemUploadStore})
 		workerConfig.ExtraQueues = map[string]int{jobprocessors.EmbedQueue: 1}
@@ -517,7 +526,7 @@ func mainLogic() error {
 		Settings: handlers.NewSettingsHandler(handlers.NewSettingsHandlerInput{
 			Logger:    logger,
 			Settings:  settingsService,
-			Exporter:  service.NewExportService(store.NewExportStore(pool)),
+			Exporter:  exportService,
 			Images:    s3Client,
 			Deleter:   accountService,
 			Sessions:  authHandler,
@@ -598,7 +607,7 @@ func mainLogic() error {
 
 	var reconcilers sync.WaitGroup
 	reconcilers.Go(func() {
-		jobs.RunReconciler(ctx, time.Minute, uploadReconciler, uploadObjectCleaner)
+		jobs.RunReconciler(ctx, time.Minute, uploadReconciler, uploadObjectCleaner, importCleaner)
 	})
 	if embedSweeper != nil {
 		reconcilers.Go(func() {

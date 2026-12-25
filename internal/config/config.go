@@ -21,6 +21,7 @@ type Config struct {
 	AI          AI          `env:", prefix=GOTHREADS_AI_"`
 	Rembg       Rembg       `env:", prefix=GOTHREADS_REMBG_"`
 	Embed       Embed       `env:", prefix=GOTHREADS_EMBED_"`
+	Import      Import      `env:", prefix=GOTHREADS_IMPORT_"`
 	Weather     Weather     `env:", prefix=GOTHREADS_WEATHER_"`
 	ProductPage ProductPage `env:", prefix=GOTHREADS_PRODUCT_PAGE_"`
 	Otel        Otel        `env:", prefix=GOTHREADS_OTEL_"`
@@ -94,6 +95,10 @@ type Embed struct {
 
 func (e Embed) Enabled() bool {
 	return e.BaseURL != ""
+}
+
+type Import struct {
+	MaxBytes int64 `env:"MAX_BYTES, default=1073741824"`
 }
 
 type Weather struct {

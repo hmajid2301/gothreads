@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,14 +19,27 @@ type WorkerConfig struct {
 	// ExtraQueues adds feature-gated queues, e.g. the single-worker embed queue.
 	ExtraQueues map[string]int
 	Plugins     []rivertype.Plugin
+	Timeouts    map[string]time.Duration
+}
+
+type appWorker struct {
+	river.WorkerDefaults[storequeue.JobArgs]
+	handler  *JobHandler
+	timeouts map[string]time.Duration
+}
+
+func (w *appWorker) Work(ctx context.Context, job *river.Job[storequeue.JobArgs]) error {
+	ctx = service.ContextWithJobAttempt(ctx, service.JobAttempt{Attempt: job.Attempt, MaxAttempts: job.MaxAttempts})
+	return w.handler.Work(ctx, job.Args)
+}
+
+func (w *appWorker) Timeout(job *river.Job[storequeue.JobArgs]) time.Duration {
+	return w.timeouts[job.Args.JobKind]
 }
 
 func NewWorkerClient(pool *pgxpool.Pool, handler *JobHandler, cfg WorkerConfig) (*river.Client[pgx.Tx], error) {
 	workers := river.NewWorkers()
-	river.AddWorker(workers, river.WorkFunc(func(ctx context.Context, job *river.Job[storequeue.JobArgs]) error {
-		ctx = service.ContextWithJobAttempt(ctx, service.JobAttempt{Attempt: job.Attempt, MaxAttempts: job.MaxAttempts})
-		return handler.Work(ctx, job.Args)
-	}))
+	river.AddWorker[storequeue.JobArgs](workers, &appWorker{handler: handler, timeouts: cfg.Timeouts})
 
 	queues := map[string]river.QueueConfig{
 		"ai":               {MaxWorkers: 10},

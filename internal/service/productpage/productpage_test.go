@@ -1,6 +1,7 @@
 package productpage_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -320,6 +321,85 @@ func TestUnitClient_ScrapeOEmbedFallback(t *testing.T) {
 	}
 }
 
+func TestUnitClient_ScrapePageGraphQLFallback(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		path       string
+		graphQL    string
+		oembed     string
+		want       service.ProductDetails
+		wantText   string
+		wantErr    error
+		wantGQLHit bool
+	}{
+		{
+			name:    "blocked page uses graphql variant",
+			path:    "/products/graphic-tee?variant=2",
+			graphQL: `{"data":{"product":{"title":"Graphic Tee","vendor":"Yes Friends","priceRange":{"minVariantPrice":{"amount":"30.0","currencyCode":"GBP"}},"images":{"nodes":[{"url":"https://cdn.example.com/black-1.jpg"},{"url":"https://cdn.example.com/ecru-1.jpg"}]},"options":[{"name":"Colour","values":["Washed Black","Washed Ecru"]}]},"variant":{"image":{"url":"https://cdn.example.com/ecru-1.jpg"},"selectedOptions":[{"name":"Colour","value":"Washed Ecru"}],"price":{"amount":"35.0","currencyCode":"GBP"},"product":{"handle":"graphic-tee"}}}}`,
+			oembed:  `{"title":"From oEmbed"}`,
+			want: service.ProductDetails{
+				Title:     "Graphic Tee",
+				Brand:     "Yes Friends",
+				Color:     "Washed Ecru",
+				Price:     &service.Money{Minor: 3500, Currency: "GBP"},
+				ImageURLs: []string{"https://cdn.example.com/ecru-1.jpg"},
+			},
+			wantText:   "Colour: Washed Ecru",
+			wantGQLHit: true,
+		},
+		{
+			name:       "graphql failing falls back to oembed",
+			path:       "/products/graphic-tee?variant=2",
+			graphQL:    `{"data":{"product":null}}`,
+			oembed:     `{"title":"From oEmbed","brand":"Yes Friends"}`,
+			want:       service.ProductDetails{Title: "From oEmbed", Brand: "Yes Friends"},
+			wantText:   "Title: From oEmbed",
+			wantGQLHit: true,
+		},
+		{
+			name:    "non shopify link skips graphql",
+			path:    "/p/graphic-tee",
+			graphQL: `{"data":{"product":{"title":"Graphic Tee"}}}`,
+			wantErr: service.ErrProductPageBlocked,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var gqlHits atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.Method == http.MethodPost && r.URL.Path == "/api/2026-10/graphql.json":
+					gqlHits.Add(1)
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = w.Write([]byte(tt.graphQL))
+				case strings.HasSuffix(r.URL.Path, ".oembed") && tt.oembed != "":
+					_, _ = w.Write([]byte(tt.oembed))
+				default:
+					w.WriteHeader(http.StatusTooManyRequests)
+				}
+			}))
+			t.Cleanup(srv.Close)
+
+			client := productpage.NewClient(productpage.NewClientInput{Timeout: 5 * time.Second, AllowPrivate: true})
+			got, err := client.ScrapePage(t.Context(), srv.URL+tt.path)
+
+			assert.Equal(t, tt.wantGQLHit, gqlHits.Load() > 0)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.Details)
+			assert.Contains(t, got.Text, tt.wantText)
+		})
+	}
+}
+
 func TestUnitClient_ParsePage(t *testing.T) {
 	t.Parallel()
 
@@ -354,6 +434,42 @@ func TestUnitClient_ParsePage(t *testing.T) {
 				Price:     &service.Money{Minor: 24900, Currency: "EUR"},
 				ImageURLs: []string{"https://shop.example/a.jpg"},
 			},
+		},
+		{
+			name:      "variant link picks hasVariant by url",
+			sourceURL: "https://shop.example/products/tee?variant=2",
+			html:      teeProductGroup(`"url":"https://shop.example/products/tee?variant=1"`, `"url":"https://shop.example/products/tee?variant=2"`),
+			want:      teeEcru(),
+		},
+		{
+			name:      "variant link picks hasVariant by @id",
+			sourceURL: "https://shop.example/products/tee?variant=2",
+			html:      teeProductGroup(`"@id":"/products/tee?variant=1#variant"`, `"@id":"/products/tee?variant=2#variant"`),
+			want:      teeEcru(),
+		},
+		{
+			name:      "variant link picks hasVariant by offer url",
+			sourceURL: "https://shop.example/products/tee?variant=2",
+			html:      teeProductGroup(`"sku":"TEE-B"`, `"sku":"TEE-E","offers":{"url":"https://shop.example/products/tee?variant=2","price":"35.00","priceCurrency":"GBP"}`),
+			want:      teeEcru(),
+		},
+		{
+			name:      "variant link picks hasVariant by sku",
+			sourceURL: "https://shop.example/products/tee?variant=2",
+			html:      teeProductGroup(`"sku":"1"`, `"sku":"2"`),
+			want:      teeEcru(),
+		},
+		{
+			name:      "unknown variant falls back to the first hasVariant",
+			sourceURL: "https://shop.example/products/tee?variant=9",
+			html:      teeProductGroup(`"sku":"1"`, `"sku":"2"`),
+			want:      teeDefaults(),
+		},
+		{
+			name:      "no variant param takes the first hasVariant",
+			sourceURL: "https://shop.example/products/tee",
+			html:      teeProductGroup(`"sku":"1"`, `"sku":"2"`),
+			want:      teeDefaults(),
 		},
 		{
 			name:      "unknown json-ld category is dropped",
@@ -464,5 +580,38 @@ func TestUnitFindSizeChart(t *testing.T) {
 			assert.Equal(t, tt.wantChart, chart)
 			assert.Equal(t, int32(tt.wantHits), hits.Load())
 		})
+	}
+}
+
+func teeProductGroup(black, ecru string) string {
+	return fmt.Sprintf(`<script type="application/ld+json">{"@type":"ProductGroup","name":"Graphic Tee","brand":"Yes Friends",
+		"image":["https://shop.example/black-1.jpg",{"url":"https://shop.example/tee-2.jpg","name":"Tee in washed black"},
+			"https://shop.example/ecru-1.jpg","https://shop.example/washed-ecru-2.jpg","https://shop.example/back.jpg"],
+		"hasVariant":[
+			{"@type":"Product",%s,"color":"Washed Black","image":"https://shop.example/black-1.jpg","offers":{"price":"30.00","priceCurrency":"GBP"}},
+			{"@type":"Product","color":"Washed Ecru","image":"https://shop.example/ecru-1.jpg","offers":{"price":"35.00","priceCurrency":"GBP"},%s}
+		]}</script>`, black, ecru)
+}
+
+func teeEcru() service.ProductDetails {
+	return service.ProductDetails{
+		Title:     "Graphic Tee",
+		Brand:     "Yes Friends",
+		Color:     "Washed Ecru",
+		Price:     &service.Money{Minor: 3500, Currency: "GBP"},
+		ImageURLs: []string{"https://shop.example/ecru-1.jpg", "https://shop.example/washed-ecru-2.jpg", "https://shop.example/back.jpg"},
+	}
+}
+
+func teeDefaults() service.ProductDetails {
+	return service.ProductDetails{
+		Title: "Graphic Tee",
+		Brand: "Yes Friends",
+		Color: "Washed Black",
+		Price: &service.Money{Minor: 3000, Currency: "GBP"},
+		ImageURLs: []string{
+			"https://shop.example/black-1.jpg", "https://shop.example/tee-2.jpg", "https://shop.example/ecru-1.jpg",
+			"https://shop.example/washed-ecru-2.jpg", "https://shop.example/back.jpg",
+		},
 	}
 }

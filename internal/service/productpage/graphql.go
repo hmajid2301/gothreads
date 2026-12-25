@@ -16,9 +16,7 @@ import (
 
 const (
 	storefrontAPIVersion = "2026-10"
-	productQuery         = `query Product($handle: String!) {
-  product(handle: $handle) {
-    title
+	productFields        = `title
     vendor
     productType
     description
@@ -31,14 +29,45 @@ const (
     images(first: 10) {
       nodes {
         url
+        altText
       }
     }
     options(first: 10) {
       name
       values
+    }`
+)
+
+var (
+	productQuery = fmt.Sprintf(`query Product($handle: String!) {
+  product(handle: $handle) {
+    %s
+  }
+}`, productFields)
+	productVariantQuery = fmt.Sprintf(`query Product($handle: String!, $variantId: ID!) {
+  product(handle: $handle) {
+    %s
+  }
+  variant: node(id: $variantId) {
+    ... on ProductVariant {
+      image {
+        url
+        altText
+      }
+      selectedOptions {
+        name
+        value
+      }
+      price {
+        amount
+        currencyCode
+      }
+      product {
+        handle
+      }
     }
   }
-}`
+}`, productFields)
 )
 
 type graphQLRequest struct {
@@ -53,6 +82,21 @@ type graphQLResponse struct {
 
 type graphQLData struct {
 	Product *graphQLProduct `json:"product"`
+	Variant *graphQLVariant `json:"variant"`
+}
+
+type graphQLVariant struct {
+	Image           *graphQLImage           `json:"image"`
+	SelectedOptions []graphQLSelectedOption `json:"selectedOptions"`
+	Price           *graphQLMoney           `json:"price"`
+	Product         *struct {
+		Handle string `json:"handle"`
+	} `json:"product"`
+}
+
+type graphQLSelectedOption struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 type graphQLProduct struct {
@@ -79,7 +123,8 @@ type graphQLImages struct {
 }
 
 type graphQLImage struct {
-	URL string `json:"url"`
+	URL     string `json:"url"`
+	AltText string `json:"altText"`
 }
 
 type graphQLOption struct {
@@ -96,7 +141,12 @@ func productHandle(u *url.URL) (string, bool) {
 }
 
 func (c *Client) fetchProductGraphQL(ctx context.Context, u *url.URL, handle string) (service.ProductDetails, error) {
-	body, err := json.Marshal(graphQLRequest{Query: productQuery, Variables: map[string]any{"handle": handle}})
+	request := graphQLRequest{Query: productQuery, Variables: map[string]any{"handle": handle}}
+	if id := variantID(u); id != "" {
+		request.Query = productVariantQuery
+		request.Variables["variantId"] = fmt.Sprintf("gid://shopify/ProductVariant/%s", id)
+	}
+	body, err := json.Marshal(request)
 	if err != nil {
 		return service.ProductDetails{}, fmt.Errorf("failed to encode graphql request: %w", err)
 	}
@@ -129,7 +179,11 @@ func (c *Client) fetchProductGraphQL(ctx context.Context, u *url.URL, handle str
 	if len(result.Errors) > 0 || result.Data.Product == nil {
 		return service.ProductDetails{}, errors.New("product not found via graphql")
 	}
-	return result.Data.Product.toDetails(), nil
+	details := result.Data.Product.toDetails()
+	if v := result.Data.Variant; v.belongsTo(handle) {
+		result.Data.Product.applyVariant(&details, v)
+	}
+	return details, nil
 }
 
 func (p *graphQLProduct) toDetails() service.ProductDetails {
@@ -146,7 +200,7 @@ func (p *graphQLProduct) toDetails() service.ProductDetails {
 		}
 	}
 	for _, opt := range p.Options {
-		if strings.EqualFold(opt.Name, "color") || strings.EqualFold(opt.Name, "colour") {
+		if isColourOption(opt.Name) {
 			if len(opt.Values) > 0 {
 				d.Color = strings.TrimSpace(opt.Values[0])
 			}
@@ -154,4 +208,42 @@ func (p *graphQLProduct) toDetails() service.ProductDetails {
 		}
 	}
 	return d
+}
+
+func (v *graphQLVariant) belongsTo(handle string) bool {
+	return v != nil && v.Product != nil && v.Product.Handle == handle
+}
+
+func (p *graphQLProduct) applyVariant(d *service.ProductDetails, v *graphQLVariant) {
+	if v.Price != nil {
+		if price := parseMoney(v.Price.Amount, v.Price.CurrencyCode); price != nil {
+			d.Price = price
+		}
+	}
+
+	var ranking imageRanking
+	if v.Image != nil {
+		ranking.variantImage = v.Image.URL
+	}
+	for _, opt := range v.SelectedOptions {
+		if isColourOption(opt.Name) && strings.TrimSpace(opt.Value) != "" {
+			ranking.colour = strings.TrimSpace(opt.Value)
+			d.Color = ranking.colour
+			break
+		}
+	}
+	if ranking.colour != "" {
+		for _, opt := range p.Options {
+			if isColourOption(opt.Name) {
+				ranking.otherColours = otherValues(opt.Values, ranking.colour)
+				break
+			}
+		}
+	}
+
+	images := make([]productImage, 0, len(p.Images.Nodes))
+	for _, img := range p.Images.Nodes {
+		images = append(images, productImage{URL: img.URL, Alt: img.AltText})
+	}
+	d.ImageURLs = ranking.rank(images)
 }

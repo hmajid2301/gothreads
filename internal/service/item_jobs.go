@@ -172,6 +172,7 @@ func (s *ItemService) ProcessAnalyzeUpload(ctx context.Context, input ProcessAna
 	if result.AttachmentErr != nil {
 		s.logger.WarnContext(ctx, "failed to add uploaded item to outfit", "outfit_id", input.OutfitID, "item_id", result.Item.ID, "error", result.AttachmentErr)
 	}
+	s.queueEmbed(ctx, result.Item.ID)
 
 	return ProcessAnalyzeUploadResult{Item: result.Item, Analysis: analysis}, nil
 }

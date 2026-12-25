@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -86,4 +87,35 @@ func (s *BuyCheckService) purchaseCover(ctx context.Context, facts buyFacts) aiP
 		}
 	}
 	return batch
+}
+
+func (s *BuyCheckService) embeddingSimilarity(ctx context.Context, facts buyFacts) ([]uuid.UUID, bool) {
+	category := cmp.Or(facts.Want.Category, facts.Product.Category)
+	if s.lookAlikes == nil || category == "" {
+		return nil, false
+	}
+	data := s.purchaseCoverData(ctx, facts)
+	if len(data) == 0 {
+		return nil, false
+	}
+	ids, err := s.lookAlikes.SimilarToProduct(ctx, SimilarToProductInput{Image: data, Category: category})
+	if err != nil {
+		return nil, false
+	}
+	return ids, true
+}
+
+func (s *BuyCheckService) purchaseCoverData(ctx context.Context, facts buyFacts) []byte {
+	if s.linkPreviews != nil && facts.Link.HasPreviewImage {
+		image, err := s.linkPreviews.GetWantLinkImage(ctx, WantLinkKey{WantID: facts.Want.ID, LinkID: facts.Link.ID})
+		if err == nil && len(image.Data) > 0 {
+			return image.Data
+		}
+	}
+	if s.productImages != nil && len(facts.Product.ImageURLs) > 0 && ctx.Err() == nil {
+		if data, _, err := s.productImages.FetchImage(ctx, facts.Product.ImageURLs[0]); err == nil {
+			return data
+		}
+	}
+	return nil
 }

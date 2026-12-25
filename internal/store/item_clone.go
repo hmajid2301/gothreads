@@ -40,3 +40,19 @@ func (s *ItemTransactions) CreateClone(ctx context.Context, input service.Create
 	}
 	return service.ItemFromRow(item), nil
 }
+
+func (s *ItemTransactions) LinkCopy(ctx context.Context, input service.LinkCopyInput) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		group := uuid.NullUUID{UUID: input.GroupID, Valid: true}
+		if input.LinkSource {
+			if _, err := q.SetItemGroup(ctx, db.SetItemGroupParams{ID: input.GroupID, GroupID: group}); err != nil {
+				return fmt.Errorf("failed to link source item group: %w", mapNotFound(err))
+			}
+		}
+		if _, err := q.SetItemGroup(ctx, db.SetItemGroupParams{ID: input.ItemID, GroupID: group}); err != nil {
+			return fmt.Errorf("failed to link copy item group: %w", mapNotFound(err))
+		}
+		return nil
+	})
+}

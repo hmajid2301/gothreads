@@ -377,6 +377,7 @@ type BuyCheckService struct {
 	jobs       BuyCheckJobStore
 	dispatcher BuyCheckDispatcher
 	outfits    WantOutfitCounter
+	lookAlikes ProductLookAlikes
 }
 
 func NewBuyCheckService(in BuyCheckServiceInput) *BuyCheckService {
@@ -555,7 +556,9 @@ func (s *BuyCheckService) check(ctx context.Context, wantID uuid.UUID) (BuyCheck
 		}
 	}
 	result := sanitizeBuyCheck(sanitizeInput{Raw: raw, Base: base, KnownIDs: known, HasSizeData: hasSizeData(facts)})
-	if similar, ok := s.comparePhotoSimilarity(ctx, purchasePhotoFacts{Facts: facts, Input: input}); ok {
+	if similar, ok := s.embeddingSimilarity(ctx, facts); ok {
+		result.SimilarTo = similar
+	} else if similar, ok := s.comparePhotoSimilarity(ctx, purchasePhotoFacts{Facts: facts, Input: input}); ok {
 		result.SimilarTo = similar
 	}
 	return result, nil

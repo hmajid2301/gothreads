@@ -62,7 +62,7 @@ func TestIntegrationWorker_ProcessAnalyzeUpload(t *testing.T) {
 	})
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
 
-	workerClient, err := jobs.NewWorkerClient(pool, handler)
+	workerClient, err := jobs.NewWorkerClient(pool, handler, jobs.WorkerConfig{})
 	require.NoError(t, err)
 
 	userID := createUser(t, pool)
@@ -178,7 +178,7 @@ func TestIntegrationWorker_RetryingUploadShowsRetryingThenAdded(t *testing.T) {
 	})
 	handler := jobs.NewJobHandler()
 	handler.Register(service.ItemAnalyzeUploadJobKind, &jobprocessors.AnalyzeUpload{Svc: itemService})
-	workerClient, err := jobs.NewWorkerClient(pool, handler)
+	workerClient, err := jobs.NewWorkerClient(pool, handler, jobs.WorkerConfig{})
 	require.NoError(t, err)
 	userID := createUser(t, pool)
 	authCtx := identity.SetInContext(t.Context(), identity.User{UserID: userID, IsAuthenticated: true})
@@ -237,7 +237,7 @@ func TestIntegrationWorker_CancelRunningJob(t *testing.T) {
 	handler := jobs.NewJobHandler()
 	handler.Register(service.ItemAnalyzeUploadJobKind, processor)
 
-	workerClient, err := jobs.NewWorkerClient(pool, handler)
+	workerClient, err := jobs.NewWorkerClient(pool, handler, jobs.WorkerConfig{})
 	require.NoError(t, err)
 
 	userID := createUser(t, pool)

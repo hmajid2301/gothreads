@@ -15,6 +15,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 	"github.com/riverqueue/rivercontrib/otelriver"
 
 	"gothreads/internal/config"
@@ -383,7 +384,7 @@ func mainLogic() error {
 	accountService := service.NewAccountService(store.NewAccountStore(pool, queueStore), s3Client)
 	handler.Register(service.AccountPurgeStorageJobKind, &jobprocessors.AccountPurgeStorage{Logger: logger, Svc: accountService})
 
-	workerClient, err := jobs.NewWorkerClient(pool, handler, otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true}))
+	workerClient, err := jobs.NewWorkerClient(pool, handler, jobs.WorkerConfig{Plugins: []rivertype.Plugin{otelriver.NewMiddleware(&otelriver.MiddlewareConfig{MeterProvider: meters, EnableSemanticMetrics: true})}})
 	if err != nil {
 		return fmt.Errorf("failed to create worker client: %w", err)
 	}

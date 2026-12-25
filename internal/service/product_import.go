@@ -35,6 +35,7 @@ type ProductImportService struct {
 	outfits      OutfitItemAppender
 	mySizes      MySizeLister
 	objects      UploadObjectRecorder
+	embeds       ItemEmbedEnqueuer
 }
 
 type NewProductImportServiceInput struct {

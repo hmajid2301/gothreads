@@ -59,6 +59,7 @@ type ItemTransactions interface {
 	CreateItemPhoto(ctx context.Context, params CreateItemPhotoParams) (ItemPhoto, error)
 	DeleteItemPhoto(ctx context.Context, input DeleteItemPhotoInput) error
 	CreateClone(ctx context.Context, input CreateCloneInput) (Item, error)
+	LinkCopy(ctx context.Context, input LinkCopyInput) error
 }
 
 type ImageStorage interface {
@@ -101,6 +102,8 @@ type ItemService struct {
 	outfits      OutfitItemAppender
 	bulk         ItemBulkStore
 	objects      UploadObjectRecorder
+	embeds       ItemEmbedEnqueuer
+	lookAlikes   LookAlikeFilter
 	now          func() time.Time
 }
 
@@ -598,8 +601,11 @@ func (s *ItemService) PublishItem(ctx context.Context, itemID uuid.UUID) error {
 	if item.Category == "" {
 		return ErrInvalidItem
 	}
-	_, err = s.SetItemDraft(ctx, itemID, false)
-	return err
+	if _, err = s.SetItemDraft(ctx, itemID, false); err != nil {
+		return err
+	}
+	s.queueEmbed(ctx, itemID)
+	return nil
 }
 
 func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input UpdateItemInput) (Item, error) {
@@ -640,6 +646,9 @@ func (s *ItemService) UpdateItem(ctx context.Context, itemID uuid.UUID, input Up
 		}
 		return Item{}, fmt.Errorf("failed to update item: %w", err)
 	}
+	if input.ImageURL != "" {
+		s.queueEmbed(ctx, itemID)
+	}
 	return ItemFromRow(row), nil
 }
 
@@ -679,6 +688,7 @@ func (s *ItemService) ReplaceItemImage(ctx context.Context, userID, itemID uuid.
 		}
 		return Item{}, fmt.Errorf("failed to set item image: %w", err)
 	}
+	s.queueEmbed(ctx, itemID)
 
 	return s.GetItem(ctx, itemID)
 }

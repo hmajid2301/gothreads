@@ -12,6 +12,251 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const exportCollectionItems = `-- name: ExportCollectionItems :many
+SELECT collection_id, item_id, added_at FROM collection_items WHERE user_id = app_current_user_id() ORDER BY collection_id, added_at, item_id
+`
+
+type ExportCollectionItemsRow struct {
+	CollectionID uuid.UUID          `json:"collection_id"`
+	ItemID       uuid.UUID          `json:"item_id"`
+	AddedAt      pgtype.Timestamptz `json:"added_at"`
+}
+
+func (q *Queries) ExportCollectionItems(ctx context.Context) ([]ExportCollectionItemsRow, error) {
+	rows, err := q.db.Query(ctx, exportCollectionItems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportCollectionItemsRow
+	for rows.Next() {
+		var i ExportCollectionItemsRow
+		if err := rows.Scan(&i.CollectionID, &i.ItemID, &i.AddedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportCollections = `-- name: ExportCollections :many
+SELECT id, name, description, season, target_count, created_at, updated_at FROM collections WHERE user_id = app_current_user_id() ORDER BY created_at, id
+`
+
+type ExportCollectionsRow struct {
+	ID          uuid.UUID          `json:"id"`
+	Name        string             `json:"name"`
+	Description string             `json:"description"`
+	Season      *string            `json:"season"`
+	TargetCount *int32             `json:"target_count"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ExportCollections(ctx context.Context) ([]ExportCollectionsRow, error) {
+	rows, err := q.db.Query(ctx, exportCollections)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportCollectionsRow
+	for rows.Next() {
+		var i ExportCollectionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.Season,
+			&i.TargetCount,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportColourOverrides = `-- name: ExportColourOverrides :many
+SELECT swatch_a, swatch_b, verdict, created_at FROM colour_overrides WHERE user_id = app_current_user_id() ORDER BY swatch_a, swatch_b
+`
+
+type ExportColourOverridesRow struct {
+	SwatchA   string             `json:"swatch_a"`
+	SwatchB   string             `json:"swatch_b"`
+	Verdict   string             `json:"verdict"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ExportColourOverrides(ctx context.Context) ([]ExportColourOverridesRow, error) {
+	rows, err := q.db.Query(ctx, exportColourOverrides)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportColourOverridesRow
+	for rows.Next() {
+		var i ExportColourOverridesRow
+		if err := rows.Scan(
+			&i.SwatchA,
+			&i.SwatchB,
+			&i.Verdict,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportFitChecks = `-- name: ExportFitChecks :many
+SELECT id, item_id, status, level, verdict, tip, findings, rules, created_at, finished_at, saved_level
+FROM item_fit_checks WHERE user_id = app_current_user_id() AND status = 'saved' ORDER BY created_at, id
+`
+
+type ExportFitChecksRow struct {
+	ID         uuid.UUID          `json:"id"`
+	ItemID     uuid.UUID          `json:"item_id"`
+	Status     string             `json:"status"`
+	Level      *int16             `json:"level"`
+	Verdict    *string            `json:"verdict"`
+	Tip        *string            `json:"tip"`
+	Findings   []byte             `json:"findings"`
+	Rules      []byte             `json:"rules"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	FinishedAt pgtype.Timestamptz `json:"finished_at"`
+	SavedLevel *int16             `json:"saved_level"`
+}
+
+func (q *Queries) ExportFitChecks(ctx context.Context) ([]ExportFitChecksRow, error) {
+	rows, err := q.db.Query(ctx, exportFitChecks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportFitChecksRow
+	for rows.Next() {
+		var i ExportFitChecksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ItemID,
+			&i.Status,
+			&i.Level,
+			&i.Verdict,
+			&i.Tip,
+			&i.Findings,
+			&i.Rules,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.SavedLevel,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportFitEvents = `-- name: ExportFitEvents :many
+SELECT id, item_id, level, set_by, check_id, created_at FROM item_fit_events WHERE user_id = app_current_user_id() ORDER BY created_at, id
+`
+
+type ExportFitEventsRow struct {
+	ID        uuid.UUID          `json:"id"`
+	ItemID    uuid.UUID          `json:"item_id"`
+	Level     *int16             `json:"level"`
+	SetBy     *string            `json:"set_by"`
+	CheckID   uuid.NullUUID      `json:"check_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ExportFitEvents(ctx context.Context) ([]ExportFitEventsRow, error) {
+	rows, err := q.db.Query(ctx, exportFitEvents)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportFitEventsRow
+	for rows.Next() {
+		var i ExportFitEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ItemID,
+			&i.Level,
+			&i.SetBy,
+			&i.CheckID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportFitGuides = `-- name: ExportFitGuides :many
+SELECT id, category, item_id, kind, url, image_key, title, content, created_at FROM fit_guides WHERE user_id = app_current_user_id() ORDER BY created_at, id
+`
+
+type ExportFitGuidesRow struct {
+	ID        uuid.UUID          `json:"id"`
+	Category  string             `json:"category"`
+	ItemID    uuid.NullUUID      `json:"item_id"`
+	Kind      string             `json:"kind"`
+	Url       *string            `json:"url"`
+	ImageKey  *string            `json:"image_key"`
+	Title     string             `json:"title"`
+	Content   *string            `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ExportFitGuides(ctx context.Context) ([]ExportFitGuidesRow, error) {
+	rows, err := q.db.Query(ctx, exportFitGuides)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportFitGuidesRow
+	for rows.Next() {
+		var i ExportFitGuidesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Category,
+			&i.ItemID,
+			&i.Kind,
+			&i.Url,
+			&i.ImageKey,
+			&i.Title,
+			&i.Content,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportFitPhotos = `-- name: ExportFitPhotos :many
 SELECT item_id, pose, image_key FROM item_fit_photos
 ORDER BY item_id, array_position(ARRAY['front','back','side','arms_up','sitting']::text[], pose)
@@ -33,6 +278,48 @@ func (q *Queries) ExportFitPhotos(ctx context.Context) ([]ExportFitPhotosRow, er
 	for rows.Next() {
 		var i ExportFitPhotosRow
 		if err := rows.Scan(&i.ItemID, &i.Pose, &i.ImageKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportFitRules = `-- name: ExportFitRules :many
+SELECT id, category, position, name, rule, guide_id, created_at FROM fit_rules WHERE user_id = app_current_user_id() ORDER BY category, position, id
+`
+
+type ExportFitRulesRow struct {
+	ID        uuid.UUID          `json:"id"`
+	Category  string             `json:"category"`
+	Position  int32              `json:"position"`
+	Name      string             `json:"name"`
+	Rule      string             `json:"rule"`
+	GuideID   uuid.NullUUID      `json:"guide_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ExportFitRules(ctx context.Context) ([]ExportFitRulesRow, error) {
+	rows, err := q.db.Query(ctx, exportFitRules)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportFitRulesRow
+	for rows.Next() {
+		var i ExportFitRulesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Category,
+			&i.Position,
+			&i.Name,
+			&i.Rule,
+			&i.GuideID,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -197,6 +484,33 @@ func (q *Queries) ExportOutfitDays(ctx context.Context) ([]ExportOutfitDaysRow, 
 	return items, nil
 }
 
+const exportOutfitItems = `-- name: ExportOutfitItems :many
+SELECT oi.outfit_id, oi.item_id, oi.position FROM outfit_items oi
+JOIN outfits o ON o.id = oi.outfit_id
+WHERE o.user_id = app_current_user_id()
+ORDER BY oi.outfit_id, oi.position, oi.item_id
+`
+
+func (q *Queries) ExportOutfitItems(ctx context.Context) ([]OutfitItem, error) {
+	rows, err := q.db.Query(ctx, exportOutfitItems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OutfitItem
+	for rows.Next() {
+		var i OutfitItem
+		if err := rows.Scan(&i.OutfitID, &i.ItemID, &i.Position); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportOutfitPhotos = `-- name: ExportOutfitPhotos :many
 SELECT id, outfit_id, image_url FROM outfit_photos ORDER BY outfit_id, created_at, id
 `
@@ -227,12 +541,40 @@ func (q *Queries) ExportOutfitPhotos(ctx context.Context) ([]ExportOutfitPhotosR
 	return items, nil
 }
 
+const exportOutfitRatings = `-- name: ExportOutfitRatings :many
+SELECT DISTINCT ON (resource_id) resource_id, result FROM jobs
+WHERE user_id = app_current_user_id() AND resource_type = 'outfit' AND kind = 'outfit.rate' AND status = 'completed' AND result IS NOT NULL
+ORDER BY resource_id, updated_at DESC, id DESC
+`
+
+type ExportOutfitRatingsRow struct {
+	ResourceID uuid.NullUUID `json:"resource_id"`
+	Result     []byte        `json:"result"`
+}
+
+func (q *Queries) ExportOutfitRatings(ctx context.Context) ([]ExportOutfitRatingsRow, error) {
+	rows, err := q.db.Query(ctx, exportOutfitRatings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportOutfitRatingsRow
+	for rows.Next() {
+		var i ExportOutfitRatingsRow
+		if err := rows.Scan(&i.ResourceID, &i.Result); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportOutfits = `-- name: ExportOutfits :many
-SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating, coalesce(array_agg(oi.item_id ORDER BY oi.item_id) FILTER (WHERE oi.item_id IS NOT NULL), '{}')::uuid[] AS item_ids,
-    coalesce((SELECT array_agg(t.tag ORDER BY t.tag) FROM outfit_tags t WHERE t.outfit_id = o.id), '{}')::text[] AS tags
+SELECT o.id, o.user_id, o.name, o.description, o.created_at, o.updated_at, o.favourite, o.seasons, o.is_draft, o.manual_rating, coalesce((SELECT array_agg(t.tag ORDER BY t.tag) FROM outfit_tags t WHERE t.outfit_id = o.id), '{}')::text[] AS tags
 FROM outfits o
-LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
-GROUP BY o.id
 ORDER BY o.created_at, o.id
 `
 
@@ -247,7 +589,6 @@ type ExportOutfitsRow struct {
 	Seasons      []string           `json:"seasons"`
 	IsDraft      bool               `json:"is_draft"`
 	ManualRating *int16             `json:"manual_rating"`
-	ItemIds      []uuid.UUID        `json:"item_ids"`
 	Tags         []string           `json:"tags"`
 }
 
@@ -271,8 +612,96 @@ func (q *Queries) ExportOutfits(ctx context.Context) ([]ExportOutfitsRow, error)
 			&i.Seasons,
 			&i.IsDraft,
 			&i.ManualRating,
-			&i.ItemIds,
 			&i.Tags,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportRepairPhotos = `-- name: ExportRepairPhotos :many
+SELECT id, repair_id, stage, image_url FROM item_repair_photos WHERE user_id = app_current_user_id() ORDER BY repair_id, created_at, id
+`
+
+type ExportRepairPhotosRow struct {
+	ID       uuid.UUID `json:"id"`
+	RepairID uuid.UUID `json:"repair_id"`
+	Stage    string    `json:"stage"`
+	ImageUrl string    `json:"image_url"`
+}
+
+func (q *Queries) ExportRepairPhotos(ctx context.Context) ([]ExportRepairPhotosRow, error) {
+	rows, err := q.db.Query(ctx, exportRepairPhotos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportRepairPhotosRow
+	for rows.Next() {
+		var i ExportRepairPhotosRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RepairID,
+			&i.Stage,
+			&i.ImageUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportRepairs = `-- name: ExportRepairs :many
+SELECT id, item_id, kind, description, cost_minor, currency, done_by, dropped_on, due_on, done_on, created_at, updated_at
+FROM item_repairs WHERE user_id = app_current_user_id() ORDER BY created_at, id
+`
+
+type ExportRepairsRow struct {
+	ID          uuid.UUID          `json:"id"`
+	ItemID      uuid.UUID          `json:"item_id"`
+	Kind        string             `json:"kind"`
+	Description string             `json:"description"`
+	CostMinor   *int64             `json:"cost_minor"`
+	Currency    *string            `json:"currency"`
+	DoneBy      *string            `json:"done_by"`
+	DroppedOn   pgtype.Date        `json:"dropped_on"`
+	DueOn       pgtype.Date        `json:"due_on"`
+	DoneOn      pgtype.Date        `json:"done_on"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ExportRepairs(ctx context.Context) ([]ExportRepairsRow, error) {
+	rows, err := q.db.Query(ctx, exportRepairs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportRepairsRow
+	for rows.Next() {
+		var i ExportRepairsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ItemID,
+			&i.Kind,
+			&i.Description,
+			&i.CostMinor,
+			&i.Currency,
+			&i.DoneBy,
+			&i.DroppedOn,
+			&i.DueOn,
+			&i.DoneOn,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -311,6 +740,155 @@ func (q *Queries) ExportSettings(ctx context.Context) ([]ExportSettingsRow, erro
 			&i.Longitude,
 			&i.BuilderHideAccessories,
 			&i.MinFit,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportTripDayDrafts = `-- name: ExportTripDayDrafts :many
+SELECT d.trip_id, d.day, d.outfit_id FROM trip_day_drafts d
+JOIN trips t ON t.id = d.trip_id WHERE t.user_id = app_current_user_id()
+ORDER BY d.trip_id, d.day
+`
+
+func (q *Queries) ExportTripDayDrafts(ctx context.Context) ([]TripDayDraft, error) {
+	rows, err := q.db.Query(ctx, exportTripDayDrafts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TripDayDraft
+	for rows.Next() {
+		var i TripDayDraft
+		if err := rows.Scan(&i.TripID, &i.Day, &i.OutfitID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportTripItems = `-- name: ExportTripItems :many
+SELECT ti.trip_id, ti.item_id, ti.extra, ti.worn, ti.packed, ti.laundry_ignored FROM trip_items ti
+JOIN trips t ON t.id = ti.trip_id WHERE t.user_id = app_current_user_id()
+ORDER BY ti.trip_id, ti.item_id
+`
+
+func (q *Queries) ExportTripItems(ctx context.Context) ([]TripItem, error) {
+	rows, err := q.db.Query(ctx, exportTripItems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TripItem
+	for rows.Next() {
+		var i TripItem
+		if err := rows.Scan(
+			&i.TripID,
+			&i.ItemID,
+			&i.Extra,
+			&i.Worn,
+			&i.Packed,
+			&i.LaundryIgnored,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportTripLooks = `-- name: ExportTripLooks :many
+SELECT tl.trip_id, tl.look_date, tl.title,
+    coalesce((SELECT array_agg(li.item_id ORDER BY li.item_id) FROM trip_look_items li WHERE li.trip_id = tl.trip_id AND li.look_date = tl.look_date), '{}')::uuid[] AS item_ids
+FROM trip_looks tl JOIN trips t ON t.id = tl.trip_id WHERE t.user_id = app_current_user_id()
+ORDER BY tl.trip_id, tl.look_date
+`
+
+type ExportTripLooksRow struct {
+	TripID   uuid.UUID   `json:"trip_id"`
+	LookDate pgtype.Date `json:"look_date"`
+	Title    string      `json:"title"`
+	ItemIds  []uuid.UUID `json:"item_ids"`
+}
+
+func (q *Queries) ExportTripLooks(ctx context.Context) ([]ExportTripLooksRow, error) {
+	rows, err := q.db.Query(ctx, exportTripLooks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportTripLooksRow
+	for rows.Next() {
+		var i ExportTripLooksRow
+		if err := rows.Scan(
+			&i.TripID,
+			&i.LookDate,
+			&i.Title,
+			&i.ItemIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportTrips = `-- name: ExportTrips :many
+SELECT id, destination, depart_on, return_on, bag, shoe_cap, prompt, plan_version, latitude, longitude, wash_prompt_dismissed
+FROM trips WHERE user_id = app_current_user_id() ORDER BY depart_on, id
+`
+
+type ExportTripsRow struct {
+	ID                  uuid.UUID   `json:"id"`
+	Destination         string      `json:"destination"`
+	DepartOn            pgtype.Date `json:"depart_on"`
+	ReturnOn            pgtype.Date `json:"return_on"`
+	Bag                 string      `json:"bag"`
+	ShoeCap             *int64      `json:"shoe_cap"`
+	Prompt              string      `json:"prompt"`
+	PlanVersion         int64       `json:"plan_version"`
+	Latitude            *float64    `json:"latitude"`
+	Longitude           *float64    `json:"longitude"`
+	WashPromptDismissed bool        `json:"wash_prompt_dismissed"`
+}
+
+func (q *Queries) ExportTrips(ctx context.Context) ([]ExportTripsRow, error) {
+	rows, err := q.db.Query(ctx, exportTrips)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportTripsRow
+	for rows.Next() {
+		var i ExportTripsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Destination,
+			&i.DepartOn,
+			&i.ReturnOn,
+			&i.Bag,
+			&i.ShoeCap,
+			&i.Prompt,
+			&i.PlanVersion,
+			&i.Latitude,
+			&i.Longitude,
+			&i.WashPromptDismissed,
 		); err != nil {
 			return nil, err
 		}
@@ -363,16 +941,190 @@ func (q *Queries) ExportUser(ctx context.Context) (ExportUserRow, error) {
 	return i, err
 }
 
+const exportWantLinkImages = `-- name: ExportWantLinkImages :many
+SELECT i.link_id, i.data, i.content_type FROM want_link_images i
+JOIN want_links l ON l.id = i.link_id JOIN wants w ON w.id = l.want_id
+WHERE w.user_id = app_current_user_id()
+ORDER BY i.link_id
+`
+
+func (q *Queries) ExportWantLinkImages(ctx context.Context) ([]WantLinkImage, error) {
+	rows, err := q.db.Query(ctx, exportWantLinkImages)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WantLinkImage
+	for rows.Next() {
+		var i WantLinkImage
+		if err := rows.Scan(&i.LinkID, &i.Data, &i.ContentType); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportWantLinks = `-- name: ExportWantLinks :many
+SELECT l.id, l.want_id, l.url, l.price_minor, l.currency, l.checked_at, l.created_at, l.preview_title, l.has_preview_image, l.brand
+FROM want_links l JOIN wants w ON w.id = l.want_id
+WHERE w.user_id = app_current_user_id()
+ORDER BY l.want_id, l.position NULLS FIRST, l.created_at, l.id
+`
+
+type ExportWantLinksRow struct {
+	ID              uuid.UUID          `json:"id"`
+	WantID          uuid.UUID          `json:"want_id"`
+	Url             string             `json:"url"`
+	PriceMinor      *int64             `json:"price_minor"`
+	Currency        *string            `json:"currency"`
+	CheckedAt       pgtype.Timestamptz `json:"checked_at"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	PreviewTitle    *string            `json:"preview_title"`
+	HasPreviewImage bool               `json:"has_preview_image"`
+	Brand           *string            `json:"brand"`
+}
+
+func (q *Queries) ExportWantLinks(ctx context.Context) ([]ExportWantLinksRow, error) {
+	rows, err := q.db.Query(ctx, exportWantLinks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportWantLinksRow
+	for rows.Next() {
+		var i ExportWantLinksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WantID,
+			&i.Url,
+			&i.PriceMinor,
+			&i.Currency,
+			&i.CheckedAt,
+			&i.CreatedAt,
+			&i.PreviewTitle,
+			&i.HasPreviewImage,
+			&i.Brand,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportWantPhotos = `-- name: ExportWantPhotos :many
+SELECT p.id, p.want_id, p.link_id, p.data, p.content_type FROM want_photos p
+JOIN wants w ON w.id = p.want_id
+WHERE w.user_id = app_current_user_id()
+ORDER BY p.want_id, p.position, p.id
+`
+
+type ExportWantPhotosRow struct {
+	ID          uuid.UUID     `json:"id"`
+	WantID      uuid.UUID     `json:"want_id"`
+	LinkID      uuid.NullUUID `json:"link_id"`
+	Data        []byte        `json:"data"`
+	ContentType string        `json:"content_type"`
+}
+
+func (q *Queries) ExportWantPhotos(ctx context.Context) ([]ExportWantPhotosRow, error) {
+	rows, err := q.db.Query(ctx, exportWantPhotos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportWantPhotosRow
+	for rows.Next() {
+		var i ExportWantPhotosRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WantID,
+			&i.LinkID,
+			&i.Data,
+			&i.ContentType,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportWants = `-- name: ExportWants :many
+SELECT id, kind, name, notes, created_at, brand, category, size_system, size_value, fit_line, swatch, formality
+FROM wants WHERE user_id = app_current_user_id() ORDER BY created_at, id
+`
+
+type ExportWantsRow struct {
+	ID         uuid.UUID          `json:"id"`
+	Kind       string             `json:"kind"`
+	Name       string             `json:"name"`
+	Notes      string             `json:"notes"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	Brand      *string            `json:"brand"`
+	Category   *string            `json:"category"`
+	SizeSystem *string            `json:"size_system"`
+	SizeValue  *string            `json:"size_value"`
+	FitLine    *string            `json:"fit_line"`
+	Swatch     string             `json:"swatch"`
+	Formality  string             `json:"formality"`
+}
+
+func (q *Queries) ExportWants(ctx context.Context) ([]ExportWantsRow, error) {
+	rows, err := q.db.Query(ctx, exportWants)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportWantsRow
+	for rows.Next() {
+		var i ExportWantsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Name,
+			&i.Notes,
+			&i.CreatedAt,
+			&i.Brand,
+			&i.Category,
+			&i.SizeSystem,
+			&i.SizeValue,
+			&i.FitLine,
+			&i.Swatch,
+			&i.Formality,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportWearHistory = `-- name: ExportWearHistory :many
-SELECT item_id, worn_on, source, notes, created_at FROM wear_history ORDER BY worn_on, created_at, id
+SELECT id, item_id, worn_on, source, notes, created_at, calendar_entry_id FROM wear_history ORDER BY worn_on, created_at, id
 `
 
 type ExportWearHistoryRow struct {
-	ItemID    uuid.UUID          `json:"item_id"`
-	WornOn    pgtype.Date        `json:"worn_on"`
-	Source    string             `json:"source"`
-	Notes     *string            `json:"notes"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ID              uuid.UUID          `json:"id"`
+	ItemID          uuid.UUID          `json:"item_id"`
+	WornOn          pgtype.Date        `json:"worn_on"`
+	Source          string             `json:"source"`
+	Notes           *string            `json:"notes"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	CalendarEntryID uuid.NullUUID      `json:"calendar_entry_id"`
 }
 
 func (q *Queries) ExportWearHistory(ctx context.Context) ([]ExportWearHistoryRow, error) {
@@ -385,11 +1137,13 @@ func (q *Queries) ExportWearHistory(ctx context.Context) ([]ExportWearHistoryRow
 	for rows.Next() {
 		var i ExportWearHistoryRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.ItemID,
 			&i.WornOn,
 			&i.Source,
 			&i.Notes,
 			&i.CreatedAt,
+			&i.CalendarEntryID,
 		); err != nil {
 			return nil, err
 		}

@@ -215,6 +215,21 @@ type FitRule struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type Import struct {
+	ID              uuid.UUID          `json:"id"`
+	UserID          uuid.UUID          `json:"user_id"`
+	Status          string             `json:"status"`
+	Stage           string             `json:"stage"`
+	ZipKey          string             `json:"zip_key"`
+	BackupKey       string             `json:"backup_key"`
+	Summary         []byte             `json:"summary"`
+	Error           string             `json:"error"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	StartedAt       pgtype.Timestamptz `json:"started_at"`
+	FinishedAt      pgtype.Timestamptz `json:"finished_at"`
+	BackupExpiresAt pgtype.Timestamptz `json:"backup_expires_at"`
+}
+
 type Item struct {
 	ID                  uuid.UUID          `json:"id"`
 	UserID              uuid.UUID          `json:"user_id"`

@@ -788,7 +788,7 @@ func (s *ItemService) copyImage(ctx context.Context, userID uuid.UUID, srcKey st
 	if err != nil {
 		return "", fmt.Errorf("failed to read image %s: %w", srcKey, err)
 	}
-	key := fmt.Sprintf("items/%s/%s%s", userID.String(), uuid.Must(uuid.NewV7()).String(), path.Ext(srcKey))
+	key := ItemImageKey(userID, path.Ext(srcKey))
 	if err := s.photos.UploadImage(ctx, userID, data, key, contentType); err != nil {
 		return "", fmt.Errorf("failed to copy image: %w", err)
 	}

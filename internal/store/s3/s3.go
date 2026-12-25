@@ -111,6 +111,43 @@ func (s *S3Client) DeleteImage(ctx context.Context, key string) error {
 	return nil
 }
 
+func (s *S3Client) DeleteKeys(ctx context.Context, keys []string) (int, error) {
+	if len(keys) == 0 {
+		return 0, nil
+	}
+
+	const batchSize = 1000
+	deleted := 0
+	for i := 0; i < len(keys); i += batchSize {
+		end := min(i+batchSize, len(keys))
+		objects := make([]types.ObjectIdentifier, 0, end-i)
+		for _, key := range keys[i:end] {
+			objects = append(objects, types.ObjectIdentifier{Key: aws.String(key)})
+		}
+		out, err := s.client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+			Bucket: aws.String(s.bucket),
+			Delete: &types.Delete{Objects: objects, Quiet: aws.Bool(true)},
+		})
+		if err != nil {
+			return deleted, fmt.Errorf("failed to delete %d objects: %w", len(objects), err)
+		}
+		var failed []types.Error
+		for _, e := range out.Errors {
+			if aws.ToString(e.Code) != "NoSuchKey" {
+				failed = append(failed, e)
+			}
+		}
+		if len(failed) > 0 {
+			first := failed[0]
+			return deleted, fmt.Errorf("failed to delete %d objects, first %s: %s %s", len(failed), aws.ToString(first.Key), aws.ToString(first.Code), aws.ToString(first.Message))
+		}
+		deleted += len(objects) - len(out.Errors)
+	}
+
+	s.logger.DebugContext(ctx, "deleted objects", "count", deleted)
+	return deleted, nil
+}
+
 func (s *S3Client) DeletePrefix(ctx context.Context, prefix string) (int, error) {
 	if prefix == "" {
 		return 0, fmt.Errorf("failed to delete prefix: prefix is empty")

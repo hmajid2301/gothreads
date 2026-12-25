@@ -291,7 +291,7 @@ func (s *CalendarService) SetEntryPhoto(ctx context.Context, in UploadCalendarEn
 	}
 
 	media := imageprocessing.DetectMedia(processed)
-	key := fmt.Sprintf("outfit-days/%s/%s%s", in.Ref.Day.Format(time.DateOnly), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	key := CalendarPhotoKey(in.Ref.Day, media.Extension)
 	if err := s.photos.UploadImage(ctx, in.UserID, processed, key, media.ContentType); err != nil {
 		return fmt.Errorf("failed to upload day photo: %w", err)
 	}

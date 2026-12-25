@@ -158,6 +158,15 @@ type AccountPurgeStorageJob struct {
 	UserID uuid.UUID `json:"user_id"`
 }
 
+type AccountPurgeKeysJob struct {
+	Keys []string `json:"keys"`
+}
+
+type AccountImportJob struct {
+	UserID   uuid.UUID `json:"user_id"`
+	ImportID uuid.UUID `json:"import_id"`
+}
+
 type ImportLinkJob struct {
 	JobID     uuid.UUID  `json:"job_id"`
 	SourceURL string     `json:"source_url"`

@@ -51,11 +51,11 @@ func (s *ItemService) AddItemPhoto(ctx context.Context, input AddItemPhotoInput)
 
 	key, imageData, contentType := "", processed, ""
 	if clean, err := s.rembg.RemoveBackground(ctx, processed); err == nil {
-		key = fmt.Sprintf("items/%s/photos/%s/%s.png", input.UserID.String(), input.ItemID.String(), uuid.Must(uuid.NewV7()).String())
+		key = ItemPhotoKey(input.UserID, input.ItemID, ".png")
 		imageData, contentType = clean, "image/png"
 	} else {
 		media := imageprocessing.DetectMedia(processed)
-		key = fmt.Sprintf("items/%s/photos/%s/%s%s", input.UserID.String(), input.ItemID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+		key = ItemPhotoKey(input.UserID, input.ItemID, media.Extension)
 		contentType = media.ContentType
 	}
 

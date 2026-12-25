@@ -84,8 +84,27 @@ func TestIntegrationAccountStore_DeleteAccount(t *testing.T) {
 			assert.Equal(t, userID.String(), job.UserID)
 			assert.JSONEq(t, fmt.Sprintf(`{"user_id":%q}`, userID), string(job.Payload))
 			assert.WithinDuration(t, time.Now().Add(service.AccountPurgeDelay), job.ScheduledAt, time.Minute)
+			assert.ElementsMatch(t, []string{"items/acct-cover.jpg", "outfit-days/acct-day.jpg"}, purgeKeys(t, env.owner, userID))
 		})
 	}
+}
+
+func TestIntegrationAccountStore_ImageKeys(t *testing.T) {
+	t.Parallel()
+
+	env := setupAccountStore(t)
+	userID := createUser(t, env.pool)
+	strangerID := createUser(t, env.pool)
+	seedEveryKind(t, env.owner, userID)
+	seedEveryKind(t, env.owner, strangerID)
+
+	got, err := env.accounts.ImageKeys(authContext(t.Context(), userID))
+
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{
+		"items/shirt.jpg", "items/shirt-back.jpg", "items/fit-front.jpg", "items/guide.png", "items/repair.jpg",
+		"outfit-photos/office.jpg", "outfit-days/a.jpg", "outfit-days/b.jpg",
+	}, got)
 }
 
 func TestIntegrationAccountStore_DeleteAccountRequiresAuth(t *testing.T) {
@@ -151,6 +170,10 @@ func seedAccountData(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) {
 	require.NoError(t, sizes.SetMeasurements(ctx, userID, map[service.MeasurementKind]int{service.MeasureHeight: 1778}))
 	_, err = sizes.UpsertMySize(ctx, userID, service.MySize{Category: "Shoes", Size: service.Size{System: service.SizeUK, Value: "9"}})
 	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE items SET image_url = '/images/items/acct-cover.jpg' WHERE id = $1`, item.ID)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE outfit_days SET photo_url = '/images/outfit-days/acct-day.jpg' WHERE user_id = $1`, userID)
+	require.NoError(t, err)
 	_, err = store.NewItemUploadStore(queries).CreateJob(ctx, service.CreateJobInput{UserID: userID, Kind: service.ItemAnalyzeUploadJobKind, Status: "queued", Payload: []byte(`{}`)})
 	require.NoError(t, err)
 }
@@ -203,4 +226,23 @@ func countPurgeJobs(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) int {
 		userID.String(), service.AccountPurgeStorageJobKind,
 	).Scan(&n))
 	return n
+}
+
+func purgeKeys(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) []string {
+	t.Helper()
+
+	var keys []string
+	rows, err := pool.Query(context.WithoutCancel(t.Context()),
+		`SELECT jsonb_array_elements_text(args->'payload'->'keys') FROM river_job WHERE args->>'user_id' = $1 AND args->>'kind' = $2`,
+		userID.String(), service.AccountPurgeKeysJobKind,
+	)
+	require.NoError(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		require.NoError(t, rows.Scan(&key))
+		keys = append(keys, key)
+	}
+	require.NoError(t, rows.Err())
+	return keys
 }

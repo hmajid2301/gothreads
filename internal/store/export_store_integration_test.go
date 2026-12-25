@@ -140,7 +140,9 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	assert.Equal(t, "Work", got.Outfits[0].Name)
 	assert.True(t, got.Outfits[0].Favourite)
 	assert.False(t, got.Outfits[0].IsDraft)
-	assert.ElementsMatch(t, []any{shirt.ID, coat.ID}, []any{got.Outfits[0].ItemIDs[0], got.Outfits[0].ItemIDs[1]})
+	require.Len(t, got.Outfits[0].Items, 2)
+	assert.ElementsMatch(t, []any{shirt.ID, coat.ID}, []any{got.Outfits[0].Items[0].ItemID, got.Outfits[0].Items[1].ItemID})
+	assert.Empty(t, got.Outfits[0].ItemIDs)
 	require.Len(t, got.Outfits[0].Photos, 1)
 	assert.Equal(t, "outfit-photos/work.jpg", got.Outfits[0].Photos[0].Key)
 	assert.Equal(t, draft.ID, got.Outfits[1].ID)
@@ -157,6 +159,10 @@ func TestIntegrationExportStore_Export(t *testing.T) {
 	require.Len(t, got.WearHistory, 3)
 	last := got.WearHistory[2]
 	assert.Equal(t, service.ExportWear{ItemID: shirt.ID, WornOn: "2026-12-02", Source: "manual", Notes: "gym"}, service.ExportWear{ItemID: last.ItemID, WornOn: last.WornOn, Source: last.Source, Notes: last.Notes})
+	assert.NotEqual(t, uuid.Nil, last.ID)
+	assert.Nil(t, last.CalendarEntryID)
+	require.NotNil(t, got.WearHistory[0].CalendarEntryID)
+	assert.Equal(t, wornEntry.ID, *got.WearHistory[0].CalendarEntryID)
 }
 
 func TestIntegrationExportStore_ExportEmptyUser(t *testing.T) {

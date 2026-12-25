@@ -188,7 +188,7 @@ func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImag
 	if !in.keepBackground {
 		cleanBytes, err := s.rembg.RemoveBackground(ctx, in.image)
 		if err == nil {
-			key := fmt.Sprintf("items/%s/%s.png", in.userID.String(), uuid.Must(uuid.NewV7()).String())
+			key := ItemImageKey(in.userID, ".png")
 			if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: cleanBytes, contentType: "image/png", itemEdit: in.itemEdit}); err != nil {
 				return "", fmt.Errorf("failed to upload cleaned image: %w", err)
 			}
@@ -197,7 +197,7 @@ func (s *ItemService) uploadFinalAnalyzedImage(ctx context.Context, in finalImag
 	}
 
 	media := imageprocessing.DetectMedia(in.image)
-	key := fmt.Sprintf("items/%s/%s%s", in.userID.String(), uuid.Must(uuid.NewV7()).String(), media.Extension)
+	key := ItemImageKey(in.userID, media.Extension)
 	if err := s.putUploadCandidate(ctx, candidateImage{userID: in.userID, jobID: in.jobID, key: key, data: in.image, contentType: media.ContentType, itemEdit: in.itemEdit}); err != nil {
 		return "", fmt.Errorf("failed to upload processed image: %w", err)
 	}

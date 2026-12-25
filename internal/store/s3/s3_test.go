@@ -192,6 +192,46 @@ func TestUnitS3Client_DeletePrefixRejectsEmpty(t *testing.T) {
 	assert.Error(t, err)
 }
 
+func TestUnitS3Client_DeleteKeysEmpty(t *testing.T) {
+	t.Parallel()
+
+	client, err := s3.NewS3Client(config.S3{Region: "us-east-1", Endpoint: "http://localhost:1"}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	require.NoError(t, err)
+
+	deleted, err := client.DeleteKeys(t.Context(), nil)
+	require.NoError(t, err)
+	assert.Equal(t, 0, deleted)
+}
+
+func TestIntegrationS3Client_DeleteKeys(t *testing.T) {
+	t.Parallel()
+
+	client := newTestS3Client(t)
+	ctx := t.Context()
+	userID := uuid.Must(uuid.NewV7())
+	strangerID := uuid.Must(uuid.NewV7())
+
+	keys := make([]string, 0, 3)
+	for range 3 {
+		key := s3.GenerateItemKey(userID, "x.png")
+		require.NoError(t, client.UploadImage(ctx, userID, []byte("x"), key, "image/png"))
+		keys = append(keys, key)
+	}
+	strangerKey := s3.GenerateItemKey(strangerID, "keep.png")
+	require.NoError(t, client.UploadImage(ctx, strangerID, []byte("keep"), strangerKey, "image/png"))
+
+	deleted, err := client.DeleteKeys(ctx, keys)
+	require.NoError(t, err)
+	assert.Equal(t, len(keys), deleted)
+
+	for _, key := range keys {
+		_, _, err := client.GetImage(ctx, key)
+		assert.Error(t, err, key)
+	}
+	_, _, err = client.GetImage(ctx, strangerKey)
+	assert.NoError(t, err)
+}
+
 func TestIntegrationS3Client_EnsureBucket(t *testing.T) {
 	t.Parallel()
 

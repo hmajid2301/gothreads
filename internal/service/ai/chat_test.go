@@ -46,6 +46,16 @@ func TestUnitParseChatMarkers(t *testing.T) {
 			want:   []ChatEvent{outfit(id1), outfit(id2)},
 		},
 		{
+			name:   "marker without the outfit prefix",
+			inputs: []string{"Wear ", "[[" + id1.String() + ", " + id2.String() + "]]", " today."},
+			want:   []ChatEvent{prose("Wear "), outfit(id1, id2), prose(" today.")},
+		},
+		{
+			name:   "bare non-uuid brackets are prose",
+			inputs: []string{"See [[notes]] here"},
+			want:   []ChatEvent{prose("See "), prose("[[notes]]"), prose(" here")},
+		},
+		{
 			name:   "malformed empty marker is prose",
 			inputs: []string{"[[outfit:]]"},
 			want:   []ChatEvent{prose("[[outfit:]]")},

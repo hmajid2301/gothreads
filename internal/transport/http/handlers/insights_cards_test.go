@@ -141,7 +141,7 @@ func TestUnitInsightsHandler_SetState(t *testing.T) {
 			name: "a followed link clears and redirects", action: "clear", query: fmt.Sprintf("?next=%s&action=styled", url.QueryEscape(next)),
 			set: &service.SetInsightStateInput{Key: key, State: service.InsightCleared, Action: "styled"}, wantCode: http.StatusOK, wantRedirect: next,
 		},
-		{name: "an absolute next is rejected", action: "clear", query: "?next=" + url.QueryEscape("//evil.example/x"), wantCode: http.StatusBadRequest},
+		{name: "an absolute next is rejected", action: "clear", query: fmt.Sprintf("?next=%s", url.QueryEscape("//evil.example/x")), wantCode: http.StatusBadRequest},
 		{name: "next only clears", action: "snooze", query: "?next=%2Fcalendar", wantCode: http.StatusBadRequest},
 		{name: "unknown link action", action: "clear", query: "?next=%2Fcalendar&action=burned", wantCode: http.StatusBadRequest},
 	}

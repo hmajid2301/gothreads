@@ -29,6 +29,8 @@ type HomeView struct {
 	HasOutfits    bool
 	TripWash      *service.TripWashPrompt
 	Repairs       *HomeRepairs
+	Sentence      service.HomeSentence
+	SentenceOpen  bool
 }
 
 func (v HomeView) shortLocation() string {
@@ -106,6 +108,7 @@ templ Home(view HomeView) {
 			if len(view.Week) > 0 {
 				@HomeWeek(view)
 			}
+			@HomeSentence(view.Sentence, view.SentenceOpen)
 			@dayEditorDrawer("today-card")
 		</div>
 	}

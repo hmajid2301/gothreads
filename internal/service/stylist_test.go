@@ -390,10 +390,19 @@ func TestUnitStylistConversation(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
 	id := uuid.Must(uuid.NewV7())
 	messages := []service.StylistMessage{{ID: uuid.Must(uuid.NewV7()), Role: service.StylistRoleUser}}
+	tee := uuid.Must(uuid.NewV7())
+	jeans := uuid.Must(uuid.NewV7())
+	replyID := uuid.Must(uuid.NewV7())
+	legacy := []service.StylistMessage{{ID: replyID, Role: service.StylistRoleAssistant, Parts: []service.StylistPart{
+		{Kind: service.StylistPartProse, Text: fmt.Sprintf("Try this: [[%s, %s]] for Thursday with your **Jeans**", tee, jeans)},
+		{Kind: service.StylistPartOutfit, ItemIDs: []uuid.UUID{jeans}},
+		{Kind: service.StylistPartProse, Text: fmt.Sprintf(" or **Tee** [[%s]].", tee)},
+	}}}
 
 	tests := []struct {
 		name    string
 		setup   func(store *mocks.MockStylistStore)
+		want    []service.StylistMessage
 		wantErr error
 	}{
 		{
@@ -402,6 +411,19 @@ func TestUnitStylistConversation(t *testing.T) {
 				store.EXPECT().GetConversation(mock.Anything, userID, id).Return(service.StylistConversation{ID: id, Title: "Thursday"}, nil)
 				store.EXPECT().ListMessages(mock.Anything, service.ListStylistMessagesInput{UserID: userID, ConversationID: id, Limit: 50}).Return(messages, nil)
 			},
+			want: messages,
+		},
+		{
+			name: "outfit markers saved as prose become outfit parts and single items fold back into prose",
+			setup: func(store *mocks.MockStylistStore) {
+				store.EXPECT().GetConversation(mock.Anything, userID, id).Return(service.StylistConversation{ID: id, Title: "Thursday"}, nil)
+				store.EXPECT().ListMessages(mock.Anything, service.ListStylistMessagesInput{UserID: userID, ConversationID: id, Limit: 50}).Return(legacy, nil)
+			},
+			want: []service.StylistMessage{{ID: replyID, Role: service.StylistRoleAssistant, Parts: []service.StylistPart{
+				{Kind: service.StylistPartProse, Text: "Try this: "},
+				{Kind: service.StylistPartOutfit, ItemIDs: []uuid.UUID{tee, jeans}},
+				{Kind: service.StylistPartProse, Text: fmt.Sprintf(" for Thursday with your **Jeans** [[%s]] or **Tee** [[%s]].", jeans, tee)},
+			}}},
 		},
 		{
 			name: "someone else's conversation is not found",
@@ -427,7 +449,7 @@ func TestUnitStylistConversation(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, "Thursday", conversation.Title)
-			assert.Equal(t, messages, got)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

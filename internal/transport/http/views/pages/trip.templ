@@ -502,8 +502,8 @@ templ tripDay(v TripView, day service.TripDay, days []service.TripDay) {
 		} else {
 			{{ items := v.dayItems(day) }}
 			<div class="flex items-start gap-3">
-				<span aria-hidden="true" class="w-20 shrink-0">
-					@components.OutfitPreview(components.OutfitPreviewInput{Items: items, Size: components.PreviewMini})
+				<span aria-hidden="true" class="w-24 shrink-0">
+					@components.OutfitPreview(components.OutfitPreviewInput{Items: items, Size: components.PreviewMedium})
 				</span>
 				<div class="min-w-0 space-y-1">
 					<p class="font-bold break-words">{ tripLookTitle(day.Title) }</p>

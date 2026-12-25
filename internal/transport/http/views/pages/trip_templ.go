@@ -2830,11 +2830,11 @@ func tripDay(v TripView, day service.TripDay, days []service.TripDay) templ.Comp
 			}
 		} else {
 			items := v.dayItems(day)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 189, "<div class=\"flex items-start gap-3\"><span aria-hidden=\"true\" class=\"w-20 shrink-0\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 189, "<div class=\"flex items-start gap-3\"><span aria-hidden=\"true\" class=\"w-24 shrink-0\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = components.OutfitPreview(components.OutfitPreviewInput{Items: items, Size: components.PreviewMini}).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.OutfitPreview(components.OutfitPreviewInput{Items: items, Size: components.PreviewMedium}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

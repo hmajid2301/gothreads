@@ -67,7 +67,7 @@ templ TripDayPicker(p TripPicker) {
 					@tripVersionField(p.Trip)
 					<input type="hidden" name="outfit_id" value={ option.Outfit.ID.String() }/>
 					<button type="submit" class="border-border-soft bg-surface h-full w-full space-y-1 rounded-xl border p-3 text-left">
-						@components.OutfitPreview(components.OutfitPreviewInput{Items: option.Outfit.Items, Photo: option.Outfit.Cover, Size: components.PreviewMini})
+						@components.OutfitPreview(components.OutfitPreviewInput{Items: option.Outfit.Items, Photo: option.Outfit.Cover, Size: components.PreviewCell})
 						<span class="block font-bold">{ option.Outfit.Name }</span>
 						<span class="text-muted-foreground text-sm">{ fmt.Sprintf("%d of %d in bag",option.InBag,len(option.Outfit.Items)) }</span>
 						if option.DueWash {

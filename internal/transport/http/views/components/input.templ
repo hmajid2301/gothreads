@@ -14,6 +14,13 @@ templ InputField(name, label, value string, required bool) {
 	</div>
 }
 
+func aiFieldClass(filled bool) string {
+	if filled {
+		return "bg-accent-light text-ink"
+	}
+	return "bg-card text-foreground"
+}
+
 templ InputFieldAI(name, label, value string, aiDetected bool) {
 	<div class="mb-4">
 		@FieldLabel(name, label, aiDetected)
@@ -22,11 +29,7 @@ templ InputFieldAI(name, label, value string, aiDetected bool) {
 			name={ name }
 			id={ name }
 			value={ value }
-			class={
-				"w-full rounded-xl border-2 border-border px-3.5 py-2.5 text-sm text-foreground shadow-inset transition-all duration-150 ease-out placeholder:text-muted-foreground focus:outline-none focus:ring-3 focus:ring-primary",
-				templ.KV("bg-accent-light", aiDetected && value != ""),
-				templ.KV("bg-card", !(aiDetected && value != "")),
-			}
+			class={ "border-border shadow-inset placeholder:text-muted-foreground focus:ring-primary w-full rounded-xl border-2 px-3.5 py-2.5 text-sm transition-all duration-150 ease-out focus:ring-3 focus:outline-none", aiFieldClass(aiDetected && value != "") }
 		/>
 	</div>
 }

@@ -57,7 +57,7 @@ func BuildInbox(in BuildInboxInput) InboxView {
 		Today:           in.Today,
 		Cards:           capInsights(all, in.Suppressed),
 		Strip:           inboxStrip(in, items),
-		Cleared:         clearedInsights(in.Cleared, all, items),
+		Cleared:         clearedInsights(in, all),
 		ClearedLastWeek: in.ClearedLastWeek,
 		HasWears:        len(in.ItemWears)+len(in.OutfitWears) > 0,
 	}
@@ -110,11 +110,17 @@ func inboxStrip(in BuildInboxInput, items []Item) InboxStrip {
 			strip.AtRepair++
 		}
 	}
-	strip.CostPerWear, strip.CostPerWearDelta = costPerWearDelta(in, items, wears)
+	strip.CostPerWear, strip.CostPerWearDelta = costPerWearDelta(in, activeWears{Items: items, Wears: wears})
 	return strip
 }
 
-func costPerWearDelta(in BuildInboxInput, items []Item, wears []ItemWear) (*Money, *Money) {
+type activeWears struct {
+	Items []Item
+	Wears []ItemWear
+}
+
+func costPerWearDelta(in BuildInboxInput, active activeWears) (*Money, *Money) {
+	items, wears := active.Items, active.Wears
 	spend, _ := dominantSpend(items, SummarizeWardrobe(SummarizeWardrobeInput{Active: items}))
 	if spend == nil {
 		return nil, nil
@@ -150,30 +156,38 @@ func costPerWearDelta(in BuildInboxInput, items []Item, wears []ItemWear) (*Mone
 	return &now, nil
 }
 
-func clearedInsights(states []InsightState, all []Insight, items []Item) []ClearedInsight {
+func clearedInsights(in BuildInboxInput, all []Insight) []ClearedInsight {
 	headlines := make(map[string]string, len(all))
 	for _, c := range all {
 		headlines[c.Key] = c.Headline
 	}
-	names := make(map[uuid.UUID]string, len(items))
-	for _, item := range items {
+	names := make(map[uuid.UUID]string, len(in.Items))
+	for _, item := range in.Items {
 		names[item.ID] = item.Name
 	}
-	out := make([]ClearedInsight, 0, len(states))
-	for _, st := range states {
-		out = append(out, ClearedInsight{Key: st.Key, Label: clearedLabel(st, headlines[st.Key], names)})
+	out := make([]ClearedInsight, 0, len(in.Cleared))
+	for _, st := range in.Cleared {
+		out = append(out, ClearedInsight{Key: st.Key, Label: clearedLabel(st, clearedSubject{Headline: headlines[st.Key], Name: subjectName(st.Key, names)})})
 	}
 	return out
 }
 
-func clearedLabel(st InsightState, headline string, names map[uuid.UUID]string) string {
-	name := ""
-	if _, rest, ok := strings.Cut(st.Key, ":"); ok {
-		subject, _, _ := strings.Cut(rest, ":")
-		if id, err := uuid.FromString(subject); err == nil {
-			name = names[id]
-		}
+type clearedSubject struct {
+	Headline string
+	Name     string
+}
+
+func subjectName(key string, names map[uuid.UUID]string) string {
+	_, rest, _ := strings.Cut(key, ":")
+	subject, _, _ := strings.Cut(rest, ":")
+	if id, err := uuid.FromString(subject); err == nil {
+		return names[id]
 	}
+	return ""
+}
+
+func clearedLabel(st InsightState, subject clearedSubject) string {
+	headline, name := subject.Headline, subject.Name
 	switch {
 	case st.Action == "marked_washed":
 		return "Marked the wash done"

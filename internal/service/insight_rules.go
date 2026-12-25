@@ -256,7 +256,7 @@ func highCPW(in RuleInput) []Insight {
 			},
 			Action: styleIt(c.Item),
 		}
-		if day, ok := matchingDay(c.Item, in, byID); ok {
+		if day, ok := matchingDay(in, plannedFor{Item: c.Item, ByID: byID}); ok {
 			card.Evidence = fmt.Sprintf("%s day on %s", formality.Label(c.Item.Formality), day.Format(dayLabel))
 			card.Action = InsightAction{Label: "Plan it", Href: fmt.Sprintf("/calendar?date=%s", day.Format(isoDay)), Record: "planned", ClearsOnSuccess: true}
 		}
@@ -265,7 +265,13 @@ func highCPW(in RuleInput) []Insight {
 	return out
 }
 
-func matchingDay(item Item, in RuleInput, byID map[uuid.UUID]Item) (time.Time, bool) {
+type plannedFor struct {
+	Item Item
+	ByID map[uuid.UUID]Item
+}
+
+func matchingDay(in RuleInput, p plannedFor) (time.Time, bool) {
+	item, byID := p.Item, p.ByID
 	if item.Formality == "" {
 		return time.Time{}, false
 	}
